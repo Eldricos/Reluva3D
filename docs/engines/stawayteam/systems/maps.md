@@ -1304,12 +1304,19 @@ without a character's AI while choosing does nothing (`0x5bfc71`).
 Cycle Vision Cones (Tab, `0x5b6c90`) takes the parts in the view the
 grid's search finds, Visible and Active, with a character's AI, one with
 an enemy's only of the Enemy category; watches the next after the one
-watched, round to the first, or the first if it's none of them; with
+watched, round to the first, or with either Shift held the one before,
+round to the last (the command's message carries the Shift keys,
+scan codes `0x2a` and `0x36`, `0x5bf303`; `0x5b6df3`); the first if
+it's none of them; with
 none in the view, the sight goes off. Its sight is drawn as the
 program's: white lines round the cone, 40 segments to a turn,
 flattened, nothing while it's Inactive or stunned; each ray stops at the
 first edge it meets of the outlines of what's Visible, Active,
-Collideable and Half or Full Height (`0x49d5a9`, `0x49cef0`).
+Collideable and Half or Full Height (`0x49d5a9`, `0x49cef0`), the
+characters among them by their models' Bounds Polys (a Romulan's about
+18 across), all but the one watching (`0x49d5ca`); one lying stunned
+has put its Collideable aside. The officers are taken to be collideable
+and full height *(inferred)*.
 The options button, or Esc, opens the escape menu, holding the game
 still, as the program counts it on its holds (`0x5ba9f9`): CONFIGURE the
 settings over the map, RESTART MISSION and END GAME as asked, RESUME or
@@ -1761,9 +1768,8 @@ colours and its going after its Shot Duration. Every relocation in the maps chec
 - **Fighting:** how a `CShootWeaponAI`'s line is tried exactly, from the muzzle's place
   (`0x5603fc`), where Reluva tries sight from where the shooter stands.
 - **Choosing:** the game's mouse for a box and Shift.
-- **The buttons:** what key, if any, cycles the sight's enemy backwards
-  (`0x5b6c90` can); the characters among what cuts the cone, Reluva
-  taking only the parts with outlines that aren't enemies.
+- **The buttons:** the officers' own flags for the sight's cone, Reluva
+  taking them as collideable and full height.
 - **Processes:** what a `CGotoTargetsAI` does when none of its targets
   is free, past giving up (state 9).
 - **A mission's maps:** what the program does with the view as a

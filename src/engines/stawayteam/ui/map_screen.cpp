@@ -1340,7 +1340,8 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
         // Pause stops time or starts it again; Cancel Orders presses its
         // button (0x476c75); Toggle Vision Cones presses the vision
         // button, from choosing to off (0x476c01); Cycle Vision Cones goes
-        // on to the next enemy.
+        // on to the next enemy, back to the one before with either Shift
+        // held (0x5bf303).
         if (down && bound("Pause"))
             _paused = !_paused;
         if (down && bound("Cancel Orders"))
@@ -1351,7 +1352,7 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
             pressVision();
         }
         if (down && bound("Cycle Vision Cones"))
-            cycleVision();
+            cycleVision((ev.mods & keymod::kShift) != 0);
         // Display Objectives presses the objectives button (0x476c90).
         if (down && bound("Display Objectives") && playing) {
             _objectivesWindow = std::make_unique<ObjectivesWindow>(_data, _rules, 640, 480);

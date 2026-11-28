@@ -594,8 +594,8 @@ public:
     int visionEnemy() const { return _visionEnemy; }
     /** The vision button pressed: off, choosing, showing, and round. */
     void pressVision();
-    /** The next enemy in the view whose sight is shown (Cycle Vision Cones). */
-    void cycleVision();
+    /** The next enemy in the view whose sight is shown (Cycle Vision Cones), or with `back` the one before. */
+    void cycleVision(bool back = false);
     /** Whether the escape menu's open. */
     bool escapeShown() const { return _escape != nullptr; }
     /** Whether the team's noises are shown (the sound button). */

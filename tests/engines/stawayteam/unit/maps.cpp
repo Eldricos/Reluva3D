@@ -1987,6 +1987,9 @@ void testInterface() {
     screen.moveCamera(300.0f, 300.0f);
     screen.cycleVision();
     CHECK(screen.visionState() == 2 && screen.visionEnemy() == 0);
+    // Back, with Shift, round to the last: the same one (0x5b6df3).
+    screen.cycleVision(true);
+    CHECK(screen.visionState() == 2 && screen.visionEnemy() == 0);
     // Its sight's outlined in white (0x49e3b6); behind it nothing's drawn.
     Surface shown;
     shown.create(640, 480, PixelFormat::kRGBA32);

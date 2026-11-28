@@ -37,8 +37,9 @@ None now.
 - **Items:** a thrown thing's Bounce Sound as it meets a wall, and the
   counts for -1
   ([systems/items.md](systems/items.md#open-questions)).
-- **The interface's buttons:** the enemies themselves not cutting the
-  sight drawn ([systems/maps.md](systems/maps.md#open-questions)).
+- **The interface's buttons:** the officers cutting the sight drawn as
+  collideable and full height
+  ([systems/maps.md](systems/maps.md#open-questions)).
 - **The triggers:** the part told of a stopped move the first found
   rather than the nearest
   ([systems/maps.md](systems/maps.md#open-questions)).

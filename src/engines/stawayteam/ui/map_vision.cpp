@@ -44,11 +44,12 @@ void MapScreen::pressVision() {
     _vision = (_vision + 1) % 3;
 }
 
-void MapScreen::cycleVision() {
+void MapScreen::cycleVision(bool back) {
     // The parts in the view (the grid's search of it, Visible and Active,
     // 0x5b6cfc) with a character's AI, one with an enemy's only of the
     // Enemy category (0x5b6d5c); of them the next after the one watched,
-    // round to the first, or the first if it's none of them (0x5b6e1b).
+    // round to the first, or back the one before it, round to the last;
+    // the first if it's none of them (0x5b6e1b, 0x5b6df3).
     // Shown; with none, the sight's off (0x5b6e94).
     const float halfW = float(shownW()) / 2.0f;
     const float halfH = float(shownH()) / 2.0f;
@@ -76,7 +77,12 @@ void MapScreen::cycleVision() {
         return;
     }
     const auto at = std::find(found.begin(), found.end(), _visionEnemy);
-    _visionEnemy = at == found.end() || at + 1 == found.end() ? found.front() : *(at + 1);
+    if (at == found.end())
+        _visionEnemy = found.front();
+    else if (back)
+        _visionEnemy = at == found.begin() ? found.back() : *(at - 1);
+    else
+        _visionEnemy = at + 1 == found.end() ? found.front() : *(at + 1);
     _vision = 2;
 }
 
@@ -110,17 +116,14 @@ void MapScreen::drawVision(Surface &view, int left, int top) const {
         const float dx = -std::cos(angle) * reach;
         const float dy = std::sin(angle) * reach;
         float seen = 1.0f;
-        for (const Wall &w : _walls) {
-            const PartState &state = _partStates[w.part];
-            if ((!w.full && !w.half) || !state.visible || !state.active || state.deleted || !state.collideable)
-                continue;
-            const size_t n = w.points.size();
+        // Where the ray meets an outline's edges, as a part of the ray.
+        const auto cut = [&](const std::vector<std::pair<float, float>> &points, float px, float py) {
+            const size_t n = points.size();
             for (size_t k = 0; k < n; ++k) {
-                const auto [ax, ay] = w.points[k];
-                const auto [bx, by] = w.points[(k + 1) % n];
-                // Where the ray meets this edge, as a part of the ray.
-                const float ex = bx - ax;
-                const float ey = by - ay;
+                const float ax = points[k].first + px;
+                const float ay = points[k].second + py;
+                const float ex = points[(k + 1) % n].first + px - ax;
+                const float ey = points[(k + 1) % n].second + py - ay;
                 const float den = dx * ey - dy * ex;
                 if (den == 0.0f)
                     continue;
@@ -129,6 +132,33 @@ void MapScreen::drawVision(Surface &view, int left, int top) const {
                 if (t >= 0.0f && t < seen && u >= 0.0f && u <= 1.0f)
                     seen = t;
             }
+        };
+        for (const Wall &w : _walls) {
+            const PartState &state = _partStates[w.part];
+            if ((!w.full && !w.half) || !state.visible || !state.active || state.deleted || !state.collideable)
+                continue;
+            cut(w.points, 0.0f, 0.0f);
+        }
+        // The characters too, by their models' outlines where they stand,
+        // the watcher left out (0x49d5ca): the search takes any part with
+        // the flags, whatever it is. One lying stunned has its Collideable
+        // put aside (0x5e0e9a).
+        for (size_t i = 0; i < _enemies.size(); ++i) {
+            const Enemy &other = _enemies[i];
+            const MapPart &p = _map.parts[other.part];
+            const PartState &state = _partStates[other.part];
+            if (int(i) == _visionEnemy || !shown(other.part) || !state.collideable || (!p.fullHeight && !p.halfHeight))
+                continue;
+            const std::vector<std::pair<float, float>> &outline = modelInfo(p.model).footprint;
+            if (outline.size() >= 3)
+                cut(outline, other.x, other.y);
+        }
+        // The officers as collideable and full height (inferred: their
+        // parts' flags aren't traced).
+        for (const Officer &o : _officers) {
+            const std::vector<std::pair<float, float>> &outline = modelInfo(_team[o.member].bodyModel).footprint;
+            if (o.present && o.stunned <= 0.0f && outline.size() >= 3)
+                cut(outline, o.x, o.y);
         }
         return std::pair<float, float>{e.x + dx * seen - float(left), e.y + dy * seen * kYToX - float(top)};
     };
