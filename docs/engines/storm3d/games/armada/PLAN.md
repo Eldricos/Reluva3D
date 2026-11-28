@@ -34,9 +34,9 @@ these phases start from, is in [formats/install.md](formats/install.md).
    ([formats/spr.md](formats/spr.md)), the sounds
    ([formats/sounds.md](formats/sounds.md)), the Bink movies
    ([formats/movies.md](formats/movies.md)), and the text files. The
-   fonts are sprites: `BZONE.FNT` isn't used. Left for later: the models'
-   lights and emitters, which way their faces wind, and comparing the
-   movies with Armada's own `binkw32.dll`.
+   fonts are sprites: `BZONE.FNT` isn't used. Left for later: which way
+   the models' faces wind, and comparing the movies with Armada's own
+   `binkw32.dll` (the models' lights and emitters were drawn in phase 5).
 4. **The original as a reference** (in progress): `Armada.exe` runs in
    Reluva's x86 emulator through its start-up (its DLLs, the
    configuration, the display mode, the sprite tables and their
@@ -53,8 +53,11 @@ these phases start from, is in [formats/install.md](formats/install.md).
    (`-fonts`). With a silent sound card that keeps time, the mission
    goes past its opening scenes to its interface, and its pointer, which
    hears the mouse's motion (`motion` in the input), closes the
-   objectives and plays on. Next: the files it reads in play, for phase
-   5; where its pointer starts; input that waits for what's shown.
+   objectives and plays on. It has since been the reference for phases 5
+   to 8: its draws, its memory and its code. Next: where its pointer
+   starts; input that waits for what's shown; a way to film what hasn't
+   been seen yet, warships fighting warships and the special weapons in
+   use.
 5. **Maps and the scene** (done): `.bzn` and `.mdf`, the
    starfield and nebulae, planets, moons and asteroids, the camera
    (`RTS_CFG.h`'s limits), the ships. A skirmish map shown and moved
@@ -90,7 +93,10 @@ these phases start from, is in [formats/install.md](formats/install.md).
    credits, in 3D; the Multiplayer Connection, Game Setup and Load Game
    screens. What needs play waits: the mission itself and Instant Action (phase
    7), saved games and the Load Game screen's list (phase 8), the ways
-   to play over the network (phase 9).
+   to play over the network (phase 9). Small points left: where the
+   program keeps the main menu's places, how its lists look open, the
+   settings controls' sounds, and the Multiplayer Connection screen not
+   answering after Esc.
 7. **Rules** (in progress): units from their object definitions:
    skirmish against the computer player (its scheduler, the `.aip`
    personalities). The largest phase, checked against the
@@ -130,10 +136,43 @@ these phases start from, is in [formats/install.md](formats/install.md).
    ([systems/combat.md](systems/combat.md#a-fight-with-the-computer)); the computer player's
    stance, defensive or offensive by its strength, which the program
    decides itself, a skirmish loading none of the AI's DLLs
-   ([systems/computer-player.md](systems/computer-player.md#the-ais-dlls)).
-8. **The campaign:** the functions `Armada.exe` exports for the missions,
-   the missions themselves ([Decisions](#decisions)), the cut scenes and
-   the bridge scenes, and saved games.
+   ([systems/computer-player.md](systems/computer-player.md#the-ais-dlls));
+   from the program's code, a system's share of hits handed on as it
+   goes out, the Gravity Mine's slow, the self-destruct's shockwave,
+   cloak detection and the shields' glow; ships steering round each other
+   by the program's ten ways, warp within 45 degrees, no backing, and
+   groups in its grid; the computer player's pacing, threat map, goals
+   and matching. Left:
+   - **combat:** a unit being decommissioned destroyed when its crew is
+     gone; the difficulty's damage to the player's units and the other
+     difficulty settings; the shields' glow's colour and the glow of a
+     shield whose generator is off; how mines turn, the Ultritium ball,
+     what sensors out do; the computer's pacing of its special weapons;
+   - **movement:** why the program's banking and inertia don't fit the
+     flights measured, and then its turning circle and braking; the
+     formation move's key; other physics files' ships checked;
+   - **fighting:** what a centre of combat's parts do but circling, and
+     ships helping an ally hit near them;
+   - **the computer player:** its commitment loop and squads from the
+     code, escort goals, the explorer starting over, `MAX_EXEC_*`;
+   - **building and mining:** where a shipyard may go, whether a mining
+     station must be near a moon, what cancelling pays back, where other
+     builders' units come out, more freighters at a station;
+   - the tech trees (`.tt`) and `events.odf`'s announcements checked
+     against what's made.
+8. **The campaign** (in progress): the functions `Armada.exe` exports for
+   the missions, the missions themselves ([Decisions](#decisions)), the
+   cut scenes and the bridge scenes, and saved games. Done: the
+   missions' DLLs hosted in the emulator and their rule engine
+   ([systems/mission-scripts.md](systems/mission-scripts.md)), the game
+   functions all 20 missions call, the cut scenes with the bridge and its
+   movies, titles, voices and objectives, the campaign's computer players,
+   colours, shroud and fog, a mission's end and the next opened, the
+   finale's strip and the credits, and saving and loading a mission
+   ([systems/saved-games.md](systems/saved-games.md)); Federation 1
+   played to its end. Left: each mission played to its end and set
+   beside the original's; the program's own saved games read and
+   written; how the computer's attack weighs its special weapons.
 9. **Network play:** on a local network, through `src/common/net.h`.
 10. **Other releases and Armada II:** the patches and other languages
     hashed and added; then Armada II's files on the shared code.
@@ -150,17 +189,16 @@ these phases start from, is in [formats/install.md](formats/install.md).
 | November 2026 | The reference has a sound card that's silent but keeps time (the emulator's DirectSound), not one that fails | With DirectSoundCreate failing, the missions wait for their speech for ever; the reference is for what the program does, so its sounds need to end, not be heard |
 | November 2026 | What the reference needs of Windows goes into the shared emulator, each part tested on its own | Any other hosted game can use it, as LEGO Alpha Team's and Need for Speed III's needs went there before |
 | November 2026 | The online service (WON) isn't rebuilt | It no longer runs; network play goes through Reluva's own |
+| November 2026 | The missions run as the shipped DLLs in the emulator | Faithful by construction; the 213 exports are Reluva's native functions either way |
+| November 2026 | Where the program's code and the original's measured flights disagree, the measured rates are kept | The code's banking and inertia give a slower turn and start than the flights showed; a factor is missing, not yet found |
 
 ### The missions
 
 The campaign's 26 missions are DLLs calling 213 of the functions and
 variables `Armada.exe` exports by name
 ([formats/install.md](formats/install.md#missions)). Reluva will provide
-those under the same names and meanings. How the missions then run is
-to be decided at phase 8:
-
-- **The shipped DLLs in the emulator,** calling Reluva's native
-  functions, as Elite Force's single-player DLLs run on `idtech3`:
-  faithful by construction, and little code.
-- **Each mission rewritten natively,** from its code and from playing it:
-  no emulator, but far more work.
+those under the same names and meanings. They run as the shipped DLLs in the emulator, calling Reluva's native
+functions, as Elite Force's single-player DLLs run on `idtech3`:
+faithful by construction, and little code. Rewriting each mission
+natively, from its code and from playing it, would need no emulator,
+but far more work.
