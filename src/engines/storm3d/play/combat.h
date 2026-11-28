@@ -43,6 +43,8 @@ public:
         float heldShields = -1; // shields to give back when its generator comes back on, if a disruptor took them
         float carry = 0;        // damage under a whole point, kept for its next hit
         float shieldRate = 0;   // shields regained a second
+        float shieldDelay = 0;  // seconds its shields, brought to nothing, wait before coming back
+        float shieldWait = 0;   // of which, left
         float energy = 0;       // special energy, for the special weapons
         float maxEnergy = 0;    // maxSpecialEnergy
         float energyRate = 0;   // specialEnergyRate, regained a second
@@ -50,8 +52,9 @@ public:
         float maxCrew = 0;
         float lifeSupportLoss = 0; // of its crew, in percent a second, while its life support is out
         // The share of the hits past the shields after the systems', on the
-        // hull alone (hullHitPercent); what's left of the hundred is
-        // critical, destroying it, whatever criticalHitPercent says.
+        // hull alone (hullHitPercent); what's left of the hundred, and the
+        // shares of systems out with none left working, is critical,
+        // destroying it, whatever criticalHitPercent says.
         float hullHitPercent = 0;
         // Its race's (fed.odf, kling.odf...) or its own: how its crew
         // boards and repairs, and the shares of its crew below which its
@@ -108,6 +111,7 @@ public:
         float shieldCrew = 0; // its ordnance's shieldCrewModifier: crew lost a point of damage on the shields
         float hullCrew = 0;   // and hullCrewModifier, a point on the hull
         float threshold = 0;  // and damageThreshold, which a hit on the shields must pass to cost crew
+        float glow = 0.8f;    // and shieldDuration: seconds its hit on the shields glows (0x4e3dca)
         double ready = 0;     // seconds until it can fire again
     };
     /** How a unit moves, for a shot's chance: stopped, slower than impulse speed, or faster. */
@@ -188,6 +192,7 @@ public:
         CrewCost crew{};   // what its hits take of the crew
         bool miss = false; // it flies past, by its weapon's hit chance
         int shooter = -1;  // the unit that fired it, if any (a reflector sends it back)
+        float glow = 0.8f; // seconds its hit on the shields glows
     };
 
     /**

@@ -53,9 +53,10 @@ fields, and there was no saved game of the program's to check one on.
   builders' queues and sites, the freighters, the players' counters,
   tallies and research, the computer players, the relations, the
   wormholes and conduits, the people aboard, the markers, titles and
-  objectives, the shots in flight, the clock, and the scripts' variables
-  as their own save functions write them. The camera and the selection
-  are kept too. Not kept: what's only drawn (explosions, debris,
+  objectives, the shots in flight, the explosions, whose shockwaves can
+  do damage, the computer players' count of updates, the clock, and the
+  scripts' variables as their own save functions write them. The camera
+  and the selection are kept too. Not kept: what's only drawn (debris,
   shields' glows), a voice part way through, and anything in a cut
   scene, which can't be saved in.
 - **Loading** starts the mission on its map, makes again the units made

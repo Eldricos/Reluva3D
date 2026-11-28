@@ -23,6 +23,8 @@ Combat::Vitals Combat::vitalsOf(const Odf &unit) {
     v.crew = float(unit.number("crewCost"));
     v.maxCrew = float(unit.number("maximumCrew", v.crew));
     v.lifeSupportLoss = float(unit.number("lifeSupportLoss"));
+    // craft.odf's 3 (0x461ff3).
+    v.shieldDelay = float(unit.number("shieldDelay"));
     v.hullHitPercent = float(unit.number("hullHitPercent"));
     static const char *const kNames[kSystems] = {"shieldGenerator", "engines", "weapons", "lifeSupport", "sensors"};
     for (size_t i = 0; i < kSystems; ++i) {
@@ -73,6 +75,7 @@ std::vector<Combat::Weapon> Combat::weaponsOf(const Odf &unit, const Odf::Loader
         w.shieldCrew = float(ordnance.number("shieldCrewModifier"));
         w.hullCrew = float(ordnance.number("hullCrewModifier"));
         w.threshold = float(ordnance.number("damageThreshold"));
+        w.glow = float(ordnance.number("shieldDuration", 0.8));
         weapons.push_back(w);
     }
     return weapons;
@@ -152,7 +155,8 @@ std::vector<Combat::Special> Combat::specialsOf(const Odf &unit, const Odf::Load
                                             "unsafeCloakDistance",
                                             "boardingSize",
                                             "boardingInterval",
-                                            "boardingDelay"};
+                                            "boardingDelay",
+                                            "detectClass"};
         for (const char *key : kKeys) {
             if (shot && ordnance.find(key))
                 s.values[key] = float(ordnance.number(key));
@@ -239,15 +243,28 @@ void Combat::hit(Vitals &vitals, float damage, const CrewCost &crew, float roll)
     if (vitals.shields > 0 && crew.threshold > 0 && damage > crew.threshold)
         lose(crew.shields, damage - crew.threshold);
     const float past = std::max(0.0f, damage - vitals.shields);
+    if (vitals.shields > 0 && damage >= vitals.shields)
+        vitals.shieldWait = vitals.shieldDelay;
     vitals.shields = std::max(0.0f, vitals.shields - damage);
     // Where it lands: a whole roll from 0 to 99 run down the systems' hit
     // percents in the program's order, then the hull's; past them all,
     // critical (0x461930).
+    // A system brought to nothing hands its share to those left, evenly,
+    // or, with none left, to critical; repaired, it takes it back (0x463c10,
+    // 0x463cc0).
     static constexpr System kRollOrder[kSystems] = {kEngines, kLifeSupport, kWeapons, kShieldGenerator, kSensors};
+    float freed = 0;
+    int left = 0;
+    for (const SystemState &s : vitals.systems)
+        if (s.out())
+            freed += s.hitPercent;
+        else if (s.maxHitPoints > 0)
+            ++left;
     float at = std::floor(std::clamp(roll, 0.0f, 0.999f) * 100);
     int landed = -1;
     for (int k = 0; k < kSystems && landed < 0; ++k) {
-        at -= vitals.systems[kRollOrder[k]].hitPercent;
+        const SystemState &s = vitals.systems[kRollOrder[k]];
+        at -= s.out() ? 0 : s.hitPercent + (s.maxHitPoints > 0 ? freed / float(std::max(1, left)) : 0);
         if (at < 0)
             landed = kRollOrder[k];
     }
@@ -292,7 +309,8 @@ void Combat::regenerate(Vitals &vitals, double seconds) {
             vitals.shields = std::max(vitals.shields, vitals.heldShields);
         vitals.heldShields = -1;
     }
-    if (vitals.systems[kShieldGenerator].working())
+    vitals.shieldWait = std::max(0.0f, vitals.shieldWait - float(seconds));
+    if (vitals.systems[kShieldGenerator].working() && vitals.shieldWait <= 0)
         vitals.shields = std::min(vitals.maxShields, vitals.shields + float(vitals.shieldRate * seconds));
     vitals.energy = std::min(vitals.maxEnergy, vitals.energy + float(vitals.energyRate * seconds));
     if (!vitals.systems[kLifeSupport].working())

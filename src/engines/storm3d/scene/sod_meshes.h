@@ -85,6 +85,9 @@ public:
         std::vector<EmitterPart> emitters;
         gfx::Vec3 lo{1e30f, 1e30f, 1e30f};
         gfx::Vec3 hi{-1e30f, -1e30f, -1e30f};
+        // Its shield: an ellipsoid about the box's middle, these its
+        // semi-axes, in the model's own coordinates.
+        gfx::Vec3 shield{};
         bool empty() const { return lo[0] > hi[0]; }
     };
 
@@ -152,9 +155,10 @@ public:
     /** A model at a time of its own (an explosion's since it began), not setView's. */
     void drawAt(const Built &built, const gfx::Mat4 &place, double seconds) const;
     /**
-     * A model's shield glowing where it's hit: the half of an ellipsoid
-     * about its box towards `from` (in the world), added on in `colour`,
-     * frame `frame` of the 4 by 4 flip-book `texture` across it.
+     * A model's shield glowing where it's hit: the cap `Xshldx01.SOD` laid
+     * on its shield ellipsoid round the way to `from` (in the world), added
+     * on in `colour`, frame `frame` of the 4 by 4 flip-book `texture`
+     * across it.
      */
     void drawShieldHit(const Built &built, const gfx::Mat4 &place, const gfx::Vec3 &from, int frame,
                        const std::array<float, 3> &colour, const std::string &texture);
@@ -234,8 +238,6 @@ private:
     std::map<std::string, std::optional<Built>> _models; // model(), by lower-case name; none when not read
     std::optional<SpriteTable> _spriteTable;             // sprites.spr and its includes, once read
     std::map<std::string, gfx::MeshId> _quads;           // by sprite name
-    gfx::MeshId _hemisphere = 0;                         // drawShieldHit's, in _meshes
-    uint32_t _hemisphereIndices = 0;
     gfx::Vec3 _right{1, 0, 0};
     gfx::Vec3 _up{0, 1, 0};
     double _seconds = 0;

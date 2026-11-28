@@ -246,7 +246,6 @@ void testMovement() {
     CHECK(!unit.load("fconst.odf", loader));
     const Movement::Physics physics = Movement::physicsOf(unit, loader);
     CHECK(physics.topSpeed == 50 && physics.cornerSpeed == 20 && std::abs(physics.turnRate - 0.72f) < 1e-6f);
-    CHECK(std::abs(physics.wideTurn - 0.5236f) < 1e-3f);
 
     Movement::Ship ship;
     ship.at = {0, 38.5f, 0};
@@ -288,8 +287,10 @@ void testPointOn() {
 }
 
 // A group sent somewhere, as the original's two construction ships went:
-// the first to the point, each other on its side of it, at least 100 off;
-// one already further keeps its place from the first.
+// in a grid 100 apart about the point, each slot to the ship nearest it
+// laid from the group's corner, one on the point and one 100 beside it; a
+// third, of the same cluster, below them; the leader the slowest, the
+// others on its way.
 void testSendGroup() {
     using reluva::storm3d::Movement;
     std::vector<Movement::Ship> ships(4);
@@ -297,11 +298,11 @@ void testSendGroup() {
     ships[1].at = {-53, 38.5f, 0};
     ships[2].at = {500, 38.5f, 0};
     ships[3].at = {0, 38.5f, 300};
-    MissionView::sendTo(ships, {}, {0, 1, 2, 3}, {true, true, false, true}, {110, 38.5f, 100});
+    MissionView::sendTo(ships, {}, {0, 1, 2, 3}, {true, true, false, true}, {110, 38.5f, 100}, {}, {50, 50, 50, 40});
     CHECK(ships[0].goal && ships[1].goal && !ships[2].goal && ships[3].goal);
     CHECK((*ships[0].goal)[0] == 110 && (*ships[0].goal)[2] == 100);
     CHECK(std::fabs((*ships[1].goal)[0] - 10) < 1e-3f && std::fabs((*ships[1].goal)[2] - 100) < 1e-3f);
-    CHECK(std::fabs((*ships[3].goal)[2] - 400) < 1e-3f);
+    CHECK(std::fabs((*ships[3].goal)[0] - 10) < 1e-3f && std::fabs((*ships[3].goal)[2]) < 1e-3f);
     CHECK(ships[0].waiting == Movement::kSetOff);
 }
 
@@ -702,8 +703,9 @@ void testPersonalityOver() {
         return reluva::Error::success();
     };
     const Strategy::Personality p = Strategy::personalityOf("kling5at.aip", loader, Strategy::bare());
-    CHECK(p.attackTroops == 700 && p.exploration == 20 && p.perimeter == 0 && p.defendBuildings == 0);
-    CHECK(Strategy::personalityOf("kling5at.aip", loader).perimeter == Strategy::Personality{}.perimeter);
+    CHECK(p.attackTroops == 700 && p.exploration == 20 && p.perimeter == 0 && p.defend == 0 && p.period == 100);
+    CHECK(p.read && !Strategy::bare().read);
+    CHECK(!Strategy::personalityOf("none.aip", loader).read);
 }
 
 // A Medium or Hard computer's stance: by its units' hull against the
@@ -728,20 +730,37 @@ void testStances() {
     CHECK(ComputerPlayer::stanceFor(0, 8000) == Stance::kDefensive);
 }
 
-// The scheduler, as the game's README tells it: goals by what's in each
-// cell, ships committed nearest and best first until a goal's enemy
-// shields are beaten, one to explore, and those short taken back.
+// The scheduler, as the program's: a threat spreads to the cells about it
+// at 0.8, over 1.41 corner to corner, and none under 25; goals by what's in
+// each cell, steps counted eight ways, the perimeter the ring next to
+// home, exploring only next to what's been seen; ships committed best
+// first until a goal has its ships and the threat there times
+// max_matching_force_ratio, and those short taken back.
 void testStrategy() {
     using reluva::storm3d::Strategy;
-    Strategy::Personality p; // federation.aip's
+    std::vector<double> spread = Strategy::relaxed({0, 0, 0, 0, 100, 0, 0, 0, 0}, 3, 3);
+    // A corner: 80 / 1.41 the first cycle, 0.8 of a side's 80 the second.
+    CHECK(spread[4] == 100 && std::abs(spread[1] - 80) < 1e-9 && std::abs(spread[0] - 64) < 1e-9);
+    CHECK(Strategy::relaxed({30, 0, 0, 0, 0, 0, 0, 0, 0}, 3, 3)[1] == 0); // 24: under 25
+
+    Strategy::Personality p; // newdefault.aip's, and some
+    p.attackTroops = 1000;
+    p.attackEnemyBase = 0;
+    p.defend = 50;
+    p.exploration = 1000;
+    p.distanceFromEnemy = 10;
+    p.perimeter = 10;
+    p.forceRatio = 1.5;
+    p.minAttack = p.minDefense = p.minExploration = p.minResource = 1;
+    p.distanceFromGoal = -0.01;
     std::vector<Strategy::Cell> cells(3 * 3);
     for (auto &c : cells)
         c.explored = true;
     cells[0].ourStations = 1; // (0, 0): home
     cells[2].enemyShips = 1;  // (2, 0): an enemy ship
-    cells[2].enemyShields = 700;
+    cells[2].threat = 600;
     cells[8].enemyStations = 1; // (2, 2): its base
-    cells[8].enemyShields = 6000;
+    cells[8].threat = 30;
     cells[4].explored = false; // (1, 1): not seen
     const auto goals = Strategy::goalsOf(cells, 3, 3, p);
     auto find = [&goals](Strategy::Kind k, int x, int z) {
@@ -754,16 +773,19 @@ void testStrategy() {
     CHECK(attack && find(Strategy::Kind::kDefend, 0, 0) && find(Strategy::Kind::kAttackBase, 2, 2));
     CHECK(find(Strategy::Kind::kExplore, 1, 1) && !find(Strategy::Kind::kExplore, 0, 0));
     CHECK(!find(Strategy::Kind::kAttack, 2, 2)); // a cell with their stations is the base's goal
-    if (attack)
-        CHECK(std::abs(goals[*attack].priority - (2 * 0 + 2 * 10 + 1000 + 10)) < 1e-6);
+    // Two steps from their base and from home, no perimeter; one ship.
+    CHECK(goals[*attack].priority == 2 * 10 + 1000 && goals[*attack].needed == 900);
+    // The ring next to home has the perimeter's priority.
+    const auto explore = find(Strategy::Kind::kExplore, 1, 1);
+    CHECK(explore && goals[*explore].priority == 10 + 10 + 1000);
 
-    // Two ships of 500: the ship beats 700 only with both; one alone is
-    // taken back and goes exploring.
+    // Two ships of 500: 900 is met only by both; one alone is taken back
+    // and goes exploring.
     const std::vector<Strategy::Ship> two = {{1000, 200, 500}, {1000, 300, 500}};
     const auto to = Strategy::assign(two, goals, p);
     CHECK(to[0] && to[1] && *to[0] == *attack && *to[1] == *attack);
     const auto one = Strategy::assign({{1000, 200, 500}}, goals, p);
-    CHECK(one[0] && goals[*one[0]].kind != Strategy::Kind::kAttack);
+    CHECK(one[0] && goals[*one[0]].kind == Strategy::Kind::kExplore);
 }
 
 } // namespace
@@ -867,12 +889,31 @@ void testCrewAndSystems() {
     CHECK(order.systems[Combat::kEngines].hitPoints == 5 && order.systems[Combat::kLifeSupport].hitPoints == 10);
     Combat::hit(order, 5, {}, 0.5f);
     CHECK(order.systems[Combat::kLifeSupport].hitPoints == 5);
+    // Engines out: their 50 to life support, the one left; both out, all
+    // a hundred critical.
+    Combat::Vitals shares = order;
+    shares.systems[Combat::kEngines].hitPoints = 0;
+    Combat::hit(shares, 2, {}, 0.2f);
+    CHECK(shares.systems[Combat::kLifeSupport].hitPoints == 3 && shares.alive());
+    shares.systems[Combat::kLifeSupport].hitPoints = 0;
+    Combat::hit(shares, 2, {}, 0.2f);
+    CHECK(!shares.alive());
     // Under one crew left: none, derelict.
     order.crew = 1.5f;
     order.hullHitPercent = 100;
     order.systems = {};
     Combat::hit(order, 1, {0, 0, 0}, 0.5f);
     CHECK(order.crew == 0 && order.derelict() && order.alive());
+    // Shields brought to nothing wait their shieldDelay before coming back.
+    Combat::Vitals delayed;
+    delayed.maxShields = delayed.shields = 10;
+    delayed.shieldRate = 5;
+    delayed.shieldDelay = 3;
+    Combat::hit(delayed, 10, {}, 0.5f);
+    Combat::regenerate(delayed, 2);
+    CHECK(delayed.shields == 0);
+    Combat::regenerate(delayed, 1.5);
+    CHECK(delayed.shields > 0);
     // Out, its crew drains 2% a second; repaired over its 10 seconds.
     const float before = v.crew;
     Combat::regenerate(v, 1);
@@ -1020,39 +1061,54 @@ void testBoardingAndRepair() {
     CHECK(engines.hitPoints == 0);
 }
 
-// A ship pushed up or down climbs or dives, but not on past the ceiling
-// or floor (67 and 10), and settles back to the plane at their middle.
+// A ship climbs or dives, but not on past the ceiling or floor (67 and
+// 10).
 void testClimb() {
     using reluva::storm3d::Movement;
     CHECK(Movement::kPlane == 38.5f);
-    CHECK(Movement::climb(38.5f, 0, 1) == 38.5f);
-    CHECK(Movement::climb(38.5f, 5, 0) == 43.5f);
-    CHECK(Movement::climb(38.5f, 5, 1) == 42.5f);
-    CHECK(Movement::climb(70, 5, 0) == 70);  // above the ceiling: no higher
-    CHECK(Movement::climb(70, -5, 0) == 65); // but down
-    CHECK(Movement::climb(8, -5, 0) == 8);   // below the floor: no lower
-    CHECK(Movement::climb(40, 0, 5) == 38.5f);
+    CHECK(Movement::climb(38.5f, 0) == 38.5f);
+    CHECK(Movement::climb(38.5f, 5) == 43.5f);
+    CHECK(Movement::climb(70, 5) == 70);  // above the ceiling: no higher
+    CHECK(Movement::climb(70, -5) == 65); // but down
+    CHECK(Movement::climb(8, -5) == 8);   // below the floor: no lower
 }
 
-// Two ships closing head on are pushed apart before they meet, by what
-// they'd come within 1.4 seconds; one passing well clear isn't; the push
-// builds up from the last frame's. A way past two obstacles goes round
-// both in turn.
+// A ship closing head on with another of its class turns aside, away
+// from it, and keeps to that side; one of a smaller class moving doesn't
+// make it turn, nor one passing well clear; past a station it doesn't
+// climb. A way past two obstacles goes round both in turn.
 void testAvoidance() {
     using reluva::storm3d::Movement;
     Movement::Ship ship;
     ship.heading = 0; // along +z
     ship.speed = 50;
-    const std::vector<Movement::Neighbour> oncoming = {{{5, 0, 100}, {0, 0, -50}, 20}};
-    const reluva::gfx::Vec3 first = Movement::avoid(ship, {0, 0, 0}, 20, oncoming);
-    CHECK(first[0] < 0);                       // away from the other, which is a little to the right
-    CHECK(std::fabs(first[0]) < 0.3f + 1e-4f); // only this frame's share yet
-    const reluva::gfx::Vec3 second = Movement::avoid(ship, {0, 0, 0}, 20, oncoming);
-    CHECK(second[0] < first[0]);
+    const reluva::gfx::Vec3 ahead{0, 0, 1};
+    std::vector<Movement::Neighbour> oncoming(1);
+    oncoming[0].middle = {5, 0, 100};
+    oncoming[0].velocity = {0, 0, -50};
+    oncoming[0].radius = 20;
+    oncoming[0].speed = 50;
+    const reluva::gfx::Vec3 first = Movement::avoid(ship, {0, 0, 0}, 20, 5, ahead, oncoming);
+    CHECK(first[0] < 0 && std::abs(first[1]) < 1e-6f); // away from the other, a little to the right
+    const reluva::gfx::Vec3 second = Movement::avoid(ship, {0, 0, 0}, 20, 5, ahead, oncoming);
+    CHECK(second[0] < 0);
+    oncoming[0].avoidanceClass = 1;
+    CHECK(Movement::avoid(ship, {0, 0, 0}, 20, 5, ahead, oncoming)[2] == 1);
+    std::vector<Movement::Neighbour> far = oncoming;
+    far[0].avoidanceClass = 5;
+    far[0].middle = {300, 0, 100};
     Movement::Ship clear;
     clear.speed = 50;
-    const std::vector<Movement::Neighbour> far = {{{300, 0, 100}, {0, 0, -50}, 20}};
-    CHECK(Movement::avoid(clear, {0, 0, 0}, 20, far)[0] == 0);
+    CHECK(Movement::avoid(clear, {0, 0, 0}, 20, 5, ahead, far)[2] == 1);
+    std::vector<Movement::Neighbour> station(1);
+    station[0].middle = {0, 0, 120};
+    station[0].radius = 60;
+    station[0].station = true;
+    station[0].avoidanceClass = 1000;
+    Movement::Ship toward;
+    toward.speed = 50;
+    const reluva::gfx::Vec3 round = Movement::avoid(toward, {0, 0, 0}, 20, 5, ahead, station);
+    CHECK(round[1] == 0 && round[0] != 0);
 
     const auto way = Movement::routeAround({0, 0, 0}, {0, 0, 1000}, {{{10, 0, 300}, 50}, {{-10, 0, 700}, 50}}, 10);
     CHECK(way.size() == 2 && way[0][2] < way[1][2]);

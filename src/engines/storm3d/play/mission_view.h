@@ -180,14 +180,16 @@ public:
      */
     static std::vector<Hud::Unit::Button> orderPanelOf(bool ship);
     /**
-     * Sends the units selected that move to a point on the plane: each to
-     * the point plus its place from the group's middle, so a group keeps
-     * its shape; by the way `terrain` plans, and round a unit that doesn't
-     * move (`units`, as `ships`) on each leg of it.
+     * Sends the units selected that move to a point on the plane, as the
+     * program's group move (0x47cc50): in clusters of those within 800 of
+     * each other, each in a square grid 100 apart, the slowest by
+     * `warpSpeeds` (by unit, as `ships`) leading; the leader by the way
+     * `terrain` plans, round a unit that doesn't move (`units`, as `ships`)
+     * on each leg of it, and the others on the same way off by their places.
      */
     static void sendTo(std::vector<Movement::Ship> &ships, const std::vector<MapScene::Unit> &units,
                        const std::vector<int> &selection, const std::vector<bool> &moves, const gfx::Vec3 &point,
-                       const Movement::Terrain &terrain = {});
+                       const Movement::Terrain &terrain = {}, const std::vector<float> &warpSpeeds = {});
     /**
      * The cinematic view's close-up of a unit: from above, behind and to
      * its left, looking down at its middle, as the original's steady shot
@@ -403,8 +405,8 @@ private:
     // As _targets: a cloaked unit's shields and crew at the last frame's end,
     // to see it was hit since (any hit takes one or the other).
     std::vector<std::pair<float, float>> _cloakedWith;
-    std::map<size_t, double> _revealedUntil;  // a cloaked unit seen by a detector, until the game's seconds
-    std::map<size_t, double> _selfDestructAt; // counting down, to the game's seconds
+    std::map<size_t, std::set<int>> _revealedTo; // a cloaked unit seen by detectors: their players' slots
+    std::map<size_t, double> _selfDestructAt;    // counting down, to the game's seconds
     // A beam from a unit on another: what it does ("hold", "tow",
     // "drainShields", "giveShields", "assimilate"), until when, at what cost
     // a second, how far it reaches, and how much it moves a second.
@@ -428,8 +430,11 @@ private:
         double weaponsOff = 0;
         double sensorsOff = 0;
         double frozen = 0; // neither moving nor firing
-        double slowed = 0; // at slowBy of its speed
-        float slowBy = 0.5f;
+        // A Gravity Mine's: the share of its speed above impulse it has
+        // left, each mine's slowPercent of it again, until it's repaired
+        // at a yard (0x5567a8, 0x46d9f0).
+        float slowedTo = 1;
+        bool slowed() const { return slowedTo < 1; }
         double invulnerable = 0; // its shields take no damage
         double reflecting = 0;   // shots at it go back
         double confused = 0;     // it fires on its own side
@@ -519,6 +524,7 @@ private:
         gfx::Vec3 from{};
         double at = 0;
         float left = 1;
+        float lasts = 0.8f; // its shot's shieldDuration
     };
     std::vector<ShieldHit> _shieldHits;
     // A unit's explosion: its fireball's model, where, and when it began.
@@ -535,6 +541,18 @@ private:
         int shockRays = 16;
         std::string shockTexture;
         std::array<float, 3> shockColour{1, 1, 1};
+        // What it does to those its front has passed, a second, at the
+        // centre; less to none at the front.
+        float damage = 0;
+        float variance = 0;
+        Combat::CrewCost crew{};
+        int by = -1;     // whose it is: the slot
+        size_t unit = 0; // the unit it came from
+        /** Its front's radius at `now`: twice its rate a second (0x515580); 0 before it starts or once past its most. */
+        float shockAt(double now) const {
+            const float r = 2 * shockRate * float(now - began - shockDelay);
+            return shockRate > 0 && r > 0 && r <= shockRadius ? r : 0;
+        }
     };
     std::vector<Explosion> _explosions;
     std::vector<Player> _players;
@@ -712,7 +730,12 @@ private:
     void addFighter(const std::string &odf);
     void fight(double seconds);
     int liveUnitAt(const gfx::Mat4 &viewProj, int x, int y) const; // unitAt's, but not a destroyed one
-    void destroy(size_t unit, int by);                             // by: the slot of the player whose shot it was
+    // by: the slot of the player whose shot it was; selfDestruct: its radius, if it destroyed itself
+    void destroy(size_t unit, int by, float selfDestruct = 0);
+    void shake(double now, double seconds); // the shockwaves' damage
+    void detectCloaked();                   // who sees which cloaked units, this frame
+    float scanOf(size_t unit) const;        // how far it sees now
+    bool revealed(size_t unit, int slot) const;
     bool attack(int target); // the selected units with weapons take it as their target: whether any did
     void pursue();           // ships whose target is out of their weapons' reach fly after it
     bool usable(size_t unit, const Combat::Special &special) const; // researched, made, charged and ready
@@ -846,8 +869,6 @@ private:
         std::vector<ComputerPlayer::Element> list;
         Hud::Resources bank;
         double crewCarry = 0;
-        double think = 0; // seconds to its next look
-        double plan = 0;  // seconds to its next goals
         Strategy::Personality personality;
         std::vector<bool> explored; // by strategic cell, row by row: seen
         // Where its stations go by (AI_Base_Building's m_base_x, m_base_z):
@@ -859,15 +880,23 @@ private:
         // left before they're tried again (m_location_off_limits).
         std::map<std::pair<size_t, int>, int> offLimits;
     };
-    void plan(Computer &c); // its ships' goals
+    void plan(Computer &c);    // its ships' goals
+    void explore(Computer &c); // the cells its units stand in, seen
     // Where its station goes, by the base `e` names (0x4182f0).
     std::optional<gfx::Vec3> siteFor(Computer &c, const ComputerPlayer::Element &e, const Footprint &station);
     void weighStances(); // each Medium or Hard one's, by its strength against the others'
     void takeStance(Computer &c, ComputerPlayer::Stance stance);
     ConfigFile::Loader aiLoader() const; // reads AI/AIPs
     double _stanceClock = 0;             // seconds to the next weighing
+    uint32_t _aiTicks = 0;               // the computer players' updates so far
+    double _aiCarry = 0;                 // and the part of one to come
     void engage();                       // armed units take the nearest enemy in reach
     std::vector<float> _scans;           // by unit: how far it sees (rangeScan)
+    std::vector<float> _damagedScans;    // and with its sensors out (damagedScan)
+    std::vector<int> _avoidanceClasses;  // by unit: its avoidanceClass, which smaller ships give way to
+    std::vector<bool> _avoidMe;          // by unit: whether ships steer round it
+    std::vector<float> _attackPowers;    // by unit: attackPower, its maxHealth's share a computer player fears
+    std::vector<float> _intrinsicValues; // and intrinsicValue, what it's worth to attack
     std::vector<Computer> _computers;
     std::vector<std::string> _classes; // by unit: its classLabel, lower case
     void drawPlacement(const MapScene::Camera &view);

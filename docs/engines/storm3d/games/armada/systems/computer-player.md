@@ -153,7 +153,32 @@ player has, each key it holds and its build list if it has one
 build list of their own, and a script swaps them to change a side's
 posture *(inferred)*. A campaign's stances are never weighed
 (0x43081c). Units a script has taken (`SetSpecialForcesFlag`) are left
-out of the AI's hands (0x4109f0).
+out of the AI's hands (0x4109f0). One enabled without a file has the
+personality's name "NO AIP YET!" and does nothing at all, not even its
+map (0x418f2e): Federation 1, 2 and 4's enabled players never think.
+
+### Pacing
+
+*(from the code)*: the AI is updated once each of the game's ticks,
+from the mission's own update (0x401c00, 0x430490). In a campaign a
+tick is a pass of the game's loop, one a frame drawn, as long as the
+real time since the last, at most 200 milliseconds (0x4c59a0); a
+network game's, skirmishes too, is the session's, 100 at first
+(0x4caa20), changed later in a way not followed. So every period below
+counts updates, not seconds; 86 a second was measured in the
+original's skirmish. Each update, for player t (0x418e60):
+
+- each `recompute_strategy_period` updates (P: 100 without a file, 200
+  in `newdefault.aip` and 21 others, 75 in `finale1_main.aip`; most
+  missions' files leave it), when the count's remainder by P is t: its
+  map, then its plan: its squads kept, its goals weighed, its ships
+  matched to them afresh;
+- the five updates from 5t on in each P: the orders handed out;
+- every update: its build list;
+- every 200: the stances, in a skirmish.
+
+The danger map is never lessened: the one function that would, by
+`danger_diminishment`, has no caller.
 
 ## In Reluva
 
@@ -162,15 +187,17 @@ out of the AI's hands (0x4109f0).
   or on order, than it and those before it ask for together.
 - **Each computer player** has its own counters, starting as the
   player's do, its crew growing by its starbases, its freighters
-  unloading into them. Once a second it looks at its next entry: a ship
+  unloading into them. Each frame it looks at its next entry: a ship
   it orders from a builder of its with nothing on order, if it can pay;
   a station it gives to an idle construction ship, which flies there and
   pays as it starts, as the player's.
 - **A campaign's** other players are computer players as above, off
   till a script turns them on, with every priority 0 and no list till
-  a file is laid over them; their stance isn't weighed. The forces'
-  least sizes the files hold aren't used yet, nor the pacing of their
-  special weapons (5 seconds, times the campaign's difficulty).
+  a file is laid over them; their stance isn't weighed. One without a
+  file does nothing. The pacing of their special weapons (5 seconds,
+  times the campaign's difficulty) isn't made.
+- **Its updates** are counted at the measured 86 a second, Reluva's
+  frames being of no set length: its plan as above, the orders at once.
 - **Where a station goes:** by its bases, as the original's, above
   (`ComputerPlayer::siteNear`, `MissionView::siteFor`): a spot fits
   where the footprints' rule allows a station ([building.md](building.md)),
@@ -178,29 +205,60 @@ out of the AI's hands (0x4109f0).
 
 ### Its ships' goals
 
-By the scheduler's README, its own words, a computer player's map is cut
-into cells 400 across, and each cell has a goal of each kind, valid or
-not, with a raw priority, the sum of:
+*(from the code)*: the strategic map is cut into cells 400 across
+(`strategic_AI_config.txt`).
 
-- the distance to our nearest station and to the enemy's, in cells,
-  times `distance_from_home_priority_modifier` and
-  `distance_from_enemy_priority_modifier`, and `perimeter_priority` on
-  the map's edge;
-- **attack** (cells with enemies but no enemy stations): the threat
-  there times `attack_troops_priority`;
-- **defend** (cells with our stations): the threat, and our stations
-  times `defend_buildings_priority`;
-- **attack base** (cells with enemy stations): the threat, and their
-  stations times `attack_enemy_base_priority`;
-- **explore** (cells not yet seen): `exploration_priority`;
-- escort, a goal per freighter, wanting shields of 1000 times its build
-  time, which the README calls in need of "a more logical measure".
+- **What a cell holds** (0x41d470, 0x420920): every unit of another
+  player that isn't an ally, neutrals' too, seen or not, stations too,
+  adds its `maxHealth` times its definition's `attackPower` (0.5
+  without; damage doesn't lessen it) to its cell's threat, its
+  `intrinsicValue` to the cell's value, and, if it isn't a station, one
+  to the cell's ships; stations are counted, ours and theirs, and the
+  dilithium moons with any left.
+- **The threat spreads** (0x41ff40), `strategic_AI_config.txt`'s two
+  cycles of 0.8: each cycle each cell over 25 gives each of its eight
+  neighbours the most of what it has and 0.8 of its own, over 1.41
+  corner to corner; what's under 25 is then none. The personalities'
+  own `relaxation_cycles` and `relaxation_coefficient` aren't read.
+- **Distances** are steps, eight ways, from the nearest cell with our
+  stations, and with theirs; without any, the map's longer side.
+- **A cell is seen** once one of the player's units has stood in it
+  (0x420d90), not by what its sensors reach.
 
-Each ship's match with each goal is the goal's priority and its
-distance to it in cells times `distance_from_goal_match_modifier`; the
-best matches first, a ship goes to a goal until that goal has more
-shields committed than the enemy has there (one ship, to explore); the
-ships at goals still short are taken back and tried at others, and
+Each cell has a goal of each kind, valid or not; a valid one's raw
+priority is, in whole numbers (0x40e4a0 to 0x410390): the steps from
+the enemy's stations times `distance_from_enemy_priority_modifier` and
+from ours times `distance_from_home_priority_modifier`;
+`perimeter_priority` on the ring of cells next to ours (not the map's
+edge); and:
+
+- **attack** (their ships there, none of their stations): their ships
+  times `attack_troops_priority`, the value times
+  `intrinsic_value_bonus`, and the moons times `resource_priority`;
+- **defend** (our stations there): our stations times `defend_priority`
+  (the program reads no `defend_buildings_priority`), their ships' and
+  the moons';
+- **attack base** (their stations there): their stations times
+  `attack_enemy_base_priority`, less their ships', with the value and
+  the moons;
+- **explore** (a cell not seen, next to one seen): `exploration_priority`;
+- **resource** (moons there): the moons' and their ships';
+- escort, a goal per freighter, `escort_priority`, by the README, its code not followed.
+
+The danger term (`avoid_danger_priority_modifier`) is in each but
+exploring's, its map always empty. A goal wants the spread threat in its
+cell times `max_matching_force_ratio` in strength, a ship's strength its
+`maxHealth` times its `attackPower`, and at least `min_attack_force`
+ships (to attack a base too), `min_defense_force`, `min_resource_force`
+or `min_exploration_force` (0x411ac0). Each ship's match with each goal
+is the goal's priority, and its distance to the goal's point, x and z
+added, in units, times `distance_from_goal_match_modifier`, whole, and 1
+(0x410640). Not read: `min_matching_force_ratio`, every `max_*_force`,
+`attack_region_priority` and `scripted_priority` *(inferred)*.
+
+How it commits ships, by the README, its own words, the code not followed: the
+best matches first, a ship goes to a goal until that goal has enough;
+the ships at goals still short are taken back and tried at others, and
 those committed told to go to their goal's cell.
 
 How its ships fight once sent: the scheduler only commits them to a
@@ -213,14 +271,13 @@ searcher aside, the target itself among them, which spreads its attacks
 (0x433360) *(from the code)*. That the units counted are ships (their
 flag 0x80) is *(inferred)*.
 
-In Reluva each computer player plans so every ten seconds *(guessed)*: its personality's `recompute_strategy_period`, 200,
-may count the same updates as its stance, but that isn't known;
-with the personality of its stance. A cell's threat is its enemy
-ships counted, and the shields to beat theirs *(guessed)*: the README doesn't
-say how it's measured; a cell is seen once one of the
-player's units has come within its `rangeScan` of its middle. Its armed
-ships that aren't builders or freighters are sent; escorting isn't
-made. And any armed unit, the player's too, with nothing to attack,
+In Reluva each computer player plans so, as above, with the personality
+of its stance, or its mission's; a unit's `maxHealth` is its shields'
+most, as Reluva keeps it. Its
+armed ships that aren't builders or freighters are sent; escorting
+isn't made, nor the explorer's wiping its seen cells when it finds no
+more to explore (0x4206e0). And any armed unit, the player's too, with
+nothing to attack,
 takes the nearest enemy in its weapons' reach *(guessed)*; a computer
 player's passes over one with three ships or more within 125, as above.
 
@@ -244,17 +301,20 @@ other difficulty settings (`EASY_DAMAGE` and the like) aren't made yet.
 - **How it was checked:** the unit tests (`storm3d.unit.play`) read a
   build list as the game's and pick its next entries from the starting
   units on, find the original's two spots by a moon and the rings'
-  order, take each stance at its bounds, and give the scheduler a small map: its goals where the
-  README puts them, and two ships committed together to beat one
-  enemy's shields that one alone couldn't; `engine-shot` of a skirmish without the shroud: the computer
+  order, take each stance at its bounds, and give the scheduler a small
+  map: the threat spread, the goals and their priorities as the code
+  has them, and two ships committed together to a strength one alone
+  couldn't give; `engine-shot` of a skirmish without the shroud: the computer
   player's construction ship off to build, and more of its units by two
   minutes.
 
 ## Open questions
 
-- The period of its plans and how it measures threat; when a craft
-  looks for a target as far as its player sees, rather than in its
-  weapons' reach (its alert, its orders); none of its warships were
-  seen in the minutes watched.
-- Whether the game's updates run at 86 a second on any machine, or as
-  fast as it draws.
+- When a craft looks for a target as far as its player sees, rather
+  than in its weapons' reach (its alert, its orders); none of its
+  warships were seen in the minutes watched.
+- How a network game's tick length is set, and so whether 86 updates a
+  second holds on any machine; a campaign's run as fast as it draws.
+- The commitment loop (0x414da0) and the squads, followed only in the
+  README; whether `MAX_EXEC_*` are read; how an attack on a base is
+  checked beyond their stations (0x40e850).

@@ -22,7 +22,7 @@ namespace {
 
 // What a save of this form says it is, and its layout's version.
 constexpr uint32_t kMagic = 0x53554c52; // "RLUS"
-constexpr uint32_t kVersion = 1;
+constexpr uint32_t kVersion = 2;
 
 // The same code writes and reads: `reading` picks which.
 class Archive {
@@ -161,7 +161,7 @@ struct Saver {
     static void io(Archive &a, Combat::Weapon &w) {
         io(a, w.range), io(a, w.delay), io(a, w.damage), io(a, w.variance), io(a, w.speed), io(a, w.sprite);
         io(a, w.hitChance), io(a, w.shooterModifier), io(a, w.targetModifier), io(a, w.shieldCrew);
-        io(a, w.hullCrew), io(a, w.threshold), io(a, w.ready);
+        io(a, w.hullCrew), io(a, w.threshold), io(a, w.glow), io(a, w.ready);
     }
     static void io(Archive &a, Combat::Special &s) {
         io(a, s.weapon), io(a, s.kind), io(a, s.ordnance), io(a, s.button), io(a, s.research), io(a, s.model);
@@ -171,7 +171,7 @@ struct Saver {
     }
     static void io(Archive &a, Combat::Shot &s) {
         io(a, s.target), io(a, s.at), io(a, s.speed), io(a, s.damage), io(a, s.sprite), io(a, s.from);
-        io(a, s.slot), io(a, s.crew), io(a, s.miss), io(a, s.shooter);
+        io(a, s.slot), io(a, s.crew), io(a, s.miss), io(a, s.shooter), io(a, s.glow);
     }
     static void io(Archive &a, MissionView::Order &o) {
         io(a, o.item), io(a, o.time), io(a, o.elapsed), io(a, o.dilithium), io(a, o.crew), io(a, o.officers);
@@ -206,6 +206,11 @@ struct Saver {
         io(a, w.openScale), io(a, w.rate), io(a, w.speedRange), io(a, w.maxSpeed), io(a, w.openSound);
         io(a, w.closeSound), io(a, w.team), io(a, w.gone);
     }
+    static void io(Archive &a, MissionView::Explosion &e) {
+        io(a, e.model), io(a, e.at), io(a, e.began), io(a, e.shockDelay), io(a, e.shockRate), io(a, e.shockRadius);
+        io(a, e.shockFade), io(a, e.shockRays), io(a, e.shockTexture), io(a, e.shockColour), io(a, e.damage);
+        io(a, e.variance), io(a, e.crew), io(a, e.by), io(a, e.unit);
+    }
     static void io(Archive &a, MissionView::ScriptOrder &o) {
         io(a, o.kind), io(a, o.path), io(a, o.next), io(a, o.target), io(a, o.hostile), io(a, o.point);
         io(a, o.atPoint);
@@ -213,7 +218,7 @@ struct Saver {
     static void io(Archive &a, ComputerPlayer::Element &e) { io(a, e.type), io(a, e.count), io(a, e.base); }
     static void io(Archive &a, MissionView::Computer &c) {
         io(a, c.slot), io(a, c.race), io(a, c.stances), io(a, c.stance), io(a, c.list), io(a, c.bank);
-        io(a, c.crewCarry), io(a, c.think), io(a, c.plan), io(a, c.personality), io(a, c.explored);
+        io(a, c.crewCarry), io(a, c.personality), io(a, c.explored);
         io(a, c.bases), io(a, c.baseMoons), io(a, c.lastBase), io(a, c.offLimits);
     }
 
@@ -228,14 +233,14 @@ struct Saver {
     static void io(Archive &a, Made &m) { io(a, m.odf), io(a, m.slot), io(a, m.colour), io(a, m.at), io(a, m.heading); }
 
     // What changes in play, in one order for writing and reading. Left
-    // out: what's only drawn (shots' glows, explosions, debris), and the
+    // out: what's only drawn (shots' glows, debris), and the
     // interface's state but the camera and the selection.
     static void state(Archive &a, MissionView &v) {
         io(a, v._last), io(a, v._overview), io(a, v._resources), io(a, v._crewCarry), io(a, v._selection);
         io(a, v._queues), io(a, v._footprints), io(a, v._freighters), io(a, v._sites);
         io(a, v._physics), io(a, v._ships), io(a, v._vitals), io(a, v._weapons), io(a, v._targets);
         io(a, v._specials), io(a, v._researched), io(a, v._podsAt), io(a, v._mines), io(a, v._cloaked);
-        io(a, v._cloakedWith), io(a, v._revealedUntil), io(a, v._selfDestructAt), io(a, v._effects);
+        io(a, v._cloakedWith), io(a, v._selfDestructAt), io(a, v._effects);
         io(a, v._fields), io(a, v._running), io(a, v._expiresAt), io(a, v._takenOver), io(a, v._spies);
         io(a, v._transportTo), io(a, v._nextParty), io(a, v._parties), io(a, v._repairingAt);
         io(a, v._recrewing), io(a, v._poolCarry), io(a, v._holds), io(a, v._chasing), io(a, v._dead);
@@ -248,8 +253,11 @@ struct Saver {
         io(a, v._nextOverlayText), io(a, v._objectives), io(a, v._objectivesShown), io(a, v._gridShown);
         io(a, v._warpSpeeds), io(a, v._roll), io(a, v._conduits), io(a, v._jumps), io(a, v._wormholes);
         io(a, v._waitingWormhole), io(a, v._boundFor), io(a, v._passages), io(a, v._decommissioning);
-        io(a, v._billboards), io(a, v._stanceClock), io(a, v._computers), io(a, v._mapObjects);
+        io(a, v._billboards), io(a, v._stanceClock), io(a, v._aiTicks), io(a, v._aiCarry), io(a, v._computers),
+            io(a, v._mapObjects);
         io(a, v._nextVoice), io(a, v._jukebox), io(a, v._lastTrack), io(a, v._trackRoll);
+        // The explosions for their shockwaves, which do damage.
+        io(a, v._explosions);
     }
 };
 
@@ -328,7 +336,7 @@ Error MissionView::load(gfx::Renderer3D *renderer, const std::vector<uint8_t> &d
         const gfx::Vec3 at = i < _ships.size() ? _ships[i].at : made[i].at;
         _scene.moveUnit(i, at, i < _ships.size() ? _ships[i].heading : made[i].heading);
         if (_cloaked[i])
-            _scene.setCloaked(i, !_revealedUntil.count(i));
+            _scene.setCloaked(i, !revealed(i, _slot));
     }
     for (const Wormhole &w : _wormholes)
         if (w.unit && !w.gone)

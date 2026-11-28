@@ -4,10 +4,12 @@
 #include "engines/storm3d/play/movement.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <queue>
 #include <numbers>
+#include <utility>
 
 namespace reluva::storm3d {
 
@@ -44,66 +46,135 @@ Movement::Physics Movement::physicsOf(const Odf &unit, const Odf::Loader &loader
     p.topSpeed = float(physics.number("warpSpeed", p.topSpeed));
     p.cornerSpeed = float(physics.number("impulseSpeed", p.cornerSpeed));
     p.turnRate = float(physics.number("yawRotationRate", p.turnRate));
-    p.wideTurn = float(physics.number("headingCloseEnoughForWarp", 30) * std::numbers::pi / 180);
     p.warpFrom = float(physics.number("tooCloseForWarp", p.warpFrom));
     p.turnFrom = float(physics.number("tooCloseToTurn", p.turnFrom));
-    p.reverse = float(physics.number("maxReverseSpeed", p.reverse));
     return p;
 }
 
-gfx::Vec3 Movement::avoid(Ship &ship, const gfx::Vec3 &middle, float radius, const std::vector<Neighbour> &others) {
-    constexpr float kLookAhead = 1.4f;
-    constexpr float kMargin = 1.2f;
-    constexpr float kRepulsionY = 0.5f;
-    constexpr float kOldWeight = 0.7f;
-    const gfx::Vec3 velocity{std::sin(ship.heading) * ship.speed, 0, std::cos(ship.heading) * ship.speed};
-    gfx::Vec3 push{};
-    for (const Neighbour &n : others) {
-        // When they're nearest within the look ahead, and how near.
-        gfx::Vec3 gap{};
-        gfx::Vec3 closing{};
-        float closingSquared = 0;
-        float along = 0;
-        for (size_t k = 0; k < 3; ++k) {
-            gap[k] = middle[k] - n.middle[k];
-            closing[k] = velocity[k] - n.velocity[k];
-            closingSquared += closing[k] * closing[k];
-            along += gap[k] * closing[k];
-        }
-        const float t = closingSquared > 1e-6f ? std::clamp(-along / closingSquared, 0.0f, kLookAhead) : 0.0f;
-        gfx::Vec3 then{};
-        float d = 0;
-        for (size_t k = 0; k < 3; ++k) {
-            then[k] = gap[k] + closing[k] * t;
-            d += then[k] * then[k];
-        }
-        d = std::sqrt(d);
-        const float clear = (radius + n.radius) * kMargin;
-        if (d >= clear)
-            continue;
-        // Away from where it'll be, by how far inside it comes; straight
-        // aside if they'd meet head on.
-        const float by = (clear - d) / clear;
-        if (d < 1e-3f) {
-            then = {std::cos(ship.heading), 0, -std::sin(ship.heading)};
-            d = 1;
-        }
-        push[0] += then[0] / d * by;
-        push[1] += then[1] / d * by * kRepulsionY;
-        push[2] += then[2] / d * by;
+gfx::Vec3 Movement::wanted(const Ship &ship) {
+    if (!ship.goal)
+        return {};
+    const gfx::Vec3 &next = ship.route.empty() ? *ship.goal : ship.route.front();
+    gfx::Vec3 d{next[0] - ship.at[0], next[1] - ship.at[1], next[2] - ship.at[2]};
+    const float length = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    if (length < 1e-3f)
+        return {};
+    for (float &c : d)
+        c /= length;
+    return d;
+}
+
+namespace {
+
+float dot(const gfx::Vec3 &a, const gfx::Vec3 &b) {
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+// When two moving apart by `gap` and closing at `closing` are nearest, and
+// the square of how near.
+std::pair<float, float> closest(const gfx::Vec3 &gap, const gfx::Vec3 &closing) {
+    const float speed = dot(closing, closing);
+    const float t = speed > 1e-6f ? -dot(gap, closing) / speed : 0;
+    const gfx::Vec3 then{gap[0] + closing[0] * t, gap[1] + closing[1] * t, gap[2] + closing[2] * t};
+    return {t, dot(then, then)};
+}
+
+} // namespace
+
+gfx::Vec3 Movement::avoid(Ship &ship, const gfx::Vec3 &middle, float radius, int avoidanceClass, const gfx::Vec3 &want,
+                          const std::vector<Neighbour> &others) {
+    // The program's own numbers, in its debug dialog's variables rather
+    // than a file (0x5e9808 on): RTS_CFG.h's Y_REPULSION and
+    // OLD_AVOIDANCE_FORCE_WEIGHT are never read.
+    constexpr float kLookAhead = 4;
+    constexpr float kScore = 100;
+    constexpr float kKeep = 50;
+    constexpr float kPad = 1.1f;
+    constexpr float kStill = 2;
+    constexpr float kBlocked = 0.75f;
+    const float length = std::sqrt(dot(want, want));
+    if (length < 1e-6f) {
+        ship.avoiding = want;
+        return want;
     }
-    for (size_t k = 0; k < 3; ++k)
-        ship.avoiding[k] = ship.avoiding[k] * kOldWeight + push[k] * (1 - kOldWeight);
+    const gfx::Vec3 d{want[0] / length, want[1] / length, want[2] / length};
+    const float speed = std::abs(ship.speed);
+    const float reach = speed * kLookAhead;
+    const gfx::Vec3 velocity{d[0] * speed, d[1] * speed, d[2] * speed};
+    std::vector<const Neighbour *> kept;
+    for (const Neighbour &n : others) {
+        // A smaller class's ship gives way, unless it's nearly still.
+        if (n.avoidanceClass < avoidanceClass && n.speed > 1)
+            continue;
+        const gfx::Vec3 gap{n.middle[0] - middle[0], n.middle[1] - middle[1], n.middle[2] - middle[2]};
+        if (std::sqrt(dot(gap, gap)) - radius - n.radius > reach)
+            continue;
+        const gfx::Vec3 closing{n.velocity[0] - velocity[0], n.velocity[1] - velocity[1], n.velocity[2] - velocity[2]};
+        const float t = closest(gap, closing).first;
+        if (t > 0 && t <= kLookAhead)
+            kept.push_back(&n);
+    }
+    if (kept.empty()) {
+        ship.avoiding = d;
+        return d;
+    }
+    // The ten ways: yawed about the upright, pitched in its own upright
+    // plane.
+    auto yawed = [&d](float degrees) {
+        const float a = degrees * std::numbers::pi_v<float> / 180;
+        return gfx::Vec3{d[0] * std::cos(a) + d[2] * std::sin(a), d[1], -d[0] * std::sin(a) + d[2] * std::cos(a)};
+    };
+    auto pitched = [&d](float degrees) {
+        const float a = degrees * std::numbers::pi_v<float> / 180;
+        const float flat = std::hypot(d[0], d[2]);
+        const float up = std::atan2(d[1], flat) + a;
+        const float sx = flat > 1e-6f ? d[0] / flat : 0;
+        const float sz = flat > 1e-6f ? d[2] / flat : 1;
+        return gfx::Vec3{sx * std::cos(up), std::sin(up), sz * std::cos(up)};
+    };
+    const std::array<gfx::Vec3, 10> ways = {
+        d,           yawed(-15),  yawed(15), yawed(-30),
+        yawed(30),   yawed(-60),  yawed(60), gfx::Vec3{std::sin(ship.heading), 0, std::cos(ship.heading)},
+        pitched(15), pitched(-15)};
+    std::array<float, 10> scores{};
+    for (size_t k = 0; k < ways.size(); ++k)
+        scores[k] = kScore * dot(ways[k], d);
+    for (const Neighbour *n : kept) {
+        const gfx::Vec3 gap{n->middle[0] - middle[0], n->middle[1] - middle[1], n->middle[2] - middle[2]};
+        const float clear = kPad * (radius + n->radius);
+        const float weight = n->speed < 1 ? kStill : 1;
+        for (size_t k = 0; k < ways.size(); ++k) {
+            const float pace = std::max(speed, 10.0f);
+            const gfx::Vec3 closing{n->velocity[0] - ways[k][0] * pace, n->velocity[1] - ways[k][1] * pace,
+                                    n->velocity[2] - ways[k][2] * pace};
+            const auto [t, miss] = closest(gap, closing);
+            if (t >= 0 && miss < clear * clear)
+                scores[k] -= kScore * weight * clear * clear / std::max(miss, 1e-3f);
+        }
+        // No climbing or diving past a station (0x423dc0).
+        if (n->station)
+            scores[8] = scores[9] = -100000;
+    }
+    // Some way kept to last frame's choice.
+    const float last = std::sqrt(dot(ship.avoiding, ship.avoiding));
+    size_t best = 0;
+    for (size_t k = 0; k < ways.size(); ++k) {
+        if (last > 1e-6f)
+            scores[k] += kKeep * std::max(0.0f, dot(ways[k], ship.avoiding) / last);
+        if (scores[k] > scores[best])
+            best = k;
+    }
+    const float throttle = scores[best] < 0 ? kBlocked : 1;
+    ship.avoiding = {ways[best][0] * throttle, ways[best][1] * throttle, ways[best][2] * throttle};
     return ship.avoiding;
 }
 
-float Movement::climb(float height, float rise, float settle) {
+float Movement::climb(float height, float rise) {
     // The original drops the steering's upward part above the ceiling and
     // its downward part below the floor, rather than holding the ship.
     if ((height > kCeiling && rise > 0) || (height < kFloor && rise < 0))
         rise = 0;
-    height += rise;
-    return height + std::clamp(kPlane - height, -settle, settle);
+    return height + rise;
 }
 
 std::vector<gfx::Vec3> Movement::routeAround(const gfx::Vec3 &from, const gfx::Vec3 &to,
@@ -152,7 +223,7 @@ std::vector<gfx::Vec3> Movement::routeAround(const gfx::Vec3 &from, const gfx::V
     return route;
 }
 
-void Movement::step(Ship &ship, const Physics &physics, double seconds) {
+void Movement::step(Ship &ship, const Physics &physics, double seconds, const gfx::Vec3 *steer) {
     if (ship.waiting > 0) {
         ship.waiting = std::max(0.0f, ship.waiting - float(seconds));
         return;
@@ -169,22 +240,38 @@ void Movement::step(Ship &ship, const Physics &physics, double seconds) {
         float left = std::hypot(dx, dz);
         if (!ship.route.empty())
             left = std::max(left, physics.topSpeed * physics.topSpeed / float(2 * kBraking));
-        // Its goal just behind it, nearer than tooCloseToTurn, it backs to
-        // it without turning, at maxReverseSpeed of its impulse *(inferred:
-        // the keys' names)*.
-        const float behind = std::abs(wrapAngle(std::atan2(dx, dz) - ship.heading));
+        const float off = wrapAngle(std::atan2(dx, dz) - ship.heading);
         if (left < kArrived) {
             ship.goal.reset();
-        } else if (ship.route.empty() && left < physics.turnFrom && behind > float(std::numbers::pi) * 0.75f) {
-            want = -std::min(double(physics.cornerSpeed * physics.reverse), std::sqrt(2 * kBraking * left));
+        } else if (ship.route.empty() && left < physics.turnFrom) {
+            // Within tooCloseToTurn of its end it no longer turns, but
+            // brakes for it along its heading; it never backs:
+            // maxReverseSpeed is only how hard it brakes (0x42cbdb, 0x456b6b).
+            const float along = dx * std::sin(ship.heading) + dz * std::cos(ship.heading);
+            if (along < kArrived)
+                ship.goal.reset();
+            else
+                want = std::min(double(physics.topSpeed), std::sqrt(2 * kBraking * along));
+            if (left < physics.warpFrom)
+                want = std::min(want, double(physics.cornerSpeed));
         } else {
-            const float off = wrapAngle(std::atan2(dx, dz) - ship.heading);
+            // Steered round others, the way avoid() chose, at its share of
+            // the speed.
+            float aim = off;
+            double share = 1;
+            if (steer && std::hypot((*steer)[0], (*steer)[2]) > 1e-6f) {
+                aim = wrapAngle(std::atan2((*steer)[0], (*steer)[2]) - ship.heading);
+                share = std::min(1.0, std::sqrt(double((*steer)[0]) * (*steer)[0] + double((*steer)[1]) * (*steer)[1] +
+                                                double((*steer)[2]) * (*steer)[2]));
+            }
             const float most = float(physics.turnRate * seconds);
-            ship.heading = wrapAngle(ship.heading + std::clamp(off, -most, most));
-            want = std::min(double(physics.topSpeed), std::sqrt(2 * kBraking * left));
+            ship.heading = wrapAngle(ship.heading + std::clamp(aim, -most, most));
+            want = std::min(double(physics.topSpeed), std::sqrt(2 * kBraking * left)) * share;
             // Warp, its top speed, only past tooCloseForWarp of its goal and
-            // headed within headingCloseEnoughForWarp of it.
-            if (std::abs(off) > physics.wideTurn || (ship.route.empty() && left < physics.warpFrom))
+            // headed within 45 degrees of its way: the program's
+            // headingCloseEnoughForWarp is passed over (0x42caa0).
+            constexpr float kWarpCone = std::numbers::pi_v<float> / 4;
+            if (std::abs(off) > kWarpCone || (ship.route.empty() && left < physics.warpFrom))
                 want = std::min(want, double(physics.cornerSpeed));
         }
     }

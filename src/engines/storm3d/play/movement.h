@@ -22,13 +22,11 @@ class Movement {
 public:
     /** A ship's way of flying, from its physics file (`physicsFile`, "cnstphys.odf"). */
     struct Physics {
-        float topSpeed = 50;     // warpSpeed, units a second
-        float cornerSpeed = 20;  // impulseSpeed: its most while turning sharply
-        float turnRate = 0.72f;  // yawRotationRate, radians a second
-        float wideTurn = 0.52f;  // headingCloseEnoughForWarp, radians: past it, a sharp turn
-        float warpFrom = 10;     // tooCloseForWarp: nearer its goal than this, no faster than impulse
-        float turnFrom = 40;     // tooCloseToTurn: a point behind it and nearer than this, it backs to
-        float reverse = 0.6667f; // maxReverseSpeed: backing, of its impulse speed
+        float topSpeed = 50;    // warpSpeed, units a second
+        float cornerSpeed = 20; // impulseSpeed: its most while turning sharply
+        float turnRate = 0.72f; // yawRotationRate, radians a second
+        float warpFrom = 10;    // tooCloseForWarp: nearer its goal than this, no faster than impulse
+        float turnFrom = 40;    // tooCloseToTurn: nearer its goal than this, it no longer turns
     };
     /** A ship's physics from its definition, through its `physicsFile`; the defaults if it has none. */
     static Physics physicsOf(const Odf &unit, const Odf::Loader &loader);
@@ -41,7 +39,7 @@ public:
         std::optional<gfx::Vec3> goal;
         std::vector<gfx::Vec3> route; // the points it passes on its way, first first
         float waiting = 0;            // seconds before it sets off
-        gfx::Vec3 avoiding{};         // its push away from others last frame, as avoid() smooths it
+        gfx::Vec3 avoiding{};         // the way avoid() chose for it last frame
     };
     /** How long a ship sent somewhere waits before it sets off, in seconds. */
     static constexpr float kSetOff = 0.35f;
@@ -91,24 +89,39 @@ public:
      *         reached
      */
     static std::vector<gfx::Vec3> plan(const Terrain &terrain, const gfx::Vec3 &from, const gfx::Vec3 &to);
-    /** Another unit a ship keeps clear of: where its middle is, how it moves, and its size. */
+    /** Another unit a ship may keep clear of. */
     struct Neighbour {
         gfx::Vec3 middle{};
-        gfx::Vec3 velocity{}; // units a second
+        gfx::Vec3 velocity{}; // where it's going: mostly the way it's steering (0x423540), units a second
         float radius = 0;
+        float speed = 0;
+        int avoidanceClass = 5; // its definition's: a ship gives way to those of its own class or higher
+        bool station = false;   // no climbing or diving past it
     };
     /**
-     * A ship's push away from the others it would come too near, as
-     * RTS_CFG.h's collision avoidance has it: each where it'll be within
-     * COLLISION_LOOK_AHEAD_TIME (1.4 seconds), too near within
-     * COLLISION_SAFETY_MARGIN (1.2) times their sizes together, pushed from
-     * by how far inside that it comes, up and down by Y_REPULSION (0.5) of
-     * it; kept as OLD_AVOIDANCE_FORCE_WEIGHT (0.7) of the last frame's and
-     * the rest of this one's, into `ship.avoiding`, which is returned.
+     * The way a ship wants to go: towards the next point on its way, in
+     * three dimensions; nothing without a goal.
      */
-    static gfx::Vec3 avoid(Ship &ship, const gfx::Vec3 &middle, float radius, const std::vector<Neighbour> &others);
-    /** Moves a ship on by `seconds` (a frame's, a tenth of a second or less). */
-    static void step(Ship &ship, const Physics &physics, double seconds);
+    static gfx::Vec3 wanted(const Ship &ship);
+    /**
+     * The way a ship steers to keep clear of the others, as the program
+     * chooses it (0x42d570): of those within four seconds at its speed,
+     * those of its avoidanceClass or higher, or nearly still, that it'd
+     * come nearest within four seconds; if any, the best of ten ways round
+     * `want` (it, yawed 15, 30 and 60 degrees either side, its heading, and
+     * pitched 15 up and down), each scored by how near it keeps to `want`,
+     * less by how near it'd pass each, and more by how near it keeps to
+     * last frame's choice. Its length is the share of its speed to fly at:
+     * 0.75 if every way is bad. Kept in `ship.avoiding`.
+     */
+    static gfx::Vec3 avoid(Ship &ship, const gfx::Vec3 &middle, float radius, int avoidanceClass, const gfx::Vec3 &want,
+                           const std::vector<Neighbour> &others);
+    /**
+     * Moves a ship on by `seconds` (a frame's, a tenth of a second or less),
+     * steering the way `steer` says if given (avoid()'s), else straight for
+     * its next point.
+     */
+    static void step(Ship &ship, const Physics &physics, double seconds, const gfx::Vec3 *steer = nullptr);
 
     /** RTS_CFG.h's SHIP_COMBAT_FLOOR and SHIP_COMBAT_CEILING: the heights ships keep between. */
     static constexpr float kFloor = 10;
@@ -116,12 +129,11 @@ public:
     /** The height ships fly at, their goals' (the floor's and ceiling's middle, 38.5). */
     static constexpr float kPlane = (kFloor + kCeiling) / 2;
     /**
-     * A ship's height after being pushed up or down by `rise` (units, its
-     * avoidance's part, this frame's), going no higher once above the
-     * ceiling nor lower once below the floor (0x42c457); and back towards
-     * the plane by up to `settle`.
+     * A ship's height after climbing or diving by `rise` (units, this
+     * frame's), going no higher once above the ceiling nor lower once below
+     * the floor (0x42c457).
      */
-    static float climb(float height, float rise, float settle);
+    static float climb(float height, float rise);
 };
 
 } // namespace reluva::storm3d

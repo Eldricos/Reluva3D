@@ -129,7 +129,7 @@ bool MissionView::fireMore(size_t unit, Combat::Special &special, int target) {
             // or slowed, pulled to its targetRange from the holder (0x4e1c20).
             const Combat::Vitals &v = _vitals[size_t(target)];
             if (!_moves[size_t(target)] || _classes[size_t(target)] == "starbase" ||
-                (v.systems[Combat::kEngines].working() && !v.derelict() && !active(_effects[size_t(target)].slowed)))
+                (v.systems[Combat::kEngines].working() && !v.derelict() && !_effects[size_t(target)].slowed()))
                 return true;
             h.kind = "tow";
             h.pull = special.value("targetRange", 60);

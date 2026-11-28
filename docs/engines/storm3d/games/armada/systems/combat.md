@@ -85,7 +85,19 @@ From the code *(from the code)*:
   goes below nothing, and past them all it's critical. The definitions'
   `criticalHitPercent` isn't read for it: the critical's share is what's
   left of the hundred, 15.5 for the Defiant (its others 84.5), none for
-  the construction ship (99.5, the roll whole). Which system is which
+  the construction ship (99.5, the roll whole) while its systems work.
+- **A system brought to nothing** is turned off and its share split
+  evenly among the systems still working (on, or knocked out for a time
+  with hit points left); the last to go hands its share to nobody, so it
+  joins the critical's. The hull's share never changes. Repaired, a
+  system takes its share back (0x463c10, 0x463cc0). So the construction
+  ship, each of its systems 10 hit points, lost one to each 22-point
+  shot past its shields; with all five out their 29.5 is critical, 30
+  rolls in 100 a shot, and eight shots in the seventh volley destroy it
+  94 times in 100 *(inferred)*: its five red icons after the sixth
+  volley and its end at the seventh are the same thing.
+- **Shields brought to nothing** wait the class's `shieldDelay` (3 in
+  `craft.odf`) before they come back (0x461ff3). Which system is which
   in a unit, by their shares and crew losses in the original's memory
   (2 and 5 the engines', 2.5 and 3 life support's): engines at +0x518,
   life support +0x588, weapons +0x550, the shield generator +0x4e0 (its
@@ -321,11 +333,17 @@ From the same run's frames and draws:
     `timeDelay` (5) seconds; the engineering team raises an ally's
     shields to `shieldsReturned` (half) of their most and makes its
     systems whole;
-  - **the rest:** a Gravity Mine does no damage but slows the ship to its
-    `slowPercent` (50) of its speed (0x4e9a70), for 20 seconds
-    *(guessed)*; self-destruct, after its `timer` (5), its shockwave
-    `xselfd`'s 380 give or take 10 within its `radius` (300), less with
-    the distance, the falloff *(guessed)*; the black hole destroys its
+  - **the rest:** a Gravity Mine does no damage but takes its
+    `slowPercent` (50) of the ship's speed above impulse: warp becomes
+    impulse and half of what was over it, each mine more taking half
+    again, with no end but a yard's repair, which takes every effect off
+    a ship (0x4d6910, 0x5567a8, 0x46d9f0); the mine's own `lifeSpan`
+    (20) is how long it waits unhit. Self-destruct counts down its
+    `timer` (5), called off by pressing it again; then the ship is
+    destroyed, its explosion the class's `selfDestruct` (`xselfbal`) at
+    the weapon's `radius` (300) rather than its `fireball` at its size,
+    and that explosion's shockwave, `xselfd`, does the damage (below);
+    the black hole destroys its
     ship, its rift growing from `initialScale` to `maxScale` over
     `expansionTime`, holding, then shrinking, hurting every unit within
     its `Radius` times its size; the Temporal Stasis Field freezes the
@@ -390,12 +408,26 @@ From the same run's frames and draws:
   of Reluva's own within the chunk manager's speeds, each about its
   own middle *(guessed)*; and its fireball's shockwave
   follows by its `shockwaveDelay`, a flat ring of `xshock`'s 16 rays
-  in `wselfdes`'s texture and its colour, out at its rate to its
-  `radiusFactor` times the unit's size, fading over its last
-  `fadeFactor` *(guessed)*: what the factor multiplies isn't known, nor
-  the fade. Only a unit as big as `shockwaveMinimum` (40) throws one:
-  the original's construction ship, about 30, threw none, where
-  Reluva's first drew a ring 300 across.
+  in `wselfdes`'s texture and its colour *(from the code)*: its front at
+  twice its `rate` a second, gone at its `radiusFactor` times the size;
+  past its `fadeFactor` of the way, a third of its colour, falling to
+  none at the end (0x515580, 0x51587c). Only a unit bigger than
+  `shockwaveMinimum` (40) throws one (0x514229): the original's
+  construction ship, about 30, threw none. Only a shockwave whose
+  `damageBase` is over 0.1 hurts, so an ordinary death's `xshock` does
+  nothing: a self-destruct's `xselfd` gives each unit within its front,
+  any player's, its 380 give or take 10, times one less its distance
+  over the front's radius, every second, as a hit on its shields first
+  (0x5155e5). Its front at 120 a second, out to 300 in 2.5 seconds: in
+  all about 950 at its middle, 285 at 100, 60 at 200 *(inferred)*.
+- **Cloak detection** *(from the code)*: a unit with a detector of
+  `detectClass` 3 (the races' `gdetectf`, `gdetectk`, `gdetectr` and
+  `gdetectb`, on their scouts and sensor arrays) whose pod its player has
+  researched shows every other's cloaked unit within its `rangeScan`
+  (`damagedScan` with its sensors out) to its player, all the time,
+  without its button or its `detectTimer` (0x500dc0, 0x4448a0); a
+  detector of class 1 or 2, which no unit has, does nothing. A unit
+  cloaking or uncloaking is seen as usual.
 - **Chasing:** a ship whose target is out of its weapons' reach flies
   to the point on its way at 0.95 of that reach from the target, set
   afresh as the target moves, and stops there; within reach it holds
@@ -421,12 +453,19 @@ From the same run's frames and draws:
 - **Shown:** the bar over a unit being attacked, and the info panel's
   shield bar, with their colours; the shots as their sprite, added on,
   along their way and turned to the camera.
-- **The shields' glow:** at each hit the shields take, half an ellipsoid
-  through the corners of the unit's box, its half towards the shooter
-  *(guessed)*, with the ripple's 16 frames over 0.8 seconds across it
-  (20 a second, as the eighth at 0.4), a new hit starting it over; in
-  the shield bar's colour. A hit on the hull alone shows none
-  *(guessed)*.
+- **The shields' glow** *(from the code)*: at each hit while the shields
+  are up, `SOD\Xshldx01.SOD`, a cap of a sphere a sixth of the way round
+  (60 degrees from its axis), added on, laid on the unit's shield where
+  the shot's way to its middle meets it, for the ordnance's
+  `shieldDuration` (0.8, 1 for `phasero`, `fedrep` and `remod`); each
+  shot its own. The shield is an ellipsoid through the corners of the
+  model's box, grown or shrunk until its farthest vertex is on it, then
+  each axis longer by `shieldPad` (0.5) over the longest (0x467c90,
+  0x467ec0, 0x46684d). The texture's flip-book, `tex4x4`, runs its 16
+  frames in half a second (`tex_anim.spr`), over again while the glow
+  lasts *(inferred)*; in the shield bar's colour *(guessed)*: the
+  program keeps the shields' share for it, but how it makes a colour of
+  it wasn't followed.
 - **Burning:** a unit's damage emitters run once its hull is down to two
   thirds *(guessed)*: the original's ship burned after its sixth volley,
   a third of its hull gone, and not after its fifth.
@@ -451,24 +490,19 @@ From the same run's frames and draws:
 
 ## Open questions
 
-- What destroyed the original's construction ship at the starbase's
-  seventh volley: by the code above it can't take a critical hit, its
-  shares adding to 99.5, and its crew wasn't gone (213 just before);
-  some other path, not found, or a part of the hit misread. And how it
-  lost 110 crew while its shields lasted.
-- Why all five system icons were red after one volley on the hull,
+- How the construction ship lost 110 crew while its shields lasted,
   and what sensors out do.
-- The shield's shape and size exactly, and whether it glows when a hit
-  gets past it.
+- How the shields' glow gets its colour, and the `xshlddie` glow the
+  program puts over a whole shield whose generator is off.
 - How fast and which way the debris's pieces fly and turn, within the
-  chunk manager's limits,
-  the shockwave's size and fade, and the blue sparks of hull hits.
+  chunk manager's limits, and the blue sparks of hull hits.
 - Where the game rolls a shot's hit, so how it tells a unit stopped,
   slow or at warp; what `damageThreshold` does.
-- The special weapons not followed in the code: how long a Gravity
-  Mine's slow lasts, the self-destruct shockwave's falloff, what a cloak
-  detector's `detectClass` 1 and 2 do, how mines turn, and what the
-  Ultritium ball does. None has been seen in the original: that wants
+- The special weapons not followed in the code: how mines turn, and
+  what the Ultritium ball does. Not made: a unit being decommissioned
+  that loses its crew is destroyed rather than left derelict
+  (0x4634bf), and the difficulty's halving or doubling of the damage
+  the player's units take (0x461cbc). None has been seen in the original: that wants
   its ships researched and in a fight.
 - Which pod node the original takes first (its Antimatter Mines went
   to an arm, not known which), and the pod growing as it's built.

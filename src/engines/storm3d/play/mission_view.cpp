@@ -184,7 +184,7 @@ std::vector<Hud::Unit::Button> MissionView::orderPanelOf(bool ship) {
 
 void MissionView::sendTo(std::vector<Movement::Ship> &ships, const std::vector<MapScene::Unit> &units,
                          const std::vector<int> &selection, const std::vector<bool> &moves, const gfx::Vec3 &point,
-                         const Movement::Terrain &terrain) {
+                         const Movement::Terrain &terrain, const std::vector<float> &warpSpeeds) {
     // Ships keep the rings' half sides apart, as the original's way round
     // the starbase did.
     std::vector<Movement::Obstacle> standing;
@@ -197,41 +197,93 @@ void MissionView::sendTo(std::vector<Movement::Ship> &ships, const std::vector<M
             going.push_back(size_t(i));
     if (going.empty())
         return;
-    // The first goes to the point; each other keeps its way from it, at
-    // least FORMATION_SPACING (100) off: the original's two construction
-    // ships, 53 apart, came to the point and 100 beside it, on the same
-    // side *(inferred: one flight)*.
+    // RTS_CFG.h's FORMATION_SPACING; clusters of those within 800 of one's
+    // middle (0x47be70).
     constexpr float kSpacing = 100;
-    const gfx::Vec3 lead = ships[going.front()].at;
-    for (size_t n = 0; n < going.size(); ++n) {
-        const size_t i = going[n];
-        float ox = ships[i].at[0] - lead[0];
-        float oz = ships[i].at[2] - lead[2];
-        const float apart = std::hypot(ox, oz);
-        if (n > 0 && apart < kSpacing) {
-            // Right on top of the first, set to its side.
-            if (apart < 1e-3f)
-                ox = 1, oz = 0;
-            const float scale = kSpacing / std::max(1e-3f, std::hypot(ox, oz));
-            ox *= scale;
-            oz *= scale;
+    constexpr float kCluster = 800;
+    struct Cluster {
+        std::vector<size_t> ships;
+        gfx::Vec3 middle{};
+    };
+    std::vector<Cluster> clusters;
+    for (size_t i : going) {
+        const gfx::Vec3 &at = ships[i].at;
+        auto near = std::find_if(clusters.begin(), clusters.end(), [&at](const Cluster &c) {
+            return std::hypot(c.middle[0] - at[0], c.middle[2] - at[2]) <= kCluster;
+        });
+        if (near == clusters.end())
+            near = clusters.insert(clusters.end(), Cluster{});
+        near->ships.push_back(i);
+        const float n = float(near->ships.size());
+        for (size_t d = 0; d < 3; ++d)
+            near->middle[d] += (at[d] - near->middle[d]) / n;
+    }
+    // Several, side by side across the way they're going on average.
+    float angle = 0;
+    for (size_t i : going)
+        angle += std::atan2(point[2] - ships[i].at[2], point[0] - ships[i].at[0]);
+    angle /= float(going.size());
+    gfx::Vec3 centre = point;
+    for (const Cluster &cluster : clusters) {
+        const size_t count = cluster.ships.size();
+        const int side = int(std::ceil(std::sqrt(double(count))));
+        // The slots, row by row from the far side, each taken by the
+        // nearest left of the ships, with the grid laid from the cluster's
+        // corner (0x47c420).
+        float x0 = 1e30f;
+        float z0 = 1e30f;
+        for (size_t i : cluster.ships)
+            x0 = std::min(x0, ships[i].at[0]), z0 = std::min(z0, ships[i].at[2]);
+        std::vector<size_t> left = cluster.ships;
+        std::vector<std::pair<size_t, gfx::Vec3>> slots; // ship, its place from the centre
+        for (int r = 0; r < side && !left.empty(); ++r)
+            for (int c = 0; c < side && !left.empty(); ++c) {
+                const float x = x0 + float(c) * kSpacing;
+                const float z = z0 + float(side - 1 - r) * kSpacing;
+                auto nearest = std::min_element(left.begin(), left.end(), [&](size_t a, size_t b) {
+                    return std::hypot(ships[a].at[0] - x, ships[a].at[2] - z) <
+                           std::hypot(ships[b].at[0] - x, ships[b].at[2] - z);
+                });
+                slots.emplace_back(
+                    *nearest, gfx::Vec3{float(c - side / 2) * kSpacing, 0, float(side - 1 - r - side / 2) * kSpacing});
+                left.erase(nearest);
+            }
+        // The leader the slowest, the first of those as slow (0x480a00).
+        size_t lead = 0;
+        for (size_t k = 1; k < slots.size(); ++k) {
+            auto warp = [&](size_t i) { return i < warpSpeeds.size() ? warpSpeeds[i] : 0.0f; };
+            if (warp(slots[k].first) < warp(slots[lead].first))
+                lead = k;
         }
-        const gfx::Vec3 spot{point[0] + ox, ships[i].at[1], point[2] + oz};
-        ships[i].waiting = Movement::kSetOff;
-        // The planner's way over the terrain, to the spot or as near as it
+        const size_t leader = slots[lead].first;
+        const gfx::Vec3 spot{centre[0] + slots[lead].second[0], ships[leader].at[1], centre[2] + slots[lead].second[2]};
+        // The planner's way over the terrain, to its slot or as near as it
         // can get; each leg of it round what stands in it.
-        const std::vector<gfx::Vec3> way = Movement::plan(terrain, ships[i].at, spot);
-        ships[i].goal = way.empty() ? spot : way.back();
-        ships[i].route.clear();
-        gfx::Vec3 leg = ships[i].at;
+        const std::vector<gfx::Vec3> way = Movement::plan(terrain, ships[leader].at, spot);
+        const gfx::Vec3 goal = way.empty() ? spot : way.back();
+        std::vector<gfx::Vec3> route;
+        gfx::Vec3 leg = ships[leader].at;
         for (size_t k = 0; k < way.size(); ++k) {
-            if (i < units.size())
-                for (const gfx::Vec3 &p : Movement::routeAround(leg, way[k], standing, ringHalfOf(units[i])))
-                    ships[i].route.push_back(p);
+            if (leader < units.size())
+                for (const gfx::Vec3 &p : Movement::routeAround(leg, way[k], standing, ringHalfOf(units[leader])))
+                    route.push_back(p);
             if (k + 1 < way.size())
-                ships[i].route.push_back(way[k]);
+                route.push_back(way[k]);
             leg = way[k];
         }
+        // The others on the leader's way, off by their slots' places from
+        // its, each at its own speed (0x427340).
+        for (const auto &[i, place] : slots) {
+            const gfx::Vec3 off{place[0] - slots[lead].second[0], 0, place[2] - slots[lead].second[2]};
+            ships[i].waiting = Movement::kSetOff;
+            ships[i].goal = gfx::Vec3{goal[0] + off[0], ships[i].at[1], goal[2] + off[2]};
+            ships[i].route.clear();
+            for (const gfx::Vec3 &p : route)
+                ships[i].route.push_back({p[0] + off[0], p[1], p[2] + off[2]});
+        }
+        const float step = float(side) * kSpacing;
+        centre[0] += std::sin(angle) * step;
+        centre[2] -= std::cos(angle) * step;
     }
 }
 
@@ -763,33 +815,39 @@ std::optional<gfx::Vec3> MissionView::siteFor(Computer &c, const ComputerPlayer:
     return found;
 }
 
-void MissionView::plan(Computer &c) {
+void MissionView::explore(Computer &c) {
+    // Seen: the cells its units have stood in, not what they've scanned
+    // (0x420d90).
     const std::vector<MapScene::Unit> &units = _scene.units();
     const BznMap &map = _scene.map();
     const int across = std::max(1, int(std::ceil((map.area[1] - map.area[0]) / Strategy::kCell)));
     const int down = std::max(1, int(std::ceil((map.area[5] - map.area[4]) / Strategy::kCell)));
     if (c.explored.size() != size_t(across * down))
         c.explored.assign(size_t(across * down), false);
+    for (size_t i = 0; i < units.size() && i < _dead.size(); ++i)
+        if (units[i].slot == c.slot && !_dead[i]) {
+            const int x = std::clamp(int((units[i].at[0] - map.area[0]) / Strategy::kCell), 0, across - 1);
+            const int z = std::clamp(int((units[i].at[2] - map.area[4]) / Strategy::kCell), 0, down - 1);
+            c.explored[size_t(z * across + x)] = true;
+        }
+}
+
+void MissionView::plan(Computer &c) {
+    const std::vector<MapScene::Unit> &units = _scene.units();
+    const BznMap &map = _scene.map();
+    const int across = std::max(1, int(std::ceil((map.area[1] - map.area[0]) / Strategy::kCell)));
+    const int down = std::max(1, int(std::ceil((map.area[5] - map.area[4]) / Strategy::kCell)));
+    explore(c);
     auto cellOf = [&](const gfx::Vec3 &at) {
         const int x = std::clamp(int((at[0] - map.area[0]) / Strategy::kCell), 0, across - 1);
         const int z = std::clamp(int((at[2] - map.area[4]) / Strategy::kCell), 0, down - 1);
         return size_t(z * across + x);
     };
-    // What it's seen: the cells whose middles its units' scan has reached.
-    for (size_t i = 0; i < units.size(); ++i) {
-        if (units[i].slot != c.slot || _dead[i])
-            continue;
-        for (int z = 0; z < down; ++z)
-            for (int x = 0; x < across; ++x) {
-                const float cx = map.area[0] + (float(x) + 0.5f) * Strategy::kCell;
-                const float cz = map.area[4] + (float(z) + 0.5f) * Strategy::kCell;
-                if (std::hypot(cx - units[i].at[0], cz - units[i].at[2]) <= _scans[i])
-                    c.explored[size_t(z * across + x)] = true;
-            }
-    }
     std::vector<Strategy::Cell> cells(size_t(across * down));
     for (size_t k = 0; k < cells.size(); ++k)
         cells[k].explored = c.explored[k];
+    for (const gfx::Vec3 &moon : _moons)
+        ++cells[cellOf(moon)].moons;
     std::vector<Strategy::Ship> ships;
     std::vector<size_t> shipUnits;
     for (size_t i = 0; i < units.size(); ++i) {
@@ -797,6 +855,7 @@ void MissionView::plan(Computer &c) {
             continue;
         Strategy::Cell &cell = cells[cellOf(units[i].at)];
         const bool station = !_moves[i];
+        const double strength = double(_vitals[i].maxShields) * (i < _attackPowers.size() ? _attackPowers[i] : 0.5f);
         if (units[i].slot == c.slot) {
             cell.ourStations += station;
             // Its ships that fight: armed, and not a builder or freighter;
@@ -804,13 +863,15 @@ void MissionView::plan(Computer &c) {
             // *(guessed)*.
             if (!station && !_weapons[i].empty() && _classes[i] != "constructionrig" && _classes[i] != "freighter" &&
                 !_scripted.count(i)) {
-                ships.push_back({units[i].at[0] - map.area[0], units[i].at[2] - map.area[4], _vitals[i].maxShields});
+                ships.push_back({units[i].at[0] - map.area[0], units[i].at[2] - map.area[4], strength});
                 shipUnits.push_back(i);
             }
-        } else if (hostile(c.slot, units[i].slot)) {
+        } else if (!allied(c.slot, units[i].slot)) {
+            // Every other's unit, neutrals' too, seen or not (0x420920).
             cell.enemyStations += station;
             cell.enemyShips += !station;
-            cell.enemyShields += _vitals[i].shields;
+            cell.threat += strength;
+            cell.value += i < _intrinsicValues.size() ? _intrinsicValues[i] : 0;
         }
     }
     const std::vector<Strategy::Goal> goals = Strategy::goalsOf(cells, across, down, c.personality);
@@ -866,7 +927,7 @@ void MissionView::engage() {
             // A cloaked unit not seen by a detector isn't taken.
             // Nor a wormhole: it isn't fought *(inferred: the program's
             // wormhole_obj isn't a craft or a building)*.
-            if (_dead[j] || !hostile(units[i].slot, units[j].slot) || (_cloaked[j] && !_revealedUntil.count(j)) ||
+            if (_dead[j] || !hostile(units[i].slot, units[j].slot) || (_cloaked[j] && !revealed(j, units[i].slot)) ||
                 _classes[j] == "wormhole_obj" || (alert == kYellowAlert && _targets[j] != int(i)))
                 continue;
             const gfx::Vec3 to = units[j].middle();
@@ -937,23 +998,30 @@ void MissionView::think(double seconds) {
         _stanceClock += ComputerPlayer::kStanceUpdates / ComputerPlayer::kUpdatesPerSecond;
         weighStances();
     }
-    // Each computer player looks once a second at what to build next.
+    // The program's updates are its ticks, one a frame: counted here at
+    // the rate measured in its skirmish (0x4c59a0).
+    _aiCarry += seconds * ComputerPlayer::kUpdatesPerSecond;
+    const int ticks = int(_aiCarry);
+    _aiCarry -= ticks;
+    // The count wraps past 999,999 (0x418ea7).
+    const uint32_t first = _aiTicks;
+    _aiTicks = (_aiTicks + uint32_t(ticks)) % 1000000;
     const std::vector<MapScene::Unit> &units = _scene.units();
     const Odf::Loader loader = loaderOf(_files.files());
     for (Computer &c : _computers) {
-        if (_teamsOff.count(c.slot))
+        // One without a personality's file does nothing at all, even
+        // enabled (0x418f2e).
+        if (_teamsOff.count(c.slot) || !c.personality.read || ticks == 0)
             continue;
-        // Its ships' goals, each ten seconds (guessed: its personality's
-        // recompute_strategy_period, 200, says no unit).
-        c.plan -= seconds;
-        if (c.plan <= 0) {
-            c.plan = 10;
+        explore(c);
+        // Its plan each recompute_strategy_period of the updates, its
+        // player's own of them (0x418f6c).
+        bool planned = false;
+        for (int t = 0; t < ticks && !planned; ++t)
+            planned = (first + uint32_t(t)) % uint32_t(c.personality.period) == uint32_t(c.slot);
+        if (planned)
             plan(c);
-        }
-        c.think -= seconds;
-        if (c.think > 0)
-            continue;
-        c.think = 1;
+        // Its build list each update (0x418fb1): here once a frame.
         // What it has, built or on order.
         std::map<std::string, int> owned;
         for (size_t i = 0; i < units.size(); ++i)
@@ -1066,6 +1134,11 @@ void MissionView::addFighter(const std::string &odf) {
     _effects.emplace_back();
     _dead.push_back(false);
     _scans.push_back(read ? float(def.number("rangeScan", 500)) : 500.0f);
+    _damagedScans.push_back(read ? float(def.number("damagedScan", 100)) : 100.0f);
+    _avoidanceClasses.push_back(read ? int(def.number("avoidanceClass", 5)) : 5);
+    _avoidMe.push_back(!read || def.number("avoidMe", 1) != 0);
+    _attackPowers.push_back(read ? float(def.number("attackPower", 0.5)) : 0.5f);
+    _intrinsicValues.push_back(read ? float(def.number("intrinsicValue")) : 0.0f);
     _classes.push_back(read ? text::toLower(def.string("classLabel")) : std::string());
     if (_classes.back() == "wormhole_obj")
         addWormhole(def, _classes.size() - 1, std::nullopt);
@@ -1097,8 +1170,9 @@ void MissionView::fight(double seconds) {
             sp.ready = std::max(0.0, sp.ready - seconds);
     moveMines(seconds);
     const double now = double(_last) / 1000;
-    // Self-destructs counted down: the unit gone, and everything within
-    // its radius hit by its hull's worth, less with distance *(guessed)*.
+    // Self-destructs counted down: the unit gone, its explosion the
+    // ship's selfDestruct at the weapon's radius, whose shockwave does the
+    // damage (0x50217b, 0x462c50).
     std::vector<size_t> gone;
     for (const auto &[unit, at] : _selfDestructAt)
         if (now >= at)
@@ -1111,27 +1185,9 @@ void MissionView::fight(double seconds) {
         for (const Combat::Special &sp : _specials[unit])
             if (sp.kind == "selfdestruct")
                 radius = sp.radius;
-        const gfx::Vec3 a = units[unit].middle();
-        const int by = units[unit].slot;
-        destroy(unit, by);
-        std::vector<size_t> caught;
-        for (size_t j = 0; j < count; ++j) {
-            const gfx::Vec3 b = units[j].middle();
-            const float d = std::hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-            if (_dead[j] || radius <= 0 || d > radius)
-                continue;
-            // Its shockwave's damageBase, 380 give or take 10 (xselfd),
-            // less with the distance *(guessed: the falloff)*.
-            _roll = _roll * 1664525u + 1013904223u;
-            const float rolled = 380 + 10 * (2 * float(_roll >> 8) / float(1u << 24) - 1);
-            Combat::hit(_vitals[j], rolled * (1 - d / radius));
-            if (!_vitals[j].alive())
-                caught.push_back(j);
-        }
-        for (size_t j : caught)
-            if (!_dead[j])
-                destroy(j, by);
+        destroy(unit, units[unit].slot, radius);
     }
+    shake(now, seconds);
     // Beams: lost when the gap between the two, less their sizes, passes
     // their reach, when the holder can't pay their cost a second, or when
     // their own rule fails (the beams' classes' updates).
@@ -1156,7 +1212,7 @@ void MissionView::fight(double seconds) {
         if (h.kind == "assimilate" && held.derelict())
             return true;
         if (h.kind == "tow" && held.systems[Combat::kEngines].working() && !held.derelict() &&
-            !active(_effects[h.target].slowed))
+            !_effects[h.target].slowed())
             return true;
         holder.energy -= cost;
         return false;
@@ -1174,11 +1230,7 @@ void MissionView::fight(double seconds) {
         if (settled(_players, standing, _alliedVictory))
             _settledAt = double(_last) / 1000;
     }
-    // A detector's sight wears off; a cloaked unit seen shows meanwhile.
-    std::erase_if(_revealedUntil, [now](const auto &r) { return now >= r.second; });
-    for (size_t i = 0; i < count && i < _cloaked.size(); ++i)
-        if (_cloaked[i])
-            _scene.setCloaked(i, !_revealedUntil.count(i));
+    detectCloaked();
     // Each weapon fires at its unit's target when it's ready and the target
     // is in its range: the starbase's eight all at once, every 4.5 seconds.
     for (size_t i = 0; i < count; ++i) {
@@ -1218,7 +1270,8 @@ void MissionView::fight(double seconds) {
                               units[i].slot,
                               {w.shieldCrew, w.hullCrew, w.threshold},
                               miss,
-                              int(i)});
+                              int(i),
+                              w.glow});
             w.ready = w.delay;
         }
     }
@@ -1256,13 +1309,11 @@ void MissionView::fight(double seconds) {
             Combat::hit(v, shot.damage, shot.crew, float(_roll >> 8) / float(1u << 24));
             if (shot.slot != units[shot.target].slot)
                 _hitAt[shot.target] = double(_last) / 1000;
-            // The shield glows where it's hit, a new hit starting it over;
-            // a hit on the hull alone doesn't (guessed).
-            if (shielded) {
-                std::erase_if(_shieldHits, [&](const ShieldHit &h) { return h.unit == shot.target; });
-                _shieldHits.push_back(
-                    {shot.target, shot.from, double(_last) / 1000, v.maxShields > 0 ? v.shields / v.maxShields : 0});
-            }
+            // The shield glows where it's hit, each shot's its own, while
+            // it has shields (0x4e4f24).
+            if (shielded)
+                _shieldHits.push_back({shot.target, shot.from, double(_last) / 1000,
+                                       v.maxShields > 0 ? v.shields / v.maxShields : 0, shot.glow});
 
             if (!v.alive())
                 killed.emplace_back(shot.target, shot.slot);
@@ -1277,7 +1328,39 @@ void MissionView::fight(double seconds) {
             destroy(k, by);
 }
 
-void MissionView::destroy(size_t unit, int by) {
+void MissionView::shake(double now, double seconds) {
+    // Each frame, every unit within the front, any player's, takes the
+    // shockwave's damage give or take its variance, by how far inside the
+    // front it is, as a hit (0x515580).
+    const std::vector<MapScene::Unit> &units = _scene.units();
+    const size_t count = std::min({units.size(), _vitals.size(), _dead.size()});
+    std::vector<std::pair<size_t, int>> caught;
+    for (const Explosion &e : _explosions) {
+        const float radius = e.shockAt(now);
+        if (e.damage <= 0 || radius <= 0)
+            continue;
+        for (size_t j = 0; j < count; ++j) {
+            if (_dead[j] || j == e.unit)
+                continue;
+            const gfx::Vec3 b = units[j].middle();
+            const float d = std::hypot(e.at[0] - b[0], e.at[1] - b[1], e.at[2] - b[2]);
+            if (d >= radius)
+                continue;
+            _roll = _roll * 1664525u + 1013904223u;
+            const float rolled = e.damage + e.variance * (2 * float(_roll >> 8) / float(1u << 24) - 1);
+            _roll = _roll * 1664525u + 1013904223u;
+            Combat::hit(_vitals[j], rolled * (1 - d / radius) * float(seconds), e.crew,
+                        float(_roll >> 8) / float(1u << 24));
+            if (!_vitals[j].alive())
+                caught.emplace_back(j, e.by);
+        }
+    }
+    for (const auto &[j, by] : caught)
+        if (!_dead[j])
+            destroy(j, by);
+}
+
+void MissionView::destroy(size_t unit, int by, float selfDestruct) {
     // One a mission's script keeps (CraftCannotDie, its byte 0x678) stays.
     if (_cannotDie.count(unit)) {
         _vitals[unit].destroyed = false;
@@ -1296,24 +1379,28 @@ void MissionView::destroy(size_t unit, int by) {
     if (by != slot)
         ++(ship ? _tallies[slot].shipsDestroyed : _tallies[slot].stationsDestroyed);
     // It explodes where it was: its fireball's model (craft.odf's xfirebmd,
-    // whose dbName is xplode).
+    // whose dbName is xplode) at its size; a self-destruct, its
+    // selfDestruct's (xselfbal) at the weapon's radius (0x462c50).
     {
         const Odf::Loader loader = loaderOf(_files.files());
         Odf def;
         Odf fireball;
-        if (!def.load(_scene.units()[unit].odf + ".odf", loader) && !def.string("fireball").empty() &&
-            !fireball.load(def.string("fireball") + ".odf", loader) && !fireball.string("dbName").empty()) {
+        const std::string kind = selfDestruct > 0 ? "selfDestruct" : "fireball";
+        if (!def.load(_scene.units()[unit].odf + ".odf", loader) && !def.string(kind).empty() &&
+            !fireball.load(def.string(kind) + ".odf", loader) && !fireball.string("dbName").empty()) {
             Explosion e;
             e.model = fireball.string("dbName");
             e.at = _scene.units()[unit].middle();
             e.began = double(_last) / 1000;
-            // Its shockwave follows, xfirebmd's shockwaveDelay on, out to
-            // xshock's radiusFactor times the unit's size; only from a unit
-            // as big as shockwaveMinimum: the original's construction ship,
-            // about 30, threw none.
+            e.by = by;
+            e.unit = unit;
+            // Its shockwave follows, its shockwaveDelay on, out to the
+            // shockwave's radiusFactor times the size; only from one bigger
+            // than shockwaveMinimum (0x514229): the original's construction
+            // ship, about 30, threw none.
             Odf shock;
-            const float size = _scene.units()[unit].radius();
-            if (!fireball.string("shockwave").empty() && size >= float(fireball.number("shockwaveMinimum")) &&
+            const float size = selfDestruct > 0 ? selfDestruct : _scene.units()[unit].radius();
+            if (!fireball.string("shockwave").empty() && size > float(fireball.number("shockwaveMinimum")) &&
                 !shock.load(fireball.string("shockwave") + ".odf", loader)) {
                 e.shockDelay = fireball.number("shockwaveDelay");
                 e.shockRate = float(shock.number("rate"));
@@ -1321,6 +1408,14 @@ void MissionView::destroy(size_t unit, int by) {
                 e.shockFade = float(shock.number("fadeFactor"));
                 e.shockRays = int(shock.number("rays", 16));
                 e.shockTexture = shock.string("texture");
+                // Only one with a damageBase over 0.1 hurts (0x5155e5):
+                // xselfd's 380, not xshock.
+                if (shock.number("damageBase") > 0.1) {
+                    e.damage = float(shock.number("damageBase"));
+                    e.variance = float(shock.number("damageVariance"));
+                    e.crew = {float(shock.number("shieldCrewModifier")), float(shock.number("hullCrewModifier")),
+                              float(shock.number("damageThreshold"))};
+                }
                 // "1.0 0.3 0.0": its three numbers in turn.
                 const std::string colour = shock.string("color");
                 const char *at = colour.c_str();
@@ -2091,31 +2186,33 @@ void MissionView::makeRing() {
 }
 
 void MissionView::drawEffects(double now) {
-    // The glow's flip-book, xshldx01 (a name of the program's own), at
-    // eighth of its 16 frames 0.4 seconds after a hit: 20 a second.
-    constexpr double kGlowFrame = 0.05;
-    std::erase_if(_shieldHits, [&](const ShieldHit &h) { return now - h.at >= 16 * kGlowFrame || _dead[h.unit]; });
+    // The glow, Xshldx01.SOD, for its shot's shieldDuration; its texture's
+    // tex4x4 flip-book runs 16 frames in half a second (tex_anim.spr), over
+    // again *(inferred)* while it lasts.
+    constexpr double kGlowFrame = 0.5 / 16;
+    std::erase_if(_shieldHits, [&](const ShieldHit &h) { return now - h.at >= h.lasts || _dead[h.unit]; });
     for (const ShieldHit &h : _shieldHits)
         // Green full to red empty, as the info panel's shield bar: (215,
         // 40, 0) the original's at a sixth.
-        _scene.drawShieldHit(h.unit, h.from, int((now - h.at) / kGlowFrame), {1 - h.left, h.left, 0}, "xshldx01");
+        _scene.drawShieldHit(h.unit, h.from, int((now - h.at) / kGlowFrame) % 16, {1 - h.left, h.left, 0}, "xshldx01");
     // The explosion's sprites are drawn for 1.1 to 1.5 seconds (their
     // "draw" animations); it ends with the last.
     constexpr double kExplosion = 1.5;
     std::erase_if(_explosions, [&](const Explosion &e) {
-        const double shock = e.shockRate > 0 ? e.shockDelay + e.shockRadius / e.shockRate : 0;
+        const double shock = e.shockRate > 0 ? e.shockDelay + e.shockRadius / (2 * e.shockRate) : 0;
         return now - e.began >= std::max(kExplosion, shock);
     });
     for (const Explosion &e : _explosions) {
         if (now - e.began < kExplosion)
             _scene.drawEffect(e.model, e.at, now - e.began);
-        const double t = now - e.began - e.shockDelay;
-        if (e.shockRate <= 0 || t < 0)
+        const float radius = e.shockAt(now);
+        if (radius <= 0)
             continue;
-        // Out at its rate, fading over the last of its way.
-        const float radius = float(t) * e.shockRate;
-        const float left = 1 - radius / e.shockRadius;
-        const float bright = e.shockFade > 0 ? std::clamp(left / e.shockFade, 0.0f, 1.0f) : 1.0f;
+        // Past its fadeFactor of the way, a third of its colour, down to
+        // none at the end (0x51587c).
+        const float fadeFrom = e.shockFade * e.shockRadius;
+        const float bright =
+            radius <= fadeFrom ? 1.0f : (e.shockRadius - radius) / (3 * (1 - e.shockFade) * e.shockRadius);
         _scene.drawShockwave(e.at, radius, e.shockRays, e.shockTexture,
                              {e.shockColour[0] * bright, e.shockColour[1] * bright, e.shockColour[2] * bright});
     }
@@ -2408,6 +2505,11 @@ void MissionView::stop() {
     _vitals.clear();
     _classes.clear();
     _scans.clear();
+    _damagedScans.clear();
+    _avoidanceClasses.clear();
+    _avoidMe.clear();
+    _attackPowers.clear();
+    _intrinsicValues.clear();
     _computers.clear();
     _weapons.clear();
     _targets.clear();
@@ -2483,7 +2585,7 @@ void MissionView::stop() {
     _warpSpeeds.clear();
     _recrewing.clear();
     _poolCarry.clear();
-    _revealedUntil.clear();
+    _revealedTo.clear();
     _selfDestructAt.clear();
     _cineUnit = -1;
     _cineUntil = 0;
@@ -2621,8 +2723,12 @@ void MissionView::handleEvent(const Event &ev) {
                 _targets[size_t(i)] = -1;
         if (!_selection.empty() && size_t(_selection.front()) < _ships.size())
             if (auto point =
-                    MapScene::pointOn(camera(), _ships[size_t(_selection.front())].at[1], ev.mouseX, ev.mouseY))
-                sendTo(_ships, _scene.units(), obeying(_selection), _moves, *point, _terrain);
+                    MapScene::pointOn(camera(), _ships[size_t(_selection.front())].at[1], ev.mouseX, ev.mouseY)) {
+                std::vector<float> warps(_ships.size());
+                for (size_t i = 0; i < warps.size() && i < _physics.size(); ++i)
+                    warps[i] = _physics[i] ? _physics[i]->topSpeed : 0;
+                sendTo(_ships, _scene.units(), obeying(_selection), _moves, *point, _terrain, warps);
+            }
         return;
     }
     if (_pressX >= 0 && (ev.type == EventType::kMouseMove || ev.type == EventType::kMouseUp)) {
@@ -2778,6 +2884,53 @@ bool MissionView::yardReady(const std::string &podTooltip) const {
     return true;
 }
 
+float MissionView::scanOf(size_t unit) const {
+    // Its sensors out or jammed, as far as its damagedScan (0x461c38).
+    const bool blind = (unit < _effects.size() && active(_effects[unit].sensorsOff)) ||
+                       (unit < _vitals.size() && !_vitals[unit].systems[Combat::kSensors].working());
+    if (unit >= _scans.size())
+        return 0;
+    return blind && unit < _damagedScans.size() ? std::min(_scans[unit], _damagedScans[unit]) : _scans[unit];
+}
+
+bool MissionView::revealed(size_t unit, int slot) const {
+    auto it = _revealedTo.find(unit);
+    return it != _revealedTo.end() && it->second.count(slot);
+}
+
+void MissionView::detectCloaked() {
+    // Every unit with a detector of detectClass 3 its player has researched
+    // shows the cloaked units within its sight to its player, always: no
+    // button and no timer; classes 1 and 2 do nothing (0x500dc0, 0x4448a0).
+    _revealedTo.clear();
+    const std::vector<MapScene::Unit> &units = _scene.units();
+    for (size_t i = 0; i < units.size() && i < _specials.size() && i < _dead.size(); ++i) {
+        if (_dead[i])
+            continue;
+        const bool detects = std::any_of(_specials[i].begin(), _specials[i].end(), [&](const Combat::Special &sp) {
+            if (sp.kind != "detectcloak" || int(sp.value("detectClass", 0)) != 3)
+                return false;
+            if (!_pods.count(sp.research))
+                return true;
+            auto it = _researched.find(units[i].slot);
+            return it != _researched.end() && it->second.count(sp.research) > 0;
+        });
+        if (!detects)
+            continue;
+        const float reach = scanOf(i);
+        const gfx::Vec3 a = units[i].middle();
+        for (size_t j = 0; j < units.size() && j < _cloaked.size(); ++j) {
+            const gfx::Vec3 b = units[j].middle();
+            if (_cloaked[j] && !_dead[j] && units[j].slot != units[i].slot &&
+                std::hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= reach)
+                _revealedTo[j].insert(units[i].slot);
+        }
+    }
+    for (size_t i = 0; i < units.size() && i < _cloaked.size(); ++i)
+        if (_cloaked[i])
+            _scene.setCloaked(i, !revealed(i, _slot));
+}
+
 bool MissionView::usable(size_t unit, const Combat::Special &special) const {
     const std::string &kind = special.kind;
     const bool cloak = kind == "cloakingdevice" || kind == "phasecloakdevice";
@@ -2795,13 +2948,13 @@ bool MissionView::usable(size_t unit, const Combat::Special &special) const {
         if (it == _researched.end() || !it->second.count(special.research))
             return false;
     }
-    // Those made yet: mines, shots that do damage, the cloaks and their
-    // detectors, self-destruct, regeneration, the holding beam, and the
+    // Those made yet: mines, shots that do damage, the cloaks,
+    // self-destruct, regeneration, the holding beam, and the
     // missiles that drain energy or shields.
     const std::string &shot = special.ordnance;
     return (kind == "minelayer" && (shot == "antimine" || shot == "gravmine")) ||
-           ((kind == "cannon" || kind == "launcher") && special.damage > 0) || cloak || kind == "detectcloak" ||
-           kind == "selfdestruct" || kind == "regeneration" || (kind == "toggleweapon" && shot == "holding_bm") ||
+           ((kind == "cannon" || kind == "launcher") && special.damage > 0) || cloak || kind == "selfdestruct" ||
+           kind == "regeneration" || (kind == "toggleweapon" && shot == "holding_bm") ||
            (kind == "areamissile" && (shot == "micro" || shot == "shieldh" || shot == "myotron")) || madeKind(special);
 }
 
@@ -2849,20 +3002,10 @@ void MissionView::fireSpecial(size_t unit, Combat::Special &special, int target)
         return;
     }
     _vitals[unit].energy -= special.energy;
-    if (kind == "detectcloak") {
-        // Shows the cloaked units of others within its sight, for its
-        // detectTimer.
-        for (size_t j = 0; j < units.size() && j < _cloaked.size(); ++j) {
-            const gfx::Vec3 a = units[unit].middle();
-            const gfx::Vec3 b = units[j].middle();
-            if (_cloaked[j] && units[j].slot != units[unit].slot &&
-                std::hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= _scans[unit])
-                _revealedUntil[j] = now + special.timer;
-        }
-        return;
-    }
     if (kind == "selfdestruct") {
-        _selfDestructAt[unit] = now + special.timer;
+        // Pressed again, called off (0x5020e0).
+        if (!_selfDestructAt.erase(unit))
+            _selfDestructAt[unit] = now + special.timer;
         return;
     }
     if (kind == "regeneration") {
@@ -2942,11 +3085,11 @@ void MissionView::moveMines(double seconds) {
                 Combat::Weapon as;
                 as.damage = mine.special.damage;
                 as.variance = mine.special.variance;
-                // A Gravity Mine does no damage but weighs its ship down to
-                // its slowPercent (0x4e9a70) *(guessed: for 20 seconds)*.
+                // A Gravity Mine does no damage but takes its slowPercent of
+                // its ship's speed above impulse, mine after mine, with no
+                // end but a yard (0x4d6910, 0x5567a8).
                 if (mine.special.ordnance == "gravmine") {
-                    _effects[size_t(prey)].slowed = double(_last) / 1000 + 20;
-                    _effects[size_t(prey)].slowBy = mine.special.value("slowPercent", 10) / 100;
+                    _effects[size_t(prey)].slowedTo *= mine.special.value("slowPercent", 10) / 100;
                 } else {
                     const float damage = Combat::damageOf(as, float(_roll >> 8) / float(1u << 24));
                     _roll = _roll * 1664525u + 1013904223u;
@@ -3057,15 +3200,26 @@ void MissionView::draw(uint64_t millis) {
     runAlerts();
     // The ships fly on, in steps of no more than a twentieth of a second.
     const int steps = std::max(1, int(std::ceil(seconds / 0.05)));
-    // What each ship keeps clear of: every other unit standing, as it moves.
+    // What each ship may keep clear of: every other unit standing whose
+    // definition has avoidMe, where it's going a fifth by its velocity and
+    // the rest by its speed the way it's steering (0x423540).
     std::vector<Movement::Neighbour> everyone;
     for (size_t j = 0; j < _ships.size() && j < _scene.units().size(); ++j) {
         const Movement::Ship &o = _ships[j];
         const bool moving = j < _physics.size() && _physics[j].has_value();
-        everyone.push_back(
-            {_scene.units()[j].middle(),
-             moving ? gfx::Vec3{std::sin(o.heading) * o.speed, 0, std::cos(o.heading) * o.speed} : gfx::Vec3{},
-             _dead[j] ? 0.0f : ringHalfOf(_scene.units()[j])});
+        Movement::Neighbour n;
+        n.middle = _scene.units()[j].middle();
+        n.radius = _dead[j] || (j < _avoidMe.size() && !_avoidMe[j]) ? 0.0f : ringHalfOf(_scene.units()[j]);
+        n.speed = moving ? std::abs(o.speed) : 0;
+        n.avoidanceClass = j < _avoidanceClasses.size() ? _avoidanceClasses[j] : 5;
+        n.station = !moving;
+        if (moving) {
+            const gfx::Vec3 v{std::sin(o.heading) * o.speed, 0, std::cos(o.heading) * o.speed};
+            const gfx::Vec3 way = Movement::wanted(o);
+            for (size_t k = 0; k < 3; ++k)
+                n.velocity[k] = way[0] == 0 && way[2] == 0 ? v[k] : 0.2f * v[k] + 0.8f * n.speed * way[k];
+        }
+        everyone.push_back(n);
     }
     const BznMap &area = _scene.map();
     // RTS_CFG.h's MAP_EDGE_BUFFER: ships kept 100 inside the map.
@@ -3089,27 +3243,35 @@ void MissionView::draw(uint64_t millis) {
             _ships[i].speed = 0;
             continue;
         }
-        // A Gravity Mine's weight: its slowPercent of its speed.
-        const double pace = i < _effects.size() && active(_effects[i].slowed) ? _effects[i].slowBy : 1.0;
-        for (int s = 0; s < steps; ++s)
-            Movement::step(_ships[i], *_physics[i], seconds * pace / steps);
-        // Steered clear of the others it'd come too near, at its speed, or
-        // a crawl if it's slowing to a stop *(guessed)*; climbing or diving
-        // by Y_REPULSION's part, then back to the plane its goals are on,
-        // as fast as a fifth of its pace *(guessed)*.
+        // A Gravity Mine's weight: what it has left of its speed above
+        // impulse.
+        Movement::Physics physics = *_physics[i];
+        if (i < _effects.size() && _effects[i].slowed())
+            physics.topSpeed =
+                std::max(physics.cornerSpeed,
+                         physics.cornerSpeed + (physics.topSpeed - physics.cornerSpeed) * _effects[i].slowedTo);
+        // The way it steers round the others, none while a script has
+        // turned that off (ObstacleAvoidence, 0x42d592), as through its cut
+        // scenes. Not round its target, nor a ship going for the same, nor
+        // one going for it (0x42d8ea).
+        const gfx::Vec3 want = Movement::wanted(_ships[i]);
         std::vector<Movement::Neighbour> others;
-        for (size_t j = 0; j < everyone.size(); ++j)
-            if (j != i && everyone[j].radius > 0)
+        const int target = i < _targets.size() ? _targets[i] : -1;
+        for (size_t j = 0; j < everyone.size(); ++j) {
+            const int theirs = j < _targets.size() ? _targets[j] : -1;
+            if (j != i && everyone[j].radius > 0 && int(j) != target && theirs != int(i) &&
+                (target < 0 || theirs != target))
                 others.push_back(everyone[j]);
-        // None while a script has turned steering round others off
-        // (ObstacleAvoidence, 0x42d592), as through its cut scenes.
-        const gfx::Vec3 push =
-            _avoiding ? Movement::avoid(_ships[i], _scene.units()[i].middle(), ringHalfOf(_scene.units()[i]), others)
-                      : gfx::Vec3{};
-        const float pace2 = float(std::max(std::abs(_ships[i].speed), 10.0f) * seconds);
-        _ships[i].at[0] += push[0] * pace2;
-        _ships[i].at[2] += push[2] * pace2;
-        _ships[i].at[1] = Movement::climb(_ships[i].at[1], push[1] * pace2, pace2 * 0.2f);
+        }
+        const int avoidanceClass = i < _avoidanceClasses.size() ? _avoidanceClasses[i] : 5;
+        const gfx::Vec3 steer = _avoiding ? Movement::avoid(_ships[i], _scene.units()[i].middle(),
+                                                            ringHalfOf(_scene.units()[i]), avoidanceClass, want, others)
+                                          : want;
+        for (int s = 0; s < steps; ++s)
+            Movement::step(_ships[i], physics, seconds / steps, &steer);
+        // Up or down only as the way chosen climbs or dives: towards the
+        // plane its points are on, or 15 degrees past another.
+        _ships[i].at[1] = Movement::climb(_ships[i].at[1], float(steer[1] * std::abs(_ships[i].speed) * seconds));
         inside(_ships[i].at);
         if (!_ships[i].goal && std::abs(_ships[i].speed) < 0.01f)
             _ships[i].speed = 0;
@@ -3119,10 +3281,7 @@ void MissionView::draw(uint64_t millis) {
     std::vector<MapScene::Sight> sights;
     for (size_t i = 0; i < _scene.units().size() && i < _dead.size() && i < _scans.size(); ++i)
         if ((_scene.units()[i].slot == _slot || allied(_slot, _scene.units()[i].slot)) && !_dead[i]) {
-            // Its sensors out or jammed, it sees as its damagedScan says *(guessed: 100)*.
-            const bool blind = (i < _effects.size() && active(_effects[i].sensorsOff)) ||
-                               (i < _vitals.size() && !_vitals[i].systems[Combat::kSensors].working());
-            sights.push_back({_scene.units()[i].at, blind ? std::min(_scans[i], 100.0f) : _scans[i]});
+            sights.push_back({_scene.units()[i].at, scanOf(i)});
         }
     for (const Spy &spy : _spies)
         if (spy.slot == _slot && spy.target < _scene.units().size() && !_dead[spy.target])

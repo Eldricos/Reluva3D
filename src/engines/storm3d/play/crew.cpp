@@ -193,6 +193,9 @@ void MissionView::runCrew(double seconds) {
             continue;
         }
         _ships[ship].goal.reset();
+        // A yard's repair takes off what's weighing it down (0x464b10).
+        if (ship < _effects.size())
+            _effects[ship].slowedTo = 1;
         const float pace = float(seconds) / 30 * v.repairStrength;
         v.shields = std::min(v.maxShields, v.shields + v.maxShields * pace);
         for (Combat::SystemState &s : v.systems)

@@ -22,7 +22,6 @@ void SodMeshes::clear() {
                 _renderer->destroyTexture(id);
     }
     _meshes.clear();
-    _hemisphere = 0;
     _textures.clear();
     _models.clear();
     _quads.clear();
@@ -52,6 +51,7 @@ SodMeshes::Built SodMeshes::build(const SodModel &model, int level) {
     if (!_renderer)
         return built;
     const std::vector<gfx::Mat4> world = ModelTree::worldMatrices(model);
+    std::vector<gfx::Vec3> points;
     for (size_t i = 0; i < model.nodes.size(); ++i) {
         const SodModel::Node &node = model.nodes[i];
         if (node.mesh < 0 || ModelTree::assimilationPart(model, i) ||
@@ -107,6 +107,7 @@ SodMeshes::Built SodMeshes::build(const SodModel &model, int level) {
                     indices.push_back(uint32_t(vertices.size()));
                     vertices.push_back(v);
                     const gfx::Vec3 at = gfx::transformPoint(world[i], {p[0], p[1], p[2]});
+                    points.push_back(at);
                     for (int d = 0; d < 3; ++d) {
                         built.lo[size_t(d)] = std::min(built.lo[size_t(d)], at[size_t(d)]);
                         built.hi[size_t(d)] = std::max(built.hi[size_t(d)], at[size_t(d)]);
@@ -143,6 +144,31 @@ SodMeshes::Built SodMeshes::build(const SodModel &model, int level) {
     }
     addSprites(model, world, built);
     addEmitters(model, world, built);
+    // The shield (0x467c90, 0x467ec0): through the box's corners, the half
+    // box times the square root of 3, then grown or shrunk until the
+    // farthest vertex is on it, then each axis longer by shieldPad over the
+    // longest; shieldPad 0.5, which no definition sets (0x46684d).
+    if (!built.empty()) {
+        constexpr float kCorners = 1.7320508f;
+        constexpr float kPad = 0.5f;
+        gfx::Vec3 half{};
+        gfx::Vec3 middle{};
+        for (size_t d = 0; d < 3; ++d) {
+            half[d] = std::max(1e-3f, (built.hi[d] - built.lo[d]) / 2 * kCorners);
+            middle[d] = (built.lo[d] + built.hi[d]) / 2;
+        }
+        float farthest = 0;
+        for (const gfx::Vec3 &p : points) {
+            float sum = 0;
+            for (size_t d = 0; d < 3; ++d)
+                sum += (p[d] - middle[d]) * (p[d] - middle[d]) / (half[d] * half[d]);
+            farthest = std::max(farthest, sum);
+        }
+        const float grow = farthest > 0 ? std::sqrt(farthest) : 1;
+        const float longest = std::max({half[0], half[1], half[2]}) * grow;
+        for (size_t d = 0; d < 3; ++d)
+            built.shield[d] = half[d] * grow * (1 + kPad / longest);
+    }
     return built;
 }
 
@@ -562,59 +588,23 @@ void SodMeshes::drawAt(const Built &built, const gfx::Mat4 &place, double second
 void SodMeshes::drawShieldHit(const Built &built, const gfx::Mat4 &place, const gfx::Vec3 &from, int frame,
                               const std::array<float, 3> &colour, const std::string &name) {
     const gfx::TextureId tex = texture(name);
-    if (!_renderer || !tex || built.empty())
+    const Built *cap = model("Xshldx01");
+    if (!_renderer || !tex || built.empty() || !cap || cap->parts.empty())
         return;
-    if (!_hemisphere) {
-        // Half a sphere about +z, 28 round as the original's whole one of
-        // 784 triangles (28 by 14); its texture across it, seen from +z.
-        constexpr int kRound = 28;
-        constexpr int kRings = 7;
-        std::vector<gfx::Vertex> vertices;
-        std::vector<uint32_t> indices;
-        for (int r = 0; r <= kRings; ++r) {
-            const float polar = float(r) / kRings * 3.14159265f / 2;
-            for (int k = 0; k <= kRound; ++k) {
-                const float around = float(k) / kRound * 2 * 3.14159265f;
-                gfx::Vertex v{};
-                v.pos[0] = std::sin(polar) * std::cos(around);
-                v.pos[1] = std::sin(polar) * std::sin(around);
-                v.pos[2] = std::cos(polar);
-                std::copy(std::begin(v.pos), std::end(v.pos), std::begin(v.normal));
-                v.uv[0] = 0.5f + v.pos[0] / 2;
-                v.uv[1] = 0.5f - v.pos[1] / 2;
-                std::fill(std::begin(v.color), std::end(v.color), uint8_t(255));
-                vertices.push_back(v);
-            }
-        }
-        for (int r = 0; r < kRings; ++r)
-            for (int k = 0; k < kRound; ++k) {
-                const uint32_t a = uint32_t(r * (kRound + 1) + k);
-                const uint32_t b = a + kRound + 1;
-                indices.insert(indices.end(), {a, b, a + 1, a + 1, b, b + 1});
-            }
-        if (_renderer->createMesh(vertices, indices, _hemisphere))
-            return;
-        _meshes.push_back(_hemisphere);
-        _hemisphereIndices = uint32_t(indices.size());
-    }
-    // The shield: the ellipsoid through the corners of the model's box,
-    // its axes the model's (guessed: the original's stands off the hull
-    // as one would).
-    constexpr float kCorners = 1.7320508f; // the square root of 3
+    // The shield ellipsoid in the world: the model's axes, each its
+    // semi-axis long, about the box's middle.
     gfx::Mat4 shield = gfx::identity();
-    for (size_t j = 0; j < 3; ++j) {
-        const float half = (built.hi[j] - built.lo[j]) / 2 * kCorners;
+    for (size_t j = 0; j < 3; ++j)
         for (size_t d = 0; d < 3; ++d)
-            shield[j * 4 + d] = place[j * 4 + d] * half;
-    }
+            shield[j * 4 + d] = place[j * 4 + d] * built.shield[j];
     gfx::Vec3 middle{};
     for (size_t d = 0; d < 3; ++d)
         middle[d] = (built.lo[d] + built.hi[d]) / 2;
     middle = gfx::transformPoint(place, middle);
     shield[12] = middle[0], shield[13] = middle[1], shield[14] = middle[2];
-    // Its half towards the shooter: the way to it in the unit sphere's
-    // coordinates, which the shield's axes (square to each other, as a
-    // unit's place) take to the world.
+    // Where the shot's way to the middle meets it: the way to the shooter
+    // in the unit sphere's coordinates, which the shield's axes (square to
+    // each other, as a unit's place) take to the world (0x4e83b0).
     gfx::Vec3 away{};
     for (size_t j = 0; j < 3; ++j) {
         float dot = 0;
@@ -638,24 +628,29 @@ void SodMeshes::drawShieldHit(const Built &built, const gfx::Mat4 &place, const 
     for (float &c : across)
         c /= n;
     const gfx::Vec3 up = cross(to, across);
+    // The cap is of a sphere of radius 5 round +z: brought to the unit
+    // sphere, its +z turned to the hit, then stretched onto the shield.
     gfx::Mat4 turn = gfx::identity();
     for (size_t d = 0; d < 3; ++d)
-        turn[d] = across[d], turn[4 + d] = up[d], turn[8 + d] = to[d];
+        turn[d] = across[d] / 5, turn[4 + d] = up[d] / 5, turn[8 + d] = to[d] / 5;
     constexpr int kSide = 4; // 16 frames, 4 by 4
     frame = std::clamp(frame, 0, kSide * kSide - 1);
-    gfx::DrawCall call;
-    call.mesh = _hemisphere;
-    call.indexCount = _hemisphereIndices;
-    call.model = gfx::multiply(shield, turn);
-    call.texture = tex;
-    call.preRow0 = {1.0f / kSide, 0, float(frame % kSide) / kSide};
-    call.preRow1 = {0, 1.0f / kSide, float(frame / kSide) / kSide};
-    call.color = {colour[0], colour[1], colour[2], 1};
-    call.state.cull = gfx::Cull::kNone;
-    call.state.src = gfx::Blend::kOne;
-    call.state.dst = gfx::Blend::kOne;
-    call.state.depthWrite = false;
-    _renderer->draw(call);
+    for (const Part &part : cap->parts) {
+        gfx::DrawCall call;
+        call.mesh = part.mesh;
+        call.firstIndex = part.firstIndex;
+        call.indexCount = part.indexCount;
+        call.model = gfx::multiply(gfx::multiply(shield, turn), part.world);
+        call.texture = tex;
+        call.preRow0 = {1.0f / kSide, 0, float(frame % kSide) / kSide};
+        call.preRow1 = {0, 1.0f / kSide, float(frame / kSide) / kSide};
+        call.color = {colour[0], colour[1], colour[2], 1};
+        call.state.cull = gfx::Cull::kNone;
+        call.state.src = gfx::Blend::kOne;
+        call.state.dst = gfx::Blend::kOne;
+        call.state.depthWrite = false;
+        _renderer->draw(call);
+    }
 }
 
 void SodMeshes::draw(const std::vector<std::pair<const Built *, gfx::Mat4>> &batch, bool behind,

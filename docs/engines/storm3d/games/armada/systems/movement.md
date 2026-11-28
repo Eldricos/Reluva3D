@@ -51,39 +51,117 @@ the least of:
 - `warpSpeed`, 50: its top speed *(inferred)*: it held 49 to 50;
 - what lets it stop at the point, braking at 14 units a second, every
   second (√(2 × 14 × distance left)) *(inferred)*;
-- `impulseSpeed`, 20, while the way it's going is more than
-  `headingCloseEnoughForWarp` (30°) off its heading *(inferred)*.
+- `impulseSpeed`, 20, while the way it's going is more than 45° off
+  its heading (below).
 
 It's there within 8 units of the point *(inferred)*, and then slows to
-a stop. Warp is its top speed, `warpSpeed`: the physics files (the
-destroyer's `destphys.odf` 100, the construction ship's 50) keep it
-for a ship headed within `headingCloseEnoughForWarp` of its way and
-further than `tooCloseForWarp` (10) from its end, flown at
-`impulseSpeed` nearer *(inferred)*. A point behind it and nearer than
-`tooCloseToTurn` (40) it backs to without turning, at
-`maxReverseSpeed` (0.667) of its impulse *(inferred)*: the keys'
-names say so; the original wasn't seen doing either. In the way of a unit that doesn't move, whose ring's half side
+a stop. In the way of a unit that doesn't move, whose ring's half side
 and the ship's together reach the straight line, it first flies to a
 point square to the line from that unit's middle, on the side away from
 it, 1.4 times those half sides out *(inferred)*; within 35 of that
 point it heads on for the end *(inferred)*.
 
 These, from both flights at once, put the ring within 3.3 units of the
-original's, on average, at each tenth of a second. The file's own
-`turnRadius`, `pathLeadDistance` and inertias may say the same in the
-game's own way; how the program uses them isn't known.
+original's, on average, at each tenth of a second.
 
 A group, as the original sent its two construction ships, 53 apart
 side by side, to a point 300 away (both selected with a box, then the
 right button): the one on the right came to the point (to 4 units,
 placed by its model in the draws), the other to 100 left of it, its
-side kept, its gap now `RTS_CFG.h`'s `FORMATION_SPACING`. So the first
-goes to the point, and each other keeps its way from it, at least 100
-off *(inferred)*: one flight; which ship is first, and whether a group
-further apart keeps its shape, weren't seen. The files' formation moves
-(`FORMATION_LEADER_SLOWDOWN` 0.9, `FORMATIONS_RELATIVE_TO_SHIP`) are off
-by default (`DEFAULT_TO_FORMATION_MOVE` 0) and no key in `Input.map`
-asks for one.
+side kept, its gap now `RTS_CFG.h`'s `FORMATION_SPACING`, as the
+program's group move below has it.
+
+### Steering, from the code
+
+*(from the code)*, but where marked:
+
+- **Warp** (0x42caa0, 0x42df80): a ship hurrying flies at warp,
+  `warpSpeed` (the destroyer's `destphys.odf` 100, the construction
+  ship's 50), headed within 45 degrees of its way and further than
+  `tooCloseForWarp` (10) from its end; otherwise at impulse.
+  `headingCloseEnoughForWarp` (30 degrees) is read but, by the order of
+  the calls, never decides it *(inferred)*.
+- **The end:** within `tooCloseToTurn` (50 the construction ship's) of
+  its end a ship no longer turns, but brakes for the point along its
+  heading (`braccelControlStiffness`, critically damped), its order done
+  there below half its speed (0x42cbdb, 0x462090, 0x426dbe). It never
+  backs: `maxReverseSpeed` is only how hard it brakes, and the brake
+  stops at nothing (0x456b6b, 0x456bff).
+- **Turning** is by banking: at its most bank a ship turns at
+  `impulseSpeed` over `turnRadius` radians a second whatever its speed
+  (the construction ship's 0.5, the destroyer's 2), less while it's
+  slow, by `velocCoeffStill` and `velocWhenCoeffHalf`; a point inside
+  the circle of `turnRadius` to its side isn't turned for, but flown
+  straight past, braking (0x452d4e, 0x457061, 0x42cf4a).
+  `yawRotationRate` isn't read for it ("the docking rotation", its file
+  says).
+- **Speed** comes up to what it wants over `frontBackInertia` over
+  `impulseSpeed` seconds (0x456780).
+- **`pathLeadDistance`** (150) is how far ahead on its way the point is
+  that a ship steers for, and when it goes on to the next leg
+  (0x42c891).
+
+The turning and gathering speed from the code don't fit the flights:
+the construction ship at full bank turns 29 degrees a second where it
+turned about 40, and its inertia (60 over 20, 3 seconds) would have it
+at 14 a second after one second, not 46. Some factor on the time or the
+thrust wasn't found, so Reluva keeps the rates fitted to the flights.
+
+### Group moves
+
+*(from the code)* (0x47cc50, 0x47be70, 0x47c420, 0x47c5f0, 0x427340):
+
+- **Clusters:** the ships selected are split into clusters, each ship
+  joining the first whose middle is within 800, else starting one.
+- **The leader** of a cluster is its slowest, by `warpSpeed`, the first
+  selected of those as slow.
+- **The grid:** each cluster in a square grid, n by n for n the square
+  root of its count rounded up, `FORMATION_SPACING` (100) apart, square
+  to the map, centred on the point. Its slots are taken row by row from
+  the far side, each by the ship nearest it with the grid laid from the
+  cluster's corner. With two ships both take the first row, one on the
+  point and the other 100 beside it, as the original's went.
+- **Moving:** the leader goes to its own slot by the planner; the
+  others take its way, off by their slots' places from its, each flying
+  at its own speed.
+- **More clusters** are laid side by side across the way they're going
+  on average, each the grid's side further.
+- **Formation moves** (the leader slowed by `FORMATION_LEADER_SLOWDOWN`,
+  0.9, the others keeping to its speed) are only for the scripts' and
+  computer players' moves, or with a key held down that wasn't found;
+  `DEFAULT_TO_FORMATION_MOVE` is 0.
+
+### Keeping clear
+
+*(from the code)* (0x42d570, 0x423880, 0x423dc0):
+
+- **Not a push:** a ship steering round others picks the best of ten
+  ways: the way it wants, that yawed 15, 30 and 60 degrees either side,
+  its heading, and the way it wants pitched 15 degrees up and down.
+  Each scores 100 times the cosine of its angle from the way wanted,
+  less, for each other in its way, 100 times the square of 1.1 times
+  their sizes together over the square of how near it would pass them
+  (twice that for one nearly still), and 50 times how near it keeps to
+  last frame's choice. If even the best scores under nothing, it flies
+  at 0.75 of its speed.
+- **Who:** only units whose definitions have `avoidMe` (1 by default),
+  within four seconds at its speed, that it would come nearest within
+  four seconds; not one of a smaller `avoidanceClass` (scouts 1,
+  destroyers 3, most 5, battleships 8, the Borg 9, stations 1000)
+  moving faster than 1 a second; not its target, a ship after the same
+  target, nor one after it. Where another's going is a fifth its
+  velocity and the rest its speed towards the point it steers for.
+- **Height:** a ship climbs or dives only by the pitched ways, never
+  past a station; its upward part is dropped above the ceiling and its
+  downward below the floor. Otherwise the way it wants leads back to the
+  plane its points are on.
+- **Settings:** the look ahead's four seconds and the other numbers are
+  in a debug dialog's variables, not a file. `RTS_CFG.h`'s
+  `Y_REPULSION` and `OLD_AVOIDANCE_FORCE_WEIGHT` are never read;
+  `COLLISION_LOOK_AHEAD_TIME` (1.4) and `COLLISION_SAFETY_MARGIN` (1.2)
+  are only for asteroid fields, where a ship holds still rather than
+  steer round; `Collision.cfg` feeds a function nothing calls.
+  `ObstacleAvoidence`, a script's, turns it all off.
 
 ### Height, and moving in a fight
 
@@ -154,24 +232,21 @@ named. Reluva marks an asteroid field's squares over its whole
 - **Flying:** `Movement` holds a ship's place, heading, speed, goal and
   way, and steps it by the rules above each twentieth of a second;
   `MapScene::moveUnit` turns and moves its model, ring and box.
-- **Keeping clear,** by `RTS_CFG.h`'s collision avoidance and pathing
-  settings:
+- **Steering** by the code where it fits the flights: warp within 45
+  degrees, no turning near the end and no backing, the group's grid and
+  leader; but the turn at `yawRotationRate` and the speed's approach as
+  fitted, and without the turning circle, which wants the program's
+  banking.
+- **Keeping clear,** by the program's collision avoidance and
+  `RTS_CFG.h`'s pathing settings:
   - **the way,** set as a ship's sent, by the planner below
     (`Movement::plan`) over the map's terrain (`Movement::Terrain`), cells
     of 50 rather than the program's quadtree, which comes to the same
     cells at its finest; each leg of it then goes round each standing
     unit it would come too near, nearest first, on the side away from it;
-  - **as it flies,** each moving ship looks 1.4 seconds ahead
-    (`COLLISION_LOOK_AHEAD_TIME`) for any other unit it would come within
-    1.2 times their sizes together of (`COLLISION_SAFETY_MARGIN`, their
-    rings' half sides), and is pushed away from where it would be by how
-    far inside it comes, the push 0.7 last frame's and 0.3 this one's
-    (`OLD_AVOIDANCE_FORCE_WEIGHT`), at its speed, or 10 a second at a
-    stop *(guessed)*: how the push moves it isn't known. It's pushed up
-    and down by `Y_REPULSION` (0.5) of it, going no higher once above the
-    ceiling nor lower once below the floor, as the game's steering in a
-    fight, and comes back to the plane at a fifth of its pace
-    *(guessed)*;
+  - **as it flies,** each moving ship picks its way from the ten, as
+    above (`Movement::avoid`), each unit's size its ring's half side,
+    and turns and climbs by it;
   - **the map's edge:** ships and where they're sent kept 100 inside it
     (`MAP_EDGE_BUFFER`).
 
@@ -192,18 +267,15 @@ named. Reluva marks an asteroid field's squares over its whole
 
 ## Open questions
 
-- How the original's collision avoidance moves a ship by its push; what
-  a step of its A* costs, and how its rubber banding smooths the way;
+- What a step of the program's A* costs, and how its rubber banding smooths the way;
   the fields its black holes' and wormholes' squares are sized by, and
   the line an asteroid belt's squares follow.
-- How the program steers: its `turnRadius`, `pathLeadDistance`,
-  inertias and coefficients, and its path finding round more than one
-  obstacle, or round other ships.
-- How fast a ship pushed off the plane comes back to it, and whether it
-  climbs away from others out of a fight too.
+- Why the program's banking and inertia don't fit the flights measured:
+  a factor on the time or the thrust not found (the hyper effect at
+  0x46daa0, the substeps at 0x456823); until then its turning circle
+  and its braking control aren't made.
+- The modifier key for a formation move.
 - What the parts a centre of combat gives its ships do, but for part 7's
   circling, and which ships take 7; none of it is made.
-- Which ship of a group goes to the point, and how a group further than
-  100 apart, or of ships of different speeds, moves.
-- Whether the original backs up so, and how its other physics files'
-  ships fly (only the construction ship's flights were measured).
+- How its other physics files' ships fly (only the construction ship's
+  flights were measured).
