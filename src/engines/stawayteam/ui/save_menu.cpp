@@ -5,6 +5,7 @@
 
 #include "engines/stawayteam/ui/layout.h"
 #include "engines/stawayteam/ui/main_menu.h"
+#include "engines/stawayteam/ui/widgets.h"
 
 #include <algorithm>
 #include <array>
@@ -23,8 +24,6 @@ const char *const kDeleteQuestion = "Are you sure you want to delete this game?"
 enum Which { kAction, kDelete, kExit };
 // The longest name typed (inferred).
 constexpr size_t kMostName = 40;
-// The toolkit's colour for a list's chosen row (0x40857b).
-constexpr uint8_t kChosenRow[3] = {77, 62, 53};
 
 // Seconds as hours, minutes and seconds of two figures each, a day and
 // more wrapped back into the last day (0x554780, 0x5c4700).
@@ -115,7 +114,7 @@ int SaveGameScreen::rowAt(int x, int y) const {
     int lh = 0;
     readPoint(_def, "List Pos", lx, ly);
     readPoint(_def, "List Size", lw, lh);
-    const int rowH = std::max(1, _font.height() + 2);
+    const int rowH = std::max(1, rowHeight());
     if (x < lx || y < ly || x >= lx + lw || y >= ly + lh)
         return -1;
     const int row = (y - ly) / rowH;
@@ -219,7 +218,7 @@ void SaveGameScreen::draw(Surface &screen, uint64_t now) {
     int lh = 0;
     readPoint(_def, "List Pos", lx, ly);
     readPoint(_def, "List Size", lw, lh);
-    const int rowH = _font.height() + 2;
+    const int rowH = rowHeight();
     const int border = _font.baseline() / 5;
     if (_saves.empty())
         _font.draw(screen, lx, ly, kNoSaves);
@@ -228,9 +227,7 @@ void SaveGameScreen::draw(Surface &screen, uint64_t now) {
     for (size_t i = 0; i < _saves.size(); ++i) {
         const int y = ly + int(i) * rowH;
         if (int(i) == _selected)
-            for (int py = std::max(0, y); py < std::min(screen.h, y + rowH); ++py)
-                for (int px = std::max(0, lx + border + 1); px < std::min(screen.w, lx + lw - border - 1); ++px)
-                    std::copy(kChosenRow, kChosenRow + 3, screen.row(py) + px * 4);
+            drawChosenRow(screen, _font, lx, lx + lw, y, rowH);
         const SaveGame &save = _saves[i].second;
         _font.draw(screen, lx + border + 1, y, save.name);
         int x = lx + lw - 3 * _font.width("22") - 2 * colon - 4;

@@ -103,7 +103,11 @@ said:
   sequences, `Transparent Mask`, the default draw (`0x71d1f8`, registered
   at `0x45dc00`), its see-through colour left out; the
   name of the officer under the mouse, or chosen, centred at `Team
-  Selection Title Pos`.
+  Selection Title Pos`. The order (`0x5e7a60`): the name first
+  (`0x5e7b61`), then the background over it, the markers, the figures,
+  and last the transporter's nernies, its texts and random numbers
+  (`0x5e8034`). The shuttle's picture isn't see-through where `Rules.txt`
+  puts the name, under "Incursion Shuttle Ready", so there it's hidden.
 - **The inventory** (`0x5ea5b7`, drawn at `0x5eb2c0`) in place of the
   officer's panel, on `Inventory Background` at `Inventory Pos`: the
   officer shown's items, a column for each item type, left to right in
@@ -213,7 +217,5 @@ transporter's random numbers roll as the briefing's
 
 ## Open questions
 
-- **The officer's name over the transporter** falls on the shuttle's
-  "Incursion Shuttle Ready" text where `Rules.txt` places it.
 - **A picture's own test:** whether slot `0xc8` takes a pixel as there
   by its colour key, as Reluva takes it.

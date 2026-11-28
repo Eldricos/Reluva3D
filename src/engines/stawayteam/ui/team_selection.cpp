@@ -736,16 +736,8 @@ void TeamSelectionScreen::drawTransporter(Surface &screen, uint64_t now) {
     int bx = 0;
     int by = 0;
     readPoint(_def, "TeamTransporter Pos", bx, by);
-    blitBy(screen, _transporter.at(now), tx + bx, ty + by);
-    for (const StaticText &t : _transporterTexts)
-        t.draw(screen, tx, ty);
-    const float dt = _numbersLast ? float(now - std::min(now, _numbersLast)) / 1000.0f : 0.0f;
-    _numbersLast = now;
-    for (RandomNumbers &n : _transporterNumbers) {
-        n.update(dt);
-        n.draw(screen, tx, ty);
-    }
-    // The name of the officer under the mouse, or chosen, over the picture.
+    // The name of the officer under the mouse, or chosen, first: the
+    // transporter's picture, figures and texts go over it (0x5e7b61).
     int titleX = 0;
     int titleY = 0;
     readPoint(_def, "Team Selection Title Pos", titleX, titleY);
@@ -756,6 +748,7 @@ void TeamSelectionScreen::drawTransporter(Surface &screen, uint64_t now) {
         const std::string name = _roster[size_t(named)].name();
         _font.draw(screen, tx + titleX - _font.width(name) / 2, ty + titleY, name);
     }
+    blitBy(screen, _transporter.at(now), tx + bx, ty + by);
     int mx = 0;
     int my = 0;
     int sx = 0;
@@ -786,6 +779,15 @@ void TeamSelectionScreen::drawTransporter(Surface &screen, uint64_t now) {
     if (_placeChosen >= 0 && _placeChosen >= int(_team.size()) && _placeChosen < limit)
         blitBy(screen, _marker.at(now), tx + _places[size_t(_placeChosen)].first + mx + sx,
                ty + _places[size_t(_placeChosen)].second + my + sy);
+    // The transporter's texts and random numbers, over all (0x5e8034).
+    for (const StaticText &t : _transporterTexts)
+        t.draw(screen, tx, ty);
+    const float dt = _numbersLast ? float(now - std::min(now, _numbersLast)) / 1000.0f : 0.0f;
+    _numbersLast = now;
+    for (RandomNumbers &n : _transporterNumbers) {
+        n.update(dt);
+        n.draw(screen, tx, ty);
+    }
 }
 
 void TeamSelectionScreen::drawMission(Surface &screen, uint64_t now) {

@@ -43,6 +43,14 @@ bool isEscape(const Event &ev);
 int moveFocus(const Event &ev, int focus, int count, const std::function<bool(int)> &takes, bool sideways = true);
 
 /**
+ * The bar a list of the toolkit draws its chosen row on, `rowH` high at
+ * `y`: in its selection colour, from a frame's width (`font`'s baseline
+ * over 5) and 1 in from the list's `left` to as far from its `right`
+ * (0x4029a0, 0x40857b).
+ */
+void drawChosenRow(Surface &screen, const Font &font, int left, int right, int y, int rowH);
+
+/**
  * Whether `ev` is the key of shortcut `shortcut` (0: none), in either
  * case: only with Alt held, and not Ctrl, are keys taken as shortcuts
  * (0x406fcc, 0x4093e0).

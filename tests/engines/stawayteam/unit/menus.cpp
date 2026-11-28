@@ -10,6 +10,7 @@
 #include "engines/stawayteam/ui/escape_menu.h"
 #include "engines/stawayteam/ui/layout.h"
 #include "engines/stawayteam/ui/save_menu.h"
+#include "engines/stawayteam/ui/sound_options.h"
 #include "engines/stawayteam/ui/static_text.h"
 #include "engines/stawayteam/game/campaign.h"
 #include "engines/stawayteam/ui/button.h"
@@ -914,6 +915,20 @@ void testFocus() {
     left.type = EventType::kKeyDown;
     left.key = key::kLeft;
     CHECK(moveFocus(left, 2, 5, even) == 0 && moveFocus(left, 2, 5, even, false) == 2);
+
+    // The sound window's focus starts on its first label: Enter presses
+    // CONTINUE; Tab goes to the master's mute, which Enter then presses.
+    GameOptions options;
+    SoundOptionsWindow sound(data, options, 640, 480);
+    CHECK(sound.handleEvent(enter, nullptr));
+    SoundOptionsWindow again(data, options, 640, 480);
+    Event tab;
+    tab.type = EventType::kKeyDown;
+    tab.key = key::kTab;
+    CHECK(!again.handleEvent(tab, nullptr) && !again.handleEvent(enter, nullptr) && options.masterMute);
+    // Back round, Shift+Tab, from the mute past the label to CONTINUE.
+    tab.mods = keymod::kShift;
+    CHECK(!again.handleEvent(tab, nullptr) && again.handleEvent(enter, nullptr));
 }
 
 void testEscapeMenu() {

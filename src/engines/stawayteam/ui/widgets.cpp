@@ -109,6 +109,14 @@ int moveFocus(const Event &ev, int focus, int count, const std::function<bool(in
     return focus;
 }
 
+void drawChosenRow(Surface &screen, const Font &font, int left, int right, int y, int rowH) {
+    static constexpr uint8_t kColour[3] = {77, 62, 53};
+    const int inset = font.baseline() / 5 + 1;
+    for (int py = std::max(0, y); py < std::min(screen.h, y + rowH); ++py)
+        for (int px = std::max(0, left + inset); px < std::min(screen.w, right - inset); ++px)
+            std::copy(kColour, kColour + 3, screen.row(py) + px * 4);
+}
+
 bool isShortcut(const Event &ev, char shortcut) {
     const auto lower = [](uint32_t c) { return c < 0x80 ? uint32_t(std::tolower(int(c))) : c; };
     return ev.type == EventType::kKeyDown && shortcut && (ev.mods & keymod::kAlt) && !(ev.mods & keymod::kCtrl) &&

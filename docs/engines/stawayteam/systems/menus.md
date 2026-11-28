@@ -263,9 +263,12 @@ typed characters. The scan code is kept too (`0x4e8ec0`).
   confirm dialog's, `0x4871e9`; the difficulty window's, `0x48c1b3`; the
   settings', `0x486adc`; the credits', `0x5bb620`; the escape menu's,
   `0x5bae31`); the main menu, the sound window and the End Game Menu
-  give none, so their first child that takes it has it: the main menu's
-  START NEW GAME, made first (`0x50382b`), and the End Game Menu's first
-  button. Pressed, a button plays its sound and does what a click does.
+  give none, so the focus is on their first child made: the main menu's
+  START NEW GAME (`0x50382b`), the End Game Menu's first button, and the
+  sound window's "Master Volume" label. Enter asks the child with the
+  focus to press itself (slot `0x44`), and only if it won't (a label's
+  says no, `0x401030`) presses the default: in the sound window Enter is
+  CONTINUE's until the focus moves. Pressed, a button plays its sound and does what a click does.
   The menus set them:
 
   | Window | Default (Enter) | Cancel (Esc) |
@@ -414,6 +417,13 @@ settings:
   Press picture.
 - **CONTINUE,** a picture button on `Sound Options Dialog/Button
   Background`, at 69 across, 29 above the bottom (`0x56f23a`).
+- **The order made,** for the focus to go round (`0x56ea8b` on): each
+  row's label, then its mute and slider or its two buttons, then
+  CONTINUE. The labels don't take the focus (`0x408212`); the mutes and
+  paired buttons do, being in no group (`0x4e4381`), and the sliders
+  (`0x4e4b39`). Enter presses a focused button as a click does, and
+  CONTINUE for a slider or the first label; a focused slider takes Left
+  and Right itself.
 
 What they set (`0x56f540`), at once, kept in the game's options under
 "Options", with the program's spelling:
@@ -584,8 +594,10 @@ Game/Background`:
   seconds of two figures, in columns as wide as the widest of "55", "22"
   and "00" with `:` between, starting 3 widths of "22", 2 of `:` and 4
   in from the row's right, less the scroll bar's (`0x554530`,
-  `0x554631`, `0x5c4700`); a time below 0 isn't drawn. The chosen row
-  lies on a bar of the toolkit's selection colour, (77, 62, 53) opaque
+  `0x554631`, `0x5c4700`); a time below 0 isn't drawn. A row is the
+  font's baseline and 1 high: the list's spacing is set to 1
+  (`0x5540c4`), a row being the baseline and that (`0x405050`). The
+  chosen row lies on a bar of the toolkit's selection colour, (77, 62, 53) opaque
   (`0x40857b`), from a frame's width (the font's baseline over 5) and 1
   in at the left to as far from the right, less the scroll bar, a row
   high (`0x4029a0`). No picture is drawn for it: `Load Game/Select
@@ -675,8 +687,8 @@ Game/Background`:
   ([objectives.md](objectives.md#in-reluva)).
 
 - **Saved games:** `SaveGameScreen` (`ui/save_menu.cpp`), the screens as
-  above: the list's rows a line of the menu's font each, the font's
-  height and 2 apart *(inferred)*, with their mission times and the
+  above: the list's rows a line of the menu's font each, its
+  baseline and 1 apart, with their mission times and the
   chosen one's bar, and the times and lines as the program draws them,
   the total being the missions done and this one's time. Saving offers
   the mission's name, typed on or replaced by one chosen, and saves with
@@ -723,8 +735,5 @@ Game/Background`:
 
 ## Open questions
 
-- **The sound window's focus:** its first child that takes it, its
-  children being labels, toggles and sliders made in turn
-  (`0x56ea8b` on). Reluva keeps Enter for CONTINUE there.
 - **Saved games:** the original's save files, for Reluva to read them:
   none has been looked at.

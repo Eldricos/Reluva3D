@@ -105,7 +105,11 @@ Menu` (`CStarTrekObjectivesDisplay`, made at `0x51ad60`):
 
 - **Its background** `Objectives Menu/Background`, and RESUME, of the
   escape menu's `Button Background`, 69 across and 27 above the
-  background's bottom under its own height (`0x51aefb`).
+  background's bottom under its own height (`0x51aefb`). Its label is in
+  `Placar Condensed`: the program sets that as the window's font just
+  before making it (`0x51add5`), and a child of the toolkit takes its
+  window's font as it's made (`0x408269`); the menu's `Menu Font` (Bach
+  White) is left unused.
 - **The list** at `ObjectiveDisplay Pos` (64, 34), `ObjectiveDisplay
   Size` (287 wide), `Objective Display Spacing` (7) apart (`0x47f990`):
   "Primary Objectives" in `Trek Title Blue`, then each objective shown
@@ -138,7 +142,12 @@ characters moving and its time counted (`0x5b597f`). Its buttons
   5, `0x5c2cd5`), with `End Game After Mission` (Mission 18 alone), the
   `EndGame` movie and the main menu; else the mission named by its last
   `CSetNextMissionAction` becomes the current one (`0x5b7560`) and
-  begins, from its briefing. Every mission but the 18th names one.
+  begins, from its briefing. Every mission but the 18th names one. The
+  choice is a number in the program's table of loaded objects
+  (`0x72e288`), put back to 0 each time it's taken (`0x5b7560`); a
+  mission naming none would go on to the table's first object, whatever
+  it is (`0x5b7180`, `0x5c2d7a`), which no mission of the game's reaches.
+  Reluva goes back to the main menu instead.
 - **END GAME** asks first: pressed once, it's marked (`0x50d98b`), and a
   second time it opens the main menu. Under the buttons, centred and 54
   above the window's foot (`0x50d6c5`, `0x50d7bd`), "Click 'End Game' to
@@ -311,8 +320,4 @@ Damage Increase in place of the Phaser once the score's 400.
 
 ## Open questions
 
-- **The windows:** what the Objectives Menu's `Placar Condensed` font
-  is for.
-- **Going on:** what the program does after a mission that names no
-  next one (none does): it would make the mission its table's first
-  (`0x5b7560` moves an empty choice in).
+None now.

@@ -6,6 +6,7 @@
 #include "engines/stawayteam/formats/rds_script.h"
 #include "engines/stawayteam/game/team.h"
 #include "engines/stawayteam/ui/layout.h"
+#include "engines/stawayteam/ui/widgets.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -25,6 +26,8 @@ const char *const kCannotJoin =
 const char *const kMissionStarting = "Mission starting in %d seconds.";
 // The list of games looked for again every 20 seconds (0x51210b).
 constexpr uint64_t kRefreshMs = 20000;
+// The mission list's spacing under the font's baseline (0x514fc0).
+constexpr int kMissionRowSpacing = 1;
 
 // Choose Netgame's buttons, in the order they're added.
 enum ChooseButton { kCreate, kJoin, kRefresh, kCancel, kTcp, kIpx };
@@ -91,7 +94,6 @@ ChooseNetGameScreen::ChooseNetGameScreen(const Archive &data, const TextObject &
     _texts = readStaticTexts(data, _def);
     // Its Menu Font, for the labels, the list and the name.
     (void)_font.load(data, "Trek Small");
-    (void)_chosenFont.load(data, "Small Blue");
     _buttonFonts.resize(6);
     const std::string folder = "Start Netgame Menu";
     addButton(_buttons, _buttonFonts, data, _def, folder, "CreateGameButton", "Create");
@@ -139,7 +141,7 @@ int ChooseNetGameScreen::rowAt(int x, int y) const {
     const Point list = point(_def, "List Pos");
     const Point size = point(_def, "List Size");
     const int top = list.y + _font.height() + 2;
-    const int rowH = std::max(1, _font.height() + 2);
+    const int rowH = std::max(1, gameRowHeight());
     x -= _x;
     y -= _y;
     if (x < list.x || x >= list.x + size.x || y < top || y >= list.y + size.y)
@@ -248,16 +250,17 @@ void ChooseNetGameScreen::draw(Surface &screen, uint64_t now) const {
     const Point list = point(_def, "List Pos");
     const Point size = point(_def, "List Size");
     _font.draw(screen, _x + list.x, _y + list.y, kAvailableGames);
-    const int rowH = _font.height() + 2;
-    const int top = list.y + rowH;
+    const int rowH = gameRowHeight();
+    const int top = list.y + _font.height() + 2;
     const std::vector<netplay::Found> &found = games();
+    const int inset = _font.baseline() / 5 + 1;
     for (size_t i = 0; i < found.size(); ++i) {
         const int y = top + int(i) * rowH;
         if (y + rowH > list.y + size.y)
             break;
-        // The one chosen in the font the screens mark things with (inferred).
-        const Font &font = int(i) == _selected && _chosenFont.loaded() ? _chosenFont : _font;
-        font.draw(screen, _x + list.x, _y + y, found[i].gameName);
+        if (int(i) == _selected)
+            drawChosenRow(screen, _font, _x + list.x - inset, _x + list.x + size.x + inset, _y + y, rowH);
+        _font.draw(screen, _x + list.x, _y + y, found[i].gameName);
     }
     const Point name = point(_def, "Name Pos");
     _font.draw(screen, _x + name.x, _y + name.y, kNameLabel);
@@ -282,10 +285,8 @@ NetLobbyScreen::NetLobbyScreen(const Archive &data, const TextObject &rules, std
     _missionList = screenPicture(data, folder + "/Mission List Window");
     _missionDescription = screenPicture(data, folder + "/Mission Description Window");
     _texts = readStaticTexts(data, _def);
-    // Its Menu Font for the lists and the chat (0x514f4a); the chosen
-    // mission in Small Blue (inferred: the list's own marking isn't traced).
+    // Its font for the lists and the chat (0x514f4a).
     (void)_font.load(data, "Trek Small");
-    (void)_chosenFont.load(data, "Small Blue");
     _buttonFonts.resize(3);
     addButton(_buttons, _buttonFonts, data, _def, folder, "StartButton", "Start");
     addButton(_buttons, _buttonFonts, data, _def, folder, "ExitButton", "Exit");
@@ -312,10 +313,28 @@ void NetLobbyScreen::send() {
     enableButtons();
 }
 
+void NetLobbyScreen::drawClipped(Surface &screen, int x, int y, int w, int scroll, const std::string &text) const {
+    // What's beside the field is kept and put back over what the text
+    // drew there.
+    const int top = std::max(0, y);
+    const int bottom = std::min(screen.h, y + _font.height());
+    const int left = std::clamp(x, 0, screen.w);
+    const int right = std::clamp(x + w, 0, screen.w);
+    std::vector<uint8_t> kept;
+    for (int py = top; py < bottom; ++py)
+        kept.insert(kept.end(), screen.row(py), screen.row(py) + screen.w * 4);
+    _font.draw(screen, x - scroll, y, text);
+    for (int py = top; py < bottom; ++py) {
+        const uint8_t *row = kept.data() + size_t(py - top) * size_t(screen.w) * 4;
+        std::copy(row, row + left * 4, screen.row(py));
+        std::copy(row + right * 4, row + screen.w * 4, screen.row(py) + right * 4);
+    }
+}
+
 int NetLobbyScreen::missionAt(int x, int y) const {
     const Point list = point(_def, "MissionList Pos");
     const Point margin = point(_def, "ChatMargin Size");
-    const int rowH = std::max(1, _font.height() + 2);
+    const int rowH = std::max(1, _font.baseline() + kMissionRowSpacing);
     const int top = list.y + margin.y;
     if (x < list.x || x >= list.x + _missionList.w || y < top)
         return -1;
@@ -421,26 +440,31 @@ void NetLobbyScreen::draw(Surface &screen, uint64_t now) const {
     const std::vector<std::string> &names = _session->players();
     for (size_t i = 0; i < names.size(); ++i)
         _font.draw(screen, players.x + playerName.x, players.y + playerName.y + int(i) * rowH, names[i]);
-    // The missions, the one chosen in its own font, and its description.
+    // The missions, the one chosen on the list's bar, and its description.
+    const int missionRowH = _font.baseline() + kMissionRowSpacing;
+    const int inset = _font.baseline() / 5 + 1;
     for (size_t i = 0; i < _missions.size(); ++i) {
-        const int y = missions.y + margin.y + int(i) * rowH;
-        if (y + rowH > missions.y + _missionList.h)
+        const int y = missions.y + margin.y + int(i) * missionRowH;
+        if (y + missionRowH > missions.y + _missionList.h)
             break;
         const bool chosen = _missions[i].number == _session->mission();
-        const Font &font = chosen && _chosenFont.loaded() ? _chosenFont : _font;
-        font.draw(screen, missions.x + margin.x, y, _missions[i].name);
+        if (chosen)
+            drawChosenRow(screen, _font, missions.x + margin.x - inset, missions.x + _missionList.w - margin.x + inset,
+                          y, missionRowH);
+        _font.draw(screen, missions.x + margin.x, y, _missions[i].name);
         if (chosen)
             _font.drawWrapped(screen, description.x + descriptionText.x, description.y + descriptionText.y,
                               _missionDescription.w - 2 * descriptionText.x, _missions[i].description,
                               Font::Align::kLeft);
     }
-    // A line longer than the field shows its end, up to SEND (inferred).
-    std::string typing = _typing + ((now / 500) % 2 ? "_" : "");
+    // The field, up to SEND, scrolls by pixels to keep the caret at the
+    // line's end in it, and cuts what's beyond its edges (0x4e5481,
+    // 0x4e5389).
+    const std::string caret = (now / 500) % 2 ? "_" : "";
+    const int fieldX = input.x + field.x;
     const int fieldW = point(_def, "SendChatButton Pos").x - field.x;
-    size_t from = 0;
-    while (from < typing.size() && _font.width(typing.substr(from)) > fieldW)
-        ++from;
-    _font.draw(screen, input.x + field.x, input.y + field.y, typing.substr(from));
+    const int scroll = std::max(0, _font.width(_typing + "_") - fieldW);
+    drawClipped(screen, fieldX, input.y + field.y, fieldW, scroll, _typing + caret);
     if (_session->counting()) {
         char text[64];
         // Whole seconds, rounded up, as the program counts (0x5160a7).

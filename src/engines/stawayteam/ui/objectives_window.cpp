@@ -28,17 +28,6 @@ constexpr int kListBelow = 5;
 
 const char *const kStatusPictures[] = {"Disabled", "Incomplete", "Completed", "Failed"};
 
-// A menu's Menu Font, kept beside its definition.
-std::string menuFont(const TextObject &rules, const std::string &name) {
-    const TextObject *custom = rules.object("Custom Rules");
-    const TextObject *menus = custom ? custom->object("Menu") : nullptr;
-    if (menus)
-        for (const TextField *item : menus->items())
-            if (item->object && readText(item->object.get(), "Menu Name") == name)
-                return readText(item->object.get(), "Menu Font");
-    return {};
-}
-
 } // namespace
 
 ObjectiveList::ObjectiveList(const Archive &data) {
@@ -86,7 +75,9 @@ ObjectivesWindow::ObjectivesWindow(const Archive &data, const TextObject &rules,
     readPoint(def, "ObjectiveDisplay Pos", _listX, _listY);
     readPoint(def, "ObjectiveDisplay Size", _listW, h);
     _spacing = def ? int(def->integer("Objective Display Spacing").value_or(0)) : 0;
-    (void)_font.load(data, menuFont(rules, "Objectives Menu"));
+    // The window's font, which RESUME takes as it's made, in place of
+    // its Menu Font (0x51add5, 0x408269).
+    (void)_font.load(data, "Placar Condensed");
     image::Image picture = screenPicture(data, "Escape Menu/Button Background");
     const int pictureH = picture.h;
     Button resume(std::move(picture), kResumeX, _background.h - pictureH - kResumeAbove);

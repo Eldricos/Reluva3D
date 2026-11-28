@@ -36,6 +36,27 @@ constexpr int kBorderFifths = 2;
 
 enum ButtonIndex : size_t { kMasterMute, kEffectsMute, kMusicMute, kOn, kOff, kStereo, kMono, kFaster, kBetter };
 
+// The children taking the focus, in the order made (0x56ea8b on): the
+// first label, which doesn't, then each volume's mute and slider, the
+// paired buttons, and CONTINUE.
+constexpr int kChildren = 14;
+constexpr int kFirstPairChild = 7;
+constexpr int kContinueChild = 13;
+
+// The button a child is, or -1.
+int childButton(int child) {
+    if (child >= 1 && child < kFirstPairChild && child % 2 == 1)
+        return (child - 1) / 2;
+    if (child >= kFirstPairChild && child < kContinueChild)
+        return int(kOn) + child - kFirstPairChild;
+    return -1;
+}
+
+// The slider a child is, or -1.
+int childSlider(int child) {
+    return child >= 2 && child < kFirstPairChild && child % 2 == 0 ? (child - 2) / 2 : -1;
+}
+
 image::Image cachePicture(const Archive &data, const std::string &name) {
     std::vector<uint8_t> bytes;
     Frame frame;
@@ -121,14 +142,37 @@ void SoundOptionsWindow::showOptions() {
 }
 
 bool SoundOptionsWindow::handleEvent(const Event &ev, audio::Mixer *mixer) {
-    // CONTINUE is the window's default and cancel button (0x486ad0).
-    if ((isEnter(ev) || isEscape(ev)) && _continue.press(mixer))
-        return true;
+    // The window gives no child the focus, so it starts on the first
+    // label, which Enter can't press: Enter falls to CONTINUE, the default
+    // and cancel button (0x56f46b, 0x401e57). The keys move the focus
+    // round the others, a slider with it taking Left and Right itself.
+    _focus = moveFocus(ev, _focus, kChildren, [](int child) { return child != 0; }, childSlider(_focus) < 0);
+    const int focusedButton = childButton(_focus);
+    if (isEscape(ev) || (isEnter(ev) && focusedButton < 0)) {
+        if (_continue.press(mixer))
+            return true;
+    }
     if (_continue.handleEvent(ev, _x, _y, mixer))
         return true;
-    if (ev.type == EventType::kMouseDown)
-        for (Slider &slider : _sliders)
-            slider.setFocused(false);
+    // A child pressed by the mouse takes the focus (0x408dd3).
+    if (ev.type == EventType::kMouseDown) {
+        const int mx = ev.mouseX - _x;
+        const int my = ev.mouseY - _y;
+        for (int child = 1; child < kChildren; ++child) {
+            const int button = childButton(child);
+            const int slider = childSlider(child);
+            if ((button >= 0 && _buttons.button(size_t(button)).enabled() &&
+                 _buttons.button(size_t(button)).contains(mx, my)) ||
+                (slider >= 0 && mx >= _sliders[size_t(slider)].x() && my >= _sliders[size_t(slider)].y() &&
+                 mx < _sliders[size_t(slider)].x() + _sliders[size_t(slider)].width() &&
+                 my < _sliders[size_t(slider)].y() + _sliders[size_t(slider)].height()))
+                _focus = child;
+        }
+        if (_continue.contains(mx, my))
+            _focus = kContinueChild;
+    }
+    for (size_t i = 0; i < _sliders.size(); ++i)
+        _sliders[i].setFocused(childSlider(_focus) == int(i));
     bool changed = false;
     if (_sliders[0].handleEvent(ev, _x, _y)) {
         _options.masterVolume = _sliders[0].value() - kSliderMaximum;
@@ -145,7 +189,9 @@ bool SoundOptionsWindow::handleEvent(const Event &ev, audio::Mixer *mixer) {
     }
     // A mute button turns its volume off or back on, and its slider with it
     // (0x56f733); the paired buttons set their option (0x56f572...).
-    const int chosen = _buttons.handleEvent(ev, mixer);
+    int chosen = _buttons.handleEvent(ev, mixer);
+    if (isEnter(ev) && focusedButton >= 0)
+        chosen = _buttons.press(size_t(focusedButton), mixer);
     switch (chosen) {
     case kMasterMute:
         _options.masterMute = !_options.masterMute;

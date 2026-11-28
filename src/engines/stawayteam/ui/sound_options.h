@@ -54,6 +54,7 @@ private:
     PictureButton _continue;
     int _x;
     int _y;
+    int _focus = 0; // the child with the keyboard's focus, in the order made; 0 the first label
 };
 
 } // namespace reluva::stawayteam

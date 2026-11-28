@@ -25,7 +25,10 @@ On it:
 - **The games found**, under "Available Games" (`0x640e3c`), the label
   at `List Pos` and the list `List Size`, starting its font's height and
   2 below the label (`0x512150`). A game is named for the one who made
-  it, "%s's Game" (`0x640e10`).
+  it, "%s's Game" (`0x640e10`). The list is the toolkit's (`0x511714`):
+  its rows the font's baseline and 2 fifths of it apart (`0x40222c`,
+  `0x405050`), the one chosen on the toolkit's selection bar
+  ([menus.md](menus.md#saved-games), `0x4029a0`).
 - **The name**, "Name: " (`0x640e4c`) at `Name Pos`, the field 2 after
   it, taking 16 characters (`0x511aae`). It's kept between runs, under
   `Net Game`, `Net Player Name` (`0x511e91`). "Please enter your name"
@@ -55,15 +58,17 @@ background at its place:
 | Chat Input Background | `ChatInput Pos` | What's typed, at `ChatFieldInput Pos` in it, and SEND at `SendChatButton Pos` in it |
 
 The missions listed are those whose `.MDS` has `Available in Net Game`
-(all 18); a mission's description is the entry `Net Lobby Text` of the
+(all 18), in the toolkit's list (`0x514fb5`): its rows the font's
+baseline and 1 apart (`0x514fc0`), the one chosen on the selection bar
+as the games'. A mission's description is the entry `Net Lobby Text` of the
 script `Net Lobby Script` (`Levels/Net Game Descriptions.RDS`, an entry
 for each mission: its place, the mission, the team's size and its
 objectives).
 
 Only the host has START GAME: it's made only when the session was
 created here, not joined (`0x5155de`, the flag set at `0x512900` and
-cleared at `0x512a90`). The mission list, in the menu's font
-(`0x514f4a`), can be clicked only by the host (`0x515047`), and starts
+cleared at `0x512a90`). The lobby's font, for its lists and
+chat, is `Trek Small`, named by the program (`0x514f4a`); the mission list, can be clicked only by the host (`0x515047`), and starts
 with none chosen: START GAME is on only once one is, and not while
 counting (`0x5162b2`).
 
@@ -84,7 +89,10 @@ A chat line is sent to the host as typed (`0x515cc2`). The host puts
 the sayer's name and ": " (`0x63be40`) before it and sends it to every
 player, itself too (`0x5c1080`), and each adds it to its chat window
 (`0x515c10`). The field takes any length: the lobby doesn't set its
-limit (`0x515365`), and none is kept (`0x4e5202`, `0x4e5880`).
+limit (`0x515365`), and none is kept (`0x4e5202`, `0x4e5880`). A line
+longer than the field scrolls by pixels to keep the caret in it, cut at
+the field's edges (`0x4e5481`, `0x4e5389`): typing at its end, the end
+shows.
 
 The program keeps a table of two players (`0x72e738`, 44 bytes each):
 whether the place is taken, a number, and the name.
@@ -119,7 +127,8 @@ opens Choose Netgame with its network: sockets from `System::openUdp`,
 and games looked for at the local network's broadcasts and this machine.
 TCP/IP is the one protocol chosen; IPX can't be. The name typed is kept
 in the options' file. A chat line is at most 200 characters, Reluva's
-own limit, and while typed shows its end that fits before SEND. As the
+own limit, and while typed scrolls as the game's field does, its end
+showing, cut at SEND. As the
 countdown runs out, the lobby says Reluva can't play
 missions over the network yet, and stays.
 
@@ -136,8 +145,4 @@ missions over the network yet, and stays.
 
 ## Open questions
 
-- The chosen game's and mission's marking: Reluva's is the font Small
-  Blue *(inferred)*.
-- How the field shows a line longer than it: Reluva shows its end
-  *(inferred)*.
 - The program's own messages as a player comes or goes aren't traced.

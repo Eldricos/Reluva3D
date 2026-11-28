@@ -23,9 +23,6 @@ None now.
 
 - **The Psychic Rack:** the enemy taken over chosen as it's taken
   ([systems/items.md](systems/items.md#in-reluva)).
-- **Network games:** the chosen game's and mission's font, and a chat
-  line too long for its field showing its end
-  ([systems/network.md](systems/network.md#open-questions)).
 - **Maps:** a line without a voice-over's time; the
   triggers' and the enemies' rules, read from the maps' fields; who's in
   a box by where they stand; fighting:
@@ -52,10 +49,8 @@ None now.
   ([systems/maps.md](systems/maps.md#open-questions)).
 - **The beams:** their way, toward the one shot as high on them as the
   muzzle ([systems/maps.md](systems/maps.md#open-questions)).
-- **The saves' list:** its rows the font's height and 2 apart
-  ([systems/menus.md](systems/menus.md#open-questions)).
 - **The team selection:** a figure's picture answering where it isn't
-  see-through, and the officer's name over the transporter's own text
+  see-through
   ([systems/team-selection.md](systems/team-selection.md#open-questions)).
 
 ## Guessed

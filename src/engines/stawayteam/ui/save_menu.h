@@ -57,6 +57,8 @@ private:
     void refresh();
     void select(int row);
     int rowAt(int x, int y) const;
+    // A row's height: the font's baseline and the list's spacing, 1 (0x405050, 0x5540c4).
+    int rowHeight() const { return _font.baseline() + 1; }
 
     const Archive &_data;
     const TextObject &_rules;

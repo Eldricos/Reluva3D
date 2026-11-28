@@ -74,13 +74,15 @@ private:
     void refresh(uint64_t now);
     void enableButtons();
     int rowAt(int x, int y) const;
+    // A row of the games' list: the font's baseline and the toolkit's
+    // spacing, 2 fifths of it (0x405050, 0x40222c).
+    int gameRowHeight() const { return _font.baseline() + 2 * (_font.baseline() / 5); }
 
     const TextObject *_def;
     NetAccess _network;
     image::Image _background;
     std::vector<StaticText> _texts;
     Font _font;
-    Font _chosenFont; // the game chosen's
     std::vector<Font> _buttonFonts;
     ButtonGroup _buttons;
     int _x = 0; // its top left
@@ -121,6 +123,8 @@ public:
 private:
     void enableButtons();
     void send();
+    // Draws `text` from `scroll` pixels into a field `w` wide at (x, y), cut at its edges.
+    void drawClipped(Surface &screen, int x, int y, int w, int scroll, const std::string &text) const;
     int missionAt(int x, int y) const;
 
     const TextObject *_def;
@@ -134,7 +138,6 @@ private:
     image::Image _missionDescription;
     std::vector<StaticText> _texts;
     Font _font;
-    Font _chosenFont;
     std::vector<Font> _buttonFonts;
     ButtonGroup _buttons;
     std::vector<std::string> _lines;

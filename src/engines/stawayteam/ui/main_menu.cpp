@@ -319,7 +319,8 @@ bool MainMenu::run() {
                 } else if (choice == MapScreen::Choice::kContinue) {
                     // Its debriefing, if it has one, then the mission the
                     // triggers named next ("Mission 02/Mission 02") from its
-                    // briefing; without one, the main menu (inferred).
+                    // briefing; without one, the main menu, where the program would take
+                    // the first of its loaded objects (0x5b7180).
                     // Its score (0x50ca70) and time; the items the maps found,
                     // and those the score's now reached, for the next briefing.
                     const MissionProgress &progress = *_mapScreen->progress();
