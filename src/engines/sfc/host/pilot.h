@@ -18,14 +18,14 @@ namespace reluva::sfc {
  * Flies the player's ship in a battle by the game's own keys and clicks,
  * choosing them from what the battle holds each moment (Battle): for
  * testing the missions headless, where inputs fixed in advance lose any
- * fight that needs answering. It targets the game's nearest enemy and
- * steers for it, turns away when too close, reinforces the shield facing
- * it and fires when it's ahead and in range.
+ * fight that needs answering. It targets the game's nearest enemy as the
+ * game counts the sides, follows it with the helm, fires volleys when it's
+ * within 90 degrees of the bow and reinforces the shield facing it.
  * (docs/engines/sfc/games/sfc2/systems/battle.md, The pilot)
  */
 class Pilot {
 public:
-    /** One input: a key (Reluva's key code), or a click on the screen where key is 0. */
+    /** One input: a key (Reluva's key code), or a click on the screen where key is 0 (none it makes now). */
     struct Action {
         uint32_t key = 0;
         int x = 0;
@@ -56,12 +56,13 @@ private:
     std::string _lastNote;
     int _playerId = -1;    ///< the ship it's flying
     bool _started = false; ///< red alert and speed given
-    bool _away = false;    ///< turned away from the target, until it's far enough again
     int _shield = -1;      ///< the shield last reinforced: 0 forward, round to the right
-    uint64_t _lastFire = 0;
     uint64_t _lastSelect = 0;
-    uint64_t _lastSteer = 0;
-    uint64_t _lastSpeed = 0;
+    // The frames from which it may fire (and fire whatever its phasers' charge), press follow and press S again.
+    uint64_t _nextFire = 0;
+    uint64_t _nextFollow = 0;
+    uint64_t _nextPhoton = 0;
+    uint64_t _nextSpeed = 0;
 };
 
 } // namespace reluva::sfc

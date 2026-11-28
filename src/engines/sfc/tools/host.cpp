@@ -409,7 +409,7 @@ int cmdHost(int argc, char **argv) {
                 std::printf("frame %llu %s\n", static_cast<unsigned long long>(frames), pilot.note().c_str());
         }
         if (std::find(surveys.begin(), surveys.end(), frames) != surveys.end()) {
-            // Each object's number, place and first 1 KB, to tell its
+            // Each object's number, place and first 3 KB, to tell its
             // fields apart from one survey to the next.
             const sfc::Battle battle(cpu);
             std::printf("survey at frame %llu: player %d\n", static_cast<unsigned long long>(frames),
@@ -417,9 +417,17 @@ int cmdHost(int argc, char **argv) {
             for (const sfc::Battle::Object &o : battle.objects()) {
                 std::printf("object %d at %08x: kind %08x flags %08x at %.2f %.2f %.2f, slot %d relation %d\n ", o.id,
                             o.address, o.kind, o.flags, double(o.x), double(o.y), double(o.z), o.slot, o.relation);
-                for (uint32_t k = 0; k < 0x100; ++k)
+                for (uint32_t k = 0; k < 0x300; ++k)
                     std::printf(" %08x", cpu.read32(o.address + 4 * k));
                 std::printf("\n");
+                // And a ship's systems, the object at +0xac8 that the HUD
+                // asks for its attack shift (0x49886d).
+                if (const uint32_t systems = cpu.read32(o.address + 0xac8); o.ship && cpu.valid(systems, 0x1000)) {
+                    std::printf(" systems at %08x\n ", systems);
+                    for (uint32_t k = 0; k < 0x400; ++k)
+                        std::printf(" %08x", cpu.read32(systems + 4 * k));
+                    std::printf("\n");
+                }
             }
         }
         if (rateTo && (frames == rateFrom || frames == rateTo)) {

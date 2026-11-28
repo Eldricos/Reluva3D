@@ -36,6 +36,23 @@ battle is kept and how the pilot plays it.
   | +0x60 | Its slot among the mission's teams, as 0x4a7b2c takes it *(from the code)* |
   | +0x98, +0xa0 | The way it faces, a unit vector in the plane, the way it moves *(seen, not traced)* |
   | +0x13c | Its name ("USS Berlin", "IKV Glory", "Organia") |
+  | +0xac8 | Its systems' object, which the HUD asks for its attack shift (0x49886d) *(from the code)* |
+
+- **A ship's systems** (the object at +0xac8), by the names the game's
+  own serializer gives its fields (0x443bec) *(from the code)*, checked
+  in battle *(seen, not traced)*:
+
+  | Offset | Name | What |
+  |---|---|---|
+  | +0x6fc | `fPhaserCapacitor` | The phasers' charge, a float: emptied by a volley, filling again over seconds |
+  | +0x700 | `fMaxPhaserCapacity` | The most it holds: 4 on a frigate, 3 on a raider |
+  | +0x754 | `fCurrentSpeed` | A record: the speed at +0x18, the most the ship makes at +0x1c (31 on a frigate) |
+  | +0x8bc | `fHealth` | A record: how whole the ship is at +0x18, 1 undamaged, 0.6 near a frigate's loss |
+
+  The hull's boxes (`fForwardHull`, `fCenterHull`, `fAftHull`, 0x408ca1)
+  belong to the ship's specification, not its state; the shields'
+  (`fReinforcementCapacitor`, 0x43a008) are another object's, not
+  found.
 
 - **Range** as the HUD shows it is a tenth of the distance between two
   objects' places (0x71be90, 0.1) *(from the code)*.
@@ -58,33 +75,51 @@ frame left the speed at 1):
   another ship when theirs is lost, red alert, the speed raised, and the
   game's nearest enemy chosen (the backquote). It chooses again when its
   target isn't an enemy, and every 120 frames.
-- It steers by clicking the 3D view left or right of its middle (the
-  camera sits behind the ship), toward the target, or away from it
-  inside range 3 until it's past range 10.
+- It follows the target with the helm's own steering (the keypad's *,
+  pressed every 60 frames so that it holds on whatever the target now
+  is), and presses S every 90 frames.
 - It reinforces the shield facing the target (the keypad: 8 forward, 9,
-  3, 2, 1, 7 round to the right) and fires every 30 frames with the
-  target inside range 8 and within 60 degrees of the bow.
+  3, 2, 1, 7 round to the right).
+- It fires with the target within 90 degrees of the bow, at any range
+  (the game fires what bears, is ready and reaches): when its phasers
+  are three-quarters charged or more, and every 240 frames whatever
+  their charge, for the photons.
 
-What it does, played:
+What it did, played, as it was changed:
 
 | Battle | Fixed inputs | The pilot |
 |---|---|---|
-| Convoy Escort, the frigate alone | Won each time (Astounding Victory) | Lost: the frigate destroyed at 4:18 |
+| Convoy Escort, the frigate alone | Won each time (Astounding Victory) | Steering by clicks, turning away inside range 3, firing inside range 8: lost at 4:18, 228 damage done. Following with the helm, firing whenever ahead: undecided at 40 minutes, the raider repairing as fast as it was hurt. With volleys: lost at 18:19, 605 damage done, the convoy unharmed |
 | Convoy Escort, a frigate and a destroyer | Lost three times in four | Lost each version; once both raiders destroyed (enemy losses 188) before the frigate went, the destroyer flown on |
-| Peace In Our Times, after the delivery | Lost | Lost: the ISC destroy the frigate before a hostile shows |
+| Peace In Our Times, a frigate, after the delivery | Lost | Lost: the ISC destroy it on arrival |
+| Peace In Our Times, a light cruiser (F-NEC) | Not tried | Lost at 5:23: it lived through the arrival, 146 damage taken and 126 done |
 
-So it finds, tracks and fights the enemy as the game counts it, but
-fights worse than "follow the nearest enemy and fire every 60 frames":
-its turning away and its narrower firing cost more than they save.
+What didn't help: breaking off when hurt (raiders are faster, and
+followed), steering itself rather than by the helm (raiders sat off the
+beam as often), holding fire for range 8 or for full phasers.
+
+### A stronger ship before the story
+
+Peace In Our Times is offered on the first move after 800 prestige. The
+campaign was replayed from its first win's save with that in mind:
+Convoy Escort won at the base (650), the move back onto the base offers
+it again, won as a "Victory" (875); there, SHIPYARD's F-NEC light
+cruiser (826) bought and the frigate traded in (170), leaving 219, and
+Peace In Our Times was offered at once. The shipyard's list scrolls by
+itself a moment after it opens (to the selected class); a class clicked
+within that moment, and BUY three times over 120 frames, buys it. The
+auto-save is made before what's bought after a mission, so a fleet
+changed is saved by hand (SAVED GAMES, SAVE).
 
 ## In Reluva
 
 - `reluva-tool sfc host <game> ... -survey <frame>` lists the world's
   objects at a frame: number, address, class, flags, place, slot,
-  relation, and each one's first 1 KB as words, to tell fields apart.
+  relation, and each one's first 3 KB as words, and a ship's systems'
+  first 4 KB, to tell fields apart.
 - `-pilot <frame>` lets the pilot fly from that frame on, logging what
-  it sees and chooses ("pilot: ship 1024, target 1026 at range 23
-  bearing 30, closing, 3 hostile").
+  it sees ("pilot: ship 1024 health 0.98 phasers 3/4, target 1025 health
+  0.80 at range 8 bearing 30, 2 hostile").
 - `sfc.unit.battle` lays a battle out in memory as the game does and
   checks the reading and the pilot's first inputs.
 
@@ -94,7 +129,9 @@ its turning away and its narrower firing cost more than they save.
   following the HUD's target panel (0x4983f5: the range and speed it
   prints) and its "Allied" label (0x4a7b7d) back to the data they read;
   the rest from surveys of campaign battles, compared object by object.
-- **Checked:** the relations against the HUD's labels and the debriefing
+- **Checked:** the systems' fields against the HUD (the phaser
+  capacitor's bar, the speed) and against damage taken in battle; the
+  relations against the HUD's labels and the debriefing
   (the convoy allied, raiders enemy); the heading against each ship's
   movement; the bearing's sign against the screen (a target the pilot
   put 30 degrees to the right showed right of the middle); the range
@@ -104,10 +141,10 @@ its turning away and its narrower firing cost more than they save.
 
 ## Open questions
 
-- What a ship's hull, shields and weapons' charge are in its object:
-  the pilot can't yet tell when to break off, or when its weapons are
-  ready.
-- How the AI's ships pick their tactics: a pilot that used the game's
-  own follow and fire would likely do better than one that turns away.
-- Which speeds and ranges each of a ship's weapons need, from
-  `shiplist.txt`, to fire as they bear.
+- The shields' strength by facing: the pilot reinforces the one facing
+  the enemy without knowing how strong any is.
+- How the AI's ships fight: the raiders keep off the frigate's bow, and
+  repair as fast as it hurts them; a pilot that won would need to read
+  what they do.
+- Which ranges each of a ship's weapons need, from `shiplist.txt`, to
+  fire each as it bears rather than all at once.

@@ -33,6 +33,18 @@ public:
         int slot = -1;     ///< +0x60: its place among the mission's teams
         bool ship = false; ///< of the ships' class (0x71bd3c)
         /**
+         * Its systems' state, from the object at +0xac8 (the fields as the
+         * game's own serializer names them, 0x443bec): how whole it is,
+         * from 1 down (fHealth), its speed and the most it can make
+         * (fCurrentSpeed), and its phasers' charge of the most they hold
+         * (fPhaserCapacitor, fMaxPhaserCapacity).
+         */
+        float health = 0;
+        float speed = 0;
+        float maxSpeed = 0;
+        float phaserCharge = 0;
+        float phaserCapacity = 0;
+        /**
          * How its team stands to the player's, as the game reckons it
          * (0x424fbf): 1 the player's own, 2 allied, 5 neutral (a peace
          * conference's delegates), 6 enemy; 0 when there's no table.

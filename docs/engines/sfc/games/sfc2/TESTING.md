@@ -11,7 +11,7 @@ files):
 | Suite | What it checks |
 |---|---|
 | `sfc.unit.detection` | The engine is registered; an empty folder isn't a game; the game's files with other contents are an unknown release, whatever their names' case |
-| `sfc.unit.battle` | A battle laid out in memory as the game keeps it: the player, a neutral and an enemy read with their sides, targets and range; the pilot's first inputs (red alert, speed, the nearest enemy, a turn toward it, the shield facing it, no shot off its bow); no battle, no input |
+| `sfc.unit.battle` | A battle laid out in memory as the game keeps it: the player, a neutral and an enemy read with their sides, targets, range, health, speed and phasers' charge; the pilot's first inputs (red alert, speed, the nearest enemy, the helm's follow, the shield facing it, a shot); no shot at an enemy astern; no battle, no input |
 | `sfc.unit.formats` | sprites.q3's images (16- and 8-bit, each kind of run, a name from the objects) and a run past a row's end; a .bft font, measured and drawn; a .mod model, and a triangle with a material that isn't there; a tab table with quotes and comments; a string table with continuation lines and a heading; the objects' records found past a body that isn't read; a settings file (comments, quotes, sections by path, a quote not closed, errors); a campaign map built in the test, and one cut short |
 
 ### The basic engine test
@@ -171,6 +171,7 @@ speed, and every 60 frames the backquote, the keypad's * and Z; DONE
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 28 November 2026 | English retail 1.0 | Linux | The pilot (`-pilot`), headless with `-fixed-clock`: a ship's health, speed and phasers' charge read; Convoy Escort with the frigate alone lost at 18:19 (605 damage done, the convoy unharmed), the fixed inputs winning it; the campaign replayed to buy a light cruiser before the story, Peace In Our Times lost with it at 5:23 |
 | 28 November 2026 | English retail 1.0 | Linux | A campaign played on through eight more missions, headless with `-fixed-clock`, each run from the last's auto-save, from the first win's: Convoy Escort won twice (950 prestige), then the first story mission, Peace In Our Times (the diplomat beamed down to Organia, then "Defeat"), Convoy Escort won, Promises to Keep and Nor Iron Bars A Cage lost, Convoy Escort drawn and won (1,550). The game-files test, all six steps the same |
 | 27 November 2026 | English retail 1.0 and 2.0.3.6 | Linux | Every import stood in for: 1.0's last 9 and the 60 more 2.0.3.6 imports, the program loaded with none left; the game-files test the same |
 | 27 November 2026 | English retail 1.0 | Linux | The maps' values in a campaign: the hexes of new and played campaigns' databases compared with the Middle map's cells (economic, strength and impedence copied as base and current economic, victory and speed points); each empire's economic sum the news's total; strength dropped in 28 and 47 hexes after missions |

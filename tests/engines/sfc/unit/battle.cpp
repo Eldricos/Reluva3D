@@ -30,9 +30,10 @@ void writeFloat(x86::Cpu &cpu, uint32_t a, float v) {
 }
 
 // A battle of three ships: the player's (1024, slot 0, at 0,0 facing +x),
-// a neutral (1025, slot 1, 30 ahead) and an enemy (1026, slot 2, a
-// little abaft the right beam at range 5, which the player has targeted), with the teams' table:
-// slot 1 neutral (5) and slot 2 an enemy (6) to slot 0.
+// a neutral (1025, slot 1, 30 ahead) and an enemy (1026, slot 2, 37
+// degrees to the right at range 5, which the player has targeted), with
+// the teams' table: slot 1 neutral (5) and slot 2 an enemy (6) to slot 0.
+// Each ship's systems: whole, its phasers charged 3 of 4, its speed 10 of 31.
 struct Fixture {
     x86::Cpu cpu{32u << 20};
     uint32_t next = kHeap;
@@ -43,7 +44,14 @@ struct Fixture {
         return a;
     }
     void ship(int id, int slot, float x, float y, int target) {
-        const uint32_t a = allocate(0x200);
+        const uint32_t a = allocate(0xb00);
+        const uint32_t systems = allocate(0x920);
+        cpu.write32(a + 0xac8, systems);
+        writeFloat(cpu, systems + 0x6fc, 3.0f);
+        writeFloat(cpu, systems + 0x700, 4.0f);
+        writeFloat(cpu, systems + 0x754 + 0x18, 10.0f);
+        writeFloat(cpu, systems + 0x754 + 0x1c, 31.0f);
+        writeFloat(cpu, systems + 0x8bc + 0x18, 1.0f);
         cpu.write32(a, kShipKind);
         cpu.write32(a + 0x18, 3);
         cpu.write32(a + 0x28, uint32_t(target));
@@ -67,7 +75,7 @@ struct Fixture {
         cpu.write32(kRelationsPointer, relations);
         ship(1024, 0, 0.0f, 0.0f, 1026);
         ship(1025, 1, 300.0f, 0.0f, -1);
-        ship(1026, 2, -10.0f, -50.0f, 1024);
+        ship(1026, 2, 40.0f, -30.0f, 1024);
     }
 };
 
@@ -85,38 +93,57 @@ void testObjects() {
     CHECK(delegate.relation == 5 && !delegate.friendly() && !delegate.hostile());
     CHECK(enemy.relation == 6 && enemy.hostile());
     CHECK(me.target == 1026);
+    CHECK(me.health == 1.0f && me.phaserCharge == 3.0f && me.phaserCapacity == 4.0f);
+    CHECK(me.speed == 10.0f && me.maxSpeed == 31.0f);
     CHECK(std::fabs(sfc::Battle::range(me, delegate) - 30.0f) < 0.01f);
     CHECK(battle.object(1027).address == 0);
 }
 
+// What the pilot pressed in its first frames.
+std::vector<sfc::Pilot::Action> fly(sfc::Pilot &pilot, uint64_t frames) {
+    std::vector<sfc::Pilot::Action> got;
+    for (uint64_t frame = 1; frame <= frames; ++frame)
+        if (auto a = pilot.step(frame))
+            got.push_back(*a);
+    return got;
+}
+
+bool pressed(const std::vector<sfc::Pilot::Action> &got, uint32_t key) {
+    for (const auto &a : got)
+        if (a.key == key)
+            return true;
+    return false;
+}
+
 // The pilot's first inputs: red alert, the speed raised, the nearest
-// enemy chosen; then, with the enemy abaft the right beam, a click right
-// of the view's middle to turn toward it, and the right-aft shield
-// reinforced. It doesn't fire at what's off its bow.
+// enemy chosen; then, the enemy forward on the right at range 5, the
+// helm's follow, the right-forward shield reinforced, and a shot.
 void testPilot() {
     Fixture f;
     sfc::Pilot pilot(f.cpu);
-    std::vector<sfc::Pilot::Action> got;
-    for (uint64_t frame = 1; frame <= 20; ++frame)
-        if (auto a = pilot.step(frame))
-            got.push_back(*a);
+    const auto got = fly(pilot, 20);
     CHECK(got.size() >= 10);
     if (got.size() < 10)
         return;
     CHECK(got[0].key == 'r');
     CHECK(got[1].key == 's');
     CHECK(got[7].key == '`');
-    bool turnedRight = false;
-    bool reinforced = false;
-    bool fired = false;
-    for (const auto &a : got) {
-        turnedRight |= a.key == 0 && a.x > 500;
-        reinforced |= a.key == key::kKp0 + 3;
-        fired |= a.key == 'z';
-    }
-    CHECK(turnedRight);
-    CHECK(reinforced);
-    CHECK(!fired);
+    CHECK(pressed(got, key::kKpMultiply));
+    CHECK(pressed(got, key::kKp0 + 9));
+    CHECK(pressed(got, 'z'));
+}
+
+// An enemy astern isn't fired at: the frigate's weapons bear forward.
+void testAstern() {
+    Fixture f;
+    const uint32_t enemy = f.cpu.read32(kWorld + 0x30 + 4 * 1026);
+    writeFloat(f.cpu, enemy + 0x34, -50.0f);
+    writeFloat(f.cpu, enemy + 0x38, 0.0f);
+    sfc::Pilot pilot(f.cpu);
+    const auto got = fly(pilot, 20);
+    CHECK(pressed(got, key::kKpMultiply));
+    CHECK(pressed(got, key::kKp0 + 2));
+    CHECK(!pressed(got, 'z'));
 }
 
 // Nothing to fly: no player's object, no input.
@@ -133,5 +160,6 @@ static const reluva::test::Suite kSuite("sfc.unit.battle",
                                         {
                                             {"objects", [](const std::filesystem::path &) { testObjects(); }},
                                             {"pilot", [](const std::filesystem::path &) { testPilot(); }},
+                                            {"astern", [](const std::filesystem::path &) { testAstern(); }},
                                             {"no battle", [](const std::filesystem::path &) { testNoBattle(); }},
                                         });

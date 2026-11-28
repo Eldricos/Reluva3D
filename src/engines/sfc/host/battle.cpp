@@ -67,6 +67,16 @@ Battle::Object Battle::object(int id) const {
         o.relation = relation(o.slot);
         o.headingX = readFloat(a + 0x98);
         o.headingY = readFloat(a + 0xa0);
+        // The systems' values: plain floats for the phasers' charge, and
+        // for the others records with the value at +0x18, its most at
+        // +0x1c (each record's place by the serializer, 0x443bec).
+        if (const uint32_t systems = _cpu.read32(a + 0xac8); systems && _cpu.valid(systems, 0x920)) {
+            o.phaserCharge = readFloat(systems + 0x6fc);
+            o.phaserCapacity = readFloat(systems + 0x700);
+            o.speed = readFloat(systems + 0x754 + 0x18);
+            o.maxSpeed = readFloat(systems + 0x754 + 0x1c);
+            o.health = readFloat(systems + 0x8bc + 0x18);
+        }
     }
     return o;
 }

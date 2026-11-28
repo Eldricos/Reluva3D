@@ -493,7 +493,8 @@ the ambush comes every time *(from the code)*. Its outcome handler
 text, 58 to 63 by the level the game hands it (0 Astounding Victory
 to 4 Devastating Defeat, -1 forfeit): the level is the game's, by its
 `Score.gf` `[VictoryLevels]` (1.0, 0.8, 0.5, 0.2, 0.0) *(from the
-code)*. So it's won by beating the three ISC ships. The frigate's
+code)*. So it's won by beating the three ISC ships. A light cruiser bought before it lived through their arrival and lost
+at 5:23 ([battle.md](battle.md#a-stronger-ship-before-the-story)). The frigate's
 sudden 200 damage at 8:50 is what they do on arrival close to the
 planet: moved away first (T twice to an ally, the keypad's * and two
 presses of S, stopped after 400 frames), it lived to 9:45, taking 79
