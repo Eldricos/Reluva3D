@@ -692,6 +692,16 @@ void MainMenu::moveOfficers() {
     for (auto &[name, map] : _maps)
         while (largest && map->officers().size() < largest->officers().size())
             map->addMember(largest->team()[largest->officers()[map->officers().size()].member], false, 0.0f, 0.0f);
+    // DETONATE on one map sets off the remote mines on all of them
+    // (0x481bb7).
+    bool detonated = false;
+    for (auto &[name, map] : _maps)
+        detonated = map->takeDetonation() || detonated;
+    if (detonated)
+        for (auto &[name, map] : _maps) {
+            map->detonate();
+            (void)map->takeDetonation();
+        }
     std::vector<std::pair<MapScreen *, Relocation>> moves;
     for (auto &[name, map] : _maps)
         for (Relocation &r : map->takeRelocations())

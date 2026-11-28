@@ -21,10 +21,7 @@ None now.
 
 ## Inferred
 
-- **The Psychic Rack:** the enemy chosen in Slovaak's place
-  ([systems/items.md](systems/items.md#in-reluva)).
-- **The remote mine's going:** at once on DETONATE, its Activate not
-  shown, its model having no AI to play it
+- **The Psychic Rack:** the enemy taken over chosen as it's taken
   ([systems/items.md](systems/items.md#in-reluva)).
 - **Network games:** the chosen game's and mission's font, and a chat
   line too long for its field showing its end

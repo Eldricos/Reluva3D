@@ -951,10 +951,16 @@ void MapScreen::toggleOverload() {
 }
 
 void MapScreen::detonate() {
-    // Every remote mine put down goes (inferred: whoever put it down).
+    // A CDestroyAction on every part named Remote Mine, a quarter second
+    // later (0x481b90, 0x481c5d): its whole health taken, so it goes, its
+    // Activate not played (0x4cc7e0). The mission's other maps too
+    // (takeDetonation).
     for (Mine &m : _mines)
-        if (m.item->remote)
+        if (m.item->remote && !m.setOff) {
             m.setOff = true;
+            m.fuse = kDetonateDelay;
+        }
+    _detonation = true;
 }
 
 void MapScreen::updateMines(float seconds) {

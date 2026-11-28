@@ -407,6 +407,9 @@ public:
     const std::vector<Mine> &mines() const { return _mines; }
     /** Sets off every remote mine put down (the remote mine's DETONATE). */
     void detonate();
+    /** Whether DETONATE was pressed here since asked last, for the mission's other maps. */
+    bool takeDetonation() { return std::exchange(_detonation, false); }
+    static constexpr float kDetonateDelay = 0.25f; // seconds from DETONATE till they go (0x481c5d)
     /** Switches the shown officer's chosen item between kill and stun, and every chosen officer's that has both with it. */
     void toggleStun();
     /**
@@ -1249,6 +1252,7 @@ private:
     int _difficulty = 2;
     bool _active = true;
     std::vector<Relocation> _relocations;
+    bool _detonation = false;
     int _switchTo = -1;
     std::unique_ptr<EndGameWindow> _endGame;
     std::unique_ptr<ObjectivesWindow> _objectivesWindow;

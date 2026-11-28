@@ -2114,8 +2114,11 @@ void testGadgets() {
     CHECK(screen.mines()[0].item->deploySequence == "Deploy");
     screen.order(250.0f, 300.0f);
     run(16000);
+    // It goes a quarter second after DETONATE.
     screen.detonate();
-    run(16100);
+    run(16200);
+    CHECK(screen.mines().size() == 1);
+    run(16300);
     CHECK(screen.mines().empty() && guard.health >= 40.0f && guard.health < 100.0f && a.health == 100.0f);
     // The tricorder on the guard: the description of its model.
     screen.chooseItem(0, 2);

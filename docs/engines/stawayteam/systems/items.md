@@ -415,8 +415,12 @@ delay, then goes when an enemy's in its oval: its Activate Sound and
 noise, and its explosion its fuse later, as a grenade's, hurting from
 twice its model's Explosion Radial Damage (150 for each of the mines)
 as above. A remote mine waits for DETONATE on its panel, which sends a message
-on the player's own `Remote Mine` broadcaster (`0x48bca0`, the player
-`0x5ca4a0`), setting off every one the player's officers have put down; its Destroyed Action makes a noise of 350
+(`0x48bca0`, the player `0x5ca4a0`) naming `Remote Mine`, the name every
+one's given as it's put down; its receiver (`0x481b90`) finds the parts
+of that name on every map loaded and runs a `CDestroyAction` on each a
+quarter second later (`0x481c5d`), which takes its whole health away as
+`Unavoidable` (`0x4cc7e0`), so it goes as it dies, its Activate not
+played; its Destroyed Action makes a noise of 350
 and shocks the living within 150 (an `Electric Shock` effect). A tricorder chosen, a click on a part
 with a model (an enemy where it's got to) sends the officer within its
 Item Range and sight, then shows the model's description on the officer's own panel,
@@ -488,8 +492,11 @@ flash: its action (`0x5f81f0`) plays the striker's Discharge Sequence
 and hurts, and only a shot's bolt carries a Shot or Hit Flash.
 
 The Psychic Rack is as above. Out of range, nothing's done, as for any
-item's own process (`0x5c6cd2`). The enemy taken over is chosen in his
-place, chosen again with a click on it *(inferred)*, and sent with a
+item's own process (`0x5c6cd2`). The enemy taken over stands in his
+place on the team: the team's lookup finds it at his place while it's
+held (`0x43bb55`), and letting go puts him back in that place
+(`0x5c6790`); taking it over chooses no one itself. Reluva chooses it
+in his place, and again with a click on it, and sends it with a
 click as an officer is: an enemy clicked in its weapon's reach is shot
 by its `CShootWeaponAI`, however far it goes, till it's dead or its line
 is blocked as it comes to shoot ([maps.md](maps.md#combat)); out of
@@ -523,7 +530,8 @@ A mine put down plays its drop action's `Deploy Sequence` once, then
 `Idle`; set off, its `Activate`, its last frame held till it goes (the
 proximity mine's Enter Action plays it, and that sequence's last frame
 destroys it). The remote mine's model has no AIs to play one: DETONATE
-sets it off and it goes at once, its Activate not shown *(inferred)*. A part beamed away (a `CAddEffectAction` that's `Delete When
+sets it off, on all the mission's maps, and it goes a quarter second
+later, its Activate not shown. A part beamed away (a `CAddEffectAction` that's `Delete When
 Finished`) has its `Warp Overlay Effect` drawn over it: the overlay's
 frames are `Num Rotations` (4) directions' worth, the figure's
 direction's chosen when its own sequence has as many, else the first,
@@ -608,5 +616,8 @@ system ([particles.md](particles.md)).
 
 ## Open questions
 
-- **Gadgets:** whether the enemy taken over is chosen in Slovaak's
-  place; what a count of -1 gives an item that has Rounds.
+- **Gadgets:** what a roster's count of -1 gives an item that has
+  Rounds: the Portable Containment Field and the Teleportation Brig, of
+  1 each, are the only ones. The holders (`CStarTrekInventoryItemHolder`,
+  12 bytes, its `Count` at `+0x8`) are read into the team member's
+  `Inventory`, but where a count's used isn't found.
