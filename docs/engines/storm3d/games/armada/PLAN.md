@@ -172,9 +172,15 @@ these phases start from, is in [formats/install.md](formats/install.md).
    colours, shroud and fog, a mission's end and the next opened, the
    finale's strip and the credits, and saving and loading a mission
    ([systems/saved-games.md](systems/saved-games.md)); Federation 1
-   played to its end. Left: each mission played to its end and set
-   beside the original's; the program's own saved games read and
-   written; how the computer's attack weighs its special weapons.
+   played to its end; the computer's attack firing its special weapons;
+   the program's own saved games laid out from its code
+   ([formats/saved-game.md](formats/saved-game.md)), their settings and
+   objects' headers read. Left: each mission played to its end and set
+   beside the original's, wanting each a run of inputs as Federation 1's;
+   the program's saved games read whole (each class's record, the
+   players, the AI processes and computer players, shots and effects,
+   the scripts' variables) and written, best checked against a save made
+   in the emulator.
 9. **Network play:** on a local network, through `src/common/net.h`.
 10. **Other releases and Armada II:** the patches and other languages
     hashed and added; then Armada II's files on the shared code.

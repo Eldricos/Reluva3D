@@ -75,7 +75,7 @@ struct BznMap {
     std::string description;     // the header's, from its hex: the mission's title
     std::string name;            // as saved: "fad1.bzn" (the file's name when it was made)
     std::array<float, 6> area{}; // x, y and z from and to (inferred: most objects lie within)
-    Vec3 light{};                // three floats, 0 in most maps (guessed: a light's colour)
+    Vec3 light{};                // AmbientRed, Green and Blue (0x543e0d)
     std::string background;      // the background's model: "mbgstars.sod"
     std::string techTree;        // "fed1.tt"
     std::string race;            // the player's: "federation"
@@ -91,6 +91,16 @@ struct BznMap {
      *         the objects or paths aren't as their counts say
      */
     Error parse(const std::vector<uint8_t> &file);
+    /** Reads only the header and the fields, as every file of the format has them (a saved game too). */
+    Error readFields(const std::vector<uint8_t> &file);
+    /**
+     * The objects among the fields from `from` on, each found by the
+     * fields every object starts with.
+     */
+    static std::vector<Object> objectsIn(const std::vector<Field> &fields, size_t from);
+
+private:
+    Error readMap(); // the map's settings, objects, scripts and paths, from the fields
 };
 
 } // namespace reluva::storm3d

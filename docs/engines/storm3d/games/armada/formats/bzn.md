@@ -99,9 +99,10 @@ The objects are found by those seven fields, which no other run of
 fields matches: in every map they come to the number the settings give.
 
 A directional light (`dlight`) has, after its transform, three floats
-of colour ((0.357, 0.408, 0.49) and (0, 0.294, 0.592) in `fed1.bzn`'s
-two) and a second position a little way along its front axis, the way
-it shines *(inferred)*. They, and the settings' colour as the ambient
+of colour, `lightColorRed`, `Green` and `Blue` (0x44d970) ((0.357,
+0.408, 0.49) and (0, 0.294, 0.592) in `fed1.bzn`'s two), and a second
+position a little way along its front axis, the way it shines
+*(inferred)*. They, and the settings' colour as the ambient
 light, are how the game lights the map ([Lighting](#lighting)).
 
 ### After the objects
@@ -388,8 +389,10 @@ as the file says.
   and where the game keeps what's been seen.
 - How the game tests that a starting unit fits where the spiral puts it,
   and how a player's colour is chosen.
-- Each kind of object's own fields, and what follows the objects.
-- The header's two flags, the light's three floats, the second word of
-  each path and its last float.
+- Each kind of object's own fields as a map has them (a saved game's
+  are listed in [saved-game.md](saved-game.md)), and what follows the
+  objects.
+- The header's two flags, the second word of each path and its last
+  float.
 - Whether the area bounds the camera or the ships.
 - How the game places an asteroid field's asteroids, and the background.

@@ -101,6 +101,12 @@ Error readHeader(std::string_view text, BznMap &map, size_t &end) {
 } // namespace
 
 Error BznMap::parse(const std::vector<uint8_t> &file) {
+    if (Error err = readFields(file))
+        return err;
+    return readMap();
+}
+
+Error BznMap::readFields(const std::vector<uint8_t> &file) {
     *this = {};
     // The header is short text; the fields start after its last line.
     const std::string_view all(reinterpret_cast<const char *>(file.data()), file.size());
@@ -120,24 +126,12 @@ Error BznMap::parse(const std::vector<uint8_t> &file) {
     }
     if (at != file.size())
         return Error::fail("the file ends inside a field");
+    return Error::success();
+}
 
-    static constexpr uint8_t kHeaderTypes[kHeaderFields] = {kText,  kBool,  kText,  kFloat, kFloat, kFloat,
-                                                            kFloat, kFloat, kFloat, kBool,  kFloat, kFloat,
-                                                            kFloat, kText,  kText,  kText,  kInt};
-    if (!startsWith(fields, 0, kHeaderTypes, kHeaderFields))
-        return Error::fail("the map's settings aren't as expected");
-    name = text(fields[0]);
-    for (size_t i = 0; i < 6; ++i)
-        area[i] = real(fields[3 + i]);
-    for (size_t i = 0; i < 3; ++i)
-        light[i] = real(fields[10 + i]);
-    background = text(fields[13]);
-    techTree = text(fields[14]);
-    race = text(fields[15]);
-    const uint32_t count = word(fields[16]);
-
-    // The objects: each found by the fields every object starts with.
-    for (size_t i = kHeaderFields; i < fields.size(); ++i) {
+std::vector<BznMap::Object> BznMap::objectsIn(const std::vector<Field> &fields, size_t from) {
+    std::vector<Object> objects;
+    for (size_t i = from; i < fields.size(); ++i) {
         if (!startsWith(fields, i, kObjectStart, std::size(kObjectStart)))
             continue;
         Object o;
@@ -154,6 +148,26 @@ Error BznMap::parse(const std::vector<uint8_t> &file) {
         objects.push_back(std::move(o));
         i += std::size(kObjectStart) - 1;
     }
+    return objects;
+}
+
+Error BznMap::readMap() {
+    static constexpr uint8_t kHeaderTypes[kHeaderFields] = {kText,  kBool,  kText,  kFloat, kFloat, kFloat,
+                                                            kFloat, kFloat, kFloat, kBool,  kFloat, kFloat,
+                                                            kFloat, kText,  kText,  kText,  kInt};
+    if (!startsWith(fields, 0, kHeaderTypes, kHeaderFields))
+        return Error::fail("the map's settings aren't as expected");
+    name = text(fields[0]);
+    for (size_t i = 0; i < 6; ++i)
+        area[i] = real(fields[3 + i]);
+    for (size_t i = 0; i < 3; ++i)
+        light[i] = real(fields[10 + i]);
+    background = text(fields[13]);
+    techTree = text(fields[14]);
+    race = text(fields[15]);
+    const uint32_t count = word(fields[16]);
+
+    objects = objectsIn(fields, kHeaderFields);
     if (objects.size() != count)
         return Error::fail("the map says " + std::to_string(count) + " objects; " + std::to_string(objects.size()) +
                            " were found");

@@ -110,6 +110,57 @@ void testSavedGame() {
     CHECK(SavedGame::nextName({}) == "s0.sav");
     CHECK(SavedGame::nextName({"s0.sav", "s7.sav", "s2.sav"}) == "s8.sav");
     CHECK(SavedGame::nextName({"mine.sav"}) == "s1.sav");
+
+    // The program's own, read so far as its settings and objects' headers:
+    // each field a type, three bytes, its size and its bytes.
+    std::vector<uint8_t> save(original);
+    auto field = [&save](uint8_t type, const void *data, uint32_t size) {
+        save.push_back(type);
+        save.insert(save.end(), 3, 0);
+        const auto *n = reinterpret_cast<const uint8_t *>(&size);
+        save.insert(save.end(), n, n + 4);
+        const auto *d = static_cast<const uint8_t *>(data);
+        save.insert(save.end(), d, d + size);
+    };
+    auto textField = [&field](const std::string &t, uint32_t size) {
+        std::vector<char> buffer(size, 0);
+        std::copy(t.begin(), t.end(), buffer.begin());
+        field(2, buffer.data(), size);
+    };
+    auto intField = [&field](int32_t v) { field(4, &v, 4); };
+    auto floatField = [&field](float v) { field(5, &v, 4); };
+    const uint8_t no = 0;
+    textField("fed1.bzn", 16);
+    field(1, &no, 1); // missionSave: 0, a save
+    intField(0);      // campaign
+    intField(0);      // mission
+    intField(1);      // runType
+    textField("", 100);
+    for (int k = 0; k < 6; ++k)
+        floatField(0);
+    field(1, &no, 1);
+    for (int k = 0; k < 3; ++k)
+        floatField(0);
+    textField("mbgstars.sod", 100);
+    floatField(107.5f);
+    textField("fed1.tt", 128);
+    textField("federation", 128);
+    intField(1);
+    const char odf[8] = {'f', 'e', 'n', 't', 'e'};
+    field(7, odf, 8);
+    intField(int32_t(0x80000001u));
+    const float at[3] = {10, 38.5f, 20};
+    field(9, at, 12);
+    intField(1);
+    textField("Enterprise", 40);
+    intField(0x1234); // its address, a pointer
+    save[save.size() - 12] = 8;
+    const float transform[12] = {1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 38.5f, 20};
+    field(11, transform, 48);
+    reluva::storm3d::ProgramSave program;
+    CHECK(!program.parse(save));
+    CHECK(program.map == "fed1.bzn" && program.mission == 0 && program.clock == 107.5f && program.race == "federation");
+    CHECK(program.objects.size() == 1 && program.objects[0].odf == "fente" && program.objects[0].label == "Enterprise");
 }
 
 } // namespace
