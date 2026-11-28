@@ -207,7 +207,7 @@ void testTeam() {
     CHECK(screen.officers()[0].direction == 3);
     // Without waypoints, straight there; without a walk of their model's,
     // at the retail walk's pace: 36.4 pixels a second, facing right.
-    screen.order(100.0f, 40.0f);
+    screen.apply(Command::order(100.0f, 40.0f));
     screen.update(1000);
     CHECK(std::abs(screen.officers()[0].x - 56.4f) < 0.1f && screen.officers()[0].direction == 6);
     screen.update(4000);
@@ -323,11 +323,11 @@ void testTriggers() {
             screen.update(now += 50);
     };
     // Not there yet: nothing.
-    screen.order(150.0f, 100.0f);
+    screen.apply(Command::order(150.0f, 100.0f));
     run(1000);
     CHECK(!screen.partState(2).active);
     // In the oval: the arrow on, the gate off.
-    screen.order(195.0f, 103.0f);
+    screen.apply(Command::order(195.0f, 103.0f));
     while (now < 4000 && screen.partState(0).active)
         screen.update(now += 50);
     CHECK(screen.partState(2).active && !screen.partState(0).active);
@@ -336,9 +336,9 @@ void testTriggers() {
     // again.
     run(now + 1100);
     CHECK(!screen.partState(2).active);
-    screen.order(100.0f, 100.0f);
+    screen.apply(Command::order(100.0f, 100.0f));
     run(9000);
-    screen.order(200.0f, 100.0f);
+    screen.apply(Command::order(200.0f, 100.0f));
     run(13000);
     CHECK(!screen.partState(2).active);
     // A relay run by hand, as any action would.
@@ -425,7 +425,7 @@ void testEnemies() {
     screen.update(7100);
     CHECK(std::abs(screen.enemies()[0].angle + 0.5236f) < 0.01f);
     // An officer just to its left, in its sight: alerted, the siren on.
-    screen.order(350.0f, 500.0f);
+    screen.apply(Command::order(350.0f, 500.0f));
     screen.update(60000);
     CHECK(screen.enemies()[0].state == "Alert" && screen.partState(2).active);
     screen.update(61500);
@@ -493,7 +493,7 @@ void testEndGameGoesOn() {
     TeamMember officer;
     officer.firstName = "Ann";
     MapScreen screen(data, rules, map, options, 0, {officer});
-    screen.order(300.0f, 100.0f);
+    screen.apply(Command::order(300.0f, 100.0f));
     screen.update(500);
     TextObject failed;
     CHECK(!readTextObject("CDisplayMissionFailedScreenAction\n{\n}\n", failed));
@@ -539,7 +539,7 @@ void testSavedMap() {
     MapScreen screen(data, rules, map, options, 0, {officer});
     screen.update(1000);
     screen.update(2000);
-    screen.order(700.0f, 800.0f);
+    screen.apply(Command::order(700.0f, 800.0f));
     screen.update(2500);
     StateIo out;
     screen.stateRoots("Test|", out);
@@ -660,6 +660,77 @@ void testStandingPolygons() {
         CHECK(blue(150, 70));
         CHECK(surface.row(50)[100 * 4 + 2] == 0 && surface.row(50)[100 * 4] == 0);
     }
+}
+
+void testCommands() {
+    // The player's input goes as commands (0x482ca0): to a sink when one
+    // takes them, applied otherwise; a Move click on an officer chooses
+    // them, on the ground sends those chosen there.
+    const std::string zax =
+        "CLayerSaveData\n{\n\tWidth=2000\n\tHeight=2000\n\tView Position=500.000000,500.000000\n"
+        "\tTree List=CSortList2D\n\t{\n"
+        "\t\tLevel Part=CEntityBase\n\t\t{\n\t\t\tName=Away Team Spawn Point 1\n\t\t\tPosition X=500\n"
+        "\t\t\tPosition Y=500\n\t\t}\n"
+        "\t\tLevel Part=CEntityBase\n\t\t{\n\t\t\tName=Away Team Spawn Point 2\n\t\t\tPosition X=560\n"
+        "\t\t\tPosition Y=500\n\t\t}\n\t}\n}\n";
+    MemoryArchive data;
+    data.files["Levels/Test.zax"] = std::vector<uint8_t>(zax.begin(), zax.end());
+    data.files["Cache/Models/Bodies/Body.mdl16"] =
+        modelFile("Body", 1, 1, 100.0f, {{-8.0f, -8.0f}, {8.0f, -8.0f}, {8.0f, 8.0f}, {-8.0f, 8.0f}});
+    GameMap map;
+    CHECK(!loadMap(data, "Levels/Test.zax", map));
+    TextObject rules;
+    CHECK(!readTextObject("CRules\n{\n\tCustom Rules=CCustomRules\n\t{\n\t\tScreen Pos=0,0\n"
+                          "\t\tScreen Size=200,200\n\t}\n}\n",
+                          rules));
+    GameOptions options;
+    TeamMember ann;
+    ann.firstName = "Ann";
+    ann.bodyModel = "Bodies/Body";
+    TeamMember bo = ann;
+    bo.firstName = "Bo";
+    MapScreen screen(data, rules, map, options, 0, {ann, bo});
+    const auto &o = screen.officers();
+    uint64_t now = 0;
+    screen.moveCamera(500.0f, 500.0f);
+    drawOnce(screen, now);
+    std::vector<Command> sent;
+    screen.setCommandSink([&](const Command &c) { sent.push_back(c); });
+    const auto click = [&](float x, float y, MouseButton button, uint16_t mods) {
+        Event ev;
+        ev.type = EventType::kMouseMove;
+        ev.mouseX = int(x - screen.mapX(0));
+        ev.mouseY = int(y - screen.mapY(0));
+        screen.handleEvent(ev, nullptr, now);
+        ev.type = EventType::kMouseDown;
+        ev.button = button;
+        ev.mods = mods;
+        screen.handleEvent(ev, nullptr, now);
+        ev.type = EventType::kMouseUp;
+        screen.handleEvent(ev, nullptr, now);
+    };
+    const bool chosen = o[1].chosen;
+    click(560.0f, 500.0f, MouseButton::kLeft, keymod::kShift);
+    click(540.0f, 570.0f, MouseButton::kRight, 0);
+    Event pause;
+    pause.type = EventType::kKeyDown;
+    pause.key = key::kReturn;
+    pause.place = 0x28;
+    screen.handleEvent(pause, nullptr, now);
+    CHECK(sent.size() == 3 && sent[0].kind == Command::Kind::kMoveClick && sent[0].a == 1 && sent[0].b == 0);
+    CHECK(std::abs(sent[0].x - 560.0f) <= 1.0f && std::abs(sent[0].y - 500.0f) <= 1.0f);
+    CHECK(sent[1].kind == Command::Kind::kActionClick && sent[2] == Command::plain(Command::Kind::kPause));
+    // Sent, not applied here.
+    CHECK(o[1].chosen == chosen && !screen.paused());
+    // Applied: Bo added by the click on him, the two sent to the ground
+    // clicked; nothing there to act on.
+    screen.setCommandSink(nullptr);
+    CHECK(screen.apply(Command::choose(0)) && screen.apply(sent[0]));
+    CHECK(o[0].chosen && o[1].chosen);
+    CHECK(screen.apply(Command::moveClick(540.0f, 570.0f, false, false)));
+    CHECK(!o[0].path.empty() && !o[1].path.empty());
+    CHECK(!screen.apply(sent[1]));
+    CHECK(screen.apply(sent[2]) && screen.paused());
 }
 
 void testSpawnPoints() {
@@ -872,10 +943,10 @@ void testHostage() {
     float x = 0.0f;
     float y = 0.0f;
     CHECK(!officers[1].present && officers[1].standIn >= 0 && screen.partPosition("Bea", x, y) && x == 600.0f);
-    screen.choose(0);
-    screen.chooseItem(0, 0);
+    screen.apply(Command::choose(0));
+    screen.apply(Command::chooseItem(0, 0));
     drawOnce(screen, 0);
-    CHECK(screen.useItem(600.0f, 500.0f));
+    CHECK(screen.apply(Command::useItem(600.0f, 500.0f)));
     uint64_t now = 0;
     while (now < 10000 && !officers[1].present)
         screen.update(now += 50);
@@ -1009,8 +1080,8 @@ void testCombat() {
     CHECK(guard.state == "Patrol");
     // Ann walks out past the wall's end: seen, alerted, and shot each
     // second, 30 a shot, till she falls and can't be chosen.
-    screen.choose(0);
-    screen.order(300.0f, 620.0f);
+    screen.apply(Command::choose(0));
+    screen.apply(Command::order(300.0f, 620.0f));
     run(6000);
     CHECK(guard.state == "Attack" && guard.target == 0);
     CHECK(screen.officers()[0].health < 100.0f);
@@ -1018,7 +1089,7 @@ void testCombat() {
     CHECK(screen.partState(8).active && !screen.partState(9).active);
     run(12000);
     CHECK(!screen.officers()[0].alive() && screen.officers()[0].health == 0.0f && !screen.officers()[0].chosen);
-    screen.choose(0);
+    screen.apply(Command::choose(0));
     CHECK(screen.selected() == -1);
     // Her spawn point's Spawn Action made an objective to protect her: it
     // has failed, and run its Fail Action.
@@ -1030,13 +1101,13 @@ void testCombat() {
     // with it. Walked out past the wall, two of his phaser's shots kill
     // it, each making a noise of 200 where it hits.
     CHECK(screen.enemyAt(500.0f, 500.0f) == 0);
-    screen.choose(1);
-    screen.attack(0);
+    screen.apply(Command::choose(1));
+    screen.apply(Command::attack(0));
     run(now + 1000);
     CHECK(screen.officers()[1].attacking == -1 && screen.officers()[1].x == 300.0f && guard.alive());
-    screen.order(300.0f, 640.0f);
+    screen.apply(Command::order(300.0f, 640.0f));
     run(now + 3000);
-    screen.attack(0);
+    screen.apply(Command::attack(0));
     bool hitNoise = false;
     while (now < 20000) {
         screen.update(now += 50);
@@ -1109,9 +1180,9 @@ void testNoise() {
     // A footstep's 100, by her Stealth 30 (0.85) and how she moves.
     const Animation::Noise step{2, 100.0f, 1.0f, "Stealth", {}};
     CHECK(std::abs(screen.footstepNoise(screen.officers()[0], step) - 255.0f) < 0.01f);
-    screen.setMove(1);
+    screen.apply(Command::setMove(1));
     CHECK(std::abs(screen.footstepNoise(screen.officers()[0], step) - 510.0f) < 0.01f);
-    screen.setMove(2);
+    screen.apply(Command::setMove(2));
     CHECK(std::abs(screen.footstepNoise(screen.officers()[0], step) - 21.25f) < 0.01f);
     // 200 above it is heard as 281 away: not with a radius of 250.
     const MapScreen::Enemy &guard = screen.enemies()[0];
@@ -1333,20 +1404,20 @@ void testEnemyAI() {
     CHECK(enemies[2].state == "Patrol" && enemies[3].state == "Patrol");
     const MapScreen::Officer &a = screen.officers()[0];
     CHECK(a.stunned > 0.0f && a.health == 100.0f && a.alive());
-    screen.choose(0);
-    screen.order(350.0f, 700.0f);
+    screen.apply(Command::choose(0));
+    screen.apply(Command::order(350.0f, 700.0f));
     run(2000);
     CHECK(a.x == 350.0f && a.y == 500.0f);
     // Bo shoots Guard 4 once, the bolt flying to it: at 75 of its 100 it
     // retreats, running to its Alarm Spot, sets off the alarm there and
     // waits, its health still under its Retreat At Percent (0x4300e0).
-    screen.choose(1);
-    screen.attack(3);
+    screen.apply(Command::choose(1));
+    screen.apply(Command::attack(3));
     run(2050);
     CHECK(enemies[3].health == 100.0f && screen.boltsFlying() == 1);
     run(2500);
     CHECK(enemies[3].health == 75.0f && enemies[3].state == "Retreat");
-    screen.order(300.0f, 150.0f);
+    screen.apply(Command::order(300.0f, 150.0f));
     run(16000);
     CHECK(enemies[3].retreated && enemies[3].state == "Retreat" && enemies[3].x == 900.0f);
     CHECK(screen.partState(5).active);
@@ -1426,7 +1497,7 @@ void testItems() {
     const MapScreen::Officer &b = screen.officers()[1];
     // Her counts as the roster gives them, or the item's Rounds for -1.
     CHECK(a.items.size() == 4 && a.items[0].count == 2 && a.items[1].count == 1 && a.items[2].count == 5);
-    CHECK(a.item == -1 && !screen.useItem(600.0f, 500.0f));
+    CHECK(a.item == -1 && !screen.apply(Command::useItem(600.0f, 500.0f)));
     uint64_t now = 0;
     const auto run = [&](uint64_t until) {
         while (now < until)
@@ -1435,9 +1506,9 @@ void testItems() {
     // A concussion grenade thrown at the guard, in range: three seconds on
     // its blast kills Guard A, in its 150, twice that at its middle; not
     // Guard B.
-    screen.choose(0);
-    screen.chooseItem(0, 0);
-    CHECK(screen.useItem(600.0f, 500.0f));
+    screen.apply(Command::choose(0));
+    screen.apply(Command::chooseItem(0, 0));
+    CHECK(screen.apply(Command::useItem(600.0f, 500.0f)));
     run(100);
     CHECK(a.items[0].count == 1 && screen.thrown().size() == 1 && a.discharge == "Throw");
     // Thrown at 45 degrees at 0.725 of what would land it there, it comes
@@ -1459,20 +1530,20 @@ void testItems() {
     // The frag grenade thrown a little toward Bo skips on near his feet:
     // he's hurt, by twice its 40 at its middle, less the further off; Ann,
     // further off, isn't; then there's none left.
-    screen.chooseItem(0, 1);
-    CHECK(screen.useItem(300.0f, 465.0f));
+    screen.apply(Command::chooseItem(0, 1));
+    CHECK(screen.apply(Command::useItem(300.0f, 465.0f)));
     run(7000);
     CHECK(b.health >= 70.0f && b.health < 100.0f && a.health == 100.0f && a.items[1].count == 0);
-    CHECK(!screen.useItem(300.0f, 400.0f));
+    CHECK(!screen.apply(Command::useItem(300.0f, 400.0f)));
     // The hypospray on Bo: she goes to him and heals him, up to his whole.
-    screen.chooseItem(0, 2);
-    CHECK(screen.useItem(300.0f, 420.0f));
+    screen.apply(Command::chooseItem(0, 2));
+    CHECK(screen.apply(Command::useItem(300.0f, 420.0f)));
     run(12000);
     CHECK(b.health == 100.0f && a.items[2].count == 4 && std::hypot(a.x - b.x, a.y - b.y) <= 30.0f);
     // The enhancement on Bo: for its 60 seconds his weapons do a quarter
     // more; then as before.
-    screen.chooseItem(0, 3);
-    CHECK(screen.useItem(b.x, b.y));
+    screen.apply(Command::chooseItem(0, 3));
+    CHECK(screen.apply(Command::useItem(b.x, b.y)));
     run(now + 3000);
     CHECK(a.items[3].count == 4 && b.enhanced > 55.0f && b.enhanced <= 60.0f);
     ItemDefinition phaser;
@@ -1531,22 +1602,22 @@ void testOverload() {
         while (now < until)
             screen.update(now += 50);
     };
-    screen.choose(0);
-    screen.chooseItem(0, 0);
-    screen.toggleOverload();
+    screen.apply(Command::choose(0));
+    screen.apply(Command::chooseItem(0, 0));
+    screen.apply(Command::plain(Command::Kind::kToggleOverload));
     CHECK(a.items[0].overload == MapScreen::kOverloadTime);
-    screen.toggleOverload();
+    screen.apply(Command::plain(Command::Kind::kToggleOverload));
     CHECK(a.items[0].overload < 0.0f);
-    screen.toggleOverload();
+    screen.apply(Command::plain(Command::Kind::kToggleOverload));
     run(9000);
     CHECK(a.items.size() == 1 && screen.enemies()[0].health == 100.0f);
     run(11000);
     CHECK(a.items.empty() && a.weapon == nullptr && screen.enemies()[0].health < 100.0f && !a.alive());
     // Bo's thrown: it's gone from him as it's thrown, and goes off by the guard.
-    screen.choose(1);
-    screen.chooseItem(1, 0);
-    screen.toggleOverload();
-    CHECK(screen.useItem(1600.0f, 1500.0f));
+    screen.apply(Command::choose(1));
+    screen.apply(Command::chooseItem(1, 0));
+    screen.apply(Command::plain(Command::Kind::kToggleOverload));
+    CHECK(screen.apply(Command::useItem(1600.0f, 1500.0f)));
     run(now + 1000);
     CHECK(b.items.empty() && screen.thrown().size() == 1 && screen.thrown()[0].model == "Shots/Concussion");
     run(now + 10000);
@@ -1599,21 +1670,21 @@ void testMeld() {
         while (now < until)
             screen.update(now += 50);
     };
-    screen.choose(0);
-    screen.chooseItem(0, 0);
+    screen.apply(Command::choose(0));
+    screen.apply(Command::chooseItem(0, 0));
     // The immune one can't be taken: nothing happens but its Fail Sound.
-    CHECK(screen.useItem(400.0f, 500.0f));
+    CHECK(screen.apply(Command::useItem(400.0f, 500.0f)));
     run(500);
     CHECK(screen.melded() == -1 && s.task == MapScreen::Officer::Task::kNone);
     // A is: chosen in his place, of the team for the while; he stands.
-    CHECK(screen.useItem(500.0f, 500.0f));
+    CHECK(screen.apply(Command::useItem(500.0f, 500.0f)));
     run(1000);
     CHECK(screen.melded() == 0 && screen.melder() == 0 && screen.meldChosen() && !s.chosen);
     CHECK(enemies[0].state == "Controlled" && screen.map().parts[enemies[0].part].category == "Enemy,Team Member");
     const float sx = s.x;
     // Sent after B, in its weapon's reach, A shoots it; its charge goes
     // down 3 a second.
-    screen.orderMelded(800.0f, 500.0f);
+    screen.apply(Command::orderMelded(800.0f, 500.0f));
     run(5000);
     CHECK(enemies[1].health < 100.0f && enemies[2].health == 100.0f && s.x == sx);
     // B, whose Valid Targets name the team, goes after it.
@@ -1629,13 +1700,13 @@ void testMeld() {
     CHECK(enemies[0].health == 20.0f && s.health == 40.0f);
     // Let go, A's an enemy as before, told to look where Slovaak stands
     // (0x438320).
-    screen.breakMeld();
+    screen.apply(Command::plain(Command::Kind::kBreakMeld));
     CHECK(screen.melded() == -1 && enemies[0].state == "Investigate" && !s.items[0].on);
     CHECK(enemies[0].heardX == s.x && enemies[0].heardY == s.y);
     CHECK(screen.map().parts[enemies[0].part].category == "Enemy");
     // Taken again, the charge runs out and it ends by itself.
-    screen.choose(0);
-    CHECK(screen.useItem(enemies[0].x, enemies[0].y));
+    screen.apply(Command::choose(0));
+    CHECK(screen.apply(Command::useItem(enemies[0].x, enemies[0].y)));
     run(now + 1000);
     CHECK(screen.melded() == 0);
     run(now + 40000);
@@ -1820,23 +1891,23 @@ void testThrowRange() {
         for (uint64_t t = 0; t < ms; t += 20)
             screen.update(now += 20);
     };
-    screen.choose(0);
-    screen.chooseItem(0, 0);
-    CHECK(screen.useItem(600.0f, 500.0f));
+    screen.apply(Command::choose(0));
+    screen.apply(Command::chooseItem(0, 0));
+    CHECK(screen.apply(Command::useItem(600.0f, 500.0f)));
     run(100);
     CHECK(screen.thrown().size() == 1 && a.x == 300.0f && a.y == 500.0f);
     run(5000);
     CHECK(screen.thrown().empty());
-    screen.chooseItem(0, 1);
-    CHECK(screen.useItem(600.0f, 500.0f));
+    screen.apply(Command::chooseItem(0, 1));
+    CHECK(screen.apply(Command::useItem(600.0f, 500.0f)));
     run(100);
     CHECK(screen.thrown().empty() && a.path.empty() && a.x == 300.0f);
     // The first grenade up the map, out of its reach: nor that (0x5c6cd2).
-    screen.chooseItem(0, 0);
-    CHECK(screen.useItem(300.0f, 120.0f));
+    screen.apply(Command::chooseItem(0, 0));
+    CHECK(screen.apply(Command::useItem(300.0f, 120.0f)));
     run(100);
     CHECK(screen.thrown().empty() && a.path.empty() && a.y == 500.0f);
-    CHECK(screen.useItem(300.0f, 160.0f));
+    CHECK(screen.apply(Command::useItem(300.0f, 160.0f)));
     run(100);
     CHECK(screen.thrown().size() == 1 && std::hypot(a.x - 300.0f, a.y - 500.0f) < 1.0f);
 }
@@ -1897,7 +1968,7 @@ void testMaps() {
                           "\tWho To Switch=$Instigator\n\tTouching Poly=\n\tOnly on this map=0\n"
                           "\tOnly Relocated Selected Members=1\n}\n",
                           team));
-    first.choose(1);
+    first.apply(Command::choose(1));
     first.runAction(&team, 0);
     const std::vector<Relocation> teamMoves = first.takeRelocations();
     CHECK(teamMoves.size() == 1 && (teamMoves[0].officers == std::vector<int>{1}));
@@ -1923,7 +1994,7 @@ void testMaps() {
     first.depart(0);
     CHECK(!first.officers()[0].present && second.officers()[0].present && second.officers()[0].x == 700.0f);
     // Chosen on the first map's team bar, she's on the other map.
-    first.choose(0);
+    first.apply(Command::choose(0));
     CHECK(!first.officers()[0].chosen);
     // The mission's progress is the same on both: ended on one, it's over
     // on the other.
@@ -1965,14 +2036,14 @@ void testInterface() {
     const MapScreen::Officer &a = screen.officers()[0];
     // Time stopped: an order's given, but she doesn't move till it goes on.
     screen.setPaused(true);
-    screen.order(100.0f, 200.0f);
+    screen.apply(Command::order(100.0f, 200.0f));
     screen.update(1000);
     CHECK(a.y == 100.0f && !a.path.empty());
     screen.setPaused(false);
     screen.update(2000);
     CHECK(a.y > 100.0f);
     // Cancel Orders: she stops where she is.
-    screen.cancelOrders();
+    screen.apply(Command::plain(Command::Kind::kCancelOrders));
     const float y = a.y;
     screen.update(3000);
     CHECK(a.path.empty() && a.y == y);
@@ -1980,21 +2051,21 @@ void testInterface() {
     // (0x5b6bfc); Cycle Vision Cones then watches the guard, the only
     // one in the view (0x5b6c90); then off.
     CHECK(screen.visionState() == 0);
-    screen.pressVision();
+    screen.apply(Command::plain(Command::Kind::kPressVision));
     CHECK(screen.visionState() == 1 && screen.visionEnemy() == -1);
-    screen.pressVision();
+    screen.apply(Command::plain(Command::Kind::kPressVision));
     CHECK(screen.visionState() == 2 && screen.visionEnemy() == -1);
     screen.moveCamera(300.0f, 300.0f);
-    screen.cycleVision();
+    screen.apply(Command::cycleVision(false));
     CHECK(screen.visionState() == 2 && screen.visionEnemy() == 0);
     // Back, with Shift, round to the last: the same one (0x5b6df3).
-    screen.cycleVision(true);
+    screen.apply(Command::cycleVision(true));
     CHECK(screen.visionState() == 2 && screen.visionEnemy() == 0);
     // Its sight's outlined in white (0x49e3b6); behind it nothing's drawn.
     Surface shown;
     shown.create(640, 480, PixelFormat::kRGBA32);
     screen.draw(shown, 3000);
-    screen.pressVision();
+    screen.apply(Command::plain(Command::Kind::kPressVision));
     CHECK(screen.visionState() == 0);
     Surface hidden;
     hidden.create(640, 480, PixelFormat::kRGBA32);
@@ -2097,33 +2168,33 @@ void testGadgets() {
     };
     // The phaser, set to kill as it comes, switched to stun: the guard's
     // stunned, not hurt.
-    screen.choose(0);
-    screen.chooseItem(0, 0);
+    screen.apply(Command::choose(0));
+    screen.apply(Command::chooseItem(0, 0));
     CHECK(!a.items[0].stun);
-    screen.toggleStun();
+    screen.apply(Command::plain(Command::Kind::kToggleStun));
     CHECK(a.items[0].stun);
-    screen.attack(0);
+    screen.apply(Command::attack(0));
     run(500);
     CHECK(guard.state == "Stun" && guard.health == 100.0f);
     // A remote mine put down by the guard; she walks off, and it goes
     // when it's set off: the guard, 20 off, hurt by half of twice its 40.
-    screen.chooseItem(0, 1);
-    CHECK(a.items[1].count == 2 && screen.useItem(480.0f, 300.0f));
+    screen.apply(Command::chooseItem(0, 1));
+    CHECK(a.items[1].count == 2 && screen.apply(Command::useItem(480.0f, 300.0f)));
     run(8000);
     CHECK(screen.mines().size() == 1 && a.items[1].count == 1);
     CHECK(screen.mines()[0].item->deploySequence == "Deploy");
-    screen.order(250.0f, 300.0f);
+    screen.apply(Command::order(250.0f, 300.0f));
     run(16000);
     // It goes a quarter second after DETONATE.
-    screen.detonate();
+    screen.apply(Command::plain(Command::Kind::kDetonate));
     run(16200);
     CHECK(screen.mines().size() == 1);
     run(16300);
     CHECK(screen.mines().empty() && guard.health >= 40.0f && guard.health < 100.0f && a.health == 100.0f);
     // The tricorder on the guard: the description of its model.
-    screen.chooseItem(0, 2);
+    screen.apply(Command::chooseItem(0, 2));
     drawOnce(screen, now);
-    CHECK(screen.useItem(500.0f, 300.0f));
+    CHECK(screen.apply(Command::useItem(500.0f, 300.0f)));
     run(17000);
     CHECK(screen.scanText() == "A guard, armed.");
 }
@@ -2162,16 +2233,16 @@ void testScansPerOfficer() {
     bob.firstName = "Bob";
     MapScreen screen(data, rules, map, options, 0, {ann, bob});
     uint64_t now = 0;
-    screen.choose(0);
-    screen.chooseItem(0, 0);
+    screen.apply(Command::choose(0));
+    screen.apply(Command::chooseItem(0, 0));
     drawOnce(screen, now);
-    CHECK(screen.useItem(500.0f, 300.0f));
+    CHECK(screen.apply(Command::useItem(500.0f, 300.0f)));
     while (now < 3000)
         screen.update(now += 50);
     CHECK(screen.scanText() == "A crate.");
-    screen.choose(1);
+    screen.apply(Command::choose(1));
     CHECK(screen.scanText().empty());
-    screen.choose(0);
+    screen.apply(Command::choose(0));
     CHECK(screen.scanText() == "A crate.");
 }
 
@@ -2202,12 +2273,12 @@ void testStunSwitch() {
     TeamMember bob = ann;
     bob.firstName = "Bob";
     MapScreen screen(data, rules, map, options, 0, {ann, bob});
-    screen.chooseItem(0, 0);
-    screen.chooseItem(1, 0);
-    screen.chooseAll();
-    screen.toggleStun();
+    screen.apply(Command::chooseItem(0, 0));
+    screen.apply(Command::chooseItem(1, 0));
+    screen.apply(Command::chooseAll());
+    screen.apply(Command::plain(Command::Kind::kToggleStun));
     CHECK(screen.officers()[0].items[0].stun && screen.officers()[1].items[0].stun);
-    screen.toggleStun();
+    screen.apply(Command::plain(Command::Kind::kToggleStun));
     CHECK(!screen.officers()[0].items[0].stun && !screen.officers()[1].items[0].stun);
 }
 
@@ -2315,8 +2386,8 @@ void testNumberedTargets() {
     const MapScreen::Officer &a = screen.officers()[0];
     const MapScreen::Officer &b = screen.officers()[1];
     uint64_t now = 0;
-    screen.choose(0);
-    screen.choose(1, true);
+    screen.apply(Command::choose(0));
+    screen.apply(Command::choose(1, true));
     screen.moveCamera(600.0f, 300.0f);
     drawOnce(screen, now);
     Event click;
@@ -2424,20 +2495,20 @@ void testProcesses() {
         while (now < until)
             screen.update(now += 50);
     };
-    screen.choose(0);
+    screen.apply(Command::choose(0));
     // The bar: a place for each type, in the types' order, the
     // Tricorder, Hypospray and Rifle sharing the gadgets'.
     const std::vector<std::vector<int>> places = screen.itemPlaces(a);
     CHECK(places.size() == 2 && (places[0] == std::vector<int>{0, 2, 3}) && places[1] == std::vector<int>{1});
     // Inventory Next: along the gadgets, then on to the phaser; Prev back.
-    screen.chooseItem(0, 0);
-    screen.stepItem(0, 1);
+    screen.apply(Command::chooseItem(0, 0));
+    screen.apply(Command::stepItem(0, 1));
     CHECK(a.item == 2);
-    screen.stepItem(0, 1);
+    screen.apply(Command::stepItem(0, 1));
     CHECK(a.item == 3);
-    screen.stepItem(0, 1);
+    screen.apply(Command::stepItem(0, 1));
     CHECK(a.item == 1);
-    screen.stepItem(0, -1);
+    screen.apply(Command::stepItem(0, -1));
     CHECK(a.item == 3);
     // The pointer: the edge's arrow, the phaser's over the map, the
     // console's process cursor.
@@ -2447,7 +2518,7 @@ void testProcesses() {
     mv.mouseY = 1;
     screen.handleEvent(mv, nullptr, now);
     CHECK(screen.cursorName() == "Move Up");
-    screen.chooseItem(0, 1);
+    screen.apply(Command::chooseItem(0, 1));
     mv.mouseX = 180;
     mv.mouseY = 100;
     screen.handleEvent(mv, nullptr, now);
@@ -2483,9 +2554,9 @@ void testProcesses() {
     const std::vector<GameHud::Mark> marks = screen.minimapMarks();
     CHECK(marks.size() == 2 && marks[1].kind == GameHud::Mark::kInterest && marks[1].x == 900.0f);
     // The tricorder chosen: the console's scan for it.
-    screen.chooseItem(0, 0);
+    screen.apply(Command::chooseItem(0, 0));
     CHECK(screen.cursorName() == "Generic Use");
-    CHECK(screen.useItem(600.0f, 300.0f));
+    CHECK(screen.apply(Command::useItem(600.0f, 300.0f)));
     run(12000);
     CHECK(screen.scanText() == "A console.");
     // Reversed, the right button's the Move Button.
@@ -2501,7 +2572,7 @@ void testProcesses() {
     screen.handleEvent(click, nullptr, now);
     CHECK(!a.path.empty() && a.task == MapScreen::Officer::Task::kNone);
     options.controls.scheme = 0;
-    screen.order(backX, backY);
+    screen.apply(Command::order(backX, backY));
     run(16000);
     // Over the ground the tricorder, used only on something, can't be; the
     // rifle out of its reach shows its Obscured Cursor, and over the
@@ -2513,7 +2584,7 @@ void testProcesses() {
     };
     pointAt(a.x, a.y + 80.0f);
     CHECK(screen.cursorName() == "Tricorder Inactive");
-    screen.chooseItem(0, 3);
+    screen.apply(Command::chooseItem(0, 3));
     CHECK(screen.cursorName() == "Rifle Obscured");
     pointAt(600.0f, 300.0f);
     CHECK(screen.cursorName() == "Generic Use");
@@ -2527,9 +2598,9 @@ void testProcesses() {
     MapScreen pair(data, rules, map, options, 0, {ann, bob});
     const MapScreen::Officer &a2 = pair.officers()[0];
     const MapScreen::Officer &b2 = pair.officers()[1];
-    pair.choose(0);
-    pair.chooseItem(0, 3);
-    pair.chooseItem(1, 0);
+    pair.apply(Command::choose(0));
+    pair.apply(Command::chooseItem(0, 3));
+    pair.apply(Command::chooseItem(1, 0));
     const float far = b2.x - a2.x > 0.0f ? b2.x + 20.0f : b2.x - 20.0f;
     CHECK(std::abs(far - a2.x) > 70.0f);
     pair.moveCamera(far, b2.y);
@@ -2537,7 +2608,7 @@ void testProcesses() {
     mv.mouseY = int(b2.y - pair.mapY(0));
     pair.handleEvent(mv, nullptr, now);
     CHECK(pair.cursorName() == "Rifle Obscured");
-    pair.choose(1, true);
+    pair.apply(Command::choose(1, true));
     pair.handleEvent(mv, nullptr, now);
     CHECK(pair.cursorName() == "Rifle");
     // Zoom Out held a second shows 30 steps more of the map, then no more
@@ -2640,11 +2711,11 @@ void testPolygonProcesses() {
         screen.handleEvent(mv, nullptr, now);
     };
     run(1000);
-    screen.choose(0);
+    screen.apply(Command::choose(0));
     screen.moveCamera(450.0f, 300.0f);
     // The tricorder over the gas: scanned, no click needed; still over it,
     // not again.
-    screen.chooseItem(0, 0);
+    screen.apply(Command::chooseItem(0, 0));
     point(450.0f, 300.0f);
     CHECK(a.task == MapScreen::Officer::Task::kProcess);
     run(now + 3000);
@@ -2652,16 +2723,16 @@ void testPolygonProcesses() {
     point(460.0f, 310.0f);
     CHECK(a.task == MapScreen::Officer::Task::kNone);
     // The medical tricorder over it does nothing till it's clicked.
-    screen.chooseItem(0, 1);
+    screen.apply(Command::chooseItem(0, 1));
     point(360.0f, 300.0f);
     point(450.0f, 300.0f);
     CHECK(a.task == MapScreen::Officer::Task::kNone && !screen.partState(4).active);
-    CHECK(screen.useItem(450.0f, 300.0f));
+    CHECK(screen.apply(Command::useItem(450.0f, 300.0f)));
     run(now + 3000);
     CHECK(screen.partState(4).active);
     // The panel isn't where it stands, but in its hot spot.
-    CHECK(!screen.useItem(800.0f, 300.0f));
-    CHECK(screen.useItem(860.0f, 300.0f));
+    CHECK(!screen.apply(Command::useItem(800.0f, 300.0f)));
+    CHECK(screen.apply(Command::useItem(860.0f, 300.0f)));
     run(now + 3000);
     CHECK(screen.partState(5).active);
 }
@@ -2702,8 +2773,8 @@ void testStandingInTheWay() {
         const MapScreen::Officer &b = screen.officers()[1];
         uint64_t now = 0;
         screen.update(now += 50);
-        screen.choose(0);
-        screen.order(500.0f, 300.0f);
+        screen.apply(Command::choose(0));
+        screen.apply(Command::order(500.0f, 300.0f));
         float nearest = 1e9f;
         while (now < 20000) {
             screen.update(now += 50);
@@ -2735,8 +2806,8 @@ void testStandingInTheWay() {
     const MapScreen::Officer &b = screen.officers()[1];
     uint64_t now = 0;
     screen.update(now += 50);
-    screen.choose(0);
-    screen.order(500.0f, 300.0f);
+    screen.apply(Command::choose(0));
+    screen.apply(Command::order(500.0f, 300.0f));
     float nearest = 1e9f;
     while (now < 20000) {
         screen.update(now += 50);
@@ -2772,8 +2843,8 @@ void testScriptsHoldActors() {
     const MapScreen::Officer &a = screen.officers()[0];
     uint64_t now = 0;
     screen.update(now += 50);
-    screen.choose(0);
-    screen.order(400.0f, 300.0f);
+    screen.apply(Command::choose(0));
+    screen.apply(Command::order(400.0f, 300.0f));
     while (now < 2500)
         screen.update(now += 50);
     CHECK(screen.scripted() && a.x == 300.0f);
@@ -2816,8 +2887,8 @@ void testDoorWays() {
         const MapScreen::Officer &a = screen.officers()[0];
         uint64_t now = 0;
         screen.update(now += 50);
-        screen.choose(0);
-        screen.order(500.0f, 300.0f);
+        screen.apply(Command::choose(0));
+        screen.apply(Command::order(500.0f, 300.0f));
         float lowest = 0.0f;
         while (now < 15000) {
             screen.update(now += 50);
@@ -2944,9 +3015,9 @@ void testKit() {
     };
     // Cloaked, the band drains at its Energy Use a second, and she fades
     // to a quarter.
-    screen.choose(0);
-    screen.chooseItem(0, 0);
-    screen.toggleCharge();
+    screen.apply(Command::choose(0));
+    screen.apply(Command::chooseItem(0, 0));
+    screen.apply(Command::plain(Command::Kind::kToggleCharge));
     run(2000);
     CHECK(a.items[0].on && std::abs(a.items[0].energy - 91.0f) < 0.5f && a.opacity == 0.25f);
     CHECK(enemies[0].state == "Patrol");
@@ -2978,19 +3049,19 @@ void testKit() {
     screen.runAction(&off);
     CHECK(!screen.partState(size_t(6)).active && screen.partState(size_t(7)).active);
     // Faded, she walks round in front of the watcher unseen.
-    screen.order(700.0f, 420.0f);
+    screen.apply(Command::order(700.0f, 420.0f));
     run(18000);
     CHECK(std::abs(a.x - 700.0f) < 2.0f && std::abs(a.y - 420.0f) < 2.0f && enemies[0].state == "Patrol");
     // The decoy put down where it's used, within its range, one used up.
-    screen.chooseItem(0, 1);
-    CHECK(screen.useItem(600.0f, 360.0f));
+    screen.apply(Command::chooseItem(0, 1));
+    CHECK(screen.apply(Command::useItem(600.0f, 360.0f)));
     run(21000);
     float x = 0.0f;
     float y = 0.0f;
     CHECK(screen.partPosition("Decoy 1", x, y) && x == 600.0f && y == 360.0f && a.items[1].count == 1);
     // Off, she's unseen till she shows more than 0.35 of herself.
-    screen.chooseItem(0, 0);
-    screen.toggleCharge();
+    screen.apply(Command::chooseItem(0, 0));
+    screen.apply(Command::plain(Command::Kind::kToggleCharge));
     run(21100);
     CHECK(!a.items[0].on && enemies[0].state == "Patrol");
     // Seen, but the decoy, made a hologram's Decoy and Player as she
@@ -3011,8 +3082,8 @@ void testKit() {
     run(23000);
     CHECK(a.opacity == 1.0f && enemies[0].state != "Patrol");
     // A grenade flies up and comes down where it's thrown.
-    screen.chooseItem(0, 3);
-    CHECK(screen.useItem(300.0f, 500.0f));
+    screen.apply(Command::chooseItem(0, 3));
+    CHECK(screen.apply(Command::useItem(300.0f, 500.0f)));
     float highest = 0.0f;
     for (int k = 0; k < 40; ++k) {
         run(now + 50);
@@ -3072,9 +3143,9 @@ void testProjectiles() {
     ann.inventory = {{"Grenade", 1}};
     MapScreen screen(data, rules, map, options, 0, {ann});
     uint64_t now = 0;
-    screen.choose(0);
-    screen.chooseItem(0, 0);
-    CHECK(screen.useItem(600.0f, 300.0f));
+    screen.apply(Command::choose(0));
+    screen.apply(Command::chooseItem(0, 0));
+    CHECK(screen.apply(Command::useItem(600.0f, 300.0f)));
     float furthest = 0.0f;
     bool lit = false;
     float before = 0.0f;
@@ -3263,8 +3334,8 @@ void testDoors() {
     run(500);
     CHECK(!screen.partState(part("Door")).collideable && screen.partState(part("Opened")).active);
     // She walks off: half a second on, it's closed.
-    screen.choose(0);
-    screen.order(300.0f, 600.0f);
+    screen.apply(Command::choose(0));
+    screen.apply(Command::order(300.0f, 600.0f));
     run(10000);
     CHECK(screen.partState(part("Door")).collideable);
     // She went by the crate, but the team never collides, so it's not
@@ -3277,7 +3348,7 @@ void testDoors() {
     run(14000);
     CHECK(screen.partState(part("Tripped")).active);
     // The team in its square.
-    screen.order(300.0f, 900.0f);
+    screen.apply(Command::order(300.0f, 900.0f));
     run(24000);
     CHECK(screen.partState(part("Gathered")).active);
 }
@@ -3436,15 +3507,15 @@ void testCompany() {
     // With no waypoints to go round by, Ann walks to the far side of Bo
     // through him, one character not stopping another; sent onto his
     // spot, she goes onto it.
-    screen.choose(0);
-    screen.order(500.0f, 300.0f);
+    screen.apply(Command::choose(0));
+    screen.apply(Command::order(500.0f, 300.0f));
     float nearest = 1e9f;
     for (int k = 0; k < 200; ++k) {
         run(now + 50);
         nearest = std::min(nearest, std::hypot(officers[0].x - officers[1].x, officers[0].y - officers[1].y));
     }
     CHECK(std::hypot(officers[0].x - 500.0f, officers[0].y - 300.0f) < 2.0f && nearest < 2.0f);
-    screen.order(officers[1].x, officers[1].y);
+    screen.apply(Command::order(officers[1].x, officers[1].y));
     run(now + 6000);
     CHECK(officers[0].path.empty() && std::hypot(officers[0].x - officers[1].x, officers[0].y - officers[1].y) < 2.0f);
     // The prisoner's rescue, its words naming them; killed, it fails.
@@ -3521,8 +3592,8 @@ void testBeams() {
     ann.inventory = {{"Phaser", -1}};
     MapScreen screen(data, rules, map, options, 0, {ann});
     uint64_t now = 0;
-    screen.choose(0);
-    screen.attack(0);
+    screen.apply(Command::choose(0));
+    screen.apply(Command::attack(0));
     for (int k = 0; k < 10 && screen.beams().empty(); ++k)
         screen.update(now += 50);
     // From her muzzle, 20 on towards the guard and 5 across, 30 up, its
@@ -3587,24 +3658,24 @@ void testOccupant() {
     };
     // Ann in: its Enter Action. Lamp put off by hand, Bo in after her
     // doesn't run it again.
-    screen.choose(0);
-    screen.order(500.0f, 500.0f);
+    screen.apply(Command::choose(0));
+    screen.apply(Command::order(500.0f, 500.0f));
     run(10000);
     CHECK(screen.partState(1).active && !screen.partState(2).active);
     TextObject off;
     CHECK(!readTextObject("CDeactivateAction\n{\nTarget Name=Lamp\n}\n", off));
     screen.runAction(&off);
-    screen.choose(1);
-    screen.order(480.0f, 500.0f);
+    screen.apply(Command::choose(1));
+    screen.apply(Command::order(480.0f, 500.0f));
     run(20000);
     CHECK(!screen.partState(1).active && !screen.partState(2).active);
     // Ann out, Bo still in: no Exit Action; Bo out too: it runs.
-    screen.choose(0);
-    screen.order(300.0f, 500.0f);
+    screen.apply(Command::choose(0));
+    screen.apply(Command::order(300.0f, 500.0f));
     run(30000);
     CHECK(!screen.partState(2).active);
-    screen.choose(1);
-    screen.order(250.0f, 500.0f);
+    screen.apply(Command::choose(1));
+    screen.apply(Command::order(250.0f, 500.0f));
     run(40000);
     CHECK(screen.partState(2).active && !screen.partState(1).active);
 }
@@ -3652,9 +3723,9 @@ void testSearchOrder() {
         uint64_t now = 0;
         while (now < 1500)
             screen.update(now += 50);
-        screen.choose(0);
+        screen.apply(Command::choose(0));
         const bool annTold = !screen.scanText().empty();
-        screen.choose(1);
+        screen.apply(Command::choose(1));
         const bool boTold = !screen.scanText().empty();
         CHECK(annTold == !any && boTold == any);
     }
@@ -3793,8 +3864,8 @@ void testProcessMembers() {
         uint64_t now = 0;
         while (now < 3000)
             screen.update(now += 50);
-        screen.choose(1);
-        screen.choose(0, true);
+        screen.apply(Command::choose(1));
+        screen.apply(Command::choose(0, true));
         drawOnce(screen, now);
         // The Action Button on the console.
         Event click;
@@ -3834,37 +3905,37 @@ void testChoosing() {
     // The first chosen to start with; both at the one spawn point there is
     // being only for the first, the second where the view starts.
     CHECK(screen.selected() == 0 && screen.officers()[0].chosen && !screen.officers()[1].chosen);
-    screen.chooseAll();
+    screen.apply(Command::chooseAll());
     CHECK(screen.officers()[0].chosen && screen.officers()[1].chosen);
     // Shift-click takes one away; a box about the other chooses them alone.
-    screen.choose(0, true);
+    screen.apply(Command::choose(0, true));
     CHECK(!screen.officers()[0].chosen && screen.selected() == 1);
-    screen.chooseIn(10, 30, 30, 50);
+    screen.apply(Command::chooseBox(10, 30, 30, 50));
     CHECK(screen.officers()[0].chosen && !screen.officers()[1].chosen && screen.selected() == 0);
     // A box with no one in it leaves who's chosen; with Ctrl, one about her
     // takes her away, and again chooses her; with Shift, it adds.
-    screen.chooseIn(500, 500, 520, 520);
+    screen.apply(Command::chooseBox(500, 500, 520, 520));
     CHECK(screen.officers()[0].chosen && !screen.officers()[1].chosen);
-    screen.chooseIn(10, 30, 30, 50, MapScreen::BoxMode::kToggle);
+    screen.apply(Command::chooseBox(10, 30, 30, 50, int(MapScreen::BoxMode::kToggle)));
     CHECK(!screen.officers()[0].chosen);
-    screen.chooseIn(10, 30, 30, 50, MapScreen::BoxMode::kToggle);
+    screen.apply(Command::chooseBox(10, 30, 30, 50, int(MapScreen::BoxMode::kToggle)));
     CHECK(screen.officers()[0].chosen);
-    screen.choose(1);
-    screen.chooseIn(10, 30, 30, 50, MapScreen::BoxMode::kAdd);
+    screen.apply(Command::choose(1));
+    screen.apply(Command::chooseBox(10, 30, 30, 50, int(MapScreen::BoxMode::kAdd)));
     CHECK(screen.officers()[0].chosen && screen.officers()[1].chosen);
     // Sent together: each to the place itself (0x5b8050).
-    screen.chooseAll();
-    screen.order(60.0f, 60.0f);
+    screen.apply(Command::chooseAll());
+    screen.apply(Command::order(60.0f, 60.0f));
     screen.update(10000);
     CHECK(screen.officers()[0].x == 60.0f && screen.officers()[0].y == 60.0f);
     CHECK(std::abs(screen.officers()[1].x - 60.0f) < 1.0f && std::abs(screen.officers()[1].y - 60.0f) < 1.0f);
     // How they move, all at once.
-    screen.setMove(1);
+    screen.apply(Command::setMove(1));
     CHECK(screen.officers()[0].move == 1 && screen.officers()[1].move == 1);
     // Sent with Ctrl, crouching ones run there, and crouch again once
     // there (0x5b6650, 0x4a9fa0).
-    screen.setMove(2);
-    screen.order(20.0f, 20.0f, true);
+    screen.apply(Command::setMove(2));
+    screen.apply(Command::order(20.0f, 20.0f, true));
     CHECK(screen.officers()[0].move == 1);
     screen.update(20000);
     CHECK(screen.officers()[0].x == 20.0f && screen.officers()[0].move == 2 && screen.officers()[1].move == 2);
@@ -3956,6 +4027,7 @@ static const reluva::test::Suite
                {"hostage", [](const std::filesystem::path &) { testHostage(); }},
                {"walk frames", [](const std::filesystem::path &) { testWalkFrames(); }},
                {"spawn points", [](const std::filesystem::path &) { testSpawnPoints(); }},
+               {"commands", [](const std::filesystem::path &) { testCommands(); }},
                {"pause when hit", [](const std::filesystem::path &) { testPauseWhenHit(); }},
                {"projectiles", [](const std::filesystem::path &) { testProjectiles(); }},
                {"drawing order", [](const std::filesystem::path &) { testDrawingOrder(); }},

@@ -185,15 +185,17 @@ missions over the network yet, and stays.
 
 ### Missions over the network: Reluva's design
 
-Not built yet. The plan follows the program: the host runs the mission,
-the joined copy shows it and sends its commands.
+Begun: step 1 is built. The plan follows the program: the host runs the
+mission, the joined copy shows it and sends its commands.
 
-1. **Commands.** Everything the player does to the game on a map (the
-   map screen's clicks, keys and buttons that order, choose, use or set
-   something) becomes a command, `{player, kind, values}`, that
-   `MapScreen` applies in one place. Alone, a command is applied as it's
-   made, so nothing changes; the unit tests drive the map through
-   commands.
+1. **Commands** (built). Everything the player does to the game on a
+   map becomes a `Command` (`ui/map_command.h`): the Move and Action
+   Buttons' clicks where they're let go, as the program sends the
+   buttons themselves, the box, and each key and button that chooses,
+   orders, uses or sets something. `MapScreen::apply` carries one out;
+   `MapScreen::setCommandSink` sends the player's elsewhere instead.
+   Alone, a command is applied as it's made; the unit tests drive the
+   map by commands. Which player a command is for comes with step 2.
 2. **Each player's own.** What the program keeps per player (the
    chosen officers and groups, the vision cone, the cursor, the alert)
    becomes per player in `MapScreen`, the local player's shown.

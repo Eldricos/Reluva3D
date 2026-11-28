@@ -16,6 +16,7 @@
 #include "engines/stawayteam/game/options.h"
 #include "engines/stawayteam/game/team.h"
 #include "engines/stawayteam/game/water_warp.h"
+#include "engines/stawayteam/ui/map_command.h"
 #include "engines/stawayteam/ui/animation.h"
 #include "engines/stawayteam/ui/font.h"
 #include "engines/stawayteam/ui/game_hud.h"
@@ -207,23 +208,21 @@ public:
     size_t addMember(const TeamMember &member, bool present, float x, float y);
     /** The officer chosen first: whose items the inventory shows; -1 for none. */
     int selected() const { return _selected; }
-    /** Chooses officer `officer` alone, or, with `add`, adds or takes them away. */
-    void choose(int officer, bool add = false);
+    /**
+     * Carries out a player's command (map_command.h): what their clicks,
+     * keys and buttons on the map do.
+     * @return false if it did nothing: an item that isn't used there, a
+     * click on nothing to act on.
+     */
+    bool apply(const Command &command);
+    /**
+     * Where the commands the player's input makes go: by default they're
+     * applied here; `sink` takes them instead (a copy that sends them to
+     * the host), nullptr to apply them again.
+     */
+    void setCommandSink(std::function<void(const Command &)> sink) { _commandSink = std::move(sink); }
     /** How a box chooses: those in it, or with Shift adding them, or with Ctrl each one flipped. */
     enum class BoxMode { kReplace, kAdd, kToggle };
-    /** Chooses the officers standing in the box between two points on the map, as `mode` says. */
-    void chooseIn(float x0, float y0, float x1, float y1, BoxMode mode = BoxMode::kReplace);
-    /** Chooses the whole team (Select Entire Team). */
-    void chooseAll();
-    /**
-     * Sends the officers chosen walking to (x, y) on the map, by the
-     * waypoints, side by side.
-     *
-     * @param sprint running there, as with Ctrl, then moving as before.
-     */
-    void order(float x, float y, bool sprint = false);
-    /** How the officers chosen move: 0 walking, 1 running, 2 crouching. */
-    void setMove(int move);
     /** Moves everyone on to `now` (the camera, the officers walking). */
     void update(uint64_t now);
 
@@ -328,16 +327,6 @@ public:
      */
     void runAction(const TextObject *action, int instigator = -1, int trigger = -1);
 
-    /** Sends the officers chosen to shoot enemy `enemy`, walking into range first. */
-    void attack(int enemy);
-    /** Makes item `item` (of their items) the one officer `officer` uses. */
-    void chooseItem(int officer, int item);
-    /**
-     * Uses the chosen officer's item at (x, y) on the map, as a click there
-     * does: a grenade's thrown there, a hypospray used on the officer there;
-     * false if their item isn't one used so.
-     */
-    bool useItem(float x, float y);
     /** A grenade thrown, flying or lying till it goes off. */
     struct Thrown {
         const ItemDefinition *item = nullptr;
@@ -407,22 +396,11 @@ public:
         int placedBy = -1;
     };
     const std::vector<Mine> &mines() const { return _mines; }
-    /** Sets off every remote mine put down (the remote mine's DETONATE). */
-    void detonate();
     /** Whether DETONATE was pressed here since asked last, for the mission's other maps. */
     bool takeDetonation() { return std::exchange(_detonation, false); }
     static constexpr float kDetonateDelay = 0.25f; // seconds from DETONATE till they go (0x481c5d)
-    /** Switches the shown officer's chosen item between kill and stun, and every chosen officer's that has both with it. */
-    void toggleStun();
-    /**
-     * Sets the chosen officer's chosen item to overload, one that can be,
-     * or back.
-     */
-    void toggleOverload();
     /** How long an overload lasts, in seconds: the panel's button gives 10 (0x5350d7). */
     static constexpr float kOverloadTime = 10.0f;
-    /** Switches the chosen officer's chosen charged item (the cloaking band) on or off. */
-    void toggleCharge();
     /** A particle system on a part: one of its AIs (a CGenericParticleSystemAI). */
     struct Emitter {
         size_t part;
@@ -438,12 +416,6 @@ public:
     int melder() const { return _melder; }
     /** Whether the enemy taken over is the one chosen: the clicks are its orders. */
     bool meldChosen() const { return _meldChosen; }
-    /** Chooses the enemy taken over, if there is one. */
-    void chooseMelded();
-    /** Lets the enemy taken over go (the panel's BREAK CONTROL). */
-    void breakMeld();
-    /** Sends the enemy taken over to (x, y), or after the enemy there. */
-    void orderMelded(float x, float y);
     /** What the chosen officer's tricorder last said, and how much of it's typed out. */
     const std::string &scanText() const;
     /**
@@ -598,16 +570,10 @@ public:
      * Action runs (map_combat.cpp).
      */
     void officerHit(size_t officer);
-    /** Drops the chosen officers' orders: walking, attacking, using an item. */
-    void cancelOrders();
     /** The vision button's state: 0 off, 1 choosing an enemy, 2 showing its sight. */
     int visionState() const { return _vision; }
     /** The enemy whose sight is shown; -1 for none. */
     int visionEnemy() const { return _visionEnemy; }
-    /** The vision button pressed: off, choosing, showing, and round. */
-    void pressVision();
-    /** The next enemy in the view whose sight is shown (Cycle Vision Cones), or with `back` the one before. */
-    void cycleVision(bool back = false);
     /** Whether the escape menu's open. */
     bool escapeShown() const { return _escape != nullptr; }
     /** Whether the team's noises are shown (the sound button). */
@@ -619,12 +585,6 @@ public:
      * type's first: the items of theirs of that type shown on the bar.
      */
     std::vector<std::vector<int>> itemPlaces(const Officer &o) const;
-    /**
-     * Inventory Next (`step` 1) or Prev (-1) for officer `officer`: along
-     * the items of the chosen one's place, then on to the next place with
-     * any (0x423da0, 0x423e90).
-     */
-    void stepItem(int officer, int step);
 
     /**
      * Whether an energy weapon's `energy` (0-100) holds a shot's Energy Use
@@ -673,6 +633,65 @@ public:
     image::Image viewPicture();
 
 private:
+    // The player's input as a command, to the sink or applied.
+    void issue(const Command &command);
+    std::function<void(const Command &)> _commandSink;
+    // What the player does, as apply carries out their commands.
+    /** Chooses officer `officer` alone, or, with `add`, adds or takes them away. */
+    void choose(int officer, bool add = false);
+    /** Chooses the officers standing in the box between two points on the map, as `mode` says. */
+    void chooseIn(float x0, float y0, float x1, float y1, BoxMode mode = BoxMode::kReplace);
+    /** Chooses the whole team (Select Entire Team). */
+    void chooseAll();
+    /**
+     * Sends the officers chosen walking to (x, y) on the map, by the
+     * waypoints, side by side.
+     *
+     * @param sprint running there, as with Ctrl, then moving as before.
+     */
+    void order(float x, float y, bool sprint = false);
+    /** How the officers chosen move: 0 walking, 1 running, 2 crouching. */
+    void setMove(int move);
+    /** Sends the officers chosen to shoot enemy `enemy`, walking into range first. */
+    void attack(int enemy);
+    /** Makes item `item` (of their items) the one officer `officer` uses. */
+    void chooseItem(int officer, int item);
+    /**
+     * Uses the chosen officer's item at (x, y) on the map, as a click there
+     * does: a grenade's thrown there, a hypospray used on the officer there;
+     * false if their item isn't one used so.
+     */
+    bool useItem(float x, float y);
+    /** Sets off every remote mine put down (the remote mine's DETONATE). */
+    void detonate();
+    /** Switches the shown officer's chosen item between kill and stun, and every chosen officer's that has both with it. */
+    void toggleStun();
+    /**
+     * Sets the chosen officer's chosen item to overload, one that can be,
+     * or back.
+     */
+    void toggleOverload();
+    /** Switches the chosen officer's chosen charged item (the cloaking band) on or off. */
+    void toggleCharge();
+    /** Chooses the enemy taken over, if there is one. */
+    void chooseMelded();
+    /** Lets the enemy taken over go (the panel's BREAK CONTROL). */
+    void breakMeld();
+    /** Sends the enemy taken over to (x, y), or after the enemy there. */
+    void orderMelded(float x, float y);
+    /** Drops the chosen officers' orders: walking, attacking, using an item. */
+    void cancelOrders();
+    /** The vision button pressed: off, choosing, showing, and round. */
+    void pressVision();
+    /** The next enemy in the view whose sight is shown (Cycle Vision Cones), or with `back` the one before. */
+    void cycleVision(bool back = false);
+    /**
+     * Inventory Next (`step` 1) or Prev (-1) for officer `officer`: along
+     * the items of the chosen one's place, then on to the next place with
+     * any (0x423da0, 0x423e90).
+     */
+    void stepItem(int officer, int step);
+
     // What a ground value draws: a texture, and how much of the next one
     // over it (0-255) (0x538d20, the 16-bit table).
     struct Blend {

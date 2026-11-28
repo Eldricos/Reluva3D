@@ -1209,7 +1209,15 @@ away (`0x435f54`).
 
 `loadMap` (`game/map.cpp`) reads a map's size, camera, minimap and song,
 its ground, and its parts' models, places and polygons. `MapScreen`
-(`ui/map_screen.cpp`) draws it in `Rules.txt`'s view:
+(`ui/map_screen.cpp`) draws it in `Rules.txt`'s view. What the player
+does to the game there (a click of the Move or Action Button, a box, a
+key or a button that chooses, orders, uses or sets something) becomes a
+`Command` (`ui/map_command.h`), as the program sends its players' to the
+host ([network.md](network.md#a-mission-over-the-network)), and
+`MapScreen::apply` carries it out: which officer, enemy or part a click
+meant is worked out there, as the host does. The camera, the zoom and
+the windows stay the player's own. Alone, a command is applied as it's
+made; the unit tests drive the map by commands.
 
 - **The ground** by the program's table, a cell at a time into a kept
   picture, its values spread by the program's fractal

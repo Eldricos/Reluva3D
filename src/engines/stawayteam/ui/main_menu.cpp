@@ -777,7 +777,7 @@ void MainMenu::moveOfficers() {
         detonated = map->takeDetonation() || detonated;
     if (detonated)
         for (auto &[name, map] : _maps) {
-            map->detonate();
+            map->apply(Command::plain(Command::Kind::kDetonate));
             (void)map->takeDetonation();
         }
     std::vector<std::pair<MapScreen *, Relocation>> moves;
@@ -824,7 +824,7 @@ void MainMenu::moveOfficers() {
         if (r.show && !going.empty()) {
             showMap(to);
             for (size_t k = 0; k < going.size(); ++k)
-                to->choose(int(going[k].second), k > 0);
+                to->apply(Command::choose(int(going[k].second), k > 0));
             to->moveCamera(firstX, firstY);
         }
     }
@@ -836,7 +836,7 @@ void MainMenu::moveOfficers() {
         for (auto &[other, each] : _maps)
             if (size_t(officer) < each->officers().size() && each->officers()[size_t(officer)].present) {
                 showMap(each.get());
-                each->choose(officer);
+                each->apply(Command::choose(officer));
                 each->moveCamera(each->officers()[size_t(officer)].x, each->officers()[size_t(officer)].y);
                 break;
             }

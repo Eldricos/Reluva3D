@@ -1199,44 +1199,42 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
     } else if (hud.select >= 0) {
         // A click on an officer's slot chooses them, with Shift adds them
         // or takes them away; a double click shows them too (inferred).
-        choose(hud.select, (ev.mods & keymod::kShift) != 0);
+        issue(Command::choose(hud.select, (ev.mods & keymod::kShift) != 0));
         if (ev.clicks >= 2)
             moveCamera(_officers[size_t(_selected)].x, _officers[size_t(_selected)].y);
     }
     if (hud.moveCamera)
         moveCamera(hud.cameraX, hud.cameraY);
-    // The move button goes round its states, crouching, walking, running
-    // (0x51a600, 0x4764e5).
-    if (hud.cycleMove && _selected >= 0)
-        setMove((_officers[size_t(_selected)].move + 1) % 3);
+    if (hud.cycleMove)
+        issue(Command::cycleMove());
     if (hud.selectAll)
-        chooseAll();
+        issue(Command::chooseAll());
     if (hud.item >= 0) {
-        chooseItem(_selected, hud.item);
+        issue(Command::chooseItem(_selected, hud.item));
         _itemTitle = kItemTitleTime;
     }
     if (hud.step != 0)
-        stepItem(_selected, hud.step);
+        issue(Command::stepItem(_selected, hud.step));
     if (hud.toggleSound)
-        _listening = !_listening;
+        issue(Command::plain(Command::Kind::kListen));
     if (hud.pause)
-        _paused = !_paused;
+        issue(Command::plain(Command::Kind::kPause));
     if (hud.toggleStun)
-        toggleStun();
+        issue(Command::plain(Command::Kind::kToggleStun));
     if (hud.toggleCharge)
-        toggleCharge();
+        issue(Command::plain(Command::Kind::kToggleCharge));
     if (hud.toggleOverload)
-        toggleOverload();
+        issue(Command::plain(Command::Kind::kToggleOverload));
     if (hud.detonate)
-        detonate();
+        issue(Command::plain(Command::Kind::kDetonate));
     if (hud.breakMeld)
-        breakMeld();
+        issue(Command::plain(Command::Kind::kBreakMeld));
     if (hud.centreMeld && _melded >= 0)
         moveCamera(_enemies[size_t(_melded)].x, _enemies[size_t(_melded)].y);
     if (hud.cancelOrders)
-        cancelOrders();
+        issue(Command::plain(Command::Kind::kCancelOrders));
     if (hud.vision)
-        pressVision();
+        issue(Command::plain(Command::Kind::kPressVision));
     if (hud.options) {
         _escape = std::make_unique<EscapeWindow>(_data, _rules, 640, 480);
         return Choice::kNone;
@@ -1280,9 +1278,9 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
         const int next = actionIndex("Inventory Next");
         const int prev = actionIndex("Inventory Prev");
         if (next >= 0 && (_options.controls.binding(size_t(next)).mouse & bit))
-            stepItem(_selected, 1);
+            issue(Command::stepItem(_selected, 1));
         else if (prev >= 0 && (_options.controls.binding(size_t(prev)).mouse & bit))
-            stepItem(_selected, -1);
+            issue(Command::stepItem(_selected, -1));
     }
     if (_pressed && ev.type == EventType::kMouseMove &&
         (std::abs(ev.mouseX - _pressX) > kDrag || std::abs(ev.mouseY - _pressY) > kDrag))
@@ -1296,26 +1294,11 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
             const BoxMode mode = (ev.mods & keymod::kCtrl) != 0 ? BoxMode::kToggle
                                  : add                          ? BoxMode::kAdd
                                                                 : BoxMode::kReplace;
-            chooseIn(px, py, toMapX(ev.mouseX), toMapY(ev.mouseY), mode);
+            issue(Command::chooseBox(px, py, toMapX(ev.mouseX), toMapY(ev.mouseY), int(mode)));
         } else if (_pressedMove) {
-            const bool sprint = (ev.mods & keymod::kCtrl) != 0;
-            if (_melded >= 0 && enemyAt(px, py) == _melded && !_meldChosen)
-                chooseMelded();
-            else if (const int officer = officerAt(px, py); officer >= 0)
-                choose(officer, add);
-            else if (const int seen = enemyAt(px, py); _vision == 1 && seen >= 0) {
-                _visionEnemy = seen;
-                _vision = 2;
-            } else if (_meldChosen)
-                orderMelded(px, py);
-            else
-                order(px, py, sprint);
-        } else if (useItem(toMapX(_pressX), toMapY(_pressY))) {
-            // The chosen officer's item used there.
-        } else if (startProcess(toMapX(_pressX), toMapY(_pressY))) {
-            // The part's process, with the chosen item or none.
-        } else if (const int enemy = enemyAt(toMapX(_pressX), toMapY(_pressY)); enemy >= 0) {
-            attack(enemy);
+            issue(Command::moveClick(px, py, add, (ev.mods & keymod::kCtrl) != 0));
+        } else {
+            issue(Command::actionClick(px, py));
         }
         _dragging = false;
     }
@@ -1353,29 +1336,26 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
         if (bound("Scroll Map Down"))
             _down = down;
         if (down && bound("Walk"))
-            setMove(0);
+            issue(Command::setMove(0));
         if (down && bound("Run"))
-            setMove(1);
+            issue(Command::setMove(1));
         if (down && bound("Crouch"))
-            setMove(2);
+            issue(Command::setMove(2));
         if (down && bound("Select Entire Team") && playing)
-            chooseAll();
+            issue(Command::chooseAll());
         // Pause stops time or starts it again; Cancel Orders presses its
         // button (0x476c75); Toggle Vision Cones presses the vision
         // button, from choosing to off (0x476c01); Cycle Vision Cones goes
         // on to the next enemy, back to the one before with either Shift
         // held (0x5bf303).
         if (down && bound("Pause"))
-            _paused = !_paused;
+            issue(Command::plain(Command::Kind::kPause));
         if (down && bound("Cancel Orders"))
-            cancelOrders();
-        if (down && bound("Toggle Vision Cones")) {
-            if (_vision == 1)
-                _vision = 2;
-            pressVision();
-        }
+            issue(Command::plain(Command::Kind::kCancelOrders));
+        if (down && bound("Toggle Vision Cones"))
+            issue(Command::plain(Command::Kind::kVisionKey));
         if (down && bound("Cycle Vision Cones"))
-            cycleVision((ev.mods & keymod::kShift) != 0);
+            issue(Command::cycleVision((ev.mods & keymod::kShift) != 0));
         // Display Objectives presses the objectives button (0x476c90).
         if (down && bound("Display Objectives") && playing) {
             _objectivesWindow = std::make_unique<ObjectivesWindow>(_data, _rules, 640, 480);
@@ -1383,13 +1363,11 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
         }
         // Toggle Sound Cones presses the sound button (0x476c3f).
         if (down && bound("Toggle Sound Cones"))
-            _listening = !_listening;
+            issue(Command::plain(Command::Kind::kListen));
         // Inventory Next and Prev go along the chosen officer's items; an
-        // item's own key chooses its row's item, or the one overriding it
-        // that's been discovered, along the Overridden By (0x5bf2a6,
-        // 0x5b7c90), for the officers chosen who have it.
+        // item's own key chooses it (Command::kItemKey).
         if (down && _selected >= 0 && (bound("Inventory Next") || bound("Inventory Prev")))
-            stepItem(_selected, bound("Inventory Next") ? 1 : -1);
+            issue(Command::stepItem(_selected, bound("Inventory Next") ? 1 : -1));
         // Toggle Minimap presses the info bar's open button (0x4dee47).
         if (down && bound("Toggle Minimap"))
             _hud->toggleInfoBar();
@@ -1401,24 +1379,146 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
         if (down && bound("Zoom Reset"))
             holdZoom(0, true);
         if (down)
-            for (const auto &[action, item] : itemKeys()) {
-                if (!bound(action))
-                    continue;
-                const std::string held = heldAs(_items, item, _progress->discovered);
-                if (held.empty())
-                    continue;
-                for (size_t i = 0; i < _officers.size(); ++i)
-                    if (_officers[i].chosen)
-                        for (size_t k = 0; k < _officers[i].items.size(); ++k)
-                            if (_officers[i].items[k].name == held) {
-                                chooseItem(int(i), int(k));
-                                break;
-                            }
-            }
-        if (down && bound("Cycle Movement") && _selected >= 0)
-            setMove((_officers[size_t(_selected)].move + 1) % 3);
+            for (const auto &[action, item] : itemKeys())
+                if (bound(action))
+                    issue(Command::itemKey(item));
+        if (down && bound("Cycle Movement"))
+            issue(Command::cycleMove());
     }
     return Choice::kNone;
+}
+
+void MapScreen::issue(const Command &command) {
+    if (_commandSink)
+        _commandSink(command);
+    else
+        apply(command);
+}
+
+bool MapScreen::apply(const Command &c) {
+    using Kind = Command::Kind;
+    switch (c.kind) {
+    case Kind::kMoveClick:
+        // The Move Button: the melded enemy clicked chooses them; else an
+        // officer, chosen (Shift adding or taking away); else with the
+        // vision button choosing, an enemy's sight shown; else those
+        // chosen sent there, running with Ctrl (0x5bfba0).
+        if (_melded >= 0 && enemyAt(c.x, c.y) == _melded && !_meldChosen)
+            chooseMelded();
+        else if (const int officer = officerAt(c.x, c.y); officer >= 0)
+            choose(officer, c.a != 0);
+        else if (const int seen = enemyAt(c.x, c.y); _vision == 1 && seen >= 0) {
+            _visionEnemy = seen;
+            _vision = 2;
+        } else if (_meldChosen)
+            orderMelded(c.x, c.y);
+        else
+            order(c.x, c.y, c.b != 0);
+        return true;
+    case Kind::kActionClick:
+        // The Action Button: the chosen item used there, else the part's
+        // process, else the enemy there attacked (0x5cb2b0, 0x43d280).
+        if (useItem(c.x, c.y) || startProcess(c.x, c.y))
+            return true;
+        if (const int enemy = enemyAt(c.x, c.y); enemy >= 0) {
+            attack(enemy);
+            return true;
+        }
+        return false;
+    case Kind::kChoose:
+        choose(c.a, c.b != 0);
+        return true;
+    case Kind::kChooseAll:
+        chooseAll();
+        return true;
+    case Kind::kChooseBox:
+        chooseIn(c.x, c.y, c.x2, c.y2, BoxMode(c.a));
+        return true;
+    case Kind::kChooseMelded:
+        chooseMelded();
+        return true;
+    case Kind::kOrder:
+        order(c.x, c.y, c.a != 0);
+        return true;
+    case Kind::kOrderMelded:
+        orderMelded(c.x, c.y);
+        return true;
+    case Kind::kAttack:
+        attack(c.a);
+        return true;
+    case Kind::kUseItem:
+        return useItem(c.x, c.y);
+    case Kind::kSetMove:
+        setMove(c.a);
+        return true;
+    case Kind::kCycleMove:
+        // The move button goes round its states, crouching, walking,
+        // running (0x51a600, 0x4764e5).
+        if (_selected < 0)
+            return false;
+        setMove((_officers[size_t(_selected)].move + 1) % 3);
+        return true;
+    case Kind::kChooseItem:
+        chooseItem(c.a, c.b);
+        return true;
+    case Kind::kStepItem:
+        stepItem(c.a, c.b);
+        return true;
+    case Kind::kItemKey: {
+        // An item's own key chooses its row's item, or the one overriding
+        // it that's been discovered, along the Overridden By (0x5bf2a6,
+        // 0x5b7c90), for the officers chosen who have it.
+        const std::string held = heldAs(_items, c.text, _progress->discovered);
+        if (held.empty())
+            return false;
+        for (size_t i = 0; i < _officers.size(); ++i)
+            if (_officers[i].chosen)
+                for (size_t k = 0; k < _officers[i].items.size(); ++k)
+                    if (_officers[i].items[k].name == held) {
+                        chooseItem(int(i), int(k));
+                        break;
+                    }
+        return true;
+    }
+    case Kind::kToggleStun:
+        toggleStun();
+        return true;
+    case Kind::kToggleCharge:
+        toggleCharge();
+        return true;
+    case Kind::kToggleOverload:
+        toggleOverload();
+        return true;
+    case Kind::kDetonate:
+        detonate();
+        return true;
+    case Kind::kBreakMeld:
+        breakMeld();
+        return true;
+    case Kind::kCancelOrders:
+        cancelOrders();
+        return true;
+    case Kind::kPressVision:
+        pressVision();
+        return true;
+    case Kind::kVisionKey:
+        // Toggle Vision Cones presses the vision button, from choosing to
+        // off (0x476c01).
+        if (_vision == 1)
+            _vision = 2;
+        pressVision();
+        return true;
+    case Kind::kCycleVision:
+        cycleVision(c.a != 0);
+        return true;
+    case Kind::kPause:
+        _paused = !_paused;
+        return true;
+    case Kind::kListen:
+        _listening = !_listening;
+        return true;
+    }
+    return false;
 }
 
 void MapScreen::drawDialog(Surface &screen) {
