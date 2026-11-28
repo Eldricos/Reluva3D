@@ -2023,7 +2023,7 @@ void testInterface() {
     screen.handleEvent(esc, nullptr, 3200);
     CHECK(!screen.escapeShown());
     // A joystick's button bound to Pause stops time, as its key does.
-    options.controls.bindJoystick(7, 2);
+    options.controls.bindJoystick(7, 1);
     Event joy;
     joy.type = EventType::kJoyButtonDown;
     joy.joyButton = 1;

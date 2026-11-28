@@ -14,6 +14,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <deque>
 #include <fstream>
 #include <iterator>
 
@@ -197,9 +198,28 @@ bool MainMenu::run() {
     _music.play(readText(&_rules, "Startup Song"));
     const auto stopSong = [&] { _music.stop(); };
     _sys.setMouseCursorVisible(true);
+    // The joystick's stick and hat as its buttons past its 24 own, after
+    // what moved them (0x4e11b0).
+    std::deque<Event> pending;
+    const auto next = [&](Event &ev) {
+        if (pending.empty()) {
+            for (const Event &e : _joystick.update(_sys.getMillis()))
+                pending.push_back(e);
+        }
+        if (!pending.empty()) {
+            ev = pending.front();
+            pending.pop_front();
+            return true;
+        }
+        if (!_sys.pollEvent(ev))
+            return false;
+        for (const Event &e : _joystick.handle(ev, _sys.getMillis()))
+            pending.push_back(e);
+        return true;
+    };
     for (;;) {
         Event ev;
-        while (_sys.pollEvent(ev)) {
+        while (next(ev)) {
             if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher) {
                 stopSong();
                 return false;
@@ -274,9 +294,10 @@ bool MainMenu::run() {
                 const SettingsWindow::Choice choice = _settings->handleEvent(ev, _mixer);
                 if (choice == SettingsWindow::Choice::kContinue)
                     _settings.reset();
-                else if (choice == SettingsWindow::Choice::kKeyboard)
+                else if (choice == SettingsWindow::Choice::kKeyboard) {
                     _keyConfig = std::make_unique<KeyConfigScreen>(_data, _rules, _options);
-                else if (choice == SettingsWindow::Choice::kSound)
+                    _keyConfig->labels = [this](int code) { return _sys.keyLabel(keyPlace(code)); };
+                } else if (choice == SettingsWindow::Choice::kSound)
                     _soundOptions = std::make_unique<SoundOptionsWindow>(_data, _options, _screen.w, _screen.h);
                 else if (choice == SettingsWindow::Choice::kDifficulty)
                     _difficultyWindow =

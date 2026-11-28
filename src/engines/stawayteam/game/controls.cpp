@@ -5,6 +5,8 @@
 
 #include "common/events.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <map>
@@ -20,6 +22,36 @@ const char *const kOptions = "Options";
 const char *const kScheme = "Control Scheme";
 constexpr int kWheelDown = 8;
 constexpr int kWheelUp = 16;
+
+// Scan codes by place (USB HID usage), from 0x04 to 0x65 then 0xe0 to 0xe7.
+constexpr int kByPlace[] = {
+    0x1e, 0x30,  0x2e,  0x20,  0x12,  0x21,  0x22,  0x23,  0x17,  0x24,  0x25,  0x26,  0x32,  0x31, 0x18, 0x19, 0x10,
+    0x13, 0x1f,  0x14,  0x16,  0x2f,  0x11,  0x2d,  0x15,  0x2c,  0x02,  0x03,  0x04,  0x05,  0x06, 0x07, 0x08, 0x09,
+    0x0a, 0x0b,  0x1c,  0x01,  0x0e,  0x0f,  0x39,  0x0c,  0x0d,  0x1a,  0x1b,  0x2b,  0x2b,  0x27, 0x28, 0x29, 0x33,
+    0x34, 0x35,  0x3a,  0x3b,  0x3c,  0x3d,  0x3e,  0x3f,  0x40,  0x41,  0x42,  0x43,  0x44,  0x57, 0x58, 0,    0x46,
+    0,    0x152, 0x147, 0x149, 0x153, 0x14f, 0x151, 0x14d, 0x14b, 0x150, 0x148, 0x145, 0x135, 0x37, 0x4a, 0x4e, 0x11c,
+    0x4f, 0x50,  0x51,  0x4b,  0x4c,  0x4d,  0x47,  0x48,  0x49,  0x52,  0x53,  0x56,  0x15d,
+};
+constexpr int kModifiersByPlace[] = {0x1d, 0x2a, 0x38, 0x15b, 0x11d, 0x36, 0x138, 0x15c};
+constexpr uint16_t kFirstPlace = 0x04;
+constexpr uint16_t kFirstModifierPlace = 0xe0;
+
+// The ANSI code page's form of a label: Latin-1 when every character has
+// one, as GetKeyNameTextA gives it; empty otherwise.
+std::string latin1(const std::string &utf8) {
+    std::string out;
+    for (size_t i = 0; i < utf8.size(); ++i) {
+        const auto c = static_cast<unsigned char>(utf8[i]);
+        if (c < 0x80) {
+            out += char(c);
+        } else if ((c == 0xc2 || c == 0xc3) && i + 1 < utf8.size()) {
+            out += char(((c & 0x03) << 6) | (static_cast<unsigned char>(utf8[++i]) & 0x3f));
+        } else {
+            return {};
+        }
+    }
+    return out;
+}
 
 } // namespace
 
@@ -79,7 +111,7 @@ const std::vector<Action> &gameActions() {
     return kActions;
 }
 
-std::string keyName(int code) {
+std::string keyName(int code, const KeyLabels &labels) {
     // The game asks Windows (GetKeyNameTextA); these are the US keyboard's
     // keys under the names it gives them.
     static const std::map<int, const char *> kNames = {
@@ -102,10 +134,18 @@ std::string keyName(int code) {
         {0x52, "Num 0"},       {0x53, "Num Del"}, {0x57, "F11"},        {0x58, "F12"},         {0x11c, "Num Enter"},
         {0x11d, "Right Ctrl"}, {0x135, "Num /"},  {0x138, "Right Alt"}, {0x147, "Home"},       {0x148, "Up"},
         {0x149, "Page Up"},    {0x14b, "Left"},   {0x14d, "Right"},     {0x14f, "End"},        {0x150, "Down"},
-        {0x151, "Page Down"},  {0x152, "Insert"}, {0x153, "Delete"},
+        {0x151, "Page Down"},  {0x152, "Insert"}, {0x153, "Delete"},    {0x145, "Num Lock"},
     };
     const auto it = kNames.find(code);
-    return it == kNames.end() ? std::string() : it->second;
+    std::string name = it == kNames.end() ? std::string() : it->second;
+    // Windows asks the layout, so a key that types something has the name
+    // printed on it there; the keys that don't keep their English names.
+    if (labels && name.size() <= 1) {
+        std::string label = latin1(labels(code));
+        if (label.size() == 1 || (name.empty() && !label.empty()))
+            name = std::move(label);
+    }
+    return name;
 }
 
 int scanCode(uint32_t k) {
@@ -156,6 +196,26 @@ int scanCode(uint32_t k) {
     return it == kCodes.end() ? 0 : it->second;
 }
 
+int scanCode(const Event &ev) {
+    if (ev.place >= kFirstPlace && ev.place < kFirstPlace + std::size(kByPlace))
+        return kByPlace[ev.place - kFirstPlace];
+    if (ev.place >= kFirstModifierPlace && ev.place < kFirstModifierPlace + std::size(kModifiersByPlace))
+        return kModifiersByPlace[ev.place - kFirstModifierPlace];
+    return ev.place ? 0 : scanCode(ev.key);
+}
+
+uint16_t keyPlace(int code) {
+    if (code == 0)
+        return 0;
+    for (size_t i = 0; i < std::size(kByPlace); ++i)
+        if (kByPlace[i] == code)
+            return uint16_t(kFirstPlace + i);
+    for (size_t i = 0; i < std::size(kModifiersByPlace); ++i)
+        if (kModifiersByPlace[i] == code)
+            return uint16_t(kFirstModifierPlace + i);
+    return 0;
+}
+
 Controls::Controls() {
     reset();
 }
@@ -203,13 +263,15 @@ std::vector<std::string> Controls::bindKey(size_t action, int key, int modifier)
 }
 
 std::vector<std::string> Controls::bindJoystick(size_t action, int button) {
+    // The program keeps the joystick's buttons as bits (0x4e1730).
+    const int bit = int(1u << unsigned(button & 31));
     std::vector<std::string> lost;
     for (size_t i = 0; i < _bindings.size(); ++i)
-        if (i != action && _bindings[i].joystick == button) {
-            _bindings[i].joystick = 0;
+        if (i != action && (_bindings[i].joystick & bit) != 0) {
+            _bindings[i].joystick &= ~bit;
             lost.emplace_back(gameActions()[i].name);
         }
-    _bindings[action].joystick = button;
+    _bindings[action].joystick = bit;
     return lost;
 }
 
@@ -218,7 +280,7 @@ void Controls::clearKey(size_t action) {
     _bindings[action].modifier = 0;
 }
 
-std::string Controls::text(size_t action) const {
+std::string Controls::text(size_t action, const KeyLabels &labels) const {
     // The key (after the key held with it and "+"), the joystick's button,
     // then the mouse's, joined by "+", all apart by ", " (0x484f00).
     const Binding &b = _bindings[action];
@@ -226,11 +288,24 @@ std::string Controls::text(size_t action) const {
     if (b.key) {
         std::string k;
         if (b.modifier)
-            k = keyName(b.modifier) + "+";
-        parts.push_back(k + keyName(b.key));
+            k = keyName(b.modifier, labels) + "+";
+        parts.push_back(k + keyName(b.key, labels));
     }
-    if (b.joystick)
-        parts.push_back("Joystick Button " + std::to_string(b.joystick));
+    // The joystick's: "Joy ", then each of its bits' names joined by "+":
+    // "Button 1" on, the hat's and the stick's directions (0x4e1730,
+    // 0x4e14a0).
+    if (b.joystick) {
+        static const char *const kDirections[8] = {"Hat Left", "Hat Right", "Hat Up", "Hat Down",
+                                                   "Left",     "Right",     "Up",     "Down"};
+        std::string joy;
+        for (int bit = 0; bit < 32; ++bit) {
+            if (!(unsigned(b.joystick) & (1u << unsigned(bit))))
+                continue;
+            joy += joy.empty() ? "Joy " : "+";
+            joy += bit >= 24 ? std::string(kDirections[bit - 24]) : "Button " + std::to_string(bit + 1);
+        }
+        parts.push_back(joy);
+    }
     std::string mouse;
     for (int bit = 0; bit < 5; ++bit) {
         const int mask = 1 << bit;
@@ -247,6 +322,87 @@ std::string Controls::text(size_t action) const {
     std::string out;
     for (const std::string &p : parts)
         out += (out.empty() ? "" : ", ") + p;
+    return out;
+}
+
+namespace {
+
+// A stick's dead zone, a fifth of its travel, past which the rest is
+// spread to the whole (0x4e0f9b, 0x4e0fc0).
+constexpr float kDeadZone = 0.2f;
+constexpr float kPastDeadZone = 1.25f;
+// A stick that moves no more than this in 30 seconds is taken as let go
+// (0x622a18, 0x4e1357).
+constexpr float kStillMove = 0.35f;
+constexpr uint64_t kStillMs = 30000;
+
+float outOfDeadZone(float v) {
+    if (v < -kDeadZone)
+        return (v + kDeadZone) * kPastDeadZone;
+    if (v > kDeadZone)
+        return (v - kDeadZone) * kPastDeadZone;
+    return 0.0f;
+}
+
+} // namespace
+
+std::vector<Event> JoystickDirections::handle(const Event &ev, uint64_t nowMs) {
+    if (!_started) {
+        // As if still 30 seconds already (0x4e12f4).
+        _started = true;
+        _stillAt = nowMs >= kStillMs ? nowMs - kStillMs : 0;
+        _stillX = _x;
+        _stillY = _y;
+    }
+    if (ev.type == EventType::kJoyAxis && (ev.joyAxis == 0 || ev.joyAxis == 1)) {
+        const float v = std::clamp(float(ev.joyValue) / 32767.0f, -1.0f, 1.0f);
+        (ev.joyAxis == 0 ? _x : _y) = outOfDeadZone(v);
+    } else if (ev.type == EventType::kJoyHat) {
+        _hat = ev.joyHat;
+    } else if (ev.type == EventType::kJoyRemoved) {
+        _x = _y = 0.0f;
+        _hat = 0;
+    } else {
+        return {};
+    }
+    if (std::abs(_x - _stillX) > kStillMove || std::abs(_y - _stillY) > kStillMove) {
+        _stillX = _x;
+        _stillY = _y;
+        _stillAt = nowMs;
+    }
+    return changes(nowMs);
+}
+
+std::vector<Event> JoystickDirections::update(uint64_t nowMs) {
+    return _started ? changes(nowMs) : std::vector<Event>{};
+}
+
+std::vector<Event> JoystickDirections::changes(uint64_t nowMs) {
+    const bool still = nowMs - _stillAt > kStillMs;
+    const float x = still ? 0.0f : _x;
+    const float y = still ? 0.0f : _y;
+    // From the hat's left: the hat's left, right, up and down, then the
+    // stick's (0x4e13a9, 0x4e1374, 0x4e1403...).
+    uint32_t held = 0;
+    held |= (_hat & joyhat::kLeft) ? 1u : 0u;
+    held |= (_hat & joyhat::kRight) ? 2u : 0u;
+    held |= (_hat & joyhat::kUp) ? 4u : 0u;
+    held |= (_hat & joyhat::kDown) ? 8u : 0u;
+    held |= x < 0.0f ? 16u : 0u;
+    held |= x > 0.0f ? 32u : 0u;
+    held |= y < 0.0f ? 64u : 0u;
+    held |= y > 0.0f ? 128u : 0u;
+    std::vector<Event> out;
+    for (int bit = 0; bit < 8; ++bit) {
+        const uint32_t mask = 1u << bit;
+        if ((held & mask) == (_held & mask))
+            continue;
+        Event e;
+        e.type = (held & mask) ? EventType::kJoyButtonDown : EventType::kJoyButtonUp;
+        e.joyButton = kFirstButton + bit;
+        out.push_back(e);
+    }
+    _held = held;
     return out;
 }
 

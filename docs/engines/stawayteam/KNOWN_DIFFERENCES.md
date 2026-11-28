@@ -42,10 +42,11 @@ None yet.
 - **Saved games** are Reluva's own, not the game's, so neither reads the
   other's; a voice-over playing as the game's saved isn't heard again
   as it's loaded ([systems/menus.md](systems/menus.md#saved-games)).
-- **Keys' names** are Reluva's table of the US keyboard's, not what
-  Windows gives for the player's own keyboard. A joystick's buttons work
-  as bound, but its sticks do nothing
-  ([systems/menus.md](systems/menus.md)).
+- **Keys' names**: a key that types something is named as the player's
+  layout names it, as in the game; the others (Shift, Num +, Left) keep
+  Windows' English names, where the game has the names in the player's
+  Windows' language
+  ([systems/menus.md](systems/menus.md#the-keyboard-screen)).
 
 - **Objects in text files** are told by a `{` line after their field,
   not by the field's class as the original does. The same on every

@@ -8,6 +8,7 @@
 #include "common/events.h"
 #include "common/system.h"
 #include "engines/stawayteam/formats/text_object.h"
+#include "engines/stawayteam/game/controls.h"
 #include "engines/stawayteam/game/options.h"
 #include "engines/stawayteam/ui/button.h"
 #include "engines/stawayteam/ui/font.h"
@@ -40,6 +41,9 @@ public:
     /** What `ev` does to it, at `now` (milliseconds): true once it's to close. */
     bool handleEvent(const Event &ev, audio::Mixer *mixer, uint64_t now);
     void draw(Surface &screen, uint64_t now);
+
+    /** What the player's keyboard layout calls the keys, for their names. */
+    KeyLabels labels;
 
 private:
     /** An action's row: its name, which a click sets waiting for a key, and what it's bound to. */

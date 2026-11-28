@@ -155,10 +155,10 @@ bool KeyConfigScreen::handleEvent(const Event &ev, audio::Mixer *mixer, uint64_t
     }
     Panel &panel = _panels[_shown];
     // A joystick's button pressed while waiting binds it as the action's
-    // Joystick Button (inferred: as a key's bound).
+    // joystick button (inferred: as a key's bound).
     if (_waiting >= 0 && ev.type == EventType::kJoyButtonDown) {
         Row &row = panel.rows[size_t(_waiting)];
-        for (const std::string &name : _options.controls.bindJoystick(row.action, ev.joyButton + 1))
+        for (const std::string &name : _options.controls.bindJoystick(row.action, ev.joyButton))
             _changes.push_back({name + kDeleted, now + kChangeMs});
         row.name.setChecked(false);
         _waiting = -1;
@@ -168,7 +168,7 @@ bool KeyConfigScreen::handleEvent(const Event &ev, audio::Mixer *mixer, uint64_t
     if (_waiting >= 0 && (ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp)) {
         // Waiting for a key (0x484060): Esc gives up, the binding as it
         // was (0x48417e); Delete takes its key away (0x484149).
-        const int code = scanCode(ev.key);
+        const int code = scanCode(ev);
         if (ev.type == EventType::kKeyDown && (ev.key == key::kEscape || ev.key == key::kDelete)) {
             if (ev.key == key::kDelete) {
                 _options.controls.clearKey(panel.rows[size_t(_waiting)].action);
@@ -285,7 +285,7 @@ void KeyConfigScreen::draw(Surface &screen, uint64_t now) {
         row.name.draw(screen, _panelX, _panelY, now);
         if (_panelFont.loaded())
             _panelFont.draw(screen, _panelX + row.name.x() + row.name.width() + kLabelBorder,
-                            _panelY + row.name.y() + kLabelBorder + 1, _options.controls.text(row.action));
+                            _panelY + row.name.y() + kLabelBorder + 1, _options.controls.text(row.action, labels));
     }
 
     // The changes, the oldest first, each for 10 seconds (0x4e9c70).

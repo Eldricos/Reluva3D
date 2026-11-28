@@ -355,6 +355,7 @@ bool SdlSystem::pollEvent(Event &out) {
             }
             out.type = ev.type == SDL_EVENT_KEY_DOWN ? EventType::kKeyDown : EventType::kKeyUp;
             out.key = translateKey(ev.key.key);
+            out.place = uint16_t(ev.key.scancode);
             out.mods = translateMods(ev.key.mod);
             out.repeat = ev.key.repeat;
             return true;
@@ -473,6 +474,11 @@ bool SdlSystem::pollEvent(Event &out) {
         }
     }
     return false;
+}
+
+std::string SdlSystem::keyLabel(uint16_t place) {
+    const SDL_Keycode k = SDL_GetKeyFromScancode(SDL_Scancode(place), SDL_KMOD_NONE, false);
+    return k == SDLK_UNKNOWN ? std::string() : SDL_GetKeyName(k);
 }
 
 void SdlSystem::setTextInput(bool on) {

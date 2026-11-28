@@ -85,6 +85,14 @@ public:
     /** Whether typed text arrives as TextInput events (off by default). */
     virtual void setTextInput(bool on) { (void)on; }
     /**
+     * What the player's keyboard layout calls the key at a place
+     * (Event::place), in UTF-8 ("A", "É", "Left Shift"); empty if not known.
+     */
+    virtual std::string keyLabel(uint16_t place) {
+        (void)place;
+        return {};
+    }
+    /**
      * Whether the system's mouse pointer shows over the game (for games
      * that draw their own).
      */

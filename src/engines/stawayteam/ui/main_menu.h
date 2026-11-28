@@ -8,6 +8,7 @@
 #include "common/system.h"
 #include "engines/stawayteam/formats/text_object.h"
 #include "engines/stawayteam/game/campaign.h"
+#include "engines/stawayteam/game/controls.h"
 #include "engines/stawayteam/ui/briefing.h"
 #include "engines/stawayteam/ui/debriefing.h"
 #include "engines/stawayteam/ui/button.h"
@@ -156,6 +157,7 @@ private:
     const Animation::Picture *_cursorShown = nullptr; // the pointer as it was last set
     std::unique_ptr<DebriefingScreen> _debriefing;
     MusicQueue _music;
+    JoystickDirections _joystick;          // the stick and hat as buttons
     std::optional<uint64_t> _fadeOutStart; // ms; the briefing's EXIT fading the screen out
     int _nextMission = 0;                  // the mission after the debriefing; 0 for the main menu
     Mission _mission;

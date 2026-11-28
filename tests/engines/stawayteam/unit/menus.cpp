@@ -399,6 +399,24 @@ void testControls() {
     CHECK(controls.text(25).empty());
     CHECK(keyName(0x4e) == "Num +" && scanCode('w') == 0x11 && scanCode(key::kKpPlus) == 0x4e &&
           scanCode(key::kLeft) == 0x14b);
+    // Keys go by their place, and are named as the player's layout names them.
+    Event q;
+    q.key = 'a';
+    q.place = 0x14;
+    CHECK(scanCode(q) == 0x10 && keyPlace(0x10) == 0x14 && keyPlace(0x11d) == 0xe4);
+    q.place = 0;
+    CHECK(scanCode(q) == 0x1e);
+    const KeyLabels french = [](int code) -> std::string {
+        if (code == 0x10)
+            return "A";
+        if (code == 0x03)
+            return "\xc3\x89";
+        if (code == 0x56)
+            return "<";
+        return code == 0x2a ? "Left Shift" : "";
+    };
+    CHECK(keyName(0x10, french) == "A" && keyName(0x03, french) == "\xc9" && keyName(0x56, french) == "<");
+    CHECK(keyName(0x2a, french) == "Shift" && keyName(0x11, french) == "W" && keyName(0x56).empty());
 
     // Binding a key another action has takes it from that one.
     const auto lost = controls.bindKey(25, 0x11, 0);
@@ -407,8 +425,35 @@ void testControls() {
     controls.clearKey(21);
     CHECK(controls.text(21) == "Wheel Down");
     // A joystick's button likewise.
-    CHECK(controls.bindJoystick(7, 3).empty() && controls.text(7) == "Enter, Joystick Button 3");
-    const auto gone = controls.bindJoystick(8, 3);
+    CHECK(controls.bindJoystick(7, 2).empty() && controls.text(7) == "Enter, Joy Button 3");
+    // The stick's left is its button 28 (0x4e14a0).
+    CHECK(controls.bindJoystick(6, JoystickDirections::kFirstButton + 4).empty());
+    CHECK(controls.text(6).ends_with(", Joy Left"));
+    // The stick and hat as those buttons (0x4e11b0): pushed left past a
+    // fifth of its way, its left's pressed; back in, let go; the hat's up
+    // and right at once; still for 30 seconds, let go.
+    JoystickDirections js;
+    Event axis;
+    axis.type = EventType::kJoyAxis;
+    axis.joyAxis = 0;
+    axis.joyValue = -30000;
+    std::vector<Event> moved = js.handle(axis, 100000);
+    CHECK(moved.size() == 1 && moved[0].type == EventType::kJoyButtonDown && moved[0].joyButton == 28);
+    axis.joyValue = -3000;
+    moved = js.handle(axis, 101000);
+    CHECK(moved.size() == 1 && moved[0].type == EventType::kJoyButtonUp && moved[0].joyButton == 28);
+    Event hat;
+    hat.type = EventType::kJoyHat;
+    hat.joyHat = joyhat::kUp | joyhat::kRight;
+    moved = js.handle(hat, 102000);
+    CHECK(moved.size() == 2 && moved[0].joyButton == 25 && moved[1].joyButton == 26);
+    axis.joyValue = -30000;
+    moved = js.handle(axis, 103000);
+    CHECK(moved.size() == 1 && moved[0].joyButton == 28);
+    CHECK(js.update(120000).empty());
+    moved = js.update(133500);
+    CHECK(moved.size() == 1 && moved[0].type == EventType::kJoyButtonUp && moved[0].joyButton == 28);
+    const auto gone = controls.bindJoystick(8, 2);
     CHECK(gone.size() == 1 && gone[0] == "Pause" && controls.text(7) == "Enter");
 
     // Kept as the program keeps them, and read back; reset, the defaults.

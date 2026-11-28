@@ -451,18 +451,34 @@ unbound) and Weapons (Phaser P, Sniper Rifle F, the grenades G and E,
 Neural Disruptor N, Vulcan Nerve Pinch K, six others unbound). A binding
 (`0x484f00`) is a key by its PC scan code (an extended key's with 0x100:
 Left is 0x14b), a key held with it, a joystick's button, and the mouse's
-(bits 1, 2 and 4 its buttons, 8 the wheel down, 16 up). Keys are named
-by Windows (`GetKeyNameTextA`). Shown, a binding is the held key's name,
-"+" and the key's, then the joystick's button, then the mouse's joined by
-"+" ("Wheel Down", "Mouse Button 1"), all apart by ", ". They're kept
-(`0x4845c0`) in a section "NO JOYSTICK Control Configuration" (the
-joystick's name, none here), a key "Category Name" each, the four numbers
-as "%d,%d,%d,%d". The game reads its joystick through Windows'
-`joyGetPosEx`. In Reluva a joystick's button sets off on the map what's
-bound to it as a key does, "Joystick Button" counted from 1, and pressed
-on the keyboard screen while an action waits, binds it, taking it from
-any other *(inferred)*; the sticks do nothing yet, what the game does
-with them not being traced, and the bindings stay under "NO JOYSTICK".
+(bits 1, 2 and 4 its buttons, 8 the wheel down, 16 up). A key is
+bound by its place on the keyboard, whatever the layout, and named by
+Windows (`GetKeyNameTextA`) as the player's layout names it: "A" where
+a French keyboard has it. Reluva takes the key's place from the platform
+and asks it for the layout's name of a key that types something; the
+other keys have Windows' English names, the table in `controls.cpp`.
+Shown, a binding is the held key's name, "+" and the key's, then the
+joystick's, then the mouse's joined by "+" ("Wheel Down", "Mouse Button
+1"), all apart by ", ". They're kept (`0x4845c0`) in a section "NO
+JOYSTICK Control Configuration" (the joystick's name, none here), a key
+"Category Name" each, the four numbers as "%d,%d,%d,%d".
+
+**The joystick.** The game reads it through Windows' `joyGetPosEx`
+(`0x4e11b0`), as bits of one number: the buttons the low 24 bits, the
+hat's left, right, up and down bits 24 to 27 (by the hat's angle), and
+the stick's left, right, up and down bits 28 to 31. The stick's two
+axes are taken from -1 to 1 with a dead zone of 0.2 in the middle
+(`0x4e0f9b`), the rest stretched back to the whole range (by 1.25); out of
+the dead zone is a direction held. A stick that hasn't moved more than 0.35
+(`0x622a18`) in 30 seconds counts as at rest, so one left off centre
+lets go of its direction; at the start the clock is set 30 seconds back.
+A binding's joystick part is a mask of these bits, so the stick and hat
+bind like buttons; it's named "Joy " and each bit's name joined by "+":
+"Button 1" on, "Hat Left", "Left" (`0x4e14a0`, `0x4e1730`). In Reluva a
+joystick's buttons, stick and hat set off on the map what's bound to
+them as a key does, and pressed on the keyboard screen while an action
+waits, bind it, taking it from any other *(inferred)*; the bindings stay
+under "NO JOYSTICK".
 
 **The screen:**
 

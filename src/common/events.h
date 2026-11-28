@@ -99,8 +99,12 @@ enum class MouseButton { kNone, kLeft, kRight, kMiddle };
 struct Event {
     EventType type = EventType::kNone;
     uint32_t key = key::kUnknown; // KeyDown/KeyUp
-    uint16_t mods = 0;            // KeyDown/KeyUp, and the mouse events (keymod bits)
-    bool repeat = false;          // KeyDown auto-repeat
+    // KeyDown/KeyUp: where the key is on the keyboard, whatever the layout
+    // calls it, as a USB HID usage (0x04 where a US keyboard has A); 0 if
+    // not known
+    uint16_t place = 0;
+    uint16_t mods = 0;   // KeyDown/KeyUp, and the mouse events (keymod bits)
+    bool repeat = false; // KeyDown auto-repeat
     // mouse events, in game framebuffer pixels
     int mouseX = 0;
     int mouseY = 0;

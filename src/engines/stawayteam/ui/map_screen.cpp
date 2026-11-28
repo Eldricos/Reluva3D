@@ -1161,8 +1161,8 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
         // The objectives button closes it again, and its key with it
         // (0x476ab4).
         const int i = actionIndex("Display Objectives");
-        const bool again = ev.type == EventType::kKeyDown && i >= 0 && scanCode(ev.key) != 0 &&
-                           _options.controls.binding(size_t(i)).key == scanCode(ev.key);
+        const bool again = ev.type == EventType::kKeyDown && i >= 0 && scanCode(ev) != 0 &&
+                           _options.controls.binding(size_t(i)).key == scanCode(ev);
         if (again || _objectivesWindow->handleEvent(ev, mixer))
             _objectivesWindow.reset();
         return Choice::kNone;
@@ -1333,7 +1333,7 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
         // The keys bound to each action (the keyboard's settings), or the
         // joystick's button bound to it, "Joystick Button" counted from 1
         // (0x484f00), or the mouse's third, "Mouse Button 3" (bit 4).
-        const int code = joystick || middle ? 0 : scanCode(ev.key);
+        const int code = joystick || middle ? 0 : scanCode(ev);
         const auto bound = [&](const char *action) {
             const int i = actionIndex(action);
             if (i < 0)
@@ -1341,7 +1341,8 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
             const Binding &b = _options.controls.binding(size_t(i));
             if (middle)
                 return (b.mouse & kMiddleButtonBit) != 0;
-            return joystick ? b.joystick != 0 && b.joystick == ev.joyButton + 1 : code != 0 && b.key == code;
+            return joystick ? (unsigned(b.joystick) & (1u << unsigned(ev.joyButton & 31))) != 0
+                            : code != 0 && b.key == code;
         };
         if (bound("Scroll Map Left"))
             _left = down;
