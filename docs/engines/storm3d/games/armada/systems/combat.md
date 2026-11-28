@@ -77,7 +77,8 @@ From the code *(from the code)*:
   The shields at nothing are kept at nothing: they don't destroy a
   unit, as one set to nothing in the original's memory showed.
 - **Under one crew** (0x463410): none, and the unit derelict (its
-  +0x4dc): its systems off. It isn't destroyed, and it doesn't keep its
+  +0x4dc): its systems off; one being decommissioned is destroyed
+  instead (0x4634bf). It isn't destroyed, and it doesn't keep its
   player in the game ([play.md](play.md#a-skirmish-lost)).
 - **The roll** (0x461930): a whole number from 0 to 99, less each
   system's `HitPercent` in turn, engines, life support, weapons, the
@@ -499,10 +500,8 @@ From the same run's frames and draws:
 - Where the game rolls a shot's hit, so how it tells a unit stopped,
   slow or at warp; what `damageThreshold` does.
 - The special weapons not followed in the code: how mines turn, and
-  what the Ultritium ball does. Not made: a unit being decommissioned
-  that loses its crew is destroyed rather than left derelict
-  (0x4634bf), and the difficulty's halving or doubling of the damage
-  the player's units take (0x461cbc). None has been seen in the original: that wants
+  what the Ultritium ball does. Not made: the difficulty's halving or
+  doubling of the damage the player's units take (0x461cbc). None has been seen in the original: that wants
   its ships researched and in a fight.
 - Which pod node the original takes first (its Antimatter Mines went
   to an arm, not known which), and the pod growing as it's built.

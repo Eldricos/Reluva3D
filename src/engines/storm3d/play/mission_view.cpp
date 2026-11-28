@@ -1469,6 +1469,14 @@ void MissionView::runDecommissions(double seconds) {
     constexpr double kDeconstructShare = 0.3;
     const std::vector<MapScene::Unit> &units = _scene.units();
     const Odf::Loader loader = loaderOf(_files.files());
+    // One that loses its crew while it's taken apart is destroyed, not left
+    // derelict (0x4634bf).
+    std::vector<size_t> crewless;
+    for (const auto &[unit, d] : _decommissioning)
+        if (!_dead[unit] && unit < _vitals.size() && _vitals[unit].derelict())
+            crewless.push_back(unit);
+    for (size_t unit : crewless)
+        destroy(unit, units[unit].slot);
     std::vector<size_t> done;
     for (auto &[unit, d] : _decommissioning) {
         if (_dead[unit] || (d.bay && _dead[*d.bay]))
