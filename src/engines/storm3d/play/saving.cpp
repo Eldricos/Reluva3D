@@ -175,7 +175,7 @@ struct Saver {
     }
     static void io(Archive &a, MissionView::Order &o) {
         io(a, o.item), io(a, o.time), io(a, o.elapsed), io(a, o.dilithium), io(a, o.crew), io(a, o.officers),
-            io(a, o.paid);
+            io(a, o.paid), io(a, o.unpaid);
     }
     static void io(Archive &a, MissionView::Site &s) {
         io(a, s.builder), io(a, s.at), io(a, s.order), io(a, s.started), io(a, s.footprint);
@@ -262,7 +262,7 @@ struct Saver {
         io(a, v._billboards), io(a, v._stanceClock), io(a, v._aiTicks), io(a, v._aiCarry), io(a, v._computers),
             io(a, v._mapObjects);
         io(a, v._nextVoice), io(a, v._jukebox), io(a, v._lastTrack), io(a, v._trackRoll);
-        io(a, v._moonsLeft);
+        io(a, v._moonsLeft), io(a, v._saidAt);
         // The explosions for their shockwaves, which do damage.
         io(a, v._explosions);
     }

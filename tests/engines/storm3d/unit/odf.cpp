@@ -4,6 +4,7 @@
 // Storm3D's unit tests: object definition files (.odf), on texts written
 // here in the forms Armada's take.
 
+#include "engines/storm3d/formats/events.h"
 #include "engines/storm3d/formats/odf.h"
 
 #include "tests/support/test.h"
@@ -86,6 +87,20 @@ void testFailures() {
     CHECK(odf.load("none.odf", loaderFor({})));
 }
 
+// events.odf's blocks: a sound for each race, its text and how often it's
+// said; comments after '#'.
+void testEvents() {
+    reluva::storm3d::Events events;
+    CHECK(!events.parse("BaseUnderAttack{\nTable\n\tSound <borg> \"gvobcv01.wav\"\n\tSound <federation> "
+                        "\"gvofcv01.wav\"\n\tSaveLocation\nText \"Your base is under attack!\"\nTriggerInterval 30\n"
+                        "#CinematicTime 10.0\n}\nFerengiArrives{\nGlobal\nSound \"x.wav\"\n}\n"));
+    const auto *e = events.find("BaseUnderAttack");
+    CHECK(e && e->interval == 30 && e->text == "Your base is under attack!" && !e->global);
+    CHECK(e && e->sounds.at("federation") == std::vector<std::string>{"gvofcv01.wav"});
+    const auto *f = events.find("FerengiArrives");
+    CHECK(f && f->global && f->sound.size() == 1 && !events.find("Nothing"));
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -95,4 +110,5 @@ static const reluva::test::Suite
                {"lists and sections", [](const std::filesystem::path &) { testListsAndSections(); }},
                {"values", [](const std::filesystem::path &) { testValues(); }},
                {"failures", [](const std::filesystem::path &) { testFailures(); }},
+               {"events", [](const std::filesystem::path &) { testEvents(); }},
            });

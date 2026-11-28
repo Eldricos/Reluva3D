@@ -149,16 +149,19 @@ these phases start from, is in [formats/install.md](formats/install.md).
    `fastphys.odf`'s speed, closing at impulse and facing their target,
    Ctrl for a formation move, where stations may go and where ships
    come out, paying as an item starts, cancel's refund, and moons
-   running dry. Left:
-   - **combat:** the rest of the special weapons' scores for the
-     computer; the difficulty changed in play;
+   running dry; the computer's special weapons scored as the code has
+   them, the announcements (`events.odf`), freighters one to a moon and
+   a dock, and the tech tree's counts. Left, for want of more from the
+   original:
    - **movement:** the program's banking and braking by `fastphys.odf`,
-     checked against a flight with turns; the Director's Cut's centres
-     of combat; the game speed;
-   - **building and mining:** the announcements and voices
-     (`events.odf`: under attack, cancelled, short of dilithium); one
-     freighter to a moon and the dock's queue;
-   - the tech trees (`.tt`) checked against what's made.
+     which disagree with the measured turns: a flight with turns filmed
+     in the original would settle it; the Director's Cut's centres of
+     combat, whose pursuit isn't traced; the game speed, which wants a
+     game clock of its own and isn't sure to apply to a campaign;
+   - **combat:** the special weapons' scores that want a black hole or
+     the AI's map; the difficulty changed in play;
+   - **announcements:** their text and markers, and the units' own
+     voices.
 8. **The campaign** (in progress): the functions `Armada.exe` exports for
    the missions, the missions themselves ([Decisions](#decisions)), the
    cut scenes and the bridge scenes, and saved games. Done: the

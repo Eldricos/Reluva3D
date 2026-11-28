@@ -60,8 +60,18 @@ needs that yard.
 
 `TechTree` reads one; a skirmish reads the one its tech level names in
 `techlvl.odf` (`MissionView::startSkirmish`), and its build menus light
-an item only when the player has all it needs
+an item only when the player has all it needs, its living units
+counted, and leave out an item the tree doesn't list
 (`MissionView::buildMenuOf`).
+
+*(from the code)*: each side keeps a count of each unit it has, one
+more as a unit joins it (at the start, loaded, built or taken) and one
+less as it leaves, by its definition's name; an item is lit when all it
+needs have a count above nothing, so losing the last of one darkens
+what needs it at once (0x447db0, 0x446fe0, 0x4470b0); an item the tree
+doesn't list has no button (0x4594d5). A station being built is a
+placeholder (`mconstph`) till it's done, so it doesn't count
+*(inferred)*.
 
 ## Sources and checks
 
@@ -74,4 +84,4 @@ an item only when the player has all it needs
 
 ## Open questions
 
-- Whether a unit under construction counts as had.
+- Whether anything but the placeholder stands for a station being built.

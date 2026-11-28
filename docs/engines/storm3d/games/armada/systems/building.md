@@ -144,9 +144,10 @@ unit at its builder's `buildHardpoint`, from which it flies twice the
 builder's radius on, out from the builder's middle *(inferred: the
 node's own axis isn't read)*, or, without the node, to `launchPointOf`,
 by the movement rules ([movement.md](movement.md)). Cancel takes off
-the one being built, paid back whole if it was paid for. The voices
-aren't spoken, and what starts an item put off again isn't known: it's
-tried each frame. A computer player orders only what it can pay for at
+the one being built, paid back whole if it was paid for. The computer's
+voice says each as the program does
+([formats/events.md](../formats/events.md)), short once an item; what
+starts an item put off again isn't known: it's tried each frame. A computer player orders only what it can pay for at
 once.
 
 A ship that moves places a station instead: the station's model at the

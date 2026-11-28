@@ -3,6 +3,7 @@
 
 #include "engines/storm3d/play/mission_view.h"
 
+#include "audio/wav.h"
 #include "common/text.h"
 #include "engines/storm3d/formats/odf.h"
 
@@ -389,10 +390,12 @@ Hud::Unit MissionView::buildMenuOf(const std::vector<std::string> &items, const 
         std::set<std::string> have;
         for (const std::string &o : owned)
             have.insert(text::toLower(o));
+        // One the tree doesn't list gets no button at all (0x4594d5).
         Hud::Unit menu;
         for (size_t i = 0; i < items.size() && i < 11; ++i)
-            menu.controls.push_back(
-                {int(i) + 1, "b_" + text::toLower(items[i]), "bb_build", tree.allows(items[i], have)});
+            if (tree.needsOf(text::toLower(items[i])))
+                menu.controls.push_back(
+                    {int(i) + 1, "b_" + text::toLower(items[i]), "bb_build", tree.allows(items[i], have)});
         menu.controls.push_back({12, "b_back", "bb_standard", true});
         return menu;
     }
@@ -545,13 +548,14 @@ bool MissionView::placeable(const gfx::Vec3 &site, const Footprint &station, int
 }
 
 float MissionView::standOffDistanceOf(const Footprint &station, float builder) {
-    // Its radius, the station's box's half diagonal, and 10 (0x429c70).
+    // Its radius, the station's box's half diagonal, and 10 (0x429b73).
     return builder + std::hypot(station.halfX, station.halfZ) + 10;
 }
 
 void MissionView::work(Freighter &freighter, Movement::Ship &ship, const gfx::Vec3 &moon, const gfx::Vec3 &station,
-                       int &dilithium, double seconds) {
-    // Where it mines from, √(120² − 60²) − 10 from the moon (0x42fe10);
+                       int &dilithium, double seconds, bool moonTaken, bool dockTaken) {
+    // Where it mines from, √(120² − 60²) − 10 from the moon, its beam's
+    // reach and the moon below the plane (0x455630);
     // minebm's damage and the shot delay; freight.odf's maxScrap;
     // fmining.odf's dilithiumTransferRate.
     constexpr float kReach = 94;
@@ -570,12 +574,14 @@ void MissionView::work(Freighter &freighter, Movement::Ship &ship, const gfx::Ve
             const float dx = moon[0] - station[0];
             const float dz = moon[2] - station[2];
             const float length = std::max(1e-3f, std::hypot(dx, dz));
-            const gfx::Vec3 spot{moon[0] - dz / length * kReach, ship.at[1], moon[2] + dx / length * kReach};
+            // One at a moon: another waits 30 further out (the moon's +0x494).
+            const float reach = moonTaken ? kReach + 30 : kReach;
+            const gfx::Vec3 spot{moon[0] - dz / length * reach, ship.at[1], moon[2] + dx / length * reach};
             if (std::hypot(spot[0] - ship.at[0], spot[2] - ship.at[2]) > 20) {
                 ship.goal = spot;
                 // Round the moon, not through it.
                 ship.route = Movement::routeAround(ship.at, spot, {{moon, kReach / 2}}, 0);
-            } else {
+            } else if (!moonTaken) {
                 // Its first shot as it gets there.
                 freighter.state = State::kMining;
                 freighter.timer = 0;
@@ -595,8 +601,18 @@ void MissionView::work(Freighter &freighter, Movement::Ship &ship, const gfx::Ve
         break;
     }
     case State::kToStation:
-        if (!ship.goal)
+        // One docked at a time; the others wait dockingBuffer (70) short.
+        if (!ship.goal && dockTaken) {
+            const float dx = ship.at[0] - station[0];
+            const float dz = ship.at[2] - station[2];
+            const float length = std::hypot(dx, dz);
+            if (length < 60 && length > 1e-3f)
+                ship.goal = gfx::Vec3{station[0] + dx / length * 70, ship.at[1], station[2] + dz / length * 70};
+        } else if (!ship.goal) {
             freighter.state = State::kUnloading;
+        } else if (dockTaken && std::hypot(ship.at[0] - station[0], ship.at[2] - station[2]) < 80) {
+            ship.goal.reset();
+        }
         break;
     case State::kUnloading: {
         const float out = std::min(freighter.cargo, float(kTransfer * seconds));
@@ -717,6 +733,7 @@ void MissionView::pressControl(int slot) {
         // it got; the next starts (0x458e20).
         const Order o = _queues[builder].front();
         _queues[builder].erase(_queues[builder].begin());
+        announce("ConstructionCancelled", builder);
         if (_resources && o.paid) {
             _tallies[_slot].spent -= o.dilithium;
             _resources->dilithium += o.dilithium;
@@ -746,8 +763,10 @@ void MissionView::place(int x, int y) {
     const auto at = MapScene::pointOn(camera(), _ships[builder].at[1], x, y);
     if (!at)
         return;
-    if (!placeable(*at, _placingFootprint, _slot))
+    if (!placeable(*at, _placingFootprint, _slot)) {
+        announce("CantBuildThere", builder);
         return;
+    }
     startSite(builder, *at, *_placing, _placingFootprint);
     _placing.reset();
 }
@@ -988,56 +1007,207 @@ void MissionView::walk(Computer &c) {
 }
 
 float MissionView::specialScore(size_t unit, const Combat::Special &special, int &target) const {
-    // A weapon's own score for a few kinds; else its ordnance's: by
-    // default its damageBase over its specialEnergyCost, a Gravity Mine
-    // 0.4 (0x4fe230). Those the ordnance scores by its own formula aren't
-    // made: 0, not fired.
+    // The program's offensive scores (each weapon class's, else its
+    // ordnance's, 0x4fe230) over a survey of the units within its
+    // rangeScan (0x428530); 0, not fired.
     const std::vector<MapScene::Unit> &units = _scene.units();
-    const Combat::Vitals &v = _vitals[unit];
+    const Combat::Vitals &me = _vitals[unit];
     const double now = double(_last) / 1000;
-    auto hit = _hitAt.find(unit);
-    const bool justHit = hit != _hitAt.end() && now - hit->second <= 1;
-    target = -1;
-    auto distanceOf = [](const gfx::Vec3 &p, const gfx::Vec3 &q) {
+    auto fraction = [](float a, float most) { return most > 0 ? a / most : 0.0f; };
+    auto justHit = [&](size_t j) {
+        auto hit = _hitAt.find(j);
+        return hit != _hitAt.end() && now - hit->second <= 1;
+    };
+    auto far = [&](size_t j) {
+        const gfx::Vec3 p = units[unit].middle();
+        const gfx::Vec3 q = units[j].middle();
         return std::hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
     };
-    if (special.kind == "regeneration")
-        return justHit && v.energy >= 100 && v.shields <= v.maxShields / 2 ? 1.0f : 0.0f;
-    if (special.kind == "selfdestruct") {
-        const bool beaten = v.shields < v.maxShields * 0.05f || !v.systems[Combat::kEngines].working() ||
-                            v.derelict() || v.crew < v.maxCrew * 0.1f;
-        int enemies = 0;
-        int allies = 0;
-        for (size_t j = 0; j < units.size() && j < _dead.size(); ++j)
-            if (!_dead[j] && j != unit && distanceOf(units[j].middle(), units[unit].middle()) <= special.radius)
-                ++(allied(units[unit].slot, units[j].slot) || units[j].slot == units[unit].slot ? allies : enemies);
-        return beaten && enemies > allies ? 0.25f * float(enemies) / float(allies + 1) : 0.0f;
-    }
-    float score = 0;
-    if (special.ordnance == "gravmine")
-        score = 0.4f;
-    else if ((special.kind == "cannon" || special.kind == "launcher" || special.kind == "minelayer") &&
-             special.energy > 0 && special.damage > 0 && special.ordnance != "utribeam")
-        score = special.damage / special.energy;
-    if (score <= 0 || !special.needTarget)
-        return score;
-    // Its target: the enemy in reach with the most attackPower to its
-    // shields, then the most shields (0x4285d0).
-    float best = -1;
-    float shields = -1;
+    auto power = [&](size_t j) { return j < _attackPowers.size() ? _attackPowers[j] : 0.5f; };
+    // The survey: counts, shields and attack of each side, and the
+    // candidates in the weapon's reach (0x42810e).
+    int enemies = 0;
+    int allies = 1;
+    float enemyShields = 0;
+    float allyShields = me.shields;
+    float enemyAttack = 0;
+    float allyAttack = 0;
+    int enemiesArmed = 0;
+    int enemiesSeeing = 0;
+    std::vector<size_t> foes;
+    std::vector<size_t> friends;
+    const float scan = unit < _scans.size() ? _scans[unit] : 500;
     for (size_t j = 0; j < units.size() && j < _dead.size(); ++j) {
-        if (_dead[j] || !hostile(units[unit].slot, units[j].slot) || _classes[j] == "wormhole_obj" ||
-            distanceOf(units[j].middle(), units[unit].middle()) > special.range)
+        if (_dead[j] || j == unit || _classes[j] == "wormhole_obj" || far(j) > scan)
             continue;
-        const float power = j < _attackPowers.size() ? _attackPowers[j] : 0.5f;
-        const float ratio = power / std::max(1.0f, _vitals[j].shields);
-        if (ratio > best || (ratio == best && _vitals[j].shields > shields)) {
-            best = ratio;
-            shields = _vitals[j].shields;
-            target = int(j);
+        if (hostile(units[unit].slot, units[j].slot)) {
+            ++enemies;
+            enemyShields += _vitals[j].shields;
+            enemyAttack += power(j);
+            enemiesArmed +=
+                j < _weapons.size() && !_weapons[j].empty() && _vitals[j].systems[Combat::kWeapons].working();
+            enemiesSeeing += _vitals[j].systems[Combat::kSensors].working();
+            if (far(j) <= special.range)
+                foes.push_back(j);
+        } else if (units[j].slot == units[unit].slot || allied(units[unit].slot, units[j].slot)) {
+            ++allies;
+            allyShields += _vitals[j].shields;
+            allyAttack += power(j);
+            if (far(j) <= special.range)
+                friends.push_back(j);
         }
     }
-    return target >= 0 ? score : 0.0f;
+    const float cost = std::max(1.0f, special.energy);
+    const std::string &o = special.ordnance;
+    const std::string &k = special.kind;
+    // Scores needing no target.
+    target = -1;
+    if (k == "regeneration")
+        return me.energy >= 100 && justHit(unit) && fraction(me.shields, me.maxShields) <= 0.5f ? 1.0f : 0.0f;
+    if (k == "reflectweapon")
+        return fraction(me.energy, me.maxEnergy) >= 0.3f && justHit(unit) ? 1.0f : 0.0f;
+    if (k == "pointdefenselaser")
+        return allies < 3 ? 0.0f : justHit(unit) ? 0.75f : 0.5f * enemyAttack;
+    if (k == "selfdestruct") {
+        const bool beaten = fraction(me.shields, me.maxShields) < 0.05f || !me.systems[Combat::kEngines].working() ||
+                            me.derelict() || fraction(me.crew, me.maxCrew) < 0.1f;
+        return beaten && enemies > allies ? 0.25f * float(enemies) / float(allies + 1) : 0.0f;
+    }
+    if (o == "gravmine")
+        return 0.4f;
+    if (o == "chainpulsar")
+        return enemies >= 3
+                   ? ((float(enemies) + 1) * special.value("chainDamageModifier", 25) * 0.5f + special.damage) *
+                         float(enemies) / cost
+                   : 0.0f;
+    if (o == "blackholecreator")
+        return allyShields <= enemyShields && allyAttack <= enemyAttack
+                   ? 0.5f * enemyShields / std::max(1.0f, allyShields)
+                   : 0.0f;
+    if (o == "deathchant")
+        return allies >= 4 ? 0.25f * enemyAttack : 0.0f;
+    if (o == "holoemitter" || o == "micro" || o == "utribeam")
+        return enemies >= 3 ? 0.2f * enemyAttack : 0.0f;
+    if (o == "myotron")
+        return enemies > 0 ? 0.2f * float(enemies) * float(enemiesArmed) / float(enemies) : 0.0f;
+    if (o == "posijammer")
+        return enemies > 0 ? 0.2f * float(enemies) * float(enemiesSeeing) / float(enemies) : 0.0f;
+    if (o == "shieldh")
+        return enemies >= 2 || enemyShields >= 3000 ? enemyShields * 0.00025f : 0.0f;
+    if (o == "repulsionwave")
+        return allies > enemies ? 0.0f : 0.5f * enemyShields / std::max(1.0f, allyShields);
+    // Not made: those wanting a black hole near, a point on the AI's map,
+    // or that give nothing to a computer (temporal, warpcoreoverload,
+    // wormholes, transwarp, spies, repair teams, tractors).
+    static const char *const kNever[] = {"temporal",   "warpcoreoverload", "transwarpdrive",
+                                         "romulanspy", "fedrepairteam",    "tractor_bm"};
+    for (const char *never : kNever)
+        if (o == never)
+            return 0;
+    if (k == "wormholegen" || k == "transwarpconduit" || k == "cloakingdevice" || k == "phasecloakdevice" ||
+        k == "detectcloak")
+        return 0;
+    // Scores of a target: allies weakest first, then strongest; enemies the
+    // most attack to their shields, the most shields, then the nearest
+    // (0x428530); a score must be more than the last to take its place.
+    auto scoreOf = [&](size_t t) -> float {
+        const Combat::Vitals &v = _vitals[t];
+        const bool station = t < _moves.size() && !_moves[t];
+        const float tFraction = fraction(v.shields, v.maxShields);
+        if (o == "borgbore")
+            return v.maxCrew >= 1 && !v.derelict() ? 0.5f : 0.0f;
+        if (o == "override")
+            return power(t) >= 0.5f && !station ? power(t) : 0.0f;
+        if (o == "esconverter")
+            return v.maxShields - v.shields >= 100 && me.energy >= 100 ? (tFraction < 0.25f ? 1.2f : 1.0f) : 0.0f;
+        if (o == "holding_bm")
+            return v.maxCrew >= 0.01f && fraction(me.crew, me.maxCrew) >= me.crewRed
+                       ? (1 - fraction(v.crew, v.maxCrew)) * tFraction *
+                             (t < _intrinsicValues.size() ? _intrinsicValues[t] : 0)
+                       : 0.0f;
+        if (o == "ionstorm_tp")
+            return station ? 1.0f : enemies >= 3 ? (power(t) + enemyAttack) / std::max(0.01f, 2 * allyAttack) : 0.0f;
+        if (o == "klingoncommandoteam") {
+            if (fraction(me.crew, me.maxCrew) < me.crewRed || tFraction < 0.01f || v.maxCrew <= 0)
+                return 0;
+            return special.value("partySize", 40) > v.crew
+                       ? 1.0f
+                       : fraction(me.crew, me.maxCrew) * (v.maxShields + v.shields) * 0.25f / cost;
+        }
+        if (o == "manheimeffect")
+            return allies <= 2 * enemies && v.shields >= 1 && !station
+                       ? (0.5f * v.maxShields + 0.25f * v.shields) / cost
+                       : 0.0f;
+        if (o == "nanitesordnance")
+            return std::any_of(_computers.begin(), _computers.end(),
+                               [&](const Computer &c) { return c.slot == units[t].slot; })
+                       ? 0.25f
+                       : 0.4f;
+        if (o == "plasmacannon")
+            return std::min(v.shields, special.damage) / cost;
+        if (o == "polerontorpedo")
+            return v.derelict() ? 0.0f : 0.25f * tFraction + 0.5f * power(t);
+        if (o == "psychonicblast")
+            return !v.derelict() && v.maxCrew >= 15 ? 0.002f * v.crew : 0.0f;
+        if (o == "rfield")
+            return station ? 0.0f : tFraction * power(t);
+        if (o == "shieldinv")
+            return fraction(me.energy, me.maxEnergy) >= 0.3f && fraction(me.shields, me.maxShields) <= 0.7f &&
+                           v.shields >= 100
+                       ? 2.0f
+                       : 0.0f;
+        if (o == "remodulation")
+            return tFraction <= 0.5f && justHit(t) ? (t < _intrinsicValues.size() ? _intrinsicValues[t] : 0) : 0.0f;
+        // By default its damage for its cost, whoever it's at.
+        return special.damage > 0 ? special.damage / cost : 0.0f;
+    };
+    const bool forAllies = o == "esconverter" || o == "manheimeffect" || o == "remodulation";
+    std::vector<size_t> candidates;
+    if (forAllies) {
+        size_t weakest = 0;
+        size_t strongest = 0;
+        bool any = false;
+        for (size_t j : friends) {
+            if (!any || fraction(_vitals[j].shields, _vitals[j].maxShields) <
+                            fraction(_vitals[weakest].shields, _vitals[weakest].maxShields))
+                weakest = j;
+            if (!any || _vitals[j].shields > _vitals[strongest].shields)
+                strongest = j;
+            any = true;
+        }
+        if (any)
+            candidates = {weakest, strongest};
+    } else {
+        size_t danger = 0;
+        size_t most = 0;
+        size_t nearest = 0;
+        bool any = false;
+        for (size_t j : foes) {
+            auto ratio = [&](size_t x) { return power(x) / std::max(1.0f, _vitals[x].shields); };
+            if (!any || ratio(j) > ratio(danger))
+                danger = j;
+            if (!any || _vitals[j].shields > _vitals[most].shields)
+                most = j;
+            if (!any || far(j) < far(nearest))
+                nearest = j;
+            any = true;
+        }
+        if (any)
+            candidates = {danger, most, nearest};
+    }
+    if (!special.needTarget) {
+        // Fired with no target: scored as at the first candidate, if any.
+        return candidates.empty() ? 0.0f : scoreOf(candidates.front());
+    }
+    float best = 0;
+    for (size_t t : candidates) {
+        const float score = scoreOf(t);
+        if (score > best) {
+            best = score;
+            target = int(t);
+        }
+    }
+    return best;
 }
 
 void MissionView::fireSpecials(Computer &c, double seconds) {
@@ -1332,6 +1502,7 @@ void MissionView::raise(const Site &site) {
     if (site.builder >= _scene.units().size())
         return;
     const MapScene::Unit &from = _scene.units()[site.builder];
+    announce("FacilityConstructionComplete", site.builder);
     MapScene::StartUnit unit;
     unit.odf = site.order.item;
     unit.at = site.at;
@@ -1564,8 +1735,13 @@ void MissionView::fight(double seconds) {
             }
             _roll = _roll * 1664525u + 1013904223u;
             Combat::hit(v, harm(shot.target, shot.damage), shot.crew, float(_roll >> 8) / float(1u << 24));
-            if (shot.slot != units[shot.target].slot)
+            if (shot.slot != units[shot.target].slot) {
                 _hitAt[shot.target] = double(_last) / 1000;
+                // An enemy's hit: a station's "under attack", another's
+                // "engaged" (0x46a482).
+                if (hostile(shot.slot, units[shot.target].slot))
+                    announce(_moves[shot.target] ? "EnemyEngaged" : "BaseUnderAttack", shot.target);
+            }
             // The shield glows where it's hit, each shot's its own, while
             // it has shields (0x4e4f24).
             if (shielded)
@@ -1583,6 +1759,36 @@ void MissionView::fight(double seconds) {
     for (const auto &[k, by] : killed)
         if (!_dead[k])
             destroy(k, by);
+}
+
+void MissionView::announce(const std::string &event, size_t unit) {
+    // Said only of the player's own units unless it's Global, and not
+    // again within its TriggerInterval; one of its sounds for the unit's
+    // race, at random (0x43a1f0).
+    const Events::Event *e = _events.find(event);
+    if (!e || unit >= _scene.units().size() || _cine.on())
+        return;
+    const MapScene::Unit &u = _scene.units()[unit];
+    if (!e->global && u.slot != _slot)
+        return;
+    const double now = double(_last) / 1000;
+    auto said = _saidAt.find(event);
+    if (said != _saidAt.end() && now - said->second < std::max(e->interval, 0.5))
+        return;
+    _saidAt[event] = now;
+    Odf def;
+    const std::string race =
+        def.load(u.odf + ".odf", loaderOf(_files.files())) ? "" : text::toLower(def.string("race"));
+    auto sounds = e->sounds.find(race);
+    const std::vector<std::string> &choices = sounds != e->sounds.end() ? sounds->second : e->sound;
+    if (choices.empty() || !_mixer)
+        return;
+    _roll = _roll * 1664525u + 1013904223u;
+    const std::string path = pathByName(choices[(_roll >> 8) % choices.size()]);
+    auto sound = std::make_shared<audio::Sound>();
+    std::vector<uint8_t> data;
+    if (!path.empty() && !_files.read(path, data) && !audio::decodeWav(data, *sound))
+        _mixer->play(sound, audio::SoundType::kSpeech);
 }
 
 float MissionView::harm(size_t unit, float damage) const {
@@ -1727,6 +1933,7 @@ void MissionView::decommission(size_t unit) {
         _repairingAt.erase(unit);
     }
     _decommissioning[unit] = d;
+    announce(unit < _moves.size() && _moves[unit] ? "ShipDecommission" : "StationDecommission", unit);
 }
 
 void MissionView::runDecommissions(double seconds) {
@@ -1837,7 +2044,7 @@ void MissionView::build(double seconds) {
         Hud::Resources *bank = f.station < _scene.units().size() ? bankOf(_scene.units()[f.station].slot) : nullptr;
         if (f.unit >= _ships.size() || f.station >= _ships.size() || _moons.empty() || !bank)
             continue;
-        // The nearest with dilithium left; it run dry, the next (0x42fe10).
+        // The nearest with dilithium left; it run dry, the next (0x4d9b20).
         const gfx::Vec3 &station = _ships[f.station].at;
         std::optional<size_t> moon;
         for (size_t m = 0; m < _moons.size(); ++m)
@@ -1847,12 +2054,22 @@ void MissionView::build(double seconds) {
                 moon = m;
         if (!moon)
             continue;
+        const bool moonTaken = std::any_of(_freighters.begin(), _freighters.end(), [&](const Freighter &o) {
+            return &o != &f && o.state == Freighter::State::kMining && o.unit < _ships.size() &&
+                   std::hypot(_ships[o.unit].at[0] - _moons[*moon][0], _ships[o.unit].at[2] - _moons[*moon][2]) < 200;
+        });
+        const bool dockTaken = std::any_of(_freighters.begin(), _freighters.end(), [&](const Freighter &o) {
+            return &o != &f && o.state == Freighter::State::kUnloading && o.station == f.station;
+        });
         const int before = bank->dilithium;
-        work(f, _ships[f.unit], _moons[*moon], station, bank->dilithium, seconds);
+        work(f, _ships[f.unit], _moons[*moon], station, bank->dilithium, seconds, moonTaken, dockTaken);
         const int got = std::max(0, bank->dilithium - before);
         _tallies[_scene.units()[f.station].slot].collected += got;
-        if (*moon < _moonsLeft.size())
+        if (*moon < _moonsLeft.size() && _moonsLeft[*moon] > 0) {
             _moonsLeft[*moon] = std::max(0.0f, _moonsLeft[*moon] - float(got));
+            if (_moonsLeft[*moon] <= 0)
+                announce("MoonDepleted", f.unit);
+        }
     }
     // The stations: begun, and paid for, when the builder has got there.
     for (size_t i = 0; i < _sites.size();) {
@@ -1862,11 +2079,13 @@ void MissionView::build(double seconds) {
         // There, the place is looked at again; taken meanwhile, the site's
         // given up (0x429dea).
         if (!site.started && !ship.goal && !placeable(site.at, site.footprint, _scene.units()[site.builder].slot)) {
+            announce("CantBuildThere", site.builder);
             _sites.erase(_sites.begin() + std::ptrdiff_t(i));
             continue;
         }
         if (!site.started && !ship.goal && bank && pay(*bank, site.order)) {
             site.started = true;
+            announce("FacilityConstructionBegin", site.builder);
             _tallies[_scene.units()[site.builder].slot].spent += site.order.dilithium;
         }
         if (site.started)
@@ -1887,9 +2106,22 @@ void MissionView::build(double seconds) {
             continue;
         if (!queue.front().paid) {
             Hud::Resources *bank = builder < _scene.units().size() ? bankOf(_scene.units()[builder].slot) : nullptr;
-            if (!bank || !pay(*bank, queue.front()))
+            Order &o = queue.front();
+            if (!bank || !pay(*bank, o)) {
+                // Said once of each item short (0x458c70).
+                if (bank && !o.unpaid) {
+                    o.unpaid = true;
+                    announce(bank->dilithium < o.dilithium ? "InsufficientDilithium"
+                             : bank->crew < o.crew         ? "InsufficientCrew"
+                                                           : "InsufficientOfficers",
+                             builder);
+                }
                 continue;
+            }
             queue.front().paid = true;
+            announce(o.item.size() > 3 && o.item.find("pod") != std::string::npos ? "ResearchBegin"
+                                                                                  : "ShipConstructionBegin",
+                     builder);
             _tallies[_scene.units()[builder].slot].spent += queue.front().dilithium;
         }
         queue.front().elapsed += seconds;
@@ -1911,6 +2143,7 @@ void MissionView::launch(size_t builder, const std::string &item) {
     Odf def;
     if (!def.load(item + ".odf", loaderOf(_files.files())) && text::equalsIgnoreCase(def.string("classLabel"), "pod")) {
         _researched[from.slot].insert(Combat::researchKeyOf(def.string("tooltip")));
+        announce("ResearchComplete", builder);
         // Fixed to the station's next free pod node (podHardpoints), as the
         // original's was to one of its arms.
         Odf station;
@@ -1949,15 +2182,18 @@ void MissionView::launch(size_t builder, const std::string &item) {
     const std::optional<size_t> unit = addShip(item, at, heading, from);
     if (unit)
         ++_tallies[from.slot].shipsCreated;
+    if (unit)
+        announce("ShipConstructionComplete", builder);
     if (unit && _physics[*unit])
         _ships[*unit].goal = to;
 }
 
 std::vector<std::string> MissionView::ownedOdfs() const {
+    // Counted while it's the player's: not once it's gone (0x46a936).
     std::vector<std::string> owned;
-    for (const MapScene::Unit &u : _scene.units())
-        if (u.slot == _slot)
-            owned.push_back(u.odf);
+    for (size_t i = 0; i < _scene.units().size(); ++i)
+        if (_scene.units()[i].slot == _slot && !(i < _dead.size() && _dead[i]))
+            owned.push_back(_scene.units()[i].odf);
     return owned;
 }
 
@@ -2298,6 +2534,9 @@ Error MissionView::play(gfx::Renderer3D *renderer, const BznMap &parsed, const s
                 _footprints.push_back(*f);
     _moons.clear();
     _moonsLeft.clear();
+    _saidAt.clear();
+    if (std::vector<uint8_t> text; !_files.read("events.odf", text))
+        (void)_events.parse(std::string_view(reinterpret_cast<const char *>(text.data()), text.size()));
     for (const BznMap::Object &o : parsed.objects) {
         Odf def;
         if (def.load(o.odf + ".odf", loader))
@@ -3346,8 +3585,12 @@ void MissionView::fireSpecial(size_t unit, Combat::Special &special, int target)
     _vitals[unit].energy -= special.energy;
     if (kind == "selfdestruct") {
         // Pressed again, called off (0x5020e0).
-        if (!_selfDestructAt.erase(unit))
+        if (_selfDestructAt.erase(unit)) {
+            announce("SelfDestructCancel", unit);
+        } else {
             _selfDestructAt[unit] = now + special.timer;
+            announce("SelfDestructBegun", unit);
+        }
         return;
     }
     if (kind == "regeneration") {

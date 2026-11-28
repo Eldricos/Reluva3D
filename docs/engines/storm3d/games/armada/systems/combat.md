@@ -485,16 +485,17 @@ From the same run's frames and draws:
 - **A computer player's special weapons:** each 5 seconds times its
   difficulty's modifier, the best scored of its ships' (half again with
   its shields under a fifth) is fired at once, at the enemy in reach
-  with the most attackPower to its shields, then the most shields. The
-  scores made: by default the ordnance's `damageBase` over its
-  `specialEnergyCost` (cannons, launchers, mine layers), a Gravity Mine
-  0.4, regeneration 1 just hit with 100 energy and shields at half or
-  less, self-destruct 0.25 times the enemies over the allies and one,
-  near beaten and outnumbered. The thirty or so ordnances with scores of
-  their own, the defensive score of a retreat, a bid locked a frame
-  before it's fired, and the sides that fire at will
-  (`AllowMultipleSpecialWeaponFire`, `alwaysUseSpecialWeapons`) aren't
-  made: those weapons aren't fired by the computer.
+  with the most attackPower to its shields, then the most shields, then
+  the nearest, or the ally weakest then strongest for those that help.
+  The scores, by the units within its `rangeScan`: each weapon class's
+  (regeneration, the reflector, point defence, self-destruct) or its
+  ordnance's, as the program has them (0x4fe230 and each class's own),
+  by default its `damageBase` over its `specialEnergyCost`. Not made:
+  the scores wanting a black hole near or a point on the AI's map
+  (temporal displacement, the warp core overload, the wormhole and
+  transwarp weapons), the defensive score of a retreat, a bid locked a
+  frame before it's fired, and the sides that fire at will
+  (`AllowMultipleSpecialWeaponFire`, `alwaysUseSpecialWeapons`).
 - **Shown:** the bar over a unit being attacked, and the info panel's
   shield bar, with their colours; the shots as their sprite, added on,
   along their way and turned to the camera.
@@ -543,8 +544,7 @@ From the same run's frames and draws:
   chunk manager's limits, and the blue sparks of hull hits.
 - Where the game rolls a shot's hit, so how it tells a unit stopped,
   slow or at warp; what `damageThreshold` does.
-- The rest of the special weapons' scores, as listed in the program's
-  ordnance classes, to be made. No special weapon has been seen in the
+- The special weapons' scores that want a black hole or the AI's map. No special weapon has been seen in the
   original: that wants its ships researched and in a fight.
 - Which pod node the original takes first (its Antimatter Mines went
   to an arm, not known which), and the pod growing as it's built.

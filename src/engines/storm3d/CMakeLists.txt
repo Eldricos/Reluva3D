@@ -24,6 +24,7 @@ reluva_add_engine(storm3d
         formats/bzn.cpp
         formats/config_file.cpp
         formats/credits_script.cpp
+        formats/events.cpp
         formats/gui_config.cpp
         formats/input_map.cpp
         formats/label_map.cpp

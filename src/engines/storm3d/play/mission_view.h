@@ -6,6 +6,7 @@
 #include "common/events.h"
 #include "audio/mixer.h"
 #include "common/types.h"
+#include "engines/storm3d/formats/events.h"
 #include "engines/storm3d/formats/odf.h"
 #include "engines/storm3d/game_files.h"
 #include "engines/storm3d/play/cineractive.h"
@@ -223,7 +224,8 @@ public:
         int dilithium = 0;
         int crew = 0;
         int officers = 0;
-        bool paid = false; // paid for as it started (0x458c70)
+        bool paid = false;   // paid for as it started (0x458c70)
+        bool unpaid = false; // said it couldn't be paid for
     };
     /** An item's order, from its definition's buildTime and costs. */
     static Order orderOf(const std::string &item, const Odf::Loader &loader);
@@ -271,7 +273,7 @@ public:
      * station's middle, then 15 a second into `dilithium`.
      */
     static void work(Freighter &freighter, Movement::Ship &ship, const gfx::Vec3 &moon, const gfx::Vec3 &station,
-                     int &dilithium, double seconds);
+                     int &dilithium, double seconds, bool moonTaken = false, bool dockTaken = false);
     /**
      * The placement grid's cells (RTS_CFG.h's STATION_PLACEMENT_GRID_SIZE,
      * 50) these take: those under each one's box widened by its buffer.
@@ -751,8 +753,12 @@ private:
     void destroy(size_t unit, int by, float selfDestruct = 0);
     void shake(double now, double seconds);      // the shockwaves' damage
     float harm(size_t unit, float damage) const; // the damage a unit takes, by the campaign's difficulty
-    void detectCloaked();                        // who sees which cloaked units, this frame
-    float scanOf(size_t unit) const;             // how far it sees now
+    // events.odf's announcements, and when each was last said.
+    Events _events;
+    std::map<std::string, double> _saidAt;
+    void announce(const std::string &event, size_t unit); // about `unit`, in its race's voice
+    void detectCloaked();                                 // who sees which cloaked units, this frame
+    float scanOf(size_t unit) const;                      // how far it sees now
     bool revealed(size_t unit, int slot) const;
     bool attack(int target); // the selected units with weapons take it as their target: whether any did
     void pursue();           // ships whose target is out of their weapons' reach fly after it

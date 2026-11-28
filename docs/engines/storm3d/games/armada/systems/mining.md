@@ -47,12 +47,15 @@ up to `RTS_CFG.h`'s `cfgMaxDilithium` (999999); then again. With the
 movement rules ([movement.md](movement.md)), its rounds come each 44.6
 seconds, the first 33 after it comes out, as the original's. A moon
 holds its `maxHealth` of dilithium (20,000) *(inferred)* and, dry, the
-freighters go to the next nearest. Not made: one freighter to a moon,
-the queue at the dock, the moon's being seen, and the computer's
-freighters passing moons with three ships near. Its beam isn't drawn
+freighters go to the next nearest, `MoonDepleted` said. One mines a
+moon at a time, another waiting 30 further out, and one unloads at a
+station at a time, another waiting 70 off *(inferred: not in line
+behind the dock node, which isn't read)*. Not made: the moon's being
+seen, and the computer's freighters passing moons with three ships
+near. Its beam isn't drawn
 yet.
 
-*(from the code)* (0x42fe10 and on): a freighter mines from √(120² −
+*(from the code)* (0x455630, 0x4d9b20): a freighter mines from √(120² −
 60²) − 10, about 94, from the moon; one at a moon, others waiting 30
 further out; it keeps its moon while it has dilithium, else takes the
 nearest its side has seen with any (a computer's passing moons it finds
