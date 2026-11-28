@@ -26,10 +26,9 @@ None now.
 - **Network games:** the chosen game's and mission's font, and a chat
   line too long for its field showing its end
   ([systems/network.md](systems/network.md#open-questions)).
-- **Maps:** the middle mouse button, a line without a
-  voice-over's time; the
-  triggers' and the enemies' rules, read from the maps' fields; choosing
-  by box and Shift; fighting:
+- **Maps:** a line without a voice-over's time; the
+  triggers' and the enemies' rules, read from the maps' fields; who's in
+  a box by where they stand; fighting:
   sight's line starting where the enemy stands, a shot meeting those on its
   line at once; noise: an enemy's patrol carrying on where it left off after looking
   about ([systems/maps.md](systems/maps.md#open-questions)).

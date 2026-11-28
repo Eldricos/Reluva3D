@@ -1369,7 +1369,12 @@ map's models as they stand; the one chosen has the selection's marker
 (`Interface/Selection`) under them, their slots lit. A click on an
 officer, or their slot on the team bar, chooses them alone, with Shift
 adds them or takes them away, a double click on the slot shows them; a
-box dragged on the map chooses those in it (with Shift, as well); Select
+box dragged on the map with the Move Button chooses those in it, or if
+none, leaves those chosen as it began; with Shift, adds them to those;
+with Ctrl, flips each of them, those chosen as it began taken away and
+the others added (`0x5c0706` keeps who's chosen as it begins;
+`0x5c07e7`, `0x5c0962`, `0x5c0a61`); Reluva takes those standing in it
+*(inferred: the program's grid search of the box, `0x5c087f`)*; Select
 Entire Team's key (A) and the select-all button choose everyone. The
 mouse's buttons go by the options' Control Scheme (`0x5bec60`): normally
 the left is the Move Button and the right the Action Button, reversed
@@ -1395,8 +1400,11 @@ process (`0x43d280`); an item on no part, used at the point
 (`0x43d2e0`); neither, nothing. It chooses no one. Running, the body's
 sequence plays at the officer's `Speed` attribute over 100 and a half
 more, 1.5 without one (`0x4aa063`, `0x5e54b0`): Boa Rand's 65, 1.15.
-In Reluva the buttons do so; the middle steps the item on *(inferred)*,
-and the wheel does what it's bound to (Inventory Next down, Prev up). A Move Button
+In Reluva the buttons do so. The third, the middle, does nothing on the
+map: its clicks are only cleared with the others' (`0x5bff32`,
+`0x5c0d9e`); like the wheel, it runs whatever's bound to it ("Mouse
+Button 3"), which by default is nothing. The wheel does what it's bound
+to (Inventory Next down, Prev up). A Move Button
 click elsewhere on the map sends those chosen walking there, every one to
 the place itself: the game cancels their orders (`0x5b80e0`), gives
 each the point (`0x5bfcdb`, by `0x5c78a0`) and starts each moving to the
@@ -1767,7 +1775,8 @@ colours and its going after its Shot Duration. Every relocation in the maps chec
 
 - **Fighting:** how a `CShootWeaponAI`'s line is tried exactly, from the muzzle's place
   (`0x5603fc`), where Reluva tries sight from where the shooter stands.
-- **Choosing:** the game's mouse for a box and Shift.
+- **Choosing:** who the box's grid search takes in: by their bounds, as
+  a trigger's search, or by where they stand, as Reluva has it.
 - **The buttons:** the officers' own flags for the sight's cone, Reluva
   taking them as collideable and full height.
 - **Processes:** what a `CGotoTargetsAI` does when none of its targets
@@ -1775,4 +1784,3 @@ colours and its going after its Shot Duration. Every relocation in the maps chec
 - **A mission's maps:** what the program does with the view as a
   relocation shows a map (`0x5bf6f0`), and an officer's spawn point's
   `CSpawnPointAI` told of them arriving (`0x415c20`).
-- **The middle button:** what the game's third button does on the map.

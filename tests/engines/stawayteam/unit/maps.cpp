@@ -3841,6 +3841,17 @@ void testChoosing() {
     CHECK(!screen.officers()[0].chosen && screen.selected() == 1);
     screen.chooseIn(10, 30, 30, 50);
     CHECK(screen.officers()[0].chosen && !screen.officers()[1].chosen && screen.selected() == 0);
+    // A box with no one in it leaves who's chosen; with Ctrl, one about her
+    // takes her away, and again chooses her; with Shift, it adds.
+    screen.chooseIn(500, 500, 520, 520);
+    CHECK(screen.officers()[0].chosen && !screen.officers()[1].chosen);
+    screen.chooseIn(10, 30, 30, 50, MapScreen::BoxMode::kToggle);
+    CHECK(!screen.officers()[0].chosen);
+    screen.chooseIn(10, 30, 30, 50, MapScreen::BoxMode::kToggle);
+    CHECK(screen.officers()[0].chosen);
+    screen.choose(1);
+    screen.chooseIn(10, 30, 30, 50, MapScreen::BoxMode::kAdd);
+    CHECK(screen.officers()[0].chosen && screen.officers()[1].chosen);
     // Sent together: each to the place itself (0x5b8050).
     screen.chooseAll();
     screen.order(60.0f, 60.0f);

@@ -209,8 +209,10 @@ public:
     int selected() const { return _selected; }
     /** Chooses officer `officer` alone, or, with `add`, adds or takes them away. */
     void choose(int officer, bool add = false);
-    /** Chooses those standing in the box between two points on the map, or adds them with `add`. */
-    void chooseIn(float x0, float y0, float x1, float y1, bool add = false);
+    /** How a box chooses: those in it, or with Shift adding them, or with Ctrl each one flipped. */
+    enum class BoxMode { kReplace, kAdd, kToggle };
+    /** Chooses the officers standing in the box between two points on the map, as `mode` says. */
+    void chooseIn(float x0, float y0, float x1, float y1, BoxMode mode = BoxMode::kReplace);
     /** Chooses the whole team (Select Entire Team). */
     void chooseAll();
     /**

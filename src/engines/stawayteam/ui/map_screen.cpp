@@ -29,6 +29,9 @@ constexpr int kCell = kGroundCell;
 constexpr float kScrollFrames = 30.0f;
 // The mouse this near the view's edge scrolls it (inferred).
 constexpr int kEdge = 4;
+// The middle mouse button in a binding's mouse buttons: the third, after the
+// left and right (0x484f00).
+constexpr int kMiddleButtonBit = 4;
 // An officer's model's directions, 0 facing left and turning anticlockwise
 // on the screen: 3 towards the viewer, 6 right, 9 away (seen in the
 // frames).
@@ -587,18 +590,30 @@ void MapScreen::choose(int officer, bool add) {
                 _selected = int(i);
 }
 
-void MapScreen::chooseIn(float x0, float y0, float x1, float y1, bool add) {
+void MapScreen::chooseIn(float x0, float y0, float x1, float y1, BoxMode mode) {
+    // The team in the box (the grid's search of it, 0x5c087f; inferred for
+    // who's in it: where they stand). Plainly, just them, or with none in
+    // it those chosen as the drag began; with Shift, them as well as those;
+    // with Ctrl, each of them flipped, those chosen then taken away
+    // (0x5c07e7, 0x5c0962, 0x5c0a61).
     if (x1 < x0)
         std::swap(x0, x1);
     if (y1 < y0)
         std::swap(y0, y1);
-    if (!add)
+    std::vector<size_t> in;
+    for (size_t i = 0; i < _officers.size(); ++i) {
+        const Officer &o = _officers[i];
+        if (o.alive() && o.present && o.x >= x0 && o.x <= x1 && o.y >= y0 && o.y <= y1)
+            in.push_back(i);
+    }
+    if (mode == BoxMode::kReplace && in.empty())
+        return;
+    _meldChosen = false;
+    if (mode == BoxMode::kReplace)
         for (Officer &o : _officers)
             o.chosen = false;
-    _meldChosen = false;
-    for (Officer &o : _officers)
-        if (o.alive() && o.present && o.x >= x0 && o.x <= x1 && o.y >= y0 && o.y <= y1)
-            o.chosen = true;
+    for (size_t i : in)
+        _officers[i].chosen = mode == BoxMode::kToggle ? !_officers[i].chosen : true;
     _selected = -1;
     for (size_t i = 0; i < _officers.size() && _selected < 0; ++i)
         if (_officers[i].chosen)
@@ -1230,8 +1245,10 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
         _objectivesWindow = std::make_unique<ObjectivesWindow>(_data, _rules, 640, 480);
     // On the map, the mouse's buttons by its scheme (the options' Control
     // Scheme, 0x5bec60): normally the left the Move Button and the right
-    // the Action Button, the other way round reversed; the middle cycles
-    // the inventory (inferred). The Move Button chooses a character
+    // the Action Button, the other way round reversed; the middle, the
+    // game's third, does nothing on the map itself, its clicks only
+    // cleared (0x5bff32, 0x5c0d9e), but runs what's bound to it, as a key
+    // (below). The Move Button chooses a character
     // clicked (Shift: adds or takes them away), or with the vision button
     // choosing, shows an enemy's sight, else sends those chosen there,
     // running with Ctrl (0x5bfba0); dragged, it chooses those in its box
@@ -1257,9 +1274,6 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
         _pressX = ev.mouseX;
         _pressY = ev.mouseY;
     }
-    if (!hud.used && playing && inView && ev.type == EventType::kMouseDown && ev.button == MouseButton::kMiddle &&
-        _selected >= 0)
-        stepItem(_selected, 1);
     // The wheel by the bindings: Inventory Next down, Prev up.
     if (!hud.used && playing && ev.type == EventType::kMouseWheel && ev.wheelY != 0 && _selected >= 0) {
         const int bit = ev.wheelY < 0 ? 8 : 16;
@@ -1278,8 +1292,11 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
         const bool add = (ev.mods & keymod::kShift) != 0;
         const float px = toMapX(_pressX);
         const float py = toMapY(_pressY);
-        if (_dragging) {
-            chooseIn(px, py, toMapX(ev.mouseX), toMapY(ev.mouseY), add);
+        if (_dragging && _pressedMove) {
+            const BoxMode mode = (ev.mods & keymod::kCtrl) != 0 ? BoxMode::kToggle
+                                 : add                          ? BoxMode::kAdd
+                                                                : BoxMode::kReplace;
+            chooseIn(px, py, toMapX(ev.mouseX), toMapY(ev.mouseY), mode);
         } else if (_pressedMove) {
             const bool sprint = (ev.mods & keymod::kCtrl) != 0;
             if (_melded >= 0 && enemyAt(px, py) == _melded && !_meldChosen)
@@ -1303,22 +1320,27 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
         _dragging = false;
     }
     const bool joystick = ev.type == EventType::kJoyButtonDown || ev.type == EventType::kJoyButtonUp;
-    if (ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp || joystick) {
-        const bool down = ev.type == EventType::kKeyDown || ev.type == EventType::kJoyButtonDown;
+    const bool middle = (ev.type == EventType::kMouseDown || ev.type == EventType::kMouseUp) &&
+                        ev.button == MouseButton::kMiddle && !hud.used;
+    if (ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp || joystick || middle) {
+        const bool down =
+            ev.type == EventType::kKeyDown || ev.type == EventType::kJoyButtonDown || ev.type == EventType::kMouseDown;
         // Esc as the escape button (inferred).
-        if (down && !joystick && ev.key == key::kEscape) {
+        if (down && !joystick && !middle && ev.key == key::kEscape) {
             _escape = std::make_unique<EscapeWindow>(_data, _rules, 640, 480);
             return Choice::kNone;
         }
         // The keys bound to each action (the keyboard's settings), or the
         // joystick's button bound to it, "Joystick Button" counted from 1
-        // (0x484f00).
-        const int code = joystick ? 0 : scanCode(ev.key);
+        // (0x484f00), or the mouse's third, "Mouse Button 3" (bit 4).
+        const int code = joystick || middle ? 0 : scanCode(ev.key);
         const auto bound = [&](const char *action) {
             const int i = actionIndex(action);
             if (i < 0)
                 return false;
             const Binding &b = _options.controls.binding(size_t(i));
+            if (middle)
+                return (b.mouse & kMiddleButtonBit) != 0;
             return joystick ? b.joystick != 0 && b.joystick == ev.joyButton + 1 : code != 0 && b.key == code;
         };
         if (bound("Scroll Map Left"))
