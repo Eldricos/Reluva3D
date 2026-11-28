@@ -70,6 +70,16 @@ void MissionView::drawCredits(uint64_t millis) {
         _credits->drawPage(millis);
 }
 
+bool MissionView::allied(int slot, int other) const {
+    if (slot == other)
+        return false;
+    auto stance = [this](int a, int b) {
+        auto it = _relations.find({a, b});
+        return it == _relations.end() ? 0 : it->second;
+    };
+    return stance(slot, other) == 2 && stance(other, slot) == 2;
+}
+
 void MissionView::runPatrols() {
     // Round its path again each time it's at the end *(inferred)*.
     for (auto it = _patrols.begin(); it != _patrols.end();) {
@@ -224,12 +234,16 @@ std::optional<uint32_t> MissionView::moreScriptCalls(const std::string &name, co
         auto unit = unitOfHandle(args.integer(0));
         const int slot = args.integer(1);
         if (unit) {
+            // The new owner's colour: its record's, or one of its units'.
             std::optional<gfx::Vec3> colour = units[*unit].colour;
-            for (const MapScene::Unit &u : units)
-                if (u.slot == slot) {
-                    colour = u.colour;
-                    break;
-                }
+            if (auto it = _teamColours.find(slot); it != _teamColours.end())
+                colour = it->second;
+            else
+                for (const MapScene::Unit &u : units)
+                    if (u.slot == slot) {
+                        colour = u.colour;
+                        break;
+                    }
             _scene.setOwner(*unit, slot, colour);
             _targets[*unit] = -1;
         }

@@ -704,7 +704,7 @@ public:
             if (loadingOn) {
                 // The files read, the screen drawn in 3D; then the mission,
                 // seen from Camera_1, the campaign's player's ("Premonitions'"
-                // first frame of play), its scripts running. No shroud yet.
+                // first frame of play), its scripts running.
                 const bool more = loading.step();
                 loading.draw(now);
                 if (!more) {

@@ -244,11 +244,14 @@ std::optional<uint32_t> MissionView::scriptCall(const std::string &name, const M
             return 0u;
         MapScene::Unit owner;
         owner.slot = args.integer(1);
-        for (const MapScene::Unit &u : units)
-            if (u.slot == owner.slot) {
-                owner.colour = u.colour;
-                break;
-            }
+        if (auto it = _teamColours.find(owner.slot); it != _teamColours.end())
+            owner.colour = it->second;
+        else
+            for (const MapScene::Unit &u : units)
+                if (u.slot == owner.slot) {
+                    owner.colour = u.colour;
+                    break;
+                }
         auto unit = addShip(text::toLower(args.text(0)), *at, 0, owner);
         return unit ? uint32_t(*unit + 1) : 0u;
     }

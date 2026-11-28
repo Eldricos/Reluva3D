@@ -585,6 +585,11 @@ private:
     // neutral, 2 ally; enemies where none's been set.
     std::map<std::pair<int, int>, int> _relations;
     bool hostile(int slot, int other) const; // the lower of the two stances is enemy
+    bool allied(int slot, int other) const;  // both stances ally: their sight shared (0x4462e0)
+    // A campaign's sides' colours, by their records: on their ships, and on
+    // the minimap.
+    std::map<int, gfx::Vec3> _teamColours;
+    std::map<int, gfx::Vec3> _mapColours;
     // A player's count of attacks on its units by each player it doesn't
     // take for an enemy, ships' and stations' apart, and when each was last
     // counted (0x446210, 0x446260).

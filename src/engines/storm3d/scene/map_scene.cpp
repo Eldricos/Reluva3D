@@ -130,6 +130,16 @@ std::vector<std::pair<std::string, gfx::Mat4>> MapScene::asteroidsOf(const BznMa
     return out;
 }
 
+gfx::Vec3 MapScene::teamColourAt(int index, const SearchSet &files) {
+    static constexpr const char *kNames[] = {
+        "empty",  "white",      "red",        "blue",  "green", "yellow",  "purple",   "cyan",        "brown",
+        "orange", "pink",       "magenta",    "gray",  "black", "ferengi", "dominion", "klingon",     "romulan",
+        "borg",   "federation", "cardassian", "breen", "sona",  "alien",   "brickred", "burntsienna", "cerulean"};
+    if (index < 0 || size_t(index) >= std::size(kNames))
+        return {0, 0, 0};
+    return teamColourOf(kNames[index], files).value_or(gfx::Vec3{0, 0, 0});
+}
+
 std::optional<gfx::Vec3> MapScene::teamColourOf(const std::string &name, const SearchSet &files) {
     Odf colours;
     const Odf::Loader loader = loaderFor(files);
@@ -237,7 +247,7 @@ bool MapScene::covered(const gfx::Vec3 &at) const {
     if (c < 0 || r < 0 || c >= cells || r >= cells)
         return false;
     const size_t cell = size_t((cells - 1 - r) * cells + c);
-    return (_cover.shroud && !_seen[cell]) || (_cover.fog && cell < _now.size() && !_now[cell]);
+    return !_coverOff && ((_cover.shroud && !_seen[cell]) || (_cover.fog && cell < _now.size() && !_now[cell]));
 }
 
 bool MapScene::shown(size_t unit) const {
@@ -1015,7 +1025,7 @@ void MapScene::drawContents(const Camera &camera, double seconds, bool grid, boo
         _renderer->draw(call);
     };
     // The fog before the grid, as the original draws it.
-    if (withShroud && _cover.fog)
+    if (withShroud && !_coverOff && _cover.fog)
         cover(_fogTexture, true);
     if (grid && _gridMesh && _gridTexture) {
         gfx::DrawCall grid;
@@ -1030,7 +1040,7 @@ void MapScene::drawContents(const Camera &camera, double seconds, bool grid, boo
         _renderer->draw(grid);
     }
     // The shroud after the grid, over it and what's below the plane.
-    if (withShroud && _cover.shroud)
+    if (withShroud && !_coverOff && _cover.shroud)
         cover(_shroudTexture, false);
     drawPlaced(false);
 }

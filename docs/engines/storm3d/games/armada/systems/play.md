@@ -417,10 +417,20 @@ before and after each ([camera.md](camera.md#the-overview)):
   loading screen: the map from the overview over `Camera_1`, moved by
   the keys as above. A campaign mission's objects on a team are its
   units, in play, where the map has them, and its scripts run
-  ([mission-scripts.md](mission-scripts.md)), moving them on; there's
-  no shroud yet. Esc goes back to the
-  single-player screen. The interface and the objectives aren't drawn
-  yet.
+  ([mission-scripts.md](mission-scripts.md)), moving them on.
+- **A campaign's colours and cover** *(from the code)*: each side's
+  units take the colour its record in the map names, its `TeamColor`,
+  and its minimap marks its `MapColor`: indices into the program's
+  table of `teamcolor.odf`'s colours (0x6188f0), whose names it lists
+  in order, 0 `empty`, 1 `white`, 2 `red` and on to 19 `federation`
+  (0x5ed344). Federation 1's player is `federation` with `white` marks,
+  the Dominion `dominion` with `purple` ones, the Borg `green` (0x446640,
+  0x46c0a3); a skirmish sets both from the Game Setup's choice instead
+  (0x43eda8). A unit built or taken by a script takes its new player's.
+  A campaign covers its map, the shroud and the fog both, nothing seen
+  before its first look (0x43f77b); players allied both ways share what
+  they see (0x4462e0). In a cut scene nothing is covered, and what's
+  seen isn't added to the shroud (0x469360).
 - **The interface** (`Hud`, `play/hud.h`) is drawn over the map in
   play: the panels, the counters (blank in a campaign mission, whose
   script sets them) and the minimap's shroud. The cinematic view shows

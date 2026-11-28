@@ -1661,9 +1661,23 @@ Error MissionView::start(gfx::Renderer3D *renderer, const std::string &map, int 
         me.race = "fed";
     me.human = true;
     _players = {me};
-    // No shroud yet: what the original's casts in a campaign isn't known.
+    // Each side in the colours its record names: its TeamColor on its
+    // ships, its MapColor on the minimap (0x446640, 0x46c0a3); a skirmish
+    // sets both from the Game Setup's choice instead (0x43eda8).
+    _teamColours.clear();
+    _mapColours.clear();
+    for (size_t p = 0; p < parsed.players.size(); ++p) {
+        _teamColours[int(p)] = MapScene::teamColourAt(parsed.players[p].teamColour, _files.files());
+        _mapColours[int(p)] = MapScene::teamColourAt(parsed.players[p].mapColour, _files.files());
+    }
+    for (MapScene::StartUnit &u : units)
+        if (auto it = _teamColours.find(u.slot); it != _teamColours.end())
+            u.colour = it->second;
+    // A campaign covers the map, shroud and fog both, nothing seen before
+    // its first look (0x43f77b).
     MapScene::Cover cover;
-    cover.shroud = false;
+    cover.shroud = true;
+    cover.fog = true;
     // The player's counters as the map saves them, its officers' limit
     // less what its units take (0x446640); the RTS_CFG.h start
     // (cfgStartingDilithium, cfgStartingCrew) is what the maps hold.
@@ -2435,6 +2449,8 @@ void MissionView::stop() {
     _explodedAt.clear();
     _conduits.clear();
     _alerts.clear();
+    _teamColours.clear();
+    _mapColours.clear();
     _billboards.clear();
     _credits.reset();
     _jumps.clear();
@@ -3098,7 +3114,7 @@ void MissionView::draw(uint64_t millis) {
     // What the player's units see now, after they've moved.
     std::vector<MapScene::Sight> sights;
     for (size_t i = 0; i < _scene.units().size() && i < _dead.size() && i < _scans.size(); ++i)
-        if (_scene.units()[i].slot == _slot && !_dead[i]) {
+        if ((_scene.units()[i].slot == _slot || allied(_slot, _scene.units()[i].slot)) && !_dead[i]) {
             // Its sensors out or jammed, it sees as its damagedScan says *(guessed: 100)*.
             const bool blind = (i < _effects.size() && active(_effects[i].sensorsOff)) ||
                                (i < _vitals.size() && !_vitals[i].systems[Combat::kSensors].working());
@@ -3107,7 +3123,11 @@ void MissionView::draw(uint64_t millis) {
     for (const Spy &spy : _spies)
         if (spy.slot == _slot && spy.target < _scene.units().size() && !_dead[spy.target])
             sights.push_back({_scene.units()[spy.target].at, 400});
-    _scene.see(sights);
+    // None in a cut scene: everything shown, and what's seen not added to
+    // (0x469360); the first look after it at once.
+    _scene.setCoverOff(_cine.on());
+    if (!_cine.on())
+        _scene.see(sights);
     std::erase_if(_selection, [this](int i) { return i < 0 || !_scene.shown(size_t(i)); });
     const MapScene::Camera view = camera();
     if (_cine.on() && _bridgeShown) {
@@ -3222,6 +3242,10 @@ void MissionView::draw(uint64_t millis) {
     if (_dragging)
         Hud::drawBox(_overlay, _pressX, _pressY, _mouseX, _mouseY);
     Hud::Minimap minimap = minimapOf(_scene.map(), units, _moves, view, _overview.target[1]);
+    for (size_t i = 0; i < minimap.marks.size() && i < units.size(); ++i)
+        if (auto it = _mapColours.find(units[i].slot); it != _mapColours.end())
+            for (size_t k = 0; k < 3; ++k)
+                minimap.marks[i].colour[k] = uint8_t(std::lround(std::clamp(it->second[k], 0.0f, 1.0f) * 255));
     for (const Marker &m : _markers)
         minimap.rings.push_back({m.x, m.z, m.now});
     // What the cover hides isn't on the minimap either: the original's

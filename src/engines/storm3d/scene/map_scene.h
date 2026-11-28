@@ -106,6 +106,14 @@ public:
      * "federation"); none if it isn't there.
      */
     static std::optional<gfx::Vec3> teamColourOf(const std::string &name, const SearchSet &files);
+    /**
+     * A colour by its place in the program's table (0x6188f0), as a map's
+     * player records name them: 1 white, 4 green, 15 dominion, 19
+     * federation... (0x5ed344); black for one teamcolor.odf hasn't.
+     */
+    static gfx::Vec3 teamColourAt(int index, const SearchSet &files);
+    /** Takes the cover off, or puts it back: none in a cut scene, everything shown (0x469360). */
+    void setCoverOff(bool off) { _coverOff = off; }
 
     /** What sees, for the shroud: where, and how far (its rangeScan). */
     struct Sight {
@@ -332,6 +340,7 @@ private:
     };
     std::vector<Hiding> _hiding;
     std::vector<Unit> _units;
+    bool _coverOff = false;     // setCoverOff's
     gfx::MeshId _insetMesh = 0; // drawInset's black square
     // Each unit's draw, in _placed, and its model's box, scaled, about it.
     struct UnitModel {

@@ -450,5 +450,4 @@ for what they take from Armada.exe.
 
 - What `AI_Attack`'s order 7 does that `Attack`'s 5 doesn't, and how
   `Goto` flies a path.
-- The team colours of a campaign mission's other sides.
 - What sets a script's hold flag (its 0x18), which stops its steps.

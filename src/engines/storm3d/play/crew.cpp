@@ -61,10 +61,15 @@ std::optional<size_t> MissionView::repairStationFor(size_t ship) const {
 
 void MissionView::capture(size_t unit, int slot, float crew) {
     // Its new player's, in their colour, what it was doing forgotten.
-    const MapScene::Unit &by = *std::find_if(_scene.units().begin(), _scene.units().end(),
-                                             [slot](const MapScene::Unit &u) { return u.slot == slot; });
+    std::optional<gfx::Vec3> colour;
+    if (auto it = _teamColours.find(slot); it != _teamColours.end())
+        colour = it->second;
+    else if (auto by = std::find_if(_scene.units().begin(), _scene.units().end(),
+                                    [slot](const MapScene::Unit &u) { return u.slot == slot; });
+             by != _scene.units().end())
+        colour = by->colour;
     const int was = _scene.units()[unit].slot;
-    _scene.setOwner(unit, slot, by.colour);
+    _scene.setOwner(unit, slot, colour);
     _vitals[unit].crew = crew;
     _targets[unit] = -1;
     for (int &t : _targets)
