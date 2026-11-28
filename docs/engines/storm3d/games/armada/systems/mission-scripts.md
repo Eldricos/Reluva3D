@@ -424,6 +424,13 @@ for what they take from Armada.exe.
 
   Saving and loading a mission are on [saved-games.md](saved-games.md).
 
+- **Special weapons on the attack** *(from the code)*: a computer's ship
+  on the computer's attack order (`AI_Attack`, 7) bids for its side's
+  special weapon, each side's every 5 seconds times its difficulty's
+  modifier, the side thinking or not (0x4193b0, 0x428530); the best bid
+  is fired. A ship given a target looks round at nothing, so only its
+  weapons needing no target can be scored; the scores are as
+  [combat.md](combat.md) has them.
 - **`reluva-tool storm3d mission-scripts <game folder> <mission> [-run
   seconds]`** loads a mission's scripts, runs them 30 passes a second
   with each shot taken as done at once, and lists each call they make
@@ -464,7 +471,6 @@ for what they take from Armada.exe.
 
 ## Open questions
 
-- How the computer's attack (7) weighs its special weapons, and when it
-  falls back to a shipyard (its race's `retreatStrength`,
-  `crewRetreatRatio`): neither is made here, and a script's units never
-  fall back.
+- When the computer's attack falls back to a shipyard (its race's
+  `retreatStrength`, `crewRetreatRatio`), and the special weapons its
+  retreat bids for: not made, and a script's units never fall back.

@@ -924,7 +924,8 @@ private:
     void walk(Computer &c);    // its scheduler's bids walked, and its ships ordered
     void runExplorers(Computer &c);
     void fireSpecials(Computer &c, double seconds); // its paced special weapon (0x4193b0)
-    float specialScore(size_t unit, const Combat::Special &special, int &target) const;
+    // commanded: it has a target it was given, and looks round at nothing
+    float specialScore(size_t unit, const Combat::Special &special, int &target, bool commanded) const;
     std::vector<Strategy::Ship> shipsOf(const Computer &c) const;
     // Where its station goes, by the base `e` names (0x4182f0).
     std::optional<gfx::Vec3> siteFor(Computer &c, const ComputerPlayer::Element &e, const Footprint &station);

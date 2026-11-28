@@ -1006,7 +1006,7 @@ void MissionView::walk(Computer &c) {
     }
 }
 
-float MissionView::specialScore(size_t unit, const Combat::Special &special, int &target) const {
+float MissionView::specialScore(size_t unit, const Combat::Special &special, int &target, bool commanded) const {
     // The program's offensive scores (each weapon class's, else its
     // ordnance's, 0x4fe230) over a survey of the units within its
     // rangeScan (0x428530); 0, not fired.
@@ -1038,7 +1038,7 @@ float MissionView::specialScore(size_t unit, const Combat::Special &special, int
     std::vector<size_t> friends;
     const float scan = unit < _scans.size() ? _scans[unit] : 500;
     for (size_t j = 0; j < units.size() && j < _dead.size(); ++j) {
-        if (_dead[j] || j == unit || _classes[j] == "wormhole_obj" || far(j) > scan)
+        if (commanded || _dead[j] || j == unit || _classes[j] == "wormhole_obj" || far(j) > scan)
             continue;
         if (hostile(units[unit].slot, units[j].slot)) {
             ++enemies;
@@ -1224,13 +1224,21 @@ void MissionView::fireSpecials(Computer &c, double seconds) {
     int aim = -1;
     for (size_t i = 0; i < units.size() && i < _specials.size(); ++i) {
         if (_dead[i] || units[i].slot != c.slot || !_vitals[i].systems[Combat::kWeapons].working() ||
-            _vitals[i].derelict() || _scripted.count(i))
+            _vitals[i].derelict())
             continue;
+        // Only a ship attacking as the computer does (order 7): a script's
+        // AI_Attack, or its scheduler's fighting where it is. With a
+        // target given it, it looks round at nothing (0x4280fb).
+        auto order = _scriptOrders.find(i);
+        const bool hunting = order != _scriptOrders.end() && order->second.kind == ScriptOrder::Kind::kHunt;
+        if (!hunting && !c.fighting.count(i))
+            continue;
+        const bool commanded = hunting && order->second.target > 0;
         for (Combat::Special &sp : _specials[i]) {
             if (!usable(i, sp))
                 continue;
             int target = -1;
-            float score = specialScore(i, sp, target);
+            float score = specialScore(i, sp, target, commanded);
             if (_vitals[i].shields < _vitals[i].maxShields * 0.2f)
                 score *= 1.5f;
             if (score > best) {
@@ -1428,6 +1436,9 @@ void MissionView::think(double seconds) {
     const std::vector<MapScene::Unit> &units = _scene.units();
     const Odf::Loader loader = loaderOf(_files.files());
     for (Computer &c : _computers) {
+        // Its special weapons are paced whatever it thinks: its ships
+        // attacking by order bid for them (0x4193b0, 0x428530).
+        fireSpecials(c, seconds);
         // One without a personality's file does nothing at all, even
         // enabled (0x418f2e).
         if (_teamsOff.count(c.slot) || !c.personality.read || ticks == 0)
@@ -1444,7 +1455,6 @@ void MissionView::think(double seconds) {
                 walk(c);
         }
         runExplorers(c);
-        fireSpecials(c, seconds);
         // Its build list each update (0x418fb1): here once a frame.
         // What it has, built or on order.
         std::map<std::string, int> owned;
