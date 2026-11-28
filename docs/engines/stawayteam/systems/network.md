@@ -12,6 +12,9 @@ START GAME counts down five seconds to it. The program's games are
 DirectPlay sessions, over IPX or TCP/IP; a network game is two players.
 Reluva has its own protocol, between copies of Reluva, and plays the
 missions themselves alone for now: the countdown runs out in the lobby.
+In the program the host runs the mission and the other player's copy
+shows it and sends its commands ([below](#a-mission-over-the-network));
+[Reluva's design](#missions-over-the-network-reluvas-design) follows it.
 
 ## How it works
 
@@ -97,6 +100,54 @@ shows.
 The program keeps a table of two players (`0x72e738`, 44 bytes each):
 whether the place is taken, a number, and the name.
 
+### A mission over the network
+
+**Starting.** As the countdown ends the host tells every player the
+mission, itself too (`0x5161f7`, its message `0x72e734`), and shuts the
+game to joining (`0x512c30`). The team selection is shared: the host
+sends every player the team as it's chosen, a count then each officer's
+number in the roster as a byte (`0x5eb540`, message `0xb8b244`); a
+joined player's choices go to the host as two requests of its own
+(`0x5ebc92`, messages `0xb8b238` and `0xb8b240`), and the host decides.
+
+**Messages.** Everything in a network game goes as typed messages. A
+kind is a static object registered on each player's stream (`0x516650`):
+its number is its place in the registered list, written as a byte,
+`0xff` adding 254 for each before it (`0x516660`), then its data, whole
+numbers, bytes and strings (`0x517060`, `0x516f50`, `0x516e20`). Read
+back, each kind's object runs the message (its slot `8`, `0x5167c0`).
+There are 105 registrations, by where their code is:
+
+| Code | Kinds | What they carry |
+|---|---|---|
+| `0x514`, `0x516` | 5 | The lobby: the chat, the countdown, the mission |
+| `0x5eb` | 3 | The team selection, above |
+| `0x482`, `0x48b`, `0x474` | 32 | The player's commands to the host: the mouse's buttons pressed, let go and double-clicked (`0x482ca0`), a weapon's setting (`0x482630`), the difficulty window, the briefing |
+| `0x55d`, `0x55e` | 32 | The host to a player's interface: the cursor (`0x55edb0`), the tricorder's words (`0x55d410`), the info line, the process lists |
+| `0x4fa` | 3 | Players coming and going (`0x4faa80` makes one) |
+| `0x4fb`, `0x4f3`, `0x500` | 7 | The maps: a view of a map and its place (`0x4fb500`), parts |
+| `0x490` to `0x4a9`, `0x563`, `0x5cd`, `0x510` | 21 | Items, their effects and the interface's buttons |
+| `0x50d`, `0x5bb` | 2 | The end of the game, the credits |
+
+**Each frame** (`0x5c16b0`) a joined player's copy runs no world of its
+own: only its game data's own update (`0x5b5970`), its input and cursor
+(`0x5bf3a0`) and the exchange with the host (`0x4f7270`), sending what
+it has written for the host and reading what came. The host
+(`0x4f69d0`) runs the world, runs its own messages, then each joined
+player's with that player as the current one (`0x4fa9d0`, kept at
+`0x721124`), so a command acts for whoever sent it: a weapon's setting
+is set on that player's chosen officers (`0x482630` to `0x5c63d0`).
+Then it sends each joined player what it has written for them
+(`0x4f6b84`, through `0x513a40` and DirectPlay's `Send` with flags 4,
+`0x513930`). A player whose sends fail more than ten times is taken
+to have gone (`0x51398d`).
+
+**Each player's own:** the game keeps a `CStarTrekNetSaveData` for each
+(`Net Player Info`): the officers they've chosen and their groups, the
+alert shown, and the vision cone and its state. The team is the two
+players' together; each chooses and orders officers of it. Items are
+found in a network game by `Points to Discover in Netgame`.
+
 ### Reluva's protocol
 
 DirectPlay's sessions can't be reached from Reluva, so Reluva's copies
@@ -132,6 +183,38 @@ showing, cut at SEND. As the
 countdown runs out, the lobby says Reluva can't play
 missions over the network yet, and stays.
 
+### Missions over the network: Reluva's design
+
+Not built yet. The plan follows the program: the host runs the mission,
+the joined copy shows it and sends its commands.
+
+1. **Commands.** Everything the player does to the game on a map (the
+   map screen's clicks, keys and buttons that order, choose, use or set
+   something) becomes a command, `{player, kind, values}`, that
+   `MapScreen` applies in one place. Alone, a command is applied as it's
+   made, so nothing changes; the unit tests drive the map through
+   commands.
+2. **Each player's own.** What the program keeps per player (the
+   chosen officers and groups, the vision cone, the cursor, the alert)
+   becomes per player in `MapScreen`, the local player's shown.
+3. **Starting.** The lobby's countdown ends in both copies' main menus
+   beginning the mission: the briefing alone, then a shared team
+   selection where the host decides, as the program does.
+4. **The host runs it.** The joined copy's map screen doesn't update
+   the world: it applies what the host sends. Reluva's protocol gets
+   two kinds: Commands (joined to host, numbered, sent again until
+   answered) and World (host to joined): the whole state as `StateIo`
+   writes it for saving (`game/state_io.cpp`) when the mission starts
+   and every few seconds, and between those what changed each frame
+   (parts, officers, enemies, shots, particles, sounds, the info line),
+   positions eased between frames.
+5. **Leaving and ending.** A player gone for 10 seconds is gone, as now;
+   the host plays on with the whole team. The end of the mission goes
+   to both.
+
+Each step is tested over the in-memory network, two copies of the
+engine in one process, as the lobby's are.
+
 ## Sources and checks
 
 - The layouts and the words from `Rules.txt` and the program, at the
@@ -146,3 +229,7 @@ missions over the network yet, and stays.
 ## Open questions
 
 - The program's own messages as a player comes or goes aren't traced.
+- Each message kind's data: they're grouped above by where their code
+  is, not read one by one.
+- How the host's messages show the world in a joined copy that runs
+  none: which parts' changes go, and how often.
