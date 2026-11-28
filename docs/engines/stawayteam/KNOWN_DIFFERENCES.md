@@ -39,8 +39,9 @@ None yet.
   the program's DirectPlay, so the original can't be met; there's no IPX;
   and the missions aren't played over the network yet: the lobby's
   countdown runs out in it ([systems/network.md](systems/network.md)).
-- **Saved games** are Reluva's own, not the game's, so neither reads the
-  other's; a voice-over playing as the game's saved isn't heard again
+- **Saved games** are Reluva's own, not the game's: Reluva reads the
+  game's, but the game can't read Reluva's, and a game's save comes back
+  in part, as [systems/menus.md](systems/menus.md#in-reluva) says; a voice-over playing as the game's saved isn't heard again
   as it's loaded ([systems/menus.md](systems/menus.md#saved-games)).
 - **Keys' names**: a key that types something is named as the player's
   layout names it, as in the game; the others (Shift, Num +, Left) keep

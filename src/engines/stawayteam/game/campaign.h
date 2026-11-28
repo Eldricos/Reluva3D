@@ -55,6 +55,10 @@ struct SaveGame {
     Campaign campaign;
     std::vector<uint8_t> state; // the maps as they stand (Reluva's own); empty: from the mission's start
     image::Image picture;
+    // The description (.DSC) of one of the original program's saves
+    // (game/original_save.h), read and never written or deleted; empty
+    // for Reluva's own.
+    std::filesystem::path original;
 };
 
 /**

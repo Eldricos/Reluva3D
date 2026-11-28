@@ -107,6 +107,9 @@ struct GameMap {
 /** Reads the map at `path` in `data` ("Levels/Mission 01/01 Klingon Outpost.zax"). */
 Error loadMap(const Archive &data, const std::string &path, GameMap &out);
 
+/** Reads a map from its CLayerSaveData, as a .zax or a saved game holds it. */
+void readMap(std::shared_ptr<const TextObject> object, GameMap &out);
+
 /**
  * A map's waypoints and the lines between them (`<map>.way`, a
  * `CWayPointMap`): where its walkers can go.

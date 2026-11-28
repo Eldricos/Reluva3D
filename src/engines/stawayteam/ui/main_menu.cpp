@@ -5,6 +5,7 @@
 
 #include "audio/decode.h"
 #include "common/log.h"
+#include "engines/stawayteam/game/original_save.h"
 #include "engines/stawayteam/ui/layout.h"
 #include "engines/stawayteam/ui/movies.h"
 #include "graphics/cursor.h"
@@ -475,6 +476,9 @@ void MainMenu::openSaveScreen(SaveGameScreen::Mode mode) {
         }
     }
     _saveScreen = std::make_unique<SaveGameScreen>(_data, _rules, mode, _saves, std::move(save));
+    // The game's own saves, in Save Games in its folder (0x501a4a), to load too.
+    if (mode == SaveGameScreen::Mode::kLoad && !_install.empty())
+        _saveScreen->addOriginals(_install / "Save Games");
     _sys.setTextInput(mode == SaveGameScreen::Mode::kSave);
 }
 
@@ -483,6 +487,10 @@ void MainMenu::loadGame(const SaveGame &save) {
     _briefing.reset();
     _teamSelection.reset();
     _debriefing.reset();
+    if (!save.original.empty()) {
+        loadOriginal(save);
+        return;
+    }
     _campaign = save.campaign;
     _difficulty = save.campaign.difficulty == int(Difficulty::kEasy) ? Difficulty::kEasy : Difficulty::kNormal;
     if (!save.state.empty()) {
@@ -502,6 +510,52 @@ void MainMenu::loadGame(const SaveGame &save) {
         _campaign = save.campaign;
     }
     beginMission(_campaign.mission);
+}
+
+void MainMenu::loadOriginal(const SaveGame &save) {
+    OriginalGame game;
+    if (Error err = readOriginalGame(save.original, game)) {
+        log::warning("%s", err.message.c_str());
+        return;
+    }
+    std::vector<std::string> items;
+    for (const auto &[name, item] : loadItems(_data))
+        items.push_back(name);
+    _campaign = originalCampaign(game, save, items);
+    if (Error err = loadMission(_data, _campaign.mission, _mission)) {
+        log::warning("%s: mission %d: %s", save.name.c_str(), _campaign.mission, err.message.c_str());
+        return;
+    }
+    _missionStart = _campaign;
+    std::vector<TeamMember> roster;
+    (void)loadRoster(_data, roster);
+    _missionTeam = originalTeam(game, roster);
+    // Each map as it stood, by its Partial File Name ("Mission 03/03
+    // Outpost"), without its spawn actions or camera scripts again.
+    MapScreen *shown = nullptr;
+    for (size_t i = 0; i < game.maps.size(); ++i) {
+        const std::string *name = game.maps[i]->value("Partial File Name");
+        MapScreen *map = name && !name->empty() ? openMap(*name, true, game.maps[i]) : nullptr;
+        if (!map)
+            continue;
+        map->restoreTeam();
+        if (int(i) == game.shownMap || !shown)
+            shown = map;
+    }
+    if (!shown) {
+        log::warning("%s: none of its maps opened; its mission starts again", save.name.c_str());
+        beginMission(_campaign.mission);
+        return;
+    }
+    // The objectives as they stood, the mission's time, and what's found.
+    const TextObject *objectives = game.data->object("Current Objectives");
+    shown->setObjectives(readMissionObjectives(objectives ? std::shared_ptr<const TextObject>(game.data, objectives)
+                                                          : _mission.objectives));
+    shown->setDiscovered(_campaign.discovered);
+    shown->progress()->time = float(game.data->number("Mission Time").value_or(save.missionTime));
+    showMap(shown);
+    if (!_mission.primarySong.empty())
+        _music.queue(_mission.primarySong, kMapsFadeMs, _sys.getMillis());
 }
 
 namespace {
@@ -662,7 +716,7 @@ void MainMenu::endMaps() {
     _maps.clear();
 }
 
-MapScreen *MainMenu::openMap(const std::string &name, bool arriving) {
+MapScreen *MainMenu::openMap(const std::string &name, bool arriving, std::shared_ptr<const TextObject> saved) {
     // A mission's maps by their names, as its actions give them ("Mission
     // 02/02 Security deck.zax"), whatever their case.
     // One named without its .zax (Mission 09's) is that (inferred).
@@ -672,7 +726,9 @@ MapScreen *MainMenu::openMap(const std::string &name, bool arriving) {
         return it->second.get();
     const std::string base = "Levels/" + file;
     GameMap map;
-    if (Error err = loadMap(_data, base, map)) {
+    if (saved) {
+        readMap(std::move(saved), map);
+    } else if (Error err = loadMap(_data, base, map)) {
         log::warning("Mission %d's map %s: %s", _mission.number, file.c_str(), err.message.c_str());
         return nullptr;
     }

@@ -97,8 +97,11 @@ In `Star Trek.exe`: `0x40d9f0` reads an object, `0x40d8c0` writes one.
   So a field is an object because its class says so, not because of the
   lines after it; one whose object is empty has no lines at all.
 - **Other markings the code knows:** values holding `::` (checked at
-  `0x40db36`) and numbers written `%s=0x%08X` (`0x6362b0`). Neither is in
-  any of the game's files.
+  `0x40db36`) and numbers written `%s=0x%08X` (`0x6362b0`), an object's
+  `Object ID`, written when the writer keeps references (`0x40d8f7`).
+  Neither is in any of the game's files; the second is for its saved
+  games ([menus.md](../systems/menus.md#the-originals-saves)), several
+  objects one after another in one file.
 
 ### Text files that aren't objects
 
@@ -113,7 +116,8 @@ In `Star Trek.exe`: `0x40d9f0` reads an object, `0x40d8c0` writes one.
 
 ## In Reluva
 
-- **Reading:** `readTextObject` into a `TextObject`: its class, and its
+- **Reading:** `readTextObjects` reads the objects of a file holding
+  several, as a saved game does; `readTextObject` reads one into a `TextObject`: its class, and its
   fields in order, each a `TextField` with its key, its value and, for an
   object, the object. `TextObject` finds a field by key, reads one as a
   number, and gives an array's items without its count. Lines are read as

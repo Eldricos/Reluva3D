@@ -61,6 +61,13 @@ struct TextObject {
 Error readTextObject(std::string_view text, TextObject &out);
 
 /**
+ * Reads the objects written one after another in a file's text, as the
+ * game writes a saved game's (docs/engines/stawayteam/systems/menus.md#the-originals-saves).
+ * @return An error naming the line, if what follows an object isn't one.
+ */
+Error readTextObjects(std::string_view text, std::vector<TextObject> &out);
+
+/**
  * The object as the game writes it: a tab for each level, CRLF after each
  * line. The game's own files come back as they were, but for 17 that
  * have no line end after their last brace.

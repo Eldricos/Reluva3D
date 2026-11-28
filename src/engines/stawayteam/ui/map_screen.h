@@ -562,6 +562,13 @@ public:
     int takeSwitch() { return std::exchange(_switchTo, -1); }
     /** Officer `officer` arrives here, as `state` left them, at (x, y). */
     void arrive(size_t officer, const Officer &state, float x, float y);
+    /**
+     * For a map from one of the original's saves: each officer where the
+     * map has them, as its CEntityStarTrekTeamMember part of their Team
+     * Member Info, that part taken off; the others not here. Its camera
+     * scripts don't play again.
+     */
+    void restoreTeam();
     /** Officer `officer` leaves this map. */
     void depart(size_t officer);
     /** Where the part named `name` stands; false if there's none. */

@@ -612,12 +612,43 @@ Game/Background`:
   `0x50288a`), the words looked up in the game's strings (`0x503400`).
 - **Their words:** "NO SAVE GAMES" with none (`0x5017a1`), and "Are you
   sure you want to delete this game?" (`0x5017b5`).
-- **The files:** `Save Games` (`0x501a4a`), each a `.sav`
-  (`0x555570`): a `CSaveGameDescription` (`Version`, `Mission Time`,
-  `Total Time`, `Mission`, `Mission Name`, `Mission Desc`, `Is Quick
-  Save`) and the game's `CStarTrekSaveData` (the team, the roster, the
-  objectives, the noises, the mission's time, the found items, `Score`)
-  with the maps as they stand.
+- **The files:** `Save Games` (`0x501a4a`), each save three files of
+  the name typed: below.
+
+### The original's saves
+
+Saving (`0x5c7ac0`) writes, in `Save Games`, through the game's text
+object writer ([text-object.md](../formats/text-object.md)):
+
+- **`<name>.sav`**, three objects one after another (the game's slot
+  `0xdc`, `0x5c7a50`; `0x4f76f0`, `0x5b6f90`):
+  - a `CLayerHolder`: `Current Active Layer=` the number of the map
+    shown, then a `Layer` field each map the mission has opened, its
+    `CLayerSaveData` as a map's `.zax` holds it but as it stands
+    (`0x4f4400`, `0x4f1360`), each naming itself by its `Partial File
+    Name` ("Mission 03/03 Outpost"); an empty `Layer` for none. The
+    team on a map are its `CEntityStarTrekTeamMember` parts, by their
+    `Team Member Info`.
+  - a `CPlayerListHolder`: its `Player` array, of references.
+  - the game's `CStarTrekSaveData` (`0x5b4300` on registers it): the
+    current team (references), the `Roster` (a `CTeamMemberInfo` each,
+    with its inventory as it stands), `Mission Time`, `Current Mission`
+    and `Next Mission` ("Mission 03/Mission 03"), `Current Objectives`
+    (the mission's objective manager as it stands), `Discovered Items`
+    (true or false for each item, by its place in the items' table),
+    `Initial Team` and a second `Current Team` (the officers by their
+    places in the roster *(inferred)*), `Score`, the noises, the move list and more.
+- **`<name>.DSC`**, a `CSaveGameDescription` (`0x553cf0`, written by
+  `0x40d7b0`): `Version`, `Mission Time`, `Total Time`, `Mission`,
+  `Mission Name`, `Mission Desc`, `Is In Game`, `Is Quick Save`.
+- **`<name>.frm16`**, the map's picture, as the screen's depth names it
+  (`0x4b32a0`: `.frm`, `.frm16`, `.frm24`, `.frm32`; the game runs in 16
+  bits).
+
+The text writer gives an array a count (`Item Count=`) and its items
+under their element's key, as in the game's files, and names none
+(`0x40f840`); references are written as numbers (`%s=0x%08X`, `Object
+ID`, `0x40d8f7`).
 
 ## In Reluva
 
@@ -711,6 +742,23 @@ Game/Background`:
   their spawn actions, and reads it back over them: the voices playing
   and the windows open aren't kept. A save without it (or one that won't
   read) begins its mission again from its briefing.
+- **The original's saves** (`game/original_save.cpp`): the load screen
+  lists those in `Save Games` in the game's folder after Reluva's, their
+  name, mission time and picture as above; DELETE GAME is off for them,
+  and Reluva never writes them. Loading one reads its `.sav`: the
+  mission, score and items found from its `CStarTrekSaveData`, the time
+  of the missions done as `Total Time` less `Mission Time` *(inferred)*,
+  and the team, the second `Current Team`'s places in the saved
+  `Roster`, each matched by name to the game's roster, with their saved
+  items. Each saved map opens from its `CLayerSaveData` in place of its
+  `.zax` (`readMap`, `game/map.cpp`), without its spawn actions or
+  camera scripts, the team where their parts stand
+  (`MapScreen::restoreTeam`), the one shown the `Current Active Layer`;
+  the objectives as `Current Objectives` has them, and the mission's
+  time. What Reluva reads from a map's parts comes back as saved
+  (where they are, whether they're there); what it doesn't, the
+  enemies' and actions' states under way, the noises, the officers'
+  health and orders, starts afresh.
 
 ## Sources and checks
 
@@ -735,5 +783,5 @@ Game/Background`:
 
 ## Open questions
 
-- **Saved games:** the original's save files, for Reluva to read them:
-  none has been looked at.
+- **The original's saves:** no save the original wrote has been looked
+  at; Reluva reads them as the program's writer says they are.

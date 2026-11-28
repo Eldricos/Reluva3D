@@ -21,6 +21,10 @@ None now.
 
 ## Inferred
 
+- **The original's saves:** read as the program writes them, none of
+  its own having been looked at; the items found by their places in the
+  definitions' order, and the missions' time as the total less the
+  mission's ([systems/menus.md](systems/menus.md#the-originals-saves)).
 - **The Psychic Rack:** the enemy taken over chosen as it's taken
   ([systems/items.md](systems/items.md#in-reluva)).
 - **Maps:** a line without a voice-over's time; the

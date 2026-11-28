@@ -204,9 +204,14 @@ Error loadMap(const Archive &data, const std::string &path, GameMap &out) {
     auto object = std::make_shared<TextObject>();
     if (Error err = readTextObject(std::string(bytes.begin(), bytes.end()), *object))
         return Error::fail(path + ": " + err.message);
+    readMap(std::move(object), out);
+    return Error::success();
+}
+
+void readMap(std::shared_ptr<const TextObject> object, GameMap &out) {
     const TextObject &map = *object;
     out = GameMap{};
-    out.object = object;
+    out.object = std::move(object); // `map` stays good: out holds it now
     out.width = int(map.integer("Width").value_or(0));
     out.height = int(map.integer("Height").value_or(0));
     const std::string view = text(map, "View Position");
@@ -227,7 +232,6 @@ Error loadMap(const Archive &data, const std::string &path, GameMap &out) {
                 continue;
             out.parts.push_back(readPart(field.value, *field.object));
         }
-    return Error::success();
 }
 
 namespace {

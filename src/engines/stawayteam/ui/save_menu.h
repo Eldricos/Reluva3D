@@ -50,6 +50,11 @@ public:
     const SaveGame &chosen() const { return _chosen; }
     /** The saves listed, newest first. */
     const std::vector<std::pair<std::filesystem::path, SaveGame>> &saves() const { return _saves; }
+    /** Lists, to load, the original program's saves in `folder` too, after Reluva's. */
+    void addOriginals(std::filesystem::path folder) {
+        _originals = std::move(folder);
+        refresh();
+    }
     /** Whether typed text is wanted (System::setTextInput): saving, the name. */
     bool wantsText() const { return _mode == Mode::kSave; }
 
@@ -65,6 +70,7 @@ private:
     const TextObject *_def;
     Mode _mode;
     std::filesystem::path _folder;
+    std::filesystem::path _originals; // the game's own Save Games, to load from; empty for none
     SaveGame _toSave;
     SaveGame _chosen;
     image::Image _background;

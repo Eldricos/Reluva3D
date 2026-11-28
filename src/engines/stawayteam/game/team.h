@@ -55,6 +55,9 @@ struct TeamMember {
 /** The officers of the game's roster, in its files' order. */
 Error loadRoster(const Archive &data, std::vector<TeamMember> &out);
 
+/** An officer from their CTeamMemberInfo, without their id or what their portrait's definition adds. */
+TeamMember readTeamMember(const TextObject &info);
+
 /** The officers' fields, as `Character/Field` names them, in its files' order. */
 std::vector<std::string> loadFields(const Archive &data);
 

@@ -51,6 +51,30 @@ void MapScreen::arrive(size_t officer, const Officer &state, float x, float y) {
     }
 }
 
+void MapScreen::restoreTeam() {
+    _scripts.clear();
+    _teamShown = true;
+    for (size_t i = 0; i < _officers.size(); ++i) {
+        Officer &o = _officers[i];
+        for (size_t part = 0; part < _map.parts.size(); ++part) {
+            const MapPart &p = _map.parts[part];
+            if (_partStates[part].deleted || p.className != "CEntityStarTrekTeamMember" ||
+                lower(p.teamMemberInfo) != lower(_team[o.member].id))
+                continue;
+            placeOf(part, o.x, o.y);
+            o.present = true;
+            _partStates[part].deleted = true;
+            break;
+        }
+    }
+    // The view stays where the map saved it.
+    for (size_t i = 0; i < _officers.size(); ++i)
+        if (_officers[i].present) {
+            choose(i);
+            break;
+        }
+}
+
 void MapScreen::depart(size_t officer) {
     Officer &o = _officers[officer];
     o.present = false;

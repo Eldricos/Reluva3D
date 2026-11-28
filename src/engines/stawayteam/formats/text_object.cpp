@@ -169,6 +169,24 @@ Error readTextObject(std::string_view text, TextObject &out) {
     return readBlock(lines, out, 0);
 }
 
+Error readTextObjects(std::string_view text, std::vector<TextObject> &out) {
+    out.clear();
+    Lines lines(text);
+    std::optional<std::string_view> line;
+    while ((line = lines.next())) {
+        if (line->empty())
+            continue;
+        if (line->find('=') != std::string_view::npos || *line == "{")
+            return Error::fail("line " + std::to_string(lines.number()) + ": no class name before the object");
+        TextObject object;
+        object.className = std::string(*line);
+        if (Error err = readBlock(lines, object, 0))
+            return err;
+        out.push_back(std::move(object));
+    }
+    return out.empty() ? Error::fail("no object: the text is empty") : Error::success();
+}
+
 std::string writeTextObject(const TextObject &object) {
     std::string out = object.className + "\r\n";
     writeBlock(object, 0, out);

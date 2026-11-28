@@ -74,32 +74,36 @@ bool TeamMember::hasItem(const std::string &item) const {
     return std::any_of(inventory.begin(), inventory.end(), [&](const Item &i) { return i.name == item; });
 }
 
+TeamMember readTeamMember(const TextObject &info) {
+    TeamMember m;
+    m.firstName = text(info, "First Name");
+    m.lastName = text(info, "Last Name");
+    m.rank = text(info, "Rank");
+    m.field = text(info, "Field");
+    m.portrait = text(info, "Portrait");
+    m.available = info.integer("Is Available").value_or(0) != 0;
+    m.characterScript = text(info, "Character Script");
+    m.characterText = text(info, "Character Text");
+    if (const TextObject *attributes = info.object("Attribute"))
+        for (const TextField *item : attributes->items())
+            if (item->object)
+                m.attributes.push_back({text(*item->object, "Name"), int(item->object->integer("Value").value_or(0))});
+    if (const TextObject *inventory = info.object("Inventory"))
+        for (const TextField *item : inventory->items())
+            if (item->object)
+                m.inventory.push_back(
+                    {text(*item->object, "Inventory Definition"), int(item->object->integer("Count").value_or(0))});
+    return m;
+}
+
 Error loadRoster(const Archive &data, std::vector<TeamMember> &out) {
     out.clear();
     for (const std::string &path : filesIn(data, "Character/Starting Roster", ".txt")) {
         TextObject info;
         if (Error err = readObject(data, path, info))
             return err;
-        TeamMember m;
+        TeamMember m = readTeamMember(info);
         m.id = stem(path);
-        m.firstName = text(info, "First Name");
-        m.lastName = text(info, "Last Name");
-        m.rank = text(info, "Rank");
-        m.field = text(info, "Field");
-        m.portrait = text(info, "Portrait");
-        m.available = info.integer("Is Available").value_or(0) != 0;
-        m.characterScript = text(info, "Character Script");
-        m.characterText = text(info, "Character Text");
-        if (const TextObject *attributes = info.object("Attribute"))
-            for (const TextField *item : attributes->items())
-                if (item->object)
-                    m.attributes.push_back(
-                        {text(*item->object, "Name"), int(item->object->integer("Value").value_or(0))});
-        if (const TextObject *inventory = info.object("Inventory"))
-            for (const TextField *item : inventory->items())
-                if (item->object)
-                    m.inventory.push_back(
-                        {text(*item->object, "Inventory Definition"), int(item->object->integer("Count").value_or(0))});
         // What the portrait's definition adds (0x5e4d70, 0x5e4e70).
         TextObject frame;
         if (!readObject(data, "Character/Character Portraits/" + m.portrait + ".TXT", frame)) {

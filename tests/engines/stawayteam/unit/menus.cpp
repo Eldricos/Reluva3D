@@ -22,6 +22,7 @@
 #include "engines/stawayteam/ui/objectives_window.h"
 #include "engines/stawayteam/game/controls.h"
 #include "engines/stawayteam/game/options.h"
+#include "engines/stawayteam/game/original_save.h"
 #include "engines/stawayteam/game/team.h"
 #include "engines/stawayteam/ui/team_selection.h"
 #include "engines/stawayteam/ui/widgets.h"
@@ -30,6 +31,7 @@
 #include "tests/support/test.h"
 
 #include <cstdio>
+#include <fstream>
 #include <map>
 #include <string>
 #include <vector>
@@ -712,6 +714,61 @@ void testDebriefing() {
     CHECK(screen.typed());
     CHECK(screen.handleEvent(space, 3500) == DebriefingScreen::Choice::kContinue);
 }
+void testOriginalSaves(const std::filesystem::path &tmp) {
+    // The original's saves, as its text writer writes them: a description,
+    // and the maps' holder, the team's list and the game's data one after
+    // another (0x5c7ac0, 0x4f76f0).
+    const std::filesystem::path folder = tmp / "Save Games";
+    std::filesystem::create_directories(folder);
+    const auto write = [](const std::filesystem::path &path, const std::string &text) {
+        std::ofstream(path, std::ios::binary) << text;
+    };
+    write(folder / "Outpost.DSC", "CSaveGameDescription\r\n{\r\n\tVersion=1\r\n\tMission Time=90.5\r\n"
+                                  "\tTotal Time=600\r\n\tMission=Mission 03/Mission 03\r\n"
+                                  "\tMission Name=Outpost\r\n\tMission Desc=\r\n\tIs In Game=1\r\n"
+                                  "\tIs Quick Save=0\r\n}\r\n");
+    write(folder / "Outpost.sav",
+          "CLayerHolder\r\n{\r\n\tCurrent Active Layer=1\r\n\tLayer=\r\n\tLayer=CLayerSaveData\r\n\t{\r\n"
+          "\t\tWidth=2000\r\n\t\tPartial File Name=Mission 03/03 Outpost\r\n\t}\r\n}\r\n"
+          "CPlayerListHolder\r\n{\r\n\tPlayer=Array\r\n\t{\r\n\t\tItem Count=0\r\n\t}\r\n}\r\n"
+          "CStarTrekSaveData\r\n{\r\n\tCurrent Team=Array\r\n\t{\r\n\t\tItem Count=1\r\n\t\tCurrent Team=0x00AB1234\r\n"
+          "\t}\r\n\tRoster=Array\r\n\t{\r\n\t\tItem Count=2\r\n\t\tRoster=CTeamMemberInfo\r\n\t\t{\r\n"
+          "\t\t\tFirst Name=Chad\r\n\t\t\tLast Name=Verax\r\n\t\t}\r\n\t\tRoster=CTeamMemberInfo\r\n\t\t{\r\n"
+          "\t\t\tFirst Name=Slovaak\r\n\t\t\tInventory=Array\r\n\t\t\t{\r\n\t\t\t\tItem Count=1\r\n"
+          "\t\t\t\tInventory=CStarTrekInventoryItem\r\n\t\t\t\t{\r\n\t\t\t\t\tInventory Definition=Hypospray\r\n"
+          "\t\t\t\t\tCount=2\r\n\t\t\t\t}\r\n\t\t\t}\r\n\t\t}\r\n\t}\r\n\tMission Time=90.5\r\n"
+          "\tCurrent Mission=Mission 03/Mission 03\r\n\tDiscovered Items=Array\r\n\t{\r\n\t\tItem Count=3\r\n"
+          "\t\tDiscovered Items=0\r\n\t\tDiscovered Items=1\r\n\t\tDiscovered Items=1\r\n\t}\r\n"
+          "\tCurrent Team=Array\r\n\t{\r\n\t\tItem Count=1\r\n\t\tCurrent Team Member=1\r\n\t}\r\n"
+          "\tScore=450\r\n}\r\n");
+    write(folder / "broken.DSC", "CSomethingElse\r\n{\r\n}\r\n");
+    const auto saves = listOriginalSaves(folder);
+    CHECK(saves.size() == 1);
+    const SaveGame &save = saves[0].second;
+    CHECK(save.name == "Outpost" && save.original == folder / "Outpost.DSC" && save.campaign.mission == 3 &&
+          save.missionTime == 90.5f && save.campaign.time == 509.5f && save.missionName == "Outpost");
+    OriginalGame game;
+    CHECK(!readOriginalGame(save.original, game));
+    CHECK(game.maps.size() == 1 && game.shownMap == 0 && game.data);
+    CHECK(*game.maps[0]->value("Partial File Name") == "Mission 03/03 Outpost");
+    const Campaign campaign = originalCampaign(game, save, {"A", "B", "C"});
+    CHECK(campaign.mission == 3 && campaign.score == 450 &&
+          campaign.discovered == std::vector<std::string>({"B", "C"}));
+    // The team by its places in the saved roster, matched by name to the
+    // game's, with their saved items.
+    std::vector<TeamMember> roster(2);
+    roster[0].id = "Chad Verax";
+    roster[0].firstName = "Chad";
+    roster[0].lastName = "Verax";
+    roster[1].id = "Slovaak";
+    roster[1].firstName = "Slovaak";
+    roster[1].portrait = "Vulcan";
+    const std::vector<TeamMember> team = originalTeam(game, roster);
+    CHECK(team.size() == 1 && team[0].id == "Slovaak" && team[0].portrait == "Vulcan" &&
+          team[0].inventory.size() == 1 && team[0].inventory[0].name == "Hypospray" && team[0].inventory[0].count == 2);
+    CHECK(originalMission("Mission 12/Mission 12") == 12 && originalMission("") == 0);
+}
+
 void testCampaign(const std::filesystem::path &tmp) {
     // A mission's score: its base, and the points of each objective done
     // that isn't required (0x50ca70).
@@ -977,22 +1034,24 @@ void testEscapeMenu() {
 } // namespace
 
 static const reluva::test::Suite
-    kSuite("stawayteam.unit.menus", {
-                                        {"font", [](const std::filesystem::path &) { testFont(); }},
-                                        {"buttons", [](const std::filesystem::path &) { testButtons(); }},
-                                        {"credits", [](const std::filesystem::path &) { testCredits(); }},
-                                        {"widgets", [](const std::filesystem::path &) { testWidgets(); }},
-                                        {"random numbers", [](const std::filesystem::path &) { testRandomNumbers(); }},
-                                        {"toolkit", [](const std::filesystem::path &) { testToolkit(); }},
-                                        {"options", [](const std::filesystem::path &tmp) { testOptions(tmp); }},
-                                        {"controls", [](const std::filesystem::path &) { testControls(); }},
-                                        {"team selection", [](const std::filesystem::path &) { testTeamSelection(); }},
-                                        {"briefing", [](const std::filesystem::path &) { testBriefing(); }},
-                                        {"debriefing", [](const std::filesystem::path &) { testDebriefing(); }},
-                                        {"escape menu", [](const std::filesystem::path &) { testEscapeMenu(); }},
-                                        {"music", [](const std::filesystem::path &) { testMusic(); }},
-                                        {"focus", [](const std::filesystem::path &) { testFocus(); }},
-                                        {"end game window", [](const std::filesystem::path &) { testEndGameWindow(); }},
-                                        {"campaign", [](const std::filesystem::path &tmp) { testCampaign(tmp); }},
-                                        {"save screen", [](const std::filesystem::path &tmp) { testSaveScreen(tmp); }},
-                                    });
+    kSuite("stawayteam.unit.menus",
+           {
+               {"font", [](const std::filesystem::path &) { testFont(); }},
+               {"buttons", [](const std::filesystem::path &) { testButtons(); }},
+               {"credits", [](const std::filesystem::path &) { testCredits(); }},
+               {"widgets", [](const std::filesystem::path &) { testWidgets(); }},
+               {"random numbers", [](const std::filesystem::path &) { testRandomNumbers(); }},
+               {"toolkit", [](const std::filesystem::path &) { testToolkit(); }},
+               {"options", [](const std::filesystem::path &tmp) { testOptions(tmp); }},
+               {"controls", [](const std::filesystem::path &) { testControls(); }},
+               {"team selection", [](const std::filesystem::path &) { testTeamSelection(); }},
+               {"briefing", [](const std::filesystem::path &) { testBriefing(); }},
+               {"debriefing", [](const std::filesystem::path &) { testDebriefing(); }},
+               {"escape menu", [](const std::filesystem::path &) { testEscapeMenu(); }},
+               {"music", [](const std::filesystem::path &) { testMusic(); }},
+               {"focus", [](const std::filesystem::path &) { testFocus(); }},
+               {"end game window", [](const std::filesystem::path &) { testEndGameWindow(); }},
+               {"campaign", [](const std::filesystem::path &tmp) { testCampaign(tmp); }},
+               {"save screen", [](const std::filesystem::path &tmp) { testSaveScreen(tmp); }},
+               {"original saves", [](const std::filesystem::path &tmp) { testOriginalSaves(tmp); }},
+           });

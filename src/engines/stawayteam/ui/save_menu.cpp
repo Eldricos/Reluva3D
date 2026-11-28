@@ -5,6 +5,7 @@
 
 #include "engines/stawayteam/ui/layout.h"
 #include "engines/stawayteam/ui/main_menu.h"
+#include "engines/stawayteam/game/original_save.h"
 #include "engines/stawayteam/ui/widgets.h"
 
 #include <algorithm>
@@ -92,12 +93,15 @@ SaveGameScreen::~SaveGameScreen() = default;
 
 void SaveGameScreen::refresh() {
     _saves = listSaveGames(_folder);
+    if (_mode == Mode::kLoad && !_originals.empty())
+        for (auto &save : listOriginalSaves(_originals))
+            _saves.push_back(std::move(save));
     _selected = std::min(_selected, int(_saves.size()) - 1);
     if (_mode == Mode::kLoad && _selected < 0 && !_saves.empty())
         _selected = 0;
     // To load, one chosen; to delete, one chosen; to save, a name.
     _buttons.button(kAction).setEnabled(_mode == Mode::kSave ? !_name.empty() : _selected >= 0);
-    _buttons.button(kDelete).setEnabled(_selected >= 0);
+    _buttons.button(kDelete).setEnabled(_selected >= 0 && _saves[size_t(_selected)].second.original.empty());
 }
 
 void SaveGameScreen::select(int row) {
@@ -168,7 +172,11 @@ SaveGameScreen::Choice SaveGameScreen::handleEvent(const Event &ev, audio::Mixer
         return Choice::kNone;
     }
     if (_mode == Mode::kLoad) {
-        // Its state read now, being large.
+        // Its state read now, being large; an original's as it's loaded.
+        if (!_saves[size_t(_selected)].second.original.empty()) {
+            _chosen = _saves[size_t(_selected)].second;
+            return Choice::kLoad;
+        }
         if (readSaveGame(_saves[size_t(_selected)].first, _chosen, true))
             return Choice::kNone;
         return Choice::kLoad;

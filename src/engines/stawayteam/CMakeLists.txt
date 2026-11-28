@@ -48,6 +48,7 @@ reluva_add_engine(stawayteam
         game/particles.cpp
         game/state_io.cpp
         game/objectives.cpp
+        game/original_save.cpp
         game/team.cpp
         game/water_warp.cpp
         ui/button.cpp
