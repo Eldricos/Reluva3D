@@ -230,6 +230,8 @@ public:
      */
     void drawShockwave(const gfx::Vec3 &at, float radius, int rays, const std::string &texture,
                        const std::array<float, 3> &colour);
+    /** A unit's whole shield glowing, its generator off, `seconds` into the glow's animation. */
+    void drawShieldDown(size_t unit, double seconds);
     /**
      * Draws a unit's shield glowing where it's hit from `from`, after
      * draw: frame `frame` of `texture`'s flip-book in `colour`.

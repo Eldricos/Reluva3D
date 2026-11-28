@@ -142,24 +142,23 @@ these phases start from, is in [formats/install.md](formats/install.md).
    cloak detection and the shields' glow; ships steering round each other
    by the program's ten ways, warp within 45 degrees, no backing, and
    groups in its grid; the computer player's pacing, threat map, goals
-   and matching. Left:
-   - **combat:** a unit being decommissioned destroyed when its crew is
-     gone; the difficulty's damage to the player's units and the other
-     difficulty settings; the shields' glow's colour and the glow of a
-     shield whose generator is off; how mines turn, the Ultritium ball,
-     what sensors out do; the computer's pacing of its special weapons;
-   - **movement:** why the program's banking and inertia don't fit the
-     flights measured, and then its turning circle and braking; the
-     formation move's key; other physics files' ships checked;
-   - **fighting:** what a centre of combat's parts do but circling, and
-     ships helping an ally hit near them;
-   - **the computer player:** its commitment loop and squads from the
-     code, escort goals, the explorer starting over, `MAX_EXEC_*`;
-   - **building and mining:** where a shipyard may go, whether a mining
-     station must be near a moon, what cancelling pays back, where other
-     builders' units come out, more freighters at a station;
-   - the tech trees (`.tt`) and `events.odf`'s announcements checked
-     against what's made.
+   and matching; and, from the code, its squads, commitment walk, escorts,
+   exploring scouts and paced special weapons, the difficulty's damage,
+   mines homing, the Ultritium ball, systems back only whole, the white
+   glow of a shield whose generator is off, ships flown by
+   `fastphys.odf`'s speed, closing at impulse and facing their target,
+   Ctrl for a formation move, where stations may go and where ships
+   come out, paying as an item starts, cancel's refund, and moons
+   running dry. Left:
+   - **combat:** the rest of the special weapons' scores for the
+     computer; the difficulty changed in play;
+   - **movement:** the program's banking and braking by `fastphys.odf`,
+     checked against a flight with turns; the Director's Cut's centres
+     of combat; the game speed;
+   - **building and mining:** the announcements and voices
+     (`events.odf`: under attack, cancelled, short of dilithium); one
+     freighter to a moon and the dock's queue;
+   - the tech trees (`.tt`) checked against what's made.
 8. **The campaign** (in progress): the functions `Armada.exe` exports for
    the missions, the missions themselves ([Decisions](#decisions)), the
    cut scenes and the bridge scenes, and saved games. Done: the

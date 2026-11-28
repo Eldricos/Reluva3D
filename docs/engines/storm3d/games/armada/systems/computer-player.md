@@ -83,9 +83,10 @@ from 1,175 to 2,035 between 34 and 44 seconds), so every 2.3 seconds:
 
 The lists of a race differ little (the Federation's three are the same
 but for a comment). The personalities differ more:
-`default_defensive.aip` sends 1 ship at most to attack
-(`MAX_EXEC_ATTACK`) with `defend_priority` 10,000; `default_offensive.aip`
-2 to defend, none to escort.
+`default_defensive.aip` has `defend_priority` 10,000. Its
+`MAX_EXEC_ATTACK` of 1, and `default_offensive.aip`'s 2 to defend and
+none to escort, change nothing: `MAX_EXEC_*` is only read to raise
+`MAX_EVAL_*` to it as a file's loaded (0x41b733) *(from the code)*.
 
 ### The AI's DLLs
 
@@ -243,7 +244,11 @@ edge); and:
   the moons;
 - **explore** (a cell not seen, next to one seen): `exploration_priority`;
 - **resource** (moons there): the moons' and their ships';
-- escort, a goal per freighter, `escort_priority`, by the README, its code not followed.
+- **escort** (one for each of its freighters and construction ships,
+  made as the ship comes and gone with it, 0x419d10): by the cell the
+  ship's in now, `escort_priority` with the distances and perimeter, no
+  more; it wants `min_escort_force` ships, and its point is where the
+  ship was when it came (0x40f060).
 
 The danger term (`avoid_danger_priority_modifier`) is in each but
 exploring's, its map always empty. A goal wants the spread threat in its
@@ -256,10 +261,42 @@ added, in units, times `distance_from_goal_match_modifier`, whole, and 1
 (0x410640). Not read: `min_matching_force_ratio`, every `max_*_force`,
 `attack_region_priority` and `scripted_priority` *(inferred)*.
 
-How it commits ships, by the README, its own words, the code not followed: the
-best matches first, a ship goes to a goal until that goal has enough;
-the ships at goals still short are taken back and tried at others, and
-those committed told to go to their goal's cell.
+`MAX_EVAL_<kind>` caps how many goals of a kind are bid on, taking
+them in the order of their priority, lowest first, as the program
+sorts them, which looks like a slip; 0 none, -99999 (before any file)
+all (0x4142e0).
+
+**Committing** *(from the code)*:
+
+- **Squads:** each of its craft, armed or not, but freighters,
+  construction ships, stations and those a script holds (special forces,
+  or its own orders), starts as a squad of one, kept from plan to plan;
+  those at a goal that's done (no enemy ships left in the cell, no
+  stations, our stations gone, the cell seen, the moons dry, the ship
+  escorted gone) go on as one squad (0x414090, 0x414ac0). A ship lost or
+  taken leaves its squad.
+- **A plan** lets every commitment go and makes each squad's bid for
+  each goal: its utility the whole average of its ships' (0x413a30,
+  0x412150); the bids sorted best first.
+- **A walk** (0x413a90), on each of the five updates after: down the
+  bids while ships are free, a goal not yet met takes every free ship
+  of the squad, not stopping at enough; one met is ordered, and one
+  defending or escorting whatever it has. Then the least of the goals
+  started and short is let go, its ships barred from it till the next
+  plan (0x414780). Ships at goals left short get no new order.
+- **Orders** (0x4107e0): no goal names a target. Those further from
+  the cell's middle than twice their `rangeScan`, or than once it and
+  not already fighting, go there together in formation; nearer, each
+  fights where it is (AI_Attack without a target). Escorts follow their
+  ship (0x40f1b0).
+- **Exploring scouts:** in a skirmish, a scout of its standing idle is
+  given the explore order and is out of the scheduler's hands for good
+  (0x428bd5): from 500 round where it began, the cell not seen nearest
+  it, the radius 500 more when there's none, to the map's width times
+  1.414; a cell it's stuck short of, not a unit further in 6 seconds,
+  counted seen (0x42a2a0). Not in a campaign.
+- Not read: `persistence_modifier`, `patrol_one_in_n` and the four
+  `*_raw_bonus` and `*_bid_bonus` keys.
 
 How its ships fight once sent: the scheduler only commits them to a
 goal's cell; the fighting is each craft's own (`CraftProcess`). One
@@ -271,21 +308,20 @@ searcher aside, the target itself among them, which spreads its attacks
 (0x433360) *(from the code)*. That the units counted are ships (their
 flag 0x80) is *(inferred)*.
 
-In Reluva each computer player plans so, as above, with the personality
-of its stance, or its mission's; a unit's `maxHealth` is its shields'
-most, as Reluva keeps it. Its
-armed ships that aren't builders or freighters are sent; escorting
-isn't made, nor the explorer's wiping its seen cells when it finds no
-more to explore (0x4206e0). And any armed unit, the player's too, with
-nothing to attack,
+In Reluva each computer player plans and commits so, as above
+(`Strategy::plan`, `Strategy::walk`, `MissionView::walk`), with the
+personality of its stance, or its mission's; a unit's `maxHealth` is
+its shields' most, as Reluva keeps it. A ship already on its way to
+the cell isn't sent again on each walk, a choice of Reluva's own; the
+explorer's path map isn't asked whether a cell can be reached. And any
+armed unit, the player's too, with nothing to attack,
 takes the nearest enemy in its weapons' reach *(guessed)*; a computer
 player's passes over one with three ships or more within 125, as above.
 
 In Reluva (`ComputerPlayer::stanceFor`, `MissionView::weighStances`),
 each Medium or Hard computer weighs its stance every 200 / 86 seconds,
 its strength its living units' `maxHealth`, and loads the stance's personality
-and list when it changes; an Easy one stays as it starts. The game's
-other difficulty settings (`EASY_DAMAGE` and the like) aren't made yet.
+and list when it changes; an Easy one stays as it starts.
 
 ## Sources and checks
 
@@ -315,6 +351,5 @@ other difficulty settings (`EASY_DAMAGE` and the like) aren't made yet.
   warships were seen in the minutes watched.
 - How a network game's tick length is set, and so whether 86 updates a
   second holds on any machine; a campaign's run as fast as it draws.
-- The commitment loop (0x414da0) and the squads, followed only in the
-  README; whether `MAX_EXEC_*` are read; how an attack on a base is
-  checked beyond their stations (0x40e850).
+- How a computer's ship sent off to explore picks its point while it
+  fights (0x429050).

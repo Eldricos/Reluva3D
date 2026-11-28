@@ -27,6 +27,7 @@ Strategy::Personality Strategy::personalityOf(const std::string &file, const Con
     p.defend = config.number("defend_priority", p.defend);
     p.exploration = config.number("exploration_priority", p.exploration);
     p.resource = config.number("resource_priority", p.resource);
+    p.escort = config.number("escort_priority", p.escort);
     p.perimeter = config.number("perimeter_priority", p.perimeter);
     p.intrinsicValueBonus = config.number("intrinsic_value_bonus", p.intrinsicValueBonus);
     p.distanceFromHome = config.number("distance_from_home_priority_modifier", p.distanceFromHome);
@@ -37,6 +38,15 @@ Strategy::Personality Strategy::personalityOf(const std::string &file, const Con
     p.minDefense = int(config.number("min_defense_force", p.minDefense));
     p.minResource = int(config.number("min_resource_force", p.minResource));
     p.minExploration = int(config.number("min_exploration_force", p.minExploration));
+    p.minEscort = int(config.number("min_escort_force", p.minEscort));
+    static constexpr const char *kKinds[6] = {"ATTACK_BASE", "ATTACK", "DEFEND", "EXPLORE", "RESOURCE", "ESCORT"};
+    for (size_t k = 0; k < 6; ++k) {
+        p.maxEval[k] = int(config.number(std::string("MAX_EVAL_") + kKinds[k], p.maxEval[k]));
+        p.maxExec[k] = int(config.number(std::string("MAX_EXEC_") + kKinds[k], p.maxExec[k]));
+        if ((p.maxExec[k] > p.maxEval[k] && p.maxEval[k] > 0) ||
+            (p.maxEval[k] < 0 && p.maxExec[k] < 0 && p.maxExec[k] < p.maxEval[k]))
+            p.maxEval[k] = p.maxExec[k];
+    }
     p.period = std::max(1, int(config.number("recompute_strategy_period", p.period)));
     return p;
 }
@@ -106,7 +116,7 @@ std::vector<int> stepsFrom(const std::vector<bool> &from, int across, int down) 
 } // namespace
 
 std::vector<Strategy::Goal> Strategy::goalsOf(const std::vector<Cell> &cells, int across, int down,
-                                              const Personality &p) {
+                                              const Personality &p, const std::vector<Escorted> &escorted) {
     std::vector<bool> ours(cells.size());
     std::vector<bool> theirs(cells.size());
     std::vector<bool> seen(cells.size());
@@ -133,7 +143,8 @@ std::vector<Strategy::Goal> Strategy::goalsOf(const std::vector<Cell> &cells, in
             const double moons = c.moons * p.resource;
             const double needed = threat[k] * p.forceRatio;
             auto add = [&](Kind kind, double priority, int least, double strength) {
-                goals.push_back({kind, x, z, std::trunc(priority), strength, least});
+                goals.push_back({kind, x, z, std::trunc(priority), strength, least, (float(x) + 0.5f) * kCell,
+                                 (float(z) + 0.5f) * kCell, 0});
             };
             if (c.enemyStations > 0)
                 add(Kind::kAttackBase, base + c.enemyStations * p.attackEnemyBase + moons - ships + value, p.minAttack,
@@ -147,61 +158,131 @@ std::vector<Strategy::Goal> Strategy::goalsOf(const std::vector<Cell> &cells, in
             if (c.moons > 0)
                 add(Kind::kResource, base + moons + ships, p.minResource, needed);
         }
+    // Escorting, by where the ship is now; its point where it was (0x40f060).
+    for (const Escorted &e : escorted) {
+        const size_t k = size_t(std::clamp(e.z, 0, down - 1) * across + std::clamp(e.x, 0, across - 1));
+        const double priority =
+            enemy[k] * p.distanceFromEnemy + home[k] * p.distanceFromHome + p.escort + (home[k] == 1 ? p.perimeter : 0);
+        goals.push_back({Kind::kEscort, e.x, e.z, std::trunc(priority), 0, p.minEscort, e.px, e.pz, e.unit});
+    }
     return goals;
 }
 
-std::vector<std::optional<size_t>> Strategy::assign(const std::vector<Ship> &ships, const std::vector<Goal> &goals,
-                                                    const Personality &p) {
-    struct Match {
-        double utility;
-        size_t ship;
-        size_t goal;
-    };
-    std::vector<Match> matches;
-    for (size_t s = 0; s < ships.size(); ++s)
-        for (size_t g = 0; g < goals.size(); ++g) {
-            const double cx = (goals[g].x + 0.5) * kCell;
-            const double cz = (goals[g].z + 0.5) * kCell;
-            const double far = std::abs(cx - ships[s].x) + std::abs(cz - ships[s].z);
-            matches.push_back({goals[g].priority + std::trunc(far * p.distanceFromGoal) + 1, s, g});
+std::vector<Strategy::Goal> Strategy::capped(std::vector<Goal> goals, const Personality &p) {
+    std::stable_sort(goals.begin(), goals.end(), [](const Goal &a, const Goal &b) { return a.priority < b.priority; });
+    std::array<int, 6> counted{};
+    std::vector<Goal> kept;
+    for (const Goal &g : goals) {
+        const size_t k = size_t(g.kind);
+        if (p.maxEval[k] == kNoCap || counted[k] < p.maxEval[k]) {
+            ++counted[k];
+            kept.push_back(g);
         }
-    std::stable_sort(matches.begin(), matches.end(),
-                     [](const Match &a, const Match &b) { return a.utility > b.utility; });
-    std::vector<std::optional<size_t>> to(ships.size());
-    std::set<std::pair<size_t, size_t>> refused; // a ship taken back from a goal isn't offered it again
-    // Enough: its ships and its strength (0x411ac0).
-    auto enough = [&](size_t g, const std::vector<double> &strength, const std::vector<int> &count) {
-        return count[g] >= goals[g].ships && strength[g] >= goals[g].needed;
-    };
-    for (int round = 0; round < 8; ++round) {
-        std::vector<double> strength(goals.size(), 0);
-        std::vector<int> count(goals.size(), 0);
-        for (size_t s = 0; s < ships.size(); ++s)
-            if (to[s]) {
-                strength[*to[s]] += ships[s].strength;
-                ++count[*to[s]];
-            }
-        // Best matches first: a ship not yet committed goes to a goal that
-        // still wants more.
-        for (const Match &m : matches) {
-            if (to[m.ship] || refused.count({m.ship, m.goal}) || enough(m.goal, strength, count))
-                continue;
-            to[m.ship] = m.goal;
-            strength[m.goal] += ships[m.ship].strength;
-            ++count[m.goal];
-        }
-        // Those at goals still short are taken back, to try elsewhere.
-        bool changed = false;
-        for (size_t s = 0; s < ships.size(); ++s)
-            if (to[s] && !enough(*to[s], strength, count)) {
-                refused.insert({s, *to[s]});
-                to[s].reset();
-                changed = true;
-            }
-        if (!changed)
-            break;
     }
-    return to;
+    return kept;
+}
+
+void Strategy::plan(Scheduler &s, const std::vector<Goal> &goals, const std::vector<Ship> &ships,
+                    const Personality &p) {
+    std::map<size_t, const Ship *> byUnit;
+    for (const Ship &ship : ships)
+        byUnit[ship.unit] = &ship;
+    // Those at a goal now done go on together, a squad of their own.
+    std::vector<size_t> merged;
+    std::set<size_t> moved;
+    for (const auto &[unit, g] : s.committed) {
+        const bool done = std::none_of(goals.begin(), goals.end(), [&](const Goal &n) { return n.same(s.goals[g]); });
+        if (done && byUnit.count(unit))
+            moved.insert(unit);
+    }
+    // Ships gone, or no longer the player's, leave their squads; empty
+    // squads go.
+    std::set<size_t> squadded;
+    for (std::vector<size_t> &squad : s.squads) {
+        std::erase_if(squad, [&](size_t u) { return !byUnit.count(u) || moved.count(u); });
+        squadded.insert(squad.begin(), squad.end());
+    }
+    std::erase_if(s.squads, [](const std::vector<size_t> &squad) { return squad.empty(); });
+    if (!moved.empty())
+        s.squads.emplace_back(moved.begin(), moved.end());
+    // A new ship, a squad of one.
+    for (const Ship &ship : ships)
+        if (!squadded.count(ship.unit) && !moved.count(ship.unit))
+            s.squads.push_back({ship.unit});
+    s.goals = goals;
+    s.committed.clear();
+    s.barred.clear();
+    s.bids.clear();
+    for (size_t q = 0; q < s.squads.size(); ++q)
+        for (size_t g = 0; g < goals.size(); ++g) {
+            Bid bid{q, g, 0, {}};
+            int64_t sum = 0;
+            for (size_t unit : s.squads[q]) {
+                const Ship &ship = *byUnit[unit];
+                if (ship.refused)
+                    continue;
+                const double far = std::abs(goals[g].px - ship.x) + std::abs(goals[g].pz - ship.z);
+                const int64_t utility = int64_t(goals[g].priority) + int64_t(std::trunc(far * p.distanceFromGoal)) + 1;
+                bid.ships.emplace_back(utility, unit);
+                sum += utility;
+            }
+            if (bid.ships.empty())
+                continue;
+            bid.utility = sum / int64_t(bid.ships.size());
+            std::stable_sort(bid.ships.begin(), bid.ships.end(),
+                             [](const auto &a, const auto &b) { return a.first > b.first; });
+            s.bids.push_back(std::move(bid));
+        }
+    std::stable_sort(s.bids.begin(), s.bids.end(), [](const Bid &a, const Bid &b) { return a.utility > b.utility; });
+}
+
+bool Strategy::met(const Scheduler &s, const std::vector<Ship> &ships, size_t goal) {
+    int count = 0;
+    double strength = 0;
+    for (const auto &[unit, g] : s.committed)
+        if (g == goal) {
+            ++count;
+            for (const Ship &ship : ships)
+                if (ship.unit == unit)
+                    strength += ship.strength;
+        }
+    return count >= s.goals[goal].ships && strength >= s.goals[goal].needed;
+}
+
+std::vector<size_t> Strategy::walk(Scheduler &s, const std::vector<Ship> &ships) {
+    size_t total = 0;
+    for (const std::vector<size_t> &squad : s.squads)
+        total += squad.size();
+    std::set<size_t> ordered;
+    for (const Bid &bid : s.bids) {
+        if (s.committed.size() >= total)
+            break;
+        const Goal &goal = s.goals[bid.goal];
+        // The whole squad goes, not stopping once the goal has enough.
+        if (!met(s, ships, bid.goal))
+            for (const auto &[utility, unit] : bid.ships)
+                if (!s.committed.count(unit) && !s.barred.count({unit, bid.goal}))
+                    s.committed[unit] = bid.goal;
+        if (met(s, ships, bid.goal) || goal.kind == Kind::kDefend || goal.kind == Kind::kEscort)
+            ordered.insert(bid.goal);
+    }
+    // The least of those started and short is let go.
+    std::optional<size_t> least;
+    std::set<size_t> started;
+    for (const auto &[unit, g] : s.committed)
+        started.insert(g);
+    for (size_t g : started)
+        if (!met(s, ships, g) && (!least || s.goals[g].priority < s.goals[*least].priority))
+            least = g;
+    if (least)
+        for (auto it = s.committed.begin(); it != s.committed.end();)
+            if (it->second == *least) {
+                s.barred.insert({it->first, *least});
+                it = s.committed.erase(it);
+            } else {
+                ++it;
+            }
+    return {ordered.begin(), ordered.end()};
 }
 
 } // namespace reluva::storm3d

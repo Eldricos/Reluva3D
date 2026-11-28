@@ -232,6 +232,33 @@ From the definitions:
   a mine left where the ship is, seeing ships within its `detectRadius`
   (250), going for them at its `shotSpeed` (45), for 30 seconds
   (`lifeSpan`), doing 50 give or take 5; drawn as `wantmine.sod`.
+  *(from the code)* (0x4e6780, 0x4e6330, 0x4e6490): a mine stays still
+  until a ship within its `detectRadius` that isn't its layer's nor an
+  ally's, the first found, then homes on that one alone, at its
+  `shotSpeed` from the first (`shotAccel` is read but not used), turning
+  at most its `omegaTurn` (2.5 the antimatter mine's) a second; it hits
+  on the shields while they're up, else within a step, and goes if its
+  ship does. The program flips one part of the turn when it's held to
+  `omegaTurn`, which looks like a slip and isn't copied.
+- **The Ultritium Burst** (the Diamond's `gutribm`): its beam does no
+  harm, but leaves its `objectName`, `muball`, at the point aimed at,
+  for its `lifeTimer` (5); the ball fires its own weapon, `guballbm`,
+  an area cannon, every `shotDelay` (1) at up to `maxTargets` (5) of the
+  others' units within its `range` (300), each a phaser of 200 give or
+  take 20 (0x4e2910, 0x450ec0) *(from the code)*.
+- **Sensors out** (hit to nothing, knocked out, jammed by the
+  positronic jammer for its `specialValue`, or derelict) only bring the
+  unit's sight to its `damagedScan`; its weapons' reach and aim stay
+  (0x461c38) *(from the code)*.
+- **A system out comes back** only once it's whole again, not as soon
+  as it has a hit point (0x463fa0, 0x463cc0) *(from the code)*.
+- **Difficulty** *(from the code)*: the game settings' (1 easy, 2
+  medium, 3 hard) in a campaign, medium in any other game (0x43f803).
+  In a campaign every hit on the player's units is first `RTS_CFG.h`'s
+  `EASY_DAMAGE` (0.5) times or `HARD_DAMAGE` (2) times itself
+  (0x461cbc); the computer players fire their special weapons each 5
+  seconds times `EASY_`, `DEFAULT_` or `HARD_SPECIAL_WEAPON_FIRE_MODIFIER`
+  (2, 1, 0.2), a skirmish's by each one's own setting (0x418b50).
 
 ### What's drawn
 
@@ -451,6 +478,23 @@ From the same run's frames and draws:
   once out of reach, is let go rather than chased *(guessed)*: the
   script's Borg, passing the Premonition on their way into a wormhole,
   went after it instead. A wormhole is never a target *(inferred)*.
+- **Mines, the Ultritium ball, sensors out, systems back only whole,
+  and the difficulty's damage** as the code has them, above; the
+  difficulty is the game settings' as a mission starts, not changed in
+  play.
+- **A computer player's special weapons:** each 5 seconds times its
+  difficulty's modifier, the best scored of its ships' (half again with
+  its shields under a fifth) is fired at once, at the enemy in reach
+  with the most attackPower to its shields, then the most shields. The
+  scores made: by default the ordnance's `damageBase` over its
+  `specialEnergyCost` (cannons, launchers, mine layers), a Gravity Mine
+  0.4, regeneration 1 just hit with 100 energy and shields at half or
+  less, self-destruct 0.25 times the enemies over the allies and one,
+  near beaten and outnumbered. The thirty or so ordnances with scores of
+  their own, the defensive score of a retreat, a bid locked a frame
+  before it's fired, and the sides that fire at will
+  (`AllowMultipleSpecialWeaponFire`, `alwaysUseSpecialWeapons`) aren't
+  made: those weapons aren't fired by the computer.
 - **Shown:** the bar over a unit being attacked, and the info panel's
   shield bar, with their colours; the shots as their sprite, added on,
   along their way and turned to the camera.
@@ -464,9 +508,12 @@ From the same run's frames and draws:
   each axis longer by `shieldPad` (0.5) over the longest (0x467c90,
   0x467ec0, 0x46684d). The texture's flip-book, `tex4x4`, runs its 16
   frames in half a second (`tex_anim.spr`), over again while the glow
-  lasts *(inferred)*; in the shield bar's colour *(guessed)*: the
-  program keeps the shields' share for it, but how it makes a colour of
-  it wasn't followed.
+  lasts *(inferred)*; red the shields' share gone, green what's left of
+  them, at the hit (0x50f410) *(from the code)*.
+- **A shield whose generator is off,** knocked out or brought to
+  nothing, glows white all over, `Xshlddie.SOD` laid on the whole
+  shield, while the unit isn't derelict nor cloaked (0x4635f8) *(from
+  the code)*.
 - **Burning:** a unit's damage emitters run once its hull is down to two
   thirds *(guessed)*: the original's ship burned after its sixth volley,
   a third of its hull gone, and not after its fifth.
@@ -491,18 +538,14 @@ From the same run's frames and draws:
 
 ## Open questions
 
-- How the construction ship lost 110 crew while its shields lasted,
-  and what sensors out do.
-- How the shields' glow gets its colour, and the `xshlddie` glow the
-  program puts over a whole shield whose generator is off.
+- How the construction ship lost 110 crew while its shields lasted.
 - How fast and which way the debris's pieces fly and turn, within the
   chunk manager's limits, and the blue sparks of hull hits.
 - Where the game rolls a shot's hit, so how it tells a unit stopped,
   slow or at warp; what `damageThreshold` does.
-- The special weapons not followed in the code: how mines turn, and
-  what the Ultritium ball does. Not made: the difficulty's halving or
-  doubling of the damage the player's units take (0x461cbc). None has been seen in the original: that wants
-  its ships researched and in a fight.
+- The rest of the special weapons' scores, as listed in the program's
+  ordnance classes, to be made. No special weapon has been seen in the
+  original: that wants its ships researched and in a fight.
 - Which pod node the original takes first (its Antimatter Mines went
   to an arm, not known which), and the pod growing as it's built.
 - How fast a yard repairs and recrews, and whether a starbase repairs

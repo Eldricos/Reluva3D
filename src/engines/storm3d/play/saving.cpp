@@ -156,7 +156,7 @@ struct Saver {
     // The structures with words or lists in them, field by field.
     static void io(Archive &a, Movement::Ship &s) {
         io(a, s.at), io(a, s.heading), io(a, s.speed), io(a, s.goal), io(a, s.route), io(a, s.waiting);
-        io(a, s.avoiding);
+        io(a, s.avoiding), io(a, s.most), io(a, s.facing);
     }
     static void io(Archive &a, Combat::Weapon &w) {
         io(a, w.range), io(a, w.delay), io(a, w.damage), io(a, w.variance), io(a, w.speed), io(a, w.sprite);
@@ -174,13 +174,14 @@ struct Saver {
         io(a, s.slot), io(a, s.crew), io(a, s.miss), io(a, s.shooter), io(a, s.glow);
     }
     static void io(Archive &a, MissionView::Order &o) {
-        io(a, o.item), io(a, o.time), io(a, o.elapsed), io(a, o.dilithium), io(a, o.crew), io(a, o.officers);
+        io(a, o.item), io(a, o.time), io(a, o.elapsed), io(a, o.dilithium), io(a, o.crew), io(a, o.officers),
+            io(a, o.paid);
     }
     static void io(Archive &a, MissionView::Site &s) {
-        io(a, s.builder), io(a, s.at), io(a, s.order), io(a, s.started);
+        io(a, s.builder), io(a, s.at), io(a, s.order), io(a, s.started), io(a, s.footprint);
     }
     static void io(Archive &a, MissionView::Mine &m) {
-        io(a, m.at), io(a, m.slot), io(a, m.special), io(a, m.left), io(a, m.speed);
+        io(a, m.at), io(a, m.slot), io(a, m.special), io(a, m.left), io(a, m.prey), io(a, m.facing);
     }
     static void io(Archive &a, MissionView::Hold &h) {
         io(a, h.unit), io(a, h.target), io(a, h.until), io(a, h.cost), io(a, h.range), io(a, h.kind);
@@ -189,7 +190,7 @@ struct Saver {
     static void io(Archive &a, MissionView::Field &f) {
         io(a, f.kind), io(a, f.at), io(a, f.slot), io(a, f.began), io(a, f.until), io(a, f.radius);
         io(a, f.grow), io(a, f.damage), io(a, f.hit), io(a, f.size), io(a, f.shape), io(a, f.variance);
-        io(a, f.crew);
+        io(a, f.crew), io(a, f.next), io(a, f.every), io(a, f.most);
     }
     static void io(Archive &a, MissionView::Player &p) {
         io(a, p.slot), io(a, p.race), io(a, p.colour), io(a, p.human), io(a, p.stances), io(a, p.team);
@@ -213,12 +214,17 @@ struct Saver {
     }
     static void io(Archive &a, MissionView::ScriptOrder &o) {
         io(a, o.kind), io(a, o.path), io(a, o.next), io(a, o.target), io(a, o.hostile), io(a, o.point);
-        io(a, o.atPoint);
+        io(a, o.atPoint), io(a, o.byComputer);
     }
     static void io(Archive &a, ComputerPlayer::Element &e) { io(a, e.type), io(a, e.count), io(a, e.base); }
+    static void io(Archive &a, Strategy::Bid &b) { io(a, b.squad), io(a, b.goal), io(a, b.utility), io(a, b.ships); }
+    static void io(Archive &a, Strategy::Scheduler &s) {
+        io(a, s.squads), io(a, s.goals), io(a, s.bids), io(a, s.committed), io(a, s.barred);
+    }
     static void io(Archive &a, MissionView::Computer &c) {
         io(a, c.slot), io(a, c.race), io(a, c.stances), io(a, c.stance), io(a, c.list), io(a, c.bank);
-        io(a, c.crewCarry), io(a, c.personality), io(a, c.explored);
+        io(a, c.crewCarry), io(a, c.personality), io(a, c.explored), io(a, c.scheduler), io(a, c.escortFrom);
+        io(a, c.fighting), io(a, c.explorers), io(a, c.specialsIn);
         io(a, c.bases), io(a, c.baseMoons), io(a, c.lastBase), io(a, c.offLimits);
     }
 
@@ -256,6 +262,7 @@ struct Saver {
         io(a, v._billboards), io(a, v._stanceClock), io(a, v._aiTicks), io(a, v._aiCarry), io(a, v._computers),
             io(a, v._mapObjects);
         io(a, v._nextVoice), io(a, v._jukebox), io(a, v._lastTrack), io(a, v._trackRoll);
+        io(a, v._moonsLeft);
         // The explosions for their shockwaves, which do damage.
         io(a, v._explosions);
     }

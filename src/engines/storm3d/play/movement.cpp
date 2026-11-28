@@ -16,11 +16,9 @@ namespace reluva::storm3d {
 namespace {
 
 // Fitted to a construction ship's two flights in the original (docs:
-// movement.md): its speed closes on what it wants at 4.5 a second; it
-// brakes as if at 14 units a second, every second; it's there within 8
+// movement.md): it brakes as if at 14 units a second, every second; it's there within 8
 // of the point and past a point on its way within 35; its way round an
 // obstacle turns 1.4 times their radii together from its middle.
-constexpr double kResponse = 4.5;
 constexpr double kBraking = 14;
 constexpr float kArrived = 8;
 constexpr float kPassed = 35;
@@ -48,6 +46,9 @@ Movement::Physics Movement::physicsOf(const Odf &unit, const Odf::Loader &loader
     p.turnRate = float(physics.number("yawRotationRate", p.turnRate));
     p.warpFrom = float(physics.number("tooCloseForWarp", p.warpFrom));
     p.turnFrom = float(physics.number("tooCloseToTurn", p.turnFrom));
+    Odf fast;
+    if (!fast.load("fastphys.odf", loader) && fast.number("frontBackInertia") > 0)
+        p.response = float(fast.number("impulseSpeed", 20) / fast.number("frontBackInertia"));
     return p;
 }
 
@@ -275,7 +276,19 @@ void Movement::step(Ship &ship, const Physics &physics, double seconds, const gf
                 want = std::min(want, double(physics.cornerSpeed));
         }
     }
-    ship.speed += float((want - ship.speed) * std::min(1.0, kResponse * seconds));
+    // A cap lasts the way it was set for.
+    if (!ship.goal)
+        ship.most = 0;
+    if (ship.most > 0)
+        want = std::min(want, double(ship.most));
+    // Stopped, it turns to face what it's fighting.
+    if (!ship.goal && ship.facing) {
+        const float off =
+            wrapAngle(std::atan2((*ship.facing)[0] - ship.at[0], (*ship.facing)[2] - ship.at[2]) - ship.heading);
+        const float most = float(physics.turnRate * seconds);
+        ship.heading = wrapAngle(ship.heading + std::clamp(off, -most, most));
+    }
+    ship.speed += float((want - ship.speed) * std::min(1.0, double(physics.response) * seconds));
     ship.at[0] += float(std::sin(ship.heading) * ship.speed * seconds);
     ship.at[2] += float(std::cos(ship.heading) * ship.speed * seconds);
 }

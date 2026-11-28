@@ -39,14 +39,28 @@ sent to build a Mining Station about 300 from the first moon (at
 
 When a Mining Station is built, a freighter of its race (its letter
 and `freight`) comes out of it and works the nearest moon
-(`MissionView::work`): it flies to 100 from the moon, at its side
+(`MissionView::work`): it flies to 94 from the moon, at its side
 square to the way from the station *(inferred)*, takes a shot of 15 as
 it gets there and one each 1.5 seconds to its 150, flies back to the
 station's middle and unloads 15 a second into the player's dilithium,
 up to `RTS_CFG.h`'s `cfgMaxDilithium` (999999); then again. With the
 movement rules ([movement.md](movement.md)), its rounds come each 44.6
-seconds, the first 33 after it comes out, as the original's. Its beam
-isn't drawn yet.
+seconds, the first 33 after it comes out, as the original's. A moon
+holds its `maxHealth` of dilithium (20,000) *(inferred)* and, dry, the
+freighters go to the next nearest. Not made: one freighter to a moon,
+the queue at the dock, the moon's being seen, and the computer's
+freighters passing moons with three ships near. Its beam isn't drawn
+yet.
+
+*(from the code)* (0x42fe10 and on): a freighter mines from √(120² −
+60²) − 10, about 94, from the moon; one at a moon, others waiting 30
+further out; it keeps its moon while it has dilithium, else takes the
+nearest its side has seen with any (a computer's passing moons it finds
+dangerous or with three units or more within 125), saying
+`MoonDepleted`; it takes what it carries to the station it was sent to,
+else its side's nearest mining station; at a station they line up
+behind its `dock` node, from `dockingBuffer` (70) back a ship's width
+apart, and dock one at a time; unloading stops at the dilithium's most.
 
 ## Sources and checks
 
@@ -61,8 +75,5 @@ isn't drawn yet.
 
 ## Open questions
 
-- Where exactly the freighter mines, out of the original's view, and
-  how it docks (it came into the station from its south-west).
-- Whether a mining station must be near a moon, and how far.
-- Freighters ordered from the starbase, more than one at a station, and
-  moons running dry.
+- How much a moon holds: 20,000, its `maxHealth`, isn't sure.
+- A factor of 40 in where freighters line up, not followed.

@@ -156,7 +156,8 @@ std::vector<Combat::Special> Combat::specialsOf(const Odf &unit, const Odf::Load
                                             "boardingSize",
                                             "boardingInterval",
                                             "boardingDelay",
-                                            "detectClass"};
+                                            "detectClass",
+                                            "omegaTurn"};
         for (const char *key : kKeys) {
             if (shot && ordnance.find(key))
                 s.values[key] = float(ordnance.number(key));
@@ -292,6 +293,7 @@ void Combat::hit(Vitals &vitals, float damage, const CrewCost &crew, float roll)
     s.hitPoints -= points;
     if (s.hitPoints <= 0) {
         s.hitPoints = 0;
+        s.down = true;
         lose(s.crewLoss, 1);
     }
 }
@@ -323,9 +325,13 @@ void Combat::regenerate(Vitals &vitals, double seconds) {
                          : share < vitals.crewYellow ? vitals.repairYellow
                                                      : 1;
     const float pace = vitals.crew > 0 || vitals.maxCrew <= 0 ? vitals.repairStrength / std::max(0.01f, slower) : 0;
-    for (SystemState &s : vitals.systems)
+    // A system out comes back on only once it's whole (0x463cc0).
+    for (SystemState &s : vitals.systems) {
         if (s.maxHitPoints > 0 && s.repairTime > 0)
             s.hitPoints = std::min(s.maxHitPoints, s.hitPoints + s.maxHitPoints / s.repairTime * pace * float(seconds));
+        if (s.hitPoints >= s.maxHitPoints)
+            s.down = false;
+    }
 }
 
 void Combat::disable(Vitals &vitals, System system, float seconds, bool dropShields) {

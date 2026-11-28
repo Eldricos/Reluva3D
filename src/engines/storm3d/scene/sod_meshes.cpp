@@ -585,14 +585,8 @@ void SodMeshes::drawAt(const Built &built, const gfx::Mat4 &place, double second
     drawAll({{&built, place}}, false, nullptr, nullptr, seconds);
 }
 
-void SodMeshes::drawShieldHit(const Built &built, const gfx::Mat4 &place, const gfx::Vec3 &from, int frame,
-                              const std::array<float, 3> &colour, const std::string &name) {
-    const gfx::TextureId tex = texture(name);
-    const Built *cap = model("Xshldx01");
-    if (!_renderer || !tex || built.empty() || !cap || cap->parts.empty())
-        return;
-    // The shield ellipsoid in the world: the model's axes, each its
-    // semi-axis long, about the box's middle.
+gfx::Mat4 SodMeshes::shieldOf(const Built &built, const gfx::Mat4 &place) {
+    // The model's axes, each its semi-axis long, about the box's middle.
     gfx::Mat4 shield = gfx::identity();
     for (size_t j = 0; j < 3; ++j)
         for (size_t d = 0; d < 3; ++d)
@@ -602,6 +596,28 @@ void SodMeshes::drawShieldHit(const Built &built, const gfx::Mat4 &place, const 
         middle[d] = (built.lo[d] + built.hi[d]) / 2;
     middle = gfx::transformPoint(place, middle);
     shield[12] = middle[0], shield[13] = middle[1], shield[14] = middle[2];
+    return shield;
+}
+
+void SodMeshes::drawShieldDown(const Built &built, const gfx::Mat4 &place, double seconds) {
+    // Xshlddie.SOD, of a sphere of radius 5, brought to the unit sphere and
+    // stretched onto the whole shield (0x4635f8).
+    const Built *whole = model("Xshlddie");
+    if (!_renderer || built.empty() || !whole)
+        return;
+    gfx::Mat4 down = gfx::identity();
+    down[0] = down[5] = down[10] = 0.2f;
+    drawAt(*whole, gfx::multiply(shieldOf(built, place), down), seconds);
+}
+
+void SodMeshes::drawShieldHit(const Built &built, const gfx::Mat4 &place, const gfx::Vec3 &from, int frame,
+                              const std::array<float, 3> &colour, const std::string &name) {
+    const gfx::TextureId tex = texture(name);
+    const Built *cap = model("Xshldx01");
+    if (!_renderer || !tex || built.empty() || !cap || cap->parts.empty())
+        return;
+    const gfx::Mat4 shield = shieldOf(built, place);
+    const gfx::Vec3 middle{shield[12], shield[13], shield[14]};
     // Where the shot's way to the middle meets it: the way to the shooter
     // in the unit sphere's coordinates, which the shield's axes (square to
     // each other, as a unit's place) take to the world (0x4e83b0).

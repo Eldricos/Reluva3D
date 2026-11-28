@@ -779,13 +779,34 @@ void testStrategy() {
     const auto explore = find(Strategy::Kind::kExplore, 1, 1);
     CHECK(explore && goals[*explore].priority == 10 + 10 + 1000);
 
-    // Two ships of 500: 900 is met only by both; one alone is taken back
-    // and goes exploring.
-    const std::vector<Strategy::Ship> two = {{1000, 200, 500}, {1000, 300, 500}};
-    const auto to = Strategy::assign(two, goals, p);
-    CHECK(to[0] && to[1] && *to[0] == *attack && *to[1] == *attack);
-    const auto one = Strategy::assign({{1000, 200, 500}}, goals, p);
-    CHECK(one[0] && goals[*one[0]].kind == Strategy::Kind::kExplore);
+    // Two ships of 500, each a squad: 900 is met only by both, which go;
+    // one alone is let go after the first walk, barred from it, and goes
+    // exploring on the second.
+    const std::vector<Strategy::Ship> two = {{10, 1000, 200, 500}, {11, 1000, 300, 500}};
+    Strategy::Scheduler both;
+    Strategy::plan(both, goals, two, p);
+    CHECK(both.squads.size() == 2);
+    const auto ordered = Strategy::walk(both, two);
+    CHECK(ordered.size() == 1 && both.goals[ordered[0]].kind == Strategy::Kind::kAttack);
+    CHECK(both.committed.size() == 2 && both.committed[10] == both.committed[11]);
+    const std::vector<Strategy::Ship> one = {{10, 1000, 200, 500}};
+    Strategy::Scheduler alone;
+    Strategy::plan(alone, goals, one, p);
+    CHECK(Strategy::walk(alone, one).empty() && alone.committed.empty());
+    const auto second = Strategy::walk(alone, one);
+    CHECK(second.size() == 1 && alone.goals[second[0]].kind == Strategy::Kind::kExplore);
+    // The enemy ship gone, its goal done: the two at it go on as one squad.
+    std::vector<Strategy::Cell> after = cells;
+    after[2].enemyShips = 0;
+    after[2].threat = 0;
+    Strategy::plan(both, Strategy::goalsOf(after, 3, 3, p), two, p);
+    CHECK(both.squads.size() == 1 && both.squads[0].size() == 2 && both.committed.empty());
+    // MAX_EVAL keeps the cheapest goals of a kind; 0, none.
+    p.maxEval[size_t(Strategy::Kind::kDefend)] = 0;
+    const auto kept = Strategy::capped(goals, p);
+    CHECK(kept.size() + 1 == goals.size() && std::none_of(kept.begin(), kept.end(), [](const Strategy::Goal &g) {
+              return g.kind == Strategy::Kind::kDefend;
+          }));
 }
 
 } // namespace

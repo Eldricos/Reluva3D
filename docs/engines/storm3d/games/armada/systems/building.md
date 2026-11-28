@@ -6,9 +6,9 @@
 
 A unit with a `buildItem0` in its definition (a starbase, a
 construction ship) has the build button on its control panel. Pressed,
-the control panel shows what it can build; an item pressed is paid for
-at once and built over its `buildTime`, after which the new unit flies
-out.
+the control panel shows what it can build; an item pressed is queued,
+paid for as it starts, and built over its `buildTime`, after which the
+new unit flies out.
 
 ## How it works
 
@@ -100,21 +100,62 @@ first dilithium moon:
   original writes "Can not build at specified location." at the top
   left, in green, and the ship stays.
 
+### From the code
+
+*(from the code)*:
+
+- **Where a station may go** (0x45dd60), the same for every kind, a
+  mining station not needing a moon near: its cells free, as above, and
+  its box widened by its buffer not within 100 of the map's edge; no
+  unit's middle, ships and moons and the builder too, within its box
+  widened by that unit's radius; no station of another side, not an
+  ally's, within 450 of its edge, less its own radius; not where the
+  player hasn't seen. The program takes the cells from the station's
+  box where it falls, which may be off the site's middle, rather than a
+  square about the site's cell: the likely reason for the shipyard's
+  square 20 pixels off. The site is looked at again as its builder gets
+  there; taken meanwhile, "CantBuildThere" is spoken, the site given up
+  and the ship stopped (0x429dea).
+- **The builder waits** its radius, the station's box's half diagonal
+  or its radius if more, and 10 from the site.
+- **Paying** (0x458c70): nothing as an item's queued; the first of the
+  queue is paid for as it starts, a shortfall spoken
+  (`InsufficientDilithium`, `InsufficientCrew`, `InsufficientOfficers`)
+  and the start put off. Items aren't dark for want of dilithium or
+  crew. A station queues 5 at most, the one building too; a
+  construction ship's items are dark while it has a station to build.
+- **Cancel** (0x458e20) takes off the one being built, paid back whole
+  however far it got, `ConstructionCancelled` spoken, and the next
+  starts; the others can be taken off one by one, costing nothing
+  (0x4587a0). A site given up is paid back if it was begun.
+- **Where a ship comes out:** at the builder's `buildHardpoint` (the
+  definitions' `build`, `hp01` without), and it goes to twice the
+  builder's radius on past it, along the node's axis (0x45ba30); a
+  mining station's freighter at its `dock`.
+
 ## In Reluva
 
 `MissionView` opens the menu from the build button (`Hud::controlAt`
 finds the button under a click), lists the items (`buildListOf`, lit by
-`buildMenuOf` where the map's tech tree allows them), pays for one (`orderOf`, `pay`) and queues it on its
-builder; each builder's first item is built on by the frame's time, and
-when it's done, `MapScene::addUnit` adds the unit at its builder, which
-flies to `launchPointOf` by the movement rules
-([movement.md](movement.md)). A second item pressed is queued after the
-first. Cancel takes off the last ordered and pays it back *(guessed)*.
+`buildMenuOf` where the map's tech tree allows them), queues one (`orderOf`), five at most; each builder's first item is
+paid for as it starts (`pay`), waiting while it can't be, and built on
+by the frame's time, and when it's done, `MapScene::addUnit` adds the
+unit at its builder's `buildHardpoint`, from which it flies twice the
+builder's radius on, out from the builder's middle *(inferred: the
+node's own axis isn't read)*, or, without the node, to `launchPointOf`,
+by the movement rules ([movement.md](movement.md)). Cancel takes off
+the one being built, paid back whole if it was paid for. The voices
+aren't spoken, and what starts an item put off again isn't known: it's
+tried each frame. A computer player orders only what it can pay for at
+once.
 
 A ship that moves places a station instead: the station's model at the
 pointer with the cells (`takenCellsOf`, `siteCellsOf`; a click on a
-site that overlaps a taken cell does nothing, and nothing's written), then the ship flies to `standOffOf` the site, pays as it gets
-there, and the station is added when its `buildTime` has passed, its
+site that overlaps a taken cell, or that the code's rules above refuse
+but for the moons and what isn't seen, does nothing, and nothing's
+written), then the ship flies to `standOffOf` the site, its radius, the
+box's half diagonal and 10 short, looks at it again there, giving it up
+if it's taken, pays as it gets there, and the station is added when its `buildTime` has passed, its
 `officerGain` added to its player's officers' limit, as a starting
 unit's is (the skirmish's starting starbase's 20 over the 100 chosen)
 *(inferred)*. Its
@@ -134,13 +175,11 @@ station's model coming bit by bit aren't drawn yet.
 
 ## Open questions
 
-- Where a shipyard (`fyard`) may go: the original refused one at a site
-  whose square Reluva finds clear, left of the start, and drew its
-  square's right edge 20 pixels further right than Reluva's at another.
-- Whether a menu item is dark without the dilithium or crew for it.
-- What cancel takes off and pays back, and how the queue is shown past
-  its first.
-- Where other builders' units come out, and what the tooltips say.
+- The cells a placed station takes: the code's box where it falls, or
+  the odd square the original's draws fit; Reluva keeps the square.
+- What starts a queue's item again once it's paid for after a
+  shortfall, and what the object flag 0x10000 leaves out of the
+  placement check.
+- Which code sends a ship built to its rally point, and how the queue
+  is shown past its first; what the tooltips say.
 - The rail's wipe's angle, a few degrees from the bar's share.
-- Whether a mining station must be near a moon, and whether ships take
-  cells.

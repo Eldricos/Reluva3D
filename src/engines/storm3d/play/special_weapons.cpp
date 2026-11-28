@@ -234,13 +234,30 @@ bool MissionView::fireMore(size_t unit, Combat::Special &special, int target) {
         return true;
     }
     if (shot == "utribeam") {
-        // Up to four of the nearest ships of others within range.
-        std::vector<size_t> them = near(from, reach, true);
-        std::sort(them.begin(), them.end(), [&](size_t a, size_t b) {
-            return distanceOf(units[a].middle(), from) < distanceOf(units[b].middle(), from);
-        });
-        for (size_t n = 0; n < them.size() && n < 4; ++n)
-            _shots.push_back({them[n], from, 400, 200, special.sprite, from, slot, special.crew, false, int(unit)});
+        // The beam does nothing itself but leaves its objectName (muball) at
+        // where it's aimed, for its lifeTimer, which fires its own weapon
+        // (guballbm) every frame it can (0x4e2910, 0x450ec0).
+        const Odf::Loader loader = odfLoader();
+        Odf weapon;
+        Odf beam;
+        Odf ball;
+        Odf gun;
+        Odf phaser;
+        if (!aimed || weapon.load(special.weapon + ".odf", loader) ||
+            beam.load(weapon.string("ordName") + ".odf", loader) ||
+            ball.load(beam.string("objectName") + ".odf", loader) ||
+            gun.load(ball.string("weapon1") + ".odf", loader) || phaser.load(gun.string("ordName") + ".odf", loader))
+            return true;
+        Field f{"uball", units[size_t(target)].middle(), slot, now, now + ball.number("lifeTimer", 5)};
+        f.radius = float(gun.number("range"));
+        f.damage = float(phaser.number("damageBase"));
+        f.variance = float(phaser.number("damageVariance"));
+        f.crew = {float(phaser.number("shieldCrewModifier")), float(phaser.number("hullCrewModifier")),
+                  float(phaser.number("damageThreshold"))};
+        f.next = now;
+        f.every = gun.number("shotDelay", 1);
+        f.most = int(gun.number("maxTargets", 1));
+        _fields.push_back(f);
         return true;
     }
     if (shot == "chainpulsar") {
@@ -269,7 +286,7 @@ bool MissionView::fireMore(size_t unit, Combat::Special &special, int target) {
             as.variance = special.variance;
             const float damage = Combat::damageOf(as, float(_roll >> 8) / float(1u << 24)) + float(hits) * more;
             _roll = _roll * 1664525u + 1013904223u;
-            Combat::hit(_vitals[j], damage, special.crew, float(_roll >> 8) / float(1u << 24));
+            Combat::hit(_vitals[j], harm(j, damage), special.crew, float(_roll >> 8) / float(1u << 24));
             if (!_vitals[j].alive() && !_dead[j])
                 destroy(j, slot);
             at = units[j].middle();
@@ -278,7 +295,7 @@ bool MissionView::fireMore(size_t unit, Combat::Special &special, int target) {
     }
     if (shot == "gravmine") {
         // A mine as the Antimatter Mines, that slows what it finds.
-        _mines.push_back({from, slot, special, special.life, 0});
+        _mines.push_back({from, slot, special, special.life});
         return true;
     }
     if (shot == "manheimeffect") {
@@ -322,7 +339,7 @@ bool MissionView::fireMore(size_t unit, Combat::Special &special, int target) {
             as.variance = special.variance;
             const float damage = Combat::damageOf(as, float(_roll >> 8) / float(1u << 24));
             _roll = _roll * 1664525u + 1013904223u;
-            Combat::hit(v, damage, special.crew, float(_roll >> 8) / float(1u << 24));
+            Combat::hit(v, harm(size_t(target), damage), special.crew, float(_roll >> 8) / float(1u << 24));
             const float lasting = float(lastingOf(special, 20));
             Combat::disable(v, Combat::kEngines, lasting);
             const gfx::Vec3 to = units[size_t(target)].middle();
@@ -499,6 +516,27 @@ void MissionView::runEffects(double seconds) {
     std::erase_if(_fields, [now](const Field &f) { return now >= f.until; });
     for (Field &f : _fields) {
         f.radius += f.grow * float(seconds);
+        if (f.kind == "uball") {
+            // An area cannon: at up to maxTargets of the others' units within
+            // its range, in their order, each a phaser's hit, every shotDelay.
+            if (now < f.next)
+                continue;
+            f.next = now + f.every;
+            int fired = 0;
+            for (size_t j = 0; j < units.size() && j < _dead.size() && fired < f.most; ++j) {
+                if (_dead[j] || units[j].slot == f.slot || allied(f.slot, units[j].slot) ||
+                    distanceOf(units[j].middle(), f.at) > f.radius)
+                    continue;
+                ++fired;
+                _roll = _roll * 1664525u + 1013904223u;
+                const float damage = f.damage + f.variance * (2 * float(_roll >> 8) / float(1u << 24) - 1);
+                _roll = _roll * 1664525u + 1013904223u;
+                Combat::hit(_vitals[j], harm(j, damage), f.crew, float(_roll >> 8) / float(1u << 24));
+                if (!_vitals[j].alive())
+                    killed.emplace_back(j, f.slot);
+            }
+            continue;
+        }
         if (f.kind == "rift") {
             // Every unit in it, its own side's too, taking its damage, give
             // or take its variance, a second (0x4d32b0).
@@ -515,7 +553,7 @@ void MissionView::runEffects(double seconds) {
                 const float damage =
                     (f.damage + f.variance * (2 * float(_roll >> 8) / float(1u << 24) - 1)) * float(seconds);
                 _roll = _roll * 1664525u + 1013904223u;
-                Combat::hit(_vitals[j], damage, f.crew, float(_roll >> 8) / float(1u << 24));
+                Combat::hit(_vitals[j], harm(j, damage), f.crew, float(_roll >> 8) / float(1u << 24));
                 if (!_vitals[j].alive())
                     killed.emplace_back(j, f.slot);
             }
@@ -528,10 +566,10 @@ void MissionView::runEffects(double seconds) {
             if (f.kind == "wave") {
                 if (d <= f.radius && !f.hit.count(j)) {
                     f.hit.insert(j);
-                    Combat::hit(_vitals[j], f.damage);
+                    Combat::hit(_vitals[j], harm(j, f.damage));
                 }
             } else if (d <= f.radius) {
-                Combat::hit(_vitals[j], f.damage * float(seconds));
+                Combat::hit(_vitals[j], harm(j, f.damage * float(seconds)));
             }
             if (!_vitals[j].alive())
                 killed.emplace_back(j, f.slot);

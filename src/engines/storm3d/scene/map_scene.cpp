@@ -758,6 +758,14 @@ void MapScene::drawShockwave(const gfx::Vec3 &at, float radius, int rays, const 
     _renderer->draw(call);
 }
 
+void MapScene::drawShieldDown(size_t unit, double seconds) {
+    if (!_renderer || unit >= _unitModels.size())
+        return;
+    const auto &[built, place] = _placed[_unitModels[unit].placed];
+    if (built)
+        _meshes.drawShieldDown(*built, place, seconds);
+}
+
 void MapScene::drawShieldHit(size_t unit, const gfx::Vec3 &from, int frame, const std::array<float, 3> &colour,
                              const std::string &texture) {
     if (!_renderer || unit >= _unitModels.size())

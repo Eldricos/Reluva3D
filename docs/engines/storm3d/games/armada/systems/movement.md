@@ -101,11 +101,18 @@ program's group move below has it.
   that a ship steers for, and when it goes on to the next leg
   (0x42c891).
 
-The turning and gathering speed from the code don't fit the flights:
-the construction ship at full bank turns 29 degrees a second where it
-turned about 40, and its inertia (60 over 20, 3 seconds) would have it
-at 14 a second after one second, not 46. Some factor on the time or the
-thrust wasn't found, so Reluva keeps the rates fitted to the flights.
+- **`fastphys.odf`:** the program reads it as a physics class of its
+  own (0x617cfc), and from a ship's first move on flies every ship by
+  its constants (0x455ac0, from 0x42caa0 and 0x42b46f): its inertia
+  (7.5 over 20, 0.375 seconds), its braking (1.5), its bank and its
+  `turnRadius` (7.5). The ship's own file gives only its warp factor,
+  `tooCloseForWarp`, `tooCloseToTurn`, `headingCloseEnoughForWarp` and
+  `pathLeadDistance`; its own constants come back only in cut scenes and
+  the Director's Cut's manoeuvres. With them the construction ship is at
+  47 a second after one second and 49.8 after two, as measured, worked
+  through by hand rather than run *(inferred)*. Its turn by them is far faster
+  than the 40 degrees a second seen, which was more likely how fast the
+  way it wanted swung *(inferred)*.
 
 ### Group moves
 
@@ -127,9 +134,9 @@ thrust wasn't found, so Reluva keeps the rates fitted to the flights.
 - **More clusters** are laid side by side across the way they're going
   on average, each the grid's side further.
 - **Formation moves** (the leader slowed by `FORMATION_LEADER_SLOWDOWN`,
-  0.9, the others keeping to its speed) are only for the scripts' and
-  computer players' moves, or with a key held down that wasn't found;
-  `DEFAULT_TO_FORMATION_MOVE` is 0.
+  0.9, the others keeping to its speed) are the scripts' and computer
+  players' moves, and the player's with Ctrl held (0x63fa80, a copy of
+  `Input.map`'s `control`); `DEFAULT_TO_FORMATION_MOVE` is 0.
 
 ### Keeping clear
 
@@ -174,15 +181,27 @@ From the code *(from the code)*:
   dimensional, but its upward part is dropped while a ship is above the
   ceiling and its downward part while it's below the floor (0x42b53d,
   0x42c457 and five more places).
-- **Centres of combat:** ships fighting are gathered to centres, one
-  within twice `CENTER_OF_COMBAT_PERSISTENCE_CUTOFF` (24) of a ship
-  taking it (0x422960); each centre's ships are given parts, in turn 3,
-  2 and 1, 1 for one without weapons, and others 7 (0x422e1f). A ship of
-  part 7 is steered round its centre, at the plane's height: towards a
-  point `ANCHOR_RADIUS` (4) out from it, turned
-  `ANCHOR_PURSUIT_POINT_ANGLE` (30 degrees) from the way to the ship,
-  with `ANCHOR_PURSUIT_FORCE` (1) (0x42c2e0). What the other parts do
-  wasn't followed.
+- **A fight, by default** (0x42b240): a ship closes on its target at
+  impulse, never warp, to its weapons' reach, stops, and keeps turning
+  to face it; a ship that only turns its turrets only turns. Centres of
+  combat are off: `RTS_CFG.h`'s `MORASS_SHIP_LIMIT` and
+  `MORASS_FRIENDS_LIMIT` of 1 end their update at once (0x422140).
+- **Centres of combat, with the Director's Cut** (the game setting,
+  0x617cf4): ships fighting are gathered to centres, one within twice
+  `CENTER_OF_COMBAT_PERSISTENCE_CUTOFF` of a ship taking it (0x422960).
+  The anchor, at the head of each chain of ships after one another, is
+  part 7: steered round its centre towards a point `ANCHOR_RADIUS` (4)
+  out, turned `ANCHOR_PURSUIT_POINT_ANGLE` (30 degrees) from the way to
+  the ship, at 0.3 of its speed (0x42c2e0). Down the chain the parts go
+  3, 2, 1 and over: 3 flies one of its attack paths (`.pth`; only
+  `fdestroy` and `zjemdest` list any), or is 1 without; 1 and 2 pursue
+  (0x42ba50), 1 at 0.3; a station attacked is circled at twice its
+  radius and 1.5 the ship's, at 0.3 (part 10).
+- **Helping:** an idle ship hit, or with an ally it sees hit, within
+  400 each way in the last second (0x428a30), doesn't go to it: the
+  player's, on red or yellow alert, fights what's in its own reach as
+  its alert lets it; on green, goes for a shipyard; a computer's takes
+  AI_Attack.
 - **`DOGFIGHT_RANGE`** (70) is read from `RTS_CFG.h` and never used.
 
 Seen: a Defiant sent to the computer player's base fought its starbase
@@ -232,11 +251,14 @@ named. Reluva marks an asteroid field's squares over its whole
 - **Flying:** `Movement` holds a ship's place, heading, speed, goal and
   way, and steps it by the rules above each twentieth of a second;
   `MapScene::moveUnit` turns and moves its model, ring and box.
-- **Steering** by the code where it fits the flights: warp within 45
-  degrees, no turning near the end and no backing, the group's grid and
-  leader; but the turn at `yawRotationRate` and the speed's approach as
-  fitted, and without the turning circle, which wants the program's
-  banking.
+- **Steering** by the code: warp within 45 degrees, no turning near
+  the end and no backing, the group's grid and leader, Ctrl for a
+  formation (all at 0.9 of the leader's top speed), the speed's
+  approach `fastphys.odf`'s; but the turn at `yawRotationRate` and the
+  braking as fitted to the flights, and no turning circle, which want
+  the program's banking. In a fight a ship closes at impulse and, in
+  reach, stops and turns to face its target. Not made: the Director's
+  Cut's centres of combat.
 - **Keeping clear,** by the program's collision avoidance and
   `RTS_CFG.h`'s pathing settings:
   - **the way,** set as a ship's sent, by the planner below
@@ -270,12 +292,12 @@ named. Reluva marks an asteroid field's squares over its whole
 - What a step of the program's A* costs, and how its rubber banding smooths the way;
   the fields its black holes' and wormholes' squares are sized by, and
   the line an asteroid belt's squares follow.
-- Why the program's banking and inertia don't fit the flights measured:
-  a factor on the time or the thrust not found (the hyper effect at
-  0x46daa0, the substeps at 0x456823); until then its turning circle
-  and its braking control aren't made.
-- The modifier key for a formation move.
-- What the parts a centre of combat gives its ships do, but for part 7's
-  circling, and which ships take 7; none of it is made.
+- The program's banking, yaw servo and braking control by
+  `fastphys.odf`'s constants, checked against a flight with turns; until
+  then the fitted turn and braking stay.
+- How parts 1 and 2 of a centre of combat pursue (0x42ba50) and the
+  attack paths' steps; the Director's Cut's other reaches.
+- Whether the game speed setting scales the physics' time (its setting
+  over 3, by one reading) and nothing else.
 - How its other physics files' ships fly (only the construction ship's
   flights were measured).

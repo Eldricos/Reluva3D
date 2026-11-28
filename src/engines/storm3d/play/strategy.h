@@ -5,7 +5,11 @@
 
 #include "engines/storm3d/formats/config_file.h"
 
+#include <array>
 #include <cstddef>
+#include <cstdint>
+#include <map>
+#include <set>
 #include <optional>
 #include <string>
 #include <vector>
@@ -20,6 +24,8 @@ namespace reluva::storm3d {
  */
 class Strategy {
 public:
+    /** No cap on a kind's goals: the program's -99999 (0x41a9af). */
+    static constexpr int kNoCap = -99999;
     /**
      * A personality's priorities, modifiers and least forces (an .aip's),
      * by the keys the program reads (0x41af90); all 0 and a period of 100
@@ -31,6 +37,7 @@ public:
         double defend = 0;              // defend_priority
         double exploration = 0;         // exploration_priority
         double resource = 0;            // resource_priority
+        double escort = 0;              // escort_priority
         double perimeter = 0;           // perimeter_priority
         double intrinsicValueBonus = 0; // intrinsic_value_bonus
         double distanceFromHome = 0;    // distance_from_home_priority_modifier
@@ -41,8 +48,14 @@ public:
         int minDefense = 0;             // min_defense_force
         int minResource = 0;            // min_resource_force
         int minExploration = 0;         // min_exploration_force
-        int period = 100;               // recompute_strategy_period: the updates between its plans
-        bool read = false;              // a file was read: without one, its player does nothing (0x418f2e)
+        int minEscort = 0;              // min_escort_force
+        // MAX_EVAL_<kind> and MAX_EXEC_<kind>, by Kind: how many goals of a
+        // kind are bid on, the cheapest first; 0 none, kNoCap all. MAX_EXEC
+        // only raises MAX_EVAL as a file's read (0x41b733).
+        std::array<int, 6> maxEval{kNoCap, kNoCap, kNoCap, kNoCap, kNoCap, kNoCap};
+        std::array<int, 6> maxExec{kNoCap, kNoCap, kNoCap, kNoCap, kNoCap, kNoCap};
+        int period = 100;  // recompute_strategy_period: the updates between its plans
+        bool read = false; // a file was read: without one, its player does nothing (0x418f2e)
     };
     /**
      * A personality from its file, over `base` where it says nothing: a
@@ -79,8 +92,8 @@ public:
      * kRelaxBy of it, over 1.41 corner to corner; under kRelaxFrom, none.
      */
     static std::vector<double> relaxed(std::vector<double> threat, int across, int down);
-    enum class Kind { kAttackBase, kAttack, kDefend, kExplore, kResource };
-    /** A goal at a cell, its raw priority, and what it wants committed. */
+    enum class Kind { kAttackBase, kAttack, kDefend, kExplore, kResource, kEscort };
+    /** A goal at a cell or a ship to escort, its raw priority, and what it wants committed. */
     struct Goal {
         Kind kind = Kind::kExplore;
         int x = 0;
@@ -88,6 +101,21 @@ public:
         double priority = 0;
         double needed = 0; // strength: the spread threat there times max_matching_force_ratio
         int ships = 0;     // and ships at least
+        float px = 0;      // its point, from the map's corner: the cell's middle, or where the escorted ship was
+        float pz = 0;
+        size_t escorted = 0; // an escort's ship
+        /** The same goal as `other`, from one plan to the next. */
+        bool same(const Goal &other) const {
+            return kind == other.kind && x == other.x && z == other.z && escorted == other.escorted;
+        }
+    };
+    /** A ship of its own a computer player escorts: a freighter or a construction ship (0x419d10). */
+    struct Escorted {
+        size_t unit = 0;
+        int x = 0; // its cell now
+        int z = 0;
+        float px = 0; // where it was when it came, from the map's corner
+        float pz = 0;
     };
     /**
      * The goals on a map of `across` by `down` cells (row by row), each
@@ -103,24 +131,62 @@ public:
      * moons; exploring a cell next to one seen, exploration_priority; a
      * cell with moons, the moons' and their ships'.
      */
-    static std::vector<Goal> goalsOf(const std::vector<Cell> &cells, int across, int down, const Personality &p);
+    static std::vector<Goal> goalsOf(const std::vector<Cell> &cells, int across, int down, const Personality &p,
+                                     const std::vector<Escorted> &escorted = {});
+    /**
+     * The goals bid on: of each kind, the first MAX_EVAL in the order of
+     * their priority, lowest first, as the program sorts them (0x4142e0).
+     */
+    static std::vector<Goal> capped(std::vector<Goal> goals, const Personality &p);
 
-    /** A ship to send: where it is (x and z), and its strength, its maxHealth times attackPower. */
+    /** A ship to send: which, where it is (x and z), its strength (maxHealth times attackPower), and if it's refused. */
     struct Ship {
+        size_t unit = 0;
         float x = 0;
         float z = 0;
         double strength = 0;
+        bool refused = false; // a script's (SetSpecialForcesFlag, or its orders): in a squad, but not sent (0x4109f0)
+    };
+    /** A squad's bid for a goal: its utility, and its ships' own, best first. */
+    struct Bid {
+        size_t squad = 0;
+        size_t goal = 0;
+        int64_t utility = 0;
+        std::vector<std::pair<int64_t, size_t>> ships; // utility, unit
     };
     /**
-     * Each ship's goal (into `goals`), or none: matches of every ship and
-     * goal, the goal's priority and the ship's distance to its cell's
-     * middle, x and z added, times distance_from_goal_match_modifier, best
-     * first (0x410640); each ship committed to its best goal while one
-     * wants more, until the goal has its ships and strength; then those
-     * committed to goals that didn't get enough, taken back.
+     * A computer player's scheduler between its plans (0x413300): its
+     * squads, kept from plan to plan; the goals and bids of its last plan;
+     * and which ship is committed to which goal.
      */
-    static std::vector<std::optional<size_t>> assign(const std::vector<Ship> &ships, const std::vector<Goal> &goals,
-                                                     const Personality &p);
+    struct Scheduler {
+        std::vector<std::vector<size_t>> squads; // units
+        std::vector<Goal> goals;
+        std::vector<Bid> bids;
+        std::map<size_t, size_t> committed;         // unit, goal
+        std::set<std::pair<size_t, size_t>> barred; // unit, goal: taken back, not offered it again till the next plan
+    };
+    /**
+     * A plan (0x413710, 0x414090, 0x413a30): ships gone out of their
+     * squads, new ones a squad each, those at a goal done merged into one;
+     * every commitment let go; and each squad's bid for each goal, its
+     * ships' utility the goal's priority and their distance to its point,
+     * x and z added, times distance_from_goal_match_modifier, whole, and 1
+     * (0x410640); the squad's their whole average, the bids best first.
+     */
+    static void plan(Scheduler &s, const std::vector<Goal> &goals, const std::vector<Ship> &ships,
+                     const Personality &p);
+    /**
+     * One walk of the bids (0x413a90), best first while ships are free: a
+     * goal not yet met takes every free ship of the bidding squad; a goal
+     * met, or defending or escorting whatever it has, is ordered. Then the
+     * least of the goals started but short is let go, its ships barred
+     * from it (0x414780).
+     * @return the goals whose committed ships are given their orders
+     */
+    static std::vector<size_t> walk(Scheduler &s, const std::vector<Ship> &ships);
+    /** Whether a goal has the ships and strength committed it wants (0x411ac0). */
+    static bool met(const Scheduler &s, const std::vector<Ship> &ships, size_t goal);
 };
 
 } // namespace reluva::storm3d

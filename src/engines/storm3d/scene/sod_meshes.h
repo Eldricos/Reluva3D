@@ -162,6 +162,10 @@ public:
      */
     void drawShieldHit(const Built &built, const gfx::Mat4 &place, const gfx::Vec3 &from, int frame,
                        const std::array<float, 3> &colour, const std::string &texture);
+    /** A model's whole shield glowing white, its generator off: `Xshlddie.SOD` over it, `seconds` into its animation. */
+    void drawShieldDown(const Built &built, const gfx::Mat4 &place, double seconds);
+    /** A model's shield ellipsoid placed in the world: the unit sphere to it. */
+    static gfx::Mat4 shieldOf(const Built &built, const gfx::Mat4 &place);
 
     /**
      * The game's coordinates are left-handed, as Direct3D's are: seen from

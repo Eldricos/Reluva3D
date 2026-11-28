@@ -186,10 +186,13 @@ public:
      * `warpSpeeds` (by unit, as `ships`) leading; the leader by the way
      * `terrain` plans, round a unit that doesn't move (`units`, as `ships`)
      * on each leg of it, and the others on the same way off by their places.
+     * In `formation` (Ctrl held, 0x63fa80), all at the leader's
+     * FORMATION_LEADER_SLOWDOWN (0.9) of its speed.
      */
     static void sendTo(std::vector<Movement::Ship> &ships, const std::vector<MapScene::Unit> &units,
                        const std::vector<int> &selection, const std::vector<bool> &moves, const gfx::Vec3 &point,
-                       const Movement::Terrain &terrain = {}, const std::vector<float> &warpSpeeds = {});
+                       const Movement::Terrain &terrain = {}, const std::vector<float> &warpSpeeds = {},
+                       bool formation = false);
     /**
      * The cinematic view's close-up of a unit: from above, behind and to
      * its left, looking down at its middle, as the original's steady shot
@@ -220,9 +223,11 @@ public:
         int dilithium = 0;
         int crew = 0;
         int officers = 0;
+        bool paid = false; // paid for as it started (0x458c70)
     };
     /** An item's order, from its definition's buildTime and costs. */
     static Order orderOf(const std::string &item, const Odf::Loader &loader);
+    static constexpr size_t kMostQueued = 5; // a station's queue, the one building too (0x4587a0)
     /**
      * Pays for an order out of `resources`, as the original took it at
      * once: its dilithium and crew, and the officers it needs on the
@@ -231,12 +236,21 @@ public:
     static bool pay(Hud::Resources &resources, const Order &order);
     /** Where a ship built by a unit at `builder` flies to: out to its lower left, above the plane. */
     static gfx::Vec3 launchPointOf(const gfx::Vec3 &builder);
+    /** What a station or an object to keep clear of takes: its box's middle and half sides on the plane, and its definition's footprintBuffer. */
+    struct Footprint {
+        float x = 0;
+        float z = 0;
+        float halfX = 0;
+        float halfZ = 0;
+        float buffer = 0;
+    };
     /** A station a construction ship was sent to build: its builder, where, what; whether it's paid and begun. */
     struct Site {
         size_t builder = 0;
         gfx::Vec3 at{};
         Order order;
         bool started = false;
+        Footprint footprint; // its station's, from the site, to check it again on arrival
     };
     /** Where a builder waits while it builds at `site`: `distance` short of it, on the side of `from`. */
     static gfx::Vec3 standOffOf(const gfx::Vec3 &site, const gfx::Vec3 &from, float distance);
@@ -258,14 +272,6 @@ public:
      */
     static void work(Freighter &freighter, Movement::Ship &ship, const gfx::Vec3 &moon, const gfx::Vec3 &station,
                      int &dilithium, double seconds);
-    /** What a station or an object to keep clear of takes: its box's middle and half sides on the plane, and its definition's footprintBuffer. */
-    struct Footprint {
-        float x = 0;
-        float z = 0;
-        float halfX = 0;
-        float halfZ = 0;
-        float buffer = 0;
-    };
     /**
      * The placement grid's cells (RTS_CFG.h's STATION_PLACEMENT_GRID_SIZE,
      * 50) these take: those under each one's box widened by its buffer.
@@ -282,7 +288,7 @@ public:
      * ring's half side and 37, as the original's ships stood off a Pulse
      * Cannon (53) and a Mining Station (100).
      */
-    static float standOffDistanceOf(const Footprint &station);
+    static float standOffDistanceOf(const Footprint &station, float builder = 27.3f);
     /** Where the selection's ring lies: its middle, and half its side, from a unit's box. */
     static gfx::Vec3 ringMiddleOf(const MapScene::Unit &unit);
     static float ringHalfOf(const MapScene::Unit &unit);
@@ -329,6 +335,8 @@ public:
     const std::string &map() const { return _map; }
     /** Whether the game can be saved now: a campaign's mission, not in a cut scene (0x537020). */
     bool canSave() const { return _missionScripts && !_cine.on(); }
+    /** The game settings' difficulty, 1 easy to 3 hard, for a campaign; 2 if it's none of them. */
+    void setDifficulty(int difficulty) { _difficulty = difficulty >= 1 && difficulty <= 3 ? difficulty : 2; }
     /**
      * The mission as it is, as a saved game holds it: its map, its units
      * as they were made, everything they and the players are doing, and the
@@ -362,6 +370,7 @@ private:
     double _barLevel = 0;   // how long it's rested on their units, at most a second
     int _hover = -1;
     int _slot = -1;           // the player's, whose units a box selects; -1: anyone's
+    int _difficulty = 2;      // the campaign's: 1 easy, 2 medium, 3 hard (the preferences' first number)
     std::vector<bool> _moves; // by unit: whether it has engines
     // By unit, those that move: how they fly, and where they are.
     std::vector<std::optional<Movement::Physics>> _physics;
@@ -380,6 +389,7 @@ private:
     Footprint _placingFootprint;                  // its, about its site
     std::vector<Footprint> _footprints;           // the stations' and the map's objects to keep clear of
     std::vector<gfx::Vec3> _moons;                // the dilithium moons
+    std::vector<float> _moonsLeft;                // and the dilithium each has left
     std::vector<Freighter> _freighters;
     // By unit: its shields and hull, its weapons, what it attacks (-1:
     // nothing), and whether it's been destroyed.
@@ -397,8 +407,9 @@ private:
         gfx::Vec3 at{};
         int slot = 0;
         Combat::Special special;
-        double left = 0; // seconds of its life
-        float speed = 0; // now, up to its shot's
+        double left = 0;           // seconds of its life
+        int prey = -1;             // what it's homing on, once seen; none, waiting
+        gfx::Vec3 facing{0, 0, 1}; // the way it goes
     };
     std::vector<Mine> _mines;
     std::vector<bool> _cloaked; // as _targets: under its cloak
@@ -468,6 +479,11 @@ private:
         std::array<float, 5> shape{};
         float variance = 0;
         Combat::CrewCost crew{};
+        // An Ultritium ball's weapon: its shots' time, the gap between,
+        // and the most it hits at once.
+        double next = 0;
+        double every = 0;
+        int most = 0;
     };
     std::vector<Field> _fields;
     // Specials on until pressed again or their energy runs out: by unit and
@@ -635,6 +651,7 @@ private:
         bool hostile = true;            // its stance to the target when ordered, which keeps it a target
         std::optional<gfx::Vec3> point; // an attack's point
         bool atPoint = false;
+        bool byComputer = false; // given by its computer player, not a script
     };
     std::map<size_t, ScriptOrder> _scriptOrders;
     std::set<std::string> _loopPaths; // the paths flown round and round: their type 2 (Patrol sets it)
@@ -732,9 +749,10 @@ private:
     int liveUnitAt(const gfx::Mat4 &viewProj, int x, int y) const; // unitAt's, but not a destroyed one
     // by: the slot of the player whose shot it was; selfDestruct: its radius, if it destroyed itself
     void destroy(size_t unit, int by, float selfDestruct = 0);
-    void shake(double now, double seconds); // the shockwaves' damage
-    void detectCloaked();                   // who sees which cloaked units, this frame
-    float scanOf(size_t unit) const;        // how far it sees now
+    void shake(double now, double seconds);      // the shockwaves' damage
+    float harm(size_t unit, float damage) const; // the damage a unit takes, by the campaign's difficulty
+    void detectCloaked();                        // who sees which cloaked units, this frame
+    float scanOf(size_t unit) const;             // how far it sees now
     bool revealed(size_t unit, int slot) const;
     bool attack(int target); // the selected units with weapons take it as their target: whether any did
     void pursue();           // ships whose target is out of their weapons' reach fly after it
@@ -851,7 +869,7 @@ private:
     // By sprite: its texture, and its rectangle in it (u0, v0, u1, v1).
     std::map<std::string, std::pair<gfx::TextureId, std::array<float, 4>>> _shotLooks;
     std::optional<Footprint> footprintOf(const std::string &odf, const gfx::Vec3 &at, float fallback);
-    bool placeable(const gfx::Vec3 &site, const Footprint &station) const;
+    bool placeable(const gfx::Vec3 &site, const Footprint &station, int slot) const; // for `slot`'s builder
     Hud::Resources *bankOf(int slot); // a player's counters: the player's, or a computer's
     // A mission in play, past what its kind decides: the units it starts
     // with, the players (_players) and their tree.
@@ -861,6 +879,16 @@ private:
     void think(double seconds);             // the computer players'
     Combat::Pace paceOf(size_t unit) const; // how it moves, for a shot's chance
     // A computer player: its slot, its build list, its counters.
+    // A scout exploring (the explore order, 0x42a2a0): how far from where
+    // it began it looks, the cell it's making for, and where it was 6
+    // seconds since.
+    struct Explorer {
+        float radius = 500;
+        gfx::Vec3 from{};
+        gfx::Vec3 target{};
+        gfx::Vec3 was{};
+        double wasAt = 0;
+    };
     struct Computer {
         int slot = 0;
         std::string race;
@@ -871,6 +899,11 @@ private:
         double crewCarry = 0;
         Strategy::Personality personality;
         std::vector<bool> explored; // by strategic cell, row by row: seen
+        Strategy::Scheduler scheduler;
+        std::map<size_t, std::pair<float, float>> escortFrom; // where each ship it escorts was when it came
+        std::set<size_t> fighting;                            // its ships sent to fight where they are
+        std::map<size_t, Explorer> explorers;                 // its scouts exploring, out of the scheduler's hands
+        double specialsIn = 5;                                // seconds till its ships may fire a special weapon
         // Where its stations go by (AI_Base_Building's m_base_x, m_base_z):
         // its starbase's spot, then a moon for each mining station's base.
         std::vector<gfx::Vec3> bases;
@@ -882,6 +915,11 @@ private:
     };
     void plan(Computer &c);    // its ships' goals
     void explore(Computer &c); // the cells its units stand in, seen
+    void walk(Computer &c);    // its scheduler's bids walked, and its ships ordered
+    void runExplorers(Computer &c);
+    void fireSpecials(Computer &c, double seconds); // its paced special weapon (0x4193b0)
+    float specialScore(size_t unit, const Combat::Special &special, int &target) const;
+    std::vector<Strategy::Ship> shipsOf(const Computer &c) const;
     // Where its station goes, by the base `e` names (0x4182f0).
     std::optional<gfx::Vec3> siteFor(Computer &c, const ComputerPlayer::Element &e, const Footprint &station);
     void weighStances(); // each Medium or Hard one's, by its strength against the others'
@@ -897,6 +935,7 @@ private:
     std::vector<bool> _avoidMe;          // by unit: whether ships steer round it
     std::vector<float> _attackPowers;    // by unit: attackPower, its maxHealth's share a computer player fears
     std::vector<float> _intrinsicValues; // and intrinsicValue, what it's worth to attack
+    std::vector<bool> _scouts;           // by unit: a scout (its definition's scout)
     std::vector<Computer> _computers;
     std::vector<std::string> _classes; // by unit: its classLabel, lower case
     void drawPlacement(const MapScene::Camera &view);

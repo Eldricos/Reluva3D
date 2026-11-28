@@ -32,8 +32,10 @@ public:
         float repairTime = 0;   // seconds from none to whole
         float crewLoss = 0;     // of its crew, in percent, as it's hit
         float offline = 0;      // seconds it's knocked out for, by a special weapon (TimedDisable)
+        bool down = false;      // brought to nothing, and not yet whole again
         bool out() const { return maxHitPoints > 0 && hitPoints <= 0; }
-        bool working() const { return !out() && offline <= 0; }
+        /** On: not brought to nothing since it was last whole, nor knocked out (0x463fa0). */
+        bool working() const { return !out() && !down && offline <= 0; }
     };
     /** A unit's shields, its maxHealth (the original has no hull of points), its crew and systems. */
     struct Vitals {

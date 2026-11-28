@@ -27,6 +27,10 @@ public:
         float turnRate = 0.72f; // yawRotationRate, radians a second
         float warpFrom = 10;    // tooCloseForWarp: nearer its goal than this, no faster than impulse
         float turnFrom = 40;    // tooCloseToTurn: nearer its goal than this, it no longer turns
+        // How fast its speed closes on what it wants, a second: fastphys.odf's
+        // impulseSpeed over its frontBackInertia, which every ship flies by
+        // once it's moved (0x455ac0).
+        float response = 20 / 7.5f;
     };
     /** A ship's physics from its definition, through its `physicsFile`; the defaults if it has none. */
     static Physics physicsOf(const Odf &unit, const Odf::Loader &loader);
@@ -37,9 +41,11 @@ public:
         float heading = 0; // radians from +z towards +x; 0 as the game makes its ships
         float speed = 0;   // units a second, along its heading
         std::optional<gfx::Vec3> goal;
-        std::vector<gfx::Vec3> route; // the points it passes on its way, first first
-        float waiting = 0;            // seconds before it sets off
-        gfx::Vec3 avoiding{};         // the way avoid() chose for it last frame
+        std::vector<gfx::Vec3> route;    // the points it passes on its way, first first
+        float waiting = 0;               // seconds before it sets off
+        gfx::Vec3 avoiding{};            // the way avoid() chose for it last frame
+        float most = 0;                  // a cap on its speed: impulse closing to fight, a formation's leader's; 0 none
+        std::optional<gfx::Vec3> facing; // stopped, what it turns to face: its target
     };
     /** How long a ship sent somewhere waits before it sets off, in seconds. */
     static constexpr float kSetOff = 0.35f;

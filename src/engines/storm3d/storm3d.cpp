@@ -713,6 +713,7 @@ public:
                     if (!skirmish.empty())
                         mission.setAlliedVictory(setup.teams());
                     Error err;
+                    mission.setDifficulty(int(_preferences.number(Preferences::kGame, 0)));
                     if (toLoad) {
                         // A saved game: its mission as it was, and which it is,
                         // so a win goes on to the next.
