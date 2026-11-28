@@ -9,8 +9,10 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
 
 - **No marks on the team bar** for an enhancement or a charged item: the
   program loads `Inventory Enhanced` and the items' `Active HUD
-  Sequence` but nothing found draws them; seeing the original with an
-  enhanced officer would settle it
+  Sequence` but nothing found reads them to draw, through any path
+  looked at (the bar's own methods, its one maker, the game's pointer
+  to it, the items' definitions); seeing the original with an enhanced
+  officer would settle it
   ([systems/items.md](systems/items.md#enhancement-and-overload)).
 
 ## Seen running, not traced in the code
