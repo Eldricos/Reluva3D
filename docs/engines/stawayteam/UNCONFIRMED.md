@@ -32,7 +32,7 @@ None now.
   triggers' and the enemies' rules, read from the maps' fields; choosing
   by box and Shift; fighting:
   sight's line starting where the enemy stands, a shot meeting those on its
-  line at once, the stun effect not drawn; noise: an enemy's patrol carrying on where it left off after looking
+  line at once; noise: an enemy's patrol carrying on where it left off after looking
   about ([systems/maps.md](systems/maps.md#open-questions)).
 - **Items:** a thrown thing's Bounce Sound as it meets a wall, and the
   counts for -1

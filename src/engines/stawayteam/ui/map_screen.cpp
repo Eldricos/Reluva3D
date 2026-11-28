@@ -1112,8 +1112,11 @@ void MapScreen::drawOfficer(Surface &view, const Officer &o, int left, int top, 
     const float shown =
         _warpTime > 0.0f ? stawayteam::warpShown(_warpTime - _warpLeft, _warpTime, _warpFadeIn, _warpIn) : 1.0f;
     const int opacity = int(std::lround(255.0f * shown * o.opacity));
-    // Under the warp's noise, as the parts beamed (0x563f80).
-    const std::string effect = _warpLeft > 0.0f ? _warpEffect : std::string();
+    // Under the warp's noise, as the parts beamed (0x563f80); stunned,
+    // under the Stun Effect's.
+    const std::string effect =
+        _warpLeft > 0.0f ? _warpEffect
+                         : stunNoise(_team[o.member].bodyModel, o.stunEffect, o.stunTotal, o.stunned, o.stunLength);
     const float amount = warpAmount(_warpTime - _warpLeft, _warpTime, _warpFadeIn);
     blitBy(view, shadow.frame(frame, o.direction), x, y, 1.0f, opacity);
     blitBy(view, underWarp(body.frame(frame, o.direction), effect, amount), x, y, 1.0f, opacity);
@@ -1662,6 +1665,10 @@ void MapScreen::draw(Surface &screen, uint64_t now) {
                 effect = w.effect;
                 amount = warpAmount(w.time - w.left, w.time, w.fadeIn);
             }
+        if (const auto it = _enemyOfPart.find(size_t(piece.part)); effect.empty() && it != _enemyOfPart.end()) {
+            const Enemy &e = _enemies[it->second];
+            effect = stunNoise(p.model, e.stunEffect, e.stunTotal, e.stunned, e.stunLength);
+        }
         place(*look.body, x, y);
         drawn(underWarp(look.body->frame(look.frame, look.direction), effect, amount), x, y);
         if (!p.overlay.empty()) {

@@ -285,21 +285,18 @@ void MapScreen::attack(int enemy) {
 
 float MapScreen::shoot(const ItemDefinition &weapon, const std::string &model, float x, float y, float tx, float ty,
                        int instigator) {
-    // Its Shot Sound. A beam's flashes are on its ends (below); another's
-    // Shot Flash where the shooter stands and its Hit Flash on the one hit
-    // (inferred).
+    // Its Shot Sound. A beam's flashes are on its ends (below); another
+    // gun's Shot Flash where the shooter stands (inferred). A strike has
+    // none: its action plays the striker's sequence and hurts (0x5f81f0).
     if (_mixer)
         if (auto sound = gameSound(_data, weapon.shotSound))
             _mixer->play(sound, audio::SoundType::kEffects);
-    if (!weapon.shotFlash.empty() && !weapon.beam)
+    const bool strike = weapon.dischargeAction == "CStrikeTargetAction";
+    if (!weapon.shotFlash.empty() && !weapon.beam && !strike)
         _flashes.push_back({weapon.shotFlash, x, y});
-    // A strike's Hit Flash is on the one struck; a bolt's where it meets
-    // someone.
-    if (!weapon.hitFlash.empty() && weapon.dischargeAction == "CStrikeTargetAction")
-        _flashes.push_back({weapon.hitFlash, tx, ty});
     // A beam weapon's line, the CPhaserShot (0x5c95d0): from its muzzle
     // (Forward Position along the way they face, Lateral Position across
-    // it, Height up) toward the target as high on them (inferred), its head
+    // it, Height up) toward the target as high on them, its head
     // going out at 1500 a second, stopping where its bolt meets someone or
     // a wall, or at its reach: the weapon's Item Range, a quarter more
     // for an enhanced shooter (0x5c98a5, the item's 0x5cdf00); after its
@@ -312,8 +309,14 @@ float MapScreen::shoot(const ItemDefinition &weapon, const std::string &model, f
     if (weapon.beam && distance > 0.0f) {
         const float mx = x + dx / distance * weapon.forward - dy / distance * weapon.lateral;
         const float my = y + dy / distance * weapon.forward + dx / distance * weapon.lateral - weapon.height;
-        const float bx = tx - mx;
-        const float by = ty - weapon.height - my;
+        float bx = tx - mx;
+        float by = ty - weapon.height - my;
+        // A target behind the muzzle, as the shooter sees it: the way they
+        // face, its across shortened to 0.7128 as the map is (0x5c9717).
+        if ((mx - x) * bx + (my + weapon.height - y) * by < 0.0f) {
+            bx = dx / distance;
+            by = dy / distance * 0.7127659f;
+        }
         const float along = std::hypot(bx, by);
         if (along > 0.0f) {
             Beam b;
@@ -476,6 +479,7 @@ void MapScreen::hurtEnemy(size_t enemy, const ItemDefinition &weapon, int attack
         standUp(e);
         e.stunLength = stunLength(weapon);
         e.stunTotal = e.stunned = stunTotal(_map.parts[e.part].model, e.stunLength);
+        e.stunEffect = weapon.showStunEffect;
         e.route.clear();
         setState(e, "Stun");
         e.target = -1;
@@ -634,6 +638,7 @@ void MapScreen::hurtOfficer(size_t officer, const ItemDefinition &weapon, bool s
         // for.
         o.stunLength = stunLength(weapon);
         o.stunTotal = o.stunned = stunTotal(_team[o.member].bodyModel, o.stunLength);
+        o.stunEffect = weapon.showStunEffect;
         o.path.clear();
         o.attacking = -1;
         o.task = Officer::Task::kNone;

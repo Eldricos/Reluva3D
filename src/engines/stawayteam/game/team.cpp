@@ -240,6 +240,7 @@ std::map<std::string, ItemDefinition> loadItems(const Archive &data) {
         item.hitFlash = text(def, "Hit Flash");
         item.shotDuration = float(def.number("Shot Duration").value_or(0.0));
         item.stunDuration = float(def.number("Stun Duration").value_or(0.0));
+        item.showStunEffect = def.integer("Show Stun Effect").value_or(0) != 0;
         if (const TextObject *held = def.object("Default Inventory Item"))
             item.stuns = setToStun(*held);
         item.strikeRadius = float(def.number("Strike Damage Radius").value_or(0.0));

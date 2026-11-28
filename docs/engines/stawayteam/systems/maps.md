@@ -1574,7 +1574,9 @@ walking out before its head comes isn't. Its Shot Sound, the shooter's
 `Shoot1` played through, the Weapon Damage taken off. A beam
 weapon's beam is drawn as the program's bolt line: from its muzzle
 (Forward Position along the way to the target, Lateral Position across,
-Height up) toward the target as high up *(inferred)*, as three lines,
+Height up) toward the target as high up; a target behind the muzzle, as
+the shooter has it, the way they face, its across 0.7128 of it (the
+map's foreshortening, `0x5c9717`), as three lines,
 its head going out at 1500 a second and stopping where its bolt meets
 someone or a wall; after its Shot Duration its tail follows as fast and
 it's gone when that catches up, its Shot Flash going round on its tail
@@ -1595,7 +1597,12 @@ at most three quarters; and its Show Stun Effect. An officer's
 `CPlayerAI` drops their orders and frees their process, and makes a
 `CStunAI` theirs (`0x53a46b`); an enemy's Stun state's own `CStunAI`
 takes the time and the flag (`0x42cdb7`). A `CStunAI` (`0x5e0c50`)
-shows its `Stun Effect` render effect with Show Effect, plays its `Die
+with Show Effect puts a warp effect on the character, the transporters'
+(`CSimpleWarpEffect`, [items.md](items.md#in-reluva)) with the
+sequence `Stun Effect` (`0x5e0cc9`): 19 frames of 64 by 64 orange noise
+at 30 a second, so its frame goes with the game's time, round them
+(`0x564be9`), at 0.6 of the way, as an effect with a frame rate always
+is (`0x563f9c`); it plays its `Die
 Sequence` (`Death`, `0x5e04da`) once, then its `Dead Sequence` (`Dead`);
 fallen, it puts aside the character's `Collideable` and makes it
 `Immune to Psyche Displacement` (`0x5e0e9a`); it counts down its `Time
@@ -1603,7 +1610,8 @@ To Stun`, takes the effect off, plays its `Stand Up Sequence` (`GetUp`)
 into `Idle`, or without one its Die Sequence backwards, and once that's
 done puts the flags back (`0x5e1008`) and is done (`AI Done`). Reluva
 lies them down so, an enemy out of the way meanwhile; the officers are
-never in the way. Down, they can't move or shoot, and are unseen as a
+never in the way, and with the weapon's Show Stun Effect under the Stun
+Effect's noise from their fall till they get up. Down, they can't move or shoot, and are unseen as a
 target *(inferred)*. With no health left a character plays `Death` once
 and lies `Dead`; a fallen officer can't be chosen or sent.
 
@@ -1750,8 +1758,7 @@ colours and its going after its Shot Duration. Every relocation in the maps chec
 
 ## Open questions
 
-- **Fighting:** a strike's flashes; the stun effect's look; how a
-  `CShootWeaponAI`'s line is tried exactly, from the muzzle's place
+- **Fighting:** how a `CShootWeaponAI`'s line is tried exactly, from the muzzle's place
   (`0x5603fc`), where Reluva tries sight from where the shooter stands.
 - **Choosing:** the game's mouse for a box and Shift.
 - **The buttons:** what key, if any, cycles the sight's enemy backwards

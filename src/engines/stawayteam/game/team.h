@@ -127,12 +127,13 @@ struct ItemDefinition {
     std::string shotSound;
     std::string shotFlash; // models, of Cache/Models
     std::string hitFlash;
-    float shotDuration = 0.0f; // seconds the shot's shown
-    float stunDuration = 0.0f; // seconds one stunned by it stays down
-    bool stuns = false;        // set to stun (Weapon Setting), not kill
-    int rounds = 0;            // its Default Inventory Item's Rounds: uses of one, 0 for unlimited
-    std::string processType;   // what using it does: "Shoot", "Hypospray Use", "Scan"...
-    std::string projectile;    // a thrown one's model, of Cache/Models
+    float shotDuration = 0.0f;   // seconds the shot's shown
+    float stunDuration = 0.0f;   // seconds one stunned by it stays down
+    bool showStunEffect = false; // one it stuns shown under the Stun Effect's noise
+    bool stuns = false;          // set to stun (Weapon Setting), not kill
+    int rounds = 0;              // its Default Inventory Item's Rounds: uses of one, 0 for unlimited
+    std::string processType;     // what using it does: "Shoot", "Hypospray Use", "Scan"...
+    std::string projectile;      // a thrown one's model, of Cache/Models
     // Where its Discharge Action leaves the user: Forward Position along
     // their facing, Lateral Position across it, Height up from the ground
     // (a throw's hand, a shot's muzzle).

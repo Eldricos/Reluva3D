@@ -480,7 +480,9 @@ and, as a shot does (`0x5cf4d0`), does its Weapon Damage of its Damage
 Type if it's set to kill, else stuns for its Stun Duration. The Phase
 Neural Disrupter and the paralysis are set to Kill, so they kill; the
 neck pinch, a `CStarTrekHandWeaponInventoryItem`, has `Weapon Kills=0`
-where the others have a Weapon Setting, so it stuns.
+where the others have a Weapon Setting, so it stuns. A strike shows no
+flash: its action (`0x5f81f0`) plays the striker's Discharge Sequence
+and hurts, and only a shot's bolt carries a Shot or Hit Flash.
 
 The Psychic Rack is as above. Out of range, nothing's done, as for any
 item's own process (`0x5c6cd2`). The enemy taken over is chosen in his

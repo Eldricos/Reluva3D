@@ -466,17 +466,32 @@ float MapScreen::warpShown(size_t part) const {
     return 1.0f;
 }
 
+std::string MapScreen::stunNoise(const std::string &model, bool shown, float total, float left, float length) {
+    // Put on as the stun starts, taken off as its Time To Stun's counted
+    // down, before it gets up (0x5e0c98).
+    if (!shown || left <= 0.0f)
+        return {};
+    const Animation &death = animation(model, "Death");
+    const float fall = death.fps > 0.0f ? float(death.perDirection()) / death.fps : 0.0f;
+    return total - left < fall + length ? "Stun Effect" : std::string();
+}
+
 const Animation::Picture *MapScreen::underWarp(const Animation::Picture *p, const std::string &effect, float amount) {
-    // The noise's frame by how far it's gone, its 21 frames from none to
-    // all (0x564bbf: the sequences' frame rate is 0, so it's not played
-    // over time).
+    // The noise's frame by how far it's gone, the transporters' 21 frames
+    // from none to all (0x564bbf, their frame rate 0); one with a frame
+    // rate, the Stun Effect's 30, is played by the game's time, round its
+    // frames, always 0.6 of the way (0x564be9, 0x563f9c).
     if (!p || effect.empty())
         return p;
     const Animation &noise = animation(effect, "");
     const int count = noise.perDirection();
     if (count <= 0)
         return p;
-    const int index = std::clamp(int(std::lround(float(count - 1) * amount)), 0, count - 1);
+    int index = std::clamp(int(std::lround(float(count - 1) * amount)), 0, count - 1);
+    if (noise.fps > 0.0f) {
+        index = int(std::lround(_waterTime * double(noise.fps))) % count;
+        amount = kTimedWarp;
+    }
     const Animation::Picture *frame = noise.frame(index, 0);
     if (!frame)
         return p;

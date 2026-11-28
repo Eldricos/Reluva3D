@@ -149,6 +149,7 @@ public:
         float stunned = 0.0f;                   // seconds of their stun left, till they're up
         float stunTotal = 0.0f;                 // their stun's seconds, falling, lying and getting up
         float stunLength = 0.0f;                // its seconds lying down (Time To Stun)
+        bool stunEffect = false;                // their stun shown under the Stun Effect's noise
         float enhanced = 0.0f;                  // seconds their weapons are enhanced for
         std::string discharge = "Shoot1";       // the sequence they're using an item with
         // What their tricorder last said, each officer's own (0x55d410),
@@ -288,6 +289,7 @@ public:
         float stunned = 0.0f;    // seconds of its stun left, till it's up
         float stunTotal = 0.0f;  // its stun's seconds, falling, lying and getting up
         float stunLength = 0.0f; // its seconds lying down (Time To Stun)
+        bool stunEffect = false; // its stun shown under the Stun Effect's noise
         bool stunKept = false;   // its Collideable put aside while it lies, to put back
         bool stunLaid = false;   // lying, its Collideable put aside
         float held = 0.0f;       // seconds it's held to a task (a stasis field's, an EM pulse's), kHeldForever
@@ -1099,6 +1101,10 @@ private:
     // A picture under a warp of noise sequence `effect` gone `amount` (0-1)
     // of the way to it; the picture itself without one.
     const Animation::Picture *underWarp(const Animation::Picture *p, const std::string &effect, float amount);
+    // A stun's noise while it's shown (a CStunAI's Show Effect): from its
+    // fall till it gets up (0x5e0c98); else none.
+    std::string stunNoise(const std::string &model, bool shown, float total, float left, float length);
+    static constexpr float kTimedWarp = 0.6f;       // a played noise's share of the way (0x563f9c)
     std::deque<Animation::Picture> _warpedPictures; // this frame's, kept while it's drawn
     // The info dialog.
     std::string _dialogText;
