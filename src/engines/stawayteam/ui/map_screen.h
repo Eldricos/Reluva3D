@@ -221,6 +221,14 @@ public:
      * the host), nullptr to apply them again.
      */
     void setCommandSink(std::function<void(const Command &)> sink) { _commandSink = std::move(sink); }
+    /**
+     * The players: `count` of them, each with their own chosen officers,
+     * vision cone and sound cones (the program's CStarTrekNetSaveData, one
+     * each), `local` the one at this copy, whose are shown and whose input
+     * makes commands. Alone, one player, 0.
+     */
+    void setPlayers(int count, int local);
+    int localPlayer() const { return _localPlayer; }
     /** How a box chooses: those in it, or with Shift adding them, or with Ctrl each one flipped. */
     enum class BoxMode { kReplace, kAdd, kToggle };
     /** Moves everyone on to `now` (the camera, the officers walking). */
@@ -635,7 +643,24 @@ public:
 private:
     // The player's input as a command, to the sink or applied.
     void issue(const Command &command);
+    // Carries out a command for the player whose own are in place.
+    bool applyHere(const Command &command);
     std::function<void(const Command &)> _commandSink;
+    // What a player has of their own on the map, kept here for each
+    // player while another's are in place in the fields they're used from.
+    struct PlayerView {
+        std::vector<bool> chosen; // by officer
+        int selected = -1;
+        bool meldChosen = false;
+        int vision = 0;
+        int visionEnemy = -1;
+        bool listening = false;
+    };
+    // Puts player `player`'s own in place, keeping the one's that were.
+    void putInPlace(int player);
+    std::vector<PlayerView> _views;
+    int _inPlace = 0; // the player whose own are in the fields: the local player's but while another's command runs
+    int _localPlayer = 0;
     // What the player does, as apply carries out their commands.
     /** Chooses officer `officer` alone, or, with `add`, adds or takes them away. */
     void choose(int officer, bool add = false);

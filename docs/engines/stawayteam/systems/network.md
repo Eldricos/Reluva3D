@@ -185,7 +185,7 @@ missions over the network yet, and stays.
 
 ### Missions over the network: Reluva's design
 
-Begun: step 1 is built. The plan follows the program: the host runs the
+Begun: steps 1 and 2 are built. The plan follows the program: the host runs the
 mission, the joined copy shows it and sends its commands.
 
 1. **Commands** (built). Everything the player does to the game on a
@@ -195,10 +195,19 @@ mission, the joined copy shows it and sends its commands.
    orders, uses or sets something. `MapScreen::apply` carries one out;
    `MapScreen::setCommandSink` sends the player's elsewhere instead.
    Alone, a command is applied as it's made; the unit tests drive the
-   map by commands. Which player a command is for comes with step 2.
-2. **Each player's own.** What the program keeps per player (the
-   chosen officers and groups, the vision cone, the cursor, the alert)
-   becomes per player in `MapScreen`, the local player's shown.
+   map by commands.
+2. **Each player's own** (built). A command says whose it is: 0 the
+   host's, then the players who've joined. `MapScreen::setPlayers`
+   gives the map its players and which is at this copy; each has their
+   own chosen officers and the one first among them, the melded enemy
+   chosen, the vision button's state and the enemy whose sight it
+   shows, and the sound cones. The local player's are the ones in
+   place, shown and used by their input; another's are put in place
+   while their command runs, as the host runs each player's with them
+   as the current player (`0x4fa9d0`), and put away again. The team is
+   the players' together. Not per player yet: the cursor, worked out
+   from the local mouse, and selection groups and the alert, which
+   Reluva hasn't got.
 3. **Starting.** The lobby's countdown ends in both copies' main menus
    beginning the mission: the briefing alone, then a shared team
    selection where the host decides, as the program does.

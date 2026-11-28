@@ -1389,13 +1389,67 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
 }
 
 void MapScreen::issue(const Command &command) {
+    Command c = command;
+    c.player = _localPlayer;
     if (_commandSink)
-        _commandSink(command);
+        _commandSink(c);
     else
-        apply(command);
+        apply(c);
+}
+
+void MapScreen::setPlayers(int count, int local) {
+    putInPlace(_localPlayer);
+    _views.resize(size_t(std::max(1, count)));
+    _localPlayer = std::clamp(local, 0, int(_views.size()) - 1);
+    putInPlace(_localPlayer);
+}
+
+void MapScreen::putInPlace(int player) {
+    if (_views.empty())
+        _views.resize(1);
+    if (player < 0 || size_t(player) >= _views.size())
+        return;
+    PlayerView &out = _views[size_t(_inPlace)];
+    out.chosen.assign(_officers.size(), false);
+    for (size_t i = 0; i < _officers.size(); ++i)
+        out.chosen[i] = _officers[i].chosen;
+    out.selected = _selected;
+    out.meldChosen = _meldChosen;
+    out.vision = _vision;
+    out.visionEnemy = _visionEnemy;
+    out.listening = _listening;
+    const PlayerView &in = _views[size_t(player)];
+    // One who's fallen or gone meanwhile is no longer chosen, as they'd
+    // have been taken off the choice had it been in place.
+    for (size_t i = 0; i < _officers.size(); ++i)
+        _officers[i].chosen = i < in.chosen.size() && in.chosen[i] && _officers[i].alive() && _officers[i].present;
+    _selected = in.selected >= 0 && size_t(in.selected) < _officers.size() && _officers[size_t(in.selected)].chosen
+                    ? in.selected
+                    : -1;
+    for (size_t i = 0; i < _officers.size() && _selected < 0; ++i)
+        if (_officers[i].chosen)
+            _selected = int(i);
+    _meldChosen = in.meldChosen;
+    _vision = in.vision;
+    _visionEnemy = in.visionEnemy;
+    _listening = in.listening;
+    _inPlace = player;
 }
 
 bool MapScreen::apply(const Command &c) {
+    // A command runs for whoever made it: the host runs each player's
+    // with them as the current player (0x4fa9d0), their own chosen
+    // officers and vision theirs.
+    const int was = _inPlace;
+    if (c.player != _inPlace && c.player >= 0 && size_t(c.player) < std::max<size_t>(_views.size(), 1))
+        putInPlace(c.player);
+    const bool done = applyHere(c);
+    if (_inPlace != was)
+        putInPlace(was);
+    return done;
+}
+
+bool MapScreen::applyHere(const Command &c) {
     using Kind = Command::Kind;
     switch (c.kind) {
     case Kind::kMoveClick:

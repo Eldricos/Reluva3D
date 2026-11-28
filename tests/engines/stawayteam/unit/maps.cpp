@@ -731,6 +731,32 @@ void testCommands() {
     CHECK(!o[0].path.empty() && !o[1].path.empty());
     CHECK(!screen.apply(sent[1]));
     CHECK(screen.apply(sent[2]) && screen.paused());
+
+    // Two players, each with their own chosen officers and vision; the
+    // input here is the local player's, 0.
+    screen.setPlayers(2, 0);
+    CHECK(screen.apply(Command::choose(0)) && o[0].chosen && !o[1].chosen);
+    Command theirs = Command::choose(1);
+    theirs.player = 1;
+    screen.apply(theirs);
+    CHECK(o[0].chosen && !o[1].chosen && screen.selected() == 0);
+    // Their order moves their officer, Bo, not Ann.
+    const auto annPath = o[0].path;
+    const auto boPath = o[1].path;
+    Command go = Command::order(450.0f, 450.0f);
+    go.player = 1;
+    screen.apply(go);
+    CHECK(o[1].path != boPath && o[0].path == annPath);
+    Command vision = Command::plain(Command::Kind::kPressVision);
+    vision.player = 1;
+    screen.apply(vision);
+    CHECK(screen.visionState() == 0);
+    screen.setCommandSink([&](const Command &c) { sent.push_back(c); });
+    sent.clear();
+    screen.setPlayers(2, 1);
+    pause.key = key::kReturn;
+    screen.handleEvent(pause, nullptr, now);
+    CHECK(sent.size() == 1 && sent[0].player == 1 && o[1].chosen && !o[0].chosen);
 }
 
 void testSpawnPoints() {

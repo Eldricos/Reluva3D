@@ -47,6 +47,7 @@ struct Command {
     };
 
     Kind kind = Kind::kChooseAll;
+    int player = 0; // whose: 0 the host's, then the players who've joined
     int a = 0;
     int b = 0;
     float x = 0.0f; // on the map
@@ -58,30 +59,30 @@ struct Command {
     bool operator==(const Command &) const = default;
 
     static Command moveClick(float x, float y, bool add, bool sprint) {
-        return {Kind::kMoveClick, add, sprint, x, y, 0.0f, 0.0f, {}};
+        return {Kind::kMoveClick, 0, add, sprint, x, y, 0.0f, 0.0f, {}};
     }
     static Command actionClick(float x, float y) { return at(Kind::kActionClick, x, y); }
-    static Command choose(int officer, bool add = false) { return {Kind::kChoose, officer, add, 0, 0, 0, 0, {}}; }
-    static Command chooseAll() { return {Kind::kChooseAll, 0, 0, 0, 0, 0, 0, {}}; }
+    static Command choose(int officer, bool add = false) { return {Kind::kChoose, 0, officer, add, 0, 0, 0, 0, {}}; }
+    static Command chooseAll() { return {Kind::kChooseAll, 0, 0, 0, 0, 0, 0, 0, {}}; }
     static Command chooseBox(float x0, float y0, float x1, float y1, int mode = 0) {
-        return {Kind::kChooseBox, mode, 0, x0, y0, x1, y1, {}};
+        return {Kind::kChooseBox, 0, mode, 0, x0, y0, x1, y1, {}};
     }
-    static Command chooseMelded() { return {Kind::kChooseMelded, 0, 0, 0, 0, 0, 0, {}}; }
-    static Command order(float x, float y, bool sprint = false) { return {Kind::kOrder, sprint, 0, x, y, 0, 0, {}}; }
+    static Command chooseMelded() { return {Kind::kChooseMelded, 0, 0, 0, 0, 0, 0, 0, {}}; }
+    static Command order(float x, float y, bool sprint = false) { return {Kind::kOrder, 0, sprint, 0, x, y, 0, 0, {}}; }
     static Command orderMelded(float x, float y) { return at(Kind::kOrderMelded, x, y); }
-    static Command attack(int enemy) { return {Kind::kAttack, enemy, 0, 0, 0, 0, 0, {}}; }
+    static Command attack(int enemy) { return {Kind::kAttack, 0, enemy, 0, 0, 0, 0, 0, {}}; }
     static Command useItem(float x, float y) { return at(Kind::kUseItem, x, y); }
-    static Command setMove(int move) { return {Kind::kSetMove, move, 0, 0, 0, 0, 0, {}}; }
-    static Command cycleMove() { return {Kind::kCycleMove, 0, 0, 0, 0, 0, 0, {}}; }
-    static Command chooseItem(int officer, int item) { return {Kind::kChooseItem, officer, item, 0, 0, 0, 0, {}}; }
-    static Command stepItem(int officer, int step) { return {Kind::kStepItem, officer, step, 0, 0, 0, 0, {}}; }
-    static Command itemKey(std::string item) { return {Kind::kItemKey, 0, 0, 0, 0, 0, 0, std::move(item)}; }
-    static Command cycleVision(bool back) { return {Kind::kCycleVision, back, 0, 0, 0, 0, 0, {}}; }
+    static Command setMove(int move) { return {Kind::kSetMove, 0, move, 0, 0, 0, 0, 0, {}}; }
+    static Command cycleMove() { return {Kind::kCycleMove, 0, 0, 0, 0, 0, 0, 0, {}}; }
+    static Command chooseItem(int officer, int item) { return {Kind::kChooseItem, 0, officer, item, 0, 0, 0, 0, {}}; }
+    static Command stepItem(int officer, int step) { return {Kind::kStepItem, 0, officer, step, 0, 0, 0, 0, {}}; }
+    static Command itemKey(std::string item) { return {Kind::kItemKey, 0, 0, 0, 0, 0, 0, 0, std::move(item)}; }
+    static Command cycleVision(bool back) { return {Kind::kCycleVision, 0, back, 0, 0, 0, 0, 0, {}}; }
     /** One of the kinds that carry nothing: a switch, a button. */
-    static Command plain(Kind kind) { return {kind, 0, 0, 0, 0, 0, 0, {}}; }
+    static Command plain(Kind kind) { return {kind, 0, 0, 0, 0, 0, 0, 0, {}}; }
 
 private:
-    static Command at(Kind kind, float x, float y) { return {kind, 0, 0, x, y, 0, 0, {}}; }
+    static Command at(Kind kind, float x, float y) { return {kind, 0, 0, 0, x, y, 0, 0, {}}; }
 };
 
 } // namespace reluva::stawayteam
