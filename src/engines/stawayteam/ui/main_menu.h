@@ -174,10 +174,19 @@ private:
     std::unique_ptr<SaveGameScreen> _saveScreen;
     std::unique_ptr<ChooseNetGameScreen> _chooseNetGame;
     std::unique_ptr<NetLobbyScreen> _netLobby;
+    std::unique_ptr<netplay::Session> _net; // a network game's, from the lobby's countdown on
+    bool _netWaiting = false;               // the other player, past the briefing, for the host's go-ahead
     // Choose Netgame opened over the menu.
     void openNetGame();
     // The network screens' news each frame.
     void updateNetScreens(uint64_t now);
+    // A network game's mission: the session kept up, the team selection
+    // shared, the host deciding it, and the mission begun as it says.
+    void updateNetGame(uint64_t now);
+    // The roster's officers of `ids` as the campaign has them, in that order.
+    std::vector<TeamMember> teamOf(const std::vector<std::string> &ids) const;
+    // The host: its team and the go-ahead to the other, as it starts the mission.
+    void netStart(const std::vector<TeamMember> &team);
     // The save or load screen opened, saving the mission's start.
     void openSaveScreen(SaveGameScreen::Mode mode);
     // A saved game begun: its maps as they were, or, a save without them,

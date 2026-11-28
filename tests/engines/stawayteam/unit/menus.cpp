@@ -614,6 +614,17 @@ void testTeamSelection() {
     Surface surface;
     surface.create(640, 480, PixelFormat::kRGBA32);
     ready.draw(surface, 0);
+    // A network game: the host takes the other's requests by its own
+    // rules, Slovaak being required; the other follows the host's team and
+    // can't start the mission (0x5eb540, 0x5ebc92).
+    CHECK(ready.request(0, true, 0) && ready.team() == std::vector<size_t>({2, 0}));
+    CHECK(!ready.request(1, true, 0) && !ready.request(2, false, 0) && ready.request(0, false, 0));
+    TeamSelectionScreen other(data, rules, mission, roster);
+    std::vector<std::pair<size_t, bool>> asked;
+    other.followHost([&](size_t member, bool add) { asked.emplace_back(member, add); });
+    other.setTeam({0, 2});
+    CHECK(other.team() == std::vector<size_t>({0, 2}) && asked.empty());
+    CHECK(other.handleEvent(start, nullptr, 0) == TeamSelectionScreen::Choice::kNone);
 }
 void testBriefing() {
     MemoryArchive data;

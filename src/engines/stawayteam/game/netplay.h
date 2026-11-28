@@ -41,6 +41,14 @@ struct Found {
     bool open = false; // not full or started: it can be joined
 };
 
+/** The player who joined asking the host to put an officer on the team or take them off. */
+struct TeamRequest {
+    std::string officer; // their roster id ("Chad Verax")
+    bool add = true;
+
+    bool operator==(const TeamRequest &) const = default;
+};
+
 /** A line of the lobby's chat: who said it (their place in players()) and what. */
 struct ChatLine {
     int from = 0;
@@ -95,6 +103,24 @@ public:
     uint64_t countdownLeft() const { return _countdownEnd > _now ? _countdownEnd - _now : 0; }
     ///@}
 
+    /**
+     * The mission's team selection, which the host decides as the program
+     * does (0x5eb540, 0x5ebc92): the team as the host has it, by the
+     * officers' roster ids, and whether the host has started the mission.
+     */
+    ///@{
+    const std::vector<std::string> &team() const { return _team; }
+    bool going() const { return _go; }
+    ///@}
+    /** The host's team, sent to the other as it changes. */
+    void setTeam(std::vector<std::string> team);
+    /** The host starts the mission with its team; the other's goes with it. */
+    void goToMission();
+    /** The player who joined asks for an officer on the team or off it. */
+    void askTeam(TeamRequest request);
+    /** The host: the next request of the player who joined; false when there's none. */
+    bool nextRequest(TeamRequest &out);
+
     /** Sends and receives what's due. */
     void update(uint64_t nowMs);
     /** Tells the other it's gone; the session is kLost. */
@@ -140,6 +166,16 @@ private:
     uint32_t _taken = 0;             // the player's lines the host has taken in
     uint32_t _peerSent = 0;          // the host's: of the player's, it has taken so many
     std::deque<ChatLine> _inbox;
+
+    // The team selection: the host's team and go-ahead, as the other has
+    // them too. The player's requests not yet taken in, the first numbered
+    // _requestsTaken + 1; the host's count of those it has, and its inbox.
+    std::vector<std::string> _team;
+    bool _go = false;
+    std::deque<TeamRequest> _toAsk;
+    uint32_t _requestsTaken = 0;
+    uint32_t _peerRequests = 0;
+    std::deque<TeamRequest> _requests;
 };
 
 } // namespace reluva::stawayteam::netplay

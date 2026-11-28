@@ -119,6 +119,8 @@ public:
     /** The chat's lines, as shown. */
     const std::vector<std::string> &lines() const { return _lines; }
     netplay::Session &session() { return *_session; }
+    /** The session, for the mission once the countdown's run out; the screen's done with. */
+    std::unique_ptr<netplay::Session> takeSession() { return std::move(_session); }
 
 private:
     void enableButtons();

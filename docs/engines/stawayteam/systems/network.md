@@ -10,8 +10,9 @@ found on the local network. Either way they come to the Net Lobby, where
 the two players talk, the one who made the game chooses the mission, and
 START GAME counts down five seconds to it. The program's games are
 DirectPlay sessions, over IPX or TCP/IP; a network game is two players.
-Reluva has its own protocol, between copies of Reluva, and plays the
-missions themselves alone for now: the countdown runs out in the lobby.
+Reluva has its own protocol, between copies of Reluva. Its countdown
+begins the mission in both copies, with a team selection the host
+decides, but each copy then plays its maps alone for now.
 In the program the host runs the mission and the other player's copy
 shows it and sends its commands ([below](#a-mission-over-the-network));
 [Reluva's design](#missions-over-the-network-reluvas-design) follows it.
@@ -161,8 +162,8 @@ their bytes:
 | 2 Here | The host | Players, whether it can be joined, the game's name |
 | 3 Join | One joining | A number of its own, its name |
 | 4 Welcome, 5 Refuse | The host | The join's number |
-| 6 State | The host | The players' names, the mission, whether it's started, the countdown's ms left, how many of the other's lines it has, and the chat's last 16 lines (the first's number, then each one's speaker and text) |
-| 7 Chat | The other | The number of its first line not yet had, and up to 8 lines |
+| 6 State | The host | The players' names, the mission, whether it's started, the countdown's ms left, how many of the other's lines it has, the chat's last 16 lines (the first's number, then each one's speaker and text); then the team selection: the team (a count, each officer's roster id), whether the host has begun the mission, and how many of the other's requests it has |
+| 7 Chat | The other | The number of its first line not yet had, and up to 8 lines; then the number of its first team request not yet had, and up to 8 (whether to add, and the officer's roster id) |
 | 8 Bye | Either | Nothing: gone |
 
 The host sends its state four times a second and as it changes; the
@@ -179,13 +180,13 @@ and games looked for at the local network's broadcasts and this machine.
 TCP/IP is the one protocol chosen; IPX can't be. The name typed is kept
 in the options' file. A chat line is at most 200 characters, Reluva's
 own limit, and while typed scrolls as the game's field does, its end
-showing, cut at SEND. As the
-countdown runs out, the lobby says Reluva can't play
-missions over the network yet, and stays.
+showing, cut at SEND. As the countdown runs out, the main menu keeps the
+session and both copies begin the lobby's mission, from its briefing
+(below, step 3).
 
 ### Missions over the network: Reluva's design
 
-Begun: steps 1 and 2 are built. The plan follows the program: the host runs the
+Begun: steps 1 to 3 are built. The plan follows the program: the host runs the
 mission, the joined copy shows it and sends its commands.
 
 1. **Commands** (built). Everything the player does to the game on a
@@ -208,9 +209,20 @@ mission, the joined copy shows it and sends its commands.
    the players' together. Not per player yet: the cursor, worked out
    from the local mouse, and selection groups and the alert, which
    Reluva hasn't got.
-3. **Starting.** The lobby's countdown ends in both copies' main menus
-   beginning the mission: the briefing alone, then a shared team
-   selection where the host decides, as the program does.
+3. **Starting** (built). The lobby's countdown ends in both copies'
+   main menus beginning the mission (`MainMenu::updateNetScreens`), a
+   fresh campaign, each with the briefing alone. Then the team
+   selection, which the host decides, as the program does (`0x5eb540`,
+   `0x5ebc92`): the host's screen is the team, sent as it changes; the
+   other's ADD and REMOVE go to the host as requests, which the host's
+   screen takes by its own rules (`TeamSelectionScreen::request`), and
+   its START MISSION is the host's alone (`followHost`). The host's
+   start, or its team for a mission without a selection, begins the
+   mission in both, the other's wherever it is in the briefing or the
+   selection. Each map has the two players, this copy's one of them.
+   A player who leaves the mission leaves the game; the other's ends
+   too. Until step 4 each copy plays its maps alone, as if the other's
+   officers were its own.
 4. **The host runs it.** The joined copy's map screen doesn't update
    the world: it applies what the host sends. Reluva's protocol gets
    two kinds: Commands (joined to host, numbered, sent again until

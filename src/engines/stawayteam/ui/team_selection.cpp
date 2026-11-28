@@ -202,11 +202,63 @@ void TeamSelectionScreen::showMessage(const std::string &text, uint64_t now) {
     _messageUntil = now + kMessageMs;
 }
 
+bool TeamSelectionScreen::addMember(size_t member) {
+    if (member >= _roster.size() || int(_team.size()) >= _mission.maxMembers ||
+        std::find(_team.begin(), _team.end(), member) != _team.end())
+        return false;
+    _team.push_back(member);
+    return true;
+}
+
+bool TeamSelectionScreen::removeAt(int place, uint64_t now) {
+    if (place < 0 || place >= int(_team.size()))
+        return false;
+    const size_t member = _team[size_t(place)];
+    if (required(member)) {
+        char text[256];
+        std::snprintf(text, sizeof text, kRequired, _roster[member].name().c_str());
+        showMessage(text, now);
+        return false;
+    }
+    _team.erase(_team.begin() + place);
+    return true;
+}
+
+void TeamSelectionScreen::followHost(std::function<void(size_t member, bool add)> ask) {
+    _ask = std::move(ask);
+    updateButtons();
+}
+
+void TeamSelectionScreen::setTeam(std::vector<size_t> team) {
+    std::erase_if(team, [&](size_t m) { return m >= _roster.size(); });
+    if (team == _team)
+        return;
+    _team = std::move(team);
+    if (_placeChosen >= int(_team.size()))
+        _placeChosen = -1;
+    updateButtons();
+}
+
+bool TeamSelectionScreen::request(size_t member, bool add, uint64_t now) {
+    if (add) {
+        const bool done = addMember(member);
+        updateButtons();
+        return done;
+    }
+    const auto it = std::find(_team.begin(), _team.end(), member);
+    const bool done = it != _team.end() && removeAt(int(it - _team.begin()), now);
+    if (done && _placeChosen >= int(_team.size()))
+        _placeChosen = -1;
+    updateButtons();
+    return done;
+}
+
 void TeamSelectionScreen::updateButtons() {
     const bool chosenFree =
         _rosterChosen >= 0 && std::find(_team.begin(), _team.end(), size_t(_rosterChosen)) == _team.end();
     _buttons.button(kAdd).setEnabled(chosenFree && int(_team.size()) < _mission.maxMembers);
     _buttons.button(kRemove).setEnabled(_placeChosen >= 0 && _placeChosen < int(_team.size()));
+    _buttons.button(kStart).setEnabled(!_ask);
 }
 
 int TeamSelectionScreen::rosterAt(int x, int y) const {
@@ -346,6 +398,8 @@ TeamSelectionScreen::Choice TeamSelectionScreen::handleEvent(const Event &ev, au
         _confirm = std::make_unique<ConfirmDialog>(_data, _rules, kExitQuestion, _background.w, _background.h);
         break;
     case kStart: {
+        if (_ask)
+            break;
         // No one, or an item the mission needs that none of them has,
         // keeps the team here (0x5ebad6).
         if (_team.empty()) {
@@ -360,23 +414,20 @@ TeamSelectionScreen::Choice TeamSelectionScreen::handleEvent(const Event &ev, au
         return Choice::kStartMission;
     }
     case kAdd:
-        if (_rosterChosen >= 0 && int(_team.size()) < _mission.maxMembers) {
-            _team.push_back(size_t(_rosterChosen));
+        if (_rosterChosen >= 0 && _ask) {
+            _ask(size_t(_rosterChosen), true);
+            _rosterChosen = -1;
+        } else if (_rosterChosen >= 0 && addMember(size_t(_rosterChosen))) {
             _placeChosen = int(_team.size()) - 1;
             _rosterChosen = -1;
         }
         break;
     case kRemove:
-        if (_placeChosen >= 0 && _placeChosen < int(_team.size())) {
-            const size_t member = _team[size_t(_placeChosen)];
-            if (required(member)) {
-                char text[256];
-                std::snprintf(text, sizeof text, kRequired, _roster[member].name().c_str());
-                showMessage(text, now);
-            } else {
-                _team.erase(_team.begin() + _placeChosen);
-                _placeChosen = -1;
-            }
+        if (_ask && _placeChosen >= 0 && _placeChosen < int(_team.size())) {
+            _ask(_team[size_t(_placeChosen)], false);
+            _placeChosen = -1;
+        } else if (removeAt(_placeChosen, now)) {
+            _placeChosen = -1;
         }
         break;
     case kInventory:

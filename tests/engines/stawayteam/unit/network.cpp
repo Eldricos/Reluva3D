@@ -91,6 +91,25 @@ void testSession(bool lossy) {
     CHECK(host->counting() && spock->counting() && spock->countdownLeft() <= kCountdownMs);
     run(kCountdownMs + (lossy ? 3000 : 500));
     CHECK(host->state() == Session::State::kStarted && spock->state() == Session::State::kStarted);
+    // The team selection: the host's team goes to the other; the other's
+    // requests come to the host, each once, in order; the host's start
+    // goes with them (0x5eb540, 0x5ebc92).
+    host->setTeam({"Chad Verax"});
+    spock->askTeam({"Slovaak", true});
+    spock->askTeam({"Chad Verax", false});
+    run(lossy ? 4000 : 500);
+    CHECK(spock->team() == std::vector<std::string>({"Chad Verax"}) && !spock->going());
+    std::vector<TeamRequest> asked;
+    TeamRequest request;
+    while (host->nextRequest(request))
+        asked.push_back(request);
+    CHECK(asked == std::vector<TeamRequest>({{"Slovaak", true}, {"Chad Verax", false}}));
+    run(lossy ? 3000 : 500);
+    CHECK(!host->nextRequest(request));
+    host->setTeam({"Slovaak"});
+    host->goToMission();
+    run(lossy ? 3000 : 500);
+    CHECK(spock->team() == std::vector<std::string>({"Slovaak"}) && spock->going());
     // The host gone, the other is cut off.
     host->leave();
     run(lossy ? Session::kTimeoutMs + 1000 : 500);

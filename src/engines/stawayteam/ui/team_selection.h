@@ -16,6 +16,7 @@
 #include "engines/stawayteam/ui/static_text.h"
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -51,8 +52,24 @@ public:
     Choice handleEvent(const Event &ev, audio::Mixer *mixer, uint64_t now);
     void draw(Surface &screen, uint64_t now);
 
+    /** The roster's officers, by the numbers team() gives. */
+    const std::vector<TeamMember> &roster() const { return _roster; }
     /** The team, the roster's numbers, in their places' order. */
     const std::vector<size_t> &team() const { return _team; }
+    /**
+     * A copy that joined a network game: its ADD and REMOVE ask `ask` (the
+     * roster's number, true to add) for the host to decide, and START
+     * MISSION is the host's alone (0x5ebc92).
+     */
+    void followHost(std::function<void(size_t member, bool add)> ask);
+    /** Sets the team, as the host's has it. */
+    void setTeam(std::vector<size_t> team);
+    /**
+     * The host: the other player's request, by the screen's own rules: a
+     * free officer added if there's room, an officer not required taken
+     * off. False if it couldn't be.
+     */
+    bool request(size_t member, bool add, uint64_t now);
     /** The team's officers, in their places' order. */
     std::vector<TeamMember> chosenTeam() const {
         std::vector<TeamMember> out;
@@ -78,6 +95,10 @@ private:
     void showMessage(const std::string &text, uint64_t now);
     void updateButtons();
     bool required(size_t member) const;
+    // Adds `member`, free and with room; takes off the officer at place
+    // `place`, saying so if they're required. False if neither could be.
+    bool addMember(size_t member);
+    bool removeAt(int place, uint64_t now);
     // The member under (x, y) on the screen: in the roster's icons, or a
     // place on the transporter.
     int rosterAt(int x, int y) const;
@@ -176,6 +197,7 @@ private:
     std::string _message;
     uint64_t _messageUntil = 0;
     std::unique_ptr<ConfirmDialog> _confirm;
+    std::function<void(size_t, bool)> _ask; // set: the host decides the team
 };
 
 } // namespace reluva::stawayteam

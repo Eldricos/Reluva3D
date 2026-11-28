@@ -155,6 +155,35 @@ bool Session::nextChat(ChatLine &line) {
     return true;
 }
 
+void Session::setTeam(std::vector<std::string> team) {
+    if (!_host || team == _team)
+        return;
+    _team = std::move(team);
+    _changed = true;
+}
+
+void Session::goToMission() {
+    if (!_host || _go)
+        return;
+    _go = true;
+    _changed = true;
+}
+
+void Session::askTeam(TeamRequest request) {
+    if (_host || request.officer.empty())
+        return;
+    _toAsk.push_back(std::move(request));
+    _lastSent = 0;
+}
+
+bool Session::nextRequest(TeamRequest &out) {
+    if (_requests.empty())
+        return false;
+    out = std::move(_requests.front());
+    _requests.pop_front();
+    return true;
+}
+
 void Session::start() {
     if (!_host || _mission == 0 || _state != State::kLobby || counting())
         return;
@@ -188,6 +217,13 @@ void Session::sendState() {
         w.u8(uint32_t(_log[i].from));
         w.text(_log[i].text);
     }
+    // Then the team selection: the team, whether the mission's begun, and
+    // how many of the player's requests it has taken in.
+    w.u8(uint32_t(_team.size()));
+    for (const std::string &officer : _team)
+        w.text(officer);
+    w.u8(_go ? 1 : 0);
+    w.u32(_peerRequests);
     _socket->send(_peer, w.data());
 }
 
@@ -257,6 +293,18 @@ void Session::received(const net::Address &from, const std::vector<uint8_t> &dat
                     _changed = true;
                 }
             }
+            const uint32_t firstRequest = r.u32();
+            const uint32_t requests = r.u8();
+            for (uint32_t i = 0; i < requests && r.ok(); ++i) {
+                TeamRequest request;
+                request.add = r.u8() != 0;
+                request.officer = r.text();
+                if (r.ok() && firstRequest + i == _peerRequests + 1) {
+                    _requests.push_back(std::move(request));
+                    ++_peerRequests;
+                    _changed = true;
+                }
+            }
         } else if (fromPeer && type == kBye) {
             // The one who joined has gone: the game's open again, unless
             // counting, which goes on without them (0x51617a).
@@ -293,8 +341,19 @@ void Session::received(const net::Address &from, const std::vector<uint8_t> &dat
         line.from = int(r.u8());
         line.text = r.text();
     }
+    std::vector<std::string> team(r.u8());
+    for (std::string &officer : team)
+        officer = r.text();
+    const bool go = r.u8() != 0;
+    const uint32_t requestsTaken = r.u32();
     if (!r.ok())
         return;
+    _team = std::move(team);
+    _go = go;
+    while (_requestsTaken < requestsTaken && !_toAsk.empty()) {
+        _toAsk.pop_front();
+        ++_requestsTaken;
+    }
     _players = std::move(players);
     _me = 1;
     _mission = mission;
@@ -375,6 +434,14 @@ void Session::update(uint64_t nowMs) {
         w.u8(uint32_t(count));
         for (size_t i = 0; i < count; ++i)
             w.text(_toSend[i]);
+        // And its team requests not taken in yet, as its lines.
+        w.u32(_requestsTaken + 1);
+        const size_t asks = std::min<size_t>(_toAsk.size(), 8);
+        w.u8(uint32_t(asks));
+        for (size_t i = 0; i < asks; ++i) {
+            w.u8(_toAsk[i].add ? 1 : 0);
+            w.text(_toAsk[i].officer);
+        }
         _socket->send(_peer, w.data());
     }
 }

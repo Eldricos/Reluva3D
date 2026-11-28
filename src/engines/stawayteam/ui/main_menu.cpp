@@ -57,7 +57,6 @@ const char *const kMainFont = "Placar Condensed";
 const char *const kMainButtonSound = "Interface/Main Screen Button.wav"; // 0x5036b9
 // Reluva's own, as the countdown runs out: the missions themselves aren't
 // played over the network yet.
-const char *const kNoNetMissions = "Reluva can't play missions over the network yet.";
 const char *const kQuitQuestion = "Are you sure you want to exit the game?"; // 0x640058
 // The dialog's question is in this font, whatever Rules.txt's Menu Font
 // says (0x4872b5).
@@ -367,10 +366,16 @@ bool MainMenu::run() {
                 } else if (choice == BriefingScreen::Choice::kEndBriefing) {
                     _briefing.reset();
                     // On to the team selection; without one, the mission.
-                    if (!_teamSelection && _mission.showTeamSelection)
+                    // The other player of a network game waits for the
+                    // host's go-ahead without one.
+                    if (!_teamSelection && _mission.showTeamSelection) {
                         showTeamSelection();
-                    else if (!_teamSelection)
+                    } else if (!_teamSelection && (!_net || _net->isHost())) {
+                        netStart(startingTeam());
                         startMission(startingTeam());
+                    } else if (!_teamSelection) {
+                        _netWaiting = true;
+                    }
                 }
                 continue;
             }
@@ -382,6 +387,7 @@ bool MainMenu::run() {
                 } else if (choice == TeamSelectionScreen::Choice::kStartMission) {
                     std::vector<TeamMember> team = _teamSelection->chosenTeam();
                     _teamSelection.reset();
+                    netStart(team);
                     startMission(std::move(team));
                 } else if (choice != TeamSelectionScreen::Choice::kNone) {
                     _teamSelection.reset();
@@ -418,6 +424,7 @@ bool MainMenu::run() {
         }
         _music.update(_sys.getMillis());
         updateNetScreens(_sys.getMillis());
+        updateNetGame(_sys.getMillis());
         draw();
         brighten();
         // The map's own pointer over it, else Interface/Cursors' Pointer
@@ -740,6 +747,9 @@ MapScreen *MainMenu::openMap(const std::string &name, bool arriving, std::shared
     auto screen = std::make_unique<MapScreen>(_data, _rules, std::move(map), _options, _sys.getMillis(), _missionTeam,
                                               std::move(wayPoints), _mixer, arriving);
     screen->setDifficulty(int(_difficulty));
+    // A network game's two players, this copy's one of them.
+    if (_net)
+        screen->setPlayers(netplay::kPlayers, _net->me());
     // The mission's progress is the same on all its maps.
     if (!_maps.empty())
         screen->shareProgress(_maps.begin()->second->progress());
@@ -861,6 +871,10 @@ void MainMenu::showTeamSelection() {
             if (std::string held = heldAs(items, item, _campaign.discovered); !held.empty())
                 item = held;
     _teamSelection = std::make_unique<TeamSelectionScreen>(_data, _rules, mission, std::move(roster));
+    // The other player of a network game asks the host, who decides.
+    if (_net && !_net->isHost())
+        _teamSelection->followHost(
+            [this](size_t member, bool add) { _net->askTeam({_teamSelection->roster()[member].id, add}); });
 }
 
 void MainMenu::drawWindows(uint64_t now) {
@@ -966,7 +980,89 @@ void MainMenu::updateNetScreens(uint64_t now) {
         _netLobby.reset();
         _sys.setTextInput(false);
     } else if (choice == NetLobbyScreen::Choice::kStart) {
-        _netLobby->notice(kNoNetMissions);
+        // The countdown run out: both begin the lobby's mission, from its
+        // briefing (0x5161f7).
+        _net = _netLobby->takeSession();
+        _netLobby.reset();
+        _sys.setTextInput(false);
+        if (!_net)
+            return;
+        _campaign = Campaign{};
+        beginMission(_net->mission());
+    }
+}
+
+std::vector<TeamMember> MainMenu::teamOf(const std::vector<std::string> &ids) const {
+    std::vector<TeamMember> roster;
+    (void)loadRoster(_data, roster);
+    resolveInventories(roster, loadItems(_data), _campaign.discovered);
+    std::vector<TeamMember> team;
+    for (const std::string &id : ids)
+        for (const TeamMember &m : roster)
+            if (m.id == id)
+                team.push_back(m);
+    return team;
+}
+
+void MainMenu::netStart(const std::vector<TeamMember> &team) {
+    if (!_net || !_net->isHost())
+        return;
+    std::vector<std::string> ids;
+    for (const TeamMember &m : team)
+        ids.push_back(m.id);
+    _net->setTeam(std::move(ids));
+    _net->goToMission();
+}
+
+void MainMenu::updateNetGame(uint64_t now) {
+    if (!_net)
+        return;
+    _net->update(now);
+    if (_net->state() == netplay::Session::State::kLost) {
+        // The other gone (or the host): the game's over here too.
+        log::warning("The network game's other player has gone");
+        _net.reset();
+        _briefing.reset();
+        _teamSelection.reset();
+        endMaps();
+        return;
+    }
+    // The team selection: the host's is the team, sent as it changes, and
+    // the other's ADD and REMOVE come to it as requests (0x5eb540,
+    // 0x5ebc92).
+    if (_teamSelection && _net->isHost()) {
+        netplay::TeamRequest request;
+        const std::vector<TeamMember> &roster = _teamSelection->roster();
+        while (_net->nextRequest(request))
+            for (size_t i = 0; i < roster.size(); ++i)
+                if (roster[i].id == request.officer)
+                    (void)_teamSelection->request(i, request.add, now);
+        std::vector<std::string> ids;
+        for (const TeamMember &m : _teamSelection->chosenTeam())
+            ids.push_back(m.id);
+        _net->setTeam(std::move(ids));
+    } else if (_teamSelection) {
+        const std::vector<TeamMember> &roster = _teamSelection->roster();
+        std::vector<size_t> team;
+        for (const std::string &id : _net->team())
+            for (size_t i = 0; i < roster.size(); ++i)
+                if (roster[i].id == id)
+                    team.push_back(i);
+        _teamSelection->setTeam(std::move(team));
+    }
+    // The host's go-ahead: the other's mission begins with the host's team,
+    // wherever it is in the briefing or the selection.
+    if (!_net->isHost() && _net->going() && _maps.empty()) {
+        _briefing.reset();
+        _teamSelection.reset();
+        _netWaiting = false;
+        startMission(teamOf(_net->team()));
+        return;
+    }
+    // Back at the main menu, the mission left: the game's left too.
+    if (!_briefing && !_teamSelection && _maps.empty() && !_debriefing && !_netWaiting) {
+        _net->leave();
+        _net.reset();
     }
 }
 
