@@ -605,11 +605,26 @@ private:
     // for a while after (IsExploding) *(guessed: 2 seconds)*.
     std::map<size_t, double> _explodedAt;
     bool exploding(size_t unit) const;
-    std::map<size_t, std::string> _patrols; // a unit's path, flown round and round (Patrol)
-    std::set<int> _teamsOff;                // computer players whose AI is off (DisableTeam)
-    uint64_t _scriptPasses = 0;             // the rule engine's passes, for the strengths' every 200th
-    bool _paused = false;                   // the world held still, the scripts running on (PauseSimulation)
-    void runPatrols();
+    // A unit's order from a script, carried out frame by frame (0x425710):
+    // along a path; after an object; an attack (5) or the computer's (7),
+    // on a target or to a point.
+    struct ScriptOrder {
+        enum class Kind : uint8_t { kPath, kFollow, kAttack, kHunt };
+        Kind kind = Kind::kPath;
+        std::string path;
+        size_t next = 0;                // the path's point it's flying to
+        int32_t target = 0;             // a handle: the object followed, or the unit attacked; 0 none
+        bool hostile = true;            // its stance to the target when ordered, which keeps it a target
+        std::optional<gfx::Vec3> point; // an attack's point
+        bool atPoint = false;
+    };
+    std::map<size_t, ScriptOrder> _scriptOrders;
+    std::set<std::string> _loopPaths; // the paths flown round and round: their type 2 (Patrol sets it)
+    void scriptOrder(size_t unit);    // its order before given up, as a new one is given
+    void runScriptOrders();
+    std::set<int> _teamsOff;    // computer players whose AI is off (DisableTeam)
+    uint64_t _scriptPasses = 0; // the rule engine's passes, for the strengths' every 200th
+    bool _paused = false;       // the world held still, the scripts running on (PauseSimulation)
     std::optional<uint32_t> moreScriptCalls(const std::string &name, const MissionScripts::Arguments &args);
     std::set<size_t> _cannotDie;                        // CraftCannotDie
     std::optional<std::pair<double, bool>> _missionEnd; // when, in game seconds; whether failed

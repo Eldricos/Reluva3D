@@ -912,6 +912,27 @@ void testCineractive() {
     // Turned into the ship's axes, facing +x: its front, so 584 along x.
     CHECK(std::fabs(cine.camera()->eye[0] - 1584) < 1e-2f);
 
+    // A tracking shot: still till the unit is ahead, left and going left;
+    // then after it, at the look's speed, once a look along a path set one.
+    {
+        Cineractive track;
+        track.start();
+        reluva::gfx::Vec3 unitAt{-10, 0, 100};
+        const reluva::gfx::Vec3 going{-5, 0, 0};
+        const Cineractive::Locate moving = [&](int32_t) {
+            return std::optional<Cineractive::Placed>{Cineractive::Placed{unitAt, {-1, 0, 0}, going}};
+        };
+        track.shotLookingAlong({0, 0, 0}, {{0, 0, 100}, {0, 0, 200}}, 1, moving);
+        track.shotTrack({0, 0, 0}, {0, 0, 100}, 1, moving);
+        track.update(0.1f, moving);
+        CHECK(std::fabs(track.camera()->forward[0]) < 1e-3f); // caught: still looking ahead
+        for (int i = 0; i < 100; ++i) {
+            unitAt[0] += going[0] * 0.1f;
+            track.update(0.1f, moving);
+        }
+        CHECK(track.camera()->forward[0] < -0.2f && track.done()); // turned after it, left
+    }
+
     // An eye alone, on a ship facing +x, looks the way it faces.
     Cineractive::Controller eye{Cineractive::Controller::Mode::kFollow};
     eye.handle = 1;

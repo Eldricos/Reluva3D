@@ -88,7 +88,8 @@ Cineractive::Locate MissionView::locateForCine() {
     return [this](int32_t handle) -> std::optional<Cineractive::Placed> {
         if (auto unit = unitOfHandle(handle)) {
             const Movement::Ship &ship = _ships[*unit];
-            return Cineractive::Placed{ship.at, {std::sin(ship.heading), 0, std::cos(ship.heading)}};
+            const gfx::Vec3 front{std::sin(ship.heading), 0, std::cos(ship.heading)};
+            return Cineractive::Placed{ship.at, front, {front[0] * ship.speed, 0, front[2] * ship.speed}};
         }
         if (auto at = placeOfHandle(handle))
             return Cineractive::Placed{*at, {0, 0, 1}};
@@ -147,64 +148,68 @@ std::optional<uint32_t> MissionView::scriptCall(const std::string &name, const M
         auto unit = ordered(0);
         if (!unit || !_moves[*unit])
             return 0u;
-        Movement::Ship &ship = _ships[*unit];
+        scriptOrder(*unit);
         if (args.kinds.size() > 1 && args.kinds[1] == 's') {
-            // Along the path, from its first point *(inferred)*.
+            // Along the path from its first point (0x426bc0).
             auto it = _paths.find(args.text(1));
             if (it == _paths.end() || it->second.empty())
                 return 0u;
-            ship.route.assign(it->second.begin(), it->second.end() - 1);
-            ship.goal = it->second.back();
+            ScriptOrder o;
+            o.kind = ScriptOrder::Kind::kPath;
+            o.path = args.text(1);
+            _scriptOrders[*unit] = o;
+            Movement::Ship &ship = _ships[*unit];
+            ship.goal = it->second.front();
+            ship.waiting = Movement::kSetOff;
         } else if (auto at = placeOfHandle(args.integer(1))) {
             // To a wormhole, or a point within 5 of one, is through it (0x425b7e).
             auto hole = wormholeOfHandle(args.integer(1));
             if (!hole)
                 hole = wormholeNear(*at);
-            _targets[*unit] = -1;
             if (hole) {
                 sendThrough(*unit, *hole);
                 return 0u;
             }
-            ship.route.clear();
-            ship.goal = *at;
+            // After the object where it is each frame (0x426bc0).
+            ScriptOrder o;
+            o.kind = ScriptOrder::Kind::kFollow;
+            o.target = args.integer(1);
+            _scriptOrders[*unit] = o;
+            _ships[*unit].goal = *at;
+            _ships[*unit].waiting = Movement::kSetOff;
         }
-        ship.waiting = Movement::kSetOff;
-        _targets[*unit] = -1;
         return 0u;
     }
     if (name == "Stop") {
-        if (auto unit = ordered(0)) {
-            _boundFor.erase(*unit);
-            _ships[*unit].goal.reset();
-            _ships[*unit].route.clear();
-            _targets[*unit] = -1;
-        }
+        if (auto unit = ordered(0))
+            scriptOrder(*unit);
         return 0u;
     }
     if (name == "Attack" || name == "AI_Attack") {
+        // Order 5, or the computer's 7 (0x425f2e): a target kept while it
+        // stays one, chased; or a point gone to.
         auto unit = ordered(0);
         if (!unit)
             return 0u;
+        scriptOrder(*unit);
+        ScriptOrder o;
+        o.kind = name == "Attack" ? ScriptOrder::Kind::kAttack : ScriptOrder::Kind::kHunt;
         if (args.kinds == "iv") {
-            // To a point, fighting what it meets there *(inferred: the
-            // program's attack order with a point, 0x435200, 0x435660)*.
+            o.point = args.point(1);
             Movement::Ship &ship = _ships[*unit];
-            ship.route.clear();
-            ship.goal = args.point(1);
+            ship.goal = *o.point;
             ship.waiting = Movement::kSetOff;
-            _targets[*unit] = -1;
-            return 0u;
-        }
-        if (args.kinds == "i") {
-            // With no target, its own choice: the nearest it's at war with
-            // *(guessed)*, as SearchAndDestroy.
-            return moreScriptCalls("SearchAndDestroy", args);
-        }
-        if (auto target = unitOfHandle(args.integer(1))) {
+        } else if (args.kinds != "i") {
+            auto target = unitOfHandle(args.integer(1));
+            if (!target)
+                return 0u;
+            o.target = int(*target) + 1;
+            o.hostile = hostile(units[*unit].slot, units[*target].slot);
             _targets[*unit] = int(*target);
             if (name == "Attack")
                 noteAttack(*unit, *target);
         }
+        _scriptOrders[*unit] = o;
         return 0u;
     }
     if (name == "SetPosition") {
@@ -556,6 +561,15 @@ std::optional<uint32_t> MissionView::scriptCall(const std::string &name, const M
         } else {
             return std::nullopt; // an overload not known
         }
+        return 0u;
+    }
+    if (name == "CineractiveShotTrackLeft") {
+        // The eye at a path's point, the look at another's, after the unit
+        // (0x4ec0b0); no mission of the campaign's uses it.
+        auto eye = pathPoint(args.text(0), args.integer(1));
+        auto look = pathPoint(args.text(2), args.integer(3));
+        if (eye && look)
+            _cine.shotTrack(*eye, *look, args.integer(4), locateForCine());
         return 0u;
     }
     if (name == "CineractiveCameraOffset" || name == "CineractiveTargetOffset") {

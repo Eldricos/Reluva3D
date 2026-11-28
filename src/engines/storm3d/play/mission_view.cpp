@@ -1714,8 +1714,11 @@ Error MissionView::start(gfx::Renderer3D *renderer, const std::string &map, int 
     }
     if (team >= 0)
         _scene.build(parsed, units, "", _scene.sightsOf(parsed, {}, team), cover);
-    for (const BznMap::Path &p : parsed.paths)
+    for (const BznMap::Path &p : parsed.paths) {
         _paths.emplace(p.name, p.points);
+        if (p.kind == 2)
+            _loopPaths.insert(p.name);
+    }
     for (const BznMap::Object &o : parsed.objects) {
         _mapObjects.emplace_back(o.label, o.position);
         _mapObjectOdfs.push_back(text::toLower(o.odf));
@@ -2442,7 +2445,8 @@ void MissionView::stop() {
     _relations.clear();
     _perceived.clear();
     _hitAt.clear();
-    _patrols.clear();
+    _scriptOrders.clear();
+    _loopPaths.clear();
     _teamsOff.clear();
     _paused = false;
     _allyAttacks.clear();
@@ -3037,6 +3041,7 @@ void MissionView::draw(uint64_t millis) {
     for (Computer &c : _computers)
         c.bank.crew = grownCrew(c.bank.crew, c.crewCarry, starbasesOf(c.slot), seconds);
     runScripts(seconds);
+    runScriptOrders();
     // Paused by a script, the world holds still; the scripts and the camera run on.
     if (_paused)
         seconds = 0;
@@ -3050,7 +3055,6 @@ void MissionView::draw(uint64_t millis) {
     runMarkers(seconds);
     runTranswarps(seconds);
     runAlerts();
-    runPatrols();
     // The ships fly on, in steps of no more than a twentieth of a second.
     const int steps = std::max(1, int(std::ceil(seconds / 0.05)));
     // What each ship keeps clear of: every other unit standing, as it moves.

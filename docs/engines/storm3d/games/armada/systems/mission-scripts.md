@@ -193,10 +193,19 @@ for what they take from Armada.exe.
     object, of the map's name, exactly; paths are the map's, by name;
   - **orders,** only to a unit the script has taken
     (`SetSpecialForcesFlag`), which the computer player then leaves
-    alone *(guessed)*: `Goto` a path, along its points *(inferred)*,
-    or a unit, through it if it's a wormhole
-    ([wormholes.md](wormholes.md)); `Stop`; `Attack` and `AI_Attack`, the same here
-    *(guessed)*, how the second differs not known. `SetPosition` puts
+    alone *(guessed)*: `Goto` a path, from its first point, on to the
+    next within `pathLeadDistance` (150) of each, stopped within its
+    `tooCloseToTurn` of the last and below half its top speed, or round
+    and round on a path of type 2; `Goto` an object, after a ship where
+    it is each frame for good, to anything else, through it if it's a
+    wormhole ([wormholes.md](wormholes.md)), stopped if it's gone
+    (0x426bc0); `Stop`; `Attack` (order 5) and `AI_Attack` (the
+    computer's, 7) keep their target while it's a living unit as hostile
+    as it was and chase it anywhere, or go to a point, within their
+    reach less 50 of it (0x425f2e, 0x42e160); then `Attack` stops,
+    fighting where it is, and `AI_Attack` hunts on, for the first unit
+    it's at war with in the square of its `rangeScan` about it, till
+    there's none (0x4278c0, 0x427f10) *(from the code)*. `SetPosition` puts
     a unit at a path's first point, `PointAt` turns it, `BuildObject`
     makes one at a path's point for a player, `RemoveObject` takes one
     away without an explosion *(inferred)*;
@@ -296,8 +305,9 @@ for what they take from Armada.exe.
     program reads the unit's current order, which Reluva doesn't keep;
   - **orders:** `RecruitSpecialForces` takes the first idle unit of the
     player's of that definition for the script and writes its handle;
-    `StopAllShips` stops those its filters leave; `Patrol` flies a path
-    round and round *(inferred)*; `Build` puts the item in the unit's
+    `StopAllShips` stops those its filters leave; `Patrol` makes the
+    path's type 2, so it and any ship sent along it after fly it round
+    and round, and sends the unit along it (0x435c20); `Build` puts the item in the unit's
     queue *(inferred)*; `Special_Attack` fires the unit's last special
     weapon of that definition, matched on 8 letters, at the target;
     `Cloak`, `ImmediateCloak` and `Decloak` press its cloak's button;
@@ -319,10 +329,8 @@ for what they take from Armada.exe.
     and `ClearRestrictions` keep its bits and lists; `GetLocationOfFlag`,
     `GetRealTeamOfFlag` and `GetPercievedTeamOfFlag` its carrier, its
     player, or the player it looks like (-1 for none);
-  - **attacks:** `Attack` and `AI_Attack` to a point (a `Vector3`
-    passed whole, three words) send the unit there, fighting what it
-    meets *(inferred)*; `AI_Attack` with no target sends it after the
-    nearest unit it's at war with *(guessed)*;
+  - **attacks** to a point (a `Vector3` passed whole, three words),
+    and `AI_Attack` with no target, as above: it hunts at once;
   - **`SetPosition` on a map object** moves it, drawn and on the
     minimap: Federation 5 moves its nebulae about every 3 seconds;
   - **`Special_Attack` at a point** jumps a transwarp there (Finale 6's
@@ -404,9 +412,17 @@ for what they take from Armada.exe.
   Transport order, which its own tooltip calls obsolete (0x425a07,
   0x46d8e0) *(from the code)*.
 
+  - **the tracking shot** (`CineractiveShotTrackLeft`, 0x4ec0b0): the
+    eye at a path's point, the look at another's till the unit is ahead,
+    left of the middle and going left; then after it, at the point of
+    the screen's middle it was at, on a spring of strength 1 damped just
+    so, matching its velocity, at the speed a look along a path last set,
+    always done (0x4ee149) *(from the code)*. No mission uses it.
+  - **a script's hold flag** (its 0x18), which stops its steps: nothing
+    in the program or the missions sets it (0x4066f0) *(from the code)*,
+    so Reluva has none.
+
   Saving and loading a mission are on [saved-games.md](saved-games.md).
-  Not done yet: the tracking shot (`CineractiveShotTrackLeft`, unused by
-  the missions).
 
 - **`reluva-tool storm3d mission-scripts <game folder> <mission> [-run
   seconds]`** loads a mission's scripts, runs them 30 passes a second
@@ -448,6 +464,7 @@ for what they take from Armada.exe.
 
 ## Open questions
 
-- What `AI_Attack`'s order 7 does that `Attack`'s 5 doesn't, and how
-  `Goto` flies a path.
-- What sets a script's hold flag (its 0x18), which stops its steps.
+- How the computer's attack (7) weighs its special weapons, and when it
+  falls back to a shipyard (its race's `retreatStrength`,
+  `crewRetreatRatio`): neither is made here, and a script's units never
+  fall back.

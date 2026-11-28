@@ -66,6 +66,11 @@ void Cineractive::Controller::evaluate(const Locate &locate) {
             direction = placed->front;
         }
         return;
+    case Mode::kTrack:
+        // Moved by update(), against the camera; always done.
+        if (!tracking)
+            position = point;
+        return;
     case Mode::kPath:
         break;
     }
@@ -179,12 +184,23 @@ void Cineractive::shotLookingAlong(const gfx::Vec3 &eye, const std::vector<gfx::
     _look = Controller{Controller::Mode::kPath};
     _look.path = look;
     _look.speed = speed;
+    _lookSpeed = speed;
     afterShot(locate);
 }
 
 void Cineractive::shot(const Controller &eye, const Controller &look, const Locate &locate) {
     _eye = eye;
     _look = look;
+    if (look.mode == Controller::Mode::kPath)
+        _lookSpeed = look.speed;
+    _lookAhead = false;
+    afterShot(locate);
+}
+
+void Cineractive::shotTrack(const gfx::Vec3 &eye, const gfx::Vec3 &look, int32_t unit, const Locate &locate) {
+    _eye = Controller{Controller::Mode::kFixed, eye};
+    _look = Controller{Controller::Mode::kTrack, look};
+    _look.handle = unit;
     _lookAhead = false;
     afterShot(locate);
 }
@@ -236,6 +252,34 @@ void Cineractive::update(float seconds, const Locate &locate) {
         c->t += c->speed * seconds;
         c->evaluate(locate);
     }
+    if (_look.mode == Controller::Mode::kTrack && _camera && locate)
+        if (auto unit = locate(_look.handle)) {
+            const gfx::Vec3 &eye = _camera->eye;
+            const gfx::Vec3 &front = _camera->forward;
+            const gfx::Vec3 right = frameOf(front)[0];
+            const gfx::Vec3 to = minus(unit->at, eye);
+            auto dot = [](const gfx::Vec3 &a, const gfx::Vec3 &b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; };
+            if (!_look.tracking) {
+                // Caught once it's ahead, left of the middle and going left:
+                // the screen's middle at its depth, kept as its offset.
+                const float depth = dot(to, front);
+                if (depth > 0 && dot(to, right) < 0 && dot(unit->velocity, right) < 0) {
+                    _look.tracking = true;
+                    _look.offset = minus(plus(eye, times(front, depth)), unit->at);
+                    _look.position = plus(unit->at, _look.offset);
+                    _look.velocity = unit->velocity;
+                }
+            } else {
+                // A spring of strength 1, damped just so, onto the unit and
+                // its offset, matching its velocity, at the look's speed.
+                const float dt = seconds * _lookSpeed;
+                const gfx::Vec3 target = plus(unit->at, _look.offset);
+                const gfx::Vec3 pull =
+                    minus(times(minus(_look.position, target), -1), times(minus(_look.velocity, unit->velocity), 2));
+                _look.velocity = plus(_look.velocity, times(pull, dt));
+                _look.position = plus(_look.position, times(_look.velocity, dt));
+            }
+        }
     build();
     // The fade's wait, then its change over its seconds (0x4957e0).
     if (_fade.mode != 0) {

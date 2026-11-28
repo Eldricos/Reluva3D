@@ -27,12 +27,13 @@ public:
     struct Placed {
         gfx::Vec3 at{};
         gfx::Vec3 front{0, 0, 1};
+        gfx::Vec3 velocity{}; // units a second
     };
     using Locate = std::function<std::optional<Placed>(int32_t handle)>;
 
     /** One of the four (0x5c bytes in the program). */
     struct Controller {
-        enum class Mode : uint8_t { kFixed = 1, kFollow = 2, kPath = 3 };
+        enum class Mode : uint8_t { kFixed = 1, kFollow = 2, kPath = 3, kTrack = 4 };
         Mode mode = Mode::kFixed;
         gfx::Vec3 point{};
         int32_t handle = 0;
@@ -44,6 +45,11 @@ public:
         gfx::Vec3 position{};
         gfx::Vec3 direction{0, 0, 1};
         bool done = true;
+        // A tracking shot's (mode 4): whether it's caught the unit yet, its
+        // offset from it then, and how fast the look moves.
+        bool tracking = false;
+        gfx::Vec3 offset{};
+        gfx::Vec3 velocity{};
         /** Where it is now (0x4ee0b0); a path's as the program's curve has it (0x4ee520). */
         void evaluate(const Locate &locate);
     };
@@ -67,6 +73,13 @@ public:
     void shotAt(const gfx::Vec3 &eye, const gfx::Vec3 &look, const Locate &locate);
     void shotAlong(const std::vector<gfx::Vec3> &eye, float speed, const gfx::Vec3 &look, const Locate &locate);
     void shotLookingAlong(const gfx::Vec3 &eye, const std::vector<gfx::Vec3> &look, float speed, const Locate &locate);
+    /**
+     * The tracking shot (CineractiveShotTrackLeft, 0x4ec0b0): the eye at a
+     * point, looking at `look` till the unit is ahead, left of the middle
+     * and going left; then after it, at the point of the screen's middle it
+     * was at, on a spring (0x4ee149).
+     */
+    void shotTrack(const gfx::Vec3 &eye, const gfx::Vec3 &look, int32_t unit, const Locate &locate);
     /** Any other pairing: each a fixed point, a unit followed, or a path at its speed. */
     void shot(const Controller &eye, const Controller &look, const Locate &locate);
     /**
@@ -130,6 +143,7 @@ private:
     Controller _lookOffset;
     bool _turnEyeOffset = false;
     bool _turnLookOffset = false;
+    float _lookSpeed = 0;      // the look's along a path, which a tracking shot moves at too (0x6615ec)
     bool _lookAhead = false;   // an eye-only shot's
     bool _alongOffset = false; // looking along the offset's path
     std::optional<MapScene::Camera> _camera;

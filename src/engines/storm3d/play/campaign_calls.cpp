@@ -80,22 +80,127 @@ bool MissionView::allied(int slot, int other) const {
     return stance(slot, other) == 2 && stance(other, slot) == 2;
 }
 
-void MissionView::runPatrols() {
-    // Round its path again each time it's at the end *(inferred)*.
-    for (auto it = _patrols.begin(); it != _patrols.end();) {
+void MissionView::scriptOrder(size_t unit) {
+    _scriptOrders.erase(unit);
+    _boundFor.erase(unit);
+    _ships[unit].goal.reset();
+    _ships[unit].route.clear();
+    _targets[unit] = -1;
+}
+
+void MissionView::runScriptOrders() {
+    const std::vector<MapScene::Unit> &units = _scene.units();
+    auto across = [](const gfx::Vec3 &a, const gfx::Vec3 &b) { return std::hypot(a[0] - b[0], a[2] - b[2]); };
+    auto reachOf = [this](size_t unit) {
+        float reach = 0;
+        for (const Combat::Weapon &w : _weapons[unit])
+            reach = std::max(reach, w.range);
+        return reach;
+    };
+    for (auto it = _scriptOrders.begin(); it != _scriptOrders.end();) {
         const size_t unit = it->first;
-        auto path = _paths.find(it->second);
-        if (unit >= _dead.size() || _dead[unit] || path == _paths.end() || path->second.empty()) {
-            it = _patrols.erase(it);
+        ScriptOrder &o = it->second;
+        if (unit >= _dead.size() || _dead[unit]) {
+            it = _scriptOrders.erase(it);
             continue;
         }
         Movement::Ship &ship = _ships[unit];
-        if (!ship.goal && _targets[unit] < 0) {
-            ship.route.assign(path->second.begin(), path->second.end() - 1);
-            ship.goal = path->second.back();
-            ship.waiting = Movement::kSetOff;
+        const float turnFrom = _physics[unit] ? _physics[unit]->turnFrom : 40;
+        bool done = false;
+        switch (o.kind) {
+        case ScriptOrder::Kind::kPath: {
+            // On to the next point within pathLeadDistance (150) of this
+            // one; round again from the first on a looping path; else
+            // stopped near the last, slowed below half its top speed
+            // (0x426bc0).
+            constexpr float kLead = 150;
+            auto path = _paths.find(o.path);
+            if (path == _paths.end() || path->second.empty()) {
+                done = true;
+                break;
+            }
+            const std::vector<gfx::Vec3> &points = path->second;
+            const bool loops = _loopPaths.count(o.path) > 0;
+            o.next = std::min(o.next, points.size() - 1);
+            const bool near = across(ship.at, points[o.next]) <= kLead;
+            if (near && o.next + 1 < points.size()) {
+                ++o.next;
+                ship.goal = points[o.next];
+            } else if (near && loops) {
+                o.next = 0;
+                ship.goal = points[0];
+            } else if (!ship.goal) {
+                ship.goal = points[o.next];
+            }
+            const float top = _physics[unit] ? _physics[unit]->topSpeed : 50;
+            if (!loops && across(ship.at, points.back()) <= turnFrom && std::abs(ship.speed) < top / 2) {
+                ship.goal.reset();
+                done = true;
+            }
+            break;
         }
-        ++it;
+        case ScriptOrder::Kind::kFollow: {
+            // A ship followed for good; anything else gone to; stopped if
+            // it's gone (0x426bc0).
+            if (o.target >= kObjectHandles) {
+                done = !ship.goal;
+                break;
+            }
+            auto target = unitOfHandle(o.target);
+            if (!target) {
+                ship.goal.reset();
+                done = true;
+            } else if (_moves[*target]) {
+                ship.goal = _ships[*target].at;
+            } else {
+                done = !ship.goal;
+            }
+            break;
+        }
+        case ScriptOrder::Kind::kAttack:
+        case ScriptOrder::Kind::kHunt: {
+            // Its target kept while it's a living unit as hostile as it was
+            // (0x42e160), chased; a point gone to, within its reach less
+            // 50 of it. Then the attack stops, fighting where it is; the
+            // computer's hunts on, for the first unit it's at war with in
+            // its sensors' square (0x4278c0, 0x427f10).
+            if (o.target > 0) {
+                auto target = unitOfHandle(o.target);
+                if (target && hostile(units[unit].slot, units[*target].slot) == o.hostile)
+                    _targets[unit] = int(*target);
+                else
+                    o.target = 0, _targets[unit] = -1;
+            }
+            if (o.point && !o.atPoint && across(ship.at, *o.point) <= std::max(0.0f, reachOf(unit) - 50)) {
+                ship.goal.reset();
+                o.atPoint = true;
+            }
+            if (o.target > 0 || (o.point && !o.atPoint))
+                break;
+            if (o.kind == ScriptOrder::Kind::kAttack) {
+                done = true;
+                break;
+            }
+            const float scan = unit < _scans.size() ? _scans[unit] : 500;
+            int found = -1;
+            for (size_t i = 0; i < units.size(); ++i)
+                if (!_dead[i] && _classes[i] != "wormhole_obj" && hostile(units[unit].slot, units[i].slot) &&
+                    std::abs(units[i].at[0] - ship.at[0]) <= scan && std::abs(units[i].at[2] - ship.at[2]) <= scan) {
+                    found = int(i);
+                    break;
+                }
+            if (found < 0) {
+                ship.goal.reset();
+                done = true;
+            } else {
+                o.target = found + 1;
+                o.hostile = true;
+                _targets[unit] = found;
+            }
+            break;
+        }
+        }
+        it = done ? _scriptOrders.erase(it) : std::next(it);
     }
 }
 
@@ -419,19 +524,26 @@ std::optional<uint32_t> MissionView::moreScriptCalls(const std::string &name, co
                 (!odf.empty() && !text::equalsIgnoreCase(units[i].odf, odf)) || (args.flag(2) && !_scripted.count(i)) ||
                 (args.flag(3) && !_moves[i]))
                 continue;
-            _ships[i].goal.reset();
-            _ships[i].route.clear();
-            _targets[i] = -1;
-            _patrols.erase(i);
+            scriptOrder(i);
         }
         return 0u;
     }
     if (name == "Patrol") {
-        if (auto unit = ordered(0)) {
-            _patrols[*unit] = args.text(1);
-            _ships[*unit].goal.reset();
-            _targets[*unit] = -1;
-        }
+        // The path's type made 2, a unit or none, so it's flown round and
+        // round, by this unit and any sent along it after; then along it
+        // (0x435c20).
+        _loopPaths.insert(args.text(1));
+        auto unit = ordered(0);
+        auto path = _paths.find(args.text(1));
+        if (!unit || path == _paths.end() || path->second.empty())
+            return 0u;
+        scriptOrder(*unit);
+        ScriptOrder o;
+        o.kind = ScriptOrder::Kind::kPath;
+        o.path = args.text(1);
+        _scriptOrders[*unit] = o;
+        _ships[*unit].goal = path->second.front();
+        _ships[*unit].waiting = Movement::kSetOff;
         return 0u;
     }
     if (name == "Build") {
@@ -488,6 +600,7 @@ std::optional<uint32_t> MissionView::moreScriptCalls(const std::string &name, co
         auto unit = ordered(0);
         if (!unit)
             return 0u;
+        scriptOrder(*unit);
         int best = -1;
         float bestDistance = std::numeric_limits<float>::max();
         for (size_t i = 0; i < units.size(); ++i)

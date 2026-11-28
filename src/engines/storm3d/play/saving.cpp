@@ -206,6 +206,10 @@ struct Saver {
         io(a, w.openScale), io(a, w.rate), io(a, w.speedRange), io(a, w.maxSpeed), io(a, w.openSound);
         io(a, w.closeSound), io(a, w.team), io(a, w.gone);
     }
+    static void io(Archive &a, MissionView::ScriptOrder &o) {
+        io(a, o.kind), io(a, o.path), io(a, o.next), io(a, o.target), io(a, o.hostile), io(a, o.point);
+        io(a, o.atPoint);
+    }
     static void io(Archive &a, ComputerPlayer::Element &e) { io(a, e.type), io(a, e.count), io(a, e.base); }
     static void io(Archive &a, MissionView::Computer &c) {
         io(a, c.slot), io(a, c.race), io(a, c.stances), io(a, c.stance), io(a, c.list), io(a, c.bank);
@@ -238,7 +242,8 @@ struct Saver {
         io(a, v._shots), io(a, v._players), io(a, v._tallies), io(a, v._surrendered), io(a, v._settledAt);
         io(a, v._scripted), io(a, v._picked), io(a, v._alerts), io(a, v._avoiding), io(a, v._markers);
         io(a, v._flags), io(a, v._nextFlag), io(a, v._relations), io(a, v._allyAttacks), io(a, v._perceived);
-        io(a, v._hitAt), io(a, v._explodedAt), io(a, v._patrols), io(a, v._teamsOff), io(a, v._scriptPasses);
+        io(a, v._hitAt), io(a, v._explodedAt), io(a, v._scriptOrders), io(a, v._loopPaths), io(a, v._teamsOff),
+            io(a, v._scriptPasses);
         io(a, v._paused), io(a, v._cannotDie), io(a, v._missionEnd), io(a, v._overlayTexts);
         io(a, v._nextOverlayText), io(a, v._objectives), io(a, v._objectivesShown), io(a, v._gridShown);
         io(a, v._warpSpeeds), io(a, v._roll), io(a, v._conduits), io(a, v._jumps), io(a, v._wormholes);
