@@ -87,7 +87,14 @@ click skips it; [formats/intro.md](formats/intro.md)), then runs the game's own 
 11 to 18 seconds to load to its title screen; its CD key dialog takes
 the copy's CD key, typed as it's printed (Shift for capitals), once:
 it's kept, with whatever else the game writes, in Reluva's folder for
-the game (its registry values in `registry.txt`), not the install.
+the game (its registry values in `registry.txt`), not the install: the
+folder `games/<the game's entry>/` in Reluva's data folder
+(`%APPDATA%\reluva\reluva\` on Windows, `~/Library/Application
+Support/reluva/reluva/` on macOS, `~/.local/share/reluva/reluva/` on
+Linux). A campaign saved by name (SAVED GAMES, SAVE) is the folder
+`MetaAssets/db/saves/<name>/` in it, which copies to another machine's
+folder as it is; it doesn't keep the missions on offer
+([systems/hosting.md](systems/hosting.md#its-missions)).
 Closing the window or Ctrl+F5 asks before stopping it. In a mission the
 game's own keys work, as `Assets/specs/bindings.ini` lists them: A and S
 speed, Y select an enemy, R red alert, Z fire, the keypad the helm,

@@ -374,6 +374,25 @@ folder (`DeleteFileA`, `RemoveDirectoryA`). Deleted, Auto Save is made
 again straight away, of the campaign as it is; a save by name stays
 gone.
 
+A save's name is kept inside it (`db.info`): the Campaign Selector lists
+that name, and LOAD GAME looks for the folder of that name under
+`saves/`. A save's folder renamed by hand shows under its old name, and
+loading it read through a null pointer (an access violation) *(seen,
+not traced: the folder looked for inferred)*. Saved under a name of its
+own in the game, a save loads into a save folder with nothing else in
+it, no campaign before it: so a save is moved to another copy of the
+game by copying its folder alone. What it doesn't keep: the missions on
+offer when it was made. Loaded, the map's MISSIONS is dimmed until the
+ship moves, and the move's missions are matched afresh *(seen, not traced)*.
+
+The story's first mission is offered by current prestige. At 875
+prestige, the move onto the base offered Peace In Our Times; a light
+cruiser bought there (prestige 875 to 219, the frigate traded in) and
+saved, each of four first moves from that save offered only Convoy
+Escort. Bought while Peace In Our Times was already on offer, the offer
+stood and was played *(seen, not traced: the `.mct`'s
+`TriggerPrestige`, 800, compared with current prestige, inferred)*.
+
 A campaign mission won: Convoy Escort, from a new Federation campaign
 at CAPTAIN, its game speed raised (`]`), red alert, full speed, and the
 nearest enemy targeted (the backquote) and fired on every 60 frames.
