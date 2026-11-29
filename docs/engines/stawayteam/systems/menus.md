@@ -121,7 +121,10 @@ calls `Confirm Dialog` (`CStarTrekConfirmDialogMenu`):
   (222,88), their pictures `Confirm Dialog/Yes ...` and `No ...` (123x19),
   their labels `&Yes` and `&No` centred, at `Text Pos` (0,4), in Placar
   Blue; a click plays their `Press Sound`, `!None.ogg`, a silence. The
-  dialog's `OkButton` is for dialogs that only tell.
+  dialog's `OkButton` (146,86, `O&K`) is for dialogs that only tell. In
+  Reluva one says so when a network game's host leaves, OK alone its
+  default and cancel button, drawn with Yes's pictures, the data having
+  none of its own *(inferred)*.
 
 ### The credits
 

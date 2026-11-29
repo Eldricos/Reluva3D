@@ -140,6 +140,15 @@ void testSession(bool lossy) {
     host->sendWorld(world);
     run(lossy ? 3000 : 500);
     CHECK(spock->takeWorld(had) && had == world);
+    // The end: the other's RESTART asks the host, once however often it's
+    // sent; the host's new round, its team chosen again, reaches the other.
+    CHECK(!host->takeRestart());
+    spock->askRestart();
+    run(lossy ? 3000 : 500);
+    CHECK(host->takeRestart() && !host->takeRestart());
+    host->beginRound(4);
+    run(lossy ? 3000 : 500);
+    CHECK(spock->round() == 1 && spock->mission() == 4 && spock->team().empty() && !spock->going());
     // The host gone, the other is cut off.
     host->leave();
     run(lossy ? Session::kTimeoutMs + 1000 : 500);

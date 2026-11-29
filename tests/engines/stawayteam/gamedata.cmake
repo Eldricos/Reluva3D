@@ -12,10 +12,11 @@
 #
 # Each step runs reluva-tool on the game:
 #   release  what the game is (detect)
-#   netplay  a network game's start: two copies of the main menu over UDP
-#            on this machine, the joined player's order carried out by the
-#            host and both copies' officers in the same places (net-play;
-#            about 45 seconds)
+#   netplay  a network game: two copies of the main menu over UDP on this
+#            machine, the joined player's order carried out by the host and
+#            both copies' officers in the same places, then its restart
+#            carried out by the host, which plays on once it's left
+#            (net-play; about 85 seconds)
 # A command that fails fails the step. What each prints is checksummed, with
 # a summary line, into a record:
 # tests/engines/stawayteam/data/gamedata/<release>/<step>.txt. The step

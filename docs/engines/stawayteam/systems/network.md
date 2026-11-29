@@ -163,8 +163,8 @@ their bytes:
 | 2 Here | The host | Players, whether it can be joined, the game's name |
 | 3 Join | One joining | A number of its own, its name |
 | 4 Welcome, 5 Refuse | The host | The join's number |
-| 6 State | The host | The players' names, the mission, whether it's started, the countdown's ms left, how many of the other's lines it has, the chat's last 16 lines (the first's number, then each one's speaker and text); then the team selection: the team (a count, each officer's roster id), whether the host has begun the mission, and how many of the other's requests it has; then how many of its commands it has |
-| 7 Chat | The other | The number of its first line not yet had, and up to 8 lines; then the number of its first team request not yet had, and up to 8 (whether to add, and the officer's roster id); then the number of its first command not yet had, and up to 16 (the map's name, the command's kind and player, two whole numbers, four floats, its text); then the number of the world it has whole, of the one coming in, and up to 32 of that one's chunks it lacks |
+| 6 State | The host | The players' names, the mission, whether it's started, the countdown's ms left, how many of the other's lines it has, the chat's last 16 lines (the first's number, then each one's speaker and text); then the team selection: the team (a count, each officer's roster id), whether the host has begun the mission, and how many of the other's requests it has; then how many of its commands it has, and the round, the missions begun since the lobby's |
+| 7 Chat | The other | The number of its first line not yet had, and up to 8 lines; then the number of its first team request not yet had, and up to 8 (whether to add, and the officer's roster id); then the number of its first command not yet had, and up to 16 (the map's name, the command's kind and player, two whole numbers, four floats, its text); then the number of the world it has whole, of the one coming in, and up to 32 of that one's chunks it lacks; then how many restarts it's asked for, all told |
 | 8 Bye | Either | Nothing: gone |
 | 9 World | The host | A chunk of the world: its number, the number of the one it's the change from, the change's size, the chunk's number, and up to 1,000 bytes of it |
 
@@ -201,7 +201,7 @@ session and both copies begin the lobby's mission, from its briefing
 
 ### Missions over the network: Reluva's design
 
-Begun: steps 1 to 4 are built. The plan follows the program: the host runs the
+All five steps are built. The plan follows the program: the host runs the
 mission, the joined copy shows it and sends its commands.
 
 1. **Commands** (built). Everything the player does to the game on a
@@ -253,9 +253,18 @@ mission, the joined copy shows it and sends its commands.
    goes beyond the program, whose joined copy runs nothing of its own
    (`0x5c16b0`): Reluva sends the game whole rather than the program's
    own messages for each change, and guesses between.
-5. **Leaving and ending.** A player gone for 10 seconds is gone, as now;
-   the host plays on with the whole team. The end of the mission goes
-   to both.
+5. **Leaving and ending** (built). The host's world brings the
+   mission's end to the other, whose End Game Menu shows it. What follows
+   goes by rounds: the host begins the mission again, or the next one, as
+   a new round, its team to choose again, and the State carries the
+   round's number; the other follows it, once it's through its
+   debriefing, waiting after it till the host's round comes. The other's
+   RESTART (the End Game Menu's or the escape menu's) asks the host, its
+   requests counted in its Chat, and the host's restart is both's, as the
+   program's RESTART is every player's (`0x50d8f6`, `0x50cd80`). A
+   player who leaves (END GAME, or gone 10 seconds) leaves the game: the
+   host plays on with the whole team; the other, its host gone, goes to
+   the main menu and is told so. A network game isn't saved or loaded.
 
 Each step is tested over the in-memory network, two copies of the
 engine in one process, as the lobby's are. On the game's own files, the

@@ -961,6 +961,18 @@ void testEndGameWindow() {
     CHECK(window.handleEvent(key, nullptr) == EndGameWindow::Choice::kEndGame);
 }
 
+void testNotice() {
+    // A word with OK alone: Enter closes it, never a yes.
+    MemoryArchive data;
+    TextObject rules;
+    CHECK(!readTextObject("CRules\n{\n}\n", rules));
+    ConfirmDialog notice(data, rules, "The host has left the network game.", 640, 480, true);
+    Event enter;
+    enter.type = EventType::kKeyDown;
+    enter.key = key::kReturn;
+    CHECK(notice.handleEvent(enter, nullptr) == std::optional<bool>(false));
+}
+
 void testFocus() {
     // The escape menu's focus starts on RESUME, made last; Down goes round
     // to CONFIGURE, which Enter then presses (0x5bae31, 0x401e00).
@@ -1061,6 +1073,7 @@ static const reluva::test::Suite
                {"escape menu", [](const std::filesystem::path &) { testEscapeMenu(); }},
                {"music", [](const std::filesystem::path &) { testMusic(); }},
                {"focus", [](const std::filesystem::path &) { testFocus(); }},
+               {"notice", [](const std::filesystem::path &) { testNotice(); }},
                {"end game window", [](const std::filesystem::path &) { testEndGameWindow(); }},
                {"campaign", [](const std::filesystem::path &tmp) { testCampaign(tmp); }},
                {"save screen", [](const std::filesystem::path &tmp) { testSaveScreen(tmp); }},

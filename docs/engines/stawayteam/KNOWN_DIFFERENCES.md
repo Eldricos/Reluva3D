@@ -39,9 +39,8 @@ None yet.
   the program's DirectPlay, so the original can't be met; there's no IPX;
   the host sends the joined copy the game whole, as what's changed, where
   the program sends its own messages for each change, and the joined
-  copy runs its maps between the host's worlds; what follows a mission
-  ending, the debriefing and the next, isn't shared yet. How the program
-  plays them, and Reluva's, are in
+  copy runs its maps between the host's worlds; a network game can't be
+  saved or loaded. How the program plays them, and Reluva's, are in
   [systems/network.md](systems/network.md#a-mission-over-the-network).
 - **Saved games** are Reluva's own, not the game's: Reluva reads the
   game's, but the game can't read Reluva's, and a game's save comes back

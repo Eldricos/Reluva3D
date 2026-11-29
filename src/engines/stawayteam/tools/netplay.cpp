@@ -20,6 +20,7 @@
 #include <cmath>
 #include <cstdio>
 #include <deque>
+#include <functional>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -125,39 +126,28 @@ float fromSpawn(const MapScreen &map, const MapScreen::Officer &o) {
     return nearest;
 }
 
-int cmdNetPlay(int argc, char **argv) {
-    if (argc < 3) {
-        std::fprintf(stderr, "usage: reluva-tool stawayteam net-play <game folder>\n");
-        return 2;
-    }
-    const std::filesystem::path game = argv[2];
+// Two copies from Choose Netgame into Mission 1, the camera's scripts
+// skipped by the other, the view on the first officer in both; then `play`
+// on them, and both stopped. False if the files aren't there.
+bool playNetGame(const std::filesystem::path &game, Copy &host, Copy &other, TextObject &rules,
+                 const std::function<void()> &play) {
     const auto dat = fs::findFile(game, "DATA.dat");
-    if (!dat) {
-        std::fprintf(stderr, "%s: no DATA.dat\n", argv[2]);
-        return 1;
-    }
-    Copy host;
-    Copy other;
-    TextObject rules;
+    if (!dat)
+        return false;
     for (Copy *c : {&host, &other}) {
-        if (Error err = c->data.open(*dat)) {
-            std::fprintf(stderr, "%s\n", err.message.c_str());
-            return 1;
-        }
+        if (c->data.open(*dat))
+            return false;
         c->screen.create(640, 480, PixelFormat::kRGBA32);
     }
     std::vector<uint8_t> bytes;
-    if (host.data.read("Rules.txt", bytes) || readTextObject(std::string(bytes.begin(), bytes.end()), rules)) {
-        std::fprintf(stderr, "DATA.dat: no Rules.txt\n");
-        return 1;
-    }
+    if (host.data.read("Rules.txt", bytes) || readTextObject(std::string(bytes.begin(), bytes.end()), rules))
+        return false;
     host.options.netPlayerName = "Kirk";
     other.options.netPlayerName = "Spock";
     for (Copy *c : {&host, &other}) {
         c->menu = std::make_unique<MainMenu>(c->sys, c->screen, c->data, game, rules, c->options, nullptr);
         c->thread = std::thread([c] { c->menu->run(); });
     }
-
     // The screens' places are the retail Rules.txt's. PLAY NETWORK GAME;
     // the host's CREATE GAME, the other's REFRESH LIST, its game chosen and
     // JOIN GAME; Mission 1 chosen in the lobby and START GAME.
@@ -187,50 +177,97 @@ int cmdNetPlay(int argc, char **argv) {
         wait(700);
     }
     wait(2000);
-    // The view on the first officer in both; the other chooses the whole
-    // team and sends them off.
     for (Copy *c : {&host, &other})
         c->sys.click(35, 30, 2);
     wait(1500);
-    other.sys.key('a', 0x04);
-    wait(500);
-    other.sys.click(330, 330);
-    wait(15000);
+    play();
     Event quit;
     quit.type = EventType::kQuit;
     for (Copy *c : {&host, &other}) {
         c->sys.push(quit);
         c->thread.join();
     }
+    return true;
+}
 
-    // The menus stopped: what they had, read now.
-    const MapScreen *hostMap = host.menu->shownMap();
-    const MapScreen *otherMap = other.menu->shownMap();
-    if (!hostMap || !otherMap) {
-        std::printf("FAILED: %s never reached the map\n", !hostMap ? "the host" : "the other");
-        return 1;
+int cmdNetPlay(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool stawayteam net-play <game folder>\n");
+        return 2;
     }
-    std::printf("both copies on the map\n");
-    std::printf("the camera's scripts skipped: %s\n", hostMap->scripted() ? "no" : "yes");
-    const auto &h = hostMap->officers();
-    const auto &o = otherMap->officers();
-    bool same = h.size() == o.size() && !h.empty();
-    for (size_t i = 0; same && i < h.size(); ++i)
-        same = std::abs(h[i].x - o[i].x) <= 1.0f && std::abs(h[i].y - o[i].y) <= 1.0f;
-    const bool moved = !h.empty() && fromSpawn(*hostMap, h[0]) > 40.0f;
-    bool otherChose = !o.empty();
-    for (const auto &each : o)
-        otherChose = otherChose && each.chosen;
-    bool hostChose = !h.empty() && h[0].chosen;
-    for (size_t i = 1; i < h.size(); ++i)
-        hostChose = hostChose && !h[i].chosen;
-    std::printf("the other's order carried out by the host: %s\n", moved ? "yes" : "no");
-    std::printf("the officers where the host has them: %s\n", same ? "yes" : "no");
-    std::printf("each player's own choice: %s\n", otherChose && hostChose ? "yes" : "no");
-    if (!same)
-        for (size_t i = 0; i < h.size() && i < o.size(); ++i)
-            std::printf("  officer %zu: host %.1f,%.1f, other %.1f,%.1f\n", i, h[i].x, h[i].y, o[i].x, o[i].y);
-    const bool passed = !hostMap->scripted() && moved && same && otherChose && hostChose;
+    const std::filesystem::path game = argv[2];
+    bool passed = true;
+    {
+        // The other chooses the whole team and sends them off.
+        Copy host;
+        Copy other;
+        TextObject rules;
+        if (!playNetGame(game, host, other, rules, [&] {
+                other.sys.key('a', 0x04);
+                wait(500);
+                other.sys.click(330, 330);
+                wait(15000);
+            })) {
+            std::fprintf(stderr, "%s: no DATA.dat or Rules.txt\n", argv[2]);
+            return 1;
+        }
+        // The menus stopped: what they had, read now.
+        const MapScreen *hostMap = host.menu->shownMap();
+        const MapScreen *otherMap = other.menu->shownMap();
+        if (!hostMap || !otherMap) {
+            std::printf("FAILED: %s never reached the map\n", !hostMap ? "the host" : "the other");
+            return 1;
+        }
+        std::printf("both copies on the map\n");
+        std::printf("the camera's scripts skipped: %s\n", hostMap->scripted() ? "no" : "yes");
+        const auto &h = hostMap->officers();
+        const auto &o = otherMap->officers();
+        bool same = h.size() == o.size() && !h.empty();
+        for (size_t i = 0; same && i < h.size(); ++i)
+            same = std::abs(h[i].x - o[i].x) <= 1.0f && std::abs(h[i].y - o[i].y) <= 1.0f;
+        const bool moved = !h.empty() && fromSpawn(*hostMap, h[0]) > 40.0f;
+        bool otherChose = !o.empty();
+        for (const auto &each : o)
+            otherChose = otherChose && each.chosen;
+        bool hostChose = !h.empty() && h[0].chosen;
+        for (size_t i = 1; i < h.size(); ++i)
+            hostChose = hostChose && !h[i].chosen;
+        std::printf("the other's order carried out by the host: %s\n", moved ? "yes" : "no");
+        std::printf("the officers where the host has them: %s\n", same ? "yes" : "no");
+        std::printf("each player's own choice: %s\n", otherChose && hostChose ? "yes" : "no");
+        if (!same)
+            for (size_t i = 0; i < h.size() && i < o.size(); ++i)
+                std::printf("  officer %zu: host %.1f,%.1f, other %.1f,%.1f\n", i, h[i].x, h[i].y, o[i].x, o[i].y);
+        passed = !hostMap->scripted() && moved && same && otherChose && hostChose;
+    }
+    {
+        // The other's RESTART MISSION, asked and said yes to, goes to the
+        // host, whose mission begins again for both (its camera's scripts
+        // playing again); then the other's END GAME, and the host plays on.
+        Copy host;
+        Copy other;
+        TextObject rules;
+        (void)playNetGame(game, host, other, rules, [&] {
+            other.sys.key(key::kEscape, 0x29);
+            wait(500);
+            other.sys.key('m', 0x10, keymod::kAlt);
+            wait(500);
+            other.sys.key('y', 0x1c, keymod::kAlt);
+            wait(4000);
+            other.sys.key(key::kEscape, 0x29);
+            wait(500);
+            other.sys.key('n', 0x11, keymod::kAlt);
+            wait(500);
+            other.sys.key('y', 0x1c, keymod::kAlt);
+            wait(3000);
+        });
+        const MapScreen *hostMap = host.menu->shownMap();
+        const bool restarted = hostMap && hostMap->scripted();
+        const bool playsOn = hostMap != nullptr && other.menu->shownMap() == nullptr;
+        std::printf("the other's restart carried out by the host: %s\n", restarted ? "yes" : "no");
+        std::printf("the other gone, the host playing on: %s\n", playsOn ? "yes" : "no");
+        passed = passed && restarted && playsOn;
+    }
     std::printf("%s\n", passed ? "net-play: passed" : "net-play: FAILED");
     return passed ? 0 : 1;
 }
@@ -239,7 +276,7 @@ const Commands kCommands("stawayteam",
                          {
                              {"net-play", "<game folder>",
                               "play a network game's start on the game's files: two copies over UDP on this machine, "
-                              "the other's order carried out by the host",
+                              "the other's order and restart carried out by the host, the host playing on alone",
                               cmdNetPlay},
                          });
 

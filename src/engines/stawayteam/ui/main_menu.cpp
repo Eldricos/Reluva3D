@@ -39,6 +39,7 @@ constexpr uint64_t kFadeOutMs = 500;
 // (0x5c3263).
 constexpr uint64_t kBriefingFadeMs = 100;
 constexpr uint64_t kMapsFadeMs = 200;
+const char *const kHostGone = "The host has left the network game.";
 // How often at most the host of a network game sends its world (Reluva's).
 constexpr uint64_t kWorldEveryMs = 100;
 
@@ -67,14 +68,17 @@ const char *const kQuestionFont = "Placar Blue";
 } // namespace
 
 ConfirmDialog::ConfirmDialog(const Archive &data, const TextObject &rules, std::string question, int screenW,
-                             int screenH)
-    : _background(screenPicture(data, "Confirm Dialog/Background")), _question(std::move(question)),
+                             int screenH, bool okOnly)
+    : _background(screenPicture(data, "Confirm Dialog/Background")), _question(std::move(question)), _okOnly(okOnly),
       _x((screenW - _background.w) / 2), _y((screenH - _background.h) / 2) {
     const TextObject *def = menuDefinition(rules, "Confirm Dialog");
     int unused = 0;
     readPoint(def, "TextCenter Pos", unused, _questionY);
     (void)_questionFont.load(data, kQuestionFont);
-    const std::array<const char *, 2> names = {"Yes", "No"};
+    // OK alone in its own place, Rules.txt's OkButton, with Yes's pictures:
+    // the data has none of its own (inferred).
+    const std::vector<const char *> names =
+        okOnly ? std::vector<const char *>{"Ok"} : std::vector<const char *>{"Yes", "No"};
     for (size_t i = 0; i < names.size(); ++i) {
         const std::string key = std::string(names[i]) + "Button";
         int x = 0;
@@ -84,24 +88,26 @@ ConfirmDialog::ConfirmDialog(const Archive &data, const TextObject &rules, std::
         readPoint(def, key + " Pos", x, y);
         readPoint(def, key + " Text Pos", textX, textY);
         (void)_buttonFonts[i].load(data, readText(def, key + " Font"));
-        Button button(data, "Confirm Dialog", names[i], x, y);
+        Button button(data, "Confirm Dialog", okOnly ? "Yes" : names[i], x, y);
         button.setLabel(readText(def, key + " Text"), &_buttonFonts[i], textX, textY);
         button.setSound(gameSound(data, readText(def, key + " Press Sound")));
         _buttons.add(std::move(button));
     }
-    _buttons.setFocus(1);
+    _buttons.setFocus(okOnly ? 0 : 1);
     _buttons.setOrigin(_x, _y);
 }
 
 std::optional<bool> ConfirmDialog::handleEvent(const Event &ev, audio::Mixer *mixer) {
     // With Yes and No, No is the dialog's default and cancel button, and
     // has the focus to start with (0x4871dd).
-    const int chosen = isEnter(ev)    ? _buttons.pressFocused(1, mixer)
-                       : isEscape(ev) ? _buttons.press(1, mixer)
+    // OK alone is both (0x4871dd).
+    const size_t cancel = _okOnly ? 0 : 1;
+    const int chosen = isEnter(ev)    ? _buttons.pressFocused(cancel, mixer)
+                       : isEscape(ev) ? _buttons.press(cancel, mixer)
                                       : _buttons.handleEvent(ev, mixer);
     if (chosen < 0)
         return std::nullopt;
-    return chosen == 0;
+    return chosen == 0 && !_okOnly;
 }
 
 void ConfirmDialog::draw(Surface &screen) const {
@@ -229,6 +235,11 @@ bool MainMenu::run() {
             // Nothing's answered while the screen fades out.
             if (_fadeOutStart)
                 continue;
+            if (_notice) {
+                if (_notice->handleEvent(ev, _mixer))
+                    _notice.reset();
+                continue;
+            }
             if (_dialog) {
                 const std::optional<bool> answer = _dialog->handleEvent(ev, _mixer);
                 if (answer && *answer) {
@@ -310,7 +321,10 @@ bool MainMenu::run() {
                 const MapScreen::Choice choice = _mapScreen->handleEvent(ev, _mixer, _sys.getMillis());
                 moveOfficers();
                 if (choice == MapScreen::Choice::kRestart) {
-                    startMission(_missionTeam);
+                    restartMission();
+                } else if ((choice == MapScreen::Choice::kSaveGame || choice == MapScreen::Choice::kLoadGame) && _net) {
+                    // A network game isn't saved or loaded (Reluva's).
+                    log::warning("A network game can't be saved or loaded");
                 } else if (choice == MapScreen::Choice::kSaveGame) {
                     openSaveScreen(SaveGameScreen::Mode::kSave);
                 } else if (choice == MapScreen::Choice::kLoadGame) {
@@ -345,7 +359,7 @@ bool MainMenu::run() {
                                                                          _mapScreen->missionTime(), _sys.getMillis());
                     endMaps();
                     if (!_debriefing && !finishGame() && _nextMission > 0)
-                        beginMission(_nextMission);
+                        nextMission(_nextMission);
                 } else if (choice != MapScreen::Choice::kNone) {
                     endMaps();
                 }
@@ -355,7 +369,7 @@ bool MainMenu::run() {
                 if (_debriefing->handleEvent(ev, _sys.getMillis()) == DebriefingScreen::Choice::kContinue) {
                     _debriefing.reset();
                     if (!finishGame() && _nextMission > 0)
-                        beginMission(_nextMission);
+                        nextMission(_nextMission);
                 }
                 continue;
             }
@@ -1006,6 +1020,8 @@ void MainMenu::draw() {
         _chooseNetGame->draw(_screen, now);
     if (_dialog)
         _dialog->draw(_screen);
+    if (_notice)
+        _notice->draw(_screen);
 }
 
 void MainMenu::openNetGame() {
@@ -1076,18 +1092,58 @@ void MainMenu::netStart(const std::vector<TeamMember> &team) {
     _net->goToMission();
 }
 
+void MainMenu::nextMission(int number) {
+    if (_net && !_net->isHost()) {
+        _netWaiting = true;
+        return;
+    }
+    if (_net)
+        _net->beginRound(number);
+    beginMission(number);
+}
+
+void MainMenu::restartMission() {
+    // The other's RESTART asks the host, whose restart is both's (0x50d8f6,
+    // 0x50cd80).
+    if (_net && !_net->isHost()) {
+        _net->askRestart();
+        return;
+    }
+    if (_net) {
+        _net->beginRound(_mission.number);
+        netStart(_missionTeam);
+    }
+    startMission(_missionTeam);
+}
+
 void MainMenu::updateNetGame(uint64_t now) {
     if (!_net)
         return;
     _net->update(now);
     if (_net->state() == netplay::Session::State::kLost) {
-        // The other gone (or the host): the game's over here too.
-        log::warning("The network game's other player has gone");
+        // The host gone: the other can't play on without it, and is told.
         _net.reset();
         _briefing.reset();
         _teamSelection.reset();
+        _debriefing.reset();
+        _netWaiting = false;
         endMaps();
+        _notice = std::make_unique<ConfirmDialog>(_data, _rules, kHostGone, _screen.w, _screen.h, true);
         return;
+    }
+    // The other's RESTART, the host's to carry out for both.
+    if (_net->isHost() && _net->takeRestart() && !_maps.empty())
+        restartMission();
+    // The other follows the host's rounds: the mission begun again or the
+    // next one, as soon as it's done with its debriefing.
+    if (!_net->isHost() && _net->round() != _netRound && !_debriefing) {
+        _netRound = _net->round();
+        _briefing.reset();
+        _teamSelection.reset();
+        _netWaiting = false;
+        endMaps();
+        if (!_net->going())
+            beginMission(_net->mission());
     }
     // The team selection: the host's is the team, sent as it changes, and
     // the other's ADD and REMOVE come to it as requests (0x5eb540,
@@ -1133,7 +1189,8 @@ void MainMenu::updateNetGame(uint64_t now) {
     }
     // The host's go-ahead: the other's mission begins with the host's team,
     // wherever it is in the briefing or the selection.
-    if (!_net->isHost() && _net->going() && _maps.empty()) {
+    if (!_net->isHost() && _net->going() && _maps.empty() && _netStartedRound != _net->round()) {
+        _netStartedRound = _net->round();
         _briefing.reset();
         _teamSelection.reset();
         _netWaiting = false;

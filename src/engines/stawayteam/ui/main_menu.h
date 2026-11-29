@@ -51,8 +51,12 @@ void brightenScreen(Surface &screen, float gamma);
  */
 class ConfirmDialog {
 public:
-    /** The dialog asking `question`, on a screen of that size; `data` must outlive it. */
-    ConfirmDialog(const Archive &data, const TextObject &rules, std::string question, int screenW, int screenH);
+    /**
+     * The dialog asking `question`, on a screen of that size, with Yes and
+     * No; or with `okOnly`, saying it with OK alone. `data` must outlive it.
+     */
+    ConfirmDialog(const Archive &data, const TextObject &rules, std::string question, int screenW, int screenH,
+                  bool okOnly = false);
 
     /** What `ev` does to it: true or false once it's answered, until then nothing. */
     std::optional<bool> handleEvent(const Event &ev, audio::Mixer *mixer);
@@ -62,8 +66,9 @@ private:
     image::Image _background;
     Font _questionFont;
     std::array<Font, 2> _buttonFonts;
-    ButtonGroup _buttons; // Yes, then No
+    ButtonGroup _buttons; // Yes, then No; or OK alone
     std::string _question;
+    bool _okOnly;
     int _questionY = 0;
     // Its top left: in the middle of the screen (inferred).
     int _x;
@@ -148,6 +153,7 @@ private:
     Font _font;
     ButtonGroup _buttons;
     std::unique_ptr<ConfirmDialog> _dialog;
+    std::unique_ptr<ConfirmDialog> _notice; // a word to the player with OK alone
     std::unique_ptr<CreditsWindow> _credits;
     std::unique_ptr<DifficultyWindow> _difficultyWindow;
     std::unique_ptr<SettingsWindow> _settings;
@@ -178,7 +184,9 @@ private:
     std::unique_ptr<ChooseNetGameScreen> _chooseNetGame;
     std::unique_ptr<NetLobbyScreen> _netLobby;
     std::unique_ptr<netplay::Session> _net; // a network game's, from the lobby's countdown on
-    bool _netWaiting = false;               // the other player, past the briefing, for the host's go-ahead
+    bool _netWaiting = false;               // the other player, waiting for the host's go-ahead or next round
+    uint32_t _netRound = 0;                 // the other player's: the host's round it's begun
+    uint32_t _netStartedRound = ~0u;        // and the round whose mission it's started
     // Choose Netgame opened over the menu.
     void openNetGame();
     // The network screens' news each frame.
@@ -190,6 +198,11 @@ private:
     std::vector<TeamMember> teamOf(const std::vector<std::string> &ids) const;
     // The host: its team and the go-ahead to the other, as it starts the mission.
     void netStart(const std::vector<TeamMember> &team);
+    // The mission after one completed: in a network game the host's begins
+    // it for both, a new round; the other's waits for that.
+    void nextMission(int number);
+    // The mission begun again with the team it had: the host's for both.
+    void restartMission();
     // The world of a network game as the host has it: the maps opened, by
     // their names, each as it stands, and the mission's progress.
     std::vector<uint8_t> writeWorld();
