@@ -326,6 +326,7 @@ public:
         bool stunKept = false;   // its Collideable put aside while it lies, to put back
         bool stunLaid = false;   // lying, its Collideable put aside
         float held = 0.0f;       // seconds it's held to a task (a stasis field's, an EM pulse's), kHeldForever
+        bool aiDone = false;     // told its AI's done (a CSendAIDoneMessage), for the series running it
         int decoy = -1;          // the decoy's part it's after, or -1
         float reaction = 0.0f;   // seconds before Got a Target takes a target again, hit by another
         float energy = 100.0f;   // its energy weapon's, out of 100
@@ -340,9 +341,9 @@ public:
         // Each of its AIs' progress, by the AI.
         struct Progress {
             float time = 0.0f;
-            size_t index = 0;
+            size_t index = 0; // a path's: SIZE_MAX at its end
             std::vector<std::pair<float, float>> points;
-            int step = 1;
+            int step = 1; // a path's Order as it now is (kPathOrders' place)
             float from = 0.0f;
             float to = 0.0f;
             bool begun = false;
@@ -788,6 +789,9 @@ private:
     // Runs `ai` a step for `e`; true once it's done.
     bool runAI(Enemy &e, const TextObject *ai, float seconds);
     void forget(Enemy &e, const TextObject *ai);
+    // An AI begun again, as a state's entered: a series at the AI it was
+    // on, the rest from the start (map_enemies.cpp).
+    void restartAI(Enemy &e, const TextObject *ai);
     // Walks `e` towards (x, y) at its walk's pace times `ratio`, or its
     // run's with `running`; true there.
     bool walkTo(Enemy &e, float x, float y, float ratio, float seconds, bool running = false);

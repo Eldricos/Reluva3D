@@ -880,15 +880,39 @@ and `End Action`, and `Current State` the one it starts in (`Patrol`).
   from the enemy to the target swept as a noise's is (`0x497d40`).
 - **The patrol's AIs:** `CSeriesAI` (its `AIs` one after another),
   `CLimitedTimeAI` (`What To Do` for `Max Time`), `CIdleAI` (its `Idle
-  Behavior`'s `Num Seconds`), `CFollowPathAI` (along the polygon of the
-  part named `Path Poly`; `Order` `Go To End`, `Loop`, `Back and forth`
-  or `Forth and back`; its `Moving`'s `Play Ratio`), `CScanAreaAI`
+  Behavior`'s `Num Seconds`), `CPatrolPathAI` and `CFollowPathAI` (below),
+  `CScanAreaAI`
   (turning from `Starting Angle` to `Ending Angle`, degrees, at `Turning
   Speed`), `CGoForwardAI`, `CGoHomeAI`, `CRandomWaitAI` and others.
 - **Alert:** `CTurnToTargetAlertAI` for `Alert Time` (2 s), its `Start
   Action` relaying to the mission's voices (`Attack Voice Relay`).
 - **Attack:** `CStarTrekStandGroundAttackAI`, shooting with
   `CShootWeaponBehavior`, aiming at the target.
+- **A path** (`CPatrolPathAI`, 309 in the maps, vtable `0x627fe8`, and
+  `CFollowPathAI`, `0x628080`, the same but for its defaults: `Order` Go
+  To End, where the other's is Back and forth, and an `End of path
+  action` of its own, `0x55ced0`): along the corners of the polygon
+  named `Path Poly`, made absolute by its part's place, at its `Moving`'s
+  `Play Ratio`, routed by the waypoints. The polygons close on their
+  first corner again, and the last is never walked to, nor the one before
+  it with `Ignore last point` (`0x532e39`). Begun, it makes for the corner
+  nearest the enemy, the last left out and a closing one not counted
+  (`0x532d20`, `0x53c9e0`). There, within 10 (`0x532ceb`), it goes on
+  by its `Order` (`0x532e20`): Go To End to the last and ends;
+  Back and forth down to the first, ends and turns to Forth and back;
+  that up to the last, ends and turns back; `Loop` round, ending each
+  time it's back at the first; `Random` to another of them, the first of
+  five tries with a clear way (`0x497cc0`), never ending. Its move
+  stopped short, it tries again half a second on. At each end it runs
+  its `End of path action`, its `AI Instigator` and `AI Trigger` (each
+  the enemy if blank) its instigator and trigger (`0x53301a`). It's
+  never done of itself: a series goes on to its next AI when told so,
+  the end's action a `CSendAIDoneMessage` to `$Trigger`, the enemy.
+- **Back on patrol** (`0x429400`): the state's `Start Action`, then its
+  `Patrol AI` begun again (`0x42942a`): a `CSeriesAI` at the AI it was on,
+  from its first only past its last or with `Restart Series Next Begin`
+  (`0x55c9c0`), that AI begun again; a path at the corner nearest where
+  the enemy stands, not the one it was making for.
 
 The program's AI code is traced only in part: how its state changes
 are made (below), its choice of a target ([The enemies](#the-enemies)'
@@ -1507,9 +1531,12 @@ A new game reaches it after the briefing (mission 1) or the team
 selection's START MISSION.
 
 The enemies (`ui/map_enemies.cpp`), while their parts are active: on
-patrol, their patrol's AIs as above, a path straight from corner to
-corner, a scan's turning in degrees a second, the rest done at once
-*(inferred)*; seeing an officer (the nearest in Max Distance and half
+patrol, their patrol's AIs as above, a path as the program walks one
+but that its walk's tried again each frame rather than after half a
+second, its end's action run with the enemy as instigator and trigger
+whatever its `AI Instigator` and `AI Trigger` say, and a `CFollowPathAI` without an `End of path action` (none in
+the maps) telling its series it's done *(inferred)*, a scan's turning in
+degrees a second, the rest done at once *(inferred)*; seeing an officer (the nearest in Max Distance and half
 the Vision Cone either side of their facing, as the program finds it,
 and nothing standing full height between: the line test sight asks
 with mode 2 (`0x435024`) takes what's Active, Collideable and Full Height
@@ -1719,8 +1746,8 @@ the chase investigate AI does. Done, its `CDoneInvestigatingMessage`
 puts it back on patrol (`0x42f10b`); another noise heard meanwhile, a
 `CInvestigateMessage`, sends it there instead, its look started again
 (`0x42f07c`); an officer seen meanwhile takes it straight to Got a
-Target (`0x42ed60`). That its patrol carries on from where it left off
-is *(inferred)*.
+Target (`0x42ed60`). Its patrol's begun again as above: a path at the
+corner nearest it.
 A wall between stops a noise, and an officer's bolt makes a noise of
 200 for 1.5 seconds on the enemy it meets. The sound button, or S, shows the
 noises as the program draws them: blue arcs either side, at the ring's

@@ -31,8 +31,7 @@ None now.
 - **Maps:** a line without a voice-over's time; the
   triggers' and the enemies' rules, read from the maps' fields; fighting:
   sight's line starting where the enemy stands, a shot meeting those on its
-  line at once; noise: an enemy's patrol carrying on where it left off after looking
-  about ([systems/maps.md](systems/maps.md#open-questions)).
+  line at once ([systems/maps.md](systems/maps.md#open-questions)).
 - **Items:** the counts for -1
   ([systems/items.md](systems/items.md#open-questions)).
 - **Choosing:** the box taking an officer by the figure their clicks
@@ -80,4 +79,5 @@ it belongs to says so, an item can go. -->
   `0x524b52`); a process going on as its `CGotoTargetsAI` gives up
   (`0x53a680`); the Psychic Rack choosing no one as it takes over
   (`0x5b6c40`); a skip past a beam-in leaving the team hidden
-  (`0x583984`).
+  (`0x583984`); the paths' walk, and a patrol begun again as it's
+  entered, a path at its nearest corner (`0x532e20`, `0x42942a`).

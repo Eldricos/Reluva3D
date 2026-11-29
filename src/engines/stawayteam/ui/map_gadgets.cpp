@@ -347,8 +347,11 @@ bool MapScreen::runGadgetAction(const TextObject *action, int instigator, int tr
         const int who = whoNamed(readText(action, "Target"), instigator, trigger);
         if (who >= 0 && size_t(who) < _officers.size() && _officers[size_t(who)].held > 0.0f)
             _officers[size_t(who)].held = 0.0f;
-        if (who <= kEnemyInstigator && size_t(kEnemyInstigator - who) < _enemies.size())
-            _enemies[size_t(kEnemyInstigator - who)].held = 0.0f;
+        if (who <= kEnemyInstigator && size_t(kEnemyInstigator - who) < _enemies.size()) {
+            Enemy &e = _enemies[size_t(kEnemyInstigator - who)];
+            e.held = 0.0f;
+            e.aiDone = true;
+        }
     } else if (kind == "CAddEffectAction") {
         // Its Warp Sound; one that's Delete When Finished beams away over
         // its Warp Time, fading, and is gone: a part, or an enemy (the

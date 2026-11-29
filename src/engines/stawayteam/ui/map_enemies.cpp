@@ -11,8 +11,10 @@
 #include "engines/stawayteam/ui/map_screen.h"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cmath>
+#include <string_view>
 
 namespace reluva::stawayteam {
 
@@ -211,6 +213,25 @@ bool MapScreen::walkTo(Enemy &e, float x, float y, float ratio, float seconds, b
     return step >= distance;
 }
 
+void MapScreen::restartAI(Enemy &e, const TextObject *ai) {
+    // A series keeps the AI it was on, from the first only past its last
+    // or with Restart Series Next Begin, and begins that one again
+    // (0x55c9c0); a path finds its nearest corner again (0x532d20).
+    if (!ai)
+        return;
+    if (ai->className == "CSeriesAI") {
+        const TextObject *list = ai->object("AIs");
+        const auto items = list ? list->items() : std::vector<const TextField *>{};
+        Enemy::Progress &p = e.progress[ai];
+        if (p.index >= items.size() || number(ai, "Restart Series Next Begin") != 0.0f)
+            p.index = 0;
+        if (p.index < items.size())
+            restartAI(e, items[p.index]->object.get());
+        return;
+    }
+    forget(e, ai);
+}
+
 void MapScreen::forget(Enemy &e, const TextObject *ai) {
     if (!ai)
         return;
@@ -233,8 +254,12 @@ bool MapScreen::runAI(Enemy &e, const TextObject *ai, float seconds) {
             return true;
         if (p.index >= items.size())
             p.index = 0;
+        // The next once one's done of itself, or told it's done: a path's
+        // End of path action's AI Done.
         const TextObject *child = items[p.index]->object.get();
-        if (runAI(e, child, seconds)) {
+        const bool done = runAI(e, child, seconds);
+        if (done || e.aiDone) {
+            e.aiDone = false;
             forget(e, child);
             e.progress[ai].index++;
         }
@@ -270,44 +295,112 @@ bool MapScreen::runAI(Enemy &e, const TextObject *ai, float seconds) {
         }
         return turnTo(e, p.to, speed, seconds);
     }
-    if (kind == "CFollowPathAI") {
-        // Along the corners of the polygon named its Path Poly, as its
-        // Order says, at its Moving's Play Ratio (inferred: straight from
-        // corner to corner).
+    if (kind == "CFollowPathAI" || kind == "CPatrolPathAI") {
+        // The same AI, CFollowPathAI's defaults Go To End and an AI Done
+        // (0x53328d): along the corners of its Path Poly at its Moving's
+        // Play Ratio, from the one nearest as it begins (0x532b20,
+        // 0x532d20), its last corner never walked to, nor the one before
+        // with Ignore last point. Never done of itself: at an end of its
+        // Order it runs its End of path action, the enemy its instigator
+        // and trigger (0x532ba0, 0x532e20, 0x53301a).
+        static constexpr std::array<std::string_view, 5> kPathOrders = {"Back and forth", "Forth and back", "Loop",
+                                                                        "Random", "Go To End"};
         if (!p.begun) {
             p.begun = true;
+            p.points.clear();
             for (size_t i : partsNamed(readText(ai, "Path Poly")))
-                if (!_map.parts[i].polygon.empty()) {
+                if (_map.parts[i].polygon.size() >= 2) {
                     p.points = _map.parts[i].polygon;
                     break;
                 }
+            std::string order = readText(ai, "Order");
+            if (order.empty())
+                order = kind == "CFollowPathAI" ? "Go To End" : "Back and forth";
+            p.step = 0;
+            for (size_t i = 0; i < kPathOrders.size(); ++i)
+                if (order == kPathOrders[i])
+                    p.step = int(i);
+            // The nearest but the last, a closing corner like the first not
+            // counted (0x53c9e0).
+            const size_t n = p.points.size();
+            const size_t last = n - (number(ai, "Ignore last point") != 0.0f ? 2 : 1);
+            const size_t search = n >= 2 && p.points.back() == p.points.front() ? n - 1 : n;
+            float nearest = 1e30f;
             p.index = 0;
-            p.step = 1;
+            for (size_t i = 0; i < search; ++i) {
+                const float d = std::hypot(p.points[i].first - e.x, p.points[i].second - e.y);
+                if (i != last && d < nearest) {
+                    nearest = d;
+                    p.index = i;
+                }
+            }
         }
-        if (p.points.empty())
-            return true;
-        const std::string order = readText(ai, "Order");
+        if (p.points.size() < 2 || p.index >= p.points.size())
+            return false;
         const float ratio = number(ai->object("Moving"), "Play Ratio", 1.0f);
         const auto [x, y] = p.points[p.index];
         if (!walkTo(e, x, y, ratio, seconds))
             return false;
         Enemy::Progress &q = e.progress[ai];
-        const int last = int(q.points.size()) - 1;
-        const int next = int(q.index) + q.step;
-        if (next >= 0 && next <= last) {
-            q.index = size_t(next);
-            return false;
+        const size_t count = q.points.size() - (number(ai, "Ignore last point") != 0.0f ? 2 : 1);
+        bool end = false;
+        switch (q.step) {
+        case 4: // Go To End
+            if (q.index + 1 >= count) {
+                q.index = SIZE_MAX;
+                end = true;
+            } else {
+                ++q.index;
+            }
+            break;
+        case 0: // Back and forth
+            if (q.index == 0) {
+                q.index = std::min<size_t>(1, count - 1);
+                q.step = 1;
+                end = true;
+            } else {
+                --q.index;
+            }
+            break;
+        case 1: // Forth and back
+            if (q.index + 1 >= count) {
+                q.step = 0;
+                q.index = count >= 2 ? count - 2 : 0;
+                end = true;
+            } else {
+                ++q.index;
+            }
+            break;
+        case 2: // Loop
+            if (++q.index >= count) {
+                q.index = 0;
+                end = true;
+            }
+            break;
+        default: { // Random: of five tries, the first with a clear way (0x497cc0)
+            size_t chosen = q.index;
+            for (int t = 0; t < 5 && count > 1; ++t) {
+                _random = _random * 1103515245u + 12345u;
+                size_t i = size_t((_random >> 16) & 0x7fff) % count;
+                if (i == q.index)
+                    continue;
+                chosen = i;
+                if (clearSight(e.x, e.y, q.points[i].first, q.points[i].second))
+                    break;
+            }
+            q.index = chosen;
+            break;
         }
-        if (order == "Loop") {
-            q.index = 0;
-            return false;
         }
-        if (order == "Back and forth" || order == "Forth and back") {
-            q.step = -q.step;
-            q.index = size_t(int(q.index) + q.step);
-            return false;
+        if (end) {
+            const int itself = kEnemyInstigator - int(&e - _enemies.data());
+            // CFollowPathAI's own, unset, its AI Done (0x55ced0, inferred).
+            if (!ai->field("End of path action") && kind == "CFollowPathAI")
+                e.aiDone = true;
+            else
+                runAction(ai->object("End of path action"), itself, int(e.part));
         }
-        return true; // Go To End
+        return false;
     }
     if (kind == "CRechargeHealthAI") {
         // Its Hit Points back a second, the damage taken going no lower
@@ -449,6 +542,7 @@ void MapScreen::setState(Enemy &e, const std::string &to) {
         runAction(old->object("End Action"), itself, self);
     e.state = next;
     e.stateTime = 0.0f;
+    e.aiDone = false;
     const TextObject *holder = e.ai->object("Transitions");
     const TextObject *list = holder ? holder->object("Transition") : nullptr;
     for (const TextField *f : list ? list->items() : std::vector<const TextField *>{}) {
@@ -472,6 +566,11 @@ void MapScreen::setState(Enemy &e, const std::string &to) {
     }
     if (const TextObject *now = e.ai->object(next))
         runAction(now->object("Start Action"), itself, self);
+    // Patrol begins its Patrol AI again (0x429400, 0x42942a).
+    if (next == "Patrol") {
+        const TextObject *patrol = e.ai->object("Patrol");
+        restartAI(e, e.patrolAI ? e.patrolAI : patrol ? patrol->object("Patrol AI") : nullptr);
+    }
 }
 
 bool MapScreen::runEnemyAction(const TextObject *action, int instigator, int trigger) {

@@ -17,6 +17,7 @@
 
 #include <cmath>
 #include <cstring>
+#include <functional>
 #include <string>
 #include <tuple>
 
@@ -393,8 +394,9 @@ void testTriggers() {
 }
 
 void testEnemies() {
-    // A guard at (500, 500) facing left walks its route's two corners, then
-    // looks about; an officer coming into its sight alerts it, which sounds
+    // A guard at (500, 500) facing left walks its route's two corners (its
+    // polygon closed by the first again, as the game's are), then looks
+    // about, its path's AI Done moving its series on; an officer coming into its sight alerts it, which sounds
     // the siren, and a second later it attacks.
     const std::string zax =
         "CLayerSaveData\n{\n\tWidth=1000\n\tHeight=1000\n\tView Position=900.000000,900.000000\n"
@@ -416,7 +418,7 @@ void testEnemies() {
         "\t\t\t\t}\n\t\t\t}\n"
         "\t\t\tModel=Characters/Guard\n\t\t\tPosition X=500\n\t\t\tPosition Y=500\n\t\t\tFacing Angle=0\n\t\t}\n"
         "\t\tLevel Part=CFreeRangePoly\n\t\t{\n\t\t\tName=Route\n\t\t\tVisible=1\n"
-        "\t\t\tPolygon=500, 500, 400, 500\n\t\t}\n"
+        "\t\t\tPolygon=500, 500, 400, 500, 500, 500\n\t\t}\n"
         "\t\tLevel Part=CEntityBase\n\t\t{\n\t\t\tName=Siren\n\t\t\tVisible=0\n\t\t\tActive=0\n\t\t}\n"
         "\t}\n}\n";
     MemoryArchive data;
@@ -925,6 +927,69 @@ void testScriptOnAnotherMap() {
     while (now < 4000)
         bay.update(now += 50);
     CHECK(!bay.scripted() && bay.takeScriptMove(map).empty());
+}
+
+void testPatrolPath() {
+    // A guard by its route's third corner, Back and forth: it starts at the
+    // nearest (0x532d20), walks back to the first, runs its End of path
+    // action there and turns about (0x532e20); deactivated and activated
+    // again, it starts again at the corner nearest where it stands.
+    const std::string zax =
+        "CLayerSaveData\n{\n\tWidth=1000\n\tHeight=1000\n\tView Position=900.000000,900.000000\n"
+        "\tTree List=CSortList2D\n\t{\n"
+        "\t\tLevel Part=CEntityWalking\n\t\t{\n\t\t\tName=Guard\n\t\t\tVisible=1\n\t\t\tActive=1\n"
+        "\t\t\tActivity=Array\n\t\t\t{\n\t\t\t\tItem Count=1\n\t\t\t\tActivity=CBorgAI\n\t\t\t\t{\n"
+        "\t\t\t\t\tPatrol=CBorgStatePatrol\n\t\t\t\t\t{\n\t\t\t\t\t\tPatrol AI=CPatrolPathAI\n\t\t\t\t\t\t{\n"
+        "\t\t\t\t\t\t\tPath Poly=Route\n\t\t\t\t\t\t\tOrder=Back and forth\n\t\t\t\t\t\t\tIgnore last point=0\n"
+        "\t\t\t\t\t\t\tEnd of path action=CActivateAction\n\t\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\tTarget Name=Lamp\n"
+        "\t\t\t\t\t\t\t}\n\t\t\t\t\t\t}\n\t\t\t\t\t}\n"
+        "\t\t\t\t\tInactive=CBorgStateInactive\n\t\t\t\t\t{\n\t\t\t\t\t}\n"
+        "\t\t\t\t\tMax Distance=1\n\t\t\t\t\tVision Cone=1\n\t\t\t\t\tCurrent State=Patrol\n"
+        "\t\t\t\t}\n\t\t\t}\n"
+        "\t\t\tModel=Characters/Guard\n\t\t\tPosition X=310\n\t\t\tPosition Y=290\n\t\t}\n"
+        "\t\tLevel Part=CFreeRangePoly\n\t\t{\n\t\t\tName=Route\n\t\t\tVisible=1\n"
+        "\t\t\tPolygon=100, 100, 300, 100, 300, 300, 100, 300, 100, 100\n\t\t}\n"
+        "\t\tLevel Part=CEntityBase\n\t\t{\n\t\t\tName=Lamp\n\t\t\tVisible=0\n\t\t\tActive=0\n\t\t}\n"
+        "\t}\n}\n";
+    MemoryArchive data;
+    data.files["Levels/Test.zax"] = std::vector<uint8_t>(zax.begin(), zax.end());
+    GameMap map;
+    CHECK(!loadMap(data, "Levels/Test.zax", map));
+    TextObject rules;
+    CHECK(!readTextObject("CRules\n{\n\tCustom Rules=CCustomRules\n\t{\n\t\tScreen Pos=0,0\n"
+                          "\t\tScreen Size=200,200\n\t}\n}\n",
+                          rules));
+    GameOptions options;
+    MapScreen screen(data, rules, map, options, 0, {});
+    const MapScreen::Enemy &guard = screen.enemies()[0];
+    const auto near = [&](float x, float y) { return std::hypot(guard.x - x, guard.y - y) < 2.0f; };
+    uint64_t now = 0;
+    const auto runUntil = [&](const std::function<bool()> &done, uint64_t limit) {
+        while (now < limit && !done())
+            screen.update(now += 50);
+        return done();
+    };
+    // To (300, 300) first, then back to (300, 100), then (100, 100).
+    CHECK(runUntil([&] { return near(300.0f, 300.0f); }, 2000));
+    CHECK(runUntil([&] { return near(300.0f, 100.0f); }, 20000));
+    CHECK(!screen.partState(2).active);
+    CHECK(runUntil([&] { return near(100.0f, 100.0f); }, 40000));
+    screen.update(now += 50);
+    CHECK(screen.partState(2).active);
+    // Turned about, on to (300, 100) again.
+    CHECK(runUntil([&] { return guard.x > 120.0f; }, 60000) && std::abs(guard.y - 100.0f) < 2.0f);
+    // Put out and back in its Patrol past (180, 100) on its way on: it makes
+    // for (100, 100) behind it, the nearest, not the one it was heading for.
+    TextObject off;
+    TextObject on;
+    CHECK(!readTextObject("CSendDeactivateAIMessage\n{\n\tTarget=Guard\n}\n", off));
+    CHECK(!readTextObject("CSendActivateAIMessage\n{\n\tTarget=Guard\n}\n", on));
+    CHECK(runUntil([&] { return guard.x > 180.0f; }, 80000));
+    screen.runAction(&off);
+    screen.update(now += 50);
+    CHECK(guard.state == "Inactive");
+    screen.runAction(&on);
+    CHECK(runUntil([&] { return near(100.0f, 100.0f); }, now + 4000));
 }
 
 void testSpawnPoints() {
@@ -4288,4 +4353,5 @@ static const reluva::test::Suite
                {"water", [](const std::filesystem::path &) { testWater(); }},
                {"fractal", [](const std::filesystem::path &) { testFractal(); }},
                {"script on another map", [](const std::filesystem::path &) { testScriptOnAnotherMap(); }},
+               {"patrol path", [](const std::filesystem::path &) { testPatrolPath(); }},
            });
