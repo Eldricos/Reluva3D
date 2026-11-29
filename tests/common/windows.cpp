@@ -1142,6 +1142,24 @@ static void testInput() {
     k = next();
     CHECK(k[1] == 0x101 && k[3] == (1 | 0x1eu << 16 | 3u << 30));
     CHECK(!cpu.call(fn("USER32.dll", "GetKeyState"), {0x41}, r) && !(r & 0x8000));
+    // Shift and a letter pressed and let go before the program reads any of
+    // it: GetKeyState and TranslateMessage go by the messages taken so far,
+    // so the letter is still a capital; GetAsyncKeyState is as things are.
+    process.key(0x10, 0x2a, true);
+    process.key(0x50, 0x19, true); // P
+    process.key(0x50, 0x19, false);
+    process.key(0x10, 0x2a, false);
+    CHECK(!cpu.call(fn("USER32.dll", "GetAsyncKeyState"), {0x10}, r) && !(r & 0x8000));
+    CHECK(next()[1] == 0x100);
+    CHECK(!cpu.call(fn("USER32.dll", "GetKeyState"), {0x10}, r) && (r & 0x8000));
+    k = next();
+    CHECK(k[1] == 0x100 && k[2] == 0x50);
+    CHECK(!cpu.call(fn("USER32.dll", "TranslateMessage"), {msg}, r) && r == 1);
+    CHECK(next()[1] == 0x101); // P's release, queued before the WM_CHAR
+    CHECK(next()[1] == 0x101); // Shift's
+    k = next();
+    CHECK(k[1] == 0x102 && k[2] == 'P');
+    CHECK(!cpu.call(fn("USER32.dll", "GetKeyState"), {0x10}, r) && !(r & 0x8000));
     // VkKeyScanA: a character's key on a US keyboard, Shift in the high byte.
     auto vkScan = [&](char ch) {
         CHECK(!cpu.call(fn("USER32.dll", "VkKeyScanA"), {uint32_t(uint8_t(ch))}, r));

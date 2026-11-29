@@ -211,7 +211,13 @@ C++ library have pages of their own ([directx.md](directx.md),
     button presses, double clicks for classes with `CS_DBLCLKS`,
     `WM_KEYDOWN`/`WM_KEYUP` with the scan code in lParam).
   - They also update the pointer (within `ClipCursor`'s rectangle) and
-    what `GetKeyState` and `GetAsyncKeyState` report.
+    what `GetAsyncKeyState` reports at once. `GetKeyState`, and Shift for
+    `TranslateMessage`, go by the key messages the program has taken
+    from its queue, as Windows has them: a program behind on its
+    messages still sees Shift down for a capital typed with it. With
+    the live state instead, Starfleet Command II typed a CD key's
+    capitals as small letters headless, and a saved game's name came
+    out mixed.
   - `rawInput` listeners (DirectInput) hear the same movements, buttons
     and keys.
   - `VkKeyScanA` gives the virtual key that types a character on a US

@@ -679,8 +679,12 @@ private:
     };
     std::map<std::string, WindowClass> _classes; // by lower-case name
     uint32_t _buttons = 0;                       // MK_ flags held
-    std::array<uint8_t, 256> _keysDown{};        // by virtual key
-    std::optional<std::array<int, 4>> _clip;     // ClipCursor's: left, top, right, bottom
+    std::array<uint8_t, 256> _keysDown{};        // by virtual key, as they are now (GetAsyncKeyState)
+    // By virtual key, as of the last key message the program took from its
+    // queue (GetKeyState, TranslateMessage): behind _keysDown when it falls
+    // behind its messages, so a letter typed with Shift is still a capital.
+    std::array<uint8_t, 256> _queuedKeysDown{};
+    std::optional<std::array<int, 4>> _clip; // ClipCursor's: left, top, right, bottom
     uint32_t _lastClickTime = 0;
     int _lastClickButton = -1;
     int _lastClickX = 0;

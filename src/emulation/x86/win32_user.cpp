@@ -187,6 +187,8 @@ constexpr uint32_t kWmLButtonDown = 0x201;
 constexpr uint32_t kWmLButtonDblClk = 0x203;
 constexpr uint32_t kWmMouseWheel = 0x20a;
 constexpr uint32_t kWmKeyUp = 0x101;
+constexpr uint32_t kWmSysKeyDown = 0x104;
+constexpr uint32_t kWmSysKeyUp = 0x105;
 constexpr uint32_t kCsDblClks = 0x8;
 constexpr uint32_t kDoubleClickMs = 500;
 constexpr int kDoubleClickDistance = 4;
@@ -243,6 +245,7 @@ void Win32Process::mouseButton(int button, bool down) {
     else
         _buttons &= ~flag;
     _keysDown[button == 0 ? 1 : button == 1 ? 2 : 4] = down;
+    _queuedKeysDown[button == 0 ? 1 : button == 1 ? 2 : 4] = down;
     notify({RawInput::Kind::kButton, button, down});
     const uint32_t w = mainWindow();
     auto area = w ? clientArea(w) : std::nullopt;
@@ -581,8 +584,14 @@ void Win32Process::addUserStandIns() {
                                     milliseconds(), uint32_t(cursorX), uint32_t(cursorY)};
         for (int i = 0; i < 7; ++i)
             c.write32(out + 4 * uint32_t(i), fields[i]);
-        if (remove & 1) // PM_REMOVE
+        if (remove & 1) { // PM_REMOVE
+            // A key's message taken: the key's state as the program now sees it.
+            if (it->message == kWmKeyDown || it->message == kWmSysKeyDown)
+                _queuedKeysDown[it->wParam & 0xff] = 1;
+            else if (it->message == kWmKeyUp || it->message == kWmSysKeyUp)
+                _queuedKeysDown[it->wParam & 0xff] = 0;
             _messages.erase(it);
+        }
         return 1u;
     });
     // GetMessageA(msg, window, first, last): PeekMessageA's, removing it,
@@ -617,7 +626,7 @@ void Win32Process::addUserStandIns() {
         const uint32_t m = c.arg(0);
         if (!c.valid(m, 16) || c.read32(m + 4) != kWmKeyDown)
             return 0u;
-        const uint32_t ch = typedCharacter(c.read32(m + 8), _keysDown[0x10] != 0);
+        const uint32_t ch = typedCharacter(c.read32(m + 8), _queuedKeysDown[0x10] != 0);
         if (!ch)
             return 0u;
         postMessage(c.read32(m), kWmChar, ch, c.read32(m + 12));
@@ -695,12 +704,12 @@ void Win32Process::addUserStandIns() {
         }
         return 1u;
     });
-    // GetKeyState and GetAsyncKeyState(key): the top bit while it's down.
-    auto keyState = [this](Cpu &c) {
-        return _keysDown[c.arg(0) & 0xff] ? 0xffff8000u : 0u; // the mouse buttons are VK_LBUTTON and the like
-    };
-    stdcall(u, "GetKeyState", 1, keyState);
-    stdcall(u, "GetAsyncKeyState", 1, keyState);
+    // GetKeyState and GetAsyncKeyState(key): the top bit while it's down;
+    // GetKeyState as of the last key message taken from the queue, as
+    // Windows has it, GetAsyncKeyState now. The mouse buttons are VK_LBUTTON
+    // and the like.
+    stdcall(u, "GetKeyState", 1, [this](Cpu &c) { return _queuedKeysDown[c.arg(0) & 0xff] ? 0xffff8000u : 0u; });
+    stdcall(u, "GetAsyncKeyState", 1, [this](Cpu &c) { return _keysDown[c.arg(0) & 0xff] ? 0xffff8000u : 0u; });
     // wsprintfA(out, format, ...) (cdecl: the caller pops) and
     // wvsprintfA(out, format, arguments): printf's formatting, to at most
     // 1024 characters as Windows' does.
