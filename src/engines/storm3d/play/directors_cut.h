@@ -24,7 +24,7 @@ public:
         kNone = 0,
         kPursueSlow = 1, // pursuit at 0.6
         kPursue = 2,
-        kPath = 3,    // flies one of its attack paths round its target
+        kPath = 3,    // flies one of its attack paths round its target; with none, pursues
         kAnchor4 = 4, // found as a centre's anchor this update
         kAnchor5 = 5, // an anchor met by a chain, to become 7
         kPathDone = 6,
@@ -40,9 +40,8 @@ public:
 
     /** A unit, as the centres see it. */
     struct Fighter {
-        bool craft = false;    // a ship alive: a station, the dead and the rest are not
-        int target = -1;       // the unit it attacks, -1 none
-        bool hasPaths = false; // its definition lists attack_path0 and on
+        bool craft = false; // a ship alive: a station, the dead and the rest are not
+        int target = -1;    // the unit it attacks, -1 none
         gfx::Vec3 at{};
         int part = kNone;
         int centre = -1; // -1 in none

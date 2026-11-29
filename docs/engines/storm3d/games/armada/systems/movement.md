@@ -230,7 +230,8 @@ From the code *(from the code)*:
   until that moves more than `CENTER_OF_COMBAT_PERSISTENCE_CUTOFF` (24),
   at half the floor and ceiling's height (0x422a40, 0x42ad3c). Down the
   chain the parts go 3, 2, 1 and over (0x422d90): 3 flies one of its
-  attack paths, or is 1 without; 1 and 2 pursue (0x42ba50), 1 at 0.6; a
+  attack paths, or with none pursues at full throttle; 1 and 2 pursue
+  (0x42ba50), 1 at 0.6; a
   station attacked is circled at twice its radius and 1.5 the ship's,
   at 0.6 (part 10). With the Director's Cut a ship leaves its way to
   fight 600 from its target (400 without), and plans afresh when the
@@ -242,6 +243,12 @@ From the code *(from the code)*:
   90 then down until below 50; one behind with the ship behind it is
   turned to. A target stopped is lapped round a square 9.2 out, corner
   by corner.
+- **Filmed in the original** with the Director's Cut on, Federation 1's
+  fleet sent past a Jem'Hadar patrol, its ships' parts read from memory
+  every second: the Enterprise and its cruisers, with no attack paths,
+  were given part 3, not the 1 a reading of 0x422d90 had; the Jem'Hadar
+  they attacked was the anchor, at 12, 0.6 of its impulse; and the fleet,
+  under its move order, kept its course at 80 while in the centre.
 - **Attack paths** (0x42adef, 0x42f470): `attack_path0` and on name
   files in `3D_Paths`, a count and that many "x y z"; only `fdestroy`
   and `zjemdest` list any (`p2.pth`, `p3.pth`). Each step is placed in

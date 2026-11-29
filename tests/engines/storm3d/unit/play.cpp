@@ -1177,7 +1177,7 @@ void testTurnUnderWay() {
 }
 
 // The Director's Cut's chains: A attacks B attacks C, which attacks
-// nothing. C is the anchor; down the chain 3 (1 with no paths), then 2.
+// nothing. C is the anchor; down the chain 3, then 2.
 void testDirectorsCut() {
     using reluva::storm3d::DirectorsCut;
     std::vector<DirectorsCut::Fighter> ships(4);
@@ -1193,9 +1193,8 @@ void testDirectorsCut() {
     cut.update(ships);
     CHECK(cut.centres().size() == 1 && cut.centres()[0].anchor == 2 && cut.centres()[0].count == 3);
     CHECK(std::abs(cut.centres()[0].at[0] - 30) < 1e-3f);
-    CHECK(ships[2].part == DirectorsCut::kAnchor && ships[1].part == DirectorsCut::kPursueSlow &&
+    CHECK(ships[2].part == DirectorsCut::kAnchor && ships[1].part == DirectorsCut::kPath &&
           ships[0].part == DirectorsCut::kPursue);
-    ships[1].hasPaths = true;
     ships[0].at = {10, 0, 0}; // the mean moves 3.3: the centre stays
     cut.update(ships);
     CHECK(ships[2].part == DirectorsCut::kAnchor && ships[1].part == DirectorsCut::kPath);

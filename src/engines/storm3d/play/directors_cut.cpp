@@ -117,8 +117,7 @@ void DirectorsCut::update(std::vector<Fighter> &ships) {
         c.anchor = kept >= 0 ? kept : stop;
         ships[size_t(c.anchor)].part = kAnchor4;
     }
-    // Down each chain from the part it meets: 3 (1 with no attack paths),
-    // 2, 1, and over (0x422d90).
+    // Down each chain from the part it meets: 3, 2, 1, and over (0x422d90).
     for (int i = 0; i < n; ++i) {
         Fighter &f = ships[size_t(i)];
         if (!f.craft)
@@ -151,7 +150,9 @@ void DirectorsCut::update(std::vector<Fighter> &ships) {
         for (auto it = chain.rbegin(); it != chain.rend(); ++it) {
             p = p - 1 == 0 ? kPath : p - 1;
             Fighter &g = ships[size_t(*it)];
-            g.part = p == kPath && !g.hasPaths ? kPursueSlow : p;
+            // A ship with no attack paths keeps 3 too: the original's
+            // Enterprise and cruisers were 3 in a centre, filmed.
+            g.part = p;
         }
     }
     for (Fighter &f : ships)

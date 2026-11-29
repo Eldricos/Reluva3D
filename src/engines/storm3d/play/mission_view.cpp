@@ -3681,7 +3681,6 @@ void MissionView::directFights() {
         f.at = units[i].middle();
         auto d = _duels.find(i);
         f.part = d != _duels.end() ? d->second.part : DirectorsCut::kNone;
-        f.hasPaths = f.craft && !attackPathsOf(units[i].odf).empty();
     }
     _fightCentres.update(ships);
     for (size_t i = 0; i < n; ++i) {
@@ -3730,7 +3729,7 @@ void MissionView::directFights() {
             gfx::Vec3 centre = _fightCentres.centres()[size_t(ships[i].centre)].at;
             centre[1] = Movement::kPlane;
             steer = DirectorsCut::circle(me, centre, 4, DirectorsCut::kSlowDown);
-        } else if (duel.part == DirectorsCut::kPath) {
+        } else if (duel.part == DirectorsCut::kPath && !attackPathsOf(units[i].odf).empty()) {
             // One of its paths at random, step by step, each reached within
             // PATH_POINT_RADIUS (35); done, it pursues (0x42adef).
             const auto &paths = attackPathsOf(units[i].odf);
