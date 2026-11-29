@@ -248,7 +248,13 @@ From the code *(from the code)*:
   every second: the Enterprise and its cruisers, with no attack paths,
   were given part 3, not the 1 a reading of 0x422d90 had; the Jem'Hadar
   they attacked was the anchor, at 12, 0.6 of its impulse; and the fleet,
-  under its move order, kept its course at 80 while in the centre.
+  under its move order, kept its course at 80 while in the centre. The
+  fleet had picked the Jem'Hadar before it picked anyone, so it headed
+  the chain and was made the anchor, and kept that when it fired back,
+  as last update's anchor does; it was destroyed six seconds in. Reluva,
+  sent the same way, had the Jem'Hadar pick a cruiser first, so the
+  cruiser was the anchor and the Jem'Hadar flew its path: the parts
+  follow the same rules from a different first target.
 - **Attack paths** (0x42adef, 0x42f470): `attack_path0` and on name
   files in `3D_Paths`, a count and that many "x y z"; only `fdestroy`
   and `zjemdest` list any (`p2.pth`, `p3.pth`). Each step is placed in
@@ -374,5 +380,8 @@ named. Reluva marks an asteroid field's squares over its whole
   to one flight; whether a freighter does turn in place off its dock.
 - Part 8 with the Director's Cut (ships that turn only their turrets),
   and whether a fight's ship flies by its own physics file then.
+- When a ship passing under a move order takes up a target, against
+  when an idle enemy does: in the filmed fight the original's fleet
+  picked first, Reluva's Jem'Hadar did.
 - How its other physics files' ships fly (only the construction ship's
   flights were measured).
