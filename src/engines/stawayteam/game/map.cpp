@@ -90,6 +90,7 @@ std::vector<CameraScript> readCameraScripts(const TextObject &manager) {
             continue;
         const TextObject &o = *item->object;
         CameraScript s;
+        s.map = text(o, "Map Name -- Blank for current");
         s.where = text(o, "Where To Pan");
         s.timeToPan = float(o.number("Time To Pan").value_or(0.0));
         s.timeToWait = float(o.number("Time To Wait").value_or(0.0));

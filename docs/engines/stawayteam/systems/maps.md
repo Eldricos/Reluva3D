@@ -472,6 +472,14 @@ another as the map starts:
   out, (1 - cos(pi t)) / 2 of the way at t of the time; without `Pan To
   Position` there at once, though the step still takes its `Time To
   Pan`.
+- **Its map** (`0x477575`): one named in `Map Name -- Blank for
+  current` (16 steps, in Missions 02, 06, 10 and 15: Mission 02's vent
+  movie goes from the Security Deck to the Leyte Gulf Bay and back) is
+  found among the mission's maps (`0x4f83f0`); blank, it's the map of
+  the step's instigator, else of its trigger, else the one shown
+  (`0x477593`). The step shows that map, as a relocation does (the maps'
+  holder's `0x5bf6f0`, `0x4775c6`), and pans on it from its view's
+  middle.
 - **Then** its `Destination Action`, and `Time To Wait` seconds before
   the next step. The step sets the view each frame of its pan
   (`0x47779c`) and leaves it while it waits (`0x4776d1`). With its steps
@@ -1354,6 +1362,12 @@ host: it ends the playing manager as above, each manager's last step
 marked as it's read, and clears the info line. A step passed over that
 would have beamed the team in leaves the team shown all the same,
 without the effect, as else they'd stay hidden *(inferred)*.
+A step naming another map moves the script, from that step on, to that
+map, opened if it isn't, which is shown (`MainMenu::moveOfficers`); a
+blank one plays on the map whose action added the script, its
+instigator's. In a network game both copies move it, to show its map,
+the host's world bringing the script as it plays there; a joined copy
+whose own maps haven't come to the step stays on the map it shows.
 
 The triggers (`ui/map_triggers.cpp`): a part is drawn while it's visible
 and active, its triggers acting while it's active *(inferred)*. A

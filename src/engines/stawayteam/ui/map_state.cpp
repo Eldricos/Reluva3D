@@ -231,6 +231,7 @@ void MapScreen::state(StateIo &s) {
     s.io(_selected);
 
     s.list(_scripts, [&](CameraScript &c) {
+        s.io(c.map);
         s.io(c.where);
         s.io(c.timeToPan);
         s.io(c.timeToWait);

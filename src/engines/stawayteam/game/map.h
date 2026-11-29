@@ -70,6 +70,7 @@ struct MapPart {
  * of the map, then an action, then a wait.
  */
 struct CameraScript {
+    std::string map;                    // the map it plays on, shown as it begins; empty: the one it's on
     std::string where;                  // the part's name the view pans to
     float timeToPan = 0.0f;             // seconds
     float timeToWait = 0.0f;            // after it, seconds

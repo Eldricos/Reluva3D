@@ -1021,6 +1021,12 @@ void MapScreen::playScripts(float seconds) {
     if (_scripts.empty())
         return;
     const CameraScript &s = _scripts.front();
+    if (!_scriptBegun && !s.map.empty()) {
+        // A step naming a map shows it, and pans there (0x477575,
+        // 0x4775c6): the script goes on on that map.
+        _scriptMove = std::exchange(_scripts, {});
+        return;
+    }
     if (!_scriptBegun) {
         // From where the view is to the part named (0x477560).
         _scriptBegun = true;
@@ -1063,6 +1069,19 @@ void MapScreen::playScripts(float seconds) {
         _scripts.erase(_scripts.begin());
         _scriptBegun = false;
     }
+}
+
+std::vector<CameraScript> MapScreen::takeScriptMove(std::string &map) {
+    map = _scriptMove.empty() ? std::string() : _scriptMove.front().map;
+    return std::exchange(_scriptMove, {});
+}
+
+void MapScreen::playScriptsFirst(std::vector<CameraScript> steps) {
+    if (steps.empty())
+        return;
+    steps.front().map.clear();
+    _scripts.insert(_scripts.begin(), steps.begin(), steps.end());
+    _scriptBegun = false;
 }
 
 bool MapScreen::skipScript() {

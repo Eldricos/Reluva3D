@@ -140,7 +140,8 @@ private:
     void loadOriginal(const SaveGame &save);
     void showMap(MapScreen *map);
     void endMaps();
-    // Officers sent between the maps, and the map shown for one chosen.
+    // Officers sent between the maps, the map shown for one chosen, and a
+    // camera script gone on to another map.
     void moveOfficers();
     // The settings' windows, over the main menu or a map.
     void drawWindows(uint64_t now);

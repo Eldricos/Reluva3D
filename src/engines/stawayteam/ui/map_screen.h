@@ -561,6 +561,14 @@ public:
     void setActive(bool active) { _active = active; }
     /** The officers its actions have sent to other maps since asked last. */
     std::vector<Relocation> takeRelocations() { return std::exchange(_relocations, {}); }
+    /**
+     * The camera script, from a step naming another map ("Mission 02/02
+     * Security Deck") as it begins: the steps left, to play there with the
+     * map shown; empty for none. Its map's name is `map`.
+     */
+    std::vector<CameraScript> takeScriptMove(std::string &map);
+    /** Plays `steps` before any script of its own, the first's map taken as this one. */
+    void playScriptsFirst(std::vector<CameraScript> steps);
     /** The officer the player chose on the team bar who's on another map, once; -1 for none. */
     int takeSwitch() { return std::exchange(_switchTo, -1); }
     /** Officer `officer` arrives here, as `state` left them, at (x, y). */
@@ -1101,6 +1109,7 @@ private:
     audio::Mixer *_mixer;
     // The camera's scripts: the one playing first, panning or waiting.
     std::vector<CameraScript> _scripts;
+    std::vector<CameraScript> _scriptMove; // to another map, its first's
     bool _scriptBegun = false;
     bool _scriptWaiting = false;
     float _panStartX = 0.0f;

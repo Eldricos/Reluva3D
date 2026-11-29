@@ -18,6 +18,7 @@
 #include <cmath>
 #include <cstring>
 #include <string>
+#include <tuple>
 
 using namespace reluva;
 using namespace reluva::stawayteam;
@@ -861,6 +862,58 @@ void testHostedWorld() {
     CHECK(o[0].chosen && !o[1].chosen && other.cameraX() == cameraX);
     // The host's own choice is still Ann, and Bo's the other's.
     CHECK(h[0].chosen && !h[1].chosen);
+}
+
+void testScriptOnAnotherMap() {
+    // A camera script's step naming another map: the script goes on there
+    // from that step, the view panning to its part on it (0x477575,
+    // 0x4775c6); the steps after it with no map stay on it.
+    const auto zax = [](const std::string &part, int x) {
+        return "CLayerSaveData\n{\n\tWidth=2000\n\tHeight=2000\n\tView Position=500.000000,500.000000\n"
+               "\tTree List=CSortList2D\n\t{\n\t\tLevel Part=CEntityBase\n\t\t{\n\t\t\tName=" +
+               part + "\n\t\t\tPosition X=" + std::to_string(x) + "\n\t\t\tPosition Y=900\n\t\t}\n\t}\n}\n";
+    };
+    MemoryArchive data;
+    for (const auto &[name, part, x] : {std::tuple{"Deck", "Door", 600}, std::tuple{"Bay", "Vent Cam", 1200}}) {
+        const std::string text = zax(part, x);
+        data.files["Levels/" + std::string(name) + ".zax"] = std::vector<uint8_t>(text.begin(), text.end());
+    }
+    TextObject rules;
+    CHECK(!readTextObject("CRules\n{\n\tCustom Rules=CCustomRules\n\t{\n\t\tScreen Pos=0,0\n"
+                          "\t\tScreen Size=200,200\n\t}\n}\n",
+                          rules));
+    GameOptions options;
+    GameMap deckMap;
+    GameMap bayMap;
+    CHECK(!loadMap(data, "Levels/Deck.zax", deckMap) && !loadMap(data, "Levels/Bay.zax", bayMap));
+    MapScreen deck(data, rules, deckMap, options, 0, {});
+    MapScreen bay(data, rules, bayMap, options, 0, {});
+    const auto step = [](const std::string &map, const std::string &where) {
+        return "\t\tArray Item=CCameraScript\n\t\t{\n\t\t\tMap Name -- Blank for current=" + map +
+               "\n\t\t\tWhere To Pan=" + where +
+               "\n\t\t\tTime To Pan=0\n\t\t\tTime To Wait=1\n"
+               "\t\t\tPan To Position=1\n\t\t}\n";
+    };
+    TextObject add;
+    CHECK(!readTextObject("CAddCameraScriptAction\n{\n\tScript=CCameraScriptManager\n\t{\n"
+                          "\tCamera Script Array=Array\n\t{\n\t\tArray Count=3\n" +
+                              step("", "Door") + step("Bay", "Vent Cam") + step("", "Vent Cam") + "\t}\n\t}\n}\n",
+                          add));
+    deck.runAction(&add);
+    std::string map;
+    uint64_t now = 0;
+    deck.update(now += 50);
+    CHECK(deck.cameraX() == 600.0f && deck.takeScriptMove(map).empty());
+    while (now < 1200)
+        deck.update(now += 50);
+    std::vector<CameraScript> steps = deck.takeScriptMove(map);
+    CHECK(map == "Bay" && steps.size() == 2 && !deck.scripted());
+    bay.playScriptsFirst(std::move(steps));
+    bay.update(now += 50);
+    CHECK(bay.cameraX() == 1200.0f && bay.scripted());
+    while (now < 4000)
+        bay.update(now += 50);
+    CHECK(!bay.scripted() && bay.takeScriptMove(map).empty());
 }
 
 void testSpawnPoints() {
@@ -4204,4 +4257,5 @@ static const reluva::test::Suite
                {"beams", [](const std::filesystem::path &) { testBeams(); }},
                {"water", [](const std::filesystem::path &) { testWater(); }},
                {"fractal", [](const std::filesystem::path &) { testFractal(); }},
+               {"script on another map", [](const std::filesystem::path &) { testScriptOnAnotherMap(); }},
            });

@@ -584,7 +584,7 @@ void MainMenu::loadOriginal(const SaveGame &save) {
 namespace {
 
 // The version of what gameState writes.
-constexpr int kStateVersion = 3;
+constexpr int kStateVersion = 4;
 
 void stateOf(StateIo &s, Campaign &c) {
     s.io(c.mission);
@@ -920,6 +920,21 @@ void MainMenu::moveOfficers() {
                 to->apply(Command::choose(int(going[k].second), k > 0));
             to->moveCamera(firstX, firstY);
         }
+    }
+    // A camera script's step naming another map: the script goes on there,
+    // shown (0x4775c6); one that won't open, where it was. A copy that
+    // joined does so too, to show it, the host's world bringing the rest.
+    for (auto &[name, map] : _maps) {
+        std::string where;
+        std::vector<CameraScript> steps = map->takeScriptMove(where);
+        if (steps.empty())
+            continue;
+        MapScreen *to = openMap(where, true);
+        if (!to)
+            to = map.get();
+        to->playScriptsFirst(std::move(steps));
+        showMap(to);
+        break;
     }
     // An officer on another map chosen on the team bar: that map shown.
     for (auto &[name, map] : _maps) {
