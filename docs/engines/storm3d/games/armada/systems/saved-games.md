@@ -65,6 +65,21 @@ fields, and there was no saved game of the program's to check one on.
 - **Loading** starts the mission on its map, makes again the units made
   since, puts all that back, then gives the scripts their variables, as
   above; the clock goes on from where it was saved.
+- **The program's own saves** list too, put in Reluva's save folder, and
+  load (`ProgramSave`, `MissionView::loadProgram`): the campaign's
+  mission by its numbers in the save, started on its map, then each of
+  its craft by the handle it was saved under, which a map's objects keep
+  in a save: those the map made where they were saved, with their side,
+  shields, crew, special energy and systems; those made since, made
+  again; the map's craft not in the save, gone. Then the players'
+  dilithium, crew and officers' limits, the computer players' files and
+  whether they're on, the difficulty and the objectives, and the
+  scripts' values given to their load functions, each the program's
+  handle of a unit or object made Reluva's *(inferred: a value with the
+  top bit set that's a saved handle)*. Not read into play: the units'
+  orders and the AI processes, so its units stand; the shroud, the
+  shots, explosions and effects, the computer players' plans and maps,
+  and the camera.
 
 ## Sources and checks
 
@@ -76,6 +91,15 @@ fields, and there was no saved game of the program's to check one on.
   was the same as in the run that went on unsaved. Saved again in the
   fight with the Borg at 503 seconds and loaded, it played on the same,
   77,000 calls, to the same win at 635.39.
+
+- **The program's save loaded:** one the program made 61 seconds into
+  Federation 1, in Reluva's emulator, loaded from Reluva's Load Game: the
+  mission on, its counters and ships as saved, and its rules at once
+  where the program's were, waiting for a starbase and watching the
+  Enterprise and the Dominion's ships by their handles made Reluva's.
+  That load showed Reluva had read the scripts' arrays' sizes as counts,
+  four times too many bytes; now as bytes, Reluva's own saves of
+  before can't be loaded.
 
 ## Open questions
 

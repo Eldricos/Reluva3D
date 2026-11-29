@@ -8,6 +8,7 @@
 #include "common/types.h"
 #include "engines/storm3d/formats/events.h"
 #include "engines/storm3d/formats/odf.h"
+#include "engines/storm3d/formats/program_save.h"
 #include "engines/storm3d/game_files.h"
 #include "engines/storm3d/play/cineractive.h"
 #include "engines/storm3d/play/combat.h"
@@ -348,6 +349,16 @@ public:
     Error save(std::vector<uint8_t> &data);
     /** Starts the mission a saved game holds, as it was, at `millis`. */
     Error load(gfx::Renderer3D *renderer, const std::vector<uint8_t> &data, uint64_t millis);
+    /**
+     * Starts the campaign mission on `map` as a game the program saved left
+     * it: its units by the handles they were saved under, made where the
+     * map hadn't them and gone where it has; their places, shields, crew,
+     * special energy and systems; the players' counters; the computer
+     * players' files; the scripts' values, through their load functions;
+     * the clock, the difficulty and the objectives. Their orders aren't
+     * read, so its units stand.
+     */
+    Error loadProgram(gfx::Renderer3D *renderer, const ProgramSave &save, const std::string &map, uint64_t millis);
 
 private:
     friend struct Saver;       // saving.cpp: what a saved game holds, written and read alike

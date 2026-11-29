@@ -96,6 +96,8 @@ public:
         SavedGamesScreen saved;
         bool savedOn = false;
         std::optional<SavedGame> toLoad;
+        std::optional<ProgramSave> toLoadProgram; // a game the program saved
+        std::string programMap;
         LoadingScreen loading(_files);
         CreditsScreen credits(_files);
         bool creditsOn = false;
@@ -174,8 +176,27 @@ public:
         auto loadSaved = [&](const std::string &name) -> Error {
             std::vector<uint8_t> data;
             SavedGame game;
-            if (player().read("save/" + name, data) || game.parse(data))
-                return Error::success(); // not one Reluva can load: the list stays
+            if (player().read("save/" + name, data))
+                return Error::success();
+            // Reluva's own, else the program's, its campaign's mission
+            // started and set as it was; else the list stays.
+            std::optional<ProgramSave> program;
+            if (game.parse(data)) {
+                ProgramSave theirs;
+                const Odf::Loader loader = [this](std::string_view file, std::string &text) {
+                    std::vector<uint8_t> bytes;
+                    if (Error err = _files.read(file, bytes))
+                        return err;
+                    text.assign(bytes.begin(), bytes.end());
+                    return Error::success();
+                };
+                if (theirs.parse(data, loader) || single.mapOf(theirs.campaign, theirs.mission).empty())
+                    return Error::success();
+                game.campaign = theirs.campaign;
+                game.mission = theirs.mission;
+                game.map = single.mapOf(theirs.campaign, theirs.mission);
+                program = std::move(theirs);
+            }
             if (missionOn) {
                 mission.stop();
                 missionOn = gameMenuOn = false;
@@ -187,6 +208,7 @@ public:
             skirmish.clear();
             if (Error err = loading.start(renderer3D, game.map))
                 return err;
+            toLoadProgram = std::move(program);
             toLoad = std::move(game);
             loadingOn = true;
             return Error::success();
@@ -714,7 +736,12 @@ public:
                         mission.setAlliedVictory(setup.teams());
                     Error err;
                     mission.setDifficulty(int(_preferences.number(Preferences::kGame, 0)));
-                    if (toLoad) {
+                    if (toLoad && toLoadProgram) {
+                        err = mission.loadProgram(renderer3D, *toLoadProgram, toLoad->map, now);
+                        single.choose(toLoad->campaign, toLoad->mission, toLoad->map);
+                        toLoadProgram.reset();
+                        toLoad.reset();
+                    } else if (toLoad) {
                         // A saved game: its mission as it was, and which it is,
                         // so a win goes on to the next.
                         err = mission.load(renderer3D, toLoad->state, now);

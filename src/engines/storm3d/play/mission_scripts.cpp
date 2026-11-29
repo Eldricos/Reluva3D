@@ -690,8 +690,9 @@ std::optional<uint32_t> MissionScripts::engine(const std::string &decorated, con
         return 0u;
     }
     if (name == "out" && _saving) {
-        // A hot_int its value; a timer its value and seconds left; arrays
-        // their values: all binary, no names (0x4b0c20, 0x4b0c50, 0x4b0430).
+        // A hot_int its value; a timer its value and seconds left; an array
+        // its bytes, its size given in bytes (4 an int, 12 a point), as one
+        // field: all binary, no names (0x4b0c20, 0x4b0c50, 0x4b0430).
         auto put = [this](const void *p, size_t n) {
             const auto *b = static_cast<const uint8_t *>(p);
             _saving->insert(_saving->end(), b, b + n);
@@ -707,8 +708,7 @@ std::optional<uint32_t> MissionScripts::engine(const std::string &decorated, con
                 put(&left, 4);
             }
         } else {
-            const uint32_t each = decorated.find("PAVVector3") != std::string::npos ? 12 : 4;
-            for (uint32_t k = 0; k < args.word(2) * each; k += 4) {
+            for (uint32_t k = 0; k + 4 <= args.word(2); k += 4) {
                 const uint32_t w = cpu.read32(at + k);
                 put(&w, 4);
             }
@@ -745,8 +745,7 @@ std::optional<uint32_t> MissionScripts::engine(const std::string &decorated, con
                 }
             }
         } else {
-            const uint32_t each = decorated.find("PAVVector3") != std::string::npos ? 12 : 4;
-            for (uint32_t k = 0; k < args.word(2) * each; k += 4)
+            for (uint32_t k = 0; k + 4 <= args.word(2); k += 4)
                 cpu.write32(at + k, take());
         }
         return 1u;

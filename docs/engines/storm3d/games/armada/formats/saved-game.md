@@ -79,8 +79,10 @@ The program's, *(from the code)* with no save there to check it on:
 - **The scripts' variables** are what each of the mission's DLLs'
   save functions writes (the program's `save_scripts` list), through
   `out()`: a `hot_int` its value, a `timer_int` its value and seconds
-  left, a list of integers, floats or points their values; binary, no
-  names. Loading starts the DLLs afresh and gives the values back
+  left, an array its bytes, its size given in bytes, 4 an int and 12 a
+  point, as one field; binary, no names *(confirmed: Federation 1's 17
+  `hot_int`s, 12 `timer_int`s, 40 ints and a point are the save's 82
+  fields)*. Loading starts the DLLs afresh and gives the values back
   through their load functions and `in()`, each `hot_int` marked
   changed; the rules and the scripts running aren't saved.
 

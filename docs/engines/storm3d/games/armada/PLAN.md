@@ -176,11 +176,11 @@ these phases start from, is in [formats/install.md](formats/install.md).
    the program's own saved games laid out from its code
    ([formats/saved-game.md](formats/saved-game.md)), their settings and
    objects' headers read, then read whole, checked on a save the program
-   made in the emulator. Left: each mission played to its end and set
+   made in the emulator, and loaded into play. Left: each mission played to its end and set
    beside the original's, wanting each a run of inputs as Federation 1's;
    the saves' records of stations, shots and effects checked on a save
-   later in a mission, which wants such a run in the original; a save of
-   the program's loaded into play, and written.
+   later in a mission, which wants such a run in the original; the
+   orders, AI processes and shroud of a loaded save; writing one.
 9. **Network play:** on a local network, through `src/common/net.h`.
 10. **Other releases and Armada II:** the patches and other languages
     hashed and added; then Armada II's files on the shared code.

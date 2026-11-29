@@ -84,6 +84,12 @@ public:
         _missionIndex = mission;
         _mission = map;
     }
+    /** A campaign's mission's map ("fed1.bzn"); empty if there's none. */
+    std::string mapOf(int campaign, int mission) const {
+        if (mission < 0 || mission >= missionCount(campaign))
+            return {};
+        return _campaigns[size_t(campaign)][size_t(mission)];
+    }
     /** How many missions a campaign has. */
     int missionCount(int campaign) const {
         return campaign >= 0 && size_t(campaign) < _campaigns.size() ? int(_campaigns[size_t(campaign)].size()) : 0;

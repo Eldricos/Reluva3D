@@ -22,7 +22,7 @@ namespace {
 
 // What a save of this form says it is, and its layout's version.
 constexpr uint32_t kMagic = 0x53554c52; // "RLUS"
-constexpr uint32_t kVersion = 2;
+constexpr uint32_t kVersion = 3;
 
 // The same code writes and reads: `reading` picks which.
 class Archive {
@@ -358,6 +358,129 @@ Error MissionView::load(gfx::Renderer3D *renderer, const std::vector<uint8_t> &d
         playMusic();
     // The game's clock carried on from where it was saved.
     _millisOffset = int64_t(_last) - int64_t(millis);
+    return Error::success();
+}
+
+Error MissionView::loadProgram(gfx::Renderer3D *renderer, const ProgramSave &save, const std::string &map,
+                               uint64_t millis) {
+    if (Error e = start(renderer, map, 1, -1, millis))
+        return e;
+    // Each unit the map made by the handle it was saved under: a map's
+    // objects keep theirs in the program's saves.
+    std::map<uint32_t, size_t> byHandle;
+    for (size_t i = 0; i < _scene.units().size(); ++i)
+        if (const auto object = _scene.units()[i].object; object && *object < _scene.map().objects.size())
+            byHandle[_scene.map().objects[*object].handle] = i;
+    std::set<size_t> kept;
+    // A side's colour as the campaign gave it, from its record.
+    auto colourOf = [this](int slot) -> std::optional<gfx::Vec3> {
+        auto c = _teamColours.find(slot);
+        return c == _teamColours.end() ? std::nullopt : std::optional<gfx::Vec3>(c->second);
+    };
+    for (const ProgramSave::Object &o : save.objects) {
+        if (!o.craft)
+            continue;
+        const gfx::Vec3 at{o.head.position[0], o.head.position[1], o.head.position[2]};
+        // Its heading from its matrix's front row.
+        const float heading = std::atan2(o.head.transform[6], o.head.transform[8]);
+        size_t unit = 0;
+        if (auto known = byHandle.find(o.head.handle); known != byHandle.end()) {
+            unit = known->second;
+            if (_scene.units()[unit].slot != o.head.team)
+                _scene.setOwner(unit, o.head.team, colourOf(o.head.team));
+        } else {
+            // Made since the mission began.
+            MapScene::Unit owner;
+            owner.slot = o.head.team;
+            owner.colour = colourOf(o.head.team);
+            auto made = addShip(o.head.odf, at, heading, owner);
+            if (!made)
+                continue;
+            unit = *made;
+            byHandle[o.head.handle] = unit;
+        }
+        kept.insert(unit);
+        if (unit < _ships.size()) {
+            _ships[unit].at = at;
+            _ships[unit].heading = heading;
+            _ships[unit].goal.reset();
+            _ships[unit].route.clear();
+            _ships[unit].speed = 0;
+        }
+        _scene.moveUnit(unit, at, heading);
+        Combat::Vitals &v = _vitals[unit];
+        v.shields = o.health;
+        v.maxShields = std::max(v.maxShields, o.maxHealth);
+        v.energy = o.energy;
+        v.crew = o.crew;
+        // The systems in the program's order, which is Reluva's.
+        for (size_t s = 0; s < Combat::kSystems; ++s) {
+            v.systems[s].hitPoints = std::min(v.systems[s].maxHitPoints, float(o.systems[s]));
+            v.systems[s].down = v.systems[s].maxHitPoints > 0 && v.systems[s].hitPoints < v.systems[s].maxHitPoints &&
+                                v.systems[s].hitPoints <= 0;
+        }
+    }
+    // The map's craft not in the save are gone.
+    for (size_t i = 0; i < _scene.units().size() && i < _dead.size(); ++i)
+        if (!kept.count(i) && _scene.units()[i].object && i < _vitals.size() && _vitals[i].maxCrew > 0) {
+            _dead[i] = true;
+            _scene.hideUnit(i);
+            forget(i);
+        }
+    // The players' counters: the player's in slot 1, the computers' in theirs.
+    for (size_t slot = 0; slot < save.players.size(); ++slot) {
+        const ProgramSave::Player &p = save.players[slot];
+        Hud::Resources *bank = bankOf(int(slot));
+        if (!bank)
+            continue;
+        bank->dilithium = int(p.dilithium);
+        bank->crew = int(p.crew);
+        bank->maxOfficers = p.officers;
+    }
+    // The computer players: a personality's file laid over each, and on or
+    // off as they were.
+    for (const ProgramSave::Computer &saved : save.computers) {
+        auto c =
+            std::find_if(_computers.begin(), _computers.end(), [&](const Computer &x) { return x.slot == saved.team; });
+        if (c == _computers.end())
+            continue;
+        if (!saved.personality.empty() && saved.personality != "NO AIP YET!")
+            c->personality = Strategy::personalityOf(saved.personality, aiLoader(), c->personality);
+        if (saved.enabled)
+            _teamsOff.erase(c->slot);
+        else
+            _teamsOff.insert(c->slot);
+    }
+    setDifficulty(save.difficulty);
+    if (std::vector<uint8_t> text; !save.objectives.empty() && !_files.read(save.objectives, text))
+        _objectives.assign(text.begin(), text.end());
+    // The scripts' values as their save functions wrote them, field after
+    // field; a value that's a saved unit's handle is that unit's here
+    // *(inferred: the program's handles have their top bit set, and no
+    // other value seen does)*.
+    // The map's other objects by theirs: Reluva's handles for them are
+    // 0x100000 on, by their place in the map, as the scripts' calls use.
+    constexpr uint32_t kObjectHandles = 0x100000;
+    std::map<uint32_t, uint32_t> handles;
+    for (const auto &[theirs, unit] : byHandle)
+        handles[theirs] = uint32_t(unit + 1);
+    for (size_t k = 0; k < _scene.map().objects.size(); ++k)
+        handles.try_emplace(_scene.map().objects[k].handle, kObjectHandles + uint32_t(k));
+    std::vector<uint8_t> values;
+    for (const BznMap::Field &f : save.scriptValues) {
+        std::vector<uint8_t> data = f.data;
+        if (f.type == BznMap::kInt)
+            for (size_t k = 0; k + 4 <= data.size(); k += 4) {
+                uint32_t w = 0;
+                std::memcpy(&w, data.data() + k, 4);
+                if (auto known = handles.find(w); (w & 0x80000000u) && known != handles.end())
+                    std::memcpy(data.data() + k, &known->second, 4);
+            }
+        values.insert(values.end(), data.begin(), data.end());
+    }
+    if (_missionScripts)
+        if (Error e = _missionScripts->loadValues(values, save.clock))
+            return e;
     return Error::success();
 }
 
