@@ -100,6 +100,13 @@ fields, and there was no saved game of the program's to check one on.
   That load showed Reluva had read the scripts' arrays' sizes as counts,
   four times too many bytes; now as bytes, Reluva's own saves of
   before can't be loaded.
+- **Checked again after that:** Federation 1 saved in Reluva at 110.87
+  seconds of its clock and loaded in another run: from the pass after
+  loading, the scripts' every call to 168.8 seconds, 58,196 of them, was
+  the same as in the run that went on unsaved (the first pass after
+  loading tests its rules in another order, every variable marked
+  changed); and Federation 1 played on unsaved to the same win at
+  652.61.
 
 ## Open questions
 
