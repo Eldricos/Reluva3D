@@ -584,7 +584,7 @@ void MainMenu::loadOriginal(const SaveGame &save) {
 namespace {
 
 // The version of what gameState writes.
-constexpr int kStateVersion = 2;
+constexpr int kStateVersion = 3;
 
 void stateOf(StateIo &s, Campaign &c) {
     s.io(c.mission);
@@ -824,9 +824,16 @@ bool MainMenu::readWorld(const std::vector<uint8_t> &world) {
     });
     std::vector<std::string> names;
     s.io(names);
-    for (const std::string &name : names)
-        if (s.failed() || !openMap(name, true))
+    for (const std::string &name : names) {
+        if (s.failed())
             return false;
+        const bool known = _maps.contains(name);
+        MapScreen *map = openMap(name, true);
+        if (!map)
+            return false;
+        if (!known)
+            map->hearNoPastSpeech();
+    }
     // The host's maps in its order, as written, this copy's view of each
     // its own.
     for (const std::string &name : names)
@@ -1183,9 +1190,17 @@ void MainMenu::updateNetGame(uint64_t now) {
             _worldSentAt = now;
         }
     } else if (!_net->isHost() && !_maps.empty()) {
+        // The orders the host hadn't had as it wrote the world are given
+        // again over it, so they aren't undone till its next.
         std::vector<uint8_t> world;
-        if (_net->takeWorld(world) && !readWorld(world))
-            log::warning("The host's world won't read");
+        if (_net->takeWorld(world)) {
+            if (!readWorld(world))
+                log::warning("The host's world won't read");
+            else
+                for (const auto &[map, command] : _net->commandsAfterWorld())
+                    if (const auto it = _maps.find(map); it != _maps.end())
+                        (void)it->second->applyAgain(command);
+        }
     }
     // The host's go-ahead: the other's mission begins with the host's team,
     // wherever it is in the briefing or the selection.

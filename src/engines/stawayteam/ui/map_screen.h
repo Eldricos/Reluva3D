@@ -216,6 +216,11 @@ public:
      */
     bool apply(const Command &command);
     /**
+     * Carries out a command again, without its sounds: one already heard
+     * as it was given, given again over a world from before it.
+     */
+    bool applyAgain(const Command &command);
+    /**
      * Where the commands the player's input makes go: by default they're
      * applied here; `sink` takes them instead (a copy that sends them to
      * the host), nullptr to apply them again.
@@ -230,9 +235,15 @@ public:
     void setPlayers(int count, int local);
     /**
      * A copy that joined a network game: the host decides how the mission
-     * ends, so this one doesn't end it by itself (readWorld brings the end).
+     * ends, so this one doesn't end it by itself (readWorld brings the end),
+     * and its voice-overs are the host's, heard as its worlds come.
      */
     void setFollowing(bool following) { _following = following; }
+    /**
+     * The voice-overs of the next world read are taken as heard: a map
+     * opened from the host's world, whose past ones aren't to be heard.
+     */
+    void hearNoPastSpeech() { _speechHeardAll = true; }
     /**
      * Reads the host's state of the map (state()) over this one, keeping
      * what's this copy's own: the camera and zoom, the local player's
@@ -1187,6 +1198,20 @@ private:
     image::Image _dialogIcon;
     audio::SoundHandle _dialogVoice = audio::kNoSound;
     float _dialogLeft = 0.0f;
+    // The voice-overs begun, so that a copy that joined hears the host's:
+    // how many all told and the last few, a dialog's line or a sound's
+    // name.
+    struct Speech {
+        std::string name;
+        bool dialog = false;
+    };
+    void spoke(const std::string &name, bool dialog);
+    void speak(const Speech &speech);
+    uint32_t _spoken = 0;
+    std::vector<Speech> _speeches; // at most kSpeechKept, the newest last
+    static constexpr size_t kSpeechKept = 8;
+    uint32_t _speechHeard = 0; // the joined copy's: of _spoken, heard
+    bool _speechHeardAll = false;
     image::Image _dialogBackground;
     Font _dialogFont;
     // Fighting: the weapons, what the models say, what blocks sight and

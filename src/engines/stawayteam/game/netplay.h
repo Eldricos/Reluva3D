@@ -16,6 +16,7 @@
 #include <deque>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace reluva::stawayteam::netplay {
@@ -158,6 +159,12 @@ public:
     void sendWorld(const std::vector<uint8_t> &world);
     /** The player who joined: the newest world come whole since it was last taken; false if none has. */
     bool takeWorld(std::vector<uint8_t> &out);
+    /**
+     * The player who joined: its own commands the world last taken hasn't
+     * had carried out yet, oldest first, to be carried out again over it,
+     * so an order isn't undone till the host has it.
+     */
+    std::vector<std::pair<std::string, Command>> commandsAfterWorld();
     ///@}
     /** The world's bytes in each datagram. */
     static constexpr size_t kChunk = 1000;
@@ -231,6 +238,14 @@ private:
     uint32_t _commandsTaken = 0;
     uint32_t _peerCommands = 0;
     std::deque<std::pair<std::string, Command>> _commandInbox;
+    uint32_t _commandsGiven = 0; // the host's: of the other's, carried out (by nextCommand)
+    struct Sent {
+        uint32_t number = 0; // from 1
+        std::string map;
+        Command command;
+    };
+    std::deque<Sent> _sent; // the other's own, till a world's had them
+    uint32_t _commandsMade = 0;
 
     // The world, the host's: the last the other has (by number, 0 for
     // none: empty), and the one being sent with its delta, the chunks the
@@ -241,13 +256,16 @@ private:
     std::vector<uint8_t> _worldDelta;
     uint32_t _worldSeq = 0;
     uint64_t _worldSentAt = 0;
-    bool _worldHeard = false; // the other's said it's had some of it
+    uint32_t _worldApplied = 0; // the other's commands carried out as it was written
+    bool _worldHeard = false;   // the other's said it's had some of it
     // The other's: the last it has whole, and the one coming in chunk by
     // chunk; whether a newer's come since taken.
     std::vector<uint8_t> _have;
     uint32_t _haveSeq = 0;
     uint32_t _buildSeq = 0;
     uint32_t _buildSize = 0;
+    uint32_t _buildApplied = 0;
+    uint32_t _haveApplied = 0;
     std::vector<std::vector<uint8_t>> _chunks;
     size_t _chunksGot = 0;
     bool _newWorld = false;

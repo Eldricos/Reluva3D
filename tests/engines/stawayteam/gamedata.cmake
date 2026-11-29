@@ -15,8 +15,9 @@
 #   netplay  a network game: two copies of the main menu over UDP on this
 #            machine, the joined player's order carried out by the host and
 #            both copies' officers in the same places, then its restart
-#            carried out by the host, which plays on once it's left
-#            (net-play; about 85 seconds)
+#            carried out by the host, which plays on once it's left; then
+#            the mission won, the next begun for both, and the host
+#            leaving it (net-play; about 150 seconds)
 # A command that fails fails the step. What each prints is checksummed, with
 # a summary line, into a record:
 # tests/engines/stawayteam/data/gamedata/<release>/<step>.txt. The step

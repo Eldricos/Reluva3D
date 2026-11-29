@@ -166,7 +166,7 @@ their bytes:
 | 6 State | The host | The players' names, the mission, whether it's started, the countdown's ms left, how many of the other's lines it has, the chat's last 16 lines (the first's number, then each one's speaker and text); then the team selection: the team (a count, each officer's roster id), whether the host has begun the mission, and how many of the other's requests it has; then how many of its commands it has, and the round, the missions begun since the lobby's |
 | 7 Chat | The other | The number of its first line not yet had, and up to 8 lines; then the number of its first team request not yet had, and up to 8 (whether to add, and the officer's roster id); then the number of its first command not yet had, and up to 16 (the map's name, the command's kind and player, two whole numbers, four floats, its text); then the number of the world it has whole, of the one coming in, and up to 32 of that one's chunks it lacks; then how many restarts it's asked for, all told |
 | 8 Bye | Either | Nothing: gone |
-| 9 World | The host | A chunk of the world: its number, the number of the one it's the change from, the change's size, the chunk's number, and up to 1,000 bytes of it |
+| 9 World | The host | A chunk of the world: its number, the number of the one it's the change from, the change's size, how many of the other's commands it had carried out as it wrote it, the chunk's number, and up to 1,000 bytes of it |
 
 The host sends its state four times a second and as it changes; the
 other sends its lines not yet had (or none) as often, and at once when
@@ -247,9 +247,19 @@ mission, the joined copy shows it and sends its commands.
    drag under way, the voice speaking. Between worlds it runs its maps
    itself and carries out its own commands at once as well as sending
    them, so what it shows moves smoothly and answers the player at
-   once, the host's next world putting right where the two part. It
-   doesn't end the mission itself (`MapScreen::setFollowing`) or move
-   officers between maps: the host's world brings those. Where this
+   once, the host's next world putting right where the two part. A
+   world says how many of the joined copy's commands the host had
+   carried out as it wrote it, and the joined copy carries out those
+   after again over it, without their sounds, so an order just given
+   isn't undone by a world from before the host had it. It doesn't end
+   the mission itself (`MapScreen::setFollowing`) or move officers
+   between maps: the host's world brings those. Nor does it begin
+   voice-overs, the dialogs' or the sounds' under `Voice Overs` and
+   `ENEMIES`: each map's state counts those begun and keeps the last 8,
+   and the joined copy plays those the host's world has that the one
+   before didn't, so each is heard once, as the host begins it, and not
+   again as its own maps and the host's part. Of a map first opened
+   from a world, none before it is heard. Where this
    goes beyond the program, whose joined copy runs nothing of its own
    (`0x5c16b0`): Reluva sends the game whole rather than the program's
    own messages for each change, and guesses between.
@@ -268,8 +278,9 @@ mission, the joined copy shows it and sends its commands.
 
 Each step is tested over the in-memory network, two copies of the
 engine in one process, as the lobby's are. On the game's own files, the
-game-files test's `netplay` step plays a network game's start with two
-copies of the main menu over UDP on one machine
+game-files test's `netplay` step plays a network game with two copies
+of the main menu over UDP on one machine: its start, a restart, each
+player leaving, and a mission won and the next begun for both
 ([TESTING.md](../TESTING.md#the-game-files-test)).
 
 ## Sources and checks

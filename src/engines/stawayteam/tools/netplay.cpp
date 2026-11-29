@@ -41,7 +41,16 @@ public:
     void updateScreen(const Surface &) override {}
     void setWindowTitle(const std::string &) override {}
     bool pollEvent(Event &ev) override {
-        std::lock_guard<std::mutex> lock(_mutex);
+        std::unique_lock<std::mutex> lock(_mutex);
+        // What the check has to do on the copy's own thread, between its
+        // frames.
+        while (!_calls.empty()) {
+            const std::function<void()> call = std::move(_calls.front());
+            _calls.pop_front();
+            lock.unlock();
+            call();
+            lock.lock();
+        }
         if (_events.empty())
             return false;
         ev = _events.front();
@@ -63,6 +72,10 @@ public:
         return out ? Error::success() : Error::fail(error);
     }
 
+    void call(std::function<void()> f) {
+        std::lock_guard<std::mutex> lock(_mutex);
+        _calls.push_back(std::move(f));
+    }
     void push(Event ev) {
         std::lock_guard<std::mutex> lock(_mutex);
         _events.push_back(std::move(ev));
@@ -97,6 +110,7 @@ public:
 private:
     std::mutex _mutex;
     std::deque<Event> _events;
+    std::deque<std::function<void()>> _calls;
     std::chrono::steady_clock::time_point _start = std::chrono::steady_clock::now();
 };
 
@@ -268,16 +282,59 @@ int cmdNetPlay(int argc, char **argv) {
         std::printf("the other gone, the host playing on: %s\n", playsOn ? "yes" : "no");
         passed = passed && restarted && playsOn;
     }
+    {
+        // The host wins the mission: both copies' debriefings, then the
+        // next mission begun for both. The host leaves it, and the other's
+        // told so, back at the main menu.
+        Copy host;
+        Copy other;
+        TextObject rules;
+        int hostNext = 0;
+        int otherNext = 0;
+        bool otherAtMenu = false;
+        (void)playNetGame(game, host, other, rules, [&] {
+            host.sys.call([&] {
+                if (MapScreen *map = host.menu->shownMap())
+                    map->runAction(map->progress()->mission.winAction);
+            });
+            // Its Win Action's delays and camera script: about 16 s.
+            wait(22000);
+            for (Copy *c : {&host, &other})
+                c->sys.key(key::kReturn, 0x28);
+            wait(3000);
+            for (int i = 0; i < 16; ++i) {
+                for (Copy *c : {&host, &other})
+                    c->sys.key(' ', 0x2c);
+                wait(600);
+            }
+            wait(3000);
+            host.sys.call([&] { hostNext = host.menu->missionNumber(); });
+            other.sys.call([&] { otherNext = other.menu->missionNumber(); });
+            wait(500);
+            host.sys.key('x', 0x1b, keymod::kAlt);
+            wait(500);
+            host.sys.key('y', 0x1c, keymod::kAlt);
+            wait(3000);
+            other.sys.call([&] { otherAtMenu = other.menu->noticeShown() && other.menu->shownMap() == nullptr; });
+            wait(500);
+        });
+        std::printf("the next mission begun for both: %s (host %d, other %d)\n",
+                    hostNext == 2 && otherNext == 2 ? "yes" : "no", hostNext, otherNext);
+        std::printf("the host gone, the other told: %s\n", otherAtMenu ? "yes" : "no");
+        passed = passed && hostNext == 2 && otherNext == 2 && otherAtMenu;
+    }
     std::printf("%s\n", passed ? "net-play: passed" : "net-play: FAILED");
     return passed ? 0 : 1;
 }
 
-const Commands kCommands("stawayteam",
-                         {
-                             {"net-play", "<game folder>",
-                              "play a network game's start on the game's files: two copies over UDP on this machine, "
-                              "the other's order and restart carried out by the host, the host playing on alone",
-                              cmdNetPlay},
-                         });
+const Commands
+    kCommands("stawayteam",
+              {
+                  {"net-play", "<game folder>",
+                   "play a network game's start on the game's files: two copies over UDP on this machine, "
+                   "the other's order and restart carried out by the host, the host playing on alone, the next "
+                   "mission for both, the host leaving",
+                   cmdNetPlay},
+              });
 
 } // namespace

@@ -97,7 +97,14 @@ public:
     ~MainMenu();
 
     /** The map shown, once a mission's begun; nullptr before. */
+    ///@{
     const MapScreen *shownMap() const { return _mapScreen; }
+    MapScreen *shownMap() { return _mapScreen; }
+    ///@}
+    /** The mission begun last (1 to 18); 0 before one has. */
+    int missionNumber() const { return _mission.number; }
+    /** Whether a word to the player is shown, waiting for their OK. */
+    bool noticeShown() const { return _notice != nullptr; }
 
     /** Shown until the player quits (then true), or the window is closed (then false). */
     bool run();

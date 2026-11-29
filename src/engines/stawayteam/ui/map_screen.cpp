@@ -16,6 +16,7 @@
 #include <climits>
 #include <cmath>
 #include <cstring>
+#include <utility>
 
 namespace reluva::stawayteam {
 
@@ -974,13 +975,36 @@ void MapScreen::showDialog(const std::string &script, const std::string &line, c
     _dialogLeft = kDialogAfter;
     if (voice && voice->rate > 0 && voice->channels > 0) {
         const float length = float(voice->samples.size()) / float(voice->rate * voice->channels);
-        if (_options.playVoiceovers && _mixer)
+        if (_options.playVoiceovers && _mixer && !_following)
             _dialogVoice = _mixer->play(voice, audio::SoundType::kSpeech);
         else
             _dialogLeft += length;
     } else {
         _dialogLeft = kDialogWithoutVoice;
     }
+    spoke(line, true);
+}
+
+void MapScreen::spoke(const std::string &name, bool dialog) {
+    ++_spoken;
+    _speeches.push_back({name, dialog});
+    if (_speeches.size() > kSpeechKept)
+        _speeches.erase(_speeches.begin());
+}
+
+void MapScreen::speak(const Speech &speech) {
+    if (!_mixer || !_options.playVoiceovers)
+        return;
+    if (!speech.dialog) {
+        if (auto sound = gameSound(_data, speech.name))
+            _mixer->play(sound, audio::SoundType::kEffects);
+        return;
+    }
+    if (_dialogVoice != audio::kNoSound)
+        _mixer->stop(_dialogVoice);
+    _dialogVoice = audio::kNoSound;
+    if (auto voice = voiceOver(_data, speech.name))
+        _dialogVoice = _mixer->play(voice, audio::SoundType::kSpeech);
 }
 
 void MapScreen::playScripts(float seconds) {
@@ -1487,6 +1511,13 @@ bool MapScreen::apply(const Command &c) {
     const bool done = applyHere(c);
     if (_inPlace != was)
         putInPlace(was);
+    return done;
+}
+
+bool MapScreen::applyAgain(const Command &c) {
+    audio::Mixer *mixer = std::exchange(_mixer, nullptr);
+    const bool done = apply(c);
+    _mixer = mixer;
     return done;
 }
 

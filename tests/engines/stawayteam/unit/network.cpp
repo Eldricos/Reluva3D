@@ -131,15 +131,21 @@ void testSession(bool lossy) {
     CHECK(host->worldWanted());
     host->sendWorld(world);
     CHECK(!host->worldWanted());
+    // An order given as the world's on its way isn't in it: it's given
+    // again over it, till a world has it.
+    spock->sendCommand("mission 03/03 outpost.zax", Command::cycleMove());
     run(lossy ? 8000 : 500);
     std::vector<uint8_t> had;
     CHECK(spock->takeWorld(had) && had == world && !spock->takeWorld(had));
+    const auto again = spock->commandsAfterWorld();
+    CHECK(again.size() == 1 && again[0].second == Command::cycleMove());
     CHECK(host->worldWanted());
+    CHECK(host->nextCommand(map, command) && command == Command::cycleMove());
     world[1234] ^= 0xff;
     world.resize(world.size() + 10, 7);
     host->sendWorld(world);
     run(lossy ? 3000 : 500);
-    CHECK(spock->takeWorld(had) && had == world);
+    CHECK(spock->takeWorld(had) && had == world && spock->commandsAfterWorld().empty());
     // The end: the other's RESTART asks the host, once however often it's
     // sent; the host's new round, its team chosen again, reaches the other.
     CHECK(!host->takeRestart());

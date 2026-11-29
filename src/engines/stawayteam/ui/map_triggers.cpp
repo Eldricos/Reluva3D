@@ -782,9 +782,11 @@ void MapScreen::runAction(const TextObject *action, int instigator, int trigger)
                               [](char a, char b) { return std::tolower(a) == std::tolower(b); });
         };
         const bool voice = under("ENEMIES/") || under("Voice Overs/");
-        if (_mixer && (!voice || _options.playVoiceovers))
+        if (_mixer && (!voice || (_options.playVoiceovers && !_following)))
             if (auto sound = gameSound(_data, name))
                 _mixer->play(sound, audio::SoundType::kEffects);
+        if (voice)
+            spoke(name, false);
     } else if (kind == "CConditionalAction") {
         const bool succeeded = checkAction(action->object("Try Action"), instigator, trigger);
         runAction(action->object(succeeded ? "Succeed Action" : "Fail Action"), instigator, trigger);

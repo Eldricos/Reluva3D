@@ -330,6 +330,7 @@ void Session::sendCommand(const std::string &map, const Command &command) {
     if (_host)
         return;
     _commands.emplace_back(map, command);
+    _sent.push_back({++_commandsMade, map, command});
     _lastSent = 0;
 }
 
@@ -339,6 +340,7 @@ bool Session::nextCommand(std::string &map, Command &command) {
     map = std::move(_commandInbox.front().first);
     command = std::move(_commandInbox.front().second);
     _commandInbox.pop_front();
+    ++_commandsGiven;
     return true;
 }
 
@@ -348,6 +350,7 @@ void Session::sendWorld(const std::vector<uint8_t> &world) {
     _worldNext = world;
     _worldDelta = encodeDelta(_worldBase, _worldNext);
     _worldSeq = _worldBaseSeq + 1;
+    _worldApplied = _commandsGiven;
     _worldHeard = false;
     const uint32_t count = uint32_t((_worldDelta.size() + kChunk - 1) / kChunk);
     for (uint32_t i = 0; i < count; ++i)
@@ -357,11 +360,13 @@ void Session::sendWorld(const std::vector<uint8_t> &world) {
 
 void Session::sendChunk(uint32_t index) {
     // The world's number, the one it's the change from, the delta's size,
-    // then the chunk's number and its bytes.
+    // the other's commands it has had, then the chunk's number and its
+    // bytes.
     Writer w(kWorld);
     w.u32(_worldSeq);
     w.u32(_worldBaseSeq);
     w.u32(uint32_t(_worldDelta.size()));
+    w.u32(_worldApplied);
     w.u32(index);
     const size_t from = size_t(index) * kChunk;
     if (from < _worldDelta.size())
@@ -377,11 +382,21 @@ bool Session::takeWorld(std::vector<uint8_t> &out) {
     return true;
 }
 
+std::vector<std::pair<std::string, Command>> Session::commandsAfterWorld() {
+    while (!_sent.empty() && _sent.front().number <= _haveApplied)
+        _sent.pop_front();
+    std::vector<std::pair<std::string, Command>> out;
+    for (const Sent &s : _sent)
+        out.emplace_back(s.map, s.command);
+    return out;
+}
+
 void Session::receivedWorld(const std::vector<uint8_t> &data) {
     Reader r(data);
     const uint32_t seq = r.u32();
     const uint32_t base = r.u32();
     const uint32_t size = r.u32();
+    const uint32_t applied = r.u32();
     const uint32_t index = r.u32();
     std::vector<uint8_t> bytes = r.rest();
     // Only one newer than what's had, and the change from what's had.
@@ -391,6 +406,7 @@ void Session::receivedWorld(const std::vector<uint8_t> &data) {
     if (seq != _buildSeq || size != _buildSize) {
         _buildSeq = seq;
         _buildSize = size;
+        _buildApplied = applied;
         _chunks.assign(count, {});
         _chunksGot = 0;
     }
@@ -411,6 +427,7 @@ void Session::receivedWorld(const std::vector<uint8_t> &data) {
         return;
     _have = std::move(next);
     _haveSeq = seq;
+    _haveApplied = _buildApplied;
     _newWorld = true;
     _lastSent = 0;
 }

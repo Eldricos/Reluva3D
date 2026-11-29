@@ -796,8 +796,15 @@ void testHostedWorld() {
     GameMap hostMap;
     GameMap otherMap;
     CHECK(!loadMap(data, "Levels/Test.zax", hostMap) && !loadMap(data, "Levels/Test.zax", otherMap));
-    MapScreen host(data, rules, hostMap, options, 0, {ann, bo});
-    MapScreen other(data, rules, otherMap, options, 0, {ann, bo});
+    const std::vector<uint8_t> wav = {
+        'R',  'I',  'F', 'F', 40,   0,    0, 0, 'W', 'A', 'V', 'E', 'f', 'm', 't', ' ', 16, 0, 0, 0, 1, 0, 1, 0,
+        0x22, 0x56, 0,   0,   0x44, 0xac, 0, 0, 2,   0,   16,  0,   'd', 'a', 't', 'a', 4,  0, 0, 0, 1, 0, 1, 0};
+    data.files["Levels/Voice Overs/Hail.ogg"] = wav;
+    data.files["Sounds/Voice Overs/Hail.ogg"] = wav;
+    audio::Mixer hostMixer(22050);
+    audio::Mixer otherMixer(22050);
+    MapScreen host(data, rules, hostMap, options, 0, {ann, bo}, {}, &hostMixer);
+    MapScreen other(data, rules, otherMap, options, 0, {ann, bo}, {}, &otherMixer);
     host.setPlayers(2, 0);
     other.setPlayers(2, 1);
     other.setFollowing(true);
@@ -819,14 +826,35 @@ void testHostedWorld() {
         host.update(now += 50);
     other.moveCamera(900.0f, 900.0f);
     const float cameraX = other.cameraX();
-    StateIo w;
-    host.stateRoots("m|", w);
-    host.state(w);
-    StateIo r(w.data(), [&](const std::string &name) -> const TextObject * {
-        return name.rfind("m|", 0) == 0 ? other.stateRoot(name.substr(2)) : nullptr;
-    });
-    other.readWorld(r);
-    CHECK(!r.failed());
+    const auto sendWorld = [&] {
+        StateIo w;
+        host.stateRoots("m|", w);
+        host.state(w);
+        StateIo r(w.data(), [&](const std::string &name) -> const TextObject * {
+            return name.rfind("m|", 0) == 0 ? other.stateRoot(name.substr(2)) : nullptr;
+        });
+        other.readWorld(r);
+        return !r.failed();
+    };
+    // A dialog and a voice-over on both: the other hears the host's as
+    // its world comes, once, and none of its own.
+    TextObject dialog;
+    TextObject voice;
+    CHECK(!readTextObject("CInfoDialogAction\n{\n\tLine=Hail\n}\n", dialog));
+    CHECK(!readTextObject("CPlaySoundAction\n{\n\tSound=Voice Overs/Hail.ogg\n}\n", voice));
+    for (MapScreen *each : {&host, &other}) {
+        each->runAction(&dialog);
+        each->runAction(&voice);
+    }
+    CHECK(hostMixer.isTypePlaying(audio::SoundType::kSpeech) && hostMixer.isTypePlaying(audio::SoundType::kEffects));
+    CHECK(!otherMixer.isTypePlaying(audio::SoundType::kSpeech) &&
+          !otherMixer.isTypePlaying(audio::SoundType::kEffects));
+    CHECK(sendWorld());
+    CHECK(otherMixer.isTypePlaying(audio::SoundType::kSpeech) && otherMixer.isTypePlaying(audio::SoundType::kEffects));
+    otherMixer.stopAll();
+    CHECK(sendWorld());
+    CHECK(!otherMixer.isTypePlaying(audio::SoundType::kSpeech) &&
+          !otherMixer.isTypePlaying(audio::SoundType::kEffects));
     const auto &h = host.officers();
     const auto &o = other.officers();
     CHECK(h[1].x > 560.0f && o[1].x == h[1].x && o[1].y == h[1].y && o[0].x == h[0].x);

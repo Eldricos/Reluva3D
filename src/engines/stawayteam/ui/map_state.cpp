@@ -341,6 +341,11 @@ void MapScreen::state(StateIo &s) {
     s.io(_dialogText);
     s.io(_dialogSpeaker);
     s.io(_dialogLeft);
+    s.io(_spoken);
+    s.list(_speeches, [&](Speech &each) {
+        s.io(each.name);
+        s.io(each.dialog);
+    });
 
     s.io(_thrownIds);
     s.io(_beamIds);
@@ -515,12 +520,21 @@ void MapScreen::readWorld(StateIo &s) {
     const bool pressed = _pressed;
     const bool dragging = _dragging;
     const int hovered = _hovered;
-    const std::string speaker = _dialogSpeaker;
     const audio::SoundHandle voice = _dialogVoice;
     state(s);
     if (s.failed())
         return;
     takeView(_inPlace);
+    _dialogVoice = voice;
+    // The host's voice-overs begun since the last world, heard here now:
+    // this copy begins none of its own.
+    if (_speechHeardAll || _spoken < _speechHeard)
+        _speechHeard = _spoken;
+    _speechHeardAll = false;
+    const size_t fresh = std::min<size_t>(_spoken - _speechHeard, _speeches.size());
+    for (size_t i = _speeches.size() - fresh; i < _speeches.size(); ++i)
+        speak(_speeches[i]);
+    _speechHeard = _spoken;
     _cameraX = cameraX;
     _cameraY = cameraY;
     _scrollVX = scrollVX;
@@ -541,8 +555,6 @@ void MapScreen::readWorld(StateIo &s) {
     _pressed = pressed;
     _dragging = dragging;
     _hovered = hovered;
-    if (_dialogSpeaker == speaker)
-        _dialogVoice = voice;
 }
 
 image::Image MapScreen::viewPicture() {
