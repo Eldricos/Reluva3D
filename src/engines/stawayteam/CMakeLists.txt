@@ -82,6 +82,7 @@ reluva_add_engine_tools(stawayteam
         tools/archive.cpp
         tools/files.cpp
         tools/images.cpp
+        tools/netplay.cpp
         tools/objects.cpp
         tools/text.cpp)
 
@@ -101,10 +102,11 @@ reluva_add_engine_tests(stawayteam
     TOPICS
         unit.detection unit.formats unit.maps unit.menus unit.network unit.particles engine)
 
-# Its engine test with the game's own files, when it has one (see
-# docs/DEVELOPMENT.md, Engine tests):
-# reluva_add_gamedata_test(stawayteam
-#     GAME <game id>
-#     ENV RELUVA_<GAME>
-#     SCRIPT ${tests}/gamedata.cmake
-#     STEPS release ...)
+# Its engine test with the game's own files (tests/engines/stawayteam/gamedata.cmake):
+# RELUVA_STAWAYTEAM=<the game's folder> ctest -L gamedata. See
+# docs/DEVELOPMENT.md (Engine tests).
+reluva_add_gamedata_test(stawayteam
+    GAME stawayteam
+    ENV RELUVA_STAWAYTEAM
+    SCRIPT ${tests}/gamedata.cmake
+    STEPS release netplay)

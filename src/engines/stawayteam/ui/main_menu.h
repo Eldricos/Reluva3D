@@ -91,6 +91,9 @@ public:
              std::filesystem::path saves = {});
     ~MainMenu();
 
+    /** The map shown, once a mission's begun; nullptr before. */
+    const MapScreen *shownMap() const { return _mapScreen; }
+
     /** Shown until the player quits (then true), or the window is closed (then false). */
     bool run();
 

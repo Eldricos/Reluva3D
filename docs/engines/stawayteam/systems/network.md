@@ -258,7 +258,10 @@ mission, the joined copy shows it and sends its commands.
    to both.
 
 Each step is tested over the in-memory network, two copies of the
-engine in one process, as the lobby's are.
+engine in one process, as the lobby's are. On the game's own files, the
+game-files test's `netplay` step plays a network game's start with two
+copies of the main menu over UDP on one machine
+([TESTING.md](../TESTING.md#the-game-files-test)).
 
 ## Sources and checks
 
