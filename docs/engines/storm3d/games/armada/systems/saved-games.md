@@ -16,6 +16,9 @@ fields, and there was no saved game of the program's to check one on.
 *(from the code)*:
 
 - **The game menu** has Save Game only outside a cut scene (0x537020).
+  A skirmish's has none: Surrender, the settings, Abort Mission and
+  Return to Game *(confirmed: the original's, three minutes into one, in
+  Reluva's emulator)*.
   Save Game opens the Save Game screen; Load Game the Load Game screen,
   whose Previous Menu goes back to the menu.
 - **Save Game** (0x53eac0): `bitmaps\misc\loadbg.bmp`, "SAVE GAME"
