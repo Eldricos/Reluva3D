@@ -578,6 +578,8 @@ private:
         int path = -1; // which of its attack paths, -1 none yet
         size_t step = 0;
         int climbing = 0;
+        bool steering = false; // steered last frame, to `goal`
+        gfx::Vec3 goal{};
     };
     bool _directorsCut = false;
     DirectorsCut _fightCentres;
@@ -851,7 +853,8 @@ private:
     bool revealed(size_t unit, int slot) const;
     bool attack(int target); // the selected units with weapons take it as their target: whether any did
     void pursue();
-    void directFights(); // with the Director's Cut: the centres, and each fighting ship's way
+    void directFights();                 // with the Director's Cut: the centres, and each fighting ship's way
+    void keepInside(gfx::Vec3 &p) const; // a place kept MAP_EDGE_BUFFER (100) inside the map
     const std::vector<std::vector<gfx::Vec3>> &
     attackPathsOf(const std::string &odf); // ships whose target is out of their weapons' reach fly after it
     bool usable(size_t unit, const Combat::Special &special) const; // researched, made, charged and ready

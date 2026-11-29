@@ -3653,6 +3653,16 @@ void MissionView::pursue() {
     }
 }
 
+void MissionView::keepInside(gfx::Vec3 &p) const {
+    // RTS_CFG.h's MAP_EDGE_BUFFER: ships kept 100 inside the map.
+    const BznMap &area = _scene.map();
+    constexpr float kEdge = 100;
+    if (area.area[1] - area.area[0] > 2 * kEdge && area.area[5] - area.area[4] > 2 * kEdge) {
+        p[0] = std::clamp(p[0], area.area[0] + kEdge, area.area[1] - kEdge);
+        p[2] = std::clamp(p[2], area.area[4] + kEdge, area.area[5] - kEdge);
+    }
+}
+
 void MissionView::directFights() {
     _fightWays.clear();
     if (!_directorsCut) {
@@ -3682,14 +3692,21 @@ void MissionView::directFights() {
         Duel &duel = _duels[i];
         duel.part = ships[i].part;
         const int t = ships[i].target;
-        if (t < 0 || i >= _weapons.size() || _weapons[i].empty())
+        Movement::Ship &ship = _ships[i];
+        // Only a ship fighting is steered so: one standing, one chasing its
+        // target, or one this steered whose goal no order has changed since.
+        // A ship sent somewhere, by the player or a script, is moving, not
+        // fighting, whatever it has picked to shoot at.
+        const bool fighting = !ship.goal || _chasing[i] || (duel.steering && *ship.goal == duel.goal);
+        duel.steering = false;
+        if (t < 0 || i >= _weapons.size() || _weapons[i].empty() || !fighting || _boundFor.count(i) ||
+            inWormholeQueue(i))
             continue;
         const gfx::Vec3 me = units[i].middle();
         const gfx::Vec3 them = units[size_t(t)].middle();
         // Further than this it follows its way to the target (0x427750).
         if (std::hypot(them[0] - me[0], them[2] - me[2]) > DirectorsCut::kEngage)
             continue;
-        Movement::Ship &ship = _ships[i];
         DirectorsCut::Steer steer;
         auto pursueIt = [&](float throttle) {
             const Movement::Ship &other = _ships[size_t(t)];
@@ -3748,11 +3765,14 @@ void MissionView::directFights() {
         const gfx::Vec3 heading =
             flat > 1e-6f ? gfx::Vec3{steer.way[0] / flat, 0, steer.way[2] / flat} : gfx::Vec3{0, 0, -1};
         constexpr float kFar = 1000;
-        ship.goal = gfx::Vec3{me[0] + heading[0] * kFar, ship.at[1], me[2] + heading[2] * kFar};
+        gfx::Vec3 goal{me[0] + heading[0] * kFar, ship.at[1], me[2] + heading[2] * kFar};
+        keepInside(goal);
+        ship.goal = goal;
         ship.route.clear();
         ship.most = std::max(0.001f, steer.throttle) * _physics[i]->cornerSpeed;
         ship.facing.reset();
-        _chasing[i] = true;
+        duel.steering = true;
+        duel.goal = goal;
         _fightWays[i] = flat > 1e-6f ? steer.way : gfx::Vec3{0, steer.way[1], -1e-3f};
     }
 }
@@ -4186,15 +4206,7 @@ void MissionView::draw(uint64_t millis) {
         }
         everyone.push_back(n);
     }
-    const BznMap &area = _scene.map();
-    // RTS_CFG.h's MAP_EDGE_BUFFER: ships kept 100 inside the map.
-    auto inside = [&area](gfx::Vec3 &p) {
-        constexpr float kEdge = 100;
-        if (area.area[1] - area.area[0] > 2 * kEdge && area.area[5] - area.area[4] > 2 * kEdge) {
-            p[0] = std::clamp(p[0], area.area[0] + kEdge, area.area[1] - kEdge);
-            p[2] = std::clamp(p[2], area.area[4] + kEdge, area.area[5] - kEdge);
-        }
-    };
+    auto inside = [this](gfx::Vec3 &p) { keepInside(p); };
     for (size_t i = 0; i < _ships.size(); ++i) {
         if (!_physics[i] || (!_ships[i].goal && _ships[i].speed == 0))
             continue;

@@ -314,7 +314,12 @@ named. Reluva marks an asteroid field's squares over its whole
   anchors and the parts down each chain, as above; within 600 of its
   target each ship steers by its part, its way and throttle given to
   `Movement` as a point far along it, at that share of its impulse
-  speed. Its own physics file isn't switched to, nor are ships that
+  speed. Only a ship fighting is steered: one standing, one chasing its
+  target, or one already steered whose goal no order has since changed.
+  A ship the player or a script has sent somewhere is moving, as the
+  program's move order runs rather than its fight *(inferred)*: steered
+  anyway, Federation 1's Premonition, sent to its start, went round the
+  Borg it had picked instead, and the script waited until it died. Its own physics file isn't switched to, nor are ships that
   only turn their turrets given part 8.
 - **Game speed:** the world's step is scaled by the setting over 3, but
   in a cut scene; the clock the scripts' `GetTime` reads is not. The
