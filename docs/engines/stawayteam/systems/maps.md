@@ -489,8 +489,11 @@ another as the map starts:
   (`0x5bf1ac`), which marks its player (`0x5c8770`); the playing
   script's manager then goes to its last step: the view to that step's
   place at once and its `Destination Action` run, the steps before it
-  passed over (`0x5bff89`, `0x478280`), and the manager's done
-  (`0x4782d0`). Each player is sent an empty info line (`0x5c9d80`). A
+  passed over, neither begun nor their actions run (`0x5bff89`,
+  `0x478280`), and the manager's done (`0x4782d0`). The last step's begun
+  (its map shown, `0x477560`) only if it isn't already the one playing;
+  then its pan's made done and one update of no time places the view and
+  runs its action (`0x4776a0`), its wait put to none. Each player is sent an empty info line (`0x5c9d80`). A
   manager the last step's action adds plays as ever, so each press skips
   one.
 - **The characters held:** a manager with `Pause Actors` (49 of the
@@ -563,7 +566,11 @@ officer's place (`0x5bc2b0`) is the first there is of:
 
 None found, the program says "Couldn't find spawn point for team
 member" (`0x649618`). The officer stands on its place, as they were but
-for that (`0x4f8a10`), and its `CSpawnPointAI` is told. Every
+for that (`0x4f8a10`), and a `CSpawnPointAI` there is told (`0x415c20`):
+with `Set Facing Angle` it turns them to its angle, and it runs its
+`Spawn Action`, the officer its instigator and the point its trigger,
+as at the start: "Team 1" to "5"'s send an AI Done, "video room"'s run
+a series. Every
 relocation in the maps finds a place: all but two by a numbered name,
 Mission 10's and 16's by one whole, and Mission 06's empty one and
 Mission 15's lists at the spawn points. `New Map Name` "$return" would
@@ -704,7 +711,12 @@ officer fits at, their shape there meeting nothing that collides
 walk there and chooses again each second on the way (`0x437936`,
 `0x4379af`), so one sent after another to "video room #1-5#" goes on to
 the next room once the first's taken; it's done as its walk is
-(`0x4379c7`).
+(`0x4379c7`). It gives up, too, when no walk can be planned
+(`0x43793f`), when a choice on the way finds none free, and when its
+walk fails as it comes to the target, someone there first
+(`0x4379e2`, `0x437a00`). Giving up (`0x437ae4`), it tells its officer
+it's done with "AI Done" (`0x637f60`, its flag 0), drops its target and
+walk and ends, its `Done Action` not run.
 
 The 5 without a model are polygons: Mission 16's four gas clouds, each
 with a tricorder `Scan` ("Gas in Area") and a `Medical Scan` ("Dead
@@ -1080,8 +1092,15 @@ They tell one another, by actions:
   given only in reach (`0x5c6cd2`), and after that it shoots however
   far off the target goes. Each shot it waits for the weapon to be
   ready (`0x55fd80`, the weapon's own test), turns to the target, then
-  tries the line from its muzzle to the target through what collides
-  (`0x4ef660` at `0x5603fc`): blocked, it lets the target go and is
+  tries the line from where it stands to its muzzle (`0x4ef660` at
+  `0x5603fc`): the muzzle the last fired weapon's offset (`+0x170`, set
+  by `CShootEnergyWeaponAction`, `0x5c9622`), turned the way it faces,
+  its across part times 0.7128 (`0x4a65f0`); the line asks for parts
+  Active, Collideable and Full Height of the Enemy or Player categories,
+  not the shooter (`0x4ef771`, `0x4f5c94`, `0x5603b2`), so only another
+  character there blocks it, never a wall, and before a first shot it's
+  a point. The way to the target isn't tried: the bolt meets what's in
+  it (`0x535c00`). Blocked, it lets the target go and is
   done, its `Done action` run, even with `Fire Until Dead`; clear, it
   plays its `Shoot Sequence Name` and fires, waits its `Fire Delay`,
   and with `Should Recover` plays its recovery. With `Fire Until Dead`
@@ -1297,10 +1316,11 @@ chosen item first, else one to Use with nothing (carrying its Required
 Item In Inventory), sends them through its Process Activity: walking to
 each place, then running its actions, they the instigator and the
 part `$trigger` *(inferred)*; a numbered target the first they fit at,
-else the first, as the program gives up *(inferred)*, chosen again each
-second and as they reach it, one already standing
-there keeping it, since Reluva's characters walk onto one another
-*(inferred)*, and their walk done within 4 pixels of it *(inferred)*; one for their item from
+chosen again each second on the way; with none, or one already there
+as they reach it, the step's given up without its Done Action and
+their process goes on to its next, for what the process does with the
+AI Done isn't traced *(inferred)*; their walk done within 4 pixels of it
+*(inferred)*; one for their item from
 within its Item Range, as items are ([items.md](items.md#using-one))
 *(inferred)*. A
 `CTricorderDialogAction`'s line is typed on the instigator's tricorder
@@ -1339,8 +1359,10 @@ first edge it meets of the outlines of what's Visible, Active,
 Collideable and Half or Full Height (`0x49d5a9`, `0x49cef0`), the
 characters among them by their models' Bounds Polys (a Romulan's about
 18 across), all but the one watching (`0x49d5ca`); one lying stunned
-has put its Collideable aside. The officers are taken to be collideable
-and full height *(inferred)*.
+has put its Collideable aside. The officers are collideable and full
+height: every character's Collideable (`0x40000`) and Full Height
+(`0x20000000`) of its flags are set by their defaults of 1 as it's made
+(`0x4fc43e`, `0x4fc59b`, `0x548860`), and `Rules.txt` sets neither.
 The options button, or Esc, opens the escape menu, holding the game
 still, as the program counts it on its holds (`0x5ba9f9`): CONFIGURE the
 settings over the map, RESTART MISSION and END GAME as asked, RESUME or
@@ -1359,9 +1381,15 @@ enemies and the fighting stand still, both kinds holding the characters
 game's stopping leaves going, aren't traced)*. Skip In-game Movie is a
 command (`Command::Kind::kSkip`), so in a network game it goes to the
 host: it ends the playing manager as above, each manager's last step
-marked as it's read, and clears the info line. A step passed over that
+marked as it's read, and clears the info line. A last step already
+playing isn't begun again, nor its action run again once it has been; one
+naming another map is played there at once. A step passed over that
 would have beamed the team in leaves the team shown all the same,
-without the effect, as else they'd stay hidden *(inferred)*.
+without the effect *(inferred)*: the steps passed over run nothing in
+the program (`0x478280`), and where it shows a team beamed in again
+isn't found. In 23 of the 25 opening scripts with a beam-in it's the
+last step, which the skip runs; Mission 10's Space Station's is among
+the others.
 A step naming another map moves the script, from that step on, to that
 map, opened if it isn't, which is shown (`MainMenu::moveOfficers`); a
 blank one plays on the map whose action added the script, its
@@ -1408,8 +1436,14 @@ box dragged on the map with the Move Button chooses those in it, or if
 none, leaves those chosen as it began; with Shift, adds them to those;
 with Ctrl, flips each of them, those chosen as it began taken away and
 the others added (`0x5c0706` keeps who's chosen as it begins;
-`0x5c07e7`, `0x5c0962`, `0x5c0a61`); Reluva takes those standing in it,
-by the program's grid search of the box (`0x5c087f`) *(inferred)*; Select
+`0x5c07e7`, `0x5c0962`, `0x5c0a61`). Those in it are the team the box
+touches: the grid's search (`0x5c087f`, `0x56a450`, `0x569f00`) takes a
+part whose sequences' bounds and then whose drawn figure overlap it
+(`0x56a2bd`, `0x56a324`), a character's figure its current frames'
+pictures, body and head, not those on the ground, raised by its
+Rendering Height (`0x492640`, `0x49287d`, `0x492712`). Reluva takes the
+figure as its clicks do, 12 either side and from 20 above where they
+stand to 24 below *(inferred)*; Select
 Entire Team's key (A) and the select-all button choose everyone. The
 mouse's buttons go by the options' Control Scheme (`0x5bec60`): normally
 the left is the Move Button and the right the Action Button, reversed
@@ -1569,8 +1603,9 @@ touching trigger Triggered By Anything is one in it as a character is.
 A collide trigger goes as the program's: on every step of an enemy that
 Tries To Collide that it stops, and every turn it gives a thrown thing,
 with Triggered By Enemies or Anything, the stopped one its instigator; a
-part's outline first found is the one told *(inferred: the program
-tells the nearest)*. A thrown thing sets off a pass-through one by
+part's outline nearest the one stopped is told, as the program's sweep
+tells the nearest (`0x4ef720`, `0x4effe0`). A thrown thing sets off a
+pass-through one by
 its polygon only. An energy weapon's shot is a bolt flying from
 the shooter at 1500 pixels a second, as the program's: a touching
 trigger Triggered By Projectiles the stretch it flew crosses runs its
@@ -1608,8 +1643,10 @@ Process Type nor a Use one (`0x43d23a`): each chosen officer it's in
 reach of (Allow Multiple Members, as every gun) shoots it by the
 process's `CShootWeaponAI`, Fire Until Dead; one out of reach isn't
 given it. Reluva has them shoot each Reuse Delay, however far off it
-goes, standing where they are, and done with it if its line's blocked
-as they come to shoot, as the program does; walking elsewhere, or the
+goes, standing where they are, and done with it if another character
+stands between their feet and the muzzle as they come to shoot, as the
+program does, a wall left to the bolt; one is in the way within 8 of
+that line, for their shapes *(inferred)*; walking elsewhere, or the
 enemy fallen, they stop. A shot hits the first standing on its line
 from the shooter, by a figure's width either side, the one aimed at if
 no one's before them (lying stunned, only if aimed at); an officer's
@@ -1689,9 +1726,13 @@ lasts, those the team isn't on going on meanwhile. A relocation's
 officers are found as above; Reluva keeps an officer's movement group
 while their process lasts. They leave their maps and arrive one by
 one at their places (`MapScreen::arrivalPlace`), as they were but with
-nothing under way; one with no place stays where they stood
-*(inferred)*. The map's shown if it says, them chosen and the view on
-the first *(inferred)*. An officer on another map is out of this one's:
+nothing under way, a spawn point's `CSpawnPointAI` turning them and
+running its Spawn Action as at the start; one with no place stays where
+they stood *(inferred)*. The map's shown, the view on the last placed,
+no one chosen: each placing sets this player's view, its map shown the
+next frame (`0x5cad46`, `0x5bfeb0`); `Make this map active` only tells
+the other players (`0x5caac0`), and `0x5bf6f0` only sets the map seen
+(`0x4f7ee0`). An officer on another map is out of this one's:
 not drawn, chosen or seen. Their slot chosen on the team bar shows
 their map *(inferred)*. The mission's objectives, end and time are the
 same on all its maps, the time counted while one's shown.
@@ -1808,14 +1849,11 @@ colours and its going after its Shot Duration. Every relocation in the maps chec
 
 ## Open questions
 
-- **Fighting:** how a `CShootWeaponAI`'s line is tried exactly, from the muzzle's place
-  (`0x5603fc`), where Reluva tries sight from where the shooter stands.
-- **Choosing:** who the box's grid search takes in: by their bounds, as
-  a trigger's search, or by where they stand, as Reluva has it.
-- **The buttons:** the officers' own flags for the sight's cone, Reluva
-  taking them as collideable and full height.
-- **Processes:** what a `CGotoTargetsAI` does when none of its targets
-  is free, past giving up (state 9).
-- **A mission's maps:** what the program does with the view as a
-  relocation shows a map (`0x5bf6f0`), and an officer's spawn point's
-  `CSpawnPointAI` told of them arriving (`0x415c20`).
+- **Fighting:** the muzzle's offset before an officer's first shot and
+  after a change of weapon: Reluva takes the weapon held's.
+- **Choosing:** a figure's own frame's bounds for the box, Reluva taking
+  the one its clicks do.
+- **Processes:** what an officer's process does with a `CGotoTargetsAI`'s
+  "AI Done" whose flag is 0: Reluva goes on to its next step.
+- **A mission's maps:** a step of `0x415c20` for one particular officer
+  (against `0x4f9270`), not identified.

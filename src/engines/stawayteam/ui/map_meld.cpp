@@ -98,9 +98,14 @@ void MapScreen::breakMeld() {
             if (auto sound = gameSound(_data, def->second.breakSound))
                 _mixer->play(sound, audio::SoundType::kEffects);
     }
+    // The one who held it chosen alone, if they're alive (0x43bb8c,
+    // 0x5c6790).
+    const int melder = _melder;
     _melded = -1;
     _melder = -1;
     _meldChosen = false;
+    if (o.alive())
+        choose(melder);
 }
 
 void MapScreen::orderMelded(float x, float y) {

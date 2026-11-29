@@ -7,6 +7,7 @@
 #include "engines/stawayteam/game/state_io.h"
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -69,7 +70,13 @@ public:
         float bounceFriction = 0.0f;
         float minBounce = 0.0f;         // a bounce slower than this, pixels a second, doesn't leave the ground
         float minBounceFriction = 0.0f; // slower than this along the ground, it stops
+        bool triesToCollide = false;    // Tries To Collide: walls in its way turn it
     };
+    /**
+     * Whether a particle of kind `kind` may go from (u0, v0) to (u1, v1); if
+     * not, its speed (vu, vv) turned off what's in the way.
+     */
+    using Blocker = std::function<bool(size_t kind, float u0, float v0, float u1, float v1, float &vu, float &vv)>;
     /** One particle. */
     struct Particle {
         size_t kind = 0;
@@ -90,9 +97,10 @@ public:
     /**
      * Its envelopes moved on, its particles moved and aged, and the bursts
      * due made; `ownerAngle` the facing (radians) of what it's on, for one
-     * that Orients To Parent's Rotation. Returns how many bursts it made.
+     * that Orients To Parent's Rotation; `blocker`, if given, for the kinds
+     * that Try To Collide. Returns how many bursts it made.
      */
-    int update(float seconds, float ownerAngle = 0.0f);
+    int update(float seconds, float ownerAngle = 0.0f, const Blocker &blocker = nullptr);
 
     const std::vector<Kind> &kinds() const { return _kinds; }
     Kind &kind(size_t i) { return _kinds[i]; }

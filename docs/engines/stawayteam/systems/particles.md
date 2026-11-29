@@ -95,6 +95,26 @@ Its picture is its `Model`'s sequence: `Animated` with `Obey Sequence
 FPS`, at the sequence's rate over and over; `Animated` without it, its
 frames once over its life; else its first (`0x51f1d0`).
 
+Each particle is a `CEntityProjectile` (`0x498300`). Its info's flags:
+
+- **`Tries To Collide`** (`+0x1c`, `0x5214ae`; 174 of the maps' 282
+  infos, mostly embers, sparks and burning gibs): it moves as other
+  movers do (`0x498c10`, `0x4effe0`), meeting what's Collideable on the
+  ground; met, it's put back where it was, its speed along the ground
+  turned off what it met, its fall's left as it was (`0x4971b0`,
+  `0x4f0089`), and what it met is told (`0x494a60`). Without it, it's
+  just put where its speed takes it.
+- **`Collidable`** (`+0x1d`, `0x52158d`; 81, all of them Trying To
+  Collide too): it's Collideable itself (`0x524e11`), so it stops other
+  movers.
+- **`Use Particle As Shot`** (the system's `+0x12c`, `0x52624e`): its
+  particles are shot by the system's topmost owner (`0x524b52`,
+  `0x4fea20`). None of the game's systems has it.
+
+A swirl's **`Rotate Velocity`** (`+0x34`, `0x5206ac`; the EM pulse
+grenade's two) reads its particle's speed and writes it back unturned
+(`0x5209cc`): it does nothing.
+
 ### Messages and made entities
 
 A `CSendMessageAction` of "Particle System On" (any case) to a part
@@ -121,6 +141,12 @@ drawing order ([maps.md](maps.md#the-drawing-order)): by where it
 stands, its model's and its sequence's Sorting Y, lifted by its
 height.
 
+One that Tries To Collide is tried along the map as a thrown thing is,
+about the emitter point with the across-the-map part foreshortened, and
+turned by its model's bounce; what it meets isn't told, nor are other
+movers stopped by a Collidable one, a spark's few pixels for a moment,
+whether a trigger answers a particle not being traced *(inferred)*.
+
 ## Sources and checks
 
 - **Where the facts come from:** `Star Trek.exe`, disassembled, at the
@@ -138,5 +164,4 @@ height.
 
 ## Open questions
 
-- `Rotate Velocity`, `Tries To Collide`, `Collidable` and `Use Particle
-  As Shot` aren't there.
+None now.

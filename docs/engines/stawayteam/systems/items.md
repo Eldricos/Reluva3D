@@ -283,7 +283,9 @@ Of the damage the enemy takes, Slovaak takes as much, but no more than
 half the health he has left (`0x43b900`), so it can't kill him. The meld
 ends as the charge runs out, as either of them dies (`0x43b8ce`), or with
 the panel's BREAK CONTROL: the enemy's own mind back, Slovaak free, its
-`Break Meld Sound` (`0x5d5420`).
+`Break Meld Sound` (`0x5d5420`). The enemy's taken out of its player's
+team lists and Slovaak's chosen alone for them, unless he's dead
+(`0x43bb45`, `0x43bb8c`, `0x5c6790`).
 
 Its panel (`CPsycheDisplacementInfoRenderer`) has its Meter Sequence,
 the charge as a percentage at Percent Pos, and BREAK CONTROL and CENTER
@@ -365,8 +367,11 @@ is turned back by its `Bounce Factor`, none if that's no more than its
 `Min Bounce`; what goes along the side loses its `Bounce Friction`, none
 left if no more than its `Min Bounce Friction` (`0x4efe08`). A part
 without a model bounces by 1, 0.1, 0 and 0.1 (`0x4981cc`). Its gravity
-AI isn't told of it (`0x5335a0`); Reluva plays its Bounce Sound
-*(inferred)*.
+AI isn't told of it (`0x5335a0`), so a side makes no sound. Its `Bounce
+Sound` (its `CParticleAI`'s, `0x51f6df`) is played each time it meets
+the ground, the frame after (`0x51fdc0`, `0x51fe28`), the bounce setting
+its mark whether or not it's fast enough to leave the ground again
+(`0x51fd92`): the last as it settles too.
 Landing where the ground's `Obstacle Water` its `CThrowGravityAI`'s `Hit
 Water Action` runs, and where it's `Obstacle Pit` its `Hit Pit Action`
 (`0x5f8920`, `0x4f1090`); no item in the game gives either, so Reluva
@@ -500,7 +505,8 @@ in his place, and again with a click on it, and sends it with a
 click as an officer is: an enemy clicked in its weapon's reach is shot
 by its `CShootWeaponAI`, however far it goes, till it's dead or its line
 is blocked as it comes to shoot ([maps.md](maps.md#fighting)); out of
-reach, nothing; else to the place. Let go, it goes to look where Slovaak stands. Its panel shows the meter's frame for the
+reach, nothing; else to the place. Let go, it goes to look where
+Slovaak stands, and he's chosen alone. Its panel shows the meter's frame for the
 charge left, BREAK CONTROL and CENTER while it's on, else its Text
 *(inferred)*; CENTER brings the view to the enemy.
 
@@ -620,4 +626,5 @@ system ([particles.md](particles.md)).
   Rounds: the Portable Containment Field and the Teleportation Brig, of
   1 each, are the only ones. The holders (`CStarTrekInventoryItemHolder`,
   12 bytes, its `Count` at `+0x8`) are read into the team member's
-  `Inventory`, but where a count's used isn't found.
+  `Inventory`, but where a count's used isn't found: no reader compares
+  one with -1 (`0x5e3720`, `0x5e3910` register it, -1 its default).

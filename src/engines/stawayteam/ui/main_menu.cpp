@@ -895,9 +895,8 @@ void MainMenu::moveOfficers() {
                         going.emplace_back(map.get(), i);
                 }
             }
-        bool first = true;
-        float firstX = 0.0f;
-        float firstY = 0.0f;
+        float lastX = 0.0f;
+        float lastY = 0.0f;
         for (const auto &[from, officer] : going) {
             const MapScreen::Officer state = from->officers()[officer];
             if (from != to)
@@ -905,20 +904,21 @@ void MainMenu::moveOfficers() {
             // One with nowhere to go stays where they stood (inferred).
             float x = state.x;
             float y = state.y;
+            size_t at = SIZE_MAX;
             to->arrive(officer, state, x, y);
-            if (to->arrivalPlace(officer, r.location, x, y))
+            if (to->arrivalPlace(officer, r.location, x, y, &at)) {
                 to->arrive(officer, state, x, y);
-            if (first) {
-                firstX = x;
-                firstY = y;
-                first = false;
+                to->arrivedAt(officer, at);
             }
+            lastX = x;
+            lastY = y;
         }
-        if (r.show && !going.empty()) {
+        // The map shown, its view on the last placed, each placing one
+        // setting it (0x5cad46, 0x5bfeb0); no one's chosen. Make This Map
+        // Active only tells the other players (0x5caac0).
+        if (!going.empty()) {
             showMap(to);
-            for (size_t k = 0; k < going.size(); ++k)
-                to->apply(Command::choose(int(going[k].second), k > 0));
-            to->moveCamera(firstX, firstY);
+            to->moveCamera(lastX, lastY);
         }
     }
     // A camera script's step naming another map: the script goes on there,

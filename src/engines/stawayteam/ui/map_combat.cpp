@@ -139,6 +139,40 @@ void MapScreen::setupCombat() {
     }
 }
 
+bool MapScreen::muzzleClear(size_t officer, float tx, float ty) const {
+    // The muzzle: Forward Position along the way they face, Lateral Position
+    // across it, the across shortened to 0.7128 as the map is (0x4a65f0,
+    // 0x616fbc); the weapon's offsets (0x5c9622). A character is in the way
+    // within kInTheWay of the line (inferred: by their shapes).
+    constexpr float kInTheWay = 8.0f;
+    const Officer &o = _officers[officer];
+    const float dx = tx - o.x;
+    const float dy = ty - o.y;
+    const float distance = std::hypot(dx, dy);
+    if (!o.weapon || distance <= 0.0f)
+        return true;
+    const float ux = dx / distance;
+    const float uy = dy / distance;
+    const float mx = o.x + ux * o.weapon->forward - uy * o.weapon->lateral;
+    const float my = o.y + (uy * o.weapon->forward + ux * o.weapon->lateral) * 0.7127659f;
+    const auto inTheWay = [&](float cx, float cy) {
+        const float ex = mx - o.x;
+        const float ey = my - o.y;
+        const float length = ex * ex + ey * ey;
+        if (length <= 0.0f)
+            return false;
+        const float t = std::clamp(((cx - o.x) * ex + (cy - o.y) * ey) / length, 0.0f, 1.0f);
+        return std::hypot(cx - (o.x + ex * t), cy - (o.y + ey * t)) < kInTheWay;
+    };
+    for (size_t i = 0; i < _officers.size(); ++i)
+        if (i != officer && _officers[i].present && !_officers[i].down() && inTheWay(_officers[i].x, _officers[i].y))
+            return false;
+    for (const Enemy &e : _enemies)
+        if (e.alive() && shown(e.part) && inTheWay(e.x, e.y))
+            return false;
+    return true;
+}
+
 bool MapScreen::clearSight(float x0, float y0, float x1, float y1) const {
     const float lx = std::min(x0, x1);
     const float hx = std::max(x0, x1);
@@ -833,15 +867,16 @@ void MapScreen::updateCombat(float seconds) {
             continue;
         }
         // A gun's CShootWeaponAI, Fire Until Dead: where they stand, each
-        // shot once the weapon's ready, however far off it is; its line
-        // blocked as they come to shoot, they're done with it (0x5600a0,
-        // its line tried at 0x5603fc).
+        // shot once the weapon's ready, however far off it is (0x5600a0).
+        // Its line is tried from their feet to the muzzle, not to the
+        // target (0x5603fc): only another character there stops it, and
+        // they're done with it; walls are the bolt's to meet.
         o.path.clear();
         o.direction = directionOf(e.x - o.x, e.y - o.y);
         float *energy = weaponEnergy(o);
         if (o.reload > 0.0f || (energy && !hasShot(*o.weapon, *energy)))
             continue;
-        if (!strike && !clearSight(o.x, o.y, e.x, e.y)) {
+        if (!strike && !muzzleClear(size_t(&o - _officers.data()), e.x, e.y)) {
             o.attacking = -1;
             continue;
         }

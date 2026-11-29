@@ -55,7 +55,26 @@ void MapScreen::updateEmitters(float seconds) {
             continue;
         const auto enemy = _enemyOfPart.find(e.part);
         const float angle = enemy != _enemyOfPart.end() ? _enemies[enemy->second].angle : _map.parts[e.part].angle;
-        const int bursts = e.system.update(seconds, angle);
+        // Its particles' way on the map: about the emitter point, the
+        // across-the-map part foreshortened, tried as a thrown thing's is.
+        float ox = 0.0f;
+        float oy = 0.0f;
+        placeOf(e.part, ox, oy);
+        ox += e.system.offsetX();
+        oy += e.system.offsetY();
+        constexpr float kYToX = ParticleSystem::kYToX;
+        const ParticleSystem &system = e.system;
+        const auto blocker = [&](size_t kind, float u0, float v0, float u1, float v1, float &vu, float &vv) {
+            float vx = vu;
+            float vy = vv * kYToX;
+            const ModelInfo &info = modelInfo(system.kinds()[kind].model);
+            if (throwPasses(ox + u0, oy + v0 * kYToX, ox + u1, oy + v1 * kYToX, vx, vy, nullptr, &info))
+                return true;
+            vu = vx;
+            vv = vy / kYToX;
+            return false;
+        };
+        const int bursts = e.system.update(seconds, angle, blocker);
         const std::vector<std::string> &sounds = e.system.sounds();
         if (bursts > 0 && !sounds.empty() && _mixer) {
             _random = _random * 1103515245u + 12345u;

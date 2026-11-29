@@ -186,6 +186,35 @@ void testMotions() {
     CHECK(std::abs(std::hypot(first.u, first.v) - 20.0f) < 0.01f);
     CHECK(std::abs(std::hypot(now.u, now.v) - 20.0f) < 0.01f);
     CHECK(std::abs(std::atan2(now.v, now.u) - std::atan2(first.v, first.u)) > 0.5f);
+    // One that Tries To Collide, met by a wall at u = 5: it stays short of
+    // it, its speed turned back; one that doesn't goes on through.
+    const auto moving = [](bool collides) {
+        std::string text = system("", "CFloatParticleAI\n{\n}", 1, 10.0f, 40.0f);
+        // Its Cone Trajectory 0: along the ground, not up.
+        const std::string up = envelope("Cone Trajectory", 90, 0, 0);
+        text.replace(text.find(up), up.size(), envelope("Cone Trajectory", 0, 0, 0));
+        if (collides)
+            text.replace(text.find("Animated=1"), 10, "Animated=1\nTries To Collide=1");
+        return objectOf(text);
+    };
+    const ParticleSystem::Blocker wall = [](size_t, float u0, float, float u1, float, float &vu, float &) {
+        if ((u0 < 5.0f) == (u1 < 5.0f))
+            return true;
+        vu = -vu;
+        return false;
+    };
+    for (const bool collides : {true, false}) {
+        const TextObject o = moving(collides);
+        ParticleSystem m(o, 3);
+        CHECK(m.kinds()[0].triesToCollide == collides);
+        firstBurst(m);
+        float furthest = 0.0f;
+        for (int i = 0; i < 100 && !m.particles().empty(); ++i) {
+            m.update(0.01f, 0.0f, wall);
+            furthest = std::max(furthest, m.particles()[0].u);
+        }
+        CHECK(collides ? furthest < 5.0f : furthest > 5.0f);
+    }
 }
 
 void testShapes() {

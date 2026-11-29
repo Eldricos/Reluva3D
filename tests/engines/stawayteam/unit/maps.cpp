@@ -286,6 +286,17 @@ void testScripts() {
     CHECK(skipped.cameraX() == 500.0f && skipped.cameraY() == 600.0f && !skipped.scripted());
     CHECK(skipped.dialogText().empty() && skipped.teamShown());
     CHECK(!skipped.apply(Command::plain(Command::Kind::kSkip)));
+    // Skipped in the last step's wait, its action run: the script's done,
+    // nothing run or moved again (0x478280).
+    MapScreen late(data, rules, map, options, 0, {officer});
+    for (const uint64_t t : {1000, 2000, 3001, 3002, 6050})
+        late.update(t);
+    CHECK(late.scripted() && late.cameraY() == 600.0f);
+    late.moveCamera(400.0f, 300.0f);
+    const float x = late.cameraX();
+    const float y = late.cameraY();
+    CHECK(late.apply(Command::plain(Command::Kind::kSkip)));
+    CHECK(late.cameraX() == x && late.cameraY() == y && !late.scripted());
 }
 
 void testTriggers() {
@@ -1279,15 +1290,15 @@ void testCombat() {
     CHECK(screen.objectives().size() == 1 && screen.objectives()[0].officer == 0);
     CHECK(screen.objectives()[0].status == ObjectiveStatus::kFailed && screen.partState(3).active);
     // With her down it goes back to its patrol. Bo, sent to shoot it
-    // behind the wall, has it in reach (his phaser needs no sight) but
-    // no line to it as he comes to shoot: he doesn't walk, and he's done
-    // with it. Walked out past the wall, two of his phaser's shots kill
-    // it, each making a noise of 200 where it hits.
+    // behind the wall, has it in reach (his phaser needs no sight) and
+    // fires where he stands, his line tried only to his muzzle (0x5603fc):
+    // the wall stops his shots. Walked out past the wall, two of his
+    // phaser's shots kill it, each making a noise of 200 where it hits.
     CHECK(screen.enemyAt(500.0f, 500.0f) == 0);
     screen.apply(Command::choose(1));
     screen.apply(Command::attack(0));
     run(now + 1000);
-    CHECK(screen.officers()[1].attacking == -1 && screen.officers()[1].x == 300.0f && guard.alive());
+    CHECK(screen.officers()[1].attacking == 0 && screen.officers()[1].x == 300.0f && guard.alive());
     screen.apply(Command::order(300.0f, 640.0f));
     run(now + 3000);
     screen.apply(Command::attack(0));
@@ -1882,9 +1893,10 @@ void testMeld() {
     screen.hurtEnemy(0, hit, -1, false);
     CHECK(enemies[0].health == 20.0f && s.health == 40.0f);
     // Let go, A's an enemy as before, told to look where Slovaak stands
-    // (0x438320).
+    // (0x438320), and Slovaak's chosen alone (0x43bb8c).
     screen.apply(Command::plain(Command::Kind::kBreakMeld));
     CHECK(screen.melded() == -1 && enemies[0].state == "Investigate" && !s.items[0].on);
+    CHECK(s.chosen && screen.selected() == 0);
     CHECK(enemies[0].heardX == s.x && enemies[0].heardY == s.y);
     CHECK(screen.map().parts[enemies[0].part].category == "Enemy");
     // Taken again, the charge runs out and it ends by itself.
@@ -2592,6 +2604,21 @@ void testNumberedTargets() {
     CHECK(a.task == MapScreen::Officer::Task::kNone && b.task == MapScreen::Officer::Task::kNone);
     CHECK(a.group.empty() && b.group.empty());
     const auto at = [](const MapScreen::Officer &o, float x) { return std::hypot(o.x - x, o.y - 500.0f) <= 5.0f; };
+    // Both chose Spot 1, free as they set off; the one there second finds
+    // it taken and gives up beside it, without the Done Action (0x437a00,
+    // 0x437ae4).
+    CHECK((at(a, 300.0f) || at(b, 300.0f)) && !at(a, 400.0f) && !at(b, 400.0f));
+    // Sent again, the other fits only at Spot 2 and goes there.
+    const bool annOn = std::hypot(a.x - 300.0f, a.y - 500.0f) < std::hypot(b.x - 300.0f, b.y - 500.0f);
+    screen.apply(Command::choose(annOn ? 1 : 0));
+    click.type = EventType::kMouseMove;
+    screen.handleEvent(click, nullptr, now);
+    click.type = EventType::kMouseDown;
+    screen.handleEvent(click, nullptr, now);
+    click.type = EventType::kMouseUp;
+    screen.handleEvent(click, nullptr, now);
+    while (now < 60000)
+        screen.update(now += 50);
     CHECK((at(a, 300.0f) && at(b, 400.0f)) || (at(a, 400.0f) && at(b, 300.0f)));
 }
 

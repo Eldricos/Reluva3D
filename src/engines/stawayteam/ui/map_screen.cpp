@@ -592,8 +592,10 @@ void MapScreen::choose(int officer, bool add) {
 }
 
 void MapScreen::chooseIn(float x0, float y0, float x1, float y1, BoxMode mode) {
-    // The team in the box (the grid's search of it, 0x5c087f; inferred for
-    // who's in it: where they stand). Plainly, just them, or with none in
+    // The team the box touches (the grid's search of it, 0x5c087f): by their
+    // drawn figure, body and head, overlapping it (0x56a2bd, 0x492640);
+    // here the figure officerAt takes (inferred: the frame's own bounds
+    // aren't used). Plainly, just them, or with none in
     // it those chosen as the drag began; with Shift, them as well as those;
     // with Ctrl, each of them flipped, those chosen then taken away
     // (0x5c07e7, 0x5c0962, 0x5c0a61).
@@ -604,7 +606,8 @@ void MapScreen::chooseIn(float x0, float y0, float x1, float y1, BoxMode mode) {
     std::vector<size_t> in;
     for (size_t i = 0; i < _officers.size(); ++i) {
         const Officer &o = _officers[i];
-        if (o.alive() && o.present && o.x >= x0 && o.x <= x1 && o.y >= y0 && o.y <= y1)
+        if (o.alive() && o.present && std::max(x0, o.x - 12.0f) < std::min(x1, o.x + 12.0f) &&
+            std::max(y0, o.y - 20.0f) < std::min(y1, o.y + 24.0f))
             in.push_back(i);
     }
     if (mode == BoxMode::kReplace && in.empty())
@@ -756,18 +759,40 @@ bool MapScreen::blockedAt(size_t part, float x, float y, size_t *struck) const {
 
 bool MapScreen::shapeBlockedAt(const std::vector<std::pair<float, float>> &shape, size_t ignore, float x, float y,
                                size_t *struck) const {
-    const auto met = [&](size_t part) {
-        if (struck)
-            *struck = part;
-        return true;
+    // The part told is the nearest of those met (0x4ef720, 0x4effe0): by
+    // its outline's distance from (x, y).
+    float nearest = 1e30f;
+    bool any = false;
+    const auto met = [&](const Wall &w) {
+        any = true;
+        if (!struck)
+            return true;
+        float d = 1e30f;
+        for (size_t i = 0; i < w.points.size(); ++i) {
+            const auto [ax, ay] = w.points[i];
+            const auto [bx, by] = w.points[(i + 1) % w.points.size()];
+            const float ex = bx - ax;
+            const float ey = by - ay;
+            const float length = ex * ex + ey * ey;
+            const float t = length > 0.0f ? std::clamp(((x - ax) * ex + (y - ay) * ey) / length, 0.0f, 1.0f) : 0.0f;
+            d = std::min(d, std::hypot(x - (ax + ex * t), y - (ay + ey * t)));
+        }
+        if (inside(w.points, x, y))
+            d = 0.0f;
+        if (d < nearest) {
+            nearest = d;
+            *struck = w.part;
+        }
+        return false;
     };
     if (shape.size() < 3) {
         for (const Wall &w : _walls) {
             const PartState &state = _partStates[w.part];
-            if (w.part != ignore && state.active && !state.deleted && state.collideable && inside(w.points, x, y))
-                return met(w.part);
+            if (w.part != ignore && state.active && !state.deleted && state.collideable && inside(w.points, x, y) &&
+                met(w))
+                return true;
         }
-        return false;
+        return any;
     }
     std::vector<std::pair<float, float>> outline;
     float x0 = 1e9f;
@@ -786,10 +811,10 @@ bool MapScreen::shapeBlockedAt(const std::vector<std::pair<float, float>> &shape
         if (w.part == ignore || !state.active || state.deleted || !state.collideable || w.x1 < x0 || w.x0 > x1 ||
             w.y1 < y0 || w.y0 > y1)
             continue;
-        if (meet(outline, w.points))
-            return met(w.part);
+        if (meet(outline, w.points) && met(w))
+            return true;
     }
-    return false;
+    return any;
 }
 
 bool MapScreen::spotFree(size_t officer, size_t part, size_t before) const {
@@ -814,7 +839,24 @@ bool MapScreen::spotFree(size_t officer, size_t part, size_t before) const {
     return true;
 }
 
-bool MapScreen::arrivalPlace(size_t officer, const std::string &location, float &x, float &y) const {
+void MapScreen::arrivedAt(size_t officer, size_t part) {
+    if (officer >= _officers.size() || part >= _map.parts.size())
+        return;
+    const MapPart &p = _map.parts[part];
+    if (p.setsFacing)
+        _officers[officer].direction = int(std::lround(p.facing / 30.0f)) % kDirections;
+    for (const TextObject *ai : p.activities)
+        if (ai->className == "CSpawnPointAI")
+            runAction(ai->object("Spawn Action"), int(officer), int(part));
+}
+
+bool MapScreen::arrivalPlace(size_t officer, const std::string &location, float &x, float &y, size_t *at) const {
+    const auto put = [&](size_t part) {
+        placeOf(part, x, y);
+        if (at)
+            *at = part;
+        return true;
+    };
     const auto free = [&](size_t part) { return spotFree(officer, part); };
     const auto named = [&](const std::string &name) -> const std::vector<size_t> * {
         const auto it = _byName.find(text::toLower(name));
@@ -824,27 +866,21 @@ bool MapScreen::arrivalPlace(size_t officer, const std::string &location, float 
     const auto numbered = [&](const std::string &name) {
         for (int n = 1; n <= 5; ++n)
             if (const std::vector<size_t> *parts = named(name + " " + std::to_string(n)))
-                if (free(parts->front())) {
-                    placeOf(parts->front(), x, y);
-                    return true;
-                }
+                if (free(parts->front()))
+                    return put(parts->front());
         return false;
     };
     // The name whole, commas and all: "space1,space2,space3,space4" is no
     // part's, so falls to the spawn points (0x56a910).
     if (!location.empty()) {
-        if (const std::vector<size_t> *parts = named(location)) {
-            placeOf(parts->front(), x, y);
-            return true;
-        }
+        if (const std::vector<size_t> *parts = named(location))
+            return put(parts->front());
         if (numbered(location))
             return true;
     }
     const std::string name = _team[_officers[officer].member].name();
-    if (const std::vector<size_t> *parts = named(name + " Spawn Point")) {
-        placeOf(parts->front(), x, y);
-        return true;
-    }
+    if (const std::vector<size_t> *parts = named(name + " Spawn Point"))
+        return put(parts->front());
     return numbered(name) || numbered("Away Team Spawn Point");
 }
 
@@ -1092,9 +1128,14 @@ bool MapScreen::skipScript() {
     const auto last = std::find_if(_scripts.begin(), _scripts.end(), [](const CameraScript &s) { return s.last; });
     if (last == _scripts.end())
         return false;
-    const CameraScript step = *last;
+    CameraScript step = *last;
+    // Already playing, it isn't begun again, and its action, once run, isn't
+    // run again (0x478280).
+    const bool playing = last == _scripts.begin() && _scriptBegun;
+    const bool acted = playing && _scriptWaiting;
     // A step passed over that beams the team in: the team's shown all the
-    // same, without its effect (inferred: else they'd stay hidden).
+    // same, without its effect (inferred: where the program shows a team
+    // beamed in isn't found, and the steps passed over run nothing).
     for (auto it = _scripts.begin(); it != last; ++it)
         if (contains(it->action, "CAddEffectToTeam"))
             _teamShown = true;
@@ -1103,6 +1144,17 @@ bool MapScreen::skipScript() {
     _scriptWaiting = false;
     // Each player's info line cleared (0x5c9d80, nothing sent to show).
     _dialogText.clear();
+    if (acted)
+        return true;
+    // One naming another map plays there, at once (0x477560, begun as the
+    // skip starts it).
+    if (!step.map.empty() && !playing) {
+        step.timeToPan = 0.0f;
+        step.panToPosition = false;
+        step.timeToWait = 0.0f;
+        _scriptMove = {step};
+        return true;
+    }
     for (const MapPart &p : _map.parts)
         if (p.name == step.where) {
             moveCamera(p.x, p.y);

@@ -128,6 +128,7 @@ ParticleSystem::ParticleSystem(const TextObject &ai, uint32_t seed) : _random(se
             k.obeyFps = number(info, "Obey Sequence FPS") != 0.0f;
             k.count = int(number(info, "Num Particles"));
             k.countVariance = int(number(info, "Num Particles Variance"));
+            k.triesToCollide = number(info, "Tries To Collide") != 0.0f;
             _kinds.push_back(std::move(k));
         }
     if (const TextObject *sounds = ai.object("Sounds"))
@@ -187,7 +188,7 @@ int ParticleSystem::randomInt(int low, int high) {
     return std::min(high, low + int(random(0.0f, float(high - low + 1))));
 }
 
-int ParticleSystem::update(float seconds, float ownerAngle) {
+int ParticleSystem::update(float seconds, float ownerAngle, const Blocker &blocker) {
     // The particles: aged, and gone at their age; falling by their Gravity
     // (its units, 0x51faa0) and bouncing on the ground by their model's
     // Bounce Factor and Friction (0x51fc10); a swirl's turned about the
@@ -198,8 +199,15 @@ int ParticleSystem::update(float seconds, float ownerAngle) {
         const Kind &k = _kinds[p.kind];
         if (k.motion == Motion::kGravity)
             p.vz -= k.gravity * kGravityScale * seconds;
-        p.u += p.vu * seconds;
-        p.v += p.vv * seconds;
+        // One that Tries To Collide moves as other movers do: met by
+        // something in its way, it stays where it was, its speed along the
+        // ground turned off it, its fall as it was (0x498c10, 0x4971b0).
+        const float u1 = p.u + p.vu * seconds;
+        const float v1 = p.v + p.vv * seconds;
+        if (!k.triesToCollide || !blocker || blocker(p.kind, p.u, p.v, u1, v1, p.vu, p.vv)) {
+            p.u = u1;
+            p.v = v1;
+        }
         p.z += p.vz * seconds;
         if (k.motion == Motion::kGravity && p.z < 0.0f && p.vz < 0.0f) {
             p.z = 0.0f;

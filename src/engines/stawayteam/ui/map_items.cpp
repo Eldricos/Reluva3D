@@ -502,16 +502,14 @@ void MapScreen::updateItems(float seconds) {
             continue;
         const ModelInfo &info = modelInfo(t.model);
         // A wall or collideable polygon in the way turns it by its model's
-        // bounce, with its bounce's sound (inferred), and is told (0x4ef720).
+        // bounce, and is told (0x4ef720); silently, the gravity's AI not told
+        // of it (0x5335a0).
         size_t struck = SIZE_MAX;
         if (throwPasses(t.x, t.y, t.x + t.vx * seconds, t.y + t.vy * seconds, t.vx, t.vy, &struck, &info)) {
             t.x += t.vx * seconds;
             t.y += t.vy * seconds;
         } else {
             collided(struck, kThrownInstigator - t.id);
-            if (_mixer)
-                if (auto sound = gameSound(_data, t.item->bounceSound))
-                    _mixer->play(sound, audio::SoundType::kEffects);
         }
         t.vz -= t.gravity * seconds;
         t.z += t.vz * seconds;
@@ -526,16 +524,17 @@ void MapScreen::updateItems(float seconds) {
             t.vx = t.vy = 0.0f;
         if (t.vz < info.minBounce)
             t.vz = 0.0f;
+        // Its Bounce Sound each time it meets the ground, the last as it
+        // settles too (0x51fd92, 0x51fe28).
+        if (_mixer)
+            if (auto sound = gameSound(_data, t.item->bounceSound))
+                _mixer->play(sound, audio::SoundType::kEffects);
         // Stopped along the ground, and bouncing no higher than a frame's
         // fall, it lies there (inferred).
         if (t.vx == 0.0f && t.vy == 0.0f && t.vz <= t.gravity * seconds) {
             t.resting = true;
             t.vz = 0.0f;
-            continue;
         }
-        if (_mixer)
-            if (auto sound = gameSound(_data, t.item->bounceSound))
-                _mixer->play(sound, audio::SoundType::kEffects);
     }
     for (size_t i = 0; i < _thrown.size();) {
         if (_thrown[i].left > 0.0f) {
@@ -693,8 +692,10 @@ bool MapScreen::runProcess(size_t officer, float seconds) {
             std::vector<size_t> places;
             if (const size_t hash = name.find('#'); hash != std::string::npos) {
                 // "video room #1-5#": the first of them the officer fits at,
-                // else the first; chosen as it starts and again each second
-                // on the way (0x4376e0; 0x4378c2, 0x4379af).
+                // chosen as it starts and again each second on the way
+                // (0x4376e0; 0x4378c2, 0x4379af). With none, it gives up:
+                // the step's over without its Done Action (0x437757,
+                // 0x437ae4).
                 o.retarget -= seconds;
                 if (o.targetStep != int(o.taskStep) || o.retarget <= 0.0f) {
                     int from = 1;
@@ -708,7 +709,13 @@ bool MapScreen::runProcess(size_t officer, float seconds) {
                     if (!numbered.empty()) {
                         const auto free = std::find_if(numbered.begin(), numbered.end(),
                                                        [&](size_t part) { return spotFree(officer, part); });
-                        const size_t chosen = free != numbered.end() ? *free : numbered.front();
+                        if (free == numbered.end()) {
+                            o.path.clear();
+                            o.targetStep = -1;
+                            ++o.taskStep;
+                            continue;
+                        }
+                        const size_t chosen = *free;
                         if (o.targetStep == int(o.taskStep) && chosen != o.target)
                             o.path.clear();
                         o.target = chosen;
@@ -741,14 +748,14 @@ bool MapScreen::runProcess(size_t officer, float seconds) {
             const float ratio = kind == "CGotoRadiusAI" ? float(step->number("Y to X Ratio").value_or(1.0)) : 1.0f;
             const float ex = (o.x - x) / radius;
             const float ey = (o.y - y) / (radius * (ratio > 0.0f ? ratio : 1.0f));
-            // One there first keeps a numbered target: the program's
-            // characters don't walk onto one another, so the second's held
-            // off and chooses again; Reluva's do (inferred).
+            // A numbered target taken as the officer comes to it: their move
+            // fails there, and they give up as above (0x4379e2, 0x437a00).
             const bool numberedTarget = kind == "CGotoTargetsAI" && o.targetStep == int(o.taskStep);
-            if (numberedTarget && ex * ex + ey * ey <= 1.0f && !spotFree(officer, o.target, officer)) {
-                o.retarget = 0.0f;
+            if (numberedTarget && ex * ex + ey * ey <= 1.0f && !spotFree(officer, o.target)) {
                 o.path.clear();
-                return false;
+                o.targetStep = -1;
+                ++o.taskStep;
+                continue;
             }
             if (ex * ex + ey * ey <= 1.0f) {
                 // There: its Done action (a stasis field's picks it up).

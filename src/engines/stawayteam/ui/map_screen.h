@@ -63,7 +63,8 @@ void stateOf(StateIo &s, TeamMember &member);
 /**
  * Officers sent to another of the mission's maps (`CStarTrekRelocateTeamAction`):
  * the map ("Mission 02/02 Security deck.zax"), the part they arrive at, and
- * whether it's then the map shown. Its officers are those on the map that
+ * whether the other players are shown it (this one always is: 0x5caac0).
+ * Its officers are those on the map that
  * sent it; the team's on the others go too with `everyMap`, only those
  * chosen with `chosenOnly`, or those in the movement group `group`.
  */
@@ -493,12 +494,15 @@ public:
     /** The enemy standing at (x, y) on the map, alive, or -1. */
     int enemyAt(float x, float y) const;
     /** Whether nothing that stands full height is between two points on the map. */
+    // Whether officer `officer`'s shot at (tx, ty) isn't stopped between their
+    // feet and the muzzle by another character (map_combat.cpp).
+    bool muzzleClear(size_t officer, float tx, float ty) const;
     bool clearSight(float x0, float y0, float x1, float y1) const;
     /**
      * Whether part `part`'s outline (its model's Bounds Poly) at (x, y)
      * meets a part that collides: a wall, a closed door; not a character.
      *
-     * @param struck where given, set to the part met.
+     * @param struck where given, set to the nearest part met.
      */
     bool blockedAt(size_t part, float x, float y, size_t *struck = nullptr) const;
     /** Whether officer `officer` would fit where part `part` stands, of the officers minding only those before `before`. */
@@ -587,10 +591,16 @@ public:
     /**
      * Where officer `officer`, relocated here, arrives for `location`: the
      * part of that name, or the first free of its numbered ones, or failing
-     * those the team's spawn points (0x5bc2b0).
+     * those the team's spawn points (0x5bc2b0); the part in `at` if given.
      * @return false if there's none of them.
      */
-    bool arrivalPlace(size_t officer, const std::string &location, float &x, float &y) const;
+    bool arrivalPlace(size_t officer, const std::string &location, float &x, float &y, size_t *at = nullptr) const;
+    /**
+     * Officer `officer` has arrived at part `part`: a spawn point's
+     * CSpawnPointAI turns them to its angle and runs its Spawn Action, as
+     * at the start (0x4f8a10, 0x415c20).
+     */
+    void arrivedAt(size_t officer, size_t part);
     /** Whether the objectives window is open. */
     bool objectivesShown() const { return _objectivesWindow != nullptr; }
     /**
