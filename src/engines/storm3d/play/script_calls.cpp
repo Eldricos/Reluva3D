@@ -49,10 +49,10 @@ std::optional<gfx::Vec3> MissionView::placeOfHandle(int32_t handle) const {
     return std::nullopt;
 }
 
-void MissionView::runScripts(double seconds) {
+void MissionView::runScripts(double seconds, double clockSeconds) {
     if (!_missionScripts || !_scriptFault.empty())
         return;
-    if (Error err = _missionScripts->tick(float(seconds))) {
+    if (Error err = _missionScripts->tick(float(seconds), float(clockSeconds))) {
         _scriptFault = err.message;
         return;
     }

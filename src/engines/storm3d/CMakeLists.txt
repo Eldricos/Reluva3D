@@ -16,6 +16,7 @@ reluva_add_engine(storm3d
         play/campaign_calls.cpp
         play/saving.cpp
         play/mission_view.cpp
+        play/directors_cut.cpp
         play/movement.cpp
         play/combat.cpp
         play/computer_player.cpp

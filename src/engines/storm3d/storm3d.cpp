@@ -342,6 +342,12 @@ public:
                         if (settings.release(ev.mouseX, ev.mouseY))
                             gameSettingsOn = false;
                         applyVolumes();
+                        // The difficulty from the next hit, the speed from
+                        // the next frame.
+                        mission.setDifficulty(int(_preferences.number(Preferences::kGame, 0)));
+                        mission.setGameSpeed(int(_preferences.number(Preferences::kGame, 1)));
+                        mission.setSpeech(_preferences.number(Preferences::kSound, 5) != 0,
+                                          _preferences.number(Preferences::kSound, 6) != 0);
                     }
                 } else if (missionOn && gameMenuOn) {
                     if (ev.type == EventType::kKeyDown && ev.key == key::kEscape) {
@@ -736,6 +742,13 @@ public:
                         mission.setAlliedVictory(setup.teams());
                     Error err;
                     mission.setDifficulty(int(_preferences.number(Preferences::kGame, 0)));
+                    // Outside the campaign a game starts at speed 3; either
+                    // way the settings change it in play.
+                    mission.setGameSpeed(skirmish.empty() ? int(_preferences.number(Preferences::kGame, 1)) : 3);
+                    mission.setSpeech(_preferences.number(Preferences::kSound, 5) != 0,
+                                      _preferences.number(Preferences::kSound, 6) != 0);
+                    mission.setDirectorsCut(skirmish.empty() ? _preferences.number(Preferences::kGame, 6) != 0
+                                                             : setup.directorsCut());
                     if (toLoad && toLoadProgram) {
                         err = mission.loadProgram(renderer3D, *toLoadProgram, toLoad->map, now);
                         single.choose(toLoad->campaign, toLoad->mission, toLoad->map);

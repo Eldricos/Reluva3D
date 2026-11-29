@@ -102,6 +102,8 @@ public:
     bool shroud() const;
     /** Whether the fog is on (its option says "Fog On"). */
     bool fog() const;
+    /** Whether the Director's Cut is on: its option's 1, which label.map words "Directors Cut On". */
+    bool directorsCut() const;
     /** How many players a map takes: its `Camera_<n>` paths. */
     static int playersOf(const BznMap &map) { return int(startsOf(map).size()); }
 

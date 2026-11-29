@@ -1,6 +1,6 @@
 # Star Trek: Armada: how ships move
 
-> **Status:** partial · **Code:** `src/engines/storm3d/play/movement.cpp`, `src/engines/storm3d/play/mission_view.cpp` · **Checked against:** the original running a skirmish in Reluva's x86 emulator, its draws every tenth of a second · **Confidence:** seen, the rules inferred from two flights of one ship
+> **Status:** partial · **Code:** `src/engines/storm3d/play/movement.cpp`, `src/engines/storm3d/play/directors_cut.cpp`, `src/engines/storm3d/play/mission_view.cpp` · **Checked against:** the original running a skirmish in Reluva's x86 emulator, its draws every tenth of a second and a ship's matrix every frame · **Confidence:** seen, the rules inferred from three flights of one ship; the Director's Cut from the code
 
 ## Overview
 
@@ -44,9 +44,12 @@ units in all.
 ### The rules, as fitted
 
 A ship's speed closes on the speed it wants at 4.5 a second (an
-exponential approach), and its heading turns towards where it's going
-at its `yawRotationRate`, in radians a second. The speed it wants is
-the least of:
+exponential approach). Under way its heading turns towards where it's
+going at three times how far off it is, in radians a second, at most
+1.05, and comes to that rate over 0.15 seconds *(inferred)*: fitted to a
+third flight, below. `yawRotationRate` (0.72), "the docking rotation" as
+its file says, is how it turns in place. The speed it wants is the
+least of:
 
 - `warpSpeed`, 50: its top speed *(inferred)*: it held 49 to 50;
 - what lets it stop at the point, braking at 14 units a second, every
@@ -63,6 +66,27 @@ point it heads on for the end *(inferred)*.
 
 These, from both flights at once, put the ring within 3.3 units of the
 original's, on average, at each tenth of a second.
+
+A third flight, with turns, was filmed by its place in memory: the
+construction ship's matrix, written every frame (about 95 a second),
+caught by the host as the program stored it, the frames timed by the
+input's marks. Sent by a right click, it turned 31 degrees, flew on,
+then turned 81 more, and stopped:
+
+- **The turn** rose smoothly to 60 to 67 degrees a second and fell
+  smoothly to nothing, with no overshoot. A turn rate following three
+  times the heading's error, capped at 1.05 radians a second, with a lag
+  of 0.15 seconds, gives its heading within 1.2 degrees throughout; the
+  flat 0.72 radians a second before was 4.4 degrees off *(inferred)*.
+- **The braking:** speed against the distance left, on its way in,
+  gives 13.2 to 14.6 units a second, every second: the 14 fitted before.
+- **The top speed** reached was 48.6, under the file's 50, the leg too
+  short for more.
+
+A freighter turned the same would come round its dock and moon 2.2
+seconds sooner than the original's 44.3 a round; turned in place at its
+`yawRotationRate` as it leaves the dock first, it takes 44.1
+*(inferred)*.
 
 A group, as the original sent its two construction ships, 53 apart
 side by side, to a point 300 away (both selected with a box, then the
@@ -110,9 +134,18 @@ program's group move below has it.
   `pathLeadDistance`; its own constants come back only in cut scenes and
   the Director's Cut's manoeuvres. With them the construction ship is at
   47 a second after one second and 49.8 after two, as measured, worked
-  through by hand rather than run *(inferred)*. Its turn by them is far faster
-  than the 40 degrees a second seen, which was more likely how fast the
-  way it wanted swung *(inferred)*.
+  through by hand rather than run *(inferred)*. Its turn by them is far
+  faster than the 60 to 67 degrees a second filmed; the turn fitted to
+  the film stands in for the bank, the yaw servo and the way the point
+  it steers for swings *(inferred)*.
+- **Game speed** (0x5442e0, 0x43daa0): the world steps `speed` thirds of
+  each frame's time, the setting 1 to 6 (12 in a network game), 3 by
+  default and forced to 3 at the start of a game outside the campaign;
+  1 in a cut scene. Physics, the units' and effects' updates, the
+  computer's special-weapon timers, sight and the scripts' timers are
+  scaled; the count of updates, and so the computer players' plans
+  counted in them, and the clock that `GetTime`, the "hit in the last
+  second" test and the stuck tests read are not.
 
 ### Group moves
 
@@ -192,11 +225,29 @@ From the code *(from the code)*:
   The anchor, at the head of each chain of ships after one another, is
   part 7: steered round its centre towards a point `ANCHOR_RADIUS` (4)
   out, turned `ANCHOR_PURSUIT_POINT_ANGLE` (30 degrees) from the way to
-  the ship, at 0.3 of its speed (0x42c2e0). Down the chain the parts go
-  3, 2, 1 and over: 3 flies one of its attack paths (`.pth`; only
-  `fdestroy` and `zjemdest` list any), or is 1 without; 1 and 2 pursue
-  (0x42ba50), 1 at 0.3; a station attacked is circled at twice its
-  radius and 1.5 the ship's, at 0.3 (part 10).
+  the ship, at `SCRIPTED_ATTACK_TARGET_SLOW_DOWN` (0.6) of its impulse
+  speed (0x42c2e0); the centre is at its ships' mean, kept where it was
+  until that moves more than `CENTER_OF_COMBAT_PERSISTENCE_CUTOFF` (24),
+  at half the floor and ceiling's height (0x422a40, 0x42ad3c). Down the
+  chain the parts go 3, 2, 1 and over (0x422d90): 3 flies one of its
+  attack paths, or is 1 without; 1 and 2 pursue (0x42ba50), 1 at 0.6; a
+  station attacked is circled at twice its radius and 1.5 the ship's,
+  at 0.6 (part 10). With the Director's Cut a ship leaves its way to
+  fight 600 from its target (400 without), and plans afresh when the
+  target's moved 500 from the way's end (300) (0x427750).
+- **Pursuit** (0x42ba50), with no lead: a target ahead is flown straight
+  at, nudged 0.75 up or down as the heights and its climb go; one
+  behind, with the ship in front of it, is broken away from, aside at
+  0.75 unless the ship is in its 45-degree nose cone, and up until above
+  90 then down until below 50; one behind with the ship behind it is
+  turned to. A target stopped is lapped round a square 9.2 out, corner
+  by corner.
+- **Attack paths** (0x42adef, 0x42f470): `attack_path0` and on name
+  files in `3D_Paths`, a count and that many "x y z"; only `fdestroy`
+  and `zjemdest` list any (`p2.pth`, `p3.pth`). Each step is placed in
+  the target's frame, its right, up and front, afresh each update; it's
+  reached within `PATH_POINT_RADIUS` (35), flown to at
+  `SCRIPTED_ATTACK_SPEED_UP` (1.2); after the last the ship pursues.
 - **Helping:** an idle ship hit, or with an ally it sees hit, within
   400 each way in the last second (0x428a30), doesn't go to it: the
   player's, on red or yellow alert, fights what's in its own reach as
@@ -254,11 +305,21 @@ named. Reluva marks an asteroid field's squares over its whole
 - **Steering** by the code: warp within 45 degrees, no turning near
   the end and no backing, the group's grid and leader, Ctrl for a
   formation (all at 0.9 of the leader's top speed), the speed's
-  approach `fastphys.odf`'s; but the turn at `yawRotationRate` and the
-  braking as fitted to the flights, and no turning circle, which want
-  the program's banking. In a fight a ship closes at impulse and, in
-  reach, stops and turns to face its target. Not made: the Director's
-  Cut's centres of combat.
+  approach `fastphys.odf`'s; but the turn and the braking as fitted to
+  the flights, and no turning circle; `yawRotationRate` for turning in
+  place, as a freighter off its dock. In a fight a ship closes at
+  impulse and, in reach, stops and turns to face its target.
+- **The Director's Cut** (`DirectorsCut`), on from the game settings in
+  a campaign and the setup's toggle in a skirmish: the centres, their
+  anchors and the parts down each chain, as above; within 600 of its
+  target each ship steers by its part, its way and throttle given to
+  `Movement` as a point far along it, at that share of its impulse
+  speed. Its own physics file isn't switched to, nor are ships that
+  only turn their turrets given part 8.
+- **Game speed:** the world's step is scaled by the setting over 3, but
+  in a cut scene; the clock the scripts' `GetTime` reads is not. The
+  computer players' periods are counted in Reluva's seconds, so they're
+  scaled too, where the program's are not.
 - **Keeping clear,** by the program's collision avoidance and
   `RTS_CFG.h`'s pathing settings:
   - **the way,** set as a ship's sent, by the planner below
@@ -278,14 +339,18 @@ named. Reluva marks an asteroid field's squares over its whole
 ## Sources and checks
 
 - **Where the facts come from:** the original's draws every tenth of a
-  second over two flights; `cnstphys.odf`; the model's box from
-  `fconst.sod`; the program's code, for height and moving in a fight.
+  second over two flights, and its ship's matrix each frame over a
+  third; `cnstphys.odf`; the model's box from `fconst.sod`; the
+  program's code, for height, moving in a fight, the Director's Cut and
+  the game speed.
 - **How it was checked:** our flight, shot by `engine-shot` every second
   from the right click, set beside the original's frames at the same
   times: the way round the starbase, the turn and the stop match. The
   unit tests (`storm3d.unit.play`) check the straight flight's times and
-  speeds, the way round, the click's point and a group's goals, and a
-  ship pushed up or down kept within the floor and ceiling.
+  speeds, the way round, the click's point and a group's goals, a ship
+  pushed up or down kept within the floor and ceiling, the filmed turn's
+  peak rate and time, a freighter's 44-second rounds, and the Director's
+  Cut's chains, anchor point, pursuit and a path's step.
 
 ## Open questions
 
@@ -293,11 +358,9 @@ named. Reluva marks an asteroid field's squares over its whole
   the fields its black holes' and wormholes' squares are sized by, and
   the line an asteroid belt's squares follow.
 - The program's banking, yaw servo and braking control by
-  `fastphys.odf`'s constants, checked against a flight with turns; until
-  then the fitted turn and braking stay.
-- How parts 1 and 2 of a centre of combat pursue (0x42ba50) and the
-  attack paths' steps; the Director's Cut's other reaches.
-- Whether the game speed setting scales the physics' time (its setting
-  over 3, by one reading) and nothing else.
+  `fastphys.odf`'s constants worked through, rather than the turn fitted
+  to one flight; whether a freighter does turn in place off its dock.
+- Part 8 with the Director's Cut (ships that turn only their turrets),
+  and whether a fight's ship flies by its own physics file then.
 - How its other physics files' ships fly (only the construction ship's
   flights were measured).

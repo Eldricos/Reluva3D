@@ -18,6 +18,10 @@ namespace reluva::storm3d {
 namespace {
 
 constexpr Color kClear = {0, 0, 0};
+
+float distanceOf(const gfx::Vec3 &a, const gfx::Vec3 &b) {
+    return std::hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+}
 // RTS_CFG.h's limits on the overview's height.
 constexpr float kMinHeight = 10;  // OVERVIEW_MIN_HEIGHT
 constexpr float kMaxHeight = 700; // OVERVIEW_MAX_HEIGHT
@@ -627,6 +631,7 @@ void MissionView::work(Freighter &freighter, Movement::Ship &ship, const gfx::Ve
             freighter.carry = 0;
             freighter.cargo = 0;
             freighter.state = State::kToMoon;
+            ship.undocking = true;
         }
         break;
     }
@@ -650,8 +655,10 @@ void MissionView::pressControl(int slot) {
     if (_ordering) {
         // The alert levels, decommission, the panel left open as the
         // original's was, or back; a ship's standing orders aren't made yet.
-        if (slot >= 1 && slot <= 3)
+        if (slot >= 1 && slot <= 3) {
             setAlert(size_t(_selection.front()), slot == 1 ? kGreenAlert : slot == 2 ? kYellowAlert : kRedAlert);
+            voice(_selection, slot == 1 ? kVoiceGreenAlert : slot == 2 ? kVoiceYellowAlert : kVoiceRedAlert);
+        }
         if (slot == 10)
             decommission(size_t(_selection.front()));
         if (slot == 12)
@@ -674,6 +681,7 @@ void MissionView::pressControl(int slot) {
                     _repairingAt[one] = *station;
                     _ships[one].goal = _scene.units()[*station].at;
                     _targets[one] = -1;
+                    voice(_selection, kVoiceRepair);
                 }
         // Recrew: a station's crew from the pool.
         for (const Hud::Unit::Button &b : _orders.controls)
@@ -769,6 +777,8 @@ void MissionView::place(int x, int y) {
     }
     startSite(builder, *at, *_placing, _placingFootprint);
     _placing.reset();
+    // Told to build, it acknowledges (order 0x1c).
+    voice({int(builder)}, kVoiceAcknowledge);
 }
 
 Hud::Resources *MissionView::bankOf(int slot) {
@@ -898,6 +908,15 @@ void MissionView::plan(Computer &c) {
         if (m >= _moonsLeft.size() || _moonsLeft[m] > 0)
             ++cells[cellOf(_moons[m])].moons;
     std::vector<Strategy::Escorted> escorted;
+    // Whether one of its units has `j` within its sensors' reach.
+    auto sees = [&](size_t j) {
+        for (size_t m = 0; m < units.size() && m < _dead.size(); ++m)
+            if (units[m].slot == c.slot && !_dead[m] &&
+                distanceOf(units[m].middle(), units[j].middle()) <= (m < _scans.size() ? _scans[m] : 500))
+                return true;
+        return false;
+    };
+    c.hottest = 0;
     for (size_t i = 0; i < units.size(); ++i) {
         if (_dead[i] || _classes[i] == "wormhole_obj")
             continue;
@@ -920,8 +939,18 @@ void MissionView::plan(Computer &c) {
             cell.enemyShips += !station;
             cell.threat += strength;
             cell.value += i < _intrinsicValues.size() ? _intrinsicValues[i] : 0;
+            // The hottest cell's running sum as each enemy it sees is added,
+            // and that enemy's place (0x420920).
+            if (cell.threat > c.hottest && sees(i)) {
+                c.hottest = cell.threat;
+                c.hottestAt = units[i].at;
+            }
         }
     }
+    c.stationsMost = -1;
+    for (const Strategy::Cell &cell : cells)
+        if (cell.explored)
+            c.stationsMost = std::max(c.stationsMost, cell.enemyStations);
     std::erase_if(c.escortFrom, [this](const auto &e) { return _dead[e.first]; });
     const std::vector<Strategy::Goal> goals =
         Strategy::capped(Strategy::goalsOf(cells, across, down, c.personality, escorted), c.personality);
@@ -1006,7 +1035,8 @@ void MissionView::walk(Computer &c) {
     }
 }
 
-float MissionView::specialScore(size_t unit, const Combat::Special &special, int &target, bool commanded) const {
+float MissionView::specialScore(size_t unit, const Combat::Special &special, int &target, bool commanded,
+                                std::optional<gfx::Vec3> *point) const {
     // The program's offensive scores (each weapon class's, else its
     // ordnance's, 0x4fe230) over a survey of the units within its
     // rangeScan (0x428530); 0, not fired.
@@ -1096,17 +1126,74 @@ float MissionView::specialScore(size_t unit, const Combat::Special &special, int
         return enemies >= 2 || enemyShields >= 3000 ? enemyShields * 0.00025f : 0.0f;
     if (o == "repulsionwave")
         return allies > enemies ? 0.0f : 0.5f * enemyShields / std::max(1.0f, allyShields);
-    // Not made: those wanting a black hole near, a point on the AI's map,
-    // or that give nothing to a computer (temporal, warpcoreoverload,
-    // wormholes, transwarp, spies, repair teams, tractors).
-    static const char *const kNever[] = {"temporal",   "warpcoreoverload", "transwarpdrive",
-                                         "romulanspy", "fedrepairteam",    "tractor_bm"};
+    // Not made: those that give nothing to a computer (transwarp, spies,
+    // repair teams, tractors).
+    static const char *const kNever[] = {"transwarpdrive", "romulanspy", "fedrepairteam", "tractor_bm"};
     for (const char *never : kNever)
         if (o == never)
             return 0;
-    if (k == "wormholegen" || k == "transwarpconduit" || k == "cloakingdevice" || k == "phasecloakdevice" ||
-        k == "detectcloak")
+    if (k == "transwarpconduit" || k == "cloakingdevice" || k == "phasecloakdevice" || k == "detectcloak")
         return 0;
+    const Computer *mine = nullptr;
+    for (const Computer &c : _computers)
+        if (c.slot == units[unit].slot)
+            mine = &c;
+    // The enemy with the most shields of those surveyed (its +0x14).
+    int strongest = -1;
+    gfx::Vec3 enemyMiddle{};
+    int counted = 0;
+    for (size_t j = 0; j < units.size() && j < _dead.size(); ++j)
+        if (!commanded && !_dead[j] && j != unit && _classes[j] != "wormhole_obj" && far(j) <= scan &&
+            hostile(units[unit].slot, units[j].slot)) {
+            if (strongest < 0 || _vitals[j].shields > _vitals[size_t(strongest)].shields)
+                strongest = int(j);
+            for (size_t a = 0; a < 3; ++a)
+                enemyMiddle[a] += units[j].middle()[a];
+            ++counted;
+        }
+    for (size_t a = 0; a < 3 && counted > 0; ++a)
+        enemyMiddle[a] /= float(counted);
+    if (o == "temporal") {
+        // Hit this last second among enemies of attack above 1.5: at their
+        // middle; else at the hottest threat its map saw, of 1500 and more
+        // (0x4e0ff0).
+        if (justHit(unit) && strongest >= 0 && enemyAttack > 1.5f) {
+            if (point)
+                *point = enemyMiddle;
+            return fraction(me.shields, me.maxShields) < 0.25f || fraction(me.crew, me.maxCrew) < 0.25f
+                       ? 3.0f
+                       : 2 * (enemyAttack - 1.5f) / enemyAttack;
+        }
+        if (mine && mine->hottest >= 1500) {
+            if (point)
+                *point = gfx::Vec3{mine->hottestAt[0], Movement::kPlane, mine->hottestAt[2]};
+            return float(mine->hottest * 0.0005);
+        }
+        return 0;
+    }
+    if (o == "warpcoreoverload") {
+        // Among two enemies or more, by a black hole within 600: a third a
+        // foe, twice that if the strongest can move and is within the hole's
+        // GravityRadius (0x4e2c60).
+        const BlackHole *hole = blackHoleNear(units[unit].middle(), 600);
+        if (enemies < 2 || !hole)
+            return 0;
+        float s = 0.33f * float(enemies);
+        if (strongest >= 0 && _vitals[size_t(strongest)].systems[Combat::kEngines].working() &&
+            !_vitals[size_t(strongest)].derelict() &&
+            distanceOf(units[size_t(strongest)].middle(), hole->at) < hole->gravity)
+            s *= 2;
+        return s;
+    }
+    if (k == "wormholegen") {
+        // 2 whenever its map's most enemy stations in a cell explored isn't
+        // none, which -1, nothing explored, isn't either (0x4fee80); fired
+        // at a foe surveyed *(inferred)*.
+        if (!mine || mine->stationsMost == 0 || foes.empty())
+            return 0;
+        target = int(foes.front());
+        return 2.0f;
+    }
     // Scores of a target: allies weakest first, then strongest; enemies the
     // most attack to their shields, the most shields, then the nearest
     // (0x428530); a score must be more than the last to take its place.
@@ -1145,8 +1232,11 @@ float MissionView::specialScore(size_t unit, const Combat::Special &special, int
                        : 0.4f;
         if (o == "plasmacannon")
             return std::min(v.shields, special.damage) / cost;
-        if (o == "polerontorpedo")
-            return v.derelict() ? 0.0f : 0.25f * tFraction + 0.5f * power(t);
+        if (o == "polerontorpedo") {
+            // Twice as much at a target that can move by a black hole within 400 (0x4dbbc0).
+            const float s = v.derelict() ? 0.0f : 0.25f * tFraction + 0.5f * power(t);
+            return v.systems[Combat::kEngines].working() && blackHoleNear(units[t].middle(), 400) ? 2 * s : s;
+        }
         if (o == "psychonicblast")
             return !v.derelict() && v.maxCrew >= 15 ? 0.002f * v.crew : 0.0f;
         if (o == "rfield")
@@ -1222,6 +1312,7 @@ void MissionView::fireSpecials(Computer &c, double seconds) {
     size_t shooter = 0;
     Combat::Special *chosen = nullptr;
     int aim = -1;
+    std::optional<gfx::Vec3> aimAt;
     for (size_t i = 0; i < units.size() && i < _specials.size(); ++i) {
         if (_dead[i] || units[i].slot != c.slot || !_vitals[i].systems[Combat::kWeapons].working() ||
             _vitals[i].derelict())
@@ -1238,7 +1329,8 @@ void MissionView::fireSpecials(Computer &c, double seconds) {
             if (!usable(i, sp))
                 continue;
             int target = -1;
-            float score = specialScore(i, sp, target, commanded);
+            std::optional<gfx::Vec3> point;
+            float score = specialScore(i, sp, target, commanded, &point);
             if (_vitals[i].shields < _vitals[i].maxShields * 0.2f)
                 score *= 1.5f;
             if (score > best) {
@@ -1246,12 +1338,16 @@ void MissionView::fireSpecials(Computer &c, double seconds) {
                 shooter = i;
                 chosen = &sp;
                 aim = target;
+                aimAt = point;
             }
         }
     }
     if (!chosen)
         return;
-    fireSpecial(shooter, *chosen, aim);
+    if (chosen->kind == "wormholegen" && aim >= 0)
+        transwarp(shooter, *chosen, units[size_t(aim)].middle());
+    else
+        fireSpecial(shooter, *chosen, aim, aimAt);
     const double modifier = !_missionScripts || _difficulty == 2 ? 1.0 : _difficulty == 1 ? 2.0 : 0.2;
     c.specialsIn = 5 * modifier;
 }
@@ -1772,33 +1868,112 @@ void MissionView::fight(double seconds) {
 }
 
 void MissionView::announce(const std::string &event, size_t unit) {
-    // Said only of the player's own units unless it's Global, and not
-    // again within its TriggerInterval; one of its sounds for the unit's
-    // race, at random (0x43a1f0).
+    // Alert Audio off, or a cut scene on, none of it: no voice, no text, no
+    // ring and no place kept (0x5a11b0). Said only of the player's own
+    // units unless it's Global.
     const Events::Event *e = _events.find(event);
-    if (!e || unit >= _scene.units().size() || _cine.on())
+    if (!_alertAudio || !e || unit >= _scene.units().size() || _cine.on())
         return;
-    const MapScene::Unit &u = _scene.units()[unit];
-    if (!e->global && u.slot != _slot)
+    if (!e->global && _scene.units()[unit].slot != _slot)
         return;
+    fire(*e, event, unit);
+}
+
+void MissionView::fire(const Events::Event &e, const std::string &name, size_t unit) {
     const double now = double(_last) / 1000;
-    auto said = _saidAt.find(event);
-    if (said != _saidAt.end() && now - said->second < std::max(e->interval, 0.5))
+    auto said = _saidAt.find(name);
+    if (said != _saidAt.end() && now - said->second < e.interval)
         return;
-    _saidAt[event] = now;
+    _saidAt[name] = now;
+    const MapScene::Unit &u = _scene.units()[unit];
+    const gfx::Vec3 at = u.middle();
+    if (e.saveLocation) {
+        _places[2] = _places[1];
+        _places[1] = _places[0];
+        _places[0] = at;
+        _placeCount = std::min(_placeCount + 1, 3);
+        _placeCursor = 0;
+    }
+    // One of its sounds for the unit's race, at random (0x43a1f0).
     Odf def;
     const std::string race =
         def.load(u.odf + ".odf", loaderOf(_files.files())) ? "" : text::toLower(def.string("race"));
-    auto sounds = e->sounds.find(race);
-    const std::vector<std::string> &choices = sounds != e->sounds.end() ? sounds->second : e->sound;
-    if (choices.empty() || !_mixer)
+    auto sounds = e.sounds.find(race);
+    const std::vector<std::string> &choices = sounds != e.sounds.end() ? sounds->second : e.sound;
+    if (!choices.empty() && _mixer) {
+        _roll = _roll * 1664525u + 1013904223u;
+        const std::string path = pathByName(choices[(_roll >> 8) % choices.size()]);
+        auto sound = std::make_shared<audio::Sound>();
+        std::vector<uint8_t> data;
+        if (!path.empty() && !_files.read(path, data) && !audio::decodeWav(data, *sound))
+            _mixer->play(sound, audio::SoundType::kSpeech);
+    }
+    // Its ring on the minimap, only for a place inside the map (0x448020).
+    const BznMap &map = _scene.map();
+    if (e.marker && at[0] >= map.area[0] && at[0] <= map.area[1] && at[2] >= map.area[4] && at[2] <= map.area[5]) {
+        Marker m;
+        m.x = at[0];
+        m.z = at[2];
+        m.radius = m.now = e.marker->radius;
+        m.shrink = e.marker->shrink;
+        m.life = e.marker->time;
+        for (size_t k = 0; k < 3; ++k)
+            m.colour[k] = uint8_t(std::lround(std::clamp(e.marker->colour[k], 0.0f, 1.0f) * 255));
+        _markers.push_back(m);
+    }
+    if (!e.text.empty())
+        pushMessage(e.text);
+}
+
+void MissionView::voice(const std::vector<int> &units, Voice slot) {
+    // Each unit of the player's, alive, tries; the same slot isn't said
+    // again within a second, by any unit, and one not said doesn't renew
+    // the second (0x5a1050), so a group's first unit speaks. A key naming
+    // no block of events.odf says nothing.
+    static constexpr std::array<const char *, kVoices> kKeys = {
+        "eventSelect",         "eventAttack",    "eventRedAlert",    "eventYellowAlert", "eventGreenAlert",
+        "eventStop",           "eventMove",      "eventRepair",      "eventTransport",   "eventCloakEngage",
+        "eventCloakDisengage", "eventStandDown", "eventAcknowledge", "eventCancelBuild"};
+    if (!_unitSpeech || _cine.on())
         return;
-    _roll = _roll * 1664525u + 1013904223u;
-    const std::string path = pathByName(choices[(_roll >> 8) % choices.size()]);
-    auto sound = std::make_shared<audio::Sound>();
-    std::vector<uint8_t> data;
-    if (!path.empty() && !_files.read(path, data) && !audio::decodeWav(data, *sound))
-        _mixer->play(sound, audio::SoundType::kSpeech);
+    constexpr uint64_t kAgain = 1000;
+    for (int i : units) {
+        if (i < 0 || size_t(i) >= _scene.units().size() || size_t(i) >= _dead.size() || _dead[size_t(i)] ||
+            _scene.units()[size_t(i)].slot != _slot || disabled(size_t(i)))
+            continue;
+        if (slot == _voiceSaid && _last - _voiceAt < kAgain)
+            continue;
+        Odf def;
+        if (def.load(_scene.units()[size_t(i)].odf + ".odf", loaderOf(_files.files())))
+            continue;
+        const std::string name = def.string(kKeys[size_t(slot)]);
+        const Events::Event *e = name.empty() ? nullptr : _events.find(name);
+        if (!e)
+            continue;
+        fire(*e, name, size_t(i));
+        _voiceSaid = slot;
+        _voiceAt = _last;
+    }
+}
+
+void MissionView::pushMessage(const std::string &line) {
+    // A seventh pushes the oldest out at once; the countdown starts on the
+    // first and again on an overflow (0x4a65c0).
+    constexpr size_t kLines = 6;
+    constexpr int kScroll = 300; // SCROLL_INTERVAL
+    if (_messages.empty() || _messages.size() >= kLines)
+        _scrollFrames = kScroll;
+    if (_messages.size() >= kLines)
+        _messages.pop_front();
+    _messages.push_back(line);
+}
+
+const MissionView::BlackHole *MissionView::blackHoleNear(const gfx::Vec3 &at, float reach) const {
+    const BlackHole *found = nullptr;
+    for (const BlackHole &h : _blackHoles)
+        if (distanceOf(h.at, at) < reach)
+            found = &h;
+    return found;
 }
 
 float MissionView::harm(size_t unit, float damage) const {
@@ -2466,6 +2641,7 @@ Error MissionView::play(gfx::Renderer3D *renderer, const BznMap &parsed, const s
     // its size and 80 (0x451415). The holes' sizes are their models'
     // *(guessed: the program's fields for them aren't named)*.
     _terrain = Movement::Terrain::over(parsed.area[0], parsed.area[4], parsed.area[1], parsed.area[5]);
+    _blackHoles.clear();
     for (const BznMap::Object &o : parsed.objects) {
         Odf def;
         if (def.load(o.odf + ".odf", loaderOf(_files.files())))
@@ -2487,6 +2663,7 @@ Error MissionView::play(gfx::Renderer3D *renderer, const BznMap &parsed, const s
                         _terrain.mark({o.position[0] + dx, 0, o.position[2] + dz}, kBelt / 2, 201);
         } else if (label == "blackhole_obj") {
             _terrain.mark(o.position, sizeOf() * 1.5f, Movement::Terrain::kImpassable);
+            _blackHoles.push_back({o.position, float(def.number("GravityRadius", 50))});
         } else if (label == "wormhole_obj") {
             _terrain.mark(o.position, sizeOf() + 80, 500);
         }
@@ -3121,6 +3298,14 @@ void MissionView::stop() {
     _picked.clear();
     _avoiding = true;
     _markers.clear();
+    // The places and every event's last time forgotten at a mission's start (0x43a090).
+    _placeCount = _placeCursor = 0;
+    _saidAt.clear();
+    _messages.clear();
+    _voiceSaid = kVoices;
+    _voiceAt = 0;
+    _fightCentres.clear();
+    _duels.clear();
     _flags.clear();
     _nextFlag = 1;
     _relations.clear();
@@ -3211,6 +3396,17 @@ void MissionView::handleEvent(const Event &ev) {
             _cine.skip();
         return;
     }
+    // Space (switch_camera_shot): the camera's look-at to the next place
+    // kept, newest first, a cut keeping its distance and angles (0x4755a0).
+    if (ev.type == EventType::kKeyDown && ev.key == key::kSpace && ev.mods == 0) {
+        if (_placeCount > 0) {
+            const int i = _placeCursor >= _placeCount ? 0 : _placeCursor;
+            _placeCursor = i + 1;
+            _overview.target[0] = _places[size_t(i)][0];
+            _overview.target[2] = _places[size_t(i)][2];
+        }
+        return;
+    }
     if (ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft && _hud.covers(ev.mouseX, ev.mouseY)) {
         // On the minimap, the camera goes there; on the control panel, its
         // button.
@@ -3250,17 +3446,19 @@ void MissionView::handleEvent(const Event &ev) {
                            [this](const Combat::Special &sp) { return sp.button == _arming && wantsPoint(sp); });
             });
             if (_transporting) {
-                if (t >= 0)
+                if (t >= 0) {
                     for (int i : obeying(_selection))
                         transport(size_t(i), size_t(t));
+                    voice(obeying(_selection), kVoiceTransport);
+                }
             } else if (!_arming.empty() && point && !_selection.empty() && size_t(_selection.front()) < _ships.size()) {
                 if (auto at =
                         MapScene::pointOn(camera(), _ships[size_t(_selection.front())].at[1], ev.mouseX, ev.mouseY))
                     firePoint(_arming, *at);
             } else if (!_arming.empty())
                 useSpecial(_arming, t);
-            else
-                attack(t);
+            else if (attack(t))
+                voice(obeying(_selection), kVoiceAttack);
         }
         _arming.clear();
         _transporting = false;
@@ -3284,8 +3482,10 @@ void MissionView::handleEvent(const Event &ev) {
         // do *(guessed: the original's right-click interface, as its
         // settings name it; there was no enemy near to try)*.
         const int unit = liveUnitAt(MapScene::viewProjOf(camera(), kRange), ev.mouseX, ev.mouseY);
-        if (unit >= 0 && _scene.units()[size_t(unit)].slot != _slot && attack(unit))
+        if (unit >= 0 && _scene.units()[size_t(unit)].slot != _slot && attack(unit)) {
+            voice(obeying(_selection), kVoiceAttack);
             return;
+        }
         // Sent to a wormhole, the ships go through it (0x425b7e).
         if (auto hole = unit >= 0 ? wormholeOfHandle(unit + 1) : std::nullopt) {
             for (int i : obeying(_selection))
@@ -3308,6 +3508,7 @@ void MissionView::handleEvent(const Event &ev) {
                     warps[i] = _physics[i] ? _physics[i]->topSpeed : 0;
                 sendTo(_ships, _scene.units(), obeying(_selection), _moves, *point, _terrain, warps,
                        (ev.mods & keymod::kCtrl) != 0);
+                voice(obeying(_selection), kVoiceMove);
             }
         return;
     }
@@ -3327,6 +3528,8 @@ void MissionView::handleEvent(const Event &ev) {
                 const int unit = liveUnitAt(viewProj, ev.mouseX, ev.mouseY);
                 _selection = unit < 0 ? std::vector<int>{} : std::vector<int>{unit};
             }
+            // Selected, each says so (0x4a7590's order 1).
+            voice(_selection, kVoiceSelect);
             _pressX = _pressY = -1;
             _dragging = false;
         }
@@ -3350,6 +3553,9 @@ void MissionView::handleEvent(const Event &ev) {
         for (int i : obeying(_selection))
             if (size_t(i) < _scene.units().size() && _scene.units()[size_t(i)].slot == _slot)
                 setAlert(size_t(i), level);
+        voice(obeying(_selection), level == kGreenAlert    ? kVoiceGreenAlert
+                                   : level == kYellowAlert ? kVoiceYellowAlert
+                                                           : kVoiceRedAlert);
         return;
     }
     // Shift+D, with Control and Alt up (Input.map's decomm): the selected
@@ -3445,6 +3651,134 @@ void MissionView::pursue() {
         }
         ship.facing = units[size_t(t)].middle();
     }
+}
+
+void MissionView::directFights() {
+    _fightWays.clear();
+    if (!_directorsCut) {
+        _fightCentres.clear();
+        _duels.clear();
+        return;
+    }
+    const std::vector<MapScene::Unit> &units = _scene.units();
+    const size_t n = std::min({units.size(), _dead.size(), _ships.size(), _physics.size(), _targets.size()});
+    auto alive = [this, n](int t) { return t >= 0 && size_t(t) < n && !_dead[size_t(t)]; };
+    std::vector<DirectorsCut::Fighter> ships(n);
+    for (size_t i = 0; i < n; ++i) {
+        DirectorsCut::Fighter &f = ships[i];
+        f.craft = !_dead[i] && _physics[i].has_value();
+        f.target = alive(_targets[i]) ? _targets[i] : -1;
+        f.at = units[i].middle();
+        auto d = _duels.find(i);
+        f.part = d != _duels.end() ? d->second.part : DirectorsCut::kNone;
+        f.hasPaths = f.craft && !attackPathsOf(units[i].odf).empty();
+    }
+    _fightCentres.update(ships);
+    for (size_t i = 0; i < n; ++i) {
+        if (!ships[i].craft) {
+            _duels.erase(i);
+            continue;
+        }
+        Duel &duel = _duels[i];
+        duel.part = ships[i].part;
+        const int t = ships[i].target;
+        if (t < 0 || i >= _weapons.size() || _weapons[i].empty())
+            continue;
+        const gfx::Vec3 me = units[i].middle();
+        const gfx::Vec3 them = units[size_t(t)].middle();
+        // Further than this it follows its way to the target (0x427750).
+        if (std::hypot(them[0] - me[0], them[2] - me[2]) > DirectorsCut::kEngage)
+            continue;
+        Movement::Ship &ship = _ships[i];
+        DirectorsCut::Steer steer;
+        auto pursueIt = [&](float throttle) {
+            const Movement::Ship &other = _ships[size_t(t)];
+            DirectorsCut::Pursuit p;
+            p.me = me;
+            p.heading = ship.heading;
+            p.velocity = {std::sin(ship.heading) * ship.speed, 0, std::cos(ship.heading) * ship.speed};
+            p.target = them;
+            p.targetHeading = other.heading;
+            p.targetVelocity = {std::sin(other.heading) * other.speed, 0, std::cos(other.heading) * other.speed};
+            p.climbing = duel.climbing;
+            steer = DirectorsCut::pursue(p, throttle);
+            duel.climbing = p.climbing;
+        };
+        if (!_physics[size_t(t)]) {
+            // A station's circled at twice its size and half again the ship's (0x42aec1).
+            const float r = 2 * ringHalfOf(units[size_t(t)]) + 1.5f * ringHalfOf(units[i]);
+            steer = DirectorsCut::circle(me, them, r, DirectorsCut::kSlowDown);
+        } else if (duel.part == DirectorsCut::kAnchor && ships[i].centre >= 0) {
+            // Round its centre, midway between the floor and the ceiling (0x42ad3c).
+            gfx::Vec3 centre = _fightCentres.centres()[size_t(ships[i].centre)].at;
+            centre[1] = Movement::kPlane;
+            steer = DirectorsCut::circle(me, centre, 4, DirectorsCut::kSlowDown);
+        } else if (duel.part == DirectorsCut::kPath) {
+            // One of its paths at random, step by step, each reached within
+            // PATH_POINT_RADIUS (35); done, it pursues (0x42adef).
+            const auto &paths = attackPathsOf(units[i].odf);
+            if (duel.path < 0 || size_t(duel.path) >= paths.size()) {
+                _roll = _roll * 1664525u + 1013904223u;
+                duel.path = int((_roll >> 8) % paths.size());
+                duel.step = 0;
+            }
+            const auto &path = paths[size_t(duel.path)];
+            gfx::Vec3 point = DirectorsCut::pathPoint(them, _ships[size_t(t)].heading, path[duel.step]);
+            const gfx::Vec3 off{point[0] - me[0], point[1] - me[1], point[2] - me[2]};
+            constexpr float kStepReached = 35;
+            if (off[0] * off[0] + off[1] * off[1] + off[2] * off[2] < kStepReached * kStepReached &&
+                ++duel.step >= path.size()) {
+                duel.part = DirectorsCut::kPathDone;
+                duel.path = -1;
+                pursueIt(1);
+            } else {
+                point = DirectorsCut::pathPoint(them, _ships[size_t(t)].heading, path[duel.step]);
+                const gfx::Vec3 to{point[0] - me[0], point[1] - me[1], point[2] - me[2]};
+                const float l = std::sqrt(to[0] * to[0] + to[1] * to[1] + to[2] * to[2]);
+                if (l > 1e-6f)
+                    steer = {{to[0] / l, to[1] / l, to[2] / l}, DirectorsCut::kSpeedUp};
+            }
+        } else {
+            pursueIt(duel.part == DirectorsCut::kPursueSlow ? DirectorsCut::kSlowDown : 1);
+        }
+        // The way it's given, far along it so it never brakes; the throttle a
+        // share of impulse speed. A way straight up or down heads it as the
+        // program's atan2(-0, -0) does: to -z.
+        const float flat = std::hypot(steer.way[0], steer.way[2]);
+        const gfx::Vec3 heading =
+            flat > 1e-6f ? gfx::Vec3{steer.way[0] / flat, 0, steer.way[2] / flat} : gfx::Vec3{0, 0, -1};
+        constexpr float kFar = 1000;
+        ship.goal = gfx::Vec3{me[0] + heading[0] * kFar, ship.at[1], me[2] + heading[2] * kFar};
+        ship.route.clear();
+        ship.most = std::max(0.001f, steer.throttle) * _physics[i]->cornerSpeed;
+        ship.facing.reset();
+        _chasing[i] = true;
+        _fightWays[i] = flat > 1e-6f ? steer.way : gfx::Vec3{0, steer.way[1], -1e-3f};
+    }
+}
+
+const std::vector<std::vector<gfx::Vec3>> &MissionView::attackPathsOf(const std::string &odf) {
+    auto known = _attackPaths.find(odf);
+    if (known != _attackPaths.end())
+        return known->second;
+    // attack_path0, attack_path1 and on until one's missing (0x45d5d6), each
+    // a file in 3D_Paths (0x42f470).
+    std::vector<std::vector<gfx::Vec3>> paths;
+    Odf def;
+    if (!def.load(odf + ".odf", loaderOf(_files.files())))
+        for (int k = 0;; ++k) {
+            const std::string name = def.string("attack_path" + std::to_string(k));
+            if (name.empty())
+                break;
+            std::vector<uint8_t> data;
+            if (_files.read("3D_Paths/" + name, data))
+                continue;
+            auto steps =
+                DirectorsCut::parsePath(std::string_view(reinterpret_cast<const char *>(data.data()), data.size()));
+            if (!steps.empty())
+                paths.push_back(std::move(steps));
+        }
+    return _attackPaths[odf] = std::move(paths);
 }
 
 bool MissionView::yardReady(const std::string &podTooltip) const {
@@ -3568,7 +3902,8 @@ void MissionView::useSpecial(const std::string &button, int target) {
     }
 }
 
-void MissionView::fireSpecial(size_t unit, Combat::Special &special, int target) {
+void MissionView::fireSpecial(size_t unit, Combat::Special &special, int target,
+                              const std::optional<gfx::Vec3> &point) {
     const std::vector<MapScene::Unit> &units = _scene.units();
     const double now = double(_last) / 1000;
     const std::string &kind = special.kind;
@@ -3589,7 +3924,7 @@ void MissionView::fireSpecial(size_t unit, Combat::Special &special, int target)
         return;
     }
     if (madeKind(special) || kind == "toggleweapon") {
-        fireMore(unit, special, target);
+        fireMore(unit, special, target, point);
         return;
     }
     _vitals[unit].energy -= special.energy;
@@ -3796,6 +4131,11 @@ void MissionView::draw(uint64_t millis) {
     // (0x43dad4); the camera and interface run on.
     if (_objectivesShown && _missionScripts)
         seconds = 0;
+    // The game's speed scales the world's step, not the clock the scripts'
+    // GetTime reads, and not in a cut scene (0x5442e0).
+    const double clockSeconds = seconds;
+    if (!_cine.on())
+        seconds = seconds * _gameSpeed / 3;
     // Each player's crew, by the starbases it has standing.
     auto starbasesOf = [this](int slot) {
         int n = 0;
@@ -3807,7 +4147,7 @@ void MissionView::draw(uint64_t millis) {
         _resources->crew = grownCrew(_resources->crew, _crewCarry, starbasesOf(_slot), seconds);
     for (Computer &c : _computers)
         c.bank.crew = grownCrew(c.bank.crew, c.crewCarry, starbasesOf(c.slot), seconds);
-    runScripts(seconds);
+    runScripts(seconds, clockSeconds);
     runScriptOrders();
     // Paused by a script, the world holds still; the scripts and the camera run on.
     if (_paused)
@@ -3817,6 +4157,7 @@ void MissionView::draw(uint64_t millis) {
     build(seconds);
     engage();
     pursue();
+    directFights();
     fight(seconds);
     runWormholes(seconds);
     runMarkers(seconds);
@@ -3878,7 +4219,8 @@ void MissionView::draw(uint64_t millis) {
         // turned that off (ObstacleAvoidence, 0x42d592), as through its cut
         // scenes. Not round its target, nor a ship going for the same, nor
         // one going for it (0x42d8ea).
-        const gfx::Vec3 want = Movement::wanted(_ships[i]);
+        auto fightWay = _fightWays.find(i);
+        const gfx::Vec3 want = fightWay != _fightWays.end() ? fightWay->second : Movement::wanted(_ships[i]);
         std::vector<Movement::Neighbour> others;
         const int target = i < _targets.size() ? _targets[i] : -1;
         for (size_t j = 0; j < everyone.size(); ++j) {
@@ -4034,7 +4376,7 @@ void MissionView::draw(uint64_t millis) {
             for (size_t k = 0; k < 3; ++k)
                 minimap.marks[i].colour[k] = uint8_t(std::lround(std::clamp(it->second[k], 0.0f, 1.0f) * 255));
     for (const Marker &m : _markers)
-        minimap.rings.push_back({m.x, m.z, m.now});
+        minimap.rings.push_back({m.x, m.z, m.now, m.colour});
     // What the cover hides isn't on the minimap either: the original's
     // showed neither the computer's units nor its moon's mark under the fog.
     for (size_t i = minimap.marks.size(); i-- > 0;)
@@ -4151,6 +4493,12 @@ void MissionView::draw(uint64_t millis) {
                          : _hover >= 0          ? "c_select"
                          : sending && onMap     ? "c_move"
                                                 : "c_arrow";
+    // The top line goes each SCROLL_INTERVAL frames drawn, not seconds (0x4a6680).
+    if (!_messages.empty() && --_scrollFrames <= 0) {
+        _messages.pop_front();
+        _scrollFrames = 300;
+    }
+    _hud.drawMessages(_overlay, _messages);
     if (_objectivesShown)
         _hud.drawObjectives(_overlay, _objectives);
     _hud.drawCursor(_overlay, _mouseX, _mouseY, double(millis) / 1000, cursor);

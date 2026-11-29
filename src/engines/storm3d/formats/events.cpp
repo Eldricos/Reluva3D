@@ -55,6 +55,23 @@ Error Events::parse(std::string_view text) {
             words >> at->priority;
         } else if (word == "Global") {
             at->global = true;
+        } else if (word == "SaveLocation") {
+            at->saveLocation = true;
+        } else if (word == "Marker") {
+            // Named values in any order, each its default unless given (0x4831d0).
+            Event::Marker m;
+            std::string key;
+            while (words >> key) {
+                if (key == "radius")
+                    words >> m.radius;
+                else if (key == "shrink")
+                    words >> m.shrink;
+                else if (key == "time")
+                    words >> m.time;
+                else if (key == "color")
+                    words >> m.colour[0] >> m.colour[1] >> m.colour[2];
+            }
+            at->marker = m;
         }
     }
     return Error::success();

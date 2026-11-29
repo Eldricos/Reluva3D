@@ -14,6 +14,7 @@
 #include "engines/storm3d/play/combat.h"
 #include "engines/storm3d/formats/tech_tree.h"
 #include "engines/storm3d/play/computer_player.h"
+#include "engines/storm3d/play/directors_cut.h"
 #include "engines/storm3d/play/hud.h"
 #include "engines/storm3d/play/mission_scripts.h"
 #include "engines/storm3d/play/movement.h"
@@ -27,6 +28,7 @@
 
 #include <cstdint>
 #include <array>
+#include <deque>
 #include <map>
 #include <memory>
 #include <optional>
@@ -341,6 +343,20 @@ public:
     /** The game settings' difficulty, 1 easy to 3 hard, for a campaign; 2 if it's none of them. */
     void setDifficulty(int difficulty) { _difficulty = difficulty >= 1 && difficulty <= 3 ? difficulty : 2; }
     /**
+     * The game's speed, the preferences' second number: the world runs at
+     * `speed` thirds of the clock's pace, outside cut scenes.
+     * @param speed 1 to 12 (the settings' slider gives 1 to 6); anything
+     *        else is 3
+     */
+    /** The sound settings' Unit Speech, the units' own voices, and Alert Audio, the computer's announcements. */
+    void setSpeech(bool units, bool alerts) {
+        _unitSpeech = units;
+        _alertAudio = alerts;
+    }
+    /** Whether ships fight as the Director's Cut has them: the centres of combat and their parts. */
+    void setDirectorsCut(bool on) { _directorsCut = on; }
+    void setGameSpeed(int speed) { _gameSpeed = speed >= 1 && speed <= 12 ? speed : 3; }
+    /**
      * The mission as it is, as a saved game holds it: its map, its units
      * as they were made, everything they and the players are doing, and the
      * scripts' variables as their own save functions write them. Reluva's
@@ -382,7 +398,8 @@ private:
     int _barPlayer = -1;    // the player whose unit the pointer was on last frame
     double _barLevel = 0;   // how long it's rested on their units, at most a second
     int _hover = -1;
-    int _slot = -1;           // the player's, whose units a box selects; -1: anyone's
+    int _slot = -1; // the player's, whose units a box selects; -1: anyone's
+    int _gameSpeed = 3;
     int _difficulty = 2;      // the campaign's: 1 easy, 2 medium, 3 hard (the preferences' first number)
     std::vector<bool> _moves; // by unit: whether it has engines
     // By unit, those that move: how they fly, and where they are.
@@ -402,7 +419,16 @@ private:
     Footprint _placingFootprint;                  // its, about its site
     std::vector<Footprint> _footprints;           // the stations' and the map's objects to keep clear of
     std::vector<gfx::Vec3> _moons;                // the dilithium moons
-    std::vector<float> _moonsLeft;                // and the dilithium each has left
+    // The map's black holes, in its order, and each one's GravityRadius.
+    struct BlackHole {
+        gfx::Vec3 at{};
+        float gravity = 50;
+    };
+    std::vector<BlackHole> _blackHoles;
+    // The last black hole in the map's order within `reach` of `at`, as the
+    // program finds one (0x44dc80); null if none.
+    const BlackHole *blackHoleNear(const gfx::Vec3 &at, float reach) const;
+    std::vector<float> _moonsLeft; // and the dilithium each has left
     std::vector<Freighter> _freighters;
     // By unit: its shields and hull, its weapons, what it attacks (-1:
     // nothing), and whether it's been destroyed.
@@ -544,6 +570,20 @@ private:
     std::map<size_t, double> _poolCarry;   // crew owed a unit from the pool, not yet a whole one
     std::vector<Hold> _holds;
     std::vector<bool> _chasing; // as _targets: its goal is its target's, set by pursue()
+    // The Director's Cut's fights: the centres, each ship's part and its
+    // attack path, the way each fighting ship steers this frame, and the
+    // paths read, by the definitions listing them.
+    struct Duel {
+        int part = DirectorsCut::kNone;
+        int path = -1; // which of its attack paths, -1 none yet
+        size_t step = 0;
+        int climbing = 0;
+    };
+    bool _directorsCut = false;
+    DirectorsCut _fightCentres;
+    std::map<size_t, Duel> _duels;
+    std::map<size_t, gfx::Vec3> _fightWays;
+    std::map<std::string, std::vector<std::vector<gfx::Vec3>>> _attackPaths;
     std::vector<bool> _dead;
     std::vector<Combat::Shot> _shots;
     // A shield glowing where it was last hit: from where, when (the game's
@@ -614,6 +654,7 @@ private:
         float life = 0;
         int radius = 10;
         int now = 10;
+        std::array<uint8_t, 3> colour{255, 255, 255};
     };
     std::vector<Marker> _markers;
     void runMarkers(double seconds);
@@ -733,7 +774,7 @@ private:
     bool _gridShown = true;                           // GridVisible, the same the player's grid key toggles (0x616c20)
     std::map<size_t, float> _warpSpeeds;              // the definitions' warp speeds of those SetWarpSpeed changed
     Cineractive::Locate locateForCine();              // where a unit or map object of a handle is, for it
-    void runScripts(double seconds);
+    void runScripts(double seconds, double clockSeconds);
     std::optional<uint32_t> scriptCall(const std::string &name, const MissionScripts::Arguments &args);
     std::optional<size_t> unitOfHandle(int32_t handle) const; // a living unit's
     std::optional<gfx::Vec3> placeOfHandle(int32_t handle) const;
@@ -768,22 +809,63 @@ private:
     Events _events;
     std::map<std::string, double> _saidAt;
     void announce(const std::string &event, size_t unit); // about `unit`, in its race's voice
-    void detectCloaked();                                 // who sees which cloaked units, this frame
-    float scanOf(size_t unit) const;                      // how far it sees now
+    // An event fired at `unit`: its place kept, its sound, its ring and its
+    // text (0x43a1f0), unless it was within its TriggerInterval.
+    void fire(const Events::Event &event, const std::string &name, size_t unit);
+    // The units' own voices, by the slots of their definitions' keys
+    // (0x5a0fd0); said for the player's orders only.
+    enum Voice : int {
+        kVoiceSelect,
+        kVoiceAttack,
+        kVoiceRedAlert,
+        kVoiceYellowAlert,
+        kVoiceGreenAlert,
+        kVoiceStop,
+        kVoiceMove,
+        kVoiceRepair,
+        kVoiceTransport,
+        kVoiceCloakEngage,
+        kVoiceCloakDisengage,
+        kVoiceStandDown,
+        kVoiceAcknowledge,
+        kVoiceCancelBuild,
+        kVoices
+    };
+    void voice(const std::vector<int> &units, Voice slot);
+    int _voiceSaid = kVoices; // the slot said last, and when, in the clock's milliseconds
+    uint64_t _voiceAt = 0;
+    bool _unitSpeech = true; // the sound settings' Unit Speech and Alert Audio
+    bool _alertAudio = true;
+    // The message lines at the top left, at most 6; the top one goes each
+    // RTS_CFG.h SCROLL_INTERVAL (300) frames drawn.
+    std::deque<std::string> _messages;
+    int _scrollFrames = 0;
+    void pushMessage(const std::string &line);
+    // The places SaveLocation events kept, newest first, and the next Space
+    // jumps to.
+    std::array<gfx::Vec3, 3> _places{};
+    int _placeCount = 0;
+    int _placeCursor = 0;
+    void detectCloaked();            // who sees which cloaked units, this frame
+    float scanOf(size_t unit) const; // how far it sees now
     bool revealed(size_t unit, int slot) const;
     bool attack(int target); // the selected units with weapons take it as their target: whether any did
-    void pursue();           // ships whose target is out of their weapons' reach fly after it
+    void pursue();
+    void directFights(); // with the Director's Cut: the centres, and each fighting ship's way
+    const std::vector<std::vector<gfx::Vec3>> &
+    attackPathsOf(const std::string &odf); // ships whose target is out of their weapons' reach fly after it
     bool usable(size_t unit, const Combat::Special &special) const; // researched, made, charged and ready
     bool yardReady(const std::string &podTooltip) const; // whether the yard of the ship a pod refits can be built
     void useSpecial(const std::string &button,
                     int target); // the selected units with it fire it, at target if it wants one
-    void fireSpecial(size_t unit, Combat::Special &special, int target);
+    void fireSpecial(size_t unit, Combat::Special &special, int target,
+                     const std::optional<gfx::Vec3> &point = std::nullopt); // `point` for one fired at a place
     void moveMines(double seconds);
     void uncloakHit();
     // special_weapons.cpp: the special weapons past the first few.
     static bool madeKind(const Combat::Special &special);   // whether Reluva makes it
     static bool wantsPoint(const Combat::Special &special); // fired at a point of the map: the transwarps
-    bool fireMore(size_t unit, Combat::Special &special, int target);
+    bool fireMore(size_t unit, Combat::Special &special, int target, const std::optional<gfx::Vec3> &point);
     // What an area weapon acts on (0x4ff270, 0x4ff6f0): by its hitCondition,
     // in the units' order, up to its maxTargets, within its range squared.
     std::vector<size_t> areaTargetsOf(size_t unit, const Combat::Special &special) const;
@@ -921,6 +1003,12 @@ private:
         std::set<size_t> fighting;                            // its ships sent to fight where they are
         std::map<size_t, Explorer> explorers;                 // its scouts exploring, out of the scheduler's hands
         double specialsIn = 5;                                // seconds till its ships may fire a special weapon
+        // At each plan: the hottest threat cell it saw a unit in, and that
+        // unit's place; the most enemy stations in a cell it has explored,
+        // -1 none explored.
+        double hottest = 0;
+        gfx::Vec3 hottestAt{};
+        int stationsMost = -1;
         // Where its stations go by (AI_Base_Building's m_base_x, m_base_z):
         // its starbase's spot, then a moon for each mining station's base.
         std::vector<gfx::Vec3> bases;
@@ -936,7 +1024,8 @@ private:
     void runExplorers(Computer &c);
     void fireSpecials(Computer &c, double seconds); // its paced special weapon (0x4193b0)
     // commanded: it has a target it was given, and looks round at nothing
-    float specialScore(size_t unit, const Combat::Special &special, int &target, bool commanded) const;
+    float specialScore(size_t unit, const Combat::Special &special, int &target, bool commanded,
+                       std::optional<gfx::Vec3> *point = nullptr) const;
     std::vector<Strategy::Ship> shipsOf(const Computer &c) const;
     // Where its station goes, by the base `e` names (0x4182f0).
     std::optional<gfx::Vec3> siteFor(Computer &c, const ComputerPlayer::Element &e, const Footprint &station);

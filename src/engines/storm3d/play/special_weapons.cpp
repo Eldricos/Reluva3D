@@ -82,7 +82,7 @@ std::vector<size_t> MissionView::areaTargetsOf(size_t unit, const Combat::Specia
     return out;
 }
 
-bool MissionView::fireMore(size_t unit, Combat::Special &special, int target) {
+bool MissionView::fireMore(size_t unit, Combat::Special &special, int target, const std::optional<gfx::Vec3> &point) {
     const std::vector<MapScene::Unit> &units = _scene.units();
     const double now = double(_last) / 1000;
     const std::string &shot = special.ordnance;
@@ -216,10 +216,11 @@ bool MissionView::fireMore(size_t unit, Combat::Special &special, int target) {
     if (shot == "temporal") {
         // Everything of others within its Radius of the target, still.
         // Everything not of its side within its Radius (400) of where it's
-        // aimed, paused for its lifeSpan (45) (0x4e13f0).
-        if (!aimed)
+        // aimed, a unit or a computer's place (AItargetLocation), paused for
+        // its lifeSpan (45) (0x4e13f0).
+        if (!aimed && !point)
             return true;
-        for (size_t j : near(units[size_t(target)].middle(), special.value("Radius", 400), true))
+        for (size_t j : near(aimed ? units[size_t(target)].middle() : *point, special.value("Radius", 400), true))
             _effects[j].frozen = now + (special.life > 0 ? special.life : 45);
         return true;
     }

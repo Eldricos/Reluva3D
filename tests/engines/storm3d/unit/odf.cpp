@@ -91,14 +91,17 @@ void testFailures() {
 // said; comments after '#'.
 void testEvents() {
     reluva::storm3d::Events events;
-    CHECK(!events.parse("BaseUnderAttack{\nTable\n\tSound <borg> \"gvobcv01.wav\"\n\tSound <federation> "
-                        "\"gvofcv01.wav\"\n\tSaveLocation\nText \"Your base is under attack!\"\nTriggerInterval 30\n"
-                        "#CinematicTime 10.0\n}\nFerengiArrives{\nGlobal\nSound \"x.wav\"\n}\n"));
+    CHECK(!events.parse(
+        "BaseUnderAttack{\nTable\n\tSound <borg> \"gvobcv01.wav\"\n\tSound <federation> "
+        "\"gvofcv01.wav\"\n\tSaveLocation\nMarker radius 128 shrink 0.025 time 4 color 1 0 0\nText \"Your base is under attack!\"\nTriggerInterval 30\n"
+        "#CinematicTime 10.0\n}\nFerengiArrives{\nGlobal\nSound \"x.wav\"\n}\n"));
     const auto *e = events.find("BaseUnderAttack");
     CHECK(e && e->interval == 30 && e->text == "Your base is under attack!" && !e->global);
     CHECK(e && e->sounds.at("federation") == std::vector<std::string>{"gvofcv01.wav"});
+    CHECK(e && e->saveLocation && e->marker && e->marker->radius == 128 && e->marker->shrink == 0.025f &&
+          e->marker->time == 4 && e->marker->colour[0] == 1 && e->marker->colour[1] == 0);
     const auto *f = events.find("FerengiArrives");
-    CHECK(f && f->global && f->sound.size() == 1 && !events.find("Nothing"));
+    CHECK(f && f->global && f->sound.size() == 1 && !f->saveLocation && !f->marker && !events.find("Nothing"));
 }
 
 } // namespace

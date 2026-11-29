@@ -195,8 +195,11 @@ The danger map is never lessened: the one function that would, by
 - **A campaign's** other players are computer players as above, off
   till a script turns them on, with every priority 0 and no list till
   a file is laid over them; their stance isn't weighed. One without a
-  file does nothing. The pacing of their special weapons (5 seconds,
-  times the campaign's difficulty) isn't made.
+  file does nothing. Their special weapons are paced at 5 seconds times
+  the campaign's difficulty's modifier, as in combat.md.
+- **Its map** keeps, at each plan, the hottest threat cell it saw a
+  unit in and the most enemy stations in a cell it has explored, for
+  its special weapons' scores (combat.md).
 - **Its updates** are counted at the measured 86 a second, Reluva's
   frames being of no set length: its plan as above, the orders at once.
 - **Where a station goes:** by its bases, as the original's, above

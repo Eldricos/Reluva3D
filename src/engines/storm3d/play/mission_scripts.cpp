@@ -819,10 +819,10 @@ Error MissionScripts::call(uint32_t function, const std::vector<uint32_t> &args,
     return Error::success();
 }
 
-Error MissionScripts::tick(float seconds) {
+Error MissionScripts::tick(float seconds, float clockSeconds) {
     if (!_cpu)
         return Error::success();
-    _clock += seconds;
+    _clock += clockSeconds < 0 ? seconds : clockSeconds;
     // The timers running out: true from then (0x406b70).
     const std::list<uint32_t> timers = _timers;
     for (uint32_t t : timers) {

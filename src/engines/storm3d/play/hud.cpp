@@ -207,6 +207,16 @@ void Hud::drawText(Surface &screen, const std::array<int, 4> &area, const std::s
     _font.draw(screen, x, y, text, tint, true);
 }
 
+void Hud::drawMessages(Surface &screen, const std::deque<std::string> &lines) {
+    // RTS_CFG.h's DEFAULT_CHAT_TEXT_HEIGHT apart.
+    constexpr int kLineHeight = 15;
+    int y = 10;
+    for (const std::string &line : lines) {
+        _font.draw(screen, 10, y, line, {0, 255, 0}, true);
+        y += kLineHeight;
+    }
+}
+
 void Hud::drawOverlayText(Surface &screen, const std::array<int, 4> &area, const std::string &text,
                           const std::array<float, 3> &colour, float fade, bool title) {
     // Lines at \n, other characters under a space left out; the block

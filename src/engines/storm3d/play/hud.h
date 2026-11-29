@@ -11,6 +11,7 @@
 #include "image/image.h"
 
 #include <array>
+#include <deque>
 #include <map>
 #include <optional>
 #include <string>
@@ -181,6 +182,11 @@ public:
      * the text from its top left in its colour, line by line, and its OK.
      */
     void drawObjectives(Surface &screen, const std::string &text);
+    /**
+     * The messages at the screen's top left (0x4a6680): each line 15 below
+     * the last from (10, 10), green, the oldest at the top.
+     */
+    void drawMessages(Surface &screen, const std::deque<std::string> &lines);
     /**
      * The bridge (0x48f9b0), its race's by `prefix` ("f_", "k_", "r_", "b_",
      * "d_"): the picture over the screen, its view screen clear, and its

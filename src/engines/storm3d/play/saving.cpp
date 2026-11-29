@@ -22,7 +22,7 @@ namespace {
 
 // What a save of this form says it is, and its layout's version.
 constexpr uint32_t kMagic = 0x53554c52; // "RLUS"
-constexpr uint32_t kVersion = 3;
+constexpr uint32_t kVersion = 4;
 
 // The same code writes and reads: `reading` picks which.
 class Archive {
@@ -156,7 +156,7 @@ struct Saver {
     // The structures with words or lists in them, field by field.
     static void io(Archive &a, Movement::Ship &s) {
         io(a, s.at), io(a, s.heading), io(a, s.speed), io(a, s.goal), io(a, s.route), io(a, s.waiting);
-        io(a, s.avoiding), io(a, s.most), io(a, s.facing);
+        io(a, s.avoiding), io(a, s.most), io(a, s.facing), io(a, s.turning), io(a, s.undocking);
     }
     static void io(Archive &a, Combat::Weapon &w) {
         io(a, w.range), io(a, w.delay), io(a, w.damage), io(a, w.variance), io(a, w.speed), io(a, w.sprite);

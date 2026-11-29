@@ -259,6 +259,31 @@ From the definitions:
   (0x461cbc); the computer players fire their special weapons each 5
   seconds times `EASY_`, `DEFAULT_` or `HARD_SPECIAL_WEAPON_FIRE_MODIFIER`
   (2, 1, 0.2), a skirmish's by each one's own setting (0x418b50).
+  Changed in play, from the game settings (the campaign's only), the
+  damage is the new one's from the next hit; each side's fire modifier
+  is worked out afresh, but the wait already running keeps its length
+  until that side's next special weapon fires (0x431310, 0x427ee8).
+- **Scores wanting the AI's map or a black hole** *(from the code)*:
+  - **Temporal displacement** (0x4e0ff0): hit within the last second
+    among enemies of attack above 1.5, at their middle, 3 with its own
+    shields or crew under a quarter, else 2(A - 1.5)/A; otherwise at the
+    hottest threat its side's map saw, if that's 1500 or more, at its
+    place midway up, scoring it times 0.0005. The map keeps, as each
+    enemy's maxHealth times attackPower is added to its 400 cell, the
+    cell's sum so far whenever a unit the side sees beats it, and that
+    unit's x and z (0x420920).
+  - **The warp core overload** (0x4e2c60): nothing with fewer than two
+    enemies or no black hole within 600; else a third an enemy, twice
+    that if the most shielded enemy can move and is within the hole's
+    `GravityRadius` (`mblkhole`'s 450). The hole found is the last in the
+    map's order within reach, not the nearest (0x44dc80). Its retreat
+    score (0x4e2c10): 1.2 by a hole within 400, else a third an enemy
+    under three, 1 from three.
+  - **The wormhole generator** (0x4fee80): 2 whenever the side's map has
+    a cell explored with enemy stations, or none explored at all (the
+    count starts at -1, which isn't 0); fired at an enemy surveyed.
+  - **The poleron torpedo** (0x4dbbc0): twice its score at a target that
+    can move by a black hole within 400.
 
 ### What's drawn
 
@@ -480,8 +505,7 @@ From the same run's frames and draws:
   went after it instead. A wormhole is never a target *(inferred)*.
 - **Mines, the Ultritium ball, sensors out, systems back only whole,
   and the difficulty's damage** as the code has them, above; the
-  difficulty is the game settings' as a mission starts, not changed in
-  play.
+  difficulty set in play reaches the mission when the settings close.
 - **A computer player's special weapons:** each 5 seconds times its
   difficulty's modifier, the best scored of its ships' (half again with
   its shields under a fifth) is fired at once, at the enemy in reach
@@ -490,11 +514,13 @@ From the same run's frames and draws:
   The scores, by the units within its `rangeScan`: each weapon class's
   (regeneration, the reflector, point defence, self-destruct) or its
   ordnance's, as the program has them (0x4fe230 and each class's own),
-  by default its `damageBase` over its `specialEnergyCost`. Not made:
-  the scores wanting a black hole near or a point on the AI's map
-  (temporal displacement, the warp core overload, the wormhole and
-  transwarp weapons), the defensive score of a retreat, a bid locked a
-  frame before it's fired, and the sides that fire at will
+  by default its `damageBase` over its `specialEnergyCost`; temporal
+  displacement, the warp core overload, the wormhole generator and the
+  poleron as above, the map's record kept at each plan, the sight of a
+  unit taken as one of the side's within its sensors' reach, and the
+  black holes the map's own (not those a weapon makes). Not made: the
+  transwarp drive's score, the defensive score of a retreat, a bid
+  locked a frame before it's fired, and the sides that fire at will
   (`AllowMultipleSpecialWeaponFire`, `alwaysUseSpecialWeapons`).
 - **Shown:** the bar over a unit being attacked, and the info panel's
   shield bar, with their colours; the shots as their sprite, added on,
@@ -544,8 +570,10 @@ From the same run's frames and draws:
   chunk manager's limits, and the blue sparks of hull hits.
 - Where the game rolls a shot's hit, so how it tells a unit stopped,
   slow or at warp; what `damageThreshold` does.
-- The special weapons' scores that want a black hole or the AI's map. No special weapon has been seen in the
-  original: that wants its ships researched and in a fight.
+- How a computer's special weapon fired at a place finds its range,
+  and where its wormhole generator's conduit goes. No special weapon
+  has been seen in the original: that wants its ships researched and
+  in a fight.
 - Which pod node the original takes first (its Antimatter Mines went
   to an arm, not known which), and the pod growing as it's built.
 - How fast a yard repairs and recrews, and whether a starbase repairs

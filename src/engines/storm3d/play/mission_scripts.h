@@ -94,8 +94,11 @@ public:
      * depending on a variable changed since are tested; every rule whose
      * test holds fires, newest first, again each pass until it fails; each
      * script runs its next step. Fails if the scripts' code faults.
+     * @param clockSeconds what `GetTime`'s clock moves on: the frame's
+     *        time, not scaled by the game's speed as `seconds` is; less
+     *        than 0 for `seconds`
      */
-    Error tick(float seconds);
+    Error tick(float seconds, float clockSeconds = -1);
     /**
      * The program's cineractive flags, which rules wait on: whether the
      * shot's moves are done, and whether it was skipped. The program sets

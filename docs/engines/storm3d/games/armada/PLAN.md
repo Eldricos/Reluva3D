@@ -151,18 +151,20 @@ these phases start from, is in [formats/install.md](formats/install.md).
    come out, paying as an item starts, cancel's refund, and moons
    running dry; the computer's special weapons scored as the code has
    them, the announcements (`events.odf`), freighters one to a moon and
-   a dock, and the tech tree's counts. Left, for want of more from the
-   original:
-   - **movement:** the program's banking and braking by `fastphys.odf`,
-     which disagree with the measured turns, and its turning circle: a
-     flight with turns filmed in the original would settle them; the
-     Director's Cut's centres of combat, whose pursuit isn't traced; the
-     game speed, which wants a game clock of its own and isn't sure to
-     apply to a campaign;
-   - **combat:** the special weapons' scores that want a black hole or
-     the AI's map; the difficulty changed in play;
-   - **announcements:** their text and markers, their saved places,
-     and the units' own voices (selected, moving, attacking...).
+   a dock, and the tech tree's counts; the turn fitted to a flight
+   filmed frame by frame in the original, the game speed, the difficulty
+   changed in play, the Director's Cut's centres of combat and their
+   parts, the scores that want the AI's map or a black hole, and the
+   announcements' text, rings and saved places, with the units' own
+   voices. Left, for want of more from the original:
+   - **movement:** the program's banking and yaw servo worked through,
+     rather than the turn fitted to one ship; other ships' flights; the
+     Director's Cut's part 8 and its ships' own physics files;
+   - **combat:** where a computer's wormhole generator opens its
+     conduit; the transwarp drive's score and the retreat's;
+   - **announcements:** the voices' priorities, the cloak's voices, and
+     the events Reluva doesn't fire yet (transfers, transporters,
+     recrewing, the special weapons' warnings).
 8. **The campaign** (in progress): the functions `Armada.exe` exports for
    the missions, the missions themselves ([Decisions](#decisions)), the
    cut scenes and the bridge scenes, and saved games. Done: the

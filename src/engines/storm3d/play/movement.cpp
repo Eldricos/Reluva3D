@@ -23,6 +23,13 @@ constexpr double kBraking = 14;
 constexpr float kArrived = 8;
 constexpr float kPassed = 35;
 constexpr float kRoundOut = 1.4f;
+// Under way it turns at three times how far it's off, at most 1.05 radians a
+// second, and comes to that rate over 0.15 seconds: fitted within 1.2
+// degrees to a construction ship's turns of 31 and 81 degrees, filmed a
+// frame at a time in the original (docs: movement.md).
+constexpr float kTurnGain = 3;
+constexpr float kMostTurn = 1.05f;
+constexpr float kTurnLag = 0.15f;
 
 float wrapAngle(float a) {
     const auto pi = std::numbers::pi_v<float>;
@@ -31,6 +38,13 @@ float wrapAngle(float a) {
     while (a < -pi)
         a += 2 * pi;
     return a;
+}
+
+// Turns `ship` towards `off` radians from its heading, under way.
+void turnUnderWay(Movement::Ship &ship, float off, float seconds) {
+    const float want = std::clamp(kTurnGain * off, -kMostTurn, kMostTurn);
+    ship.turning += (want - ship.turning) * std::min(1.0f, seconds / kTurnLag);
+    ship.heading = wrapAngle(ship.heading + ship.turning * seconds);
 }
 
 } // namespace
@@ -242,12 +256,25 @@ void Movement::step(Ship &ship, const Physics &physics, double seconds, const gf
         if (!ship.route.empty())
             left = std::max(left, physics.topSpeed * physics.topSpeed / float(2 * kBraking));
         const float off = wrapAngle(std::atan2(dx, dz) - ship.heading);
+        // Off a dock it turns in place at yawRotationRate, the docking
+        // rotation, before it sets off (inferred: it gives a freighter's
+        // rounds the original's 44 seconds).
+        constexpr float kSquare = 0.05f;
+        if (ship.undocking && std::abs(off) > kSquare) {
+            const float most = float(physics.turnRate * seconds);
+            ship.heading = wrapAngle(ship.heading + std::clamp(off, -most, most));
+            ship.turning = 0;
+            ship.speed = 0;
+            return;
+        }
+        ship.undocking = false;
         if (left < kArrived) {
             ship.goal.reset();
         } else if (ship.route.empty() && left < physics.turnFrom) {
             // Within tooCloseToTurn of its end it no longer turns, but
             // brakes for it along its heading; it never backs:
             // maxReverseSpeed is only how hard it brakes (0x42cbdb, 0x456b6b).
+            ship.turning = 0;
             const float along = dx * std::sin(ship.heading) + dz * std::cos(ship.heading);
             if (along < kArrived)
                 ship.goal.reset();
@@ -265,8 +292,7 @@ void Movement::step(Ship &ship, const Physics &physics, double seconds, const gf
                 share = std::min(1.0, std::sqrt(double((*steer)[0]) * (*steer)[0] + double((*steer)[1]) * (*steer)[1] +
                                                 double((*steer)[2]) * (*steer)[2]));
             }
-            const float most = float(physics.turnRate * seconds);
-            ship.heading = wrapAngle(ship.heading + std::clamp(aim, -most, most));
+            turnUnderWay(ship, aim, float(seconds));
             want = std::min(double(physics.topSpeed), std::sqrt(2 * kBraking * left)) * share;
             // Warp, its top speed, only past tooCloseForWarp of its goal and
             // headed within 45 degrees of its way: the program's
@@ -277,8 +303,10 @@ void Movement::step(Ship &ship, const Physics &physics, double seconds, const gf
         }
     }
     // A cap lasts the way it was set for.
-    if (!ship.goal)
+    if (!ship.goal) {
         ship.most = 0;
+        ship.turning = 0;
+    }
     if (ship.most > 0)
         want = std::min(want, double(ship.most));
     // Stopped, it turns to face what it's fighting.

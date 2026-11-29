@@ -9,6 +9,7 @@
 #include "engines/storm3d/play/cineractive.h"
 #include "engines/storm3d/play/combat.h"
 #include "engines/storm3d/play/computer_player.h"
+#include "engines/storm3d/play/directors_cut.h"
 #include "engines/storm3d/play/hud.h"
 #include "engines/storm3d/play/mission_scripts.h"
 #include "engines/storm3d/play/mission_view.h"
@@ -20,6 +21,7 @@
 #include <cmath>
 #include <array>
 #include <map>
+#include <numbers>
 #include <set>
 #include <string>
 
@@ -1147,6 +1149,78 @@ void testChase() {
     CHECK(point && std::fabs(300 - (*point)[2] - 250 * 0.95f) < 1e-2f);
 }
 
+// The original's construction ship turned 81 degrees under way in about
+// two seconds, at most about 67 degrees a second, and didn't overshoot.
+void testTurnUnderWay() {
+    using reluva::storm3d::Movement;
+    Movement::Physics physics;
+    Movement::Ship ship;
+    ship.speed = 40;
+    const float bearing = 81 * std::numbers::pi_v<float> / 180;
+    ship.goal = reluva::gfx::Vec3{2000 * std::sin(bearing), 0, 2000 * std::cos(bearing)};
+    float most = 0;
+    float settled = -1;
+    float over = 0;
+    for (int i = 1; i <= 400; ++i) {
+        const float before = ship.heading;
+        Movement::step(ship, physics, 0.01);
+        most = std::max(most, (ship.heading - before) / 0.01f);
+        // Measured from the goal's bearing as seen from where it is now.
+        const float off = std::atan2((*ship.goal)[0] - ship.at[0], (*ship.goal)[2] - ship.at[2]) - ship.heading;
+        over = std::max(over, -off);
+        if (settled < 0 && std::abs(off) < 1 * std::numbers::pi_v<float> / 180)
+            settled = float(i) * 0.01f;
+    }
+    CHECK(most > 0.95f && most < 1.1f);
+    CHECK(settled > 1.3f && settled < 2.4f);
+    CHECK(over < 2 * std::numbers::pi_v<float> / 180);
+}
+
+// The Director's Cut's chains: A attacks B attacks C, which attacks
+// nothing. C is the anchor; down the chain 3 (1 with no paths), then 2.
+void testDirectorsCut() {
+    using reluva::storm3d::DirectorsCut;
+    std::vector<DirectorsCut::Fighter> ships(4);
+    for (auto &f : ships)
+        f.craft = true;
+    ships[0].target = 1;
+    ships[1].target = 2;
+    ships[0].at = {0, 0, 0};
+    ships[1].at = {30, 0, 0};
+    ships[2].at = {60, 0, 0};
+    ships[3].craft = false; // a station
+    DirectorsCut cut;
+    cut.update(ships);
+    CHECK(cut.centres().size() == 1 && cut.centres()[0].anchor == 2 && cut.centres()[0].count == 3);
+    CHECK(std::abs(cut.centres()[0].at[0] - 30) < 1e-3f);
+    CHECK(ships[2].part == DirectorsCut::kAnchor && ships[1].part == DirectorsCut::kPursueSlow &&
+          ships[0].part == DirectorsCut::kPursue);
+    ships[1].hasPaths = true;
+    ships[0].at = {10, 0, 0}; // the mean moves 3.3: the centre stays
+    cut.update(ships);
+    CHECK(ships[2].part == DirectorsCut::kAnchor && ships[1].part == DirectorsCut::kPath);
+    CHECK(std::abs(cut.centres()[0].at[0] - 30) < 1e-3f);
+    // A ship attacking a station has no centre.
+    ships[0].target = 3;
+    ships[1].target = -1;
+    cut.update(ships);
+    CHECK(cut.centres().empty() && ships[0].part == DirectorsCut::kNone);
+    // The anchor's point: 4 round its centre, turned 30 degrees.
+    const auto c = DirectorsCut::circle({100, 0, 0}, {0, 0, 0}, 4, 0.6f);
+    CHECK(std::abs(c.throttle - 0.6f) < 1e-4f && c.way[0] < -0.99f);
+    // Pursuit of a target ahead: straight at it.
+    DirectorsCut::Pursuit p;
+    p.target = {0, 0, 100};
+    p.targetVelocity = {0, 0, 10};
+    const auto s = DirectorsCut::pursue(p, 1);
+    CHECK(std::abs(s.way[2] - 1) < 1e-4f && std::abs(s.throttle - 1) < 1e-4f);
+    // p2.pth's first step, 60 behind a target heading +x.
+    const auto steps = DirectorsCut::parsePath("6\n0 0 -60\n-50 0 0\n0 50 0\n50 0 0\n0 0 60\n0 -50 0\n");
+    CHECK(steps.size() == 6);
+    const auto at = DirectorsCut::pathPoint({0, 30, 0}, std::numbers::pi_v<float> / 2, steps[0]);
+    CHECK(std::abs(at[0] + 60) < 1e-3f && std::abs(at[1] - 30) < 1e-3f && std::abs(at[2]) < 1e-3f);
+}
+
 static const reluva::test::Suite
     kSuite("storm3d.unit.play",
            {
@@ -1185,4 +1259,6 @@ static const reluva::test::Suite
                {"build list", [](const std::filesystem::path &) { testBuildList(); }},
                {"stances", [](const std::filesystem::path &) { testStances(); }},
                {"strategy", [](const std::filesystem::path &) { testStrategy(); }},
+               {"turn under way", [](const std::filesystem::path &) { testTurnUnderWay(); }},
+               {"directors cut", [](const std::filesystem::path &) { testDirectorsCut(); }},
            });
