@@ -278,13 +278,13 @@ void testScripts() {
     screen.update(7000);
     CHECK(screen.dialogText().empty());
     // Skip In-game Movie half way through the first pan: on to the script's
-    // last step, the view at Home at once, the first step's line passed
-    // over but its beam-in kept, and the script done (0x478280).
+    // last step, the view at Home at once, the first step's line and beam-in
+    // passed over, the team left hidden, and the script done (0x478280).
     MapScreen skipped(data, rules, map, options, 0, {officer});
     skipped.update(1000);
     CHECK(skipped.apply(Command::plain(Command::Kind::kSkip)));
     CHECK(skipped.cameraX() == 500.0f && skipped.cameraY() == 600.0f && !skipped.scripted());
-    CHECK(skipped.dialogText().empty() && skipped.teamShown());
+    CHECK(skipped.dialogText().empty() && !skipped.teamShown());
     CHECK(!skipped.apply(Command::plain(Command::Kind::kSkip)));
     // Skipped in the last step's wait, its action run: the script's done,
     // nothing run or moved again (0x478280).
@@ -1870,10 +1870,13 @@ void testMeld() {
     CHECK(screen.apply(Command::useItem(400.0f, 500.0f)));
     run(500);
     CHECK(screen.melded() == -1 && s.task == MapScreen::Officer::Task::kNone);
-    // A is: chosen in his place, of the team for the while; he stands.
+    // A is: of the team for the while, not chosen till it's clicked
+    // (0x43bc50); he stands.
     CHECK(screen.apply(Command::useItem(500.0f, 500.0f)));
     run(1000);
-    CHECK(screen.melded() == 0 && screen.melder() == 0 && screen.meldChosen() && !s.chosen);
+    CHECK(screen.melded() == 0 && screen.melder() == 0 && !screen.meldChosen());
+    screen.apply(Command::plain(Command::Kind::kChooseMelded));
+    CHECK(screen.meldChosen() && !s.chosen);
     CHECK(enemies[0].state == "Controlled" && screen.map().parts[enemies[0].part].category == "Enemy,Team Member");
     const float sx = s.x;
     // Sent after B, in its weapon's reach, A shoots it; its charge goes

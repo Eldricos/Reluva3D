@@ -1318,8 +1318,10 @@ each place, then running its actions, they the instigator and the
 part `$trigger` *(inferred)*; a numbered target the first they fit at,
 chosen again each second on the way; with none, or one already there
 as they reach it, the step's given up without its Done Action and
-their process goes on to its next, for what the process does with the
-AI Done isn't traced *(inferred)*; their walk done within 4 pixels of it
+their process goes on to its next, as the program's does: its
+`CPlayerAI` takes the "AI Done", whatever its flag, as the order's end
+and starts the next, the process let go after the last (`0x53a3e0`,
+`0x53a680`, `0x5b8150`); their walk done within 4 pixels of it
 *(inferred)*; one for their item from
 within its Item Range, as items are ([items.md](items.md#using-one))
 *(inferred)*. A
@@ -1384,12 +1386,13 @@ host: it ends the playing manager as above, each manager's last step
 marked as it's read, and clears the info line. A last step already
 playing isn't begun again, nor its action run again once it has been; one
 naming another map is played there at once. A step passed over that
-would have beamed the team in leaves the team shown all the same,
-without the effect *(inferred)*: the steps passed over run nothing in
-the program (`0x478280`), and where it shows a team beamed in again
-isn't found. In 23 of the 25 opening scripts with a beam-in it's the
-last step, which the skip runs; Mission 10's Space Station's is among
-the others.
+would have beamed the team in leaves them hidden, as in the program:
+only the transporter's effect, put on each as `CAddEffectToTeam` runs,
+makes them Visible again (`0x5797b0`, `0x583984`), and the steps passed
+over run nothing (`0x478280`). In 23 of the 25 opening scripts with a
+beam-in it's the last step, which the skip runs; in the others, Mission
+10's Space Station's among them, the team stays hidden till something
+shows them.
 A step naming another map moves the script, from that step on, to that
 map, opened if it isn't, which is shown (`MainMenu::moveOfficers`); a
 blank one plays on the map whose action added the script, its
@@ -1574,9 +1577,13 @@ where they stand, standing for the same character: the roster's entry
 its Team Member Info names, with its own model as their body, its own
 items (the map's for it, else its model's), the hurt it's taken and its
 facing. Reluva makes an officer of it and takes its part away, its AI
-with it, where the program keeps the one character with its other AIs;
-they're on the team bar, and on the mission's other maps as away from
-them *(inferred)*. Taken off the team (`0x57ada0`, `0x5bea30`),
+with it, where the program keeps the one character with its other AIs:
+nothing in its joining takes any off (`0x5be8e0`, `0x57a9f0`), so Data
+and Brexen Ijoula keep their `CBorgAI` and Data his point on the
+minimap; whether a kept `CBorgAI` acts once its character's of the
+Player category isn't traced, and Reluva has it stop *(inferred)*.
+They're on the team bar, the team's table being the game's, not a
+map's (`0x5b6ff0`), and on the mission's other maps as away from them. Taken off the team (`0x57ada0`, `0x5bea30`),
 they're taken off the team bar, those under them moving up
 (`0x5b7060`), and stay on the map, a part of it in their place: their name, body and head, where they stood
 and facing their way, with the AIs given them before (`$Instigator`

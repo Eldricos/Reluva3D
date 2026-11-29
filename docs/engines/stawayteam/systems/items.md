@@ -500,8 +500,10 @@ The Psychic Rack is as above. Out of range, nothing's done, as for any
 item's own process (`0x5c6cd2`). The enemy taken over stands in his
 place on the team: the team's lookup finds it at his place while it's
 held (`0x43bb55`), and letting go puts him back in that place
-(`0x5c6790`); taking it over chooses no one itself. Reluva chooses it
-in his place, and again with a click on it, and sends it with a
+(`0x5c6790`); taking it over chooses no one: Slovaak's made inactive
+in his slot (`0x5b6c40`, `0x5b6bc0`), and the enemy's chosen only by a
+click on it or on his slot (`0x43bc50`). Reluva chooses it with a click
+on it, and sends it with a
 click as an officer is: an enemy clicked in its weapon's reach is shot
 by its `CShootWeaponAI`, however far it goes, till it's dead or its line
 is blocked as it comes to shoot ([maps.md](maps.md#fighting)); out of

@@ -1130,15 +1130,11 @@ bool MapScreen::skipScript() {
         return false;
     CameraScript step = *last;
     // Already playing, it isn't begun again, and its action, once run, isn't
-    // run again (0x478280).
+    // run again (0x478280). Those passed over run nothing: one that would
+    // have beamed the team in leaves them hidden, only the transporter's
+    // effect showing them (0x5797b0, 0x583984).
     const bool playing = last == _scripts.begin() && _scriptBegun;
     const bool acted = playing && _scriptWaiting;
-    // A step passed over that beams the team in: the team's shown all the
-    // same, without its effect (inferred: where the program shows a team
-    // beamed in isn't found, and the steps passed over run nothing).
-    for (auto it = _scripts.begin(); it != last; ++it)
-        if (contains(it->action, "CAddEffectToTeam"))
-            _teamShown = true;
     _scripts.erase(_scripts.begin(), last + 1);
     _scriptBegun = false;
     _scriptWaiting = false;

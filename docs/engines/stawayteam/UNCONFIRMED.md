@@ -25,25 +25,16 @@ None now.
   its own having been looked at; the items found by their places in the
   definitions' order, and the missions' time as the total less the
   mission's ([systems/menus.md](systems/menus.md#the-originals-saves)).
-- **Skipping a camera script:** the team shown though the step that
-  beams them in is passed over: the program runs nothing of the steps
-  passed over, and where it shows the team again isn't found; and the
-  info line cleared, as Reluva reads `0x5c9d80`'s empty message
+- **Skipping a camera script:** the info line cleared, as Reluva reads
+  `0x5c9d80`'s empty message
   ([systems/maps.md](systems/maps.md#in-reluva)).
-- **The Psychic Rack:** the enemy taken over chosen as it's taken
-  (letting go is traced)
-  ([systems/items.md](systems/items.md#in-reluva)).
 - **Maps:** a line without a voice-over's time; the
-  triggers' and the enemies' rules, read from the maps' fields; who's in
-  a box by where they stand; fighting:
+  triggers' and the enemies' rules, read from the maps' fields; fighting:
   sight's line starting where the enemy stands, a shot meeting those on its
   line at once; noise: an enemy's patrol carrying on where it left off after looking
   about ([systems/maps.md](systems/maps.md#open-questions)).
 - **Items:** the counts for -1
   ([systems/items.md](systems/items.md#open-questions)).
-- **Numbered targets:** an officer's process going on to its next step
-  as a `CGotoTargetsAI` gives up
-  ([systems/maps.md](systems/maps.md#in-reluva)).
 - **Choosing:** the box taking an officer by the figure their clicks
   take, not their frame's own bounds; and a shot's line to the muzzle
   stopped by one within 8 of it
@@ -53,11 +44,13 @@ None now.
   ([systems/particles.md](systems/particles.md#in-reluva)).
 - **Relocations:** one with no place staying where they stood
   ([systems/maps.md](systems/maps.md#in-reluva)).
-- **Joining:** a character joining the team losing its other AIs, and
-  on the mission's other maps as away
+- **Joining:** a character joining the team keeping its other AIs but
+  for a `CBorgAI` stopped, whose acting isn't traced
+  ([systems/maps.md](systems/maps.md#in-reluva)).
+- **The beams:** their aim as high on the one shot as the muzzle: the
+  program adds the Height to the aim only when the shooter's `+0x10` is
+  0 (`0x5c9675`), a field not identified
   ([systems/maps.md](systems/maps.md#open-questions)).
-- **The beams:** their way, toward the one shot as high on them as the
-  muzzle ([systems/maps.md](systems/maps.md#open-questions)).
 - **The team selection:** a figure's picture answering where it isn't
   see-through
   ([systems/team-selection.md](systems/team-selection.md#open-questions)).
@@ -84,4 +77,7 @@ it belongs to says so, an item can go. -->
   Slovaak (`0x43bb8c`); a skip doesn't begin again a last step already
   playing (`0x478280`); particles' Tries To Collide, Collidable,
   Rotate Velocity and Use Particle As Shot (`0x524e11`, `0x5209cc`,
-  `0x524b52`).
+  `0x524b52`); a process going on as its `CGotoTargetsAI` gives up
+  (`0x53a680`); the Psychic Rack choosing no one as it takes over
+  (`0x5b6c40`); a skip past a beam-in leaving the team hidden
+  (`0x583984`).

@@ -42,8 +42,8 @@ bool MapScreen::canMeld(size_t officer, size_t enemy) const {
 void MapScreen::startMeld(size_t officer, size_t enemy) {
     // The enemy's own mind put aside, it's made one of the team's for the
     // while (0x5d522c): the others go after it as they would an officer;
-    // the one holding it stands still. It's chosen in their place
-    // (inferred).
+    // the one holding it stands still, made inactive (0x5b6c40, 0x5b6bc0).
+    // Nothing chooses it: a click on it or its slot does (0x43bc50).
     Officer &o = _officers[officer];
     Enemy &e = _enemies[enemy];
     o.items[size_t(o.item)].on = true;
@@ -60,7 +60,6 @@ void MapScreen::startMeld(size_t officer, size_t enemy) {
     e.foe = -1;
     e.state = "Controlled";
     e.stateTime = 0.0f;
-    chooseMelded();
 }
 
 void MapScreen::chooseMelded() {
