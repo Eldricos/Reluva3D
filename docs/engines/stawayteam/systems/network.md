@@ -12,7 +12,8 @@ START GAME counts down five seconds to it. The program's games are
 DirectPlay sessions, over IPX or TCP/IP; a network game is two players.
 Reluva has its own protocol, between copies of Reluva. Its countdown
 begins the mission in both copies, with a team selection the host
-decides, but each copy then plays its maps alone for now.
+decides; the host then runs the mission, as the program's does, and
+the other's copy shows it and sends its commands.
 In the program the host runs the mission and the other player's copy
 shows it and sends its commands ([below](#a-mission-over-the-network));
 [Reluva's design](#missions-over-the-network-reluvas-design) follows it.
@@ -162,14 +163,28 @@ their bytes:
 | 2 Here | The host | Players, whether it can be joined, the game's name |
 | 3 Join | One joining | A number of its own, its name |
 | 4 Welcome, 5 Refuse | The host | The join's number |
-| 6 State | The host | The players' names, the mission, whether it's started, the countdown's ms left, how many of the other's lines it has, the chat's last 16 lines (the first's number, then each one's speaker and text); then the team selection: the team (a count, each officer's roster id), whether the host has begun the mission, and how many of the other's requests it has |
-| 7 Chat | The other | The number of its first line not yet had, and up to 8 lines; then the number of its first team request not yet had, and up to 8 (whether to add, and the officer's roster id) |
+| 6 State | The host | The players' names, the mission, whether it's started, the countdown's ms left, how many of the other's lines it has, the chat's last 16 lines (the first's number, then each one's speaker and text); then the team selection: the team (a count, each officer's roster id), whether the host has begun the mission, and how many of the other's requests it has; then how many of its commands it has |
+| 7 Chat | The other | The number of its first line not yet had, and up to 8 lines; then the number of its first team request not yet had, and up to 8 (whether to add, and the officer's roster id); then the number of its first command not yet had, and up to 16 (the map's name, the command's kind and player, two whole numbers, four floats, its text); then the number of the world it has whole, of the one coming in, and up to 32 of that one's chunks it lacks |
 | 8 Bye | Either | Nothing: gone |
+| 9 World | The host | A chunk of the world: its number, the number of the one it's the change from, the change's size, the chunk's number, and up to 1,000 bytes of it |
 
 The host sends its state four times a second and as it changes; the
-other sends its lines not yet had (or none) as often. Each takes the
-other to have gone after 10 seconds without a word, and a join without
-an answer for 5 is refused.
+other sends its lines not yet had (or none) as often, and at once when
+it has a command or a world's come whole. Each takes the other to have
+gone after 10 seconds without a word, and a join without an answer for
+5 is refused.
+
+**The world** is the game as the main menu would save it
+(`MainMenu::writeWorld`): the maps opened, by name, each as
+`MapScreen::state` writes it, and the mission's progress, about half a
+megabyte. It goes as its change from the last the other has whole (the
+first from nothing): its size, then pairs of runs, so many bytes the
+same and so many changed, each changed byte XORed with the old, the
+counts 7 bits a byte (`encodeDelta`). On the retail files the first
+comes to about 160 KB and each after to 1 to 2 KB, at most some tens.
+It's cut into chunks; the other asks again for those it lacks, and the
+whole is sent again if none has been heard of after a second. The host
+sends the next only once the other has the last, at most ten a second.
 
 ## In Reluva
 
@@ -186,11 +201,11 @@ session and both copies begin the lobby's mission, from its briefing
 
 ### Missions over the network: Reluva's design
 
-Begun: steps 1 to 3 are built. The plan follows the program: the host runs the
+Begun: steps 1 to 4 are built. The plan follows the program: the host runs the
 mission, the joined copy shows it and sends its commands.
 
 1. **Commands** (built). Everything the player does to the game on a
-   map becomes a `Command` (`ui/map_command.h`): the Move and Action
+   map becomes a `Command` (`game/command.h`): the Move and Action
    Buttons' clicks where they're let go, as the program sends the
    buttons themselves, the box, and each key and button that chooses,
    orders, uses or sets something. `MapScreen::apply` carries one out;
@@ -221,16 +236,23 @@ mission, the joined copy shows it and sends its commands.
    mission in both, the other's wherever it is in the briefing or the
    selection. Each map has the two players, this copy's one of them.
    A player who leaves the mission leaves the game; the other's ends
-   too. Until step 4 each copy plays its maps alone, as if the other's
-   officers were its own.
-4. **The host runs it.** The joined copy's map screen doesn't update
-   the world: it applies what the host sends. Reluva's protocol gets
-   two kinds: Commands (joined to host, numbered, sent again until
-   answered) and World (host to joined): the whole state as `StateIo`
-   writes it for saving (`game/state_io.cpp`) when the mission starts
-   and every few seconds, and between those what changed each frame
-   (parts, officers, enemies, shots, particles, sounds, the info line),
-   positions eased between frames.
+   too.
+4. **The host runs it** (built). The joined copy's commands go to the
+   host, numbered and sent again until taken in, with the map they're
+   for, and the host carries them out there as that player's. The host
+   sends the world as it stands (above). The joined copy takes it in
+   over its maps as it comes whole (`MapScreen::readWorld`), opening
+   any it hasn't, and keeps its own: the camera and zoom, its chosen
+   officers and vision, the interface, the windows, the keys held, a
+   drag under way, the voice speaking. Between worlds it runs its maps
+   itself and carries out its own commands at once as well as sending
+   them, so what it shows moves smoothly and answers the player at
+   once, the host's next world putting right where the two part. It
+   doesn't end the mission itself (`MapScreen::setFollowing`) or move
+   officers between maps: the host's world brings those. Where this
+   goes beyond the program, whose joined copy runs nothing of its own
+   (`0x5c16b0`): Reluva sends the game whole rather than the program's
+   own messages for each change, and guesses between.
 5. **Leaving and ending.** A player gone for 10 seconds is gone, as now;
    the host plays on with the whole team. The end of the mission goes
    to both.

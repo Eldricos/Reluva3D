@@ -1409,6 +1409,13 @@ void MapScreen::putInPlace(int player) {
         _views.resize(1);
     if (player < 0 || size_t(player) >= _views.size())
         return;
+    keepView();
+    takeView(player);
+}
+
+void MapScreen::keepView() {
+    if (_views.empty())
+        _views.resize(1);
     PlayerView &out = _views[size_t(_inPlace)];
     out.chosen.assign(_officers.size(), false);
     for (size_t i = 0; i < _officers.size(); ++i)
@@ -1418,6 +1425,9 @@ void MapScreen::putInPlace(int player) {
     out.vision = _vision;
     out.visionEnemy = _visionEnemy;
     out.listening = _listening;
+}
+
+void MapScreen::takeView(int player) {
     const PlayerView &in = _views[size_t(player)];
     // One who's fallen or gone meanwhile is no longer chosen, as they'd
     // have been taken off the choice had it been in place.

@@ -4,6 +4,7 @@
 #include "engines/stawayteam/game/netplay.h"
 
 #include <algorithm>
+#include <cstring>
 #include <random>
 
 namespace reluva::stawayteam::netplay {
@@ -23,6 +24,7 @@ enum Type : uint8_t {
     kState,   // the lobby: see sendState()
     kChat,    // the first line's number, how many, and the lines
     kBye,     // gone
+    kWorld,   // a chunk of the world: see sendChunk()
 };
 // The host sends the chat's last lines each time: the player takes those
 // it hasn't had. A line lost is only lost if more than this many follow it
@@ -42,6 +44,12 @@ public:
         u8(uint32_t(n));
         _data.insert(_data.end(), s.begin(), s.begin() + std::ptrdiff_t(n));
     }
+    void f32(float v) {
+        uint32_t bits = 0;
+        std::memcpy(&bits, &v, sizeof bits);
+        u32(bits);
+    }
+    void bytes(const uint8_t *p, size_t n) { _data.insert(_data.end(), p, p + n); }
     const std::vector<uint8_t> &data() const { return _data; }
 
 private:
@@ -65,6 +73,18 @@ public:
             v |= u8() << (8 * i);
         return v;
     }
+    float f32() {
+        const uint32_t bits = u32();
+        float v = 0.0f;
+        std::memcpy(&v, &bits, sizeof v);
+        return v;
+    }
+    /** The rest of the datagram. */
+    std::vector<uint8_t> rest() {
+        std::vector<uint8_t> out(_data.begin() + std::ptrdiff_t(std::min(_at, _data.size())), _data.end());
+        _at = _data.size();
+        return out;
+    }
     std::string text() {
         const size_t n = u8();
         if (!_ok || _at + n > _data.size()) {
@@ -82,12 +102,110 @@ private:
     bool _ok = true;
 };
 
+void writeCommand(Writer &w, const std::string &map, const Command &c) {
+    w.text(map);
+    w.u8(uint32_t(c.kind));
+    w.u8(uint32_t(c.player));
+    w.u32(uint32_t(c.a));
+    w.u32(uint32_t(c.b));
+    for (float f : {c.x, c.y, c.x2, c.y2})
+        w.f32(f);
+    w.text(c.text);
+}
+
+void readCommand(Reader &r, std::string &map, Command &c) {
+    map = r.text();
+    c.kind = Command::Kind(r.u8());
+    c.player = int(r.u8());
+    c.a = int32_t(r.u32());
+    c.b = int32_t(r.u32());
+    for (float *f : {&c.x, &c.y, &c.x2, &c.y2})
+        *f = r.f32();
+    c.text = r.text();
+}
+
+// A count as the delta keeps it: 7 bits a byte, the top bit set on all
+// but the last.
+void putCount(std::vector<uint8_t> &out, size_t n) {
+    while (n >= 0x80) {
+        out.push_back(uint8_t(n | 0x80));
+        n >>= 7;
+    }
+    out.push_back(uint8_t(n));
+}
+
+bool getCount(const std::vector<uint8_t> &in, size_t &at, size_t &n) {
+    n = 0;
+    for (int shift = 0; shift < 35; shift += 7) {
+        if (at >= in.size())
+            return false;
+        const uint8_t b = in[at++];
+        n |= size_t(b & 0x7f) << shift;
+        if (!(b & 0x80))
+            return true;
+    }
+    return false;
+}
+
 // The program names the game for the one who made it (0x511eb7).
 std::string gameName(const std::string &host) {
     return host + "'s Game";
 }
 
 } // namespace
+
+std::vector<uint8_t> encodeDelta(const std::vector<uint8_t> &base, const std::vector<uint8_t> &next) {
+    // Its size, then pairs of runs: unchanged bytes, then changed ones as
+    // XORed.
+    std::vector<uint8_t> out;
+    putCount(out, next.size());
+    const auto changed = [&](size_t i) { return next[i] ^ (i < base.size() ? base[i] : 0); };
+    size_t i = 0;
+    while (i < next.size()) {
+        size_t same = 0;
+        while (i + same < next.size() && changed(i + same) == 0)
+            ++same;
+        size_t differ = 0;
+        // A short run of unchanged bytes inside changed ones costs less
+        // kept in it than a pair of counts.
+        while (i + same + differ < next.size()) {
+            size_t zeros = 0;
+            while (i + same + differ + zeros < next.size() && zeros < 3 && changed(i + same + differ + zeros) == 0)
+                ++zeros;
+            if (zeros >= 3 || i + same + differ + zeros >= next.size())
+                break;
+            differ += zeros + 1;
+        }
+        putCount(out, same);
+        putCount(out, differ);
+        for (size_t k = i + same; k < i + same + differ; ++k)
+            out.push_back(changed(k));
+        i += same + differ;
+    }
+    return out;
+}
+
+bool decodeDelta(const std::vector<uint8_t> &base, const std::vector<uint8_t> &delta, std::vector<uint8_t> &next) {
+    size_t at = 0;
+    size_t size = 0;
+    if (!getCount(delta, at, size) || size > (size_t(1) << 28))
+        return false;
+    next.assign(size, 0);
+    for (size_t i = 0; i < size && i < base.size(); ++i)
+        next[i] = base[i];
+    size_t i = 0;
+    while (i < size) {
+        size_t same = 0;
+        size_t differ = 0;
+        if (!getCount(delta, at, same) || !getCount(delta, at, differ) || i + same + differ > size ||
+            at + differ > delta.size())
+            return false;
+        i += same;
+        for (size_t k = 0; k < differ; ++k, ++i)
+            next[i] ^= delta[at++];
+    }
+    return at == delta.size();
+}
 
 std::unique_ptr<Session> Session::host(std::unique_ptr<net::UdpSocket> socket, const std::string &playerName) {
     std::unique_ptr<Session> s(new Session);
@@ -184,6 +302,95 @@ bool Session::nextRequest(TeamRequest &out) {
     return true;
 }
 
+void Session::sendCommand(const std::string &map, const Command &command) {
+    if (_host)
+        return;
+    _commands.emplace_back(map, command);
+    _lastSent = 0;
+}
+
+bool Session::nextCommand(std::string &map, Command &command) {
+    if (_commandInbox.empty())
+        return false;
+    map = std::move(_commandInbox.front().first);
+    command = std::move(_commandInbox.front().second);
+    _commandInbox.pop_front();
+    return true;
+}
+
+void Session::sendWorld(const std::vector<uint8_t> &world) {
+    if (!_host || !_hasPeer || _worldSeq != 0)
+        return;
+    _worldNext = world;
+    _worldDelta = encodeDelta(_worldBase, _worldNext);
+    _worldSeq = _worldBaseSeq + 1;
+    _worldHeard = false;
+    const uint32_t count = uint32_t((_worldDelta.size() + kChunk - 1) / kChunk);
+    for (uint32_t i = 0; i < count; ++i)
+        sendChunk(i);
+    _worldSentAt = _now;
+}
+
+void Session::sendChunk(uint32_t index) {
+    // The world's number, the one it's the change from, the delta's size,
+    // then the chunk's number and its bytes.
+    Writer w(kWorld);
+    w.u32(_worldSeq);
+    w.u32(_worldBaseSeq);
+    w.u32(uint32_t(_worldDelta.size()));
+    w.u32(index);
+    const size_t from = size_t(index) * kChunk;
+    if (from < _worldDelta.size())
+        w.bytes(_worldDelta.data() + from, std::min(kChunk, _worldDelta.size() - from));
+    _socket->send(_peer, w.data());
+}
+
+bool Session::takeWorld(std::vector<uint8_t> &out) {
+    if (!_newWorld)
+        return false;
+    _newWorld = false;
+    out = _have;
+    return true;
+}
+
+void Session::receivedWorld(const std::vector<uint8_t> &data) {
+    Reader r(data);
+    const uint32_t seq = r.u32();
+    const uint32_t base = r.u32();
+    const uint32_t size = r.u32();
+    const uint32_t index = r.u32();
+    std::vector<uint8_t> bytes = r.rest();
+    // Only one newer than what's had, and the change from what's had.
+    if (!r.ok() || seq <= _haveSeq || base != _haveSeq || size > (uint32_t(1) << 28))
+        return;
+    const uint32_t count = (size + uint32_t(kChunk) - 1) / uint32_t(kChunk);
+    if (seq != _buildSeq || size != _buildSize) {
+        _buildSeq = seq;
+        _buildSize = size;
+        _chunks.assign(count, {});
+        _chunksGot = 0;
+    }
+    if (index >= count || !_chunks[index].empty())
+        return;
+    const size_t expected = std::min<size_t>(kChunk, size - size_t(index) * kChunk);
+    if (bytes.size() != expected)
+        return;
+    _chunks[index] = std::move(bytes);
+    if (++_chunksGot < count)
+        return;
+    std::vector<uint8_t> delta;
+    for (std::vector<uint8_t> &chunk : _chunks)
+        delta.insert(delta.end(), chunk.begin(), chunk.end());
+    _chunks.clear();
+    std::vector<uint8_t> next;
+    if (!decodeDelta(_have, delta, next))
+        return;
+    _have = std::move(next);
+    _haveSeq = seq;
+    _newWorld = true;
+    _lastSent = 0;
+}
+
 void Session::start() {
     if (!_host || _mission == 0 || _state != State::kLobby || counting())
         return;
@@ -224,6 +431,7 @@ void Session::sendState() {
         w.text(officer);
     w.u8(_go ? 1 : 0);
     w.u32(_peerRequests);
+    w.u32(_peerCommands);
     _socket->send(_peer, w.data());
 }
 
@@ -305,6 +513,36 @@ void Session::received(const net::Address &from, const std::vector<uint8_t> &dat
                     _changed = true;
                 }
             }
+            const uint32_t firstCommand = r.u32();
+            const uint32_t commands = r.u8();
+            for (uint32_t i = 0; i < commands && r.ok(); ++i) {
+                std::string map;
+                Command command;
+                readCommand(r, map, command);
+                if (r.ok() && firstCommand + i == _peerCommands + 1) {
+                    _commandInbox.emplace_back(std::move(map), std::move(command));
+                    ++_peerCommands;
+                    _changed = true;
+                }
+            }
+            // The world the other has, and of the one coming, the chunks it
+            // lacks: sent again.
+            const uint32_t have = r.u32();
+            const uint32_t building = r.u32();
+            std::vector<uint32_t> lacking(r.u8());
+            for (uint32_t &index : lacking)
+                index = r.u32();
+            if (r.ok() && _worldSeq != 0) {
+                if (have == _worldSeq) {
+                    _worldBase = std::move(_worldNext);
+                    _worldBaseSeq = _worldSeq;
+                    _worldSeq = 0;
+                } else if (building == _worldSeq) {
+                    _worldHeard = true;
+                    for (uint32_t index : lacking)
+                        sendChunk(index);
+                }
+            }
         } else if (fromPeer && type == kBye) {
             // The one who joined has gone: the game's open again, unless
             // counting, which goes on without them (0x51617a).
@@ -324,6 +562,10 @@ void Session::received(const net::Address &from, const std::vector<uint8_t> &dat
     }
     if (type == kBye) {
         _state = State::kLost;
+        return;
+    }
+    if (type == kWorld) {
+        receivedWorld(data);
         return;
     }
     if (type != kState)
@@ -346,8 +588,13 @@ void Session::received(const net::Address &from, const std::vector<uint8_t> &dat
         officer = r.text();
     const bool go = r.u8() != 0;
     const uint32_t requestsTaken = r.u32();
+    const uint32_t commandsTaken = r.u32();
     if (!r.ok())
         return;
+    while (_commandsTaken < commandsTaken && !_commands.empty()) {
+        _commands.pop_front();
+        ++_commandsTaken;
+    }
     _team = std::move(team);
     _go = go;
     while (_requestsTaken < requestsTaken && !_toAsk.empty()) {
@@ -420,6 +667,13 @@ void Session::update(uint64_t nowMs) {
     _lastSent = _now;
     if (_host) {
         sendState();
+        // A world none of which has been heard of: sent again whole.
+        if (_worldSeq != 0 && !_worldHeard && _now - _worldSentAt >= kWorldAgainMs) {
+            const uint32_t count = uint32_t((_worldDelta.size() + kChunk - 1) / kChunk);
+            for (uint32_t i = 0; i < count; ++i)
+                sendChunk(i);
+            _worldSentAt = _now;
+        }
     } else if (_state == State::kConnecting) {
         Writer w(kJoin);
         w.u32(_nonce);
@@ -442,6 +696,22 @@ void Session::update(uint64_t nowMs) {
             w.u8(_toAsk[i].add ? 1 : 0);
             w.text(_toAsk[i].officer);
         }
+        // Its commands not taken in yet, as its lines.
+        w.u32(_commandsTaken + 1);
+        const size_t commands = std::min<size_t>(_commands.size(), 16);
+        w.u8(uint32_t(commands));
+        for (size_t i = 0; i < commands; ++i)
+            writeCommand(w, _commands[i].first, _commands[i].second);
+        // The world it has, and of the one coming, up to 32 chunks it lacks.
+        w.u32(_haveSeq);
+        w.u32(_buildSeq > _haveSeq ? _buildSeq : 0);
+        std::vector<uint32_t> lacking;
+        for (size_t i = 0; i < _chunks.size() && lacking.size() < 32; ++i)
+            if (_chunks[i].empty())
+                lacking.push_back(uint32_t(i));
+        w.u8(uint32_t(lacking.size()));
+        for (uint32_t index : lacking)
+            w.u32(index);
         _socket->send(_peer, w.data());
     }
 }

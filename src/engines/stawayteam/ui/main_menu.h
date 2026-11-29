@@ -187,6 +187,12 @@ private:
     std::vector<TeamMember> teamOf(const std::vector<std::string> &ids) const;
     // The host: its team and the go-ahead to the other, as it starts the mission.
     void netStart(const std::vector<TeamMember> &team);
+    // The world of a network game as the host has it: the maps opened, by
+    // their names, each as it stands, and the mission's progress.
+    std::vector<uint8_t> writeWorld();
+    // Takes in the host's world, opening the maps it has that aren't yet.
+    bool readWorld(const std::vector<uint8_t> &world);
+    uint64_t _worldSentAt = 0;
     // The save or load screen opened, saving the mission's start.
     void openSaveScreen(SaveGameScreen::Mode mode);
     // A saved game begun: its maps as they were, or, a save without them,

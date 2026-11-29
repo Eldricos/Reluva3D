@@ -496,6 +496,54 @@ void MapScreen::state(StateIo &s) {
     _endGame.reset();
 }
 
+void MapScreen::readWorld(StateIo &s) {
+    // This copy's own, put back over what the host's state brings.
+    keepView();
+    const float cameraX = _cameraX;
+    const float cameraY = _cameraY;
+    const float scrollVX = _scrollVX;
+    const float scrollVY = _scrollVY;
+    const float scrollTime = _scrollTime;
+    const float zoom = _zoom;
+    const size_t teamSize = _team.size();
+    auto hud = std::move(_hud);
+    auto escape = std::move(_escape);
+    auto objectives = std::move(_objectivesWindow);
+    auto endGame = std::move(_endGame);
+    const std::array<bool, 6> held = {_left, _right, _up, _down, _zoomingIn, _zoomingOut};
+    const bool pressed = _pressed;
+    const bool dragging = _dragging;
+    const int hovered = _hovered;
+    const std::string speaker = _dialogSpeaker;
+    const audio::SoundHandle voice = _dialogVoice;
+    state(s);
+    if (s.failed())
+        return;
+    takeView(_inPlace);
+    _cameraX = cameraX;
+    _cameraY = cameraY;
+    _scrollVX = scrollVX;
+    _scrollVY = scrollVY;
+    _scrollTime = scrollTime;
+    _zoom = zoom;
+    if (_team.size() == teamSize)
+        _hud = std::move(hud);
+    _escape = std::move(escape);
+    _objectivesWindow = std::move(objectives);
+    _endGame = std::move(endGame);
+    _left = held[0];
+    _right = held[1];
+    _up = held[2];
+    _down = held[3];
+    _zoomingIn = held[4];
+    _zoomingOut = held[5];
+    _pressed = pressed;
+    _dragging = dragging;
+    _hovered = hovered;
+    if (_dialogSpeaker == speaker)
+        _dialogVoice = voice;
+}
+
 image::Image MapScreen::viewPicture() {
     // Drawn again without the windows that might be over it, the time
     // standing still.

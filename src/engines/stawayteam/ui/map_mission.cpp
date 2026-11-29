@@ -411,7 +411,7 @@ void MapScreen::runSpawnActions() {
 }
 
 void MapScreen::endMission(bool completed, const std::string &script, const std::string &line) {
-    if (_endGame || _progress->over)
+    if (_endGame || _progress->over || _following)
         return;
     _progress->over = true;
     _progress->completed = completed;

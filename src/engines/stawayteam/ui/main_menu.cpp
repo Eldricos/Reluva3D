@@ -39,6 +39,8 @@ constexpr uint64_t kFadeOutMs = 500;
 // (0x5c3263).
 constexpr uint64_t kBriefingFadeMs = 100;
 constexpr uint64_t kMapsFadeMs = 200;
+// How often at most the host of a network game sends its world (Reluva's).
+constexpr uint64_t kWorldEveryMs = 100;
 
 const char *const kPointer = "Cache/Interface/Cursors/Pointer.seq16";
 
@@ -747,9 +749,21 @@ MapScreen *MainMenu::openMap(const std::string &name, bool arriving, std::shared
     auto screen = std::make_unique<MapScreen>(_data, _rules, std::move(map), _options, _sys.getMillis(), _missionTeam,
                                               std::move(wayPoints), _mixer, arriving);
     screen->setDifficulty(int(_difficulty));
-    // A network game's two players, this copy's one of them.
-    if (_net)
+    // A network game's two players, this copy's one of them. The host runs
+    // the mission; the other's commands go to it, and are carried out here
+    // too till the host's world comes over them.
+    if (_net) {
         screen->setPlayers(netplay::kPlayers, _net->me());
+        if (!_net->isHost()) {
+            screen->setFollowing(true);
+            MapScreen *self = screen.get();
+            screen->setCommandSink([this, self, key](const Command &c) {
+                if (_net)
+                    _net->sendCommand(key, c);
+                (void)self->apply(c);
+            });
+        }
+    }
     // The mission's progress is the same on all its maps.
     if (!_maps.empty())
         screen->shareProgress(_maps.begin()->second->progress());
@@ -764,6 +778,51 @@ void MainMenu::showMap(MapScreen *map) {
     _mapScreen = map;
     for (auto &[name, each] : _maps)
         each->setActive(each.get() == map);
+}
+
+std::vector<uint8_t> MainMenu::writeWorld() {
+    StateIo s;
+    s.addRoot("rules", &_rules);
+    if (!_maps.empty())
+        s.addRoot("mission", _maps.begin()->second->progress()->mission.manager.get());
+    for (auto &[key, map] : _maps)
+        map->stateRoots(key + "|", s);
+    std::vector<std::string> names;
+    for (auto &[key, map] : _maps)
+        names.push_back(key);
+    s.io(names);
+    for (auto &[key, map] : _maps)
+        map->state(s);
+    if (!_maps.empty())
+        stateOf(s, *_maps.begin()->second->progress());
+    return s.data();
+}
+
+bool MainMenu::readWorld(const std::vector<uint8_t> &world) {
+    StateIo s(world, [this](const std::string &name) -> const TextObject * {
+        if (name == "rules")
+            return &_rules;
+        if (name == "mission")
+            return _maps.empty() ? nullptr : _maps.begin()->second->progress()->mission.manager.get();
+        const size_t bar = name.find('|');
+        const auto it = bar == std::string::npos ? _maps.end() : _maps.find(name.substr(0, bar));
+        return it == _maps.end() ? nullptr : it->second->stateRoot(name.substr(bar + 1));
+    });
+    std::vector<std::string> names;
+    s.io(names);
+    for (const std::string &name : names)
+        if (s.failed() || !openMap(name, true))
+            return false;
+    // The host's maps in its order, as written, this copy's view of each
+    // its own.
+    for (const std::string &name : names)
+        if (!s.failed())
+            _maps[name]->readWorld(s);
+    if (!_maps.empty() && !s.failed())
+        stateOf(s, *_maps.begin()->second->progress());
+    if (!_mapScreen && !_maps.empty())
+        showMap(_maps.begin()->second.get());
+    return !s.failed();
 }
 
 void MainMenu::moveOfficers() {
@@ -794,6 +853,9 @@ void MainMenu::moveOfficers() {
     for (auto &[name, map] : _maps)
         for (Relocation &r : map->takeRelocations())
             moves.emplace_back(map.get(), std::move(r));
+    // In a network game the host moves them; the other's world brings it.
+    if (_net && !_net->isHost())
+        moves.clear();
     for (auto &[sender, r] : moves) {
         MapScreen *to = r.map.empty() ? sender : openMap(r.map, true);
         if (!to)
@@ -1049,6 +1111,25 @@ void MainMenu::updateNetGame(uint64_t now) {
                 if (roster[i].id == id)
                     team.push_back(i);
         _teamSelection->setTeam(std::move(team));
+    }
+    // The mission (docs/engines/stawayteam/systems/network.md#missions-over-the-network-reluvas-design):
+    // the host carries out the other's commands on their maps and sends
+    // the world, ten times a second at most, each once the other has the
+    // last; the other takes it in as it comes whole.
+    if (_net->isHost() && !_maps.empty()) {
+        std::string map;
+        Command command;
+        while (_net->nextCommand(map, command))
+            if (const auto it = _maps.find(map); it != _maps.end())
+                (void)it->second->apply(command);
+        if (_net->worldWanted() && now - _worldSentAt >= kWorldEveryMs) {
+            _net->sendWorld(writeWorld());
+            _worldSentAt = now;
+        }
+    } else if (!_net->isHost() && !_maps.empty()) {
+        std::vector<uint8_t> world;
+        if (_net->takeWorld(world) && !readWorld(world))
+            log::warning("The host's world won't read");
     }
     // The host's go-ahead: the other's mission begins with the host's team,
     // wherever it is in the briefing or the selection.

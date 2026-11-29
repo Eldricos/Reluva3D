@@ -37,10 +37,12 @@ None yet.
 <!-- Known gaps: behaviour not done yet, or done differently for now. -->
 - **Network games:** Reluva's own protocol between copies of Reluva, not
   the program's DirectPlay, so the original can't be met; there's no IPX;
-  and the missions aren't played together yet: the countdown begins the
-  mission in both copies with a team the host decides, but then each
-  plays its maps alone; how the program plays them, and Reluva's plan,
-  are in [systems/network.md](systems/network.md#a-mission-over-the-network).
+  the host sends the joined copy the game whole, as what's changed, where
+  the program sends its own messages for each change, and the joined
+  copy runs its maps between the host's worlds; what follows a mission
+  ending, the debriefing and the next, isn't shared yet. How the program
+  plays them, and Reluva's, are in
+  [systems/network.md](systems/network.md#a-mission-over-the-network).
 - **Saved games** are Reluva's own, not the game's: Reluva reads the
   game's, but the game can't read Reluva's, and a game's save comes back
   in part, as [systems/menus.md](systems/menus.md#in-reluva) says; a voice-over playing as the game's saved isn't heard again

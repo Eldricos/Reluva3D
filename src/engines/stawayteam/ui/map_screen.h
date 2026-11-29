@@ -16,7 +16,7 @@
 #include "engines/stawayteam/game/options.h"
 #include "engines/stawayteam/game/team.h"
 #include "engines/stawayteam/game/water_warp.h"
-#include "engines/stawayteam/ui/map_command.h"
+#include "engines/stawayteam/game/command.h"
 #include "engines/stawayteam/ui/animation.h"
 #include "engines/stawayteam/ui/font.h"
 #include "engines/stawayteam/ui/game_hud.h"
@@ -209,7 +209,7 @@ public:
     /** The officer chosen first: whose items the inventory shows; -1 for none. */
     int selected() const { return _selected; }
     /**
-     * Carries out a player's command (map_command.h): what their clicks,
+     * Carries out a player's command (game/command.h): what their clicks,
      * keys and buttons on the map do.
      * @return false if it did nothing: an item that isn't used there, a
      * click on nothing to act on.
@@ -228,6 +228,18 @@ public:
      * makes commands. Alone, one player, 0.
      */
     void setPlayers(int count, int local);
+    /**
+     * A copy that joined a network game: the host decides how the mission
+     * ends, so this one doesn't end it by itself (readWorld brings the end).
+     */
+    void setFollowing(bool following) { _following = following; }
+    /**
+     * Reads the host's state of the map (state()) over this one, keeping
+     * what's this copy's own: the camera and zoom, the local player's
+     * chosen officers and vision, the interface, the windows, the keys
+     * held and a drag under way, the voice speaking.
+     */
+    void readWorld(StateIo &s);
     int localPlayer() const { return _localPlayer; }
     /** How a box chooses: those in it, or with Shift adding them, or with Ctrl each one flipped. */
     enum class BoxMode { kReplace, kAdd, kToggle };
@@ -658,6 +670,10 @@ private:
     };
     // Puts player `player`'s own in place, keeping the one's that were.
     void putInPlace(int player);
+    // Keeps the own of the player in place; puts `player`'s in place.
+    void keepView();
+    void takeView(int player);
+    bool _following = false;
     std::vector<PlayerView> _views;
     int _inPlace = 0; // the player whose own are in the fields: the local player's but while another's command runs
     int _localPlayer = 0;

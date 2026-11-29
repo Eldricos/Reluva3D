@@ -110,10 +110,61 @@ void testSession(bool lossy) {
     host->goToMission();
     run(lossy ? 3000 : 500);
     CHECK(spock->team() == std::vector<std::string>({"Slovaak"}) && spock->going());
+    // The mission: the other's commands to the host, each once and in
+    // order with their map; the world back, whole the first time and then
+    // as what's changed, each the other has taken whole.
+    Command order = Command::order(120.0f, 340.0f, true);
+    order.player = 1;
+    spock->sendCommand("mission 03/03 outpost.zax", order);
+    spock->sendCommand("mission 03/03 outpost.zax", Command::itemKey("Hypospray"));
+    run(lossy ? 3000 : 500);
+    std::vector<std::pair<std::string, Command>> commands;
+    std::string map;
+    Command command;
+    while (host->nextCommand(map, command))
+        commands.emplace_back(map, command);
+    CHECK(commands.size() == 2 && commands[0].first == "mission 03/03 outpost.zax" && commands[0].second == order &&
+          commands[1].second == Command::itemKey("Hypospray"));
+    std::vector<uint8_t> world(300000);
+    for (size_t i = 0; i < world.size(); ++i)
+        world[i] = uint8_t(i * 2654435761u >> 13);
+    CHECK(host->worldWanted());
+    host->sendWorld(world);
+    CHECK(!host->worldWanted());
+    run(lossy ? 8000 : 500);
+    std::vector<uint8_t> had;
+    CHECK(spock->takeWorld(had) && had == world && !spock->takeWorld(had));
+    CHECK(host->worldWanted());
+    world[1234] ^= 0xff;
+    world.resize(world.size() + 10, 7);
+    host->sendWorld(world);
+    run(lossy ? 3000 : 500);
+    CHECK(spock->takeWorld(had) && had == world);
     // The host gone, the other is cut off.
     host->leave();
     run(lossy ? Session::kTimeoutMs + 1000 : 500);
     CHECK(spock->state() == Session::State::kLost);
+}
+
+void testDelta() {
+    // A world's changes: what's the same left out, a few unchanged bytes
+    // kept among changed ones; longer and shorter than the base.
+    std::vector<uint8_t> base(5000, 9);
+    std::vector<uint8_t> next = base;
+    next[10] = 1;
+    next[12] = 2;
+    next[4000] = 3;
+    next.resize(5100, 4);
+    const std::vector<uint8_t> delta = encodeDelta(base, next);
+    CHECK(delta.size() < 140);
+    std::vector<uint8_t> back;
+    CHECK(decodeDelta(base, delta, back) && back == next);
+    std::vector<uint8_t> shorter(base.begin(), base.begin() + 100);
+    CHECK(decodeDelta(base, encodeDelta(base, shorter), back) && back == shorter);
+    CHECK(decodeDelta({}, encodeDelta({}, next), back) && back == next);
+    std::vector<uint8_t> damaged = delta;
+    damaged.pop_back();
+    CHECK(!decodeDelta(base, damaged, back));
 }
 
 void testSessions() {
@@ -248,6 +299,7 @@ void testScreens() {
 
 static const reluva::test::Suite kSuite("stawayteam.unit.network",
                                         {
+                                            {"delta", [](const std::filesystem::path &) { testDelta(); }},
                                             {"sessions", [](const std::filesystem::path &) { testSessions(); }},
                                             {"countdown", [](const std::filesystem::path &) { testCountdownGoesOn(); }},
                                             {"screens", [](const std::filesystem::path &) { testScreens(); }},

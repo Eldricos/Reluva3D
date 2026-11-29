@@ -759,6 +759,73 @@ void testCommands() {
     CHECK(sent.size() == 1 && sent[0].player == 1 && o[1].chosen && !o[0].chosen);
 }
 
+void testHostedWorld() {
+    // A network game's map: the other's commands carried out by the host,
+    // and the host's state taken in by the other, who keeps their own
+    // camera, chosen officers and windows.
+    const std::string zax =
+        "CLayerSaveData\n{\n\tWidth=2000\n\tHeight=2000\n\tView Position=500.000000,500.000000\n"
+        "\tTree List=CSortList2D\n\t{\n"
+        "\t\tLevel Part=CEntityBase\n\t\t{\n\t\t\tName=Away Team Spawn Point 1\n\t\t\tPosition X=500\n"
+        "\t\t\tPosition Y=500\n\t\t}\n"
+        "\t\tLevel Part=CEntityBase\n\t\t{\n\t\t\tName=Away Team Spawn Point 2\n\t\t\tPosition X=560\n"
+        "\t\t\tPosition Y=500\n\t\t}\n\t}\n}\n";
+    MemoryArchive data;
+    data.files["Levels/Test.zax"] = std::vector<uint8_t>(zax.begin(), zax.end());
+    data.files["Cache/Models/Bodies/Body.mdl16"] =
+        modelFile("Body", 1, 1, 100.0f, {{-8.0f, -8.0f}, {8.0f, -8.0f}, {8.0f, 8.0f}, {-8.0f, 8.0f}});
+    TextObject rules;
+    CHECK(!readTextObject("CRules\n{\n\tCustom Rules=CCustomRules\n\t{\n\t\tScreen Pos=0,0\n"
+                          "\t\tScreen Size=200,200\n\t}\n}\n",
+                          rules));
+    GameOptions options;
+    TeamMember ann;
+    ann.firstName = "Ann";
+    ann.bodyModel = "Bodies/Body";
+    TeamMember bo = ann;
+    bo.firstName = "Bo";
+    GameMap hostMap;
+    GameMap otherMap;
+    CHECK(!loadMap(data, "Levels/Test.zax", hostMap) && !loadMap(data, "Levels/Test.zax", otherMap));
+    MapScreen host(data, rules, hostMap, options, 0, {ann, bo});
+    MapScreen other(data, rules, otherMap, options, 0, {ann, bo});
+    host.setPlayers(2, 0);
+    other.setPlayers(2, 1);
+    other.setFollowing(true);
+    std::vector<Command> sent;
+    other.setCommandSink([&](const Command &c) { sent.push_back(c); });
+    // The other chooses Ann on their own copy, then sends Bo walking.
+    Command mine = Command::choose(0);
+    mine.player = 1;
+    other.apply(mine);
+    Command choose = Command::choose(1);
+    choose.player = 1;
+    Command go = Command::order(700.0f, 500.0f);
+    go.player = 1;
+    host.apply(choose);
+    host.apply(go);
+    host.apply(Command::choose(0));
+    uint64_t now = 0;
+    while (now < 2000)
+        host.update(now += 50);
+    other.moveCamera(900.0f, 900.0f);
+    const float cameraX = other.cameraX();
+    StateIo w;
+    host.stateRoots("m|", w);
+    host.state(w);
+    StateIo r(w.data(), [&](const std::string &name) -> const TextObject * {
+        return name.rfind("m|", 0) == 0 ? other.stateRoot(name.substr(2)) : nullptr;
+    });
+    other.readWorld(r);
+    CHECK(!r.failed());
+    const auto &h = host.officers();
+    const auto &o = other.officers();
+    CHECK(h[1].x > 560.0f && o[1].x == h[1].x && o[1].y == h[1].y && o[0].x == h[0].x);
+    CHECK(o[0].chosen && !o[1].chosen && other.cameraX() == cameraX);
+    // The host's own choice is still Ann, and Bo's the other's.
+    CHECK(h[0].chosen && !h[1].chosen);
+}
+
 void testSpawnPoints() {
     // Ann, a scientist, at "science 1" before the away team's points,
     // which doesn't turn her (Set Facing Angle 0); Bob at Away Team Spawn
@@ -4054,6 +4121,7 @@ static const reluva::test::Suite
                {"walk frames", [](const std::filesystem::path &) { testWalkFrames(); }},
                {"spawn points", [](const std::filesystem::path &) { testSpawnPoints(); }},
                {"commands", [](const std::filesystem::path &) { testCommands(); }},
+               {"hosted world", [](const std::filesystem::path &) { testHostedWorld(); }},
                {"pause when hit", [](const std::filesystem::path &) { testPauseWhenHit(); }},
                {"projectiles", [](const std::filesystem::path &) { testProjectiles(); }},
                {"drawing order", [](const std::filesystem::path &) { testDrawingOrder(); }},

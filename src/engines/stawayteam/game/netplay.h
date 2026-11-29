@@ -10,6 +10,7 @@
 // and the start's countdown) and sends it to the other as it changes.
 
 #include "common/net.h"
+#include "engines/stawayteam/game/command.h"
 
 #include <cstdint>
 #include <deque>
@@ -32,6 +33,16 @@ constexpr size_t kMostName = 16;
 constexpr size_t kMostChat = 200;
 /** The start's countdown, in ms (0x515c6c). */
 constexpr uint64_t kCountdownMs = 5000;
+
+/**
+ * The world as the host sends it: `next` as what's changed since `base`,
+ * which the other has: each byte XORed with the base's (0 past its end),
+ * then runs of zeros and of bytes as they are, each a count before it
+ * (docs/engines/stawayteam/systems/network.md#reluvas-protocol).
+ */
+std::vector<uint8_t> encodeDelta(const std::vector<uint8_t> &base, const std::vector<uint8_t> &next);
+/** `next` again from `base` and its delta; false if the delta's damaged. */
+bool decodeDelta(const std::vector<uint8_t> &base, const std::vector<uint8_t> &delta, std::vector<uint8_t> &next);
 
 /** A game found on the local network. */
 struct Found {
@@ -121,6 +132,25 @@ public:
     /** The host: the next request of the player who joined; false when there's none. */
     bool nextRequest(TeamRequest &out);
 
+    /**
+     * The mission, the host running it (docs/engines/stawayteam/systems/network.md#a-mission-over-the-network):
+     * the other's commands go to the host, each once and in order, with
+     * the map they're for; the world goes back, the host's state of the
+     * game as the main menu writes it, sent as what's changed since the
+     * last the other has.
+     */
+    ///@{
+    void sendCommand(const std::string &map, const Command &command);
+    bool nextCommand(std::string &map, Command &command);
+    /** The host: whether the other has the world last sent, so another can go. */
+    bool worldWanted() const { return _worldSeq == 0; }
+    void sendWorld(const std::vector<uint8_t> &world);
+    /** The player who joined: the newest world come whole since it was last taken; false if none has. */
+    bool takeWorld(std::vector<uint8_t> &out);
+    ///@}
+    /** The world's bytes in each datagram. */
+    static constexpr size_t kChunk = 1000;
+
     /** Sends and receives what's due. */
     void update(uint64_t nowMs);
     /** Tells the other it's gone; the session is kLost. */
@@ -131,12 +161,15 @@ public:
     static constexpr uint64_t kTimeoutMs = 10000;
     static constexpr uint64_t kSendMs = 250;
     static constexpr uint64_t kJoinTimeoutMs = 5000;
+    static constexpr uint64_t kWorldAgainMs = 1000;
     ///@}
 
 private:
     Session() = default;
     void received(const net::Address &from, const std::vector<uint8_t> &data);
     void sendState();
+    void sendChunk(uint32_t index);
+    void receivedWorld(const std::vector<uint8_t> &data);
 
     std::unique_ptr<net::UdpSocket> _socket;
     State _state = State::kBrowsing;
@@ -176,6 +209,33 @@ private:
     uint32_t _requestsTaken = 0;
     uint32_t _peerRequests = 0;
     std::deque<TeamRequest> _requests;
+
+    // The other's commands: its own not yet taken in, the first numbered
+    // _commandsTaken + 1; the host's count of those it has, and its inbox.
+    std::deque<std::pair<std::string, Command>> _commands;
+    uint32_t _commandsTaken = 0;
+    uint32_t _peerCommands = 0;
+    std::deque<std::pair<std::string, Command>> _commandInbox;
+
+    // The world, the host's: the last the other has (by number, 0 for
+    // none: empty), and the one being sent with its delta, the chunks the
+    // other's said it lacks, and when it was last sent whole.
+    std::vector<uint8_t> _worldBase;
+    uint32_t _worldBaseSeq = 0;
+    std::vector<uint8_t> _worldNext;
+    std::vector<uint8_t> _worldDelta;
+    uint32_t _worldSeq = 0;
+    uint64_t _worldSentAt = 0;
+    bool _worldHeard = false; // the other's said it's had some of it
+    // The other's: the last it has whole, and the one coming in chunk by
+    // chunk; whether a newer's come since taken.
+    std::vector<uint8_t> _have;
+    uint32_t _haveSeq = 0;
+    uint32_t _buildSeq = 0;
+    uint32_t _buildSize = 0;
+    std::vector<std::vector<uint8_t>> _chunks;
+    size_t _chunksGot = 0;
+    bool _newWorld = false;
 };
 
 } // namespace reluva::stawayteam::netplay
