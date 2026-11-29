@@ -24,10 +24,10 @@ these phases start from, is in [formats/install.md](formats/install.md).
    ([formats/config.md](formats/config.md)), `Input.map`
    ([formats/input-map.md](formats/input-map.md)) and the `.ldl` files,
    which are the installer's scripts, not the game's strings
-   ([formats/ldl.md](formats/ldl.md)). The archives need no LZO. Left
-   for the phases that use them: `events.odf` (the announcements, with the
-   sounds), the `gui_*.cfg` layouts and `shell.set` (with the front end),
-   the tech trees (`.tt`, with the rules), and `Gamekey.map`.
+   ([formats/ldl.md](formats/ldl.md)). The archives need no LZO. The
+   files left for later phases were read there: `events.odf`, the
+   `gui_*.cfg` layouts, `shell.set` and the tech trees. Left:
+   `Gamekey.map`.
 3. **Data viewer** (done): pages for the pictures and their mipmap levels
    ([formats/textures.md](formats/textures.md)), the models in 3D
    ([formats/sod.md](formats/sod.md)), the sprite tables and fonts
@@ -78,8 +78,8 @@ these phases start from, is in [formats/install.md](formats/install.md).
    colour; the game's grid and the shroud over what the player's units
    haven't seen; and the models lit as the game's code lights them,
    to within 0.002 of its draws, their highlights too (added in phase
-   7). Phase 5 is done but for what needs play: the fog over what's
-   been seen but isn't now, once ships move (phase 7).
+   7), and the fog over what's been seen but isn't now, once ships
+   moved (phase 7).
 6. **The front end** (done): the shell's screens, the opening movie,
    game setup, options, loading and saving. The game itself starts with
    the opening movie, then the main menu as the original draws it, its
@@ -154,14 +154,15 @@ these phases start from, is in [formats/install.md](formats/install.md).
    a dock, and the tech tree's counts. Left, for want of more from the
    original:
    - **movement:** the program's banking and braking by `fastphys.odf`,
-     which disagree with the measured turns: a flight with turns filmed
-     in the original would settle it; the Director's Cut's centres of
-     combat, whose pursuit isn't traced; the game speed, which wants a
-     game clock of its own and isn't sure to apply to a campaign;
+     which disagree with the measured turns, and its turning circle: a
+     flight with turns filmed in the original would settle them; the
+     Director's Cut's centres of combat, whose pursuit isn't traced; the
+     game speed, which wants a game clock of its own and isn't sure to
+     apply to a campaign;
    - **combat:** the special weapons' scores that want a black hole or
      the AI's map; the difficulty changed in play;
-   - **announcements:** their text and markers, and the units' own
-     voices.
+   - **announcements:** their text and markers, their saved places,
+     and the units' own voices (selected, moving, attacking...).
 8. **The campaign** (in progress): the functions `Armada.exe` exports for
    the missions, the missions themselves ([Decisions](#decisions)), the
    cut scenes and the bridge scenes, and saved games. Done: the
