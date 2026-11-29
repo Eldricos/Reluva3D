@@ -1289,7 +1289,7 @@ chosen item first, else one to Use with nothing (carrying its Required
 Item In Inventory), sends them through its Process Activity: walking to
 each place, then running its actions, they the instigator and the
 part `$trigger` *(inferred)*; a numbered target the first they fit at,
-else the first *(inferred: the program gives up)*, chosen again each
+else the first, as the program gives up *(inferred)*, chosen again each
 second and as they reach it, one already standing
 there keeping it, since Reluva's characters walk onto one another
 *(inferred)*, and their walk done within 4 pixels of it *(inferred)*; one for their item from
@@ -1353,7 +1353,7 @@ command (`Command::Kind::kSkip`), so in a network game it goes to the
 host: it ends the playing manager as above, each manager's last step
 marked as it's read, and clears the info line. A step passed over that
 would have beamed the team in leaves the team shown all the same,
-without the effect *(inferred: else they'd stay hidden)*.
+without the effect, as else they'd stay hidden *(inferred)*.
 
 The triggers (`ui/map_triggers.cpp`): a part is drawn while it's visible
 and active, its triggers acting while it's active *(inferred)*. A
@@ -1394,8 +1394,8 @@ box dragged on the map with the Move Button chooses those in it, or if
 none, leaves those chosen as it began; with Shift, adds them to those;
 with Ctrl, flips each of them, those chosen as it began taken away and
 the others added (`0x5c0706` keeps who's chosen as it begins;
-`0x5c07e7`, `0x5c0962`, `0x5c0a61`); Reluva takes those standing in it
-*(inferred: the program's grid search of the box, `0x5c087f`)*; Select
+`0x5c07e7`, `0x5c0962`, `0x5c0a61`); Reluva takes those standing in it,
+by the program's grid search of the box (`0x5c087f`) *(inferred)*; Select
 Entire Team's key (A) and the select-all button choose everyone. The
 mouse's buttons go by the options' Control Scheme (`0x5bec60`): normally
 the left is the Move Button and the right the Action Button, reversed

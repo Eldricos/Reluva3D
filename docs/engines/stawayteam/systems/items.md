@@ -499,7 +499,7 @@ held (`0x43bb55`), and letting go puts him back in that place
 in his place, and again with a click on it, and sends it with a
 click as an officer is: an enemy clicked in its weapon's reach is shot
 by its `CShootWeaponAI`, however far it goes, till it's dead or its line
-is blocked as it comes to shoot ([maps.md](maps.md#combat)); out of
+is blocked as it comes to shoot ([maps.md](maps.md#fighting)); out of
 reach, nothing; else to the place. Let go, it goes to look where Slovaak stands. Its panel shows the meter's frame for the
 charge left, BREAK CONTROL and CENTER while it's on, else its Text
 *(inferred)*; CENTER brings the view to the enemy.
