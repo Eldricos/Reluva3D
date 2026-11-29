@@ -237,6 +237,7 @@ void MapScreen::state(StateIo &s) {
         s.io(c.panToPosition);
         s.io(c.action);
         s.io(c.holdsActors);
+        s.io(c.last);
     });
     s.io(_scriptBegun);
     s.io(_scriptWaiting);

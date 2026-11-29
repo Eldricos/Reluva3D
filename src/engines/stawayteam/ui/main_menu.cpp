@@ -570,7 +570,7 @@ void MainMenu::loadOriginal(const SaveGame &save) {
 namespace {
 
 // The version of what gameState writes.
-constexpr int kStateVersion = 1;
+constexpr int kStateVersion = 2;
 
 void stateOf(StateIo &s, Campaign &c) {
     s.io(c.mission);

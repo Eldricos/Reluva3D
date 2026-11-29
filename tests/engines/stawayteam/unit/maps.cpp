@@ -276,6 +276,15 @@ void testScripts() {
     // The line goes after its time without a voice-over.
     screen.update(7000);
     CHECK(screen.dialogText().empty());
+    // Skip In-game Movie half way through the first pan: on to the script's
+    // last step, the view at Home at once, the first step's line passed
+    // over but its beam-in kept, and the script done (0x478280).
+    MapScreen skipped(data, rules, map, options, 0, {officer});
+    skipped.update(1000);
+    CHECK(skipped.apply(Command::plain(Command::Kind::kSkip)));
+    CHECK(skipped.cameraX() == 500.0f && skipped.cameraY() == 600.0f && !skipped.scripted());
+    CHECK(skipped.dialogText().empty() && skipped.teamShown());
+    CHECK(!skipped.apply(Command::plain(Command::Kind::kSkip)));
 }
 
 void testTriggers() {

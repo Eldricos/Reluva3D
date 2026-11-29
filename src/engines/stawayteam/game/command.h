@@ -44,6 +44,7 @@ struct Command {
         kCycleVision, // the next enemy's sight, a back to the one before
         kPause,       // time stopped or started again
         kListen,      // the sound cones shown or not
+        kSkip,        // Skip In-game Movie: the camera script playing on to its end
     };
 
     Kind kind = Kind::kChooseAll;

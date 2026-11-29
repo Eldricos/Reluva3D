@@ -1041,6 +1041,34 @@ void MapScreen::playScripts(float seconds) {
     }
 }
 
+bool MapScreen::skipScript() {
+    // The camera script playing goes to its last step: the view to its
+    // place at once and its Destination Action run, those before it passed
+    // over, and the script's done (0x5bff89, 0x478280, 0x4782d0). A script
+    // that action adds plays as ever.
+    const auto last = std::find_if(_scripts.begin(), _scripts.end(), [](const CameraScript &s) { return s.last; });
+    if (last == _scripts.end())
+        return false;
+    const CameraScript step = *last;
+    // A step passed over that beams the team in: the team's shown all the
+    // same, without its effect (inferred: else they'd stay hidden).
+    for (auto it = _scripts.begin(); it != last; ++it)
+        if (contains(it->action, "CAddEffectToTeam"))
+            _teamShown = true;
+    _scripts.erase(_scripts.begin(), last + 1);
+    _scriptBegun = false;
+    _scriptWaiting = false;
+    // Each player's info line cleared (0x5c9d80, nothing sent to show).
+    _dialogText.clear();
+    for (const MapPart &p : _map.parts)
+        if (p.name == step.where) {
+            moveCamera(p.x, p.y);
+            break;
+        }
+    runAction(step.action);
+    return true;
+}
+
 void MapScreen::update(uint64_t now) {
     const float seconds = float(now - std::min(now, _last)) / 1000.0f;
     _last = now;
@@ -1361,6 +1389,9 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
             _objectivesWindow = std::make_unique<ObjectivesWindow>(_data, _rules, 640, 480);
             return Choice::kNone;
         }
+        // Skip In-game Movie goes to the host as a message (0x5bf1ac).
+        if (down && bound("Skip In-game Movie"))
+            issue(Command::plain(Command::Kind::kSkip));
         // Toggle Sound Cones presses the sound button (0x476c3f).
         if (down && bound("Toggle Sound Cones"))
             issue(Command::plain(Command::Kind::kListen));
@@ -1581,6 +1612,8 @@ bool MapScreen::applyHere(const Command &c) {
     case Kind::kListen:
         _listening = !_listening;
         return true;
+    case Kind::kSkip:
+        return skipScript();
     }
     return false;
 }

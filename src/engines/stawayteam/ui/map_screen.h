@@ -653,6 +653,9 @@ public:
     image::Image viewPicture();
 
 private:
+    // Skip In-game Movie: the camera script playing on to its end; false
+    // if none is.
+    bool skipScript();
     // The player's input as a command, to the sink or applied.
     void issue(const Command &command);
     // Carries out a command for the player whose own are in place.

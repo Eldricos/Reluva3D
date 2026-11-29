@@ -76,6 +76,7 @@ struct CameraScript {
     bool panToPosition = false;         // false: there at once
     const TextObject *action = nullptr; // its Destination Action, in the map's object; nullptr for none
     bool holdsActors = false;           // its manager's Pause Actors or Pause Game: the characters held meanwhile
+    bool last = false;                  // its manager's last step, where Skip In-game Movie goes (0x478280)
 };
 
 /** Reads a camera script manager's (`CCameraScriptManager`) steps; their actions stay in `manager`. */

@@ -98,6 +98,8 @@ std::vector<CameraScript> readCameraScripts(const TextObject &manager) {
         s.holdsActors = holds;
         out.push_back(s);
     }
+    if (!out.empty())
+        out.back().last = true;
     return out;
 }
 

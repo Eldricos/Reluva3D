@@ -477,6 +477,14 @@ another as the map starts:
   (`0x47779c`) and leaves it while it waits (`0x4776d1`). With its steps
   done, the manager's kept on while the info dialog's still up
   (`0x4781bc`).
+- **Skip In-game Movie** (Space) goes to the host as a message
+  (`0x5bf1ac`), which marks its player (`0x5c8770`); the playing
+  script's manager then goes to its last step: the view to that step's
+  place at once and its `Destination Action` run, the steps before it
+  passed over (`0x5bff89`, `0x478280`), and the manager's done
+  (`0x4782d0`). Each player is sent an empty info line (`0x5c9d80`). A
+  manager the last step's action adds plays as ever, so each press skips
+  one.
 - **The characters held:** a manager with `Pause Actors` (49 of the
   maps' and missions' 93) sends every active part of every map a
   `CPauseActorMessage` to stop as it starts, and one to go on as its
@@ -1340,7 +1348,12 @@ not by the player meanwhile *(inferred)*. While a step of a manager with
 Pause Actors or Pause Game plays, the officers don't walk and the
 enemies and the fighting stand still, both kinds holding the characters
 *(inferred: what a character does with the message, and what the
-game's stopping leaves going, aren't traced)*.
+game's stopping leaves going, aren't traced)*. Skip In-game Movie is a
+command (`Command::Kind::kSkip`), so in a network game it goes to the
+host: it ends the playing manager as above, each manager's last step
+marked as it's read, and clears the info line. A step passed over that
+would have beamed the team in leaves the team shown all the same,
+without the effect *(inferred: else they'd stay hidden)*.
 
 The triggers (`ui/map_triggers.cpp`): a part is drawn while it's visible
 and active, its triggers acting while it's active *(inferred)*. A

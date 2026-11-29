@@ -25,6 +25,10 @@ None now.
   its own having been looked at; the items found by their places in the
   definitions' order, and the missions' time as the total less the
   mission's ([systems/menus.md](systems/menus.md#the-originals-saves)).
+- **Skipping a camera script:** the team shown though the step that
+  beams them in is passed over, and the info line cleared, as Reluva
+  reads `0x5c9d80`'s empty message
+  ([systems/maps.md](systems/maps.md#in-reluva)).
 - **The Psychic Rack:** the enemy taken over chosen as it's taken
   ([systems/items.md](systems/items.md#in-reluva)).
 - **Maps:** a line without a voice-over's time; the
