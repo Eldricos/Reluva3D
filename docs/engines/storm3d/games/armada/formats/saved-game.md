@@ -1,6 +1,6 @@
 # Star Trek: Armada: saved games (`save\s<n>.sav`)
 
-> **Status:** partial · **Code:** `src/engines/storm3d/formats/saved_game.cpp` · **Checked on:** none of the program's own: the install has no saved game · **Confidence:** from the code; Reluva's own form after the head
+> **Status:** partial · **Code:** `src/engines/storm3d/formats/saved_game.cpp`, `src/engines/storm3d/formats/program_save.cpp` · **Checked on:** a save the program made in Reluva's emulator, 61 seconds into Federation 1 · **Confidence:** from the code, checked on that save but for the shots, explosions and effects it hadn't; Reluva's own form after the head
 
 ## Overview
 
@@ -58,6 +58,21 @@ The program's, *(from the code)* with no save there to check it on:
   `repairFacility`, which decides whether two of its queues are written.
 - **Not saved:** the computer players' goals, squads and paths, made
   again after a load *(inferred)*.
+- **Seen in a save** *(confirmed)*: the program, run in Reluva's
+  emulator into Federation 1 and saved from its game menu after 61
+  seconds of the mission's clock (`save\s0.sav`, 567,199 bytes, 20,069
+  fields), read field by field as above to its last. Its settings name
+  `fad1.bzn`, campaign 0 and mission 0, so the program counts both from
+  0; its 333 objects are 9 ships, a construction ship, 155 asteroid
+  fields, 162 nebulae, 2 moons, a planet and 3 background objects; then
+  the nine players, `EmptyMission` with 10 AI processes, 41 paths, no
+  shots, explosions or effects, nine computer players, 82 fields of the
+  scripts' values, no ghosts, difficulty 2 and `F1OB1.txt`. Where it
+  differs from the code as first read: of the background objects only
+  the directional light (`dlight`, its class's light set) writes its
+  three colours, a planet none; a path without a name has no field for
+  it; and a computer player's lists with nothing in them have no field
+  for their data, none having any *(inferred)*.
 - **A slip in the program:** an Ultritium beam in flight, loaded, writes
   its last flag rather than reading it (0x4e2660), so a game saved while
   one fires shouldn't load, not tried *(inferred)*.
@@ -80,14 +95,19 @@ name, then the mission's state as Reluva keeps it
 `SavedGame` writes and reads Reluva's files, reads any file's
 description for the lists, and names a new one one past the highest
 `s<n>.sav` there, a name not of that form counting as 0 (0x53ea20).
-`ProgramSave` reads what it can of the program's own: its settings
-(the map, campaign, mission, run's kind, clock, tech tree and race) and
-each object's header, found by the seven fields it starts with, as a
-map's are. The program's own saves list, but can't be loaded: that
-wants each class's record, the players, the AI processes and computer
-players, the shots, effects and the scripts' variables read in full,
-and writing one the program could load wants the blocks it copies back
-unread, whose layouts aren't known.
+`ProgramSave` reads the program's own whole, each field the type and
+size the program's reader asks for, in its order, failing where it
+would: the settings, every object by its class (its health, special
+energy and, for a craft, its crew and systems kept), the players' records,
+the mission and its processes, the areas, paths, shots, explosions and
+effects, the computer players (their personality's file kept), the
+shroud, the scripts' values as written, the ghosts and `[ScriptUtils]`.
+The scripts' values have no count of their own, each mission's DLL
+writing its own: they're what lies between the scripts' count and the
+ghosts, found from the file's end. `reluva-tool storm3d program-save`
+reads one and says what's in it. Loading one into play and writing
+one the program could load aren't made: the latter wants the blocks it
+copies back unread, whose layouts aren't known.
 
 ## Sources and checks
 
@@ -100,8 +120,8 @@ unread, whose layouts aren't known.
 
 ## Open questions
 
-- A save of the program's own to check this against: none has been
-  made yet; one made in the emulator would do.
+- Saves with shots in flight, explosions and effects, stations and
+  their queues, to check those records on.
 - The layouts of the blocks the program copies back unread (the orders,
   the processes' command records, the computer players' data), which
   writing a save it can load wants.

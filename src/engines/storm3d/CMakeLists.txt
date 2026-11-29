@@ -31,6 +31,7 @@ reluva_add_engine(storm3d
         formats/ldl.cpp
         formats/odf.cpp
         formats/preferences.cpp
+        formats/program_save.cpp
         formats/shell_progress.cpp
         formats/saved_game.cpp
         formats/tech_tree.cpp

@@ -4,7 +4,6 @@
 #pragma once
 
 #include "common/types.h"
-#include "engines/storm3d/formats/bzn.h"
 
 #include <cstdint>
 #include <optional>
@@ -42,27 +41,6 @@ struct SavedGame {
     static std::optional<std::string> descriptionOf(const std::vector<uint8_t> &file);
     /** The name of a new save among those there: s<n>.sav, n one past the highest (0x53ea20). */
     static std::string nextName(const std::vector<std::string> &names);
-};
-
-/**
- * What can be read of a save the program wrote (`binarySave`): its head,
- * its settings, and each object's header, found by the fields every object
- * starts with; the objects' own records, the players, the computer players
- * and the scripts' variables aren't read.
- */
-struct ProgramSave {
-    std::string description;
-    std::string map; // msn_filename: "fed1.bzn"
-    int campaign = 0;
-    int mission = 0;
-    int runType = 0;
-    float clock = 0; // start_time: the game's seconds when saved
-    std::string techTree;
-    std::string race;
-    std::vector<BznMap::Object> objects;
-
-    /** Reads one; a failure if its settings aren't a save's (a map's, or Reluva's own save). */
-    Error parse(const std::vector<uint8_t> &file);
 };
 
 } // namespace reluva::storm3d

@@ -6,13 +6,17 @@
 //
 //   reluva-tool storm3d bzn <game folder> <name.bzn>
 //   reluva-tool storm3d bzn-check <game folder>
+//   reluva-tool storm3d program-save <game folder> <file.sav>
 
 #include "common/text.h"
 #include "devtools/tool.h"
 #include "engines/storm3d/formats/bzn.h"
+#include "engines/storm3d/formats/program_save.h"
 #include "engines/storm3d/game_files.h"
 
 #include <cstdio>
+#include <fstream>
+#include <iterator>
 #include <map>
 #include <string>
 #include <vector>
@@ -112,12 +116,65 @@ int cmdBznCheck(int argc, char **argv) {
     return failed ? 1 : 0;
 }
 
+int cmdProgramSave(int argc, char **argv) {
+    if (argc < 4) {
+        std::fprintf(stderr, "usage: reluva-tool storm3d program-save <game folder> <file.sav>\n");
+        return 2;
+    }
+    GameFiles files;
+    if (Error err = files.open(argv[2])) {
+        std::fprintf(stderr, "%s\n", err.message.c_str());
+        return 1;
+    }
+    std::ifstream in(argv[3], std::ios::binary);
+    const std::vector<uint8_t> data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    const reluva::storm3d::Odf::Loader loader = [&files](std::string_view name, std::string &text) {
+        std::vector<uint8_t> bytes;
+        if (Error err = files.read(name, bytes))
+            return err;
+        text.assign(bytes.begin(), bytes.end());
+        return Error::success();
+    };
+    reluva::storm3d::ProgramSave save;
+    if (Error err = save.parse(data, loader)) {
+        std::fprintf(stderr, "%s\n", err.message.c_str());
+        return 1;
+    }
+    std::printf("\"%s\": %s, campaign %d mission %d, run %d, at %.2f s; %s, %s\n", save.description.c_str(),
+                save.map.c_str(), save.campaign, save.mission, save.runType, double(save.clock), save.techTree.c_str(),
+                save.race.c_str());
+    std::map<std::string, int> classes;
+    for (const reluva::storm3d::ProgramSave::Object &o : save.objects)
+        ++classes[o.classLabel];
+    std::printf("%zu objects:", save.objects.size());
+    for (const auto &[c, n] : classes)
+        std::printf(" %s %d", c.c_str(), n);
+    std::printf("\n");
+    for (const reluva::storm3d::ProgramSave::Object &o : save.objects)
+        if (o.craft)
+            std::printf("  %s \"%s\" team %d: shields %g of %g, crew %g, energy %g\n", o.head.odf.c_str(),
+                        o.head.label.c_str(), o.head.team, double(o.health), double(o.maxHealth), double(o.crew),
+                        double(o.energy));
+    for (size_t p = 0; p < save.players.size(); ++p)
+        std::printf("player %zu: dilithium %g, crew %g, officers %d\n", p, double(save.players[p].dilithium),
+                    double(save.players[p].crew), save.players[p].officers);
+    std::printf("%s: %s, %s; %d processes%s%s\n", save.missionClass.c_str(), save.scripts.c_str(), save.rules.c_str(),
+                save.processes, save.done ? ", done" : "", save.failed ? ", failed" : "");
+    std::printf("%d areas, %zu paths, %d shots, %d explosions, %d effects, %zu computer players, %zu script values, "
+                "%d ghosts; difficulty %d, objectives %s\n",
+                save.areas, save.paths.size(), save.shots, save.explosions, save.effects, save.computers.size(),
+                save.scriptValues.size(), save.ghosts, save.difficulty, save.objectives.c_str());
+    return 0;
+}
+
 const reluva::tool::Commands kCommands(
     "storm3d",
     {
         {"bzn", "<game folder> <name.bzn>",
          "a map: its settings, its objects (definition, team, position, name), its scripts and paths", cmdBzn},
         {"bzn-check", "<game folder>", "read every map and report what fails", cmdBznCheck},
+        {"program-save", "<game folder> <file.sav>",
+         "a game the program saved, read whole: its settings, objects, players, mission and the rest", cmdProgramSave},
     });
 
 } // namespace

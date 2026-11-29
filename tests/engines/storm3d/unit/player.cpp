@@ -5,6 +5,7 @@
 // and progress (shell.set), as the game wrote them under the emulator.
 
 #include "engines/storm3d/formats/preferences.h"
+#include "engines/storm3d/formats/program_save.h"
 #include "engines/storm3d/formats/saved_game.h"
 #include "engines/storm3d/formats/shell_progress.h"
 
@@ -157,10 +158,64 @@ void testSavedGame() {
     save[save.size() - 12] = 8;
     const float transform[12] = {1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 38.5f, 20};
     field(11, transform, 48);
+    // One with a moon and nothing else: each part in the program's order,
+    // to its tail.
+    auto boolField = [&field](bool v) {
+        const uint8_t b = v;
+        field(1, &b, 1);
+    };
+    auto blank = [&field](uint8_t type, uint32_t size) {
+        const std::vector<uint8_t> zeros(size, 0);
+        field(type, zeros.data(), size);
+    };
+    // The moon's record: a scrap's two, then the game object's.
+    intField(0), intField(0);
+    field(9, at, 12);
+    floatField(0), floatField(1e30f), blank(9, 12), blank(9, 12), blank(9, 12);
+    textField("Moon", 32), boolField(false), intField(1), intField(1), boolField(false);
+    for (float v : {1.0f, 500.0f, 500.0f, 0.0f, 0.0f, 0.0f})
+        floatField(v);
+    for (int k = 0; k < 2; ++k)
+        blank(0, 4), blank(0, 4), intField(0), blank(8, 4), intField(0);
+    blank(8, 4), intField(0), blank(0, 10), boolField(false), intField(0), boolField(false), boolField(false);
+    intField(0), boolField(false), boolField(false), boolField(true), boolField(false);
+    intField(0), intField(0), floatField(0), intField(0), floatField(0);
+    intField(0); // no special flag
+    textField("", 64);
+    // Nine players, and who sees whose.
+    for (int k = 0; k < 9; ++k) {
+        floatField(k == 1 ? 2000.0f : 0.0f), floatField(1e6f), intField(400), floatField(4000), floatField(1e4f);
+        intField(k), intField(k), blank(0, 36), blank(4, 36), blank(4, 36), blank(5, 36);
+    }
+    blank(0, 324);
+    textField("EmptyMission", 40), blank(8, 4), textField("Federation1S.dsl", 64), textField("Federation1R.drl", 64);
+    blank(0, 64), intField(0), boolField(false), floatField(0), boolField(false), textField("", 14);
+    intField(0); // areas of interest
+    intField(1), blank(0, 4), intField(5), textField("START", 5), intField(1), field(9, at, 12), blank(0, 4);
+    floatField(0.01f);
+    intField(0), intField(0), intField(0); // shots, explosions, effects
+    intField(0), intField(0), intField(0), blank(0, 36), intField(16), intField(16), intField(400);
+    intField(128), blank(0, 16), intField(1);
+    intField(1), intField(7); // one script, one value
+    intField(0);              // no ghosts
+    intField(2), boolField(false), intField(0), blank(0, 40), blank(0, 320), textField("F1OB1.txt", 20);
+    const reluva::storm3d::Odf::Loader moons = [](std::string_view name, std::string &text) {
+        if (name != "fente.odf")
+            return reluva::Error::fail("not found");
+        text = "classLabel = \"scrap\"\n";
+        return reluva::Error::success();
+    };
     reluva::storm3d::ProgramSave program;
-    CHECK(!program.parse(save));
+    CHECK(!program.parse(save, moons));
     CHECK(program.map == "fed1.bzn" && program.mission == 0 && program.clock == 107.5f && program.race == "federation");
-    CHECK(program.objects.size() == 1 && program.objects[0].odf == "fente" && program.objects[0].label == "Enterprise");
+    CHECK(program.objects.size() == 1 && program.objects[0].head.odf == "fente" &&
+          program.objects[0].classLabel == "scrap" && program.objects[0].maxHealth == 500);
+    CHECK(program.players.size() == 9 && program.players[1].dilithium == 2000 && program.scripts == "Federation1S.dsl");
+    CHECK(program.paths.size() == 1 && program.paths[0].name == "START" && program.scriptValues.size() == 1);
+    CHECK(program.difficulty == 2 && program.objectives == "F1OB1.txt");
+    // A field short: the program's reader would fail it.
+    std::vector<uint8_t> shorter(save.begin(), save.end() - 28);
+    CHECK(program.parse(shorter, moons));
 }
 
 } // namespace
