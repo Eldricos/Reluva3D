@@ -181,8 +181,11 @@ these phases start from, is in [formats/install.md](formats/install.md).
    the program's own saved games laid out from its code
    ([formats/saved-game.md](formats/saved-game.md)), their settings and
    objects' headers read, then read whole, checked on a save the program
-   made in the emulator, and loaded into play. Left: each mission played to its end and set
-   beside the original's, wanting each a run of inputs as Federation 1's;
+   made in the emulator, and loaded into play. Federation 2 won in both
+   from one script of inputs, the original's ending about 100 seconds
+   sooner (its starbase's crew, Search and Destroy and the units'
+   crew from the map fixed on the way). Left: the other missions played
+   to their ends and set beside the original's, each wanting a script;
    the saves' records of stations, shots and effects checked on a save
    later in a mission, which wants such a run in the original; the
    orders, AI processes and shroud of a loaded save; writing one.
