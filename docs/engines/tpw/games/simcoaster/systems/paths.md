@@ -1,6 +1,6 @@
 # SimCoaster: paths
 
-> **Status:** partial · **Code:** `src/engines/tpw/park/path_tiles.cpp` · **Checked against:** the worlds' path textures, and a recording · **Confidence:** inferred unless marked
+> **Status:** partial · **Code:** `src/engines/tpw/park/path_tiles.cpp` · **Checked against:** the worlds' path textures and texture tables, the prebuilt park's save, and a recording · **Confidence:** inferred unless marked
 
 ## Overview
 
@@ -35,25 +35,39 @@ other tiles)*.
 
 ### The textures
 
-Each world's `terrain.wad` has 19 in `pathtex/` (and the smaller
-`spathtex/`), 128 × 128, each a whole cell: stone slabs, with grass
-where the path stops. Read for where their grass is, they make a set
-that covers every arrangement of neighbours, turned a quarter at a time
-*(inferred: the set is complete, and the drawn paths join without
-seams)*. A notch is a corner of grass in a cell whose two sides there are
-path but whose diagonal neighbour isn't.
+Each world's `terrain.wad` has its path's textures in `pathtex/` (and
+the smaller `spathtex/`), 128 × 128, each a whole cell: slabs, with
+grass where the path stops. The world's texture table
+(`terrain/science.tct`, `Arabian.tct`, `water.tct`, `wIntro.tct`: "Texture
+Correspondance Table") numbers them, the same numbers in every world,
+each world's own names (`ns_`, `an_`, `ww_`):
 
-| Path on the sides | Texture (as drawn unturned: north up) |
-|---|---|
-| None | `ns_squ1`: a square of slabs in grass |
-| North | `ns_end1` |
-| North and south | `ns_str1`, `ns_str2`, `ns_pathcnr`: the same shape, different slabs |
-| North and east | `ns_cnr1`; with a notch north-east, `ns_cnr2` |
-| North, east and south | `ns_edg1`, `ns_edg2`; notched south-east `ns_tju3`, south-west with the path west `ns_tju4` (its mirror); notched both, `ns_tju1` |
-| All four | `ns_ctr1`; one notch `ns_icn1`, two side by side `ns_tju2`, two opposite `ns_icn2`, three `ns_xrd2`, four `ns_xrd1` |
+| Number | Texture | Path on the sides, as the game lays it unturned (north y − 1) |
+|---|---|---|
+| 0 | `squ1` | None: a square of slabs in grass |
+| 1 | `end1` | South |
+| 2, 19 | `str1`, `str2` | North and south |
+| 9 | `cnr1` | East and south; with a notch south-east, 3 `cnr2` |
+| 10, 20 | `edg1`, `edg2` | North, east and south; notched north-east, 7 `tju3`; both corners, 4 `tju1`; north, west and south notched north-west, 15 `tju4` |
+| 13 | `ctr1` | All four; notched north-west, 11 `icn1`; north-west and north-east, 6 `tju2`; south-east and north-west, 12 `icn2`; three, 8 `xrd2`; four, 5 `xrd1` |
 
-`dark.fsh` is grass, darker. Where several textures fit, which the game
-picks isn't known; Reluva picks by the cell's place, so it holds still.
+14 is `ctr1` again ("14 has be put back as a dummy texture - maybe fix
+later ?"); 16 to 18 (`baseblue`, `grnarrow`, `redarrow`) and 21
+(`dark`) aren't drawn on path; `QueueTex` names four more, not used:
+the queues are models. A notch is a corner of grass in a cell whose two
+sides there are path but whose diagonal neighbour isn't.
+
+The saved park's path cells have these numbers, and each its angle,
+turned clockwise ([tpws.md](../formats/tpws.md#the-grid)). Laid by the
+table above, Reluva's prebuilt path is the save's, texture and turn,
+76 of 76 *(confirmed)*. So the game lays a texture's first row to the
+south, as the saves show the corners (unturned, `cnr1` opens east and
+south); the edges and straights look alike either way up. Path opens
+towards what it meets: beside a ride's exit, or where a queue joins
+it, the cell's side is open, the corners either side notched, as the
+save's (44, 25) and (47, 24) are. Where several textures fit, which the
+game picks isn't known (the save has 27 `edg1` and 25 `edg2`); Reluva
+picks by the cell's place, so it holds still.
 
 ### Laying it
 
@@ -110,9 +124,10 @@ lay.
 
 `Park` (`src/engines/tpw/park/park.cpp`) reads each cell's ground from
 the attribute map (bare, path, or not the park's), lays lengths
-(`pathRun`, `buildPath`) and charges for them. `pathTileFor`
-(`src/engines/tpw/park/path_tiles.cpp`) picks each cell's texture and
-turn; `ParkScreen` draws the path a twentieth of a unit over the ground,
+(`pathRun`, `buildPath`) and charges for them; `pathAround` says which
+way each path cell opens. `readPathTextures` reads the world's table and
+`pathTileFor` (`src/engines/tpw/park/path_tiles.cpp`) picks each cell's
+texture and turn; `ParkScreen` draws the path a twentieth of a unit over the ground,
 and, while the path tool is chosen, the length that would be laid, the
 cells it can't cross marked red, and finds the cell under the mouse.
 `playPark` takes the tool's clicks, and lays queues as above, the line
@@ -133,10 +148,13 @@ built in the test, and check each kind of tile's texture and turn.
 ## Sources and checks
 
 - **Where the facts come from:** the worlds' path textures, read for
-  where their grass is; the help strings; the general settings' costs;
+  where their grass is; the worlds' texture tables; the prebuilt park's
+  save; the help strings; the general settings' costs;
   the attribute map; the recording (the paths as its briefing closes).
 - **How it was checked:** the starting path drawn as a seamless block
-  of two by five; lengths laid in `park-run`, § 70 for seven cells.
+  of two by five; lengths laid in `park-run`, § 70 for seven cells;
+  `tpws-check` sets each prebuilt path cell's texture and turn beside the
+  save's (76 of 76); Arabian Nights' path drawn by its own table.
 
 ## Open questions
 
@@ -144,8 +162,11 @@ built in the test, and check each kind of tile's texture and turn.
   ride and the rest of its state.
 - Whether a length can bend, and what the game does with a length over
   land it can't cross.
-- Which of the textures that fit alike the game picks; what `dark` and
-  `spathtex/` are for (a lower detail's, it seems, as `stexture/`).
+- Which of the textures that fit alike the game picks; what `dark`,
+  `baseblue` and the arrows (16 to 18, 21) and `spathtex/` are for (a
+  lower detail's, it seems, as `stexture/`).
+- Whether path opens towards a shop's or a sideshow's entrance as to a
+  ride's exit, as Reluva has it *(guessed)*.
 - Which of `quebnd1` and `quebnd2` the game uses which way, and the
   save's numbers for them and the other pieces; how the game lays a line
   once attractions can be placed.

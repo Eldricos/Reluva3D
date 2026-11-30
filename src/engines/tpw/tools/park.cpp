@@ -10,6 +10,7 @@
 #include "engines/tpw/formats/saved_park.h"
 #include "engines/tpw/game_files.h"
 #include "engines/tpw/park/park.h"
+#include "engines/tpw/park/path_tiles.h"
 #include "engines/tpw/park/attractions.h"
 #include "engines/tpw/saves.h"
 #include "engines/tpw/ui/briefing.h"
@@ -486,6 +487,8 @@ int cmdTpwsCheck(int argc, char **argv) {
     // bend and the piece by the path; a straight turned a half is the same.
     int agree = 0;
     int pieces = 0;
+    int tiles = 0;
+    int tilesAgree = 0;
     reluva::tpw::Park park;
     if (world != "none" && !park.load(files, world, 0)) {
         using Model = reluva::tpw::Park::QueueModel;
@@ -499,6 +502,18 @@ int cmdTpwsCheck(int argc, char **argv) {
             ++pieces;
             agree += number == c.piece && q.angle % half == c.angle % half;
         }
+        // Each path cell's texture by its number in the world's table, and
+        // its turn, as Reluva lays them beside the save's.
+        for (int y = 0; y < kSide; ++y)
+            for (int x = 0; x < kSide; ++x) {
+                if (saved.cell(x, y).built != Built::kPath || !park.pathLaid({x, y}))
+                    continue;
+                const uint8_t around =
+                    park.pathAround({x, y}, [&](const reluva::tpw::Park::Cell &c) { return park.pathLaid(c); });
+                const reluva::tpw::SavedPark::Cell &c = saved.cell(x, y);
+                ++tiles;
+                tilesAgree += reluva::tpw::pathTileFits(around, {c.piece, c.angle / 90});
+            }
     }
     reluva::Md5 md5;
     md5.update(saved.state().data(), saved.state().size());
@@ -509,10 +524,11 @@ int cmdTpwsCheck(int argc, char **argv) {
             std::printf("  object %u at %.1f, %.1f, %u degrees%s\n", o.id, o.x, o.y, o.angle,
                         o.placed() ? "" : " (not placed)");
     }
-    std::printf("%s: version %s, state %zu bytes, %d cells (%d of kind 3, %d of 7), %d path, %d queue (%d of %d "
-                "pieces as saved), %zu objects (%zu placed), world %s; md5 %s\n",
+    std::printf("%s: version %s, state %zu bytes, %d cells (%d of kind 3, %d of 7), %d path (%d of %d textures as "
+                "saved), %d queue (%d of %d pieces as saved), %zu objects (%zu placed), world %s; md5 %s\n",
                 name.c_str(), saved.version().c_str(), saved.state().size(), kSide * kSide, kinds[3], kinds[7], path,
-                queues, agree, pieces, saved.objects().size(), placed, world.c_str(), md5.hexDigest().c_str());
+                tilesAgree, tiles, queues, agree, pieces, saved.objects().size(), placed, world.c_str(),
+                md5.hexDigest().c_str());
     return 0;
 }
 

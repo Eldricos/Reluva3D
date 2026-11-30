@@ -320,7 +320,7 @@ private:
     int _tipY = 0;
     uint64_t _tipSince = 0; // when the tip's text came
     uint64_t _tipNow = 0;
-    std::array<image::Image, kPathTextures.size()> _pathTextures;
+    std::vector<image::Image> _pathTextures; // by their numbers in the world's texture table
     bool _pathsRead = false;
     std::vector<Park::Cell> _preview;
     mutable std::map<int, LoadedModel> _objectModels; // by the objects' numbers, those read

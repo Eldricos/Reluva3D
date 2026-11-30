@@ -267,31 +267,37 @@ void testQueuePieces() {
     CHECK(p.size() == 1 && p[0].model == Model::kJoinBendSouth && p[0].angle == 0);
 }
 
-// The texture a path cell takes by its neighbours: alone, an end turned
-// its way, straights from three, a corner with and without its notch, a
-// three-way's notch either side, and a crossroads' notches.
+// The texture a path cell takes by its neighbours, by its number in the
+// world's table and its turns as the prebuilt park's save has them: alone,
+// an end turned its way, straights from two, a corner with and without its
+// notch, a three-way's notch either side, and a crossroads' notches. Then
+// the table read.
 void testPathTiles() {
-    auto is = [](uint8_t around, const char *name, int turns, uint32_t roll = 0) {
+    auto is = [](uint8_t around, size_t texture, int turns, uint32_t roll = 0) {
         const PathTile t = pathTileFor(around, roll);
-        return std::string(kPathTextures[t.texture]) == name && t.turns == turns;
+        return t.texture == texture && t.turns == turns;
     };
-    CHECK(is(0, "ns_squ1", 0));
-    CHECK(is(kPathN, "ns_end1", 0));
-    CHECK(is(kPathE, "ns_end1", 1));
-    CHECK(is(kPathW | kPathNE, "ns_end1", 3));
-    CHECK(is(kPathE | kPathW, "ns_str1", 1, 0) && is(kPathE | kPathW, "ns_str2", 1, 1) &&
-          is(kPathE | kPathW, "ns_pathcnr", 1, 2));
-    CHECK(is(kPathN | kPathE | kPathNE, "ns_cnr1", 0));
-    CHECK(is(kPathN | kPathE, "ns_cnr2", 0));
-    CHECK(is(kPathS | kPathW | kPathSW, "ns_cnr1", 2));
-    CHECK(is(kPathN | kPathE | kPathS | kPathNE, "ns_tju3", 0));
-    CHECK(is(kPathN | kPathE | kPathS | kPathSE, "ns_tju4", 2));
-    CHECK(is(kPathN | kPathE | kPathS, "ns_tju1", 0));
+    CHECK(is(0, 0, 0));                                                   // squ1
+    CHECK(is(kPathS, 1, 0) && is(kPathW, 1, 1) && is(kPathN, 1, 2));      // end1
+    CHECK(is(kPathE | kPathW, 2, 1, 0) && is(kPathE | kPathW, 19, 1, 1)); // str1, str2
+    CHECK(is(kPathE | kPathS | kPathSE, 9, 0));                           // cnr1, as the save's (47, 17)
+    CHECK(is(kPathS | kPathW | kPathSW, 9, 1));                           // and its (48, 17)
+    CHECK(is(kPathE | kPathS, 3, 0));                                     // cnr2
+    CHECK(is(kPathN | kPathE | kPathS | kPathNE | kPathSE, 10, 0, 0) &&
+          is(kPathN | kPathE | kPathS | kPathNE | kPathSE, 20, 0, 1)); // edg1, edg2
+    CHECK(is(kPathN | kPathE | kPathS | kPathSE, 7, 0));               // tju3
+    CHECK(is(kPathN | kPathE | kPathS, 4, 0));                         // tju1
     const uint8_t all = kPathN | kPathE | kPathS | kPathW;
-    CHECK(is(all | kPathNE | kPathSE | kPathSW | kPathNW, "ns_ctr1", 0));
-    CHECK(is(all, "ns_xrd1", 0));
-    CHECK(is(all | kPathNE | kPathSE | kPathNW, "ns_icn1", 0));
-    CHECK(is(all | kPathNE | kPathSW, "ns_icn2", 1));
+    CHECK(is(all | kPathNE | kPathSE | kPathSW | kPathNW, 13, 0)); // ctr1
+    CHECK(is(all, 5, 0));                                          // xrd1
+    CHECK(is(all | kPathNE | kPathSE | kPathSW, 11, 0));           // icn1
+    CHECK(is(all | kPathNE | kPathSW, 12, 0));                     // icn2
+    CHECK(is(all | kPathNE | kPathSE, 6, 3));                      // tju2 by a queue to the west, the save's (47, 24)
+
+    const std::vector<std::string> names = readPathTextures("#\n# a comment\nPathTex\n0\tns_squ1.tga\n2\tns_str1.tga # "
+                                                            "slabs\n\nQueueTex\n0\tjpa_que4.tga\n");
+    CHECK(names.size() == 3 && names[0] == "ns_squ1" && names[1].empty() && names[2] == "ns_str1");
+    CHECK(isPathTile(13) && !isPathTile(14) && !isPathTile(21) && !isPathTile(22));
 }
 
 // A world's attractions by their settings, over their kind's: on sale

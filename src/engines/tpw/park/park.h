@@ -660,6 +660,15 @@ public:
     /** Whether path is laid on a cell, the park's or beyond its fence, as the prebuilt park has it there. */
     bool pathLaid(const Cell &cell) const;
     /**
+     * How a path cell's neighbours lie, as pathTileFor takes them: a side
+     * open where there's path, or what path meets (an attraction's entrance
+     * or exit beside it, a queue's last cell where the queue joins it); a
+     * corner filled where it and both its sides are path. `pathAt` says
+     * where path is, so a length being laid can count too.
+     * See docs/engines/tpw/games/simcoaster/systems/paths.md#the-textures.
+     */
+    uint8_t pathAround(const Cell &cell, const std::function<bool(const Cell &)> &pathAt) const;
+    /**
      * The park's fence as the last mission done here gave it
      * (`BoundaryClicks`): its corners, in cells from the map's corner,
      * where the cells' edges meet. Empty while the world's own fence, a

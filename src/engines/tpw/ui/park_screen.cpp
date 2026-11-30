@@ -440,9 +440,17 @@ Error ParkScreen::load(const SearchSet &files, const Park &park) {
     _ranTo = park.millis();
     _unscripted.clear();
     _prebuilt = park.objects().size();
-    _pathsRead = true;
-    for (size_t i = 0; i < kPathTextures.size(); ++i)
-        if (loadPicture(files, park.folder() + "/terrain/pathtex/" + kPathTextures[i] + ".fsh", _pathTextures[i]))
+    // The world's table names its textures: Land of Invention's ns_squ1,
+    // Arabian Nights' an_squ1 and so on.
+    _pathTextures.clear();
+    std::vector<uint8_t> table;
+    const std::string world = park.folder().substr(park.folder().rfind('/') + 1);
+    _pathsRead = !files.read(park.folder() + "/terrain/" + world + ".tct", table);
+    const std::vector<std::string> names = readPathTextures(std::string(table.begin(), table.end()));
+    _pathTextures.resize(names.size());
+    for (size_t i = 0; i < names.size() && _pathsRead; ++i)
+        if (isPathTile(i) &&
+            loadPicture(files, park.folder() + "/terrain/pathtex/" + names[i] + ".fsh", _pathTextures[i]))
             _pathsRead = false;
     for (size_t person = 0; person < Park::kPeople; ++person) {
         _personLooks[person].reset();
@@ -466,7 +474,6 @@ Error ParkScreen::load(const SearchSet &files, const Park &park) {
     // The world's costume, whole and its head (esprites/Science/Costumes/SPR_GK).
     _costume.reset();
     _costumeHead.reset();
-    const std::string world = park.folder().substr(park.folder().rfind('/') + 1);
     for (const std::string &name : files.list()) {
         std::string low = name;
         std::transform(low.begin(), low.end(), low.begin(), [](unsigned char c) { return char(std::tolower(c)); });
@@ -1007,24 +1014,12 @@ void ParkScreen::drawPaths(soft3d::Rasterizer &rasterizer, const soft3d::OrbitCa
         for (int x = 0; x < w; ++x) {
             if (!pathAt(x, y))
                 continue;
-            uint8_t around = 0;
-            const std::array<std::pair<std::array<int, 2>, uint8_t>, 8> sides{{
-                {{0, -1}, kPathN},
-                {{1, 0}, kPathE},
-                {{0, 1}, kPathS},
-                {{-1, 0}, kPathW},
-                {{1, -1}, kPathNE},
-                {{1, 1}, kPathSE},
-                {{-1, 1}, kPathSW},
-                {{-1, -1}, kPathNW},
-            }};
-            for (const auto &[d, bit] : sides)
-                if (pathAt(x + d[0], y + d[1]))
-                    around |= bit;
+            const uint8_t around = park.pathAround({x, y}, [&](const Park::Cell &c) { return pathAt(c.x, c.y); });
             const PathTile tile = pathTileFor(around, uint32_t(x * 73856093) ^ uint32_t(y * 19349663));
-            // A corner of the cell, and the texture's point drawn there, the
-            // texture turned so many quarters clockwise; u along its columns,
-            // v up its rows, as the rasterizer has them.
+            // A corner of the cell, and the texture's point drawn there: the
+            // texture laid with its first row to the south, as the game's
+            // saves show it, then turned so many quarters clockwise. u along
+            // its columns, v up its rows, as the rasterizer has them.
             auto corner = [&](int cx, int cy) {
                 float u = float(cx);
                 float v = float(cy);
@@ -1035,7 +1030,7 @@ void ParkScreen::drawPaths(soft3d::Rasterizer &rasterizer, const soft3d::OrbitCa
                 }
                 return std::pair{
                     toViewerWorld({float(x + cx) * Park::kCellUnits, kPathLift, float(y + cy) * Park::kCellUnits}),
-                    std::array<float, 2>{u, 1 - v}};
+                    std::array<float, 2>{u, v}};
             };
             const auto [a, ua] = corner(0, 0);
             const auto [b, ub] = corner(1, 0);

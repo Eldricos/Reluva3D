@@ -16,7 +16,8 @@ Each world's terrain is in `Data/levels/<world>/terrain/`:
 - `base.map`, an attribute map of the world's tiles
   ([attribute-map.md](attribute-map.md)).
 - A `.tct` file naming the paths' and queues' textures by number
-  (`Arabian.tct`: `PathTex`, `0 an_squ1.tga`...): not read yet.
+  (`Arabian.tct`: `PathTex`, `0 an_squ1.tga`...), the numbers the saves
+  give path cells ([paths.md](../systems/paths.md#the-textures)).
 
 There are five `.lnd` files: the four worlds' `base.lnd`, and in the
 Polar Zone's `terrain/proc_tex/` a copy of its own beside the pictures

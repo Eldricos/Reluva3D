@@ -43,8 +43,8 @@ format or system worked out.
    [sound-maps.md](formats/sound-maps.md)), movies
    ([tgq.md](formats/tgq.md)) and files; the opening as a recording shows
    it ([opening.md](systems/opening.md)).
-6. **Models and the park** (done; the animations' vertex and texture
-   tracks, the paths' texture table and the ground's real painting left
+6. **Models and the park** (done; the animations' texture
+   tracks and the ground's real painting left
    open): the models (`.MD2`, Bullfrog's own: read and drawn in the
    viewer, [md2.md](formats/md2.md); their animations' moves of whole
    parts played, [md2-animation.md](formats/md2-animation.md)) and their

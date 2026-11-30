@@ -5,6 +5,7 @@
 // missions are done. See docs/engines/tpw/games/simcoaster/systems/land.md.
 
 #include "engines/tpw/park/park.h"
+#include "engines/tpw/park/path_tiles.h"
 
 #include <algorithm>
 #include <map>
@@ -225,6 +226,51 @@ bool Park::pathLaid(const Cell &cell) const {
     if (cell.x < 0 || cell.y < 0 || cell.x >= _mapWidth || cell.y >= _mapHeight)
         return false;
     return _ground[size_t(cell.y) * size_t(_mapWidth) + size_t(cell.x)] == Ground::kPath;
+}
+
+// What path meets isn't path, so the corners either side of it stay
+// notched: the prebuilt park's save has its cell by a queue's join, and by
+// a ride's exit, so.
+uint8_t Park::pathAround(const Cell &cell, const std::function<bool(const Cell &)> &pathAt) const {
+    auto same = [](const Cell &a, const Cell &b) { return a.x == b.x && a.y == b.y; };
+    auto meets = [&](const Cell &next) {
+        for (const Queue &q : _queues) {
+            if ((q.hasExit && same(q.exit, next)) || (q.kiosk && same(q.entrance, next)))
+                return true;
+            if (!q.kiosk && q.atPath && !q.cells.empty() && same(q.pathEnd, cell) && same(q.cells.back(), next))
+                return true;
+        }
+        return false;
+    };
+    struct Side {
+        int dx;
+        int dy;
+        uint8_t bit;
+    };
+    constexpr std::array<Side, 4> kSides{{{0, -1, kPathN}, {1, 0, kPathE}, {0, 1, kPathS}, {-1, 0, kPathW}}};
+    uint8_t around = 0;
+    uint8_t path = 0;
+    for (const Side &s : kSides) {
+        const Cell next{cell.x + s.dx, cell.y + s.dy};
+        if (pathAt(next))
+            path |= s.bit;
+        if (pathAt(next) || meets(next))
+            around |= s.bit;
+    }
+    struct Corner {
+        int dx;
+        int dy;
+        uint8_t bit;
+        uint8_t sides;
+    };
+    constexpr std::array<Corner, 4> kCorners{{{1, -1, kPathNE, kPathN | kPathE},
+                                              {1, 1, kPathSE, kPathS | kPathE},
+                                              {-1, 1, kPathSW, kPathS | kPathW},
+                                              {-1, -1, kPathNW, kPathN | kPathW}}};
+    for (const Corner &c : kCorners)
+        if ((path & c.sides) == c.sides && pathAt({cell.x + c.dx, cell.y + c.dy}))
+            around |= c.bit;
+    return around;
 }
 
 bool Park::owns(const Cell &cell) const {
