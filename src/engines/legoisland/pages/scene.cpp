@@ -51,17 +51,15 @@ gfx::Mat4 rotation(const std::array<float, 4> &q) {
     return m;
 }
 
-// The way from quaternion a to b, `f` of it (0-1), the shorter way round.
-std::array<float, 4> slerp(const std::array<float, 4> &a, std::array<float, 4> b, float f) {
-    float dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
-    if (dot < 0) {
-        for (float &v : b)
-            v = -v;
-        dot = -dot;
-    }
+// The way from quaternion a to b, `f` of it (0-1), round the sphere from
+// a to b as they're written: the game doesn't take the shorter way when
+// they're more than a half turn apart, which its own drawing shows
+// (formats/obj.md).
+std::array<float, 4> slerp(const std::array<float, 4> &a, const std::array<float, 4> &b, float f) {
+    const float dot = std::clamp(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3], -1.0f, 1.0f);
     float wa = 1 - f;
     float wb = f;
-    if (dot < 0.9995f) {
+    if (std::fabs(dot) < 0.9995f) {
         const float angle = std::acos(dot);
         const float s = std::sin(angle);
         wa = std::sin((1 - f) * angle) / s;

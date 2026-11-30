@@ -124,15 +124,23 @@ How an animation's actors are put together and placed, as the data
 viewer does it. Drawn so, the CD's scenes come out whole and moving as
 they should (Infomaniac gesturing at his desk, the copter's bricks
 flying into place, the Act 3 scene of the donuts through its own
-camera), but none of it has been compared with the game running
+camera). The placing of a node over time is checked against the game
+(below); the rest, how actors are made up and the camera, is
 *(inferred)*.
 
 - **Placing a node:** its move, then its turn, then its scaling, after
-  its parent node's; a turn the way `WORLD.WDB`'s models turn, checked
-  against the game ([wdb.md](wdb.md)). Between two keys, the way from one to the other:
-  in a straight line for moves and scalings, round the sphere for
-  turns; before the first key the first's value, after the last the
-  last's. A node is hidden from a showing key of 0 on, until one of 1.
+  its parent node's; a turn the way `WORLD.WDB`'s models turn
+  ([wdb.md](wdb.md)). Between two keys, the way from one to the other:
+  in a straight line for moves and scalings, round the sphere for turns
+  as their quaternions are written, the long way round when they're more
+  than a half turn apart (the game doesn't take the shorter way); before
+  the first key the first's value, after the last the last's. Checked
+  against the game (November 2026): through the Brickster's escape (Act
+  2's `tns006br`), the police helicopter's place in each of 2,429 frames
+  the game drew matches the viewer's at some moment of the animation,
+  to 0.00004, its moments going forward. One turn of its `-COMBO` node,
+  between keys more than a half turn apart, went the long way round in
+  the game; the viewer, which took the shorter way, now does too. A node is hidden from a showing key of 0 on, until one of 1.
 - **A model actor** (kinds 1, 3, 4, 5) is the model of its name in
   `WORLD.WDB` (or an SI file's `.mod`), without a `*` in front or digits
   after: `*PIZPIE01` is `pizpie`. Each of its ROIs goes where the node

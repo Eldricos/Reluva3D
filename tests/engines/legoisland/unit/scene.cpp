@@ -28,7 +28,7 @@ bool near(float a, float b) {
 }
 
 // Before the first key its value, after the last the last's, between two
-// the way from one to the other; a turn the shorter way round.
+// the way from one to the other; a turn round the sphere as its keys are written.
 void testKeys(const std::filesystem::path &) {
     const std::vector<WdbKey> moves = {key(1000, 0, 0, 0), key(3000, 4, 2, -2)};
     CHECK(near(keyValue(moves, 0)[0], 0) && near(keyValue(moves, 5000)[0], 4));
@@ -40,9 +40,11 @@ void testKeys(const std::filesystem::path &) {
     const std::vector<WdbKey> turns = {key(0, 1, 0, 0, 0), key(1000, s, 0, s, 0)};
     const std::array<float, 4> q = keyValue(turns, 500, true);
     CHECK(near(q[0], std::cos(0.3926991f)) && near(q[2], std::sin(0.3926991f)));
-    // The same quarter turn written negated goes the same short way.
+    // The same quarter turn written negated goes the long way round, as the
+    // game turns: three-eighths of a turn the other way at halfway.
     const std::vector<WdbKey> flipped = {key(0, 1, 0, 0, 0), key(1000, -s, 0, -s, 0)};
-    CHECK(near(std::fabs(keyValue(flipped, 500, true)[2]), std::sin(0.3926991f)));
+    const std::array<float, 4> longWay = keyValue(flipped, 500, true);
+    CHECK(near(longWay[0], std::cos(1.1780972f)) && near(longWay[2], -std::sin(1.1780972f)));
     CHECK(keyValue({}, 10)[0] == 0);
 }
 

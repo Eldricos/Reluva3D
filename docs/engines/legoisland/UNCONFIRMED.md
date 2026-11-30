@@ -19,13 +19,10 @@ None yet.
   with digits after. The data viewer's models come out whole drawn so
   ([formats/wdb.md](formats/wdb.md#a-model)). Settled by the game
   drawing them the same.
-- An SI animation's nodes go from key to key in straight lines (round
-  the sphere for turns), placed move, turn, scaling, after their
-  parents' (the turns' direction and the move-then-turn order settled by
-  `WORLD.WDB`'s models, above); a model actor is the model of its name without `*` or
-  digits; a character is the shared part's pieces named by its nodes;
-  the camera is at its first list's point looking at its second's. The
-  viewer's scenes come out whole and moving so
+- In an SI animation, a model actor is the model of its name without
+  `*` or digits; a character is the shared part's pieces named by its
+  nodes; the camera is at its first list's point looking at its
+  second's. The viewer's scenes come out whole and moving so
   ([formats/obj.md](formats/obj.md#behaviour)). Settled by the game
   playing them the same, in a recording.
 
@@ -37,6 +34,11 @@ None yet.
 
 <!-- Items confirmed or corrected since: the date, and how. Once the page
 it belongs to says so, an item can go. -->
+- November 2026: an SI animation's nodes go from key to key in straight
+  lines, turns round the sphere as written (the long way, past a half
+  turn, which the viewer had the shorter way), placed move, turn,
+  scaling after their parents': the escape's helicopter in the game,
+  frame by frame ([formats/obj.md](formats/obj.md#behaviour)).
 - November 2026: a `WORLD.WDB` mesh's float is its alpha (0 opaque), not
   one minus it as the viewer had it, and its shading byte 0 flat and 1
   Gouraud: the game's own drawing, mesh by mesh
