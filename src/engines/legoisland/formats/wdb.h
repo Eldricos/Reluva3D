@@ -120,8 +120,8 @@ struct WdbAnimation {
     uint32_t duration = 0; // in milliseconds
     bool hasCamera = false;
     std::vector<WdbKey> cameraEye;    // where the camera is
-    std::vector<WdbKey> cameraTarget; // and what it looks at (inferred)
-    std::vector<WdbKey> cameraRoll;   // none on the CD
+    std::vector<WdbKey> cameraTarget; // and what it looks at
+    std::vector<WdbKey> cameraRoll;   // its turn round the line of sight, radians; none on the CD
     WdbAnimNode root;
 };
 

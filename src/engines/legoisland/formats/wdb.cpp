@@ -497,7 +497,8 @@ Error parseAnimation(const std::vector<uint8_t> &data, WdbAnimation &out) {
         out.hasCamera = true;
         readKeys(r, 3, out.cameraEye);
         readKeys(r, 3, out.cameraTarget);
-        // Never any on the CD: a key of one float is a guess.
+        // Never any on the CD: an angle round the line of sight, by the
+        // game's code (0x1009ec90, 0x1009f1c1).
         readKeys(r, 1, out.cameraRoll);
     }
     if (Error e = readAnimNode(r, out.root, 0))

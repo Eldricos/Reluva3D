@@ -19,11 +19,6 @@ None yet.
   with digits after. The data viewer's models come out whole drawn so
   ([formats/wdb.md](formats/wdb.md#a-model)). Settled by the game
   drawing them the same.
-- In an SI animation, the camera is at its first list's point looking
-  at its second's, placed by the root node. The game's camera is so
-  through the middle of the escape, but up to 0.4 off before and after
-  ([formats/obj.md](formats/obj.md#behaviour)). Settled by working out
-  what moves it off, from another scene's frames or the code.
 
 ## Guessed
 
@@ -33,6 +28,11 @@ None yet.
 
 <!-- Items confirmed or corrected since: the date, and how. Once the page
 it belongs to says so, an item can go. -->
+- November 2026: an SI animation's camera is at its first list's point
+  looking at its second's, placed by the root node: the escape's camera
+  in the game, frame by frame, once it was seen that the save plays
+  `tns003br`, not `tns006br`; and in the game's code, with the third
+  list a roll ([formats/obj.md](formats/obj.md#behaviour)).
 - November 2026: an SI animation's model actor is the model of its name
   without `*` or digits, and a character the shared part's pieces named
   by its nodes: the escape's helicopter, jail and Brickster in the game,

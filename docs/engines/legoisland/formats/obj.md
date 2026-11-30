@@ -10,7 +10,7 @@ was made from on the developers' machines, by its name's extension:
 
 | Source file | Presenter | On the CD | What |
 |---|---|---|---|
-| `.ani` | `LegoAnimPresenter` and others | 1,001 | an animation: of characters and models, perhaps of the camera |
+| `.ani` | `LegoAnimPresenter` and others | 1,001 | an animation: of characters and models, and of the camera |
 | `.mod` | `LegoModelPresenter` | 10 (6 different) | a model: the four vehicles the player builds, the shark, the big skeleton |
 | `.tex` | `LegoTexturePresenter` | 47 | a texture: most of them the decals the player chooses for the vehicles they build |
 | `.gph` | `LegoPathPresenter` | 5 | a path: the ground the characters and vehicles move on, in the island, Acts 2 and 3, and the two races |
@@ -45,7 +45,9 @@ All values little-endian; floats are 32-bit; strings as in
 A node is named after the actor or the part of it it moves, with a `-`
 in front of the root's (`-SJS012IN`, `-ELEV1-3`). The camera's lists
 are each a 16-bit count and its keys: where the camera is (x, y, z), what
-it looks at (x, y, z) *(inferred)*, and a third list, empty in all 49.
+it looks at (x, y, z), and a third list, empty in all 49, of one float
+each: by the game's code (0x1009ec90 reads them, 0x1009f1c1 uses them),
+an angle in radians the camera is turned round its line of sight.
 
 `WORLD.WDB`'s models hold the same from the 1 on: 1, no actors, a
 length of 0, and the tree.
@@ -125,8 +127,12 @@ viewer does it. Drawn so, the CD's scenes come out whole and moving as
 they should (Infomaniac gesturing at his desk, the copter's bricks
 flying into place, the Act 3 scene of the donuts through its own
 camera). The placing of nodes, the actors made of them and the camera
-are checked against the game through one scene (below); the rest is
-*(inferred)*.
+are checked against the game through one scene, the Brickster's escape
+(below); the rest is *(inferred)*. Act 2's `tns002br` to `tns007br`
+are that scene at different lengths: `tns003br`, which a save just
+before the escape plays, is `tns006br` with 8.6 s more at its start,
+its keys (the helicopter's, the camera's) mostly `tns006br`'s 8.6 s
+later.
 
 - **Placing a node:** its move, then its turn, then its scaling, after
   its parent node's; a turn the way `WORLD.WDB`'s models turn
@@ -172,12 +178,18 @@ are checked against the game through one scene (below); the rest is
 - **The camera**, in the 49 that move it, is at its first list's
   point, looking at its second's, both placed by the root node, as its
   children are: in the escape, the root is moved to (98.57, 0, -46.17)
-  and the camera's points are near 0, while its twin (`tns007br`, the
-  same scene with its root at 0) has them at that plus the same. Checked
-  against the game (November 2026): through the escape, the game's
-  camera is exactly there from 9.6 s to 12.4 s. Elsewhere it stands up
-  to 0.4 away, still while the points are still: perhaps the third
-  list, or the game easing the camera in *(open)*.
+  and the camera's points are near 0, while `tns007br` has its root at
+  0 and the points at that plus the same. Its lists' values go from key
+  to key in straight lines, as a node's moves do; it's turned round its
+  line of sight by the third list's angle. Checked against the game
+  (November 2026): through the escape as the save plays it
+  (`tns003br`), the game's camera is where its lists put it, from the
+  root, in each of the 282 frames timed by the Brickster's body, to
+  0.00001 in all but one (a frame he stands still, so his body can't
+  time it). The game's code agrees: it works out the camera from the
+  animation's lists, at the actors' time, with the root's place
+  (0x1006b7d8, 0x1009ef20), and finds and joins keys as the viewer does
+  (0x100a0490, 0x100a0090).
 
 ## In Reluva
 
@@ -217,8 +229,7 @@ camera. Characters have no hats, and the shared part's own colours.
 
 ## Open questions
 
-- What the animation's 1, and the camera's third list, are; why the
-  game's camera stands off its points outside the middle of the escape.
+- What the animation's 1 is.
 - Which of the edge's flag bits says it bounds two faces: they are
   always 15 or 4.
 - What a face's two bytes, a trigger kind's top byte, and a trigger's
