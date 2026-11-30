@@ -40,7 +40,7 @@ reluva_add_gamedata_test(yahtzee
     GAME yahtzee
     ENV RELUVA_YAHTZEE
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release import classic high-color triple painted battle pyramid help
+    STEPS release import classic high-color triple painted battle pyramid help windows-ui
         classic-match triple-match painted-match battle-match pyramid-match audio movie-audio
         triple-save painted-save battle-save pyramid-save computer battle-computer)
 

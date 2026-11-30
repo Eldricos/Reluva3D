@@ -79,7 +79,8 @@ scorecard. **File → Exit** asks whether to keep playing or quit.
   and Undo.
 - **High scores in Reluva.** The background is a Windows control with
   child controls for the names and scores. Reluva repaints those children
-  after the background. The animated icon uses the palette built from
+  after the background and presents the frame after the queued paints
+  finish. The animated icon uses the palette built from
   bitmap resource 403 (`0x193`). The game uses the fixed colour count
   from `GetDeviceCaps` (`0x41cfe4`) to reserve the two ends of the palette
   and fill the middle from the bitmap. The two-player match wrote 189 and

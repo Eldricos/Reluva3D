@@ -179,10 +179,13 @@ public:
     void add(Step step) { _steps.push_back(std::move(step)); }
     void expectGuestExit() { _expectGuestExit = true; }
     void onQuitConfirmation(std::function<bool(std::string_view)> confirm) { _confirmQuit = std::move(confirm); }
+    void observeFrames(std::function<void(const Surface &)> observe) { _observe = std::move(observe); }
 
     bool confirmQuit(const std::string &text, bool) override { return !_confirmQuit || _confirmQuit(text); }
 
     void updateScreen(const Surface &frame) override {
+        if (_observe)
+            _observe(frame);
         _frame = frame;
         _changed = true;
     }
@@ -276,6 +279,7 @@ private:
     bool _expectGuestExit = false;
     std::string _error;
     std::function<bool(std::string_view)> _confirmQuit;
+    std::function<void(const Surface &)> _observe;
 };
 
 enum class Opponent { kDefault, kHuman, kComputer };
@@ -491,6 +495,61 @@ bool checkClassic(const yahtzee::HostOptions &options, const std::filesystem::pa
     if (!run(reload, options, work / "load-failure.png"))
         return false;
     std::puts("Classic: verified Undo and restored a saved Chance score and next player after relaunch");
+    return true;
+}
+
+bool checkWindowsUi(const yahtzee::HostOptions &options, const std::filesystem::path &work) {
+    RetailTestSystem system;
+    constexpr Rect kOptionsArea{108, 154, 528, 323};
+    constexpr Rect kTripleIcon{162, 40, 243, 106};
+    std::string tableUnderOptions;
+    std::string tripleIcon;
+    bool switching = false;
+    bool flashed = false;
+    const auto scoresVisible = [](const Surface &f) {
+        return pixel(f, {3, 3}) == std::array<uint8_t, 3>{113, 125, 62} &&
+               pixel(f, {530, 440}) == std::array<uint8_t, 3>{192, 192, 192};
+    };
+    system.observeFrames([&](const Surface &f) { flashed |= switching && !scoresVisible(f); });
+    openTable(system, kClassic);
+    system.add({"Classic before Options",
+                [&](const Surface &f) {
+                    if (fingerprint(f, kClassic.plaque) != kClassic.ready)
+                        return false;
+                    tableUnderOptions = fingerprint(f, kOptionsArea);
+                    return true;
+                },
+                [&] { system.click({256, 9}); }});
+    system.add(
+        {"Options menu", [](const Surface &f) { return blueAt(f, {190, 71}); }, [&] { system.click({234, 71}); }, 1ms});
+    system.add({"Game Settings dialog", [](const Surface &f) { return blueAt(f, {430, 160}); },
+                [&] { system.press(key::kEscape); }, 1ms});
+    system.add({"table restored without further input",
+                [&](const Surface &f) { return fingerprint(f, kOptionsArea) == tableUnderOptions; },
+                [&] { system.click({63, 9}); }, 1ms});
+    system.add({"File menu to High Scores", fileMenu, [&] { system.click({60, 90}); }});
+    system.add({"Classic high scores", scoresVisible,
+                [&] {
+                    tripleIcon = fingerprint(system.frame(), kTripleIcon);
+                    switching = true;
+                    system.click({204, 76});
+                },
+                250ms});
+    system.add({"Triple high scores",
+                [&](const Surface &f) { return scoresVisible(f) && fingerprint(f, kTripleIcon) != tripleIcon; },
+                [&] {
+                    switching = false;
+                    system.click({551, 439});
+                },
+                1ms});
+    roll(system, kClassic);
+    if (!run(system, options, work / "failure.png"))
+        return false;
+    if (flashed) {
+        std::fputs("High Scores exposed an incomplete frame during the mode switch\n", stderr);
+        return false;
+    }
+    std::puts("Windows UI: restored the table after Game Settings and switched High Scores without exposing a repaint");
     return true;
 }
 
@@ -1133,6 +1192,11 @@ bool checkComputer(const yahtzee::HostOptions &options, const std::filesystem::p
 bool checkBattleComputer(const yahtzee::HostOptions &options, const std::filesystem::path &work, const Table &table) {
     RetailTestSystem system(40s);
     bool sawReady = false;
+    bool redDiceRolled = false;
+    const auto scoringNotice = [](const Surface &f) {
+        // The computer can reach its red-dice scoring prompt before the test sees the hand-off.
+        return battleNotice(f) && fingerprint(f, {194, 228, 455, 246}) == "145c5c09fd40d9ad0ee8aa43c267d487";
+    };
     openTable(system, table, Opponent::kComputer);
     system.add(
         {"Battle opening with a computer opponent",
@@ -1143,10 +1207,20 @@ bool checkBattleComputer(const yahtzee::HostOptions &options, const std::filesys
          },
          350ms});
     playBattleGreen(system, table, {600, 405}, "Human");
-    system.add({"Battle hands off to Mr. Dumb", [](const Surface &f) { return turnNotice(f, "Mr. Dumb is up"); },
-                [&] { system.click({271, 262}); }, 1ms});
+    system.add({"Battle hands off to Mr. Dumb",
+                [&](const Surface &f) {
+                    redDiceRolled = scoringNotice(f);
+                    return redDiceRolled || turnNotice(f, "Mr. Dumb is up");
+                },
+                [&] {
+                    if (!redDiceRolled)
+                        system.click({271, 262});
+                },
+                1ms});
     system.add({"computer plays the red dice",
                 [&](const Surface &f) {
+                    if (redDiceRolled || scoringNotice(f))
+                        return true;
                     if (handoff(f))
                         return false;
                     const auto plaque = fingerprint(f, table.plaque);
@@ -1609,7 +1683,8 @@ int cmdRetailCheck(int argc, char **argv) {
         (match || save ||
          (table == kTables.end() && scenario != "classic" && scenario != "help" && scenario != "import" &&
           scenario != "audio" && scenario != "movie-audio" && scenario != "cd-music" && scenario != "computer" &&
-          scenario != "battle-computer" && scenario != "classic-exit" && scenario != "missing-disc"))) {
+          scenario != "battle-computer" && scenario != "classic-exit" && scenario != "missing-disc" &&
+          scenario != "windows-ui"))) {
         std::fprintf(stderr, "Unknown retail check: %s\n", argv[5]);
         return 2;
     }
@@ -1633,6 +1708,8 @@ int cmdRetailCheck(int argc, char **argv) {
     }
     if (scenario == "classic")
         return checkClassic(options, work, classic) ? 0 : 1;
+    if (scenario == "windows-ui")
+        return checkWindowsUi(options, work) ? 0 : 1;
     if (scenario == "classic-exit")
         return checkClassicExit(options, work, classic) ? 0 : 1;
     if (scenario == "missing-disc")

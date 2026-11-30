@@ -16,6 +16,7 @@
 #include <bit>
 #include <chrono>
 #include <cstring>
+#include <map>
 #include <optional>
 #include <thread>
 #include <utility>
@@ -700,6 +701,24 @@ void addGdiSupport(Win32Process &process, std::function<void(const Surface &)> p
         Surface beforeClear;
     };
     auto backdrop = std::make_shared<Backdrop>();
+    auto dialogUnderlays = std::make_shared<std::map<uint32_t, Surface>>();
+    process.revealBehindWindow = [&process, display, dialogUnderlays, present, &canvasOrigin](uint32_t handle) {
+        const auto saved = dialogUnderlays->extract(handle);
+        const auto *window = process.window(handle);
+        if (saved.empty() || !window)
+            return;
+        const int left = window->x - canvasOrigin[0];
+        const int top = window->y - canvasOrigin[1];
+        Rect bounds{left, top, left + window->width, top + window->height};
+        bounds.clip({0, 0, display->w, display->h});
+        if (bounds.isEmpty())
+            return;
+        for (int row = bounds.top; row < bounds.bottom; ++row)
+            std::memcpy(display->row(row) + bounds.left * 4, saved.mapped().row(row) + bounds.left * 4,
+                        size_t(bounds.width()) * 4);
+        if (present)
+            present(*display);
+    };
     if (system) {
         process.selectPopupMenu = [system, display, &canvasOrigin, stop](const auto &items, int x, int y,
                                                                          uint32_t flags) {
@@ -745,7 +764,7 @@ void addGdiSupport(Win32Process &process, std::function<void(const Surface &)> p
     process.provideStdcall("COMDLG32.DLL", "GetOpenFileNameA", 1,
                            [fileDialog](Cpu &cpu) { return fileDialog(cpu, false); });
     process.provideStdcall("COMDLG32.DLL", "CommDlgExtendedError", 0, [](Cpu &) { return 0u; });
-    process.paintStockWindow = [&process, display, backdrop, present, &canvasOrigin](uint32_t handle) {
+    process.paintStockWindow = [&process, display, backdrop, dialogUnderlays, present, &canvasOrigin](uint32_t handle) {
         const auto *win = process.window(handle);
         const auto area = process.clientArea(handle);
         if (!win || !area || !win->visible)
@@ -772,6 +791,8 @@ void addGdiSupport(Win32Process &process, std::function<void(const Surface &)> p
                 !backdrop->beforeClear.pixels.empty()) {
                 *display = std::exchange(backdrop->beforeClear, Surface{});
             }
+            // RenderWare can stay idle after a dialog closes, so keep the pixels it covers.
+            dialogUnderlays->try_emplace(handle, *display);
             const int left = win->x - canvasOrigin[0];
             const int top = win->y - canvasOrigin[1];
             fillColor(*display, {left, top, left + win->width, top + win->height}, kShadow);

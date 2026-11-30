@@ -304,7 +304,7 @@ Error runRetail(const HostOptions &options) {
         // Only the caller's thread can access the backend, including during guest waits.
         if (std::this_thread::get_id() != owner)
             return;
-        if (frameReady) {
+        if (frameReady && !process.windowPaintPending()) {
             options.system->updateScreen(pendingFrame);
             frameReady = false;
         }

@@ -147,6 +147,7 @@ reluva-tool yahtzee retail-check /path/to/french-import/YAHTZEE - /tmp/yahtzee-f
 | `import` | The import plan copies byte-identical files and the destination is detected again |
 | `classic` | A two-human game scores and undoes Chance. A separate run edits the Save filename, then double-clicks it in Load after relaunch and checks the restored score and next player. |
 | `high-color` | Classic opens and completes a roll at 16-bit color |
+| `windows-ui` | Closing Game Settings restores the table immediately. Switching High Scores from Classic to Triple keeps the background and controls visible. |
 | `triple`, `painted`, `battle`, `pyramid` | Each CD mode reaches its own table and completes its first roll |
 | `classic-match`, `triple-match`, `painted-match`, `pyramid-match` | Complete solo matches, check that first-roll face counts add up to Chance, Palette, or Hand of Fate, and compare the on-screen high score with the written entry. Triple also checks the ×2 and ×3 Chance scores. Painted checks that the five colour scores add up to Palette. |
 | `battle-match` | Complete 13 rounds with two human players, verifying the prompts, alternating lead, and both persisted high scores |

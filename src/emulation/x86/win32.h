@@ -553,10 +553,14 @@ public:
     void postMessage(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam);
     /** Calls a window's procedure as SendMessageA does; 0 if there's no such window. */
     uint32_t sendMessage(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam);
+    /** Whether a window paint or a queued repaint still needs to finish. */
+    bool windowPaintPending() const;
     // Schedule the first paint when the host draws the window through GDI.
     bool paintOnShow = false;
     // Draws a standard window when its default procedure receives WM_PAINT.
     std::function<void(uint32_t)> paintStockWindow;
+    // Reveals the area behind a window before it is hidden or destroyed.
+    std::function<void(uint32_t)> revealBehindWindow;
     /** An entry in a popup menu presented by the host. */
     struct PopupMenuItem {
         std::string label;
@@ -696,6 +700,7 @@ private:
         uint32_t lParam;
     };
     std::vector<Message> _messages;
+    bool _paintingWindow = false;
     int _cursorShown = 0;
     struct RegistryKey {
         std::string path; // as first given

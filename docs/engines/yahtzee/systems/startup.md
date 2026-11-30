@@ -43,6 +43,11 @@ title, opened Classic player setup and rolled the dice. The title
 artwork remained visible behind setup. The player dropdown showed five
 names at a time and scrolled to reveal the remaining choices.
 
+In the English Windows 95 CD game, moving the pointer onto any of the
+five title pedestals lights that pedestal. Its dice stay still while
+the pointer rests there. The dice icons in High Scores animate when
+selected.
+
 The disc trace mapped data-sector reads to `YAHTZEE.SMK` on startup
 and `CREDITS.SMK` on exit. With the virtual tray empty, the installed
 shortcut reached the title screen directly without prompting, opened a
@@ -72,6 +77,8 @@ Guest dialogs use **Tab** and **Shift+Tab** to move among enabled controls
 marked as tab stops. Drop-downs and popup lists support **Home**, **End**,
 and keypad **Enter**. The Save and Load picker supports cursor editing,
 **Ctrl+A**, page navigation, and double-clicking a saved game to load it.
+Closing Game Settings reveals the table immediately, even when the game
+has no new RenderWare frame to draw.
 
 Dialog captions use compact proportional glyphs. The player setup
 instructions fit on one line, as in the Windows 95 capture. Longer
@@ -106,6 +113,10 @@ masks or RGB555 for an uncompressed DIB without masks.
 
 ## Sources and checks
 
+- **Title and High Scores.** Compared settled hover frames for all five
+  title pedestals in the English CD game on Windows 95 and in Reluva.
+  The Windows 95 High Scores capture shows the selected Classic dice
+  changing frames while the score panel stays fixed.
 - **Where the facts come from.** The English executable and disc tree in
   [the source inventory](../REVERSE_ENGINEERING.md#sources). The
   executable installed by the retail installer was compared to the disc

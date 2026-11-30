@@ -523,6 +523,12 @@ void Win32Process::postMessage(uint32_t window, uint32_t message, uint32_t wPara
     _messages.push_back({window, message, wParam, lParam});
 }
 
+bool Win32Process::windowPaintPending() const {
+    return _paintingWindow || std::any_of(_messages.begin(), _messages.end(), [this](const Message &message) {
+               return message.message == kWmPaint && window(message.window);
+           });
+}
+
 uint32_t Win32Process::sendMessage(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam) {
     auto it = _windows.find(window);
     if (it == _windows.end() || !it->second.proc)
@@ -530,9 +536,13 @@ uint32_t Win32Process::sendMessage(uint32_t window, uint32_t message, uint32_t w
     uint32_t result = 0;
     // From inside the program, a fault goes on up through call(); only a
     // call from the engine itself sees it here.
-    if (Error e = _cpu.call(it->second.proc, {window, message, wParam, lParam}, result)) {
+    const bool alreadyPainting = _paintingWindow;
+    _paintingWindow |= message == kWmPaint;
+    const Error error = _cpu.call(it->second.proc, {window, message, wParam, lParam}, result);
+    _paintingWindow = alreadyPainting;
+    if (error) {
         if (output)
-            output("A window procedure failed: " + e.message + "\n");
+            output("A window procedure failed: " + error.message + "\n");
         return 0;
     }
     return result;
@@ -709,6 +719,8 @@ void Win32Process::addUserStandIns() {
         const uint32_t handle = c.arg(0);
         if (!_windows.count(handle))
             return 0u;
+        if (revealBehindWindow && _windows.at(handle).visible)
+            revealBehindWindow(handle);
         std::vector<uint32_t> children;
         for (const auto &[child, win] : _windows)
             if ((win.style & kWsChild) && win.parent == handle)
@@ -1045,6 +1057,8 @@ void Win32Process::addUserStandIns() {
         const bool was = it->second.visible;
         const uint32_t command = c.arg(1);
         const bool show = command != 0;
+        if (was && !show && revealBehindWindow)
+            revealBehindWindow(handle);
         it->second.visible = show;
         uint32_t &style = it->second.style;
         if (command == 2 || command == 6 || command == 7 || command == 11)
@@ -1229,6 +1243,8 @@ void Win32Process::addUserStandIns() {
             return 0u;
         Window &w = it->second;
         const uint32_t flags = args[6];
+        if ((flags & 0x80) && w.visible && revealBehindWindow)
+            revealBehindWindow(it->first);
         if (!(flags & 2))
             w.x = int32_t(args[2]), w.y = int32_t(args[3]);
         if (!(flags & 1))
