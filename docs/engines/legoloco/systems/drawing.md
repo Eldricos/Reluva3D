@@ -83,7 +83,14 @@ resolution, as seen running), which only raises a flag (`0x45c520`);
 the main loop, finding it raised, runs one tick of the game
 (`0x45c3c0`), whose updates step each animation once (`0x405c40`), so a
 delay counts these ticks *(from the code)*. The restart delay counts
-seconds, by the C runtime's `time()`.
+seconds, by the C runtime's `time()`. Both hold in recordings of the
+original: a gasometer (`building\gas`, 900 ticks a frame) changes
+every 25.25 to 25.75 seconds, measured at a quarter of a second,
+against 25.2 at 28 ms a tick; a hospital's ambulance (20 frames of 4
+ticks, then 30 seconds' wait) plays for about 2.2 seconds and starts
+again exactly 32.0 seconds after it last started, time after time: the
+wait ends on the whole second, the 2.24 seconds of frames and the 30
+seconds' wait coming to 32 *(seen, not traced)*.
 
 The station master in the tutorial's bubbles is the exception: he
 talks on a window timer of his own, not the tick. His bubble sets

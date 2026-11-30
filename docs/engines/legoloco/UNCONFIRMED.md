@@ -7,11 +7,7 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
 
 ## Read from the code, not seen running
 
-- **A frame set's delay counts the game's 28 ms timer ticks, and its
-  restart delay seconds:** the viewer plays frame sets so. It rests on
-  the timer, the main loop and the stepper (`0x405c40`); timing an
-  animation in the original would settle it
-  ([systems/drawing.md](systems/drawing.md#animation)).
+None now.
 
 ## Seen running, not traced in the code
 
@@ -50,3 +46,8 @@ it belongs to says so, an item can go. -->
   split sets with their upper frame; the viewer now draws boards so,
   98.9% of the board's pixels the same, the rest the game's moving
   things and the Toybox ([systems/drawing.md](systems/drawing.md)).
+- November 2026, by timing a gasometer and a hospital in a recording
+  of the original: a frame set's delay counts 28 ms ticks (900 of them
+  25.25 to 25.75 seconds) and its restart delay whole seconds (the
+  hospital's every 32.0 seconds)
+  ([systems/drawing.md](systems/drawing.md#animation)).
