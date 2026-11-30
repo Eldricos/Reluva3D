@@ -125,8 +125,10 @@ engine, by a tester), or *to try*.
    try.*
 8. **Races:** the jet-ski race and the car race, each to its end and its
    score on the cube. *To try.*
-9. **Act 2:** the Brickster's escape, the bricks collected. *To try.*
-10. **Act 3:** the chase in the helicopter, and its end. *To try.*
+9. **Act 2:** the Brickster's escape (a pizza from Mama taken to the
+   jail), the bricks collected. *Played; the bricks' chirps were too
+   loud far off, fixed (3D sound's rolloff), to hear again.*
+10. **Act 3:** the chase in the helicopter, and its end. *Played.*
 11. **Saving and loading:** quit through the door, start again, the
     player taken from the book; a game in Act 2 or 3 picked up again.
     *Scripted (Act 1); Acts 2 and 3 to try.*
@@ -141,6 +143,7 @@ engine, by a tester), or *to try*.
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| November 2026 | English 1.0 | A tester's machine | Played in the engine through Acts 2 and 3: the escape, the bricks, the helicopter built, the chase and its end. The bricks' chirps sounded nearly as loud far off as close by, so two were hard to tell apart: the 3D sound's rolloff, fixed since |
 | November 2026 | English 1.0 | A tester's machine, with a GPU | Played in the engine with *3D drawn by* the GPU: nothing drawn wrong seen. Its speed against the processor's not yet compared |
 | November 2026 | English 1.0 | Linux | Importing the CD; the data viewer on every SI file: the jukebox's stills, the intro's Smacker movie, the history book's letters, by eye |
 | November 2026 | English 1.0 | Linux (virtual display) | Played in the engine: the intro (its logos and movie), skipped with a click; the Information Center, animating |
