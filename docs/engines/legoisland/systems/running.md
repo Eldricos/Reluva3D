@@ -297,7 +297,9 @@ module+offset); the frames shown, and how fast it ran. `-trace <count>`
 keeps the last so many instructions for a failure's report too, which,
 as `-at` does, runs the program without the JIT, many times slower;
 `-speed <frames>` prints how many frames a second it shows over each so
-many, `-present-late` shows frames late, as the engine does, and `-gpu`
+many, `-present-late` shows frames late, as the engine does, and `-turn-by-frame` turns the player a set amount each frame, as the original
+does (a route's turns on the fixed clock then don't hang on how slow each
+frame is), and `-gpu`
 draws the triangles on the GPU
 ([directx.md](../../../common/x86/directx.md#drawing-on-the-gpu)). `-log` prints
 every stand-in called (and, for `QueryInterface`, the interface asked

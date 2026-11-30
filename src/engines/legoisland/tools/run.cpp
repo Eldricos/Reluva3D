@@ -51,7 +51,7 @@ int cmdRun(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool legoisland run <game folder> [-log] [-files] [-limit instructions] "
-            "[-trace count] [-calls count] [-memory MB] [-save folder] [-shots folder] [-every frames] [-at address]... [-watch address,bytes] [-click frame@x,y]... [-drag frame@x,y:x,y,frames]... [-key frame@key,frames]... [-fixed-clock instructions-per-ms] [-until frame] [-speed frames] [-present-late] [-gpu]\n");
+            "[-trace count] [-calls count] [-memory MB] [-save folder] [-shots folder] [-every frames] [-at address]... [-watch address,bytes] [-click frame@x,y]... [-drag frame@x,y:x,y,frames]... [-key frame@key,frames]... [-fixed-clock instructions-per-ms] [-until frame] [-speed frames] [-present-late] [-gpu] [-turn-by-frame]\n");
         return 2;
     }
     // A line at a time: a long run is often stopped, and what it said so far is wanted.
@@ -119,6 +119,11 @@ int cmdRun(int argc, char **argv) {
     bool presentLate = false;
     // -gpu: the triangles drawn on the GPU (DirectX::DrawThreads::kGpu).
     bool gpu = false;
+    // -turn-by-frame: the player turns a set amount each frame, as the
+    // original does, not by the frame's time: on the fixed clock a frame's
+    // time is its instructions, so a route's turns would hang on which
+    // frames are slow.
+    bool turnByFrame = false;
     for (int a = 3; a < argc; ++a) {
         const std::string arg = argv[a];
         if (arg == "-log")
@@ -146,6 +151,8 @@ int cmdRun(int argc, char **argv) {
             untilFrame = std::strtoull(argv[++a], nullptr, 0);
         } else if (arg == "-present-late") {
             presentLate = true;
+        } else if (arg == "-turn-by-frame") {
+            turnByFrame = true;
         } else if (arg == "-gpu") {
             gpu = true;
         } else if (arg == "-speed" && a + 1 < argc) {
@@ -184,6 +191,7 @@ int cmdRun(int argc, char **argv) {
 
     GameProcess game(argv[2], memoryMb);
     game.directX().presentLate = presentLate;
+    game.setTurningByTime(!turnByFrame);
     if (gpu) {
         gfx::setComputeFactory(makeSdlCompute);
         game.directX().drawThreads = x86::DirectX::DrawThreads::kGpu;
@@ -391,7 +399,9 @@ int cmdRun(int argc, char **argv) {
         const size_t bang = m.find('!');
         missing[m.substr(0, bang)].push_back(m.substr(bang + 1));
     }
-    std::printf("turning by time: %s\n", game.turningByTime() ? "yes" : "no, LEGO1.DLL isn't as expected");
+    std::printf("turning by time: %s\n", game.turningByTime() ? "yes"
+                                         : turnByFrame        ? "no, by the frame (-turn-by-frame)"
+                                                              : "no, LEGO1.DLL isn't as expected");
     std::printf("not stood in for: %zu functions\n", process.missingImports().size());
     for (const auto &[dll, names] : missing) {
         std::printf("  %s (%zu):", dll.c_str(), names.size());
@@ -430,16 +440,16 @@ int cmdRun(int argc, char **argv) {
     return 0;
 }
 
-const reluva::tool::Commands
-    kCommands("legoisland",
-              {
-                  {"run",
-                   "<game folder> [-log] [-files] [-limit instructions] [-trace count] [-calls count] [-shots folder] "
-                   "[-click frame@x,y]... [-drag frame@x,y:x,y,frames]... [-key frame@key,frames]... "
-                   "[-fixed-clock instructions-per-ms] [-until frame] [-speed frames] [-present-late] [-gpu]",
-                   "run ISLE.EXE and LEGO1.DLL in the x86 interpreter, and say how far they get: what nothing "
-                   "stands in for, the stand-ins called, the frames shown, where a failure was",
-                   cmdRun},
-              });
+const reluva::tool::Commands kCommands(
+    "legoisland",
+    {
+        {"run",
+         "<game folder> [-log] [-files] [-limit instructions] [-trace count] [-calls count] [-shots folder] "
+         "[-click frame@x,y]... [-drag frame@x,y:x,y,frames]... [-key frame@key,frames]... "
+         "[-fixed-clock instructions-per-ms] [-until frame] [-speed frames] [-present-late] [-gpu] [-turn-by-frame]",
+         "run ISLE.EXE and LEGO1.DLL in the x86 interpreter, and say how far they get: what nothing "
+         "stands in for, the stand-ins called, the frames shown, where a failure was",
+         cmdRun},
+    });
 
 } // namespace
