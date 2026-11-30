@@ -10,6 +10,7 @@
 #include "graphics/gfx3d.h"
 
 #include <array>
+#include <functional>
 #include <map>
 #include <optional>
 #include <string>
@@ -159,6 +160,8 @@ public:
      * shroud lifts where they've been. Nothing, without build's sights.
      */
     void see(const std::vector<Sight> &sights);
+    /** Marks seen each cell of the shroud whose middle `seen` says was: a saved game's. */
+    void seeWhere(const std::function<bool(const gfx::Vec3 &)> &seen);
     /** Whether a point of the world is under the cover: its cell never seen under a shroud, or not seen now under a fog. */
     bool covered(const gfx::Vec3 &at) const;
     /** Whether a unit is drawn: the player's own always, another's where it isn't covered. */

@@ -32,6 +32,20 @@ struct ProgramSave {
         float crew = 0;                   // a craft's curCrew
         std::array<int32_t, 5> systems{}; // a craft's systems' hit points
         bool craft = false;
+        uint32_t address = 0; // where it was when saved: what a process's owner names
+    };
+    /**
+     * A unit's AI process (0x424ea0): what it's doing. Its command is an
+     * order's code (3 go, 5 attack, 7 the computer's attack, 0x18 mine...),
+     * the points and targets those orders take.
+     */
+    struct Process {
+        uint32_t owner = 0;                 // its unit's address
+        int32_t alert = 2;                  // AlertStatus: 0 red, 1 yellow, 2 green
+        int32_t command = 0;                // PrimaryCommand
+        int32_t target = 0;                 // CommandedTarget: a handle, 0 none
+        int32_t gotoObject = 0;             // GotoObject: a handle, 0 none
+        std::array<float, 3> destination{}; // CurrentCommandInfo's: its route's last point
     };
     /** A player's record (0x446850), slot 0 then 1 to 8. */
     struct Player {
@@ -65,6 +79,7 @@ struct ProgramSave {
     std::string scripts;      // "Federation1S.dsl"
     std::string rules;        // "Federation1R.drl"
     int processes = 0;        // the AI processes kept
+    std::vector<Process> processList;
     bool done = false;
     bool failed = false;
     int areas = 0; // areas of interest
@@ -73,6 +88,11 @@ struct ProgramSave {
     int explosions = 0;
     int effects = 0;
     std::vector<Computer> computers;
+    // The shroud (0x4453c0): a word a cell, a bit a team (bit 1 the
+    // player's), row 0 along the map's far edge; ScannerResolution cells
+    // across its longer side.
+    int32_t shroudResolution = 0;
+    std::vector<uint32_t> shroud;
     std::vector<BznMap::Field> scriptValues; // [CCA_Scripts]: the mission's DLLs' own, each as written
     int ghosts = 0;
     int difficulty = 0;

@@ -164,6 +164,22 @@ int cmdProgramSave(int argc, char **argv) {
                 "%d ghosts; difficulty %d, objectives %s\n",
                 save.areas, save.paths.size(), save.shots, save.explosions, save.effects, save.computers.size(),
                 save.scriptValues.size(), save.ghosts, save.difficulty, save.objectives.c_str());
+    // Each process by its unit: alert, command and what it's going for.
+    for (const reluva::storm3d::ProgramSave::Process &p : save.processList) {
+        std::string unit = "?";
+        for (const reluva::storm3d::ProgramSave::Object &o : save.objects)
+            if (o.address == p.owner)
+                unit = o.head.odf + " \"" + o.head.label + "\"";
+        std::printf(
+            "  process of %s: alert %d, command %d, target %08x, going to %08x, destination (%.1f, %.1f, %.1f)\n",
+            unit.c_str(), p.alert, p.command, uint32_t(p.target), uint32_t(p.gotoObject), double(p.destination[0]),
+            double(p.destination[1]), double(p.destination[2]));
+    }
+    size_t seen = 0;
+    for (uint32_t w : save.shroud)
+        seen += (w >> 1) & 1;
+    std::printf("shroud: resolution %d, %zu cells, %zu seen by team 1\n", save.shroudResolution, save.shroud.size(),
+                seen);
     return 0;
 }
 

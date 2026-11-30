@@ -372,6 +372,7 @@ Error MissionView::loadProgram(gfx::Renderer3D *renderer, const ProgramSave &sav
         if (const auto object = _scene.units()[i].object; object && *object < _scene.map().objects.size())
             byHandle[_scene.map().objects[*object].handle] = i;
     std::set<size_t> kept;
+    std::map<uint32_t, size_t> byAddress; // a saved unit's address, what its process names it by
     // A side's colour as the campaign gave it, from its record.
     auto colourOf = [this](int slot) -> std::optional<gfx::Vec3> {
         auto c = _teamColours.find(slot);
@@ -400,6 +401,7 @@ Error MissionView::loadProgram(gfx::Renderer3D *renderer, const ProgramSave &sav
             byHandle[o.head.handle] = unit;
         }
         kept.insert(unit);
+        byAddress[o.address] = unit;
         if (unit < _ships.size()) {
             _ships[unit].at = at;
             _ships[unit].heading = heading;
@@ -450,6 +452,47 @@ Error MissionView::loadProgram(gfx::Renderer3D *renderer, const ProgramSave &sav
             _teamsOff.erase(c->slot);
         else
             _teamsOff.insert(c->slot);
+    }
+    // What each unit was doing, from its AI process (0x424ea0): its alert,
+    // and where it was going or what it was attacking. Its other commands
+    // (mining, building, repair, docking) aren't taken up.
+    for (const ProgramSave::Process &p : save.processList) {
+        auto unit = byAddress.find(p.owner);
+        if (unit == byAddress.end())
+            continue;
+        const size_t i = unit->second;
+        setAlert(i, p.alert == 0 ? kRedAlert : p.alert == 1 ? kYellowAlert : kGreenAlert);
+        if (i >= _ships.size() || !_physics[i])
+            continue;
+        constexpr int32_t kGo = 3;
+        constexpr int32_t kAttack = 5;
+        constexpr int32_t kComputersAttack = 7;
+        constexpr int32_t kWormholeLeg = 0x26;
+        constexpr int32_t kWormholeLegToo = 0x27;
+        if (p.command == kGo || p.command == kWormholeLeg || p.command == kWormholeLegToo) {
+            _ships[i].goal = gfx::Vec3{p.destination[0], p.destination[1], p.destination[2]};
+            _ships[i].route.clear();
+        } else if (p.command == kAttack || p.command == kComputersAttack) {
+            if (auto target = byHandle.find(uint32_t(p.target)); target != byHandle.end() && i < _targets.size())
+                _targets[i] = int(target->second);
+        }
+    }
+    // The cells the player's team has seen (its bit, 0x444120): each of
+    // Reluva's by its middle, in the program's grid of ScannerResolution
+    // cells across the map's longer side, row 0 along its far edge.
+    if (save.shroudResolution > 0 && !save.shroud.empty() && _slot >= 0 && _slot < 32) {
+        const auto &area = _scene.map().area;
+        const float cell = std::max(area[1] - area[0], area[5] - area[4]) / float(save.shroudResolution);
+        const int across = int((area[1] - area[0]) / cell);
+        const int down = int((area[5] - area[4]) / cell);
+        _scene.seeWhere([&](const gfx::Vec3 &at) {
+            const int column = int((at[0] - area[0]) / cell);
+            const int row = int((area[5] - at[2]) / cell);
+            if (column < 0 || row < 0 || column >= across || row >= down)
+                return false;
+            const size_t k = size_t(row) * size_t(across) + size_t(column);
+            return k < save.shroud.size() && ((save.shroud[k] >> _slot) & 1) != 0;
+        });
     }
     setDifficulty(save.difficulty);
     if (std::vector<uint8_t> text; !save.objectives.empty() && !_files.read(save.objectives, text))

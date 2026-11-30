@@ -70,8 +70,14 @@ public:
         const auto *p = reinterpret_cast<const char *>(d.data());
         return {p, strnlen(p, 8)};
     }
-    void block(size_t size, const char *what = "a block") { take(0, size, what); }
+    const std::vector<uint8_t> &block(size_t size, const char *what = "a block") { return take(0, size, what); }
     void pointer() { take(BznMap::kPointer, 4, "a pointer"); }
+    // A pointer's value: an address when saved, what other fields link by.
+    uint32_t address(const char *what) {
+        uint32_t v = 0;
+        std::memcpy(&v, take(BznMap::kPointer, 4, what).data(), 4);
+        return v;
+    }
     void point() { take(BznMap::kVector, 12, "a point"); }
     void matrix() { take(BznMap::kMatrix, 48, "a matrix"); }
     // v_mag, v_mag_inv, then three points (0x4b0b60).
@@ -266,12 +272,29 @@ void readObject(Fields &f, ProgramSave::Object &o, const Odf &def, const Odf::Lo
 }
 
 // An AI process (CraftProcess, SalvageProcess, StarbaseProcess: 0x424ea0).
-void readProcess(Fields &f) {
-    f.pointer(), f.pointer(), f.flag("exited"), f.pointer(), f.integer("m_this_command");
-    f.block(4, "AlertStatus"), f.block(4, "PrimaryCommand"), f.block(4, "ReturnToCommand");
-    f.block(28, "PostWormholeCommandInfo"), f.block(28, "CurrentCommandInfo");
-    f.integer("CommandedTarget"), f.integer("WhoToFireAt"), f.integer("CurrentWeaponNum"), f.flag("MovingToObject");
-    f.integer("GotoObject"), f.point(), f.real("ScoutRadius");
+ProgramSave::Process readProcess(Fields &f) {
+    ProgramSave::Process p;
+    auto word = [](const std::vector<uint8_t> &b, size_t at) {
+        int32_t v = 0;
+        if (b.size() >= at + 4)
+            std::memcpy(&v, b.data() + at, 4);
+        return v;
+    };
+    f.pointer(), f.pointer(), f.flag("exited");
+    p.owner = f.address("me");
+    f.integer("m_this_command");
+    p.alert = word(f.block(4, "AlertStatus"), 0);
+    p.command = word(f.block(4, "PrimaryCommand"), 0);
+    f.block(4, "ReturnToCommand");
+    f.block(28, "PostWormholeCommandInfo");
+    // ArgType, what, who, the route's last point, param (0x4255f0).
+    const std::vector<uint8_t> info = f.block(28, "CurrentCommandInfo");
+    if (info.size() == 28)
+        std::memcpy(p.destination.data(), info.data() + 12, 12);
+    p.target = f.integer("CommandedTarget");
+    f.integer("WhoToFireAt"), f.integer("CurrentWeaponNum"), f.flag("MovingToObject");
+    p.gotoObject = f.integer("GotoObject");
+    f.point(), f.real("ScoutRadius");
     for (int k = 0; k < 7; ++k)
         f.point();
     f.real("CircleRadius"), f.flag("InitPathPlanning"), f.flag("NeedInitAttack"), f.integer("FollowThisCommand");
@@ -279,6 +302,7 @@ void readProcess(Fields &f) {
     f.flag("BlockedByAsteroids"), f.real("FastTurnStart"), f.flag("AttackingNone"), f.block(4, "TargetRelation");
     f.real("DesiredFace"), f.integer("ManeuverState"), f.integer("AttackPathPos"), f.block(4, "BuildingState");
     f.point(), f.integer("QueueDestination"), f.pointer(), f.pointer(), f.pointer();
+    return p;
 }
 
 // A shot in flight: the ordnance's own fields, then its class's, by its
@@ -475,9 +499,12 @@ Error ProgramSave::parse(const std::vector<uint8_t> &file, const Odf::Loader &lo
         if (head.empty() || head.front().firstField != first)
             return Error::fail("object " + std::to_string(k) + " doesn't start as an object, at field " +
                                std::to_string(first));
-        f.seek(first + 7);
         Object o;
         o.head = head.front();
+        // The sixth of the seven: its address.
+        f.seek(first + 5);
+        o.address = f.address("an object's address");
+        f.seek(first + 7);
         const std::string key = text::toLower(o.head.odf);
         auto def = definitions.find(key);
         if (def == definitions.end()) {
@@ -520,7 +547,7 @@ Error ProgramSave::parse(const std::vector<uint8_t> &file, const Odf::Loader &lo
     for (int k = 0; k < processes && !f.bad(); ++k) {
         f.text(40, "a process's class");
         f.pointer();
-        readProcess(f);
+        processList.push_back(readProcess(f));
     }
     done = f.flag("done");
     f.real("shutdownTime");
@@ -570,8 +597,11 @@ Error ProgramSave::parse(const std::vector<uint8_t> &file, const Odf::Loader &lo
     f.integer("map_rows"), f.integer("map_columns"), f.integer("gridsize");
 
     // The shroud, a word a cell (0x4453c0), and the special flags' next.
-    f.integer("ScannerResolution");
-    f.block(0, "ShroudData");
+    shroudResolution = f.integer("ScannerResolution");
+    const std::vector<uint8_t> cells = f.block(0, "ShroudData");
+    shroud.resize(cells.size() / 4);
+    if (!shroud.empty())
+        std::memcpy(shroud.data(), cells.data(), shroud.size() * 4);
     f.integer("SpecialFlagNextHandle");
     if (f.bad())
         return Error::fail(f.why());

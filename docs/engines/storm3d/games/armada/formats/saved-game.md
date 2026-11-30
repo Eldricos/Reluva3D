@@ -57,7 +57,22 @@ The program's, *(from the code)* with no save there to check it on:
   station's `podHardpoints`, and whether a shipyard has a
   `repairFacility`, which decides whether two of its queues are written.
 - **Not saved:** the computer players' goals, squads and paths, made
-  again after a load *(inferred)*.
+  again after a load *(inferred)*; the fog, rebuilt within a second.
+- **What a unit is doing** *(from the code)* is its AI process's: its
+  `AlertStatus` (0 red, 1 yellow, 2 green), its `PrimaryCommand` (the
+  orders' codes: 2 stop, 3 go, 5 attack, 7 the computer's attack, 0x18
+  mine, 0x1c build, and the rest; a wormhole's legs, 0x26 and 0x27, go as
+  3), its `CommandedTarget` and `GotoObject` (handles, 0 none), and its
+  `CurrentCommandInfo`: the order's kind, code and target, then the last
+  point of its way, its destination, at byte 12 (0x4255f0). The process
+  names its unit by the address the unit's header saved. The unit's own
+  two order records aren't what it's doing: the second is an order not
+  yet taken up, the first the last one taken, even one refused
+  (0x425480, 0x46aa20). `CurrentGoal` is only the point it steers for on
+  its way.
+- **The shroud** *(from the code)*: `ScannerResolution` (128) cells
+  across the map's longer side, each a word, bit n team n's, row 0 along
+  the map's far edge (0x444120). Only what's been seen; the fog isn't.
 - **Seen in a save** *(confirmed)*: the program, run in Reluva's
   emulator into Federation 1 and saved from its game menu after 61
   seconds of the mission's clock (`save\s0.sav`, 567,199 bytes, 20,069
@@ -100,16 +115,17 @@ description for the lists, and names a new one one past the highest
 `ProgramSave` reads the program's own whole, each field the type and
 size the program's reader asks for, in its order, failing where it
 would: the settings, every object by its class (its health, special
-energy and, for a craft, its crew and systems kept), the players' records,
-the mission and its processes, the areas, paths, shots, explosions and
-effects, the computer players (their personality's file kept), the
-shroud, the scripts' values as written, the ghosts and `[ScriptUtils]`.
+energy, its address and, for a craft, its crew and systems kept), the
+players' records, the mission and its processes (each one's unit,
+alert, command, targets and destination kept), the areas, paths, shots,
+explosions and effects, the computer players (their personality's file
+kept), the shroud (kept), the scripts' values as written, the ghosts and
+`[ScriptUtils]`.
 The scripts' values have no count of their own, each mission's DLL
 writing its own: they're what lies between the scripts' count and the
 ghosts, found from the file's end. `reluva-tool storm3d program-save`
-reads one and says what's in it. Loading one into play and writing
-one the program could load aren't made: the latter wants the blocks it
-copies back unread, whose layouts aren't known.
+reads one and says what's in it, each process's unit and order too.
+Writing one the program could load isn't made yet.
 
 ## Sources and checks
 
@@ -124,6 +140,5 @@ copies back unread, whose layouts aren't known.
 
 - Saves with shots in flight, explosions and effects, stations and
   their queues, to check those records on.
-- The layouts of the blocks the program copies back unread (the orders,
-  the processes' command records, the computer players' data), which
-  writing a save it can load wants.
+- The computer players' data the program copies back unread, which
+  writing a save it can load wants; what orders 0x1d, 0x24 and 0x27 are.

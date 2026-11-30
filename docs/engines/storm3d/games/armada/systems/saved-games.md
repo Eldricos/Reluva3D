@@ -76,10 +76,13 @@ fields, and there was no saved game of the program's to check one on.
   whether they're on, the difficulty and the objectives, and the
   scripts' values given to their load functions, each the program's
   handle of a unit or object made Reluva's *(inferred: a value with the
-  top bit set that's a saved handle)*. Not read into play: the units'
-  orders and the AI processes, so its units stand; the shroud, the
-  shots, explosions and effects, the computer players' plans and maps,
-  and the camera.
+  top bit set that's a saved handle)*. Each unit's AI process gives its
+  alert, and where it was going (its order 3, or a wormhole's leg) or
+  whom it was attacking (5, 7); the player's team's bit of the shroud
+  marks seen each of Reluva's cells whose middle falls in a seen cell of
+  the program's grid. Not read into play: the other orders (mining,
+  building, repair, docking), the shots, explosions and effects, the
+  computer players' plans and maps, and the camera.
 
 ## Sources and checks
 
@@ -110,6 +113,6 @@ fields, and there was no saved game of the program's to check one on.
 
 ## Open questions
 
-- The program's own form, to load its saves and write saves it can
-  load.
+- Writing saves the program can load; its saves' shots, effects,
+  stations' queues and miners taken up in play.
 - Whether the program keeps a voice or a fade going on across a save.

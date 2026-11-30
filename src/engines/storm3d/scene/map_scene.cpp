@@ -278,6 +278,24 @@ void MapScene::see(const std::vector<Sight> &sights) {
     makeCover();
 }
 
+void MapScene::seeWhere(const std::function<bool(const gfx::Vec3 &)> &seen) {
+    if (_seen.empty())
+        return;
+    const int cells = int(std::lround((_map.area[1] - _map.area[0]) / kShroudCell));
+    bool changed = false;
+    // Row 0 along the far edge, as covered() counts them.
+    for (int r = 0; r < cells; ++r)
+        for (int c = 0; c < cells; ++c) {
+            const size_t cell = size_t((cells - 1 - r) * cells + c);
+            const gfx::Vec3 middle{_map.area[0] + (float(c) + 0.5f) * kShroudCell, 0,
+                                   _map.area[4] + (float(r) + 0.5f) * kShroudCell};
+            if (cell < _seen.size() && !_seen[cell] && seen(middle))
+                _seen[cell] = true, changed = true;
+        }
+    if (changed && _renderer)
+        makeCover();
+}
+
 void MapScene::makeCover() {
     const float size = _map.area[1] - _map.area[0];
     const int cells = int(std::lround(size / kShroudCell));
