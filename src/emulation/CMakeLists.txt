@@ -19,11 +19,13 @@ add_library(reluva_emulation STATIC
     x86/msvcrt.cpp
     x86/pokes.cpp
     x86/win32.cpp
+    x86/win32_resources.cpp
     x86/win32_files.cpp
     x86/win32_registry.cpp
     x86/win32_system.cpp
     x86/win32_threads.cpp
     x86/win32_user.cpp
+    x86/wave_out.cpp
     x86/directx/d3d7.cpp
     x86/directx/ddraw.cpp
     x86/directx/dinput.cpp

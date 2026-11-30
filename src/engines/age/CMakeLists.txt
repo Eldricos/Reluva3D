@@ -59,7 +59,6 @@ reluva_add_engine(age
         ui/front_end.cpp
         ui/game_menus.cpp
         ui/game_menus_drivers.cpp
-        ui/help_viewer.cpp
         ui/hud_map.cpp
         ui/hud_pictures.cpp
         ui/net_menus.cpp

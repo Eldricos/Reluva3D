@@ -202,7 +202,8 @@ Error readCueSheet(const std::filesystem::path &cue, std::vector<CueTrack> &out)
     return parseCueSheet(text.str(), cue.parent_path(), out);
 }
 
-Error writeCueTrackWav(const CueTrack &track, const std::filesystem::path &wav) {
+Error writeCueTrackWav(const CueTrack &track, const std::filesystem::path &wav,
+                       const std::function<bool(uint64_t)> &progress) {
     if (!track.audio)
         return Error::fail("track " + std::to_string(track.number) + " isn't audio");
     std::ifstream in(track.file, std::ios::binary);
@@ -245,7 +246,12 @@ Error writeCueTrackWav(const CueTrack &track, const std::filesystem::path &wav) 
                 std::swap(buf[i], buf[i + 1]);
         out.write(buf.data(), std::streamsize(n));
         left -= n;
+        if (!out)
+            break;
+        if (progress && !progress(44 + size - left))
+            return Error::fail("Import cancelled");
     }
+    out.close();
     if (!out)
         return Error::fail("can't write " + wav.string());
     return Error::success();

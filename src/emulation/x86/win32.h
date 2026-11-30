@@ -152,6 +152,8 @@ public:
      * @param out The module loaded, or null if it failed.
      */
     Error load(const std::string &name, const std::vector<uint8_t> &file, const Module *&out);
+    /** Optional notification after imports are bound and before the module can run. */
+    std::function<void(const Module &)> moduleLoaded;
     /** The modules loaded, in order. */
     std::vector<const Module *> modules() const {
         std::vector<const Module *> all;
@@ -524,16 +526,23 @@ public:
         uint32_t proc = 0; // its window procedure
         uint32_t style = 0;
         uint32_t exStyle = 0;
-        // the whole window, on the screen
+        // The whole window, relative to its parent's client area for a child or to the screen otherwise.
         int x = 0;
         int y = 0;
         int width = 0;
         int height = 0;
         bool visible = false;
         uint32_t classStyle = 0; // its class's (CS_DBLCLKS: it gets double clicks)
+        uint32_t parent = 0;
+        uint32_t instance = 0;
+        uint32_t userData = 0;
+        uint32_t controlId = 0;
+        uint32_t checkState = 0;
     };
     /** The window with that handle, or null. */
     const Window *window(uint32_t handle) const;
+    /** Whether the guest control has keyboard focus. */
+    bool hasFocus(uint32_t handle) const { return handle != 0 && handle == _focusWindow; }
     /** A window's client area on the screen: left, top, width, height; nothing if there's no such window. */
     std::optional<std::array<int, 4>> clientArea(uint32_t handle) const;
     /** Moves and sizes a window (as SetWindowPos does). */
@@ -544,6 +553,24 @@ public:
     void postMessage(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam);
     /** Calls a window's procedure as SendMessageA does; 0 if there's no such window. */
     uint32_t sendMessage(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam);
+    // Schedule the first paint when the host draws the window through GDI.
+    bool paintOnShow = false;
+    // Draws a standard window when its default procedure receives WM_PAINT.
+    std::function<void(uint32_t)> paintStockWindow;
+    /** An entry in a popup menu presented by the host. */
+    struct PopupMenuItem {
+        std::string label;
+        bool enabled;
+        bool checked;
+        bool separator;
+    };
+    // The selected entry's index, if the host presents a menu and the user chooses an item.
+    std::function<std::optional<size_t>(const std::vector<PopupMenuItem> &, int, int, uint32_t)> selectPopupMenu;
+    static constexpr int kComboFieldHeight = 20;
+    static constexpr int kComboArrowWidth = 18;
+    // The bounds are those of the closed field, in screen coordinates.
+    std::function<std::optional<size_t>(const std::vector<std::string> &, const std::array<int, 4> &, size_t)>
+        selectComboItem;
     // The mouse pointer, on the screen.
     int cursorX = 0;
     int cursorY = 0;
@@ -636,16 +663,22 @@ private:
     void addStandIns();
     void addFileStandIns();
     void addSystemStandIns();
+    void addResourceStandIns();
+    uint32_t findModuleResource(const Module &module, uint32_t type, uint32_t name) const;
+    std::pair<uint32_t, uint32_t> resourceData(const Module &module, uint32_t handle) const;
     void addUserStandIns();
     void addRegistryStandIns();
     struct WindowClass {
-        uint32_t proc = 0;
-        uint32_t style = 0;
+        std::array<uint32_t, 10> fields{};
     };
     std::map<std::string, WindowClass> _classes; // by lower-case name
-    uint32_t _buttons = 0;                       // MK_ flags held
-    std::array<uint8_t, 256> _keysDown{};        // by virtual key
-    std::optional<std::array<int, 4>> _clip;     // ClipCursor's: left, top, right, bottom
+    uint32_t pointerWindow() const;
+    void movePointerTo(int x, int y, bool physical);
+    uint32_t _captureWindow = 0;
+    uint32_t _focusWindow = 0;
+    uint32_t _buttons = 0;                   // MK_ flags held
+    std::array<uint8_t, 256> _keysDown{};    // by virtual key
+    std::optional<std::array<int, 4>> _clip; // ClipCursor's: left, top, right, bottom
     uint32_t _lastClickTime = 0;
     int _lastClickButton = -1;
     int _lastClickX = 0;

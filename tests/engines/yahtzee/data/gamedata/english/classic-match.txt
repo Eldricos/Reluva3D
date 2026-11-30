@@ -1,0 +1,1 @@
+play: 2691ee3dfd8789f9 | Classic: verified scoring through 13 turns and saved the displayed high score

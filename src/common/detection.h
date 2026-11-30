@@ -4,6 +4,8 @@
 #pragma once
 
 #include "common/installshield.h"
+#include "common/installshield_z.h"
+#include "common/iso9660.h"
 #include "common/types.h"
 #include "common/wise.h"
 
@@ -66,6 +68,11 @@ struct ImportPlan {
         std::optional<WiseStream> packed;
         // When `from` is `cabinet`'s header (data1.hdr): which of its files.
         std::optional<size_t> cabinetFile;
+        // A disc image track, with an extent for ISO data or no extent for CD audio.
+        std::optional<CueTrack> cdTrack = {};
+        std::optional<IsoFile> cdFile = {};
+        // When `from` is an early InstallShield .Z archive: where.
+        std::optional<InstallShieldZFile> archiveFile = {};
     };
     std::vector<File> files;
     // The cabinet files are taken out of (a game's CDs'), when there is
@@ -97,6 +104,9 @@ struct ImportPlan {
  */
 Error runImport(const ImportPlan &plan, const std::filesystem::path &dest,
                 const std::function<bool(uint64_t done, uint64_t total)> &progress);
+
+/** Plan indices for distinct languages of the first game's platform, or empty for a single language. */
+std::vector<size_t> importLanguageChoices(const std::vector<ImportPlan> &plans);
 
 /** Every variant in `table` whose files all match inside `dir` (a variant without files never does). */
 std::vector<DetectedGame> detectFromTable(const std::string &engineId, const std::vector<GameVariant> &table,

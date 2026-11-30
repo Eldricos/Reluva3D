@@ -43,6 +43,8 @@ Laid out as `src/common/` is, a page per component:
   running them.
 - **[installshield.md](common/installshield.md):** InstallShield
   cabinets (`data1.hdr`, `data1.cab`...), as games' CDs held their files.
+- **[installshield-z.md](common/installshield-z.md):** Early InstallShield
+  `.Z` archives with PKWARE DCL compression.
 - **[truetype.md](common/truetype.md):** TrueType fonts drawn as Windows
   draws them: their hinting programs run by Reluva's own interpreter.
 - **[winhelp.md](common/winhelp.md):** Windows Help files (`.hlp`): their
@@ -59,6 +61,9 @@ for every engine ([DOCUMENTATION_STANDARD.md](DOCUMENTATION_STANDARD.md)).
 
 Which engine runs which game, and how far each has got, is in the main
 README's [games table](../README.md#games).
+
+[Ultimate Yahtzee](engines/yahtzee/README.md) has notes on the retail
+executable and checks for recording all five game modes.
 
 ## Adding docs
 

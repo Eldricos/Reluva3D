@@ -1,0 +1,1 @@
+play: 837fcc70cc74467b | Pyramid: restored a saved score and the next turn after relaunch, then completed a roll

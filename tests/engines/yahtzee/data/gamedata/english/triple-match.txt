@@ -1,0 +1,1 @@
+play: 4f4c293e1df652d9 | Triple: verified scoring through 39 turns and saved the displayed high score

@@ -515,7 +515,7 @@ void Cpu::runCached(uint32_t returnAddress, uint32_t nativeStart) {
                 _jit.reset();
         }
     }
-    Jit *const jit = jitOn ? _jit.get() : nullptr;
+    Jit *const jit = jitOn && !transferTrace ? _jit.get() : nullptr;
     // This run's bounds, for the Jit's dispatch; the run this one is
     // inside of (a native's call back in) gets its own back after.
     struct Bounds {
@@ -642,6 +642,8 @@ void Cpu::runCached(uint32_t returnAddress, uint32_t nativeStart) {
             if (sliced)
                 continue;
         }
+        if (transferTrace)
+            transferTrace(*this, _instructionStart);
         // (A native the Jit's dispatch called may have asked the thread to
         // yield: runUntil sees to it.)
     } while (eip != returnAddress && eip < nativeStart && !_yield);

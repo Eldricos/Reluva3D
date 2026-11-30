@@ -15,6 +15,7 @@
 #include "tests/support/test.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -419,6 +420,28 @@ static void testX86CacheAgreement() {
     }
 }
 
+static void testTransferTrace(bool cached) {
+    x86::Cpu cpu(16u << 20);
+    cpu.cacheOn = cached;
+    cpu.setStack(0x100000);
+    const uint32_t native = cpu.addNative("test!trace", [](x86::Cpu &thread) {
+        thread.reg[x86::Cpu::EAX] = 7;
+        return 0u;
+    });
+    std::vector<std::array<uint32_t, 2>> edges;
+    cpu.transferTrace = [&](const x86::Cpu &thread, uint32_t from) {
+        if (from != 0x2006)
+            edges.push_back({from, thread.eip});
+    };
+    // A direct call and an indirect call share the same trace in either execution mode.
+    CHECK(runX86(cpu, {0xe8, 1, 0, 0, 0, 0xc3, 0xb8, uint8_t(native), uint8_t(native >> 8), uint8_t(native >> 16),
+                       uint8_t(native >> 24), 0xff, 0xd0, 0xc3}) == 7);
+    const std::vector<std::array<uint32_t, 2>> expected{
+        {0, 0x2000}, {0x2000, 0x2006}, {0x200b, native}, {native, 0x200d}, {0x200d, 0x2005}, {0x2005, cpu.nativeBase()},
+    };
+    CHECK(edges == expected);
+}
+
 static void testX86Dll(bool cached) {
     x86::Cpu cpu(64u << 20);
     cpu.cacheOn = cached;
@@ -471,5 +494,10 @@ static const test::Suite
                {"instructions, interpreted", [](const std::filesystem::path &) { testX86Instructions(false); }},
                {"test dll, cached and native", [](const std::filesystem::path &) { testX86Dll(true); }},
                {"test dll, interpreted", [](const std::filesystem::path &) { testX86Dll(false); }},
+               {"transfer trace",
+                [](const std::filesystem::path &) {
+                    testTransferTrace(true);
+                    testTransferTrace(false);
+                }},
                {"cache and interpreter agree", [](const std::filesystem::path &) { testX86CacheAgreement(); }},
            });

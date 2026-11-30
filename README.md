@@ -27,6 +27,7 @@ Each engine is a module that can run a family of games.
 | `unreal` | Star Trek: Deep Space Nine - The Fallen (Windows); later, other Unreal Engine 1 games | Playable: the intro, the title and its menus, New Game into the missions; every level with its scripts, HUD, saves and sound; being checked against a recording of the original | [docs/engines/unreal](docs/engines/unreal/README.md) |
 | `age` | Midtown Madness 2 (English, Windows); later, Midtown Madness | Playable: races, Crash Course and cruising in both cities from the game's menus, city life, multiplayer between copies of Reluva; the handling not yet checked against the original; a data viewer of its files | [docs/engines/age](docs/engines/age/README.md) |
 | `botf` | Star Trek: Birth of the Federation (English retail, Windows) | The main menu and its screens (options, loading and saving, Hall of Fame, multiplayer setup) and the start of a new game (game setup, empire selection); a data viewer of its files | [docs/engines/botf](docs/engines/botf/README.md) |
+| `yahtzee` | Ultimate Yahtzee (Windows) | All five modes tested in English, French and German | [docs/engines/yahtzee](docs/engines/yahtzee/README.md) |
 | `testbed` | A test pattern, no game | For checking a system's graphics, sound and input | — |
 
 ## Requirements
@@ -218,7 +219,9 @@ render check and troubleshooting.
 - **Import Game...** copies a game from its CD, a disc image, or an install
   into Reluva's own library folder. It takes only the files Reluva needs, so
   nothing has to be installed, on any system. Some engines can apply a
-  game's patches and expansions as they're copied.
+  game's patches and expansions as they're copied. If the source offers
+  more than one supported language for the game, **Language** lets you
+  pick the edition to import.
 - **Start** (or a double-click) plays the selected game. Settings for the
   selected game, where an engine has them, are shown below the buttons.
 

@@ -1,0 +1,1 @@
+play: 5aa610c3405d5089 | Painted: restored a saved score and the next turn after relaunch, then completed a roll

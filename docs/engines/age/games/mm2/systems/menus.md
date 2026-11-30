@@ -195,7 +195,7 @@ Every screen has the navigation bar at the top right, where the
   dialogs. `RaceScreen`'s own menus
   (`src/engines/age/ui/race_menus.cpp`) are the in-race menu and the
   results.
-- `HelpViewer` (`src/engines/age/ui/help_viewer.{h,cpp}`) is the Help
+- `HelpViewer` (`src/graphics/help_viewer.{h,cpp}`) is the Help
   page.
 - The fonts are Reluva's own.
 

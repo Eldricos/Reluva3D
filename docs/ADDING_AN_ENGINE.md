@@ -49,6 +49,12 @@ and adds `<name>=enabled` to `engines.cfg`. Build it: it compiles, and
   been checked.
 - **Copying from a CD or an installer** (*Import Game...*) is the
   `MetaEngine`'s `planImport`. See `src/engines/engine.h`.
+  If the same source offers multiple install languages, return a separate
+  plan for each language with the same engine, game ID, and platform
+  and a distinct language code. Put the default first. The launcher
+  shows a language selector when it receives two or more such plans.
+  Each plan should include the selected language's files and all shared
+  files needed to play.
 - **Settings.** A game's choices that depend on what's in its folder (an
   expansion, a mod) are the `MetaEngine`'s `options`. Settings for all its
   games, which each game can also set for itself (the engine's sound

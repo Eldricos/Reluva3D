@@ -340,6 +340,12 @@ public:
     // Called before each instruction, and before each native function is
     // entered (eip is then its address); for tracing.
     std::function<void(Cpu &cpu)> trace;
+    /**
+     * Observes the next EIP after each decoded block (or each stepped instruction), a native return,
+     * or a host call. The second argument is the previous instruction's address, or zero for a host call.
+     * The observer leaves cached decoding enabled and bypasses JIT dispatch.
+     */
+    std::function<void(Cpu &cpu, uint32_t from)> transferTrace;
     // What RDTSC reads; without it, the instructions run so far.
     std::function<uint64_t()> timeStamp;
 

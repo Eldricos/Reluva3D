@@ -83,7 +83,11 @@ for the cache's blocks is [jit.md](jit.md).
 - **For debugging**: stores into a range watched (`watchStart`,
   `watchEnd`, `onWatchedStore`; instructions then run one at a time), a
   callback before each native function (`nativeTrace`), and how often
-  each native was called (`nativeCallCounts`).
+  each native was called (`nativeCallCounts`). The optional
+  `transferTrace` reports the next EIP after a decoded block or a
+  stepped instruction, a native return, and entry into a host call.
+  It keeps decoded-block caching and bypasses the JIT dispatcher so
+  none of those boundaries are folded away.
 - **Native functions.** The engine's functions, and stand-ins for the
   system's, live at reserved addresses at the top of memory; a call there
   runs a C++ function, which reads its arguments off the stack and sets
