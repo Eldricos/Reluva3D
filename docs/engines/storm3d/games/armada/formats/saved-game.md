@@ -96,7 +96,10 @@ The program's, *(from the code)* with no save there to check it on:
   patrol and both reinforcements attacking (5) the Enterprise's handle,
   the freighter mining (0x18), the stations stopped; 51 paths; the
   shroud with 794 cells seen by the player. Its shots, explosions and
-  effects were none: the fight hadn't begun.
+  effects were none: the fight hadn't begun. Saved again 50 seconds
+  into the fight (576,913 bytes): 336 objects, two ships gone, 13
+  processes, two shots in flight and four ghosts, read whole; its
+  explosions and effects were none at that moment.
 - **A slip in the program:** an Ultritium beam in flight, loaded, writes
   its last flag rather than reading it (0x4e2660), so a game saved while
   one fires shouldn't load, not tried *(inferred)*.
@@ -147,7 +150,7 @@ Writing one the program could load isn't made yet.
 
 ## Open questions
 
-- Saves with shots in flight, explosions and effects, and stations
+- Saves with explosions and effects, more kinds of shots, and stations
   with queues, to check those records on.
 - The computer players' data the program copies back unread, which
   writing a save it can load wants; what orders 0x1d, 0x24 and 0x27 are.
