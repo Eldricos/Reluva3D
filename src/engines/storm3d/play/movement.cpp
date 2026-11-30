@@ -480,6 +480,14 @@ std::vector<gfx::Vec3> Movement::plan(const Terrain &terrain, const gfx::Vec3 &f
         at = points[far];
         i = far + 1;
     }
+    // Where it was sent can't be reached by the cells, but isn't
+    // impassable, which fails the program's search (0x40a30c): on from the
+    // nearest straight to it. The original's Worf, sent into Vendetta's
+    // Cerulean Nebula (pathing_cost 800), went round a patch of it and on
+    // into the field, his order's point still where he was sent
+    // *(inferred)*.
+    if (nearest != goal && terrain.cost[size_t(goal)] != Terrain::kImpassable)
+        way.push_back(to);
     return way;
 }
 

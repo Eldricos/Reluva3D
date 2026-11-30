@@ -622,6 +622,12 @@ void testPlan() {
     const auto near = Movement::plan(hole, from, {1000, 0, 1000});
     CHECK(!near.empty() && hole.at(near.back()[0], near.back()[2]) != Terrain::kImpassable);
     CHECK(std::hypot(near.back()[0] - 1000, near.back()[2] - 1000) < 400);
+    // One inside a field too dear to path into: round, then on into it.
+    Terrain field = open;
+    field.mark({1000, 0, 1000}, 300, 800);
+    const auto into = Movement::plan(field, from, {1000, 0, 1000});
+    CHECK(into.size() >= 2 && into.back()[0] == 1000 && into.back()[2] == 1000 &&
+          field.at(into[into.size() - 2][0], into[into.size() - 2][2]) <= Terrain::kCannotEnter);
     // Off the map costs OFF_MAP_PATHING_COST.
     CHECK(open.at(-200, 1000) == Terrain::kOffMap && open.at(10, 10) == Terrain::kDefault);
 }

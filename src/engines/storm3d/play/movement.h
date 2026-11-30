@@ -92,9 +92,9 @@ public:
      * cells, a step its length times the cell's cost over the default, into
      * no cell dearer than kCannotEnter; then the corners cut where the
      * straight line costs no more (PERFORM_RUBBER_BANDING).
-     * @return the points it passes, `from` left out, its end last: `to`, or
-     *         the middle of the reachable cell nearest it if it can't be
-     *         reached
+     * @return the points it passes, `from` left out, its end last: `to`,
+     *         straight on from the reachable cell nearest it if the cells
+     *         can't reach it; for an impassable `to`, that cell's middle
      */
     static std::vector<gfx::Vec3> plan(const Terrain &terrain, const gfx::Vec3 &from, const gfx::Vec3 &to);
     /** Another unit a ship may keep clear of. */

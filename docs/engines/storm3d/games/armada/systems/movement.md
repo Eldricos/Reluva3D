@@ -297,6 +297,15 @@ nebula, 199, is gone through if going round costs more. The settings'
 (`A_Star_Search`), and its way is then smoothed
 (`PERFORM_RUBBER_BANDING`).
 
+A destination in an impassable part fails the search at once
+(0x40a30c), and the ship stops; one in a part only too dear to path
+into doesn't. The original's Worf, sent to Vendetta's first wormhole
+inside its Cerulean Nebula (`pathing_cost` 800), flew round a patch of
+it, as a save made on the way showed, and on into the field to where
+he was sent: Reluva's way goes to the reachable cell nearest it and
+then straight there *(inferred: how the program's search gets in isn't
+read)*.
+
 What a step costs in the search isn't read from the code yet; Reluva
 takes its length times its cell's cost over the default *(inferred)*,
 and smooths the way by going straight on from each point to the
