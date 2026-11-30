@@ -306,6 +306,24 @@ their models' is *(guessed)*: the program's fields for them aren't
 named. Reluva marks an asteroid field's squares over its whole
 `fieldRadius`, not along a belt's line.
 
+### Search and Destroy
+
+The Orders panel's Search and Destroy (`b_sandd`, place 6), and a
+script's `SearchAndDestroy`, give a ship order 0x19 *(from the code)*:
+
+- **Given** (0x42679c): its alert goes red, it says it's acknowledged
+  (`eventAcknowledge`), and its point is set where it is.
+- **Each pass** (0x42a550): if the target choice a red alert makes
+  (0x42e540) finds one, it's fought, chased once it's further than its
+  weapons' reach less 50.
+- **With none,** it flies on to its point. Once within its
+  `tooCloseToTurn` of it, or after 6 seconds of moving less than 1, it
+  picks another: anywhere on the map 100 in from the edges, at the
+  ships' plane (half of the combat ceiling and floor, 67 and 10). Up to
+  100 points are tried for one the path planner takes (0x409c70), which
+  is taken to be one whose cell can be entered *(inferred)*.
+- **It ends** when the ship is given another order.
+
 ## In Reluva
 
 - **Ordering:** the right button on the map, with units selected that

@@ -311,9 +311,10 @@ for what they take from Armada.exe.
     queue *(inferred)*; `Special_Attack` fires the unit's last special
     weapon of that definition, matched on 8 letters, at the target;
     `Cloak`, `ImmediateCloak` and `Decloak` press its cloak's button;
-    `SearchAndDestroy` sends it after the nearest unit it's at war with
-    and `AttackMainEnemyBase` after the nearest such starbase
-    *(guessed)*; `Mine` sets a freighter working for its nearest mining
+    `SearchAndDestroy` gives it the player's Search and Destroy
+    ([movement.md](movement.md#search-and-destroy)) *(from the code)*;
+    `AttackMainEnemyBase` sends it after the nearest starbase it's at war
+    with *(guessed)*; `Mine` sets a freighter working for its nearest mining
     station; `RemoveAllCraft`, `RemoveAllObjects` and `ReplaceObject`
     (the new unit in the old one's place, for its player, nothing else
     kept);

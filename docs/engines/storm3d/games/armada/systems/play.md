@@ -335,7 +335,9 @@ the original's for its starbase: green, yellow and red alert across the
 top (`b_galert`, `b_yalert`, `b_ralert`), decommission at its bottom
 left (`b_decom`, `game_cfg.h`'s place 10) and back at its bottom right
 (`b_back`, 12); a ship's has patrol, scout, search and destroy and
-guard too (4 to 7). Decommission, or Shift+D with Control and Alt up
+guard too (4 to 7). Chosen with several units selected, the alerts and
+Search and Destroy ([movement.md](movement.md#search-and-destroy)) are
+given to each; patrol, scout and guard aren't made yet. Decommission, or Shift+D with Control and Alt up
 (`Input.map`'s `decomm`), takes a unit apart *(from the code)*:
 
 - **A station** begins where it stands (0x4624b0); **a ship** must go to

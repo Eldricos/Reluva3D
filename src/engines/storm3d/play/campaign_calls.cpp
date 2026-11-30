@@ -82,6 +82,7 @@ bool MissionView::allied(int slot, int other) const {
 
 void MissionView::scriptOrder(size_t unit) {
     _scriptOrders.erase(unit);
+    _searching.erase(unit);
     _boundFor.erase(unit);
     _ships[unit].goal.reset();
     _ships[unit].route.clear();
@@ -201,6 +202,72 @@ void MissionView::runScriptOrders() {
         }
         }
         it = done ? _scriptOrders.erase(it) : std::next(it);
+    }
+}
+
+void MissionView::searchAndDestroy(size_t unit) {
+    // At red alert, its point where it is, so the first pass picks one
+    // (0x42679c).
+    scriptOrder(unit);
+    setAlert(unit, kRedAlert);
+    Search &s = _searching[unit];
+    s.point = _ships[unit].at;
+    s.lastAt = _ships[unit].at;
+    s.stillSince = double(_last) / 1000;
+}
+
+void MissionView::runSearches() {
+    // Each pass (0x42a550): a target, chosen as at red alert, fought; with
+    // none, on to a point anywhere on the map, 100 in from its edges at
+    // the ships' plane, a new one once within tooCloseToTurn of it, or
+    // after 6 seconds of moving less than 1. A point is tried 100 times
+    // for one the planner can enter (0x409c70) *(inferred: its quadtree
+    // isn't read to its end)*.
+    constexpr float kInset = 100;
+    constexpr double kStuck = 6;
+    constexpr int kTries = 100;
+    const BznMap &map = _scene.map();
+    const double now = double(_last) / 1000;
+    auto random = [this](float most) {
+        _roll = _roll * 1664525u + 1013904223u;
+        return float(_roll >> 8) / float(1u << 24) * most;
+    };
+    for (auto it = _searching.begin(); it != _searching.end();) {
+        const size_t unit = it->first;
+        Search &s = it->second;
+        if (unit >= _dead.size() || _dead[unit] || !_moves[unit]) {
+            it = _searching.erase(it);
+            continue;
+        }
+        ++it;
+        Movement::Ship &ship = _ships[unit];
+        if (_targets[unit] >= 0)
+            continue;
+        if (std::hypot(ship.at[0] - s.lastAt[0], ship.at[1] - s.lastAt[1], ship.at[2] - s.lastAt[2]) >= 1) {
+            s.lastAt = ship.at;
+            s.stillSince = now;
+        }
+        const float turnFrom = _physics[unit] ? _physics[unit]->turnFrom : 40;
+        const bool there = s.point && std::hypot(ship.at[0] - (*s.point)[0], ship.at[2] - (*s.point)[2]) <= turnFrom;
+        if (s.point && !there && now - s.stillSince <= kStuck) {
+            if (!ship.goal)
+                ship.goal = s.point;
+            continue;
+        }
+        for (int k = 0; k < kTries; ++k) {
+            const gfx::Vec3 p{map.area[0] + kInset + random(map.area[1] - map.area[0] - 2 * kInset), Movement::kPlane,
+                              map.area[4] + kInset + random(map.area[5] - map.area[4] - 2 * kInset)};
+            const int cost = _terrain.at(p[0], p[2]);
+            if (cost == Movement::Terrain::kImpassable || cost >= Movement::Terrain::kCannotEnter)
+                continue;
+            s.point = p;
+            s.stillSince = now;
+            std::vector<float> warps(_ships.size());
+            for (size_t i = 0; i < warps.size() && i < _physics.size(); ++i)
+                warps[i] = _physics[i] ? _physics[i]->topSpeed : 0;
+            sendTo(_ships, _scene.units(), {int(unit)}, _moves, p, _terrain, warps, false);
+            break;
+        }
     }
 }
 
@@ -596,21 +663,9 @@ std::optional<uint32_t> MissionView::moreScriptCalls(const std::string &name, co
         return 0u;
     }
     if (name == "SearchAndDestroy") {
-        // After the nearest unit it's at war with, anywhere *(guessed)*.
-        auto unit = ordered(0);
-        if (!unit)
-            return 0u;
-        scriptOrder(*unit);
-        int best = -1;
-        float bestDistance = std::numeric_limits<float>::max();
-        for (size_t i = 0; i < units.size(); ++i)
-            if (!_dead[i] && hostile(units[*unit].slot, perceived(i)) && _classes[i] != "wormhole_obj") {
-                const float d = across(_ships[i].at, _ships[*unit].at);
-                if (d < bestDistance)
-                    best = int(i), bestDistance = d;
-            }
-        setAlert(*unit, kRedAlert); // its order sets red (0x425710)
-        _targets[*unit] = best;
+        // Order 0x19, with no target (0x434e50), as the player's button gives.
+        if (auto unit = ordered(0))
+            searchAndDestroy(*unit);
         return 0u;
     }
     if (name == "AttackMainEnemyBase") {

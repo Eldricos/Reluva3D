@@ -717,6 +717,16 @@ private:
         bool byComputer = false; // given by its computer player, not a script
     };
     std::map<size_t, ScriptOrder> _scriptOrders;
+    // Search and Destroy (order 0x19, run by 0x42a550): a ship's point on
+    // the map it's flying to, and where it last moved from and when.
+    struct Search {
+        std::optional<gfx::Vec3> point;
+        gfx::Vec3 lastAt{};
+        double stillSince = 0;
+    };
+    std::map<size_t, Search> _searching;
+    void searchAndDestroy(size_t unit);
+    void runSearches();
     std::set<std::string> _loopPaths; // the paths flown round and round: their type 2 (Patrol sets it)
     void scriptOrder(size_t unit);    // its order before given up, as a new one is given
     void runScriptOrders();

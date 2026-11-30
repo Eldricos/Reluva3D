@@ -22,7 +22,7 @@ namespace {
 
 // What a save of this form says it is, and its layout's version.
 constexpr uint32_t kMagic = 0x53554c52; // "RLUS"
-constexpr uint32_t kVersion = 4;
+constexpr uint32_t kVersion = 5;
 
 // The same code writes and reads: `reading` picks which.
 class Archive {
@@ -216,6 +216,7 @@ struct Saver {
         io(a, o.kind), io(a, o.path), io(a, o.next), io(a, o.target), io(a, o.hostile), io(a, o.point);
         io(a, o.atPoint), io(a, o.byComputer);
     }
+    static void io(Archive &a, MissionView::Search &s) { io(a, s.point), io(a, s.lastAt), io(a, s.stillSince); }
     static void io(Archive &a, ComputerPlayer::Element &e) { io(a, e.type), io(a, e.count), io(a, e.base); }
     static void io(Archive &a, Strategy::Bid &b) { io(a, b.squad), io(a, b.goal), io(a, b.utility), io(a, b.ships); }
     static void io(Archive &a, Strategy::Scheduler &s) {
@@ -253,8 +254,8 @@ struct Saver {
         io(a, v._shots), io(a, v._players), io(a, v._tallies), io(a, v._surrendered), io(a, v._settledAt);
         io(a, v._scripted), io(a, v._picked), io(a, v._alerts), io(a, v._avoiding), io(a, v._markers);
         io(a, v._flags), io(a, v._nextFlag), io(a, v._relations), io(a, v._allyAttacks), io(a, v._perceived);
-        io(a, v._hitAt), io(a, v._explodedAt), io(a, v._scriptOrders), io(a, v._loopPaths), io(a, v._teamsOff),
-            io(a, v._scriptPasses);
+        io(a, v._hitAt), io(a, v._explodedAt), io(a, v._scriptOrders), io(a, v._searching), io(a, v._loopPaths),
+            io(a, v._teamsOff), io(a, v._scriptPasses);
         io(a, v._paused), io(a, v._cannotDie), io(a, v._missionEnd), io(a, v._overlayTexts);
         io(a, v._nextOverlayText), io(a, v._objectives), io(a, v._objectivesShown), io(a, v._gridShown);
         io(a, v._warpSpeeds), io(a, v._roll), io(a, v._conduits), io(a, v._jumps), io(a, v._wormholes);

@@ -662,16 +662,27 @@ int MissionView::grownCrew(int crew, double &carry, int starbases, double second
 }
 
 void MissionView::pressControl(int slot) {
-    if (slot == 0 || _selection.size() != 1)
+    if (slot == 0 || _selection.empty())
         return;
     if (_ordering) {
-        // The alert levels, decommission, the panel left open as the
-        // original's was, or back; a ship's standing orders aren't made yet.
+        // The alert levels and Search and Destroy, for every ship chosen;
+        // decommission, for one; the panel left open as the original's was,
+        // or back. Patrol, explore and guard aren't made yet.
         if (slot >= 1 && slot <= 3) {
-            setAlert(size_t(_selection.front()), slot == 1 ? kGreenAlert : slot == 2 ? kYellowAlert : kRedAlert);
+            for (int i : _selection)
+                setAlert(size_t(i), slot == 1 ? kGreenAlert : slot == 2 ? kYellowAlert : kRedAlert);
             voice(_selection, slot == 1 ? kVoiceGreenAlert : slot == 2 ? kVoiceYellowAlert : kVoiceRedAlert);
         }
-        if (slot == 10)
+        if (slot == 6) {
+            std::vector<int> sent;
+            for (int i : obeying(_selection))
+                if (size_t(i) < _moves.size() && _moves[size_t(i)] && !_weapons[size_t(i)].empty()) {
+                    searchAndDestroy(size_t(i));
+                    sent.push_back(i);
+                }
+            voice(sent, kVoiceAcknowledge);
+        }
+        if (slot == 10 && _selection.size() == 1)
             decommission(size_t(_selection.front()));
         if (slot == 12)
             _ordering = false;
@@ -683,6 +694,8 @@ void MissionView::pressControl(int slot) {
                 _ordering = true;
                 return;
             }
+        if (_selection.size() != 1)
+            return;
         // Repair and Recrew: to the nearest shipyard or starbase.
         const size_t one = size_t(_selection.front());
         for (const Hud::Unit::Button &b : _orders.controls)
@@ -731,6 +744,8 @@ void MissionView::pressControl(int slot) {
             }
         return;
     }
+    if (_selection.size() != 1)
+        return;
     const size_t builder = size_t(_selection.front());
     const auto site =
         std::find_if(_sites.begin(), _sites.end(), [builder](const Site &x) { return x.builder == builder; });
@@ -3362,6 +3377,7 @@ void MissionView::stop() {
     _perceived.clear();
     _hitAt.clear();
     _scriptOrders.clear();
+    _searching.clear();
     _loopPaths.clear();
     _teamsOff.clear();
     _paused = false;
@@ -3548,8 +3564,10 @@ void MissionView::handleEvent(const Event &ev) {
         // Sent to the point under the pointer, on the plane the selected
         // units fly in; an order to go gives up their attack.
         for (int i : _selection)
-            if (size_t(i) < _targets.size() && size_t(i) < _moves.size() && _moves[size_t(i)])
+            if (size_t(i) < _targets.size() && size_t(i) < _moves.size() && _moves[size_t(i)]) {
                 _targets[size_t(i)] = -1;
+                _searching.erase(size_t(i));
+            }
         if (!_selection.empty() && size_t(_selection.front()) < _ships.size())
             if (auto point =
                     MapScene::pointOn(camera(), _ships[size_t(_selection.front())].at[1], ev.mouseX, ev.mouseY)) {
@@ -3634,6 +3652,7 @@ bool MissionView::attack(int target) {
     for (int i : obeying(_selection))
         if (i != target && size_t(i) < _targets.size() && !_weapons[size_t(i)].empty()) {
             _targets[size_t(i)] = target;
+            _searching.erase(size_t(i));
             noteAttack(size_t(i), size_t(target));
             any = true;
         }
@@ -4218,6 +4237,7 @@ void MissionView::draw(uint64_t millis) {
         c.bank.crew = grownCrew(c.bank.crew, c.crewCarry, starbasesOf(c.slot), seconds);
     runScripts(seconds, clockSeconds);
     runScriptOrders();
+    runSearches();
     // Paused by a script, the world holds still; the scripts and the camera run on.
     if (_paused)
         seconds = 0;
