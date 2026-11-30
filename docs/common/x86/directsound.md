@@ -56,10 +56,14 @@ new rate.
   loud; -10,000 is silence.
 - **Pan** is the other side's attenuation, the same way: -10,000 is left
   only.
-- **3D:** a buffer's distance from the listener (times the listener's
-  distance factor) past its minimum distance divides its volume by
-  `1 + rolloff * (distance / minimum - 1)`, the distance going no further
-  than its maximum. Its pan is where it is across the listener: DirectSound
+- **3D:** past a buffer's minimum distance, its distance from the listener
+  (times the listener's distance factor) takes 6 dB off its volume for
+  each doubling (the real world's attenuation, as the documentation calls
+  it), times the listener's rolloff factor: its volume is multiplied by
+  `(minimum / distance) ^ rolloff`, the distance going no further than its
+  maximum. LEGO Island's sounds have a rolloff of 10 (minimum 15, maximum
+  100), so a sound twice its minimum distance away is a thousandth as
+  loud. Its pan is where it is across the listener: DirectSound
   is left-handed, so the listener's top cross its front points right. A
   head-relative buffer is placed from a listener at the origin, facing
   +z. A buffer whose 3D mode is "disable" is heard as a plain buffer.

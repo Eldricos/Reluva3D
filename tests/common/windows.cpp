@@ -1752,7 +1752,9 @@ static void testDirectSound() {
     const uint32_t sound = cpu.read32(out);
 
     // Played once: it moves with the clock, the write position a little
-    // ahead, and it stops at its end.
+    // ahead, and it stops at its end. Heard with three times the real
+    // world's rolloff (below).
+    CHECK(call(listener, 15, {bits(3), 0}) == 0); // SetRolloffFactor
     CHECK(call(buffer, 12, {0, 0, 0}) == 0 && dsound.buffersPlaying() == 1);
     clock = 250;
     CHECK(call(buffer, 4, {out, out2}) == 0 && cpu.read32(out) == 250 && cpu.read32(out2) == 265);
@@ -1762,12 +1764,14 @@ static void testDirectSound() {
     clock = 1500;
     CHECK(call(buffer, 9, {out}) == 0 && cpu.read32(out) == 0 && dsound.buffersPlaying() == 0);
     // The first 100 bytes, heard (0xc0 is +0x40 << 8), but further off:
-    // the listener is 3.7 from the buffer, three times its minimum
-    // distance, so a little over a quarter as loud.
+    // the listener is 3.7 from the buffer, 3.7 times its minimum distance,
+    // and with a rolloff of 3 that's (1 / 3.7)^3, a 50th as loud (18 dB
+    // down for each doubling, rather than the real world's 6).
     mixed.assign(2 * 22050, 0);
     mixer.mix(mixed.data(), 22050);
     const int16_t loudest = *std::max_element(mixed.begin(), mixed.end());
-    CHECK(loudest > 0x400 && loudest < 0x2000);
+    CHECK(loudest > 0x80 && loudest < 0x200);
+    CHECK(call(listener, 15, {bits(1), 0}) == 0);
 
     // Looped from 100: it wraps round, and stays where it's stopped.
     CHECK(call(buffer, 13, {100}) == 0);     // SetCurrentPosition

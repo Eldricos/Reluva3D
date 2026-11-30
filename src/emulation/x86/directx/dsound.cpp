@@ -367,9 +367,10 @@ public:
         for (int i = 0; i < 3; ++i)
             out[i] = double(position[i]) - (mode == kModeHeadRelative ? 0.0 : double(s->listenerPos[i]));
     }
-    // 0..kMaxVolume: its volume in decibels and, in 3D, its distance, which
-    // past its minimum distance divides it by 1 + rolloff * (d / min - 1),
-    // no further than its maximum distance.
+    // 0..kMaxVolume: its volume in decibels and, in 3D, its distance: past
+    // its minimum distance, 6 dB down for each doubling of it (the real
+    // world's) times the rolloff factor, so (min / d) ^ rolloff, no
+    // further than its maximum distance.
     int heardVolume() const {
         double g = std::pow(10.0, double(std::clamp(volume, -10000, 0)) / 2000.0);
         if (is3D()) {
@@ -378,7 +379,7 @@ public:
             double d = std::sqrt(o[0] * o[0] + o[1] * o[1] + o[2] * o[2]) * double(s->distanceFactor);
             d = std::min<double>(d, std::max(maxDistance, minDistance));
             if (d > minDistance && minDistance > 0)
-                g /= 1.0 + double(s->rolloff) * (d / double(minDistance) - 1.0);
+                g *= std::pow(double(minDistance) / d, double(s->rolloff));
         }
         return int(std::clamp(g, 0.0, 1.0) * audio::kMaxVolume);
     }
