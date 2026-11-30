@@ -363,9 +363,12 @@ std::optional<std::array<float, 2>> Hud::minimapPointAt(int x, int y, float left
     const int my = panel[1] + display[1];
     if (x < mx || y < my || x >= mx + display[2] || y >= my + display[3] || display[2] <= 0 || display[3] <= 0)
         return std::nullopt;
-    // A pixel's middle, the far edge at the top, as the marks are drawn.
-    return std::array<float, 2>{left + (float(x - mx) + 0.5f) * (right - left) / float(display[2]),
-                                far - (float(y - my) + 0.5f) * (far - near) / float(display[3])};
+    // Counted from a pixel in, by the pixel's corner, the far edge at the
+    // top: the original's target, read from its memory after clicks at
+    // (124, 454), (40, 400) and (100, 360) on a 6400 map, was (5700, 900),
+    // (1500, 3600) and (4500, 5600), 50 a pixel from (10, 344).
+    return std::array<float, 2>{left + float(x - mx - 1) * (right - left) / float(display[2]),
+                                far - float(y - my - 1) * (far - near) / float(display[3])};
 }
 
 int Hud::controlAt(int x, int y) const {

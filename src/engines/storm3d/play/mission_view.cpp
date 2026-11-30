@@ -3412,8 +3412,8 @@ void MissionView::handleEvent(const Event &ev) {
         // button.
         const BznMap &map = _scene.map();
         if (auto at = _hud.minimapPointAt(ev.mouseX, ev.mouseY, map.area[0], map.area[1], map.area[4], map.area[5])) {
-            _overview.target[0] = (*at)[0];
-            _overview.target[2] = (*at)[1];
+            // On the plane, as the original's target was after each click.
+            _overview.target = {(*at)[0], Movement::kPlane, (*at)[1]};
             return;
         }
         if (_hud.cinematicButtonAt(ev.mouseX, ev.mouseY) == 2) {

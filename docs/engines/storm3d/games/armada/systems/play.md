@@ -184,9 +184,16 @@ in (128, 128, 128), round where the camera looks.
 A grey pixel (123, 125, 123) under the starbase's mark isn't
 accounted for.
 
-A left click on the minimap moves the camera there: clicked at about
-(925, 575), the original's target was (845, 595) after, within the
-pointer's error of a pixel or two on the minimap.
+A left click on the minimap moves the camera's target there, on the
+plane (y 38.5). Read from the original's memory after clicks at
+(124, 454), (40, 400) and (100, 360) on "Premonitions"' 6400 map, its
+target was (5700, 900), (1500, 3600) and (4500, 5600): the map's left
+edge plus 50 for each pixel past (10, 344), the minimap's first pixel
+in from its drawn edge (9, 343), by the pixel's corner and not its
+middle, the far edge at the top *(confirmed)*. With half a pixel added
+from (9, 343), as Reluva had it, the camera landed 75 down and to the
+right, and Federation 1's fleet sat higher and smaller in the view
+than the original's after the same click.
 
 ### Sight and the fog
 
@@ -547,6 +554,9 @@ before and after each ([camera.md](camera.md#the-overview)):
   the input's clock, and the frames fall between.
 - How long the program waits on its first frame of play, and what the
   cut scene's camera follows.
+- The overview's target height as a campaign mission starts: Reluva
+  takes the `Camera_1` path's first point (39.9 in "Premonitions"); the
+  original's was on the plane, 38.5, after the camera had been moved.
 - What the objects flagged at +0x4dc are, which don't keep a player
   in; and which of the setup's alliance modes turns Allied Victory on
   for all.
