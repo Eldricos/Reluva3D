@@ -131,5 +131,6 @@ draws the same to a PNG. `reluva-tool tpw terrain-check` reads every
 - Whether the ground can be raised and lowered, and where its heights
   would be kept.
 - Where the game finds the Intro World's surroundings' textures: its
-  `base.MD2` names the Land of Invention's (`ns_oh01.tga`...), which
-  only that world's folders hold, so Reluva draws them grey.
+  `base.MD2` names Land of Invention's (`ns_oh01.tga`...), which only
+  that world's folders hold, so Reluva looks there
+  ([md2.md](md2.md#finding-the-textures)).

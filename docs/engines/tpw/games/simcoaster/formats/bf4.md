@@ -59,7 +59,17 @@ bytes:
 - **1 bit a pixel** (storage 2): set or not, the top bit of each byte
   first. Most glyphs of the other fonts, even those named `AA`.
 - **Storage 1**, in `POSTCARD.bf4` only (160 of its glyphs): fewer bytes
-  than its 4-bit size, so packed in some way, not worked out.
+  than its 4-bit size, so packed in some way, not worked out. Only the
+  larger glyphs are (the digits, the accented letters); the small ones
+  stay at 4 bits, as if packing were used where it saves room. They
+  take 2 to 2.7 bits a pixel. Their first byte is near the blank pixels
+  before the ink starts (9 for the slanted `1`, 5 for the `7`), and
+  their bytes read as nibbles look like runs of zeros, a 0 then a count,
+  between pixels' values; but no plain run-length scheme gives a glyph's
+  width × height from exactly its bytes: zero and literal counts as
+  nibbles or bytes, biased 0 to 2, in either order and nibble order;
+  runs over the 4-bit image's bytes; or a flag bit a pixel. No other
+  font has the same glyphs to set them against.
 
 ## In Reluva
 

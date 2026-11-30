@@ -97,6 +97,13 @@ and `ssharete/` hold the same pictures smaller ([fsh.md](fsh.md)): for
 a lower detail setting *(guessed)*, so last. Where the game looks for
 the 583 not found so is not worked out; Reluva draws them grey.
 
+The Intro World's surroundings (`levels/wIntro/terrain/base.MD2`) name
+41 textures, Land of Invention's: two are in the Intro World's own
+folders, the other 39 in Land of Invention's alone, whose ground the
+Intro World's is cell for cell ([lnd.md](lnd.md)). Reluva looks for an
+Intro World model's texture in Land of Invention's same folders where
+its own lack it *(inferred)*; the counts above are from before it did.
+
 ### The nodes
 
 The models are made of a tree of nodes, from the one at the header's

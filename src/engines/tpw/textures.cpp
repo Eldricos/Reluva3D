@@ -14,6 +14,11 @@ namespace reluva::tpw {
 namespace {
 
 constexpr const char *kAdvisorFolder = "global/Advisor/";
+// The Intro World's ground is Land of Invention's, cell for cell, and its
+// surroundings name Land of Invention's textures, 39 of their 41 found
+// only in its folders (inferred): looked for there, where its own lack them.
+constexpr const char *kIntroWorld = "levels/wintro/";
+constexpr const char *kIntroWorldsTextures = "levels/science/";
 
 } // namespace
 
@@ -44,6 +49,9 @@ std::string findTexture(const SearchSet &files, const std::string &model, const 
         for (const std::string &name : {f + stem + ".fsh", f + texture})
             if (files.has(name))
                 return name;
+    const std::string intro = kIntroWorld;
+    if (fs::toLower(model.substr(0, intro.size())) == intro)
+        return findTexture(files, kIntroWorldsTextures + model.substr(intro.size()), texture);
     return {};
 }
 
