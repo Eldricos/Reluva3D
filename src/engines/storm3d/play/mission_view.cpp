@@ -4279,8 +4279,12 @@ void MissionView::draw(uint64_t millis) {
     for (size_t i = 0; i < _ships.size(); ++i) {
         if (!_physics[i] || (!_ships[i].goal && _ships[i].speed == 0))
             continue;
+        // Its way too: a planned point in the edge's 100 can't be reached,
+        // and the ship would press against the edge for good.
         if (_ships[i].goal)
             inside(*_ships[i].goal);
+        for (gfx::Vec3 &p : _ships[i].route)
+            inside(p);
         // Its engines out, or held by a beam, it stops where it is.
         const bool held = std::any_of(_holds.begin(), _holds.end(), [i](const Hold &h) { return h.target == i; });
         const bool stopped =

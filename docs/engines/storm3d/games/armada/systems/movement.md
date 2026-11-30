@@ -366,8 +366,10 @@ script's `SearchAndDestroy`, give a ship order 0x19 *(from the code)*:
   - **as it flies,** each moving ship picks its way from the ten, as
     above (`Movement::avoid`), each unit's size its ring's half side,
     and turns and climbs by it;
-  - **the map's edge:** ships and where they're sent kept 100 inside it
-    (`MAP_EDGE_BUFFER`).
+  - **the map's edge:** ships and where they're sent, each point of
+    their way too, kept 100 inside it (`MAP_EDGE_BUFFER`). The planner's
+    cells reach to the edge, so a way along it can pass within the 100;
+    unmoved, such a point would hold Vendetta's Worf against the edge.
 
   `engine-shot` sent both construction ships to one point: they came to
   it side by side, apart.
