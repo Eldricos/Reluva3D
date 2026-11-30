@@ -463,6 +463,71 @@ std::optional<size_t> popupMenu(System &system, const Surface &display, int x, i
     return result;
 }
 
+void showOkDialog(System &system, const Surface &display, std::string_view caption, std::string_view message,
+                  const std::function<void()> &stop) {
+    constexpr Color kBlack{0, 0, 0};
+    constexpr Color kBlue{0, 0, 128};
+    constexpr int kPadding = 14;
+    constexpr int kTitleHeight = 18;
+    constexpr int kButtonWidth = 75;
+    constexpr int kButtonHeight = 23;
+    const int captionWidth = kDialogFont.measure(caption) + 32;
+    const int messageWidth = kDialogFont.measure(message) + 2 * kPadding;
+    const int width = std::clamp(std::max(captionWidth, messageWidth), 200, display.w - 32);
+    const int lines = int(textLines(message, kDialogFont, width - 2 * kPadding, true).size());
+    const int height = kTitleHeight + 3 * kPadding + lines * kDialogLineHeight + kButtonHeight + 4;
+    const int x = (display.w - width) / 2;
+    const int y = (display.h - height) / 2;
+    const Rect box{x, y, x + width, y + height};
+    const Rect title{x + 3, y + 3, box.right - 3, y + 3 + kTitleHeight};
+    const Rect close{title.right - 17, title.top + 2, title.right - 2, title.bottom - 2};
+    const int buttonLeft = (display.w - kButtonWidth) / 2;
+    const Rect ok{buttonLeft, box.bottom - kPadding - kButtonHeight, buttonLeft + kButtonWidth, box.bottom - kPadding};
+    Surface frame = display;
+    fillColor(frame, box, kDialogFace);
+    dialogEdge(frame, box, kDialogLight, kBlack);
+    dialogEdge(frame, {x + 1, y + 1, box.right - 1, box.bottom - 1}, kDialogFace, kDialogShadow);
+    fillColor(frame, title, kBlue);
+    dialogLabel(frame, {title.left + 3, title.top, close.left - 3, title.bottom}, caption, kDialogLight);
+    dialogButton(frame, close, false);
+    dialogLabel(frame, close, "×", kBlack, TextAlignment::kCenter);
+    dialogLabel(frame, {x + kPadding, title.bottom + kPadding, box.right - kPadding, ok.top - kPadding}, message,
+                kBlack, TextAlignment::kCenter, true);
+    dialogButton(frame, ok, true);
+    dialogLabel(frame, ok, "OK", kBlack, TextAlignment::kCenter);
+    system.updateScreen(frame);
+
+    int pressed = 0;
+    for (Event event;;) {
+        if (!system.pollEvent(event)) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            continue;
+        }
+        if (event.type == EventType::kQuit || event.type == EventType::kReturnToLauncher) {
+            stop();
+            return;
+        }
+        if (event.type == EventType::kKeyDown && !event.repeat &&
+            (event.key == key::kReturn || event.key == key::kKpEnter || event.key == key::kEscape ||
+             event.key == key::kSpace))
+            break;
+        if (event.type == EventType::kFocusLost)
+            pressed = 0;
+        if (event.button != MouseButton::kLeft)
+            continue;
+        const Point pointer{event.mouseX, event.mouseY};
+        const int button = ok.contains(pointer) ? 1 : close.contains(pointer) ? 2 : 0;
+        if (event.type == EventType::kMouseDown)
+            pressed = button;
+        else if (event.type == EventType::kMouseUp) {
+            if (pressed && pressed == button)
+                break;
+            pressed = 0;
+        }
+    }
+    system.updateScreen(display);
+}
+
 std::optional<std::string> chooseGameFile(System &system, const Surface &display, const std::filesystem::path &saves,
                                           const std::string &extension, bool save, size_t limit,
                                           const std::function<void()> &stop) {
@@ -687,9 +752,9 @@ std::optional<std::string> chooseGameFile(System &system, const Surface &display
 
 } // namespace
 
-void addGdiSupport(Win32Process &process, std::function<void(const Surface &)> present,
-                   std::array<int, 2> &canvasOrigin, System *system, const std::filesystem::path &saves,
-                   const std::function<void()> &stop) {
+std::function<void(std::string_view, std::string_view)>
+addGdiSupport(Win32Process &process, std::function<void(const Surface &)> present, std::array<int, 2> &canvasOrigin,
+              System *system, const std::filesystem::path &saves, const std::function<void()> &stop) {
     process.paintOnShow = true;
     const char *gdi = "GDI32.dll";
     const char *user = "USER32.dll";
@@ -1646,6 +1711,11 @@ void addGdiSupport(Win32Process &process, std::function<void(const Surface &)> p
                 cpu.abort(error.message);
             return result;
         });
+    if (!system)
+        return {};
+    return [system, display, stop](std::string_view caption, std::string_view message) {
+        showOkDialog(*system, *display, caption, message, stop);
+    };
 }
 
 } // namespace reluva::yahtzee

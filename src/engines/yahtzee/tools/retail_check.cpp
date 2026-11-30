@@ -873,8 +873,8 @@ bool checkSoloMatch(const yahtzee::HostOptions &options, const std::filesystem::
 }
 
 bool battleNotice(const Surface &frame) {
-    return pixel(frame, {320, 213}) == std::array<uint8_t, 3>{211, 211, 211} && blueAt(frame, {320, 255}) &&
-           blueAt(frame, {340, 256});
+    return blueAt(frame, {320, 197}) && pixel(frame, {320, 241}) == std::array<uint8_t, 3>{192, 192, 192} &&
+           pixel(frame, {283, 253}) == std::array<uint8_t, 3>{255, 255, 255};
 }
 
 bool turnNotice(const Surface &frame, std::string_view label) {
@@ -936,16 +936,22 @@ void rollBattle(RetailTestSystem &system, const Table &table, const std::string 
                 1ms});
 }
 
-void playBattleGreen(RetailTestSystem &system, const Table &table, Point cell, const std::string &label) {
+void playBattleGreen(RetailTestSystem &system, const Table &table, Point cell, const std::string &label,
+                     const std::function<bool(const Surface &)> &scoringNotice = {}) {
     rollBattle(system, table, label + " green dice");
     system.add({label + " choose category with green dice", [](const Surface &) { return true; },
                 [&, cell] { system.click(cell); }, 1ms});
-    system.add({label + " explain green dice must wait", battleNotice, [&] { system.press(key::kReturn); }, 300ms});
+    system.add({label + " explain green dice must wait", battleNotice, [&] { system.click({320, 264}); }, 300ms});
     for (int attempt = 0; attempt < 3; ++attempt) {
         system.add({label + " bank the green dice", [](const Surface &) { return true; },
-                    [&] {
-                        if (!handoff(system.frame()))
+                    [&, scoringNotice] {
+                        const auto &frame = system.frame();
+                        if (battleNotice(frame)) {
+                            if (!scoringNotice || !scoringNotice(frame))
+                                system.press(key::kReturn);
+                        } else if (!handoff(frame)) {
                             system.click(table.cup);
+                        }
                     },
                     900ms});
     }
@@ -1209,11 +1215,10 @@ bool checkComputer(const yahtzee::HostOptions &options, const std::filesystem::p
 
 bool checkBattleComputer(const yahtzee::HostOptions &options, const std::filesystem::path &work, const Table &table) {
     RetailTestSystem system(40s);
-    bool sawReady = false;
     bool redDiceRolled = false;
     const auto scoringNotice = [](const Surface &f) {
         // The computer can reach its red-dice scoring prompt before the test sees the hand-off.
-        return battleNotice(f) && fingerprint(f, {194, 228, 455, 246}) == "145c5c09fd40d9ad0ee8aa43c267d487";
+        return battleNotice(f) && fingerprint(f, {222, 225, 418, 239}) == "3b7fa06ffbac486599782a0d02593277";
     };
     openTable(system, table, Opponent::kComputer);
     system.add(
@@ -1224,7 +1229,7 @@ bool checkBattleComputer(const yahtzee::HostOptions &options, const std::filesys
                  system.click({271, 262});
          },
          350ms});
-    playBattleGreen(system, table, {600, 405}, "Human");
+    playBattleGreen(system, table, {600, 405}, "Human", scoringNotice);
     system.add({"Battle hands off to Mr. Dumb",
                 [&](const Surface &f) {
                     redDiceRolled = scoringNotice(f);
@@ -1235,18 +1240,7 @@ bool checkBattleComputer(const yahtzee::HostOptions &options, const std::filesys
                         system.click({271, 262});
                 },
                 1ms});
-    system.add({"computer plays the red dice",
-                [&](const Surface &f) {
-                    if (redDiceRolled || scoringNotice(f))
-                        return true;
-                    if (handoff(f))
-                        return false;
-                    const auto plaque = fingerprint(f, table.plaque);
-                    sawReady = sawReady || plaque == table.ready;
-                    return sawReady && plaque == table.rolled;
-                },
-                {},
-                1ms});
+    system.add({"computer's red-dice scoring prompt", scoringNotice, {}, 1ms});
     if (!run(system, options, work / "failure.png"))
         return false;
     std::puts("Battle: Mr. Dumb took the red dice and rolled after the human green turn");

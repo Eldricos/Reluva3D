@@ -39,9 +39,11 @@ Player Two won the reference match 35 to 31.
 
 Select the English disc folder containing `YAHTZEE.ID`. The running
 executable handles the two sets of dice, the scorecards and the order of
-play. `src/engines/yahtzee/host.cpp` displays the game's Battle rule and
-scoring prompts as acknowledgement dialogs. The Windows controls use
-the disabled state to draw the unavailable Undo button in grey.
+play. The Battle rule and scoring prompts use the game's localized text
+and a centered OK dialog with the caption bar, grey face and push
+button seen in the Windows 95 recording. The Battle retail checks
+dismiss prompts with both the mouse and the keyboard. The hand-off
+control's disabled state draws the unavailable Undo button in grey.
 
 The full hosted match ended 78 to 23 for Player One. The executable
 displayed both scores and wrote them to `[Battle HighScores]` in

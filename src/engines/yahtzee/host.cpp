@@ -389,8 +389,10 @@ Error runRetail(const HostOptions &options) {
     process.output = options.log;
     constexpr uint32_t kCenteredPopup = 0x14; // TPM_CENTERALIGN | TPM_VCENTERALIGN
     const uint32_t defaultMessageBox = process.standIn("USER32.dll", "MessageBoxA");
+    std::function<void(std::string_view, std::string_view)> showNotice;
     process.provideStdcall(
-        "USER32.dll", "MessageBoxA", 4, [system = options.system, &process, defaultMessageBox](x86::Cpu &c) {
+        "USER32.dll", "MessageBoxA", 4,
+        [system = options.system, &process, &showNotice, defaultMessageBox](x86::Cpu &c) {
             constexpr uint32_t kOk = 0;
             constexpr uint32_t kOkCancel = 1;
             constexpr uint32_t kYesNo = 4;
@@ -422,13 +424,11 @@ Error runRetail(const HostOptions &options) {
                 }
                 return kIdCancel;
             }
-            if (process.selectPopupMenu && buttons == kOk &&
+            if (showNotice && buttons == kOk &&
                 (captionText == "Battle Yahtzee Special Rule" ||
                  captionText == "Régle spéciale pour Yahtzee Bataille" ||
                  captionText == "Yahtzee - Schlacht: Sonderregel")) {
-                process.selectPopupMenu(
-                    {{caption, false, false, false}, {message, false, false, false}, {"OK", true, false, false}},
-                    process.screenWidth / 2, process.screenHeight / 2, kCenteredPopup);
+                showNotice(captionText, messageText);
                 return kIdOk;
             }
             // The exit confirmation uses its own caption (string resource 0x613).
@@ -674,7 +674,7 @@ Error runRetail(const HostOptions &options) {
 
     addCdAudio(process, options.mixer, options.game, options.disc);
 
-    addGdiSupport(
+    showNotice = addGdiSupport(
         process,
         [&](const Surface &frame) {
             if (options.present)
