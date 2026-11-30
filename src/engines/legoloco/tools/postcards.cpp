@@ -30,12 +30,12 @@ void print(const std::string &name, const legoloco::Postcard &card, const legolo
     };
     std::printf("%s: card %07u to \"%s\" from \"%s\", message \"%s\"\n", name.c_str(), unsigned(card.number),
                 card.to.c_str(), card.from.c_str(), card.message.c_str());
-    std::printf("  stamp %s, background %s, %zu stickers\n",
+    std::printf("  stamp %s, background %s, colour #%02x%02x%02x, %zu stickers\n",
                 card.stamp ? picture(legoloco::clipArtSet(31, 0), card.stamp).c_str() : "none",
                 card.background && card.backgroundSet
                     ? picture(legoloco::clipArtSet(30, card.backgroundSet - 1), card.background).c_str()
                     : "none",
-                card.stickers.size());
+                card.colour[0], card.colour[1], card.colour[2], card.stickers.size());
     for (const legoloco::PostcardSticker &s : card.stickers)
         std::printf("    %-22s at %3d,%3d, %3d by %3d\n", picture(s.set, s.number).c_str(), s.x, s.y, s.width,
                     s.height);

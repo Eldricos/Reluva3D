@@ -39,8 +39,8 @@ Error parsePostcard(const std::vector<uint8_t> &data, Postcard &out) {
     out.from = text(data, 0x21, 21);
     out.field36 = uint16_t(data[0x36] | data[0x37] << 8);
     out.field38 = read32(data, 0x38);
-    for (int i = 0; i < 3; ++i)
-        out.field3c[i] = data[0x3c + size_t(i)];
+    for (size_t i = 0; i < 3; ++i)
+        out.colour[i] = data[0x3c + i];
     out.message = text(data, 0x3f, 0x8f - 0x3f);
     out.stamp = data[0x8f];
     out.background = data[0x90];

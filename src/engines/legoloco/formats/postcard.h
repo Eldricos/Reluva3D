@@ -5,6 +5,7 @@
 
 #include "common/types.h"
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -36,14 +37,15 @@ struct Postcard {
     uint8_t stamp = 0;         // clip art S0nnn; 0 for none
     uint8_t background = 0;    // clip art Rdnnn's number; 0 for none
     uint8_t backgroundSet = 0; // Rdnnn's digit, plus one
+    /** The colour the card is filled with, red, green and blue: the editor's colour buttons. */
+    std::array<uint8_t, 3> colour{};
     std::vector<PostcardSticker> stickers;
     // Fields whose use isn't known, kept as they are: the number at +0x04
     // (set from the player's profile when a card is made), +0x36 (cleared
-    // when a card's attachment is let go), +0x38 and +0x3c's three bytes.
+    // when a card's attachment is let go) and +0x38.
     uint32_t field04 = 0;
     uint16_t field36 = 0;
     uint32_t field38 = 0;
-    uint8_t field3c[3] = {};
 };
 
 /** Reads a postcard file. */

@@ -36,7 +36,7 @@ Numbers little-endian.
 | `0x21` | 21 | the sender's name, ending in 0 |
 | `0x36` | 2 | set on a card that came with its own file in `Att_In`: filing it deletes that file and clears this (`0x42d931`) *(from the code)* |
 | `0x38` | 4 | 1 on a new card (`0x442876`); copied with the card, read nowhere else found *(from the code)* |
-| `0x3c` | 3 | 0 on a new card; copied with the card, read nowhere else found *(from the code)* |
+| `0x3c` | 3 | the card's colour, red, green and blue: the editor's colour buttons set it (`0x4183ec`), and the card is filled with it, under its background and stickers (`0x4438bf`) *(from the code)*; `57 63 d5`, a blue, on one of the CD's cards, 0 on the others |
 | `0x3f` | 80 | the message, ending in 0; `...?` when none was written |
 | `0x8f` | 1 | the stamp: clip art `S0nnn`'s number; 0 for none |
 | `0x90` | 1 | the background: clip art `Rdnnn`'s number; 0 for none |
@@ -87,10 +87,22 @@ receiver asks the sender (message `0x3ed`) for any clip art picture the
 card names that it doesn't have (`0x438faa`), which comes in pieces
 (message `0x3fc`, `0x439df0`).
 
+### How a card is drawn
+
+The game fills the card with its colour (a solid brush of `+0x3c`'s
+three bytes), or with white (the stock white brush) when the caller
+says not to, likely for the back, then draws its background and
+stickers over it (`0x4438bf`, `0x4438f7`) *(from the code)*. In a
+recording of the original at 1280 by 1024, the Postcard Editor's
+screen, its colour buttons, a card turned light blue and its back with
+the stamps came out as Reluva draws them (the light blue 97, 188, 255
+there, 107, 194, 255 in Reluva, the video's compression between) *(seen,
+not traced)*.
+
 ## In Reluva
 
 - `src/engines/legoloco/formats/postcard.cpp`: `parsePostcard` reads a
-  card into `Postcard`, its stickers the slots used; `clipArtName` names
+  card into `Postcard`, its colour and its stickers the slots used; `clipArtName` names
   a picture by its set and number.
 - `reluva-tool legoloco crd <file | game folder>` prints a card, or
   every card in a copy, with its pictures' files, marking any the
@@ -112,5 +124,5 @@ card names that it doesn't have (`0x438faa`), which comes in pieces
 
 ## Open questions
 
-- What `+0x04` counts, and whether anything reads `+0x38` and `+0x3c`.
-- The other languages' cards, and how the game draws a card.
+- What `+0x04` counts, and whether anything reads `+0x38`.
+- The other languages' cards.

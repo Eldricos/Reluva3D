@@ -32,6 +32,7 @@ std::vector<uint8_t> card() {
     put(d, 0x21, "Player");
     d[0x36] = d[0x37] = 0;
     d[0x38] = 1, d[0x39] = d[0x3a] = d[0x3b] = 0;
+    d[0x3c] = 0x57, d[0x3d] = 0x63, d[0x3e] = 0xd5; // a blue, as one of the CD's cards
     put(d, 0x3f, "Hello");
     d[0x8f] = 30;             // stamp S0030
     d[0x90] = 2, d[0x91] = 1; // background R0002
@@ -48,6 +49,7 @@ void testRead() {
     CHECK(!parsePostcard(card(), c));
     CHECK(c.number == 10001 && c.to == "Bea" && c.from == "Player" && c.message == "Hello");
     CHECK(c.field04 == 0x5d && c.field38 == 1);
+    CHECK(c.colour[0] == 0x57 && c.colour[1] == 0x63 && c.colour[2] == 0xd5);
     CHECK(c.stamp == 30 && c.background == 2 && c.backgroundSet == 1);
     CHECK(c.stickers.size() == 2);
     const PostcardSticker &s = c.stickers[0];
