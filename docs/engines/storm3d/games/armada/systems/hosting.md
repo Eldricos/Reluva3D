@@ -176,10 +176,14 @@ stops the run, naming the line. The pictures are files beside the
 script. `engine-shot` takes the same script (`-script`), so one script
 plays the original and Reluva alike, though their screens come at
 different times and their views in slightly different places: from the
-main menu to Federation 1's construction ship selected, waiting on the
-screens' titles, the objectives box's gold OK, and the ship found by a
-picture cut from the original's frame, which matches Reluva's within
-its lighting (50 a channel; the original's own within 0).
+main menu to Federation 1's construction ship selected in both, waiting
+on the screens' titles (within 2 a channel of each other), the
+objectives box's gold OK, and the ship found by a picture cut from the
+original's frame, which matches Reluva's within its lighting (50 a
+channel; the original's own within 0). The original lights the OK up
+under the pointer, (214, 146, 74), where Reluva doesn't, so the pointer
+waits clear of it. The two games' ship, the same, bore different names
+(USS Hancock, USS Wright): each picks one of its class's at random.
 
 A skirmish: Multiplayer, a name typed (`PLAYER`), Instant Action, then
 the Game Setup screen's launch:

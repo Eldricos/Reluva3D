@@ -550,6 +550,9 @@ before and after each ([camera.md](camera.md#the-overview)):
 
 ## Open questions
 
+- The objectives box's OK under the pointer: the original's lights up,
+  (214, 146, 74) for (156, 150, 90), seen in a scripted run; Reluva's
+  doesn't, and what else of the box's lights up isn't known.
 - The camera's exact rates: the key presses were 0.6 seconds long by
   the input's clock, and the frames fall between.
 - How long the program waits on its first frame of play, and what the
