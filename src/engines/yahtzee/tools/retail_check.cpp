@@ -451,9 +451,12 @@ bool checkClassic(const yahtzee::HostOptions &options, const std::filesystem::pa
                   return committedTotal != turn.emptyTotal;
               },
               [&] { play.click({270, 259}); }, 250ms});
-    play.add({"Player Two's turn",
+    play.add({"Player Two's turn with the prompt fully removed",
               [&](const Surface &f) {
                   if (fingerprint(f, kPlayer) == turn.player || playerOneTotal(f) != committedTotal)
+                      return false;
+                  if (pixel(f, {200, 210}) == std::array<uint8_t, 3>{192, 192, 192} ||
+                      pixel(f, {234, 248}) == std::array<uint8_t, 3>{255, 255, 255})
                       return false;
                   savedPlayer = fingerprint(f, kPlayer);
                   return true;
@@ -898,7 +901,6 @@ bool battleHandoff(const Surface &frame, size_t player, bool leads, std::string_
 }
 
 void rollBattle(RetailTestSystem &system, const Table &table, const std::string &label) {
-    // The hand-off can stay painted until the next cup input, even after OK.
     system.add({label + " raise cup", [](const Surface &) { return true; }, [&] { system.click(table.cup); }, 1200ms});
     system.add({label + " tip cup",
                 [&](const Surface &f) {

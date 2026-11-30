@@ -774,6 +774,19 @@ void addGdiSupport(Win32Process &process, std::function<void(const Surface &)> p
         const bool dialog = cls == "#32770";
         if (!dialog && (!parent || !parent->visible || parent->className != "#32770"))
             return;
+        const uint32_t dialogHandle = dialog ? handle : win->parent;
+        if (!dialogUnderlays->contains(dialogHandle)) {
+            // A control can paint before its parent. Save the table before either draws.
+            const auto title = text::windows1252ToUtf8(dialog ? win->title : parent->title);
+            // Windows keeps the title artwork behind the player dialog (resource 0x178).
+            if ((title == "Enter your name(s) or select opponents" ||
+                 title == "Entrez votre nom ou sélectionnez des adversaires" ||
+                 title == "Geben Sie Ihre(n) Namen ein, oder wählen Sie Gegner aus") &&
+                !backdrop->beforeClear.pixels.empty()) {
+                *display = std::exchange(backdrop->beforeClear, Surface{});
+            }
+            dialogUnderlays->emplace(dialogHandle, *display);
+        }
         const int x = (*area)[0] - canvasOrigin[0];
         const int y = (*area)[1] - canvasOrigin[1];
         const int w = (*area)[2];
@@ -784,15 +797,6 @@ void addGdiSupport(Win32Process &process, std::function<void(const Surface &)> p
         constexpr Color kShadow{96, 96, 96};
         constexpr Color kBlack{0, 0, 0};
         if (dialog) {
-            // Windows keeps the title artwork behind the player dialog (resource 0x178).
-            if ((label == "Enter your name(s) or select opponents" ||
-                 label == "Entrez votre nom ou sélectionnez des adversaires" ||
-                 label == "Geben Sie Ihre(n) Namen ein, oder wählen Sie Gegner aus") &&
-                !backdrop->beforeClear.pixels.empty()) {
-                *display = std::exchange(backdrop->beforeClear, Surface{});
-            }
-            // RenderWare can stay idle after a dialog closes, so keep the pixels it covers.
-            dialogUnderlays->try_emplace(handle, *display);
             const int left = win->x - canvasOrigin[0];
             const int top = win->y - canvasOrigin[1];
             fillColor(*display, {left, top, left + win->width, top + win->height}, kShadow);

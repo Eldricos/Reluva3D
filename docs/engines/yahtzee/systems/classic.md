@@ -76,7 +76,10 @@ scorecard. **File → Exit** asks whether to keep playing or quit.
   retrieval and lets the game run its own computer player.
 - **Turn dialog.** The English executable uses extended dialog resource
   416 (`0x1a0`) for the prompt that names the next player and shows OK
-  and Undo.
+  and Undo. Reluva saves the table before the frame or any control in
+  the prompt paints, then restores the covered pixels when it closes.
+  The two-player retail check verifies that the prompt is gone before
+  sending any further input.
 - **High scores in Reluva.** The background is a Windows control with
   child controls for the names and scores. Reluva repaints those children
   after the background and presents the frame after the queued paints
