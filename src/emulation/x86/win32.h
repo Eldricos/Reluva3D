@@ -843,6 +843,8 @@ private:
     // Whether a timer is due; the one due soonest (of a window's, or any if
     // 0) as its WM_TIMER, its next due time set, or nothing.
     bool timerDue() const;
+    // When a timer due at `dueMs` goes off: the system clock's next tick.
+    static uint64_t timerFires(uint64_t dueMs);
     // Where the mouse's messages go, and the point in its client area.
     uint32_t mouseTarget(int &x, int &y) const;
     // WM_NCHITTEST and WM_SETCURSOR to `window` before the mouse's

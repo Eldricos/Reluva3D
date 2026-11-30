@@ -15,9 +15,11 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
 
 ## Seen running, not traced in the code
 
-- Why the station master talks slower in the original than his 10 ms
-  timer asks: Windows' timer messages coming less often, by its clock
-  ([systems/drawing.md](systems/drawing.md#animation)).
+- **Timers on the clock's ticks:** Reluva gives `WM_TIMER` at the first
+  tick of a 64 Hz clock after it's due, as Windows NT and XP do; the
+  station master then talks 29 times a second against the recording's
+  21. A trace of the original's messages on Windows would settle what
+  else delays them ([systems/drawing.md](systems/drawing.md#animation)).
 
 ## Inferred
 

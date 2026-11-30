@@ -175,7 +175,10 @@ C++ library have pages of their own ([directx.md](directx.md),
   `CallWindowProcA`; painting (`InvalidateRect` queues one `WM_PAINT`;
   `GetUpdateRect` is the client area until it's handled); timers
   (`SetTimer`, `KillTimer`: `WM_TIMER` comes when one is due and nothing
-  else is queued, from `PeekMessageA` and `GetMessageA`, made as it's
+  else is queued, at the first tick of the system clock after it's due,
+  as Windows NT and XP look at their timers: 64 ticks a second, 15.625
+  ms *(inferred: the clock's documented rate, and a recording of a
+  program's 10 ms timer on XP running slower than asked)*; from `PeekMessageA` and `GetMessageA`, made as it's
   taken and never queued, so a peek without removing leaves the timer
   due and the queue as it was; and
   `DispatchMessageA` calls a timer's own procedure); `GetMessageA`, which

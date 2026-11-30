@@ -87,9 +87,13 @@ start to its end and round; once it has stopped, he shows the second
 set's start frame. `tutorial\tutor.dat`'s sets, frames 2 to 4 and 2
 alone, give the frames; their delay of 5 isn't used *(from the code)*.
 In a published recording of the original, on Windows XP, his face
-changes about 23 times a second while he speaks, not the 50 the timer
-asks for: Windows gives `WM_TIMER` no more often than its clock ticks,
-and only when nothing else is queued *(seen, not traced)*.
+changes about 21 times a second while he speaks (every 48 ms on
+average, the gaps uneven), not the 50 the timer asks for: Windows gives
+`WM_TIMER` no more often than its clock ticks, 64 a second, and only
+when nothing else is queued, so a busy program gets it later still
+*(seen, not traced)*. Reluva gives it on the clock's ticks too
+([windows.md](../../../common/x86/windows.md)), and his face changes
+about 29 times a second.
 
 ## In Reluva
 
@@ -122,5 +126,6 @@ bits. The game itself draws in its own code, run in the emulator
 
 - How the milk float looks on a board, sent out by a supermarket.
 - Which picture's colours the shared table holds.
-- How often Windows XP and 98 gave the station master's 10 ms timer its
-  `WM_TIMER`, which sets how fast he talks.
+- What else made the station master's timer come later on the
+  recording's machine, and how often Windows 98 gave it (its clock is
+  coarser).

@@ -210,6 +210,16 @@ void testWindows() {
     CHECK(f.cpu.read32(f.mem + 604) == 0x113 && f.cpu.read32(f.mem + 608) == 5);
     CHECK(f.user("PeekMessageA", {f.mem + 600, 0, 0, 0, 1}) == 0);
     CHECK(f.user("KillTimer", {h, 5}) == 1 && f.user("KillTimer", {h, 5}) == 0);
+    // A timer goes off on the system clock's tick (15.625 ms) after it's
+    // due: 10 ms from 5000 is 5010, the tick at 5015.625.
+    uint32_t clock = 5000;
+    f.process.milliseconds = [&clock] { return clock; };
+    CHECK(f.user("SetTimer", {h, 6, 10, 0}) == 6);
+    clock = 5015;
+    CHECK(f.user("PeekMessageA", {f.mem + 600, 0, 0, 0, 1}) == 0);
+    clock = 5016;
+    CHECK(f.user("PeekMessageA", {f.mem + 600, 0, 0, 0, 1}) == 1 && f.cpu.read32(f.mem + 608) == 6);
+    CHECK(f.user("KillTimer", {h, 6}) == 1);
     // Rectangles: an empty intersection is set to zeros.
     auto rect = [&](uint32_t at, int l, int t, int r, int b) {
         f.cpu.write32(at, uint32_t(l));

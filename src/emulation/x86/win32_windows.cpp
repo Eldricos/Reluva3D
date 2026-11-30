@@ -40,17 +40,25 @@ uint32_t Win32Process::setFocus(uint32_t h) {
     return before;
 }
 
+uint64_t Win32Process::timerFires(uint64_t dueMs) {
+    // Windows NT and XP look at their timers on each tick of the system
+    // clock, 64 a second (15.625 ms, in eighths of a millisecond), so a
+    // timer goes off at the first tick after it's due.
+    const uint64_t ticks = (dueMs * 8 + 124) / 125;
+    return (ticks * 125 + 7) / 8;
+}
+
 bool Win32Process::timerDue() const {
     const uint64_t now = milliseconds();
     return std::any_of(_windowTimers.begin(), _windowTimers.end(),
-                       [now](const WindowTimer &t) { return t.dueMs <= now; });
+                       [now](const WindowTimer &t) { return timerFires(t.dueMs) <= now; });
 }
 
 std::optional<Win32Process::Message> Win32Process::takeDueTimer(uint32_t window) {
     const uint64_t now = milliseconds();
     WindowTimer *soonest = nullptr;
     for (WindowTimer &t : _windowTimers)
-        if ((window == 0 || t.window == window) && t.dueMs <= now && (!soonest || t.dueMs < soonest->dueMs))
+        if ((window == 0 || t.window == window) && timerFires(t.dueMs) <= now && (!soonest || t.dueMs < soonest->dueMs))
             soonest = &t;
     if (!soonest)
         return std::nullopt;
@@ -278,7 +286,7 @@ void Win32Process::addWindowStandIns() {
             if (hostThreads()) {
                 uint64_t next = UINT64_MAX;
                 for (const WindowTimer &t : _windowTimers)
-                    next = std::min(next, t.dueMs);
+                    next = std::min(next, timerFires(t.dueMs));
                 const uint64_t now = milliseconds();
                 const uint32_t timeout =
                     next == UINT64_MAX ? 10u : uint32_t(next > now ? std::min<uint64_t>(next - now, 10) : 0);
