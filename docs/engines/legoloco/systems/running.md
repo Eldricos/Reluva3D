@@ -150,6 +150,11 @@ Seen running in Reluva (`reluva-tool legoloco run`):
   Its first placing, and the zoombox's first opening, show the station
   master's tips. A loop of three curves and points, the
   depot under the points' straight, turned twice, runs a train round.
+  On straight track a train moves about a pixel a tick: 29 to 34 pixels
+  a second in a recording of the original at 1280 by 1024, slowing as
+  it comes to a station, and 31 to 42 in Reluva, measured at a quarter
+  of a second, on the first layout's line through its station *(seen,
+  not traced)*.
 - **The post office** *(seen, not traced)*: a right click on it (the
   Toybox closed) opens the mail sorting room (`MAILWINDOWCLASS`), its
   pictures drawn through a clipper set to its window, under the station

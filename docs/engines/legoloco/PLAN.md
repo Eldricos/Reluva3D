@@ -104,7 +104,8 @@ is in [the first survey](research/first-survey.md).
    768, three on a recent machine at 1280 by 1024): the screens they
    show, the bigger board at 1280 by 1024, and speed by their frames
    (the 28 ms tick agrees; the station master's talking, the first
-   recording's machine being the slower; the balloon crossing). Left: a
+   recording's machine being the slower; the balloon crossing; the
+   frame sets' ticks and seconds; a train's speed). Left: a
    recording of play on Windows 98 and of a network game; one copy
    leaving a network game.
 
