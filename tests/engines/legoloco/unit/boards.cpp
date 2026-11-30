@@ -71,7 +71,7 @@ void testBoard() {
     CHECK(board.pieces.size() == 2 && board.declaredPieces == 2);
     if (board.pieces.size() == 2) {
         const BoardPiece &p = board.pieces[1];
-        CHECK(p.resource == 3101 && p.column == 1 && p.row == 2 && p.value8 == 1 && p.name == "Building");
+        CHECK(p.resource == 3101 && p.column == 1 && p.row == 2 && p.frameSet == 1 && p.name == "Building");
         CHECK(p.minifigs[0].resource == 0 && p.minifigs[1].resource == 7230 && p.minifigs[1].value == 9 &&
               p.minifigs[1].name == "Rachel");
     }

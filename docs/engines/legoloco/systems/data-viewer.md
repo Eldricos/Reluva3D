@@ -22,7 +22,8 @@ pages.
 The CD's layouts (`art-res\SAVEGAME`), the screen saver's boards
 (`art-res\ScrSaver`), `~curr`, and the resource file's area layouts
 ([sav.md](../formats/sav.md)): each on its backdrop, tiled, with its
-pieces' pictures at their squares. A board naming no backdrop gets
+pieces' pictures hanging from their squares, each in the frame set its
+board gives it, as the game draws them ([drawing.md](drawing.md#squares-and-placing)). A board naming no backdrop gets
 `backdrop.bmp` *(guessed)*. S draws each square's value over it, coloured
 by what the boards show they mean: 2 scenery, 3 a building, 5 track, 6
 road, 7 path *(seen, not traced)*. P and B take the pieces and the

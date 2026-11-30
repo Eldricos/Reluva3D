@@ -59,9 +59,6 @@ struct Picture {
     ObjectDefinition definition;
     int frames = 1;
     int frameW = 0; // frameWidth() of the bitmap's width
-
-    /** The number of rows of squares its footprint fills, or 1. */
-    int footprintRows() const;
 };
 
 /**

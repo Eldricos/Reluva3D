@@ -100,12 +100,13 @@ is in [the first survey](research/first-survey.md).
 7. **Checking against the original:** recordings of the game running,
    [TESTING.md](TESTING.md)'s playthrough,
    [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md), and speed. Done so
-   far, against one published recording (Windows XP, 1024 by 768):
-   the screens it shows, and speed by its frames (the 28 ms tick
-   agrees; the station master talks faster in Reluva). Left: a recording
-   of play on Windows 98, of a network game, and of trains running,
-   whose laps would time the game's movement; one copy leaving a
-   network game.
+   far, against four published recordings (one on Windows XP at 1024 by
+   768, three on a recent machine at 1280 by 1024): the screens they
+   show, the bigger board at 1280 by 1024, and speed by their frames
+   (the 28 ms tick agrees; the station master's talking, the first
+   recording's machine being the slower; the balloon crossing). Left: a
+   recording of play on Windows 98 and of a network game; one copy
+   leaving a network game.
 
 ## Decisions
 

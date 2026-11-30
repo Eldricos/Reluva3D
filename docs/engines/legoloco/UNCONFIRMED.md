@@ -29,12 +29,6 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
   the original on Windows would settle it
   ([common/x86/dplay.md](../../common/x86/dplay.md#directplay-4s-own-protocol-the-originals-games)).
 
-- **A square is 16 pixels, and a piece's picture stands on the bottom of
-  its squares:** the viewer draws boards so; it rests on the pieces'
-  grids and pictures and on the boards coming out whole. A screenshot
-  of the original's board would settle it
-  ([systems/drawing.md](systems/drawing.md)).
-
 ## Guessed
 
 - **A board naming no backdrop has `backdrop.bmp`:** the viewer draws it
@@ -49,3 +43,10 @@ it belongs to says so, an item can go. -->
   on nearly every frame of a 30-frame video, at least 28 times a
   second, so the first recording's 21 was its machine's; Reluva's 29
   stands ([systems/drawing.md](systems/drawing.md#animation)).
+- November 2026, by the game's own drawing of its first layout (in
+  Reluva, which recordings at 1024 by 768 and 1280 by 1024 show alike):
+  a square is 16 pixels, but a piece's picture hangs from its square
+  rather than standing on its footprint, and shows its saved frame set,
+  split sets with their upper frame; the viewer now draws boards so,
+  98.9% of the board's pixels the same, the rest the game's moving
+  things and the Toybox ([systems/drawing.md](systems/drawing.md)).

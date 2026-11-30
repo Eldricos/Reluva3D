@@ -33,9 +33,9 @@ void print(const legoloco::Board &board) {
         }
         std::printf("  %s\n", line.c_str());
     }
-    std::printf("  %8s %6s %4s %8s %8s  %s\n", "resource", "column", "row", "+8", "+12", "name, minifigs");
+    std::printf("  %8s %6s %4s %8s %8s  %s\n", "resource", "column", "row", "set", "visits", "name, minifigs");
     for (const auto &p : board.pieces) {
-        std::printf("  %8u %6u %4u %8u %8u  \"%s\"", p.resource, p.column, p.row, p.value8, p.value12, p.name.c_str());
+        std::printf("  %8u %6u %4u %8u %8u  \"%s\"", p.resource, p.column, p.row, p.frameSet, p.visits, p.name.c_str());
         for (const auto &m : p.minifigs)
             if (m.resource)
                 std::printf(" %u:\"%s\"", m.resource, m.name.c_str());

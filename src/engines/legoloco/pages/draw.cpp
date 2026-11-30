@@ -13,12 +13,6 @@
 
 namespace reluva::legoloco {
 
-int Picture::footprintRows() const {
-    if (hasDefinition && definition.physical && definition.physical->rows > 0)
-        return definition.physical->rows;
-    return 1;
-}
-
 Error loadPicture(const GameFiles &files, size_t entry, Picture &out) {
     out = Picture();
     const ResourceFile &rf = files.resources();

@@ -114,7 +114,7 @@ FALSE" and "restart delay, next frame Set, sound, replay delay, flip X?
 | 1 | 16-bit | `+0x00` | start frame |
 | 2 | 16-bit | `+0x02` | end frame: at or below the start, the frames run backwards |
 | 3 | 16-bit | `+0x04` | delay: ticks of 28 ms a frame; 0 is made 1 |
-| 4 | byte | `+0x17` | split frames: the frames go two at a time, even ones only |
+| 4 | byte | `+0x17` | split frames: the frames go two at a time, even ones only, each drawn with the next over it (`0x405fd0`): a station's buildings, a point's lever |
 | 5 | 32-bit | `+0x08` | restart delay: seconds the last frame is held before the next set |
 | 6 | signed 16-bit | `+0x0c` | next frame set, or -1 |
 | 7 | signed 16-bit | `+0x0e` | sound, played as the set starts: a resource number, 0 for none |

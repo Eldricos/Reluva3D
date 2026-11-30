@@ -59,12 +59,18 @@ one *(from the code)*; which picture is first isn't known.
 ### Squares and placing
 
 A board square is 16 pixels: the screen saver's boards are 64, 72 and
-80 squares wide for screens 1024, 1152 and 1280 pixels wide *(inferred)*.
-A piece stands at its board column and row, the top left of its
-`physical_occupancy`; its picture's foot is on the bottom of the squares
-it fills, and a taller picture rises above them *(inferred)*. Drawn so,
-with nearer rows over farther ones, the CD's boards come out whole:
-track meets track, and buildings sit on their plots.
+80 squares wide for screens 1024, 1152 and 1280 pixels wide, and the
+game's own board of the first layout, drawn by `loco.exe` in Reluva,
+puts every piece on a 16-pixel grid *(seen, not traced)*. A piece
+stands at its board column and row, the top left of its
+`physical_occupancy`, and its picture's top left is on that square: a
+picture taller than the squares it fills (`bitmap_occupancy`'s rows)
+hangs below them, a house's 4 rows over its 3 *(seen, not traced)*.
+Each piece shows the start frame of the frame set its board gives it
+([sav.md](../formats/sav.md#pieces)); a set of split frames draws the
+next frame over it in the same place, as a station's buildings over its
+ground, in a second pass (`0x405fd0`, after `0x405e60`, setting the
+frame one on and back) *(from the code)*.
 
 ### Animation
 

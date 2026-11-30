@@ -54,8 +54,8 @@ Error parseBoard(std::span<const uint8_t> data, Board &out) {
         piece.resource = readLE16(r);
         piece.column = readLE16(r + 2);
         piece.row = readLE16(r + 4);
-        piece.value8 = readLE32(r + 8);
-        piece.value12 = readLE32(r + 12);
+        piece.frameSet = readLE32(r + 8);
+        piece.visits = readLE32(r + 12);
         piece.name = fixedString(r + kPieceNameOffset, kNameSize);
         for (size_t m = 0; m < piece.minifigs.size(); ++m) {
             const uint8_t *slot = r + kMinifigsOffset + m * kMinifigSize;

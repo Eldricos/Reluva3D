@@ -144,17 +144,18 @@ void BoardPage::draw() {
             for (int x = -(_scrollX % tile.bitmap.surface.w); x < kScreenW; x += tile.bitmap.surface.w)
                 drawFrame(_screen, tile, 0, x, y, 1, false);
     }
-    // Pieces nearer the bottom are drawn over those above them; each
-    // picture's foot is on the bottom of the squares it fills.
+    // A picture's top left is on its piece's square, a taller one hanging
+    // below the squares it fills, as the game draws them; those reaching
+    // lower are drawn over those above them.
     _missing = 0;
     if (_pieces) {
         std::vector<std::pair<int, const BoardPiece *>> order;
         for (const auto &piece : _board.pieces) {
             const Picture *picture = piecePicture(piece.resource);
-            order.push_back({piece.row + (picture ? picture->footprintRows() : 1), &piece});
+            order.push_back({piece.row * kSquare + (picture ? picture->bitmap.surface.h : kSquare), &piece});
         }
         std::stable_sort(order.begin(), order.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
-        for (const auto &[foot, piece] : order) {
+        for (const auto &[bottom, piece] : order) {
             const Picture *picture = piecePicture(piece->resource);
             const int x = piece->column * kSquare - _scrollX;
             if (!picture) {
@@ -162,7 +163,16 @@ void BoardPage::draw() {
                 fillRect(_screen, x, piece->row * kSquare - _scrollY, kSquare, kSquare, {255, 0, 255});
                 continue;
             }
-            drawFrame(_screen, *picture, 0, x, foot * kSquare - picture->bitmap.surface.h - _scrollY, 1, true);
+            // The start of the frame set it was saved showing; a set of
+            // split frames draws the next frame over it, in the same
+            // place (0x405fd0), as a station's buildings over its ground.
+            const auto &sets = picture->definition.frameSets;
+            const bool known = picture->hasDefinition && piece->frameSet < sets.size();
+            const int frame = known ? sets[piece->frameSet].start : 0;
+            const int y = piece->row * kSquare - _scrollY;
+            drawFrame(_screen, *picture, frame < picture->frames ? frame : 0, x, y, 1, true);
+            if (known && sets[piece->frameSet].split && frame + 1 < picture->frames)
+                drawFrame(_screen, *picture, frame + 1, x, y, 1, true);
         }
     }
     if (_squares) {

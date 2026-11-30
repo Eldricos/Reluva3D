@@ -25,9 +25,9 @@ struct BoardPiece {
     uint16_t resource = 0;
     uint16_t column = 0;
     uint16_t row = 0;
-    uint32_t value8 = 0;  // at +8: what the game gives the piece's +0x1c method
-    uint32_t value12 = 0; // at +12
-    std::string name;     // the player's name for it ("Building" until named)
+    uint32_t frameSet = 0; // at +8: the frame set it shows (docs/engines/legoloco/formats/sav.md)
+    uint32_t visits = 0;   // at +12: vehicles counted towards its TotalVisits surprise
+    std::string name;      // the player's name for it ("Building" until named)
     std::array<BoardMinifig, 5> minifigs;
 };
 
