@@ -52,7 +52,8 @@ metrics, so the guest can center values in their cells.
 Reluva save folder. Start Classic and choose **File → Load Game** to
 resume after relaunch. At a hand-off between human players, **Undo**
 returns control to the previous player and restores the provisional
-scorecard. **File → Exit** asks whether to keep playing or quit.
+scorecard. **File → Exit** asks whether to keep playing or quit and uses
+the retail caption from string resource `0x613` in the selected language.
 
 ## Sources and checks
 

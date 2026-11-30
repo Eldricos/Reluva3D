@@ -178,12 +178,16 @@ public:
 
     void add(Step step) { _steps.push_back(std::move(step)); }
     void expectGuestExit() { _expectGuestExit = true; }
-    void onQuitConfirmation(std::function<bool(std::string_view)> confirm) { _confirmQuit = std::move(confirm); }
+    void onQuitConfirmation(std::function<bool(std::string_view, std::string_view)> confirm) {
+        _confirmQuit = std::move(confirm);
+    }
     void observeFrames(std::function<void(const Surface &)> observe) { _observe = std::move(observe); }
     void setRelativeMouse(bool on) override { _relativeMouse = on; }
     bool relativeMouse() const { return _relativeMouse; }
 
-    bool confirmQuit(const std::string &text, bool) override { return !_confirmQuit || _confirmQuit(text); }
+    bool confirmQuit(const std::string &text, bool, const std::string &caption) override {
+        return !_confirmQuit || _confirmQuit(text, caption);
+    }
 
     void updateScreen(const Surface &frame) override {
         if (_observe)
@@ -286,7 +290,7 @@ private:
     bool _expectGuestExit = false;
     bool _relativeMouse = false;
     std::string _error;
-    std::function<bool(std::string_view)> _confirmQuit;
+    std::function<bool(std::string_view, std::string_view)> _confirmQuit;
     std::function<void(const Surface &)> _observe;
 };
 
@@ -577,11 +581,14 @@ bool checkClassicExit(const yahtzee::HostOptions &options, const std::filesystem
     int confirmations = 0;
     bool localized = true;
     system.expectGuestExit();
-    system.onQuitConfirmation([&](std::string_view message) {
+    system.onQuitConfirmation([&](std::string_view message, std::string_view caption) {
         const std::string_view keyword = options.language == "fr"   ? "quitter"
                                          : options.language == "de" ? "beenden"
                                                                     : "exit";
-        localized = localized && message.find(keyword) != std::string_view::npos;
+        const std::string_view expectedCaption = options.language == "fr"   ? "Quitter Yahtzee"
+                                                 : options.language == "de" ? "Yahtzee beenden"
+                                                                            : "Exit Yahtzee";
+        localized = localized && caption == expectedCaption && message.find(keyword) != std::string_view::npos;
         return ++confirmations == 2;
     });
     openTable(system, table);

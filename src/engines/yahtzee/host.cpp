@@ -434,7 +434,7 @@ Error runRetail(const HostOptions &options) {
             // The exit confirmation uses its own caption (string resource 0x613).
             if (system && buttons == kYesNo &&
                 (captionText == "Exit Yahtzee" || captionText == "Quitter Yahtzee" || captionText == "Yahtzee beenden"))
-                return system->confirmQuit(messageText) ? kIdYes : kIdNo;
+                return system->confirmQuit(messageText, false, captionText) ? kIdYes : kIdNo;
             uint32_t answer = 0;
             if (Error error = c.call(defaultMessageBox, {c.arg(0), c.arg(1), c.arg(2), c.arg(3)}, answer))
                 c.abort(error.message);
