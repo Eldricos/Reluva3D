@@ -88,6 +88,15 @@ The program's, *(from the code)* with no save there to check it on:
   three colours, a planet none; a path without a name has no field for
   it; and a computer player's lists with nothing in them have no field
   for their data, none having any *(inferred)*.
+- **Seen in a second save** *(confirmed)*: the program played by a
+  script into Federation 1, its starbase and mining station built and
+  the Jem'Hadar's reinforcements come, saved at 237.91 seconds (580,503
+  bytes): its 338 objects now with the starbase, the mining station and
+  a freighter, each read whole by its class; 15 processes, two of the
+  patrol and both reinforcements attacking (5) the Enterprise's handle,
+  the freighter mining (0x18), the stations stopped; 51 paths; the
+  shroud with 794 cells seen by the player. Its shots, explosions and
+  effects were none: the fight hadn't begun.
 - **A slip in the program:** an Ultritium beam in flight, loaded, writes
   its last flag rather than reading it (0x4e2660), so a game saved while
   one fires shouldn't load, not tried *(inferred)*.
@@ -138,7 +147,7 @@ Writing one the program could load isn't made yet.
 
 ## Open questions
 
-- Saves with shots in flight, explosions and effects, stations and
-  their queues, to check those records on.
+- Saves with shots in flight, explosions and effects, and stations
+  with queues, to check those records on.
 - The computer players' data the program copies back unread, which
   writing a save it can load wants; what orders 0x1d, 0x24 and 0x27 are.
