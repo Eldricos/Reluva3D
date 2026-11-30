@@ -37,7 +37,7 @@ void testUntilPixel() {
     InputScript s;
     CHECK(!s.parse("until pixel 10 10 156 150 90\nclick 10 10\n", nullptr));
     image::Image screen = blank(32, 32);
-    CHECK(s.step(0, &screen).empty() && s.watching());
+    CHECK(s.step(0, &screen).empty() && s.watching(0));
     CHECK(s.step(5000, &screen).empty());
     paint(screen, 8, 8, 4, 4, 156, 150, 90);
     const auto first = s.step(6000, &screen);
@@ -105,6 +105,29 @@ void testRelative() {
     CHECK(s.done());
 }
 
+// A box that comes at no set time is closed whenever it shows, the
+// pointer put back where the steps had it.
+void testWhenever() {
+    InputScript s;
+    CHECK(!s.parse("move 5 5\nwhenever pixel 10 10 156 150 90 8 click 12 12\nwait 10000\n", nullptr));
+    image::Image screen = blank(32, 32);
+    std::vector<InputScript::Action> all;
+    auto run = [&](uint64_t from, uint64_t to) {
+        for (uint64_t ms = from; ms < to; ms += 10)
+            for (const auto &a : s.step(ms, &screen))
+                all.push_back(a);
+    };
+    run(0, 500);
+    CHECK(all.size() == 1 && s.watching(1000) && !s.watching(500));
+    paint(screen, 10, 10, 1, 1, 156, 150, 90);
+    run(500, 800);
+    CHECK(all.size() == 5 && all[1].x == 12 && all[2].kind == InputScript::Action::Kind::kDown &&
+          all[3].kind == InputScript::Action::Kind::kUp && all[4].x == 5 && all[4].y == 5);
+    // Still showing: not again within the second.
+    run(800, 1400);
+    CHECK(all.size() == 5);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("devtools.unit.input_script",
@@ -113,4 +136,5 @@ static const reluva::test::Suite kSuite("devtools.unit.input_script",
                                             {"find", [](const std::filesystem::path &) { testFind(); }},
                                             {"timeout", [](const std::filesystem::path &) { testTimeout(); }},
                                             {"relative", [](const std::filesystem::path &) { testRelative(); }},
+                                            {"whenever", [](const std::filesystem::path &) { testWhenever(); }},
                                         });

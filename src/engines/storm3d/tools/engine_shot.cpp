@@ -63,14 +63,19 @@ public:
         // Nothing drawn till a second before the screen kept: a long run
         // costs what its game does, not its frames.
         // And drawn while the script waits on what's shown.
+        // A frame for the script only once one has been drawn for it: the
+        // last one drawn may be from long before.
+        const bool wanted = script && script->watching(getMillis());
+        const bool drawn = _drawing;
+        _drawing = getMillis() + 1000 >= shotAt || wanted;
         if (_renderer)
-            _renderer->drawing = getMillis() + 1000 >= shotAt || (script && script->watching());
+            _renderer->drawing = _drawing;
         if (shot.pixels.empty() && getMillis() >= shotAt)
             shot = _in3D && _renderer ? _renderer->frame() : _last;
         if (script && _queued.empty() && script->failure().empty()) {
             const Surface &now = _in3D && _renderer ? _renderer->frame() : _last;
             image::Image screen;
-            if (script->watching() && !now.pixels.empty()) {
+            if (wanted && (drawn || !_in3D) && !now.pixels.empty()) {
                 screen.w = now.w;
                 screen.h = now.h;
                 screen.rgba = now.pixels;
@@ -129,6 +134,7 @@ private:
     }
 
     std::vector<Event> _queued; // the script's, given one a poll
+    bool _drawing = false;      // whether the last pass was drawn
     size_t _next = 0;
     bool _quit = false;
     bool _in3D = false;

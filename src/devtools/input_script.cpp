@@ -137,6 +137,26 @@ Error InputScript::parse(std::string_view text, const ImageLoader &load) {
             s.kind = Step::Kind::kKey;
             ok = w.size() == 2;
             s.key = ok ? text::toLower(w[1]) : "";
+        } else if (verb == "whenever" && w.size() >= 2 && w[1] == "pixel") {
+            // whenever pixel x y r g b [tolerance] click x y
+            s.kind = Step::Kind::kWhenever;
+            const bool tol = w.size() == 11;
+            ok = (w.size() == 10 || tol) && w[tol ? 8 : 7] == "click";
+            uint64_t v[8] = {};
+            for (size_t i = 0; ok && i < 5; ++i)
+                ok = whole(2 + i, v[i]);
+            if (ok && tol)
+                ok = whole(7, v[5]);
+            const size_t at = tol ? 9 : 8;
+            ok = ok && whole(at, v[6]) && whole(at + 1, v[7]);
+            if (ok) {
+                Rule rule;
+                rule.x = int(v[0]), rule.y = int(v[1]), rule.r = int(v[2]), rule.g = int(v[3]), rule.b = int(v[4]);
+                rule.tolerance = tol ? int(v[5]) : 12;
+                rule.clickX = int(v[6]), rule.clickY = int(v[7]);
+                s.ms = _rules.size();
+                _rules.push_back(rule);
+            }
         } else if (verb == "pointer") {
             s.kind = Step::Kind::kPointer;
             ok = w.size() == 2 && (w[1] == "relative" || w[1] == "absolute");
@@ -262,6 +282,9 @@ void InputScript::begin(uint64_t ms) {
     case Step::Kind::kPointer:
         _relative = s.relative;
         break;
+    case Step::Kind::kWhenever:
+        _rules[size_t(s.ms)].done = true; // standing from here
+        break;
     case Step::Kind::kHome:
         // From far past the corner: the pointer stops there, wherever it was.
         _pointerX = _pointerY = 4000;
@@ -277,6 +300,38 @@ void InputScript::begin(uint64_t ms) {
 
 std::vector<InputScript::Action> InputScript::step(uint64_t ms, const image::Image *screen) {
     std::vector<Action> out;
+    // The standing rules first, while nothing else is under way: the
+    // pointer goes there, clicks, and comes back where the steps left it.
+    constexpr uint64_t kRuleAgain = 1000;
+    if (screen)
+        _rulesLookedAt = ms;
+    if (screen && _pending.empty() && ms >= _readyAt && _failure.empty())
+        for (Rule &rule : _rules) {
+            if (!rule.done || (rule.lastAt && ms < rule.lastAt + kRuleAgain) || rule.x < 0 || rule.y < 0 ||
+                rule.x >= screen->w || rule.y >= screen->h)
+                continue;
+            const uint8_t *p = screen->pixel(rule.x, rule.y);
+            if (std::abs(p[0] - rule.r) > rule.tolerance || std::abs(p[1] - rule.g) > rule.tolerance ||
+                std::abs(p[2] - rule.b) > rule.tolerance)
+                continue;
+            rule.lastAt = ms;
+            _log.push_back(text::format("%llu ms: whenever pixel %d, %d: click %d, %d", (unsigned long long)ms, rule.x,
+                                        rule.y, rule.clickX, rule.clickY));
+            const int backX = _pointerX;
+            const int backY = _pointerY;
+            moveTo(ms, rule.clickX, rule.clickY);
+            uint64_t at = _readyAt;
+            for (const bool down : {true, false}) {
+                Action a;
+                a.kind = down ? Action::Kind::kDown : Action::Kind::kUp;
+                a.x = rule.clickX, a.y = rule.clickY;
+                _pending.push_back({at, a});
+                at += kPress;
+            }
+            _readyAt = at + kSettle;
+            moveTo(ms, backX, backY);
+            break;
+        }
     while (_failure.empty() && _line < _steps.size()) {
         if (!_begun)
             begin(ms);
@@ -343,7 +398,11 @@ std::vector<InputScript::Action> InputScript::step(uint64_t ms, const image::Ima
     return out;
 }
 
-bool InputScript::watching() const {
+bool InputScript::watching(uint64_t ms) const {
+    constexpr uint64_t kRuleLook = 250;
+    for (const Rule &rule : _rules)
+        if (rule.done && ms >= _rulesLookedAt + kRuleLook)
+            return true;
     if (_line >= _steps.size())
         return false;
     const Step::Kind k = _steps[_line].kind;

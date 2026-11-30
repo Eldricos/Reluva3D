@@ -635,7 +635,7 @@ int cmdHost(int argc, char **argv) {
             // waits on it: the front end's dialogs are drawn with GDI and
             // never presented.
             const x86::DirectX::Frame &f = directX.frame();
-            if (script.watching() && f.width > 0 && (screen.w == 0 || now >= screenAt + 50)) {
+            if (script.watching(now) && f.width > 0 && (screen.w == 0 || now >= screenAt + 50)) {
                 screenAt = now;
                 screen.w = f.width;
                 screen.h = f.height;
@@ -648,7 +648,8 @@ int cmdHost(int argc, char **argv) {
                     screen.rgba[i * 4 + 3] = 255;
                 }
             }
-            for (const tools::InputScript::Action &a : script.step(now, screen.w ? &screen : nullptr)) {
+            const bool fresh = screen.w && screenAt == now;
+            for (const tools::InputScript::Action &a : script.step(now, fresh ? &screen : nullptr)) {
                 using Kind = tools::InputScript::Action::Kind;
                 if (a.kind == Kind::kMove && a.relative)
                     process.mouseMoveTo(process.cursorX + 2 * a.dx, process.cursorY + 2 * a.dy);

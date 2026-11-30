@@ -172,8 +172,12 @@ middle (`@`) the next click can take, offset or not; then `move`,
 `pointer relative` its moves come as motion, in pieces the screen holds,
 from where it last put the pointer (`home` puts it in the top left
 corner first). A wait not met in its `timeout` (two minutes unless set)
-stops the run, naming the line. The pictures are files beside the
-script. `engine-shot` takes the same script (`-script`), so one script
+stops the run, naming the line. A `whenever pixel ... click ...` rule
+stands from its line on, for what comes at no set time, as a mission's
+objectives boxes, each of which holds the world still till it's shut:
+looked at each quarter second while nothing else is under way, and
+done at most once a second, the pointer put back after. The pictures
+are files beside the script. `engine-shot` takes the same script (`-script`), so one script
 plays the original and Reluva alike, though their screens come at
 different times and their views in slightly different places: from the
 main menu to Federation 1's construction ship selected in both, waiting

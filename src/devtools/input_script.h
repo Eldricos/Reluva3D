@@ -39,9 +39,14 @@ namespace reluva::tools {
  *     pointer relative|absolute         how the pointer is moved
  *     home                              the pointer to the top left corner
  *     timeout 60000                     how long a wait may last
+ *     whenever pixel x y r g b [tolerance] click x y
+ *                                       from then on, whenever it shows
  *
  * A wait on the screen fails once it has lasted the timeout (two minutes
- * unless set); the run should stop there, naming the line.
+ * unless set); the run should stop there, naming the line. A `whenever`
+ * rule stands from its line on, between the steps, for what comes at no
+ * set time (a mission's objectives box): looked at with each frame while
+ * nothing else is under way, and done at most once a second.
  */
 class InputScript {
 public:
@@ -84,8 +89,12 @@ public:
      */
     std::vector<Action> step(uint64_t ms, const image::Image *screen);
 
-    /** Whether the step in hand waits on the screen: a run may skip drawing otherwise. */
-    bool watching() const;
+    /**
+     * Whether it wants the screen at `ms`: the step in hand waits on it, or
+     * a standing rule is due a look (each quarter second). A run may skip
+     * drawing otherwise.
+     */
+    bool watching(uint64_t ms) const;
     bool done() const { return _line >= _steps.size() && _pending.empty(); }
     /** Why it stopped short; empty while it hasn't. */
     const std::string &failure() const { return _failure; }
@@ -118,6 +127,7 @@ private:
             kDrag,
             kKey,
             kPointer,
+            kWhenever,
             kHome,
             kTimeout
         } kind = Kind::kWait;
@@ -138,11 +148,25 @@ private:
         Action action;
     };
 
+    struct Rule {
+        int x = 0;
+        int y = 0;
+        int r = 0;
+        int g = 0;
+        int b = 0;
+        int tolerance = 12;
+        int clickX = 0;
+        int clickY = 0;
+        uint64_t lastAt = 0;
+        bool done = false;
+    };
     int resolve(const Coordinate &c, bool x) const;
     void moveTo(uint64_t ms, int x, int y);
     void begin(uint64_t ms);
 
     std::vector<Step> _steps;
+    std::vector<Rule> _rules; // standing, once their line is reached
+    uint64_t _rulesLookedAt = 0;
     std::map<std::string, image::Image> _images;
     size_t _line = 0;
     bool _begun = false;
