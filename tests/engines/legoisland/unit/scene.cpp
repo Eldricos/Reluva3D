@@ -67,8 +67,9 @@ void testPlaces(const std::filesystem::path &) {
     const gfx::Mat4 *car = places.find("car");
     CHECK(car && near((*car)[12], 15));
     const gfx::Mat4 *wheel = places.find("Wheel");
-    // One along x, turned a quarter about y, is one along -z.
-    CHECK(wheel && near((*wheel)[12], 15) && near((*wheel)[14], -1));
+    // One along x, turned a quarter about y, is one along +z: the game turns
+    // the other way round from a right-handed reading (formats/wdb.md).
+    CHECK(wheel && near((*wheel)[12], 15) && near((*wheel)[14], 1));
     CHECK(places.isShown("WHEEL") && !places.find("TIRE"));
     placeNodes(root, 700, places);
     CHECK(!places.isShown("wheel") && places.isShown("car"));

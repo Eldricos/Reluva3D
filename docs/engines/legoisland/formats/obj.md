@@ -128,7 +128,8 @@ camera), but none of it has been compared with the game running
 *(inferred)*.
 
 - **Placing a node:** its move, then its turn, then its scaling, after
-  its parent node's. Between two keys, the way from one to the other:
+  its parent node's; a turn the way `WORLD.WDB`'s models turn, checked
+  against the game ([wdb.md](wdb.md)). Between two keys, the way from one to the other:
   in a straight line for moves and scalings, round the sphere for
   turns; before the first key the first's value, after the last the
   last's. A node is hidden from a showing key of 0 on, until one of 1.

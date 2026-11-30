@@ -221,9 +221,20 @@ worlds' parts so.
 A model's root ROI is named after the model and has nothing of its own;
 its ROIs, its children, are flat under it. Each is placed by the
 animation node of the same name, in any case: that node's first move,
-then its first turn, after its parent nodes' *(inferred: the models
-drawn so come out whole, their parts where they belong)*. An ROI whose
-name no node has stays where its points are.
+then its first turn, after its parent nodes'. A turn's quaternion turns
+the other way round from a right-handed reading: in the game's
+left-handed space, (w, 0, y, 0) turns +x towards +z for y > 0. An ROI
+whose name no node has stays where its points are.
+
+Checked against the game's own drawing (November 2026): each mesh it
+drew through Reluva's Retained Mode stand-in, found by its points among
+the models', had its world transform compared with where the data
+viewer places it. On the island, the jail, the medical centre, the
+police station and the cave, and on the jet-ski's build screen, every
+ROI of a model sits at the one placement of the model as a whole; the
+cave's chest (a turn of 179 degrees) and the build screen's pieces on
+their shelves (turns at any angle) showed the turn's direction, which
+the viewer had the other way round.
 
 ## In Reluva
 

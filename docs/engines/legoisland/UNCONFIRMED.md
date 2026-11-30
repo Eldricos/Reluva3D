@@ -15,16 +15,15 @@ None yet.
 
 ## Inferred
 
-- In `WORLD.WDB`, an ROI is placed by the animation node of its name:
-  its first move, then its first turn (a quaternion w, x, y, z), after
-  its parents'; an ROI taking a part's LODs names the part, perhaps
+- In `WORLD.WDB`, an ROI taking a part's LODs names the part, perhaps
   with digits after; a mesh's transparency is one minus its alpha, and
   its shading byte flat (0) or smooth (1). The data viewer's models come
   out whole drawn so ([formats/wdb.md](formats/wdb.md#a-model)). Settled
   by the game drawing them the same.
 - An SI animation's nodes go from key to key in straight lines (round
   the sphere for turns), placed move, turn, scaling, after their
-  parents'; a model actor is the model of its name without `*` or
+  parents' (the turns' direction and the move-then-turn order settled by
+  `WORLD.WDB`'s models, above); a model actor is the model of its name without `*` or
   digits; a character is the shared part's pieces named by its nodes;
   the camera is at its first list's point looking at its second's. The
   viewer's scenes come out whole and moving so
@@ -39,6 +38,10 @@ None yet.
 
 <!-- Items confirmed or corrected since: the date, and how. Once the page
 it belongs to says so, an item can go. -->
+- November 2026: a `WORLD.WDB` model's ROIs are placed by the nodes of
+  their names, a move then a turn after their parents': checked against
+  the game's own drawing, which showed the viewer turning them the wrong
+  way, now fixed ([formats/wdb.md](formats/wdb.md#a-model)).
 - November 2026: why the game smooths textures only on the hardware
   device: traced in its code, it takes a device's capabilities only from
   a hardware description ([systems/running.md](systems/running.md)).

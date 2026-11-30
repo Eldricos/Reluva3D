@@ -30,7 +30,9 @@ gfx::Mat4 scaling(const std::array<float, 4> &v) {
     return m;
 }
 
-// A quaternion (w, x, y, z) as the matrix that turns a point by it.
+// A quaternion (w, x, y, z) as the matrix that turns a point by it, as the
+// game turns it: the other way round from a right-handed space's reading,
+// which a model's turns in the game's own drawing show (formats/wdb.md).
 gfx::Mat4 rotation(const std::array<float, 4> &q) {
     const float w = q[0];
     const float x = q[1];
@@ -38,13 +40,13 @@ gfx::Mat4 rotation(const std::array<float, 4> &q) {
     const float z = q[3];
     gfx::Mat4 m = gfx::identity();
     m[0] = 1 - 2 * (y * y + z * z);
-    m[1] = 2 * (x * y + w * z);
-    m[2] = 2 * (x * z - w * y);
-    m[4] = 2 * (x * y - w * z);
+    m[1] = 2 * (x * y - w * z);
+    m[2] = 2 * (x * z + w * y);
+    m[4] = 2 * (x * y + w * z);
     m[5] = 1 - 2 * (x * x + z * z);
-    m[6] = 2 * (y * z + w * x);
-    m[8] = 2 * (x * z + w * y);
-    m[9] = 2 * (y * z - w * x);
+    m[6] = 2 * (y * z - w * x);
+    m[8] = 2 * (x * z - w * y);
+    m[9] = 2 * (y * z + w * x);
     m[10] = 1 - 2 * (x * x + y * y);
     return m;
 }
