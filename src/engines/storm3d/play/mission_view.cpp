@@ -470,16 +470,17 @@ gfx::Vec3 MissionView::standOffOf(const gfx::Vec3 &site, const gfx::Vec3 &from, 
     return {site[0] + dx / length * distance, from[1], site[2] + dz / length * distance};
 }
 
-std::set<std::pair<int, int>> MissionView::takenCellsOf(const std::vector<Footprint> &footprints) {
+std::set<std::pair<int, int>> MissionView::takenCellsOf(const std::vector<Footprint> &footprints, float originX,
+                                                        float originZ) {
     constexpr float kCell = 50; // STATION_PLACEMENT_GRID_SIZE
     // The starbase's box, 37.7 and 36.6 each way, and its 80 give the
     // original's yellow block, cells 11 to 15 by 7 to 12, to the cell.
     std::set<std::pair<int, int>> taken;
     for (const Footprint &f : footprints) {
-        const int x0 = int(std::floor((f.x - f.halfX - f.buffer) / kCell));
-        const int x1 = int(std::floor((f.x + f.halfX + f.buffer) / kCell));
-        const int z0 = int(std::floor((f.z - f.halfZ - f.buffer) / kCell));
-        const int z1 = int(std::floor((f.z + f.halfZ + f.buffer) / kCell));
+        const int x0 = int(std::floor((f.x - f.halfX - f.buffer - originX) / kCell));
+        const int x1 = int(std::floor((f.x + f.halfX + f.buffer - originX) / kCell));
+        const int z0 = int(std::floor((f.z - f.halfZ - f.buffer - originZ) / kCell));
+        const int z1 = int(std::floor((f.z + f.halfZ + f.buffer - originZ) / kCell));
         for (int x = x0; x <= x1; ++x)
             for (int z = z0; z <= z1; ++z)
                 taken.insert({x, z});
@@ -518,8 +519,14 @@ std::optional<MissionView::Footprint> MissionView::footprintOf(const std::string
 }
 
 bool MissionView::placeable(const gfx::Vec3 &site, const Footprint &station, int slot) const {
-    const auto taken = takenCellsOf(_footprints);
-    for (const auto &c : siteCellsOf(site, station))
+    // Every cell its box widened by its buffer covers, from the least
+    // edge's to the greatest's, free (0x445b50).
+    const BznMap &grid = _scene.map();
+    const auto taken = takenCellsOf(_footprints, grid.area[0], grid.area[4]);
+    Footprint here = station;
+    here.x += site[0];
+    here.z += site[2];
+    for (const auto &c : takenCellsOf({here}, grid.area[0], grid.area[4]))
         if (taken.count(c))
             return false;
     // Not within 100 of the map's edge, its box widened by its buffer; no
@@ -541,13 +548,18 @@ bool MissionView::placeable(const gfx::Vec3 &site, const Footprint &station, int
             continue;
         const gfx::Vec3 c = units[i].middle();
         const float r = units[i].radius();
-        if (std::abs(c[0] - x) <= station.halfX + r && std::abs(c[2] - z) <= station.halfZ + r)
+        if (std::abs(c[0] - x) < station.halfX + r && std::abs(c[2] - z) < station.halfZ + r)
             return false;
+        // A sensor array doesn't count (its flag 0x100).
         constexpr float kForeign = 450;
         if (slot >= 0 && i < _moves.size() && !_moves[i] && units[i].slot != slot && !allied(slot, units[i].slot) &&
-            std::hypot(c[0] - x, c[2] - z) - r - radius < kForeign)
+            _classes[i] != "sensor" && std::hypot(c[0] - x, c[2] - z) - r - radius < kForeign)
             return false;
     }
+    // Nor any of the map's objects inside its box widened by their size (0x445cd9).
+    for (const auto &[bx, bz, r] : _siteBlockers)
+        if (std::abs(bx - x) < station.halfX + r && std::abs(bz - z) < station.halfZ + r)
+            return false;
     return true;
 }
 
@@ -2711,10 +2723,15 @@ Error MissionView::play(gfx::Renderer3D *renderer, const BznMap &parsed, const s
         _ships.push_back(ship);
     }
     // What a station can't be placed on: the standing units (stations have
-    // footprintBuffer 80, from station.odf), and the map's objects to keep
-    // clear of (avoidMe: the dilithium moons), with 10, which gives the
-    // original's moon its 3 x 3 cells (inferred).
+    // footprintBuffer 80, from station.odf), and the map's objects by their
+    // class, as the program marks its placement grid (0x4097c0): a moon its
+    // model's radius about its middle (0x45062b), which gives the
+    // original's 3 x 3 cells; a nebula its effectRadius (0x44f410); a
+    // black hole half again that (0x44dd6a); a wormhole its radius
+    // (0x451468); an asteroid field 75 about each point 75 apart over it
+    // (0x433073). Planets and backgrounds mark nothing.
     _footprints.clear();
+    _siteBlockers.clear();
     for (size_t i = 0; i < _scene.units().size(); ++i)
         if (!_moves[i])
             if (auto f = footprintOf(_scene.units()[i].odf, _scene.units()[i].at, 0))
@@ -2728,9 +2745,35 @@ Error MissionView::play(gfx::Renderer3D *renderer, const BznMap &parsed, const s
         Odf def;
         if (def.load(o.odf + ".odf", loader))
             continue;
-        if (def.number("avoidMe") > 0)
-            if (auto f = footprintOf(o.odf, o.position, 10))
-                _footprints.push_back(*f);
+        const std::string kind = text::toLower(def.string("classLabel"));
+        // A model's radius: half its box's diagonal *(guessed: the program
+        // copies a sphere's from the model, made it isn't known how)*.
+        float radius = 0;
+        if (const auto box = _scene.boxOf(o.odf))
+            radius = std::hypot(box->second[0] - box->first[0], box->second[1] - box->first[1],
+                                box->second[2] - box->first[2]) /
+                     2;
+        auto mark = [this](float x, float z, float half) {
+            Footprint f;
+            f.x = x, f.z = z, f.halfX = f.halfZ = half;
+            _footprints.push_back(f);
+        };
+        if (kind == "scrap" || kind == "wormhole_obj")
+            mark(o.position[0], o.position[2], radius);
+        else if (kind == "nebula_obj")
+            mark(o.position[0], o.position[2], float(def.number("effectRadius", 100)));
+        else if (kind == "blackhole_obj")
+            mark(o.position[0], o.position[2], 1.5f * float(def.number("effectRadius", 100)));
+        else if (kind == "asteroidfield") {
+            constexpr float kRock = 75;
+            const float field = float(def.number("fieldRadius"));
+            for (float dz = -field; dz <= field; dz += kRock)
+                for (float dx = -field; dx <= field; dx += kRock)
+                    if (std::hypot(dx, dz) <= field)
+                        mark(o.position[0] + dx, o.position[2] + dz, kRock);
+        }
+        if (kind != "planet_obj" && kind != "background_obj" && radius > 0)
+            _siteBlockers.push_back({o.position[0], o.position[2], radius});
         // The dilithium moons are the map's scrap (mdmoon's classLabel).
         // Each holds its maxHealth of dilithium *(inferred: mdmoon's 20,000)*.
         if (text::equalsIgnoreCase(def.string("classLabel"), "scrap")) {
@@ -3197,15 +3240,17 @@ void MissionView::drawPlacement(const MapScene::Camera &view) {
     makeCells();
     if (!_cellMesh || !_cellTaken || !_cellFree)
         return;
-    const auto taken = takenCellsOf(_footprints);
-    const auto site = siteCellsOf(*at, _placingFootprint);
+    const auto taken = takenCellsOf(_footprints, _scene.map().area[0], _scene.map().area[4]);
+    const auto site =
+        siteCellsOf(gfx::Vec3{(*at)[0] - _scene.map().area[0], 0, (*at)[2] - _scene.map().area[4]}, _placingFootprint);
     auto cell = [this](const std::pair<int, int> &c, int across, gfx::TextureId texture) {
         gfx::DrawCall d;
         d.mesh = _cellMesh;
         d.indexCount = 6;
         d.model = gfx::identity();
         d.model[0] = d.model[10] = 50.0f * float(across);
-        d.model[12] = float(c.first) * 50, d.model[14] = float(c.second) * 50;
+        d.model[12] = _scene.map().area[0] + float(c.first) * 50;
+        d.model[14] = _scene.map().area[4] + float(c.second) * 50;
         d.texture = texture;
         d.state.cull = gfx::Cull::kNone;
         d.state.src = gfx::Blend::kOne;

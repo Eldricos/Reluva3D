@@ -87,18 +87,35 @@ first dilithium moon:
   way by its definition's `footprintBuffer` (80 for every station, from
   `station.odf`). The starbase's box, 37.7 and 36.6 each way from its
   middle, gives cells 11 to 15 by 7 to 12, its yellow block to the cell.
-- **The map's objects to keep clear of** (`avoidMe`, the dilithium
-  moons): the moon's 3 × 3 block, which its box gives widened by 10
-  *(inferred)*.
-- **A station's own,** placed: an odd square of cells about its site's
-  cell, as many across as its box widened by its buffer is, in whole
-  cells. The Pulse Cannon's (12.3 and 10) is the one cell; the Mining
-  Station's (45.1 and 80), five by five, drawn as one frame 250 across,
-  broken in the middle of each side, red over a site that can't take
-  it, the station's model red with the `c_nobuild` sign on it.
-- **Refused:** a site whose square overlaps a taken cell. Clicked, the
-  original writes "Can not build at specified location." at the top
-  left, in green, and the ship stays.
+- **The map's objects,** by their class, as the program marks the grid
+  (0x4097c0) *(from the code)*: a dilithium moon (`scrap`) its model's
+  radius about its middle (0x45062b), which gives the moon's 3 × 3
+  block, and is never taken off; a nebula its `effectRadius`
+  (0x44f410); a black hole half again its `effectRadius` (0x44dd6a); a
+  wormhole its radius (0x451468); an asteroid field 75 about each point
+  75 apart over it (0x433073). Planets and backgrounds mark nothing.
+  A model's radius is the sphere the program copies from the model
+  (0x582ba0); Reluva takes half its box's diagonal, 53.3 the moon's
+  *(guessed)*.
+- **A station's own,** drawn as it's placed: an odd square of cells
+  about its site's cell, as many across as its box widened by its
+  buffer is, in whole cells. The Pulse Cannon's (12.3 and 10) is the one
+  cell; the Mining Station's (45.1 and 80), five by five, drawn as one
+  frame 250 across, broken in the middle of each side, red over a site
+  that can't take it, the station's model red with the `c_nobuild` sign
+  on it.
+- **Refused** *(from the code)*, by 0x45dd60 and 0x445b50: a site where any
+  cell its box widened by its buffer covers, from the least edge's to
+  the greatest's, counted from the map's least corner, is taken; where
+  any unit's or map object's middle (but planets' and backgrounds'), the
+  builder's too, is strictly inside its box widened by that one's
+  radius; within 100 of the map's edge; or within 450 of another side's
+  station, not an ally's and not a sensor array. Clicked, the original
+  writes "Can not build at specified location." at the top left, in
+  green. The original refused a Mining Station by Federation 1's moon,
+  its frame 250 across beside the moon's cells, which Reluva had taken
+  when it checked only the drawn square and gave the moon its box and
+  10.
 
 ### From the code
 

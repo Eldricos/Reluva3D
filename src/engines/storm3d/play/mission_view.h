@@ -279,13 +279,17 @@ public:
                      int &dilithium, double seconds, bool moonTaken = false, bool dockTaken = false);
     /**
      * The placement grid's cells (RTS_CFG.h's STATION_PLACEMENT_GRID_SIZE,
-     * 50) these take: those under each one's box widened by its buffer.
+     * 50, counted from the map's least corner, `originX` and `originZ`)
+     * these take: those under each one's box widened by its buffer. A
+     * station placed may take none another has (0x445b50).
      */
-    static std::set<std::pair<int, int>> takenCellsOf(const std::vector<Footprint> &footprints);
+    static std::set<std::pair<int, int>> takenCellsOf(const std::vector<Footprint> &footprints, float originX = 0,
+                                                      float originZ = 0);
     /**
-     * The cells a station being placed at `site` would take: an odd square
+     * The cells drawn for a station being placed at `site`: an odd square
      * about the site's cell, as many across as its box widened by its
-     * buffer, in whole cells (the cannon one, the mining station five).
+     * buffer, in whole cells (the cannon one, the mining station five), as
+     * the original draws them. Whether it can go there is takenCellsOf's.
      */
     static std::vector<std::pair<int, int>> siteCellsOf(const gfx::Vec3 &site, const Footprint &station);
     /**
@@ -418,7 +422,10 @@ private:
     std::optional<std::string> _placing;          // a station being placed, from the build menu
     Footprint _placingFootprint;                  // its, about its site
     std::vector<Footprint> _footprints;           // the stations' and the map's objects to keep clear of
-    std::vector<gfx::Vec3> _moons;                // the dilithium moons
+    // The map's objects a station's site can't be on (all but planets and
+    // backgrounds), each its middle and its model's radius.
+    std::vector<std::array<float, 3>> _siteBlockers;
+    std::vector<gfx::Vec3> _moons; // the dilithium moons
     // The map's black holes, in its order, and each one's GravityRadius.
     struct BlackHole {
         gfx::Vec3 at{};
