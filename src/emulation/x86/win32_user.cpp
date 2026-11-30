@@ -51,6 +51,7 @@ constexpr uint32_t kWsChild = 0x40000000;
 constexpr uint32_t kWsMaximize = 0x01000000;
 constexpr uint32_t kWsSysMenu = 0x00080000;
 constexpr uint32_t kWsMinimizeBox = 0x00020000;
+constexpr uint32_t kWsMinimize = 0x20000000;
 constexpr uint32_t kWsMaximizeBox = 0x00010000;
 constexpr uint32_t kScMinimize = 0xf020;
 constexpr uint32_t kScMaximize = 0xf030;
@@ -650,8 +651,8 @@ void Win32Process::addUserStandIns() {
     };
 
     // Classes and windows.
-    // RegisterClassA(WNDCLASSA*): the procedure is at +4, the cursor at
-    // +24, the name at +36.
+    // RegisterClassA(WNDCLASSA*): the procedure is at +4, the icon at +20,
+    // the cursor at +24, the name at +36.
     stdcall(u, "RegisterClassA", 1, [this](Cpu &c) {
         const uint32_t p = c.arg(0);
         if (!c.valid(p, 40))
@@ -659,7 +660,7 @@ void Win32Process::addUserStandIns() {
         const std::string name = lower(c.string(c.read32(p + 36)));
         if (name.empty() || _classes.count(name))
             return 0u;
-        _classes[name] = {c.read32(p + 4), c.read32(p), c.read32(p + 24)};
+        _classes[name] = {c.read32(p + 4), c.read32(p), c.read32(p + 24), c.read32(p + 20)};
         return uint32_t(0xc000 + _classes.size()); // an atom
     });
     // CreateWindowExA: WM_NCCREATE then WM_CREATE go to the procedure, with
@@ -1103,6 +1104,19 @@ void Win32Process::addUserStandIns() {
         }
         if (message == kWmSysCommand && (wParam & 0xfff0) == kScClose)
             return sendMessage(handle, kWmClose, 0, 0);
+        // Minimized, the player's own window is put away, for the system to
+        // bring back (restored()); the program is told as Windows tells it.
+        if (message == kWmSysCommand && (wParam & 0xfff0) == kScMinimize) {
+            auto it = _windows.find(handle);
+            if (!minimize || it == _windows.end() || (it->second.style & (kWsChild | kWsMinimize)))
+                return 0u;
+            it->second.style |= kWsMinimize;
+            sendMessage(handle, kWmActivate, 0x10000, 0); // WA_INACTIVE, minimized
+            sendMessage(handle, kWmActivateApp, 0, 0);
+            sendMessage(handle, kWmSize, 1, 0); // SIZE_MINIMIZED
+            minimize();
+            return 0u;
+        }
         // Maximized to fill the screen (a child its parent), its place kept;
         // restored to it. Minimized, there's no taskbar to bring it back
         // from: it stays as it is.
@@ -1158,7 +1172,14 @@ void Win32Process::addUserStandIns() {
     });
 
     // Icons, cursors and the mouse pointer.
-    stdcall(u, "LoadIconA", 2, [](Cpu &c) { return kResourceHandles + (c.arg(1) & 0xffff); });
+    // LoadIconA(instance, name): one of Windows' (instance 0, IDI_), or the
+    // program's own by number, its picture read when a caption shows it.
+    stdcall(u, "LoadIconA", 2, [this](Cpu &c) {
+        const uint32_t handle = kResourceHandles + (c.arg(1) & 0xffff);
+        if (c.arg(0) && c.arg(1) < 0x10000)
+            _iconModules[handle] = c.arg(0);
+        return handle;
+    });
     // LoadCursorA(instance, name): one of Windows' (instance 0, IDC_), or
     // the program's own, by number; the program's pictures aren't read.
     stdcall(u, "LoadCursorA", 2,
@@ -1382,6 +1403,84 @@ const Cursor *Win32Process::pointer() {
         it = _cursorPictures.emplace(_cursor, std::move(file)).first;
     }
     return it->second.at(milliseconds ? milliseconds() : 0);
+}
+
+const Cursor *Win32Process::windowIcon(Cpu &c, uint32_t window) {
+    const Window *w = this->window(window);
+    if (!w)
+        return nullptr;
+    const auto cls = _classes.find(lower(w->className));
+    if (cls == _classes.end() || !cls->second.icon)
+        return nullptr;
+    const uint32_t handle = cls->second.icon;
+    const auto from = _iconModules.find(handle);
+    if (from == _iconModules.end())
+        return nullptr;
+    auto it = _iconPictures.find(handle);
+    if (it == _iconPictures.end())
+        it = _iconPictures.emplace(handle, readIcon(c, from->second, handle - kResourceHandles)).first;
+    return it->second.empty() ? nullptr : &it->second;
+}
+
+// An icon resource as Windows keeps it: a group (RT_GROUP_ICON) listing
+// its sizes, each a picture of its own (RT_ICON) laid out as in an .ico
+// file but for the header, which is made here for readCursorFile. The 16
+// by 16 picture if there is one, else the smallest, scaled.
+Cursor Win32Process::readIcon(Cpu &c, uint32_t instance, uint32_t id) const {
+    const Module *m = moduleAt(instance);
+    uint32_t size = 0;
+    const uint32_t group = m ? findResource(c, *m, 14, id, size) : 0;
+    if (!group || size < 6)
+        return {};
+    const uint32_t count = std::min<uint32_t>(c.read16(group + 4), (size - 6) / 14);
+    uint32_t best = 0;
+    int bestWidth = 0;
+    for (uint32_t i = 0; i < count; ++i) {
+        const uint32_t entry = group + 6 + 14 * i;
+        const int width = c.read8(entry) ? c.read8(entry) : 256;
+        if (!best || (width == 16) > (bestWidth == 16) || (bestWidth != 16 && width < bestWidth))
+            best = entry, bestWidth = width;
+    }
+    if (!best)
+        return {};
+    uint32_t pictureSize = 0;
+    const uint32_t picture = findResource(c, *m, 3, c.read16(best + 12), pictureSize);
+    if (!picture || !pictureSize)
+        return {};
+    std::vector<uint8_t> file = {0, 0, 1, 0, 1, 0};
+    for (uint32_t i = 0; i < 8; ++i)
+        file.push_back(c.read8(best + i));
+    for (int i = 0; i < 4; ++i)
+        file.push_back(uint8_t(pictureSize >> (8 * i)));
+    file.insert(file.end(), {22, 0, 0, 0});
+    for (uint32_t i = 0; i < pictureSize; ++i)
+        file.push_back(c.read8(picture + i));
+    CursorFile read;
+    if (readCursorFile(file, read) || read.frames.empty())
+        return {};
+    const Cursor &from = read.frames[0];
+    Cursor out;
+    out.w = out.h = 16;
+    out.rgba.resize(16 * 16 * 4);
+    for (int y = 0; y < 16; ++y)
+        for (int x = 0; x < 16; ++x)
+            std::copy_n(from.pixel(x * from.w / 16, y * from.h / 16), 4, out.pixel(x, y));
+    return out;
+}
+
+void Win32Process::restored() {
+    for (auto &[handle, w] : _windows) {
+        if (!(w.style & kWsMinimize))
+            continue;
+        w.style &= ~kWsMinimize;
+        const auto area = clientArea(handle);
+        sendMessage(handle, kWmActivateApp, 1, 0);
+        sendMessage(handle, kWmActivate, 1, 0); // WA_ACTIVE
+        sendMessage(handle, kWmSize, 0, area ? uint32_t((*area)[2]) | uint32_t((*area)[3]) << 16 : 0);
+        _focus = handle;
+        sendMessage(handle, kWmSetFocus, 0, 0);
+        paintShown(handle);
+    }
 }
 
 } // namespace reluva::x86

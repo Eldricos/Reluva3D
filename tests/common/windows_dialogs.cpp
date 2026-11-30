@@ -220,6 +220,15 @@ void testWindows() {
     clock = 5016;
     CHECK(f.user("PeekMessageA", {f.mem + 600, 0, 0, 0, 1}) == 1 && f.cpu.read32(f.mem + 608) == 6);
     CHECK(f.user("KillTimer", {h, 6}) == 1);
+    // Minimized (SC_MINIMIZE), the player's window is put away and the
+    // window marked so (WS_MINIMIZE) until restored() brings it back.
+    int putAway = 0;
+    f.process.minimize = [&putAway] { ++putAway; };
+    CHECK(f.user("DefWindowProcA", {h, 0x112, 0xf020, 0}) == 0);
+    CHECK(putAway == 1 && (f.user("GetWindowLongA", {h, uint32_t(-16)}) & 0x20000000));
+    CHECK(f.user("DefWindowProcA", {h, 0x112, 0xf020, 0}) == 0 && putAway == 1);
+    f.process.restored();
+    CHECK(!(f.user("GetWindowLongA", {h, uint32_t(-16)}) & 0x20000000));
     // Rectangles: an empty intersection is set to zeros.
     auto rect = [&](uint32_t at, int l, int t, int r, int b) {
         f.cpu.write32(at, uint32_t(l));

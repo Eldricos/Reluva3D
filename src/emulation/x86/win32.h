@@ -566,6 +566,26 @@ public:
      * read. Windows' standard cursors are all Reluva's own arrow.
      */
     const Cursor *pointer();
+    /**
+     * The small icon a window's caption shows: its class's (RegisterClassA's
+     * hIcon), from the program's resources, at 16 by 16. Null for none, or
+     * one of Windows' own (LoadIconA with no instance), whose pictures
+     * aren't had.
+     */
+    const Cursor *windowIcon(Cpu &c, uint32_t window);
+    /**
+     * Puts the program's window away, for its minimize button (SC_MINIMIZE
+     * on a top-level window); the player brings it back by the system's
+     * own means, then restored(). Unset, the button does nothing.
+     */
+    std::function<void()> minimize;
+    /**
+     * Tells the program its minimized windows are back (WM_ACTIVATEAPP,
+     * WM_ACTIVATE, WM_SIZE and WM_SETFOCUS, as Windows does) and paints
+     * them; nothing if none is minimized. Call it when the player's window
+     * comes back into view.
+     */
+    void restored();
     /** A window the program made. */
     struct Window {
         std::string className;
@@ -782,6 +802,7 @@ private:
         uint32_t proc = 0;
         uint32_t style = 0;
         uint32_t cursor = 0; // shown on its windows' client areas, if not 0
+        uint32_t icon = 0;   // LoadIconA's handle, for its windows' captions
     };
     std::map<std::string, WindowClass> _classes; // by lower-case name
     uint32_t _buttons = 0;                       // MK_ flags held
@@ -867,8 +888,11 @@ private:
     static constexpr uint32_t kIdcArrow = 32512;
     uint32_t _cursor = kStandardCursors + kIdcArrow; // SetCursor's; Windows starts with the arrow
     std::vector<std::filesystem::path> _fileCursors; // LoadCursorFromFileA's files, by handle
-    std::map<uint32_t, CursorFile> _cursorPictures;  // the files', read when first shown; empty if they can't be
-    Cursor _arrow;                                   // Reluva's own, made when first shown
+    std::map<uint32_t, uint32_t> _iconModules;       // LoadIconA's handles: the instance each came from
+    std::map<uint32_t, Cursor> _iconPictures;        // their pictures as read, empty if they can't be
+    Cursor readIcon(Cpu &c, uint32_t instance, uint32_t id) const;
+    std::map<uint32_t, CursorFile> _cursorPictures; // the files', read when first shown; empty if they can't be
+    Cursor _arrow;                                  // Reluva's own, made when first shown
     struct RegistryKey {
         std::string path; // as first given
         std::vector<std::pair<std::string, std::pair<uint32_t, std::vector<uint8_t>>>> values;
@@ -959,5 +983,12 @@ private:
     uint32_t _nextThreadId = 0x104;
     std::vector<bool> _tlsUsed = std::vector<bool>(64);
 };
+
+/**
+ * A resource's data in a module's image in memory, by type and by id (or
+ * a name's address), the first language: its address, 0 if none.
+ * @param size set to the data's size
+ */
+uint32_t findResource(Cpu &c, const Win32Process::Module &m, uint32_t type, uint32_t name, uint32_t &size);
 
 } // namespace reluva::x86

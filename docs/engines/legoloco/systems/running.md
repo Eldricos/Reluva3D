@@ -178,8 +178,9 @@ Seen running in Reluva (`reluva-tool legoloco run`):
 - **The windowed mode** (`SetWindowPos` at `0x407e0a`) makes the main window framed, with
   scroll bars (style `0x92ff0000`), at 700 by 500, and back to filling
   the screen. In Reluva, on a desktop of 1024 by 768, it's framed as
-  Windows 98 frames it, "LEGO LOCO" in its caption with its three
-  buttons, on the teal desktop *(seen, not traced)*.
+  Windows 98 frames it, the game's icon (101, the LEGO logo) and "LEGO
+  LOCO" in its caption with its three buttons, on the teal desktop
+  *(seen, not traced)*; its minimize button minimizes Reluva's window.
 - **Leaving** (the front screen's arrow): the game closes its main window
   (`WM_CLOSE`), which takes its other windows with it, and posts
   `WM_QUIT`; the process ends with code 0.

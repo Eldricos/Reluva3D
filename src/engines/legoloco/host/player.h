@@ -71,6 +71,12 @@ public:
      * is. Before start().
      */
     std::function<bool(const std::string &url)> openUrl;
+    /**
+     * Puts the player's window away for the game's minimize button, on
+     * the engine's thread, in serve(); a focus event (input()) brings the
+     * game back. Unset, the button does nothing. Before start().
+     */
+    std::function<void()> minimize;
     /** Does what the game has asked of the engine's thread (its dialogs): call it often. */
     void serve();
     /** Starts the game's thread, which loads and runs the program; call once. */

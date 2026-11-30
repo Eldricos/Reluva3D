@@ -128,7 +128,9 @@ The game, from the launcher:
   on the book.
 - Saved under a name typed in the save panel, the layout loads again
   from the load panel, as it was.
-- The windowed mode's button makes a framed window, and back.
+- The windowed mode's button makes a framed window, the LEGO logo in its
+  caption, and back. Its minimize button minimizes Reluva's window;
+  brought back from the taskbar or dock, the game carries on.
 - The front screen's arrow leaves the game; closing Reluva's window asks
   first.
 

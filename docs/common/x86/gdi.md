@@ -44,8 +44,12 @@ bitmap's, a DirectDraw surface's (its `GetDC`,
     its buttons at the right, raised, 16 by 14 (close, and with
     `WS_MINIMIZEBOX` or `WS_MAXIMIZEBOX` maximize, or restore when
     maximized, and minimize), their crosses, windows and bars drawn
-    here. The window's icon isn't drawn: its picture isn't read
-    (`Win32Process::captionArea` and `captionButtonArea` place them,
+    here; the class's icon at the left, at 16 by 16, the title after it
+    (`Win32Process::windowIcon`: the icon group's 16-pixel picture from
+    the program's resources, else its smallest scaled; none for Windows'
+    own, whose pictures Reluva hasn't), as Windows 98 places it
+    *(inferred, from Microsoft's documentation of the caption and
+    `RT_GROUP_ICON`)* (`Win32Process::captionArea` and `captionButtonArea` place them,
     [windows.md](windows.md));
   - a sunken edge inside, two rings or one; scroll bars with their
     arrows, pale track and thumb.

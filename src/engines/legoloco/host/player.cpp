@@ -190,6 +190,13 @@ void Player::work() {
         const auto opened = ask<bool>([this, url](const std::function<void(bool)> &done) { done(openUrl(url)); });
         return opened.value_or(false);
     };
+    process.minimize = [this] {
+        if (minimize)
+            ask<bool>([this](const std::function<void(bool)> &done) {
+                minimize();
+                done(true);
+            });
+    };
     process.idle = [this] {
         drain();
         takePointer();
@@ -255,6 +262,10 @@ void Player::drain() {
                 p.key(vk, scan, ev.type == EventType::kKeyDown);
             break;
         }
+        // Back from being minimized by the game's own button.
+        case EventType::kFocusGained:
+            p.restored();
+            break;
         default:
             break;
         }

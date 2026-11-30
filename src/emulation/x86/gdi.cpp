@@ -405,8 +405,8 @@ void Gdi::paintFrame(uint32_t window, const std::optional<std::array<int, 4>> &c
 
 // A caption as Windows 98 paints an active window's (WM_NCPAINT): its
 // bar shaded from COLOR_ACTIVECAPTION to COLOR_GRADIENTACTIVECAPTION, the
-// title in bold in COLOR_CAPTIONTEXT, and its buttons. A window's icon
-// isn't drawn: its picture isn't read.
+// title in bold in COLOR_CAPTIONTEXT after its small icon, and its
+// buttons.
 void Gdi::paintCaption(Cpu &c, const Target &t, uint32_t window, const std::optional<std::array<int, 4>> &clip) {
     const Win32Process::Window *w = _process.window(window);
     const auto bar = _process.captionArea(window);
@@ -475,17 +475,28 @@ void Gdi::paintCaption(Cpu &c, const Target &t, uint32_t window, const std::opti
                 put(gx + i, gy + 6, ink), put(gx + i, gy + 7, ink);
         }
     }
+    // The class's icon at the left, its see-through pixels left out.
+    int titleLeft = x + 3;
+    if (const Cursor *icon = _process.windowIcon(c, window)) {
+        const int ix = x + 2;
+        const int iy = y + (height - icon->h) / 2;
+        for (int j = 0; j < icon->h; ++j)
+            for (int i = 0; i < icon->w; ++i)
+                if (const uint8_t *p = icon->pixel(i, j); p[3] >= 128)
+                    put(ix + i, iy + j, uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16);
+        titleLeft = ix + icon->w + 2;
+    }
     // The title: 8 points of a bold sans serif, the caption font.
     Object font;
     font.kind = Object::kFont;
     font.height = -11;
     font.weight = 700;
     font.face = "MS Sans Serif";
-    std::array<int, 4> area{x + 2, y, titleRight, y + height};
+    std::array<int, 4> area{titleLeft - 1, y, titleRight, y + height};
     if (clip)
         area = {std::max(area[0], (*clip)[0]), std::max(area[1], (*clip)[1]),
                 std::min(area[2], (*clip)[0] + (*clip)[2]), std::min(area[3], (*clip)[1] + (*clip)[3])};
-    drawString(c, t, font, x + 3, y + (height - lineHeight(font)) / 2, w->title, sysColor(9), area);
+    drawString(c, t, font, titleLeft, y + (height - lineHeight(font)) / 2, w->title, sysColor(9), area);
 }
 
 // Bresenham's, the last point left out, as LineTo leaves it.

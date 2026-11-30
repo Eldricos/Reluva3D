@@ -45,8 +45,24 @@ std::string lower(std::string s) {
     return s;
 }
 
-// A resource's data in a module's image in memory: by type and by id (or
-// name), the first language; its address, 0 if none.
+// A template's string or ordinal: 0xffff and a number, or UTF-16 text;
+// `at` moves past it.
+std::string sz(Cpu &c, uint32_t &at, uint32_t *ordinal = nullptr) {
+    if (c.read16(at) == 0xffff) {
+        if (ordinal)
+            *ordinal = c.read16(at + 2);
+        at += 4;
+        return "#" + std::to_string(c.read16(at - 2));
+    }
+    std::string text;
+    for (uint16_t ch; (ch = c.read16(at)) != 0; at += 2)
+        text += ch < 0x100 ? char(ch) : '?';
+    at += 2;
+    return text;
+}
+
+} // namespace
+
 uint32_t findResource(Cpu &c, const Win32Process::Module &m, uint32_t type, uint32_t name, uint32_t &size) {
     const uint32_t root = m.image.resourceRva ? m.base + m.image.resourceRva : 0;
     if (!root)
@@ -87,24 +103,6 @@ uint32_t findResource(Cpu &c, const Win32Process::Module &m, uint32_t type, uint
     }
     return 0;
 }
-
-// A template's string or ordinal: 0xffff and a number, or UTF-16 text;
-// `at` moves past it.
-std::string sz(Cpu &c, uint32_t &at, uint32_t *ordinal = nullptr) {
-    if (c.read16(at) == 0xffff) {
-        if (ordinal)
-            *ordinal = c.read16(at + 2);
-        at += 4;
-        return "#" + std::to_string(c.read16(at - 2));
-    }
-    std::string text;
-    for (uint16_t ch; (ch = c.read16(at)) != 0; at += 2)
-        text += ch < 0x100 ? char(ch) : '?';
-    at += 2;
-    return text;
-}
-
-} // namespace
 
 namespace {
 

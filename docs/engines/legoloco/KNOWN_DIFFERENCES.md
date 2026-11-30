@@ -78,9 +78,9 @@ None yet.
   it; Reluva shows its desktop as the game's window, with nothing of
   Windows around it ([systems/running.md](systems/running.md)).
 - **The windowed mode:** its frame is painted as Windows 98 paints an
-  active window's, always active, without the window's icon (its
-  picture isn't read); its minimize button does nothing, there being no
-  taskbar to bring the window back from.
+  active window's, always active. Its minimize button minimizes
+  Reluva's own window, which the system's taskbar or dock brings back,
+  rather than leaving a button on a Windows taskbar.
 - **The station master's talking:** his face changes about 29 times a
   second, his 10 ms timer coming on each tick of Windows' clock; in a
   recording of the original on Windows XP, about 21 times, the timer

@@ -117,6 +117,7 @@ private:
             _sys.chooseFile(choice, std::move(done));
         };
         player.openUrl = [this](const std::string &url) { return _sys.openUrl(url); };
+        player.minimize = [this] { _sys.minimizeWindow(); };
         player.start();
         Cursor pointer;
         bool pointerShown = false;

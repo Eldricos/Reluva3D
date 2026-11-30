@@ -140,8 +140,13 @@ C++ library have pages of their own ([directx.md](directx.md),
     press: Windows waits for the release over it), and `SC_CLOSE`
     closes the window, `SC_MAXIMIZE` fills the screen (a child its
     parent) with the window, its place kept, and `SC_RESTORE` puts it
-    back; `SC_MINIMIZE` does nothing, there being no taskbar to bring it
-    back from and `WM_SETCURSOR` (a child's
+    back; `SC_MINIMIZE` on a top-level window marks it `WS_MINIMIZE`, tells
+    it as Windows does (`WM_ACTIVATE` inactive, `WM_ACTIVATEAPP` 0,
+    `WM_SIZE` `SIZE_MINIMIZED`) and asks the player to put its own
+    window away (`Win32Process::minimize`; unset, nothing happens); when
+    it's back, `Win32Process::restored()` tells it `WM_ACTIVATEAPP`,
+    `WM_ACTIVATE`, `WM_SIZE` `SIZE_RESTORED` and `WM_SETFOCUS`, and
+    paints it and `WM_SETCURSOR` (a child's
     parent asked first; on the client area the class's cursor set, if it
     has one, elsewhere the arrow);
   - Windows' pointer: the cursor `SetCursor` sets (the arrow at first),
