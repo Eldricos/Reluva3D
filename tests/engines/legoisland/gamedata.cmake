@@ -33,6 +33,10 @@
 #   players     a player registered and the game quit through its door
 #               (the saves, the credits); then, on the same save folder, a
 #               second player registered, the first's saves moved along
+#   act2, act3  from a save folder of the tester's (below): the first
+#               player taken from the register book, Act 2's opening (the
+#               Brickster's escape) and its play, a few steps walked; Act
+#               3's opening and the helicopter, a pizza thrown
 # A command that fails fails the step. What each prints (the game's folder
 # taken out) is checksummed, with a summary line, into a record, with a
 # checksum of each frame kept and of the save files written:
@@ -48,7 +52,15 @@
 # go a little differently with nothing broken. Keep a baseline of your own
 # there (RELUVA_GAMEDATA_RECORDS, docs/DEVELOPMENT.md).
 #
-# Environment: RELUVA_LEGOISLAND, the game's folder; and those of the shared
+# Acts 2 and 3 start from saves a tester made, as the walk there can't be
+# steered reliably: RELUVA_LEGOISLAND_SAVES names a folder holding act2
+# (saved just after the Brickster's escape) and act3 (at the helicopter's
+# start), each a save folder (G0.GS, History.gsi, Players.gsi, its first
+# player the one saved). Without it those steps are skipped. Their records
+# begin with the saves' checksums: other saves make other records.
+#
+# Environment: RELUVA_LEGOISLAND, the game's folder; RELUVA_LEGOISLAND_SAVES,
+# Acts 2 and 3's saves; and those of the shared
 # helpers (cmake/ReluvaGamedata.cmake): RELUVA_GAMEDATA_UPDATE=1,
 # RELUVA_GAMEDATA_RECORDS.
 
@@ -178,6 +190,44 @@ if(STEP STREQUAL "players")
     if(NOT EXISTS "${OUTPUT}/${STEP}/save/G1.GS")
         message(FATAL_ERROR "The first player's saves weren't moved along for the second (no G1.GS)")
     endif()
+endif()
+
+# From a tester's save in RELUVA_LEGOISLAND_SAVES/<act>: the intro clicked
+# away, the register book opened and its first player taken; then `ARGN`.
+function(record_from_save act until)
+    set(saves "$ENV{RELUVA_LEGOISLAND_SAVES}")
+    if(saves STREQUAL "")
+        message("SKIPPED: set RELUVA_LEGOISLAND_SAVES to a folder holding act2 and act3, save folders of the "
+                "game's, to run this step (gamedata.cmake says which)")
+        return()
+    endif()
+    if(NOT EXISTS "${saves}/${act}/G0.GS")
+        message(FATAL_ERROR "No ${act}/G0.GS in RELUVA_LEGOISLAND_SAVES (${saves})")
+    endif()
+    file(GLOB given "${saves}/${act}/*")
+    list(SORT given)
+    foreach(file IN LISTS given)
+        get_filename_component(leaf "${file}" NAME)
+        record_file("saved.${leaf}" "${file}")
+    endforeach()
+    set(dir "${OUTPUT}/${STEP}")
+    file(REMOVE_RECURSE "${dir}/save")
+    file(COPY "${saves}/${act}/" DESTINATION "${dir}/save")
+    record_game(${act} ${until} FALSE "" -turn-by-frame -click 60@320,240 -click 1500@330,350
+                -click 2000@323,306 -click 3000@520,162 ${ARGN})
+    set(record "${record}" PARENT_SCOPE)
+endfunction()
+
+if(STEP STREQUAL "act2")
+    # The escape and the police's search, then Pepper on the jail's island
+    # by 20000, a few steps forward.
+    record_from_save(act2 21000 -every 1000 -key 20000@up,300)
+endif()
+
+if(STEP STREQUAL "act3")
+    # The helicopter's opening, then its cockpit by 6000: up, and a pizza
+    # thrown.
+    record_from_save(act3 9000 -every 500 -key 7000@up,200 -click 8000@150,444)
 endif()
 
 gamedata_end("${release}" "${slug}")

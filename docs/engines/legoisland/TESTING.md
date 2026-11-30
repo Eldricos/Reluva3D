@@ -52,6 +52,13 @@ from `RELUVA_LEGOISLAND`, or the launcher's entry for it.
 RELUVA_LEGOISLAND=/path/to/LEGO-Island ctest --test-dir build -L gamedata
 ```
 
+Acts 2 and 3 start from saves, as the walk to the jail can't be steered
+reliably: `RELUVA_LEGOISLAND_SAVES` names a folder holding `act2` and `act3`,
+each a save folder of the game's (`G0.GS`, `History.gsi`, `Players.gsi`),
+its first player the one saved. They're a tester's own and stay out of the
+repository; the records begin with their checksums, so other saves make
+other records. Without it those two steps are skipped.
+
 | Step | What it runs |
 |---|---|
 | `release` | What the game is (`detect`) |
@@ -63,6 +70,8 @@ RELUVA_LEGOISLAND=/path/to/LEGO-Island ctest --test-dir build -L gamedata
 | `build` | A player registered, Pepper dropped on the boat: the lifeguard hut, its baseplate clicked, the jet-ski's build screen, a piece clicked (its colours and decals offered) and one dragged, to frame 14500 |
 | `elevator` | The elevator ridden from the lobby to the observation deck, to frame 6000 |
 | `players` | A player registered and the game quit through its door (the green brick): its saves written, the credits, its end; then on the same save folder a second player registered, the first's save moved along (`G0.GS` to `G1.GS`, checked) |
+| `act2` | From a tester's save just after the Brickster's escape: the first player taken from the register book, Act 2's opening (the escape, the police and the islanders) and Pepper on the jail's island, a few steps walked |
+| `act3` | From a tester's save at the helicopter's start: Act 3's opening and its cockpit over the island, flown up, a pizza thrown |
 
 The records, in `tests/engines/legoisland/data/gamedata/english-1.0/`,
 hold only checksums, counts and summary lines. The `island` run's clock
@@ -126,9 +135,10 @@ engine, by a tester), or *to try*.
 8. **Races:** the jet-ski race and the car race, each to its end and its
    score on the cube. *To try.*
 9. **Act 2:** the Brickster's escape (a pizza from Mama taken to the
-   jail), the bricks collected. *Played; the bricks' chirps were too
+   jail), the bricks collected. *Its opening from a save: scripted. Played; the bricks' chirps were too
    loud far off, fixed (3D sound's rolloff), to hear again.*
-10. **Act 3:** the chase in the helicopter, and its end. *Played.*
+10. **Act 3:** the chase in the helicopter, and its end. *Its opening from
+    a save: scripted. Played.*
 11. **Saving and loading:** quit through the door, start again, the
     player taken from the book; a game in Act 2 or 3 picked up again.
     *Scripted (Act 1); Acts 2 and 3 to try.*
