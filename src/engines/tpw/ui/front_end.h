@@ -51,10 +51,12 @@ public:
 
     /**
      * Draws the scene over the whole of an RGBA32 surface, its meshes at
-     * `transforms` with their positions `positions`, through `camera`.
+     * `transforms` with their positions `positions` and texture
+     * coordinates `texCoords` (their own without), through `camera`.
      */
     void draw(Surface &screen, soft3d::Rasterizer &rasterizer, const soft3d::OrbitCamera &camera,
-              const std::vector<gfx::Mat4> &transforms, const std::vector<std::vector<gfx::Vec3>> &positions) const;
+              const std::vector<gfx::Mat4> &transforms, const std::vector<std::vector<gfx::Vec3>> &positions,
+              const std::vector<TexCoords> *texCoords = nullptr) const;
 
 private:
     LoadedModel _model;

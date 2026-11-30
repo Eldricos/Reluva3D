@@ -681,10 +681,30 @@ void testAnimation() {
     put32(b, runs + 4, uint32_t(numbers));
     put32(b, runs + 8, uint32_t(keyFrames));
     put32(b, runs + 12, uint32_t(keyWords));
+    // Texture coordinates: vertex 0 from (0, 0) at frame 0 to (0, 1) at
+    // 10; vertex 1 without keys.
+    const size_t textures = b.size();
+    b.resize(textures + 20);
+    const size_t vertexKeys = b.size();
+    put16(b, vertexKeys, 0);
+    put16(b, vertexKeys + 2, 2);
+    put16(b, vertexKeys + 4, 2);
+    put16(b, vertexKeys + 6, 0);
+    const size_t uvFrames = b.size();
+    put16(b, uvFrames, 0);
+    put16(b, uvFrames + 2, 10);
+    const size_t uvs = b.size();
+    for (float v : {0.0f, 0.0f, 0.0f, 1.0f})
+        putFloat(b, b.size(), v);
+    put32(b, textures, 2);
+    put32(b, textures + 4, uint32_t(vertexKeys));
+    put32(b, textures + 8, 2);
+    put32(b, textures + 12, uint32_t(uvFrames));
+    put32(b, textures + 16, uint32_t(uvs));
 
     const size_t track = b.size();
     put32(b, track, 0);
-    put32(b, track + 4, 0x1 | 0x18 | 0x180 | 0x1000);
+    put32(b, track + 4, 0x1 | 0x18 | 0x180 | 0x1000 | 0x10000);
     put32(b, track + 0x0c, 10);
     put32(b, track + 0x10, 2 << 16 | 2); // scale keys, rotation keys
     put32(b, track + 0x14, 2);
@@ -692,6 +712,7 @@ void testAnimation() {
     put32(b, track + 0x1c, uint32_t(rotation));
     put32(b, track + 0x20, uint32_t(scale));
     put32(b, track + 0x28, uint32_t(vertices));
+    put32(b, track + 0x2c, uint32_t(textures));
     b.resize(track + 0x40);
     const size_t root = b.size();
     b.resize(root + 0x48);
@@ -719,6 +740,11 @@ void testAnimation() {
     CHECK((places[0] == gfx::Vec3{2, -1, 1}) && (places[1] == gfx::Vec3{8, 8, 8}));
     Animation::poseVertices(t, 0, places);
     CHECK((places[0] == gfx::Vec3{1, -2, 3}));
+    // The texture track: vertex 0 halfway at (0, 0.5), vertex 1 left alone.
+    CHECK(t.textureKeys.size() == 2 && t.textureKeys[0].size() == 2 && t.textureKeys[1].empty() && !t.hasOther);
+    std::vector<std::array<float, 2>> uv{{7, 7}, {6, 6}};
+    Animation::poseTexCoords(t, 5, uv);
+    CHECK(uv[0][0] == 0 && std::fabs(uv[0][1] - 0.5f) < 1e-6f && uv[1][0] == 6);
 
     Bytes model = b;
     put32(model, 0x50, 0xb8);
@@ -732,6 +758,9 @@ void testAnimation() {
     Bytes cut = b;
     put16(cut, runs, 900);
     CHECK(animation.parse(cut));
+    Bytes past = b;
+    put16(past, vertexKeys + 2, 3);
+    CHECK(animation.parse(past));
 }
 
 // A particle library of two effects, as the game's: its count and record

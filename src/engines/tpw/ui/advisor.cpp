@@ -136,7 +136,8 @@ void Advisor::draw(Surface &screen) const {
     const std::vector<std::vector<gfx::Vec3>> positions = meshPositions(_model, _talkAnimation, frame);
     const soft3d::OrbitCamera camera({0, 0, kLookAtHeight}, 0, kPitch, kDistance, view.w, view.h);
     _rasterizer.begin(view);
-    drawMeshes(_rasterizer, camera, _model, true, defaultLight(), &transforms, &positions);
+    const std::vector<TexCoords> texCoords = meshTexCoords(_model, _talkAnimation, frame);
+    drawMeshes(_rasterizer, camera, _model, true, defaultLight(), &transforms, &positions, &texCoords);
     for (int y = 0; y < view.h && kPlace.y + y < screen.h; ++y)
         for (int x = 0; x < view.w && kPlace.x + x < screen.w; ++x) {
             const uint8_t *src = view.row(y) + x * 4;

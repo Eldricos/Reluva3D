@@ -27,11 +27,15 @@ constexpr uint32_t kHasPosition = 0x1;
 constexpr uint32_t kHasRotation = 0x18;
 constexpr uint32_t kHasScale = 0x180;
 constexpr uint32_t kHasVertices = 0x1000;
-constexpr uint32_t kHasOther = 0x10000 | 0x20000;
+constexpr uint32_t kHasTextures = 0x10000;
+constexpr uint32_t kHasOther = 0x20000;
 constexpr size_t kPositionAt = 0x18;
 constexpr size_t kRotationAt = 0x1c;
 constexpr size_t kScaleAt = 0x20;
 constexpr size_t kVerticesAt = 0x28;
+constexpr size_t kTexturesAt = 0x2c;
+// A texture track: how many vertices and keys, and where their tables are.
+constexpr size_t kTextureHeaderSize = 20;
 // A vertex track: a header of 0x34 bytes, then its runs' records.
 constexpr size_t kVertexHeaderSize = 0x34;
 constexpr size_t kVertexRunSize = 20;
@@ -142,6 +146,30 @@ Error readVertices(const Reader &r, size_t at, Animation::Track &t) {
     return Error::success();
 }
 
+// The vertices' first keys and how many (2 bytes each), the keys' frames
+// (2 bytes each) and their texture coordinates (two floats each).
+Error readTextures(const Reader &r, size_t at, Animation::Track &t) {
+    if (!r.has(at, kTextureHeaderSize))
+        return Error::fail("a texture track runs past the end");
+    const size_t vertices = r.u32(at);
+    const size_t vertexAt = r.u32(at + 4);
+    const size_t keys = r.u32(at + 8);
+    const size_t framesAt = r.u32(at + 12);
+    const size_t uvAt = r.u32(at + 16);
+    if (!r.has(vertexAt, 4 * vertices) || !r.has(framesAt, 2 * keys) || !r.has(uvAt, 8 * keys))
+        return Error::fail("a texture track's tables run past the end");
+    t.textureKeys.resize(vertices);
+    for (size_t v = 0; v < vertices; ++v) {
+        const size_t first = r.u16(vertexAt + 4 * v);
+        const size_t count = r.u16(vertexAt + 4 * v + 2);
+        if (first + count > keys)
+            return Error::fail("a vertex's texture keys run past the track's");
+        for (size_t k = first; k < first + count; ++k)
+            t.textureKeys[v].push_back({r.u16(framesAt + 2 * k), {r.f32(uvAt + 8 * k), r.f32(uvAt + 8 * k + 4)}});
+    }
+    return Error::success();
+}
+
 std::array<float, 4> slerp(const std::array<float, 4> &a, std::array<float, 4> b, float u) {
     float dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
     if (dot < 0) {
@@ -219,6 +247,9 @@ Error Animation::parse(const std::vector<uint8_t> &data) {
         }
         if (t.flags & kHasVertices)
             if (Error err = readVertices(r, r.u32(at + kVerticesAt), t))
+                return err;
+        if (t.flags & kHasTextures)
+            if (Error err = readTextures(r, r.u32(at + kTexturesAt), t))
                 return err;
         _tracks.push_back(std::move(t));
     }
@@ -307,6 +338,19 @@ void Animation::poseVertices(const Track &track, float frame, std::vector<gfx::V
             for (size_t axis = 0; axis < 3; ++axis)
                 positions[run.positions[i]][axis] = a[axis] + (b[axis] - a[axis]) * u;
         }
+    }
+}
+
+void Animation::poseTexCoords(const Track &track, float frame, std::vector<std::array<float, 2>> &uv) {
+    for (size_t v = 0; v < track.textureKeys.size() && v < uv.size(); ++v) {
+        const std::vector<TextureKey> &keys = track.textureKeys[v];
+        if (keys.empty())
+            continue;
+        const auto [key, u] = place(keys.size(), [&](size_t k) { return keys[k].frame; }, frame);
+        const std::array<float, 2> &a = keys[key].uv;
+        const std::array<float, 2> &b = keys[std::min(key + 1, keys.size() - 1)].uv;
+        for (size_t c = 0; c < 2; ++c)
+            uv[v][c] = a[c] + (b[c] - a[c]) * u;
     }
 }
 

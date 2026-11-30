@@ -10,7 +10,8 @@ Each sits beside the model it moves, its name the model's with a letter
 or two added: `wateride.MD2`'s are `waterideb`, `wateridec`, `waterider`,
 `wateridem1` and `wateridem2`. Each moves the model's nodes over its
 frames (100 for most; 1 to 920): whole parts, by their position,
-rotation and scale, and single vertices and textures. No description of
+rotation and scale, single vertices, and its vertices' texture
+coordinates. No description of
 the format had been published; all that follows was worked out from the
 files.
 
@@ -136,8 +137,28 @@ shows ([front-end.md](../systems/front-end.md)).
 
 ### Textures
 
-Not read yet. A texture track holds 2 × 2 matrices of floats over
-frames: the water rides' flowing textures, perhaps *(guessed)*.
+A mesh's vertices' texture coordinates move by its texture track, 456
+of them: the water rides' track pieces' flowing water, the fountains'
+and the flowerbeds', the advisor's. At the record's 0x2C:
+
+| Offset | Size | Field |
+|---|---|---|
+| 0x00 | 4 | How many vertices: the mesh's, all of them *(confirmed)*: 450 of the 456; the other six are the worlds' scenery's, set beside `base.MD2` and the like, perhaps not their own models |
+| 0x04 | 4 | Where each vertex's keys are said: its first key's number and how many (2 bytes each) |
+| 0x08 | 4 | How many keys, all the vertices' |
+| 0x0C | 4 | Where the keys' frames are, 2 bytes each |
+| 0x10 | 4 | Where the keys' texture coordinates are: u and v, floats, as the mesh's own |
+
+The coordinates replace the mesh's, straight between a vertex's keys
+*(inferred)*. A water track piece's (`wr_trckhm.MD2`) has two keys a
+vertex, at frames 0 and 100, v moving on by about a whole texture: the
+water flows once through its texture a loop. At frame 0, 8,267 of the
+17,882 vertices keyed then are at their mesh's own coordinates; most of
+the rest a mesh's all shifted alike, the flow starting partway (the
+Fingbx sideshow's all 7.302 down in v).
+
+How it was found: the 8-byte entries' values lay from 0 to a little over
+1, as texture coordinates do; the vertex count matched the mesh's.
 
 ## Behaviour
 
@@ -186,7 +207,10 @@ tracks' positions, rotations, scales and vertex runs, and poses a node
 at a frame: Bezier or straight between position keys, the rotations'
 shortest turn between keys, the scales straight; and a mesh's positions,
 straight between a run's keys (`meshPositions`, in
-`src/engines/tpw/ui/model_view.cpp`, gives every mesh's). `Model` keeps its node tree, which
+`src/engines/tpw/ui/model_view.cpp`, gives every mesh's), and its
+texture coordinates, straight between a vertex's keys
+(`meshTexCoords`). A track piece plays its own animation, its name's
+with an m, on and on by the park's clock. `Model` keeps its node tree, which
 the tracks name. The viewer's Models page plays a model's animations
 (N), on and on, or runs the model by its script (R): the script machine
 against the stand-in for the park, the model posed by whatever animation
@@ -217,7 +241,8 @@ game-files test runs it (`tpw.gamedata.animations`).
 
 ## Open questions
 
-- The texture tracks, the word of flag 0x20000, and the easing runs.
+- The word of flag 0x20000, and the easing runs; whether the texture
+  keys run straight or eased between them.
 - The vertex track's first word (1 or 3), and the two numbers past the
   mesh's positions in each first run: the mesh's box, perhaps
   *(guessed)*.

@@ -156,11 +156,12 @@ void drawTexturedTriangle(soft3d::Rasterizer &rasterizer, const soft3d::OrbitCam
 
 void drawMeshes(soft3d::Rasterizer &rasterizer, const soft3d::OrbitCamera &camera, const LoadedModel &loaded,
                 bool textured, const soft3d::Vec &light, const std::vector<gfx::Mat4> *transforms,
-                const std::vector<std::vector<gfx::Vec3>> *positions) {
+                const std::vector<std::vector<gfx::Vec3>> *positions, const std::vector<TexCoords> *texCoords) {
     struct MeshFaces {
         const Model::Mesh *mesh;
         const gfx::Mat4 *transform;
         const std::vector<gfx::Vec3> *places;
+        const TexCoords *uv;
         std::vector<const image::Image *> texture;
         std::vector<TriangleStyle> style;
     };
@@ -171,6 +172,8 @@ void drawMeshes(soft3d::Rasterizer &rasterizer, const soft3d::OrbitCamera &camer
         const std::vector<gfx::Vec3> &places =
             positions && m < positions->size() && (*positions)[m].size() == mesh.positions.size() ? (*positions)[m]
                                                                                                   : mesh.positions;
+        const TexCoords &uv =
+            texCoords && m < texCoords->size() && (*texCoords)[m].size() == mesh.uv.size() ? (*texCoords)[m] : mesh.uv;
         // Each face's texture and style, by the group it is in; none outside them.
         std::vector<const image::Image *> faceTexture(mesh.faces.size(), nullptr);
         std::vector<TriangleStyle> faceStyle(mesh.faces.size());
@@ -182,7 +185,7 @@ void drawMeshes(soft3d::Rasterizer &rasterizer, const soft3d::OrbitCamera &camer
             std::fill_n(faceStyle.begin() + long(g.firstFace), g.faceCount,
                         TriangleStyle{(g.flags & kUnlitGroup) != 0, blended});
         }
-        meshFaces.push_back({&mesh, &transform, &places, std::move(faceTexture), std::move(faceStyle)});
+        meshFaces.push_back({&mesh, &transform, &places, &uv, std::move(faceTexture), std::move(faceStyle)});
     }
     // The blended faces over the rest.
     for (int pass = 0; pass < 2; ++pass)
@@ -197,7 +200,7 @@ void drawMeshes(soft3d::Rasterizer &rasterizer, const soft3d::OrbitCamera &camer
                 for (size_t k = 0; k < 3; ++k) {
                     corners[k] =
                         toViewerWorld(gfx::transformPoint(*m.transform, (*m.places)[mesh.positionOf[face.vertex[k]]]));
-                    uv[k] = mesh.uv[face.vertex[k]];
+                    uv[k] = (*m.uv)[face.vertex[k]];
                 }
                 drawTexturedTriangle(rasterizer, camera, corners, uv, m.texture[f], light, m.style[f]);
             }
@@ -244,6 +247,25 @@ std::vector<std::vector<gfx::Vec3>> meshPositions(const LoadedModel &loaded, int
     return out;
 }
 
+std::vector<TexCoords> meshTexCoords(const LoadedModel &loaded, int animation, float frame) {
+    const auto &meshes = loaded.model.meshes();
+    std::vector<TexCoords> out;
+    for (const Model::Mesh &mesh : meshes)
+        out.push_back(mesh.uv);
+    if (animation < 0 || size_t(animation) >= loaded.animations.size())
+        return out;
+    const auto &nodes = loaded.model.nodes();
+    const auto &order = loaded.model.animationOrder();
+    for (const Animation::Track &t : loaded.animations[size_t(animation)].tracks()) {
+        if (t.textureKeys.empty() || t.target >= order.size() || order[t.target] == Model::kNoNode)
+            continue;
+        const int mesh = nodes[order[t.target]].mesh;
+        if (mesh >= 0)
+            Animation::poseTexCoords(t, frame, out[size_t(mesh)]);
+    }
+    return out;
+}
+
 std::vector<gfx::Mat4> meshTransforms(const LoadedModel &loaded, int animation, float frame) {
     const std::vector<gfx::Mat4> world = nodeTransforms(loaded, animation, frame);
     std::vector<gfx::Mat4> out;
@@ -258,7 +280,8 @@ void drawModel(Surface &screen, soft3d::Rasterizer &rasterizer, const LoadedMode
     rasterizer.begin(screen);
     const std::vector<gfx::Mat4> transforms = meshTransforms(loaded, view.animation, view.frame);
     const std::vector<std::vector<gfx::Vec3>> positions = meshPositions(loaded, view.animation, view.frame);
-    drawMeshes(rasterizer, camera, loaded, view.textured, defaultLight(), &transforms, &positions);
+    const std::vector<TexCoords> texCoords = meshTexCoords(loaded, view.animation, view.frame);
+    drawMeshes(rasterizer, camera, loaded, view.textured, defaultLight(), &transforms, &positions, &texCoords);
     if (view.heights && loaded.hasHeights)
         drawHeights(screen, loaded, camera);
 }

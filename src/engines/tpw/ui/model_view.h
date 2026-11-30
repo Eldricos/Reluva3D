@@ -69,6 +69,16 @@ std::vector<gfx::Mat4> meshTransforms(const LoadedModel &loaded, int animation, 
  */
 std::vector<std::vector<gfx::Vec3>> meshPositions(const LoadedModel &loaded, int animation, float frame);
 
+/** A mesh's vertices' texture coordinates, u and v. */
+using TexCoords = std::vector<std::array<float, 2>>;
+
+/**
+ * Each mesh's vertices' texture coordinates with `animation` (in
+ * `loaded.animations`, or -1 for none) at `frame`, its texture tracks
+ * applied, as the water rides' flowing water: by Model::meshes().
+ */
+std::vector<TexCoords> meshTexCoords(const LoadedModel &loaded, int animation, float frame);
+
 /** A point of the game's space (y up) in the viewer's world (z up). */
 soft3d::Vec toViewerWorld(const gfx::Vec3 &p);
 
@@ -99,12 +109,14 @@ void drawTexturedTriangle(soft3d::Rasterizer &rasterizer, const soft3d::OrbitCam
 /**
  * Draws a model's meshes as drawModel does, into a drawing already begun,
  * lit by `light`; placed by `transforms` (meshTransforms'), or by their own
- * without; their positions `positions` (meshPositions'), or their own. The
- * groups with blended textures go after the others.
+ * without; their positions `positions` (meshPositions') and texture
+ * coordinates `texCoords` (meshTexCoords'), or their own. The groups with
+ * blended textures go after the others.
  */
 void drawMeshes(soft3d::Rasterizer &rasterizer, const soft3d::OrbitCamera &camera, const LoadedModel &loaded,
                 bool textured, const soft3d::Vec &light, const std::vector<gfx::Mat4> *transforms = nullptr,
-                const std::vector<std::vector<gfx::Vec3>> *positions = nullptr);
+                const std::vector<std::vector<gfx::Vec3>> *positions = nullptr,
+                const std::vector<TexCoords> *texCoords = nullptr);
 
 /**
  * Draws the model into an RGBA32 surface, over what is there, lit from

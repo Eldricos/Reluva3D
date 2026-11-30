@@ -82,7 +82,9 @@ soft3d::OrbitCamera FrontEndScene::camera(float frame, int w, int h) const {
 }
 
 void FrontEndScene::draw(Surface &screen, soft3d::Rasterizer &rasterizer, float frame) const {
-    draw(screen, rasterizer, camera(frame, screen.w, screen.h), meshTransforms(frame), meshPositions(frame));
+    const std::vector<TexCoords> texCoords = meshTexCoords(_model, _animation, frame);
+    draw(screen, rasterizer, camera(frame, screen.w, screen.h), meshTransforms(frame), meshPositions(frame),
+         &texCoords);
 }
 
 std::vector<gfx::Mat4> FrontEndScene::nodeTransforms(float frame) const {
@@ -98,11 +100,11 @@ std::vector<std::vector<gfx::Vec3>> FrontEndScene::meshPositions(float frame) co
 }
 
 void FrontEndScene::draw(Surface &screen, soft3d::Rasterizer &rasterizer, const soft3d::OrbitCamera &camera,
-                         const std::vector<gfx::Mat4> &transforms,
-                         const std::vector<std::vector<gfx::Vec3>> &positions) const {
+                         const std::vector<gfx::Mat4> &transforms, const std::vector<std::vector<gfx::Vec3>> &positions,
+                         const std::vector<TexCoords> *texCoords) const {
     clear(screen);
     rasterizer.begin(screen);
-    drawMeshes(rasterizer, camera, _model, true, defaultLight(), &transforms, &positions);
+    drawMeshes(rasterizer, camera, _model, true, defaultLight(), &transforms, &positions, texCoords);
 }
 
 PathEnd playFrontEnd(System &sys, const FrontEndScene &scene, FrontEndEffects *effects, FrontEndOverlay *overlay,

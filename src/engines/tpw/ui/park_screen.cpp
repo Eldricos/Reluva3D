@@ -6,6 +6,7 @@
 
 #include "engines/tpw/ui/park_screen.h"
 
+#include "common/fs.h"
 #include "engines/tpw/formats/sam.h"
 #include "engines/tpw/game_files.h"
 #include "engines/tpw/park/state_io.h"
@@ -382,8 +383,30 @@ gfx::Mat4 placeOf(const Park::Cell &at, int angle) {
 
 // A piece of fence or track: its model two cells square (or `cells`), its
 // middle on the point where the cells' corners meet, turned about it.
+// A track piece's own animation, its name's with an m (wr_trcksm.MD2: its
+// water flowing), the shortest so named: wr_trckhm, not wr_trckh_am.
+int pieceAnimation(const LoadedModel &model) {
+    int best = -1;
+    for (size_t i = 0; i < model.animationNames.size(); ++i) {
+        const std::string name = fs::toLower(model.animationNames[i]);
+        if (name.size() > 5 && name.compare(name.size() - 5, 5, "m.md2") == 0 &&
+            (best < 0 || name.size() < model.animationNames[size_t(best)].size()))
+            best = int(i);
+    }
+    return best;
+}
+
+// Looping at the animations' pace by the park's clock.
+float pieceFrame(const LoadedModel &model, int animation, uint64_t millis) {
+    if (animation < 0)
+        return 0;
+    const uint32_t frames = std::max(1u, model.animations[size_t(animation)].frames());
+    return std::fmod(float(millis) * Animation::kFramesPerSecond / 1000, float(frames));
+}
+
 void drawPiece(soft3d::Rasterizer &rasterizer, const soft3d::OrbitCamera &eye, const LoadedModel &model,
-               const Park::Cell &point, int angle, const soft3d::Vec &light, int cells = Park::kTrackBlock) {
+               const Park::Cell &point, int angle, const soft3d::Vec &light, int cells = Park::kTrackBlock,
+               uint64_t millis = 0) {
     const float turn = float(angle) * kRadiansPerDegree;
     const float c = std::cos(turn);
     const float s = std::sin(turn);
@@ -392,10 +415,14 @@ void drawPiece(soft3d::Rasterizer &rasterizer, const soft3d::OrbitCamera &eye, c
     const float pz = float(point.y) * Park::kCellUnits;
     const gfx::Mat4 place{
         c, 0, s, 0, 0, 1, 0, 0, -s, 0, c, 0, px - (c * half - s * half), kObjectLift, pz - (s * half + c * half), 1};
-    std::vector<gfx::Mat4> transforms = meshTransforms(model, -1, 0);
+    const int animation = pieceAnimation(model);
+    const float frame = pieceFrame(model, animation, millis);
+    std::vector<gfx::Mat4> transforms = meshTransforms(model, animation, frame);
     for (gfx::Mat4 &m : transforms)
         m = gfx::multiply(place, m);
-    drawMeshes(rasterizer, eye, model, true, light, &transforms);
+    const std::vector<std::vector<gfx::Vec3>> positions = meshPositions(model, animation, frame);
+    const std::vector<TexCoords> texCoords = meshTexCoords(model, animation, frame);
+    drawMeshes(rasterizer, eye, model, true, light, &transforms, &positions, &texCoords);
 }
 
 void drawPlaced(soft3d::Rasterizer &rasterizer, const soft3d::OrbitCamera &eye, const LoadedModel &model,
@@ -405,7 +432,8 @@ void drawPlaced(soft3d::Rasterizer &rasterizer, const soft3d::OrbitCamera &eye, 
     for (gfx::Mat4 &m : transforms)
         m = gfx::multiply(place, m);
     const std::vector<std::vector<gfx::Vec3>> positions = meshPositions(model, animation, frame);
-    drawMeshes(rasterizer, eye, model, true, light, &transforms, &positions);
+    const std::vector<TexCoords> texCoords = meshTexCoords(model, animation, frame);
+    drawMeshes(rasterizer, eye, model, true, light, &transforms, &positions, &texCoords);
 }
 
 // A message over the park, broken to fit its frame.
@@ -685,11 +713,13 @@ void ParkScreen::drawTracks(soft3d::Rasterizer &rasterizer, const soft3d::OrbitC
         const int id = park.objects()[i].id;
         for (const Park::TrackPiece &piece : park.trackPieces(i))
             if (const LoadedModel *model = trackModel(id, piece.model))
-                drawPiece(rasterizer, eye, *model, {piece.at.x + 1, piece.at.y + 1}, piece.angle, light);
+                drawPiece(rasterizer, eye, *model, {piece.at.x + 1, piece.at.y + 1}, piece.angle, light,
+                          Park::kTrackBlock, park.millis());
         // Its add-ons, four cells square, their own track through them.
         for (const Park::AddOnPiece &addOn : park.addOnPieces(i))
             if (const LoadedModel *model = objectModel(addOn.id))
-                drawPiece(rasterizer, eye, *model, addOn.middle, addOn.angle, light, 2 * Park::kTrackBlock);
+                drawPiece(rasterizer, eye, *model, addOn.middle, addOn.angle, light, 2 * Park::kTrackBlock,
+                          park.millis());
         const std::vector<gfx::Vec3> circuit = park.trackCircuit(i);
         const int queue = park.queueOf(i);
         if (circuit.size() < 2 || queue < 0)
@@ -907,7 +937,8 @@ void ParkScreen::drawObjects(soft3d::Rasterizer &rasterizer, const soft3d::Orbit
         for (gfx::Mat4 &m : transforms)
             m = gfx::multiply(place, m);
         const std::vector<std::vector<gfx::Vec3>> positions = meshPositions(*model, pose.animation, pose.frame);
-        drawMeshes(rasterizer, eye, *model, true, light, &transforms, &positions);
+        const std::vector<TexCoords> texCoords = meshTexCoords(*model, pose.animation, pose.frame);
+        drawMeshes(rasterizer, eye, *model, true, light, &transforms, &positions, &texCoords);
     }
     // The park's fence, once a mission's stands, and the special rides' hoardings.
     std::vector<Park::FencePiece> fence = park.fencePieces();

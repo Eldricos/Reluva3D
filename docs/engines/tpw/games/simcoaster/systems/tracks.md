@@ -55,8 +55,10 @@ go-karts' `gk_trck*`, the water rides' `wr_trck*`:
 | `M` (go-karts) | A straight like `S`, with fewer positions |
 | `H`, `H_U`, `H_D`, `H_A` | A bridge, its ramps up and down, and a bridge's middle, 11 high |
 
-The water track's pieces have a second model each, `m` after their
-names (`wr_trcksm.MD2`), which Reluva can't read. The station's model
+The water track's pieces have an animation each, `m` after their names
+(`wr_trcksm.MD2`): their water's texture flowing, once through it in 100
+frames ([md2-animation.md](../formats/md2-animation.md#textures)),
+played on and on. The station's model
 is four cells square (`gokarts.MD2`'s `base4x4`).
 
 ### Laying it

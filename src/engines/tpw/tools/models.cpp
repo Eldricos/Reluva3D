@@ -362,6 +362,10 @@ int cmdAnimCheck(int argc, char **argv) {
     size_t vertexKeys = 0;   // keys at frame 0 of positions the mesh has
     size_t vertexAtRest = 0; // of them, within a step and a half of the rest position
     size_t other = 0;
+    size_t textureTracks = 0;
+    size_t textureFits = 0;   // as many vertices as their mesh has
+    size_t textureKeys = 0;   // vertices keyed at frame 0, in those
+    size_t textureAtRest = 0; // of them, at the mesh's own texture coordinates
     // The models and the animations, the models by folder.
     std::map<std::string, std::vector<std::string>> models;
     std::vector<std::string> animationNames;
@@ -398,6 +402,27 @@ int cmdAnimCheck(int argc, char **argv) {
         for (const Animation::Track &t : animation.tracks()) {
             ++tracks;
             other += t.hasOther;
+            if (!t.textureKeys.empty()) {
+                ++textureTracks;
+                const bool known = hasModel && t.target < model.animationOrder().size() &&
+                                   model.animationOrder()[t.target] != Model::kNoNode &&
+                                   model.nodes()[model.animationOrder()[t.target]].mesh >= 0;
+                if (known) {
+                    const Model::Mesh &mesh =
+                        model.meshes()[size_t(model.nodes()[model.animationOrder()[t.target]].mesh)];
+                    if (mesh.uv.size() == t.textureKeys.size()) {
+                        ++textureFits;
+                        for (size_t v = 0; v < mesh.uv.size(); ++v) {
+                            const auto &keys = t.textureKeys[v];
+                            if (keys.empty() || keys[0].frame != 0)
+                                continue;
+                            ++textureKeys;
+                            textureAtRest += std::fabs(keys[0].uv[0] - mesh.uv[v][0]) < 0.001f &&
+                                             std::fabs(keys[0].uv[1] - mesh.uv[v][1]) < 0.001f;
+                        }
+                    }
+                }
+            }
             if (!t.vertexRuns.empty()) {
                 ++vertexTracks;
                 const bool known = hasModel && t.target < model.animationOrder().size() &&
@@ -440,10 +465,10 @@ int cmdAnimCheck(int argc, char **argv) {
     }
     std::printf("%d failed; %d animations (%d without a model of their name), %zu tracks: %zu moving whole nodes "
                 "(%zu at nodes past their model's, %zu starting at their node's rest pose), %zu moving vertices "
-                "(%zu of %zu vertices at frame 0 at their rest position), %zu moving textures or with parts not read; "
-                "md5 %s\n",
+                "(%zu of %zu vertices at frame 0 at their rest position), %zu moving texture coordinates (%zu with "
+                "their mesh's vertices, %zu of %zu keyed at frame 0 at rest), %zu with parts not read; md5 %s\n",
                 failed, animations, withoutModel, tracks, moved, outOfRange, atRest, vertexTracks, vertexAtRest,
-                vertexKeys, other, all.hexDigest().c_str());
+                vertexKeys, textureTracks, textureFits, textureAtRest, textureKeys, other, all.hexDigest().c_str());
     return failed || animations == 0 ? 1 : 0;
 }
 
