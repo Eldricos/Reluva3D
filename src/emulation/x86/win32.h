@@ -588,6 +588,9 @@ public:
      * coordinates, with the buttons held.
      */
     void mouseMoveTo(int x, int y);
+
+    /** Whether the guest has set clipping bounds for the pointer. */
+    bool cursorClipped() const { return _clip.has_value(); }
     /**
      * A mouse button (0 left, 1 right, 2 middle) pressed or released where
      * the pointer is; a second press soon after, near the first, is a

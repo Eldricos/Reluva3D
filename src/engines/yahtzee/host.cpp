@@ -295,6 +295,9 @@ Error runRetail(const HostOptions &options) {
     Surface pendingFrame;
     bool frameReady = false;
     bool stopped = false;
+    bool relativeMouse = false;
+    float relativeX = 0;
+    float relativeY = 0;
     const auto stop = [&] {
         stopped = true;
         process.requestExit();
@@ -308,6 +311,11 @@ Error runRetail(const HostOptions &options) {
             options.system->updateScreen(pendingFrame);
             frameReady = false;
         }
+        if (const bool clipped = process.cursorClipped(); clipped != relativeMouse) {
+            relativeMouse = clipped;
+            options.system->setRelativeMouse(relativeMouse);
+            relativeX = relativeY = 0;
+        }
         Event event;
         while (options.system->pollEvent(event)) {
             switch (event.type) {
@@ -318,8 +326,19 @@ Error runRetail(const HostOptions &options) {
             case EventType::kMouseMove:
             case EventType::kMouseDown:
             case EventType::kMouseUp:
-                if (process.mainWindow())
+                if (relativeMouse && event.type == EventType::kMouseMove) {
+                    // Apply motion to the pointer the game recenters between moves (0x410e69).
+                    relativeX += event.moveX;
+                    relativeY += event.moveY;
+                    const int dx = int(relativeX);
+                    const int dy = int(relativeY);
+                    relativeX -= float(dx);
+                    relativeY -= float(dy);
+                    if (dx || dy)
+                        process.mouseMoveTo(process.cursorX + dx, process.cursorY + dy);
+                } else if (!relativeMouse && process.mainWindow()) {
                     process.mouseMoveTo(event.mouseX + canvasOrigin[0], event.mouseY + canvasOrigin[1]);
+                }
                 if (event.type != EventType::kMouseMove && event.button != MouseButton::kNone) {
                     const int button = event.button == MouseButton::kLeft    ? 0
                                        : event.button == MouseButton::kRight ? 1
@@ -717,6 +736,8 @@ Error runRetail(const HostOptions &options) {
 
     uint32_t exitCode = 0;
     Error result = process.run(*exe, exitCode);
+    if (relativeMouse)
+        options.system->setRelativeMouse(false);
     if (stopped)
         return Error::success();
     if (idleTimeout)

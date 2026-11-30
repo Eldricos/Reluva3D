@@ -180,6 +180,8 @@ public:
     void expectGuestExit() { _expectGuestExit = true; }
     void onQuitConfirmation(std::function<bool(std::string_view)> confirm) { _confirmQuit = std::move(confirm); }
     void observeFrames(std::function<void(const Surface &)> observe) { _observe = std::move(observe); }
+    void setRelativeMouse(bool on) override { _relativeMouse = on; }
+    bool relativeMouse() const { return _relativeMouse; }
 
     bool confirmQuit(const std::string &text, bool) override { return !_confirmQuit || _confirmQuit(text); }
 
@@ -245,6 +247,11 @@ public:
         _events.push_back({.type = EventType::kMouseUp, .mouseX = to.x, .mouseY = to.y, .button = MouseButton::kLeft});
     }
 
+    void move(Point screen, float dx, float dy) {
+        _events.push_back(
+            {.type = EventType::kMouseMove, .mouseX = screen.x, .mouseY = screen.y, .moveX = dx, .moveY = dy});
+    }
+
     void press(uint32_t key, uint16_t mods = 0) {
         _events.push_back({.type = EventType::kKeyDown, .key = key, .mods = mods});
         _events.push_back({.type = EventType::kKeyUp, .key = key, .mods = mods});
@@ -277,6 +284,7 @@ private:
     bool _changed = false;
     bool _stopped = false;
     bool _expectGuestExit = false;
+    bool _relativeMouse = false;
     std::string _error;
     std::function<bool(std::string_view)> _confirmQuit;
     std::function<void(const Surface &)> _observe;
@@ -351,9 +359,17 @@ void roll(RetailTestSystem &system, const Table &table, std::string *emptyChance
                     return true;
                 },
                 [&] { system.click(table.cup); }, 750ms});
+    if (emptyChance) {
+        system.add({"cup captures relative motion", [&](const Surface &) { return system.relativeMouse(); },
+                    [&] { system.move(table.cup, 1, 0); }, 150ms});
+    }
     if (!beforeRoll || table.id != "triple") {
         system.add({"raised cup", [](const Surface &) { return true; }, [&] { system.click(table.tip); }, 1ms});
-        system.add({"Roll 2", [&table](const Surface &f) { return fingerprint(f, table.plaque) == table.rolled; }});
+        system.add(
+            {"Roll 2",
+             [&](const Surface &f) { return !system.relativeMouse() && fingerprint(f, table.plaque) == table.rolled; },
+             {},
+             1ms});
         return;
     }
 

@@ -71,9 +71,13 @@ scorecard. **File → Exit** asks whether to keep playing or quit.
   the pointer as it captures the mouse (`0x407c60`). Its mouse-move
   handler (`0x410d50`) uses the move to the centre to make the raised cup
   ready for the next click. Reluva queues that move when the guest calls
-  `SetCursorPos`. The computer turn registers a Win32 window timer
-  (`0x40f765`, `0x40f7a5`). Reluva supplies `WM_TIMER` during idle message
-  retrieval and lets the game run its own computer player.
+  `SetCursorPos`. While the pointer is clipped, host mouse movement
+  follows the guest pointer's position, including its recentering
+  between movements (`0x410e69`). The retail check exercises capture,
+  motion and release around a Classic roll. The computer turn registers
+  a Win32 window timer (`0x40f765`, `0x40f7a5`). Reluva supplies
+  `WM_TIMER` during idle message retrieval and lets the game run its own
+  computer player.
 - **Turn dialog.** The English executable uses extended dialog resource
   416 (`0x1a0`) for the prompt that names the next player and shows OK
   and Undo. Reluva saves the table before the frame or any control in
