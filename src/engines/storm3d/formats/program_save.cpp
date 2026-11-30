@@ -225,8 +225,10 @@ void readObject(Fields &f, ProgramSave::Object &o, const Odf &def, const Odf::Lo
         if (c == "starbase")
             f.integer("officers");
         f.point(), f.integer("DockedShip");
-        // Two more queues with a repairFacility (0x45415f).
-        if (def.number("repairFacility") != 0) {
+        // Two more queues with a repairFacility (0x45415f): a shipyard's is
+        // on unless its definition says not (its class's 0x45409f), a
+        // starbase's off.
+        if (def.number("repairFacility", c == "shipyard" ? 1 : 0) != 0) {
             readQueue(f, true);
             readQueue(f, false);
         }

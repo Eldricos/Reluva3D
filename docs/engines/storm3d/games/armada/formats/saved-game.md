@@ -55,7 +55,10 @@ The program's, *(from the code)* with no save there to check it on:
   25 classes in all, each read as written for version 2051. Some counts
   aren't in the file but in the definitions: the weapons, a research
   station's `podHardpoints`, and whether a shipyard has a
-  `repairFacility`, which decides whether two of its queues are written.
+  `repairFacility`, which decides whether two of its queues are written:
+  on for a shipyard unless its definition says otherwise (the class sets
+  it, 0x45409f), off for a starbase *(from the code)*; Vendetta's derelict
+  shipyard, `fyard` with no `repairFacility` line, has them *(confirmed)*.
 - **Not saved:** the computer players' goals, squads and paths, made
   again after a load *(inferred)*; the fog, rebuilt within a second.
 - **What a unit is doing** *(from the code)* is its AI process's: its
