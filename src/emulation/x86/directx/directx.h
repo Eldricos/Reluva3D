@@ -65,6 +65,9 @@ public:
         uint32_t texture = 0;
         int textureWidth = 0;
         int textureHeight = 0;
+        // Its D3DTEXTUREMAGFILTER and MINFILTER: 1 point, 2 linear.
+        uint32_t magFilter = 0;
+        uint32_t minFilter = 0;
         // D3DBLEND factors for what's drawn and what's there; both 0 when
         // blending is off.
         uint32_t srcBlend = 0;

@@ -217,7 +217,7 @@ Error readInput(const std::filesystem::path &path, std::vector<InputEvent> &out)
 
 // A frame's draws as text: its number and its time on the program's
 // clock, then each draw's primitive, vertex format and
-// texture, then its vertices: screen x, y, z and 1/w, colour (ARGB) and
+// texture with its filters, then its vertices: screen x, y, z and 1/w, colour (ARGB) and
 // texture coordinates for the formats Armada uses (D3DFVF_XYZRHW with
 // D3DFVF_DIFFUSE, and D3DFVF_TEX1 perhaps), else their bytes in hex.
 void writeDraws(const std::vector<x86::DirectX::Draw> &draws, uint64_t frame, uint64_t ms,
@@ -228,10 +228,10 @@ void writeDraws(const std::vector<x86::DirectX::Draw> &draws, uint64_t frame, ui
         const x86::DirectX::Draw &d = draws[i];
         out << "draw " << i << " primitive " << d.primitive << " fvf " << text::format("%x", d.fvf) << " vertices "
             << (d.stride ? d.vertices.size() / d.stride : 0) << " indices " << d.indices.size() << " texture "
-            << text::format("%x", d.texture) << ' ' << d.textureWidth << 'x' << d.textureHeight << " at "
-            << text::format("%x", d.vertexAddress) << " blend " << d.srcBlend << ' ' << d.destBlend << " depth "
-            << (d.depthTest ? "test" : "-") << (d.depthWrite ? " write" : "") << (d.specular ? " specular" : "")
-            << '\n';
+            << text::format("%x", d.texture) << ' ' << d.textureWidth << 'x' << d.textureHeight << " filter "
+            << d.magFilter << ' ' << d.minFilter << " at " << text::format("%x", d.vertexAddress) << " blend "
+            << d.srcBlend << ' ' << d.destBlend << " depth " << (d.depthTest ? "test" : "-")
+            << (d.depthWrite ? " write" : "") << (d.specular ? " specular" : "") << '\n';
         const bool known = d.fvf == 0x44 || d.fvf == 0x144;
         for (size_t at = 0; d.stride && at + d.stride <= d.vertices.size(); at += d.stride) {
             const uint8_t *v = d.vertices.data() + at;

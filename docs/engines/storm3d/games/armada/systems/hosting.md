@@ -66,8 +66,9 @@ so they're added in the order the program needs them.
   by without a frame.
 - **Where it stops, and why.**
 - **A frame's draws**, with `-draws <frame> <file>`: each Direct3D draw
-  that makes it, with its texture (where its pixels are, and its size),
-  where its vertices are in memory
+  that makes it, with its texture (where its pixels are, and its size)
+  and its magnifying and minifying filters (1 point, 2 linear), where
+  its vertices are in memory,
   its blending (the D3DBLEND factors, 0 when off), depth test and
   write, and whether Direct3D's specular is on, and its vertices as
   Storm3D gives them, already on the screen: x, y, depth, 1/w, colour,

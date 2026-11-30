@@ -479,6 +479,8 @@ void Device::draw(uint32_t primitive, uint32_t fvf, uint32_t vertices, uint32_t 
             d.texture = t->d.memory;
             d.textureWidth = t->d.width;
             d.textureHeight = t->d.height;
+            d.magFilter = stageStates[0][kMagFilter];
+            d.minFilter = stageStates[0][kMinFilter];
         }
         if (renderStates[kAlphaBlendEnable])
             d.srcBlend = renderStates[kSrcBlend], d.destBlend = renderStates[kDestBlend];
