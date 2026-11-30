@@ -64,6 +64,11 @@ boards:
 | 7 | paths (95%) |
 
 The rest are where pieces overlap, or where a piece's grid has a 0.
+The writer gives a building 3, track 5 (a gate's own squares by its
+place), scenery 2, a path 7 and a road 6, by the definition's kind,
+and leaves a square of any other kind as it was (`0x45727c` to
+`0x45728b`) *(from the code)*: no square is 4, which the CD's boards
+bear out, so the map's light blue is never shown.
 
 ### Pieces
 
@@ -167,5 +172,4 @@ long as its counts *(seen, not traced)*.
 
 ## Open questions
 
-- Which pieces have the squares' value 4 (light blue in the map's
-  colours: water, likely).
+None now.

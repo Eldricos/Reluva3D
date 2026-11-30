@@ -113,7 +113,7 @@ first's place (`0x447290`). On 31 October it also marks every resource
 from 6144 to 6542 (`0x1800` to `0x198e`: the trains and wagons among
 them) with `0x400` at their `+0x164`: the mark a definition's
 `semi-transparent` keyword sets (`0x425084`), so the trains are drawn
-see-through, as ghosts, on Halloween *(from the code)*; not yet seen. Seen in Reluva with the game's command line (below): at
+see-through, as ghosts, on Halloween *(from the code)*: so they are in Reluva, the game's own drawing run with `-season Halloween`, the engine and carriages see-through over the board, the steam not *(seen, not traced)*. Seen in Reluva with the game's command line (below): at
 Easter the board's backdrop green, the pond with eggs and the Toybox's
 handle striped; at Halloween the backdrop dark, the handle a bone,
 skulls in the pond.
@@ -164,4 +164,5 @@ takes the resources from the folder it's in rather than `LEGO.INI`'s
 
 ## Open questions
 
-- Whether the Halloween trains look as their mark says.
+- The ghost trains in a recording of the original: seen so far only in
+  Reluva.
