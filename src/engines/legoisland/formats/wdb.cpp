@@ -178,7 +178,7 @@ Error readMesh(Reader &r, const WdbLod &lod, WdbMesh &out) {
     }
     for (uint8_t &c : out.color)
         c = r.u8();
-    out.transparency = r.f32();
+    out.alpha = r.f32();
     out.shading = r.u8();
     for (uint8_t &b : out.unknown)
         b = r.u8();

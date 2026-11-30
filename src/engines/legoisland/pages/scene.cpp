@@ -330,10 +330,10 @@ size_t RoiScene::add(const std::vector<WdbLod> &lods, int lessDetail, const Text
             continue;
         m.indices = uint32_t(indices.size());
         m.texture = mesh.texture.empty() ? 0 : texture(mesh.texture, textures);
-        // The transparency is one minus an alpha (formats/wdb.md).
-        m.color = {mesh.color[0] / 255.0f, mesh.color[1] / 255.0f, mesh.color[2] / 255.0f,
-                   1 - std::clamp(mesh.transparency, 0.0f, 1.0f)};
-        m.translucent = mesh.transparency > 0;
+        // An alpha of 0 is opaque, as the game draws it (formats/wdb.md).
+        const float alpha = mesh.alpha > 0 ? std::min(mesh.alpha, 1.0f) : 1.0f;
+        m.color = {mesh.color[0] / 255.0f, mesh.color[1] / 255.0f, mesh.color[2] / 255.0f, alpha};
+        m.translucent = alpha < 1;
         _triangles += indices.size() / 3;
         piece.push_back(m);
     }

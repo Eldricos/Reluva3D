@@ -275,7 +275,7 @@ void checkLod(const WdbLod &lod) {
     CHECK(tex.texture == "TEX.GIF" && tex.material == "PIZZA PIE" && tex.shading == 1 && tex.unknown[1] == 1);
     const WdbMesh &plain = lod.meshes[1];
     CHECK(plain.triangles.size() == 3 && plain.corners[2].texCoord == WdbCorner::kNone);
-    CHECK(plain.color[0] == 0x92 && plain.transparency > 0.59f && plain.shading == 0 && plain.unknown[0] == 10);
+    CHECK(plain.color[0] == 0x92 && plain.alpha > 0.59f && plain.shading == 0 && plain.unknown[0] == 10);
     CHECK(plain.texture.empty() && plain.material == "INH LEGO RED F");
 }
 

@@ -16,10 +16,9 @@ None yet.
 ## Inferred
 
 - In `WORLD.WDB`, an ROI taking a part's LODs names the part, perhaps
-  with digits after; a mesh's transparency is one minus its alpha, and
-  its shading byte flat (0) or smooth (1). The data viewer's models come
-  out whole drawn so ([formats/wdb.md](formats/wdb.md#a-model)). Settled
-  by the game drawing them the same.
+  with digits after. The data viewer's models come out whole drawn so
+  ([formats/wdb.md](formats/wdb.md#a-model)). Settled by the game
+  drawing them the same.
 - An SI animation's nodes go from key to key in straight lines (round
   the sphere for turns), placed move, turn, scaling, after their
   parents' (the turns' direction and the move-then-turn order settled by
@@ -38,6 +37,10 @@ None yet.
 
 <!-- Items confirmed or corrected since: the date, and how. Once the page
 it belongs to says so, an item can go. -->
+- November 2026: a `WORLD.WDB` mesh's float is its alpha (0 opaque), not
+  one minus it as the viewer had it, and its shading byte 0 flat and 1
+  Gouraud: the game's own drawing, mesh by mesh
+  ([formats/wdb.md](formats/wdb.md)).
 - November 2026: a `WORLD.WDB` model's ROIs are placed by the nodes of
   their names, a move then a turn after their parents': checked against
   the game's own drawing, which showed the viewer turning them the wrong

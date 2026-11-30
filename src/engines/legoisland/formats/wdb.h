@@ -47,8 +47,8 @@ struct WdbMesh {
     std::vector<WdbCorner> corners;
     std::vector<uint16_t> triangles;  // 3 indices into `corners` for each
     std::array<uint8_t, 3> color{};   // red, green, blue
-    float transparency = 0;           // 0 for an opaque mesh; 0.6 in the windows (inferred)
-    uint8_t shading = 0;              // 1 smooth, 0 flat: the materials named "... F" are 0 (inferred)
+    float alpha = 0;                  // 0.6 in the windows; 0 (or 1) opaque
+    uint8_t shading = 0;              // 1 smooth (Gouraud), 0 flat
     std::array<uint8_t, 3> unknown{}; // 0 or 10, 0 or 1, 0 or 1 (formats/wdb.md)
     std::string texture;              // empty for none
     std::string material;             // "LEGO RED", "INH LEGO RED F"...

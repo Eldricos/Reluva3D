@@ -137,8 +137,8 @@ coordinates.
 | 4 | texture coordinate indices: 0, or one for each triangle corner |
 | 4 each | those indices, below |
 | 3 | colour: red, green, blue. `ff ff ff` in most textured meshes |
-| 4 | transparency, a float: 0 in most; 0.6 in coloured "glass" materials, 0.8 in white ones, 0.34 in 12, 1.0 in 3 named `POLICE` |
-| 1 | shading: 0 flat, 1 smooth. Every material whose name ends in ` F` or `FLAT` has 0 |
+| 4 | alpha, a float: 0 in most, drawn opaque; 0.6 in coloured "glass" materials, 0.8 in white ones, 0.34 in 12, 1.0 in 3 named `POLICE` |
+| 1 | shading: 0 flat, 1 smooth (Gouraud). Every material whose name ends in ` F` or `FLAT` has 0 |
 | 1 | 10 in 842 meshes, all of plain materials (`LEGO BLUE`, `LEGO WHITE`...), else 0 |
 | 1 | 1 in 310 meshes, else 0 |
 | 1 | 1 in the 208 meshes whose material is named `INDIR...`, else 0 |
@@ -162,10 +162,11 @@ point within their LODs' lists, and their 11,001 back-references repeat
 the corner's number. Read as one index for each new corner from the
 list's start instead, 330 of them would point past it.
 
-The transparency is drawn as one minus an alpha (the windscreens of the
-vehicles come out see-through), and the shading, the material names and
-the texture coordinates each fit how the models look drawn so, in the
-data viewer *(inferred)*.
+The game draws a mesh's colour with that alpha, 0 as opaque (1 too),
+and its shading flat for 0 and Gouraud for 1: each mesh it drew on the
+island, matched to its model's by its points, against the values read
+(November 2026). The material names and the texture coordinates fit how
+the models look drawn so, in the data viewer *(inferred)*.
 
 ### A model
 
@@ -293,5 +294,3 @@ with any LOD.
   up, perhaps *(guessed)*.
 - The keys' flags, and how the game plays a model's animation beyond its
   first keys.
-- A transparency of 1.0 (the three `POLICE` meshes) would make them
-  invisible: what the game does with it.

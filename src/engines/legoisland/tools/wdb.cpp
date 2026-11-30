@@ -130,7 +130,7 @@ void printLods(const std::vector<WdbLod> &lods, int depth) {
         for (const WdbMesh &m : lod.meshes)
             std::printf("%*s  %4zu triangles, %4zu corners  #%02x%02x%02x  %-6s %.2f %u %u %u  \"%s\" %s\n", depth * 2,
                         "", m.triangles.size() / 3, m.corners.size(), m.color[0], m.color[1], m.color[2],
-                        m.shading ? "smooth" : "flat", m.transparency, m.unknown[0], m.unknown[1], m.unknown[2],
+                        m.shading ? "smooth" : "flat", m.alpha, m.unknown[0], m.unknown[1], m.unknown[2],
                         m.material.c_str(), m.texture.c_str());
     }
 }
