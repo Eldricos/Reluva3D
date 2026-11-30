@@ -77,7 +77,10 @@ install open from 0.7 to 2.5 in 2 seconds.
 `MissionView` keeps the wormholes (`play/wormholes.cpp`), each a unit
 (Federation 1's gates, built by its script) or a map object, paired as
 above. A script's `Goto` to one, or the player's right click on one,
-sends the ships through; `InQueue` is whether a ship is going in or
+sends the ships through: on a map object's, within its model's half
+width across on the screen, as on a unit (Vendetta's, which the
+original's pointer named "Wormhole") *(inferred: its own test isn't
+read)*; `InQueue` is whether a ship is going in or
 coming out; `LinkWormHoles` re-pairs. A gate's model is drawn at its
 scale as it opens and closes. Wormholes aren't fought: no unit takes
 one as its target, and the computer players don't count them

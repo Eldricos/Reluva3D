@@ -107,6 +107,35 @@ std::optional<size_t> MissionView::wormholeNear(const gfx::Vec3 &point) const {
     return best;
 }
 
+std::optional<size_t> MissionView::wormholeOnScreen(const gfx::Mat4 &viewProj, int x, int y) {
+    const MapScene::Camera &view = camera();
+    const gfx::Vec3 &u = view.up;
+    const gfx::Vec3 &f = view.forward;
+    const gfx::Vec3 right{u[1] * f[2] - u[2] * f[1], u[2] * f[0] - u[0] * f[2], u[0] * f[1] - u[1] * f[0]};
+    std::optional<size_t> best;
+    float bestDistance = 0;
+    for (size_t i = 0; i < _wormholes.size(); ++i) {
+        const Wormhole &w = _wormholes[i];
+        if (w.gone || w.unit)
+            continue;
+        // Its model's size, half its box across: the map's aren't scaled.
+        float r = 50;
+        if (w.object && *w.object < _mapObjectOdfs.size())
+            if (const auto box = _scene.boxOf(_mapObjectOdfs[*w.object]))
+                r = std::hypot(box->second[0] - box->first[0], box->second[2] - box->first[2]) / 2;
+        const gfx::Vec3 middle = wormholeAt(i);
+        const auto at = MapScene::project(viewProj, middle);
+        const auto edge =
+            MapScene::project(viewProj, {middle[0] + right[0] * r, middle[1] + right[1] * r, middle[2] + right[2] * r});
+        if (!at || !edge)
+            continue;
+        const float distance = std::hypot(float(x) + 0.5f - (*at)[0], float(y) + 0.5f - (*at)[1]);
+        if (distance <= std::abs((*edge)[0] - (*at)[0]) && (!best || distance < bestDistance))
+            best = i, bestDistance = distance;
+    }
+    return best;
+}
+
 gfx::Vec3 MissionView::wormholeAt(size_t hole) const {
     const Wormhole &w = _wormholes[hole];
     if (w.unit && *w.unit < _scene.units().size())

@@ -3554,8 +3554,13 @@ void MissionView::handleEvent(const Event &ev) {
             voice(obeying(_selection), kVoiceAttack);
             return;
         }
-        // Sent to a wormhole, the ships go through it (0x425b7e).
-        if (auto hole = unit >= 0 ? wormholeOfHandle(unit + 1) : std::nullopt) {
+        // Sent to a wormhole, the ships go through it (0x425b7e): a unit's,
+        // or one of the map's, its size its model's *(inferred: the
+        // original's pointer named Vendetta's, a map object)*.
+        std::optional<size_t> hole = unit >= 0 ? wormholeOfHandle(unit + 1) : std::nullopt;
+        if (!hole)
+            hole = wormholeOnScreen(MapScene::viewProjOf(camera(), kRange), ev.mouseX, ev.mouseY);
+        if (hole) {
             for (int i : obeying(_selection))
                 if (size_t(i) < _moves.size() && _moves[size_t(i)]) {
                     _targets[size_t(i)] = -1;
