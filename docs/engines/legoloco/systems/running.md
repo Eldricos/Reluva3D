@@ -313,7 +313,10 @@ calls named were seen made, from the addresses given:
   its own, for the engine (`legoloco.cpp`), which shows its screen, a
   desktop of 1024 by 768 (as a recording of the original was played,
   the boards fitting it) or, by the engine's "Screen size" setting
-  (`desktop`), 800 by 600; Windows' colours by its "Windows colours"
+  (`desktop`), 800 by 600 or 1280 by 1024 (a board of 80 by 64 squares,
+  the first layout and the station master's welcome in its middle, as
+  in three recordings of the original played so, and in Reluva *(seen,
+  not traced)*); Windows' colours by its "Windows colours"
   setting (`colours`: `98` or `xp`), and the text in the player's own
   Arial where it's installed by its "Text font" setting (`font`:
   `arial` or `liberation`), and a season whatever the date by its

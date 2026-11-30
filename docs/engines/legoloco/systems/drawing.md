@@ -32,7 +32,9 @@ van's (resource 8199, `zooms\vehicles\van`): an unfinished vehicle
 *(inferred)*. It can come onto a board: the supermarket
 (`building\s-market.dat`) names it with the van among the vehicles it
 sends out (`PossibleMinifigs`, [dat.md](../formats/dat.md#the-placement-part))
-*(seen, not traced)*; how it then looks hasn't been seen.
+*(seen, not traced)*; how it then looks hasn't been seen. In a
+recording of the original, a supermarket by a road sent out no vehicle
+in 20 minutes.
 
 ### Colours
 
@@ -91,7 +93,10 @@ changes about 21 times a second while he speaks (every 48 ms on
 average, the gaps uneven), not the 50 the timer asks for: Windows gives
 `WM_TIMER` no more often than its clock ticks, 64 a second, and only
 when nothing else is queued, so a busy program gets it later still
-*(seen, not traced)*. Reluva gives it on the clock's ticks too
+*(seen, not traced)*. In three other recordings, on a recent machine,
+it changes on nearly every frame of a 30-frame video, at least 28 times
+a second: the first recording's machine was the slower *(seen, not
+traced)*. Reluva gives it on the clock's ticks too
 ([windows.md](../../../common/x86/windows.md)), and his face changes
 about 29 times a second.
 
@@ -126,6 +131,5 @@ bits. The game itself draws in its own code, run in the emulator
 
 - How the milk float looks on a board, sent out by a supermarket.
 - Which picture's colours the shared table holds.
-- What else made the station master's timer come later on the
-  recording's machine, and how often Windows 98 gave it (its clock is
+- How often Windows 98 gave the station master's timer (its clock is
   coarser).

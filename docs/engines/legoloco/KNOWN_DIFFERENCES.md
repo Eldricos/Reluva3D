@@ -31,8 +31,10 @@ the original's way. -->
   is. Reluva gives it 1024 by 768, as a recording of the original was
   played, where a board (64 by 48 squares) fits without scrolling; the
   engine's "Screen size" setting gives 800 by 600 instead, the boards
-  then scrolled ([systems/running.md](systems/running.md#in-reluva)).
-  Other sizes the original's players had aren't offered.
+  then scrolled, or 1280 by 1024, a board of 80 by 64 squares with the
+  layouts in its middle, as recordings of the original show it
+  ([systems/running.md](systems/running.md#in-reluva)). Other sizes the
+  original's players had aren't offered.
 - **The text's font:** the game's text asks for Arial (bubbles bold with
   a cell of 16, the name box bold of 12, `0x446113`). Arial isn't
   Reluva's to ship: the player's own is used where it's installed (the
@@ -81,11 +83,6 @@ None yet.
   active window's, always active. Its minimize button minimizes
   Reluva's own window, which the system's taskbar or dock brings back,
   rather than leaving a button on a Windows taskbar.
-- **The station master's talking:** his face changes about 29 times a
-  second, his 10 ms timer coming on each tick of Windows' clock; in a
-  recording of the original on Windows XP, about 21 times, the timer
-  coming later still on a busy machine
-  ([systems/drawing.md](systems/drawing.md#animation)).
 
 ## Additions outside the game
 

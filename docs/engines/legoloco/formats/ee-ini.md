@@ -74,9 +74,17 @@ a switch over `C` to `W`), against the board's width and height
 | `U` | | at the bottom, at x, or by chance for -1 |
 | `D` | | at the top, at x, or by chance for -1 |
 
-Other letters leave it where it's made. As it moves (`0x423560`), `P`,
-`S`, `U` and `D` each have their own way, likely across the board from
-where they start *(inferred)*; the CD's aeroplanes and clouds go both
+Other letters leave it where it's made. It moves each tick
+(`0x423560`) by its speed, a random 1 to 3 pixels (`0x422f75`; a
+definition of kind 8 gives its own): `P` to the left, `S` to the
+right, `U` and `D` up and down. A `P` or `S` with a turning point
+(the event's x, kept at `+0x8c`) plays its frame sets on through
+when it gets there and becomes the other letter (`0x423695`), so it
+goes back the way it came *(from the code)*. In a recording of the
+original at 1280 by 1024, the red balloon (14463) came in at the left
+edge, crossed to near the right one in 12 seconds (about 68 pixels a
+second: 2 a tick), waited there 10 seconds and went back to the left
+edge *(seen, not traced)*. The CD's aeroplanes and clouds go both
 ways (`P` and `S`).
 
 `%c` takes the character straight after the comma, so the letter must
@@ -153,5 +161,6 @@ takes the resources from the folder it's in rather than `LEGO.INI`'s
 
 ## Open questions
 
-- How each type letter's object moves, and whether the Halloween trains
-  look as their mark says.
+- Why the balloon in the recording waited before it turned (the CD's
+  turning points are -1 and 0), and whether the Halloween trains look as
+  their mark says.

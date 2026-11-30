@@ -33,7 +33,8 @@ namespace {
 constexpr const char *kMeetingServer = "meeting_server";
 constexpr const char *kMapPort = "map_port";
 // The desktop the game fills: "1024x768" (as it was played, its boards
-// fitting it) or "800x600" (its least, the boards scrolled).
+// fitting it), "800x600" (its least, the boards scrolled) or "1280x1024"
+// (a bigger board, the first layout in its middle, as recordings show).
 constexpr const char *kDesktop = "desktop";
 // The text's font: "arial" (the player's own Arial where it's installed,
 // else Liberation Sans) or "liberation" (always Liberation Sans).
@@ -93,8 +94,12 @@ private:
         Player player(_target.path, _target.savePath, _audioOut ? _mixer.get() : nullptr, network());
         int width = 1024;
         int height = 768;
-        if (const auto it = _target.settings.find(kDesktop); it != _target.settings.end() && it->second == "800x600")
-            width = 800, height = 600;
+        if (const auto it = _target.settings.find(kDesktop); it != _target.settings.end()) {
+            if (it->second == "800x600")
+                width = 800, height = 600;
+            else if (it->second == "1280x1024")
+                width = 1280, height = 1024;
+        }
         player.setDesktop(width, height);
         const auto setting = [&](const char *key, const char *otherwise) {
             const auto it = _target.settings.find(key);
@@ -259,9 +264,9 @@ public:
         return {{kDesktop,
                  "Screen size",
                  "The size of the game's screen. It was made for 1024 by 768, where its boards fit; at 800 by\n"
-                 "600 they scroll.",
+                 "600 they scroll; at 1280 by 1024 the board is bigger, the layouts in its middle.",
                  true,
-                 {{"1024x768", "1024 by 768"}, {"800x600", "800 by 600"}}},
+                 {{"1024x768", "1024 by 768"}, {"800x600", "800 by 600"}, {"1280x1024", "1280 by 1024"}}},
                 {kFont,
                  "Text font",
                  "The font the game's text is drawn in. It asks for Arial: your own, where it's installed, is\n"

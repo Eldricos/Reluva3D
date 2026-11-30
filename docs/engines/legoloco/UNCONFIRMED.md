@@ -16,10 +16,9 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
 ## Seen running, not traced in the code
 
 - **Timers on the clock's ticks:** Reluva gives `WM_TIMER` at the first
-  tick of a 64 Hz clock after it's due, as Windows NT and XP do; the
-  station master then talks 29 times a second against the recording's
-  21. A trace of the original's messages on Windows would settle what
-  else delays them ([systems/drawing.md](systems/drawing.md#animation)).
+  tick of a 64 Hz clock after it's due, as Windows NT and XP do. A
+  trace of the original's messages on Windows would settle it
+  ([systems/drawing.md](systems/drawing.md#animation)).
 
 ## Inferred
 
@@ -45,4 +44,8 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
 
 <!-- Items confirmed or corrected since: the date, and how. Once the page
 it belongs to says so, an item can go. -->
-None yet.
+- November 2026, by three more published recordings of the original
+  (1280 by 1024, a recent machine): the station master's face changes
+  on nearly every frame of a 30-frame video, at least 28 times a
+  second, so the first recording's 21 was its machine's; Reluva's 29
+  stands ([systems/drawing.md](systems/drawing.md#animation)).
