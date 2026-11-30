@@ -29,7 +29,8 @@ target_compile_definitions(reluva-viewer PRIVATE RELUVA_BUILD_DIR="${PROJECT_BIN
 
 # reluva-tool: the shared commands (here) and each enabled engine's
 # (reluva_add_engine_tools in its CMakeLists.txt), with what engines'
-# commands share: soft_renderer.cpp, 3D drawn in memory for screenshots.
+# commands share: soft_renderer.cpp, 3D drawn in memory for screenshots,
+# and input_script.cpp, a player's input waiting on what's shown.
 reluva_finish_tool(
     ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/tool.cpp
@@ -38,4 +39,5 @@ reluva_finish_tool(
     ${CMAKE_CURRENT_SOURCE_DIR}/games.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/x86.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/meeting.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/soft_renderer.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/soft_renderer.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/input_script.cpp)

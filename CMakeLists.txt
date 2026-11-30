@@ -193,7 +193,9 @@ reluva_add_tests(devtools
     SOURCES ${PROJECT_SOURCE_DIR}/tests/devtools/test_runs.cpp
         ${PROJECT_SOURCE_DIR}/tests/devtools/soft_renderer.cpp
         ${PROJECT_SOURCE_DIR}/src/devtools/soft_renderer.cpp
-    TOPICS unit.test_runs unit.soft_renderer)
+        ${PROJECT_SOURCE_DIR}/tests/devtools/input_script.cpp
+        ${PROJECT_SOURCE_DIR}/src/devtools/input_script.cpp
+    TOPICS unit.test_runs unit.soft_renderer unit.input_script)
 reluva_finish_tests()
 if(RELUVA_BUILD_TESTS)
     target_link_libraries(reluva-tests PRIVATE reluva_test_runs)

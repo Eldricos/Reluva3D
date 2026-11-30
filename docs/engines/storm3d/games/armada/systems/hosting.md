@@ -103,7 +103,7 @@ primary surface for the same reason.
 ## In Reluva
 
 `reluva-tool storm3d host <game folder> [-ms N] [-frames dir] [-every N]
-[-every-ms N] [-save dir] [-input file] [-cd folder] [-toc file]
+[-every-ms N] [-save dir] [-input file] [-script file] [-cd folder] [-toc file]
 [-cd-label name] [-fonts folder] [-clock instructions|real] [-dump frame
 file] [-dump-ms ms file] [-draws frame file] [-draws-ms ms file] [-watch
 address bytes]` runs the program for `N` milliseconds of its clock
@@ -161,6 +161,25 @@ matters the pointer is moved from where it starts instead: after a
 skirmish launched from the Game Setup screen, it stood at (320, 349),
 found by matching the cursor's sprite in the frames. A `move` in a
 mission is taken as motion too, by its distance from the centre.
+
+A script (`-script file`) is the player's input as steps, each begun
+when the last is done, some waiting on what the screen shows
+(`src/devtools/input_script.h` has them all): a time (`wait`), the clock
+(`at`), a pixel's colour (`until pixel`), a picture at a place
+(`until image`), or a picture found anywhere in a box (`find`), whose
+middle (`@`) the next click can take, offset or not; then `move`,
+`click`, `rclick`, `down`, `up`, `drag` and `key`. After
+`pointer relative` its moves come as motion, in pieces the screen holds,
+from where it last put the pointer (`home` puts it in the top left
+corner first). A wait not met in its `timeout` (two minutes unless set)
+stops the run, naming the line. The pictures are files beside the
+script. `engine-shot` takes the same script (`-script`), so one script
+plays the original and Reluva alike, though their screens come at
+different times and their views in slightly different places: from the
+main menu to Federation 1's construction ship selected, waiting on the
+screens' titles, the objectives box's gold OK, and the ship found by a
+picture cut from the original's frame, which matches Reluva's within
+its lighting (50 a channel; the original's own within 0).
 
 A skirmish: Multiplayer, a name typed (`PLAYER`), Instant Action, then
 the Game Setup screen's launch:
@@ -223,8 +242,6 @@ each, its imports, and its classes ([research/](../research/README.md)).
 
 ## Open questions
 
-- Clicks by the clock can come before the screen they're for; a run that
-  goes further will want input that waits for what's shown.
 - Where a mission's pointer starts, and why: (320, 349) after the
   skirmish's launch, seen once; a campaign mission's isn't known, so its
   pointer is pushed into a corner first (which scrolls the map there).

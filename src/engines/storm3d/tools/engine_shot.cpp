@@ -2,13 +2,15 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // reluva-tool storm3d engine-shot <game folder> <out.png> <ms> [-save dir]
-// [event...]: runs the game itself (its front end) without a window, by a
-// clock of its own, the player's moves given as events, its player's files
-// in `dir` if given, and writes the screen at `ms` as PNG, to set beside
-// the original's frames from `host`.
+// [-script file] [event...]: runs the game itself (its front end) without
+// a window, by a clock of its own, the player's moves given as events or as
+// a script waiting on the screen (devtools/input_script.h), its player's
+// files in `dir` if given, and writes the screen at `ms` as PNG, to set
+// beside the original's frames from `host`.
 
 #include "common/headless_system.h"
 #include "common/text.h"
+#include "devtools/input_script.h"
 #include "devtools/soft_renderer.h"
 #include "devtools/tool.h"
 #include "engines/registry.h"
@@ -37,6 +39,7 @@ public:
         Event ev;
     };
     std::vector<Timed> events; // sorted by time
+    tools::InputScript *script = nullptr;
     uint64_t shotAt = 0;
     Surface shot;
 
@@ -59,10 +62,33 @@ public:
         // The screen as it was last shown, before this frame's events.
         // Nothing drawn till a second before the screen kept: a long run
         // costs what its game does, not its frames.
+        // And drawn while the script waits on what's shown.
         if (_renderer)
-            _renderer->drawing = getMillis() + 1000 >= shotAt;
+            _renderer->drawing = getMillis() + 1000 >= shotAt || (script && script->watching());
         if (shot.pixels.empty() && getMillis() >= shotAt)
             shot = _in3D && _renderer ? _renderer->frame() : _last;
+        if (script && _queued.empty() && script->failure().empty()) {
+            const Surface &now = _in3D && _renderer ? _renderer->frame() : _last;
+            image::Image screen;
+            if (script->watching() && !now.pixels.empty()) {
+                screen.w = now.w;
+                screen.h = now.h;
+                screen.rgba = now.pixels;
+            }
+            for (const tools::InputScript::Action &a : script->step(getMillis(), screen.w ? &screen : nullptr))
+                _queued.push_back(eventOf(a));
+            for (const std::string &line : script->takeLog())
+                std::fprintf(stderr, "script: %s\n", line.c_str());
+            if (!script->failure().empty()) {
+                std::fprintf(stderr, "script stopped: %s\n", script->failure().c_str());
+                shot = _in3D && _renderer ? _renderer->frame() : _last;
+            }
+        }
+        if (!_queued.empty()) {
+            ev = _queued.front();
+            _queued.erase(_queued.begin());
+            return true;
+        }
         if (_next < events.size() && events[_next].at <= getMillis()) {
             ev = events[_next++].ev;
             return true;
@@ -77,6 +103,32 @@ public:
     }
 
 private:
+    static Event eventOf(const tools::InputScript::Action &a) {
+        Event ev;
+        ev.mouseX = a.x;
+        ev.mouseY = a.y;
+        ev.button = a.button == 1 ? MouseButton::kRight : MouseButton::kLeft;
+        using Kind = tools::InputScript::Action::Kind;
+        switch (a.kind) {
+        case Kind::kMove:
+            ev.type = EventType::kMouseMove;
+            break;
+        case Kind::kDown:
+            ev.type = EventType::kMouseDown;
+            break;
+        case Kind::kUp:
+            ev.type = EventType::kMouseUp;
+            break;
+        case Kind::kKey:
+        case Kind::kKeyUp:
+            ev.type = a.kind == Kind::kKey ? EventType::kKeyDown : EventType::kKeyUp;
+            ev.key = a.key == "escape" ? key::kEscape : a.key == "space" ? key::kSpace : uint32_t(a.key[0]);
+            break;
+        }
+        return ev;
+    }
+
+    std::vector<Event> _queued; // the script's, given one a poll
     size_t _next = 0;
     bool _quit = false;
     bool _in3D = false;
@@ -135,16 +187,24 @@ bool parseEvent(const std::string &text, std::vector<ScriptSystem::Timed> &out) 
 int cmdEngineShot(int argc, char **argv) {
     if (argc < 5) {
         std::fprintf(stderr,
-                     "usage: reluva-tool storm3d engine-shot <game folder> <out.png> <ms> [-save dir] [event...]\n");
+                     "usage: reluva-tool storm3d engine-shot <game folder> <out.png> <ms> [-save dir] [-script file] "
+                     "[event...]\n");
         return 2;
     }
     ScriptSystem sys;
     sys.shotAt = std::strtoull(argv[4], nullptr, 10);
     std::filesystem::path save;
+    tools::InputScript script;
     for (int i = 5; i < argc; ++i)
-        if (std::string(argv[i]) == "-save" && i + 1 < argc)
+        if (std::string(argv[i]) == "-save" && i + 1 < argc) {
             save = argv[++i];
-        else if (!parseEvent(argv[i], sys.events)) {
+        } else if (std::string(argv[i]) == "-script" && i + 1 < argc) {
+            if (Error err = script.readFile(argv[++i])) {
+                std::fprintf(stderr, "%s\n", err.message.c_str());
+                return 2;
+            }
+            sys.script = &script;
+        } else if (!parseEvent(argv[i], sys.events)) {
             std::fprintf(stderr, "not an event: %s\n", argv[i]);
             return 2;
         }
@@ -172,13 +232,14 @@ int cmdEngineShot(int argc, char **argv) {
     const std::vector<uint8_t> png = image::encodePng(img);
     std::ofstream out(argv[3], std::ios::binary);
     out.write(reinterpret_cast<const char *>(png.data()), std::streamsize(png.size()));
-    return out ? 0 : 1;
+    // A script stopped short: the screen it stopped on is written, to see why.
+    return out && script.failure().empty() ? 0 : 1;
 }
 
 const tool::Commands kCommands(
     "storm3d",
     {
-        {"engine-shot", "<game folder> <out.png> <ms> [-save dir] [event...]",
+        {"engine-shot", "<game folder> <out.png> <ms> [-save dir] [-script file] [event...]",
          "the game run without a window, events at their times (1500:move:x:y, "
          "2000:click:x:y, 2000:rclick:x:y, 2000:down:x:y, 2500:up:x:y, 300:key:escape), the player's files in dir, its screen at ms written as PNG",
          cmdEngineShot},

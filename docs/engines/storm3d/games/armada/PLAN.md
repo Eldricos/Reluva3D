@@ -97,7 +97,7 @@ these phases start from, is in [formats/install.md](formats/install.md).
    program keeps the main menu's places, how its lists look open, the
    settings controls' sounds, and the Multiplayer Connection screen not
    answering after Esc.
-7. **Rules** (in progress): units from their object definitions:
+7. **Rules** (done): units from their object definitions:
    skirmish against the computer player (its scheduler, the `.aip`
    personalities). The largest phase, checked against the
    original and recordings, with the manual for the rules. Done: a
@@ -156,7 +156,8 @@ these phases start from, is in [formats/install.md](formats/install.md).
    changed in play, the Director's Cut's centres of combat and their
    parts, the scores that want the AI's map or a black hole, and the
    announcements' text, rings and saved places, with the units' own
-   voices. Left, for want of more from the original:
+   voices. Notes for later, each wanting more from the original than a
+   mission's play needs:
    - **movement:** the program's banking and yaw servo worked through,
      rather than the turn fitted to one ship; other ships' flights; the
      Director's Cut's part 8 and its ships' own physics files;
@@ -164,7 +165,8 @@ these phases start from, is in [formats/install.md](formats/install.md).
      conduit; the transwarp drive's score and the retreat's;
    - **announcements:** the voices' priorities, the cloak's voices, and
      the events Reluva doesn't fire yet (transfers, transporters,
-     recrewing, the special weapons' warnings).
+     recrewing, the special weapons' warnings);
+   - **the camera:** its target's height as a campaign mission starts.
 8. **The campaign** (in progress): the functions `Armada.exe` exports for
    the missions, the missions themselves ([Decisions](#decisions)), the
    cut scenes and the bridge scenes, and saved games. Done: the

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// reluva-tool storm3d host <game folder> [-ms N] [-frames dir] [-every N] [-every-ms N] [-save dir] [-input file]
+// reluva-tool storm3d host <game folder> [-ms N] [-frames dir] [-every N] [-every-ms N] [-save dir] [-input file] [-script file]
 //                          [-cd folder] [-toc file] [-cd-label name] [-fonts folder] [-clock instructions|real] [-dump frame file] [-dump-ms ms file] [-draws frame file] [-draws-ms ms file] [-watch address bytes]:
 // runs the retail Armada.exe in Reluva's x86 emulator, with its own DLLs
 // from the install and Reluva's stand-ins for Windows, DirectX and the C
@@ -20,6 +20,7 @@
 #include "common/fs.h"
 #include "common/pe.h"
 #include "common/text.h"
+#include "devtools/input_script.h"
 #include "devtools/tool.h"
 #include "emulation/x86/directx/dinput.h"
 #include "emulation/x86/directx/dsound.h"
@@ -66,6 +67,7 @@ struct Options {
     uint64_t everyMs = 0; // with framesDir: instead, the first frame after each N ms of the program's clock
     std::filesystem::path saveDir;
     std::filesystem::path inputFile;
+    std::filesystem::path scriptFile; // -script: input waiting on the screen (devtools/input_script.h)
     std::filesystem::path cdFolder;
     std::filesystem::path tocFile;
     std::string cdLabel = "ARMADA";
@@ -142,6 +144,17 @@ uint32_t scanCodeOf(uint32_t virtualKey) {
         return 0x0b;
     const auto it = kScanCodes.find(virtualKey);
     return it == kScanCodes.end() ? 0 : it->second;
+}
+
+// A key a script names: "escape", "space", "enter", or a letter or digit.
+uint32_t virtualKeyOf(const std::string &name) {
+    if (name == "escape")
+        return 0x1b;
+    if (name == "space")
+        return 0x20;
+    if (name == "enter")
+        return 0x0d;
+    return name.size() == 1 ? uint32_t(std::toupper(uint8_t(name[0]))) : 0;
 }
 
 Error readInput(const std::filesystem::path &path, std::vector<InputEvent> &out) {
@@ -341,7 +354,7 @@ int cmdHost(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool storm3d host <game folder> [-ms N] [-frames dir] [-every N] [-every-ms N] [-save dir] "
-            "[-input file] [-cd folder] [-toc file] [-cd-label name] [-fonts folder] [-clock instructions|real] [-dump frame file] [-dump-ms ms file] [-draws frame file] [-draws-ms ms file] [-watch address bytes]\n");
+            "[-input file] [-script file] [-cd folder] [-toc file] [-cd-label name] [-fonts folder] [-clock instructions|real] [-dump frame file] [-dump-ms ms file] [-draws frame file] [-draws-ms ms file] [-watch address bytes]\n");
         return 2;
     }
     Options o;
@@ -375,6 +388,8 @@ int cmdHost(int argc, char **argv) {
             o.saveDir = argv[++a];
         else if (arg == "-input" && a + 1 < argc)
             o.inputFile = argv[++a];
+        else if (arg == "-script" && a + 1 < argc)
+            o.scriptFile = argv[++a];
         else if (arg == "-cd" && a + 1 < argc)
             o.cdFolder = argv[++a];
         else if (arg == "-toc" && a + 1 < argc)
@@ -559,6 +574,21 @@ int cmdHost(int argc, char **argv) {
     if (!o.draws.empty() || !o.drawsAt.empty())
         directX.drawn = [&](const x86::DirectX::Draw &d) { drawsSince.push_back(d); };
     uint64_t nextFrameAt = 0;
+    // The script, and the last frame shown while it waits on the screen.
+    tools::InputScript script;
+    // The mission's pointer goes a pixel for two of the mouse's units, and
+    // a motion no further than kMotionStep at once.
+    script.setMotionStep(kMotionStepX / 2, kMotionStepY / 2, 50);
+    bool scripted = false;
+    if (!o.scriptFile.empty()) {
+        if (Error err = script.readFile(o.scriptFile)) {
+            std::fprintf(stderr, "%s\n", err.message.c_str());
+            return 2;
+        }
+        scripted = true;
+    }
+    image::Image screen;
+    uint64_t screenAt = 0;
     directX.presented = [&](const x86::DirectX::Frame &f) {
         ++frames;
         if (auto wanted = o.draws.find(f.number); wanted != o.draws.end())
@@ -599,6 +629,42 @@ int cmdHost(int argc, char **argv) {
             std::printf("memory at %llu ms written to %s\n", (unsigned long long)now,
                         o.dumpsAt.begin()->second.string().c_str());
             o.dumpsAt.erase(o.dumpsAt.begin());
+        }
+        if (scripted && script.failure().empty()) {
+            // What's on the screen, read afresh every 50 ms while the script
+            // waits on it: the front end's dialogs are drawn with GDI and
+            // never presented.
+            const x86::DirectX::Frame &f = directX.frame();
+            if (script.watching() && f.width > 0 && (screen.w == 0 || now >= screenAt + 50)) {
+                screenAt = now;
+                screen.w = f.width;
+                screen.h = f.height;
+                screen.rgba.resize(size_t(f.width) * size_t(f.height) * 4);
+                for (size_t i = 0; i < f.pixels.size() && i * 4 + 3 < screen.rgba.size(); ++i) {
+                    const uint32_t p = f.pixels[i];
+                    screen.rgba[i * 4] = uint8_t(p >> 16);
+                    screen.rgba[i * 4 + 1] = uint8_t(p >> 8);
+                    screen.rgba[i * 4 + 2] = uint8_t(p);
+                    screen.rgba[i * 4 + 3] = 255;
+                }
+            }
+            for (const tools::InputScript::Action &a : script.step(now, screen.w ? &screen : nullptr)) {
+                using Kind = tools::InputScript::Action::Kind;
+                if (a.kind == Kind::kMove && a.relative)
+                    process.mouseMoveTo(process.cursorX + 2 * a.dx, process.cursorY + 2 * a.dy);
+                else if (a.kind == Kind::kMove)
+                    process.mouseMoveTo(a.x, a.y);
+                else if (a.kind == Kind::kDown || a.kind == Kind::kUp)
+                    process.mouseButton(a.button, a.kind == Kind::kDown);
+                else
+                    process.key(virtualKeyOf(a.key), scanCodeOf(virtualKeyOf(a.key)), a.kind == Kind::kKey);
+            }
+            for (const std::string &line : script.takeLog())
+                std::printf("script: %s\n", line.c_str());
+            if (!script.failure().empty()) {
+                std::printf("script stopped: %s\n", script.failure().c_str());
+                process.requestExit();
+            }
         }
         for (; nextInput < input.size() && input[nextInput].at <= now; ++nextInput) {
             const InputEvent &e = input[nextInput];
@@ -681,6 +747,8 @@ int cmdHost(int argc, char **argv) {
         std::printf("stopped: %s\n", err.message.c_str());
         return 1;
     }
+    if (scripted && !script.failure().empty())
+        return 1;
     std::printf("ended: exit code %u\n", exitCode);
     return 0;
 }
@@ -689,7 +757,7 @@ const tool::Commands kCommands(
     "storm3d",
     {
         {"host",
-         "<game folder> [-ms N] [-frames dir] [-every N] [-every-ms N] [-save dir] [-input file] "
+         "<game folder> [-ms N] [-frames dir] [-every N] [-every-ms N] [-save dir] [-input file] [-script file] "
          "[-cd folder] [-toc file] [-cd-label name] [-fonts folder] [-clock instructions|real] [-dump frame file] [-dump-ms ms file] [-draws frame file] [-draws-ms ms file] [-watch address bytes]",
          "run the retail Armada.exe in the x86 emulator, to study: files "
          "opened, frames shown, imports missing, where it stops",
