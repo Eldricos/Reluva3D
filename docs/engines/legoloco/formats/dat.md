@@ -42,7 +42,7 @@ Read by `loco.exe` at `0x41ea60`, in a loop until `-9`:
 |---|---|---|
 | `physical_occupancy` | columns, rows, layers; then the grids ([below](#occupancy-grids)) | the squares the piece fills |
 | `bitmap_occupancy` | columns, rows; then one grid | which squares its picture covers *(guessed)* |
-| `entry_exit` | four numbers: the doors on its left, bottom, right and top edges (`0x41f0c0`, kept at `+0x5fc`) | where a piece joins its neighbours: each door a point on that edge (0 none; 1 to 3, quarters of the edge, 2 its middle; larger, pixels along it), and two pieces joined where a door meets the next piece's door on the facing side within about 4 pixels (`0x4579d0`) *(from the code)*; paths give `2 2 2 2`, a building one door in its bottom edge (`0 24 0 0`). What the board does with joined pieces (people's ways, likely) isn't traced |
+| `entry_exit` | four numbers: the doors on its left, bottom, right and top edges (`0x41f0c0`, kept at `+0x5fc`) | where a piece joins its neighbours: each door a point on that edge (0 none; 1 to 3, quarters of the edge, 2 its middle; larger, pixels along it), and two pieces joined where a door meets the next piece's door on the facing side within about 4 pixels (`0x4579d0`) *(from the code)*. From the joins the board builds two networks of ways, one of paths and one of another kind (roads, likely), again whenever the board changes (`0x457320`); their nodes are the pieces where a way branches, turns or ends, a zebra crossing passed straight through (`0x45ce40`, `0x4573e0`) *(from the code)*. Paths give `2 2 2 2`, a building one door in its bottom edge (`0 24 0 0`) |
 | `RMBSeq` | signed 16-bit; 0 if not given | what a right click on the piece does (`0x411281`): 0, its next frame set, round to the first; above 0, the piece becomes that resource; below 0 (the CD's 54 `-1`s), nothing *(from the code)* |
 | `ClosedFS` | signed 16-bit; -1 if not given | the frame set shown outside its `Shifts`, by the computer's clock: the game checks the hours each time (`0x458940`) and puts the default set back when they come round *(from the code)*; the CD's shops close so |
 | `EEReplayDelay` | 32-bit; 0 if not given | shortens the wait before the piece's surprises can play again: a surprise holds them off for 60 seconds (`+0xb8`, `0x434f71`), less this many; below 0, never again (`0x434dc9`) *(from the code)* |
@@ -70,8 +70,12 @@ sequence plays (`0x434f71`, `0x434fc5`) *(from the code)*:
 - the piece becomes the new resource (-1: unchanged; 0: only the new
   frame set) (`0x458820`);
 - the vehicle or minifigure that set it off becomes the easter egg
-  resource and frame set, the same way (`0x435580`); the number with
-  them (0, 5, 10 or 300 on the CD) is likely how long *(guessed)*;
+  resource and frame set, the same way (`0x435580`), for the number's
+  seconds (`time()` plus it, kept at its `+0x68`): 0, 5, 10 or 300 on
+  the CD *(from the code; that it then goes back is inferred)*;
+- with each change the game plays `sounds\specialfx\reveal3` (22302)
+  at the screen's middle (`0x447930`) and has the zoombox look at the
+  piece again (`0x459180`) *(from the code; the zoombox inferred)*;
 - an object of the given resource (above 0) is made, as EE.INI's time
   events make theirs ([ee-ini.md](ee-ini.md#what-the-type-letters-do)):
   `R` at x, y from the piece, `W` from the board's corner, `S` from the
@@ -214,6 +218,5 @@ angry       28 31  3 0    1 5     0 0 0    0
 
 ## Open questions
 
-- What the board does with pieces joined by their doors, and what
-  happens when a surprise plays beyond the three changes (`0x447930`
-  with `0x571e`, `0x459180`).
+- Who goes along the networks of ways (minifigures, vehicles), and the
+  second network's kind (`0x45d1c0`).
