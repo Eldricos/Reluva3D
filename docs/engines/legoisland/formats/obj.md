@@ -124,8 +124,8 @@ How an animation's actors are put together and placed, as the data
 viewer does it. Drawn so, the CD's scenes come out whole and moving as
 they should (Infomaniac gesturing at his desk, the copter's bricks
 flying into place, the Act 3 scene of the donuts through its own
-camera). The placing of a node over time is checked against the game
-(below); the rest, how actors are made up and the camera, is
+camera). The placing of nodes, the actors made of them and the camera
+are checked against the game through one scene (below); the rest is
 *(inferred)*.
 
 - **Placing a node:** its move, then its turn, then its scaling, after
@@ -147,7 +147,11 @@ camera). The placing of a node over time is checked against the game
   of the ROI's name puts it, or, with no such node, where the model's
   own animation puts it from the actor's node. An actor with no model
   of its name is a part of that name, or one of the shared part's
-  pieces (`*DONUT01`, the part `donut`).
+  pieces (`*DONUT01`, the part `donut`). Checked against the game
+  (November 2026): through the escape, the helicopter (`CHPTR`), the
+  power brick and the jail (`jailhaus`) are where the viewer puts them,
+  frame by frame. The jail's doors stand a constant 163° turned from
+  where the animation leaves them: the game opens them itself.
 - **A character** (kind 2) is made of the shared part's pieces
   ([wdb.md](wdb.md#a-part)), its nodes named after them: `BODY`,
   `HEAD`, `ARM-RT`, `INFOGRON`; `LEG-RT` and `LEG-LFT` are both `leg`,
@@ -157,9 +161,23 @@ camera). The placing of a node over time is checked against the game
   in the files read so far; the other 89 are props held (`INHAND-R`,
   `PIZPIE01`, `SPRAY`). Another actor's node under a character's
   (the Brickster's `MOTOBK`) is that actor, and a node named with a `-`
-  in front only groups others.
+  in front only groups others. Checked against the game (November
+  2026): through the escape, the Brickster's `BODY`, `INFOGRON` and legs
+  are where the viewer puts them in each of the 282 frames the
+  animation places him. His `HEAD` is turned from 1° to 115° from the
+  animation's (the game turns heads itself), and his arms stand a
+  constant 14° or 15° further out, his claws following (a pose the game
+  gives him). His `INFOHAT` has no piece of that name in the shared
+  part: the game's hats come from elsewhere.
 - **The camera**, in the 49 that move it, is at its first list's
-  point, looking at its second's.
+  point, looking at its second's, both placed by the root node, as its
+  children are: in the escape, the root is moved to (98.57, 0, -46.17)
+  and the camera's points are near 0, while its twin (`tns007br`, the
+  same scene with its root at 0) has them at that plus the same. Checked
+  against the game (November 2026): through the escape, the game's
+  camera is exactly there from 9.6 s to 12.4 s. Elsewhere it stands up
+  to 0.4 away, still while the points are still: perhaps the third
+  list, or the game easing the camera in *(open)*.
 
 ## In Reluva
 
@@ -199,7 +217,8 @@ camera. Characters have no hats, and the shared part's own colours.
 
 ## Open questions
 
-- What the animation's 1, and the camera's third list, are.
+- What the animation's 1, and the camera's third list, are; why the
+  game's camera stands off its points outside the middle of the escape.
 - Which of the edge's flag bits says it bounds two faces: they are
   always 15 or 4.
 - What a face's two bytes, a trigger kind's top byte, and a trigger's

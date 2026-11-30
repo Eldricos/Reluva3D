@@ -358,20 +358,28 @@ void SiScenePage::update(uint64_t nowMs) {
         _time = uint32_t((_time + (nowMs - _lastMs)) % _animation.duration);
     _lastMs = nowMs;
 
+    NodePlaces places;
+    placeNodes(_animation.root, _time, places);
     gfx::Vec3 eye{};
     gfx::Mat4 viewProj = _orbit.viewProj(kViewerW, kViewerH, eye);
     if (_cameraView && !_animation.cameraEye.empty() && !_animation.cameraTarget.empty()) {
-        // The camera's keys are in the game's space: mirrored, as the models are.
-        const std::array<float, 4> e = keyValue(_animation.cameraEye, _time);
-        const std::array<float, 4> t = keyValue(_animation.cameraTarget, _time);
-        eye = {e[0], e[1], -e[2]};
-        const gfx::Vec3 forward{t[0] - e[0], t[1] - e[1], -(t[2] - e[2])};
+        // The camera's keys are placed by the root node, as its children
+        // are (the escape's, tns006br, matching the game's camera), then
+        // mirrored, as the models are.
+        const gfx::Mat4 *root = places.find(_animation.root.name);
+        auto point = [&](const std::array<float, 4> &k) {
+            gfx::Vec3 v{k[0], k[1], k[2]};
+            if (root)
+                v = gfx::transformPoint(*root, v);
+            return gfx::Vec3{v[0], v[1], -v[2]};
+        };
+        eye = point(keyValue(_animation.cameraEye, _time));
+        const gfx::Vec3 target = point(keyValue(_animation.cameraTarget, _time));
+        const gfx::Vec3 forward{target[0] - eye[0], target[1] - eye[1], target[2] - eye[2]};
         viewProj = gfx::multiply(gfx::perspective(0.8f, float(kViewerW) / float(kViewerH), 0.05f, 500.0f),
                                  gfx::lookAlong(eye, forward, {0, 1, 0}));
     }
     _renderer->beginFrame(viewProj, eye, {70, 74, 82});
-    NodePlaces places;
-    placeNodes(_animation.root, _time, places);
     for (const Binding &b : _bindings)
         if (places.isShown(b.node.empty() ? b.parent : b.node))
             _scene->put(b.piece, placeOf(b, places));

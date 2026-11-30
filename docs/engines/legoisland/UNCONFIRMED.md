@@ -19,12 +19,11 @@ None yet.
   with digits after. The data viewer's models come out whole drawn so
   ([formats/wdb.md](formats/wdb.md#a-model)). Settled by the game
   drawing them the same.
-- In an SI animation, a model actor is the model of its name without
-  `*` or digits; a character is the shared part's pieces named by its
-  nodes; the camera is at its first list's point looking at its
-  second's. The viewer's scenes come out whole and moving so
-  ([formats/obj.md](formats/obj.md#behaviour)). Settled by the game
-  playing them the same, in a recording.
+- In an SI animation, the camera is at its first list's point looking
+  at its second's, placed by the root node. The game's camera is so
+  through the middle of the escape, but up to 0.4 off before and after
+  ([formats/obj.md](formats/obj.md#behaviour)). Settled by working out
+  what moves it off, from another scene's frames or the code.
 
 ## Guessed
 
@@ -34,6 +33,13 @@ None yet.
 
 <!-- Items confirmed or corrected since: the date, and how. Once the page
 it belongs to says so, an item can go. -->
+- November 2026: an SI animation's model actor is the model of its name
+  without `*` or digits, and a character the shared part's pieces named
+  by its nodes: the escape's helicopter, jail and Brickster in the game,
+  frame by frame. The game turns heads, poses arms and opens the jail's
+  doors itself, and has hats the shared part hasn't; the camera's points
+  are placed by the root node, which the viewer had missed
+  ([formats/obj.md](formats/obj.md#behaviour)).
 - November 2026: an SI animation's nodes go from key to key in straight
   lines, turns round the sphere as written (the long way, past a half
   turn, which the viewer had the shorter way), placed move, turn,
