@@ -264,6 +264,20 @@ calls named were seen made, from the addresses given:
   | `0x3f2` | `0xb1c` | a train crossing a gate: the engine, its name, and up to three cars of `0x3a8` bytes each, with its kind and the card a mail wagon carries (`0x43af0e`) |
   | `0x3ed`, `0x3fc` | 6; pieces | a card's clip art asked for, and a card's file (below) |
   | `0x3fd` | 4 | sent as a copy leaves (`0x43ac42`) *(inferred)* |
+  | `0x3e8`, `0x3e9` | –, `0x18` | asked for and given: a player's number and four values of the game's (`0x439854`); nothing found builds `0x3e8` |
+  | `0x3ea` | – | the host's word to a player: its number, kept in its profile (`0x439a19`), after which it sends `0x3ec` *(inferred: the host's)* |
+  | `0x3ec` | `0x14` + `0x390` a card | the cards a train's cars carry; the receiver sends them on in a new train with mail wagons (`0x43cd33`, `0x43ce10`) |
+  | `0x3f3` | 10 | where a train is: its id, its owner's place, the place it's in, and its heading (`0x43b60d`, `0x43b9c7`) |
+  | `0x3f6` | from 17 | the trains for the map, 8 bytes each: id, two numbers, owner's place, place (`0x43bf65`, `0x43df5f`) *(inferred: the map's)* |
+  | `0x3f8` | 6 | calls a place's trains home: the map's button; its trains away come back, others' are let go (`0x43235e`, `0x43a6d0`) |
+  | `0x3fa` | 4 | asks for an area's squares, answered with `0x3f9` (`0x43d520`) |
+  | `0x3fb` | 8 | a card's attachment's number and its new one, from `LEGO.INI`'s `[POSTCARD]` `NextAttId`, to the card's addressee (`0x43b430`) |
+
+  Each place's record in `0x3f1` (`0x3c` bytes, `0x4427d0`) holds the
+  DirectPlay id of the player there (0 for none), two numbers given as
+  they took it, the player's name at `+0x0c`, the area layout's file at
+  `+0x19` (`Layouts\<name>`) and at `+0x39` whether its squares have
+  come *(from the code)*.
 
 - **What crosses:** a train's message has no place for minifigures:
   trains cross with their cars and a mail wagon's card, minifigures
@@ -277,6 +291,14 @@ calls named were seen made, from the addresses given:
   its network case and answers a click on it only when that list isn't
   empty (`0x4220a4`, `0x422cc0`) *(from the code)*: without any, the
   case isn't there and the one-player game plays on.
+- **Modem and serial:** set up as DirectPlay's published addresses say
+  (`0x45f600`) *(from the code)*. With a modem the game lists the
+  modems its provider offers ("Modem selection failed" if none can be
+  had) and dials the number typed in the `I.P.` field (`DPAID_Phone`),
+  which a host would leave empty to answer *(inferred)*; by serial it
+  uses the COM port numbered in the field, 1 to 4, at 38,400 baud, one
+  stop bit, no parity, RTS flow control (`0x45f8f1`). Reluva offers
+  neither.
 - **The boards:** past the tick each copy shows its own area of the
   arrangement, a board of 64 by 48 squares (1024 by 768 pixels). On a
   screen of 1024 by 768 it fits; on a smaller one (800 by 600) its main
@@ -481,7 +503,5 @@ doings, and a network game between two computers.
 
 ## Open questions
 
-- What the game's messages `0x3e8`/`0x3e9`, `0x3ec`, `0x3f3`, `0x3f6`,
-  `0x3f8`, `0x3fa` and `0x3fb` carry, and the fields of a place's record
-  in `0x3f1`.
-- The modem and serial connections, never tried.
+- What sends `0x3e8` and `0x3ea`, what `0x3e9`'s four values are, and
+  the place record's `+0x04`, `+0x08` and `+0x3a`.
