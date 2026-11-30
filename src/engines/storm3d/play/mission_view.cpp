@@ -1478,7 +1478,7 @@ void MissionView::engage() {
             // Nor a wormhole: it isn't fought *(inferred: the program's
             // wormhole_obj isn't a craft or a building)*.
             if (_dead[j] || !hostile(units[i].slot, units[j].slot) || (_cloaked[j] && !revealed(j, units[i].slot)) ||
-                _classes[j] == "wormhole_obj" || (alert == kYellowAlert && _targets[j] != int(i)))
+                !notVeiled(i, j) || _classes[j] == "wormhole_obj" || (alert == kYellowAlert && _targets[j] != int(i)))
                 continue;
             const gfx::Vec3 to = units[j].middle();
             const float d = std::hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
@@ -1798,7 +1798,8 @@ void MissionView::fight(double seconds) {
         const int t = _targets[i];
         if (t < 0)
             continue;
-        if (_dead[i] || size_t(t) >= count || _dead[size_t(t)]) {
+        // Hidden by a nebula from it, the attack's broken off (0x4e7729).
+        if (_dead[i] || size_t(t) >= count || _dead[size_t(t)] || !notVeiled(i, size_t(t))) {
             _targets[i] = -1;
             continue;
         }
@@ -2668,6 +2669,7 @@ Error MissionView::play(gfx::Renderer3D *renderer, const BznMap &parsed, const s
     // its size and 80 (0x451415). The holes' sizes are their models'
     // *(guessed: the program's fields for them aren't named)*.
     _terrain = Movement::Terrain::over(parsed.area[0], parsed.area[4], parsed.area[1], parsed.area[5]);
+    readNebulae(parsed);
     _blackHoles.clear();
     for (const BznMap::Object &o : parsed.objects) {
         Odf def;
@@ -4244,6 +4246,7 @@ void MissionView::draw(uint64_t millis) {
     runMusic();
     think(seconds);
     build(seconds);
+    runNebulae(seconds);
     engage();
     pursue();
     directFights();
@@ -4300,6 +4303,16 @@ void MissionView::draw(uint64_t millis) {
             physics.topSpeed =
                 std::max(physics.cornerSpeed,
                          physics.cornerSpeed + (physics.topSpeed - physics.cornerSpeed) * _effects[i].slowedTo);
+        // Its nebulae's least coefficient on its speeds, and least limit
+        // (0x456bac).
+        if (i < _speedBy.size()) {
+            physics.topSpeed *= _speedBy[i];
+            physics.cornerSpeed *= _speedBy[i];
+            if (_speedMost[i] >= 0) {
+                physics.topSpeed = std::min(physics.topSpeed, _speedMost[i]);
+                physics.cornerSpeed = std::min(physics.cornerSpeed, _speedMost[i]);
+            }
+        }
         // The way it steers round the others, none while a script has
         // turned that off (ObstacleAvoidence, 0x42d592), as through its cut
         // scenes. Not round its target, nor a ship going for the same, nor

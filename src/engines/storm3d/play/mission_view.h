@@ -507,6 +507,39 @@ private:
         float fireBy = 1;
     };
     std::vector<Effects> _effects; // as _targets
+    // The nebulae's types, mnebula1 to 5 by their definitions' names (any
+    // other 5), each acting once on a ship in any of its kind (0x43d060).
+    struct NebulaKind {
+        bool weapons = false; // disableWeapons...
+        bool shields = false;
+        bool crew = false;
+        bool sensors = false;
+        bool cloak = false;
+        bool hide = false;         // hideContents
+        float damage = 0;          // damageValue, a second
+        float variance = 0;        // damageVariance, either way, a second
+        Combat::CrewCost crewCost; // damageThreshold, damageCrewModifier, damageHullModifier
+        float regen = 0;           // regenValue: shields a second
+        bool clear = false;        // clearEffects
+        float speedBy = 1;         // craft_speed_coefficient
+        float speedMost = -1;      // craft_speed_limit, none if negative
+    };
+    struct Nebula {
+        int kind = 5;
+        gfx::Vec3 at{};
+        float radius = 0;  // effectRadius
+        size_t object = 0; // the map's object it is: its place in _mapObjects, where a script moves it
+    };
+    std::array<NebulaKind, 6> _nebulaKinds{};
+    std::vector<Nebula> _nebulae;
+    std::vector<uint8_t> _nebulaKindsIn; // a unit's, a bit a kind, last pass
+    std::vector<bool> _veiled;           // a unit hidden by a nebula this pass
+    std::vector<float> _speedBy;         // its nebulae's least coefficient this pass
+    std::vector<float> _speedMost;       // and least limit, negative none
+    void readNebulae(const BznMap &map);
+    void runNebulae(double seconds);
+    /** Whether `unit` can see and fire on `target`: not one a nebula hides from it. */
+    bool notVeiled(size_t unit, size_t target) const;
     // A field a special weapon leaves on the map: an ion storm, a black
     // hole, a repulsion wave; what it hits a second, as it grows.
     struct Field {

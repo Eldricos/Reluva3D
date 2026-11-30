@@ -288,6 +288,42 @@ From the definitions:
   - **The poleron torpedo** (0x4dbbc0): twice its score at a target that
     can move by a black hole within 400.
 
+### Nebulae
+
+A nebula acts on the ships and stations in it each pass *(from the
+code)*:
+
+- **Which:** the map is cut into cells of 50; a nebula takes each cell
+  whose middle, on the plane y = 0, is within its `effectRadius` of it
+  (0x43ccc0). A unit is in it when its cell is. Each of the five types,
+  `mnebula1` to `mnebula5` by name, acts once on a unit in any of its
+  kind, however many overlap (0x43d060).
+- **The systems** its definition disables, `disableWeapons`,
+  `disableShields`, `disableCrew` (life support, so crew is lost by
+  `lifeSupportLoss`) and `disableSensors` (sight down to
+  `damagedScan`), are taken out for a second each pass, so they come
+  back a second after it leaves (0x449ac0, 0x5560f0, 0x4642c0). Its
+  shields drop to nothing and are given back as they were as it leaves
+  (0x465d80, 0x4626be).
+- **`disableCloak`** knocks a cloak out each pass; it may be turned on
+  again, to be knocked out again (0x46dfd0).
+- **`hideContents`:** a unit inside is seen, and kept as a target, only
+  from inside such a field: the program sees by the field's own region
+  (0x444490), which Reluva takes as any unit in a hiding nebula
+  *(inferred)*. Others' attacks on it break off (0x4e7729).
+- **`damageValue`** a second, give or take `damageVariance`, lands as a
+  hit, with `damageThreshold` and the crew modifiers (0x449d60);
+  **`regenValue`** a second is added to its shields. `repairValue` (the
+  Metaphasic Nebula's 3) and the marker effect it adds aren't made yet.
+- **`clearEffects`** takes every effect off it, those just put on too.
+- **Speed:** the least `craft_speed_coefficient` of its nebulae scales
+  its speeds, and the least `craft_speed_limit` caps them (0x465560,
+  0x456bac).
+
+Vendetta's Cerulean Nebula (`mnebula5`: no weapons, shields or cloak,
+and hiding) is the hint's cover for Worf: with it the original's Worf,
+and now Reluva's, wait at the first wormhole under fire and live.
+
 ### What's drawn
 
 From the same run's frames and draws:
