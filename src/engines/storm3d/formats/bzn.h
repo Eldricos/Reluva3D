@@ -7,6 +7,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -98,6 +99,14 @@ struct BznMap {
      * fields every object starts with.
      */
     static std::vector<Object> objectsIn(const std::vector<Field> &fields, size_t from);
+    /**
+     * The crew a ship or station is placed with: the second of the
+     * fields its craft record starts with (curShieldDelay, curCrew,
+     * m_nameIndex, then a vector), after its producer's if it has one.
+     * 0 leaves it derelict (`4junky.bzn`'s wrecks). None for an object
+     * that isn't a craft.
+     */
+    std::optional<float> crewOf(const Object &o) const;
 
 private:
     Error readMap(); // the map's settings, objects, scripts and paths, from the fields

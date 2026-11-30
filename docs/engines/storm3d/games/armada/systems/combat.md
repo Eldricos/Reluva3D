@@ -184,8 +184,11 @@ Federation's 1.0, the Klingons' 1.5, the Borg's 1.75), `repairStrength`
 crew its display warns at) with `repairYellow` and `repairRed`, a
 `crewRetreatRatio`, and `crewAccumulationRate` 3.5: the crew a starbase
 adds a second, as the original's counter showed
-([play.md](play.md)). A unit starts with its `crewCost` aboard, of its
-`maximumCrew`: the starbase's 800 of 1500, as the original's display.
+([play.md](play.md)). A unit built starts with its `crewCost` aboard,
+of its `maximumCrew`: the starbase's 800 of 1500, as the original's
+display. One a mission's map places starts with the crew the map gives
+it ([bzn.md](../formats/bzn.md#objects)): Federation 2's starbase
+with 1500, as the original showed it *(confirmed)*.
 
 ### Chasing
 

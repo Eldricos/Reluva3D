@@ -93,7 +93,25 @@ Its own fields follow, as many as its kind has: 27 for a nebula, 30
 for the Enterprise in `fed1.bzn`. They include its kind's name ("Sovereign
 Class"), more definitions (its weapons', as type 7 too, so type 7
 alone doesn't mark an object), and values that look like its state (a
-second position, 1e30 in one float). These aren't worked out.
+second position, 1e30 in one float). Most aren't worked out.
+
+A ship's or station's own fields hold its craft record, as a saved
+game's does ([saved-game.md](saved-game.md)): a float, the crew, an
+integer and a vector, which are `curShieldDelay`, `curCrew`,
+`m_nameIndex` and the first system's. That run comes straight after
+the seven for a ship. A producer has its own fields first: `buildClass`
+(type 7), a float and a flag (`buildDoneTime`, `recrewing`), with more
+before them for a mining station, a research station and a
+construction ship. It's the crew the unit is placed with:
+
+- Federation 2's starbase has 1500, its `maximumCrew`, not its
+  `crewCost` of 800, and the original showed it with 1500
+  *(confirmed)*. Every map's starbases have the same.
+- Ships mostly have their `crewCost`; `4junky.bzn`'s and `fed3.bzn`'s
+  wrecks have none, which leaves them derelict *(inferred)*.
+
+In all 49 maps, the run sits the same way in every kind of ship and
+station, four fields before that 1e30 *(inferred)*.
 
 The objects are found by those seven fields, which no other run of
 fields matches: in every map they come to the number the settings give.

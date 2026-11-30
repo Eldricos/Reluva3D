@@ -7,6 +7,7 @@
 
 #include "engines/storm3d/formats/bzn.h"
 
+#include <algorithm>
 #include <cstring>
 #include <string_view>
 
@@ -127,6 +128,16 @@ Error BznMap::readFields(const std::vector<uint8_t> &file) {
     if (at != file.size())
         return Error::fail("the file ends inside a field");
     return Error::success();
+}
+
+std::optional<float> BznMap::crewOf(const Object &o) const {
+    static constexpr uint8_t kCraft[] = {kFloat, kFloat, kInt, kVector};
+    const size_t from = o.firstField + std::size(kObjectStart);
+    const size_t end = std::min(fields.size(), o.firstField + o.fieldCount);
+    for (size_t i = from; i + std::size(kCraft) <= end; ++i)
+        if (startsWith(fields, i, kCraft, std::size(kCraft)))
+            return real(fields[i + 1]);
+    return std::nullopt;
 }
 
 std::vector<BznMap::Object> BznMap::objectsIn(const std::vector<Field> &fields, size_t from) {

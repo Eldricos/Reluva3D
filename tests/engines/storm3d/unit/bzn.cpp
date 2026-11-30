@@ -140,6 +140,37 @@ void testParse() {
           map.paths[1].points.size() == 2 && map.paths[1].points[1][2] == 2231.3f && map.paths[1].kind == 2);
 }
 
+// The crew a unit is placed with, from its craft record: a starbase's
+// after its producer's fields, a ship's at once, a wreck's none.
+void testCrew() {
+    Writer w("Paradise Revisited");
+    w.settings(4);
+    auto opening = [&w](const std::string &odf, float x) {
+        w.text(odf, 8, BznMap::kClass);
+        w.integer(int32_t(0x80010000u + w.out.size()));
+        w.vector({x, 38.5f, 0});
+        w.integer(1);
+        w.text(odf, 40);
+        const uint32_t pointer = 0x01e5a048;
+        w.field(BznMap::kPointer, &pointer, 4);
+        w.field(BznMap::kMatrix, std::vector<float>{1, 0, 0, 0, 1, 0, 0, 0, 1, x, 38.5f, 0}.data(), 48);
+    };
+    auto craft = [&w](float crew) { w.real(0), w.real(crew), w.integer(49), w.vector({0, 0, 0}); };
+    opening("fbase", 100);
+    w.text("fconst", 8, BznMap::kClass), w.real(-4.3e8f), w.flag(false);
+    craft(1500);
+    opening("fcruise1", 200);
+    craft(200);
+    opening("fdestroy", 300);
+    craft(0);
+    opening("mnebula4", 400);
+    w.vector({0, 0, 0}), w.real(1), w.real(2), w.vector({0, 0, 0});
+    BznMap map;
+    CHECK(!map.parse(w.out) && map.objects.size() == 4);
+    CHECK(map.crewOf(map.objects[0]) == 1500.0f && map.crewOf(map.objects[1]) == 200.0f);
+    CHECK(map.crewOf(map.objects[2]) == 0.0f && !map.crewOf(map.objects[3]));
+}
+
 // What isn't a map, or isn't whole, fails.
 void testBroken() {
     BznMap map;
@@ -392,6 +423,7 @@ static const reluva::test::Suite
            {
                {"parse", [](const std::filesystem::path &) { testParse(); }},
                {"broken", [](const std::filesystem::path &) { testBroken(); }},
+               {"crew", [](const std::filesystem::path &) { testCrew(); }},
                {"placing", [](const std::filesystem::path &tmp) { testPlacing(tmp / "placing"); }},
                {"colours", [](const std::filesystem::path &) { testColours(); }},
                {"flip-books", [](const std::filesystem::path &) { testFlipBooks(); }},

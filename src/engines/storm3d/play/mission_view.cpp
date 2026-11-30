@@ -2717,6 +2717,11 @@ Error MissionView::play(gfx::Renderer3D *renderer, const BznMap &parsed, const s
         _moves.push_back(it->second.has_value());
         _physics.push_back(it->second);
         addFighter(u.odf);
+        // Placed with the map's crew, not its crewCost: Federation 2's
+        // starbase with 1500, its maximumCrew, as the original showed.
+        if (u.object && *u.object < parsed.objects.size())
+            if (const auto crew = parsed.crewOf(parsed.objects[*u.object]))
+                _vitals.back().crew = *crew;
         Movement::Ship ship;
         ship.at = u.at;
         ship.heading = u.heading;
