@@ -72,8 +72,8 @@ adds the other part. The import's notes say what's still missing: the
 game's own files, the CD's scripts, or any of the 1.0 CD's 26 archives
 (`cdScripts()`). A file both parts hold (`NOCD.SI`) is copied once.
 
-Running from that folder, the game is to be told it as both `diskpath`
-and `cdpath` when it's run *(inferred)*: nothing runs yet.
+Running from that folder, the game is told it as both `diskpath` and
+`cdpath`, and plays from it.
 
 ## Sources and checks
 

@@ -245,10 +245,29 @@ that far.
   the device's GUID as four words in hex: `{a4665c60-2673-11cf-a31a-00aa00b93356}`,
   Direct3D's RGB software emulation. So the setup's island is the
   detailed one ("2"), not the program's own default ("1"). The game
-  uses the device named: on the hardware one (HAL), it also smooths its
-  textures (`SetTextureQuality`) and sets a render mode; on RGB
-  Emulation it does neither, and its textures are drawn unsmoothed
-  *(seen, not traced)*.
+  uses the device named. Listing the devices, it keeps a copy of the one
+  chosen (0x1009b2e6): its GUID, flags, and its hardware description if
+  that has any flags (marking it hardware, bit 0), else its software
+  one. Setting the device up (0x1007c410), on a hardware device only, it
+  asks for smoothed textures (`SetTextureQuality`, 1) if the
+  description's triangles filter linearly (`dwTextureFilterCaps`'
+  `D3DPTFILTERCAPS_LINEAR`), and for blended transparency
+  (`SetRenderMode`, 1) if they blend flat alpha (`dwShadeCaps`'
+  `D3DPSHADECAPS_ALPHAFLATBLEND`). So on RGB Emulation, whatever it can
+  do, the textures are drawn unsmoothed.
+- The display settings are read into the program (0x4029f0) and handed
+  to `LEGO1.DLL` as its video flags (0x401560): full screen bit 0, flip
+  surfaces bit 1, back buffers in video memory bit 2, 16-bit colour bit
+  5 (`Display Bit Depth` 16 sets it, 8 clears it), wide view angle bit
+  6; unset, full screen, no flipping, back buffers in system memory,
+  16-bit and wide. Run in Reluva with each changed: `Flip Surfaces` YES
+  shows each frame by `Flip` rather than `Blt`, the same pictures;
+  `Back Buffers in Video RAM` YES makes the back buffer in video memory,
+  nothing else; `Wide View Angle` NO narrows the first view's field
+  (`SetField` 0.0414 for 0.1), which the worlds set again as they start,
+  so the Information Center and the island look the same either way;
+  `Display Bit Depth` 8 still sets a 16-bit mode, as Reluva offers no
+  8-bit ones; `Full Screen` NO plays in a window, the same pictures.
 
 ## In Reluva
 
@@ -335,5 +354,6 @@ instructions at an address ([disasm.md](../../../common/x86/disasm.md)).
 - What `CONFIG.EXE` writes for each choice other than its defaults: its
   sliders' values for the island's quality are taken as 0 to 2 and 0 to
   1, as the program reads them.
-- What `Display Bit Depth`, `Flip Surfaces`, `Back Buffers in Video RAM`
-  and `Wide View Angle` change: Reluva writes the setup's defaults.
+- What the game does in 256 colours (`Display Bit Depth` 8), which needs
+  an 8-bit display mode Reluva doesn't offer; and where, if anywhere, a
+  narrower `Wide View Angle` shows.

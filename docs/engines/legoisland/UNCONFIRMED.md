@@ -11,19 +11,10 @@ None yet.
 
 ## Seen running, not traced in the code
 
-- On the setup's RGB Emulation device the game draws its textures
-  unsmoothed, and on the hardware one smoothed: it calls
-  `SetTextureQuality` and `SetRenderMode` only on the hardware one. Why
-  it tells them apart isn't traced. Reluva offers both, the hardware one
-  unless set ([systems/running.md](systems/running.md#in-reluva)).
+None yet.
 
 ## Inferred
 
-- In an SI object, flag `0x08` is a still's transparency and the
-  medium's 1 or 0 whether the game manages its palette: the jukebox's
-  script sets both together, so they may be the other way round
-  ([formats/si.md](formats/si.md#mxob-an-object)). Settled by the
-  game's code, or by which stills draw a transparent colour.
 - In `WORLD.WDB`, an ROI is placed by the animation node of its name:
   its first move, then its first turn (a quaternion w, x, y, z), after
   its parents'; an ROI taking a part's LODs names the part, perhaps
@@ -39,9 +30,6 @@ None yet.
   viewer's scenes come out whole and moving so
   ([formats/obj.md](formats/obj.md#behaviour)). Settled by the game
   playing them the same, in a recording.
-- An imported game runs with `diskpath` and `cdpath` both its folder:
-  the import puts the CD's scripts there. To be settled when the game
-  first runs ([systems/game-files.md](systems/game-files.md#importing-it)).
 
 ## Guessed
 
@@ -51,6 +39,16 @@ None yet.
 
 <!-- Items confirmed or corrected since: the date, and how. Once the page
 it belongs to says so, an item can go. -->
+- November 2026: why the game smooths textures only on the hardware
+  device: traced in its code, it takes a device's capabilities only from
+  a hardware description ([systems/running.md](systems/running.md)).
+- November 2026: an SI object's flag `0x08` is a still's transparency:
+  with it cleared on the Information Center's radio, its transparent
+  colour is drawn, a black box round it; the medium's 1 or 0 changes
+  nothing there ([formats/si.md](formats/si.md#mxob-an-object)).
+- November 2026: an imported game runs with `diskpath` and `cdpath` both
+  its folder: it has, since it first ran
+  ([systems/game-files.md](systems/game-files.md#importing-it)).
 - November 2026: `savepath` is the install folder, as Reluva sets it:
   a player's registry, exported after the setup ran, holds it so
   ([systems/running.md](systems/running.md)).
