@@ -48,7 +48,7 @@ void testRead() {
     Postcard c;
     CHECK(!parsePostcard(card(), c));
     CHECK(c.number == 10001 && c.to == "Bea" && c.from == "Player" && c.message == "Hello");
-    CHECK(c.field04 == 0x5d && c.field38 == 1);
+    CHECK(c.maker == 0x5d && c.notSound == 1);
     CHECK(c.colour[0] == 0x57 && c.colour[1] == 0x63 && c.colour[2] == 0xd5);
     CHECK(c.stamp == 30 && c.background == 2 && c.backgroundSet == 1);
     CHECK(c.stickers.size() == 2);

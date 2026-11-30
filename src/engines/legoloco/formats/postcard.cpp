@@ -33,12 +33,12 @@ Error parsePostcard(const std::vector<uint8_t> &data, Postcard &out) {
         return Error::fail("is " + std::to_string(data.size()) + " bytes, not " + std::to_string(kPostcardSize));
     if ((data[0] | data[1] << 8) != kVersion)
         return Error::fail("isn't marked as a postcard (0x66)");
-    out.field04 = read32(data, 0x04);
+    out.maker = read32(data, 0x04);
     out.number = read32(data, 0x08);
     out.to = text(data, 0x0c, 21);
     out.from = text(data, 0x21, 21);
-    out.field36 = uint16_t(data[0x36] | data[0x37] << 8);
-    out.field38 = read32(data, 0x38);
+    out.attachment = uint16_t(data[0x36] | data[0x37] << 8);
+    out.notSound = read32(data, 0x38);
     for (size_t i = 0; i < 3; ++i)
         out.colour[i] = data[0x3c + i];
     out.message = text(data, 0x3f, 0x8f - 0x3f);

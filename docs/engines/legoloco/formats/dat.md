@@ -42,23 +42,42 @@ Read by `loco.exe` at `0x41ea60`, in a loop until `-9`:
 |---|---|---|
 | `physical_occupancy` | columns, rows, layers; then the grids ([below](#occupancy-grids)) | the squares the piece fills |
 | `bitmap_occupancy` | columns, rows; then one grid | which squares its picture covers *(guessed)* |
-| `entry_exit` | four numbers *(seen, not traced)* | where trains or people come and go *(guessed)* |
+| `entry_exit` | four numbers: the doors on its left, bottom, right and top edges (`0x41f0c0`, kept at `+0x5fc`) | where a piece joins its neighbours: each door a point on that edge (0 none; 1 to 3, quarters of the edge, 2 its middle; larger, pixels along it), and two pieces joined where a door meets the next piece's door on the facing side within about 4 pixels (`0x4579d0`) *(from the code)*; paths give `2 2 2 2`, a building one door in its bottom edge (`0 24 0 0`). What the board does with joined pieces (people's ways, likely) isn't traced |
 | `RMBSeq` | signed 16-bit; 0 if not given | what a right click on the piece does (`0x411281`): 0, its next frame set, round to the first; above 0, the piece becomes that resource; below 0 (the CD's 54 `-1`s), nothing *(from the code)* |
 | `ClosedFS` | signed 16-bit; -1 if not given | the frame set shown outside its `Shifts`, by the computer's clock: the game checks the hours each time (`0x458940`) and puts the default set back when they come round *(from the code)*; the CD's shops close so |
-| `EEReplayDelay` | 32-bit; 0 if not given | seconds before the piece's sequences' surprises can play again; below 0, never again (`0x434dd3`) *(from the code)* |
+| `EEReplayDelay` | 32-bit; 0 if not given | shortens the wait before the piece's surprises can play again: a surprise holds them off for 60 seconds (`+0xb8`, `0x434f71`), less this many; below 0, never again (`0x434dc9`) *(from the code)* |
 | `MaxMinifigForResource`, `MaxMobileForResource` | 16-bit, made 5 if larger; 0 if not given | the game compares only their first four letters, `MaxM` (`0x41ec01`), so they're one value: a piece made gets a random 1 to this many visitors (`0x458103`) *(from the code)* |
 | `LeisureDestination` | 8-bit, 0 if not given | 1: a place minifigures go to in their free time (`0x42cfe4`, `0x4342a2`) *(inferred)*; the CD's 37 give 1 |
 | `MaxEmployees` | 16-bit, made 5 if larger | how many may work there: a minifigure is taken on while fewer do and its resource is among `PossibleEmployees` (`0x433d26`) *(from the code)* |
 | `PossibleEmployees`, `PossibleMinifigs` | signed 16-bit numbers, up to five *(seen, not traced)* | resource numbers, -1 for none; an odd number naming a minifigure is made -1 in `PossibleEmployees` (`0x41ecea`). `PossibleMinifigs` also names vehicles and animals: the supermarket's van and milk float, the fire station's engine, a field's cow |
 | `Shifts` | four numbers: the opening hour and minute, the closing hour and minute (`09 30 17 30`); read as `%ld %ld %ld %ld` into two times of day | when it's open, by the computer's clock, as `ClosedFS` uses it *(from the code)*; the CD's 96 `00 00 23 59` never close |
-| `FreeToRoam` | four 32-bit numbers; empty if not given (`SetRectEmpty`) | a rectangle: left, top, right, bottom, in the picture's pixels (`0 30 16 32`); where its minifigures wander *(guessed)* |
+| `FreeToRoam` | four 32-bit numbers; empty if not given (`SetRectEmpty`) | a rectangle: left, top, right, bottom, in pixels from the piece's top left (`0 30 16 32`): where its minifigures wander; the game puts its visitors and those at leisure in it and asks whether a minifigure is within it (`0x4583c0` and its callers) *(from the code)* |
 | `ButtonVisible` | 8-bit; 1 if not given | 0: no Toybox button for the piece, unless `Exe\LEGO.INI`'s `[EasterEggs]` lists its resource number (keys `1`, `2` and on, to the first missing; `0x41f7e0`) *(from the code)*. The CD gives 0 to its 58 seasonal pieces only (the desert's, Easter's, Halloween's, winter's and Christmas's trees, ponds and flowers, and roads), which the load events put in place of the usual ones ([ee-ini.md](ee-ini.md)) |
-| `InsertSeq`, `MobileSeq`, `TotalVisits` | a sequence, each with an `EasterEgg` line after it, read by `0x41f2b0` | surprises: `TotalVisits` counts the vehicles that pass, keeping the count with the piece in a board ([sav.md](sav.md#pieces)), and plays its surprise when it passes the sequence's count, starting again from 0 (`0x434f21`) *(from the code)* |
+| `InsertSeq`, `MobileSeq`, `TotalVisits` | how many it takes, a count of ids and the ids (-1 any), each with an `EasterEgg` line after it ([below](#surprises)), read by `0x41f2b0` | surprises: `MobileSeq` plays when that many matching vehicles or minifigures are on the piece or a square around it at once (`0x434ee8`); `TotalVisits` counts them as they come, keeping the count with the piece in a board ([sav.md](sav.md#pieces)), and plays when it passes the number, starting again from 0 (`0x434f21`) *(from the code)*; `InsertSeq` is read, but nothing found uses it in play *(inferred)* |
 
 The files' comments describe the sequences: "Sequence count, id, id etc
 where -1 is any and 0 is empty"; `EasterEgg`'s fields as "new
 resourceid, new frameset, easter egg res, easter egg frameset, R/W/S, x,
 y".
+
+#### Surprises
+
+An `EasterEgg` line has ten fields, not the comment's seven: the new
+resource, the new frame set, the easter egg resource, its frame set, a
+number, an object's resource and frame set, a letter, x and y. When a
+sequence plays (`0x434f71`, `0x434fc5`) *(from the code)*:
+
+- the piece becomes the new resource (-1: unchanged; 0: only the new
+  frame set) (`0x458820`);
+- the vehicle or minifigure that set it off becomes the easter egg
+  resource and frame set, the same way (`0x435580`); the number with
+  them (0, 5, 10 or 300 on the CD) is likely how long *(guessed)*;
+- an object of the given resource (above 0) is made, as EE.INI's time
+  events make theirs ([ee-ini.md](ee-ini.md#what-the-type-letters-do)):
+  `R` at x, y from the piece, `W` from the board's corner, `S` from the
+  screen's, `U` and `D` moving up or down (`0x4588b0`). The launch pad
+  (`building\launcher`) sends object 14469 up from x 24 after 100
+  visits.
 
 ### Occupancy grids
 
@@ -195,5 +214,6 @@ angry       28 31  3 0    1 5     0 0 0    0
 
 ## Open questions
 
-- What `entry_exit` and `FreeToRoam` do in play, and how the sequences'
-  `EasterEgg` fields are used.
+- What the board does with pieces joined by their doors, and what
+  happens when a surprise plays beyond the three changes (`0x447930`
+  with `0x571e`, `0x459180`).

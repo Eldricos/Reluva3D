@@ -53,8 +53,13 @@ the screen's magenta, which surfaces are colour-keyed with, so colour 0
 shows what's below *(from the code)*. One table is shared: the first
 picture loaded asking to share keeps its table as the game's
 (`0x48524c`), later ones asking get their own, and pictures the game
-makes in memory (`0x42a850`: the board's, among others) take the shared
-one *(from the code)*; which picture is first isn't known.
+makes in memory (`0x42a850`) take the shared one. The one picture
+loaded asking to share is `misc\thumbpal.bmp` (`0x45c93f`), 4 by 4,
+whose palette colours a board's squares in its thumbnails and the
+network map ([sav.md](../formats/sav.md#the-squares)): magenta, see
+through, for none; green for scenery; brown for buildings; light blue;
+black for track; grey for roads; dark grey for paths *(from the
+code)*.
 
 ### Squares and placing
 
@@ -143,6 +148,5 @@ bits. The game itself draws in its own code, run in the emulator
 ## Open questions
 
 - How the milk float looks on a board, sent out by a supermarket.
-- Which picture's colours the shared table holds.
 - How often Windows 98 gave the station master's timer (its clock is
   coarser).

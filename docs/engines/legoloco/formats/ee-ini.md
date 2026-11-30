@@ -78,9 +78,12 @@ Other letters leave it where it's made. It moves each tick
 (`0x423560`) by its speed, a random 1 to 3 pixels (`0x422f75`; a
 definition of kind 8 gives its own): `P` to the left, `S` to the
 right, `U` and `D` up and down. A `P` or `S` with a turning point
-(the event's x, kept at `+0x8c`) plays its frame sets on through
-when it gets there and becomes the other letter (`0x423695`), so it
-goes back the way it came *(from the code)*. In a recording of the
+(the event's x, kept at `+0x8c`; -1 for one anywhere across the board
+by chance, 0 for none: `0x423257`) plays the frame sets beside its own
+when it gets there, without moving, then becomes the other letter,
+its turning point cleared, and goes back the way it came (`0x4236ef`,
+`0x423750`, `0x423695`). The balloon so lands for its `land` set (10
+seconds' wait) and takes off again *(from the code)*. In a recording of the
 original at 1280 by 1024, the red balloon (14463) came in at the left
 edge, crossed to near the right one in 12 seconds (about 68 pixels a
 second: 2 a tick), waited there 10 seconds and went back to the left
@@ -161,6 +164,4 @@ takes the resources from the folder it's in rather than `LEGO.INI`'s
 
 ## Open questions
 
-- Why the balloon in the recording waited before it turned (the CD's
-  turning points are -1 and 0), and whether the Halloween trains look as
-  their mark says.
+- Whether the Halloween trains look as their mark says.

@@ -248,7 +248,35 @@ calls named were seen made, from the addresses given:
   (`Send` at `0x460e43`, flag 1): the host's of `0x228` bytes to
   everyone over and over while the places are chosen; `0x1c` and 4
   bytes between them; then, past the tick, messages of `0xc19` bytes
-  both ways, to one player and to everyone: the boards *(guessed)*.
+  both ways, to one player and to everyone *(seen, not traced)*.
+- **The game's own messages** begin with a 16-bit type and the game's
+  version, 300 (`0x12c`), stamped by its send wrapper (`0x460d40`) and
+  checked as one arrives (`0x4607b6`: another version is answered as a
+  failed version check); DirectPlay's own system messages are turned
+  into the game's (`0x46085c`), and its types `0x3e8` to `0x3fd` are
+  dispatched at `0x4398b5` *(from the code)*:
+
+  | Type | Size | What it is |
+  |---|---|---|
+  | `0x3f1` | `0x228` | the host's arrangement of the nine places: a number, two bytes, then a record of `0x3c` bytes for each place (`0x440070`) |
+  | `0x3f0` | `0x1c` | a player's own details, from its profile (`0x40acee`) *(inferred)* |
+  | `0x3f9` | columns × rows + 25 | an area's squares: its columns at `+6`, rows at `+8`, then the grid ([sav.md](../formats/sav.md#the-squares)); `0xc19` for 64 by 48, the messages past the tick |
+  | `0x3f2` | `0xb1c` | a train crossing a gate: the engine, its name, and up to three cars of `0x3a8` bytes each, with its kind and the card a mail wagon carries (`0x43af0e`) |
+  | `0x3ed`, `0x3fc` | 6; pieces | a card's clip art asked for, and a card's file (below) |
+  | `0x3fd` | 4 | sent as a copy leaves (`0x43ac42`) *(inferred)* |
+
+- **What crosses:** a train's message has no place for minifigures:
+  trains cross with their cars and a mail wagon's card, minifigures
+  don't *(from the code)*.
+- **The `I.P.` field, hosting:** host and joiner build the same
+  DirectPlay address: TCP/IP's provider, the field's text, and the port
+  when one is set (`0x45f7f2`) *(from the code)*; a host needn't type
+  anything, DirectPlay not using a host's address *(inferred)*.
+- **With no connections:** the game lists the connections it could make
+  (`0x45eab0`, kept at `0x4fd3a8` `+0x10`), and the front screen draws
+  its network case and answers a click on it only when that list isn't
+  empty (`0x4220a4`, `0x422cc0`) *(from the code)*: without any, the
+  case isn't there and the one-player game plays on.
 - **The boards:** past the tick each copy shows its own area of the
   arrangement, a board of 64 by 48 squares (1024 by 768 pixels). On a
   screen of 1024 by 768 it fits; on a smaller one (800 by 600) its main
@@ -453,14 +481,7 @@ doings, and a network game between two computers.
 
 ## Open questions
 
-- Whether the original, with none of its four connections there, still
-  shows the network case: as it starts it makes a DirectPlay object for
-  each in turn (`0x45eb45`, `0x45ebe5`) and lists only those it could
-  (`+0xd6c`) *(from the code)*; with none, the one-player game plays on
-  *(seen, not traced)*.
-- Whether a host is meant to fill in the `I.P.` field too (the host was
-  given the port as if it had).
-- The layout of the game's own messages, beyond the cards' (`0x3ed`,
-  `0x3fc`) and the areas' squares ([sav.md](../formats/sav.md#the-squares));
-  whether minifigures cross between boards, as trains do; and the modem
-  and serial connections, never tried.
+- What the game's messages `0x3e8`/`0x3e9`, `0x3ec`, `0x3f3`, `0x3f6`,
+  `0x3f8`, `0x3fa` and `0x3fb` carry, and the fields of a place's record
+  in `0x3f1`.
+- The modem and serial connections, never tried.

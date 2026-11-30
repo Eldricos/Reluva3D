@@ -40,12 +40,9 @@ struct Postcard {
     /** The colour the card is filled with, red, green and blue: the editor's colour buttons. */
     std::array<uint8_t, 3> colour{};
     std::vector<PostcardSticker> stickers;
-    // Fields whose use isn't known, kept as they are: the number at +0x04
-    // (set from the player's profile when a card is made), +0x36 (cleared
-    // when a card's attachment is let go) and +0x38.
-    uint32_t field04 = 0;
-    uint16_t field36 = 0;
-    uint32_t field38 = 0;
+    uint32_t maker = 0;      // the number of the player who made it (their profile's)
+    uint16_t attachment = 0; // its attached file's number; 0 for none
+    uint32_t notSound = 0;   // 0 when the attachment is a sound (.wav), 1 otherwise
 };
 
 /** Reads a postcard file. */

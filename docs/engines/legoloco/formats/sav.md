@@ -42,11 +42,15 @@ between them.
 
 Columns × rows bytes, row by row: what kind of piece stands on each
 square. The game writes each square's from the kind of the piece on top
-there (the byte at `+8` of its definition, `0x457080`), and never reads
-them back as it loads a board: it places the pieces, which fill their
-own squares (`0x41d65d`). A network game keeps each area's squares, read
-from its layout (`0x43d77f`) and sent between the players (`0x43f5f7`)
-*(from the code)*, for the map *(guessed)*. Counting the squares under
+there (the byte at `+8` of its definition, `0x457080`). They don't
+place anything: a board's pieces fill their own squares as it loads
+(`0x41d65d`). They're the board's picture: the load panel's thumbnail
+of a saved board (`0x428487`) and the network map's picture of each
+area (`0x431a83`) are the squares as an 8-bit picture, a pixel a
+square, in the colours of `misc\thumbpal.bmp`
+([drawing.md](../systems/drawing.md#colours)). A network game keeps each
+area's squares, read from its layout (`0x43d77f`) and sent between the
+players (`0x43f5f7`), for that map *(from the code)*. Counting the squares under
 each piece's `physical_occupancy` on the CD's layouts and screen saver
 boards:
 
@@ -115,9 +119,14 @@ read past the end gives nothing, so it places those there are and no
 trains. A network game's area board, as the game keeps it in
 `art-res\~curr`, came out the same in Reluva: 59 pieces counted, 57
 there. The reason is in the game's writer (`0x41da3f`): the header
-counts every piece the board holds, but only those standing in place
-(their `+0xc0` 1) are written (`0x41db1f`) *(from the code)*; which
-pieces aren't, when a board is saved, isn't known.
+counts every piece the board holds, but only those whose `+0xc0` is 1
+are written (`0x41db1f`). A piece is made with 1 (`0x4581b7`); the
+network game's gates, made at each side with a neighbour as a board
+loads (`0x41d466`), and the pieces of a backdrop's own board
+(`<backdrop>.sav`, loaded with 0, `0x41d78b`; the CD has none) get 0
+*(from the code)*. So an area board saved in a network game counts its
+1 to 4 gates without holding them, as the CD's area layouts do
+*(inferred)*.
 
 ### A player's own boards
 
@@ -158,5 +167,5 @@ long as its counts *(seen, not traced)*.
 
 ## Open questions
 
-- Which pieces a board holds but doesn't write (their `+0xc0` not 1).
-- Whether the map draws a network area's squares.
+- Which pieces have the squares' value 4 (light blue in the map's
+  colours: water, likely).

@@ -30,12 +30,12 @@ Numbers little-endian.
 | Offset | Size | Value |
 |---|---|---|
 | `0x00` | 2 | `0x66`: the game refuses a card without it |
-| `0x04` | 4 | set from the player's profile when a card is made (`0x442880`): its `+0x18`, which, if the profile keeps its file at `+4` as a card does, is the number at `+0x14` of the player's `<name>.usr` *(inferred)*; 1 for a player who had sent a card, 0 for one who hadn't *(seen, not traced)*: perhaps the cards sent so far; `0x5d` in the CD's cards |
+| `0x04` | 4 | the number of the player who made it: a profile's own number (its `+0x18`, `0x442880`), given from `LEGO.INI`'s `[CLIENT]` `NextId` when the profile is made, 1 again past 999 (`0x452f19`), and the first three digits of its album's and cards' files (`%03d%04d`, `0x453334`) *(from the code)*; `0x5d` in the CD's cards |
 | `0x08` | 4 | the card's number, as its file is named |
 | `0x0c` | 21 | the addressee's name, ending in 0: `Anyone`, or a player of a network game |
 | `0x21` | 21 | the sender's name, ending in 0 |
 | `0x36` | 2 | set on a card that came with its own file in `Att_In`: filing it deletes that file and clears this (`0x42d931`) *(from the code)* |
-| `0x38` | 4 | 1 on a new card (`0x442876`); copied with the card, read nowhere else found *(from the code)* |
+| `0x38` | 4 | 0 when the card's attachment (`0x36`) is a sound, a `.wav`, which the editor loads as one (`0x419ed4`, `0x419f02`); 1 otherwise, and on a new card (`0x442876`) *(from the code)* |
 | `0x3c` | 3 | the card's colour, red, green and blue: the editor's colour buttons set it (`0x4183ec`), and the card is filled with it, under its background and stickers (`0x4438bf`) *(from the code)*; `57 63 d5`, a blue, on one of the CD's cards, 0 on the others |
 | `0x3f` | 80 | the message, ending in 0; `...?` when none was written |
 | `0x8f` | 1 | the stamp: clip art `S0nnn`'s number; 0 for none |
@@ -124,5 +124,4 @@ not traced)*.
 
 ## Open questions
 
-- What `+0x04` counts, and whether anything reads `+0x38`.
 - The other languages' cards.
