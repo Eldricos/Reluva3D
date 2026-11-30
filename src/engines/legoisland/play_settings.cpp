@@ -37,11 +37,11 @@ PlaySettings playSettings(const std::map<std::string, std::string> &settings) {
     for (const auto &[key, name] : {std::pair{"music", "Music"}, {"sound3d", "3DSound"}, {"drawcursor", "Draw Cursor"}})
         if (const std::string *v = set(key))
             out.registry.emplace_back(name, *v != "0" ? "YES" : "NO");
-    // The first joystick connected, as joystick 0.
+    // JoystickIndex is left as the setup writes it, -1: the first joystick
+    // connected.
     if (const std::string *v = set("usejoystick"); v && *v != "0") {
         out.joystick = true;
         out.registry.emplace_back("UseJoystick", "YES");
-        out.registry.emplace_back("JoystickIndex", "0");
     }
     return out;
 }

@@ -219,10 +219,26 @@ that far.
   View Angle` yes, `Flip Surfaces`, `Draw Cursor` and `UseJoystick` no,
   `JoystickIndex` 0 (set as its settings are made, 0x401029).
   `CONFIG.EXE`'s dialog offers: Island Model Quality and Island Texture
-  Quality (each "Fast" to "High"), the colour palette (256 colours or
+  Quality (each "Fast" or "High"), the colour palette (256 colours or
   16-bit), the Direct3D device, 3D Sound, Music, Draw Cursor, Use
   Joystick, and, advanced, Flip Video Memory Pages and Draw 3D to Video
   Memory.
+- What `CONFIG.EXE` writes, from its code (0x401c70): every value, each
+  time, the numbers as text. Island Model Quality's buttons write `1`
+  (Fast) and `2` (High); Island Texture Quality's, `0` (Fast) and `1`
+  (High). The colour palette writes `Display Bit Depth` `8` or `16`; the
+  yes-or-no choices `YES` or `NO`. It never sets `JoystickIndex`: it
+  writes back what it read, `-1` unless something else wrote it, which
+  `LEGO1.DLL` takes as the first of joysticks 0 to 15 that answers
+  (0x1005c01f). Its defaults, where the registry has none, follow the
+  machine's memory (0x401303, `GlobalMemoryStatus`): under 12 MB, the
+  island at quality `0` (which no button chooses) and no 3D sound; under
+  20 MB, quality `1` and no 3D sound; else quality `2` and 3D sound; the
+  texture at `1`, 16-bit colour, full screen, wide view angle and music on,
+  the rest off. It puts a value out of range back to its default when it
+  reads it (0x401b3e): the island's quality outside 0 to 2 to `1`, the
+  texture's outside 0 to 1 to `0`, a bit depth other than 8 or 16 to
+  `8`.
 - What the installer and `CONFIG.EXE` leave there, as a player's
   registry holds it after the setup ran with its defaults (a `regedit`
   export, November 2026), every value a string:
@@ -300,7 +316,7 @@ GPU unless set, *The processor* otherwise, both by the same rules
 ([directx.md](../../../common/x86/directx.md#drawing-on-the-gpu)), and the
 program's output says which draws it, the processor where there's no GPU. With *Use a
 joystick*, the first one connected is the game's joystick 0
-(`UseJoystick` "YES", `JoystickIndex` 0), through WINMM's
+(`UseJoystick` "YES", `JoystickIndex` left at the setup's -1), through WINMM's
 `joyGetPosEx`. The *3D device* is Direct3D's hardware device unless set,
 its textures smoothed (`3D Device ID` `0 0x84e63de0 0x11cf46aa 0x00006f81
 0x6e1520c0`, `Direct3D HAL`, in the setup's form); *Software* is the
@@ -351,9 +367,6 @@ instructions at an address ([disasm.md](../../../common/x86/disasm.md)).
 
 ## Open questions
 
-- What `CONFIG.EXE` writes for each choice other than its defaults: its
-  sliders' values for the island's quality are taken as 0 to 2 and 0 to
-  1, as the program reads them.
 - What the game does in 256 colours (`Display Bit Depth` 8), which needs
   an 8-bit display mode Reluva doesn't offer; and where, if anywhere, a
   narrower `Wide View Angle` shows.

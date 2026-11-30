@@ -191,8 +191,9 @@ public:
                        "RGB Emulation, draws them unsmoothed.",
                        {{"hardware", "Hardware"}, {"software", "Software (RGB Emulation)"}}),
                 choice("islandquality", "Island model quality",
-                       "The setup's Island Model Quality: High draws the island's detailed model, its roads marked.",
-                       {{"2", "High"}, {"1", "Medium"}, {"0", "Fast"}}),
+                       "The setup's Island Model Quality: High draws the island's detailed model, its roads "
+                       "marked; Fast, the plain one. Lowest is what the setup chose on machines with under 12 MB.",
+                       {{"2", "High"}, {"1", "Fast"}, {"0", "Lowest"}}),
                 choice("islandtexture", "Island texture quality", "The setup's Island Texture Quality.",
                        {{"1", "High"}, {"0", "Fast"}}),
                 flag("music", "Music", "The game's music.", true),
