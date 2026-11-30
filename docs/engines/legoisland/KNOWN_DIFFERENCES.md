@@ -40,6 +40,13 @@ None yet.
   the setup's default unless set, but for the 3D device: the hardware
   one, its textures smoothed, where the setup chose RGB Emulation on a
   player's machine. Its joystick is the first one connected.
+- **No 256 colours:** the setup's 8-bit display (`Display Bit Depth` 8,
+  for 1997's slower graphics cards) isn't offered. The DirectDraw
+  stand-in lists no 8-bit modes, so the game plays in 16-bit colour
+  whatever the registry says. Offering it would need 3D drawn into an
+  8-bit surface: each shade matched to the palette, Retained Mode's
+  shades (`SetShades`) and 8-bit textures, on the processor only, as the
+  GPU draws 16- and 32-bit targets.
 - **3D drawn on the GPU** (the *3D drawn by* setting, the GPU unless
   set; the processor where there's none): the same pictures as drawn by
   the processor but for a little rounding, about 1 pixel in 130 a colour
