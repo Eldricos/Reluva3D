@@ -682,6 +682,31 @@ Error runRetail(const HostOptions &options) {
         if (Error error = loadImage(kLibraries[index], modules[index]); error)
             return error;
     }
+    if (const auto *miles = process.module("MSS32.DLL"); options.mixer && miles) {
+        const uint32_t startup = miles->exportAddress("_AIL_startup@0");
+        const uint32_t getPreference = miles->exportAddress("_AIL_get_preference@4");
+        const uint32_t setPreference = miles->exportAddress("_AIL_set_preference@8");
+        if (startup && getPreference && setPreference) {
+            process.provideStdcall("MSS32.DLL", "_AIL_startup@0", 0, [=](x86::Cpu &thread) {
+                const auto call = [&thread](uint32_t address, const std::vector<uint32_t> &args) {
+                    uint32_t result = 0;
+                    if (Error error = thread.call(address, args, result))
+                        thread.abort(error.message);
+                    return result;
+                };
+                const uint32_t result = call(startup, {});
+                // Miles divides its queue budget by the fragment size (MSS32.DLL+0x9c40, +0x9d72).
+                // Its defaults queue over two seconds at Yahtzee's 22 kHz mono format.
+                constexpr uint32_t kQueueBytes = 3;
+                constexpr uint32_t kMinFragmentBytes = 13;
+                if (call(getPreference, {kQueueBytes}) == 49152 && call(getPreference, {kMinFragmentBytes}) == 2048) {
+                    call(setPreference, {kQueueBytes, 4096});
+                    call(setPreference, {kMinFragmentBytes, 512});
+                }
+                return result;
+            });
+        }
+    }
     const x86::Win32Process::Module *exe = nullptr;
     if (Error error = loadImage(options.executable.c_str(), exe); error)
         return error;

@@ -26,6 +26,13 @@ and movie sound. The game settings dialog reads and changes the guest's
 checkbox and radio selections. The launcher's master volume applies to
 the result. The diagnostic host can still run silently.
 
+The bundled Miles library normally reserves a 48 KiB WinMM queue, which
+can hold over two seconds of Yahtzee's 22.05 kHz mono audio. Reluva
+uses Miles' preference API to set a 4 KiB budget and a 512-byte minimum
+fragment. This keeps the queue near 0.2 seconds at the game's usual
+format. The PCM still plays in submission order. CD music uses Reluva's
+mixer directly, with the quiet lead-in from the disc track intact.
+
 To import CD music, use **Import Game…** on the folder containing the
 CUE and the BIN files it names. Reluva reads the English data track and
 extracts audio tracks with the same WAV writer as `reluva-tool cue-rip`.
@@ -58,6 +65,10 @@ reluva-tool yahtzee retail-check /path/to/YAHTZEE - /tmp/yahtzee-cd-check cd-mus
   Miles waits for the startup probe buffer to finish and can suspend
   the submitting thread from its completion callback (`+0x98c0`).
   Reluva dispatches it on a separate guest thread.
+- Miles sets its queue budget and minimum fragment defaults at
+  `MSS32.DLL+0x1045` and `+0x1051`. The WinMM device chooses a fragment
+  against the minimum at `+0x9c40` and divides the queue budget by the
+  fragment size at `+0x9d72`.
 - Recorded the SDL output and compared the intro and credits with the
   decoded Smacker soundtrack. Tested Classic with effects alone, short
   loop music alone, and both disabled. The rolls with both disabled
