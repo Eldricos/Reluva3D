@@ -10,6 +10,23 @@
 
 namespace reluva::settings {
 
+/** Shared calibration of normalized controller state; defaults preserve existing input. */
+struct ControllerProfile {
+    float deadZone = 0;
+    float sensitivity = 1;
+    float triggerDeadZone = 0;
+    float vibration = 1;
+    bool invertLeftY = false;
+    bool invertRightY = false;
+};
+/** Read a named profile's settings, with bounded values and neutral defaults. */
+ControllerProfile controllerProfile(const std::map<std::string, std::string> &values);
+/** Transform normalized gamepad state; wheel steering and pedals retain native calibration. */
+void calibrateController(GamepadState &state, const ControllerProfile &profile);
+/** Scale pad rumble without altering wheel steering forces. */
+GamepadForce calibrateForce(GamepadForce force, const ControllerProfile &profile, bool wheel);
+constexpr const char *kControllerProfile = "controller_profile";
+
 // The settings every engine has, as kept in reluva.ini: for every game
 // ([reluva]), for an engine's games ([engine:<id>]) or for one game (its own
 // section); a game gets them merged (Config::settingsFor). A setting not set
