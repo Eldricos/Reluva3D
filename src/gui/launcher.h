@@ -109,8 +109,10 @@ private:
         kImportSource,
         kImportDestination,
         kPatchForImport,
-        kPatchForGame
+        kPatchForGame,
+        kExpansionForGame
     } _pickFor = Pick::kAddGame;
+    std::string _pickedGameTarget; // pinned when an installed-game add-on dialog opens
     void pickPatch(Pick purpose);
     void pickExpansion(Pick purpose); // a folder: an expansion's CD or install
 
@@ -150,6 +152,7 @@ private:
     bool gameAvailable(const std::string &name) const;
     void refreshAvailability();
     std::map<std::string, bool> _available;
+    std::map<std::string, GameAddons> _addons;
     std::chrono::steady_clock::time_point _nextAvailabilityCheck{};
     int _sortColumn = 0;
     bool _sortAscending = true;
