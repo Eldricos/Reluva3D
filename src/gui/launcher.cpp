@@ -56,6 +56,11 @@ const std::vector<GameOption> &sharedSettings() {
                      "Wait for the display's refresh: no tearing.",
                      true,
                      {{"1", "On"}, {"0", "Off"}}});
+        v.push_back({settings::kPauseOnFocusLoss,
+                     "Pause when window loses focus",
+                     "Suspend gameplay and its clock when switching to another window. Games may hide their picture or disallow pausing during multiplayer.",
+                     true,
+                     {{"1", "Yes"}, {"0", "No"}}});
         GameOption volume{
             settings::kMasterVolume, "Master volume", "Every sound, as a share of how the game plays it.", true, {}};
         volume.choices.push_back({"100", "100%"});
