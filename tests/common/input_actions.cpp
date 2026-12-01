@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "common/input_actions.h"
+#include "common/settings.h"
+#include "tests/support/test.h"
+
+#include <cmath>
+#include <filesystem>
+
+namespace {
+using namespace reluva;
+
+bool near(float a, float b) { return std::abs(a-b) < .001f; }
+
+void testBindings() {
+    CHECK(input::validBinding("physicalaxis2:31-"));
+    CHECK(!input::validBinding("physicalaxis2:32-"));
+    CHECK(input::bindings("key:W;key:W;axis:0+;bad").size() == 2);
+    CHECK(input::bindingsConflict("axis:0", "axis:0-"));
+    CHECK(!input::bindingsConflict("axis:0+", "axis:0-"));
+    CHECK(!input::bindingsConflict("axis:0+", "axis2:0+"));
+    CHECK(input::bindingsConflict("key:w", "key:W"));
+    CHECK(!input::bindingsConflict("key:W", "key:Ctrl+W"));
+    CHECK(input::bindingsConflict("motion:x", "motion:x-"));
+}
+
+void testResolver() {
+    input::Resolver resolver;
+    resolver.configure({
+        {"move","Move","play",{"key:W","axis:1-"},true},
+        {"gear","Gear","play",{"physical2:19"},false},
+        {"shift","Shift","play",{"key:LeftShift"},false},
+        {"disabled","Disabled","play",{"key:Q"},false},
+        {"scroll","Scroll","menu",{"wheel:up"},false}
+    }, {{"binding.play.disabled",""}});
+    resolver.setContext("play");
+    GamepadState p1, p2;
+    p1.axes[1] = -.75f;
+    p2.physicalButtons = 1u << 19;
+    resolver.controller(0,&p1);
+    resolver.controller(1,&p2);
+    CHECK(near(resolver.value("move"),.75f));
+    CHECK(resolver.value("gear")==1);
+    Event e{};
+    e.type=EventType::kKeyDown; e.key='w';
+    resolver.event(e);
+    CHECK(resolver.value("move")==1);
+    e.key=key::kLShift; e.mods=keymod::kShift;
+    resolver.event(e);
+    CHECK(resolver.value("shift")==1);
+    e.key='q'; resolver.event(e);
+    CHECK(resolver.value("disabled")==0);
+    e.type=EventType::kJoyRemoved; e.joyPlayer=1;
+    resolver.event(e);
+    CHECK(resolver.value("gear")==0);
+    e.type=EventType::kFocusLost; resolver.event(e);
+    CHECK(resolver.value("move")==0 && resolver.value("shift")==0);
+    resolver.setContext("menu");
+    e.type=EventType::kMouseWheel; e.wheelY=1; resolver.event(e);
+    CHECK(resolver.value("scroll")==1);
+    resolver.beginFrame();
+    CHECK(resolver.value("scroll")==0);
+}
+
+void testCalibration() {
+    const auto p = settings::controllerProfile({
+        {"dead_zone","0.2"},{"sensitivity","1"},{"invert_left_y","1"},
+        {"steering_left","-0.8"},{"steering_centre","0.1"},{"steering_right","0.9"},
+        {"steering_curve","2"},{"pedal_curve","2"},{"wheel_force","0.25"},
+        {"wheel_auto_centre","0.5"},{"vibration","nan"}
+    });
+    CHECK(near(p.vibration,1));
+    GamepadState pad;
+    pad.axes[0]=.1f; pad.axes[1]=.6f;
+    settings::calibrateController(pad,p);
+    CHECK(near(pad.axes[0],0) && near(pad.axes[1],-.5f));
+    GamepadState wheel;
+    wheel.wheel=true; wheel.axes[0]=.5f; wheel.axes[5]=.5f; wheel.clutch=.5f;
+    settings::calibrateController(wheel,p);
+    CHECK(near(wheel.axes[0],.25f) && near(wheel.axes[5],.25f) && near(wheel.clutch,.25f));
+    GamepadForce force; force.constant=.8f; force.spring=1;
+    force=settings::calibrateForce(force,p,true);
+    CHECK(near(force.constant,.2f) && near(force.spring,.25f));
+    const auto invalid=settings::controllerProfile({{"steering_left","1"},{"steering_right","-1"},{"dead_zone","99"}});
+    CHECK(near(invalid.steeringLeft,-1) && near(invalid.steeringRight,1) && near(invalid.deadZone,.45f));
+}
+} // namespace
+
+static const reluva::test::Suite kSuite("common.unit.input_actions", {
+    {"binding conflicts", [](const std::filesystem::path &) { testBindings(); }},
+    {"resolver state", [](const std::filesystem::path &) { testResolver(); }},
+    {"calibration", [](const std::filesystem::path &) { testCalibration(); }},
+});
