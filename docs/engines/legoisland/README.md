@@ -81,7 +81,7 @@ page.
 |---|---|
 | This page | The games, where the engine stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
-| [formats/](formats/) | A page per file format: [si.md](formats/si.md) (the SI archives), [wdb.md](formats/wdb.md) (the world database), [dta.md](formats/dta.md) (the worlds' animation lists), [obj.md](formats/obj.md) (the SI files' 3D objects) |
+| [formats/](formats/) | A page per file format: [si.md](formats/si.md) (the SI archives), [wdb.md](formats/wdb.md) (the world database), [dta.md](formats/dta.md) (the worlds' animation lists), [obj.md](formats/obj.md) (the SI files' 3D objects), [characters.md](formats/characters.md) (the characters' looks, in `LEGO1.DLL`) |
 | [systems/](systems/) | How the game behaves: [game-files.md](systems/game-files.md) (its files, and telling releases apart), [running.md](systems/running.md) (its own code in the x86 interpreter) |
 | `research/` | Working notes: address maps, raw findings, notes on recordings |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |

@@ -11,6 +11,7 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -72,6 +73,16 @@ private:
 };
 
 /**
+ * How a character dresses a piece: its meshes whose material is named
+ * "INH..." take this colour, and those of them with a picture this
+ * picture (formats/characters.md).
+ */
+struct PieceLook {
+    std::optional<std::array<uint8_t, 3>> color;
+    std::string texture; // empty: the piece's own
+};
+
+/**
  * Meshes uploaded to the renderer, each a LOD of an ROI, drawn where they
  * are put each frame: the opaque first, then the see-through.
  */
@@ -90,7 +101,8 @@ public:
      * least detailed, if it has fewer): a piece to put() each frame.
      * @return The piece's number, or kNone for no LODs.
      */
-    size_t add(const std::vector<WdbLod> &lods, int lessDetail, const TextureLists &textures);
+    size_t add(const std::vector<WdbLod> &lods, int lessDetail, const TextureLists &textures,
+               const PieceLook *look = nullptr);
     /** Draws a piece this frame, placed by `transform` in the game's own space. */
     void put(size_t piece, const gfx::Mat4 &transform);
     /** Draws what was put this frame, and forgets it. */

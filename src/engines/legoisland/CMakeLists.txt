@@ -7,6 +7,7 @@ reluva_add_engine(legoisland
     ACCESSOR legoislandMetaEngine
     SOURCES
         detection.cpp
+        formats/characters.cpp
         formats/dta.cpp
         formats/gph.cpp
         formats/si.cpp
@@ -33,6 +34,7 @@ reluva_add_engine_viewers(legoisland
 # WITH_SDL: run -gpu draws on the GPU, through the SDL backend's compute.
 reluva_add_engine_tools(legoisland WITH_SDL
     SOURCES
+        tools/characters.cpp
         tools/dta.cpp
         tools/files.cpp
         tools/run.cpp
@@ -46,6 +48,7 @@ reluva_add_engine_tools(legoisland WITH_SDL
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/legoisland)
 reluva_add_engine_tests(legoisland
     SOURCES
+        ${tests}/unit/characters.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/dta.cpp
         ${tests}/unit/import.cpp
@@ -56,7 +59,7 @@ reluva_add_engine_tests(legoisland
         ${tests}/unit/wdb.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.dta unit.import unit.obj unit.scene unit.si unit.turning unit.wdb engine)
+        unit.characters unit.detection unit.dta unit.import unit.obj unit.scene unit.si unit.turning unit.wdb engine)
 
 # Its engine test with the game's own files (tests/engines/legoisland/
 # gamedata.cmake; docs/DEVELOPMENT.md, Engine tests).

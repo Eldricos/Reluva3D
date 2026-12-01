@@ -467,7 +467,8 @@ const reluva::tool::Commands kCommands(
         {"run",
          "<game folder> [-log] [-files] [-limit instructions] [-trace count] [-calls count] [-shots folder] "
          "[-click frame@x,y]... [-drag frame@x,y:x,y,frames]... [-key frame@key,frames]... "
-         "[-fixed-clock instructions-per-ms] [-until frame] [-speed frames] [-present-late] [-gpu] [-turn-by-frame]",
+         "[-fixed-clock instructions-per-ms] [-until frame] [-speed frames] [-present-late] [-gpu] [-turn-by-frame] "
+         "[-set setting=value]...",
          "run ISLE.EXE and LEGO1.DLL in the x86 interpreter, and say how far they get: what nothing "
          "stands in for, the stand-ins called, the frames shown, where a failure was",
          cmdRun},

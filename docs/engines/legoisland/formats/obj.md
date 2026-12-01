@@ -163,8 +163,7 @@ later.
   `HEAD`, `ARM-RT`, `INFOGRON`; `LEG-RT` and `LEG-LFT` are both `leg`,
   and `CLAW-RT` is `claw-lft`. 9,964 of the 11,160 nodes under
   characters name a piece so. Of the rest, 1,107 are `INFOHAT`, the
-  hat: which hat, and which colours and face a character has, aren't
-  in the files read so far; the other 89 are props held (`INHAND-R`,
+  hat; the other 89 are props held (`INHAND-R`,
   `PIZPIE01`, `SPRAY`). Another actor's node under a character's
   (the Brickster's `MOTOBK`) is that actor, and a node named with a `-`
   in front only groups others. Checked against the game (November
@@ -174,7 +173,8 @@ later.
   animation's (the game turns heads itself), and his arms stand a
   constant 14° or 15° further out, his claws following (a pose the game
   gives him). His `INFOHAT` has no piece of that name in the shared
-  part: the game's hats come from elsewhere.
+  part: the game's program gives each character its hat, body, colours
+  and pictures, from its own tables ([characters.md](characters.md)).
 - **The camera**, in the 49 that move it, is at its first list's
   point, looking at its second's, both placed by the root node, as its
   children are: in the escape, the root is moved to (98.57, 0, -46.17)
@@ -202,7 +202,9 @@ what each 3D object holds, and draws a texture; its SI 3D page
 (`src/engines/legoisland/pages/si_scene_viewer.cpp`) draws the models
 and plays the animations, round and round, as [Behaviour](#behaviour)
 says, framing all the animation covers, and can look through its
-camera. Characters have no hats, and the shared part's own colours.
+camera. Characters are dressed as `LEGO1.DLL`'s tables say, if it's in
+the game's folder ([characters.md](characters.md)); else they have no
+hats, and the shared part's own colours.
 
 - `reluva-tool legoisland si-objects <file.si> [object id]`: each 3D
   object read, and what it holds.
@@ -238,4 +240,3 @@ camera. Characters have no hats, and the shared part's own colours.
   their animations'.
 - The keys' flags (0, 1, 4 and 5 on turns): whether some mean "jump
   here" rather than "go here".
-- Which hat, colours and face each character has.

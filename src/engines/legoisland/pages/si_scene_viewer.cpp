@@ -35,8 +35,9 @@ std::string base(const std::string &name) {
 
 } // namespace
 
-SiScenePage::SiScenePage(System &sys, Surface &screen, const WdbFile &wdb, std::vector<std::filesystem::path> files)
-    : _sys(sys), _screen(screen), _lib(wdb), _files(std::move(files)) {
+SiScenePage::SiScenePage(System &sys, Surface &screen, const WdbFile &wdb, CharacterLooks looks,
+                         std::vector<std::filesystem::path> files)
+    : _sys(sys), _screen(screen), _lib(wdb), _looks(std::move(looks)), _files(std::move(files)) {
 }
 
 SiScenePage::~SiScenePage() {
@@ -160,9 +161,12 @@ void SiScenePage::build() {
         }
         if (actor.kind == uint32_t(DtaModelKind::kCharacter)) {
             const size_t before = _bindings.size();
+            _dressing = _looks.find(base(actor.name));
             for (const WdbAnimNode &child : node->children)
                 bindCharacter(child);
-            _drawnAs.push_back(actor.name + ": a character, " + std::to_string(_bindings.size() - before) + " pieces");
+            _drawnAs.push_back(actor.name + ": a character, " + std::to_string(_bindings.size() - before) + " pieces" +
+                               (_dressing ? ", dressed" : ""));
+            _dressing = nullptr;
             continue;
         }
         auto model = std::make_unique<WdbModel>();
@@ -227,14 +231,29 @@ void SiScenePage::bindCharacter(const WdbAnimNode &node) {
             bindCharacter(child);
         return;
     }
-    const WdbRoi *roi = _lib.sharedRoi(n);
+    // The character's own body and hat for those pieces, and its colours and
+    // pictures, if the game's tables have it.
+    const CharacterPieceLook *dress = nullptr;
+    if (_dressing)
+        for (size_t p = 0; p < kCharacterPieces.size(); p++)
+            if (n == kCharacterPieces[p])
+                dress = &_dressing->pieces[p];
+    const WdbRoi *roi = dress && !dress->part.empty() ? _lib.sharedRoi(dress->part) : nullptr;
+    if (!roi)
+        roi = _lib.sharedRoi(n);
     if (!roi && n.ends_with("-rt"))
         roi = _lib.sharedRoi(n.substr(0, n.size() - 3) + "-lft");
     if (!roi && n.find('-') != std::string::npos)
         roi = _lib.sharedRoi(n.substr(0, n.find('-')));
     if (roi) {
         const TextureLists lists = {&_lib.file().sharedPart().textures, &_lib.file().sharedTextures()};
-        const size_t piece = _scene->add(roi->lods, _lod, lists);
+        PieceLook look;
+        if (dress) {
+            look.texture = dress->texture;
+            if (const LegoColor *c = _looks.color(dress->color))
+                look.color = c->rgb;
+        }
+        const size_t piece = _scene->add(roi->lods, _lod, lists, dress ? &look : nullptr);
         if (piece != RoiScene::kNone)
             _bindings.push_back({piece, node.name, "", gfx::identity()});
     } else {

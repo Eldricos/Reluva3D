@@ -304,7 +304,8 @@ void RoiScene::addMissing(const std::string &what) {
         _missing.push_back(what);
 }
 
-size_t RoiScene::add(const std::vector<WdbLod> &lods, int lessDetail, const TextureLists &textures) {
+size_t RoiScene::add(const std::vector<WdbLod> &lods, int lessDetail, const TextureLists &textures,
+                     const PieceLook *look) {
     if (lods.empty())
         return kNone;
     _lodLevels = std::max(_lodLevels, int(lods.size()));
@@ -327,10 +328,20 @@ size_t RoiScene::add(const std::vector<WdbLod> &lods, int lessDetail, const Text
         if (_renderer.createMesh(vertices, indices, m.mesh))
             continue;
         m.indices = uint32_t(indices.size());
-        m.texture = mesh.texture.empty() ? 0 : texture(mesh.texture, textures);
+        std::string pictureName = mesh.texture;
+        std::array<uint8_t, 3> rgb = mesh.color;
+        // The game dresses only the meshes its material names "inh..."
+        // (LEGO1 0x100aa8b0); one with a picture and none given takes the colour.
+        if (look && fs::toLower(mesh.material).starts_with("inh")) {
+            if (!mesh.texture.empty())
+                pictureName = look->texture;
+            if (look->color)
+                rgb = *look->color;
+        }
+        m.texture = pictureName.empty() ? 0 : texture(pictureName, textures);
         // An alpha of 0 is opaque, as the game draws it (formats/wdb.md).
         const float alpha = mesh.alpha > 0 ? std::min(mesh.alpha, 1.0f) : 1.0f;
-        m.color = {mesh.color[0] / 255.0f, mesh.color[1] / 255.0f, mesh.color[2] / 255.0f, alpha};
+        m.color = {rgb[0] / 255.0f, rgb[1] / 255.0f, rgb[2] / 255.0f, alpha};
         m.translucent = alpha < 1;
         _triangles += indices.size() / 3;
         piece.push_back(m);

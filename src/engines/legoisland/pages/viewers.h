@@ -7,6 +7,7 @@
 #include "audio/sound.h"
 #include "common/system.h"
 #include "common/types.h"
+#include "engines/legoisland/formats/characters.h"
 #include "engines/legoisland/formats/dta.h"
 #include "engines/legoisland/formats/si.h"
 #include "engines/legoisland/formats/wdb.h"
@@ -246,8 +247,13 @@ private:
  */
 class SiScenePage : public ViewerPage {
 public:
-    /** `files` are the SI files; `screen` is drawn on only to say why, if 3D rendering isn't available. */
-    SiScenePage(System &sys, Surface &screen, const WdbFile &wdb, std::vector<std::filesystem::path> files);
+    /**
+     * `files` are the SI files; `screen` is drawn on only to say why, if 3D
+     * rendering isn't available; `looks` dress the characters (none: the
+     * shared part's own pieces and colours).
+     */
+    SiScenePage(System &sys, Surface &screen, const WdbFile &wdb, CharacterLooks looks,
+                std::vector<std::filesystem::path> files);
     ~SiScenePage() override;
     size_t count() const override { return _files.size(); }
     void activate() override;
@@ -277,6 +283,8 @@ private:
     System &_sys;
     Surface &_screen;
     WdbLibrary _lib;
+    CharacterLooks _looks;
+    const CharacterLook *_dressing = nullptr; // the character being bound, if the tables have it
     std::vector<std::filesystem::path> _files;
     size_t _file = 0;
     SiFile _si;

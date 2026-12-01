@@ -8,6 +8,7 @@
 #include "audio/mixer.h"
 #include "common/fs.h"
 #include "common/settings.h"
+#include "common/stream.h"
 #include "engines/legoisland/pages/viewers.h"
 #include "engines/viewer.h"
 
@@ -27,6 +28,7 @@ using legoisland::SiScenePage;
 using legoisland::SiViewer;
 using legoisland::ViewerPage;
 using legoisland::WdbFile;
+using legoisland::CharacterLooks;
 using legoisland::WdbModelPage;
 using legoisland::WdbTexturePage;
 
@@ -98,7 +100,12 @@ public:
             pages.push_back(std::make_unique<WdbTexturePage>(_screen, wdb));
             pages.push_back(std::make_unique<WdbModelPage>(_sys, _screen, wdb));
             // Its models and animations take parts and models from WORLD.WDB.
-            pages.push_back(std::make_unique<SiScenePage>(_sys, _screen, wdb, std::move(files)));
+            // Its characters dressed as LEGO1.DLL's tables say, if it's there.
+            CharacterLooks looks;
+            std::vector<uint8_t> dll;
+            if (const auto path = fs::findFile(_target.path, "LEGO1.DLL"); path && readFile(*path, dll))
+                (void)readCharacterLooks(dll, looks);
+            pages.push_back(std::make_unique<SiScenePage>(_sys, _screen, wdb, std::move(looks), std::move(files)));
         }
         pages.push_back(std::make_unique<DtaPage>(_screen, findDtaFiles(_target.path)));
         size_t current = 0;
