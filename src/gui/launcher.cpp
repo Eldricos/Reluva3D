@@ -12,6 +12,9 @@
 #include "engines/registry.h"
 
 #include <imgui.h>
+#include <imgui_internal.h>
+#include <cmath>
+#include <cstdlib>
 #include <algorithm>
 #include <ctime>
 #include <array>
@@ -358,6 +361,32 @@ Launcher::Launcher(SdlSystem &system, Config &config, LauncherPurpose purpose)
         _columnVisible[column.key] = _config.get(Config::kGlobalSection,
             std::string("column_") + column.key, column.defaultVisible ? "1" : "0") != "0";
     _columnVisible["name"] = true;
+    for (const auto &column : kColumns) {
+        float width = column.width;
+        try {
+            const auto saved = std::stof(_config.get(Config::kGlobalSection,
+                std::string("column_width_") + column.key, std::to_string(width)));
+            if (std::isfinite(saved))
+                width = std::clamp(saved, 25.0f, 4000.0f);
+        } catch (const std::exception &) {}
+        _columnWidths[column.key] = width;
+    }
+    _rememberFilters = _config.get(Config::kGlobalSection, "remember_filters", "1") != "0";
+    if (_rememberFilters) {
+        const auto search = decodeCollections(_config.get(Config::kGlobalSection, "library_search"));
+        if (!search.empty()) {
+            auto text = search.front();
+            if (!text.empty() && text.back() == '\x01')
+                text.pop_back();
+            SDL_strlcpy(_librarySearch, text.c_str(), sizeof(_librarySearch));
+        }
+        _favouritesOnly = _config.get(Config::kGlobalSection, "filter_favourites") == "1";
+        _activeCollection = _config.get(Config::kGlobalSection, "filter_collection");
+        if (std::find(_collections.begin(), _collections.end(), _activeCollection) == _collections.end())
+            _activeCollection.clear();
+        for (const char *key : {"genre", "developer", "publisher", "release_year", "theme", "engine", "status"})
+            _libraryFilters[key] = _config.get(Config::kGlobalSection, std::string("filter_") + key);
+    }
     const auto savedSort = _config.get(Config::kGlobalSection, "library_sort", "name");
     for (int i = 0; i < kColumnCount; ++i)
         if (savedSort == kColumns[i].key && i != kVersion && _columnVisible[kColumns[i].key])
@@ -366,6 +395,12 @@ Launcher::Launcher(SdlSystem &system, Config &config, LauncherPurpose purpose)
 }
 
 Launcher::~Launcher() {
+    saveLibraryFilters();
+    if (_widthsDirty) {
+        for (const auto &[key, width] : _columnWidths)
+            _config.set(Config::kGlobalSection, "column_width_" + key, std::to_string(width));
+        _config.save();
+    }
     _moveCancel = true;
     if (_moveThread.joinable())
         _moveThread.join();
@@ -438,6 +473,15 @@ std::optional<GameTarget> Launcher::run() {
         SDL_RenderPresent(renderer);
     }
     SDL_SetRenderScale(renderer, 1.0f, 1.0f);
+    saveLibraryFilters();
+    if (_widthsDirty) {
+        for (const auto &[key, width] : _columnWidths)
+            _config.set(Config::kGlobalSection, "column_width_" + key, std::to_string(width));
+        if (Error err = _config.save())
+            _status = err.message;
+        else
+            _widthsDirty = false;
+    }
 
     if (launch) {
         _config.set(Config::kGlobalSection, "last_target", launch->target);
@@ -482,7 +526,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     for (int i = 0; i < kColumnCount; ++i)
         if (_columnVisible[kColumns[i].key]) {
             visible.push_back(i);
-            tableWidth += kColumns[i].width * ImGui::GetStyle().FontScaleDpi;
+            tableWidth += _columnWidths.at(kColumns[i].key) * ImGui::GetStyle().FontScaleDpi + 2 * ImGui::GetStyle().CellPadding.x;
         }
     std::map<std::string, std::array<std::string, kColumnCount>> cells;
     for (const auto &name : targets) {
@@ -597,7 +641,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
             }
         }
         ImGui::EndChild();
-    } else if (ImGui::BeginTable("game_details", static_cast<int>(visible.size()),
+    } else if (ImGui::BeginTable(("game_details_" + std::to_string(_tableRevision)).c_str(), static_cast<int>(visible.size()),
                          ImGuiTableFlags_Sortable | ImGuiTableFlags_Resizable |
                          ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV |
                          ImGuiTableFlags_ScrollY | ImGuiTableFlags_ScrollX,
@@ -613,10 +657,32 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
             else if (i == kLastPlayed || i == kPlayTime || i == kInstallSize || i == kReleaseYear)
                 flags |= ImGuiTableColumnFlags_PreferSortDescending;
             ImGui::TableSetupColumn(kColumns[i].label, flags,
-                kColumns[i].width * ImGui::GetStyle().FontScaleDpi, static_cast<ImGuiID>(i + 1));
+                _columnWidths.at(kColumns[i].key) * ImGui::GetStyle().FontScaleDpi, static_cast<ImGuiID>(i + 1));
         }
         ImGui::TableSetupScrollFreeze(1, 1);
         ImGui::TableHeadersRow();
+        // WidthRequest is the unpadded fixed-column width, not the clipped
+        // visible width. Save in logical units so changing DPI is harmless.
+        if (const auto *table = ImGui::GetCurrentTable()) {
+            const float scale = ImGui::GetStyle().FontScaleDpi;
+            for (size_t i = 0; i < visible.size(); ++i) {
+                const float width = table->Columns[static_cast<int>(i)].WidthRequest / scale;
+                auto &stored = _columnWidths[kColumns[visible[i]].key];
+                if (std::isfinite(width) && width >= 25.0f && width <= 4000.0f &&
+                    std::abs(stored - width) > 0.5f) {
+                    stored = width;
+                    _widthsDirty = true;
+                }
+            }
+        }
+        if (_widthsDirty && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+            for (const auto &[key, width] : _columnWidths)
+                _config.set(Config::kGlobalSection, "column_width_" + key, std::to_string(width));
+            if (Error err = _config.save())
+                _status = err.message;
+            else
+                _widthsDirty = false;
+        }
         if (ImGui::IsWindowHovered() && ImGui::IsMouseReleased(ImGuiMouseButton_Right) &&
             ImGui::GetMousePos().y < ImGui::GetCursorScreenPos().y)
             _columnsOpen = true;
@@ -1632,6 +1698,8 @@ void Launcher::drawLibraryToolbar(const std::vector<std::string> &targets) {
     const float scale = ImGui::GetStyle().FontScaleDpi;
     ImGui::SetNextItemWidth(std::max(70.0f * scale, ImGui::GetContentRegionAvail().x - 155 * scale));
     ImGui::InputTextWithHint("##library_search", "Search games...", _librarySearch, sizeof(_librarySearch));
+    if (ImGui::IsItemDeactivatedAfterEdit())
+        saveLibraryFilters();
     ImGui::SameLine();
     const bool filtered = _favouritesOnly || !_activeCollection.empty() ||
         std::any_of(_libraryFilters.begin(), _libraryFilters.end(), [](const auto &entry) {
@@ -1640,13 +1708,17 @@ void Launcher::drawLibraryToolbar(const std::vector<std::string> &targets) {
     if (ImGui::Button(filtered ? "Filters *" : "Filters"))
         ImGui::OpenPopup("library_filters");
     if (ImGui::BeginPopup("library_filters")) {
-        ImGui::Checkbox("Favourites only", &_favouritesOnly);
+        bool changed = ImGui::Checkbox("Favourites only", &_favouritesOnly);
         if (ImGui::BeginCombo("Collection", _activeCollection.empty() ? "All games" : _activeCollection.c_str())) {
-            if (ImGui::Selectable("All games", _activeCollection.empty()))
+            if (ImGui::Selectable("All games", _activeCollection.empty())) {
                 _activeCollection.clear();
+                changed = true;
+            }
             for (const auto &collection : _collections)
-                if (ImGui::Selectable(collection.c_str(), _activeCollection == collection))
+                if (ImGui::Selectable(collection.c_str(), _activeCollection == collection)) {
                     _activeCollection = collection;
+                    changed = true;
+                }
             ImGui::EndCombo();
         }
         const std::pair<const char *, const char *> filters[] = {
@@ -1671,11 +1743,15 @@ void Launcher::drawLibraryToolbar(const std::vector<std::string> &targets) {
             }
             auto &selected = _libraryFilters[key];
             if (ImGui::BeginCombo(label, selected.empty() ? "All" : selected.c_str())) {
-                if (ImGui::Selectable("All", selected.empty()))
+                if (ImGui::Selectable("All", selected.empty())) {
                     selected.clear();
+                    changed = true;
+                }
                 for (const auto &value : values)
-                    if (ImGui::Selectable(value.c_str(), selected == value))
+                    if (ImGui::Selectable(value.c_str(), selected == value)) {
                         selected = value;
+                        changed = true;
+                    }
                 ImGui::EndCombo();
             }
         }
@@ -1683,7 +1759,10 @@ void Launcher::drawLibraryToolbar(const std::vector<std::string> &targets) {
             _libraryFilters.clear();
             _favouritesOnly = false;
             _activeCollection.clear();
+            changed = true;
         }
+        if (changed)
+            saveLibraryFilters();
         ImGui::EndPopup();
     }
     ImGui::SameLine();
@@ -1694,6 +1773,7 @@ void Launcher::drawLibraryToolbar(const std::vector<std::string> &targets) {
                                           {"Large icons", "icons"}}) {
             if (ImGui::MenuItem(label, nullptr, _libraryView == value)) {
                 _libraryView = value;
+                ++_tableRevision;
                 _config.set(Config::kGlobalSection, "library_view", value);
                 _config.save();
             }
@@ -1709,17 +1789,20 @@ void Launcher::drawLibraryToolbar(const std::vector<std::string> &targets) {
                     continue;
                 if (ImGui::MenuItem(kColumns[i].label, nullptr, _sortColumn == i)) {
                     _sortColumn = i;
+                    ++_tableRevision;
                     _config.set(Config::kGlobalSection, "library_sort", kColumns[i].key);
                     _config.save();
                 }
             }
             if (ImGui::MenuItem("Ascending", nullptr, _sortAscending)) {
                 _sortAscending = true;
+                ++_tableRevision;
                 _config.set(Config::kGlobalSection, "library_sort_ascending", "1");
                 _config.save();
             }
             if (ImGui::MenuItem("Descending", nullptr, !_sortAscending)) {
                 _sortAscending = false;
+                ++_tableRevision;
                 _config.set(Config::kGlobalSection, "library_sort_ascending", "0");
                 _config.save();
             }
@@ -1731,6 +1814,29 @@ void Launcher::drawLibraryToolbar(const std::vector<std::string> &targets) {
             _collectionsOpen = true;
         ImGui::EndPopup();
     }
+}
+
+void Launcher::saveLibraryFilters() {
+    const auto section = Config::kGlobalSection;
+    bool changed = false;
+    auto store = [&](const std::string &key, const std::string &value) {
+        if (_config.get(section, key) != value) {
+            _config.set(section, key, value);
+            changed = true;
+        }
+    };
+    store("remember_filters", _rememberFilters ? "1" : "0");
+    store("library_search", _rememberFilters && _librarySearch[0] ?
+        encodeCollections({std::string(_librarySearch) + "\x01"}) : "");
+    store("filter_favourites", _rememberFilters && _favouritesOnly ? "1" : "0");
+    store("filter_collection", _rememberFilters ? _activeCollection : "");
+    for (const char *key : {"genre", "developer", "publisher", "release_year", "theme", "engine", "status"}) {
+        const auto it = _libraryFilters.find(key);
+        store(std::string("filter_") + key, _rememberFilters && it != _libraryFilters.end() ? it->second : "");
+    }
+    if (changed)
+        if (Error err = _config.save())
+            _status = err.message;
 }
 
 void Launcher::saveCollections() {
@@ -1802,6 +1908,11 @@ void Launcher::drawCollectionsWindow() {
             ImGui::PopID();
         }
         ImGui::BeginDisabled(_collectionEdit.empty());
+        if (ImGui::Button("Rename selected collection")) {
+            _renameFrom = _collectionEdit;
+            SDL_strlcpy(_renameCollection, _renameFrom.c_str(), sizeof(_renameCollection));
+            _collectionError.clear();
+        }
         if (ImGui::Button("Delete selected collection")) {
             const auto old = _collectionEdit;
             for (const auto &target : _config.targets()) {
@@ -1813,9 +1924,57 @@ void Launcher::drawCollectionsWindow() {
             if (_activeCollection == old)
                 _activeCollection.clear();
             _collectionEdit.clear();
+            if (_renameFrom == old)
+                _renameFrom.clear();
             saveCollections();
+            saveLibraryFilters();
         }
         ImGui::EndDisabled();
+        if (!_renameFrom.empty()) {
+            ImGui::SeparatorText("Rename collection");
+            ImGui::TextWrapped("Renaming %s", _renameFrom.c_str());
+            ImGui::InputText("New name", _renameCollection, sizeof(_renameCollection));
+            if (ImGui::Button("Save name")) {
+                std::string name = _renameCollection;
+                const auto first = name.find_first_not_of(" \t");
+                name = first == std::string::npos ? "" : name.substr(first, name.find_last_not_of(" \t") - first + 1);
+                if (name.empty() || name.find_first_of("\r\n") != std::string::npos ||
+                    (name != _renameFrom && std::find(_collections.begin(), _collections.end(), name) != _collections.end())) {
+                    _collectionError = "Enter a unique, non-empty collection name.";
+                } else {
+                    const auto old = _renameFrom;
+                    const auto before = _config;
+                    const auto oldCollections = _collections;
+                    const auto oldActive = _activeCollection;
+                    for (const auto &target : _config.targets()) {
+                        auto memberships = decodeCollections(_config.get(target, "collections"));
+                        std::replace(memberships.begin(), memberships.end(), old, name);
+                        _config.set(target, "collections", encodeCollections(memberships));
+                    }
+                    std::replace(_collections.begin(), _collections.end(), old, name);
+                    if (_activeCollection == old)
+                        _activeCollection = name;
+                    _config.set(Config::kGlobalSection, "library_collections", encodeCollections(_collections));
+                    if (_rememberFilters)
+                        _config.set(Config::kGlobalSection, "filter_collection", _activeCollection);
+                    if (Error err = _config.save()) {
+                        _config = before;
+                        _collections = oldCollections;
+                        _activeCollection = oldActive;
+                        _collectionError = err.message;
+                    } else {
+                        _collectionEdit = name;
+                        _renameFrom.clear();
+                        _collectionError.clear();
+                    }
+                }
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Cancel rename")) {
+                _renameFrom.clear();
+                _collectionError.clear();
+            }
+        }
     }
     ImGui::End();
 }
@@ -1852,6 +2011,7 @@ void Launcher::drawColumnSettings() {
             ImGui::BeginDisabled(i == kName);
             bool &visible = _columnVisible[column.key];
             if (ImGui::Checkbox(column.label, &visible)) {
+                ++_tableRevision;
                 _config.set(Config::kGlobalSection, std::string("column_") + column.key, visible ? "1" : "0");
                 if (!visible && _sortColumn == i) {
                     _sortColumn = kName;
@@ -1866,6 +2026,19 @@ void Launcher::drawColumnSettings() {
             ImGui::EndDisabled();
         }
         ImGui::TextDisabled("Version is display only.");
+        if (ImGui::Button("Reset column widths")) {
+            for (const auto &column : kColumns) {
+                _columnWidths[column.key] = column.width;
+                _config.set(Config::kGlobalSection, std::string("column_width_") + column.key, std::to_string(column.width));
+            }
+            ++_tableRevision;
+            if (Error err = _config.save()) {
+                _status = err.message;
+                _widthsDirty = true;
+            } else {
+                _widthsDirty = false;
+            }
+        }
         if (ImGui::Button("Close"))
             _columnsOpen = false;
     }
@@ -1942,6 +2115,8 @@ void Launcher::drawSettingsWindow() {
         }
         ImGui::EndCombo();
     }
+    if (ImGui::Checkbox("Remember active filters", &_rememberFilters))
+        saveLibraryFilters();
     if (ImGui::Button("Customize library columns..."))
         _columnsOpen = true;
     if (ImGui::Button("Manage collections..."))
