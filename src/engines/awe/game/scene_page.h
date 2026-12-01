@@ -85,6 +85,10 @@ public:
     void activate() override;
     void deactivate() override;
     void handleEvent(const Event &ev) override;
+    /** Adventure shortcuts exposed to the launcher; mouse picking remains native. */
+    static std::vector<input::Action> inputActions();
+    /** Configure local shortcut overrides for the playable frontend only. */
+    void configureInput(const std::map<std::string, std::string> &settings);
     void update(uint64_t nowMs) override;
     bool uses3D() const override { return _renderer != nullptr && _drawing; }
     bool wantsEscape() const override { return _movie != nullptr || _playing; }
@@ -491,6 +495,15 @@ private:
     // A game key: the in-game, save or load menu (the view kept for the
     // thumbnail), F2 quick save, F3 quick load. False if it isn't one.
     bool gameKey(uint32_t key);
+    bool adventureInputActive() const;
+    bool dispatchAdventureAction(const std::string &id);
+    bool handleAdventureInput(const Event &ev);
+    void updateAdventureInput();
+    input::Resolver _adventureEvents, _adventurePads;
+    bool _adventureConfigured = false;
+    bool _adventureFocused = true;
+    bool _adventurePadsArmed = false;
+    std::set<std::string> _adventureHeld;
     bool quickSave();
     void saveLast();
     // The screen's message (0x4168c0): "Save Game" on the placard for 1.5

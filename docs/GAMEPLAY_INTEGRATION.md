@@ -136,7 +136,14 @@ camera actions accept keyboard, mouse, joystick events and polled controller
 bindings; native arrow repeat and Shift acceleration are retained. Note entry
 and modal menus suppress camera input. Board commands and native mouse
 interaction are unchanged. The adapter has not yet been compiled or tested.
-Other engines have not yet been adapted to the resolver. Keep that capability false until its consumer and native
+AWE's Murder on the Orient Express exposes inventory, game menu, save/load
+menus and quick-save/load shortcuts in the adventure context. The adapter
+calls native handlers, keeps Escape and ordinary pointer interaction native,
+and suppresses polled actions during dialogue, movies, puzzles, menus, save
+name entry, loading and locked scripts. Controller shortcuts require a fresh
+press after returning to gameplay. And Then There Were None remains excluded.
+Neither adapter has been compiled or exercised yet. Other engines have not
+yet been adapted to the resolver. Keep that capability false until its consumer and native
 defaults have been verified. Hosted engines should adapt their emulated
 input interface, rather than injecting arbitrary key events globally.
 

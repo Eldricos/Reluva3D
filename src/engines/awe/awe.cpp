@@ -41,9 +41,12 @@ public:
         const std::string title = game->title;
         return awe::runPages(
             _sys, _target,
-            [&title](awe::ViewerContext &ctx) {
+            [&title, this](awe::ViewerContext &ctx) {
                 std::vector<std::unique_ptr<awe::Page>> pages;
-                pages.push_back(std::make_unique<awe::ScenePage>(ctx, title));
+                auto page = std::make_unique<awe::ScenePage>(ctx, title);
+                if (_target.gameId == "motoe")
+                    page->configureInput(_target.settings);
+                pages.push_back(std::move(page));
                 return pages;
             },
             "scenes (Locations/**/*.ac2)");
@@ -65,6 +68,16 @@ public:
     }
     bool addToImport(ImportPlan &plan, const std::filesystem::path &file, std::string &message) const override {
         return awe::addToImport(plan, file, message);
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        caps.actionBindings = gameId == "motoe";
+        return caps;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameplayCapabilities(gameId).actionBindings ? awe::ScenePage::inputActions() : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

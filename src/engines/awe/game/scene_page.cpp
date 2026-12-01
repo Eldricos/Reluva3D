@@ -160,6 +160,10 @@ void ScenePage::activate() {
 }
 
 void ScenePage::deactivate() {
+    _adventureEvents.clear();
+    _adventurePads.clear();
+    _adventureHeld.clear();
+    _adventurePadsArmed = false;
     if (!_systemCursor)
         _ctx.sys.setMouseCursorVisible(_systemCursor = true);
     releaseGpu();
@@ -198,6 +202,10 @@ void ScenePage::releaseGpu() {
 }
 
 void ScenePage::load() {
+    _adventureEvents.clear();
+    _adventurePads.clear();
+    _adventureHeld.clear();
+    _adventurePadsArmed = false;
     _frame++;
     sceneLoading();
     _error.clear();
@@ -1708,6 +1716,7 @@ void ScenePage::update(uint64_t nowMs) {
     const float dt = _lastMs ? std::min(0.1f, float(nowMs - _lastMs) / 1000.0f) : 0.0f;
     _lastMs = nowMs;
     _time = time;
+    updateAdventureInput();
     if (_movie) {
         // Over when its last frame's time has gone by (0x40c490).
         if (_movie->update(nowMs))
@@ -3719,6 +3728,126 @@ void ScenePage::line(int x0, int y0, int x1, int y1, Color c) {
     }
 }
 
+std::vector<input::Action> ScenePage::inputActions() {
+    return {
+        {"inventory", "Toggle inventory", "adventure", {"key:I"}, false},
+        {"menu", "Game menu", "adventure", {"key:P"}, false},
+        {"save", "Save menu", "adventure", {"key:S"}, false},
+        {"load", "Load menu", "adventure", {"key:L"}, false},
+        {"quick_save", "Quick save", "adventure", {"key:F2"}, false},
+        {"quick_load", "Quick load", "adventure", {"key:F3"}, false},
+    };
+}
+
+void ScenePage::configureInput(const std::map<std::string, std::string> &settings) {
+    _adventureEvents.configure(inputActions(), settings);
+    _adventurePads.configure(inputActions(), settings);
+    _adventureConfigured = true;
+    _adventurePadsArmed = false;
+}
+
+bool ScenePage::adventureInputActive() const {
+    return _adventureConfigured && _adventureFocused && _playing && !inMenuScene() && !atMainMenu() &&
+        !_movie && !_yesNo && !_slots && !_optionsMenu && !_messageTime && !_dialogue->active() &&
+        !_load.state && !_actLoad.phase && _fade == _fadeTarget && !puzzleActive() && !_runner->locked();
+}
+
+bool ScenePage::dispatchAdventureAction(const std::string &id) {
+    if (!adventureInputActive())
+        return false;
+    if (id == "inventory") {
+        if (interfaceOn() && !_dialogue->boxShown()) {
+            toggleInventory();
+            draw();
+        }
+        return true;
+    }
+    if (id == "menu") return gameKey('p');
+    if (id == "save") return gameKey('s');
+    if (id == "load") return gameKey('l');
+    if (id == "quick_save") return gameKey(key::kF1 + 1);
+    if (id == "quick_load") return gameKey(key::kF1 + 2);
+    return false;
+}
+
+bool ScenePage::handleAdventureInput(const Event &ev) {
+    if (!_adventureConfigured)
+        return false;
+    if (ev.type == EventType::kFocusLost || ev.type == EventType::kFocusGained) {
+        _adventureFocused = ev.type == EventType::kFocusGained;
+        _adventureEvents.clear();
+        _adventurePads.clear();
+        _adventureHeld.clear();
+        _adventurePadsArmed = false;
+        return false;
+    }
+    if (!adventureInputActive()) {
+        _adventureEvents.clear();
+        _adventurePadsArmed = false;
+        return false;
+    }
+    // Escape remains the native menu/cancel key. Remapping does not alter
+    // save-name entry, menu hotspots or the viewer's own event handling.
+    if (ev.type == EventType::kKeyDown && ev.key == key::kEscape)
+        return false;
+    _adventureEvents.setContext("adventure");
+    _adventureEvents.clear();
+    _adventureEvents.event(ev);
+    if (ev.type == EventType::kKeyDown || ev.type == EventType::kMouseDown ||
+        ev.type == EventType::kMouseWheel || ev.type == EventType::kMouseMove ||
+        ev.type == EventType::kJoyButtonDown || ev.type == EventType::kJoyAxis || ev.type == EventType::kJoyHat) {
+        for (const auto &action : inputActions()) {
+            if (_adventureEvents.value(action.id) != 0) {
+                _adventureEvents.clear();
+                if (!ev.repeat)
+                    dispatchAdventureAction(action.id);
+                return true;
+            }
+        }
+    }
+    _adventureEvents.clear();
+    // An explicit override (including unbound) replaces the original
+    // shortcut in this context, rather than leaving two active bindings.
+    if (ev.type == EventType::kKeyDown) {
+        switch (ev.key) {
+        case 'i': case 'p': case 's': case 'l':
+        case key::kF1 + 1: case key::kF1 + 2:
+            return true;
+        default: break;
+        }
+    }
+    return false;
+}
+
+void ScenePage::updateAdventureInput() {
+    if (!adventureInputActive()) {
+        _adventurePads.clear();
+        _adventureHeld.clear();
+        _adventurePadsArmed = false;
+        return;
+    }
+    _adventurePads.setContext("adventure");
+    for (int player = 0; player < 2; ++player) {
+        GamepadState pad;
+        _adventurePads.controller(player, _ctx.sys.readGamepad(player, pad) ? &pad : nullptr);
+    }
+    std::set<std::string> held;
+    for (const auto &action : inputActions())
+        if (_adventurePads.value(action.id) != 0)
+            held.insert(action.id);
+    // A held control must return to rest after a context transition.
+    if (!_adventurePadsArmed) {
+        _adventurePadsArmed = held.empty();
+    } else {
+        for (const auto &action : inputActions())
+            if (held.count(action.id) && !_adventureHeld.count(action.id)) {
+                dispatchAdventureAction(action.id);
+                break;
+            }
+    }
+    _adventureHeld = std::move(held);
+}
+
 void ScenePage::handleEvent(const Event &event) {
     _frame++;
     // In a game the mouse's place is kept within x 1004 and y 748, or 758
@@ -3734,6 +3863,8 @@ void ScenePage::handleEvent(const Event &event) {
         _lastMouseX = ev.mouseX, _lastMouseY = ev.mouseY;
         _cursorMoved |= cursorShown();
     }
+    if (handleAdventureInput(ev))
+        return;
     if (ev.type == EventType::kMouseUp && ev.button == MouseButton::kLeft && puzzleActive())
         puzzleRelease(ev.mouseX, ev.mouseY);
     if (_optionsMenu && _optionsMenu->dragging) {
