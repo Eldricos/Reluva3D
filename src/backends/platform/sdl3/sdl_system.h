@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/system.h"
+#include "common/settings.h"
 
 #include <SDL3/SDL.h>
 
@@ -46,6 +47,8 @@ public:
      * window back to the launcher as it was.
      */
     void resetForLauncher();
+    /** Configure shared normalized gamepad calibration for this game session. */
+    void setControllerProfile(const settings::ControllerProfile &profile) { _controllerProfile = profile; }
     /** Enable frame capture in the target's managed screenshot directory; empty disables it. */
     void setScreenshotDirectory(std::filesystem::path path, SDL_Keycode key);
     /**
@@ -120,6 +123,7 @@ private:
     void refreshMouseConfinement();
     void applyFullscreen(bool enabled, int width = 0, int height = 0);
     SDL_AudioDeviceID selectedAudioDevice() const;
+    settings::ControllerProfile _controllerProfile;
     bool _confinementAllowed = true;
     bool _manualPaused = false;
     uint64_t _frameDeadline = 0;
