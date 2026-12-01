@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "gui/launcher.h"
+#include "gui/game_icon.h"
 
 #include "backends/platform/sdl3/sdl_system.h"
 #include "common/settings.h"
@@ -132,6 +133,10 @@ Launcher::~Launcher() {
     _importCancel = true;
     if (_importThread.joinable())
         _importThread.join();
+    for (const auto &[name, texture] : _gameIcons) {
+        (void)name;
+        if (texture) SDL_DestroyTexture(texture);
+    }
     ImGui_ImplSDLRenderer3_Shutdown();
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();
@@ -248,10 +253,16 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
             const ImU32 color = available ? IM_COL32(70 + (hash & 63), 70 + ((hash >> 8) & 63),
                                                       90 + ((hash >> 16) & 63), 255)
                                           : IM_COL32(75, 75, 75, 255);
+            if (auto *texture = gameIcon(name)) {
+                ImGui::GetWindowDrawList()->AddImage((ImTextureID)(intptr_t)texture, iconPos,
+                    ImVec2(iconPos.x + iconSize, iconPos.y + iconSize), ImVec2(0, 0), ImVec2(1, 1),
+                    available ? IM_COL32_WHITE : IM_COL32(150, 150, 150, 130));
+            } else {
             ImGui::GetWindowDrawList()->AddRectFilled(iconPos, ImVec2(iconPos.x + iconSize, iconPos.y + iconSize), color, 3);
             const char initial[] = {label.empty() ? '?' : static_cast<char>(SDL_toupper(static_cast<unsigned char>(label[0]))), 0};
             ImGui::GetWindowDrawList()->AddText(ImVec2(iconPos.x + (iconSize - ImGui::CalcTextSize(initial).x) * 0.5f, iconPos.y),
                                                ImGui::GetColorU32(ImGuiCol_Text), initial);
+            }
             ImGui::SetCursorScreenPos(ImVec2(iconPos.x + iconSize + ImGui::GetStyle().ItemInnerSpacing.x, iconPos.y));
             if (ImGui::Selectable((label + "##game").c_str(), _selected == name,
                                   ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick)) {
@@ -316,6 +327,12 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
 
     ImGui::BeginDisabled(!haveSelection || _importRunning);
     if (ImGui::Button("Remove", bsize)) {
+        if (auto it = _gameIcons.find(_selected); it != _gameIcons.end()) {
+            if (it->second) SDL_DestroyTexture(it->second);
+            _gameIcons.erase(it);
+        }
+        std::error_code iconError;
+        std::filesystem::remove(iconCachePath(_selected), iconError);
         _available.erase(_selected);
         _listOptions.erase(_selected);
         _config.removeSection(_selected);
@@ -488,9 +505,63 @@ void Launcher::addGame(const DetectedGame &game, const std::string &path) {
     else
         _status = "Added " + game.description;
     _selected = name;
+    cacheGameIcon(name, path);
     _available[name] = true;
     _listOptions.erase(name);
     _nextAvailabilityCheck = {};
+}
+
+std::filesystem::path Launcher::iconCachePath(const std::string &name) const {
+    // Hex-encode the target name: config sections cannot escape the cache directory.
+    std::string safe;
+    static constexpr char hex[] = "0123456789abcdef";
+    for (unsigned char c : name) {
+        safe += hex[c >> 4];
+        safe += hex[c & 15];
+    }
+    return _libraryDir.parent_path() / "icons" / (safe + ".png");
+}
+
+void Launcher::cacheGameIcon(const std::string &name, const std::filesystem::path &source) {
+    if (_libraryDir.empty()) return;
+    const auto engine = _config.get(name, "engine");
+    const auto game = _config.get(name, "gameid");
+    auto candidates = gameIconCandidates(engine, game);
+    if (const auto *meta = findEngine(engine)) {
+        auto preferred = meta->iconCandidates(game);
+        candidates.insert(candidates.begin(), preferred.begin(), preferred.end());
+    }
+    image::Image icon;
+    if (!discoverGameIcon(source, candidates, icon) || !saveGameIcon(iconCachePath(name), icon)) return;
+    if (auto it = _gameIcons.find(name); it != _gameIcons.end()) {
+        if (it->second) SDL_DestroyTexture(it->second);
+        _gameIcons.erase(it);
+    }
+}
+
+SDL_Texture *Launcher::gameIcon(const std::string &name) {
+    if (auto it = _gameIcons.find(name); it != _gameIcons.end()) return it->second;
+    if (_libraryDir.empty()) return nullptr;
+    image::Image icon;
+    if (!decodeGameIcon(iconCachePath(name), icon)) {
+        cacheGameIcon(name, _config.get(name, "path"));
+        if (!decodeGameIcon(iconCachePath(name), icon)) {
+            _gameIcons[name] = nullptr;
+            return nullptr;
+        }
+    }
+    auto *texture = SDL_CreateTexture(_sys.renderer(), SDL_PIXELFORMAT_RGBA32,
+                                      SDL_TEXTUREACCESS_STATIC, icon.w, icon.h);
+    if (texture) {
+        if (!SDL_UpdateTexture(texture, nullptr, icon.rgba.data(), icon.w * 4)) {
+            SDL_DestroyTexture(texture);
+            texture = nullptr;
+        } else {
+            SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+        }
+    }
+    _gameIcons[name] = texture;
+    return texture;
 }
 
 bool Launcher::gameAvailable(const std::string &name) const {
@@ -514,6 +585,10 @@ void Launcher::refreshAvailability() {
                     break;
                 }
         _available[name] = found;
+        if (found) {
+            auto it = _gameIcons.find(name);
+            if (it != _gameIcons.end() && !it->second) _gameIcons.erase(it);
+        }
     }
     _nextAvailabilityCheck = std::chrono::steady_clock::now() + std::chrono::seconds(10);
 }
@@ -880,6 +955,7 @@ void Launcher::finishImport() {
     for (const DetectedGame &g : detectGames(_importDest))
         if (g.engineId == plan.game.engineId && g.gameId == plan.game.gameId) {
             addGame(g, _importDest.string());
+            cacheGameIcon(_selected, _importSource);
             _status = "Imported " + g.description + " to " + _importDest.string();
             return;
         }
