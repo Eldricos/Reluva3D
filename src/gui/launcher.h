@@ -136,6 +136,9 @@ private:
     std::string _optionsFor;
     std::vector<GameOption> _options;
     void drawOptions();
+    void drawGameSettingsWindow();
+    bool _gameSettingsOpen = false;
+    std::string _gameSettingsTarget;
     // Every game's options, for the list (found once per game).
     std::map<std::string, std::vector<GameOption>> _listOptions;
     std::string listLabel(const std::string &name);
@@ -148,7 +151,7 @@ private:
 
     // Settings at three levels (common/settings.h): for every game, for an
     // engine's games, and with each game. The Settings window edits the
-    // first two; the selected game's own are shown with its options.
+    // first two; the Game Settings window edits the selected target.
     bool _settingsOpen = false;
     std::string _settingsEngine; // the engine whose games' settings the window shows; "" for every game
     void drawSettingsWindow();
