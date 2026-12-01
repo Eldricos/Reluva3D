@@ -593,8 +593,12 @@ void MissionView::work(Freighter &freighter, Movement::Ship &ship, const gfx::Ve
             // One at a moon: another waits 30 further out (the moon's +0x494).
             const float reach = moonTaken ? kReach + 30 : kReach;
             const gfx::Vec3 spot{moon[0] - dz / length * reach, ship.at[1], moon[2] + dx / length * reach};
-            if (std::hypot(spot[0] - ship.at[0], spot[2] - ship.at[2]) > 20) {
+            // Sent once: stopped short, where the way ends (its spot in
+            // cells it can't enter, as by Dark Omens' moon), it mines from
+            // there. The timer, below 0, marks it sent until it mines.
+            if (std::hypot(spot[0] - ship.at[0], spot[2] - ship.at[2]) > 20 && freighter.timer >= 0) {
                 ship.goal = spot;
+                freighter.timer = -1;
                 // Round the moon, not through it.
                 ship.route = Movement::routeAround(ship.at, spot, {{moon, kReach / 2}}, 0);
             } else if (!moonTaken) {
@@ -2262,7 +2266,8 @@ void MissionView::build(double seconds) {
     // The freighters, each at its nearest moon.
     for (Freighter &f : _freighters) {
         Hud::Resources *bank = f.station < _scene.units().size() ? bankOf(_scene.units()[f.station].slot) : nullptr;
-        if (f.unit >= _ships.size() || f.station >= _ships.size() || _moons.empty() || !bank)
+        // Without a crew, it waits (a wreck, as Dark Omens' are).
+        if (f.unit >= _ships.size() || f.station >= _ships.size() || _moons.empty() || !bank || disabled(f.unit))
             continue;
         // The nearest with dilithium left; it run dry, the next (0x4d9b20).
         const gfx::Vec3 &station = _ships[f.station].at;
@@ -3557,6 +3562,24 @@ void MissionView::handleEvent(const Event &ev) {
         // do *(guessed: the original's right-click interface, as its
         // settings name it; there was no enemy near to try)*.
         const int unit = liveUnitAt(MapScene::viewProjOf(camera(), kRange), ev.mouseX, ev.mouseY);
+        // On one of its own mining stations, the selected freighters work
+        // for it: the station the original's freighter takes its cargo to
+        // is the one it was sent to (0x4d9b20) *(inferred: the order's
+        // giving isn't read)*.
+        if (unit >= 0 && _scene.units()[size_t(unit)].slot == _slot && _classes[size_t(unit)] == "mining") {
+            bool sent = false;
+            for (int i : obeying(_selection)) {
+                if (_classes[size_t(i)] != "freighter")
+                    continue;
+                std::erase_if(_freighters, [i](const Freighter &f) { return f.unit == size_t(i); });
+                _freighters.push_back({size_t(i), size_t(unit)});
+                sent = true;
+            }
+            if (sent) {
+                voice(obeying(_selection), kVoiceMove);
+                return;
+            }
+        }
         if (unit >= 0 && _scene.units()[size_t(unit)].slot != _slot && attack(unit)) {
             voice(obeying(_selection), kVoiceAttack);
             return;

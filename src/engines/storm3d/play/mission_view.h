@@ -266,7 +266,7 @@ public:
         size_t station = 0;
         State state = State::kToMoon;
         float cargo = 0;  // dilithium aboard
-        double timer = 0; // seconds into its mining, for its shots
+        double timer = 0; // seconds into its mining, for its shots; -1 on its way to the moon
         double carry = 0; // dilithium unloaded, not yet a whole one
     };
     /**
