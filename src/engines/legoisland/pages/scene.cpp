@@ -336,6 +336,11 @@ size_t RoiScene::add(const std::vector<WdbLod> &lods, int lessDetail, const Text
         m.indices = uint32_t(indices.size());
         std::string pictureName = mesh.texture;
         std::array<uint8_t, 3> rgb = mesh.color;
+        // One coloured by name takes the colour its material names, or a
+        // paint's default for "indir-f-" (LEGO1 0x100aa380).
+        if (_names && mesh.unknown[2] && mesh.texture.empty())
+            if (const LegoColor *c = _names->colorByName(mesh.material))
+                rgb = c->rgb;
         // The game dresses only the meshes its material names "inh..."
         // (LEGO1 0x100aa8b0); one with a picture and none given takes the colour.
         if (look && fs::toLower(mesh.material).starts_with("inh")) {

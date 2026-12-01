@@ -135,10 +135,12 @@ std::vector<uint8_t> charactersDll() {
         const uint32_t name = p == 0 ? s["body"] : d.text(kCharacterPieces[p]);
         pieces.insert(pieces.end(), {name, name, 2});
         pieces.insert(pieces.end(), 10, 0);
-        pieces.insert(pieces.end(), {bits(0.1f * float(p)), bits(1), 0, 0, 0, bits(1), bits(p == 4 ? 0.2f : 0.0f),
-                                     bits(1), 0});
+        pieces.insert(pieces.end(),
+                      {bits(0.1f * float(p)), bits(1), 0, 0, 0, bits(1), bits(p == 4 ? 0.2f : 0.0f), bits(1), 0});
     }
     d.words(pieces);
+    // The paints' defaults: a "c_" name, then its colour's.
+    d.words({d.text("c_rcwhl2y0"), s["lego red"], d.text("c_jsdashy0"), s["lego black"]});
     return d.bytes();
 }
 
@@ -159,6 +161,11 @@ void testRead() {
     const LegoColor *red = looks.color("Lego Red");
     CHECK(red && red->rgb[0] == 203 && red->rgb[1] == 18 && red->rgb[2] == 32);
     CHECK(!looks.find("nick") && !looks.color("lego blue"));
+    // Colours by a material's name: the colour itself, or a paint's default.
+    CHECK(looks.paints.size() == 2 && looks.paints.at("c_rcwhl2y0") == "lego red");
+    CHECK(looks.colorByName("LEGO RED") == red && looks.colorByName("INDIR-F-RCWHL2Y0") == red);
+    CHECK(looks.colorByName("indir-g-jsdashy0") == looks.color("lego black"));
+    CHECK(!looks.colorByName("indir-f-nothing") && !looks.colorByName("WINDSHLD"));
     // Where each piece starts.
     CHECK(looks.hasStarts);
     CHECK(looks.starts[3].position[0] > 0.29f && looks.starts[3].position[0] < 0.31f);

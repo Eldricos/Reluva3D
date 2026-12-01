@@ -165,8 +165,12 @@ private:
  */
 class WdbModelPage : public ViewerPage {
 public:
-    /** `screen` is drawn on only to say why, if 3D rendering isn't available. */
-    WdbModelPage(System &sys, Surface &screen, const WdbFile &wdb);
+    /**
+     * `screen` is drawn on only to say why, if 3D rendering isn't available;
+     * `names`, if not null, colours the meshes the game colours by name (it
+     * must outlive the page).
+     */
+    WdbModelPage(System &sys, Surface &screen, const WdbFile &wdb, const CharacterLooks *names = nullptr);
     ~WdbModelPage() override;
     size_t count() const override { return _items.size(); }
     void activate() override;
@@ -189,6 +193,7 @@ private:
     System &_sys;
     Surface &_screen;
     const WdbFile &_wdb;
+    const CharacterLooks *_names = nullptr;
     WdbLibrary _lib;
     std::vector<WdbModelRef> _modelRefs;
     std::vector<WdbPartRef> _partRefs;

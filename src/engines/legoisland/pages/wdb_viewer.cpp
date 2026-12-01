@@ -160,8 +160,8 @@ void WdbTexturePage::redraw() {
     }
 }
 
-WdbModelPage::WdbModelPage(System &sys, Surface &screen, const WdbFile &wdb)
-    : _sys(sys), _screen(screen), _wdb(wdb), _lib(wdb) {
+WdbModelPage::WdbModelPage(System &sys, Surface &screen, const WdbFile &wdb, const CharacterLooks *names)
+    : _sys(sys), _screen(screen), _wdb(wdb), _names(names), _lib(wdb) {
     _modelRefs = wdb.allModels();
     _partRefs = wdb.allParts();
     for (size_t i = 0; i < _modelRefs.size(); i++)
@@ -185,6 +185,7 @@ void WdbModelPage::activate() {
         return;
     }
     _scene = std::make_unique<RoiScene>(*_renderer);
+    _scene->setColorNames(_names);
     _overlay.create(kViewerW, kViewerH, PixelFormat::kRGBA32);
     show(_current);
 }

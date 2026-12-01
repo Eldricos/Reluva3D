@@ -71,6 +71,13 @@ The pieces (0x100da410), each 0x58 bytes, 10 of them in the order above:
 | 12 | the way it faces (its z) |
 | 12 | its up (its y): the arms and claws lean out 10° or 11° |
 
+The paints (0x100f3e58), 43 pairs of addresses until 0x100f3fb4: a
+variable's name (`c_rcwhl2y0`, the race car's wheel) and the colour it
+starts with (`lego white`). The game makes each variable from them as it
+starts (0x1003b81e); a mesh or ROI named `INDIR-F-rcwhl2y0` takes that
+variable's colour ([wdb.md](wdb.md#a-mesh)), and the player's painting in
+a build room changes it.
+
 ## Behaviour
 
 From the code:
@@ -107,8 +114,10 @@ claw blue, black hips and legs.
 `readCharacterLooks` (`src/engines/legoisland/formats/characters.cpp`)
 reads the tables from `LEGO1.DLL`, finding them by the addresses of
 the first character's name (`pepper`), the first colour's (`lego
-black`) and the first piece's (`body`, twice) and reading on while the
-entries fit. The data viewer reads
+black`) and the first piece's (`body`, twice), and the paints as the
+longest run of pairs of a `c_` name and a colour's, reading on while
+the entries fit. `colorByName` gives the colour a mesh coloured by name
+takes. The data viewer's 3D pages colour such meshes so. The data viewer reads
 them from the game's folder, and its SI 3D page
 (`src/engines/legoisland/pages/si_scene_viewer.cpp`) dresses an
 animation's characters so ([obj.md](obj.md#in-reluva)).

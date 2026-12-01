@@ -65,6 +65,7 @@ void SiScenePage::activate() {
         return;
     }
     _scene = std::make_unique<RoiScene>(*_renderer);
+    _scene->setColorNames(&_looks);
     _overlay.create(kViewerW, kViewerH, PixelFormat::kRGBA32);
     if (_objects.empty() && _fileError.empty())
         openFile(_file);

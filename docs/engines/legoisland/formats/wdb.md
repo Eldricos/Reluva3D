@@ -268,7 +268,11 @@ into its corners, each corner with its vertex, normal and texture
 coordinates. The data viewer has a page for the textures (each with its
 palette) and one drawing the models and parts in 3D, each ROI placed by
 its model's animation, those that take a part's LODs drawn with them,
-with any LOD.
+with any LOD. With `LEGO1.DLL` in the game's folder, the meshes the game
+colours by name take the colours it gives them
+([characters.md](characters.md)): the vehicles the player builds
+(`Jsuser`, `rcuser`, `dunebugy`, `chptr`) in their starting paint, the
+jet-ski's base white where its data has it grey.
 
 - `reluva-tool legoisland wdb-info <WORLD.WDB>`: the worlds, and every
   part and model read, with their counts.

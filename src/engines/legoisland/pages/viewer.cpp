@@ -94,18 +94,20 @@ public:
             }
         } audioStop{_sys, audioOut};
 
+        // LEGO1.DLL's tables, if it's there: the characters' looks and the
+        // colours the game gives meshes by name.
+        CharacterLooks looks;
+        std::vector<uint8_t> dll;
+        if (const auto path = fs::findFile(_target.path, "LEGO1.DLL"); path && readFile(*path, dll))
+            (void)readCharacterLooks(dll, looks);
+
         std::vector<std::unique_ptr<ViewerPage>> pages;
         pages.push_back(std::make_unique<SiViewer>(_sys, _screen, files, audioOut ? &mixer : nullptr));
         if (!wdbError) {
             pages.push_back(std::make_unique<WdbTexturePage>(_screen, wdb));
-            pages.push_back(std::make_unique<WdbModelPage>(_sys, _screen, wdb));
+            pages.push_back(std::make_unique<WdbModelPage>(_sys, _screen, wdb, &looks));
             // Its models and animations take parts and models from WORLD.WDB.
-            // Its characters dressed as LEGO1.DLL's tables say, if it's there.
-            CharacterLooks looks;
-            std::vector<uint8_t> dll;
-            if (const auto path = fs::findFile(_target.path, "LEGO1.DLL"); path && readFile(*path, dll))
-                (void)readCharacterLooks(dll, looks);
-            pages.push_back(std::make_unique<SiScenePage>(_sys, _screen, wdb, std::move(looks), std::move(files)));
+            pages.push_back(std::make_unique<SiScenePage>(_sys, _screen, wdb, looks, std::move(files)));
         }
         pages.push_back(std::make_unique<DtaPage>(_screen, findDtaFiles(_target.path)));
         size_t current = 0;

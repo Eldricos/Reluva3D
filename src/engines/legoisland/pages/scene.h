@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/events.h"
+#include "engines/legoisland/formats/characters.h"
 #include "engines/legoisland/formats/wdb.h"
 #include "graphics/gfx3d.h"
 
@@ -97,6 +98,11 @@ public:
     /** Lets go of every mesh and texture. */
     void clear();
     /**
+     * Colours the meshes the game colours by name (WdbMesh::unknown[2]) as
+     * it does, from these tables (which must outlive it); null: their own.
+     */
+    void setColorNames(const CharacterLooks *names) { _names = names; }
+    /**
      * Uploads one of `lods`, `lessDetail` levels down from the finest (or the
      * least detailed, if it has fewer): a piece to put() each frame.
      * @return The piece's number, or kNone for no LODs.
@@ -133,6 +139,7 @@ private:
     gfx::TextureId texture(const std::string &name, const TextureLists &lists);
 
     gfx::Renderer3D &_renderer;
+    const CharacterLooks *_names = nullptr;
     std::vector<std::vector<Mesh>> _pieces;
     std::vector<std::array<gfx::Vec3, 2>> _bounds;   // each piece's points' least and most
     std::map<std::string, gfx::TextureId> _textures; // by name, in lower case

@@ -7,6 +7,7 @@
 
 #include <array>
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -58,19 +59,29 @@ struct CharacterLooks {
     /** Each piece's start, in kCharacterPieces' order; false if the table wasn't found. */
     std::array<CharacterPieceStart, kCharacterPieces.size()> starts;
     bool hasStarts = false;
+    /** The paint variables' defaults: "c_rcwhl2y0" to "lego black", in lower case. */
+    std::map<std::string, std::string> paints;
 
     /** A character by name, in any case; null if there's none. */
     const CharacterLook *find(const std::string &name) const;
     /** A colour by name, in any case; null if there's none. */
     const LegoColor *color(const std::string &name) const;
+    /**
+     * The colour a mesh coloured by name takes from its material's name,
+     * as the game finds it: "indir-f-<x>" or "indir-g-<x>" the colour the
+     * variable "c_<x>" starts with, else the colour of that name; null if
+     * it's none.
+     */
+    const LegoColor *colorByName(const std::string &material) const;
 };
 
 /**
  * Reads the characters' looks, the colours and the pieces' starts from
  * LEGO1.DLL's own tables: found by what they point to (the first
  * character's name, "pepper"; the first colour's, "lego black"; the first
- * piece's, "body", twice), as in the English 1.0 release. A missing
- * pieces' table isn't an error: hasStarts says.
+ * piece's, "body", twice; the paints', pairs of a "c_" name and a colour's),
+ * as in the English 1.0 release. A missing pieces' or paints' table isn't an
+ * error: hasStarts says, and paints is empty.
  */
 Error readCharacterLooks(const std::vector<uint8_t> &dll, CharacterLooks &out);
 

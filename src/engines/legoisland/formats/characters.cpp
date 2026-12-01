@@ -161,6 +161,17 @@ const LegoColor *CharacterLooks::color(const std::string &name) const {
     return nullptr;
 }
 
+const LegoColor *CharacterLooks::colorByName(const std::string &material) const {
+    std::string n = fs::toLower(material);
+    if (n.starts_with("indir-f-") || n.starts_with("indir-g-")) {
+        const auto it = paints.find("c_" + n.substr(8));
+        if (it == paints.end())
+            return nullptr;
+        n = it->second;
+    }
+    return color(n);
+}
+
 Error readCharacterLooks(const std::vector<uint8_t> &dll, CharacterLooks &out) {
     out = CharacterLooks();
     PeImage pe;
@@ -239,6 +250,29 @@ Error readCharacterLooks(const std::vector<uint8_t> &dll, CharacterLooks &out) {
                 break;
             }
         }
+
+    // The paints' defaults (LEGO1 0x100f3e58): pairs of a "c_" variable's
+    // name and a colour's, the longest run of them in the data.
+    for (const PeImage::Section &sec : pe.sections) {
+        const uint32_t base = uint32_t(pe.imageBase) + sec.virtualAddress;
+        for (uint32_t at = base; at + 8 <= base + sec.rawSize; at += 4) {
+            std::map<std::string, std::string> run;
+            uint32_t a = at;
+            for (; run.size() < kMostEntries; a += 8) {
+                const auto k = img.word(a);
+                const auto v = img.word(a + 4);
+                const auto key = k ? img.name(*k) : std::nullopt;
+                const auto value = v ? img.name(*v) : std::nullopt;
+                if (!key || !value || !fs::toLower(*key).starts_with("c_") || !fs::toLower(*value).starts_with("lego"))
+                    break;
+                run[fs::toLower(*key)] = fs::toLower(*value);
+            }
+            if (run.size() > out.paints.size())
+                out.paints = std::move(run);
+            if (a > at)
+                at = a - 4;
+        }
+    }
     return Error::success();
 }
 
