@@ -1951,7 +1951,8 @@ static void testSound3d() {
     s.position[2] = 4;
     CHECK(near(spatialize(listener, s).left, 0.25));
     listener.rolloffFactor = 2;
-    CHECK(near(spatialize(listener, s).left, 1.0 / 16));
+    CHECK(near(spatialize(listener, s).left, 1.0 / 7));
+    CHECK(near(spatialize(listener, s, Rolloff::kPower).left, 1.0 / 16));
     listener.rolloffFactor = 1;
     s.maxDistance = 2;
     CHECK(near(spatialize(listener, s).left, 0.5));

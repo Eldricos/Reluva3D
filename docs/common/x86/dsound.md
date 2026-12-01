@@ -32,11 +32,13 @@ where a sound is heard, shared with Need for Speed III's own stand-in.
   `CommitDeferredSettings`. How a source is heard is `sound3d.h`'s model,
   from DirectSound's documentation:
   - distance: full volume up to the minimum distance; past it,
-    (min / d) to the power of the rolloff factor, no quieter than at the
-    maximum distance: each doubling of the distance 6 dB times the
-    rolloff, as the documentation has "2 means twice the real world's"
-    (LEGO Island's bricks' chirps, rolloff 3, were heard as loud far off
-    as near with the gentler min / (min + rolloff (d − min)));
+    min / (min + rolloff * (d - min)), no quieter than at the maximum
+    distance. An engine can choose (min / d) to the power of the rolloff
+    instead (`setRolloff`, `Rolloff::kPower`): each doubling of the
+    distance 6 dB times the rolloff. The documentation says only that a
+    rolloff of 2 is twice the real world's fall, and the two agree at 1.
+    LEGO Island uses the steeper one: its bricks' chirps, at rolloff 3,
+    were heard as loud far off as near with the other;
   - the cone's outside volume, in decibels linearly between its angles;
   - pan: the nearer speaker gets it all, the farther one turned down by
     up to 20 dB for a sound straight to one side;

@@ -99,6 +99,14 @@ review the records' diff.
   whole, and their animations play smoothly with every piece in place,
   through their own cameras too; checked by eye on the English 1.0
   release.
+- Since main's DirectSound, joysticks and Direct3D 5 stand-ins took the
+  place of the engine's own (December 2026), not yet checked by a
+  person:
+  - the sound, by ear: the music, the voices, the bricks' 3D chirps
+    (falling off with distance) and the race's sounds;
+  - a joystick moving the player, when the settings use one;
+  - the *3D device* setting's list of devices, now that the hardware
+    device describes a software side too.
 
 ## A playthrough by hand
 

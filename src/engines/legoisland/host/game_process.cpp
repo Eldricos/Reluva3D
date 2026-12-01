@@ -75,6 +75,10 @@ GameProcess::GameProcess(std::filesystem::path gameDir, uint32_t memoryMb) : _di
         _process->setRegistryString(kRegistryKey, name, value);
     _directX = std::make_unique<x86::DirectX>(*_process);
     _directSound = std::make_unique<x86::DirectSound>(*_process);
+    // Its bricks' chirps, at rolloff 3, fall off as the steeper rule has it
+    // (docs/common/x86/dsound.md); the gentler one leaves them as loud far
+    // off as near.
+    _directSound->setRolloff(x86::Rolloff::kPower);
     _retainedMode = std::make_unique<x86::Direct3DRM>(*_process, *_directX);
     _directInput = std::make_unique<x86::DirectInput>(*_process);
     _joysticks = std::make_unique<x86::Joysticks>(*_process);

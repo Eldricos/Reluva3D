@@ -44,6 +44,18 @@ struct Ds3dListener {
 };
 
 /**
+ * How the gain falls past the minimum distance. DirectSound's documentation
+ * says only that a rolloff factor of 2 is twice the real world's fall; at 1
+ * these agree, a gain of min / d.
+ * - kInverse: min / (min + rolloff * (d - min)), gentler as the rolloff
+ *   grows.
+ * - kPower: (min / d) to the power of the rolloff, 6 dB a doubling of the
+ *   distance times the rolloff. LEGO Island's bricks' chirps, at rolloff 3,
+ *   are heard as loud far off as near with kInverse.
+ */
+enum class Rolloff { kInverse, kPower };
+
+/**
  * What a source comes to at the listener: a gain for each speaker, the
  * ratio its frequency is shifted by, and how far behind the listener it is
  * (0 beside or ahead, 1 straight behind), for the rear's muffling.
@@ -74,9 +86,8 @@ double lowPassCoefficient(double cutoff, double rate);
 
 /**
  * The model, worked out from DirectSound's documentation of it:
- * - distance: full volume up to the minimum distance; past it, the gain is
- *   (min / d) to the power of the rolloff (6 dB a doubling of the distance
- *   at rolloff 1, 12 at 2), no quieter than it is at the maximum distance;
+ * - distance: full volume up to the minimum distance; past it, by
+ *   `rolloff`'s rule, no quieter than it is at the maximum distance;
  * - the cone: full volume inside, the outside volume outside, in decibels
  *   linearly between;
  * - pan: from where the source is, side to side, as seen by the listener.
@@ -87,6 +98,6 @@ double lowPassCoefficient(double cutoff, double rate);
  *   half to twice the frequency;
  * - behind: rearGain on both speakers (and `behind` for the muffling).
  */
-Ds3dResult spatialize(const Ds3dListener &listener, const Ds3dSource &source);
+Ds3dResult spatialize(const Ds3dListener &listener, const Ds3dSource &source, Rolloff rolloff = Rolloff::kInverse);
 
 } // namespace reluva::x86
