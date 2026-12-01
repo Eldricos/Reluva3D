@@ -170,6 +170,10 @@ int main(int argc, char **argv) {
             }
         }
         system.setDisplayOptions(display);
+        const auto profile = target->settings.find(settings::kControllerProfile);
+        system.setControllerProfile(profile == target->settings.end() || profile->second.empty()
+            ? settings::ControllerProfile{} : settings::controllerProfile(
+                config.values(Config::engineSection("controller-profile:" + profile->second))));
         const auto shot = target->settings.find(settings::kScreenshotKey);
         const std::string shotKey = shot == target->settings.end() ? "F12" : shot->second;
         const SDL_Keycode captureKey = shotKey == "F11" ? SDLK_F11 :
