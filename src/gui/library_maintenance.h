@@ -21,7 +21,7 @@ bool overlaps(const std::filesystem::path &a, const std::filesystem::path &b);
  * The source is never modified. A failed copy removes only the newly created destination.
  */
 Error copyVerifiedInstall(const std::filesystem::path &source, const std::filesystem::path &destination,
-                          const std::atomic<bool> &cancel);
+                          const std::atomic<bool> &cancel, bool skipActiveLogs = false);
 /** Open a directory in the platform's file manager. */
 Error openFolder(const std::filesystem::path &path);
 /** Export settings and engine-managed saves into a new backup directory. */
