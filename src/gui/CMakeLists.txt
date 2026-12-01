@@ -5,3 +5,21 @@
 # settings, and each engine's pages.
 add_library(reluva_gui STATIC launcher.cpp game_icon.cpp)
 target_link_libraries(reluva_gui PUBLIC reluva_engines imgui PRIVATE reluva_warnings reluva_image)
+
+# Compile factual per-game records into the launcher, so no runtime source
+# checkout or separate metadata installation is required.
+file(GLOB_RECURSE game_metadata CONFIGURE_DEPENDS
+    "${PROJECT_SOURCE_DIR}/src/engines/*/metadata/*.ini")
+set(metadata_header "${CMAKE_CURRENT_BINARY_DIR}/game_metadata.inc")
+set(metadata_content "")
+foreach(record IN LISTS game_metadata)
+    get_filename_component(game_id "${record}" NAME_WE)
+    get_filename_component(metadata_dir "${record}" DIRECTORY)
+    get_filename_component(engine_dir "${metadata_dir}" DIRECTORY)
+    get_filename_component(engine_id "${engine_dir}" NAME)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${record}")
+    file(READ "${record}" contents)
+    string(APPEND metadata_content "{\"${engine_id}/${game_id}\", R\"metadata(${contents})metadata\"},\n")
+endforeach()
+file(GENERATE OUTPUT "${metadata_header}" CONTENT "${metadata_content}")
+target_include_directories(reluva_gui PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
