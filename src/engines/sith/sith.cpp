@@ -7,6 +7,7 @@
 
 #include "audio/mixer.h"
 #include "common/settings.h"
+#include "common/input_actions.h"
 #include "engines/engine.h"
 #include "engines/sith/folders.h"
 #include "engines/sith/games.h"
@@ -17,6 +18,8 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
@@ -26,6 +29,100 @@
 namespace reluva::sith {
 
 namespace {
+
+// These actions describe the emulated device, not guessed bindings in the
+// retail program. Its Setup controls remain the authority on game actions.
+std::vector<InputAction> joystickActions() {
+    std::vector<InputAction> actions;
+    for (int player = 0; player < 2; ++player) {
+        const std::string context = player ? "joystick2" : "joystick1";
+        const std::string axis = player ? "axis2:" : "axis:";
+        const std::string pad = player ? "pad2:" : "pad:";
+        const char *axisNames[] = {"Left stick X", "Left stick Y", "Right stick X", "Right stick Y",
+                                   "Brake / left trigger", "Accelerator / right trigger"};
+        for (int i = 0; i < 6; ++i)
+            actions.push_back({"axis" + std::to_string(i), axisNames[i], context, {axis + std::to_string(i)}, true});
+        const char *names[] = {"GamepadFaceDown", "GamepadFaceRight", "GamepadFaceLeft", "GamepadFaceUp",
+            "GamepadBack", "GamepadGuide", "GamepadStart", "GamepadL3", "GamepadR3",
+            "GamepadL1", "GamepadR1", "GamepadDpadUp", "GamepadDpadDown", "GamepadDpadLeft", "GamepadDpadRight"};
+        for (int i = 0; i < kPadButtons; ++i) {
+            if (i == kPadGuide) continue; // WINMM has no equivalent
+            actions.push_back({"button" + std::to_string(i), names[i], context, {pad + names[i]}, false});
+        }
+    }
+    return actions;
+}
+
+class VirtualJoystickMapping {
+public:
+    explicit VirtualJoystickMapping(const std::map<std::string, std::string> &settings) {
+        const auto declarations = joystickActions();
+        for (int player = 0; player < 2; ++player) {
+            const std::string context = player ? "joystick2" : "joystick1";
+            std::vector<InputAction> overrides;
+            for (const auto &action : declarations)
+                if (action.context == context && settings.count("binding." + context + "." + action.id)) {
+                    overrides.push_back(action);
+                    _ids[player].push_back(action.id);
+                }
+            _resolver[player].configure(overrides, settings);
+            _resolver[player].setContext(context);
+        }
+    }
+
+    void event(const Event &ev) {
+        if (ev.type == EventType::kFocusLost) _focused = false;
+        if (ev.type == EventType::kFocusGained) _focused = true;
+        for (auto &resolver : _resolver)
+            resolver.event(ev);
+    }
+
+    void setGameplay(bool gameplay) {
+        if (_gameplay != gameplay) {
+            _gameplay = gameplay;
+            for (auto &resolver : _resolver) resolver.clear();
+        }
+    }
+
+    void sample(System &sys, Player &player, bool enabled) {
+        std::array<GamepadState, 2> pads{};
+        std::array<bool, 2> connected{};
+        for (int i = 0; i < 2; ++i)
+            connected[i] = enabled && sys.readGamepad(i, pads[i]);
+        for (int i = 0; i < 2; ++i) {
+            auto &resolver = _resolver[i];
+            for (int j = 0; j < 2; ++j)
+                resolver.controller(j, connected[j] ? &pads[j] : nullptr);
+            GamepadState mapped = pads[i];
+            // Keep the native device attached while unfocused, but neutral.
+            // Without a physical device, keyboard-only virtual joysticks are
+            // not silently advertised to the retail game's setup.
+            if (!_focused) {
+                mapped.buttons = 0;
+                for (float &axis : mapped.axes) axis = 0;
+            } else if (_gameplay && connected[i]) {
+                for (const auto &id : _ids[i]) {
+                    const float value = resolver.value(id);
+                    if (id.starts_with("axis")) {
+                        const int axis = id.back() - '0';
+                        mapped.axes[axis] = std::clamp(value, axis >= 4 ? 0.0f : -1.0f, 1.0f);
+                    } else {
+                        const int button = std::stoi(id.substr(6));
+                        if (value != 0) mapped.buttons |= 1u << button;
+                        else mapped.buttons &= ~(1u << button);
+                    }
+                }
+            }
+            player.gamepad(i, connected[i] ? &mapped : nullptr);
+            resolver.beginFrame();
+        }
+    }
+private:
+    input::Resolver _resolver[2];
+    std::vector<std::string> _ids[2];
+    bool _focused = true, _gameplay = false;
+};
+
 
 /**
  * The game running: its program on a thread of its own, its frames shown in the
@@ -67,11 +164,8 @@ public:
                 std::sscanf(pedals->second.c_str(), "%d,%d", &accelerator, &brake) == 2)
                 _sys.setWheelPedals(i, accelerator, brake);
         }
-        GamepadState pad;
-        auto pollPad = [&] {
-            for (int i = 0; i < x86::Joysticks::kConnectable; ++i)
-                player.gamepad(i, joystick && _sys.readGamepad(i, pad) ? &pad : nullptr);
-        };
+        VirtualJoystickMapping mapping(_target.settings);
+        auto pollPad = [&] { mapping.sample(_sys, player, joystick); };
         pollPad();
         // `drawing` gpu: the game's Direct3D scenes drawn on the GPU, its 2D
         // over them; in software, as the game's own, without a GPU.
@@ -144,6 +238,7 @@ public:
         while (true) {
             if (const bool shown = player.pointerShown(); shown != pointer) {
                 pointer = shown;
+                mapping.setGameplay(!pointer);
                 _sys.setRelativeMouse(!pointer);
                 _sys.setMouseCursorVisible(pointer);
             }
@@ -165,6 +260,7 @@ public:
                 }
                 if (frameX)
                     ev.mouseX = std::clamp(ev.mouseX - frameX, 0, width - 2 * frameX - 1);
+                mapping.event(ev);
                 player.input(ev);
             }
             pollPad();
@@ -333,6 +429,16 @@ public:
                          "the Sith, the Cutscenes button.";
         levels.choices = {{"off", "Off"}, {"on", "On"}};
         return {joystick, drawing, size, smoothing, rate, widescreen, levels};
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        caps.actionBindings = gameId == "jk" || gameId == "mots";
+        return caps;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameplayCapabilities(gameId).actionBindings ? joystickActions() : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

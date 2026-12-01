@@ -153,8 +153,19 @@ continue to edit and save that file. Reset the launcher override to return
 authority to the native menu. This is coexistence, not bidirectional menu
 synchronization; native menus do not display launcher-only alternatives.
 The shared adapter is disabled in menus, console/text entry and cinematics.
-Other engines have not yet been adapted. None of these adapters has been
-compiled or exercised yet. Keep that capability false until its consumer and native
+Sith (Jedi Knight and Mysteries of the Sith) exposes two virtual joystick
+contexts. Explicit overrides map shared inputs to calibrated stick/trigger
+axes and standard buttons before the existing WINMM translation. Unchanged
+outputs preserve the original controller mapping; the game's Setup assigns
+the resulting joystick controls to movement, weapons and Force powers.
+Native keyboard/mouse input remains untouched, and the original joystick
+enable setting still applies. Overrides operate when the hosted game hides
+its pointer, not in pointer-visible menus. A connected physical controller
+is required for each mapped virtual device. Negative directional axis
+tokens produce positive magnitudes; use signed full-axis tokens to retain
+direction, and native Setup for axis inversion. This is device-level mapping,
+not native action-menu synchronization. Other engines have not yet been
+adapted. None of these adapters has been compiled or exercised yet. Keep that capability false until its consumer and native
 defaults have been verified. Hosted engines should adapt their emulated
 input interface, rather than injecting arbitrary key events globally.
 
