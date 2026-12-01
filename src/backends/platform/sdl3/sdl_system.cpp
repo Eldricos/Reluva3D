@@ -204,8 +204,8 @@ void SdlSystem::resetForLauncher() {
     closeController();
     closeSecond();
     _rawJoystickEvents = true;
-    _eventPad = {};
-    _eventPadConnected = false;
+    _joystickEventPlayers = 1;
+    for (int i = 0; i < 2; ++i) { _eventPad[i] = {}; _eventPadConnected[i] = false; }
     _controllerEvents.clear();
     _controllerProfile[0] = {};
     _controllerProfile[1] = {};
@@ -513,6 +513,9 @@ bool SdlSystem::waitForFocus(Event &out) {
         SDL_PauseAudioStreamDevice(_audioStream);
     SDL_SetWindowRelativeMouseMode(_window, false);
     SDL_SetWindowMouseGrab(_window, false);
+    releaseControllerForces();
+    _controllerEvents.clear();
+    for (int i = 0; i < 2; ++i) { _eventPad[i] = {}; _eventPadConnected[i] = false; }
     presentPausedFrame();
     bool quit = false;
     SDL_Event ev;
@@ -560,32 +563,49 @@ void SdlSystem::setRawJoystickEvents(bool raw) {
     if (_rawJoystickEvents == raw) return;
     _rawJoystickEvents = raw;
     _controllerEvents.clear();
-    _eventPad = {};
-    _eventPadConnected = false;
+    for (int i = 0; i < 2; ++i) { _eventPad[i] = {}; _eventPadConnected[i] = false; }
     Event released{};
     released.type = EventType::kJoyRemoved;
     _controllerEvents.push_back(released);
 }
 
+void SdlSystem::setJoystickEventPlayers(int players) {
+    _joystickEventPlayers = std::clamp(players, 1, 2);
+    _controllerEvents.clear();
+    for (int i = 0; i < 2; ++i) {
+        _eventPad[i] = {};
+        _eventPadConnected[i] = false;
+        Event e{};
+        e.type = EventType::kJoyRemoved;
+        e.joyPlayer = i;
+        _controllerEvents.push_back(e);
+    }
+}
+
 void SdlSystem::sampleControllerEvents() {
     if (_rawJoystickEvents) return;
+    for (int player = 0; player < _joystickEventPlayers; ++player) {
+    auto &previousPad = _eventPad[player];
+    auto &wasConnected = _eventPadConnected[player];
     GamepadState current;
-    const bool connected = (SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS) && readGamepad(current);
+    const bool connected = (SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS) && readGamepad(player, current);
     if (!connected) {
-        if (_eventPadConnected) {
+        if (wasConnected) {
             Event e{};
+            e.joyPlayer = player;
             e.type = EventType::kJoyRemoved;
             _controllerEvents.push_back(e);
         }
-        _eventPadConnected = false;
-        _eventPad = {};
-        return;
+        wasConnected = false;
+        previousPad = {};
+        continue;
     }
     for (int i = 0; i < 6; ++i) {
         const int value = static_cast<int>(std::lround(std::clamp(current.axes[i], -1.0f, 1.0f) * 32767));
-        const int previous = static_cast<int>(std::lround(std::clamp(_eventPad.axes[i], -1.0f, 1.0f) * 32767));
-        if (!_eventPadConnected || value != previous) {
+        const int previous = static_cast<int>(std::lround(std::clamp(previousPad.axes[i], -1.0f, 1.0f) * 32767));
+        if (!wasConnected || value != previous) {
             Event e{};
+            e.joyPlayer = player;
             e.type = EventType::kJoyAxis;
             e.joyAxis = i;
             e.joyValue = value;
@@ -594,9 +614,10 @@ void SdlSystem::sampleControllerEvents() {
     }
     for (int i = 0; i < kPadButtons; ++i) {
         const bool down = (current.buttons & (1u << i)) != 0;
-        const bool previous = (_eventPad.buttons & (1u << i)) != 0;
+        const bool previous = (previousPad.buttons & (1u << i)) != 0;
         if (down != previous) {
             Event e{};
+            e.joyPlayer = player;
             e.type = down ? EventType::kJoyButtonDown : EventType::kJoyButtonUp;
             e.joyButton = i;
             _controllerEvents.push_back(e);
@@ -608,14 +629,16 @@ void SdlSystem::sampleControllerEvents() {
             ((buttons & (1u << kPadLeft)) ? joyhat::kLeft : 0) |
             ((buttons & (1u << kPadRight)) ? joyhat::kRight : 0));
     };
-    if (hat(current.buttons) != hat(_eventPad.buttons)) {
+    if (hat(current.buttons) != hat(previousPad.buttons)) {
         Event e{};
+            e.joyPlayer = player;
         e.type = EventType::kJoyHat;
         e.joyHat = hat(current.buttons);
         _controllerEvents.push_back(e);
     }
-    _eventPad = current;
-    _eventPadConnected = true;
+    previousPad = current;
+    wasConnected = true;
+    }
 }
 
 bool SdlSystem::pollEvent(Event &out) {
@@ -761,6 +784,9 @@ bool SdlSystem::pollEvent(Event &out) {
             SDL_strlcpy(out.text, ev.text.text, sizeof out.text);
             return true;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
+            releaseControllerForces();
+            _controllerEvents.clear();
+            for (int i = 0; i < 2; ++i) { _eventPad[i] = {}; _eventPadConnected[i] = false; }
             SDL_SetWindowMouseGrab(_window, false);
             if (_display.pauseOnFocusLoss && _focusPauseAllowed)
                 _focusLostPending = true;
