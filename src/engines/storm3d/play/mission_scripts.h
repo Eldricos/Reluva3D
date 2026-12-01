@@ -128,6 +128,20 @@ public:
     Error loadValues(const std::vector<uint8_t> &data, float clock);
     /** The player a character of the scripts' stands for, by its address; none for the world's. */
     std::optional<int> teamOf(uint32_t character) const;
+    /** A rule, and what its condition and action call of the game, read from their code. */
+    struct RuleListing {
+        std::string name;
+        std::optional<int> team;            // the player whose rule it is; none for the world's
+        std::vector<std::string> condition; // the game functions called, and the text passed, in the order found
+        std::vector<std::string> action;
+    };
+    /**
+     * Every rule made, oldest first, each with what its condition and
+     * action reach: the game functions called and the strings pushed,
+     * following their calls within the scripts' own code, so a mission's
+     * triggers and what they do can be read before it's played.
+     */
+    std::vector<RuleListing> rules() const;
     /** The rules made, and the scripts running. */
     size_t ruleCount() const { return _rules.size(); }
     size_t scriptCount() const { return _scripts.size(); }

@@ -439,6 +439,23 @@ for what they take from Armada.exe.
   with each shot taken as done at once, and lists each call they make
   of the game, with its arguments.
 
+### Reading a mission's rules
+
+`reluva-tool storm3d mission-rules <game folder> <map>` loads a
+mission's two DLLs with no game behind them, so their start-up makes
+the rules, and lists each rule with what its test and its action reach:
+the game functions called (a variable's members named by the variable,
+`WORF_STAGE.hot_int::operator=`), the text pushed (paths, units' names,
+sound files), and the steps of the scripts an action starts, each a
+function of the scripts' given by its address. The code is read, not
+run: calls through the imports are named, the scripts' own functions
+followed four deep. So a mission's triggers and what follows them are
+known before it's played. Vendetta's `first_wormhole`, once the opening
+is over and a distance holds, centres the camera on `W1` and gives
+three `Goto`s, Toral's ships sent through after Worf; its
+`second_wormhole` waits on `CUE_DEATH_BASE_DEAD`, the radiating base
+destroyed first.
+
 ## Sources and checks
 
 - **Where the facts come from:** the DLLs' import and export tables,

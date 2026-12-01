@@ -7,12 +7,14 @@
 //   reluva-tool storm3d bzn <game folder> <name.bzn>
 //   reluva-tool storm3d bzn-check <game folder>
 //   reluva-tool storm3d program-save <game folder> <file.sav>
+//   reluva-tool storm3d mission-rules <game folder> <name.bzn>
 
 #include "common/text.h"
 #include "devtools/tool.h"
 #include "engines/storm3d/formats/bzn.h"
 #include "engines/storm3d/formats/program_save.h"
 #include "engines/storm3d/game_files.h"
+#include "engines/storm3d/play/mission_scripts.h"
 
 #include <cstdio>
 #include <fstream>
@@ -183,6 +185,53 @@ int cmdProgramSave(int argc, char **argv) {
     return 0;
 }
 
+// A mission's rules, made by its scripts' start-up with no game behind
+// them, each with what its condition and action call of the game.
+int cmdMissionRules(int argc, char **argv) {
+    if (argc < 4) {
+        std::fprintf(stderr, "usage: reluva-tool storm3d mission-rules <game folder> <name.bzn>\n");
+        return 2;
+    }
+    GameFiles files;
+    BznMap map;
+    Error err = files.open(argv[2]);
+    if (!err)
+        err = readMap(files, argv[3], map);
+    if (!err && map.scripts.size() != 2)
+        err = Error::fail("the map names no mission scripts");
+    std::vector<uint8_t> script;
+    std::vector<uint8_t> rules;
+    if (!err)
+        err = files.read("missions/" + map.scripts[0], script);
+    if (!err)
+        err = files.read("missions/" + map.scripts[1], rules);
+    reluva::storm3d::MissionScripts scripts;
+    scripts.readFile = [&files](const std::string &path, std::vector<uint8_t> &data) { return files.read(path, data); };
+    // No game behind them: each call gets an address of scratch memory, so
+    // one whose result is a reference (GetLocation) reads zeros, not faults.
+    scripts.game = [](const std::string &, const reluva::storm3d::MissionScripts::Arguments &args) {
+        return std::optional<uint32_t>(args.scratch);
+    };
+    if (!err)
+        err = scripts.load(map.scripts[0].substr(0, map.scripts[0].size() - 5), script, rules);
+    if (err) {
+        std::fprintf(stderr, "%s\n", err.message.c_str());
+        return 1;
+    }
+    auto line = [](const std::vector<std::string> &calls) {
+        std::string out;
+        for (const std::string &c : calls)
+            out += (out.empty() ? "" : ", ") + c;
+        return out;
+    };
+    for (const auto &r : scripts.rules()) {
+        std::printf("%s%s\n", r.name.c_str(), r.team ? (" (player " + std::to_string(*r.team) + ")").c_str() : "");
+        std::printf("  when: %s\n", line(r.condition).c_str());
+        std::printf("  then: %s\n", line(r.action).c_str());
+    }
+    return 0;
+}
+
 const reluva::tool::Commands kCommands(
     "storm3d",
     {
@@ -191,6 +240,10 @@ const reluva::tool::Commands kCommands(
         {"bzn-check", "<game folder>", "read every map and report what fails", cmdBznCheck},
         {"program-save", "<game folder> <file.sav>",
          "a game the program saved, read whole: its settings, objects, players, mission and the rest", cmdProgramSave},
+        {"mission-rules", "<game folder> <name.bzn>",
+         "a mission's rules as its scripts make them, each with the game functions its condition and action call and the "
+         "text they pass",
+         cmdMissionRules},
     });
 
 } // namespace
