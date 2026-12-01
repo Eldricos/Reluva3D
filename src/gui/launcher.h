@@ -133,6 +133,13 @@ private:
     bool hideToTray();
     void destroyTray();
     void drawRemoveConfirmation();
+    void drawScreenshotGallery();
+    bool _screenshotsOpen = false;
+    std::string _screenshotsTarget;
+    std::filesystem::path _screenshotSelected;
+    std::filesystem::path _screenshotLoaded;
+    SDL_Texture *_screenshotPreview = nullptr;
+    bool _screenshotDelete = false;
     std::string _removeTarget;
     std::string _lastSelected;
     int _windowX = 0, _windowY = 0, _windowW = 0, _windowH = 0;
