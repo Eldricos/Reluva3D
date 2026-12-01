@@ -6,6 +6,10 @@
 #include "backends/graphics/sdl3/sdl_gpu.h"
 #include "backends/networking/sockets/socket_net.h"
 
+#include "image/image.h"
+
+#include <fstream>
+#include <ctime>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -189,7 +193,7 @@ Error SdlSystem::init3D(int width, int height, gfx::Renderer3D *&out) {
     _renderer3d = std::move(r);
     _renderer3d->setBeforePresent([this] {
         if (_focusPaused) drawFocusOverlay();
-        else { drawSoftwareCursor(); recordPresentedFrame(); }
+        else { drawSoftwareCursor(); captureRequestedFrame(); recordPresentedFrame(); }
     });
     applyPresentation(width, height);
     out = _renderer3d.get();
@@ -197,6 +201,8 @@ Error SdlSystem::init3D(int width, int height, gfx::Renderer3D *&out) {
 }
 
 void SdlSystem::resetForLauncher() {
+    _screenshotDirectory.clear();
+    _screenshotRequested = false;
     _titleName.clear();
     _lastWindowTitle.clear();
     _fpsReady = false;
@@ -330,6 +336,7 @@ void SdlSystem::updateScreen(const Surface &surface) {
     SDL_RenderClear(_renderer);
     SDL_RenderTexture(_renderer, _gameTexture, nullptr, nullptr);
     drawSoftwareCursor();
+    captureRequestedFrame();
     SDL_RenderPresent(_renderer);
     _lastPresent = SDL_GetTicks();
     recordPresentedFrame();
@@ -364,6 +371,73 @@ void SdlSystem::updateGameWindowTitle() {
     if (title != _lastWindowTitle) {
         SDL_SetWindowTitle(_window, title.c_str());
         _lastWindowTitle = std::move(title);
+    }
+}
+
+void SdlSystem::setScreenshotDirectory(std::filesystem::path path, SDL_Keycode key) {
+    _screenshotDirectory = std::move(path);
+    _screenshotKey = key;
+    _screenshotRequested = false;
+}
+
+void SdlSystem::captureRequestedFrame() {
+    if (!_screenshotRequested)
+        return;
+    _screenshotRequested = false;
+    if (_focusPaused || _focusLostPending || _screenshotDirectory.empty())
+        return;
+    try {
+        // Read the composed backbuffer before present; never capture a concealed pause frame.
+        SDL_Surface *raw = SDL_RenderReadPixels(_renderer, nullptr);
+        if (!raw) {
+            SDL_Log("Screenshot readback failed: %s", SDL_GetError());
+            return;
+        }
+        std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> source(raw, SDL_DestroySurface);
+        if (raw->w <= 0 || raw->h <= 0 || uint64_t(raw->w) * raw->h > 64ULL * 1024 * 1024)
+            return;
+        std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> rgba(
+            SDL_ConvertSurface(raw, SDL_PIXELFORMAT_RGBA32), SDL_DestroySurface);
+        if (!rgba)
+            return;
+        image::Image frame;
+        frame.w = rgba->w;
+        frame.h = rgba->h;
+        const size_t rowBytes = static_cast<size_t>(frame.w) * 4;
+        frame.rgba.resize(rowBytes * frame.h);
+        for (int y = 0; y < frame.h; ++y)
+            std::memcpy(frame.rgba.data() + rowBytes * y,
+                static_cast<const uint8_t *>(rgba->pixels) + size_t(rgba->pitch) * y, rowBytes);
+        for (size_t i = 3; i < frame.rgba.size(); i += 4)
+            frame.rgba[i] = 255;
+        namespace fs = std::filesystem;
+        std::error_code ec;
+        fs::create_directories(_screenshotDirectory, ec);
+        if (ec || !fs::is_directory(fs::symlink_status(_screenshotDirectory, ec)) || ec)
+            return;
+        const auto stem = "screenshot-" + std::to_string(std::time(nullptr)) + "-" + std::to_string(SDL_GetTicksNS());
+        const auto file = _screenshotDirectory / (stem + ".png");
+        const auto temp = _screenshotDirectory / (stem + ".part");
+        if (fs::exists(file, ec) || ec || fs::exists(temp, ec) || ec)
+            return;
+        const auto bytes = image::encodePng(frame);
+        std::ofstream out(temp, std::ios::binary);
+        out.write(reinterpret_cast<const char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+        out.close();
+        if (!out || bytes.empty()) {
+            fs::remove(temp, ec);
+            SDL_Log("Screenshot write failed");
+            return;
+        }
+        fs::rename(temp, file, ec);
+        if (ec) {
+            fs::remove(temp, ec);
+            SDL_Log("Screenshot publication failed");
+            return;
+        }
+        SDL_Log("Screenshot saved: %s", file.string().c_str());
+    } catch (const std::exception &err) {
+        SDL_Log("Screenshot failed: %s", err.what());
     }
 }
 
@@ -498,6 +572,11 @@ bool SdlSystem::pollEvent(Event &out) {
             return true;
         case SDL_EVENT_KEY_DOWN:
         case SDL_EVENT_KEY_UP:
+            if (!_screenshotDirectory.empty() && ev.key.key == _screenshotKey) {
+                if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && !_focusPaused && !_focusLostPending)
+                    _screenshotRequested = true;
+                continue;
+            }
             if (_display.manualPause && ev.key.key == SDLK_PAUSE) {
                 if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && _focusPauseAllowed) {
                     _manualPaused = true;
