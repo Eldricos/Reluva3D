@@ -18,14 +18,20 @@ struct ControllerProfile {
     float vibration = 1;
     bool invertLeftY = false;
     bool invertRightY = false;
+    float wheelDeadZone = 0, wheelSensitivity = 1, pedalDeadZone = 0, wheelForce = 1;
+    bool invertSteering = false;
+    int acceleratorAxis = -1, brakeAxis = -1;
 };
 /** Read a named profile's settings, with bounded values and neutral defaults. */
 ControllerProfile controllerProfile(const std::map<std::string, std::string> &values);
-/** Transform normalized gamepad state; wheel steering and pedals retain native calibration. */
+/** Transform normalized gamepad state; wheel calibration is separately configurable. */
 void calibrateController(GamepadState &state, const ControllerProfile &profile);
-/** Scale pad rumble without altering wheel steering forces. */
+/** Scale pad rumble or wheel forces by the selected profile. */
 GamepadForce calibrateForce(GamepadForce force, const ControllerProfile &profile, bool wheel);
 constexpr const char *kControllerProfile = "controller_profile";
+constexpr const char *kSecondControllerProfile = "controller_profile_2";
+constexpr const char *kControllerDevice = "controller_device";
+constexpr const char *kSecondControllerDevice = "controller_device_2";
 
 // The settings every engine has, as kept in reluva.ini: for every game
 // ([reluva]), for an engine's games ([engine:<id>]) or for one game (its own
