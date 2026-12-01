@@ -140,15 +140,48 @@ void SdlSystem::setControllerProfile(int player, const settings::ControllerProfi
 }
 
 // A controller's state: a pad's, or a wheel's by its axes.
-void SdlSystem::readState(Controller &c, GamepadState &out) {
-    if (c.gamepad) {
+bool SdlSystem::inspectController(const std::string &device, std::vector<float> &axes, uint32_t &buttons) {
+    axes.clear(); buttons = 0;
+    for (const auto &d : devices()) {
+        if (d.key != device) continue;
+        auto *j = SDL_OpenJoystick(d.id);
+        if (!j) return false;
+        SDL_UpdateJoysticks();
+        for (int i = 0; i < std::min(32, SDL_GetNumJoystickAxes(j)); ++i)
+            axes.push_back(std::clamp(SDL_GetJoystickAxis(j, i) / 32767.0f, -1.0f, 1.0f));
+        for (int i = 0; i < std::min(32, SDL_GetNumJoystickButtons(j)); ++i)
+            if (SDL_GetJoystickButton(j, i)) buttons |= 1u << i;
+        SDL_CloseJoystick(j);
+        return true;
+    }
+    return false;
+}
+
+std::string SdlSystem::identifyController() {
+    std::string found;
+    for (const auto &d : devices()) {
+        std::vector<float> axes; uint32_t buttons = 0;
+        if (inspectController(d.key, axes, buttons) && buttons) {
+            if (!found.empty()) return {};
+            found = d.key;
+        }
+    }
+    return found;
+}
+
+void SdlSystem::readState(Controller &c, GamepadState &out, const settings::ControllerProfile &p) {
+    if (c.gamepad && !c.isWheel) {
+        readPad(c.gamepad, out);
+        return;
+    }
+    if (c.gamepad && !p.acceleratorCalibrated && !p.brakeCalibrated && !p.clutchCalibrated && !p.combinedPedals && p.acceleratorAxis < 0 && p.brakeAxis < 0) {
         readPad(c.gamepad, out);
         return;
     }
     // A wheel by its axes: the wheel on the first; the pedals as set, or
     // the first two after it found resting at an end (pressed, they move
     // to the other). Each pedal 0 up to 1 pressed.
-    SDL_Joystick *j = c.wheel;
+    SDL_Joystick *j = c.joystick();
     const int axisCount = SDL_GetNumJoystickAxes(j);
     auto axis = [&](int i) { return i >= 0 && i < axisCount ? float(SDL_GetJoystickAxis(j, i)) / 32767.0f : 0.0f; };
     out.axes[0] = std::max(-1.0f, axis(0));
@@ -175,6 +208,23 @@ void SdlSystem::readState(Controller &c, GamepadState &out) {
         const float v = std::clamp(axis(a), -1.0f, 1.0f);
         out.axes[p == 0 ? 5 : 4] = std::clamp((c.rest[a] - v) * c.rest[a] / 2, 0.0f, 1.0f);
     }
+    auto pedal = [&](int index, float rest, float full) {
+        if (index < 1 || index >= axisCount || std::abs(full-rest) < .05f) return 0.0f;
+        return std::clamp((axis(index)-rest)/(full-rest), 0.0f, 1.0f);
+    };
+    if (p.acceleratorCalibrated)
+        out.axes[5] = pedal(p.acceleratorAxis, p.acceleratorRest, p.acceleratorFull);
+    if (p.brakeCalibrated)
+        out.axes[4] = pedal(p.brakeAxis, p.brakeRest, p.brakeFull);
+    if (p.combinedPedals && p.acceleratorAxis >= 1 && p.acceleratorAxis < axisCount) {
+        const float v = axis(p.acceleratorAxis);
+        out.axes[5] = std::max(0.0f, v);
+        out.axes[4] = std::max(0.0f, -v);
+        if (p.acceleratorCalibrated) out.axes[5] = pedal(p.acceleratorAxis, p.acceleratorRest, p.acceleratorFull);
+        if (p.brakeCalibrated) out.axes[4] = pedal(p.acceleratorAxis, p.brakeRest, p.brakeFull);
+    }
+    if (p.clutchCalibrated)
+        out.clutch = pedal(p.clutchAxis, p.clutchRest, p.clutchFull);
     // Its buttons as the pad's, in order, and its hat as the d-pad.
     for (int i = 0; i < std::min(SDL_GetNumJoystickButtons(j), int(kPadUp)); ++i)
         if (SDL_GetJoystickButton(j, i))
@@ -210,8 +260,8 @@ void SdlSystem::closeController() {
 void SdlSystem::setWheelPedals(int accelerator, int brake) {
     if (!_controller)
         _controller = std::make_unique<Controller>();
-    _controller->accelerator = accelerator;
-    _controller->brake = brake;
+    _controller->accelerator = _controllerProfile[0].acceleratorAxis >= 1 ? _controllerProfile[0].acceleratorAxis : accelerator;
+    _controller->brake = _controllerProfile[0].brakeAxis >= 1 ? _controllerProfile[0].brakeAxis : brake;
     _controller->pedalAxis[0] = _controller->pedalAxis[1] = -1;
 }
 
@@ -249,7 +299,7 @@ bool SdlSystem::readGamepad(GamepadState &out) {
     out.wheel = c.isWheel;
     out.forceFeedback = c.haptic || c.rumble;
     resendRumble(c);
-    readState(c, out);
+    readState(c, out, _controllerProfile[0]);
     settings::calibrateController(out, _controllerProfile[0]);
     return true;
 }
@@ -322,7 +372,7 @@ bool SdlSystem::readGamepad(int index, GamepadState &out) {
     out.wheel = _second->isWheel;
     out.forceFeedback = _second->haptic || _second->rumble;
     resendRumble(*_second);
-    readState(*_second, out);
+    readState(*_second, out, _controllerProfile[1]);
     settings::calibrateController(out, _controllerProfile[1]);
     return true;
 }
