@@ -23,6 +23,7 @@ constexpr const char *kWindowScale = "window_scale";       // "" (default): leav
 constexpr const char *kIntegerScaling = "integer_scaling"; // "1": whole multiples only, with borders
 constexpr const char *kSmooth = "smooth";                  // "1": smooth the picture when scaled
 constexpr const char *kVsync = "vsync";                    // "0": don't wait for the display (default "1")
+constexpr const char *kPauseOnFocusLoss = "pause_on_focus_loss"; // "0": no (default "1")
 // Sound (applied by each engine to its Mixer):
 constexpr const char *kMasterVolume = "master_volume"; // percent, 0..200 (default 100)
 
