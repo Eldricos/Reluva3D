@@ -1476,9 +1476,12 @@ void MissionView::engage() {
         for (size_t j = 0; j < units.size(); ++j) {
             // A cloaked unit not seen by a detector isn't taken.
             // Nor a wormhole: it isn't fought *(inferred: the program's
-            // wormhole_obj isn't a craft or a building)*.
+            // wormhole_obj isn't a craft or a building)*. Nor a derelict,
+            // but by a player whose flag 0x434b70 sets, taken for the
+            // computer's (0x42e127).
             if (_dead[j] || !hostile(units[i].slot, units[j].slot) || (_cloaked[j] && !revealed(j, units[i].slot)) ||
-                !notVeiled(i, j) || _classes[j] == "wormhole_obj" || (alert == kYellowAlert && _targets[j] != int(i)))
+                !notVeiled(i, j) || _classes[j] == "wormhole_obj" || (alert == kYellowAlert && _targets[j] != int(i)) ||
+                (!computer && disabled(j)))
                 continue;
             const gfx::Vec3 to = units[j].middle();
             const float d = std::hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);

@@ -84,6 +84,10 @@ From the code *(from the code)*:
   wrecks (Pooj, Baal) on none of either, with no target, so a party
   can board them, which wants shields under a hundredth (0x463803)
   *(confirmed)*. Nor does it take a target or chase one *(inferred)*.
+  A craft's test of a unit as its target passes over a derelict, but
+  for a player whose flag 0x434b70 sets (0x42e127), taken for the
+  computer's *(inferred)*: Worf's guns, picking their own target,
+  destroyed the derelict he was sent to crew.
 - **The roll** (0x461930): a whole number from 0 to 99, less each
   system's `HitPercent` in turn, engines, life support, weapons, the
   shield generator, sensors, then the hull's; it lands where it first
