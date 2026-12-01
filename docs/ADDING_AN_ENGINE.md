@@ -100,6 +100,13 @@ Use the stable detection game ID, not the installation's target name.
   advantage; restore `kDimmed` (default) or `kNormal` afterwards.
   Use `System::setFocusPauseAllowed(false)` during live multiplayer
   where pausing is inappropriate, and restore true on exit.
+- **Game file verification:** the shared `MetaEngine::verifyGameFiles(gameId, dir)`
+  defaults to detection. Override it when a game can check additional required
+  files or archive integrity, returning a useful error identifying missing,
+  corrupt or unsupported data. Keep it read-only and safe to call on a worker
+  thread. Store saves and game-specific mutable state under
+  `GameTarget::savePath` so the shared backup and restore tools can include
+  them; document any original-game saves stored elsewhere.
 - **Verify launcher behaviour:** check missing/restored game files,
   icon extraction and fallback, metadata, title options, supported and
   already-installed add-ons, focus loss/resume (including timers, audio
