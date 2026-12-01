@@ -73,6 +73,15 @@ std::vector<MissionScripts::RuleListing> MissionScripts::rules() const {
                 if (text::hasSuffixIgnoreCase(dll.name, ".dsl") || text::hasSuffixIgnoreCase(dll.name, ".drl"))
                     fromScripts.insert(m->base + fn.iatRva);
             }
+    // The scripts' own exports by address: their variables, named when
+    // pushed (a unit's handle, given to GetDistance).
+    std::map<uint32_t, std::string> exported;
+    for (const x86::Win32Process::Module *m : _process->modules())
+        if (text::hasSuffixIgnoreCase(m->name, ".dsl") || text::hasSuffixIgnoreCase(m->name, ".drl"))
+            for (const PeImage::Export &e : m->image.exports) {
+                const std::optional<Signature> sig = signatureOf(e.name);
+                exported[m->base + e.rva] = sig ? sig->name : e.name;
+            }
     // Whether an address is in one of a module's code sections.
     auto inCode = [&](uint32_t at) {
         const x86::Win32Process::Module *m = _process->moduleContaining(at);
@@ -113,7 +122,9 @@ std::vector<MissionScripts::RuleListing> MissionScripts::rules() const {
                 if (in.mnemonic == "push" && in.operands.starts_with("0x")) {
                     const auto pushed = uint32_t(std::strtoul(in.operands.c_str(), nullptr, 16));
                     const std::string s = textAt(cpu, pushed);
-                    if (!s.empty()) {
+                    if (exported.count(pushed) && !inCode(pushed)) {
+                        found.push_back("&" + exported.at(pushed));
+                    } else if (!s.empty()) {
                         found.push_back("\"" + s + "\"");
                     } else if (depth < kDepth && ours(pushed) && inCode(pushed) && !seen.count(pushed)) {
                         // A function of the scripts' given as a value: a
@@ -121,6 +132,13 @@ std::vector<MissionScripts::RuleListing> MissionScripts::rules() const {
                         found.push_back("step:");
                         todo.push_back({pushed, depth + 1});
                     }
+                }
+                // A script variable read for a call (a unit's handle, a
+                // flag), named by its import.
+                if (in.mnemonic == "push" || (in.mnemonic == "mov" && !in.operands.starts_with("ecx, "))) {
+                    auto slot = absoluteOf(in.operands);
+                    if (slot && slots.count(*slot) && !fromScripts.count(*slot))
+                        found.push_back("&" + slots.at(*slot));
                 }
                 if (in.mnemonic == "mov" && in.operands.starts_with("ecx, ")) {
                     auto slot = absoluteOf(in.operands);
