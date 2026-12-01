@@ -17,6 +17,8 @@
 #include "engines/storm3d/play/mission_scripts.h"
 
 #include <cstdio>
+#include <algorithm>
+#include <cstring>
 #include <fstream>
 #include <iterator>
 #include <map>
@@ -41,7 +43,7 @@ Error readMap(const GameFiles &files, std::string name, BznMap &map) {
 
 int cmdBzn(int argc, char **argv) {
     if (argc < 4) {
-        std::fprintf(stderr, "usage: reluva-tool storm3d bzn <game folder> <name.bzn>\n");
+        std::fprintf(stderr, "usage: reluva-tool storm3d bzn <game folder> <name.bzn> [object name]\n");
         return 2;
     }
     GameFiles files;
@@ -52,6 +54,32 @@ int cmdBzn(int argc, char **argv) {
     if (err) {
         std::fprintf(stderr, "%s\n", err.message.c_str());
         return 1;
+    }
+    if (argc > 4) {
+        // One object's fields, each by its type: what isn't worked out yet,
+        // set beside another map's.
+        for (const BznMap::Object &o : map.objects) {
+            if (!reluva::text::equalsIgnoreCase(o.label, argv[4]))
+                continue;
+            std::printf("%s \"%s\":\n", o.odf.c_str(), o.label.c_str());
+            for (size_t i = o.firstField; i < o.firstField + o.fieldCount && i < map.fields.size(); ++i) {
+                const BznMap::Field &f = map.fields[i];
+                std::string value;
+                for (size_t k = 0; k + 4 <= f.data.size() && k < 48; k += 4) {
+                    uint32_t w = 0;
+                    std::memcpy(&w, f.data.data() + k, 4);
+                    float r = 0;
+                    std::memcpy(&r, &w, 4);
+                    value += f.type == BznMap::kFloat || f.type == BznMap::kVector
+                                 ? reluva::text::format(" %g", double(r))
+                                 : reluva::text::format(" 0x%x", w);
+                }
+                if (f.type == 7 || f.type == 1)
+                    value = " \"" + std::string(f.data.begin(), std::find(f.data.begin(), f.data.end(), 0)) + "\"";
+                std::printf("  %3zu type %u, %zu bytes:%s\n", i - o.firstField, f.type, f.data.size(), value.c_str());
+            }
+        }
+        return 0;
     }
     std::printf("version %d, \"%s\" (saved as %s), %zu fields\n", map.version, map.description.c_str(),
                 map.name.c_str(), map.fields.size());
@@ -240,8 +268,10 @@ int cmdMissionRules(int argc, char **argv) {
 const reluva::tool::Commands kCommands(
     "storm3d",
     {
-        {"bzn", "<game folder> <name.bzn>",
-         "a map: its settings, its objects (definition, team, position, name), its scripts and paths", cmdBzn},
+        {"bzn", "<game folder> <name.bzn> [object name]",
+         "a map: its settings, its objects (definition, team, position, name), its scripts and paths; or, given "
+         "an object's name, its fields",
+         cmdBzn},
         {"bzn-check", "<game folder>", "read every map and report what fails", cmdBznCheck},
         {"program-save", "<game folder> <file.sav>",
          "a game the program saved, read whole: its settings, objects, players, mission and the rest", cmdProgramSave},

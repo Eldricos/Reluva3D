@@ -108,7 +108,11 @@ construction ship. It's the crew the unit is placed with:
   `crewCost` of 800, and the original showed it with 1500
   *(confirmed)*. Every map's starbases have the same.
 - Ships mostly have their `crewCost`; `4junky.bzn`'s and `fed3.bzn`'s
-  wrecks have none, which leaves them derelict *(inferred)*.
+  wrecks have none, which leaves them derelict *(inferred)*. Dark
+  Omens' (`fed3.bzn`) are the player's own fleet about its starbase,
+  with no shields either and their race, the object's field 29, "borg"
+  where the Enterprise's is "federation": ships the Borg have struck,
+  for the player to crew again.
 
 In all 49 maps, the run sits the same way in every kind of ship and
 station, four fields before that 1e30 *(inferred)*.
