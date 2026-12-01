@@ -148,12 +148,15 @@ std::optional<uint32_t> MissionView::scriptCall(const std::string &name, const M
         auto unit = ordered(0);
         if (!unit || !_moves[*unit])
             return 0u;
-        scriptOrder(*unit);
+        // With no such path or object there's no order, and the unit goes
+        // on as it was (0x435b20, 0x435b80): Dark Omens' second wave is
+        // sent to a "Moonspot" its map hasn't.
         if (args.kinds.size() > 1 && args.kinds[1] == 's') {
             // Along the path from its first point (0x426bc0).
             auto it = _paths.find(args.text(1));
             if (it == _paths.end() || it->second.empty())
                 return 0u;
+            scriptOrder(*unit);
             ScriptOrder o;
             o.kind = ScriptOrder::Kind::kPath;
             o.path = args.text(1);
@@ -162,6 +165,7 @@ std::optional<uint32_t> MissionView::scriptCall(const std::string &name, const M
             ship.goal = it->second.front();
             ship.waiting = Movement::kSetOff;
         } else if (auto at = placeOfHandle(args.integer(1))) {
+            scriptOrder(*unit);
             // To a wormhole, or a point within 5 of one, is through it (0x425b7e).
             auto hole = wormholeOfHandle(args.integer(1));
             if (!hole)

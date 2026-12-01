@@ -199,7 +199,9 @@ for what they take from Armada.exe.
     and round on a path of type 2; `Goto` an object, after a ship where
     it is each frame for good, to anything else, through it if it's a
     wormhole ([wormholes.md](wormholes.md)), stopped if it's gone
-    (0x426bc0); `Stop`; `Attack` (order 5) and `AI_Attack` (the
+    (0x426bc0); with no such path or object, no order at all, the unit
+    going on as it was (0x435b20, 0x435b80): Dark Omens sends its
+    second wave to a "Moonspot" its map hasn't; `Stop`; `Attack` (order 5) and `AI_Attack` (the
     computer's, 7) keep their target while it's a living unit as hostile
     as it was and chase it anywhere, or go to a point, within their
     reach less 50 of it (0x425f2e, 0x42e160); then `Attack` stops,
