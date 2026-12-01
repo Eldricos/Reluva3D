@@ -73,6 +73,7 @@ public:
     Error init3D(int width, int height, gfx::Renderer3D *&out) override;
     bool pollEvent(Event &event) override;
     void setRawJoystickEvents(bool raw) override;
+    void setJoystickEventPlayers(int players) override;
     void setTextInput(bool on) override;
     void setMouseCursorVisible(bool visible) override;
     void setMouseCursor(const Cursor *cursor) override;
@@ -158,8 +159,11 @@ private:
     int _secondBrake = -1;
     void closeSecond();
     bool _rawJoystickEvents = true;
-    GamepadState _eventPad;
-    bool _eventPadConnected = false;
+    GamepadState _eventPad[2];
+    bool _eventPadConnected[2] = {};
+    int _joystickEventPlayers = 1;
+    void releaseControllerForces();
+    static void stopForces(Controller &c);
     std::vector<Event> _controllerEvents;
     void sampleControllerEvents();
     SDL_Joystick *_joystick = nullptr; // the first connected, whose events are passed on
