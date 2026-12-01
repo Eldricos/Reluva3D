@@ -79,7 +79,11 @@ From the code *(from the code)*:
 - **Under one crew** (0x463410): none, and the unit derelict (its
   +0x4dc): its systems off; one being decommissioned is destroyed
   instead (0x4634bf). It isn't destroyed, and it doesn't keep its
-  player in the game ([play.md](play.md#a-skirmish-lost)).
+  player in the game ([play.md](play.md#a-skirmish-lost)). It has no
+  shields or energy: the original's save of Vendetta had its crewless
+  wrecks (Pooj, Baal) on none of either, with no target, so a party
+  can board them, which wants shields under a hundredth (0x463803)
+  *(confirmed)*. Nor does it take a target or chase one *(inferred)*.
 - **The roll** (0x461930): a whole number from 0 to 99, less each
   system's `HitPercent` in turn, engines, life support, weapons, the
   shield generator, sensors, then the hull's; it lands where it first

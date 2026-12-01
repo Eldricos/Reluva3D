@@ -299,8 +299,16 @@ void Combat::hit(Vitals &vitals, float damage, const CrewCost &crew, float roll)
 }
 
 void Combat::regenerate(Vitals &vitals, double seconds) {
-    if (!vitals.alive() || vitals.derelict())
+    if (!vitals.alive())
         return;
+    // A derelict has neither shields nor energy: the original's save of
+    // Vendetta had its crewless wrecks on none, so a party can board them
+    // (0x463803 wants shields under a hundredth).
+    if (vitals.derelict()) {
+        vitals.shields = 0;
+        vitals.energy = 0;
+        return;
+    }
     // Without its shield generator, its shields don't come back.
     // Knocked out for a time, back after it; a disruptor's shields given
     // back with the generator unless it's out meanwhile.

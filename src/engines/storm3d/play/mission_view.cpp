@@ -1463,7 +1463,7 @@ void MissionView::engage() {
     for (size_t i = 0; i < units.size() && i < _targets.size(); ++i) {
         // Green picks none; yellow only one firing at it (0x42e540).
         const int alert = alertOf(i);
-        if (_dead[i] || _targets[i] >= 0 || _weapons[i].empty() || alert == kGreenAlert)
+        if (_dead[i] || disabled(i) || _targets[i] >= 0 || _weapons[i].empty() || alert == kGreenAlert)
             continue;
         const bool computer = std::any_of(_computers.begin(), _computers.end(),
                                           [&](const Computer &c) { return c.slot == units[i].slot; });
@@ -3692,7 +3692,10 @@ void MissionView::pursue() {
     for (size_t i = 0; i < units.size() && i < _targets.size() && i < _chasing.size() && i < _ships.size(); ++i) {
         const int t = _targets[i];
         Movement::Ship &ship = _ships[i];
-        if (t < 0 || _dead[i] || !_physics[i] || _weapons[i].empty()) {
+        // A derelict, without a crew, lets its target go.
+        if (t >= 0 && disabled(i))
+            _targets[i] = -1;
+        if (t < 0 || _dead[i] || disabled(i) || !_physics[i] || _weapons[i].empty()) {
             if (_chasing[i]) {
                 ship.goal.reset();
                 ship.most = 0;
