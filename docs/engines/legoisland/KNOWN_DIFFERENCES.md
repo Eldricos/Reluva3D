@@ -31,9 +31,12 @@ None yet.
   ([d3drm.md](../../common/x86/d3drm.md#drawing)). It matches a
   screenshot of the original at the pizzeria, and a recording of it at
   the race track, in its race car's build room and on the beach by the
-  lifeguard's hut, in size and in colour; but for the sky, a little
-  less blue than the recording's (222 to its 244), not yet looked
-  into. On the way to the island it blends its translucent faces
+  lifeguard's hut, in size and in colour. Its sky is bluer than
+  Reluva's (244 to 222): the game makes the sky from its variable
+  `backgroundcolor`, "set 56 54 68" (hue, lightness and saturation in
+  hundredths; LEGO1 0x1003bdf0, 0x1003e850) unless the player changed
+  it, and running in Reluva it gives exactly the colour Reluva draws;
+  the recording's is about 56 57 91, a changed sky. On the way to the island it blends its translucent faces
   (render mode 1) unsorted, sets no fog, and uses no decals, frame
   textures, material modes or colour keys; those are drawn as the
   documentation describes, should a later part use them.

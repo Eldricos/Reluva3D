@@ -160,7 +160,7 @@ the setting's name and its value. The CD's 33, in five SI files:
 |---|---|---|---|
 | `patch` | `patch` | 23 | `RACE\CARRACER.SI` (`NRT100DR_Anim`...) |
 | `HIT_WALL_SOUND`, `HIT_ACTOR_SOUND` | `HitWall`, `HitActor` | 2 each | the car and jet ski races; the values are their sound objects' names without `Sound` (`HitWallSound`, beside them) |
-| `tempBackgroundColor` | `set 0 0 0`, `set 67 10 100` | 3 | `RACE\CARRACER.SI`, its skies (`TRS100_BlackSky`, `TRS200_DkBlueSky`) |
+| `tempBackgroundColor` | `set 0 0 0`, `set 67 10 100` | 3 | `RACE\CARRACER.SI`, its skies (`TRS100_BlackSky`, `TRS200_DkBlueSky`): hue, lightness and saturation in hundredths, as the game's sky `backgroundcolor` is (LEGO1 0x1003bdf0) |
 | `backgroundColor` | `reset` | 1 | `RACE\CARRACER.SI` (`TRS400_BlueSky`) |
 | `ACT2_ANIMS_FILE` | `l:\lego\scripts\Act2\Act2Main` | 1 | `ACT2\ACT2MAIN.SI` |
 | `CUSTOMIZE_ANIM_FILE` | `\lego\scripts\sndanim` | 1 | `SNDANIM.SI` |
@@ -219,5 +219,4 @@ from.
   (palette management, the jukebox's script suggests: changing it on the
   Information Center's radio changed nothing seen).
 - What an event's header and the race's `patch` events mean to the
-  game, and what `tempBackgroundColor`'s three numbers are (`67 10 100`
-  for the dark blue sky).
+  game.
