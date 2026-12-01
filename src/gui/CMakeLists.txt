@@ -3,5 +3,5 @@
 
 # reluva_gui: the launcher (Dear ImGui): the games list, adding games,
 # settings, and each engine's pages.
-add_library(reluva_gui STATIC launcher.cpp)
-target_link_libraries(reluva_gui PUBLIC reluva_engines imgui PRIVATE reluva_warnings)
+add_library(reluva_gui STATIC launcher.cpp game_icon.cpp)
+target_link_libraries(reluva_gui PUBLIC reluva_engines imgui PRIVATE reluva_warnings reluva_image)
