@@ -94,6 +94,23 @@ public:
         return out;
     }
 
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
+        const auto *game = findGame(gameId);
+        if (!game || gameId != "stvef")
+            return {};
+        const auto release = describeRelease(dir, *game);
+        return {game->name, release.expansion ? "Expansion Pack" : "", release.patch, ""};
+    }
+
+    GameAddons addons(const std::string &gameId, const std::filesystem::path &dir) const override {
+        const auto *game = findGame(gameId);
+        if (!game || gameId != "stvef")
+            return {};
+        const Release release = describeRelease(dir, *game);
+        return {release.patch == "1.2" ? AddonStatus::kInstalled : AddonStatus::kAvailable,
+                release.expansion ? AddonStatus::kInstalled : AddonStatus::kAvailable};
+    }
+
     std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
         // The game's folder (baseEF) under the folder picked: an install
         // (its folder), the CD (SETUP/BaseEF), or the game folder itself;

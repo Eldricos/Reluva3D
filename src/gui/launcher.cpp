@@ -2,13 +2,29 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "gui/launcher.h"
+#include "gui/game_icon.h"
+#include "gui/library_maintenance.h"
+#include "gui/desktop_integration.h"
+#include "gui/discord_presence.h"
 
 #include "backends/platform/sdl3/sdl_system.h"
 #include "common/settings.h"
 #include "engines/registry.h"
 
 #include <imgui.h>
+#include <imgui_internal.h>
+#include <cmath>
+#include <cstdlib>
+#include <fstream>
 #include <algorithm>
+#include <ctime>
+#include <array>
+#include <set>
+#include "common/fs.h"
+#include <limits>
+#include <exception>
+#include <sstream>
+#include <string_view>
 #include <utility>
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_sdlrenderer3.h>
@@ -53,6 +69,17 @@ const std::vector<GameOption> &sharedSettings() {
                      "Wait for the display's refresh: no tearing.",
                      true,
                      {{"1", "On"}, {"0", "Off"}}});
+        v.push_back({settings::kPauseOnFocusLoss,
+                     "Pause when window loses focus",
+                     "Suspend gameplay and its clock when switching to another window. Games may hide their picture or disallow pausing during multiplayer.",
+                     true,
+                     {{"1", "Yes"}, {"0", "No"}}});
+        v.push_back({settings::kTitleLanguage, "Window title: language",
+                     "Include the detected game language.", false, {{"0", "No"}, {"1", "Yes"}}});
+        v.push_back({settings::kTitleVersion, "Window title: version",
+                     "Include the detected game release or patch version.", false, {{"0", "No"}, {"1", "Yes"}}});
+        v.push_back({settings::kTitleFps, "Window title: FPS",
+                     "Include the measured frame presentation rate in windowed mode.", false, {{"0", "No"}, {"1", "Yes"}}});
         GameOption volume{
             settings::kMasterVolume, "Master volume", "Every sound, as a share of how the game plays it.", true, {}};
         volume.choices.push_back({"100", "100%"});
@@ -75,6 +102,224 @@ GameOption asChoices(const GameOption &o) {
     return c;
 }
 
+long long statValue(const Config &config, const std::string &name, const char *key) {
+    try { return std::max(0LL, std::stoll(config.get(name, key, "0"))); }
+    catch (const std::exception &) { return 0; }
+}
+
+std::string playedDate(long long value) {
+    if (!value) return "Never";
+    const std::time_t stamp = static_cast<std::time_t>(value);
+    char date[64]{};
+    const auto *local = std::localtime(&stamp);
+    if (!local || !std::strftime(date, sizeof(date), "%Y-%m-%d %H:%M", local))
+        return "Unknown";
+    return date;
+}
+
+std::string playDuration(long long seconds) {
+    if (seconds < 60) return std::to_string(seconds) + " s";
+    return std::to_string(seconds / 3600) + " h " + std::to_string(seconds / 60 % 60) + " m";
+}
+
+// Each engine supplies one INI record per game, compiled into the launcher.
+const std::map<std::string, std::string> &metadataRecords() {
+    static const std::map<std::string, std::string> records = {
+#include "game_metadata.inc"
+    };
+    return records;
+}
+
+std::map<std::string, std::string> gameDetails(const std::string &engine, const std::string &id) {
+    const auto &records = metadataRecords();
+    // Clue and its UK release (Cluedo) share the original PC credits.
+    const auto key = engine + "/" + (engine == "clue" && id == "clue-uk" ? "clue" : id);
+    const auto it = records.find(key);
+    if (it == records.end()) return {};
+    std::map<std::string, std::string> result;
+    std::istringstream input(it->second);
+    std::string line;
+    while (std::getline(input, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.empty() || line.front() == '#' || line.front() == ';' || line.front() == '[') continue;
+        const auto eq = line.find('=');
+        if (eq != std::string::npos)
+            result[line.substr(0, eq)] = line.substr(eq + 1);
+    }
+    return result;
+}
+
+void drawGameDetails(const Config &config, const std::string &target, bool available,
+                     const GameAddons &addons, const GameTitleInfo &release) {
+    ImGui::SeparatorText("Game details");
+    if (target.empty() || !config.hasSection(target) || target == Config::kGlobalSection ||
+        Config::isEngineSection(target)) {
+        ImGui::TextDisabled("Select a game.");
+        return;
+    }
+    const auto details = gameDetails(config.get(target, "engine"), config.get(target, "gameid"));
+    auto value = [&](const char *key) -> std::string {
+        const auto it = details.find(key);
+        return it == details.end() ? std::string() : it->second;
+    };
+    auto field = [&](const char *label, const std::string &text) {
+        ImGui::TextDisabled("%s", label);
+        ImGui::TextWrapped("%s", text.empty() ? "Unknown" : text.c_str());
+    };
+    const auto compatibility = value("compatibility");
+    const char *status = "Not assessed";
+    ImVec4 colour = ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
+    if (compatibility == "complete") {
+        status = "Complete";
+        colour = ImVec4(0.30f, 0.85f, 0.42f, 1);
+    } else if (compatibility == "playable") {
+        status = "Playable";
+        colour = ImVec4(0.55f, 0.78f, 0.30f, 1);
+    } else if (compatibility == "partial") {
+        status = "Partial";
+        colour = ImVec4(0.95f, 0.78f, 0.30f, 1);
+    } else if (compatibility == "experimental") {
+        status = "Experimental";
+        colour = ImVec4(0.95f, 0.52f, 0.26f, 1);
+    } else if (compatibility == "detection_only") {
+        status = "Detection only";
+    }
+    ImGui::TextWrapped("%s", config.get(target, "description", target).c_str());
+    ImGui::TextColored(colour, "%s", status);
+    if (!value("compatibility_notes").empty())
+        ImGui::TextWrapped("%s", value("compatibility_notes").c_str());
+    if (ImGui::CollapsingHeader("Game information", ImGuiTreeNodeFlags_DefaultOpen)) {
+        const std::pair<const char *, const char *> fields[] = {
+            {"Developer", "developer"}, {"Publisher", "publisher"}, {"Release Year", "release_year"},
+            {"Genre", "genre"}, {"Theme", "theme"}, {"ESRB", "esrb"}, {"Series / franchise", "series"}
+        };
+        for (const auto &[label, key] : fields)
+            field(label, value(key));
+    }
+    if (ImGui::CollapsingHeader("Gameplay and platforms")) {
+        const std::pair<const char *, const char *> fields[] = {
+            {"Game modes", "game_modes"}, {"Maximum players", "max_players"},
+            {"Input devices", "input_devices"}, {"Available languages", "languages"},
+            {"Original platforms", "original_platforms"}
+        };
+        for (const auto &[label, key] : fields)
+            field(label, value(key));
+        ImGui::TextDisabled("Original game features; Reluva support may differ.");
+    }
+    if (ImGui::CollapsingHeader("Game description")) {
+        const auto description = value("description");
+        ImGui::TextWrapped("%s", description.empty() ? "No description available." : description.c_str());
+    }
+    if (ImGui::CollapsingHeader("Installation", ImGuiTreeNodeFlags_DefaultOpen)) {
+        if (!available) {
+            ImGui::TextWrapped("Files missing or unrecognized. Installed add-ons cannot be checked.");
+        } else {
+            auto addonLabel = [](AddonStatus state) {
+                switch (state) {
+                case AddonStatus::kInstalled: return "Installed";
+                case AddonStatus::kAvailable: return "Not installed / update available";
+                default: return "Not supported / not detected";
+                }
+            };
+            field("Detected version", release.version);
+            field("Latest supported patch", addonLabel(addons.patch));
+            field("Expansion", release.expansion.empty() ? addonLabel(addons.expansion) : release.expansion + " (installed)");
+        }
+        field("Installed language", config.get(target, "language"));
+    }
+    if (ImGui::CollapsingHeader("Play statistics", ImGuiTreeNodeFlags_DefaultOpen)) {
+        field("Total play time", playDuration(statValue(config, target, "play_seconds")));
+        field("Times launched", std::to_string(statValue(config, target, "launch_count")));
+        if (!config.has(target, "launch_count"))
+            ImGui::TextDisabled("Launch counting begins with this update.");
+    }
+}
+
+enum LibraryColumn {
+    kName, kLastPlayed, kPlayTime, kInstallSize, kDeveloper, kPublisher,
+    kReleaseYear, kGenre, kTheme, kEsrb, kLanguage, kVersion, kColumnCount
+};
+struct ColumnInfo {
+    const char *label;
+    const char *key;
+    bool defaultVisible;
+    float width;
+};
+constexpr std::array<ColumnInfo, kColumnCount> kColumns = {{
+    {"Name", "name", true, 240},
+    {"Last Played", "last_played", true, 140},
+    {"Time Spent Playing", "play_time", true, 150},
+    {"Installation Size", "install_size", false, 125},
+    {"Developer", "developer", false, 150},
+    {"Publisher", "publisher", false, 150},
+    {"Release Year", "release_year", false, 100},
+    {"Genre", "genre", false, 150},
+    {"Theme", "theme", false, 150},
+    {"ESRB", "esrb", false, 70},
+    {"Language", "language", false, 100},
+    {"Version", "version", false, 100}
+}};
+
+std::string languageName(const std::string &code) {
+    static const std::map<std::string, std::string> names = {
+        {"en", "English"}, {"en-gb", "English (UK)"}, {"en-us", "English (US)"},
+        {"de", "German"}, {"fr", "French"}, {"es", "Spanish"}, {"it", "Italian"},
+        {"ja", "Japanese"}, {"ru", "Russian"}, {"pt", "Portuguese"}, {"nl", "Dutch"},
+        {"pl", "Polish"}, {"ko", "Korean"}, {"zh", "Chinese"}
+    };
+    const auto it = names.find(code);
+    return it == names.end() ? code : it->second;
+}
+
+std::string sizeLabel(uint64_t bytes) {
+    constexpr const char *units[] = {"B", "KiB", "MiB", "GiB", "TiB"};
+    double value = static_cast<double>(bytes);
+    int unit = 0;
+    while (value >= 1024 && unit < 4) {
+        value /= 1024;
+        ++unit;
+    }
+    char buf[64];
+    SDL_snprintf(buf, sizeof(buf), unit == 0 ? "%.0f %s" : "%.1f %s", value, units[unit]);
+    return buf;
+}
+
+std::vector<std::string> decodeCollections(const std::string &value) {
+    std::vector<std::string> result;
+    size_t pos = 0;
+    while (pos < value.size()) {
+        const auto colon = value.find(':', pos);
+        if (colon == std::string::npos || colon == pos || colon - pos > 6)
+            break;
+        size_t length = 0;
+        bool valid = true;
+        for (size_t i = pos; i < colon; ++i) {
+            if (value[i] < '0' || value[i] > '9') {
+                valid = false;
+                break;
+            }
+            length = length * 10 + static_cast<size_t>(value[i] - '0');
+        }
+        pos = colon + 1;
+        if (!valid || !length || length > value.size() - pos)
+            break;
+        result.push_back(value.substr(pos, length));
+        pos += length;
+    }
+    return result;
+}
+
+std::string encodeCollections(const std::vector<std::string> &names) {
+    std::string value;
+    for (const auto &name : names)
+        value += std::to_string(name.size()) + ":" + name;
+    return value;
+}
+
+bool isFavourite(const Config &config, const std::string &target) {
+    return config.get(target, "favourite") == "1";
+}
+
 std::string shownValue(const GameOption &o, const std::string &value) {
     for (const auto &[v, text] : o.choices)
         if (v == value)
@@ -95,21 +340,123 @@ Launcher::Launcher(SdlSystem &system, Config &config, LauncherPurpose purpose)
     float scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
     if (scale <= 0)
         scale = 1.0f;
-    ImGui::StyleColorsDark();
-    ImGui::GetStyle().ScaleAllSizes(scale);
-    ImGui::GetStyle().FontScaleDpi = scale;
+    _dpiScale = scale;
+    const auto section = Config::kGlobalSection;
+    auto number = [&](const char *key, float fallback, float low, float high) {
+        try {
+            const float value = std::stof(_config.get(section, key));
+            if (std::isfinite(value))
+                return std::clamp(value, low, high);
+        } catch (const std::exception &) {}
+        return fallback;
+    };
+    _theme = _config.get(section, "launcher_theme", "dark");
+    if (_theme != "dark" && _theme != "light" && _theme != "system" && _theme != "custom")
+        _theme = "dark";
+    _interfaceScale = number("interface_scale", 1.0f, 0.75f, 2.0f);
+    _sidebarWidth = number("sidebar_width", 240.0f, 180.0f, 800.0f);
+    const std::pair<const char *, float *> palette[] = {
+        {"accent", _customAccent}, {"background", _customBackground}, {"text", _customText},
+        {"panel", _customPanel}, {"selection", _customSelection}, {"button", _customButton}
+    };
+    for (const auto &[key, rgb] : palette)
+        for (int i = 0; i < 3; ++i)
+            rgb[i] = number((std::string("theme_") + key + "_" + std::to_string(i)).c_str(), rgb[i], 0, 1);
+    _minimizeToTray = _config.get(section, "minimize_to_tray", "0") == "1";
+    _windowW = static_cast<int>(number("launcher_w", 0, 0, 32768));
+    _windowH = static_cast<int>(number("launcher_h", 0, 0, 32768));
+    _windowX = static_cast<int>(number("launcher_x", 0, -65536, 65536));
+    _windowY = static_cast<int>(number("launcher_y", 0, -65536, 65536));
+    _windowPositionValid = _config.get(section, "launcher_position_valid") == "1";
+    _windowMaximized = _config.get(section, "launcher_maximized") == "1";
+    applyAppearance();
 
     ImGui_ImplSDL3_InitForSDLRenderer(_sys.window(), _sys.renderer());
     ImGui_ImplSDLRenderer3_Init(_sys.renderer());
 
-    _selected = _config.get(Config::kGlobalSection, "last_target");
+    _portableAtStartup = desktop::portableMode();
+    _lastSelected = _config.get(Config::kGlobalSection, "last_selected",
+        _config.get(Config::kGlobalSection, "last_target"));
+    if (!_config.hasSection(_lastSelected) || Config::isEngineSection(_lastSelected) ||
+        _lastSelected == Config::kGlobalSection)
+        _lastSelected.clear();
+    _selected = _lastSelected;
+    _libraryView = _config.get(Config::kGlobalSection, "library_view", "details");
+    if (_libraryView != "details" && _libraryView != "compact" && _libraryView != "icons")
+        _libraryView = "details";
+    _favouritesFirst = _config.get(Config::kGlobalSection, "favourites_first") == "1";
+    _collections = decodeCollections(_config.get(Config::kGlobalSection, "library_collections"));
+    for (const auto &target : _config.targets())
+        for (const auto &name : decodeCollections(_config.get(target, "collections")))
+            if (std::find(_collections.begin(), _collections.end(), name) == _collections.end())
+                _collections.push_back(name);
+    for (const auto &column : kColumns)
+        _columnVisible[column.key] = _config.get(Config::kGlobalSection,
+            std::string("column_") + column.key, column.defaultVisible ? "1" : "0") != "0";
+    _columnVisible["name"] = true;
+    for (const auto &column : kColumns) {
+        float width = column.width;
+        try {
+            const auto saved = std::stof(_config.get(Config::kGlobalSection,
+                std::string("column_width_") + column.key, std::to_string(width)));
+            if (std::isfinite(saved))
+                width = std::clamp(saved, 25.0f, 4000.0f);
+        } catch (const std::exception &) {}
+        _columnWidths[column.key] = width;
+    }
+    _rememberFilters = _config.get(Config::kGlobalSection, "remember_filters", "1") != "0";
+    if (_rememberFilters) {
+        const auto search = decodeCollections(_config.get(Config::kGlobalSection, "library_search"));
+        if (!search.empty()) {
+            auto text = search.front();
+            if (!text.empty() && text.back() == '\x01')
+                text.pop_back();
+            SDL_strlcpy(_librarySearch, text.c_str(), sizeof(_librarySearch));
+        }
+        _favouritesOnly = _config.get(Config::kGlobalSection, "filter_favourites") == "1";
+        _activeCollection = _config.get(Config::kGlobalSection, "filter_collection");
+        if (std::find(_collections.begin(), _collections.end(), _activeCollection) == _collections.end())
+            _activeCollection.clear();
+        for (const char *key : {"genre", "developer", "publisher", "release_year", "theme", "engine", "status"})
+            _libraryFilters[key] = _config.get(Config::kGlobalSection, std::string("filter_") + key);
+    }
+    const auto savedSort = _config.get(Config::kGlobalSection, "library_sort", "name");
+    for (int i = 0; i < kColumnCount; ++i)
+        if (savedSort == kColumns[i].key && i != kVersion && _columnVisible[kColumns[i].key])
+            _sortColumn = i;
+    _sortAscending = _config.get(Config::kGlobalSection, "library_sort_ascending", "1") != "0";
 }
 
 Launcher::~Launcher() {
+    destroyTray();
+    _portableCancel = true;
+    if (_portableThread.joinable())
+        _portableThread.join();
+    saveLibraryFilters();
+    if (_widthsDirty) {
+        for (const auto &[key, width] : _columnWidths)
+            _config.set(Config::kGlobalSection, "column_width_" + key, std::to_string(width));
+        _config.save();
+    }
+    _moveCancel = true;
+    if (_moveThread.joinable())
+        _moveThread.join();
+    if (_updateThread.joinable())
+        _updateThread.join();
+    _maintenanceCancel = true;
+    if (_maintenanceThread.joinable())
+        _maintenanceThread.join();
+    _sizeCancel = true;
+    if (_sizeThread.joinable())
+        _sizeThread.join();
     // An import still copying stops first.
     _importCancel = true;
     if (_importThread.joinable())
         _importThread.join();
+    for (const auto &[name, texture] : _gameIcons) {
+        (void)name;
+        if (texture) SDL_DestroyTexture(texture);
+    }
     ImGui_ImplSDLRenderer3_Shutdown();
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();
@@ -117,6 +464,11 @@ Launcher::~Launcher() {
 
 std::optional<GameTarget> Launcher::run() {
     _sys.resetForLauncher();
+    restoreLauncherWindow();
+    if (!_updateStarted && _purpose == LauncherPurpose::kPlay &&
+        _config.get(Config::kGlobalSection, "check_updates", "1") == "1")
+        startUpdateCheck(false);
+    _nextAvailabilityCheck = {};
     SDL_Renderer *renderer = _sys.renderer();
 
     std::optional<GameTarget> launch;
@@ -127,29 +479,86 @@ std::optional<GameTarget> Launcher::run() {
             ImGui_ImplSDL3_ProcessEvent(&ev);
             if (ev.type == SDL_EVENT_QUIT)
                 quit = true;
+            if (ev.type == SDL_EVENT_WINDOW_MINIMIZED && ev.window.windowID == SDL_GetWindowID(_sys.window()) &&
+                _minimizeToTray && !_trayHidden)
+                hideToTray();
+            if (ev.type == SDL_EVENT_SYSTEM_THEME_CHANGED && _theme == "system")
+                _appearanceDirty = true;
         }
-        if (SDL_GetWindowFlags(_sys.window()) & SDL_WINDOW_MINIMIZED) {
-            SDL_Delay(16);
+        if (_trayQuit)
+            quit = true;
+        if (_trayRestore) {
+            _trayRestore = false;
+            _trayHidden = false;
+            SDL_ShowWindow(_sys.window());
+            SDL_RestoreWindow(_sys.window());
+            if (_windowMaximized)
+                SDL_MaximizeWindow(_sys.window());
+            SDL_RaiseWindow(_sys.window());
+            destroyTray();
+        }
+        if (quit)
+            break;
+        if (_trayHidden || (SDL_GetWindowFlags(_sys.window()) & SDL_WINDOW_MINIMIZED)) {
+            SDL_Delay(40);
             continue;
+        }
+        rememberLauncherWindow();
+        const float dpi = SDL_GetWindowDisplayScale(_sys.window());
+        if (dpi > 0 && std::abs(dpi - _dpiScale) > 0.01f) {
+            _dpiScale = dpi;
+            _appearanceDirty = true;
+        }
+        if (_appearanceDirty) {
+            applyAppearance();
+            ++_tableRevision;
+            _appearanceDirty = false;
         }
 
         handlePickedFolder();
         finishImport();
+        finishMoveGame();
+        finishUpdateCheck();
+        updateMaintenance();
+        finishSizeScan();
+        if (_columnVisible["install_size"] && !_sizeThread.joinable() && !_importRunning &&
+            std::chrono::steady_clock::now() >= _nextSizeScan)
+            startSizeScan();
+        if (!_importRunning && !_maintenanceRunning && !_moveRunning && std::chrono::steady_clock::now() >= _nextAvailabilityCheck)
+            refreshAvailability();
 
         ImGui_ImplSDLRenderer3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
         drawUi(launch, quit);
+        if (!_selected.empty() && _config.hasSection(_selected))
+            _lastSelected = _selected;
+        if (_portableChoiceOpen || _portableMigrationRunning || _portableRestartRequired)
+            launch.reset();
         ImGui::Render();
 
         ImGuiIO &io = ImGui::GetIO();
         SDL_SetRenderScale(renderer, io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
-        SDL_SetRenderDrawColor(renderer, 20, 22, 28, 255);
+        const auto bg = ImGui::GetStyleColorVec4(ImGuiCol_WindowBg);
+        SDL_SetRenderDrawColor(renderer, static_cast<Uint8>(bg.x * 255), static_cast<Uint8>(bg.y * 255),
+                               static_cast<Uint8>(bg.z * 255), 255);
         SDL_RenderClear(renderer);
         ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
         SDL_RenderPresent(renderer);
     }
     SDL_SetRenderScale(renderer, 1.0f, 1.0f);
+    rememberLauncherWindow();
+    saveLauncherSession();
+    destroyTray();
+    saveLibraryFilters();
+    if (_widthsDirty) {
+        for (const auto &[key, width] : _columnWidths)
+            _config.set(Config::kGlobalSection, "column_width_" + key, std::to_string(width));
+        if (Error err = _config.save())
+            _status = err.message;
+        else
+            _widthsDirty = false;
+    }
 
     if (launch) {
         _config.set(Config::kGlobalSection, "last_target", launch->target);
@@ -173,38 +582,300 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
                                 : "v0.1 - classic game engine reimplementations");
     ImGui::Separator();
 
-    const float buttonsWidth = 200.0f * ImGui::GetStyle().FontScaleDpi;
+    const float scale = ImGui::GetStyle().FontScaleDpi;
+    const float availableWidth = ImGui::GetContentRegionAvail().x;
+    const float splitterWidth = 6.0f * scale;
+    const float maxSidebar = std::max(1.0f, availableWidth * 0.55f);
+    const float minSidebar = std::min(180.0f * scale, maxSidebar);
+    const float buttonsWidth = std::clamp(_sidebarWidth * scale, minSidebar, maxSidebar);
     const float footer = ImGui::GetFrameHeightWithSpacing() + ImGui::GetStyle().ItemSpacing.y;
 
     // Game list
-    ImGui::BeginChild("games", ImVec2(-buttonsWidth, -footer), ImGuiChildFlags_Borders);
-    const auto targets = _config.targets();
-    if (targets.empty())
+    ImGui::BeginChild("games", ImVec2(-buttonsWidth - splitterWidth - 2 * ImGui::GetStyle().ItemSpacing.x, -footer), ImGuiChildFlags_Borders);
+    auto targets = _config.targets();
+    drawLibraryToolbar(targets);
+    const bool libraryEmpty = targets.empty();
+    std::erase_if(targets, [&](const std::string &name) { return !matchesLibraryFilter(name); });
+    if (libraryEmpty)
         ImGui::TextDisabled("No games yet. Use \"Add Game...\" and pick a game's install folder.");
-    for (const std::string &name : targets) {
-        std::string label = listLabel(name) + "##" + name;
-        if (ImGui::Selectable(label.c_str(), _selected == name, ImGuiSelectableFlags_AllowDoubleClick)) {
-            _selected = name;
-            if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && !_importRunning)
-                launch = launchTarget(name);
+    if (!libraryEmpty && targets.empty())
+        ImGui::TextDisabled("No games match the current filters.");
+    if (std::find(targets.begin(), targets.end(), _selected) == targets.end())
+        _selected.clear();
+    if (_selected.empty() && std::find(targets.begin(), targets.end(), _lastSelected) != targets.end())
+        _selected = _lastSelected;
+    // A stable user ID keeps sorting independent of the visible column order.
+    std::vector<int> visible;
+    float tableWidth = 0;
+    for (int i = 0; i < kColumnCount; ++i)
+        if (_columnVisible[kColumns[i].key]) {
+            visible.push_back(i);
+            tableWidth += _columnWidths.at(kColumns[i].key) * ImGui::GetStyle().FontScaleDpi + 2 * ImGui::GetStyle().CellPadding.x;
         }
-        if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("%s", _config.get(name, "path").c_str());
+    std::map<std::string, std::array<std::string, kColumnCount>> cells;
+    for (const auto &name : targets) {
+        auto &row = cells[name];
+        row[kName] = listLabel(name);
+        const auto details = gameDetails(_config.get(name, "engine"), _config.get(name, "gameid"));
+        for (int i = kDeveloper; i <= kEsrb; ++i)
+            if (auto it = details.find(kColumns[i].key); it != details.end())
+                row[i] = it->second;
+        const auto language = _columnLanguages.find(name);
+        row[kLanguage] = languageName(language == _columnLanguages.end() ?
+            _config.get(name, "language") : language->second);
+        if (auto it = _columnTitles.find(name); it != _columnTitles.end())
+            row[kVersion] = it->second.version;
+        row[kLastPlayed] = playedDate(statValue(_config, name, "last_played"));
+        row[kPlayTime] = playDuration(statValue(_config, name, "play_seconds"));
+        if (auto it = _installSizes.find(name); it != _installSizes.end() && gameAvailable(name))
+            row[kInstallSize] = sizeLabel(it->second);
+    }
+    auto sortTargets = [&] {
+        std::sort(targets.begin(), targets.end(), [&](const std::string &a, const std::string &b) {
+            if (_favouritesFirst && isFavourite(_config, a) != isFavourite(_config, b))
+                return isFavourite(_config, a);
+            const auto &av = cells.at(a)[_sortColumn];
+            const auto &bv = cells.at(b)[_sortColumn];
+            if (av.empty() != bv.empty())
+                return !av.empty(); // unknown values stay last in either direction
+            int cmp = 0;
+            if (_sortColumn == kLastPlayed || _sortColumn == kPlayTime) {
+                const char *key = _sortColumn == kLastPlayed ? "last_played" : "play_seconds";
+                const auto x = statValue(_config, a, key), y = statValue(_config, b, key);
+                cmp = (x > y) - (x < y);
+            } else if (_sortColumn == kInstallSize && !av.empty()) {
+                const auto x = _installSizes.at(a), y = _installSizes.at(b);
+                cmp = (x > y) - (x < y);
+            } else if (_sortColumn == kReleaseYear) {
+                const auto x = std::strtol(av.c_str(), nullptr, 10), y = std::strtol(bv.c_str(), nullptr, 10);
+                cmp = (x > y) - (x < y);
+            } else {
+                cmp = SDL_strcasecmp(av.c_str(), bv.c_str());
+            }
+            if (!cmp)
+                return a < b;
+            return _sortAscending ? cmp < 0 : cmp > 0;
+        });
+    };
+    const bool canLaunch = !_importRunning && !_maintenanceRunning && !_moveRunning && !_pickInProgress && !_importPlan;
+    if (_libraryView != "details") {
+        sortTargets();
+        if (ImGui::BeginChild("alternative_library", ImVec2(0, 0))) {
+            const float scale = ImGui::GetStyle().FontScaleDpi;
+            if (_libraryView == "compact") {
+                for (const auto &name : targets) {
+                    ImGui::PushID(name.c_str());
+                    const bool available = gameAvailable(name);
+                    const std::string label = (isFavourite(_config, name) ? "* " : "") + cells.at(name)[kName];
+                    const auto pos = ImGui::GetCursorScreenPos();
+                    const float size = ImGui::GetTextLineHeight();
+                    if (!available)
+                        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+                    ImGui::SetCursorScreenPos(ImVec2(pos.x + size + ImGui::GetStyle().ItemInnerSpacing.x, pos.y));
+                    if (ImGui::Selectable((label + "##compact").c_str(), _selected == name,
+                                          ImGuiSelectableFlags_AllowDoubleClick)) {
+                        _selected = name;
+                        if (available && canLaunch && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
+                            launch = launchTarget(name);
+                    }
+                    drawGameContext(name);
+                    const auto after = ImGui::GetCursorScreenPos();
+                    ImGui::SetCursorScreenPos(pos);
+                    drawLibraryIcon(name, label, size, available);
+                    ImGui::SetCursorScreenPos(after);
+                    if (!available)
+                        ImGui::PopStyleColor();
+                    ImGui::PopID();
+                }
+            } else {
+                const float width = 128 * scale;
+                const int perRow = std::max(1, static_cast<int>(ImGui::GetContentRegionAvail().x / width));
+                if (ImGui::BeginTable("icon_grid", perRow, ImGuiTableFlags_SizingStretchSame)) {
+                    for (const auto &name : targets) {
+                        ImGui::TableNextColumn();
+                        ImGui::PushID(name.c_str());
+                        const bool available = gameAvailable(name);
+                        const std::string label = (isFavourite(_config, name) ? "* " : "") + cells.at(name)[kName];
+                        const auto pos = ImGui::GetCursorScreenPos();
+                        const float iconSize = 48 * scale;
+                        const float cellWidth = ImGui::GetContentRegionAvail().x;
+                        if (ImGui::Selectable("##tile", _selected == name, ImGuiSelectableFlags_AllowDoubleClick,
+                                              ImVec2(cellWidth, 94 * scale))) {
+                            _selected = name;
+                            if (available && canLaunch && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
+                                launch = launchTarget(name);
+                        }
+                        if (ImGui::IsItemHovered())
+                            ImGui::SetTooltip("%s", label.c_str());
+                        drawGameContext(name);
+                        const auto after = ImGui::GetCursorScreenPos();
+                        ImGui::SetCursorScreenPos(ImVec2(pos.x + std::max(0.0f, (cellWidth - iconSize) / 2), pos.y + 4 * scale));
+                        drawLibraryIcon(name, label, iconSize, available);
+                        auto *draw = ImGui::GetWindowDrawList();
+                        const ImVec2 textPos(pos.x + 3 * scale, pos.y + iconSize + 8 * scale);
+                        const ImVec4 clip(pos.x, pos.y, pos.x + cellWidth, pos.y + 94 * scale);
+                        draw->AddText(ImGui::GetFont(), ImGui::GetFontSize(), textPos,
+                            ImGui::GetColorU32(available ? ImGuiCol_Text : ImGuiCol_TextDisabled),
+                            label.c_str(), nullptr, cellWidth - 6 * scale, &clip);
+                        ImGui::SetCursorScreenPos(after);
+                        ImGui::PopID();
+                    }
+                    ImGui::EndTable();
+                }
+            }
+        }
+        ImGui::EndChild();
+    } else if (ImGui::BeginTable(("game_details_" + std::to_string(_tableRevision)).c_str(), static_cast<int>(visible.size()),
+                         ImGuiTableFlags_Sortable | ImGuiTableFlags_Resizable |
+                         ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV |
+                         ImGuiTableFlags_ScrollY | ImGuiTableFlags_ScrollX,
+                         ImVec2(0, 0), tableWidth)) {
+        for (int i : visible) {
+            ImGuiTableColumnFlags flags = ImGuiTableColumnFlags_WidthFixed;
+            if (i == kVersion)
+                flags |= ImGuiTableColumnFlags_NoSort;
+            else if (i == _sortColumn)
+                flags |= ImGuiTableColumnFlags_DefaultSort |
+                    (_sortAscending ? ImGuiTableColumnFlags_PreferSortAscending :
+                                      ImGuiTableColumnFlags_PreferSortDescending);
+            else if (i == kLastPlayed || i == kPlayTime || i == kInstallSize || i == kReleaseYear)
+                flags |= ImGuiTableColumnFlags_PreferSortDescending;
+            ImGui::TableSetupColumn(kColumns[i].label, flags,
+                _columnWidths.at(kColumns[i].key) * ImGui::GetStyle().FontScaleDpi, static_cast<ImGuiID>(i + 1));
+        }
+        ImGui::TableSetupScrollFreeze(1, 1);
+        ImGui::TableHeadersRow();
+        // WidthRequest is the unpadded fixed-column width, not the clipped
+        // visible width. Save in logical units so changing DPI is harmless.
+        if (const auto *table = ImGui::GetCurrentTable()) {
+            const float scale = ImGui::GetStyle().FontScaleDpi;
+            for (size_t i = 0; i < visible.size(); ++i) {
+                const float width = table->Columns[static_cast<int>(i)].WidthRequest / scale;
+                auto &stored = _columnWidths[kColumns[visible[i]].key];
+                if (std::isfinite(width) && width >= 25.0f && width <= 4000.0f &&
+                    std::abs(stored - width) > 0.5f) {
+                    stored = width;
+                    _widthsDirty = true;
+                }
+            }
+        }
+        if (_widthsDirty && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+            for (const auto &[key, width] : _columnWidths)
+                _config.set(Config::kGlobalSection, "column_width_" + key, std::to_string(width));
+            if (Error err = _config.save())
+                _status = err.message;
+            else
+                _widthsDirty = false;
+        }
+        if (ImGui::IsWindowHovered() && ImGui::IsMouseReleased(ImGuiMouseButton_Right) &&
+            ImGui::GetMousePos().y < ImGui::GetCursorScreenPos().y)
+            _columnsOpen = true;
+        if (auto *spec = ImGui::TableGetSortSpecs(); spec && spec->SpecsCount && spec->SpecsDirty) {
+            const int column = static_cast<int>(spec->Specs[0].ColumnUserID) - 1;
+            if (column >= 0 && column < kColumnCount && column != kVersion) {
+                _sortColumn = column;
+                _sortAscending = spec->Specs[0].SortDirection == ImGuiSortDirection_Ascending;
+                _config.set(Config::kGlobalSection, "library_sort", kColumns[column].key);
+                _config.set(Config::kGlobalSection, "library_sort_ascending", _sortAscending ? "1" : "0");
+                _config.save();
+            }
+            spec->SpecsDirty = false;
+        }
+        sortTargets();
+        for (const auto &name : targets) {
+            const bool available = gameAvailable(name);
+            ImGui::PushID(name.c_str());
+            if (!available)
+                ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            const std::string label = (isFavourite(_config, name) ? "* " : "") + cells.at(name)[kName];
+            // A small, deterministic game-specific tile when no artwork is bundled.
+            const auto iconPos = ImGui::GetCursorScreenPos();
+            const float iconSize = ImGui::GetTextLineHeight();
+            const auto gameId = _config.get(name, "gameid", name);
+            unsigned hash = 2166136261u;
+            for (unsigned char c : gameId) hash = (hash ^ c) * 16777619u;
+            const ImU32 color = available ? IM_COL32(70 + (hash & 63), 70 + ((hash >> 8) & 63),
+                                                      90 + ((hash >> 16) & 63), 255)
+                                          : IM_COL32(75, 75, 75, 255);
+            if (auto *texture = gameIcon(name)) {
+                ImGui::GetWindowDrawList()->AddImage((ImTextureID)(intptr_t)texture, iconPos,
+                    ImVec2(iconPos.x + iconSize, iconPos.y + iconSize), ImVec2(0, 0), ImVec2(1, 1),
+                    available ? IM_COL32_WHITE : IM_COL32(150, 150, 150, 130));
+            } else {
+            ImGui::GetWindowDrawList()->AddRectFilled(iconPos, ImVec2(iconPos.x + iconSize, iconPos.y + iconSize), color, 3);
+            const char initial[] = {label.empty() ? '?' : static_cast<char>(SDL_toupper(static_cast<unsigned char>(label[0]))), 0};
+            ImGui::GetWindowDrawList()->AddText(ImVec2(iconPos.x + (iconSize - ImGui::CalcTextSize(initial).x) * 0.5f, iconPos.y),
+                                               ImGui::GetColorU32(ImGuiCol_Text), initial);
+            }
+            ImGui::SetCursorScreenPos(ImVec2(iconPos.x + iconSize + ImGui::GetStyle().ItemInnerSpacing.x, iconPos.y));
+            if (ImGui::Selectable((label + "##game").c_str(), _selected == name,
+                                  ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick)) {
+                _selected = name;
+                if (available && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && !_importRunning && !_maintenanceRunning && !_moveRunning && !_pickInProgress && !_importPlan)
+                    launch = launchTarget(name);
+            }
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("%s%s", available ? "" : "Game files missing or not recognized.\n",
+                                  _config.get(name, "path").c_str());
+            drawGameContext(name);
+            for (size_t i = 1; i < visible.size(); ++i) {
+                if (!ImGui::TableSetColumnIndex(static_cast<int>(i)))
+                    continue;
+                const auto &value = cells.at(name)[visible[i]];
+                ImGui::TextUnformatted(value.empty() ? "-" : value.c_str());
+            }
+            if (!available) ImGui::PopStyleColor();
+            ImGui::PopID();
+        }
+        ImGui::EndTable();
     }
     ImGui::EndChild();
 
-    // Buttons
+    // Reserve a narrow drag handle; the library remains horizontally scrollable.
     ImGui::SameLine();
-    ImGui::BeginGroup();
+    const float splitterHeight = std::max(1.0f, ImGui::GetContentRegionAvail().y - footer);
+    ImGui::InvisibleButton("sidebar_splitter", ImVec2(splitterWidth, splitterHeight));
+    if (ImGui::IsItemHovered() || ImGui::IsItemActive())
+        ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
+    if (ImGui::IsItemActive())
+        _sidebarWidth = std::clamp((buttonsWidth - ImGui::GetIO().MouseDelta.x) / scale,
+                                   minSidebar / scale, maxSidebar / scale);
+    if (ImGui::IsItemDeactivated())
+        saveLauncherSession();
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Drag to resize Game Details");
+    ImGui::GetWindowDrawList()->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(),
+        ImGui::GetColorU32(ImGui::IsItemActive() ? ImGuiCol_SeparatorActive : ImGuiCol_Separator));
+    ImGui::SameLine();
+    ImGui::BeginChild("game_sidebar", ImVec2(0, -footer), ImGuiChildFlags_Borders,
+                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+    // Reserve space for details even when accessibility scaling or a short
+    // window makes the action group taller than the available sidebar.
+    const float sidebarHeight = ImGui::GetContentRegionAvail().y;
+    const float actionRow = ImGui::GetFrameHeightWithSpacing();
+    const float desiredActions = (viewing ? 15.0f : 13.0f) * actionRow;
+    const float actionHeight = std::max(1.0f, std::min(desiredActions,
+        sidebarHeight - std::max(3.0f * actionRow, sidebarHeight * 0.25f)));
+    ImGui::BeginChild("game_actions", ImVec2(0, actionHeight), ImGuiChildFlags_None);
     const ImVec2 bsize(-1, 0);
     const bool haveSelection = _config.hasSection(_selected) && _selected != Config::kGlobalSection;
 
-    ImGui::BeginDisabled(!haveSelection || _importRunning);
-    if (ImGui::Button(viewing ? "View" : "Start", bsize))
-        launch = launchTarget(_selected);
+    const bool busy = _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning || _pickInProgress || _importPlan.has_value();
+    const bool locating = haveSelection && !gameAvailable(_selected);
+    ImGui::BeginDisabled(!haveSelection || busy);
+    if (ImGui::Button(locating ? "Locate Game..." : viewing ? "View" : "Start", bsize)) {
+        if (locating) {
+            _pickedGameTarget = _selected;
+            pickMaintenance(Pick::kLocateGame);
+        } else {
+            launch = launchTarget(_selected);
+        }
+    }
     ImGui::EndDisabled();
 
-    ImGui::BeginDisabled(_pickInProgress || _importRunning || _importPlan);
+    ImGui::BeginDisabled(busy);
     if (ImGui::Button("Add Game...", bsize)) {
         _pickInProgress = true;
         _pickFor = Pick::kAddGame;
@@ -220,27 +891,35 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Copy a game's files from its CD or an install into a folder of Reluva's,\n"
                           "only those Reluva needs; nothing is installed");
+    if (ImGui::Button("Scan for Games...", bsize))
+        pickMaintenance(Pick::kScanGames);
     ImGui::EndDisabled();
 
-    ImGui::BeginDisabled(!haveSelection || _importRunning || _importPlan || _pickInProgress);
+    const auto addonIt = _addons.find(_selected);
+    const GameAddons addons = addonIt == _addons.end() ? GameAddons{} : addonIt->second;
+    const bool addonBusy = !haveSelection || !gameAvailable(_selected) || busy;
+    ImGui::BeginDisabled(addonBusy || addons.patch != AddonStatus::kAvailable);
     if (ImGui::Button("Apply Patch...", bsize))
         pickPatch(Pick::kPatchForGame);
-    if (ImGui::IsItemHovered())
-        ImGui::SetTooltip(
-            "Update the selected game with its patch's installer\n(e.g. eliteforcepatch1_2.exe), on any system");
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("%s", !haveSelection ? "Select a game first" :
+            addons.patch == AddonStatus::kInstalled ? "Latest supported official patch already installed" :
+            addons.patch == AddonStatus::kUnsupported ? "No patch support for this game" :
+            "Update this game with its official patch installer");
+    ImGui::EndDisabled();
+    ImGui::BeginDisabled(addonBusy || addons.expansion != AddonStatus::kAvailable);
     if (ImGui::Button("Add Expansion...", bsize))
-        pickExpansion(Pick::kPatchForGame);
-    if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Add an expansion to the selected game from its CD\n(or a folder it was installed to)");
+        pickExpansion(Pick::kExpansionForGame);
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("%s", !haveSelection ? "Select a game first" :
+            addons.expansion == AddonStatus::kInstalled ? "Expansion already installed" :
+            addons.expansion == AddonStatus::kUnsupported ? "No expansion support for this game" :
+            "Add an expansion from its CD or installed folder");
     ImGui::EndDisabled();
 
-    ImGui::BeginDisabled(!haveSelection || _importRunning);
-    if (ImGui::Button("Remove", bsize)) {
-        _config.removeSection(_selected);
-        _config.save();
-        _status = "Removed " + _selected;
-        _selected.clear();
-    }
+    ImGui::BeginDisabled(!haveSelection || busy);
+    if (ImGui::Button("Remove...", bsize))
+        _removeTarget = _selected;
     ImGui::EndDisabled();
 
     if (_extension) {
@@ -248,21 +927,45 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
         _extension->drawButtons(haveSelection ? _selected : std::string());
     }
 
-    drawOptions();
-
     ImGui::Spacing();
+    ImGui::BeginDisabled(!haveSelection || _importRunning);
+    if (ImGui::Button("Game Settings...", bsize)) {
+        _gameSettingsTarget = _selected;
+        _gameSettingsOpen = true;
+    }
+    if (ImGui::Button("More...", bsize)) {
+        _moreTarget = _selected;
+        _moreOpen = true;
+    }
+    ImGui::EndDisabled();
     if (ImGui::Button("Settings...", bsize))
         _settingsOpen = true;
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Display and sound settings for every game, and each engine's settings for its games");
     // The testbed checks the backend, with no game: for developers only.
-    if (viewing && ImGui::Button("Run Testbed", bsize))
+    if (viewing && !busy && ImGui::Button("Run Testbed", bsize))
         launch = GameTarget{"testbed", "testbed", "testbed", "Testbed", {}, {}, _config.settingsFor("testbed")};
 
     ImGui::Spacing();
     if (ImGui::Button("Quit", bsize))
         quit = true;
-    ImGui::EndGroup();
+    ImGui::EndChild();
+    ImGui::Separator();
+    // Details scroll independently, leaving the action group in place.
+    // A target-specific child ID prevents one game's scroll state leaking
+    // into another; reset on selection changes so the summary is visible.
+    ImGui::BeginChild("game_details_panel", ImVec2(0, 0), ImGuiChildFlags_None);
+    if (_detailsScrollTarget != _selected) {
+        ImGui::SetScrollY(0.0f);
+        _detailsScrollTarget = _selected;
+    }
+    const auto detailsAddons = _addons.find(_selected);
+    const auto detailsTitle = _columnTitles.find(_selected);
+    drawGameDetails(_config, _selected, gameAvailable(_selected),
+        detailsAddons == _addons.end() ? GameAddons{} : detailsAddons->second,
+        detailsTitle == _columnTitles.end() ? GameTitleInfo{} : detailsTitle->second);
+    ImGui::EndChild();
+    ImGui::EndChild();
 
     // Status bar
     ImGui::Separator();
@@ -270,6 +973,28 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
 
     drawImport();
     drawSettingsWindow();
+    drawColumnSettings();
+    drawCollectionsWindow();
+    drawGameSettingsWindow();
+    drawMaintenance();
+    drawLibraryFolders();
+    drawMoveGame();
+    drawPortableMigration(quit);
+    drawRemoveConfirmation();
+    if (_updateNotice) {
+        ImGui::OpenPopup("Reluva updates");
+        if (ImGui::BeginPopupModal("Reluva updates", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::TextWrapped("%s", _updateMessage.c_str());
+            if (ImGui::Button("View releases"))
+                SDL_OpenURL("https://github.com/Eldricos/Reluva3D/releases");
+            ImGui::SameLine();
+            if (ImGui::Button("Close")) {
+                _updateNotice = false;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
+    }
     if (_extension)
         _extension->drawWindows();
 
@@ -323,13 +1048,28 @@ void Launcher::handlePickedFolder() {
     if (!folder)
         return;
 
-    if (_pickFor == Pick::kPatchForImport || _pickFor == Pick::kPatchForGame) {
+    if (_pickFor == Pick::kLocateGame || _pickFor == Pick::kScanGames ||
+        _pickFor == Pick::kBackupGame || _pickFor == Pick::kRestoreGame ||
+        _pickFor == Pick::kExportLibrary || _pickFor == Pick::kImportLibrary || _pickFor == Pick::kAddLibraryFolder) {
+        handleMaintenancePick(*folder);
+        return;
+    }
+    const bool installedAddon = _pickFor == Pick::kPatchForGame || _pickFor == Pick::kExpansionForGame;
+    if (_pickFor == Pick::kPatchForImport || installedAddon) {
         // A patch for the import shown, or for the selected game (a plan
         // of the patch's files alone, into its folder).
-        if (_pickFor == Pick::kPatchForGame) {
-            const std::string path = _config.get(_selected, "path");
-            const std::string engine = _config.get(_selected, "engine");
-            const std::string gameId = _config.get(_selected, "gameid");
+        if (installedAddon) {
+            const std::string target = _pickedGameTarget;
+            const std::string path = _config.get(target, "path");
+            const std::string engine = _config.get(target, "engine");
+            const std::string gameId = _config.get(target, "gameid");
+            const auto *meta = findEngine(engine);
+            const auto current = meta ? meta->addons(gameId, path) : GameAddons{};
+            const auto state = _pickFor == Pick::kPatchForGame ? current.patch : current.expansion;
+            if (!_config.hasSection(target) || state != AddonStatus::kAvailable) {
+                _status = "This add-on is no longer available for the selected game";
+                return;
+            }
             ImportPlan plan;
             for (const DetectedGame &g : detectGames(path))
                 if (g.engineId == engine && g.gameId == gameId)
@@ -341,13 +1081,13 @@ void Launcher::handlePickedFolder() {
             _importPlan = std::move(plan);
             _importSource = *folder;
             _importDest = path;
-            _patchTarget = _selected;
+            _patchTarget = target;
         }
         std::string message;
         const MetaEngine *meta = _importPlan ? findEngine(_importPlan->game.engineId) : nullptr;
         if (!meta || !meta->addToImport(*_importPlan, *folder, message)) {
             _status = std::filesystem::path(*folder).filename().string() + ": " + message;
-            if (_pickFor == Pick::kPatchForGame) {
+            if (installedAddon) {
                 _importPlan.reset();
                 _patchTarget.clear();
             }
@@ -385,22 +1125,511 @@ void Launcher::handlePickedFolder() {
     }
 }
 
+std::string Launcher::duplicateTarget(const DetectedGame &game, const std::string &path) const {
+    for (const auto &name : _config.targets())
+        if (_config.get(name, "engine") == game.engineId && _config.get(name, "gameid") == game.gameId &&
+            maintenance::sameFolder(_config.get(name, "path"), path))
+            return name;
+    return {};
+}
+
+void Launcher::pickMaintenance(Pick purpose) {
+    if (_pickInProgress || _importRunning || _maintenanceRunning || _moveRunning || _importPlan)
+        return;
+    _pickFor = purpose;
+    if (purpose == Pick::kBackupGame || purpose == Pick::kRestoreGame)
+        _pickedGameTarget = _moreTarget;
+    _pickInProgress = true;
+    SDL_ShowOpenFolderDialog(pickFolderCallback, this, _sys.window(), nullptr, false);
+}
+
+void Launcher::openGameFolder(bool saves) {
+    if (!_config.hasSection(_moreTarget) || !maintenance::safeTarget(_moreTarget))
+        return;
+    std::filesystem::path path = _config.get(_moreTarget, "path");
+    if (saves) {
+        if (_libraryDir.empty())
+            return;
+        path = _libraryDir.parent_path() / "games" / _moreTarget;
+        std::error_code ec;
+        std::filesystem::create_directories(path, ec);
+        if (ec) {
+            _maintenanceMessage = "Cannot create save folder: " + ec.message();
+            _maintenanceResultOpen = true;
+            return;
+        }
+    }
+    if (Error err = maintenance::openFolder(path)) {
+        _maintenanceMessage = err.message;
+        _maintenanceResultOpen = true;
+    }
+}
+
+void Launcher::startLibraryScan(const std::filesystem::path &root) {
+    if (_maintenanceThread.joinable())
+        return;
+    _scanResults.clear();
+    _scanSelected.clear();
+    _maintenanceResult.clear();
+    _maintenanceIsScan = true;
+    _maintenanceCancel = false;
+    _maintenanceDone = false;
+    _maintenanceRunning = true;
+    // Detection is run once per directory, off the UI thread. Directory
+    // symlinks are not followed, avoiding cycles and unrelated drives.
+    _maintenanceThread = std::thread([this, root] {
+        try {
+            auto check = [&](const std::filesystem::path &dir) {
+                for (const auto &game : detectGames(dir)) {
+                    if (_maintenanceCancel)
+                        break;
+                    _scanResults.emplace_back(game, dir.string());
+                }
+            };
+            std::error_code ec;
+            check(root);
+            std::filesystem::recursive_directory_iterator it(root,
+                std::filesystem::directory_options::skip_permission_denied, ec), end;
+            for (; !ec && it != end && !_maintenanceCancel; it.increment(ec)) {
+                const auto st = it->symlink_status(ec);
+                if (ec)
+                    break;
+                if (std::filesystem::is_directory(st))
+                    check(it->path());
+            }
+            if (ec)
+                _maintenanceResult = "Scan ended early: " + ec.message();
+        } catch (const std::exception &e) {
+            _maintenanceResult = std::string("Scan failed: ") + e.what();
+        }
+        _maintenanceDone = true;
+    });
+}
+
+void Launcher::startVerification() {
+    if (_maintenanceThread.joinable() || !_config.hasSection(_moreTarget))
+        return;
+    const auto engine = _config.get(_moreTarget, "engine");
+    const auto game = _config.get(_moreTarget, "gameid");
+    const auto path = _config.get(_moreTarget, "path");
+    _maintenanceResult.clear();
+    _maintenanceIsScan = false;
+    _maintenanceCancel = false;
+    _maintenanceDone = false;
+    _maintenanceRunning = true;
+    _maintenanceThread = std::thread([this, engine, game, path] {
+        try {
+            const auto *meta = findEngine(engine);
+            if (!meta)
+                _maintenanceResult = "This engine is not available in this build.";
+            else if (Error err = meta->verifyGameFiles(game, path))
+                _maintenanceResult = err.message;
+            else
+                _maintenanceResult = "The engine's supported file checks passed. "
+                                     "This does not guarantee that every original file is intact.";
+        } catch (const std::exception &e) {
+            _maintenanceResult = std::string("Verification failed: ") + e.what();
+        }
+        _maintenanceDone = true;
+    });
+}
+
+void Launcher::updateMaintenance() {
+    if (!_maintenanceDone)
+        return;
+    if (_maintenanceThread.joinable())
+        _maintenanceThread.join();
+    _maintenanceRunning = false;
+    _maintenanceDone = false;
+    if (_maintenanceIsScan) {
+        std::erase_if(_scanResults, [&](const auto &entry) {
+            return !duplicateTarget(entry.first, entry.second).empty();
+        });
+        _scanSelected.assign(_scanResults.size(), true);
+        _scanOpen = true;
+        if (_maintenanceCancel)
+            _maintenanceResult = "Scan cancelled; results found so far are shown.";
+    } else {
+        _maintenanceMessage = _maintenanceResult;
+        _maintenanceResultOpen = true;
+    }
+    _nextAvailabilityCheck = {};
+}
+
+void Launcher::handleMaintenancePick(const std::string &path) {
+    if (_pickFor == Pick::kAddLibraryFolder) {
+        std::error_code ec;
+        auto folder = std::filesystem::weakly_canonical(path, ec);
+        if (ec || !std::filesystem::is_directory(folder, ec)) {
+            _status = "Choose an existing library directory.";
+            return;
+        }
+        for (const auto &existing : _libraryFolders)
+            if (maintenance::sameFolder(existing, folder)) {
+                _status = "Library folder already registered.";
+                return;
+            }
+        _libraryFolders.push_back(folder.string());
+        saveLibraryFolders();
+        return;
+    }
+    if (_pickFor == Pick::kScanGames) {
+        startLibraryScan(path);
+        return;
+    }
+    if (_pickFor == Pick::kLocateGame) {
+        const auto target = _pickedGameTarget;
+        if (!_config.hasSection(target))
+            return;
+        const auto engine = _config.get(target, "engine");
+        const auto id = _config.get(target, "gameid");
+        for (const auto &game : detectGames(path)) {
+            if (game.engineId != engine || game.gameId != id)
+                continue;
+            const auto existing = duplicateTarget(game, path);
+            if (!existing.empty() && existing != target) {
+                _duplicateTarget = existing;
+                return;
+            }
+            const auto old = _config.values(target);
+            if (!maintenance::sameFolder(_config.get(target, "path"), path))
+                _config.unset(target, "import_owned");
+            desktop::setInstallPath(_config, target, path, _libraryDir.parent_path());
+            _config.set(target, "description", game.description);
+            _config.set(target, "language", game.language);
+            _config.set(target, "platform", game.platform);
+            if (Error err = _config.save()) {
+                for (const auto &[key, value] : old)
+                    _config.set(target, key, value);
+                _maintenanceMessage = err.message;
+            } else {
+                _selected = target;
+                _listOptions.erase(target);
+                _optionsFor.clear();
+                _installSizes.erase(target);
+                _nextSizeScan = {};
+                _nextAvailabilityCheck = {};
+                cacheGameIcon(target, path);
+                _status = "Game location updated; settings and play history retained.";
+                return;
+            }
+            _maintenanceResultOpen = true;
+            return;
+        }
+        _maintenanceMessage = "That folder does not contain the selected game.";
+        _maintenanceResultOpen = true;
+        return;
+    }
+    if (_pickFor == Pick::kRestoreGame) {
+        _restoreTarget = _pickedGameTarget;
+        _restoreSource = path;
+        return;
+    }
+    Error err = Error::success();
+    if (_pickFor == Pick::kBackupGame) {
+        if (_libraryDir.empty())
+            err = Error::fail("Save directory is not configured");
+        else
+            err = maintenance::backupGame(_config, _pickedGameTarget, _libraryDir.parent_path() / "games", path);
+        _maintenanceMessage = "Backup created in a new folder inside the selected directory.";
+    } else if (_pickFor == Pick::kExportLibrary) {
+        err = maintenance::exportLibrary(_config, path);
+        _maintenanceMessage = "Library exported to a new folder inside the selected directory.";
+    } else if (_pickFor == Pick::kImportLibrary) {
+        size_t added = 0, skipped = 0;
+        err = maintenance::importLibrary(_config, path, added, skipped);
+        _maintenanceMessage = std::to_string(added) + " entries imported; " +
+                              std::to_string(skipped) + " duplicates or invalid entries skipped. "
+                              "Use Locate Game for any paths that are no longer valid.";
+        _nextAvailabilityCheck = {};
+        _nextSizeScan = {};
+    }
+    if (err)
+        _maintenanceMessage = err.message;
+    _maintenanceResultOpen = true;
+}
+
+void Launcher::drawMaintenance() {
+    const bool busy = _pickInProgress || _importRunning || _maintenanceRunning || _moveRunning || _importPlan.has_value();
+    if (_moreOpen && !_config.hasSection(_moreTarget))
+        _moreOpen = false;
+    if (_moreOpen) {
+        ImGui::SetNextWindowSize(ImVec2(420, 330), ImGuiCond_FirstUseEver);
+        if (ImGui::Begin("More", &_moreOpen)) {
+            ImGui::TextWrapped("%s", _config.get(_moreTarget, "description", _moreTarget).c_str());
+            ImGui::BeginDisabled(busy);
+            ImGui::SeparatorText("Game files");
+            std::error_code ec;
+            ImGui::BeginDisabled(!std::filesystem::is_directory(_config.get(_moreTarget, "path"), ec));
+            if (ImGui::Button("Open Game Folder", ImVec2(-1, 0)))
+                openGameFolder(false);
+            if (ImGui::Button("Move Game...", ImVec2(-1, 0))) {
+                _moveTarget = _moreTarget;
+                _moveLibrary.clear();
+                _moveOpen = true;
+            }
+            ImGui::EndDisabled();
+            if (ImGui::Button("Open Save Folder", ImVec2(-1, 0)))
+                openGameFolder(true);
+            if (ImGui::Button("Verify Game Files", ImVec2(-1, 0)))
+                startVerification();
+            if (ImGui::Button("Create Desktop Shortcut", ImVec2(-1, 0))) {
+                const auto err = desktop::createShortcut(_moreTarget,
+                    _config.get(_moreTarget, "description", _moreTarget), _purpose == LauncherPurpose::kView);
+                _maintenanceMessage = err ? err.message : "Desktop shortcut created.";
+                _maintenanceResultOpen = true;
+            }
+            ImGui::SeparatorText("Backup and restore");
+            if (ImGui::Button("Backup Game...", ImVec2(-1, 0)))
+                pickMaintenance(Pick::kBackupGame);
+            if (ImGui::Button("Restore Backup...", ImVec2(-1, 0)))
+                pickMaintenance(Pick::kRestoreGame);
+            ImGui::TextWrapped("Backups include Reluva-managed saves and per-game settings, not original game files.");
+            ImGui::EndDisabled();
+        }
+        ImGui::End();
+    }
+    if (_maintenanceRunning) {
+        ImGui::OpenPopup("Maintenance in progress");
+        if (ImGui::BeginPopupModal("Maintenance in progress", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::TextUnformatted(_maintenanceIsScan ? "Scanning folders for games..." : "Verifying game files...");
+            if (_maintenanceIsScan) {
+                ImGui::BeginDisabled(_maintenanceCancel);
+                if (ImGui::Button("Cancel"))
+                    _maintenanceCancel = true;
+                ImGui::EndDisabled();
+            }
+            ImGui::EndPopup();
+        }
+    } else if (ImGui::IsPopupOpen("Maintenance in progress") &&
+               ImGui::BeginPopupModal("Maintenance in progress")) {
+        ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+    if (_scanOpen) {
+        ImGui::OpenPopup("Scan results");
+        ImGui::SetNextWindowSize(ImVec2(660, 440), ImGuiCond_FirstUseEver);
+        if (ImGui::BeginPopupModal("Scan results", nullptr)) {
+            ImGui::Text("%zu new game installations found", _scanResults.size());
+            if (!_maintenanceResult.empty())
+                ImGui::TextWrapped("%s", _maintenanceResult.c_str());
+            if (ImGui::Button("Select all"))
+                _scanSelected.assign(_scanResults.size(), true);
+            ImGui::SameLine();
+            if (ImGui::Button("Select none"))
+                _scanSelected.assign(_scanResults.size(), false);
+            ImGui::BeginChild("scan_results", ImVec2(0, -ImGui::GetFrameHeightWithSpacing()), ImGuiChildFlags_Borders);
+            for (size_t i = 0; i < _scanResults.size(); ++i) {
+                ImGui::PushID(static_cast<int>(i));
+                bool selected = _scanSelected[i];
+                if (ImGui::Checkbox(_scanResults[i].first.description.c_str(), &selected))
+                    _scanSelected[i] = selected;
+                ImGui::TextDisabled("%s", _scanResults[i].second.c_str());
+                ImGui::PopID();
+            }
+            ImGui::EndChild();
+            ImGui::BeginDisabled(std::none_of(_scanSelected.begin(), _scanSelected.end(), [](bool v) { return v; }));
+            if (ImGui::Button("Add selected")) {
+                for (size_t i = 0; i < _scanResults.size(); ++i)
+                    if (_scanSelected[i] && duplicateTarget(_scanResults[i].first, _scanResults[i].second).empty())
+                        addGame(_scanResults[i].first, _scanResults[i].second);
+                _scanOpen = false;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+            if (ImGui::Button("Close")) {
+                _scanOpen = false;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
+    }
+    if (!_duplicateTarget.empty()) {
+        ImGui::OpenPopup("Game already added");
+        if (ImGui::BeginPopupModal("Game already added", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::TextWrapped("This game installation is already in your library.");
+            ImGui::TextUnformatted(_config.get(_duplicateTarget, "description", _duplicateTarget).c_str());
+            if (ImGui::Button("Select existing game")) {
+                _selected = _duplicateTarget;
+                _duplicateTarget.clear();
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Close")) {
+                _duplicateTarget.clear();
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
+    }
+    if (!_restoreSource.empty()) {
+        ImGui::OpenPopup("Restore game backup?");
+        if (ImGui::BeginPopupModal("Restore game backup?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::TextWrapped("Restore saved data and game-specific settings for %s? "
+                               "The existing save directory will be retained beside the restored one.",
+                               _config.get(_restoreTarget, "description", _restoreTarget).c_str());
+            if (ImGui::Button("Restore")) {
+                const Error err = maintenance::restoreGame(_config, _restoreTarget,
+                    _libraryDir.empty() ? std::filesystem::path{} : _libraryDir.parent_path() / "games",
+                    _restoreSource);
+                _maintenanceMessage = err ? err.message : "Backup restored. Previous saves retained if present.";
+                _maintenanceResultOpen = true;
+                _optionsFor.clear();
+                _listOptions.erase(_restoreTarget);
+                _restoreSource.clear();
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Cancel")) {
+                _restoreSource.clear();
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
+    }
+    if (_maintenanceResultOpen) {
+        ImGui::OpenPopup("Maintenance result");
+        if (ImGui::BeginPopupModal("Maintenance result", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::TextWrapped("%s", _maintenanceMessage.c_str());
+            if (ImGui::Button("OK")) {
+                _maintenanceResultOpen = false;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
+    }
+}
+
 void Launcher::addGame(const DetectedGame &game, const std::string &path) {
-    std::string name = game.gameId;
-    for (int n = 2; _config.hasSection(name); ++n)
-        name = game.gameId + "-" + std::to_string(n);
+    if (const auto existing = duplicateTarget(game, path); !existing.empty()) {
+        _duplicateTarget = existing;
+        return;
+    }
+    const auto removed = Config::engineSection("removed-targets");
+    std::string name;
+    for (const auto &[candidate, record] : _config.values(removed)) {
+        const auto parts = decodeCollections(record);
+        if (maintenance::safeTarget(candidate) && !_config.hasSection(candidate) &&
+            parts.size() == 3 && parts[0] == game.engineId && parts[1] == game.gameId &&
+            maintenance::sameFolder(parts[2], path)) {
+            name = candidate;
+            _config.unset(removed, candidate);
+            break;
+        }
+    }
+    if (name.empty()) {
+        name = game.gameId;
+        for (int n = 2; _config.hasSection(name) || _config.has(removed, name); ++n)
+            name = game.gameId + "-" + std::to_string(n);
+    }
 
     _config.set(name, "engine", game.engineId);
     _config.set(name, "gameid", game.gameId);
     _config.set(name, "description", game.description);
     _config.set(name, "language", game.language);
     _config.set(name, "platform", game.platform);
-    _config.set(name, "path", path);
+    desktop::setInstallPath(_config, name, path, _libraryDir.parent_path());
     if (Error err = _config.save())
         _status = err.message;
     else
         _status = "Added " + game.description;
     _selected = name;
+    cacheGameIcon(name, path);
+    _available[name] = true;
+    _nextSizeScan = {};
+    _listOptions.erase(name);
+    _nextAvailabilityCheck = {};
+}
+
+std::filesystem::path Launcher::iconCachePath(const std::string &name) const {
+    // Hex-encode the target name: config sections cannot escape the cache directory.
+    std::string safe;
+    static constexpr char hex[] = "0123456789abcdef";
+    for (unsigned char c : name) {
+        safe += hex[c >> 4];
+        safe += hex[c & 15];
+    }
+    return _libraryDir.parent_path() / "icons" / (safe + ".png");
+}
+
+void Launcher::cacheGameIcon(const std::string &name, const std::filesystem::path &source) {
+    if (_libraryDir.empty()) return;
+    const auto engine = _config.get(name, "engine");
+    const auto game = _config.get(name, "gameid");
+    auto candidates = gameIconCandidates(engine, game);
+    if (const auto *meta = findEngine(engine)) {
+        auto preferred = meta->iconCandidates(game);
+        candidates.insert(candidates.begin(), preferred.begin(), preferred.end());
+    }
+    image::Image icon;
+    if (!discoverGameIcon(source, candidates, icon) || !saveGameIcon(iconCachePath(name), icon)) return;
+    if (auto it = _gameIcons.find(name); it != _gameIcons.end()) {
+        if (it->second) SDL_DestroyTexture(it->second);
+        _gameIcons.erase(it);
+    }
+}
+
+SDL_Texture *Launcher::gameIcon(const std::string &name) {
+    if (auto it = _gameIcons.find(name); it != _gameIcons.end()) return it->second;
+    if (_libraryDir.empty()) return nullptr;
+    image::Image icon;
+    if (!decodeGameIcon(iconCachePath(name), icon)) {
+        cacheGameIcon(name, _config.get(name, "path"));
+        if (!decodeGameIcon(iconCachePath(name), icon)) {
+            _gameIcons[name] = nullptr;
+            return nullptr;
+        }
+    }
+    auto *texture = SDL_CreateTexture(_sys.renderer(), SDL_PIXELFORMAT_RGBA32,
+                                      SDL_TEXTUREACCESS_STATIC, icon.w, icon.h);
+    if (texture) {
+        if (!SDL_UpdateTexture(texture, nullptr, icon.rgba.data(), icon.w * 4)) {
+            SDL_DestroyTexture(texture);
+            texture = nullptr;
+        } else {
+            SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+        }
+    }
+    _gameIcons[name] = texture;
+    return texture;
+}
+
+bool Launcher::gameAvailable(const std::string &name) const {
+    auto it = _available.find(name);
+    std::error_code ec;
+    return it != _available.end() && it->second &&
+           std::filesystem::is_directory(_config.get(name, "path"), ec);
+}
+
+void Launcher::refreshAvailability() {
+    _available.clear();
+    _addons.clear();
+    _columnTitles.clear();
+    _columnLanguages.clear();
+    for (const auto &name : _config.targets()) {
+        const auto *meta = findEngine(_config.get(name, "engine"));
+        bool found = false;
+        std::error_code ec;
+        const auto path = _config.get(name, "path");
+        if (meta && std::filesystem::is_directory(path, ec))
+            for (const auto &game : meta->detect(path))
+                if (game.gameId == _config.get(name, "gameid")) {
+                    found = true;
+                    _columnLanguages[name] = game.language;
+                    break;
+                }
+        _available[name] = found;
+        if (found && meta) {
+            _addons[name] = meta->addons(_config.get(name, "gameid"), path);
+            _columnTitles[name] = meta->titleInfo(_config.get(name, "gameid"), path);
+        }
+        if (found) {
+            auto it = _gameIcons.find(name);
+            if (it != _gameIcons.end() && !it->second) _gameIcons.erase(it);
+        }
+    }
+    _nextAvailabilityCheck = std::chrono::steady_clock::now() + std::chrono::seconds(10);
 }
 
 std::string Launcher::listLabel(const std::string &name) {
@@ -431,23 +1660,23 @@ std::string Launcher::listLabel(const std::string &name) {
 }
 
 void Launcher::drawOptions() {
-    if (_optionsFor != _selected) {
-        _optionsFor = _selected;
+    if (_optionsFor != _gameSettingsTarget) {
+        _optionsFor = _gameSettingsTarget;
         _options.clear();
-        if (_config.hasSection(_selected) && _selected != Config::kGlobalSection)
-            if (const MetaEngine *meta = findEngine(_config.get(_selected, "engine")))
-                _options = meta->options(_config.get(_selected, "gameid"), _config.get(_selected, "path"));
+        if (_config.hasSection(_gameSettingsTarget) && _gameSettingsTarget != Config::kGlobalSection)
+            if (const MetaEngine *meta = findEngine(_config.get(_gameSettingsTarget, "engine")))
+                _options = meta->options(_config.get(_gameSettingsTarget, "gameid"), _config.get(_gameSettingsTarget, "path"));
     }
     const bool haveGame =
-        _config.hasSection(_selected) && _selected != Config::kGlobalSection && !Config::isEngineSection(_selected);
+        _config.hasSection(_gameSettingsTarget) && _gameSettingsTarget != Config::kGlobalSection && !Config::isEngineSection(_gameSettingsTarget);
     if (!haveGame)
         return;
-    ImGui::Spacing();
-    ImGui::Separator();
+    if (!_options.empty())
+        ImGui::SeparatorText("Game options");
     for (const GameOption &o : _options) {
         if (!o.choices.empty()) {
             // A list: the value kept, or the first (the default).
-            const std::string value = _config.get(_selected, o.key, o.choices.front().first);
+            const std::string value = _config.get(_gameSettingsTarget, o.key, o.choices.front().first);
             std::string shown = o.choices.front().second;
             for (const auto &[v, text] : o.choices)
                 if (v == value)
@@ -459,32 +1688,52 @@ void Launcher::drawOptions() {
             if (ImGui::BeginCombo(("##" + o.key).c_str(), shown.c_str())) {
                 for (const auto &[v, text] : o.choices)
                     if (ImGui::Selectable(text.c_str(), v == value)) {
-                        _config.set(_selected, o.key, v);
+                        _config.set(_gameSettingsTarget, o.key, v);
                         _config.save();
-                        _listOptions.erase(_selected);
+                        _listOptions.erase(_gameSettingsTarget);
                     }
                 ImGui::EndCombo();
             }
             continue;
         }
-        bool on = _config.get(_selected, o.key, o.defaultOn ? "1" : "0") != "0";
+        bool on = _config.get(_gameSettingsTarget, o.key, o.defaultOn ? "1" : "0") != "0";
         if (ImGui::Checkbox(o.label.c_str(), &on)) {
-            _config.set(_selected, o.key, on ? "1" : "0");
+            _config.set(_gameSettingsTarget, o.key, on ? "1" : "0");
             _config.save();
+            _listOptions.erase(_gameSettingsTarget);
         }
         if (!o.tooltip.empty() && ImGui::IsItemHovered())
             ImGui::SetTooltip("%s", o.tooltip.c_str());
     }
-    // The game's own settings: each as set for its engine's games (or every
-    // game) until changed here.
-    const std::string engineId = _config.get(_selected, "engine");
-    if (ImGui::CollapsingHeader("This game's settings")) {
-        if (const MetaEngine *meta = findEngine(engineId))
-            for (const GameOption &o : meta->engineOptions())
-                drawSetting(_selected, engineId, o);
-        for (const GameOption &o : sharedSettings())
-            drawSetting(_selected, engineId, o);
+}
+
+void Launcher::drawGameSettingsWindow() {
+    if (!_gameSettingsOpen)
+        return;
+    if (!_config.hasSection(_gameSettingsTarget) || _gameSettingsTarget == Config::kGlobalSection ||
+        Config::isEngineSection(_gameSettingsTarget)) {
+        _gameSettingsOpen = false;
+        return;
     }
+    const float scale = ImGui::GetStyle().FontScaleDpi;
+    ImGui::SetNextWindowSize(ImVec2(460 * scale, 560 * scale), ImGuiCond_FirstUseEver);
+    if (ImGui::Begin("Game Settings", &_gameSettingsOpen)) {
+        ImGui::TextWrapped("%s", _config.get(_gameSettingsTarget, "description", _gameSettingsTarget).c_str());
+        drawOptions();
+        const std::string engineId = _config.get(_gameSettingsTarget, "engine");
+        if (const MetaEngine *meta = findEngine(engineId)) {
+            const auto own = meta->engineOptions();
+            if (!own.empty()) {
+                ImGui::SeparatorText(meta->name());
+                for (const GameOption &o : own)
+                    drawSetting(_gameSettingsTarget, engineId, o);
+            }
+        }
+        ImGui::SeparatorText("Display and sound");
+        for (const GameOption &o : sharedSettings())
+            drawSetting(_gameSettingsTarget, engineId, o);
+    }
+    ImGui::End();
 }
 
 std::string Launcher::inheritedValue(const std::string &section, const std::string &engineId, const GameOption &option,
@@ -535,6 +1784,446 @@ void Launcher::drawSetting(const std::string &section, const std::string &engine
     }
 }
 
+bool Launcher::matchesLibraryFilter(const std::string &target) const {
+    if (_librarySearch[0] && fs::toLower(_config.get(target, "description", target)).find(
+            fs::toLower(_librarySearch)) == std::string::npos)
+        return false;
+    if (_favouritesOnly && !isFavourite(_config, target))
+        return false;
+    if (!_activeCollection.empty()) {
+        const auto memberships = decodeCollections(_config.get(target, "collections"));
+        if (std::find(memberships.begin(), memberships.end(), _activeCollection) == memberships.end())
+            return false;
+    }
+    const auto details = gameDetails(_config.get(target, "engine"), _config.get(target, "gameid"));
+    for (const auto &[key, value] : _libraryFilters) {
+        if (value.empty())
+            continue;
+        std::string actual;
+        if (key == "engine")
+            actual = _config.get(target, "engine");
+        else if (key == "status")
+            actual = gameAvailable(target) ? "Available" : "Missing";
+        else if (auto it = details.find(key); it != details.end())
+            actual = it->second;
+        if (actual.empty())
+            actual = "Unknown";
+        if (actual != value)
+            return false;
+    }
+    return true;
+}
+
+void Launcher::drawLibraryToolbar(const std::vector<std::string> &targets) {
+    const float scale = ImGui::GetStyle().FontScaleDpi;
+    ImGui::SetNextItemWidth(std::max(70.0f * scale, ImGui::GetContentRegionAvail().x - 155 * scale));
+    ImGui::InputTextWithHint("##library_search", "Search games...", _librarySearch, sizeof(_librarySearch));
+    if (ImGui::IsItemDeactivatedAfterEdit())
+        saveLibraryFilters();
+    ImGui::SameLine();
+    const bool filtered = _favouritesOnly || !_activeCollection.empty() ||
+        std::any_of(_libraryFilters.begin(), _libraryFilters.end(), [](const auto &entry) {
+            return !entry.second.empty();
+        });
+    if (ImGui::Button(filtered ? "Filters *" : "Filters"))
+        ImGui::OpenPopup("library_filters");
+    if (ImGui::BeginPopup("library_filters")) {
+        bool changed = ImGui::Checkbox("Favourites only", &_favouritesOnly);
+        if (ImGui::BeginCombo("Collection", _activeCollection.empty() ? "All games" : _activeCollection.c_str())) {
+            if (ImGui::Selectable("All games", _activeCollection.empty())) {
+                _activeCollection.clear();
+                changed = true;
+            }
+            for (const auto &collection : _collections)
+                if (ImGui::Selectable(collection.c_str(), _activeCollection == collection)) {
+                    _activeCollection = collection;
+                    changed = true;
+                }
+            ImGui::EndCombo();
+        }
+        const std::pair<const char *, const char *> filters[] = {
+            {"Genre", "genre"}, {"Developer", "developer"}, {"Publisher", "publisher"},
+            {"Release year", "release_year"}, {"Theme", "theme"}, {"Engine", "engine"},
+            {"Installation", "status"}
+        };
+        for (const auto &[label, key] : filters) {
+            std::set<std::string> values;
+            for (const auto &target : targets) {
+                std::string value;
+                if (std::string_view(key) == "engine")
+                    value = _config.get(target, "engine");
+                else if (std::string_view(key) == "status")
+                    value = gameAvailable(target) ? "Available" : "Missing";
+                else {
+                    const auto details = gameDetails(_config.get(target, "engine"), _config.get(target, "gameid"));
+                    if (auto it = details.find(key); it != details.end())
+                        value = it->second;
+                }
+                values.insert(value.empty() ? "Unknown" : value);
+            }
+            auto &selected = _libraryFilters[key];
+            if (ImGui::BeginCombo(label, selected.empty() ? "All" : selected.c_str())) {
+                if (ImGui::Selectable("All", selected.empty())) {
+                    selected.clear();
+                    changed = true;
+                }
+                for (const auto &value : values)
+                    if (ImGui::Selectable(value.c_str(), selected == value)) {
+                        selected = value;
+                        changed = true;
+                    }
+                ImGui::EndCombo();
+            }
+        }
+        if (ImGui::Button("Clear filters")) {
+            _libraryFilters.clear();
+            _favouritesOnly = false;
+            _activeCollection.clear();
+            changed = true;
+        }
+        if (changed)
+            saveLibraryFilters();
+        ImGui::EndPopup();
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("View"))
+        ImGui::OpenPopup("library_view");
+    if (ImGui::BeginPopup("library_view")) {
+        for (const auto &[label, value] : {std::pair{"Details", "details"}, {"Compact list", "compact"},
+                                          {"Large icons", "icons"}}) {
+            if (ImGui::MenuItem(label, nullptr, _libraryView == value)) {
+                _libraryView = value;
+                ++_tableRevision;
+                _config.set(Config::kGlobalSection, "library_view", value);
+                _config.save();
+            }
+        }
+        ImGui::Separator();
+        if (ImGui::MenuItem("Favourites first", nullptr, &_favouritesFirst)) {
+            _config.set(Config::kGlobalSection, "favourites_first", _favouritesFirst ? "1" : "0");
+            _config.save();
+        }
+        if (ImGui::BeginMenu("Sort by")) {
+            for (int i = 0; i < kColumnCount; ++i) {
+                if (i == kVersion || !_columnVisible[kColumns[i].key])
+                    continue;
+                if (ImGui::MenuItem(kColumns[i].label, nullptr, _sortColumn == i)) {
+                    _sortColumn = i;
+                    ++_tableRevision;
+                    _config.set(Config::kGlobalSection, "library_sort", kColumns[i].key);
+                    _config.save();
+                }
+            }
+            if (ImGui::MenuItem("Ascending", nullptr, _sortAscending)) {
+                _sortAscending = true;
+                ++_tableRevision;
+                _config.set(Config::kGlobalSection, "library_sort_ascending", "1");
+                _config.save();
+            }
+            if (ImGui::MenuItem("Descending", nullptr, !_sortAscending)) {
+                _sortAscending = false;
+                ++_tableRevision;
+                _config.set(Config::kGlobalSection, "library_sort_ascending", "0");
+                _config.save();
+            }
+            ImGui::EndMenu();
+        }
+        if (ImGui::MenuItem("Customize columns..."))
+            _columnsOpen = true;
+        if (ImGui::MenuItem("Manage collections..."))
+            _collectionsOpen = true;
+        ImGui::EndPopup();
+    }
+}
+
+void Launcher::saveLibraryFilters() {
+    const auto section = Config::kGlobalSection;
+    bool changed = false;
+    auto store = [&](const std::string &key, const std::string &value) {
+        if (_config.get(section, key) != value) {
+            _config.set(section, key, value);
+            changed = true;
+        }
+    };
+    store("remember_filters", _rememberFilters ? "1" : "0");
+    store("library_search", _rememberFilters && _librarySearch[0] ?
+        encodeCollections({std::string(_librarySearch) + "\x01"}) : "");
+    store("filter_favourites", _rememberFilters && _favouritesOnly ? "1" : "0");
+    store("filter_collection", _rememberFilters ? _activeCollection : "");
+    for (const char *key : {"genre", "developer", "publisher", "release_year", "theme", "engine", "status"}) {
+        const auto it = _libraryFilters.find(key);
+        store(std::string("filter_") + key, _rememberFilters && it != _libraryFilters.end() ? it->second : "");
+    }
+    if (changed)
+        if (Error err = _config.save())
+            _status = err.message;
+}
+
+void Launcher::saveCollections() {
+    _config.set(Config::kGlobalSection, "library_collections", encodeCollections(_collections));
+    if (Error err = _config.save())
+        _status = err.message;
+}
+
+void Launcher::drawGameContext(const std::string &target) {
+    if (!ImGui::BeginPopupContextItem("game_context"))
+        return;
+    _selected = target;
+    const bool busy = _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning || _pickInProgress || _importPlan.has_value();
+    ImGui::BeginDisabled(busy);
+    if (ImGui::MenuItem("Game Settings...")) {
+        _gameSettingsTarget = target;
+        _gameSettingsOpen = true;
+    }
+    if (ImGui::MenuItem("More...")) {
+        _moreTarget = target;
+        _moreOpen = true;
+    }
+    if (ImGui::MenuItem("Remove..."))
+        _removeTarget = target;
+    ImGui::EndDisabled();
+    ImGui::Separator();
+    if (ImGui::MenuItem(isFavourite(_config, target) ? "Remove from favourites" : "Add to favourites")) {
+        _config.set(target, "favourite", isFavourite(_config, target) ? "0" : "1");
+        _config.save();
+    }
+    if (ImGui::BeginMenu("Collections")) {
+        auto memberships = decodeCollections(_config.get(target, "collections"));
+        for (const auto &collection : _collections) {
+            const auto it = std::find(memberships.begin(), memberships.end(), collection);
+            if (ImGui::MenuItem(collection.c_str(), nullptr, it != memberships.end())) {
+                if (it != memberships.end())
+                    memberships.erase(it);
+                else
+                    memberships.push_back(collection);
+                _config.set(target, "collections", encodeCollections(memberships));
+                _config.save();
+            }
+        }
+        if (ImGui::MenuItem("Manage collections..."))
+            _collectionsOpen = true;
+        ImGui::EndMenu();
+    }
+    ImGui::EndPopup();
+}
+
+void Launcher::drawCollectionsWindow() {
+    if (!_collectionsOpen)
+        return;
+    ImGui::SetNextWindowSize(ImVec2(400, 340), ImGuiCond_FirstUseEver);
+    if (ImGui::Begin("Collections", &_collectionsOpen)) {
+        ImGui::TextWrapped("Create collections, then right-click games to add or remove them. "
+                           "Deleting a collection never removes games.");
+        ImGui::InputTextWithHint("##collection_name", "Collection name", _collectionName, sizeof(_collectionName));
+        ImGui::SameLine();
+        if (ImGui::Button("Add")) {
+            std::string name = _collectionName;
+            const auto first = name.find_first_not_of(" \t");
+            if (first != std::string::npos)
+                name = name.substr(first, name.find_last_not_of(" \t") - first + 1);
+            else
+                name.clear();
+            if (name.empty() || name.find_first_of("\r\n") != std::string::npos ||
+                std::find(_collections.begin(), _collections.end(), name) != _collections.end()) {
+                _collectionError = "Enter a unique, non-empty collection name.";
+            } else {
+                _collections.push_back(name);
+                saveCollections();
+                _collectionName[0] = 0;
+                _collectionError.clear();
+            }
+        }
+        if (!_collectionError.empty())
+            ImGui::TextWrapped("%s", _collectionError.c_str());
+        for (const auto &collection : _collections) {
+            ImGui::PushID(collection.c_str());
+            if (ImGui::Selectable(collection.c_str(), _collectionEdit == collection))
+                _collectionEdit = collection;
+            ImGui::PopID();
+        }
+        ImGui::BeginDisabled(_collectionEdit.empty());
+        if (ImGui::Button("Rename selected collection")) {
+            _renameFrom = _collectionEdit;
+            SDL_strlcpy(_renameCollection, _renameFrom.c_str(), sizeof(_renameCollection));
+            _collectionError.clear();
+        }
+        if (ImGui::Button("Delete selected collection")) {
+            const auto old = _collectionEdit;
+            for (const auto &target : _config.targets()) {
+                auto memberships = decodeCollections(_config.get(target, "collections"));
+                std::erase(memberships, old);
+                _config.set(target, "collections", encodeCollections(memberships));
+            }
+            std::erase(_collections, old);
+            if (_activeCollection == old)
+                _activeCollection.clear();
+            _collectionEdit.clear();
+            if (_renameFrom == old)
+                _renameFrom.clear();
+            saveCollections();
+            saveLibraryFilters();
+        }
+        ImGui::EndDisabled();
+        if (!_renameFrom.empty()) {
+            ImGui::SeparatorText("Rename collection");
+            ImGui::TextWrapped("Renaming %s", _renameFrom.c_str());
+            ImGui::InputText("New name", _renameCollection, sizeof(_renameCollection));
+            if (ImGui::Button("Save name")) {
+                std::string name = _renameCollection;
+                const auto first = name.find_first_not_of(" \t");
+                name = first == std::string::npos ? "" : name.substr(first, name.find_last_not_of(" \t") - first + 1);
+                if (name.empty() || name.find_first_of("\r\n") != std::string::npos ||
+                    (name != _renameFrom && std::find(_collections.begin(), _collections.end(), name) != _collections.end())) {
+                    _collectionError = "Enter a unique, non-empty collection name.";
+                } else {
+                    const auto old = _renameFrom;
+                    const auto before = _config;
+                    const auto oldCollections = _collections;
+                    const auto oldActive = _activeCollection;
+                    for (const auto &target : _config.targets()) {
+                        auto memberships = decodeCollections(_config.get(target, "collections"));
+                        std::replace(memberships.begin(), memberships.end(), old, name);
+                        _config.set(target, "collections", encodeCollections(memberships));
+                    }
+                    std::replace(_collections.begin(), _collections.end(), old, name);
+                    if (_activeCollection == old)
+                        _activeCollection = name;
+                    _config.set(Config::kGlobalSection, "library_collections", encodeCollections(_collections));
+                    if (_rememberFilters)
+                        _config.set(Config::kGlobalSection, "filter_collection", _activeCollection);
+                    if (Error err = _config.save()) {
+                        _config = before;
+                        _collections = oldCollections;
+                        _activeCollection = oldActive;
+                        _collectionError = err.message;
+                    } else {
+                        _collectionEdit = name;
+                        _renameFrom.clear();
+                        _collectionError.clear();
+                    }
+                }
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Cancel rename")) {
+                _renameFrom.clear();
+                _collectionError.clear();
+            }
+        }
+    }
+    ImGui::End();
+}
+
+void Launcher::drawLibraryIcon(const std::string &target, const std::string &label, float size, bool available) {
+    const auto pos = ImGui::GetCursorScreenPos();
+    auto *draw = ImGui::GetWindowDrawList();
+    const ImVec2 end(pos.x + size, pos.y + size);
+    if (auto *texture = gameIcon(target)) {
+        draw->AddImage((ImTextureID)(intptr_t)texture, pos, end, ImVec2(0, 0), ImVec2(1, 1),
+                       available ? IM_COL32_WHITE : IM_COL32(150, 150, 150, 130));
+    } else {
+        unsigned hash = 2166136261u;
+        for (unsigned char c : _config.get(target, "gameid", target))
+            hash = (hash ^ c) * 16777619u;
+        const auto color = available ? IM_COL32(70 + (hash & 63), 70 + ((hash >> 8) & 63),
+                                               90 + ((hash >> 16) & 63), 255) : IM_COL32(75, 75, 75, 255);
+        draw->AddRectFilled(pos, end, color, 3);
+        const char initial[] = {label.empty() ? '?' : static_cast<char>(SDL_toupper(static_cast<unsigned char>(label[0]))), 0};
+        const auto text = ImGui::CalcTextSize(initial);
+        draw->AddText(ImVec2(pos.x + (size - text.x) / 2, pos.y + (size - text.y) / 2),
+                      ImGui::GetColorU32(ImGuiCol_Text), initial);
+    }
+}
+
+void Launcher::drawColumnSettings() {
+    if (!_columnsOpen)
+        return;
+    ImGui::SetNextWindowSize(ImVec2(340, 420), ImGuiCond_FirstUseEver);
+    if (ImGui::Begin("Library columns", &_columnsOpen)) {
+        ImGui::TextWrapped("Choose the columns shown in the game list. Name is always visible.");
+        for (int i = 0; i < kColumnCount; ++i) {
+            const auto &column = kColumns[i];
+            ImGui::BeginDisabled(i == kName);
+            bool &visible = _columnVisible[column.key];
+            if (ImGui::Checkbox(column.label, &visible)) {
+                ++_tableRevision;
+                _config.set(Config::kGlobalSection, std::string("column_") + column.key, visible ? "1" : "0");
+                if (!visible && _sortColumn == i) {
+                    _sortColumn = kName;
+                    _sortAscending = true;
+                    _config.set(Config::kGlobalSection, "library_sort", "name");
+                    _config.set(Config::kGlobalSection, "library_sort_ascending", "1");
+                }
+                _config.save();
+                _nextAvailabilityCheck = {};
+                _nextSizeScan = {};
+            }
+            ImGui::EndDisabled();
+        }
+        ImGui::TextDisabled("Version is display only.");
+        if (ImGui::Button("Reset column widths")) {
+            for (const auto &column : kColumns) {
+                _columnWidths[column.key] = column.width;
+                _config.set(Config::kGlobalSection, std::string("column_width_") + column.key, std::to_string(column.width));
+            }
+            ++_tableRevision;
+            if (Error err = _config.save()) {
+                _status = err.message;
+                _widthsDirty = true;
+            } else {
+                _widthsDirty = false;
+            }
+        }
+        if (ImGui::Button("Close"))
+            _columnsOpen = false;
+    }
+    ImGui::End();
+}
+
+void Launcher::startSizeScan() {
+    std::map<std::string, std::filesystem::path> paths;
+    for (const auto &name : _config.targets())
+        if (gameAvailable(name))
+            paths.emplace(name, _config.get(name, "path"));
+    _sizeCancel = false;
+    _sizeDone = false;
+    _sizeResults.clear();
+    _sizeThread = std::thread([this, paths = std::move(paths)] {
+        for (const auto &[name, path] : paths) {
+            if (_sizeCancel)
+                break;
+            std::error_code ec;
+            uint64_t total = 0;
+            std::filesystem::recursive_directory_iterator it(path, ec), end;
+            for (; !ec && it != end && !_sizeCancel; it.increment(ec)) {
+                const auto status = it->symlink_status(ec);
+                if (ec)
+                    break;
+                if (std::filesystem::is_regular_file(status)) {
+                    const auto bytes = it->file_size(ec);
+                    if (ec || bytes > std::numeric_limits<uint64_t>::max() - total) {
+                        ec = std::make_error_code(std::errc::value_too_large);
+                        break;
+                    }
+                    total += bytes;
+                }
+            }
+            if (!ec && !_sizeCancel)
+                _sizeResults[name] = total;
+        }
+        _sizeDone = true;
+    });
+}
+
+void Launcher::finishSizeScan() {
+    if (!_sizeDone)
+        return;
+    if (_sizeThread.joinable())
+        _sizeThread.join();
+    _sizeDone = false;
+    _installSizes = std::move(_sizeResults);
+    _nextSizeScan = std::chrono::steady_clock::now() + std::chrono::minutes(1);
+}
+
 void Launcher::drawSettingsWindow() {
     if (!_settingsOpen)
         return;
@@ -560,7 +2249,24 @@ void Launcher::drawSettingsWindow() {
         }
         ImGui::EndCombo();
     }
-    ImGui::TextDisabled("A game's own settings are shown with it, below its buttons.");
+    if (ImGui::Checkbox("Remember active filters", &_rememberFilters))
+        saveLibraryFilters();
+    if (ImGui::Button("Customize library columns..."))
+        _columnsOpen = true;
+    if (ImGui::Button("Manage collections..."))
+        _collectionsOpen = true;
+    if (ImGui::Button("Manage library folders..."))
+        _libraryFoldersOpen = true;
+    drawAppearanceSettings();
+    drawDesktopSettings();
+    ImGui::BeginDisabled(_pickInProgress || _importRunning || _maintenanceRunning || _moveRunning || _importPlan.has_value());
+    if (ImGui::Button("Export Library..."))
+        pickMaintenance(Pick::kExportLibrary);
+    ImGui::SameLine();
+    if (ImGui::Button("Import Library..."))
+        pickMaintenance(Pick::kImportLibrary);
+    ImGui::EndDisabled();
+    ImGui::TextDisabled("For individual games, select a game and open Game Settings...");
     ImGui::Separator();
     const std::string section = engine ? Config::engineSection(engine->id()) : Config::kGlobalSection;
     if (engine) {
@@ -591,6 +2297,7 @@ GameTarget Launcher::launchTarget(const std::string &name) {
 }
 
 void Launcher::pickPatch(Pick purpose) {
+    if (purpose == Pick::kPatchForGame) _pickedGameTarget = _selected;
     static const SDL_DialogFileFilter kFilters[] = {{"Patch installers", "exe"}, {"All files", "*"}};
     _pickInProgress = true;
     _pickFor = purpose;
@@ -598,9 +2305,714 @@ void Launcher::pickPatch(Pick purpose) {
 }
 
 void Launcher::pickExpansion(Pick purpose) {
+    if (purpose == Pick::kExpansionForGame) _pickedGameTarget = _selected;
     _pickInProgress = true;
     _pickFor = purpose;
     SDL_ShowOpenFolderDialog(pickFolderCallback, this, _sys.window(), nullptr, false);
+}
+
+void Launcher::setLibraryDir(std::filesystem::path dir) {
+    _libraryDir = std::move(dir);
+    _libraryFolders = decodeCollections(_config.get(Config::kGlobalSection, "library_folders"));
+    const auto root = _libraryDir.parent_path();
+    auto resolve = [&](std::string &value) {
+        if (value.rfind("@data/", 0) == 0) {
+            const auto relative = std::filesystem::path(value.substr(6)).lexically_normal();
+            if (!relative.empty() && !relative.is_absolute() && !relative.has_root_name() && *relative.begin() != "..")
+                value = (root / relative).string();
+        }
+    };
+    for (auto &folder : _libraryFolders)
+        resolve(folder);
+    if (std::none_of(_libraryFolders.begin(), _libraryFolders.end(), [&](const auto &folder) {
+            return maintenance::sameFolder(folder, _libraryDir);
+        }))
+        _libraryFolders.insert(_libraryFolders.begin(), _libraryDir.string());
+    _defaultLibrary = _config.get(Config::kGlobalSection, "default_library", _libraryDir.string());
+    resolve(_defaultLibrary);
+    if (std::none_of(_libraryFolders.begin(), _libraryFolders.end(), [&](const auto &folder) {
+            return maintenance::sameFolder(folder, _defaultLibrary);
+        }))
+        _defaultLibrary = _libraryDir.string();
+}
+
+void Launcher::saveLibraryFolders() {
+    auto stored = [&](const std::string &folder) {
+        std::error_code ec;
+        const auto relative = std::filesystem::relative(folder, _libraryDir.parent_path(), ec);
+        if (!ec && !relative.empty() && !relative.is_absolute() && *relative.begin() != "..")
+            return std::string("@data/") + relative.generic_string();
+        return folder;
+    };
+    std::vector<std::string> folders;
+    for (const auto &folder : _libraryFolders)
+        folders.push_back(stored(folder));
+    _config.set(Config::kGlobalSection, "library_folders", encodeCollections(folders));
+    _config.set(Config::kGlobalSection, "default_library", stored(_defaultLibrary));
+    if (Error err = _config.save())
+        _status = err.message;
+}
+
+void Launcher::drawLibraryFolders() {
+    if (!_libraryFoldersOpen)
+        return;
+    ImGui::SetNextWindowSize(ImVec2(540, 360), ImGuiCond_FirstUseEver);
+    if (ImGui::Begin("Library folders", &_libraryFoldersOpen)) {
+        ImGui::TextWrapped("All registered games appear together. Choose the default for new imports.");
+        const bool busy = _pickInProgress || _importRunning || _maintenanceRunning || _moveRunning || _importPlan.has_value();
+        ImGui::BeginDisabled(busy);
+        int remove = -1;
+        for (size_t i = 0; i < _libraryFolders.size(); ++i) {
+            const auto &folder = _libraryFolders[i];
+            ImGui::PushID(static_cast<int>(i));
+            const bool selected = maintenance::sameFolder(folder, _defaultLibrary);
+            if (ImGui::RadioButton("Default", selected)) {
+                _defaultLibrary = folder;
+                saveLibraryFolders();
+            }
+            ImGui::SameLine();
+            std::error_code ec;
+            ImGui::TextWrapped("%s%s", folder.c_str(),
+                std::filesystem::is_directory(folder, ec) ? "" : " (offline)");
+            ImGui::BeginDisabled(maintenance::sameFolder(folder, _libraryDir));
+            if (ImGui::SmallButton("Remove from list"))
+                remove = static_cast<int>(i);
+            ImGui::EndDisabled();
+            ImGui::Separator();
+            ImGui::PopID();
+        }
+        if (remove >= 0) {
+            if (maintenance::sameFolder(_libraryFolders[remove], _defaultLibrary))
+                _defaultLibrary = _libraryDir.string();
+            _libraryFolders.erase(_libraryFolders.begin() + remove);
+            saveLibraryFolders();
+        }
+        if (ImGui::Button("Add library folder..."))
+            pickMaintenance(Pick::kAddLibraryFolder);
+        ImGui::TextDisabled("Removing a folder never deletes games or their files.");
+        ImGui::EndDisabled();
+    }
+    ImGui::End();
+}
+
+void Launcher::startMoveGame() {
+    if (_moveRunning || _moveLibrary.empty() || !gameAvailable(_moveTarget) ||
+        !maintenance::safeTarget(_moveTarget))
+        return;
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    _moveSource = fs::weakly_canonical(_config.get(_moveTarget, "path"), ec);
+    if (ec || _moveSource.empty() || _moveSource == _moveSource.root_path()) {
+        _status = "Invalid source directory.";
+        return;
+    }
+    const fs::path root = _moveLibrary;
+    if (!fs::is_directory(root, ec)) {
+        if (!maintenance::sameFolder(root, _libraryDir)) {
+            _status = "Destination library is offline.";
+            return;
+        }
+        fs::create_directories(root, ec);
+        if (ec) {
+            _status = ec.message();
+            return;
+        }
+    }
+    _moveDestination = root / _moveSource.filename();
+    if (maintenance::overlaps(_moveSource, _moveDestination) ||
+        maintenance::overlaps(_moveSource, _libraryDir.parent_path() / "games") ||
+        maintenance::overlaps(_moveSource, _libraryDir.parent_path() / "icons")) {
+        _status = "Source and destination or personal data overlap.";
+        return;
+    }
+    for (const auto &folder : _libraryFolders)
+        if (maintenance::sameFolder(_moveSource, folder)) {
+            _status = "Cannot move an entire library root.";
+            return;
+        }
+    for (const auto &target : _config.targets())
+        if (target != _moveTarget &&
+            (maintenance::overlaps(_moveSource, _config.get(target, "path")) ||
+             maintenance::overlaps(_moveDestination, _config.get(target, "path")))) {
+            _status = "Another game shares the source or destination directory.";
+            return;
+        }
+    if (fs::exists(_moveDestination, ec) || ec) {
+        _status = "Destination already exists or cannot be checked.";
+        return;
+    }
+    _moveError.clear();
+    _moveCancel = false;
+    _moveDone = false;
+    _moveRunning = true;
+    _moveOpen = false;
+    const auto engine = _config.get(_moveTarget, "engine");
+    const auto game = _config.get(_moveTarget, "gameid");
+    _moveThread = std::thread([this, engine, game] {
+        try {
+            const auto error = maintenance::copyVerifiedInstall(_moveSource, _moveDestination, _moveCancel);
+            if (error)
+                _moveError = error.message;
+            else {
+                const auto *meta = findEngine(engine);
+                if (!meta)
+                    _moveError = "Engine unavailable; original files kept.";
+                else if (Error err = meta->verifyGameFiles(game, _moveDestination))
+                    _moveError = err.message;
+                if (_moveCancel)
+                    _moveError = "Move cancelled.";
+                if (!_moveError.empty()) {
+                    std::error_code cleanup;
+                    std::filesystem::remove_all(_moveDestination, cleanup);
+                }
+            }
+        } catch (const std::exception &e) {
+            _moveError = e.what();
+        }
+        _moveDone = true;
+    });
+}
+
+void Launcher::finishMoveGame() {
+    if (!_moveDone)
+        return;
+    if (_moveThread.joinable())
+        _moveThread.join();
+    _moveDone = false;
+    _moveRunning = false;
+    if (!_moveError.empty() || _moveCancel) {
+        _maintenanceMessage = (_moveError.empty() ? "Move cancelled." : _moveError) +
+            " Original installation retained.";
+    } else {
+        const auto old = _config.values(_moveTarget);
+        desktop::setInstallPath(_config, _moveTarget, _moveDestination, _libraryDir.parent_path());
+        if (Error err = _config.save()) {
+            _config.removeSection(_moveTarget);
+            for (const auto &[key, value] : old)
+                _config.set(_moveTarget, key, value);
+            _maintenanceMessage = "Could not save new location: " + err.message +
+                ". Both copies retained.";
+        } else {
+            // Only after the verified destination is recorded may the old copy be removed.
+            std::error_code ec;
+            std::filesystem::remove_all(_moveSource, ec);
+            _maintenanceMessage = ec ? "Game moved; some original files remain at " + _moveSource.string()
+                : "Game moved successfully. Saves, settings and history retained.";
+            _listOptions.erase(_moveTarget);
+            _optionsFor.clear();
+            _installSizes.erase(_moveTarget);
+            _nextSizeScan = {};
+            _nextAvailabilityCheck = {};
+        }
+    }
+    _maintenanceResultOpen = true;
+}
+
+void Launcher::drawMoveGame() {
+    if (_moveOpen) {
+        ImGui::OpenPopup("Move game");
+        if (ImGui::BeginPopupModal("Move game", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::TextWrapped("Move %s to another library?", _config.get(_moveTarget, "description", _moveTarget).c_str());
+            ImGui::TextWrapped("The destination will be copied and verified before the original is removed.");
+            if (ImGui::BeginCombo("Destination", _moveLibrary.empty() ? "Choose library" : _moveLibrary.c_str())) {
+                for (const auto &folder : _libraryFolders)
+                    if (ImGui::Selectable(folder.c_str(), folder == _moveLibrary))
+                        _moveLibrary = folder;
+                ImGui::EndCombo();
+            }
+            ImGui::BeginDisabled(_moveLibrary.empty());
+            if (ImGui::Button("Move")) {
+                startMoveGame();
+                if (!_moveOpen)
+                    ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+            if (ImGui::Button("Cancel")) {
+                _moveOpen = false;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
+    }
+    if (_moveRunning) {
+        ImGui::OpenPopup("Moving game");
+        if (ImGui::BeginPopupModal("Moving game", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::TextUnformatted("Copying and verifying files...");
+            ImGui::BeginDisabled(_moveCancel);
+            if (ImGui::Button("Cancel"))
+                _moveCancel = true;
+            ImGui::EndDisabled();
+            ImGui::EndPopup();
+        }
+    } else if (ImGui::IsPopupOpen("Moving game") && ImGui::BeginPopupModal("Moving game")) {
+        ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+}
+
+void Launcher::startUpdateCheck(bool manual) {
+    if (_updateRunning)
+        return;
+    _updateStarted = true;
+    _updateRunning = true;
+    _updateManual = manual;
+    _updateDone = false;
+    _updateThread = std::thread([this] {
+        _updateResult = desktop::checkUpdates(_updateAvailable);
+        _updateDone = true;
+    });
+}
+
+void Launcher::finishUpdateCheck() {
+    if (!_updateDone)
+        return;
+    if (_updateThread.joinable())
+        _updateThread.join();
+    _updateDone = false;
+    _updateRunning = false;
+    _updateMessage = _updateResult;
+    _updateNotice = _updateManual || _updateAvailable;
+}
+
+void Launcher::drawRemoveConfirmation() {
+    if (_removeTarget.empty())
+        return;
+    if (!_config.hasSection(_removeTarget)) {
+        _removeTarget.clear();
+        return;
+    }
+    namespace fs = std::filesystem;
+    const auto target = _removeTarget;
+    const fs::path path = _config.get(target, "path");
+    std::error_code ec;
+    bool owned = _config.get(target, "import_owned") == "1" && maintenance::safeTarget(target) &&
+        !path.empty() && fs::is_directory(fs::symlink_status(path, ec)) && !ec;
+    if (owned) {
+        const auto marker = path / ".reluva-install-owner";
+        std::string recorded;
+        if (fs::is_regular_file(fs::symlink_status(marker, ec)) && !ec) {
+            std::ifstream in(marker);
+            std::getline(in, recorded);
+        }
+        owned = recorded == target;
+    }
+    if (owned) {
+        const auto canonical = fs::weakly_canonical(path, ec);
+        owned = !ec && canonical != canonical.root_path() &&
+            !maintenance::overlaps(path, _libraryDir.parent_path() / "games") &&
+            !maintenance::overlaps(path, _libraryDir.parent_path() / "icons") &&
+            !maintenance::overlaps(path, _libraryDir.parent_path() / "reluva.ini");
+        for (const auto &folder : _libraryFolders)
+            if (maintenance::sameFolder(path, folder))
+                owned = false;
+        for (const auto &other : _config.targets())
+            if (other != target && maintenance::overlaps(path, _config.get(other, "path")))
+                owned = false;
+        // Reject links and special files rather than risk deleting outside the installation.
+        if (owned) {
+            for (fs::recursive_directory_iterator it(path, ec), end; !ec && it != end; it.increment(ec)) {
+                const auto st = it->symlink_status(ec);
+                if (ec || (!fs::is_regular_file(st) && !fs::is_directory(st))) {
+                    owned = false;
+                    break;
+                }
+            }
+            if (ec)
+                owned = false;
+        }
+    }
+    ImGui::OpenPopup("Remove game?");
+    if (!ImGui::BeginPopupModal("Remove game?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    ImGui::TextWrapped("%s", _config.get(target, "description", target).c_str());
+    ImGui::TextWrapped("Saved games will not be deleted.");
+    if (owned)
+        ImGui::TextWrapped("Reluva imported this installation. You may also delete its installed files.");
+    const bool busy = _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning || _pickInProgress || _importPlan.has_value();
+    ImGui::BeginDisabled(busy);
+    const bool entryOnly = ImGui::Button("Remove from library only");
+    bool uninstall = false;
+    if (owned)
+        uninstall = ImGui::Button("Uninstall game and remove from library");
+    ImGui::EndDisabled();
+    if (entryOnly || uninstall) {
+        const auto before = _config;
+        // Retain a non-library record for reattaching the saved target ID later.
+        const auto section = Config::engineSection("removed-targets");
+        _config.set(section, target, encodeCollections({_config.get(target, "engine"),
+            _config.get(target, "gameid"), path.string()}));
+        _config.removeSection(target);
+        if (Error err = _config.save()) {
+            _config = before;
+            _status = err.message;
+        } else {
+            if (uninstall) {
+                ec.clear();
+                fs::remove_all(path, ec);
+                if (ec) {
+                    _config = before;
+                    if (Error err = _config.save())
+                        _status = "Uninstall failed and library restoration failed: " + err.message;
+                    else
+                        _status = "Uninstall incomplete: " + ec.message();
+                    ImGui::EndPopup();
+                    return;
+                }
+            }
+            // Keep textures alive until the frame has finished; the target ID can be reused.
+            _available.erase(target);
+            _installSizes.erase(target);
+            _addons.erase(target);
+            _listOptions.erase(target);
+            _optionsFor.clear();
+            _nextSizeScan = {};
+            _nextAvailabilityCheck = {};
+            if (_selected == target)
+                _selected.clear();
+            if (_lastSelected == target)
+                _lastSelected.clear();
+            _status = uninstall ? "Game uninstalled. Saved games retained." : "Removed from library. Files and saves retained.";
+            _removeTarget.clear();
+            ImGui::CloseCurrentPopup();
+        }
+    }
+    if (ImGui::Button("Cancel")) {
+        _removeTarget.clear();
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+}
+
+void Launcher::drawPortableMigration(bool &quit) {
+    if (_portableChoiceOpen) {
+        ImGui::OpenPopup("Enable portable mode");
+        if (ImGui::BeginPopupModal("Enable portable mode", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::TextWrapped("Copy the current profile, saves, cached icons and internally stored games to portable data? External games stay linked. Original data is retained.");
+            if (ImGui::Button("Migrate existing data")) {
+                saveLibraryFilters();
+                saveLibraryFolders();
+                for (const auto &[key, width] : _columnWidths)
+                    _config.set(Config::kGlobalSection, "column_width_" + key, std::to_string(width));
+                if (Error err = _config.save()) {
+                    _status = err.message;
+                } else {
+                    _portableChoiceOpen = false;
+                    _portableMigrationRunning = true;
+                    _portableCancel = false;
+                    _portableDone = false;
+                    _portableError.clear();
+                    const auto source = _libraryDir.parent_path();
+                    _portableThread = std::thread([this, source] {
+                        try {
+                            if (Error err = desktop::migrateToPortable(source, _portableCancel))
+                                _portableError = err.message;
+                        } catch (const std::exception &e) {
+                            _portableError = e.what();
+                        }
+                        _portableDone = true;
+                    });
+                    ImGui::CloseCurrentPopup();
+                }
+            }
+            if (ImGui::Button("Use portable data without migration")) {
+                if (Error err = desktop::setPortableMode(true))
+                    _status = err.message;
+                else {
+                    _portableChoiceOpen = false;
+                    _portableRestartRequired = true;
+                    ImGui::CloseCurrentPopup();
+                }
+            }
+            if (ImGui::Button("Cancel")) {
+                _portableChoiceOpen = false;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
+    }
+    if (_portableMigrationRunning) {
+        ImGui::OpenPopup("Migrating portable data");
+        if (ImGui::BeginPopupModal("Migrating portable data", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::TextUnformatted("Copying and verifying data. Original files are retained.");
+            if (_portableDone) {
+                if (_portableThread.joinable())
+                    _portableThread.join();
+                _portableMigrationRunning = false;
+                _portableDone = false;
+                if (_portableError.empty())
+                    _portableRestartRequired = true;
+                else {
+                    _maintenanceMessage = _portableError;
+                    _maintenanceResultOpen = true;
+                }
+                ImGui::CloseCurrentPopup();
+            } else {
+                ImGui::BeginDisabled(_portableCancel);
+                if (ImGui::Button("Cancel"))
+                    _portableCancel = true;
+                ImGui::EndDisabled();
+            }
+            ImGui::EndPopup();
+        }
+    }
+    if (_portableRestartRequired) {
+        ImGui::OpenPopup("Restart required");
+        if (ImGui::BeginPopupModal("Restart required", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::TextWrapped("The data directory has been changed for the next startup. Close and reopen Reluva to continue.");
+            if (ImGui::Button("Exit Reluva"))
+                quit = true;
+            ImGui::EndPopup();
+        }
+    }
+}
+
+void Launcher::applyAppearance() {
+    auto &style = ImGui::GetStyle();
+    style = ImGuiStyle{};
+    _systemTheme = SDL_GetSystemTheme();
+    const bool light = _theme == "light" || (_theme == "system" && _systemTheme == SDL_SYSTEM_THEME_LIGHT);
+    if (light)
+        ImGui::StyleColorsLight(&style);
+    else
+        ImGui::StyleColorsDark(&style);
+    if (_theme == "custom") {
+        auto color = [](const float *rgb, float alpha = 1.0f) {
+            return ImVec4(rgb[0], rgb[1], rgb[2], alpha);
+        };
+        auto &c = style.Colors;
+        c[ImGuiCol_WindowBg] = color(_customBackground);
+        c[ImGuiCol_ChildBg] = c[ImGuiCol_PopupBg] = color(_customPanel);
+        c[ImGuiCol_Text] = color(_customText);
+        c[ImGuiCol_TextDisabled] = color(_customText, 0.5f);
+        c[ImGuiCol_Button] = color(_customButton);
+        c[ImGuiCol_ButtonHovered] = color(_customAccent, 0.85f);
+        c[ImGuiCol_ButtonActive] = color(_customAccent);
+        c[ImGuiCol_Header] = color(_customSelection);
+        c[ImGuiCol_HeaderHovered] = color(_customSelection, 0.8f);
+        c[ImGuiCol_HeaderActive] = color(_customAccent);
+        c[ImGuiCol_CheckMark] = c[ImGuiCol_SliderGrab] = color(_customAccent);
+        c[ImGuiCol_FrameBg] = color(_customPanel);
+        c[ImGuiCol_FrameBgHovered] = color(_customSelection, 0.7f);
+        c[ImGuiCol_FrameBgActive] = color(_customSelection);
+        c[ImGuiCol_TitleBg] = c[ImGuiCol_TitleBgActive] = color(_customPanel);
+        c[ImGuiCol_SeparatorHovered] = c[ImGuiCol_SeparatorActive] = color(_customAccent);
+    }
+    const float scale = _dpiScale * _interfaceScale;
+    style.ScaleAllSizes(scale);
+    style.FontScaleDpi = scale;
+}
+
+void Launcher::drawAppearanceSettings() {
+    if (!ImGui::CollapsingHeader("Appearance"))
+        return;
+    bool changed = false;
+    if (ImGui::BeginCombo("Theme", _theme.c_str())) {
+        for (const auto &[label, value] : {std::pair{"Dark", "dark"}, {"Light", "light"},
+                                          {"System", "system"}, {"Custom", "custom"}})
+            if (ImGui::Selectable(label, _theme == value)) {
+                _theme = value;
+                changed = true;
+            }
+        ImGui::EndCombo();
+    }
+    const std::pair<const char *, float *> palette[] = {
+        {"accent", _customAccent}, {"background", _customBackground}, {"text", _customText},
+        {"panel", _customPanel}, {"selection", _customSelection}, {"button", _customButton}
+    };
+    if (_theme == "custom") {
+        for (const auto &[key, rgb] : palette)
+            changed |= ImGui::ColorEdit3(key, rgb);
+        if (ImGui::Button("Reset custom colours")) {
+            const float defaults[][3] = {{.26f,.52f,.85f},{.08f,.09f,.11f},{.94f,.94f,.94f},
+                                          {.12f,.13f,.16f},{.19f,.36f,.62f},{.20f,.30f,.45f}};
+            for (size_t i = 0; i < 6; ++i)
+                std::copy_n(defaults[i], 3, palette[i].second);
+            changed = true;
+        }
+    }
+    int percent = static_cast<int>(_interfaceScale * 100 + 0.5f);
+    if (ImGui::SliderInt("Interface scale", &percent, 75, 200, "%d%%")) {
+        _interfaceScale = percent / 100.0f;
+        changed = true;
+    }
+    ImGui::TextWrapped("Interface scale is relative to display DPI and does not change game resolution.");
+    if (ImGui::Button("Reset sidebar width")) {
+        _sidebarWidth = 240.0f;
+        changed = true;
+    }
+    if (changed) {
+        _appearanceDirty = true;
+        const auto section = Config::kGlobalSection;
+        _config.set(section, "launcher_theme", _theme);
+        _config.set(section, "interface_scale", std::to_string(_interfaceScale));
+        _config.set(section, "sidebar_width", std::to_string(_sidebarWidth));
+        for (const auto &[key, rgb] : palette)
+            for (int i = 0; i < 3; ++i)
+                _config.set(section, std::string("theme_") + key + "_" + std::to_string(i), std::to_string(rgb[i]));
+        if (Error err = _config.save())
+            _status = err.message;
+    }
+    if (ImGui::Checkbox("Minimise launcher to system tray", &_minimizeToTray)) {
+        _config.set(Config::kGlobalSection, "minimize_to_tray", _minimizeToTray ? "1" : "0");
+        if (Error err = _config.save())
+            _status = err.message;
+    }
+}
+
+void Launcher::rememberLauncherWindow() {
+    const auto flags = SDL_GetWindowFlags(_sys.window());
+    if (_trayHidden || (flags & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_HIDDEN)))
+        return;
+    _windowMaximized = (flags & SDL_WINDOW_MAXIMIZED) != 0;
+    if (_windowMaximized)
+        return;
+    int w = 0, h = 0, x = 0, y = 0;
+    if (SDL_GetWindowSize(_sys.window(), &w, &h) && w > 0 && h > 0) {
+        _windowW = w;
+        _windowH = h;
+    }
+    if (SDL_GetWindowPosition(_sys.window(), &x, &y)) {
+        _windowX = x;
+        _windowY = y;
+        _windowPositionValid = true;
+    }
+}
+
+void Launcher::restoreLauncherWindow() {
+    SDL_RestoreWindow(_sys.window());
+    SDL_Rect bounds{};
+    SDL_DisplayID display = SDL_GetPrimaryDisplay();
+    if (_windowPositionValid) {
+        SDL_Point point{_windowX + std::max(0, _windowW / 2), _windowY + std::max(0, _windowH / 2)};
+        const auto candidate = SDL_GetDisplayForPoint(&point);
+        if (candidate)
+            display = candidate;
+    }
+    if (_windowW > 0 && _windowH > 0 && SDL_GetDisplayUsableBounds(display, &bounds)) {
+        const int w = std::min(std::max(320, _windowW), bounds.w);
+        const int h = std::min(std::max(240, _windowH), bounds.h);
+        SDL_SetWindowSize(_sys.window(), w, h);
+        if (_windowPositionValid)
+            SDL_SetWindowPosition(_sys.window(), std::clamp(_windowX, bounds.x, bounds.x + bounds.w - w),
+                                 std::clamp(_windowY, bounds.y, bounds.y + bounds.h - h));
+    }
+    if (_windowMaximized)
+        SDL_MaximizeWindow(_sys.window());
+    SDL_SyncWindow(_sys.window());
+}
+
+void Launcher::saveLauncherSession() {
+    const auto section = Config::kGlobalSection;
+    _config.set(section, "last_selected", _lastSelected);
+    _config.set(section, "launcher_w", std::to_string(_windowW));
+    _config.set(section, "launcher_h", std::to_string(_windowH));
+    _config.set(section, "launcher_x", std::to_string(_windowX));
+    _config.set(section, "launcher_y", std::to_string(_windowY));
+    _config.set(section, "launcher_position_valid", _windowPositionValid ? "1" : "0");
+    _config.set(section, "launcher_maximized", _windowMaximized ? "1" : "0");
+    _config.set(section, "sidebar_width", std::to_string(_sidebarWidth));
+    if (Error err = _config.save())
+        _status = err.message;
+}
+
+bool Launcher::hideToTray() {
+    if (_trayHidden)
+        return true;
+    // Do not hide the only way to cancel an ongoing file operation.
+    if (_pickInProgress || _importRunning || _maintenanceRunning || _moveRunning ||
+        _portableMigrationRunning || _portableRestartRequired || _importPlan)
+        return false;
+    SDL_Surface *icon = SDL_CreateSurface(24, 24, SDL_PIXELFORMAT_RGBA32);
+    if (icon) {
+        SDL_FillSurfaceRect(icon, nullptr, SDL_MapSurfaceRGBA(icon, 35, 79, 140, 255));
+        SDL_Rect stem{6, 5, 3, 14}, arm{9, 5, 8, 3}, leg{9, 11, 8, 3};
+        const auto white = SDL_MapSurfaceRGBA(icon, 255, 255, 255, 255);
+        SDL_FillSurfaceRect(icon, &stem, white);
+        SDL_FillSurfaceRect(icon, &arm, white);
+        SDL_FillSurfaceRect(icon, &leg, white);
+    }
+    _tray = SDL_CreateTray(icon, "Reluva");
+    if (icon)
+        SDL_DestroySurface(icon);
+    if (!_tray) {
+        _status = "System tray unavailable; using normal minimisation.";
+        return false;
+    }
+    auto *menu = SDL_CreateTrayMenu(_tray);
+    auto *restore = menu ? SDL_InsertTrayEntryAt(menu, -1, "Restore Reluva", SDL_TRAYENTRY_BUTTON) : nullptr;
+    auto *quit = menu ? SDL_InsertTrayEntryAt(menu, -1, "Quit", SDL_TRAYENTRY_BUTTON) : nullptr;
+    if (!restore || !quit) {
+        destroyTray();
+        _status = "System tray menu unavailable; using normal minimisation.";
+        return false;
+    }
+    SDL_SetTrayEntryCallback(restore, [](void *data, SDL_TrayEntry *) {
+        static_cast<Launcher *>(data)->_trayRestore = true;
+    }, this);
+    SDL_SetTrayEntryCallback(quit, [](void *data, SDL_TrayEntry *) {
+        static_cast<Launcher *>(data)->_trayQuit = true;
+    }, this);
+    if (!SDL_HideWindow(_sys.window())) {
+        destroyTray();
+        return false;
+    }
+    _trayHidden = true;
+    saveLauncherSession();
+    return true;
+}
+
+void Launcher::destroyTray() {
+    if (_tray) {
+        SDL_DestroyTray(_tray);
+        _tray = nullptr;
+    }
+    _trayHidden = false;
+}
+
+void Launcher::drawDesktopSettings() {
+    if (!ImGui::CollapsingHeader("Desktop and updates"))
+        return;
+    bool portable = desktop::portableMode();
+    ImGui::BeginDisabled(_portableMigrationRunning || _portableRestartRequired ||
+        _pickInProgress || _importRunning || _maintenanceRunning || _moveRunning || _importPlan.has_value());
+    if (ImGui::Checkbox("Portable mode (restart required)", &portable)) {
+        if (portable && !_portableAtStartup)
+            _portableChoiceOpen = true;
+        else {
+            const auto err = desktop::setPortableMode(portable);
+            _status = err ? err.message : "Restart Reluva to switch data directories. Existing data was not moved.";
+            if (!err)
+                _portableRestartRequired = true;
+        }
+    }
+    ImGui::EndDisabled();
+    if (portable != _portableAtStartup)
+        ImGui::TextWrapped("Restart required. Current session continues using its original data directory.");
+    ImGui::Text("Version: %s", desktop::version());
+    bool updates = _config.get(Config::kGlobalSection, "check_updates", "1") == "1";
+    if (ImGui::Checkbox("Automatically check for updates", &updates)) {
+        _config.set(Config::kGlobalSection, "check_updates", updates ? "1" : "0");
+        _config.save();
+    }
+    ImGui::BeginDisabled(_updateRunning);
+    if (ImGui::Button("Check for updates"))
+        startUpdateCheck(true);
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::Button("View releases"))
+        SDL_OpenURL("https://github.com/Eldricos/Reluva3D/releases");
+    if (_updateRunning)
+        ImGui::TextDisabled("Checking...");
+    bool presence = _config.get(Config::kGlobalSection, "discord_presence", "0") == "1" && discord::available();
+    ImGui::BeginDisabled(!discord::available());
+    if (ImGui::Checkbox("Discord Rich Presence", &presence)) {
+        _config.set(Config::kGlobalSection, "discord_presence", presence ? "1" : "0");
+        _config.save();
+    }
+    ImGui::EndDisabled();
+    if (!discord::available())
+        ImGui::TextWrapped("Discord integration is inactive pending application registration and transport support.");
 }
 
 void Launcher::offerImport(std::vector<ImportPlan> plans, const std::string &source) {
@@ -608,10 +3020,11 @@ void Launcher::offerImport(std::vector<ImportPlan> plans, const std::string &sou
     _importPlan = std::move(plans.front());
     _importSource = source;
     // A new folder in the library, named after the game.
-    std::filesystem::path dest = _libraryDir / _importPlan->game.gameId;
+    const std::filesystem::path root = _defaultLibrary.empty() ? _libraryDir : std::filesystem::path(_defaultLibrary);
+    std::filesystem::path dest = root / _importPlan->game.gameId;
     std::error_code ec;
     for (int n = 2; std::filesystem::exists(dest, ec); ++n)
-        dest = _libraryDir / (_importPlan->game.gameId + "-" + std::to_string(n));
+        dest = root / (_importPlan->game.gameId + "-" + std::to_string(n));
     _importDest = dest;
 }
 
@@ -639,6 +3052,18 @@ void Launcher::drawImport() {
     ImGui::Text("%zu files, %.0f MB, %s:", plan.files.size(), double(plan.totalBytes()) / (1024 * 1024),
                 patching ? "written into the game's folder" : "copied to");
     ImGui::TextWrapped("%s", _importDest.string().c_str());
+    if (!patching && !_importRunning && ImGui::BeginCombo("Library folder", _importDest.parent_path().string().c_str())) {
+        for (const auto &folder : _libraryFolders) {
+            if (ImGui::Selectable(folder.c_str(), maintenance::sameFolder(folder, _importDest.parent_path()))) {
+                std::error_code ec;
+                auto dest = std::filesystem::path(folder) / plan.game.gameId;
+                for (int n = 2; std::filesystem::exists(dest, ec) && !ec; ++n)
+                    dest = std::filesystem::path(folder) / (plan.game.gameId + "-" + std::to_string(n));
+                _importDest = dest;
+            }
+        }
+        ImGui::EndCombo();
+    }
     ImGui::Spacing();
     if (_importRunning) {
         const uint64_t total = std::max<uint64_t>(_importTotal, 1);
@@ -732,8 +3157,10 @@ void Launcher::finishImport() {
                   (_importCancel && patched.empty() ? "; the files copied so far are in " + _importDest.string() : "");
         return;
     }
+    _nextSizeScan = {};
     _optionsFor.clear(); // what the folder holds may have changed
     _listOptions.clear();
+    _nextAvailabilityCheck = {};
     if (!patched.empty()) {
         // The game's description brought up to date ("... (1.2)").
         launchTarget(patched);
@@ -743,7 +3170,26 @@ void Launcher::finishImport() {
     // Added as the folder it went to, as detected there.
     for (const DetectedGame &g : detectGames(_importDest))
         if (g.engineId == plan.game.engineId && g.gameId == plan.game.gameId) {
+            const auto existing = duplicateTarget(g, _importDest.string());
             addGame(g, _importDest.string());
+            if (existing.empty() && maintenance::sameFolder(_config.get(_selected, "path"), _importDest)) {
+                // Ownership belongs to this target and installation, not to the library root.
+                const auto marker = _importDest / ".reluva-install-owner";
+                std::error_code ec;
+                if (!std::filesystem::exists(marker, ec) && !ec) {
+                    std::ofstream out(marker);
+                    out << _selected << '\n';
+                    out.close();
+                    if (out) {
+                        _config.set(_selected, "import_owned", "1");
+                        if (Error err = _config.save()) {
+                            _config.unset(_selected, "import_owned");
+                            _status = err.message;
+                        }
+                    }
+                }
+            }
+            cacheGameIcon(_selected, _importSource);
             _status = "Imported " + g.description + " to " + _importDest.string();
             return;
         }

@@ -4,10 +4,12 @@
 #pragma once
 
 #include "common/config.h"
+#include <SDL3/SDL.h>
 #include "common/detection.h"
 #include "engines/engine.h"
 
 #include <atomic>
+#include <chrono>
 #include <filesystem>
 #include <map>
 #include <mutex>
@@ -65,7 +67,7 @@ public:
     /** Shown in the status bar next time the launcher appears. */
     void setStatus(std::string message) { _status = std::move(message); }
     /** Where imported games go by default (a folder each). */
-    void setLibraryDir(std::filesystem::path dir) { _libraryDir = std::move(dir); }
+    void setLibraryDir(std::filesystem::path dir);
     /** Adds `extension`'s buttons and windows; it must outlive the launcher's use of it. */
     void setExtension(LauncherExtension *extension) { _extension = extension; }
 
@@ -79,6 +81,134 @@ private:
     GameTarget launchTarget(const std::string &name);
     void offerImport(std::vector<ImportPlan> plans, const std::string &source);
     void drawImport();
+    void drawMaintenance();
+    void handleMaintenancePick(const std::string &path);
+    enum class Pick;
+    void pickMaintenance(Pick purpose);
+    void startLibraryScan(const std::filesystem::path &root);
+    void updateMaintenance();
+    void startVerification();
+    bool _maintenanceIsScan = false;
+    bool _maintenanceResultOpen = false;
+    std::string duplicateTarget(const DetectedGame &game, const std::string &path) const;
+    void openGameFolder(bool saves);
+    bool _moreOpen = false;
+    std::string _moreTarget;
+    std::string _duplicateTarget;
+    std::string _maintenanceMessage;
+    std::string _restoreSource;
+    std::string _restoreTarget;
+    bool _columnsOpen = false;
+    std::thread _maintenanceThread;
+    std::atomic<bool> _maintenanceRunning{false};
+    std::atomic<bool> _maintenanceDone{false};
+    std::atomic<bool> _maintenanceCancel{false};
+    std::vector<std::pair<DetectedGame, std::string>> _scanResults;
+    std::vector<bool> _scanSelected;
+    bool _scanOpen = false;
+    std::string _maintenanceResult;
+    std::map<std::string, uint64_t> _installSizes;
+    std::map<std::string, bool> _columnVisible;
+    void startSizeScan();
+    void finishSizeScan();
+    void drawColumnSettings();
+    void drawLibraryToolbar(const std::vector<std::string> &targets);
+    void drawGameContext(const std::string &target);
+    void drawCollectionsWindow();
+    void saveCollections();
+    void saveLibraryFilters();
+    void drawLibraryFolders();
+    void drawMoveGame();
+    void startMoveGame();
+    void finishMoveGame();
+    void saveLibraryFolders();
+    void startUpdateCheck(bool manual);
+    void finishUpdateCheck();
+    void drawDesktopSettings();
+    void drawAppearanceSettings();
+    void applyAppearance();
+    void restoreLauncherWindow();
+    void rememberLauncherWindow();
+    void saveLauncherSession();
+    bool hideToTray();
+    void destroyTray();
+    void drawRemoveConfirmation();
+    std::string _removeTarget;
+    std::string _lastSelected;
+    int _windowX = 0, _windowY = 0, _windowW = 0, _windowH = 0;
+    bool _windowPositionValid = false;
+    bool _windowMaximized = false;
+    bool _trayHidden = false;
+    bool _trayRestore = false;
+    bool _trayQuit = false;
+    SDL_Tray *_tray = nullptr;
+    std::string _theme = "dark";
+    float _customAccent[3] = {0.26f, 0.52f, 0.85f};
+    float _customBackground[3] = {0.08f, 0.09f, 0.11f};
+    float _customText[3] = {0.94f, 0.94f, 0.94f};
+    std::string _detailsScrollTarget;
+    float _sidebarWidth = 240.0f;
+    float _interfaceScale = 1.0f;
+    float _customPanel[3] = {0.12f, 0.13f, 0.16f};
+    float _customSelection[3] = {0.19f, 0.36f, 0.62f};
+    float _customButton[3] = {0.20f, 0.30f, 0.45f};
+    float _dpiScale = 1.0f;
+    bool _appearanceDirty = false;
+    bool _minimizeToTray = false;
+    SDL_SystemTheme _systemTheme = SDL_SYSTEM_THEME_UNKNOWN;
+    void drawPortableMigration(bool &quit);
+    bool _portableChoiceOpen = false;
+    bool _portableMigrationRunning = false;
+    bool _portableRestartRequired = false;
+    std::thread _portableThread;
+    std::atomic<bool> _portableDone{false}, _portableCancel{false};
+    std::string _portableError;
+    std::vector<std::string> _libraryFolders;
+    std::string _defaultLibrary;
+    bool _libraryFoldersOpen = false;
+    bool _moveOpen = false;
+    std::string _moveTarget;
+    std::string _moveLibrary;
+    std::filesystem::path _moveSource, _moveDestination;
+    std::thread _moveThread;
+    std::atomic<bool> _moveRunning{false}, _moveDone{false}, _moveCancel{false};
+    std::string _moveError;
+    std::thread _updateThread;
+    std::atomic<bool> _updateDone{false};
+    bool _updateAvailable = false;
+    bool _updateManual = false;
+    bool _updateRunning = false;
+    bool _updateStarted = false;
+    bool _updateNotice = false;
+    std::string _updateResult;
+    std::string _updateMessage;
+    bool _portableAtStartup = false;
+    bool _rememberFilters = true;
+    std::map<std::string, float> _columnWidths;
+    int _tableRevision = 0;
+    bool _widthsDirty = false;
+    char _renameCollection[128]{};
+    std::string _renameFrom;
+    bool matchesLibraryFilter(const std::string &target) const;
+    void drawLibraryIcon(const std::string &target, const std::string &label, float size, bool available);
+    std::string _libraryView = "details";
+    bool _favouritesFirst = false;
+    bool _favouritesOnly = false;
+    char _librarySearch[256]{};
+    std::map<std::string, std::string> _libraryFilters;
+    std::vector<std::string> _collections;
+    std::string _activeCollection;
+    bool _collectionsOpen = false;
+    char _collectionName[128]{};
+    std::string _collectionError;
+    std::string _collectionEdit;
+    std::thread _sizeThread;
+    std::atomic<bool> _sizeCancel{false};
+    std::atomic<bool> _sizeDone{false};
+    std::map<std::string, uint64_t> _sizeResults;
+    std::chrono::steady_clock::time_point _nextSizeScan{};
+    std::map<std::string, GameTitleInfo> _columnTitles;
+    std::map<std::string, std::string> _columnLanguages;
     void startImport();
     void finishImport();
 
@@ -107,8 +237,17 @@ private:
         kImportSource,
         kImportDestination,
         kPatchForImport,
-        kPatchForGame
+        kPatchForGame,
+        kExpansionForGame,
+        kLocateGame,
+        kScanGames,
+        kBackupGame,
+        kRestoreGame,
+        kExportLibrary,
+        kImportLibrary,
+        kAddLibraryFolder
     } _pickFor = Pick::kAddGame;
+    std::string _pickedGameTarget; // pinned when an installed-game add-on dialog opens
     void pickPatch(Pick purpose);
     void pickExpansion(Pick purpose); // a folder: an expansion's CD or install
 
@@ -135,13 +274,27 @@ private:
     std::string _optionsFor;
     std::vector<GameOption> _options;
     void drawOptions();
+    void drawGameSettingsWindow();
+    bool _gameSettingsOpen = false;
+    std::string _gameSettingsTarget;
     // Every game's options, for the list (found once per game).
     std::map<std::string, std::vector<GameOption>> _listOptions;
     std::string listLabel(const std::string &name);
+    SDL_Texture *gameIcon(const std::string &name);
+    void cacheGameIcon(const std::string &name, const std::filesystem::path &source);
+    std::filesystem::path iconCachePath(const std::string &name) const;
+    std::map<std::string, SDL_Texture *> _gameIcons;
+    bool gameAvailable(const std::string &name) const;
+    void refreshAvailability();
+    std::map<std::string, bool> _available;
+    std::map<std::string, GameAddons> _addons;
+    std::chrono::steady_clock::time_point _nextAvailabilityCheck{};
+    int _sortColumn = 0;
+    bool _sortAscending = true;
 
     // Settings at three levels (common/settings.h): for every game, for an
     // engine's games, and with each game. The Settings window edits the
-    // first two; the selected game's own are shown with its options.
+    // first two; the Game Settings window edits the selected target.
     bool _settingsOpen = false;
     std::string _settingsEngine; // the engine whose games' settings the window shows; "" for every game
     void drawSettingsWindow();

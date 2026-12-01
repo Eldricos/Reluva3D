@@ -7,6 +7,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <atomic>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -55,6 +56,8 @@ public:
     void setPalette(const Color *colors, int start, int count) override;
     void updateScreen(const Surface &surface) override;
     void setWindowTitle(const std::string &title) override;
+    /** Frontend-owned title; engine title calls cannot overwrite it during gameplay. */
+    void setGameWindowTitle(std::string name, std::string expansion, std::string language, std::string version);
     Error init3D(int width, int height, gfx::Renderer3D *&out) override;
     bool pollEvent(Event &event) override;
     void setTextInput(bool on) override;
@@ -72,7 +75,10 @@ public:
     void setWheelPedals(int accelerator, int brake) override;
     bool confirmQuit(const std::string &text, bool toLauncher) override;
     void setDisplayOptions(const DisplayOptions &options) override;
+    void setFocusPauseScreen(FocusPauseScreen mode) override { _focusScreen = mode; }
+    void setFocusPauseAllowed(bool allowed) override { _focusPauseAllowed = allowed; }
     uint64_t getMillis() const override;
+    uint64_t focusPausedMillis() const { return _pausedMillis.load(); }
     void delayMillis(uint32_t ms) override;
     Error startAudio(AudioCallback callback) override;
     int audioDeviceChannels() const override;
@@ -100,6 +106,11 @@ private:
     void releaseCursor();
     // The software cursor drawn at the mouse, in the picture's coordinates.
     void drawSoftwareCursor();
+    void drawFocusOverlay();
+    void updateGameWindowTitle();
+    void recordPresentedFrame();
+    void presentPausedFrame();
+    bool waitForFocus(Event &out);
 
     SDL_Window *_window = nullptr;
     // The controller (sdl_controller.cpp): the first pad connected, or else
@@ -145,6 +156,18 @@ private:
     float _mouseX = 0;
     float _mouseY = 0;
     uint64_t _lastPresent = 0; // when the 2D picture was last shown (ms)
+    FocusPauseScreen _focusScreen = FocusPauseScreen::kDimmed;
+    bool _focusPauseAllowed = true;
+    bool _focusPaused = false;
+    bool _focusLostPending = false;
+    std::atomic<uint64_t> _pausedMillis{0};
+    std::atomic<uint64_t> _pauseStarted{0};
+    std::string _titleName, _titleExpansion, _titleLanguage, _titleVersion;
+    std::string _lastWindowTitle;
+    uint64_t _fpsSampleStart = 0;
+    unsigned _fpsFrames = 0;
+    unsigned _titleFps = 0;
+    bool _fpsReady = false;
     DisplayOptions _display;   // the game's; the launcher's are the defaults
     // the window's size before a game resized it
     int _launcherW = 0;

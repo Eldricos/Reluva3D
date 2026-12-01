@@ -1189,12 +1189,21 @@ void SdlGpuRenderer::endFrame(const Surface *overlay) {
     ++_frameIndex;
     _cmd = nullptr;
     _captureWanted = false;
+    _lastBrightened = brighten;
+    _lastOverlay = overlay && overlay->w == _width && overlay->h == _height && overlay->format == PixelFormat::kRGBA32;
+    if (_lastOverlay)
+        SDL_UpdateTexture(_overlay, nullptr, overlay->pixels.data(), overlay->pitch);
+    _hasPresentedFrame = true;
+    presentLastFrame();
+}
+
+void SdlGpuRenderer::presentLastFrame() {
     SDL_SetRenderDrawColor(_renderer, 0, 0, 0, 255);
     SDL_RenderClear(_renderer);
-    SDL_RenderTexture(_renderer, brighten ? _gammaView : _colorView, nullptr, nullptr);
-    if (overlay && overlay->w == _width && overlay->h == _height && overlay->format == PixelFormat::kRGBA32) {
-        SDL_UpdateTexture(_overlay, nullptr, overlay->pixels.data(), overlay->pitch);
-        SDL_RenderTexture(_renderer, _overlay, nullptr, nullptr);
+    if (_hasPresentedFrame) {
+        SDL_RenderTexture(_renderer, _lastBrightened ? _gammaView : _colorView, nullptr, nullptr);
+        if (_lastOverlay)
+            SDL_RenderTexture(_renderer, _overlay, nullptr, nullptr);
     }
     if (_beforePresent)
         _beforePresent();

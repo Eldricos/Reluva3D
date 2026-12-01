@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/types.h"
+#include "common/config.h"
+#include <filesystem>
+#include <atomic>
+#include <string>
+
+namespace reluva::desktop {
+
+/** Shared player/viewer data directory, selected before loading configuration. */
+std::filesystem::path dataDir();
+/** Resolve paths recorded relative to the portable data directory. */
+void resolvePortablePaths(Config &config, const std::filesystem::path &root);
+/** Record an absolute install path and its portable relative equivalent, if contained in root. */
+void setInstallPath(Config &config, const std::string &target, const std::filesystem::path &path,
+                    const std::filesystem::path &root);
+/** Whether the executable directory contains the portable-mode marker. */
+bool portableMode();
+/** Change portable mode for the next startup; never move or delete existing data. */
+Error setPortableMode(bool enabled);
+/** Copy and verify the existing data into a new portable profile, then enable it.
+ * Existing profiles and the source are never overwritten. Active logs are excluded.
+ */
+Error migrateToPortable(const std::filesystem::path &source, const std::atomic<bool> &cancel);
+/** Create a desktop shortcut to a configured player target without replacing an existing shortcut. */
+Error createShortcut(const std::string &target, const std::string &description, bool viewer);
+/** Check the installed build's version against stable GitHub releases, if HTTPS is available. */
+std::string checkUpdates(bool &available);
+/** Build version from CMake. */
+const char *version();
+
+} // namespace reluva::desktop

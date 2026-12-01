@@ -187,13 +187,26 @@ Error SdlSystem::init3D(int width, int height, gfx::Renderer3D *&out) {
     if (Error err = r->init(width, height))
         return err;
     _renderer3d = std::move(r);
-    _renderer3d->setBeforePresent([this] { drawSoftwareCursor(); });
+    _renderer3d->setBeforePresent([this] {
+        if (_focusPaused) drawFocusOverlay();
+        else { drawSoftwareCursor(); recordPresentedFrame(); }
+    });
     applyPresentation(width, height);
     out = _renderer3d.get();
     return Error::success();
 }
 
 void SdlSystem::resetForLauncher() {
+    _titleName.clear();
+    _lastWindowTitle.clear();
+    _fpsReady = false;
+    _fpsFrames = 0;
+    _focusPaused = false;
+    _focusLostPending = false;
+    _focusPauseAllowed = true;
+    _focusScreen = FocusPauseScreen::kDimmed;
+    _pauseStarted = 0;
+    // Keep the cumulative offset so getMillis never goes backwards across games.
     stopAudio();
     SDL_StopTextInput(_window);
     _cursor.reset();
@@ -314,13 +327,136 @@ void SdlSystem::updateScreen(const Surface &surface) {
     drawSoftwareCursor();
     SDL_RenderPresent(_renderer);
     _lastPresent = SDL_GetTicks();
+    recordPresentedFrame();
 }
 
 void SdlSystem::setWindowTitle(const std::string &title) {
-    SDL_SetWindowTitle(_window, title.c_str());
+    if (_titleName.empty())
+        SDL_SetWindowTitle(_window, title.c_str());
+}
+
+void SdlSystem::setGameWindowTitle(std::string name, std::string expansion, std::string language,
+                                   std::string version) {
+    _titleName = std::move(name);
+    _titleExpansion = std::move(expansion);
+    _titleLanguage = std::move(language);
+    _titleVersion = std::move(version);
+    _lastWindowTitle.clear();
+    _fpsSampleStart = SDL_GetTicks();
+    _fpsFrames = 0;
+    _fpsReady = false;
+    updateGameWindowTitle();
+}
+
+void SdlSystem::updateGameWindowTitle() {
+    if (_titleName.empty()) return;
+    std::string title = _titleName;
+    if (!_titleExpansion.empty()) title += " - " + _titleExpansion;
+    if (_display.titleLanguage && !_titleLanguage.empty()) title += " - " + _titleLanguage;
+    if (_display.titleVersion && !_titleVersion.empty()) title += " - Version " + _titleVersion;
+    if (_display.titleFps && _fpsReady && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_FULLSCREEN))
+        title += " - " + std::to_string(_titleFps) + " FPS";
+    if (title != _lastWindowTitle) {
+        SDL_SetWindowTitle(_window, title.c_str());
+        _lastWindowTitle = std::move(title);
+    }
+}
+
+void SdlSystem::recordPresentedFrame() {
+    if (_titleName.empty() || !_display.titleFps || _focusPaused) return;
+    ++_fpsFrames;
+    const auto now = SDL_GetTicks();
+    const auto elapsed = now - _fpsSampleStart;
+    if (elapsed >= 1000) {
+        _titleFps = static_cast<unsigned>((uint64_t(_fpsFrames) * 1000 + elapsed / 2) / elapsed);
+        _fpsReady = true;
+        _fpsSampleStart = now;
+        _fpsFrames = 0;
+        updateGameWindowTitle();
+    }
+}
+
+void SdlSystem::drawFocusOverlay() {
+    if (_focusScreen == FocusPauseScreen::kNormal)
+        return;
+    if (_focusScreen == FocusPauseScreen::kBlack) {
+        SDL_SetRenderDrawColor(_renderer, 0, 0, 0, 255);
+        SDL_RenderClear(_renderer);
+        return;
+    }
+    SDL_BlendMode previous = SDL_BLENDMODE_NONE;
+    SDL_GetRenderDrawBlendMode(_renderer, &previous);
+    SDL_SetRenderDrawBlendMode(_renderer, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(_renderer, 0, 0, 0, 160);
+    SDL_RenderFillRect(_renderer, nullptr);
+    SDL_SetRenderDrawBlendMode(_renderer, previous);
+}
+
+void SdlSystem::presentPausedFrame() {
+    if (_renderer3d) {
+        _renderer3d->presentLastFrame();
+        return;
+    }
+    SDL_SetRenderDrawColor(_renderer, 0, 0, 0, 255);
+    SDL_RenderClear(_renderer);
+    if (_gameTexture && _focusScreen != FocusPauseScreen::kBlack)
+        SDL_RenderTexture(_renderer, _gameTexture, nullptr, nullptr);
+    drawFocusOverlay();
+    SDL_RenderPresent(_renderer);
+}
+
+bool SdlSystem::waitForFocus(Event &out) {
+    // The engine already received FocusLost, so it can release held input.
+    _focusLostPending = false;
+    _pauseStarted = SDL_GetTicks();
+    _focusPaused = true;
+    if (_audioStream)
+        SDL_PauseAudioStreamDevice(_audioStream);
+    SDL_SetWindowRelativeMouseMode(_window, false);
+    presentPausedFrame();
+    bool quit = false;
+    SDL_Event ev;
+    while (!(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS)) {
+        if (!SDL_WaitEventTimeout(&ev, 50))
+            continue;
+        if (ev.type == SDL_EVENT_QUIT || ev.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
+            quit = true;
+            break;
+        }
+        if (ev.type == SDL_EVENT_WINDOW_EXPOSED || ev.type == SDL_EVENT_WINDOW_RESIZED ||
+            ev.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED || ev.type == SDL_EVENT_WINDOW_RESTORED)
+            presentPausedFrame();
+        // Gameplay input is deliberately discarded while suspended.
+    }
+    const auto start = _pauseStarted.load();
+    _pausedMillis += SDL_GetTicks() - start;
+    _pauseStarted = 0;
+    _focusPaused = false;
+    _fpsSampleStart = SDL_GetTicks();
+    _fpsFrames = 0;
+    _fpsReady = false;
+    updateGameWindowTitle();
+    if (_audioStream)
+        SDL_ResumeAudioStreamDevice(_audioStream);
+    if (_relativeMouse && !quit)
+        SDL_SetWindowRelativeMouseMode(_window, true);
+    out = Event{};
+    if (quit) {
+        _quitRequested = true;
+        out.type = EventType::kQuit;
+    } else {
+        out.type = EventType::kFocusGained;
+    }
+    return true;
 }
 
 bool SdlSystem::pollEvent(Event &out) {
+    if (_focusLostPending) {
+        _focusLostPending = false;
+        if (_display.pauseOnFocusLoss && _focusPauseAllowed &&
+            !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))
+            return waitForFocus(out);
+    }
     // The first joystick connected, opened when there's none: the launcher
     // takes SDL's events itself, connection notices included.
     if (!_joystick && SDL_HasJoystick()) {
@@ -351,6 +487,7 @@ bool SdlSystem::pollEvent(Event &out) {
             if (ev.type == SDL_EVENT_KEY_DOWN && ev.key.key == SDLK_RETURN && (ev.key.mod & SDL_KMOD_ALT)) {
                 bool fs = SDL_GetWindowFlags(_window) & SDL_WINDOW_FULLSCREEN;
                 SDL_SetWindowFullscreen(_window, !fs);
+                updateGameWindowTitle();
                 continue;
             }
             out.type = ev.type == SDL_EVENT_KEY_DOWN ? EventType::kKeyDown : EventType::kKeyUp;
@@ -438,6 +575,8 @@ bool SdlSystem::pollEvent(Event &out) {
             SDL_strlcpy(out.text, ev.text.text, sizeof out.text);
             return true;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
+            if (_display.pauseOnFocusLoss && _focusPauseAllowed)
+                _focusLostPending = true;
             out.type = EventType::kFocusLost;
             return true;
         case SDL_EVENT_WINDOW_FOCUS_GAINED:
@@ -688,7 +827,10 @@ bool SdlSystem::confirmQuit(const std::string &text, bool toLauncher) {
 }
 
 uint64_t SdlSystem::getMillis() const {
-    return SDL_GetTicks();
+    const auto now = SDL_GetTicks();
+    const auto started = _pauseStarted.load();
+    const auto paused = _pausedMillis.load();
+    return (started ? started : now) - paused;
 }
 
 void SdlSystem::delayMillis(uint32_t ms) {

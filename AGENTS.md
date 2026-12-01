@@ -33,6 +33,14 @@ comments. In short, for comments:
   from"); a `TODO` that doesn't say what's missing and why.
 - When you change code, change or delete the comments it makes wrong.
 
+## Adding games
+
+For every new game, including one added to an existing engine, follow the
+[launcher integration checklist](docs/ADDING_AN_ENGINE.md#launcher-integration-checklist-every-new-game).
+Supply the metadata record, icon sources, structured title and applicable
+patch/expansion detection; integrate focus-pause policies where needed.
+Never add original game assets. Document and test any unsupported cases.
+
 ## Commits
 
 Write commits and pull requests as

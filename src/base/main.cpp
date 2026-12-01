@@ -10,25 +10,26 @@
 #include "common/settings.h"
 #include "engines/registry.h"
 #include "gui/launcher.h"
+#include "gui/desktop_integration.h"
+#include "gui/discord_presence.h"
 
 #include <SDL3/SDL_main.h>
 
+#include <algorithm>
+#include <exception>
+#include <chrono>
+#include <ctime>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <optional>
+#include <map>
+#include <limits>
 #include <string>
 
 using namespace reluva;
 
-static std::filesystem::path dataDir() {
-    std::filesystem::path dir = ".";
-    if (char *pref = SDL_GetPrefPath("reluva", "reluva")) {
-        dir = pref;
-        SDL_free(pref);
-    }
-    return dir;
-}
+static std::filesystem::path dataDir() { return desktop::dataDir(); }
 
 static std::filesystem::path configPath() {
     return dataDir() / "reluva.ini";
@@ -89,6 +90,7 @@ int main(int argc, char **argv) {
 
     Config config;
     config.load(configPath());
+    desktop::resolvePortablePaths(config, dataDir());
 
     // `reluva <target>` starts a configured game directly and exits when it
     // ends; otherwise the launcher runs. (The testbed is reluva-viewer's.)
@@ -123,9 +125,69 @@ int main(int argc, char **argv) {
         // How the picture is shown: the player's display settings for it
         // (Reluva's own where none are set); the launcher puts its own back.
         system.setDisplayOptions(settings::display(target->settings));
+        auto title = meta->titleInfo(target->gameId, target->path);
+        std::string description = target->description;
+        if (title.language.empty())
+            title.language = config.get(target->target, "language");
+        // Use current detection rather than stale saved metadata where possible.
+        for (const auto &detected : meta->detect(target->path))
+            if (detected.gameId == target->gameId) {
+                description = detected.description;
+                if (!detected.language.empty()) title.language = detected.language;
+                break;
+            }
+        if (title.name.empty()) title.name = description;
+        // Friendly names for common detection language codes; preserve others.
+        const std::map<std::string, std::string> languages = {
+            {"en", "English"}, {"de", "German"}, {"fr", "French"}, {"es", "Spanish"},
+            {"it", "Italian"}, {"ja", "Japanese"}, {"ru", "Russian"}, {"pt", "Portuguese"},
+            {"nl", "Dutch"}, {"pl", "Polish"}
+        };
+        if (const auto it = languages.find(title.language); it != languages.end())
+            title.language = it->second;
+        system.setGameWindowTitle(title.name, title.expansion, title.language, title.version);
         SDL_Log("Starting %s (%s)", target->description.c_str(), meta->name());
         auto engine = meta->create(system, *target);
-        Error err = engine->run();
+        const auto started = std::chrono::steady_clock::now();
+        const auto pausedBefore = system.focusPausedMillis();
+        const auto playedAt = std::time(nullptr);
+        long long launches = 0;
+        try {
+            launches = std::max(0LL, std::stoll(config.get(target->target, "launch_count", "0")));
+        } catch (const std::exception &) {}
+        if (launches < std::numeric_limits<long long>::max())
+            ++launches;
+        config.set(target->target, "launch_count", std::to_string(launches));
+        if (Error saveError = config.save())
+            SDL_Log("%s", saveError.message.c_str());
+        const bool presence = discord::available() &&
+            config.get(Config::kGlobalSection, "discord_presence", "0") == "1";
+        if (presence)
+            discord::begin(title.name + (title.expansion.empty() ? "" : " - " + title.expansion),
+                           config.get(Config::kGlobalSection, "discord_elapsed", "1") == "1");
+        // Keep the presence lifetime bounded to gameplay even on an exception.
+        struct PresenceScope {
+            bool active;
+            ~PresenceScope() { if (active) discord::end(); }
+        };
+        Error err;
+        {
+            PresenceScope activity{presence};
+            err = engine->run();
+        }
+        if (!err) {
+            long long total = 0;
+            try { total = std::max(0LL, std::stoll(config.get(target->target, "play_seconds", "0"))); }
+            catch (const std::exception &) {}
+            const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(
+                std::chrono::steady_clock::now() - started).count();
+            config.set(target->target, "last_played", std::to_string(playedAt));
+            const auto pausedSeconds = (system.focusPausedMillis() - pausedBefore) / 1000;
+            const auto activeSeconds = std::max(0LL, static_cast<long long>(elapsed) - static_cast<long long>(pausedSeconds));
+            config.set(target->target, "play_seconds", std::to_string(total + activeSeconds));
+            if (Error saveError = config.save())
+                SDL_Log("%s", saveError.message.c_str());
+        }
         engine.reset();
 
         if (direct) {

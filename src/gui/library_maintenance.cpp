@@ -1,0 +1,360 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "gui/library_maintenance.h"
+
+#include <SDL3/SDL.h>
+#include <fstream>
+#include <chrono>
+#include <array>
+#include <algorithm>
+
+namespace reluva::maintenance {
+namespace fs = std::filesystem;
+namespace {
+Error failure(const char *what, const fs::path &path, const std::error_code &ec) {
+    return Error::fail(std::string(what) + ": " + path.string() + (ec ? " (" + ec.message() + ")" : ""));
+}
+
+bool containsPath(const fs::path &parent, const fs::path &child) {
+    std::error_code ec;
+    const auto p = fs::weakly_canonical(parent, ec);
+    if (ec)
+        return true;
+    const auto c = fs::weakly_canonical(child, ec);
+    if (ec)
+        return true;
+    auto i = p.begin(), j = c.begin();
+    for (; i != p.end() && j != c.end() && *i == *j; ++i, ++j) {}
+    return i == p.end();
+}
+
+// Copy only ordinary files and directories; never follow links in backup data.
+Error copyTree(const fs::path &from, const fs::path &to) {
+    std::error_code ec;
+    const auto root = fs::symlink_status(from, ec);
+    if (ec || !fs::is_directory(root))
+        return failure("Cannot read directory", from, ec);
+    if (containsPath(from, to) || containsPath(to, from))
+        return Error::fail("Source and destination overlap");
+    fs::create_directories(to, ec);
+    if (ec)
+        return failure("Cannot create directory", to, ec);
+    for (fs::recursive_directory_iterator it(from, ec), end; !ec && it != end; it.increment(ec)) {
+        const auto st = it->symlink_status(ec);
+        if (ec)
+            break;
+        const auto dest = to / it->path().lexically_relative(from);
+        if (fs::is_symlink(st))
+            return Error::fail("Backup contains a symbolic link: " + it->path().string());
+        if (fs::is_directory(st))
+            fs::create_directory(dest, ec);
+        else if (fs::is_regular_file(st))
+            fs::copy_file(it->path(), dest, fs::copy_options::none, ec);
+        else
+            return Error::fail("Unsupported file type: " + it->path().string());
+        if (ec)
+            return failure("Cannot copy", it->path(), ec);
+    }
+    return ec ? failure("Cannot read directory", from, ec) : Error::success();
+}
+
+bool identityKey(const std::string &key) {
+    return key == "engine" || key == "gameid" || key == "path" || key == "description" ||
+           key == "language" || key == "platform" || key == "last_played" || key == "play_seconds" ||
+           key == "launch_count";
+}
+
+fs::path uniqueChild(const fs::path &parent, const std::string &prefix) {
+    const auto stamp = std::chrono::system_clock::now().time_since_epoch().count();
+    return parent / (prefix + std::to_string(stamp));
+}
+
+Error readRecord(const fs::path &file, Config &record) {
+    std::error_code ec;
+    if (!fs::is_regular_file(fs::symlink_status(file, ec)) || ec)
+        return failure("Cannot read record", file, ec);
+    return record.load(file);
+}
+
+void removeStaging(const fs::path &path) {
+    std::error_code ec;
+    fs::remove_all(path, ec);
+}
+} // namespace
+
+bool overlaps(const fs::path &a, const fs::path &b) {
+    return containsPath(a, b) || containsPath(b, a);
+}
+
+Error copyVerifiedInstall(const fs::path &source, const fs::path &destination,
+                          const std::atomic<bool> &cancel, bool skipActiveLogs) {
+    std::error_code ec;
+    if (overlaps(source, destination))
+        return Error::fail("Source and destination overlap");
+    if (!fs::is_directory(fs::symlink_status(source, ec)) || ec)
+        return failure("Invalid source directory", source, ec);
+    if (!fs::create_directory(destination, ec))
+        return failure("Destination must be a new directory", destination, ec);
+    auto fail = [&](Error err) {
+        removeStaging(destination);
+        return err;
+    };
+    std::array<char, 65536> left{}, right{};
+    for (fs::recursive_directory_iterator it(source, ec), end; !ec && it != end; it.increment(ec)) {
+        if (cancel)
+            return fail(Error::fail("Move cancelled"));
+        const auto st = it->symlink_status(ec);
+        if (ec)
+            break;
+        const auto relative = it->path().lexically_relative(source);
+        if (skipActiveLogs && (relative == "reluva.log" || relative == "reluva-viewer.log"))
+            continue;
+        const auto dest = destination / relative;
+        if (fs::is_directory(st)) {
+            fs::create_directory(dest, ec);
+        } else if (fs::is_regular_file(st)) {
+            fs::copy_file(it->path(), dest, fs::copy_options::none, ec);
+            if (ec)
+                break;
+            std::ifstream a(it->path(), std::ios::binary), b(dest, std::ios::binary);
+            if (!a || !b)
+                return fail(Error::fail("Cannot verify copied file: " + dest.string()));
+            do {
+                if (cancel)
+                    return fail(Error::fail("Move cancelled"));
+                a.read(left.data(), left.size());
+                b.read(right.data(), right.size());
+                if (a.gcount() != b.gcount() || !std::equal(left.begin(), left.begin() + a.gcount(), right.begin()) ||
+                    a.bad() || b.bad())
+                    return fail(Error::fail("Copied file differs: " + dest.string()));
+            } while (!a.eof() && !b.eof());
+            if (!a.eof() || !b.eof())
+                return fail(Error::fail("Cannot verify copied file: " + dest.string()));
+        } else {
+            return fail(Error::fail("Unsupported file or symbolic link: " + it->path().string()));
+        }
+    }
+    if (ec)
+        return fail(failure("Copy failed", source, ec));
+    if (cancel)
+        return fail(Error::fail("Move cancelled"));
+    return Error::success();
+}
+
+bool safeTarget(const std::string &name) {
+    if (name.empty() || name == "." || name == ".." || name == Config::kGlobalSection)
+        return false;
+    for (unsigned char c : name)
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+              (c >= '0' && c <= '9') || c == '-' || c == '_'))
+            return false;
+    return true;
+}
+
+bool sameFolder(const fs::path &a, const fs::path &b) {
+    if (a.empty() || b.empty())
+        return false;
+    std::error_code ec;
+    if (fs::equivalent(a, b, ec) && !ec)
+        return true;
+    ec.clear();
+    const auto left = fs::weakly_canonical(a, ec);
+    if (ec)
+        return false;
+    const auto right = fs::weakly_canonical(b, ec);
+    return !ec && left == right;
+}
+
+Error openFolder(const fs::path &path) {
+    std::error_code ec;
+    if (!fs::is_directory(path, ec))
+        return failure("Folder not found", path, ec);
+    const auto absolute = fs::absolute(path, ec);
+    if (ec)
+        return failure("Cannot resolve folder", path, ec);
+    const auto utf8 = absolute.generic_u8string();
+    std::string url = "file://";
+    if (!utf8.empty() && utf8.front() != '/')
+        url += '/';
+    constexpr char hex[] = "0123456789ABCDEF";
+    for (unsigned char c : utf8) {
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+            (c >= '0' && c <= '9') || c == '/' || c == ':' || c == '-' || c == '_' || c == '.' || c == '~')
+            url += static_cast<char>(c);
+        else {
+            url += '%';
+            url += hex[c >> 4];
+            url += hex[c & 15];
+        }
+    }
+    return SDL_OpenURL(url.c_str()) ? Error::success() : Error::fail(SDL_GetError());
+}
+
+Error backupGame(const Config &config, const std::string &target, const fs::path &saveRoot,
+                 const fs::path &destination) {
+    if (!safeTarget(target) || !config.hasSection(target) || saveRoot.empty())
+        return Error::fail("Invalid game target");
+    std::error_code ec;
+    if (!fs::is_directory(destination, ec))
+        return failure("Choose an existing backup parent folder", destination, ec);
+    if (containsPath(saveRoot, destination))
+        return Error::fail("Choose a folder outside Reluva's saves");
+    const auto folder = uniqueChild(destination, "reluva-" + target + "-");
+    if (!fs::create_directory(folder, ec))
+        return failure("Cannot create backup", folder, ec);
+    Config record;
+    record.load(folder / "backup.ini");
+    record.set("backup", "format", "reluva-game-backup-1");
+    record.set("backup", "engine", config.get(target, "engine"));
+    record.set("backup", "gameid", config.get(target, "gameid"));
+    for (const auto &[key, value] : config.values(target))
+        if (!identityKey(key))
+            record.set("settings", key, value);
+    const auto saves = saveRoot / target;
+    Error err = record.save();
+    if (!err && fs::exists(saves, ec))
+        err = copyTree(saves, folder / "saves");
+    if (!err && ec)
+        err = failure("Cannot read saves", saves, ec);
+    if (err)
+        removeStaging(folder);
+    return err;
+}
+
+Error restoreGame(Config &config, const std::string &target, const fs::path &saveRoot,
+                  const fs::path &source) {
+    if (!safeTarget(target) || !config.hasSection(target) || saveRoot.empty())
+        return Error::fail("Invalid game target");
+    Config record;
+    if (Error err = readRecord(source / "backup.ini", record))
+        return err;
+    if (record.get("backup", "format") != "reluva-game-backup-1" ||
+        record.get("backup", "engine") != config.get(target, "engine") ||
+        record.get("backup", "gameid") != config.get(target, "gameid"))
+        return Error::fail("Backup belongs to a different game or has an unsupported format");
+    std::error_code ec;
+    if (containsPath(saveRoot, source))
+        return Error::fail("Choose a backup outside Reluva's saves directory");
+    fs::create_directories(saveRoot, ec);
+    if (ec)
+        return failure("Cannot create saves root", saveRoot, ec);
+    const auto current = saveRoot / target;
+    const auto staged = uniqueChild(saveRoot, ".restore-");
+    const auto previous = uniqueChild(saveRoot, target + "-before-restore-");
+    const auto backupSaves = source / "saves";
+    const bool hasSaves = fs::exists(backupSaves, ec);
+    if (ec)
+        return failure("Cannot read backup", backupSaves, ec);
+    if (hasSaves) {
+        if (Error err = copyTree(backupSaves, staged)) {
+            removeStaging(staged);
+            return err;
+        }
+    }
+    const auto oldValues = config.values(target);
+    const bool hadCurrent = hasSaves && fs::exists(current, ec);
+    if (ec) {
+        removeStaging(staged);
+        return failure("Cannot read current saves", current, ec);
+    }
+    if (hadCurrent) {
+        fs::rename(current, previous, ec);
+        if (ec) {
+            removeStaging(staged);
+            return failure("Cannot preserve current saves", current, ec);
+        }
+    }
+    if (hasSaves) {
+        fs::rename(staged, current, ec);
+        if (ec) {
+            if (hadCurrent) {
+                std::error_code rollback;
+                fs::rename(previous, current, rollback);
+            }
+            removeStaging(staged);
+            return failure("Cannot activate restored saves; old saves preserved", current, ec);
+        }
+    }
+    for (const auto &[key, value] : oldValues)
+        if (!identityKey(key))
+            config.unset(target, key);
+    for (const auto &[key, value] : record.values("settings"))
+        if (!identityKey(key))
+            config.set(target, key, value);
+    if (Error err = config.save()) {
+        config.removeSection(target);
+        for (const auto &[key, value] : oldValues)
+            config.set(target, key, value);
+        config.save();
+        if (hasSaves) {
+            removeStaging(current);
+            if (hadCurrent)
+                fs::rename(previous, current, ec);
+        }
+        return err;
+    }
+    return Error::success();
+}
+
+Error exportLibrary(const Config &config, const fs::path &destination) {
+    std::error_code ec;
+    if (!fs::is_directory(destination, ec))
+        return failure("Choose an existing export folder", destination, ec);
+    const auto folder = uniqueChild(destination, "reluva-library-");
+    if (!fs::create_directory(folder, ec))
+        return failure("Cannot create export folder", folder, ec);
+    Config record;
+    record.load(folder / "library.ini");
+    record.set(Config::kGlobalSection, "export_format", "reluva-library-1");
+    for (const auto &target : config.targets())
+        if (safeTarget(target))
+            for (const auto &[key, value] : config.values(target))
+                record.set(target, key, value);
+    if (Error err = record.save()) {
+        removeStaging(folder);
+        return err;
+    }
+    return Error::success();
+}
+
+Error importLibrary(Config &config, const fs::path &source, size_t &added, size_t &skipped) {
+    Config record;
+    if (Error err = readRecord(source / "library.ini", record))
+        return err;
+    if (record.get(Config::kGlobalSection, "export_format") != "reluva-library-1")
+        return Error::fail("Not a Reluva library export");
+    added = skipped = 0;
+    std::vector<std::string> inserted;
+    for (const auto &target : record.targets()) {
+        const auto engine = record.get(target, "engine");
+        const auto game = record.get(target, "gameid");
+        const auto path = record.get(target, "path");
+        bool duplicate = false;
+        for (const auto &existing : config.targets())
+            if (config.get(existing, "engine") == engine && config.get(existing, "gameid") == game &&
+                sameFolder(config.get(existing, "path"), path)) {
+                duplicate = true;
+                break;
+            }
+        if (!safeTarget(target) || engine.empty() || game.empty() || path.empty() || duplicate) {
+            ++skipped;
+            continue;
+        }
+        std::string name = target;
+        for (int i = 2; config.hasSection(name); ++i)
+            name = target + "-" + std::to_string(i);
+        for (const auto &[key, value] : record.values(target))
+            config.set(name, key, value);
+        inserted.push_back(name);
+        ++added;
+    }
+    if (Error err = config.save()) {
+        for (const auto &name : inserted)
+            config.removeSection(name);
+        added = 0;
+        return err;
+    }
+    return Error::success();
+}
+} // namespace reluva::maintenance

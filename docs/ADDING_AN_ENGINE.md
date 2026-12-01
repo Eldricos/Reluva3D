@@ -53,12 +53,72 @@ and adds `<name>=enabled` to `engines.cfg`. Build it: it compiles, and
   expansion, a mod) are the `MetaEngine`'s `options`. Settings for all its
   games, which each game can also set for itself (the engine's sound
   volumes, say, or its developer options), are its `engineOptions`: the
-  launcher shows them under **Settings...** and with each game. The engine
+  launcher shows them under **Settings...** and **Game Settings...**. The engine
   reads every setting from `GameTarget::settings`, already merged.
 - **The settings every engine has** (`src/common/settings.h`): the display
   ones are applied for it before `run()`; the master volume it applies to
   its mixer itself:
   `mixer.setMasterVolume(settings::volume(target.settings, settings::kMasterVolume))`.
+
+### Launcher integration checklist (every new game)
+
+This applies to new games in existing engines as well as new engines.
+Use the stable detection game ID, not the installation's target name.
+
+- **Game details (required):** create
+  `src/engines/<engine-id>/metadata/<game-id>.ini` with developer,
+  publisher, release year, genre, theme, ESRB rating, game modes, maximum
+  players, input devices, languages, original platforms, franchise, an original
+  description and Reluva compatibility status/notes. Follow the
+  [metadata format](../src/gui/GAME_METADATA.md), cite factual sources,
+  and leave unverified fields empty. CMake embeds the records automatically.
+- **Icon discovery:** implement `MetaEngine::iconCandidates(gameId)`
+  with ordered relative paths to the original game's executable, ICO or
+  PNG. Prefer the actual game's icon over setup or uninstaller icons.
+  Shared extraction and local caching are handled by the launcher.
+  Check both direct installs and imports; if the executable isn't retained
+  during import, identify its location in the source folder. Never commit
+  extracted icons or original assets. A generated fallback is available
+  when no usable icon is found.
+- **Patches and expansions:** implement `MetaEngine::addons(gameId, dir)`
+  and the corresponding `addToImport` support for games with supported
+  official add-ons. Report patch and expansion independently as
+  `AddonStatus::kUnsupported`, `kAvailable` or `kInstalled`.
+  Identify the latest official patch and installed expansions from actual
+  file signatures; don't infer installation from settings or description
+  strings. Recheck after imports, patches and expansions. Additional discs
+  needed to complete a base game are not expansions. The default is
+  unsupported, so unimplemented actions stay disabled.
+- **Window title:** implement `MetaEngine::titleInfo(gameId, dir)`
+  returning a `GameTitleInfo` with a plain game name, installed expansion
+  name, detected version and language where known. Keep version and
+  language out of the name so the player's optional title fields work.
+  Unknown fields stay empty. FPS is measured by the backend, not by
+  individual games.
+- **Focus pause:** use `System::getMillis()` for game timing and poll
+  events regularly. The shared setting defaults to Yes. Use
+  `System::setFocusPauseScreen(FocusPauseScreen::kBlack)` during timed
+  puzzles or other events where seeing a frozen frame would confer an
+  advantage; restore `kDimmed` (default) or `kNormal` afterwards.
+  Use `System::setFocusPauseAllowed(false)` during live multiplayer
+  where pausing is inappropriate, and restore true on exit.
+- **Game file verification:** the shared `MetaEngine::verifyGameFiles(gameId, dir)`
+  defaults to detection. Override it when a game can check additional required
+  files or archive integrity, returning a useful error identifying missing,
+  corrupt or unsupported data. Keep it read-only and safe to call on a worker
+  thread. Store saves and game-specific mutable state under
+  `GameTarget::savePath` so the shared backup and restore tools can include
+  them; document any original-game saves stored elsewhere.
+- **Verify launcher behaviour:** check missing/restored game files,
+  icon extraction and fallback, metadata, title options, supported and
+  already-installed add-ons, focus loss/resume (including timers, audio
+  and concealed frames), and play statistics. Document unsupported or
+  unverified cases in the game's docs.
+
+The shared interfaces are in [engine.h](../src/engines/engine.h) and
+[system.h](../src/common/system.h). Elite Force provides an example of
+structured title and add-on reporting in
+[idtech3.cpp](../src/engines/idtech3/idtech3.cpp).
 
 ## 3. Make it run
 
@@ -82,6 +142,7 @@ and adds `<name>=enabled` to `engines.cfg`. Build it: it compiles, and
     CMakeLists.txt
     <name>.cpp        the MetaEngine: registration, options, importing
     detection.cpp/.h  recognising the game's folders, if it's more than a table
+    metadata/         one factual INI record per supported game
     formats/          reading (and writing) the game's files
     game/             the game's logic and state: rules, AI, scripts, the world
     render/           drawing: models, scenes, sprites, effects, movies

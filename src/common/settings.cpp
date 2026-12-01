@@ -31,6 +31,10 @@ DisplayOptions display(const std::map<std::string, std::string> &s) {
         d.windowScale = *v == "auto" ? DisplayOptions::kAutoScale : std::clamp(std::atoi(v->c_str()), 0, 8);
     d.integerScaling = flag(s, kIntegerScaling, d.integerScaling);
     d.smooth = flag(s, kSmooth, d.smooth);
+    d.pauseOnFocusLoss = flag(s, kPauseOnFocusLoss, d.pauseOnFocusLoss);
+    d.titleLanguage = flag(s, kTitleLanguage, d.titleLanguage);
+    d.titleVersion = flag(s, kTitleVersion, d.titleVersion);
+    d.titleFps = flag(s, kTitleFps, d.titleFps);
     d.vsync = flag(s, kVsync, d.vsync);
     return d;
 }

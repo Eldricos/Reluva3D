@@ -44,6 +44,13 @@ with `--changed`, and `tools/check-headers.py` (every file's license
 lines). CI runs the same checks on what a pull request changes.
 AI coding tools get the same rules, in brief, from [AGENTS.md](AGENTS.md).
 
+## Adding a game
+
+Follow the [launcher integration checklist](docs/ADDING_AN_ENGINE.md#launcher-integration-checklist-every-new-game)
+for each game, even when adding it to an existing engine. It covers
+metadata, icons, patch and expansion availability, window titles and
+focus-pause behaviour.
+
 ## Commits and pull requests
 
 Write commits, branches and pull requests as

@@ -30,11 +30,18 @@ struct DisplayOptions {
                                  // kAutoScale: 2 where it fits, else 1
     bool integerScaling = false; // whole multiples only, with borders
     bool smooth = false;         // smoothed (linear) instead of sharp pixels, when scaled
+    bool pauseOnFocusLoss = true; // suspend gameplay when the window loses focus
+    bool titleLanguage = false;
+    bool titleVersion = false;
+    bool titleFps = false;
     bool vsync = true;           // wait for the display's refresh
 
     /** Compared field by field: equal to DisplayOptions{} when nothing is set. */
     bool operator==(const DisplayOptions &) const = default;
 };
+
+/** How the engine's last frame is presented during automatic focus pause. */
+enum class FocusPauseScreen { kNormal, kDimmed, kBlack };
 
 /**
  * Everything an engine may ask of the platform: the window, input, time,
@@ -175,6 +182,13 @@ public:
      * window ignore it.
      */
     virtual void setDisplayOptions(const DisplayOptions &options) { (void)options; }
+
+    /** Change the paused display policy at any point, e.g. black for a timed puzzle.
+     * The backend defaults to dimmed and resets the policy between games.
+     */
+    virtual void setFocusPauseScreen(FocusPauseScreen mode) { (void)mode; }
+    /** Multiplayer or other real-time modes may temporarily forbid automatic pausing. */
+    virtual void setFocusPauseAllowed(bool allowed) { (void)allowed; }
 
     // Time.
 
