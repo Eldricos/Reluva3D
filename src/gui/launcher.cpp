@@ -9,6 +9,8 @@
 
 #include <imgui.h>
 #include <algorithm>
+#include <ctime>
+#include <exception>
 #include <utility>
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_sdlrenderer3.h>
@@ -75,6 +77,26 @@ GameOption asChoices(const GameOption &o) {
     return c;
 }
 
+long long statValue(const Config &config, const std::string &name, const char *key) {
+    try { return std::max(0LL, std::stoll(config.get(name, key, "0"))); }
+    catch (const std::exception &) { return 0; }
+}
+
+std::string playedDate(long long value) {
+    if (!value) return "Never";
+    const std::time_t stamp = static_cast<std::time_t>(value);
+    char date[64]{};
+    const auto *local = std::localtime(&stamp);
+    if (!local || !std::strftime(date, sizeof(date), "%Y-%m-%d %H:%M", local))
+        return "Unknown";
+    return date;
+}
+
+std::string playDuration(long long seconds) {
+    if (seconds < 60) return std::to_string(seconds) + " s";
+    return std::to_string(seconds / 3600) + " h " + std::to_string(seconds / 60 % 60) + " m";
+}
+
 std::string shownValue(const GameOption &o, const std::string &value) {
     for (const auto &[v, text] : o.choices)
         if (v == value)
@@ -117,6 +139,7 @@ Launcher::~Launcher() {
 
 std::optional<GameTarget> Launcher::run() {
     _sys.resetForLauncher();
+    _nextAvailabilityCheck = {};
     SDL_Renderer *renderer = _sys.renderer();
 
     std::optional<GameTarget> launch;
@@ -135,6 +158,8 @@ std::optional<GameTarget> Launcher::run() {
 
         handlePickedFolder();
         finishImport();
+        if (!_importRunning && std::chrono::steady_clock::now() >= _nextAvailabilityCheck)
+            refreshAvailability();
 
         ImGui_ImplSDLRenderer3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
@@ -178,18 +203,59 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
 
     // Game list
     ImGui::BeginChild("games", ImVec2(-buttonsWidth, -footer), ImGuiChildFlags_Borders);
-    const auto targets = _config.targets();
+    auto targets = _config.targets();
     if (targets.empty())
         ImGui::TextDisabled("No games yet. Use \"Add Game...\" and pick a game's install folder.");
-    for (const std::string &name : targets) {
-        std::string label = listLabel(name) + "##" + name;
-        if (ImGui::Selectable(label.c_str(), _selected == name, ImGuiSelectableFlags_AllowDoubleClick)) {
-            _selected = name;
-            if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && !_importRunning)
-                launch = launchTarget(name);
+    if (ImGui::BeginTable("game_details", 3, ImGuiTableFlags_Sortable | ImGuiTableFlags_Resizable |
+                         ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_ScrollY)) {
+        ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_DefaultSort | ImGuiTableColumnFlags_WidthStretch);
+        ImGui::TableSetupColumn("Last Played", ImGuiTableColumnFlags_WidthStretch | ImGuiTableColumnFlags_PreferSortDescending);
+        ImGui::TableSetupColumn("Time Spent Playing", ImGuiTableColumnFlags_WidthStretch | ImGuiTableColumnFlags_PreferSortDescending);
+        ImGui::TableSetupScrollFreeze(0, 1);
+        ImGui::TableHeadersRow();
+        if (auto *spec = ImGui::TableGetSortSpecs(); spec && spec->SpecsCount) {
+            _sortColumn = spec->Specs[0].ColumnIndex;
+            _sortAscending = spec->Specs[0].SortDirection == ImGuiSortDirection_Ascending;
+            spec->SpecsDirty = false;
         }
-        if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("%s", _config.get(name, "path").c_str());
+        std::sort(targets.begin(), targets.end(), [&](const std::string &a, const std::string &b) {
+            int cmp = 0;
+            if (_sortColumn == 0)
+                cmp = SDL_strcasecmp(_config.get(a, "description", a).c_str(),
+                                     _config.get(b, "description", b).c_str());
+            else {
+                const char *key = _sortColumn == 1 ? "last_played" : "play_seconds";
+                const auto av = statValue(_config, a, key), bv = statValue(_config, b, key);
+                cmp = (av > bv) - (av < bv);
+            }
+            if (!cmp) return a < b;
+            return _sortAscending ? cmp < 0 : cmp > 0;
+        });
+        for (const auto &name : targets) {
+            const bool available = gameAvailable(name);
+            ImGui::PushID(name.c_str());
+            if (!available)
+                ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            const std::string label = listLabel(name);
+            if (ImGui::Selectable((label + "##game").c_str(), _selected == name,
+                                  ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick)) {
+                _selected = name;
+                if (available && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && !_importRunning)
+                    launch = launchTarget(name);
+            }
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("%s%s", available ? "" : "Game files missing or not recognized.\n",
+                                  _config.get(name, "path").c_str());
+            ImGui::TableSetColumnIndex(1);
+            ImGui::TextUnformatted(playedDate(statValue(_config, name, "last_played")).c_str());
+            ImGui::TableSetColumnIndex(2);
+            ImGui::TextUnformatted(playDuration(statValue(_config, name, "play_seconds")).c_str());
+            if (!available) ImGui::PopStyleColor();
+            ImGui::PopID();
+        }
+        ImGui::EndTable();
     }
     ImGui::EndChild();
 
@@ -199,7 +265,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     const ImVec2 bsize(-1, 0);
     const bool haveSelection = _config.hasSection(_selected) && _selected != Config::kGlobalSection;
 
-    ImGui::BeginDisabled(!haveSelection || _importRunning);
+    ImGui::BeginDisabled(!haveSelection || !gameAvailable(_selected) || _importRunning);
     if (ImGui::Button(viewing ? "View" : "Start", bsize))
         launch = launchTarget(_selected);
     ImGui::EndDisabled();
@@ -222,7 +288,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
                           "only those Reluva needs; nothing is installed");
     ImGui::EndDisabled();
 
-    ImGui::BeginDisabled(!haveSelection || _importRunning || _importPlan || _pickInProgress);
+    ImGui::BeginDisabled(!haveSelection || !gameAvailable(_selected) || _importRunning || _importPlan || _pickInProgress);
     if (ImGui::Button("Apply Patch...", bsize))
         pickPatch(Pick::kPatchForGame);
     if (ImGui::IsItemHovered())
@@ -236,6 +302,8 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
 
     ImGui::BeginDisabled(!haveSelection || _importRunning);
     if (ImGui::Button("Remove", bsize)) {
+        _available.erase(_selected);
+        _listOptions.erase(_selected);
         _config.removeSection(_selected);
         _config.save();
         _status = "Removed " + _selected;
@@ -401,6 +469,34 @@ void Launcher::addGame(const DetectedGame &game, const std::string &path) {
     else
         _status = "Added " + game.description;
     _selected = name;
+    _available[name] = true;
+    _listOptions.erase(name);
+    _nextAvailabilityCheck = {};
+}
+
+bool Launcher::gameAvailable(const std::string &name) const {
+    auto it = _available.find(name);
+    std::error_code ec;
+    return it != _available.end() && it->second &&
+           std::filesystem::is_directory(_config.get(name, "path"), ec);
+}
+
+void Launcher::refreshAvailability() {
+    _available.clear();
+    for (const auto &name : _config.targets()) {
+        const auto *meta = findEngine(_config.get(name, "engine"));
+        bool found = false;
+        std::error_code ec;
+        const auto path = _config.get(name, "path");
+        if (meta && std::filesystem::is_directory(path, ec))
+            for (const auto &game : meta->detect(path))
+                if (game.gameId == _config.get(name, "gameid")) {
+                    found = true;
+                    break;
+                }
+        _available[name] = found;
+    }
+    _nextAvailabilityCheck = std::chrono::steady_clock::now() + std::chrono::seconds(10);
 }
 
 std::string Launcher::listLabel(const std::string &name) {
@@ -734,6 +830,7 @@ void Launcher::finishImport() {
     }
     _optionsFor.clear(); // what the folder holds may have changed
     _listOptions.clear();
+    _nextAvailabilityCheck = {};
     if (!patched.empty()) {
         // The game's description brought up to date ("... (1.2)").
         launchTarget(patched);
