@@ -201,6 +201,7 @@ Error SdlSystem::init3D(int width, int height, gfx::Renderer3D *&out) {
 }
 
 void SdlSystem::resetForLauncher() {
+    _controllerProfile = {};
     _screenshotDirectory.clear();
     _screenshotRequested = false;
     _titleName.clear();
