@@ -67,7 +67,7 @@ public:
     /** Shown in the status bar next time the launcher appears. */
     void setStatus(std::string message) { _status = std::move(message); }
     /** Where imported games go by default (a folder each). */
-    void setLibraryDir(std::filesystem::path dir) { _libraryDir = std::move(dir); }
+    void setLibraryDir(std::filesystem::path dir);
     /** Adds `extension`'s buttons and windows; it must outlive the launcher's use of it. */
     void setExtension(LauncherExtension *extension) { _extension = extension; }
 
@@ -117,6 +117,34 @@ private:
     void drawCollectionsWindow();
     void saveCollections();
     void saveLibraryFilters();
+    void drawLibraryFolders();
+    void drawMoveGame();
+    void startMoveGame();
+    void finishMoveGame();
+    void saveLibraryFolders();
+    void startUpdateCheck(bool manual);
+    void finishUpdateCheck();
+    void drawDesktopSettings();
+    std::vector<std::string> _libraryFolders;
+    std::string _defaultLibrary;
+    bool _libraryFoldersOpen = false;
+    bool _moveOpen = false;
+    std::string _moveTarget;
+    std::string _moveLibrary;
+    std::filesystem::path _moveSource, _moveDestination;
+    std::thread _moveThread;
+    std::atomic<bool> _moveRunning{false}, _moveDone{false}, _moveCancel{false};
+    std::string _moveError;
+    std::thread _updateThread;
+    std::atomic<bool> _updateDone{false};
+    bool _updateAvailable = false;
+    bool _updateManual = false;
+    bool _updateRunning = false;
+    bool _updateStarted = false;
+    bool _updateNotice = false;
+    std::string _updateResult;
+    std::string _updateMessage;
+    bool _portableAtStartup = false;
     bool _rememberFilters = true;
     std::map<std::string, float> _columnWidths;
     int _tableRevision = 0;
@@ -178,7 +206,8 @@ private:
         kBackupGame,
         kRestoreGame,
         kExportLibrary,
-        kImportLibrary
+        kImportLibrary,
+        kAddLibraryFolder
     } _pickFor = Pick::kAddGame;
     std::string _pickedGameTarget; // pinned when an installed-game add-on dialog opens
     void pickPatch(Pick purpose);
