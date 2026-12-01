@@ -62,7 +62,7 @@ to the end of the file.
 | 12 | location: 3 floats |
 | 12 | direction: 3 floats |
 | 12 | up: 3 floats |
-| 1 | 1 for the island's buildings, terrain and race tracks (168 entries), 0 for the rest (317) |
+| 1 | 1 for the island's buildings, terrain and race tracks (168 entries), 0 for the rest (317): from the code, whether it's shown when the world is made, as an animation's showing keys show it (LEGO1 0x1006757a, 0x1007fab8) |
 
 The location, direction and up vector place the model in its world
 *(published)*. Worlds share models and parts: the 20 worlds list 485
@@ -139,9 +139,9 @@ coordinates.
 | 3 | colour: red, green, blue. `ff ff ff` in most textured meshes |
 | 4 | alpha, a float: 0 in most, drawn opaque; 0.6 in coloured "glass" materials, 0.8 in white ones, 0.34 in 12, 1.0 in 3 named `POLICE` |
 | 1 | shading: 0 flat, 1 smooth (Gouraud). Every material whose name ends in ` F` or `FLAT` has 0 |
-| 1 | 10 in 842 meshes, all of plain materials (`LEGO BLUE`, `LEGO WHITE`...), else 0 |
-| 1 | 1 in 310 meshes, else 0 |
-| 1 | 1 in the 208 meshes whose material is named `INDIR...`, else 0 |
+| 1 | 10 in 842 meshes, all of plain materials (`LEGO BLUE`, `LEGO WHITE`...), else 0: from the code, shiny: not 0, the game gives the mesh its one shared material, of specular power 10 (LEGO1 0x100aa562, 0x100a9e64) |
+| 1 | 1 in 310 meshes, else 0: read but never used by the game (0x100d33da) |
+| 1 | 1 in the 208 meshes whose material is named `INDIR...`, else 0: from the code, a colour by name: the mesh's colour is the one its material names (`lego red`), or, for `INDIR-F-<name>` and `INDIR-G-<name>` alike, the one the game's variable `c_<name>` holds ([characters.md](characters.md)) (0x100aa380, 0x1003b850) |
 | string | the texture's name, or empty |
 | string | the material's name: `LEGO RED`, `INH LEGO RED F`, `PIZZA PIE`, `WINDSHLD`... |
 
@@ -176,11 +176,11 @@ Offsets in a model are from its start.
 |---|---|
 | 4 | 19 in every model: a version, presumably *(guessed)* |
 | 4 | the offset of its texture list |
-| 12 | 1, 0 and 0 in every model: as an animation's header, with no actors and a length of 0 ([obj.md](obj.md#an-animation-ani)) |
+| 12 | 1, 0 and 0 in every model: as an animation's header, with no actors and a length of 0 ([obj.md](obj.md#an-animation-ani)); the game ignores the 1 |
 | ... | its animation: a tree of nodes, below |
 | ... | its ROI, and its children's, below |
 | 4 | at the texture list's offset: textures |
-| 4 | 0 in every model |
+| 4 | 0 in every model: from the code, a texture already loaded under the same name is used instead of this one; anything else would load the model's own (0x1007f4ec) |
 | each | a texture, as in a [texture list](#a-texture-list) |
 
 An animation node:
@@ -216,7 +216,7 @@ An ROI in a model:
 | string | name: `ambul`, `dbbkxlY0` |
 | 16 | its bounding sphere: centre x, y, z, and radius (0.001 for one with nothing of its own) |
 | 24 | its bounding box: least x, y, z, then most; 888888 to -888888 for one with nothing of its own |
-| string | `indir-f-` and its name in lower case in 41 ROIs, else empty: its colour is the game's variable `c_` and that name (below) |
+| string | `indir-f-` and its name in lower case in 41 ROIs, else empty: a colour or texture for all of it (below) |
 | 1 | 1 if it takes a part's LODs, else 0 |
 | 4 | LODs; only when the byte before is 0 |
 | 4 | the offset of the end of its LODs; only when there are any |
@@ -232,14 +232,14 @@ up among the parts it has read, as written (case counts); a name
 matching none fails the model (LEGO1 0x100a80f1 to 0x100a817a, the
 lookup 0x100a7040).
 
-An ROI named `indir-f-<name>` (or `indir-g-`) takes its colour from the
-game's variable `c_<name>`, which holds a Lego colour's name
-([characters.md](characters.md)): the colour the player painted that
+An ROI's string, when it has one, colours or textures all of it (LEGO1
+0x100a83b4): `t_<name>` gives it that texture; any other names a colour,
+as a mesh's material does: `indir-f-<name>` (or `indir-g-`, the same) is
+the colour the game's variable `c_<name>` holds
+([characters.md](characters.md)), the colour the player painted that
 piece of a built vehicle, `c_rcwhl2y0` for the race car's wheel. The
 program starts each with a default of its own (`c_dbbkfny0` is `lego
-red`; LEGO1 0x100f3e58), and colours the ROI so when it's made
-(0x1003b850). Which of `-f-` and `-g-` does what differently isn't read
-yet.
+red`; 0x100f3e58), and looks the variable up as it colours (0x1003b850).
 
 A model's root ROI is named after the model and has nothing of its own;
 its ROIs, its children, are flat under it. Each is placed by the
@@ -308,9 +308,7 @@ with any LOD.
 
 ## Open questions
 
-- What the mesh's three bytes after the shading, the model's 1 and the
-  0 before its textures, and the world entry's last byte mean to the
-  game; and the LOD's 8, which the game tests (0x100a8351) only for the
+- The LOD's 8, which the game tests (0x100a8351) only for the
   ROIs whose LODs it puts in from elsewhere (`bike`, `moto`, `haus`, and
   the player's built vehicles: `rcuser`, `jsuser`, `dunebugy`, the
   copter's `chtrblad`, `chtrbody`, `chtrshld`), reading one LOD more.

@@ -92,6 +92,9 @@ From the code:
   hand, the hat's for the head, the hips' (`infogron`) for the body, the
   piece's own for the others; a piece whose table entry doesn't allow it
   (its flag 2) doesn't change.
+- **Changing a hat** (0x100849a0) steps the hat's first choice on the
+  same way, through its allowed hats, and puts the new hat part's LODs
+  in the character's `infohat` piece, in the hat's colour as it was.
 
 Pepper, so: `bodyred` with `peprchst.gif`, the hat `phat` in white,
 `peprface.gif`, red arms, yellow hands, blue hips and legs. The
@@ -132,4 +135,3 @@ animation's characters so ([obj.md](obj.md#in-reluva)).
 ## Open questions
 
 - What the game fills in, in the 20 bytes after a character's name.
-- How a click changes a hat itself (0x100849a0, not yet read).
