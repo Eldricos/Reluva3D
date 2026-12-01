@@ -15,10 +15,7 @@ None yet.
 
 ## Inferred
 
-- In `WORLD.WDB`, an ROI taking a part's LODs names the part, perhaps
-  with digits after. The data viewer's models come out whole drawn so
-  ([formats/wdb.md](formats/wdb.md#a-model)). Settled by the game
-  drawing them the same.
+None yet.
 
 ## Guessed
 
@@ -28,6 +25,9 @@ None yet.
 
 <!-- Items confirmed or corrected since: the date, and how. Once the page
 it belongs to says so, an item can go. -->
+- December 2026: a `WORLD.WDB` ROI taking a part's LODs names the part,
+  perhaps with digits after: so the game's code finds it, dropping every
+  digit at the name's end ([formats/wdb.md](formats/wdb.md#a-model)).
 - November 2026: an SI animation's camera is at its first list's point
   looking at its second's, placed by the root node: the escape's camera
   in the game, frame by frame, once it was seen that the save plays

@@ -79,7 +79,7 @@ struct WdbRoi {
     std::vector<WdbLod> lods;
     std::vector<WdbRoi> children;
 
-    /** The part whose LODs a usesPart ROI takes: its name, without any digits at its end (inferred). */
+    /** The part whose LODs a usesPart ROI takes: its name, without any digits at its end (LEGO1 0x100a8137). */
     std::string partName() const;
 };
 

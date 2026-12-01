@@ -217,7 +217,11 @@ An ROI in a model:
 An ROI that takes a part's LODs (152 on the CD, such as `sterb01` in
 `carcomp`) names it: its name is the part's, or the part's with digits
 after it (`sterb` for `sterb01`). Every one of them names one of the
-worlds' parts so.
+worlds' parts so. From the code: the game reads the byte, and for 1
+takes the ROI's name, drops every digit at its end and looks the rest
+up among the parts it has read, as written (case counts); a name
+matching none fails the model (LEGO1 0x100a80f1 to 0x100a817a, the
+lookup 0x100a7040).
 
 A model's root ROI is named after the model and has nothing of its own;
 its ROIs, its children, are flat under it. Each is placed by the
