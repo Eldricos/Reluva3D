@@ -72,7 +72,59 @@ void readPad(SDL_Gamepad *pad, GamepadState &out) {
         out.name = name;
 }
 
+// SDL instance IDs change on reconnect. Prefer GUID plus name and an ordinal
+// for identical models; do not silently assign the same device to two players.
+struct DeviceChoice {
+    SDL_JoystickID id;
+    std::string key, label;
+    bool pad;
+};
+
+std::vector<DeviceChoice> devices() {
+    std::vector<DeviceChoice> result;
+    int count = 0;
+    if (auto *ids = SDL_GetJoysticks(&count)) {
+        for (int i = 0; i < count; ++i) {
+            const bool pad = SDL_IsGamepad(ids[i]);
+            if (!pad && SDL_GetJoystickTypeForID(ids[i]) != SDL_JOYSTICK_TYPE_WHEEL)
+                continue;
+            char guid[33]{};
+            SDL_GUIDToString(SDL_GetJoystickGUIDForID(ids[i]), guid, sizeof(guid));
+            const char *raw = SDL_GetJoystickNameForID(ids[i]);
+            const std::string label = raw ? raw : "Controller";
+            const std::string prefix = std::string(guid) + ":";
+            const auto ordinal = std::count_if(result.begin(), result.end(), [&](const auto &d) {
+                return d.key.starts_with(prefix);
+            });
+            result.push_back({ids[i], prefix + std::to_string(ordinal),
+                label + " (" + std::to_string(ordinal + 1) + ")", pad});
+        }
+        SDL_free(ids);
+    }
+    std::stable_sort(result.begin(), result.end(), [](const auto &a, const auto &b) {
+        return a.pad && !b.pad;
+    });
+    return result;
+}
+
 } // namespace
+
+std::vector<std::pair<std::string, std::string>> SdlSystem::controllerDevices() {
+    std::vector<std::pair<std::string, std::string>> result;
+    for (const auto &d : devices())
+        result.emplace_back(d.key, d.label);
+    return result;
+}
+
+void SdlSystem::setControllerProfile(int player, const settings::ControllerProfile &profile, std::string device) {
+    if (player < 0 || player > 1)
+        return;
+    closeController();
+    closeSecond();
+    _controllerProfile[player] = profile;
+    _controllerDevice[player] = std::move(device);
+    setWheelPedals(player, profile.acceleratorAxis, profile.brakeAxis);
+}
 
 // A controller's state: a pad's, or a wheel's by its axes.
 void SdlSystem::readState(Controller &c, GamepadState &out) {
@@ -138,8 +190,8 @@ void SdlSystem::closeController() {
     const int accelerator = c.accelerator;
     const int brake = c.brake;
     _controller = std::make_unique<Controller>();
-    _controller->accelerator = accelerator;
-    _controller->brake = brake;
+    _controller->accelerator = _controllerProfile[0].acceleratorAxis >= 1 ? _controllerProfile[0].acceleratorAxis : accelerator;
+    _controller->brake = _controllerProfile[0].brakeAxis >= 1 ? _controllerProfile[0].brakeAxis : brake;
 }
 
 void SdlSystem::setWheelPedals(int accelerator, int brake) {
@@ -158,19 +210,23 @@ bool SdlSystem::readGamepad(GamepadState &out) {
         closeController();
     Controller &c = *_controller;
     if (!c.gamepad && !c.wheel) {
-        int count = 0;
-        if (SDL_JoystickID *ids = SDL_GetGamepads(&count)) {
-            if (count > 0)
-                c.gamepad = SDL_OpenGamepad(ids[0]);
-            SDL_free(ids);
+        const auto choices = devices();
+        for (const auto &d : choices) {
+            if (_controllerDevice[0] == "disabled")
+                break;
+            if (!_controllerDevice[0].empty() && _controllerDevice[0] != "auto" &&
+                d.key != _controllerDevice[0])
+                continue;
+            if ((_controllerDevice[0].empty() || _controllerDevice[0] == "auto") &&
+                d.key == _controllerDevice[1])
+                continue;
+            if (d.pad)
+                c.gamepad = SDL_OpenGamepad(d.id);
+            else
+                c.wheel = SDL_OpenJoystick(d.id);
+            if (c.gamepad || c.wheel)
+                break;
         }
-        if (!c.gamepad)
-            if (SDL_JoystickID *ids = SDL_GetJoysticks(&count)) {
-                for (int i = 0; i < count && !c.wheel; ++i)
-                    if (SDL_GetJoystickTypeForID(ids[i]) == SDL_JOYSTICK_TYPE_WHEEL)
-                        c.wheel = SDL_OpenJoystick(ids[i]);
-                SDL_free(ids);
-            }
         if (!c.gamepad && !c.wheel)
             return false;
         SDL_Joystick *j = c.joystick();
@@ -181,7 +237,7 @@ bool SdlSystem::readGamepad(GamepadState &out) {
     out.forceFeedback = c.haptic || c.rumble;
     resendRumble(c);
     readState(c, out);
-    settings::calibrateController(out, _controllerProfile);
+    settings::calibrateController(out, _controllerProfile[0]);
     return true;
 }
 
@@ -199,11 +255,11 @@ void SdlSystem::setWheelPedals(int index, int accelerator, int brake) {
     }
     if (index != 1)
         return;
-    _secondAccelerator = accelerator;
-    _secondBrake = brake;
+    _secondAccelerator = _controllerProfile[1].acceleratorAxis >= 1 ? _controllerProfile[1].acceleratorAxis : accelerator;
+    _secondBrake = _controllerProfile[1].brakeAxis >= 1 ? _controllerProfile[1].brakeAxis : brake;
     if (_second) {
-        _second->accelerator = accelerator;
-        _second->brake = brake;
+        _second->accelerator = _secondAccelerator;
+        _second->brake = _secondBrake;
         _second->pedalAxis[0] = _second->pedalAxis[1] = -1;
     }
 }
@@ -224,20 +280,24 @@ bool SdlSystem::readGamepad(int index, GamepadState &out) {
         closeSecond();
     if (!_second) {
         auto second = std::make_unique<Controller>();
-        int count = 0;
-        if (SDL_JoystickID *ids = SDL_GetGamepads(&count)) {
-            for (int i = 0; i < count && !second->gamepad; ++i)
-                if (ids[i] != firstId)
-                    second->gamepad = SDL_OpenGamepad(ids[i]);
-            SDL_free(ids);
+        for (const auto &d : devices()) {
+            if (_controllerDevice[1] == "disabled")
+                break;
+            if (d.id == firstId)
+                continue;
+            if (!_controllerDevice[1].empty() && _controllerDevice[1] != "auto" &&
+                d.key != _controllerDevice[1])
+                continue;
+            if ((_controllerDevice[1].empty() || _controllerDevice[1] == "auto") &&
+                d.key == _controllerDevice[0])
+                continue;
+            if (d.pad)
+                second->gamepad = SDL_OpenGamepad(d.id);
+            else
+                second->wheel = SDL_OpenJoystick(d.id);
+            if (second->gamepad || second->wheel)
+                break;
         }
-        if (!second->gamepad)
-            if (SDL_JoystickID *ids = SDL_GetJoysticks(&count)) {
-                for (int i = 0; i < count && !second->wheel; ++i)
-                    if (ids[i] != firstId && SDL_GetJoystickTypeForID(ids[i]) == SDL_JOYSTICK_TYPE_WHEEL)
-                        second->wheel = SDL_OpenJoystick(ids[i]);
-                SDL_free(ids);
-            }
         if (!second->gamepad && !second->wheel)
             return false;
         second->isWheel = second->wheel || SDL_GetJoystickType(second->joystick()) == SDL_JOYSTICK_TYPE_WHEEL;
@@ -250,20 +310,20 @@ bool SdlSystem::readGamepad(int index, GamepadState &out) {
     out.forceFeedback = _second->haptic || _second->rumble;
     resendRumble(*_second);
     readState(*_second, out);
-    settings::calibrateController(out, _controllerProfile);
+    settings::calibrateController(out, _controllerProfile[1]);
     return true;
 }
 
 void SdlSystem::setGamepadForce(const GamepadForce &f) {
     if (_controller)
-        applyForce(*_controller, settings::calibrateForce(f, _controllerProfile, _controller->isWheel));
+        applyForce(*_controller, settings::calibrateForce(f, _controllerProfile[0], _controller->isWheel));
 }
 
 void SdlSystem::setGamepadForce(int index, const GamepadForce &f) {
     if (index == 0)
         setGamepadForce(f);
     else if (index == 1 && _second)
-        applyForce(*_second, settings::calibrateForce(f, _controllerProfile, _second->isWheel));
+        applyForce(*_second, settings::calibrateForce(f, _controllerProfile[1], _second->isWheel));
 }
 
 void SdlSystem::openForces(Controller &c) {
