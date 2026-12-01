@@ -395,14 +395,14 @@ bool SdlSystem::readGamepad(int index, GamepadState &out) {
 }
 
 void SdlSystem::setGamepadForce(const GamepadForce &f) {
-    if (_controller && !_focusPaused && (SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))
+    if (_controller && !_focusPaused && (!_window || (SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS)))
         applyForce(*_controller, settings::calibrateForce(f, _controllerProfile[0], _controller->isWheel));
 }
 
 void SdlSystem::setGamepadForce(int index, const GamepadForce &f) {
     if (index == 0)
         setGamepadForce(f);
-    else if (index == 1 && _second && !_focusPaused && (SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))
+    else if (index == 1 && _second && !_focusPaused && (!_window || (SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS)))
         applyForce(*_second, settings::calibrateForce(f, _controllerProfile[1], _second->isWheel));
 }
 
