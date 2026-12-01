@@ -6,6 +6,7 @@
 #include "common/types.h"
 #include "common/config.h"
 #include <filesystem>
+#include <atomic>
 #include <string>
 
 namespace reluva::desktop {
@@ -21,6 +22,10 @@ void setInstallPath(Config &config, const std::string &target, const std::filesy
 bool portableMode();
 /** Change portable mode for the next startup; never move or delete existing data. */
 Error setPortableMode(bool enabled);
+/** Copy and verify the existing data into a new portable profile, then enable it.
+ * Existing profiles and the source are never overwritten. Active logs are excluded.
+ */
+Error migrateToPortable(const std::filesystem::path &source, const std::atomic<bool> &cancel);
 /** Create a desktop shortcut to a configured player target without replacing an existing shortcut. */
 Error createShortcut(const std::string &target, const std::string &description, bool viewer);
 /** Check the installed build's version against stable GitHub releases, if HTTPS is available. */
