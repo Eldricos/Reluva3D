@@ -145,6 +145,30 @@ gfx::Vec3 MissionView::wormholeAt(size_t hole) const {
     return {};
 }
 
+std::optional<size_t> MissionView::shortcutFor(size_t unit, const gfx::Vec3 &to) const {
+    // Through a linked pair, when that's the shorter way: to its mouth, the
+    // link's 500, and on from its partner, against straight there (the
+    // planner's link, 0x42c4d0) *(inferred: the straight lines stand for
+    // the planner's ways)*.
+    constexpr float kLink = 500;
+    const gfx::Vec3 &from = _ships[unit].at;
+    float best = std::hypot(to[0] - from[0], to[2] - from[2]);
+    std::optional<size_t> hole;
+    for (size_t i = 0; i < _wormholes.size(); ++i) {
+        const Wormhole &w = _wormholes[i];
+        if (w.gone || w.partner < 0 || _wormholes[size_t(w.partner)].gone ||
+            (w.team >= 0 && _scene.units()[unit].slot != w.team))
+            continue;
+        const gfx::Vec3 in = wormholeAt(i);
+        const gfx::Vec3 out = wormholeAt(size_t(w.partner));
+        const float way =
+            std::hypot(in[0] - from[0], in[2] - from[2]) + kLink + std::hypot(to[0] - out[0], to[2] - out[2]);
+        if (way < best)
+            best = way, hole = i;
+    }
+    return hole;
+}
+
 bool MissionView::inWormholeQueue(size_t unit) const {
     return std::any_of(_passages.begin(), _passages.end(), [unit](const Passage &p) { return p.unit == unit; });
 }

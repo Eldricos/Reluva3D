@@ -86,8 +86,14 @@ scale as it opens and closes. Wormholes aren't fought: no unit takes
 one as its target, and the computer players don't count them
 *(inferred)*, as the program's wormhole is neither a craft nor a building.
 
+A ship chasing a target goes through a linked pair when that's the
+shorter way: to its mouth, the link's 500, and on from its partner,
+against straight there; it chases on from the far side, its order kept
+over the hop (0x42c803). The straight lines stand for the planner's
+ways *(inferred)*.
+
 Not yet: a ship's stretch (`MaxScaleFactor`; Federation 1's gates have
-none), the path planner routing through a wormhole's link, and
+none), a move's way through a wormhole's link, and
 `EnableWormholeTravel`, which gives the planner a player's leave to.
 
 ## Sources and checks

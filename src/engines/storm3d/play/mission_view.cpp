@@ -3710,6 +3710,17 @@ void MissionView::pursue() {
             _picked.erase(picked);
             continue;
         }
+        // Going through a wormhole after it, left to; then on after it from
+        // the far side (the order kept over the hop, 0x42c803).
+        if (_boundFor.count(i) || inWormholeQueue(i))
+            continue;
+        if (point && _moves[i]) {
+            if (auto hole = shortcutFor(i, units[size_t(t)].at)) {
+                _chasing[i] = false;
+                sendThrough(i, *hole);
+                continue;
+            }
+        }
         // Closing at impulse, no warp, once it's near enough to fight, taken
         // as within twice its reach *(inferred: further it goes as any
         // move)*; in reach, stopped, facing it (0x42b240).

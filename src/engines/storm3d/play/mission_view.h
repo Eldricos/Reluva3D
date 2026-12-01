@@ -989,6 +989,8 @@ private:
     };
     void addWormhole(const Odf &def, std::optional<size_t> unit, std::optional<size_t> object);
     std::optional<size_t> wormholeOfHandle(int32_t handle) const;
+    /** The wormhole a ship going to `to` is shorter through, if any. */
+    std::optional<size_t> shortcutFor(size_t unit, const gfx::Vec3 &to) const;
     /** The map's wormhole under the pointer, if any: one a click there sends ships into. */
     std::optional<size_t> wormholeOnScreen(const gfx::Mat4 &viewProj, int x, int y);
     std::optional<size_t> wormholeNear(const gfx::Vec3 &point) const; // within 5 of its middle
