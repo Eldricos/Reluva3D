@@ -146,7 +146,11 @@ private:
     float _customAccent[3] = {0.26f, 0.52f, 0.85f};
     float _customBackground[3] = {0.08f, 0.09f, 0.11f};
     float _customText[3] = {0.94f, 0.94f, 0.94f};
+    float _sidebarWidth = 240.0f;
     float _interfaceScale = 1.0f;
+    float _customPanel[3] = {0.12f, 0.13f, 0.16f};
+    float _customSelection[3] = {0.19f, 0.36f, 0.62f};
+    float _customButton[3] = {0.20f, 0.30f, 0.45f};
     float _dpiScale = 1.0f;
     bool _appearanceDirty = false;
     bool _minimizeToTray = false;
