@@ -15,6 +15,7 @@
 #include <imgui_internal.h>
 #include <cmath>
 #include <cstdlib>
+#include <fstream>
 #include <algorithm>
 #include <ctime>
 #include <array>
@@ -760,7 +761,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     const ImVec2 bsize(-1, 0);
     const bool haveSelection = _config.hasSection(_selected) && _selected != Config::kGlobalSection;
 
-    const bool busy = _importRunning || _maintenanceRunning || _pickInProgress || _importPlan.has_value();
+    const bool busy = _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning || _pickInProgress || _importPlan.has_value();
     const bool locating = haveSelection && !gameAvailable(_selected);
     ImGui::BeginDisabled(!haveSelection || busy);
     if (ImGui::Button(locating ? "Locate Game..." : viewing ? "View" : "Start", bsize)) {
@@ -816,23 +817,8 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     ImGui::EndDisabled();
 
     ImGui::BeginDisabled(!haveSelection || busy);
-    if (ImGui::Button("Remove", bsize)) {
-        if (auto it = _gameIcons.find(_selected); it != _gameIcons.end()) {
-            if (it->second) SDL_DestroyTexture(it->second);
-            _gameIcons.erase(it);
-        }
-        std::error_code iconError;
-        std::filesystem::remove(iconCachePath(_selected), iconError);
-        _available.erase(_selected);
-        _installSizes.erase(_selected);
-        _nextSizeScan = {};
-        _addons.erase(_selected);
-        _listOptions.erase(_selected);
-        _config.removeSection(_selected);
-        _config.save();
-        _status = "Removed " + _selected;
-        _selected.clear();
-    }
+    if (ImGui::Button("Remove...", bsize))
+        _removeTarget = _selected;
     ImGui::EndDisabled();
 
     if (_extension) {
@@ -883,6 +869,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     drawLibraryFolders();
     drawMoveGame();
     drawPortableMigration(quit);
+    drawRemoveConfirmation();
     if (_updateNotice) {
         ImGui::OpenPopup("Reluva updates");
         if (ImGui::BeginPopupModal("Reluva updates", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
@@ -1194,6 +1181,8 @@ void Launcher::handleMaintenancePick(const std::string &path) {
                 return;
             }
             const auto old = _config.values(target);
+            if (!maintenance::sameFolder(_config.get(target, "path"), path))
+                _config.unset(target, "import_owned");
             desktop::setInstallPath(_config, target, path, _libraryDir.parent_path());
             _config.set(target, "description", game.description);
             _config.set(target, "language", game.language);
@@ -1406,9 +1395,23 @@ void Launcher::addGame(const DetectedGame &game, const std::string &path) {
         _duplicateTarget = existing;
         return;
     }
-    std::string name = game.gameId;
-    for (int n = 2; _config.hasSection(name); ++n)
-        name = game.gameId + "-" + std::to_string(n);
+    const auto removed = Config::engineSection("removed-targets");
+    std::string name;
+    for (const auto &[candidate, record] : _config.values(removed)) {
+        const auto parts = decodeCollections(record);
+        if (maintenance::safeTarget(candidate) && !_config.hasSection(candidate) &&
+            parts.size() == 3 && parts[0] == game.engineId && parts[1] == game.gameId &&
+            maintenance::sameFolder(parts[2], path)) {
+            name = candidate;
+            _config.unset(removed, candidate);
+            break;
+        }
+    }
+    if (name.empty()) {
+        name = game.gameId;
+        for (int n = 2; _config.hasSection(name) || _config.has(removed, name); ++n)
+            name = game.gameId + "-" + std::to_string(n);
+    }
 
     _config.set(name, "engine", game.engineId);
     _config.set(name, "gameid", game.gameId);
@@ -1855,6 +1858,20 @@ void Launcher::drawGameContext(const std::string &target) {
     if (!ImGui::BeginPopupContextItem("game_context"))
         return;
     _selected = target;
+    const bool busy = _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning || _pickInProgress || _importPlan.has_value();
+    ImGui::BeginDisabled(busy);
+    if (ImGui::MenuItem("Game Settings...")) {
+        _gameSettingsTarget = target;
+        _gameSettingsOpen = true;
+    }
+    if (ImGui::MenuItem("More...")) {
+        _moreTarget = target;
+        _moreOpen = true;
+    }
+    if (ImGui::MenuItem("Remove..."))
+        _removeTarget = target;
+    ImGui::EndDisabled();
+    ImGui::Separator();
     if (ImGui::MenuItem(isFavourite(_config, target) ? "Remove from favourites" : "Add to favourites")) {
         _config.set(target, "favourite", isFavourite(_config, target) ? "0" : "1");
         _config.save();
@@ -2446,6 +2463,115 @@ void Launcher::finishUpdateCheck() {
     _updateNotice = _updateManual || _updateAvailable;
 }
 
+void Launcher::drawRemoveConfirmation() {
+    if (_removeTarget.empty())
+        return;
+    if (!_config.hasSection(_removeTarget)) {
+        _removeTarget.clear();
+        return;
+    }
+    namespace fs = std::filesystem;
+    const auto target = _removeTarget;
+    const fs::path path = _config.get(target, "path");
+    std::error_code ec;
+    bool owned = _config.get(target, "import_owned") == "1" && maintenance::safeTarget(target) &&
+        !path.empty() && fs::is_directory(fs::symlink_status(path, ec)) && !ec;
+    if (owned) {
+        const auto marker = path / ".reluva-install-owner";
+        std::string recorded;
+        if (fs::is_regular_file(fs::symlink_status(marker, ec)) && !ec) {
+            std::ifstream in(marker);
+            std::getline(in, recorded);
+        }
+        owned = recorded == target;
+    }
+    if (owned) {
+        const auto canonical = fs::weakly_canonical(path, ec);
+        owned = !ec && canonical != canonical.root_path() &&
+            !maintenance::overlaps(path, _libraryDir.parent_path() / "games") &&
+            !maintenance::overlaps(path, _libraryDir.parent_path() / "icons") &&
+            !maintenance::overlaps(path, _libraryDir.parent_path() / "reluva.ini");
+        for (const auto &folder : _libraryFolders)
+            if (maintenance::sameFolder(path, folder))
+                owned = false;
+        for (const auto &other : _config.targets())
+            if (other != target && maintenance::overlaps(path, _config.get(other, "path")))
+                owned = false;
+        // Reject links and special files rather than risk deleting outside the installation.
+        if (owned) {
+            for (fs::recursive_directory_iterator it(path, ec), end; !ec && it != end; it.increment(ec)) {
+                const auto st = it->symlink_status(ec);
+                if (ec || (!fs::is_regular_file(st) && !fs::is_directory(st))) {
+                    owned = false;
+                    break;
+                }
+            }
+            if (ec)
+                owned = false;
+        }
+    }
+    ImGui::OpenPopup("Remove game?");
+    if (!ImGui::BeginPopupModal("Remove game?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    ImGui::TextWrapped("%s", _config.get(target, "description", target).c_str());
+    ImGui::TextWrapped("Saved games will not be deleted.");
+    if (owned)
+        ImGui::TextWrapped("Reluva imported this installation. You may also delete its installed files.");
+    const bool busy = _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning || _pickInProgress || _importPlan.has_value();
+    ImGui::BeginDisabled(busy);
+    const bool entryOnly = ImGui::Button("Remove from library only");
+    bool uninstall = false;
+    if (owned)
+        uninstall = ImGui::Button("Uninstall game and remove from library");
+    ImGui::EndDisabled();
+    if (entryOnly || uninstall) {
+        const auto before = _config;
+        // Retain a non-library record for reattaching the saved target ID later.
+        const auto section = Config::engineSection("removed-targets");
+        _config.set(section, target, encodeCollections({_config.get(target, "engine"),
+            _config.get(target, "gameid"), path.string()}));
+        _config.removeSection(target);
+        if (Error err = _config.save()) {
+            _config = before;
+            _status = err.message;
+        } else {
+            if (uninstall) {
+                ec.clear();
+                fs::remove_all(path, ec);
+                if (ec) {
+                    _config = before;
+                    if (Error err = _config.save())
+                        _status = "Uninstall failed and library restoration failed: " + err.message;
+                    else
+                        _status = "Uninstall incomplete: " + ec.message();
+                    ImGui::EndPopup();
+                    return;
+                }
+            }
+            // Keep textures alive until the frame has finished; the target ID can be reused.
+            _available.erase(target);
+            _installSizes.erase(target);
+            _addons.erase(target);
+            _listOptions.erase(target);
+            _optionsFor.clear();
+            _nextSizeScan = {};
+            _nextAvailabilityCheck = {};
+            if (_selected == target)
+                _selected.clear();
+            if (_lastSelected == target)
+                _lastSelected.clear();
+            _status = uninstall ? "Game uninstalled. Saved games retained." : "Removed from library. Files and saves retained.";
+            _removeTarget.clear();
+            ImGui::CloseCurrentPopup();
+        }
+    }
+    if (ImGui::Button("Cancel")) {
+        _removeTarget.clear();
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+}
+
 void Launcher::drawPortableMigration(bool &quit) {
     if (_portableChoiceOpen) {
         ImGui::OpenPopup("Enable portable mode");
@@ -2729,7 +2855,25 @@ void Launcher::finishImport() {
     // Added as the folder it went to, as detected there.
     for (const DetectedGame &g : detectGames(_importDest))
         if (g.engineId == plan.game.engineId && g.gameId == plan.game.gameId) {
+            const auto existing = duplicateTarget(g, _importDest.string());
             addGame(g, _importDest.string());
+            if (existing.empty() && maintenance::sameFolder(_config.get(_selected, "path"), _importDest)) {
+                // Ownership belongs to this target and installation, not to the library root.
+                const auto marker = _importDest / ".reluva-install-owner";
+                std::error_code ec;
+                if (!std::filesystem::exists(marker, ec) && !ec) {
+                    std::ofstream out(marker);
+                    out << _selected << '\n';
+                    out.close();
+                    if (out) {
+                        _config.set(_selected, "import_owned", "1");
+                        if (Error err = _config.save()) {
+                            _config.unset(_selected, "import_owned");
+                            _status = err.message;
+                        }
+                    }
+                }
+            }
             cacheGameIcon(_selected, _importSource);
             _status = "Imported " + g.description + " to " + _importDest.string();
             return;
