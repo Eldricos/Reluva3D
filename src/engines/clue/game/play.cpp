@@ -1322,21 +1322,58 @@ void Play::openLoser() {
 
 // Clicks
 
+std::vector<input::Action> Play::inputActions() {
+    return {
+        {"camera_left", "Camera left", "board", {"key:LeftArrow", "key:Shift+LeftArrow", "axis:0-"}, false},
+        {"camera_right", "Camera right", "board", {"key:RightArrow", "key:Shift+RightArrow", "axis:0+"}, false},
+        {"camera_up", "Camera up", "board", {"key:UpArrow", "key:Shift+UpArrow", "axis:1-"}, false},
+        {"camera_down", "Camera down", "board", {"key:DownArrow", "key:Shift+DownArrow", "axis:1+"}, false}
+    };
+}
+
+void Play::configureInput(const std::map<std::string, std::string> &settings) {
+    _cameraInput.configure(inputActions(), settings);
+    _cameraConfigured = true;
+    clearInput();
+}
+
+void Play::clearInput() {
+    _cameraInput.clear();
+    _cameraNextPad = 0;
+}
+
 void Play::handleEvent(const Event &ev) {
     if (ev.type == EventType::kMouseMove || ev.type == EventType::kMouseDown || ev.type == EventType::kMouseUp) {
         _mouseX = ev.mouseX;
         _mouseY = ev.mouseY;
     }
-    if (ev.type == EventType::kKeyDown) {
+    if (ev.type == EventType::kFocusLost) {
+        _cameraFocused = false;
+        clearInput();
+    } else if (ev.type == EventType::kFocusGained) {
+        _cameraFocused = true;
+        clearInput();
+    }
+    if (_cameraConfigured && _cameraFocused && _editing < 0 && _window == Window::kNone) {
+        _cameraInput.setContext("board");
+        // Preserve the original key-repeat step size; only evaluate the key
+        // event here, so a held gamepad cannot amplify keyboard repeats.
+        if (ev.type == EventType::kKeyDown) {
+            _cameraInput.controller(0, nullptr);
+            _cameraInput.controller(1, nullptr);
+            _cameraInput.clear();
+            _cameraInput.event(ev);
+            const int step = (ev.mods & keymod::kShift) ? 128 : 32;
+            _camX += step * (int(_cameraInput.value("camera_right")) - int(_cameraInput.value("camera_left")));
+            _camY += step * (int(_cameraInput.value("camera_down")) - int(_cameraInput.value("camera_up")));
+            _cameraInput.clear();
+        }
+    } else if (!_cameraConfigured && ev.type == EventType::kKeyDown && _editing < 0) {
         const int step = (ev.mods & keymod::kShift) ? 128 : 32;
-        if (ev.key == key::kLeft)
-            _camX -= step;
-        else if (ev.key == key::kRight)
-            _camX += step;
-        else if (ev.key == key::kUp)
-            _camY -= step;
-        else if (ev.key == key::kDown)
-            _camY += step;
+        if (ev.key == key::kLeft) _camX -= step;
+        else if (ev.key == key::kRight) _camX += step;
+        else if (ev.key == key::kUp) _camY -= step;
+        else if (ev.key == key::kDown) _camY += step;
     }
     // Typing a note.
     if (_editing >= 0 && _panelOwner >= 0) {
@@ -1795,6 +1832,7 @@ void Play::clickPanel(int x, int y) {
 }
 
 void Play::editNote(int card) {
+    clearInput();
     _editing = card;
     _sys.setTextInput(card >= 0);
 }
@@ -1804,6 +1842,18 @@ void Play::editNote(int card) {
 void Play::update(uint64_t nowMs) {
     const uint64_t dt = _now == 0 ? 0 : std::min<uint64_t>(nowMs - _now, 100);
     _now = nowMs;
+    if (_cameraConfigured && _cameraFocused && _editing < 0 && _window == Window::kNone && nowMs >= _cameraNextPad) {
+        _cameraInput.clear();
+        _cameraInput.setContext("board");
+        for (int player = 0; player < 2; ++player) {
+            GamepadState pad;
+            _cameraInput.controller(player, _sys.readGamepad(player, pad) ? &pad : nullptr);
+        }
+        _camX += 32 * (int(_cameraInput.value("camera_right")) - int(_cameraInput.value("camera_left")));
+        _camY += 32 * (int(_cameraInput.value("camera_down")) - int(_cameraInput.value("camera_up")));
+        _cameraNextPad = nowMs + 100;
+        _cameraInput.clear();
+    }
     updateAmbience();
     // The walks.
     for (int s = 0; s < kSuspectCount; ++s) {
