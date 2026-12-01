@@ -37,6 +37,10 @@ struct IsoFile {
 /** Reads a data track's sectors, a file's bytes at a time. */
 class IsoTrackReader {
 public:
+    /**
+     * Opens the track's file; it fails if the file can't be read or the
+     * track doesn't fit in it, or its data doesn't fit in a sector.
+     */
     Error open(const IsoTrack &track);
     /** Whether the extent fits in the data track. */
     bool contains(uint32_t sector, uint64_t size) const;
@@ -64,6 +68,7 @@ public:
      */
     Error openFile(const std::filesystem::path &cueOrIso);
 
+    /** The data track it was opened on (a .cue's or .iso's, as found). */
     const IsoTrack &track() const { return _track; }
     /** The volume's name ("SITH"). */
     const std::string &volume() const { return _volume; }

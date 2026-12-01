@@ -83,6 +83,7 @@ struct ImportPlan {
     /** A file to copy, or to take out of an installer, a cabinet or a disc's image. */
     struct File {
         File() = default;
+        /** `from` copied to `to`; or, from an installer, the file `packed` says, or a cabinet's file `cabinetFile`. */
         File(std::filesystem::path from, std::string to, uint64_t size, std::optional<WiseStream> packed = {},
              std::optional<size_t> cabinetFile = {})
             : from(std::move(from)), to(std::move(to)), size(size), packed(std::move(packed)),
