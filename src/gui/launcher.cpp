@@ -395,6 +395,9 @@ Launcher::Launcher(SdlSystem &system, Config &config, LauncherPurpose purpose)
 }
 
 Launcher::~Launcher() {
+    _portableCancel = true;
+    if (_portableThread.joinable())
+        _portableThread.join();
     saveLibraryFilters();
     if (_widthsDirty) {
         for (const auto &[key, width] : _columnWidths)
@@ -463,6 +466,8 @@ std::optional<GameTarget> Launcher::run() {
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
         drawUi(launch, quit);
+        if (_portableChoiceOpen || _portableMigrationRunning || _portableRestartRequired)
+            launch.reset();
         ImGui::Render();
 
         ImGuiIO &io = ImGui::GetIO();
@@ -877,6 +882,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     drawMaintenance();
     drawLibraryFolders();
     drawMoveGame();
+    drawPortableMigration(quit);
     if (_updateNotice) {
         ImGui::OpenPopup("Reluva updates");
         if (ImGui::BeginPopupModal("Reluva updates", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
@@ -2440,14 +2446,106 @@ void Launcher::finishUpdateCheck() {
     _updateNotice = _updateManual || _updateAvailable;
 }
 
+void Launcher::drawPortableMigration(bool &quit) {
+    if (_portableChoiceOpen) {
+        ImGui::OpenPopup("Enable portable mode");
+        if (ImGui::BeginPopupModal("Enable portable mode", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::TextWrapped("Copy the current profile, saves, cached icons and internally stored games to portable data? External games stay linked. Original data is retained.");
+            if (ImGui::Button("Migrate existing data")) {
+                saveLibraryFilters();
+                saveLibraryFolders();
+                for (const auto &[key, width] : _columnWidths)
+                    _config.set(Config::kGlobalSection, "column_width_" + key, std::to_string(width));
+                if (Error err = _config.save()) {
+                    _status = err.message;
+                } else {
+                    _portableChoiceOpen = false;
+                    _portableMigrationRunning = true;
+                    _portableCancel = false;
+                    _portableDone = false;
+                    _portableError.clear();
+                    const auto source = _libraryDir.parent_path();
+                    _portableThread = std::thread([this, source] {
+                        try {
+                            if (Error err = desktop::migrateToPortable(source, _portableCancel))
+                                _portableError = err.message;
+                        } catch (const std::exception &e) {
+                            _portableError = e.what();
+                        }
+                        _portableDone = true;
+                    });
+                    ImGui::CloseCurrentPopup();
+                }
+            }
+            if (ImGui::Button("Use portable data without migration")) {
+                if (Error err = desktop::setPortableMode(true))
+                    _status = err.message;
+                else {
+                    _portableChoiceOpen = false;
+                    _portableRestartRequired = true;
+                    ImGui::CloseCurrentPopup();
+                }
+            }
+            if (ImGui::Button("Cancel")) {
+                _portableChoiceOpen = false;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
+    }
+    if (_portableMigrationRunning) {
+        ImGui::OpenPopup("Migrating portable data");
+        if (ImGui::BeginPopupModal("Migrating portable data", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::TextUnformatted("Copying and verifying data. Original files are retained.");
+            if (_portableDone) {
+                if (_portableThread.joinable())
+                    _portableThread.join();
+                _portableMigrationRunning = false;
+                _portableDone = false;
+                if (_portableError.empty())
+                    _portableRestartRequired = true;
+                else {
+                    _maintenanceMessage = _portableError;
+                    _maintenanceResultOpen = true;
+                }
+                ImGui::CloseCurrentPopup();
+            } else {
+                ImGui::BeginDisabled(_portableCancel);
+                if (ImGui::Button("Cancel"))
+                    _portableCancel = true;
+                ImGui::EndDisabled();
+            }
+            ImGui::EndPopup();
+        }
+    }
+    if (_portableRestartRequired) {
+        ImGui::OpenPopup("Restart required");
+        if (ImGui::BeginPopupModal("Restart required", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::TextWrapped("The data directory has been changed for the next startup. Close and reopen Reluva to continue.");
+            if (ImGui::Button("Exit Reluva"))
+                quit = true;
+            ImGui::EndPopup();
+        }
+    }
+}
+
 void Launcher::drawDesktopSettings() {
     if (!ImGui::CollapsingHeader("Desktop and updates"))
         return;
     bool portable = desktop::portableMode();
+    ImGui::BeginDisabled(_portableMigrationRunning || _portableRestartRequired ||
+        _pickInProgress || _importRunning || _maintenanceRunning || _moveRunning || _importPlan.has_value());
     if (ImGui::Checkbox("Portable mode (restart required)", &portable)) {
-        const auto err = desktop::setPortableMode(portable);
-        _status = err ? err.message : "Restart Reluva to switch data directories. Existing data was not moved.";
+        if (portable && !_portableAtStartup)
+            _portableChoiceOpen = true;
+        else {
+            const auto err = desktop::setPortableMode(portable);
+            _status = err ? err.message : "Restart Reluva to switch data directories. Existing data was not moved.";
+            if (!err)
+                _portableRestartRequired = true;
+        }
     }
+    ImGui::EndDisabled();
     if (portable != _portableAtStartup)
         ImGui::TextWrapped("Restart required. Current session continues using its original data directory.");
     ImGui::Text("Version: %s", desktop::version());
