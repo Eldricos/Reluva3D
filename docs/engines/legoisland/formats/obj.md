@@ -140,7 +140,10 @@ later.
   in a straight line for moves and scalings, round the sphere for turns
   as their quaternions are written, the long way round when they're more
   than a half turn apart (the game doesn't take the shorter way); before
-  the first key the first's value, after the last the last's. Checked
+  the first key the first's value, after the last the last's. A turn's
+  key with flag 4 is jumped to, the turn before it held until then; with
+  flag 2, it's taken negated, the other way round (from the code:
+  [wdb.md](wdb.md#a-model)). Checked
   against the game (November 2026): through the Brickster's escape (Act
   2's `tns006br`), the police helicopter's place in each of 2,429 frames
   the game drew matches the viewer's at some moment of the animation,
@@ -242,5 +245,3 @@ the eye the page draws from, as the game turns them to its camera.
   value and float mean.
 - Why the worlds' lists give a different point and distance from 300 of
   their animations'.
-- The keys' flags (0, 1, 4 and 5 on turns): whether some mean "jump
-  here" rather than "go here".

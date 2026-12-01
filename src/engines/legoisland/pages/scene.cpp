@@ -79,7 +79,9 @@ std::array<float, 4> slerp(const std::array<float, 4> &a, const std::array<float
 }
 
 // A list of keys' value at `t`: the first's before it, the last's after,
-// and between two the way from one to the other.
+// and between two the way from one to the other. A turn's next key with
+// flag 4 is jumped to, the value held till then; with flag 2, its
+// quaternion is taken negated, the other way round (LEGO1 0x100a02c9).
 std::array<float, 4> valueAt(const std::vector<WdbKey> &keys, uint32_t t, bool turn) {
     if (t <= keys.front().time)
         return keys.front().value;
@@ -89,6 +91,10 @@ std::array<float, 4> valueAt(const std::vector<WdbKey> &keys, uint32_t t, bool t
         const WdbKey &a = keys[i - 1];
         const WdbKey &b = keys[i];
         const float f = float(t - a.time) / float(b.time - a.time);
+        if (turn && (b.flags & 4))
+            return a.value;
+        if (turn && (b.flags & 2))
+            return slerp(a.value, {-b.value[0], -b.value[1], -b.value[2], -b.value[3]}, f);
         if (turn)
             return slerp(a.value, b.value, f);
         std::array<float, 4> out{};

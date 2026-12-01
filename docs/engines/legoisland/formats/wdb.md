@@ -114,7 +114,7 @@ Each LOD:
 
 | Size | Field |
 |---|---|
-| 4 | 8 in the first LOD of 71 ROIs, all of them characters' parts (heads, hats, bodies); 0 in every other |
+| 4 | flags: 8 in the first LOD of 71 ROIs, all of them characters' parts (heads, hats, bodies); 0 in every other. From the code (0x100a9ff4): with 4 the game reads nothing more of the LOD; 0x10 it sets itself on one with meshes |
 | 4 | meshes. A LOD of no meshes (41, all in models: cameras, targets) ends here |
 | 2 | vertices |
 | 2 | normals, twice over: always even |
@@ -196,6 +196,15 @@ An animation node:
 
 A key is 32 bits: its time in its low 24 bits, in milliseconds
 *(inferred)*, and flags in its top 8: 1 in most, 0, 4 and 5 in a few.
+From the code (LEGO1 0x1009f3a0, 0x100a0090, 0x100a0180): the game takes
+the time as a float and the flags as a byte, and sets flag 1 itself on a
+move whose x, y or z is past 0.00001 either way (0x1009f483); between
+two moves it goes in a straight line if either has flag 1, and leaves
+the node's move as it was if neither has. Between two turns: if the
+later key has flag 4, the earlier's turn holds until the later's time
+(a jump, not a turn); with flag 2, the later's quaternion is negated
+first, so the turn goes the other way round; else round the sphere from
+one to the other as written.
 Nearly every model's animation is a single key at time 0 for some of its
 nodes, which places them: `Dunebld` (the room where the dune buggy is
 built) moves `SHELF01` up to its place and its pieces onto it.
@@ -207,7 +216,7 @@ An ROI in a model:
 | string | name: `ambul`, `dbbkxlY0` |
 | 16 | its bounding sphere: centre x, y, z, and radius (0.001 for one with nothing of its own) |
 | 24 | its bounding box: least x, y, z, then most; 888888 to -888888 for one with nothing of its own |
-| string | `indir-f-` and its name in lower case in 41 ROIs, else empty |
+| string | `indir-f-` and its name in lower case in 41 ROIs, else empty: its colour is the game's variable `c_` and that name (below) |
 | 1 | 1 if it takes a part's LODs, else 0 |
 | 4 | LODs; only when the byte before is 0 |
 | 4 | the offset of the end of its LODs; only when there are any |
@@ -222,6 +231,15 @@ takes the ROI's name, drops every digit at its end and looks the rest
 up among the parts it has read, as written (case counts); a name
 matching none fails the model (LEGO1 0x100a80f1 to 0x100a817a, the
 lookup 0x100a7040).
+
+An ROI named `indir-f-<name>` (or `indir-g-`) takes its colour from the
+game's variable `c_<name>`, which holds a Lego colour's name
+([characters.md](characters.md)): the colour the player painted that
+piece of a built vehicle, `c_rcwhl2y0` for the race car's wheel. The
+program starts each with a default of its own (`c_dbbkfny0` is `lego
+red`; LEGO1 0x100f3e58), and colours the ROI so when it's made
+(0x1003b850). Which of `-f-` and `-g-` does what differently isn't read
+yet.
 
 A model's root ROI is named after the model and has nothing of its own;
 its ROIs, its children, are flat under it. Each is placed by the
@@ -290,11 +308,12 @@ with any LOD.
 
 ## Open questions
 
-- What the LOD's 8, the mesh's three bytes after the shading, the
-  model's 1 and the 0 before its textures, and the world entry's last
-  byte mean to the game.
-- What the `indir-f-` names are for.
+- What the mesh's three bytes after the shading, the model's 1 and the
+  0 before its textures, and the world entry's last byte mean to the
+  game; and the LOD's 8, which the game tests (0x100a8351) only for the
+  ROIs whose LODs it puts in from elsewhere (`bike`, `moto`, `haus`, and
+  the player's built vehicles: `rcuser`, `jsuser`, `dunebugy`, the
+  copter's `chtrblad`, `chtrbody`, `chtrshld`), reading one LOD more.
 - What a `^` texture's second picture is for: the textures for close
   up, perhaps *(guessed)*.
-- The keys' flags, and how the game plays a model's animation beyond its
-  first keys.
+- How the game plays a model's animation beyond its first keys.

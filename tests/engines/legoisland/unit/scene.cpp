@@ -45,6 +45,15 @@ void testKeys(const std::filesystem::path &) {
     const std::vector<WdbKey> flipped = {key(0, 1, 0, 0, 0), key(1000, -s, 0, -s, 0)};
     const std::array<float, 4> longWay = keyValue(flipped, 500, true);
     CHECK(near(longWay[0], std::cos(1.1780972f)) && near(longWay[2], -std::sin(1.1780972f)));
+    // Flag 2 on the next key takes it negated: the shorter way again.
+    std::vector<WdbKey> other = flipped;
+    other[1].flags = 2;
+    const std::array<float, 4> shortWay = keyValue(other, 500, true);
+    CHECK(near(shortWay[0], std::cos(0.3926991f)) && near(shortWay[2], std::sin(0.3926991f)));
+    // Flag 4 on it holds the turn until then, and jumps to it.
+    std::vector<WdbKey> held = turns;
+    held[1].flags = 4;
+    CHECK(near(keyValue(held, 999, true)[0], 1) && near(keyValue(held, 1000, true)[0], s));
     CHECK(keyValue({}, 10)[0] == 0);
 }
 
