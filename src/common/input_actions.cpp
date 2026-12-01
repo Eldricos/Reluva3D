@@ -86,6 +86,11 @@ bool validBinding(const std::string &s) {
     if (s.starts_with("pad2:")) return padButton(s.substr(5))>=0;
     if (s.starts_with("axis:")) return axisCode(s.substr(5),direction,5)>=0;
     if (s.starts_with("axis2:")) return axisCode(s.substr(6),direction,5)>=0;
+    if (s.starts_with("physical:")) return integer(s.substr(9),31)>=0;
+    if (s.starts_with("physical2:")) return integer(s.substr(10),31)>=0;
+    if (s.starts_with("joyaxis2:")) return axisCode(s.substr(9),direction,31)>=0;
+    if (s.starts_with("joybutton2:")) return integer(s.substr(11),31)>=0;
+    if (s.starts_with("hat2:")) return s=="hat2:up"||s=="hat2:down"||s=="hat2:left"||s=="hat2:right";
     if (s.starts_with("joyaxis:")) return axisCode(s.substr(8),direction,31)>=0;
     if (s.starts_with("joybutton:")) return integer(s.substr(10),31)>=0;
     if (s.starts_with("hat:")) return s=="hat:up"||s=="hat:down"||s=="hat:left"||s=="hat:right";
@@ -102,12 +107,15 @@ void Resolver::configure(const std::vector<Action> &actions,const std::map<std::
 void Resolver::setContext(std::string c) { if (_context!=c) { clear(); _context=std::move(c); } }
 void Resolver::beginFrame() { _wheel=_mouseX=_mouseY=0; }
 void Resolver::clear() {
-    _keys.clear(); _mods=0; _mouse=_joyButtons=0; _hat=0; _joyAxes.clear(); _pads[0]={}; _pads[1]={}; beginFrame();
+    _keys.clear(); _mods=0; _mouse=0;
+    for (int i=0;i<2;++i) { _joyButtons[i]=0; _hat[i]=0; _joyAxes[i].clear(); _pads[i]={}; }
+    beginFrame();
 }
 void Resolver::controller(int player,const GamepadState *state) {
     if (player>=0&&player<2) _pads[player]=state?*state:GamepadState{};
 }
 void Resolver::event(const Event &e) {
+    const int player = std::clamp(e.joyPlayer, 0, 1);
     switch(e.type) {
     case EventType::kFocusLost: clear(); break;
     case EventType::kKeyDown: _keys.insert(e.key); _mods=e.mods; break;
@@ -116,11 +124,11 @@ void Resolver::event(const Event &e) {
     case EventType::kMouseUp: _mouse&=~(1u<<static_cast<unsigned>(e.button)); break;
     case EventType::kMouseWheel: _wheel+=e.wheelY; break;
     case EventType::kMouseMove: _mouseX+=e.moveX; _mouseY+=e.moveY; break;
-    case EventType::kJoyAxis: _joyAxes[e.joyAxis]=std::clamp(e.joyValue/32767.0f,-1.0f,1.0f); break;
-    case EventType::kJoyButtonDown: if(e.joyButton>=0&&e.joyButton<32) _joyButtons|=1u<<e.joyButton; break;
-    case EventType::kJoyButtonUp: if(e.joyButton>=0&&e.joyButton<32) _joyButtons&=~(1u<<e.joyButton); break;
-    case EventType::kJoyHat: _hat=e.joyHat; break;
-    case EventType::kJoyRemoved: _joyAxes.clear(); _joyButtons=0; _hat=0; break;
+    case EventType::kJoyAxis: _joyAxes[player][e.joyAxis]=std::clamp(e.joyValue/32767.0f,-1.0f,1.0f); break;
+    case EventType::kJoyButtonDown: if(e.joyButton>=0&&e.joyButton<32) _joyButtons[player]|=1u<<e.joyButton; break;
+    case EventType::kJoyButtonUp: if(e.joyButton>=0&&e.joyButton<32) _joyButtons[player]&=~(1u<<e.joyButton); break;
+    case EventType::kJoyHat: _hat[player]=e.joyHat; break;
+    case EventType::kJoyRemoved: _joyAxes[player].clear(); _joyButtons[player]=0; _hat[player]=0; _pads[player]={}; break;
     default: break;
     }
 }
@@ -136,14 +144,27 @@ float Resolver::tokenValue(const std::string &s) const {
         const bool second=s.starts_with("axis2:"); const int n=axisCode(s.substr(second?6:5),direction,5);
         return n<0?0:directional(_pads[second].axes[n],direction);
     }
-    if(s.starts_with("joyaxis:")) {
-        const int n=axisCode(s.substr(8),direction,31); const auto it=_joyAxes.find(n);
-        return it==_joyAxes.end()?0:directional(it->second,direction);
+    if(s.starts_with("physical:")||s.starts_with("physical2:")) {
+        const bool second=s.starts_with("physical2:");
+        const int n=integer(s.substr(second?10:9),31);
+        return n>=0&&(_pads[second].physicalButtons&(1u<<n))?1:0;
     }
-    if(s.starts_with("joybutton:")) { const int n=integer(s.substr(10),31); return n>=0&&(_joyButtons&(1u<<n))?1:0; }
-    if(s.starts_with("hat:")) {
-        const int bit=s=="hat:up"?joyhat::kUp:s=="hat:down"?joyhat::kDown:s=="hat:left"?joyhat::kLeft:joyhat::kRight;
-        return (_hat&bit)?1:0;
+    if(s.starts_with("joyaxis:")||s.starts_with("joyaxis2:")) {
+        const bool second=s.starts_with("joyaxis2:");
+        const int n=axisCode(s.substr(second?9:8),direction,31);
+        const auto it=_joyAxes[second].find(n);
+        return it==_joyAxes[second].end()?0:directional(it->second,direction);
+    }
+    if(s.starts_with("joybutton:")||s.starts_with("joybutton2:")) {
+        const bool second=s.starts_with("joybutton2:");
+        const int n=integer(s.substr(second?11:10),31);
+        return n>=0&&(_joyButtons[second]&(1u<<n))?1:0;
+    }
+    if(s.starts_with("hat:")||s.starts_with("hat2:")) {
+        const bool second=s.starts_with("hat2:");
+        const auto name=s.substr(second?5:4);
+        const int bit=name=="up"?joyhat::kUp:name=="down"?joyhat::kDown:name=="left"?joyhat::kLeft:joyhat::kRight;
+        return (_hat[second]&bit)?1:0;
     }
     if(s.starts_with("mouse:")) {
         const auto b=s=="mouse:left"?MouseButton::kLeft:s=="mouse:right"?MouseButton::kRight:MouseButton::kMiddle;
