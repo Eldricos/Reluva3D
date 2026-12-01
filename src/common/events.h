@@ -115,6 +115,7 @@ struct Event {
     int joyAxis = 0;    // JoyAxis
     int joyValue = 0;   // JoyAxis: -32768 to 32767
     uint8_t joyHat = 0; // JoyHat: joyhat bits held
+    int joyPlayer = 0; ///< Player index for calibrated events; legacy physical events use zero.
 };
 
 /**
@@ -127,6 +128,7 @@ struct GamepadState {
     // Sticks -1..1 (left X, left Y, right X, right Y; +Y down), then the
     // triggers 0..1 (left, right).
     float axes[6] = {};
+    uint32_t physicalButtons = 0; ///< Physical button indices, including shifters, up to 32.
     float clutch = 0; ///< Optional calibrated clutch pedal, zero when unavailable.
     // A bit for each GamepadButton held.
     uint32_t buttons = 0;
