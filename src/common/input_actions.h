@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+#include "common/events.h"
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace reluva::input {
+
+/** Stable, backend-independent action declaration. */
+struct Action {
+    std::string id, label, context;
+    std::vector<std::string> defaultBindings;
+    bool analogue = false;
+};
+
+/** Decode alternatives separated by semicolons; an empty override is unbound. */
+std::vector<std::string> bindings(const std::string &value);
+/** Encode alternative input tokens for an INI value. */
+std::string encodeBindings(const std::vector<std::string> &values);
+/** Reject unknown or malformed input tokens before saving or using them. */
+bool validBinding(const std::string &token);
+
+/** Action state owned by an engine. Feed events and calibrated controller samples once per tick. */
+class Resolver {
+public:
+    /** Load declarations and per-game overrides; missing keys use native defaults. */
+    void configure(const std::vector<Action> &actions, const std::map<std::string, std::string> &settings);
+    /** Switch context and discard held input to avoid carrying actions between menus and play. */
+    void setContext(std::string context);
+    /** Clear transient wheel and mouse motion before processing a new tick. */
+    void beginFrame();
+    /** Consume a backend-independent event; focus loss releases held inputs. */
+    void event(const Event &event);
+    /** Update the normalized state for one player; null releases a disconnected pad. */
+    void controller(int player, const GamepadState *state);
+    /** Clear all held and transient input. */
+    void clear();
+    /** Strongest alternative value, signed for analogue actions; digital values are zero or one. */
+    float value(const std::string &id) const;
+private:
+    float tokenValue(const std::string &token) const;
+    struct Entry { Action action; std::vector<std::string> tokens; };
+    std::vector<Entry> _actions;
+    std::string _context;
+    std::set<uint32_t> _keys;
+    uint16_t _mods = 0;
+    uint32_t _mouse = 0, _joyButtons = 0;
+    uint8_t _hat = 0;
+    std::map<int, float> _joyAxes;
+    GamepadState _pads[2];
+    float _wheel = 0, _mouseX = 0, _mouseY = 0;
+};
+} // namespace reluva::input
