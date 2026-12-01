@@ -4105,16 +4105,19 @@ void MissionView::moveMines(double seconds) {
     for (size_t m = 0; m < _mines.size();) {
         Mine &mine = _mines[m];
         mine.left -= seconds;
-        // Waiting, it takes the first ship within its detectRadius that isn't
+        // Waiting, it takes the first unit within its detectRadius that isn't
         // its layer's or an ally's, and homes on it; that gone, so is it
-        // (0x4e6780, 0x4e6330).
+        // (0x4e6780, 0x4e6330). A station too: the program takes any with
+        // orders and systems (+0xbc & 8), and Vendetta's hint has Worf's
+        // mines destroy a base *(inferred)*.
         if (mine.prey >= 0 && _dead[size_t(mine.prey)]) {
             _mines.erase(_mines.begin() + std::ptrdiff_t(m));
             continue;
         }
         if (mine.prey < 0)
             for (size_t j = 0; j < units.size() && j < _dead.size() && j < _moves.size(); ++j) {
-                if (_dead[j] || !_moves[j] || units[j].slot == mine.slot || allied(mine.slot, units[j].slot))
+                if (_dead[j] || _classes[j] == "wormhole_obj" || units[j].slot == mine.slot ||
+                    allied(mine.slot, units[j].slot))
                     continue;
                 const gfx::Vec3 c = units[j].middle();
                 if (std::hypot(c[0] - mine.at[0], c[1] - mine.at[1], c[2] - mine.at[2]) <= mine.special.detect) {
