@@ -143,7 +143,8 @@ std::map<std::string, std::string> gameDetails(const std::string &engine, const 
     return result;
 }
 
-void drawGameDetails(const Config &config, const std::string &target) {
+void drawGameDetails(const Config &config, const std::string &target, bool available,
+                     const GameAddons &addons, const GameTitleInfo &release) {
     ImGui::SeparatorText("Game details");
     if (target.empty() || !config.hasSection(target) || target == Config::kGlobalSection ||
         Config::isEngineSection(target)) {
@@ -151,14 +152,80 @@ void drawGameDetails(const Config &config, const std::string &target) {
         return;
     }
     const auto details = gameDetails(config.get(target, "engine"), config.get(target, "gameid"));
-    const std::pair<const char *, const char *> fields[] = {
-        {"Developer", "developer"}, {"Publisher", "publisher"}, {"Release Year", "release_year"},
-        {"Genre", "genre"}, {"Theme", "theme"}, {"ESRB", "esrb"}
-    };
-    for (const auto &[label, key] : fields) {
-        ImGui::TextDisabled("%s", label);
+    auto value = [&](const char *key) -> std::string {
         const auto it = details.find(key);
-        ImGui::TextWrapped("%s", it == details.end() || it->second.empty() ? "Unknown" : it->second.c_str());
+        return it == details.end() ? std::string() : it->second;
+    };
+    auto field = [&](const char *label, const std::string &text) {
+        ImGui::TextDisabled("%s", label);
+        ImGui::TextWrapped("%s", text.empty() ? "Unknown" : text.c_str());
+    };
+    const auto compatibility = value("compatibility");
+    const char *status = "Not assessed";
+    ImVec4 colour = ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
+    if (compatibility == "complete") {
+        status = "Complete";
+        colour = ImVec4(0.30f, 0.85f, 0.42f, 1);
+    } else if (compatibility == "playable") {
+        status = "Playable";
+        colour = ImVec4(0.55f, 0.78f, 0.30f, 1);
+    } else if (compatibility == "partial") {
+        status = "Partial";
+        colour = ImVec4(0.95f, 0.78f, 0.30f, 1);
+    } else if (compatibility == "experimental") {
+        status = "Experimental";
+        colour = ImVec4(0.95f, 0.52f, 0.26f, 1);
+    } else if (compatibility == "detection_only") {
+        status = "Detection only";
+    }
+    ImGui::TextWrapped("%s", config.get(target, "description", target).c_str());
+    ImGui::TextColored(colour, "%s", status);
+    if (!value("compatibility_notes").empty())
+        ImGui::TextWrapped("%s", value("compatibility_notes").c_str());
+    if (ImGui::CollapsingHeader("Game information", ImGuiTreeNodeFlags_DefaultOpen)) {
+        const std::pair<const char *, const char *> fields[] = {
+            {"Developer", "developer"}, {"Publisher", "publisher"}, {"Release Year", "release_year"},
+            {"Genre", "genre"}, {"Theme", "theme"}, {"ESRB", "esrb"}, {"Series / franchise", "series"}
+        };
+        for (const auto &[label, key] : fields)
+            field(label, value(key));
+    }
+    if (ImGui::CollapsingHeader("Gameplay and platforms")) {
+        const std::pair<const char *, const char *> fields[] = {
+            {"Game modes", "game_modes"}, {"Maximum players", "max_players"},
+            {"Input devices", "input_devices"}, {"Available languages", "languages"},
+            {"Original platforms", "original_platforms"}
+        };
+        for (const auto &[label, key] : fields)
+            field(label, value(key));
+        ImGui::TextDisabled("Original game features; Reluva support may differ.");
+    }
+    if (ImGui::CollapsingHeader("Game description")) {
+        const auto description = value("description");
+        ImGui::TextWrapped("%s", description.empty() ? "No description available." : description.c_str());
+    }
+    if (ImGui::CollapsingHeader("Installation", ImGuiTreeNodeFlags_DefaultOpen)) {
+        if (!available) {
+            ImGui::TextWrapped("Files missing or unrecognized. Installed add-ons cannot be checked.");
+        } else {
+            auto addonLabel = [](AddonStatus state) {
+                switch (state) {
+                case AddonStatus::kInstalled: return "Installed";
+                case AddonStatus::kAvailable: return "Not installed / update available";
+                default: return "Not supported / not detected";
+                }
+            };
+            field("Detected version", release.version);
+            field("Latest supported patch", addonLabel(addons.patch));
+            field("Expansion", release.expansion.empty() ? addonLabel(addons.expansion) : release.expansion + " (installed)");
+        }
+        field("Installed language", config.get(target, "language"));
+    }
+    if (ImGui::CollapsingHeader("Play statistics", ImGuiTreeNodeFlags_DefaultOpen)) {
+        field("Total play time", playDuration(statValue(config, target, "play_seconds")));
+        field("Times launched", std::to_string(statValue(config, target, "launch_count")));
+        if (!config.has(target, "launch_count"))
+            ImGui::TextDisabled("Launch counting begins with this update.");
     }
 }
 
@@ -712,7 +779,11 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     if (ImGui::Button("Quit", bsize))
         quit = true;
     ImGui::Spacing();
-    drawGameDetails(_config, _selected);
+    const auto detailsAddons = _addons.find(_selected);
+    const auto detailsTitle = _columnTitles.find(_selected);
+    drawGameDetails(_config, _selected, gameAvailable(_selected),
+        detailsAddons == _addons.end() ? GameAddons{} : detailsAddons->second,
+        detailsTitle == _columnTitles.end() ? GameTitleInfo{} : detailsTitle->second);
     ImGui::EndChild();
 
     // Status bar
@@ -1309,8 +1380,7 @@ void Launcher::refreshAvailability() {
         _available[name] = found;
         if (found && meta) {
             _addons[name] = meta->addons(_config.get(name, "gameid"), path);
-            if (_columnVisible["version"])
-                _columnTitles[name] = meta->titleInfo(_config.get(name, "gameid"), path);
+            _columnTitles[name] = meta->titleInfo(_config.get(name, "gameid"), path);
         }
         if (found) {
             auto it = _gameIcons.find(name);
