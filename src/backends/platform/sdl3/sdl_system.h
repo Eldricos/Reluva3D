@@ -72,6 +72,7 @@ public:
     void setGameWindowTitle(std::string name, std::string expansion, std::string language, std::string version);
     Error init3D(int width, int height, gfx::Renderer3D *&out) override;
     bool pollEvent(Event &event) override;
+    void setRawJoystickEvents(bool raw) override;
     void setTextInput(bool on) override;
     void setMouseCursorVisible(bool visible) override;
     void setMouseCursor(const Cursor *cursor) override;
@@ -156,6 +157,11 @@ private:
     int _secondAccelerator = -1; // its pedals as set (setWheelPedals(1, ...)), kept as it comes and goes
     int _secondBrake = -1;
     void closeSecond();
+    bool _rawJoystickEvents = true;
+    GamepadState _eventPad;
+    bool _eventPadConnected = false;
+    std::vector<Event> _controllerEvents;
+    void sampleControllerEvents();
     SDL_Joystick *_joystick = nullptr; // the first connected, whose events are passed on
     SDL_JoystickID _joystickId = 0;
     bool _relativeMouse = false; // held by setRelativeMouse, held again when the window changes
