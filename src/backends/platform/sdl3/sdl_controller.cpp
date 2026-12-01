@@ -170,6 +170,10 @@ std::string SdlSystem::identifyController() {
 }
 
 void SdlSystem::readState(Controller &c, GamepadState &out, const settings::ControllerProfile &p) {
+    if (auto *physical = c.joystick())
+        for (int i = 0; i < std::min(32, SDL_GetNumJoystickButtons(physical)); ++i)
+            if (SDL_GetJoystickButton(physical, i))
+                out.physicalButtons |= 1u << i;
     if (c.gamepad && !c.isWheel) {
         readPad(c.gamepad, out);
         return;
@@ -378,14 +382,14 @@ bool SdlSystem::readGamepad(int index, GamepadState &out) {
 }
 
 void SdlSystem::setGamepadForce(const GamepadForce &f) {
-    if (_controller)
+    if (_controller && !_focusPaused && (SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))
         applyForce(*_controller, settings::calibrateForce(f, _controllerProfile[0], _controller->isWheel));
 }
 
 void SdlSystem::setGamepadForce(int index, const GamepadForce &f) {
     if (index == 0)
         setGamepadForce(f);
-    else if (index == 1 && _second)
+    else if (index == 1 && _second && !_focusPaused && (SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))
         applyForce(*_second, settings::calibrateForce(f, _controllerProfile[1], _second->isWheel));
 }
 
@@ -410,7 +414,29 @@ void SdlSystem::resendRumble(Controller &c) {
     }
 }
 
+void SdlSystem::stopForces(Controller &c) {
+    if (c.haptic) {
+        SDL_StopHapticEffects(c.haptic);
+        for (int *id : {&c.constant, &c.spring, &c.damper, &c.periodic}) {
+            if (*id >= 0) SDL_DestroyHapticEffect(c.haptic, *id);
+            *id = -1;
+        }
+        if (c.features & SDL_HAPTIC_AUTOCENTER)
+            SDL_SetHapticAutocenter(c.haptic, 0);
+        c.autoCentre = false;
+    }
+    if (c.gamepad)
+        SDL_RumbleGamepad(c.gamepad, 0, 0, 0);
+    c.rumbleLow = c.rumbleHigh = 0;
+}
+
+void SdlSystem::releaseControllerForces() {
+    if (_controller) stopForces(*_controller);
+    if (_second) stopForces(*_second);
+}
+
 void SdlSystem::closeDevices(Controller &c) {
+    stopForces(c);
     if (c.haptic)
         SDL_CloseHaptic(c.haptic); // its effects with it
     if (c.gamepad) {
