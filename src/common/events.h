@@ -128,6 +128,7 @@ struct GamepadState {
     // Sticks -1..1 (left X, left Y, right X, right Y; +Y down), then the
     // triggers 0..1 (left, right).
     float axes[6] = {};
+    float physicalAxes[32] = {}; ///< Raw physical axes, separate from calibrated axes.
     uint32_t physicalButtons = 0; ///< Physical button indices, including shifters, up to 32.
     float clutch = 0; ///< Optional calibrated clutch pedal, zero when unavailable.
     // A bit for each GamepadButton held.
