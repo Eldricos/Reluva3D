@@ -299,6 +299,9 @@ bool SdlSystem::readGamepad(GamepadState &out) {
         SDL_Joystick *j = c.joystick();
         c.isWheel = c.wheel || SDL_GetJoystickType(j) == SDL_JOYSTICK_TYPE_WHEEL;
         openForces(c);
+        c.autoCentreGain = static_cast<int>(std::lround(100 * _controllerProfile[0].wheelAutoCentre * _controllerProfile[0].wheelForce));
+        if (c.haptic && (c.features & SDL_HAPTIC_AUTOCENTER))
+            SDL_SetHapticAutocenter(c.haptic, 0);
     }
     out.wheel = c.isWheel;
     out.forceFeedback = c.haptic || c.rumble;
@@ -371,6 +374,9 @@ bool SdlSystem::readGamepad(int index, GamepadState &out) {
         second->accelerator = _secondAccelerator;
         second->brake = _secondBrake;
         openForces(*second);
+        second->autoCentreGain = static_cast<int>(std::lround(100 * _controllerProfile[1].wheelAutoCentre * _controllerProfile[1].wheelForce));
+        if (second->haptic && (second->features & SDL_HAPTIC_AUTOCENTER))
+            SDL_SetHapticAutocenter(second->haptic, 0);
         _second = std::move(second);
     }
     out.wheel = _second->isWheel;
@@ -424,6 +430,7 @@ void SdlSystem::stopForces(Controller &c) {
         if (c.features & SDL_HAPTIC_AUTOCENTER)
             SDL_SetHapticAutocenter(c.haptic, 0);
         c.autoCentre = false;
+        c.appliedAutoCentre = 0;
     }
     if (c.gamepad)
         SDL_RumbleGamepad(c.gamepad, 0, 0, 0);
@@ -449,8 +456,10 @@ void SdlSystem::closeDevices(Controller &c) {
 
 void SdlSystem::applyForce(Controller &c, const GamepadForce &f) {
     if (c.haptic) {
-        if (c.features & SDL_HAPTIC_AUTOCENTER && f.autoCentre != c.autoCentre)
-            SDL_SetHapticAutocenter(c.haptic, f.autoCentre ? 100 : 0);
+        const int centre = f.autoCentre ? c.autoCentreGain : 0;
+        if ((c.features & SDL_HAPTIC_AUTOCENTER) && centre != c.appliedAutoCentre)
+            if (SDL_SetHapticAutocenter(c.haptic, centre))
+                c.appliedAutoCentre = centre;
         c.autoCentre = f.autoCentre;
         if (c.features & SDL_HAPTIC_CONSTANT) {
             SDL_HapticEffect e = effectOf(SDL_HAPTIC_CONSTANT);
