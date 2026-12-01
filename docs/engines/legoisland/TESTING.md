@@ -120,8 +120,10 @@ engine, by a tester), or *to try*.
    played.*
 4. **Choosing a character:** each of the five dragged to each place on
    the map: the Information Center, the pizzeria, the boat, the race
-   track, the gas station, the hospital, the police. *Pepper to every
-   place but the Information Center: scripted; the other four to try.*
+   track, the gas station, the hospital, the police. *Scripted: all
+   five to every place on the island; dropped on the Information Center,
+   each leaves the player at the map, to check against the original.
+   Played: to try.*
 5. **The island on foot:** walking, turning (at the frame rate set),
    the islanders, the jukebox, the camera's height; its look against the
    original's. *Walking and its look at the pizzeria: scripted. Played.*
@@ -131,7 +133,8 @@ engine, by a tester), or *to try*.
 7. **Building:** the jet-ski, the helicopter, the dune buggy, the race
    car: built through, painted, ridden. *Played.*
 8. **Races:** the jet-ski race and the car race, each to its end and its
-   score on the cube. *To try.*
+   score on the cube. *Scripted as far as the race track and its race
+   car's build room (the garage clicked); the races, steered, to try.*
 9. **Act 2:** the Brickster's escape (a pizza from Mama taken to the
    jail), the bricks collected. *Its opening from a save: scripted. Played; the bricks' chirps were too
    loud far off, fixed (3D sound's rolloff), to hear again.*
@@ -139,18 +142,25 @@ engine, by a tester), or *to try*.
     a save: scripted. Played.*
 11. **Saving and loading:** quit through the door, start again, the
     player taken from the book; a game in Act 2 or 3 picked up again.
-    *Scripted (Act 1); Acts 2 and 3 to try.*
+    *Scripted: Act 1; Acts 2 and 3 from saves, Escape to the
+    Information Center and its green brick, the game quitting and its
+    save written, which loads back into its act. Played: Acts 2 and 3
+    to try.*
 12. **The credits**, after quitting through the door. *Scripted.*
 13. **Settings:** each of the engine's (frame rate, who draws the 3D (the
     GPU: the output names it; how fast, against the processor), the 3D
     device, the island's quality, music, 3D sound, the game's cursor, a
     joystick) seen to
-    take effect. *To try.*
+    take effect. *Scripted (`run -set`): each but the frame rate (the
+    player's, in `legoisland.engine`) changing the frames or the
+    program's calls. Played, and the GPU's speed against the
+    processor's: to try.*
 
 ## Last checked
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| December 2026 | English 1.0 | Linux | `reluva-tool legoisland run`, by eye and by its calls: each of the five characters dragged to each place on the map, each reaching its place on the island but the Information Center, where the map stays; the race track's garage opening the race car's build room; from the Act 2 and 3 saves, Escape bringing up the Information Center's green and red bricks, the green one quitting the game with its save written; each setting with `-set`: the island's quality and texture, the software device and the game's cursor changing the frames, 3D sound off making no 3D sound buffers, music off four fewer buffers, the joystick polled, the 3D drawn on the GPU (software Vulkan) |
 | December 2026 | English 1.0 | A tester's machine | Played in the engine, each found right: the intro; the Information Center, its portraits, radio, elevator and the observation deck's controls; registering, a second player and the history book; the island on foot; every vehicle and the pizza deliveries; all four builds, painted and ridden |
 | November 2026 | English 1.0 | A tester's machine | Played in the engine through Acts 2 and 3: the escape, the bricks, the helicopter built, the chase and its end. The bricks' chirps sounded nearly as loud far off as close by, so two were hard to tell apart: the 3D sound's rolloff, fixed since |
 | November 2026 | English 1.0 | A tester's machine, with a GPU | Played in the engine with *3D drawn by* the GPU: nothing drawn wrong seen. Its speed against the processor's not yet compared |
