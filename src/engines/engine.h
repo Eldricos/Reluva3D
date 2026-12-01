@@ -47,6 +47,15 @@ struct GameOption {
     std::vector<std::pair<std::string, std::string>> choices;
 };
 
+/** Installed add-on status, determined from the actual game files.
+ * Unsupported is the default: engines opt in only for implemented add-ons.
+ */
+enum class AddonStatus { kUnsupported, kAvailable, kInstalled };
+struct GameAddons {
+    AddonStatus patch = AddonStatus::kUnsupported;
+    AddonStatus expansion = AddonStatus::kUnsupported;
+};
+
 /** A running game. Created by its MetaEngine, run once, then destroyed. */
 class Engine {
 public:
@@ -80,6 +89,10 @@ public:
      * their own to run from): none unless the engine knows how.
      */
     virtual std::vector<ImportPlan> planImport(const std::filesystem::path & /*source*/) const { return {}; }
+    /** Whether supported patches and expansions can still be added to this install. */
+    virtual GameAddons addons(const std::string & /*gameId*/, const std::filesystem::path & /*dir*/) const {
+        return {};
+    }
     /** Optional ordered relative paths to original executable or icon files. */
     virtual std::vector<std::string> iconCandidates(const std::string & /*gameId*/) const { return {}; }
     /** The choices it offers for the game in `dir` (none by default). */
