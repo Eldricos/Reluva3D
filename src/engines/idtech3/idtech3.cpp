@@ -94,6 +94,14 @@ public:
         return out;
     }
 
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
+        const auto *game = findGame(gameId);
+        if (!game || gameId != "stvef")
+            return {};
+        const auto release = describeRelease(dir, *game);
+        return {game->name, release.expansion ? "Expansion Pack" : "", release.patch, ""};
+    }
+
     GameAddons addons(const std::string &gameId, const std::filesystem::path &dir) const override {
         const auto *game = findGame(gameId);
         if (!game || gameId != "stvef")
