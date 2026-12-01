@@ -330,9 +330,13 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
         _extension->drawButtons(haveSelection ? _selected : std::string());
     }
 
-    drawOptions();
-
     ImGui::Spacing();
+    ImGui::BeginDisabled(!haveSelection || _importRunning);
+    if (ImGui::Button("Game Settings...", bsize)) {
+        _gameSettingsTarget = _selected;
+        _gameSettingsOpen = true;
+    }
+    ImGui::EndDisabled();
     if (ImGui::Button("Settings...", bsize))
         _settingsOpen = true;
     if (ImGui::IsItemHovered())
@@ -352,6 +356,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
 
     drawImport();
     drawSettingsWindow();
+    drawGameSettingsWindow();
     if (_extension)
         _extension->drawWindows();
 
@@ -541,23 +546,23 @@ std::string Launcher::listLabel(const std::string &name) {
 }
 
 void Launcher::drawOptions() {
-    if (_optionsFor != _selected) {
-        _optionsFor = _selected;
+    if (_optionsFor != _gameSettingsTarget) {
+        _optionsFor = _gameSettingsTarget;
         _options.clear();
-        if (_config.hasSection(_selected) && _selected != Config::kGlobalSection)
-            if (const MetaEngine *meta = findEngine(_config.get(_selected, "engine")))
-                _options = meta->options(_config.get(_selected, "gameid"), _config.get(_selected, "path"));
+        if (_config.hasSection(_gameSettingsTarget) && _gameSettingsTarget != Config::kGlobalSection)
+            if (const MetaEngine *meta = findEngine(_config.get(_gameSettingsTarget, "engine")))
+                _options = meta->options(_config.get(_gameSettingsTarget, "gameid"), _config.get(_gameSettingsTarget, "path"));
     }
     const bool haveGame =
-        _config.hasSection(_selected) && _selected != Config::kGlobalSection && !Config::isEngineSection(_selected);
+        _config.hasSection(_gameSettingsTarget) && _gameSettingsTarget != Config::kGlobalSection && !Config::isEngineSection(_gameSettingsTarget);
     if (!haveGame)
         return;
-    ImGui::Spacing();
-    ImGui::Separator();
+    if (!_options.empty())
+        ImGui::SeparatorText("Game options");
     for (const GameOption &o : _options) {
         if (!o.choices.empty()) {
             // A list: the value kept, or the first (the default).
-            const std::string value = _config.get(_selected, o.key, o.choices.front().first);
+            const std::string value = _config.get(_gameSettingsTarget, o.key, o.choices.front().first);
             std::string shown = o.choices.front().second;
             for (const auto &[v, text] : o.choices)
                 if (v == value)
@@ -569,32 +574,52 @@ void Launcher::drawOptions() {
             if (ImGui::BeginCombo(("##" + o.key).c_str(), shown.c_str())) {
                 for (const auto &[v, text] : o.choices)
                     if (ImGui::Selectable(text.c_str(), v == value)) {
-                        _config.set(_selected, o.key, v);
+                        _config.set(_gameSettingsTarget, o.key, v);
                         _config.save();
-                        _listOptions.erase(_selected);
+                        _listOptions.erase(_gameSettingsTarget);
                     }
                 ImGui::EndCombo();
             }
             continue;
         }
-        bool on = _config.get(_selected, o.key, o.defaultOn ? "1" : "0") != "0";
+        bool on = _config.get(_gameSettingsTarget, o.key, o.defaultOn ? "1" : "0") != "0";
         if (ImGui::Checkbox(o.label.c_str(), &on)) {
-            _config.set(_selected, o.key, on ? "1" : "0");
+            _config.set(_gameSettingsTarget, o.key, on ? "1" : "0");
             _config.save();
+            _listOptions.erase(_gameSettingsTarget);
         }
         if (!o.tooltip.empty() && ImGui::IsItemHovered())
             ImGui::SetTooltip("%s", o.tooltip.c_str());
     }
-    // The game's own settings: each as set for its engine's games (or every
-    // game) until changed here.
-    const std::string engineId = _config.get(_selected, "engine");
-    if (ImGui::CollapsingHeader("This game's settings")) {
-        if (const MetaEngine *meta = findEngine(engineId))
-            for (const GameOption &o : meta->engineOptions())
-                drawSetting(_selected, engineId, o);
-        for (const GameOption &o : sharedSettings())
-            drawSetting(_selected, engineId, o);
+}
+
+void Launcher::drawGameSettingsWindow() {
+    if (!_gameSettingsOpen)
+        return;
+    if (!_config.hasSection(_gameSettingsTarget) || _gameSettingsTarget == Config::kGlobalSection ||
+        Config::isEngineSection(_gameSettingsTarget)) {
+        _gameSettingsOpen = false;
+        return;
     }
+    const float scale = ImGui::GetStyle().FontScaleDpi;
+    ImGui::SetNextWindowSize(ImVec2(460 * scale, 560 * scale), ImGuiCond_FirstUseEver);
+    if (ImGui::Begin("Game Settings", &_gameSettingsOpen)) {
+        ImGui::TextWrapped("%s", _config.get(_gameSettingsTarget, "description", _gameSettingsTarget).c_str());
+        drawOptions();
+        const std::string engineId = _config.get(_gameSettingsTarget, "engine");
+        if (const MetaEngine *meta = findEngine(engineId)) {
+            const auto own = meta->engineOptions();
+            if (!own.empty()) {
+                ImGui::SeparatorText(meta->name());
+                for (const GameOption &o : own)
+                    drawSetting(_gameSettingsTarget, engineId, o);
+            }
+        }
+        ImGui::SeparatorText("Display and sound");
+        for (const GameOption &o : sharedSettings())
+            drawSetting(_gameSettingsTarget, engineId, o);
+    }
+    ImGui::End();
 }
 
 std::string Launcher::inheritedValue(const std::string &section, const std::string &engineId, const GameOption &option,
@@ -670,7 +695,7 @@ void Launcher::drawSettingsWindow() {
         }
         ImGui::EndCombo();
     }
-    ImGui::TextDisabled("A game's own settings are shown with it, below its buttons.");
+    ImGui::TextDisabled("For individual games, select a game and open Game Settings...");
     ImGui::Separator();
     const std::string section = engine ? Config::engineSection(engine->id()) : Config::kGlobalSection;
     if (engine) {
