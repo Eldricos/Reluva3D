@@ -170,10 +170,14 @@ int main(int argc, char **argv) {
             }
         }
         system.setDisplayOptions(display);
-        const auto profile = target->settings.find(settings::kControllerProfile);
-        system.setControllerProfile(profile == target->settings.end() || profile->second.empty()
-            ? settings::ControllerProfile{} : settings::controllerProfile(
-                config.values(Config::engineSection("controller-profile:" + profile->second))));
+        for (int player = 0; player < 2; ++player) {
+            const auto profile = target->settings.find(player == 0 ? settings::kControllerProfile : settings::kSecondControllerProfile);
+            const auto device = target->settings.find(player == 0 ? settings::kControllerDevice : settings::kSecondControllerDevice);
+            system.setControllerProfile(player, profile == target->settings.end() || profile->second.empty() ||
+                profile->second == "default" ? settings::ControllerProfile{} : settings::controllerProfile(
+                config.values(Config::engineSection("controller-profile:" + profile->second))),
+                device == target->settings.end() ? "" : device->second);
+        }
         const auto shot = target->settings.find(settings::kScreenshotKey);
         const std::string shotKey = shot == target->settings.end() ? "F12" : shot->second;
         const SDL_Keycode captureKey = shotKey == "F11" ? SDLK_F11 :
