@@ -106,8 +106,8 @@ void MissionView::runCrew(double seconds) {
     // Transporting, as the program's (0x463710): near enough first, then
     // each TRANSPORTER_DELAY a party of TRANSPORTER_MAX; to another's only
     // with its shields down, landing TRANSPORTER_ACTION_DELAY later; to an
-    // ally's at once, while it's short of crew. It stops when the next
-    // party would leave less than its race's crewRetreatRatio aboard.
+    // ally's at once, while it's short of crew. After a party it stops if
+    // the next would leave its race's crewRetreatRatio aboard or less.
     for (auto it = _transportTo.begin(); it != _transportTo.end();) {
         const size_t unit = it->first;
         const size_t target = it->second;
@@ -119,8 +119,7 @@ void MissionView::runCrew(double seconds) {
         const Combat::Vitals &theirs = _vitals[target];
         const bool ally = units[target].slot == units[unit].slot;
         const bool shielded = !ally && theirs.maxShields > 0 && theirs.shields / theirs.maxShields > kBoardableShields;
-        if (mine.crew <= kTransporterMax || (ally && theirs.crew >= theirs.maxCrew && !theirs.derelict()) ||
-            (mine.maxCrew > 0 && (mine.crew - kTransporterMax) / mine.maxCrew < mine.crewRetreat)) {
+        if (mine.crew <= kTransporterMax || (ally && theirs.crew >= theirs.maxCrew && !theirs.derelict())) {
             it = _transportTo.erase(it);
             continue;
         }
@@ -142,6 +141,12 @@ void MissionView::runCrew(double seconds) {
             _parties.push_back({unit, target, units[unit].slot, kTransporterMax, mine.boarding,
                                 ally ? now : now + kTransporterActionDelay});
             _nextParty[unit] = now + kTransporterDelay;
+            // The first party goes whatever's left; after each, it stops if
+            // the next would leave no more than crewRetreatRatio (0x4639a7).
+            if (mine.maxCrew > 0 && (mine.crew - kTransporterMax) / mine.maxCrew <= mine.crewRetreat) {
+                it = _transportTo.erase(it);
+                continue;
+            }
         }
         ++it;
     }
