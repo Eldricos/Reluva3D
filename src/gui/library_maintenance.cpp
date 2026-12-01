@@ -6,6 +6,8 @@
 #include <SDL3/SDL.h>
 #include <fstream>
 #include <chrono>
+#include <array>
+#include <algorithm>
 
 namespace reluva::maintenance {
 namespace fs = std::filesystem;
@@ -80,6 +82,62 @@ void removeStaging(const fs::path &path) {
     fs::remove_all(path, ec);
 }
 } // namespace
+
+bool overlaps(const fs::path &a, const fs::path &b) {
+    return containsPath(a, b) || containsPath(b, a);
+}
+
+Error copyVerifiedInstall(const fs::path &source, const fs::path &destination,
+                          const std::atomic<bool> &cancel) {
+    std::error_code ec;
+    if (overlaps(source, destination))
+        return Error::fail("Source and destination overlap");
+    if (!fs::is_directory(fs::symlink_status(source, ec)) || ec)
+        return failure("Invalid source directory", source, ec);
+    if (!fs::create_directory(destination, ec))
+        return failure("Destination must be a new directory", destination, ec);
+    auto fail = [&](Error err) {
+        removeStaging(destination);
+        return err;
+    };
+    std::array<char, 65536> left{}, right{};
+    for (fs::recursive_directory_iterator it(source, ec), end; !ec && it != end; it.increment(ec)) {
+        if (cancel)
+            return fail(Error::fail("Move cancelled"));
+        const auto st = it->symlink_status(ec);
+        if (ec)
+            break;
+        const auto dest = destination / it->path().lexically_relative(source);
+        if (fs::is_directory(st)) {
+            fs::create_directory(dest, ec);
+        } else if (fs::is_regular_file(st)) {
+            fs::copy_file(it->path(), dest, fs::copy_options::none, ec);
+            if (ec)
+                break;
+            std::ifstream a(it->path(), std::ios::binary), b(dest, std::ios::binary);
+            if (!a || !b)
+                return fail(Error::fail("Cannot verify copied file: " + dest.string()));
+            do {
+                if (cancel)
+                    return fail(Error::fail("Move cancelled"));
+                a.read(left.data(), left.size());
+                b.read(right.data(), right.size());
+                if (a.gcount() != b.gcount() || !std::equal(left.begin(), left.begin() + a.gcount(), right.begin()) ||
+                    a.bad() || b.bad())
+                    return fail(Error::fail("Copied file differs: " + dest.string()));
+            } while (!a.eof() && !b.eof());
+            if (!a.eof() || !b.eof())
+                return fail(Error::fail("Cannot verify copied file: " + dest.string()));
+        } else {
+            return fail(Error::fail("Unsupported file or symbolic link: " + it->path().string()));
+        }
+    }
+    if (ec)
+        return fail(failure("Copy failed", source, ec));
+    if (cancel)
+        return fail(Error::fail("Move cancelled"));
+    return Error::success();
+}
 
 bool safeTarget(const std::string &name) {
     if (name.empty() || name == "." || name == ".." || name == Config::kGlobalSection)
