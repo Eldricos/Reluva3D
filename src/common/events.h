@@ -129,6 +129,7 @@ struct GamepadState {
     // triggers 0..1 (left, right).
     float axes[6] = {};
     float physicalAxes[32] = {}; ///< Raw physical axes, separate from calibrated axes.
+    uint32_t virtualButtons = 0; ///< Engine-local extended virtual joystick outputs, not physical input.
     uint32_t physicalButtons = 0; ///< Physical button indices, including shifters, up to 32.
     float clutch = 0; ///< Optional calibrated clutch pedal, zero when unavailable.
     // A bit for each GamepadButton held.

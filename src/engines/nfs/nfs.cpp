@@ -127,6 +127,16 @@ public:
         };
     }
 
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        caps.actionBindings = gameId == "nfs2se" || gameId == "nfs3";
+        return caps;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameplayCapabilities(gameId).actionBindings ? nfs::PlayPage::inputActions() : std::vector<InputAction>{};
+    }
+
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
         const GameInfo *game = nfs::findGame(target.gameId);
         if (!game)

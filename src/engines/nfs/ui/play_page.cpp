@@ -143,8 +143,133 @@ void PlayPage::say(const std::string &line) {
         _lines.pop_front();
 }
 
+std::vector<input::Action> PlayPage::inputActions() {
+    std::vector<input::Action> actions = {
+        {"steering", "Steering (X axis)", "controller", {"axis:0"}, true},
+        {"steer_left", "Steer left", "steering directions", {}, true},
+        {"steer_right", "Steer right", "steering directions", {}, true},
+        {"brake", "Brake", "controller", {"axis:4"}, true},
+        {"accelerator", "Accelerator", "controller", {"axis:5"}, true},
+        {"stick_y", "Stick Y (non-wheel)", "controller", {"axis:1"}, true},
+        {"rotation_x", "X rotation", "controller", {"axis:2"}, true},
+        {"rotation_y", "Y rotation", "controller", {"axis:3"}, true}
+    };
+    const char *names[] = {"GamepadFaceDown", "GamepadFaceRight", "GamepadFaceLeft", "GamepadFaceUp",
+        "GamepadL1", "GamepadR1", "GamepadBack", "GamepadStart", "GamepadL3", "GamepadR3", "GamepadGuide"};
+    for (int b = 0; b < 11; ++b)
+        actions.push_back({"button" + std::to_string(b), "Virtual button " + std::to_string(b + 1) +
+            " (assign in game)", "controller", {std::string("pad:") + names[b]}, false});
+    const char *directions[] = {"Up", "Down", "Left", "Right"};
+    for (int d = 0; d < 4; ++d)
+        actions.push_back({"hat" + std::to_string(d), std::string("Hat ") + directions[d], "controller",
+            {std::string("pad:GamepadDpad") + directions[d]}, false});
+    // The twelfth DirectInput button was advertised but unused. It can
+    // carry a clutch switch or another physical shifter button.
+    actions.push_back({"button11", "Virtual button 12 (assign in game)", "controller", {}, false});
+    return actions;
+}
+
+void PlayPage::configureInput(const std::map<std::string, std::string> &settings) {
+    auto declarations = inputActions();
+    std::map<std::string, std::string> overrides;
+    for (auto &a : declarations) {
+        const auto key = "binding." + a.context + "." + a.id;
+        if (const auto it = settings.find(key); it != settings.end()) {
+            _drivingOverrides.insert(a.id);
+            overrides["binding.controller." + a.id] = it->second;
+        }
+        a.context = "controller";
+    }
+    _drivingInput.configure(declarations, overrides);
+    _drivingInput.setContext("controller");
+}
+
+void PlayPage::releaseInput() {
+    _drivingInput.clear();
+    _inputArmed = false;
+    if (_host && _running) {
+        for (const auto &name : _heldKeys)
+            _host->queueKey(name, false);
+        if (_leftMouseHeld)
+            _host->queueMouseButton(false);
+        GamepadState neutral;
+        neutral.wheel = _primaryWheel;
+        _host->setJoystick(neutral);
+    }
+    _heldKeys.clear();
+    _leftMouseHeld = false;
+    _mouseLeftX = _mouseLeftY = 0;
+    stopForces();
+}
+
+GamepadState PlayPage::mappedController(const GamepadState &primary, bool connected) {
+    GamepadState state = primary;
+    state.wheel = _primaryWheel;
+    state.forceFeedback = connected && _primaryForceFeedback;
+    _drivingInput.controller(0, connected ? &primary : nullptr);
+    GamepadState secondary;
+    _drivingInput.controller(1, _sys && _sys->readGamepad(1, secondary) ? &secondary : nullptr);
+    if (!_inputFocused || !connected) {
+        state = {};
+        state.wheel = _primaryWheel;
+        _inputArmed = false;
+        _drivingInput.clear();
+        return state;
+    }
+    bool neutral = state.buttons == 0;
+    for (float v : state.axes)
+        neutral &= std::abs(v) < .15f;
+    for (const auto &id : _drivingOverrides)
+        neutral &= std::abs(_drivingInput.value(id)) < .15f;
+    if (!_inputArmed)
+        _inputArmed = neutral;
+    if (!_inputArmed) {
+        state = {};
+        state.wheel = _primaryWheel;
+        return state;
+    }
+    auto axis = [&](const char *id, int index, float low) {
+        if (_drivingOverrides.count(id))
+            state.axes[index] = std::clamp(_drivingInput.value(id), low, 1.0f);
+    };
+    axis("steering", 0, -1.0f);
+    if (_drivingOverrides.count("steer_left") || _drivingOverrides.count("steer_right")) {
+        const float left = _drivingOverrides.count("steer_left") ? std::abs(_drivingInput.value("steer_left")) : std::max(0.0f, -state.axes[0]);
+        const float right = _drivingOverrides.count("steer_right") ? std::abs(_drivingInput.value("steer_right")) : std::max(0.0f, state.axes[0]);
+        state.axes[0] = std::clamp(right - left, -1.0f, 1.0f);
+    }
+    axis("stick_y", 1, -1.0f);
+    axis("rotation_x", 2, -1.0f);
+    axis("rotation_y", 3, -1.0f);
+    axis("brake", 4, 0.0f);
+    axis("accelerator", 5, 0.0f);
+    static constexpr GamepadButton order[] = {kPadSouth, kPadEast, kPadWest, kPadNorth, kPadLeftShoulder,
+        kPadRightShoulder, kPadBack, kPadStart, kPadLeftStick, kPadRightStick, kPadGuide};
+    for (int b = 0; b < 11; ++b) {
+        const auto id = "button" + std::to_string(b);
+        if (_drivingOverrides.count(id)) {
+            state.buttons &= ~(1u << order[b]);
+            if (_drivingInput.value(id) != 0)
+                state.buttons |= 1u << order[b];
+        }
+    }
+    for (int d = 0; d < 4; ++d) {
+        const auto id = "hat" + std::to_string(d);
+        if (_drivingOverrides.count(id)) {
+            state.buttons &= ~(1u << (kPadUp + d));
+            if (_drivingInput.value(id) != 0)
+                state.buttons |= 1u << (kPadUp + d);
+        }
+    }
+    // The host consumes only bit 11 of this separate virtual extension.
+    state.virtualButtons = _drivingOverrides.count("button11") && _drivingInput.value("button11") != 0 ? 1u << 11 : 0;
+    return state;
+}
+
 void PlayPage::activate(System &sys) {
     _sys = &sys;
+    _inputFocused = true;
+    _inputArmed = false;
     // The GPU if there is one: asked for each time the page is shown (the
     // engine puts the framebuffer back when it's left). Whether the game
     // draws for it is decided once, when it starts.
@@ -166,6 +291,8 @@ void PlayPage::activate(System &sys) {
 }
 
 void PlayPage::deactivate() {
+    releaseInput();
+    _inputFocused = false;
     _gpuDraw.setRenderer(nullptr);
     stopForces();
     if (_sys)
@@ -181,8 +308,11 @@ void PlayPage::stopForces() {
 }
 
 void PlayPage::passForces() {
-    if (!_padOffered || !_pad.forceFeedback || !_forceFeedback || !_sys || !_host)
+    if (!_inputFocused || !_inputArmed || !_primaryConnected || !_padOffered || !_primaryForceFeedback ||
+        !_forceFeedback || !_sys || !_host) {
+        stopForces();
         return;
+    }
     if (!_running) {
         stopForces();
         return;
@@ -294,6 +424,9 @@ void PlayPage::start() {
             options.joystickWheel = _pad.wheel;
             options.forceFeedback = _pad.forceFeedback && _forceFeedback;
             _padOffered = true;
+            _primaryConnected = true;
+            _primaryWheel = _pad.wheel;
+            _primaryForceFeedback = _pad.forceFeedback;
         }
     }
     _host = std::make_unique<GameHost>(_folders, options);
@@ -388,16 +521,31 @@ Error PlayPage::failure() const {
 }
 
 void PlayPage::handleEvent(const Event &ev) {
-    if (!_host || !_running)
+    if (ev.type == EventType::kFocusLost) {
+        _inputFocused = false;
+        releaseInput();
         return;
+    }
+    if (ev.type == EventType::kFocusGained) {
+        _inputFocused = true;
+        _inputArmed = false;
+        _drivingInput.clear();
+        return;
+    }
+    if (!_host || !_running || !_inputFocused)
+        return;
+    _drivingInput.event(ev);
     switch (ev.type) {
     case EventType::kKeyDown:
     case EventType::kKeyUp: {
         if (ev.repeat)
             return;
         const std::string name = keyName(ev.key);
-        if (!name.empty())
+        if (!name.empty()) {
+            if (ev.type == EventType::kKeyDown) _heldKeys.insert(name);
+            else _heldKeys.erase(name);
             _host->queueKey(name, ev.type == EventType::kKeyDown);
+        }
         break;
     }
     case EventType::kMouseMove: {
@@ -416,8 +564,10 @@ void PlayPage::handleEvent(const Event &ev) {
     }
     case EventType::kMouseDown:
     case EventType::kMouseUp:
-        if (ev.button == MouseButton::kLeft)
-            _host->queueMouseButton(ev.type == EventType::kMouseDown);
+        if (ev.button == MouseButton::kLeft) {
+            _leftMouseHeld = ev.type == EventType::kMouseDown;
+            _host->queueMouseButton(_leftMouseHeld);
+        }
         break;
     default:
         break;
@@ -427,9 +577,17 @@ void PlayPage::handleEvent(const Event &ev) {
 void PlayPage::pollGamepad() {
     if (!_padOffered || !_sys || !_host || !_running)
         return;
-    GamepadState state;
-    _sys->readGamepad(state); // disconnected: all at rest
-    if (state.buttons == _pad.buttons && std::equal(state.axes, state.axes + 6, _pad.axes))
+    GamepadState primary;
+    const bool connected = _sys->readGamepad(primary);
+    if (connected != _primaryConnected) {
+        _primaryConnected = connected;
+        _inputArmed = false;
+        stopForces();
+    }
+    GamepadState state = mappedController(primary, connected);
+    _drivingInput.beginFrame();
+    if (state.buttons == _pad.buttons && state.virtualButtons == _pad.virtualButtons &&
+        state.wheel == _pad.wheel && std::equal(state.axes, state.axes + 6, _pad.axes))
         return;
     _pad = state;
     _host->setJoystick(state);
@@ -437,6 +595,7 @@ void PlayPage::pollGamepad() {
 
 bool PlayPage::tick(uint64_t nowMs) {
     pollGamepad();
+    passForces();
     reportSpeed(nowMs);
     std::lock_guard<std::mutex> lock(_mutex);
     // Until the first frame, the log shows how start-up is going.
@@ -613,6 +772,7 @@ std::unique_ptr<PlayPage> makePlayPage(const GameFolders &folders, const std::fi
         setting("network") != "off", setting("movielines") != "keep", setting("serial"), setting("modem"),
         setting("renderer") == "glide", setting("renderer") == "direct3d", setting("glide") == "software",
         setting("glidedll"), setting("glideboard"));
+    play->configureInput(settings);
     play->setPositionalUpdates(setting("positionalupdates") == "on");
     play->setBroadcast(setting("broadcast"));
     if (!program.empty()) {

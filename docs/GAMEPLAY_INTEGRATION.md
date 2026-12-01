@@ -164,8 +164,24 @@ its pointer, not in pointer-visible menus. A connected physical controller
 is required for each mapped virtual device. Negative directional axis
 tokens produce positive magnitudes; use signed full-axis tokens to retain
 direction, and native Setup for axis inversion. This is device-level mapping,
-not native action-menu synchronization. Other engines have not yet been
-adapted. None of these adapters has been compiled or exercised yet. Keep that capability false until its consumer and native
+not native action-menu synchronization.
+NFS II SE and NFS III expose a virtual DirectInput controller with explicit
+steering, directional steering, accelerator, brake, stick/rotation, button
+and hat overrides. The first controller must be connected at launch; a
+second controller can provide sources for its virtual outputs. The original
+combined pedal representation and native button assignments remain unchanged.
+Virtual buttons can be assigned to physical shifter buttons or a clutch
+threshold; a twelfth advertised button is now writable. There is no new
+native analogue clutch axis, H-pattern gear-selection logic, or second
+virtual device. Native keyboard and pointer events are not suppressed by
+these device-level overrides. Mappings are active across the hosted game's
+menus as well as racing, since no verified race-context signal is available.
+Focus loss releases keyboard, pointer and virtual controller state and
+stops force feedback; controllers must return to rest before rearming.
+Software and GPU presentation both forward forces. DirectInput's existing
+dead zone remains in addition to shared calibration. Native menu
+synchronization and hardware testing are still outstanding.
+Other engines have not yet been adapted. None of these adapters has been compiled or exercised yet. Keep that capability false until its consumer and native
 defaults have been verified. Hosted engines should adapt their emulated
 input interface, rather than injecting arbitrary key events globally.
 

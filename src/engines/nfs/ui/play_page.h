@@ -4,6 +4,8 @@
 #pragma once
 
 #include "engines/nfs/folders.h"
+#include "common/input_actions.h"
+#include <set>
 #include "engines/nfs/nfs3/render/thrash_gpu.h"
 #include "engines/nfs/ui/page.h"
 
@@ -67,6 +69,10 @@ public:
      * positionalupdates=on; GameHost::Options::positionalUpdates). Set
      * before the page is first shown; every player needs the same.
      */
+    /** Virtual racing controls exposed to the launcher. */
+    static std::vector<input::Action> inputActions();
+    /** Apply explicit virtual controller overrides before starting the game. */
+    void configureInput(const std::map<std::string, std::string> &settings);
     void setPositionalUpdates(bool on) { _positionalUpdates = on; }
     /**
      * Where the game's IPX broadcasts go instead of the local network
@@ -133,6 +139,17 @@ private:
     audio::SoundHandle _sound = audio::kNoSound;
     System *_sys = nullptr;
     GamepadState _pad; // as last passed on
+    input::Resolver _drivingInput;
+    std::set<std::string> _drivingOverrides;
+    std::set<std::string> _heldKeys;
+    bool _inputFocused = true;
+    bool _inputArmed = false;
+    bool _primaryConnected = false;
+    bool _primaryWheel = false;
+    bool _primaryForceFeedback = false;
+    bool _leftMouseHeld = false;
+    void releaseInput();
+    GamepadState mappedController(const GamepadState &primary, bool connected);
     bool _offerJoystick = true;
     bool _forceFeedback = true;
     bool _smoothTextures = true;
