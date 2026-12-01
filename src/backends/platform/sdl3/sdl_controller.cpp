@@ -181,6 +181,7 @@ bool SdlSystem::readGamepad(GamepadState &out) {
     out.forceFeedback = c.haptic || c.rumble;
     resendRumble(c);
     readState(c, out);
+    settings::calibrateController(out, _controllerProfile);
     return true;
 }
 
@@ -249,19 +250,20 @@ bool SdlSystem::readGamepad(int index, GamepadState &out) {
     out.forceFeedback = _second->haptic || _second->rumble;
     resendRumble(*_second);
     readState(*_second, out);
+    settings::calibrateController(out, _controllerProfile);
     return true;
 }
 
 void SdlSystem::setGamepadForce(const GamepadForce &f) {
     if (_controller)
-        applyForce(*_controller, f);
+        applyForce(*_controller, settings::calibrateForce(f, _controllerProfile, _controller->isWheel));
 }
 
 void SdlSystem::setGamepadForce(int index, const GamepadForce &f) {
     if (index == 0)
         setGamepadForce(f);
     else if (index == 1 && _second)
-        applyForce(*_second, f);
+        applyForce(*_second, settings::calibrateForce(f, _controllerProfile, _second->isWheel));
 }
 
 void SdlSystem::openForces(Controller &c) {
