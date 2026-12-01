@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "common/input_actions.h"
+#include <algorithm>
+#include <charconv>
+#include <cmath>
+
+namespace reluva::input {
+namespace {
+int integer(const std::string &s, int max) {
+    int n = -1;
+    const auto r = std::from_chars(s.data(), s.data() + s.size(), n);
+    return r.ec == std::errc{} && r.ptr == s.data() + s.size() && n >= 0 && n <= max ? n : -1;
+}
+uint32_t keyCode(const std::string &s) {
+    if (s.size() == 1) {
+        const unsigned char c = s[0];
+        return c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c >= 32 && c < 127 ? c : 0;
+    }
+    if (s.size() > 1 && s[0] == 'F') {
+        int n = integer(s.substr(1), 12);
+        if (n > 0) return key::kF1 + n - 1;
+    }
+    const std::map<std::string, uint32_t> names = {
+        {"Space",key::kSpace},{"Enter",key::kReturn},{"Tab",key::kTab},
+        {"Escape",key::kEscape},{"Backspace",key::kBackspace},{"Delete",key::kDelete},
+        {"UpArrow",key::kUp},{"DownArrow",key::kDown},{"LeftArrow",key::kLeft},{"RightArrow",key::kRight},
+        {"Home",key::kHome},{"End",key::kEnd},{"PageUp",key::kPageUp},{"PageDown",key::kPageDown},
+        {"Insert",key::kInsert},{"LeftShift",key::kLShift},{"RightShift",key::kRShift},
+        {"LeftCtrl",key::kLCtrl},{"RightCtrl",key::kRCtrl},{"LeftAlt",key::kLAlt},{"RightAlt",key::kRAlt}
+    };
+    auto it = names.find(s);
+    return it == names.end() ? 0 : it->second;
+}
+uint32_t parseKey(std::string s, uint16_t &mods) {
+    mods = 0;
+    for (const auto &[prefix, bit] : std::vector<std::pair<std::string,uint16_t>>{
+        {"Ctrl+",keymod::kCtrl},{"Shift+",keymod::kShift},{"Alt+",keymod::kAlt}}) {
+        if (s.starts_with(prefix)) { mods |= bit; s.erase(0,prefix.size()); }
+    }
+    return keyCode(s);
+}
+int padButton(const std::string &s) {
+    const std::vector<std::string> names = {"GamepadFaceDown","GamepadFaceRight","GamepadFaceLeft",
+        "GamepadFaceUp","GamepadBack","GamepadGuide","GamepadStart","GamepadL3","GamepadR3",
+        "GamepadL1","GamepadR1","GamepadDpadUp","GamepadDpadDown","GamepadDpadLeft","GamepadDpadRight"};
+    const auto it = std::find(names.begin(), names.end(), s);
+    return it == names.end() ? -1 : static_cast<int>(it - names.begin());
+}
+int axisCode(std::string s, int &direction, int max) {
+    direction = 0;
+    if (!s.empty() && (s.back() == '+' || s.back() == '-')) {
+        direction = s.back() == '+' ? 1 : -1; s.pop_back();
+    }
+    return integer(s,max);
+}
+float directional(float v,int direction) { return direction ? std::max(0.0f,v*direction) : v; }
+}
+std::vector<std::string> bindings(const std::string &s) {
+    std::vector<std::string> result;
+    size_t pos = 0;
+    while (pos < s.size() && result.size() < 32) {
+        const auto end = s.find(';',pos);
+        auto token = s.substr(pos,end == std::string::npos ? end : end-pos);
+        if (validBinding(token) && std::find(result.begin(),result.end(),token)==result.end())
+            result.push_back(token);
+        if (end == std::string::npos) break;
+        pos=end+1;
+    }
+    return result;
+}
+std::string encodeBindings(const std::vector<std::string> &values) {
+    std::string result;
+    for (const auto &v : values) if (validBinding(v)) {
+        if (!result.empty()) result += ';';
+        result += v;
+    }
+    return result;
+}
+bool validBinding(const std::string &s) {
+    uint16_t mods=0; int direction=0;
+    if (s.starts_with("key:")) return parseKey(s.substr(4),mods)!=0;
+    if (s.starts_with("pad:")) return padButton(s.substr(4))>=0;
+    if (s.starts_with("pad2:")) return padButton(s.substr(5))>=0;
+    if (s.starts_with("axis:")) return axisCode(s.substr(5),direction,5)>=0;
+    if (s.starts_with("axis2:")) return axisCode(s.substr(6),direction,5)>=0;
+    if (s.starts_with("joyaxis:")) return axisCode(s.substr(8),direction,31)>=0;
+    if (s.starts_with("joybutton:")) return integer(s.substr(10),31)>=0;
+    if (s.starts_with("hat:")) return s=="hat:up"||s=="hat:down"||s=="hat:left"||s=="hat:right";
+    return s=="mouse:left"||s=="mouse:right"||s=="mouse:middle"||s=="wheel:up"||s=="wheel:down"||
+        s=="motion:x"||s=="motion:y"||s=="motion:x+"||s=="motion:x-"||s=="motion:y+"||s=="motion:y-";
+}
+void Resolver::configure(const std::vector<Action> &actions,const std::map<std::string,std::string> &settings) {
+    clear(); _actions.clear();
+    for (const auto &a : actions) {
+        const auto it=settings.find("binding."+a.context+"."+a.id);
+        _actions.push_back({a,it==settings.end()?bindings(encodeBindings(a.defaultBindings)):bindings(it->second)});
+    }
+}
+void Resolver::setContext(std::string c) { if (_context!=c) { clear(); _context=std::move(c); } }
+void Resolver::beginFrame() { _wheel=_mouseX=_mouseY=0; }
+void Resolver::clear() {
+    _keys.clear(); _mods=0; _mouse=_joyButtons=0; _hat=0; _joyAxes.clear(); _pads[0]={}; _pads[1]={}; beginFrame();
+}
+void Resolver::controller(int player,const GamepadState *state) {
+    if (player>=0&&player<2) _pads[player]=state?*state:GamepadState{};
+}
+void Resolver::event(const Event &e) {
+    switch(e.type) {
+    case EventType::kFocusLost: clear(); break;
+    case EventType::kKeyDown: _keys.insert(e.key); _mods=e.mods; break;
+    case EventType::kKeyUp: _keys.erase(e.key); _mods=e.mods; break;
+    case EventType::kMouseDown: _mouse|=1u<<static_cast<unsigned>(e.button); break;
+    case EventType::kMouseUp: _mouse&=~(1u<<static_cast<unsigned>(e.button)); break;
+    case EventType::kMouseWheel: _wheel+=e.wheelY; break;
+    case EventType::kMouseMove: _mouseX+=e.moveX; _mouseY+=e.moveY; break;
+    case EventType::kJoyAxis: _joyAxes[e.joyAxis]=std::clamp(e.joyValue/32767.0f,-1.0f,1.0f); break;
+    case EventType::kJoyButtonDown: if(e.joyButton>=0&&e.joyButton<32) _joyButtons|=1u<<e.joyButton; break;
+    case EventType::kJoyButtonUp: if(e.joyButton>=0&&e.joyButton<32) _joyButtons&=~(1u<<e.joyButton); break;
+    case EventType::kJoyHat: _hat=e.joyHat; break;
+    case EventType::kJoyRemoved: _joyAxes.clear(); _joyButtons=0; _hat=0; break;
+    default: break;
+    }
+}
+float Resolver::tokenValue(const std::string &s) const {
+    uint16_t mods=0; int direction=0;
+    if(s.starts_with("key:")) { const auto k=parseKey(s.substr(4),mods); return k&&_keys.count(k)&&_mods==mods?1:0; }
+    if(s.starts_with("pad:")||s.starts_with("pad2:")) {
+        const bool second=s.starts_with("pad2:"); const int n=padButton(s.substr(second?5:4));
+        return n>=0&&(_pads[second].buttons&(1u<<n))?1:0;
+    }
+    if(s.starts_with("axis:")||s.starts_with("axis2:")) {
+        const bool second=s.starts_with("axis2:"); const int n=axisCode(s.substr(second?6:5),direction,5);
+        return n<0?0:directional(_pads[second].axes[n],direction);
+    }
+    if(s.starts_with("joyaxis:")) {
+        const int n=axisCode(s.substr(8),direction,31); const auto it=_joyAxes.find(n);
+        return it==_joyAxes.end()?0:directional(it->second,direction);
+    }
+    if(s.starts_with("joybutton:")) { const int n=integer(s.substr(10),31); return n>=0&&(_joyButtons&(1u<<n))?1:0; }
+    if(s.starts_with("hat:")) {
+        const int bit=s=="hat:up"?joyhat::kUp:s=="hat:down"?joyhat::kDown:s=="hat:left"?joyhat::kLeft:joyhat::kRight;
+        return (_hat&bit)?1:0;
+    }
+    if(s.starts_with("mouse:")) {
+        const auto b=s=="mouse:left"?MouseButton::kLeft:s=="mouse:right"?MouseButton::kRight:MouseButton::kMiddle;
+        return (_mouse&(1u<<static_cast<unsigned>(b)))?1:0;
+    }
+    if(s=="wheel:up") return std::max(0.0f,_wheel);
+    if(s=="wheel:down") return std::max(0.0f,-_wheel);
+    if(s.starts_with("motion:")) return directional(s[7]=='x'?_mouseX:_mouseY,s.back()=='+'?1:s.back()=='-'?-1:0);
+    return 0;
+}
+float Resolver::value(const std::string &id) const {
+    for(const auto &entry:_actions) if(entry.action.id==id&&entry.action.context==_context) {
+        float result=0;
+        for(const auto &token:entry.tokens) {
+            const float v=tokenValue(token);
+            if(std::abs(v)>std::abs(result)) result=v;
+        }
+        return entry.action.analogue?result:std::abs(result)>=.5f?1.0f:0.0f;
+    }
+    return 0;
+}
+} // namespace reluva::input
