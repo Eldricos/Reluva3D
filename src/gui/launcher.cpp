@@ -340,15 +340,47 @@ Launcher::Launcher(SdlSystem &system, Config &config, LauncherPurpose purpose)
     float scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
     if (scale <= 0)
         scale = 1.0f;
-    ImGui::StyleColorsDark();
-    ImGui::GetStyle().ScaleAllSizes(scale);
-    ImGui::GetStyle().FontScaleDpi = scale;
+    _dpiScale = scale;
+    const auto section = Config::kGlobalSection;
+    auto number = [&](const char *key, float fallback, float low, float high) {
+        try {
+            const float value = std::stof(_config.get(section, key));
+            if (std::isfinite(value))
+                return std::clamp(value, low, high);
+        } catch (const std::exception &) {}
+        return fallback;
+    };
+    _theme = _config.get(section, "launcher_theme", "dark");
+    if (_theme != "dark" && _theme != "light" && _theme != "system" && _theme != "custom")
+        _theme = "dark";
+    _interfaceScale = number("interface_scale", 1.0f, 0.75f, 2.0f);
+    _sidebarWidth = number("sidebar_width", 240.0f, 180.0f, 800.0f);
+    const std::pair<const char *, float *> palette[] = {
+        {"accent", _customAccent}, {"background", _customBackground}, {"text", _customText},
+        {"panel", _customPanel}, {"selection", _customSelection}, {"button", _customButton}
+    };
+    for (const auto &[key, rgb] : palette)
+        for (int i = 0; i < 3; ++i)
+            rgb[i] = number((std::string("theme_") + key + "_" + std::to_string(i)).c_str(), rgb[i], 0, 1);
+    _minimizeToTray = _config.get(section, "minimize_to_tray", "0") == "1";
+    _windowW = static_cast<int>(number("launcher_w", 0, 0, 32768));
+    _windowH = static_cast<int>(number("launcher_h", 0, 0, 32768));
+    _windowX = static_cast<int>(number("launcher_x", 0, -65536, 65536));
+    _windowY = static_cast<int>(number("launcher_y", 0, -65536, 65536));
+    _windowPositionValid = _config.get(section, "launcher_position_valid") == "1";
+    _windowMaximized = _config.get(section, "launcher_maximized") == "1";
+    applyAppearance();
 
     ImGui_ImplSDL3_InitForSDLRenderer(_sys.window(), _sys.renderer());
     ImGui_ImplSDLRenderer3_Init(_sys.renderer());
 
     _portableAtStartup = desktop::portableMode();
-    _selected = _config.get(Config::kGlobalSection, "last_target");
+    _lastSelected = _config.get(Config::kGlobalSection, "last_selected",
+        _config.get(Config::kGlobalSection, "last_target"));
+    if (!_config.hasSection(_lastSelected) || Config::isEngineSection(_lastSelected) ||
+        _lastSelected == Config::kGlobalSection)
+        _lastSelected.clear();
+    _selected = _lastSelected;
     _libraryView = _config.get(Config::kGlobalSection, "library_view", "details");
     if (_libraryView != "details" && _libraryView != "compact" && _libraryView != "icons")
         _libraryView = "details";
@@ -396,6 +428,7 @@ Launcher::Launcher(SdlSystem &system, Config &config, LauncherPurpose purpose)
 }
 
 Launcher::~Launcher() {
+    destroyTray();
     _portableCancel = true;
     if (_portableThread.joinable())
         _portableThread.join();
@@ -431,6 +464,7 @@ Launcher::~Launcher() {
 
 std::optional<GameTarget> Launcher::run() {
     _sys.resetForLauncher();
+    restoreLauncherWindow();
     if (!_updateStarted && _purpose == LauncherPurpose::kPlay &&
         _config.get(Config::kGlobalSection, "check_updates", "1") == "1")
         startUpdateCheck(false);
@@ -445,10 +479,40 @@ std::optional<GameTarget> Launcher::run() {
             ImGui_ImplSDL3_ProcessEvent(&ev);
             if (ev.type == SDL_EVENT_QUIT)
                 quit = true;
+            if (ev.type == SDL_EVENT_WINDOW_MINIMIZED && ev.window.windowID == SDL_GetWindowID(_sys.window()) &&
+                _minimizeToTray && !_trayHidden)
+                hideToTray();
+            if (ev.type == SDL_EVENT_SYSTEM_THEME_CHANGED && _theme == "system")
+                _appearanceDirty = true;
         }
-        if (SDL_GetWindowFlags(_sys.window()) & SDL_WINDOW_MINIMIZED) {
-            SDL_Delay(16);
+        if (_trayQuit)
+            quit = true;
+        if (_trayRestore) {
+            _trayRestore = false;
+            _trayHidden = false;
+            SDL_ShowWindow(_sys.window());
+            SDL_RestoreWindow(_sys.window());
+            if (_windowMaximized)
+                SDL_MaximizeWindow(_sys.window());
+            SDL_RaiseWindow(_sys.window());
+            destroyTray();
+        }
+        if (quit)
+            break;
+        if (_trayHidden || (SDL_GetWindowFlags(_sys.window()) & SDL_WINDOW_MINIMIZED)) {
+            SDL_Delay(40);
             continue;
+        }
+        rememberLauncherWindow();
+        const float dpi = SDL_GetWindowDisplayScale(_sys.window());
+        if (dpi > 0 && std::abs(dpi - _dpiScale) > 0.01f) {
+            _dpiScale = dpi;
+            _appearanceDirty = true;
+        }
+        if (_appearanceDirty) {
+            applyAppearance();
+            ++_tableRevision;
+            _appearanceDirty = false;
         }
 
         handlePickedFolder();
@@ -467,18 +531,25 @@ std::optional<GameTarget> Launcher::run() {
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
         drawUi(launch, quit);
+        if (!_selected.empty() && _config.hasSection(_selected))
+            _lastSelected = _selected;
         if (_portableChoiceOpen || _portableMigrationRunning || _portableRestartRequired)
             launch.reset();
         ImGui::Render();
 
         ImGuiIO &io = ImGui::GetIO();
         SDL_SetRenderScale(renderer, io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
-        SDL_SetRenderDrawColor(renderer, 20, 22, 28, 255);
+        const auto bg = ImGui::GetStyleColorVec4(ImGuiCol_WindowBg);
+        SDL_SetRenderDrawColor(renderer, static_cast<Uint8>(bg.x * 255), static_cast<Uint8>(bg.y * 255),
+                               static_cast<Uint8>(bg.z * 255), 255);
         SDL_RenderClear(renderer);
         ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
         SDL_RenderPresent(renderer);
     }
     SDL_SetRenderScale(renderer, 1.0f, 1.0f);
+    rememberLauncherWindow();
+    saveLauncherSession();
+    destroyTray();
     saveLibraryFilters();
     if (_widthsDirty) {
         for (const auto &[key, width] : _columnWidths)
@@ -511,11 +582,16 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
                                 : "v0.1 - classic game engine reimplementations");
     ImGui::Separator();
 
-    const float buttonsWidth = 240.0f * ImGui::GetStyle().FontScaleDpi;
+    const float scale = ImGui::GetStyle().FontScaleDpi;
+    const float availableWidth = ImGui::GetContentRegionAvail().x;
+    const float splitterWidth = 6.0f * scale;
+    const float maxSidebar = std::max(1.0f, availableWidth * 0.55f);
+    const float minSidebar = std::min(180.0f * scale, maxSidebar);
+    const float buttonsWidth = std::clamp(_sidebarWidth * scale, minSidebar, maxSidebar);
     const float footer = ImGui::GetFrameHeightWithSpacing() + ImGui::GetStyle().ItemSpacing.y;
 
     // Game list
-    ImGui::BeginChild("games", ImVec2(-buttonsWidth - ImGui::GetStyle().ItemSpacing.x, -footer), ImGuiChildFlags_Borders);
+    ImGui::BeginChild("games", ImVec2(-buttonsWidth - splitterWidth - 2 * ImGui::GetStyle().ItemSpacing.x, -footer), ImGuiChildFlags_Borders);
     auto targets = _config.targets();
     drawLibraryToolbar(targets);
     const bool libraryEmpty = targets.empty();
@@ -526,6 +602,8 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
         ImGui::TextDisabled("No games match the current filters.");
     if (std::find(targets.begin(), targets.end(), _selected) == targets.end())
         _selected.clear();
+    if (_selected.empty() && std::find(targets.begin(), targets.end(), _lastSelected) != targets.end())
+        _selected = _lastSelected;
     // A stable user ID keeps sorting independent of the visible column order.
     std::vector<int> visible;
     float tableWidth = 0;
@@ -755,7 +833,21 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     }
     ImGui::EndChild();
 
-    // Buttons
+    // Reserve a narrow drag handle; the library remains horizontally scrollable.
+    ImGui::SameLine();
+    const float splitterHeight = std::max(1.0f, ImGui::GetContentRegionAvail().y - footer);
+    ImGui::InvisibleButton("sidebar_splitter", ImVec2(splitterWidth, splitterHeight));
+    if (ImGui::IsItemHovered() || ImGui::IsItemActive())
+        ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
+    if (ImGui::IsItemActive())
+        _sidebarWidth = std::clamp((buttonsWidth - ImGui::GetIO().MouseDelta.x) / scale,
+                                   minSidebar / scale, maxSidebar / scale);
+    if (ImGui::IsItemDeactivated())
+        saveLauncherSession();
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Drag to resize Game Details");
+    ImGui::GetWindowDrawList()->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(),
+        ImGui::GetColorU32(ImGui::IsItemActive() ? ImGuiCol_SeparatorActive : ImGuiCol_Separator));
     ImGui::SameLine();
     ImGui::BeginChild("game_sidebar", ImVec2(0, -footer), ImGuiChildFlags_Borders);
     const ImVec2 bsize(-1, 0);
@@ -2146,6 +2238,7 @@ void Launcher::drawSettingsWindow() {
         _collectionsOpen = true;
     if (ImGui::Button("Manage library folders..."))
         _libraryFoldersOpen = true;
+    drawAppearanceSettings();
     drawDesktopSettings();
     ImGui::BeginDisabled(_pickInProgress || _importRunning || _maintenanceRunning || _moveRunning || _importPlan.has_value());
     if (ImGui::Button("Export Library..."))
@@ -2653,6 +2746,209 @@ void Launcher::drawPortableMigration(bool &quit) {
             ImGui::EndPopup();
         }
     }
+}
+
+void Launcher::applyAppearance() {
+    auto &style = ImGui::GetStyle();
+    style = ImGuiStyle{};
+    _systemTheme = SDL_GetSystemTheme();
+    const bool light = _theme == "light" || (_theme == "system" && _systemTheme == SDL_SYSTEM_THEME_LIGHT);
+    if (light)
+        ImGui::StyleColorsLight(&style);
+    else
+        ImGui::StyleColorsDark(&style);
+    if (_theme == "custom") {
+        auto color = [](const float *rgb, float alpha = 1.0f) {
+            return ImVec4(rgb[0], rgb[1], rgb[2], alpha);
+        };
+        auto &c = style.Colors;
+        c[ImGuiCol_WindowBg] = color(_customBackground);
+        c[ImGuiCol_ChildBg] = c[ImGuiCol_PopupBg] = color(_customPanel);
+        c[ImGuiCol_Text] = color(_customText);
+        c[ImGuiCol_TextDisabled] = color(_customText, 0.5f);
+        c[ImGuiCol_Button] = color(_customButton);
+        c[ImGuiCol_ButtonHovered] = color(_customAccent, 0.85f);
+        c[ImGuiCol_ButtonActive] = color(_customAccent);
+        c[ImGuiCol_Header] = color(_customSelection);
+        c[ImGuiCol_HeaderHovered] = color(_customSelection, 0.8f);
+        c[ImGuiCol_HeaderActive] = color(_customAccent);
+        c[ImGuiCol_CheckMark] = c[ImGuiCol_SliderGrab] = color(_customAccent);
+        c[ImGuiCol_FrameBg] = color(_customPanel);
+        c[ImGuiCol_FrameBgHovered] = color(_customSelection, 0.7f);
+        c[ImGuiCol_FrameBgActive] = color(_customSelection);
+        c[ImGuiCol_TitleBg] = c[ImGuiCol_TitleBgActive] = color(_customPanel);
+        c[ImGuiCol_SeparatorHovered] = c[ImGuiCol_SeparatorActive] = color(_customAccent);
+    }
+    const float scale = _dpiScale * _interfaceScale;
+    style.ScaleAllSizes(scale);
+    style.FontScaleDpi = scale;
+}
+
+void Launcher::drawAppearanceSettings() {
+    if (!ImGui::CollapsingHeader("Appearance"))
+        return;
+    bool changed = false;
+    if (ImGui::BeginCombo("Theme", _theme.c_str())) {
+        for (const auto &[label, value] : {std::pair{"Dark", "dark"}, {"Light", "light"},
+                                          {"System", "system"}, {"Custom", "custom"}})
+            if (ImGui::Selectable(label, _theme == value)) {
+                _theme = value;
+                changed = true;
+            }
+        ImGui::EndCombo();
+    }
+    const std::pair<const char *, float *> palette[] = {
+        {"accent", _customAccent}, {"background", _customBackground}, {"text", _customText},
+        {"panel", _customPanel}, {"selection", _customSelection}, {"button", _customButton}
+    };
+    if (_theme == "custom") {
+        for (const auto &[key, rgb] : palette)
+            changed |= ImGui::ColorEdit3(key, rgb);
+        if (ImGui::Button("Reset custom colours")) {
+            const float defaults[][3] = {{.26f,.52f,.85f},{.08f,.09f,.11f},{.94f,.94f,.94f},
+                                          {.12f,.13f,.16f},{.19f,.36f,.62f},{.20f,.30f,.45f}};
+            for (size_t i = 0; i < 6; ++i)
+                std::copy_n(defaults[i], 3, palette[i].second);
+            changed = true;
+        }
+    }
+    int percent = static_cast<int>(_interfaceScale * 100 + 0.5f);
+    if (ImGui::SliderInt("Interface scale", &percent, 75, 200, "%d%%")) {
+        _interfaceScale = percent / 100.0f;
+        changed = true;
+    }
+    ImGui::TextWrapped("Interface scale is relative to display DPI and does not change game resolution.");
+    if (ImGui::Button("Reset sidebar width")) {
+        _sidebarWidth = 240.0f;
+        changed = true;
+    }
+    if (changed) {
+        _appearanceDirty = true;
+        const auto section = Config::kGlobalSection;
+        _config.set(section, "launcher_theme", _theme);
+        _config.set(section, "interface_scale", std::to_string(_interfaceScale));
+        _config.set(section, "sidebar_width", std::to_string(_sidebarWidth));
+        for (const auto &[key, rgb] : palette)
+            for (int i = 0; i < 3; ++i)
+                _config.set(section, std::string("theme_") + key + "_" + std::to_string(i), std::to_string(rgb[i]));
+        if (Error err = _config.save())
+            _status = err.message;
+    }
+    if (ImGui::Checkbox("Minimise launcher to system tray", &_minimizeToTray)) {
+        _config.set(Config::kGlobalSection, "minimize_to_tray", _minimizeToTray ? "1" : "0");
+        if (Error err = _config.save())
+            _status = err.message;
+    }
+}
+
+void Launcher::rememberLauncherWindow() {
+    const auto flags = SDL_GetWindowFlags(_sys.window());
+    if (_trayHidden || (flags & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_HIDDEN)))
+        return;
+    _windowMaximized = (flags & SDL_WINDOW_MAXIMIZED) != 0;
+    if (_windowMaximized)
+        return;
+    int w = 0, h = 0, x = 0, y = 0;
+    if (SDL_GetWindowSize(_sys.window(), &w, &h) && w > 0 && h > 0) {
+        _windowW = w;
+        _windowH = h;
+    }
+    if (SDL_GetWindowPosition(_sys.window(), &x, &y)) {
+        _windowX = x;
+        _windowY = y;
+        _windowPositionValid = true;
+    }
+}
+
+void Launcher::restoreLauncherWindow() {
+    SDL_RestoreWindow(_sys.window());
+    SDL_Rect bounds{};
+    SDL_DisplayID display = SDL_GetPrimaryDisplay();
+    if (_windowPositionValid) {
+        SDL_Point point{_windowX + std::max(0, _windowW / 2), _windowY + std::max(0, _windowH / 2)};
+        const auto candidate = SDL_GetDisplayForPoint(&point);
+        if (candidate)
+            display = candidate;
+    }
+    if (_windowW > 0 && _windowH > 0 && SDL_GetDisplayUsableBounds(display, &bounds)) {
+        const int w = std::min(std::max(320, _windowW), bounds.w);
+        const int h = std::min(std::max(240, _windowH), bounds.h);
+        SDL_SetWindowSize(_sys.window(), w, h);
+        if (_windowPositionValid)
+            SDL_SetWindowPosition(_sys.window(), std::clamp(_windowX, bounds.x, bounds.x + bounds.w - w),
+                                 std::clamp(_windowY, bounds.y, bounds.y + bounds.h - h));
+    }
+    if (_windowMaximized)
+        SDL_MaximizeWindow(_sys.window());
+    SDL_SyncWindow(_sys.window());
+}
+
+void Launcher::saveLauncherSession() {
+    const auto section = Config::kGlobalSection;
+    _config.set(section, "last_selected", _lastSelected);
+    _config.set(section, "launcher_w", std::to_string(_windowW));
+    _config.set(section, "launcher_h", std::to_string(_windowH));
+    _config.set(section, "launcher_x", std::to_string(_windowX));
+    _config.set(section, "launcher_y", std::to_string(_windowY));
+    _config.set(section, "launcher_position_valid", _windowPositionValid ? "1" : "0");
+    _config.set(section, "launcher_maximized", _windowMaximized ? "1" : "0");
+    _config.set(section, "sidebar_width", std::to_string(_sidebarWidth));
+    if (Error err = _config.save())
+        _status = err.message;
+}
+
+bool Launcher::hideToTray() {
+    if (_trayHidden)
+        return true;
+    // Do not hide the only way to cancel an ongoing file operation.
+    if (_pickInProgress || _importRunning || _maintenanceRunning || _moveRunning ||
+        _portableMigrationRunning || _portableRestartRequired || _importPlan)
+        return false;
+    SDL_Surface *icon = SDL_CreateSurface(24, 24, SDL_PIXELFORMAT_RGBA32);
+    if (icon) {
+        SDL_FillSurfaceRect(icon, nullptr, SDL_MapSurfaceRGBA(icon, 35, 79, 140, 255));
+        SDL_Rect stem{6, 5, 3, 14}, arm{9, 5, 8, 3}, leg{9, 11, 8, 3};
+        const auto white = SDL_MapSurfaceRGBA(icon, 255, 255, 255, 255);
+        SDL_FillSurfaceRect(icon, &stem, white);
+        SDL_FillSurfaceRect(icon, &arm, white);
+        SDL_FillSurfaceRect(icon, &leg, white);
+    }
+    _tray = SDL_CreateTray(icon, "Reluva");
+    if (icon)
+        SDL_DestroySurface(icon);
+    if (!_tray) {
+        _status = "System tray unavailable; using normal minimisation.";
+        return false;
+    }
+    auto *menu = SDL_CreateTrayMenu(_tray);
+    auto *restore = menu ? SDL_InsertTrayEntryAt(menu, -1, "Restore Reluva", SDL_TRAYENTRY_BUTTON) : nullptr;
+    auto *quit = menu ? SDL_InsertTrayEntryAt(menu, -1, "Quit", SDL_TRAYENTRY_BUTTON) : nullptr;
+    if (!restore || !quit) {
+        destroyTray();
+        _status = "System tray menu unavailable; using normal minimisation.";
+        return false;
+    }
+    SDL_SetTrayEntryCallback(restore, [](void *data, SDL_TrayEntry *) {
+        static_cast<Launcher *>(data)->_trayRestore = true;
+    }, this);
+    SDL_SetTrayEntryCallback(quit, [](void *data, SDL_TrayEntry *) {
+        static_cast<Launcher *>(data)->_trayQuit = true;
+    }, this);
+    if (!SDL_HideWindow(_sys.window())) {
+        destroyTray();
+        return false;
+    }
+    _trayHidden = true;
+    saveLauncherSession();
+    return true;
+}
+
+void Launcher::destroyTray() {
+    if (_tray) {
+        SDL_DestroyTray(_tray);
+        _tray = nullptr;
+    }
+    _trayHidden = false;
 }
 
 void Launcher::drawDesktopSettings() {
