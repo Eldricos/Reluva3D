@@ -43,6 +43,13 @@ const std::vector<GameOption> &sharedSettings() {
                      "Alt+Enter switches between the two in a game.",
                      true,
                      {{"0", "A window"}, {"1", "Full screen"}}});
+        v.push_back({settings::kFullscreenMode, "Fullscreen mode",
+                     "Borderless uses the desktop mode. Exclusive requests a supported display mode.", true,
+                     {{"borderless", "Borderless"}, {"exclusive", "Exclusive"}}});
+        v.push_back({settings::kConfineMouse, "Confine mouse while focused",
+                     "Keep the visible pointer inside the focused game window; engines may release it for menus.", false, {}});
+        v.push_back({settings::kRememberGameWindow, "Remember game window",
+                     "Restore the last windowed size and position for this installation.", true, {}});
         v.push_back({settings::kWindowScale,
                      "Window size",
                      "The window's size for a game, as a multiple of the game's own picture.",
@@ -874,6 +881,21 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
         }
     }
     ImGui::EndDisabled();
+    if (!viewing && haveSelection && !busy && gameAvailable(_selected)) {
+        auto resumeTarget = targetFromConfig(_selected);
+        const auto *meta = findEngine(resumeTarget.engineId);
+        if (meta && meta->gameplayCapabilities(resumeTarget.gameId).resume) {
+            resumeTarget.savePath = _libraryDir.parent_path() / "games" / resumeTarget.target;
+            const auto saves = meta->savedGames(resumeTarget);
+            const auto latest = std::max_element(saves.begin(), saves.end(), [](const auto &a, const auto &b) {
+                return a.modified < b.modified;
+            });
+            if (latest != saves.end() && !latest->id.empty() && ImGui::Button("Continue Game", bsize)) {
+                resumeTarget.resumeSave = latest->id;
+                launch = std::move(resumeTarget);
+            }
+        }
+    }
 
     ImGui::BeginDisabled(busy);
     if (ImGui::Button("Add Game...", bsize)) {
@@ -1707,6 +1729,44 @@ void Launcher::drawOptions() {
     }
 }
 
+void Launcher::drawGameplaySettings(const std::string &section, const std::string &engineId,
+                                    const GameplayCapabilities *capabilities) {
+    ImGui::SeparatorText("Gameplay and audio output");
+    GameOption output{settings::kAudioDevice, "Playback device",
+        "Applied at game startup. Missing or unavailable devices fall back to the system default.", true,
+        {{"", "System default"}}};
+    int count = 0;
+    if (auto *devices = SDL_GetAudioPlaybackDevices(&count)) {
+        for (int i = 0; i < count; ++i) {
+            const char *name = SDL_GetAudioDeviceName(devices[i]);
+            if (name && *name && std::none_of(output.choices.begin(), output.choices.end(),
+                    [&](const auto &choice) { return choice.first == name; }))
+                output.choices.emplace_back(name, name);
+        }
+        SDL_free(devices);
+    }
+    const auto configured = _config.get(section, settings::kAudioDevice);
+    if (!configured.empty() && std::none_of(output.choices.begin(), output.choices.end(),
+            [&](const auto &choice) { return choice.first == configured; }))
+        output.choices.emplace_back(configured, configured + " (unavailable)");
+    drawSetting(section, engineId, output);
+    if (!capabilities) {
+        ImGui::TextWrapped("Manual pause and custom frame rate limits are available in Game Settings only for verified games.");
+        return;
+    }
+    if (capabilities->manualPause)
+        drawSetting(section, engineId, {settings::kManualPause, "Manual pause (Pause/Break)",
+            "Suspend gameplay only when the engine permits it.", false, {}});
+    if (capabilities->maximumSafeFps >= 15) {
+        GameOption fps{settings::kFpsLimit, "Maximum FPS", "Frame pacing within the game's verified range.",
+            true, {{"0", "Engine default"}}};
+        for (int rate : {15, 30, 45, 60, 90, 120, 144, 165, 240, 360})
+            if (rate <= capabilities->maximumSafeFps)
+                fps.choices.emplace_back(std::to_string(rate), std::to_string(rate) + " FPS");
+        drawSetting(section, engineId, fps);
+    }
+}
+
 void Launcher::drawGameSettingsWindow() {
     if (!_gameSettingsOpen)
         return;
@@ -1732,6 +1792,10 @@ void Launcher::drawGameSettingsWindow() {
         ImGui::SeparatorText("Display and sound");
         for (const GameOption &o : sharedSettings())
             drawSetting(_gameSettingsTarget, engineId, o);
+        const auto *meta = findEngine(engineId);
+        const auto capabilities = meta ? meta->gameplayCapabilities(_config.get(_gameSettingsTarget, "gameid"))
+                                       : GameplayCapabilities{};
+        drawGameplaySettings(_gameSettingsTarget, engineId, &capabilities);
     }
     ImGui::End();
 }
@@ -2280,6 +2344,7 @@ void Launcher::drawSettingsWindow() {
     ImGui::SeparatorText("Display and sound");
     for (const GameOption &o : sharedSettings())
         drawSetting(section, engine ? engine->id() : "", o);
+    drawGameplaySettings(section, engine ? engine->id() : "", nullptr);
     ImGui::End();
 }
 
