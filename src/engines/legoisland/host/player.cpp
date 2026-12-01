@@ -5,6 +5,8 @@
 
 #include "engines/legoisland/host/game_process.h"
 
+#include "audio/mixer.h"
+
 #include <algorithm>
 
 namespace reluva::legoisland {
@@ -77,8 +79,7 @@ void Player::work() {
     game.setTurningByTime(_turningByTime);
     if (!_saveDir.empty())
         game.setSaveFolder(_saveDir);
-    game.directSound().mixer = _mixer;
-    game.process().joystick.present = _joystick;
+    game.setJoystick(_joystick);
     // A frame is shown once the next is given, its drawing done meanwhile.
     game.directX().presentLate = true;
     if (_gpu)
@@ -114,12 +115,17 @@ void Player::work() {
         if (_stopping)
             game.cpu().requestStop();
     }
+    // The sound card's output, for as long as the game runs.
+    const audio::SoundHandle sound =
+        _mixer ? _mixer->playOutput(game.directSound().output(), audio::SoundType::kEffects) : audio::kNoSound;
     Error e = game.load();
     if (!e)
         e = game.attach();
     uint32_t exitCode = 0;
     if (!e)
         e = game.run(exitCode);
+    if (_mixer)
+        _mixer->stop(sound);
     std::lock_guard<std::mutex> lock(_mutex);
     _game = nullptr;
     _finished = true;
@@ -165,19 +171,39 @@ void Player::drain() {
             break;
         }
         case EventType::kJoyAxis:
-            p.joystickAxis(ev.joyAxis, ev.joyValue);
+            if (ev.joyAxis >= 0 && ev.joyAxis < int(_pad.axes.size()))
+                _pad.axes[size_t(ev.joyAxis)] = uint16_t(std::clamp(ev.joyValue, -32768, 32767) + 32768);
+            _game->joysticks().set(0, _pad);
             break;
         case EventType::kJoyButtonDown:
         case EventType::kJoyButtonUp:
-            p.joystickButton(ev.joyButton, ev.type == EventType::kJoyButtonDown);
+            if (ev.joyButton >= 0 && ev.joyButton < 32) {
+                const uint32_t bit = 1u << ev.joyButton;
+                _pad.buttons = ev.type == EventType::kJoyButtonDown ? _pad.buttons | bit : _pad.buttons & ~bit;
+            }
+            _game->joysticks().set(0, _pad);
             break;
-        case EventType::kJoyHat:
-            p.joystickHat(ev.joyHat);
+        case EventType::kJoyHat: {
+            // Hundredths of a degree clockwise from ahead, a diagonal between.
+            const bool up = ev.joyHat & joyhat::kUp;
+            const bool right = ev.joyHat & joyhat::kRight;
+            const bool down = ev.joyHat & joyhat::kDown;
+            const bool left = ev.joyHat & joyhat::kLeft;
+            _pad.pov = up && right     ? 4500
+                       : down && right ? 13500
+                       : down && left  ? 22500
+                       : up && left    ? 31500
+                       : up            ? 0
+                       : right         ? 9000
+                       : down          ? 18000
+                       : left          ? 27000
+                                       : x86::Joysticks::kPovCentred;
+            _game->joysticks().set(0, _pad);
             break;
+        }
         case EventType::kJoyRemoved: // let go: centred, nothing held
-            p.joystick.axes[0] = p.joystick.axes[1] = 32768;
-            p.joystick.buttons = 0;
-            p.joystick.pov = 0xffff;
+            _pad = x86::Joysticks::State();
+            _game->joysticks().set(0, _pad);
             break;
         case EventType::kMouseWheel:
             p.mouseWheel(ev.wheelY * 120); // Windows' WHEEL_DELTA a notch

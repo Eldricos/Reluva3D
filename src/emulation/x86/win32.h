@@ -152,6 +152,8 @@ public:
      * @param out The module loaded, or null if it failed.
      */
     Error load(const std::string &name, const std::vector<uint8_t> &file, const Module *&out);
+    /** Optional notification after imports are bound and before the module can run. */
+    std::function<void(const Module &)> moduleLoaded;
     /** The modules loaded, in order. */
     std::vector<const Module *> modules() const {
         std::vector<const Module *> all;
@@ -424,6 +426,12 @@ public:
     /** The thread running, or null if none runs on a host thread. */
     Thread *currentThread() const { return _running; }
     /**
+     * Each thread's state, a line each: its id, priority, whether it runs,
+     * waits or is ready, the instructions run on it, and where it is. From
+     * the running thread, between instructions.
+     */
+    std::string describeThreads() const;
+    /**
      * From the running thread: waits until `ready` is true or `timeoutMs`
      * passes (0xffffffff: never), letting the others run.
      * @return False if it timed out, or if the process is ending (ending():
@@ -456,12 +464,19 @@ public:
     void signalEventWhen(uint32_t handle, std::function<bool()> condition);
     // Instructions between thread changes.
     uint32_t slice = 20000;
+    // Nonzero: the time every file gives (a FILETIME), rather than the
+    // host's, for runs that must be the same each time.
+    uint64_t fixedFileTime = 0;
     // Called at each thread change, on the thread that ran (for checks by
     // the clock, such as memory written at a moment).
     std::function<void(Cpu &cpu)> onSlice;
     // Called when every thread waits, instead of sleeping a millisecond: for
     // a clock that isn't the real one (it should move that clock on).
     std::function<void()> idleTick;
+    // Called with the bytes of a file read (ReadFile, or a view mapped), not
+    // a device's: for a clock that isn't the real one, to add the time a
+    // disk would have taken.
+    std::function<void(uint32_t bytes)> fileRead;
     // Called when a thread of the program calls Sleep or SleepEx, before it
     // sleeps: for the host's own deliveries to a thread that polls so
     // (TAPI's callbacks, say).
@@ -524,17 +539,26 @@ public:
         uint32_t proc = 0; // its window procedure
         uint32_t style = 0;
         uint32_t exStyle = 0;
-        // the whole window, on the screen
+        // The whole window, relative to its parent's client area for a child or to the screen otherwise.
         int x = 0;
         int y = 0;
         int width = 0;
         int height = 0;
         bool visible = false;
         uint32_t classStyle = 0; // its class's (CS_DBLCLKS: it gets double clicks)
-        uint32_t userData = 0;   // GWL_USERDATA
+        uint32_t parent = 0;
+        uint32_t instance = 0;
+        uint32_t userData = 0;
+        uint32_t controlId = 0;
+        uint32_t checkState = 0;
+        // List and combo box state for dialogs answered by the host.
+        std::vector<std::string> items; // a list box's or combo box's
+        int selection = -1;             // which item is chosen, -1 none
     };
     /** The window with that handle, or null. */
     const Window *window(uint32_t handle) const;
+    /** Whether the guest control has keyboard focus. */
+    bool hasFocus(uint32_t handle) const { return handle != 0 && handle == _focusWindow; }
     /** A window's client area on the screen: left, top, width, height; nothing if there's no such window. */
     std::optional<std::array<int, 4>> clientArea(uint32_t handle) const;
     /** Moves and sizes a window (as SetWindowPos does). */
@@ -545,9 +569,33 @@ public:
     void postMessage(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam);
     /** Calls a window's procedure as SendMessageA does; 0 if there's no such window. */
     uint32_t sendMessage(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam);
+    /** Whether a window paint or a queued repaint still needs to finish. */
+    bool windowPaintPending() const;
+    // Schedule the first paint when the host draws the window through GDI.
+    bool paintOnShow = false;
+    // Draws a standard window when its default procedure receives WM_PAINT.
+    std::function<void(uint32_t)> paintStockWindow;
+    // Reveals the area behind a window before it is hidden or destroyed.
+    std::function<void(uint32_t)> revealBehindWindow;
+    /** An entry in a popup menu presented by the host. */
+    struct PopupMenuItem {
+        std::string label;
+        bool enabled;
+        bool checked;
+        bool separator;
+    };
+    // The selected entry's index, if the host presents a menu and the user chooses an item.
+    std::function<std::optional<size_t>(const std::vector<PopupMenuItem> &, int, int, uint32_t)> selectPopupMenu;
+    static constexpr int kComboFieldHeight = 20;
+    static constexpr int kComboArrowWidth = 18;
+    // The bounds are those of the closed field, in screen coordinates.
+    std::function<std::optional<size_t>(const std::vector<std::string> &, const std::array<int, 4> &, size_t)>
+        selectComboItem;
     // The mouse pointer, on the screen.
     int cursorX = 0;
     int cursorY = 0;
+    /** Whether the program shows the mouse pointer (ShowCursor's count isn't below 0). */
+    bool cursorShown() const { return _cursorShown >= 0; }
     // Called when the program looks for a message and none is queued.
     std::function<void()> idle;
     // Input, as the engine passes it on.
@@ -558,6 +606,9 @@ public:
      * coordinates, with the buttons held.
      */
     void mouseMoveTo(int x, int y);
+
+    /** Whether the guest has set clipping bounds for the pointer. */
+    bool cursorClipped() const { return _clip.has_value(); }
     /**
      * A mouse button (0 left, 1 right, 2 middle) pressed or released where
      * the pointer is; a second press soon after, near the first, is a
@@ -578,40 +629,32 @@ public:
     };
     std::vector<std::function<void(const RawInput &)>> rawInput;
 
-    /**
-     * The joystick WINMM reports (joyGetDevCapsA, joyGetPosEx), as joystick
-     * 0: whether one is there, and where it is.
-     */
-    struct Joystick {
-        bool present = false;
-        uint32_t axes[6]{32768, 32768, 32768, 32768, 32768, 32768}; // x, y, z, r, u, v: 0..65535
-        uint32_t buttons = 0;                                       // a bit each, from button 1
-        uint32_t pov = 0xffff; // hundredths of a degree clockwise from forward; 0xffff centred
-    };
-    Joystick joystick;
-
-    /**
-     * What a device context draws into: a picture of `width` by `height`,
-     * a pixel put as 0x00RRGGBB (as a DirectDraw surface's GetDC gives).
-     */
-    struct DrawTarget {
-        int width = 0;
-        int height = 0;
-        std::function<void(int x, int y, uint32_t rgb)> put;
-    };
-    /** A device context drawing into `target` for GDI's text and bitmaps; its handle. */
-    uint32_t addDeviceContext(DrawTarget target);
-    /** The device context gone (its surface's ReleaseDC). */
-    void removeDeviceContext(uint32_t dc);
-    /** A joystick axis (x, y, z, r, u, v by number) moved: -32768 to 32767. */
-    void joystickAxis(int axis, int value);
-    /** A joystick button, from 0, pressed or let go. */
-    void joystickButton(int button, bool down);
-    /** The joystick's hat held to directions: bits of up 1, right 2, down 4, left 8. */
-    void joystickHat(uint8_t directions);
-
     // What MessageBoxA shows: by default, passed to `output`.
     std::function<void(const std::string &caption, const std::string &text)> messageBox;
+
+    /** A dialog box the program has made, as the engine is told of it. */
+    struct DialogShown {
+        uint32_t window = 0;
+        std::string caption;
+        /** Its controls: identifier, class (Button, Edit, Static...) and text. */
+        struct Control {
+            uint32_t id = 0;
+            std::string className;
+            std::string text;
+        };
+        std::vector<Control> controls;
+        /** The button Enter presses: the one marked default, else IDOK (1). */
+        uint32_t defaultButton = 1;
+        /** Made by DialogBoxParamA, which waits for its answer. */
+        bool modal = false;
+    };
+    /**
+     * Told of each dialog box made, once its procedure has set it up; for
+     * a modal one, returns the button to press, 0 for its default. Unset,
+     * the dialog is passed to `output` and the default pressed, as a
+     * player pressing Enter would (docs/common/x86/windows.md).
+     */
+    std::function<uint32_t(const DialogShown &dialog)> dialogBox;
 
     // The registry (ADVAPI32).
 
@@ -630,6 +673,41 @@ public:
                                                       uint32_t *type = nullptr) const;
     ///@}
     std::function<void(const std::string &key, const std::string &name)> registryWritten;
+
+    // GDI's device contexts (win32_gdi.cpp).
+
+    /**
+     * A bitmap a device context draws into: pixels in the process's memory,
+     * the top row's at `memory`, rows `pitch` bytes apart (negative for a
+     * bitmap stored bottom up).
+     */
+    struct GdiBitmap {
+        uint32_t memory = 0;
+        int width = 0;
+        int height = 0;
+        int pitch = 0;
+        int bits = 0; // 8, 16, 24 or 32 per pixel
+        /** A COLORREF (0x00bbggrr) as a pixel's value in the bitmap. */
+        std::function<uint32_t(uint32_t colorRef)> pixelOf;
+        /** A pixel's value as a COLORREF; without it, blits copy only between bitmaps of the same depth. */
+        std::function<uint32_t(uint32_t pixel)> colorOf;
+    };
+    /**
+     * A device context drawing into `bitmap`, as DirectDraw's surfaces hand
+     * them out (GetDC), and its end.
+     */
+    ///@{
+    uint32_t createDeviceContext(GdiBitmap bitmap);
+    void deleteDeviceContext(uint32_t dc);
+    ///@}
+    /**
+     * A program's drawing reaching a window through GDI: a blit (BitBlt,
+     * StretchBlt, StretchDIBits) into a device context GetDC or BeginPaint
+     * gave for it. The window's client area's pixels follow, 0x00rrggbb, a
+     * row after another, top first; what a game windowed draws its frames
+     * with.
+     */
+    std::function<void(uint32_t window, const uint32_t *pixels, int width, int height)> windowDrawn;
 
     // COM (ole32).
 
@@ -658,6 +736,7 @@ private:
     int _current = -1;          // the thread running (-1: the main one)
     uint32_t _threadReturn = 0; // where a thread's function returns to: a native that ends it
     std::string _exeName;
+    bool _loadsExe = false;
     std::string _programFolder = "C:\\STVEF\\";
     uint32_t _commandLine = 0;
     uint32_t _environment = 0;
@@ -669,38 +748,88 @@ private:
     void addStandIns();
     void addFileStandIns();
     void addSystemStandIns();
+    void addResourceStandIns();
+    uint32_t findModuleResource(const Module &module, uint32_t type, uint32_t name) const;
+    std::pair<uint32_t, uint32_t> resourceData(const Module &module, uint32_t handle) const;
     void addUserStandIns();
     void addRegistryStandIns();
-    void addJoystickStandIns();
     void addGdiStandIns();
     void addMidiStandIns();
-    // GDI's state of a device context of addDeviceContext's, and its
-    // objects (fonts, palettes): win32_gdi.cpp.
+    void addDialogStandIns();
+    void addMappingLookups(const std::function<uint32_t(Cpu &)> &mapView);
+    // A dialog box: its procedure (DLGPROC), and its end (EndDialog).
+    struct Dialog {
+        uint32_t proc = 0;
+        uint32_t defaultButton = 1;
+        bool ended = false;
+        uint32_t result = 0;
+        int baseX = 8; // pixels for 4 dialog units across, 8 down
+        int baseY = 16;
+    };
+    std::map<uint32_t, Dialog> _dialogs;
+    uint32_t _dialogProc = 0;  // the dialogs' window procedure: DefDlgProc's work
+    uint32_t _controlProc = 0; // the controls': buttons, edits, lists
+    // A module's resource of a type and a name (a string) or id (below
+    // 0x10000): its address, and its size in `size`; 0 if there's none.
+    // Makes a dialog from its template (DLGTEMPLATE or DLGTEMPLATEEX in
+    // memory) and runs its WM_INITDIALOG; the window, 0 if it can't.
+    uint32_t makeDialog(uint32_t dialogTemplate, uint32_t parent, uint32_t proc, uint32_t param);
+    // Tells dialogBox (or `output`) of a dialog: the button it answers.
+    uint32_t showDialog(uint32_t dialog, bool modal);
     struct DeviceContext {
-        DrawTarget target;
+        std::optional<GdiBitmap> target; // none: a window's, drawn nowhere
         uint32_t font = 0;
-        uint32_t palette = 0;
-        uint32_t textColor = 0;        // COLORREF: 0x00BBGGRR
-        uint32_t backColor = 0xffffff; // white
-        uint32_t backMode = 2;         // OPAQUE
+        uint32_t textColor = 0;
+        uint32_t backColor = 0xffffff;
+        uint32_t backMode = 2;    // OPAQUE
+        bool memory = false;      // CreateCompatibleDC's, which takes bitmaps
+        uint32_t bitmap = 0;      // the bitmap selected into a memory one; 0: its first
+        uint32_t palette = 0;     // SelectPalette's; 0: the default
+        uint32_t stretchMode = 1; // BLACKONWHITE
+    };
+    // CreateCompatibleBitmap's and CreateDIBSection's.
+    struct GdiBitmapObject {
+        GdiBitmap bitmap;
+        uint32_t block = 0; // its pixels' memory, freed with it
+        // An 8-bit one's colours (COLORREFs), shared with its pixelOf and colorOf.
+        std::shared_ptr<std::vector<uint32_t>> colors;
+        bool dibSection = false;
+    };
+    struct GdiFont {
+        int height = 16; // its cell's, in pixels
+        int weight = 400;
+        std::string face;
     };
     std::map<uint32_t, DeviceContext> _deviceContexts;
-    uint32_t _nextDeviceContext = 0x38000;
-    struct GdiObject {
-        bool font = false;
-        int height = 0; // a font's, in pixels: negative its characters', positive its cells'
-    };
-    std::map<uint32_t, GdiObject> _gdiObjects;
-    uint32_t _nextGdiObject = 0x40000;
-    void addMappingLookups(const std::function<uint32_t(Cpu &)> &mapView);
+    std::map<uint32_t, GdiFont> _fonts;
+    std::map<uint32_t, GdiBitmapObject> _bitmaps;
+    // CreatePalette's PALETTEENTRYs: red in the low byte, the flags in the high.
+    std::map<uint32_t, std::vector<uint32_t>> _palettes;
+    // A bitmap of 8, 16, 24 or 32 bits: in `memory`, or in a block of its own.
+    GdiBitmapObject makeBitmap(int width, int height, int bits, bool bottomUp, std::array<uint32_t, 3> masks,
+                               std::vector<uint32_t> colors, uint32_t memory = 0);
+    uint32_t _nextGdiObject = 0x48000;
+    // A device context, made as it's first used; a window's (GetDC's)
+    // draws into its client area's surface.
+    DeviceContext &deviceContext(uint32_t dc);
+    // GetDC's and BeginPaint's device contexts: this and the window's low
+    // 16 bits.
+    static constexpr uint32_t kWindowDeviceContexts = 0x30000;
+    // The windows' surfaces, 32 bits a pixel, each its client area's size.
+    std::map<uint32_t, GdiBitmapObject> _windowSurfaces;
+    // After a blit into `dc`: windowDrawn told, if it's a window's.
+    void drawnOn(uint32_t dc);
     struct WindowClass {
-        uint32_t proc = 0;
-        uint32_t style = 0;
+        std::array<uint32_t, 10> fields{};
     };
     std::map<std::string, WindowClass> _classes; // by lower-case name
-    uint32_t _buttons = 0;                       // MK_ flags held
-    std::array<uint8_t, 256> _keysDown{};        // by virtual key
-    std::optional<std::array<int, 4>> _clip;     // ClipCursor's: left, top, right, bottom
+    uint32_t pointerWindow() const;
+    void movePointerTo(int x, int y, bool physical);
+    uint32_t _captureWindow = 0;
+    uint32_t _focusWindow = 0;
+    uint32_t _buttons = 0;                   // MK_ flags held
+    std::array<uint8_t, 256> _keysDown{};    // by virtual key
+    std::optional<std::array<int, 4>> _clip; // ClipCursor's: left, top, right, bottom
     uint32_t _lastClickTime = 0;
     int _lastClickButton = -1;
     int _lastClickX = 0;
@@ -718,17 +847,7 @@ private:
         uint32_t lParam;
     };
     std::vector<Message> _messages;
-    // SetTimer's: each queues WM_TIMER when it's due and none is waiting.
-    struct WindowTimer {
-        uint32_t window;
-        uint32_t id;
-        uint32_t interval; // milliseconds
-        uint32_t proc;     // called by DispatchMessageA instead of the window's, if set
-        uint32_t due;      // in milliseconds()
-    };
-    std::vector<WindowTimer> _windowTimers;
-    uint32_t _nextTimerId = 1;
-    void queueTimers();
+    bool _paintingWindow = false;
     int _cursorShown = 0;
     struct RegistryKey {
         std::string path; // as first given

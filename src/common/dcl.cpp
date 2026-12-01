@@ -94,17 +94,21 @@ private:
 
 } // namespace
 
-bool decompressDCL(const uint8_t *src, uint32_t srcSize, std::vector<uint8_t> &out) {
-    static Huffman litCode;
-    static Huffman lenCode;
-    static Huffman distCode;
-    static bool built = false;
-    if (!built) {
-        litCode.construct(kLitLen, sizeof(kLitLen));
-        lenCode.construct(kLenLen, sizeof(kLenLen));
-        distCode.construct(kDistLen, sizeof(kDistLen));
-        built = true;
-    }
+bool decompressDCL(const uint8_t *src, uint32_t srcSize, std::vector<uint8_t> &out, size_t maxSize) {
+    struct Codes {
+        Huffman literal;
+        Huffman length;
+        Huffman distance;
+    };
+    static const auto kCodes = [] {
+        Codes codes{};
+        codes.literal.construct(kLitLen, sizeof(kLitLen));
+        codes.length.construct(kLenLen, sizeof(kLenLen));
+        codes.distance.construct(kDistLen, sizeof(kDistLen));
+        return codes;
+    }();
+    if (out.size() > maxSize)
+        return false;
 
     Decoder in(src, srcSize);
     int lit = in.bits(8);
@@ -117,7 +121,7 @@ bool decompressDCL(const uint8_t *src, uint32_t srcSize, std::vector<uint8_t> &o
         if (flag < 0)
             return false;
         if (flag) {
-            int sym = in.decode(lenCode);
+            int sym = in.decode(kCodes.length);
             if (sym < 0)
                 return false;
             int extra = in.bits(kExtra[sym]);
@@ -127,12 +131,12 @@ bool decompressDCL(const uint8_t *src, uint32_t srcSize, std::vector<uint8_t> &o
             if (len == 519)
                 return true; // end code
             int distBits = len == 2 ? 2 : dict;
-            int dsym = in.decode(distCode);
+            int dsym = in.decode(kCodes.distance);
             int low = in.bits(distBits);
             if (dsym < 0 || low < 0)
                 return false;
             uint32_t dist = (uint32_t(dsym) << distBits) + uint32_t(low) + 1;
-            if (dist > out.size())
+            if (dist > out.size() || size_t(len) > maxSize - out.size())
                 return false;
             size_t from = out.size() - dist;
             for (int i = 0; i < len; i++) {
@@ -140,8 +144,8 @@ bool decompressDCL(const uint8_t *src, uint32_t srcSize, std::vector<uint8_t> &o
                 out.push_back(b);
             }
         } else {
-            int sym = lit ? in.decode(litCode) : in.bits(8);
-            if (sym < 0)
+            int sym = lit ? in.decode(kCodes.literal) : in.bits(8);
+            if (sym < 0 || out.size() == maxSize)
                 return false;
             out.push_back(uint8_t(sym));
         }

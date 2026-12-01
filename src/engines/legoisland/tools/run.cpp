@@ -218,7 +218,7 @@ int cmdRun(int argc, char **argv) {
         std::printf("[setting] %s = %s\n", name.c_str(), value.c_str());
     }
     if (settings.count("usejoystick"))
-        game.process().joystick.present = played.joystick;
+        game.setJoystick(played.joystick);
     x86::Cpu &cpu = game.cpu();
     x86::Win32Process &process = game.process();
     cpu.setInstructionLimit(limit);

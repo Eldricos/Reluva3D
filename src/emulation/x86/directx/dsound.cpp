@@ -1,18 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// DirectSound: docs/common/x86/directsound.md. Interface layouts, IIDs,
-// structures and constants are the DirectX 5 SDK documentation's
-// (dsound.h).
+// IDirectSound, IDirectSoundBuffer, IDirectSound3DBuffer and
+// IDirectSound3DListener, as the DirectX 5 SDK's dsound.h declares them and
+// its documentation describes them.
 
 #include "emulation/x86/directx/dsound.h"
 
 #include "audio/mixer.h"
 #include "emulation/x86/com.h"
+#include "emulation/x86/directx/sound3d.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <mutex>
+#include <set>
 #include <string_view>
 #include <vector>
 
@@ -23,780 +26,855 @@ namespace {
 const char *const kIidDirectSound = "{279afa83-4981-11ce-a521-0020af0be560}";
 const char *const kIidBuffer = "{279afa85-4981-11ce-a521-0020af0be560}";
 const char *const kIidListener = "{279afa84-4981-11ce-a521-0020af0be560}";
-const char *const kIidBuffer3D = "{279afa86-4981-11ce-a521-0020af0be560}";
+const char *const kIid3DBuffer = "{279afa86-4981-11ce-a521-0020af0be560}";
+
+constexpr uint32_t kOk = 0;
+constexpr uint32_t kErrInvalidParam = 0x80070057u;
+constexpr uint32_t kErrInvalidCall = 0x88780032u;
+constexpr uint32_t kErrBadFormat = 0x88780064u;
+constexpr uint32_t kErrControlUnavailable = 0x8878001eu;
+constexpr uint32_t kErrPriorityNeeded = 0x88780046u;
 
 // DSBUFFERDESC's flags.
 constexpr uint32_t kPrimary = 0x1;
-constexpr uint32_t kCtrl3D = 0x10;
-// Play's, GetStatus's and Lock's.
-constexpr uint32_t kPlayLooping = 0x1;
-constexpr uint32_t kStatusPlaying = 0x1;
-constexpr uint32_t kStatusLooping = 0x4;
-constexpr uint32_t kLockFromWriteCursor = 0x1;
-constexpr uint32_t kLockEntireBuffer = 0x2;
-// 3D buffers' modes.
-constexpr uint32_t kModeHeadRelative = 1;
-constexpr uint32_t kModeDisable = 2;
-
-constexpr uint32_t kErrAlreadyInitialized = 0x88780082u;
-constexpr uint32_t kErrBadFormat = 0x88780064u;
-constexpr uint32_t kErrControlUnavailable = 0x8878001eu;
-constexpr uint32_t kSpeakerStereo = 4;
-
-// The primary buffer's size, which programs only ask (it's mixed, not
-// written): about 100 ms of its format at most.
-constexpr uint32_t kPrimarySize = 16384;
-// How far ahead of the play position the write position is, as a sound
-// card's is: what's there is already on its way out.
+constexpr uint32_t kCtrl3d = 0x10;
+constexpr uint32_t kCtrlFrequency = 0x20;
+constexpr uint32_t kCtrlPan = 0x40;
+constexpr uint32_t kCtrlVolume = 0x80;
+// What the stand-in accepts of a buffer's flags, as hardware the card
+// says it hasn't (DSBCAPS_LOCHARDWARE) or software.
+constexpr uint32_t kLocHardware = 0x4;
+constexpr uint32_t kLocSoftware = 0x8;
+// The 3D methods' last argument: applied now, or at CommitDeferredSettings.
+constexpr uint32_t kDeferred = 1;
+// How far the write cursor runs ahead of the play cursor, as a card's
+// does: what's being played can't be written.
 constexpr uint32_t kWriteAheadMs = 15;
 
-const std::vector<ComInterface::Method> kUnknown = {{"QueryInterface", 2}, {"AddRef", 0}, {"Release", 0}};
-std::vector<ComInterface::Method> with(std::vector<ComInterface::Method> m) {
-    m.insert(m.begin(), kUnknown.begin(), kUnknown.end());
-    return m;
-}
-
-ComInterface makeDirectSound() {
-    return {"IDirectSound", kIidDirectSound,
-            with({{"CreateSoundBuffer", 3},
-                  {"GetCaps", 1},
-                  {"DuplicateSoundBuffer", 2},
-                  {"SetCooperativeLevel", 2},
-                  {"Compact", 0},
-                  {"GetSpeakerConfig", 1},
-                  {"SetSpeakerConfig", 1},
-                  {"Initialize", 1}}),
-            0};
-}
-
-ComInterface makeBuffer() {
-    return {"IDirectSoundBuffer", kIidBuffer,
-            with({{"GetCaps", 1},
-                  {"GetCurrentPosition", 2},
-                  {"GetFormat", 3},
-                  {"GetVolume", 1},
-                  {"GetPan", 1},
-                  {"GetFrequency", 1},
-                  {"GetStatus", 1},
-                  {"Initialize", 2},
-                  {"Lock", 7},
-                  {"Play", 3},
-                  {"SetCurrentPosition", 1},
-                  {"SetFormat", 1},
-                  {"SetVolume", 1},
-                  {"SetPan", 1},
-                  {"SetFrequency", 1},
-                  {"Stop", 0},
-                  {"Unlock", 4},
-                  {"Restore", 0}}),
-            0};
-}
-
-ComInterface makeListener() {
-    return {"IDirectSound3DListener", kIidListener,
-            with({{"GetAllParameters", 1},
-                  {"GetDistanceFactor", 1},
-                  {"GetDopplerFactor", 1},
-                  {"GetOrientation", 2},
-                  {"GetPosition", 1},
-                  {"GetRolloffFactor", 1},
-                  {"GetVelocity", 1},
-                  {"SetAllParameters", 2},
-                  {"SetDistanceFactor", 2},
-                  {"SetDopplerFactor", 2},
-                  {"SetOrientation", 7},
-                  {"SetPosition", 4},
-                  {"SetRolloffFactor", 2},
-                  {"SetVelocity", 4},
-                  {"CommitDeferredSettings", 0}}),
-            0};
-}
-
-ComInterface makeBuffer3D() {
-    return {"IDirectSound3DBuffer", kIidBuffer3D,
-            with({{"GetAllParameters", 1},
-                  {"GetConeAngles", 2},
-                  {"GetConeOrientation", 1},
-                  {"GetConeOutsideVolume", 1},
-                  {"GetMaxDistance", 1},
-                  {"GetMinDistance", 1},
-                  {"GetMode", 1},
-                  {"GetPosition", 1},
-                  {"GetVelocity", 1},
-                  {"SetAllParameters", 2},
-                  {"SetConeAngles", 3},
-                  {"SetConeOrientation", 4},
-                  {"SetConeOutsideVolume", 2},
-                  {"SetMaxDistance", 2},
-                  {"SetMinDistance", 2},
-                  {"SetMode", 2},
-                  {"SetPosition", 4},
-                  {"SetVelocity", 4}}),
-            0};
-}
+const std::vector<ComInterface::Method> kDirectSoundMethods = {
+    {"QueryInterface", 2},      {"AddRef", 0},     {"Release", 0},
+    {"CreateSoundBuffer", 3},   {"GetCaps", 1},    {"DuplicateSoundBuffer", 2},
+    {"SetCooperativeLevel", 2}, {"Compact", 0},    {"GetSpeakerConfig", 1},
+    {"SetSpeakerConfig", 1},    {"Initialize", 1},
+};
+const std::vector<ComInterface::Method> kBufferMethods = {
+    {"QueryInterface", 2},
+    {"AddRef", 0},
+    {"Release", 0},
+    {"GetCaps", 1},
+    {"GetCurrentPosition", 2},
+    {"GetFormat", 3},
+    {"GetVolume", 1},
+    {"GetPan", 1},
+    {"GetFrequency", 1},
+    {"GetStatus", 1},
+    {"Initialize", 2},
+    {"Lock", 7},
+    {"Play", 3},
+    {"SetCurrentPosition", 1},
+    {"SetFormat", 1},
+    {"SetVolume", 1},
+    {"SetPan", 1},
+    {"SetFrequency", 1},
+    {"Stop", 0},
+    {"Unlock", 4},
+    {"Restore", 0},
+};
+const std::vector<ComInterface::Method> k3DBufferMethods = {
+    {"QueryInterface", 2},
+    {"AddRef", 0},
+    {"Release", 0},
+    {"GetAllParameters", 1},
+    {"GetConeAngles", 2},
+    {"GetConeOrientation", 1},
+    {"GetConeOutsideVolume", 1},
+    {"GetMaxDistance", 1},
+    {"GetMinDistance", 1},
+    {"GetMode", 1},
+    {"GetPosition", 1},
+    {"GetVelocity", 1},
+    {"SetAllParameters", 2},
+    {"SetConeAngles", 3},
+    {"SetConeOrientation", 4},
+    {"SetConeOutsideVolume", 2},
+    {"SetMaxDistance", 2},
+    {"SetMinDistance", 2},
+    {"SetMode", 2},
+    {"SetPosition", 4},
+    {"SetVelocity", 4},
+};
+const std::vector<ComInterface::Method> kListenerMethods = {
+    {"QueryInterface", 2},    {"AddRef", 0},
+    {"Release", 0},           {"GetAllParameters", 1},
+    {"GetDistanceFactor", 1}, {"GetDopplerFactor", 1},
+    {"GetOrientation", 2},    {"GetPosition", 1},
+    {"GetRolloffFactor", 1},  {"GetVelocity", 1},
+    {"SetAllParameters", 2},  {"SetDistanceFactor", 2},
+    {"SetDopplerFactor", 2},  {"SetOrientation", 7},
+    {"SetPosition", 4},       {"SetRolloffFactor", 2},
+    {"SetVelocity", 4},       {"CommitDeferredSettings", 0},
+};
 
 float asFloat(uint32_t v) {
     float f;
     std::memcpy(&f, &v, 4);
     return f;
 }
-
-uint32_t bits(float f) {
+uint32_t asBits(float f) {
     uint32_t v;
     std::memcpy(&v, &f, 4);
     return v;
 }
+// Hundredths of a decibel (0 down to -10000) as a gain.
+double decibels(int32_t hundredths) {
+    return hundredths <= -10000 ? 0.0 : std::pow(10.0, double(hundredths) / 2000.0);
+}
 
-// A buffer's sound: where it is in the process's memory, shared by a
-// buffer and its duplicates, and freed with the last of them.
-struct Wave {
-    Win32Process &process;
-    uint32_t address = 0;
-    uint32_t size = 0;
-    Wave(Win32Process &p, uint32_t bytes, uint8_t silence) : process(p), size(bytes) {
-        address = bytes ? p.memory().alloc(bytes) : 0;
-        if (address)
-            std::memset(p.cpu().memory().data() + address, silence, bytes);
-    }
-    ~Wave() {
-        if (address)
-            process.memory().free(address);
-    }
-};
-
-// WAVEFORMATEX's fields as far as PCM needs them.
-struct Format {
+// A PCM format, as WAVEFORMATEX gives it.
+struct WaveFormat {
     uint16_t tag = 1;
     uint16_t channels = 2;
     uint32_t rate = 22050;
-    uint32_t bytesPerSecond = 88200;
-    uint16_t blockAlign = 4;
     uint16_t bits = 16;
-
-    bool read(Cpu &c, uint32_t p) {
-        if (!c.valid(p, 16))
-            return false;
-        tag = uint16_t(c.read16(p));
-        channels = uint16_t(c.read16(p + 2));
-        rate = c.read32(p + 4);
-        bytesPerSecond = c.read32(p + 8);
-        blockAlign = uint16_t(c.read16(p + 12));
-        bits = uint16_t(c.read16(p + 14));
-        return channels > 0 && rate > 0 && blockAlign > 0;
+    uint16_t blockAlign() const { return uint16_t(channels * (bits / 8)); }
+    bool usable() const { return tag == 1 && (channels == 1 || channels == 2) && (bits == 8 || bits == 16); }
+    static WaveFormat read(Cpu &c, uint32_t p) {
+        WaveFormat f;
+        f.tag = c.read16(p);
+        f.channels = c.read16(p + 2);
+        f.rate = c.read32(p + 4);
+        f.bits = c.read16(p + 14);
+        return f;
     }
-    // WAVEFORMATEX, its cbSize 0: up to `room` bytes of its 18.
-    uint32_t write(Cpu &c, uint32_t p, uint32_t room) const {
-        uint8_t b[18] = {};
-        std::memcpy(b, &tag, 2);
-        std::memcpy(b + 2, &channels, 2);
-        std::memcpy(b + 4, &rate, 4);
-        std::memcpy(b + 8, &bytesPerSecond, 4);
-        std::memcpy(b + 12, &blockAlign, 2);
-        std::memcpy(b + 14, &bits, 2);
-        const uint32_t n = std::min<uint32_t>(room, sizeof b);
-        if (c.valid(p, n))
-            std::memcpy(c.memory().data() + p, b, n);
-        return n;
+    void write(Cpu &c, uint32_t p) const {
+        c.write16(p, tag);
+        c.write16(p + 2, channels);
+        c.write32(p + 4, rate);
+        c.write32(p + 8, rate * blockAlign());
+        c.write16(p + 12, blockAlign());
+        c.write16(p + 14, bits);
     }
-    bool playable() const { return tag == 1 && (bits == 8 || bits == 16) && channels >= 1 && channels <= 2; }
 };
+
+class Buffer;
 
 } // namespace
 
 struct DirectSound::State {
     Win32Process &process;
     Cpu &cpu;
-    ComHost com;
-    ComInterface directSound = makeDirectSound();
-    ComInterface buffer = makeBuffer();
-    ComInterface listener = makeListener();
-    ComInterface buffer3D = makeBuffer3D();
-    audio::Mixer *mixer = nullptr;
-    // The listener, for 3D buffers' volumes and pans.
-    float listenerPos[3]{};
-    float listenerFront[3]{0, 0, 1};
-    float listenerTop[3]{0, 1, 0};
-    float rolloff = 1;
-    float distanceFactor = 1;
-    float doppler = 1;
+    std::unique_ptr<ComHost> com;
+    ComInterface directSound{"IDirectSound", kIidDirectSound, kDirectSoundMethods};
+    ComInterface buffer{"IDirectSoundBuffer", kIidBuffer, kBufferMethods};
+    ComInterface buffer3d{"IDirectSound3DBuffer", kIid3DBuffer, k3DBufferMethods};
+    ComInterface listener{"IDirectSound3DListener", kIidListener, kListenerMethods};
+    // What the mixer's thread reads, under `mutex`: the buffers, the
+    // listener, the primary buffer's volume; nothing once `open` is false.
+    std::mutex mutex;
+    bool open = true;
+    std::set<Buffer *> buffers;
+    Ds3dListener listenerNow;
+    Ds3dListener listenerDeferred;
+    bool listenerPending = false; // listenerDeferred holds settings to commit
+    int32_t masterVolume = 0;
     size_t made = 0;
-    std::vector<std::weak_ptr<ComObject>> buffers;
-    explicit State(Win32Process &p) : process(p), cpu(p.cpu()), com(p) {}
-    uint32_t now() const { return process.milliseconds(); }
-    void update();
-    void heardAll();
+    std::vector<int32_t> mix;
+    explicit State(Win32Process &p) : process(p), cpu(p.cpu()), com(std::make_unique<ComHost>(p)) {}
+    uint64_t now() const { return process.milliseconds ? process.milliseconds() : 0; }
+    void read(int16_t *out, int frames, int rate);
 };
 
 namespace {
 
-// A sound buffer, the primary one included: its sound in the process's
-// memory, and its playing. The primary buffer is played by nothing: the
-// mixer mixes the others itself.
+// The process memory a buffer's sound is in, shared by its duplicates.
+struct Memory {
+    Win32Process &process;
+    uint32_t address;
+    uint32_t size;
+    Memory(Win32Process &p, uint32_t a, uint32_t n) : process(p), address(a), size(n) {}
+    Memory(const Memory &) = delete;
+    Memory &operator=(const Memory &) = delete;
+    ~Memory() {
+        if (address)
+            process.memory().free(address);
+    }
+};
+
+// A sound buffer: its memory, format and controls, its playing, and its
+// place in 3D; also the primary buffer, which holds the listener.
 class Buffer : public ComObject {
 public:
     DirectSound::State *s = nullptr;
-    bool primary = false;
+    std::shared_ptr<Memory> memory;
+    WaveFormat format;
     uint32_t flags = 0;
-    Format format;
-    std::shared_ptr<Wave> wave;
+    bool primary = false;
+    // Its playing, by the process's clock: from where, since when, at what
+    // frequency (frames a second).
     bool playing = false;
-    bool looped = false;
-    // where it was when last started, or stopped
-    uint32_t startMs = 0;
-    uint32_t startPos = 0;
-    uint32_t stoppedPos = 0;
-    uint32_t fed = 0;       // how far it's been handed to the mixer
-    int32_t volume = 0;     // hundredths of a decibel, 0 to -10,000
-    int32_t pan = 0;        // -10,000 (left) to 10,000 (right)
-    uint32_t frequency = 0; // 0 for the format's own
-    // 3D
-    uint32_t mode = 0;
-    float position[3]{};
-    float minDistance = 1;
-    float maxDistance = 1e9f;
-    std::shared_ptr<audio::SoundStream> stream;
-    audio::SoundHandle sound = audio::kNoSound;
+    bool looping = false;
+    uint64_t startMs = 0;
+    uint32_t startPosition = 0;
+    uint32_t frequency = 0;
+    int32_t volume = 0; // hundredths of a decibel
+    int32_t pan = 0;    // -10000 left to 10000 right
+    Ds3dSource place;
+    Ds3dSource deferredPlace;
+    // The mixer's own place in it (frames), kept to the play position.
+    double outCursor = 0;
+    bool outSynced = false;
+    double rearLow[2]{};
 
-    ~Buffer() override { silence(); }
+    explicit Buffer(DirectSound::State *state) : s(state) {}
+    // Heard from here on: once its memory and format are set.
+    void attach() {
+        std::lock_guard<std::mutex> lock(s->mutex);
+        s->buffers.insert(this);
+        ++s->made;
+    }
+    ~Buffer() override {
+        std::lock_guard<std::mutex> lock(s->mutex);
+        s->buffers.erase(this);
+    }
 
-    uint32_t size() const { return wave ? wave->size : 0; }
-    uint32_t rate() const { return frequency ? frequency : format.rate; }
+    uint32_t size() const { return memory ? memory->size : 0; }
+    uint32_t block() const { return std::max<uint32_t>(format.blockAlign(), 1); }
+
+    // The play position (bytes, a whole block) by the clock; a buffer
+    // played once stops at its end. Under the mutex.
+    uint32_t position(uint64_t nowMs) {
+        if (!playing || !size())
+            return startPosition;
+        const uint64_t played = (nowMs - startMs) * frequency / 1000 * block();
+        const uint64_t at = startPosition + played;
+        if (!looping && at >= size()) {
+            playing = false;
+            startPosition = 0;
+            return 0;
+        }
+        return uint32_t(at % size()) / block() * block();
+    }
+    // Starts the clock again from where it is, for a change of frequency.
+    void rebase() {
+        const uint64_t now = s->now();
+        startPosition = position(now);
+        startMs = now;
+    }
 
     const ComInterface *query(const std::string &iid) override {
-        if (iid == s->buffer.iid)
+        if (iid == kIidBuffer)
             return &s->buffer;
-        if (iid == s->buffer3D.iid && !primary && (flags & kCtrl3D))
-            return &s->buffer3D;
-        if (iid == s->listener.iid && primary)
+        if (iid == kIid3DBuffer && !primary && (flags & kCtrl3d))
+            return &s->buffer3d;
+        if (iid == kIidListener && primary)
             return &s->listener;
         return nullptr;
     }
 
-    // The play position (bytes, a whole block), as of the process's clock.
-    uint32_t cursor() {
-        if (!playing || !size())
-            return stoppedPos;
-        const double elapsed = double(s->now() - startMs) / 1000.0;
-        uint64_t moved = uint64_t(elapsed * double(rate()) * double(format.blockAlign));
-        moved -= moved % std::max<uint32_t>(format.blockAlign, 1);
-        const uint64_t at = uint64_t(startPos) + moved;
-        if (looped)
-            return uint32_t(at % size());
-        if (at >= size()) { // played to its end
-            feedTo(size());
-            playing = false;
-            stoppedPos = 0;
-            if (stream)
-                stream->end();
-            stream.reset();
-            sound = audio::kNoSound;
-            return 0;
-        }
-        return uint32_t(at);
-    }
-    uint32_t writeCursor() {
-        const uint32_t play = cursor();
-        if (!playing || !size())
-            return play;
-        uint32_t ahead = uint32_t(uint64_t(rate()) * format.blockAlign * kWriteAheadMs / 1000);
-        ahead -= ahead % std::max<uint32_t>(format.blockAlign, 1);
-        return (play + ahead) % size();
-    }
-    // Moves the play position along, what it passes going to the mixer.
-    void advance() {
-        if (!playing)
-            return;
-        const uint32_t to = cursor();
-        if (playing)
-            feedTo(to);
-    }
-    void feedTo(uint32_t to) {
-        if (to == fed)
-            return;
-        if (to > fed) {
-            push(fed, to);
-        } else {
-            push(fed, size());
-            push(0, to);
-        }
-        fed = to;
-    }
-    void push(uint32_t from, uint32_t end) {
-        if (!stream || end <= from || !format.playable() || !s->cpu.valid(wave->address + from, end - from))
-            return;
-        const uint8_t *p = s->cpu.memory().data() + wave->address + from;
-        std::vector<int16_t> out;
-        if (format.bits == 8) {
-            out.resize(end - from);
-            for (size_t i = 0; i < out.size(); ++i)
-                out[i] = int16_t((int(p[i]) - 128) << 8);
-        } else {
-            out.resize((end - from) / 2);
-            std::memcpy(out.data(), p, out.size() * 2);
-        }
-        out.resize(out.size() - out.size() % format.channels);
-        stream->push(out.data(), out.size());
-    }
-    void start(bool loop) {
-        silence();
-        looped = loop;
-        startPos = stoppedPos;
-        fed = startPos;
-        startMs = s->now();
-        playing = size() > 0;
-        if (playing && !primary && s->mixer && format.playable()) {
-            stream = std::make_shared<audio::SoundStream>(int(rate()), int(format.channels));
-            sound = s->mixer->playStream(stream, audio::SoundType::kEffects, heardVolume(), heardPan(), 100);
-        }
-    }
-    void stop() {
-        stoppedPos = cursor();
-        playing = false;
-        silence();
-    }
-    void silence() {
-        if (sound != audio::kNoSound && s->mixer)
-            s->mixer->stop(sound);
-        sound = audio::kNoSound;
-        stream.reset();
-    }
-    bool is3D() const { return !primary && (flags & kCtrl3D) && mode != kModeDisable; }
-    // Where it is from the listener, in the listener's terms when it's
-    // placed relative to the world.
-    void offset(double out[3]) const {
-        for (int i = 0; i < 3; ++i)
-            out[i] = double(position[i]) - (mode == kModeHeadRelative ? 0.0 : double(s->listenerPos[i]));
-    }
-    // 0..kMaxVolume: its volume in decibels and, in 3D, its distance: past
-    // its minimum distance, 6 dB down for each doubling of it (the real
-    // world's) times the rolloff factor, so (min / d) ^ rolloff, no
-    // further than its maximum distance.
-    int heardVolume() const {
-        double g = std::pow(10.0, double(std::clamp(volume, -10000, 0)) / 2000.0);
-        if (is3D()) {
-            double o[3];
-            offset(o);
-            double d = std::sqrt(o[0] * o[0] + o[1] * o[1] + o[2] * o[2]) * double(s->distanceFactor);
-            d = std::min<double>(d, std::max(maxDistance, minDistance));
-            if (d > minDistance && minDistance > 0)
-                g *= std::pow(double(minDistance) / d, double(s->rolloff));
-        }
-        return int(std::clamp(g, 0.0, 1.0) * audio::kMaxVolume);
-    }
-    // -kMaxPan..kMaxPan: its pan (the other side's attenuation, in
-    // decibels) or, in 3D, where it is across the listener.
-    int heardPan() const {
-        if (is3D()) {
-            const float *f = mode == kModeHeadRelative ? nullptr : s->listenerFront;
-            const float *u = mode == kModeHeadRelative ? nullptr : s->listenerTop;
-            const float front[3] = {0, 0, 1};
-            const float top[3] = {0, 1, 0};
-            if (!f) {
-                f = front;
-                u = top;
-            }
-            // Left-handed: top x front points right.
-            const double right[3] = {double(u[1] * f[2] - u[2] * f[1]), double(u[2] * f[0] - u[0] * f[2]),
-                                     double(u[0] * f[1] - u[1] * f[0])};
-            double o[3];
-            offset(o);
-            const double d = std::sqrt(o[0] * o[0] + o[1] * o[1] + o[2] * o[2]);
-            if (d <= 0)
-                return 0;
-            const double across = (o[0] * right[0] + o[1] * right[1] + o[2] * right[2]) / d;
-            return int(std::clamp(across, -1.0, 1.0) * audio::kMaxPan * 0.8);
-        }
-        const double other = std::pow(10.0, -double(std::min(std::abs(pan), 10000)) / 2000.0);
-        const int p = int((1.0 - other) * audio::kMaxPan);
-        return pan < 0 ? -p : p;
-    }
-    // NOLINTNEXTLINE(readability-make-member-function-const): sets its sound's volume and pan
-    void heard() {
-        if (sound != audio::kNoSound && s->mixer) {
-            s->mixer->setVolume(sound, heardVolume());
-            s->mixer->setPan(sound, heardPan());
-        }
-    }
-
     std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) override {
-        s->update();
+        const std::string_view m = iface.methods[size_t(index)].name;
+        // The 3D methods' last argument says when a setting applies.
+        const bool deferred = m.rfind("Set", 0) == 0 && (c.arg(iface.methods[size_t(index)].args) & kDeferred);
+        std::lock_guard<std::mutex> lock(s->mutex);
+        if (&iface == &s->buffer3d)
+            return invoke3d(m, c, deferred);
         if (&iface == &s->listener)
-            return listenerMethod(iface.methods[size_t(index)].name, c);
-        if (&iface == &s->buffer3D)
-            return buffer3DMethod(iface.methods[size_t(index)].name, c);
-        return bufferMethod(iface.methods[size_t(index)].name, c);
+            return invokeListener(m, c, deferred);
+        return invokeBuffer(m, c);
     }
 
-    static void out(Cpu &c, uint32_t p, uint32_t v) {
-        if (p && c.valid(p, 4))
-            c.write32(p, v);
-    }
-    static void outVector(Cpu &c, uint32_t p, const float v[3]) {
-        for (int i = 0; i < 3; ++i)
-            out(c, p + 4 * uint32_t(i), bits(v[i]));
-    }
-    static void inVector(Cpu &c, uint32_t p, float v[3]) {
-        if (c.valid(p, 12))
-            for (int i = 0; i < 3; ++i)
-                v[i] = asFloat(c.read32(p + 4 * uint32_t(i)));
-    }
-
-    std::optional<uint32_t> bufferMethod(std::string_view m, Cpu &c) {
-        if (m == "GetCaps") { // DSBCAPS*
+    std::optional<uint32_t> invokeBuffer(std::string_view m, Cpu &c) {
+        auto out = [&](int arg, uint32_t v) {
+            if (c.arg(arg) && c.valid(c.arg(arg), 4))
+                c.write32(c.arg(arg), v);
+        };
+        if (m == "GetCaps") { // DSBCAPS: size, flags, bytes, transfer rate, overhead
             const uint32_t p = c.arg(1);
             if (!c.valid(p, 20))
-                return kEInvalidArg;
-            c.write32(p, 20);
-            c.write32(p + 4, flags);
+                return kErrInvalidParam;
+            c.write32(p + 4, (flags & ~kLocHardware) | kLocSoftware);
             c.write32(p + 8, size());
             c.write32(p + 12, 0);
             c.write32(p + 16, 0);
-            return kSOk;
+            return kOk;
         }
-        if (m == "GetCurrentPosition") { // (play*, write*)
-            out(c, c.arg(1), cursor());
-            out(c, c.arg(2), writeCursor());
-            return kSOk;
-        }
-        if (m == "GetFormat") { // (format*, room, written*)
-            const uint32_t room = c.arg(2);
-            const uint32_t n = c.arg(1) ? format.write(c, c.arg(1), room) : 18;
-            out(c, c.arg(3), n);
-            return kSOk;
-        }
-        if (m == "GetVolume" || m == "GetPan" || m == "GetFrequency") {
-            out(c, c.arg(1), uint32_t(m == "GetVolume" ? volume : m == "GetPan" ? pan : int32_t(rate())));
-            return kSOk;
-        }
-        if (m == "GetStatus") {
-            advance();
-            out(c, c.arg(1), playing ? kStatusPlaying | (looped ? kStatusLooping : 0) : 0);
-            return kSOk;
-        }
-        if (m == "Initialize")
-            return kErrAlreadyInitialized;
-        if (m == "Lock") { // (offset, bytes, ptr1*, bytes1*, ptr2*, bytes2*, flags)
-            if (!size())
-                return kEInvalidArg;
-            uint32_t offset = c.arg(1);
-            uint32_t bytes = c.arg(2);
-            const uint32_t how = c.arg(7);
-            if (how & kLockEntireBuffer) {
-                offset = 0;
-                bytes = size();
-            } else if (how & kLockFromWriteCursor) {
-                offset = writeCursor();
-            }
-            if (offset >= size() || bytes == 0)
-                return kEInvalidArg;
-            bytes = std::min(bytes, size());
-            const uint32_t first = std::min(bytes, size() - offset);
-            out(c, c.arg(3), wave->address + offset);
-            out(c, c.arg(4), first);
-            out(c, c.arg(5), bytes > first ? wave->address : 0);
-            out(c, c.arg(6), bytes - first);
-            return kSOk;
-        }
-        if (m == "Unlock" || m == "Restore")
-            return kSOk;
-        if (m == "Play") { // (reserved, priority, flags)
-            const bool loop = (c.arg(3) & kPlayLooping) || primary;
-            if (playing && looped == loop)
-                return kSOk;
-            if (playing)
-                stoppedPos = cursor();
-            start(loop);
-            return kSOk;
+        if (m == "GetCurrentPosition") { // (play out, write out)
+            const uint32_t at = position(s->now());
+            const uint32_t ahead = playing ? format.rate * block() * kWriteAheadMs / 1000 / block() * block() : 0;
+            out(1, at);
+            out(2, size() ? (at + ahead) % size() : 0);
+            return kOk;
         }
         if (m == "SetCurrentPosition") {
-            const uint32_t at = size() ? c.arg(1) % size() : 0;
-            stoppedPos = at - at % std::max<uint32_t>(format.blockAlign, 1);
-            if (playing)
-                start(looped);
-            return kSOk;
+            if (primary || c.arg(1) >= std::max(size(), 1u))
+                return kErrInvalidParam;
+            startPosition = c.arg(1) / block() * block();
+            startMs = s->now();
+            outSynced = false;
+            return kOk;
         }
-        if (m == "SetFormat") { // the primary buffer's
+        if (m == "GetFormat") { // (WAVEFORMATEX*, size, written out)
+            const uint32_t p = c.arg(1);
+            if (!p) {
+                out(3, 18);
+                return kOk;
+            }
+            if (c.arg(2) < 16 || !c.valid(p, std::min(c.arg(2), 18u)))
+                return kErrInvalidParam;
+            format.write(c, p);
+            if (c.arg(2) >= 18)
+                c.write16(p + 16, 0);
+            out(3, std::min(c.arg(2), 18u));
+            return kOk;
+        }
+        if (m == "SetFormat") { // the primary buffer's only
             if (!primary)
-                return kEInvalidArg;
-            Format f;
-            if (!f.read(c, c.arg(1)))
+                return kErrInvalidCall;
+            if (!c.valid(c.arg(1), 16))
+                return kErrInvalidParam;
+            const WaveFormat f = WaveFormat::read(c, c.arg(1));
+            if (!f.usable())
                 return kErrBadFormat;
             format = f;
-            return kSOk;
+            return kOk;
+        }
+        if (m == "GetVolume" || m == "GetPan" || m == "GetFrequency") {
+            out(1, m == "GetVolume" ? uint32_t(volume) : m == "GetPan" ? uint32_t(pan) : frequency);
+            return kOk;
         }
         if (m == "SetVolume") {
-            volume = int32_t(c.arg(1));
-            heard();
-            return kSOk;
+            if (!(flags & kCtrlVolume) && !primary)
+                return kErrControlUnavailable;
+            volume = std::clamp(int32_t(c.arg(1)), -10000, 0);
+            if (primary)
+                s->masterVolume = volume;
+            return kOk;
         }
         if (m == "SetPan") {
-            pan = int32_t(c.arg(1));
-            heard();
-            return kSOk;
-        }
-        if (m == "SetFrequency") {
-            if (primary)
+            if (!(flags & kCtrlPan) && !primary)
                 return kErrControlUnavailable;
-            frequency = c.arg(1);
-            if (playing) { // its stream plays at the new rate from here
-                stoppedPos = cursor();
-                start(looped);
+            pan = std::clamp(int32_t(c.arg(1)), -10000, 10000);
+            return kOk;
+        }
+        if (m == "SetFrequency") { // 0: the format's own
+            if (!(flags & kCtrlFrequency) || primary)
+                return kErrControlUnavailable;
+            if (c.arg(1) && (c.arg(1) < 100 || c.arg(1) > 100000))
+                return kErrInvalidParam;
+            rebase();
+            frequency = c.arg(1) ? c.arg(1) : format.rate;
+            return kOk;
+        }
+        if (m == "GetStatus") { // DSBSTATUS_PLAYING 1, _LOOPING 4
+            position(s->now());
+            out(1, (playing ? 1u : 0u) | (playing && looping ? 4u : 0u));
+            return kOk;
+        }
+        if (m == "Play") { // (reserved, priority, flags): DSBPLAY_LOOPING 1
+            if (primary) {
+                playing = true;
+                looping = true;
+                return kOk;
             }
-            return kSOk;
+            const uint64_t now = s->now();
+            if (!playing) {
+                startMs = now;
+                outSynced = false;
+            } else {
+                rebase();
+            }
+            playing = size() > 0;
+            looping = c.arg(3) & 1;
+            return kOk;
         }
         if (m == "Stop") {
-            stop();
-            return kSOk;
+            rebase();
+            playing = false;
+            return kOk;
+        }
+        // Lock(offset, bytes, &p1, &n1, &p2, &n2, flags): the part asked for,
+        // in two pieces when it wraps round the end. DSBLOCK_FROMWRITECURSOR
+        // 1, DSBLOCK_ENTIREBUFFER 2.
+        if (m == "Lock") {
+            if (primary)
+                return kErrPriorityNeeded; // its mix isn't the program's to write
+            uint32_t offset = c.arg(1);
+            uint32_t bytes = c.arg(2);
+            if (c.arg(7) & 1) {
+                const uint32_t at = position(s->now());
+                const uint32_t ahead = playing ? format.rate * block() * kWriteAheadMs / 1000 / block() * block() : 0;
+                offset = (at + ahead) % std::max(size(), 1u);
+            }
+            if (c.arg(7) & 2)
+                bytes = size();
+            if (!size() || offset >= size() || bytes > size() || !bytes)
+                return kErrInvalidParam;
+            const uint32_t first = std::min(bytes, size() - offset);
+            out(3, memory->address + offset);
+            out(4, first);
+            out(5, first < bytes ? memory->address : 0);
+            out(6, bytes - first);
+            return kOk;
+        }
+        if (m == "Unlock" || m == "Restore" || m == "Initialize")
+            return kOk;
+        return std::nullopt;
+    }
+
+    // DS3DBUFFER: size, position, velocity, inside and outside cone angles,
+    // cone orientation, outside volume, minimum and maximum distance, mode.
+    std::optional<uint32_t> invoke3d(std::string_view m, Cpu &c, bool deferred) {
+        Ds3dSource &to = deferred ? deferredPlace : place;
+        if (deferred && !pending)
+            deferredPlace = place;
+        pending |= deferred;
+        auto vec = [&](int arg, float *v) {
+            for (int i = 0; i < 3; ++i)
+                v[i] = asFloat(c.arg(arg + i));
+        };
+        auto putVec = [&](uint32_t p, const float *v) {
+            if (c.valid(p, 12))
+                for (uint32_t i = 0; i < 3; ++i)
+                    c.write32(p + 4 * i, asBits(v[i]));
+        };
+        auto out = [&](uint32_t p, uint32_t v) {
+            if (c.valid(p, 4))
+                c.write32(p, v);
+        };
+        if (m == "SetPosition") {
+            vec(1, to.position);
+            return kOk;
+        }
+        if (m == "SetVelocity") {
+            vec(1, to.velocity);
+            return kOk;
+        }
+        if (m == "SetConeOrientation") {
+            vec(1, to.coneOrientation);
+            return kOk;
+        }
+        if (m == "SetConeAngles") {
+            to.insideCone = c.arg(1);
+            to.outsideCone = c.arg(2);
+            return kOk;
+        }
+        if (m == "SetConeOutsideVolume") {
+            to.coneOutsideVolume = int32_t(c.arg(1));
+            return kOk;
+        }
+        if (m == "SetMinDistance") {
+            to.minDistance = asFloat(c.arg(1));
+            return kOk;
+        }
+        if (m == "SetMaxDistance") {
+            to.maxDistance = asFloat(c.arg(1));
+            return kOk;
+        }
+        if (m == "SetMode") {
+            to.mode = c.arg(1);
+            return kOk;
+        }
+        if (m == "SetAllParameters" || m == "GetAllParameters") {
+            const uint32_t p = c.arg(1);
+            if (!c.valid(p, 64))
+                return kErrInvalidParam;
+            if (m == "GetAllParameters") {
+                c.write32(p, 64);
+                putVec(p + 4, place.position);
+                putVec(p + 16, place.velocity);
+                c.write32(p + 28, place.insideCone);
+                c.write32(p + 32, place.outsideCone);
+                putVec(p + 36, place.coneOrientation);
+                c.write32(p + 48, uint32_t(place.coneOutsideVolume));
+                c.write32(p + 52, asBits(place.minDistance));
+                c.write32(p + 56, asBits(place.maxDistance));
+                c.write32(p + 60, place.mode);
+                return kOk;
+            }
+            for (int i = 0; i < 3; ++i) {
+                to.position[i] = asFloat(c.read32(p + 4 + 4 * uint32_t(i)));
+                to.velocity[i] = asFloat(c.read32(p + 16 + 4 * uint32_t(i)));
+                to.coneOrientation[i] = asFloat(c.read32(p + 36 + 4 * uint32_t(i)));
+            }
+            to.insideCone = c.read32(p + 28);
+            to.outsideCone = c.read32(p + 32);
+            to.coneOutsideVolume = int32_t(c.read32(p + 48));
+            to.minDistance = asFloat(c.read32(p + 52));
+            to.maxDistance = asFloat(c.read32(p + 56));
+            to.mode = c.read32(p + 60);
+            return kOk;
+        }
+        if (m == "GetPosition") {
+            putVec(c.arg(1), place.position);
+            return kOk;
+        }
+        if (m == "GetVelocity") {
+            putVec(c.arg(1), place.velocity);
+            return kOk;
+        }
+        if (m == "GetConeOrientation") {
+            putVec(c.arg(1), place.coneOrientation);
+            return kOk;
+        }
+        if (m == "GetConeAngles") {
+            out(c.arg(1), place.insideCone);
+            out(c.arg(2), place.outsideCone);
+            return kOk;
+        }
+        if (m == "GetConeOutsideVolume") {
+            out(c.arg(1), uint32_t(place.coneOutsideVolume));
+            return kOk;
+        }
+        if (m == "GetMinDistance" || m == "GetMaxDistance") {
+            out(c.arg(1), asBits(m == "GetMinDistance" ? place.minDistance : place.maxDistance));
+            return kOk;
+        }
+        if (m == "GetMode") {
+            out(c.arg(1), place.mode);
+            return kOk;
         }
         return std::nullopt;
     }
 
-    std::optional<uint32_t> buffer3DMethod(std::string_view m, Cpu &c) {
-        if (m == "SetPosition") { // (x, y, z, apply)
+    // DS3DLISTENER: size, position, velocity, front, top, distance, rolloff
+    // and Doppler factors.
+    std::optional<uint32_t> invokeListener(std::string_view m, Cpu &c, bool deferred) const {
+        Ds3dListener &to = deferred ? s->listenerDeferred : s->listenerNow;
+        if (deferred && !s->listenerPending)
+            s->listenerDeferred = s->listenerNow;
+        s->listenerPending |= deferred;
+        const Ds3dListener &l = s->listenerNow;
+        auto vec = [&](int arg, float *v) {
             for (int i = 0; i < 3; ++i)
-                position[i] = asFloat(c.arg(1 + i));
-        } else if (m == "GetPosition") {
-            outVector(c, c.arg(1), position);
-        } else if (m == "SetMinDistance") {
-            minDistance = asFloat(c.arg(1));
-        } else if (m == "GetMinDistance") {
-            out(c, c.arg(1), bits(minDistance));
-        } else if (m == "SetMaxDistance") {
-            maxDistance = asFloat(c.arg(1));
-        } else if (m == "GetMaxDistance") {
-            out(c, c.arg(1), bits(maxDistance));
-        } else if (m == "SetMode") {
-            mode = c.arg(1);
-        } else if (m == "GetMode") {
-            out(c, c.arg(1), mode);
-        } else if (m == "SetAllParameters" || m == "GetAllParameters") { // DS3DBUFFER*
-            // dwSize, vPosition, vVelocity, cone angles (2), cone
-            // orientation, cone outside volume, min, max, mode: 64 bytes.
+                v[i] = asFloat(c.arg(arg + i));
+        };
+        auto putVec = [&](uint32_t p, const float *v) {
+            if (c.valid(p, 12))
+                for (uint32_t i = 0; i < 3; ++i)
+                    c.write32(p + 4 * i, asBits(v[i]));
+        };
+        auto outF = [&](uint32_t p, float v) {
+            if (c.valid(p, 4))
+                c.write32(p, asBits(v));
+        };
+        if (m == "SetPosition") {
+            vec(1, to.position);
+            return kOk;
+        }
+        if (m == "SetVelocity") {
+            vec(1, to.velocity);
+            return kOk;
+        }
+        if (m == "SetOrientation") {
+            vec(1, to.front);
+            vec(4, to.top);
+            return kOk;
+        }
+        if (m == "SetDistanceFactor") {
+            to.distanceFactor = asFloat(c.arg(1));
+            return kOk;
+        }
+        if (m == "SetRolloffFactor") {
+            to.rolloffFactor = asFloat(c.arg(1));
+            return kOk;
+        }
+        if (m == "SetDopplerFactor") {
+            to.dopplerFactor = asFloat(c.arg(1));
+            return kOk;
+        }
+        if (m == "SetAllParameters" || m == "GetAllParameters") {
             const uint32_t p = c.arg(1);
             if (!c.valid(p, 64))
-                return kEInvalidArg;
-            if (m == "SetAllParameters") {
-                inVector(c, p + 4, position);
-                minDistance = asFloat(c.read32(p + 52));
-                maxDistance = asFloat(c.read32(p + 56));
-                mode = c.read32(p + 60);
-            } else {
-                std::memset(c.memory().data() + p + 4, 0, 60);
-                outVector(c, p + 4, position);
-                c.write32(p + 32, 360);
-                c.write32(p + 36, 360);
-                c.write32(p + 48, 0);
-                c.write32(p + 52, bits(minDistance));
-                c.write32(p + 56, bits(maxDistance));
-                c.write32(p + 60, mode);
+                return kErrInvalidParam;
+            if (m == "GetAllParameters") {
+                c.write32(p, 64);
+                putVec(p + 4, l.position);
+                putVec(p + 16, l.velocity);
+                putVec(p + 28, l.front);
+                putVec(p + 40, l.top);
+                c.write32(p + 52, asBits(l.distanceFactor));
+                c.write32(p + 56, asBits(l.rolloffFactor));
+                c.write32(p + 60, asBits(l.dopplerFactor));
+                return kOk;
             }
-        } else if (m.rfind("Set", 0) == 0) {
-            // Velocity (no Doppler shift), cones: kept by nothing.
-        } else if (m == "GetVelocity" || m == "GetConeOrientation") {
-            const float zero[3] = {0, 0, m == "GetConeOrientation" ? 1.0f : 0.0f};
-            outVector(c, c.arg(1), zero);
-        } else if (m == "GetConeAngles") {
-            out(c, c.arg(1), 360);
-            out(c, c.arg(2), 360);
-        } else if (m == "GetConeOutsideVolume") {
-            out(c, c.arg(1), 0);
-        } else {
-            return std::nullopt;
+            for (int i = 0; i < 3; ++i) {
+                to.position[i] = asFloat(c.read32(p + 4 + 4 * uint32_t(i)));
+                to.velocity[i] = asFloat(c.read32(p + 16 + 4 * uint32_t(i)));
+                to.front[i] = asFloat(c.read32(p + 28 + 4 * uint32_t(i)));
+                to.top[i] = asFloat(c.read32(p + 40 + 4 * uint32_t(i)));
+            }
+            to.distanceFactor = asFloat(c.read32(p + 52));
+            to.rolloffFactor = asFloat(c.read32(p + 56));
+            to.dopplerFactor = asFloat(c.read32(p + 60));
+            return kOk;
         }
-        heard();
-        return kSOk;
+        if (m == "GetPosition") {
+            putVec(c.arg(1), l.position);
+            return kOk;
+        }
+        if (m == "GetVelocity") {
+            putVec(c.arg(1), l.velocity);
+            return kOk;
+        }
+        if (m == "GetOrientation") {
+            putVec(c.arg(1), l.front);
+            putVec(c.arg(2), l.top);
+            return kOk;
+        }
+        if (m == "GetDistanceFactor" || m == "GetRolloffFactor" || m == "GetDopplerFactor") {
+            outF(c.arg(1), m == "GetDistanceFactor"  ? l.distanceFactor
+                           : m == "GetRolloffFactor" ? l.rolloffFactor
+                                                     : l.dopplerFactor);
+            return kOk;
+        }
+        // Every setting made with DS3D_DEFERRED, the listener's and the
+        // buffers', applied at once.
+        if (m == "CommitDeferredSettings") {
+            if (s->listenerPending)
+                s->listenerNow = s->listenerDeferred;
+            s->listenerPending = false;
+            for (Buffer *b : s->buffers)
+                if (b->pending) {
+                    b->place = b->deferredPlace;
+                    b->pending = false;
+                }
+            return kOk;
+        }
+        return std::nullopt;
     }
 
-    std::optional<uint32_t> listenerMethod(std::string_view m, Cpu &c) const {
-        DirectSound::State &l = *s;
-        if (m == "SetPosition") {
-            for (int i = 0; i < 3; ++i)
-                l.listenerPos[i] = asFloat(c.arg(1 + i));
-        } else if (m == "GetPosition") {
-            outVector(c, c.arg(1), l.listenerPos);
-        } else if (m == "SetOrientation") { // (front xyz, top xyz, apply)
-            for (int i = 0; i < 3; ++i) {
-                l.listenerFront[i] = asFloat(c.arg(1 + i));
-                l.listenerTop[i] = asFloat(c.arg(4 + i));
-            }
-        } else if (m == "GetOrientation") {
-            outVector(c, c.arg(1), l.listenerFront);
-            outVector(c, c.arg(2), l.listenerTop);
-        } else if (m == "SetRolloffFactor") {
-            l.rolloff = asFloat(c.arg(1));
-        } else if (m == "GetRolloffFactor") {
-            out(c, c.arg(1), bits(l.rolloff));
-        } else if (m == "SetDistanceFactor") {
-            l.distanceFactor = asFloat(c.arg(1));
-        } else if (m == "GetDistanceFactor") {
-            out(c, c.arg(1), bits(l.distanceFactor));
-        } else if (m == "SetDopplerFactor") {
-            l.doppler = asFloat(c.arg(1));
-        } else if (m == "GetDopplerFactor") {
-            out(c, c.arg(1), bits(l.doppler));
-        } else if (m == "SetVelocity" || m == "CommitDeferredSettings") {
-            // No Doppler shift; settings deferred are applied at once.
-        } else if (m == "GetVelocity") {
-            const float zero[3] = {};
-            outVector(c, c.arg(1), zero);
-        } else if (m == "SetAllParameters" || m == "GetAllParameters") { // DS3DLISTENER*
-            // dwSize, vPosition, vVelocity, vOrientFront, vOrientTop,
-            // distance, rolloff, Doppler factors: 64 bytes.
-            const uint32_t p = c.arg(1);
-            if (!c.valid(p, 64))
-                return kEInvalidArg;
-            if (m == "SetAllParameters") {
-                inVector(c, p + 4, l.listenerPos);
-                inVector(c, p + 28, l.listenerFront);
-                inVector(c, p + 40, l.listenerTop);
-                l.distanceFactor = asFloat(c.read32(p + 52));
-                l.rolloff = asFloat(c.read32(p + 56));
-                l.doppler = asFloat(c.read32(p + 60));
-            } else {
-                std::memset(c.memory().data() + p + 4, 0, 60);
-                outVector(c, p + 4, l.listenerPos);
-                outVector(c, p + 28, l.listenerFront);
-                outVector(c, p + 40, l.listenerTop);
-                c.write32(p + 52, bits(l.distanceFactor));
-                c.write32(p + 56, bits(l.rolloff));
-                c.write32(p + 60, bits(l.doppler));
-            }
-        } else {
-            return std::nullopt;
-        }
-        l.heardAll();
-        return kSOk;
-    }
+    bool pending = false; // deferredPlace holds settings to commit
 };
 
-// The DirectSound object: it makes buffers.
-class Api : public ComObject {
+// The IDirectSound object: it makes the buffers.
+class Device : public ComObject {
 public:
     DirectSound::State *s = nullptr;
+    uint32_t level = 0; // SetCooperativeLevel's: DSSCL_NORMAL 1 .. WRITEPRIMARY 4
 
     const ComInterface *query(const std::string &iid) override {
-        return iid == s->directSound.iid ? &s->directSound : nullptr;
-    }
-
-    std::shared_ptr<Buffer> makeBuffer() const {
-        auto b = std::make_shared<Buffer>();
-        b->s = s;
-        s->buffers.push_back(b);
-        s->made++;
-        return b;
+        return iid == kIidDirectSound ? &s->directSound : nullptr;
     }
 
     std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) override {
         const std::string_view m = iface.methods[size_t(index)].name;
-        s->update();
-        if (m == "CreateSoundBuffer") { // (DSBUFFERDESC*, buffer**, outer)
-            const uint32_t desc = c.arg(1);
-            if (!c.valid(desc, 20) || !c.valid(c.arg(2), 4))
-                return kEInvalidArg;
-            const uint32_t flags = c.read32(desc + 4);
-            const bool primary = (flags & kPrimary) != 0;
-            uint32_t bytes = c.read32(desc + 8);
-            Format format;
-            if (primary) {
-                bytes = kPrimarySize;
-            } else {
-                // DSBSIZE_MIN and DSBSIZE_MAX.
-                if (bytes < 4 || bytes > 0x0fffffff || !format.read(c, c.read32(desc + 16)))
-                    return kEInvalidArg;
-            }
-            auto b = makeBuffer();
-            b->flags = flags;
-            b->primary = primary;
-            b->format = format;
-            b->wave = std::make_shared<Wave>(s->process, bytes, b->format.bits == 8 ? 0x80 : 0);
-            if (!b->wave->address)
-                return kEOutOfMemory;
-            c.write32(c.arg(2), s->com.pointer(b, s->buffer));
-            return kSOk;
+        if (m == "SetCooperativeLevel") {
+            level = c.arg(2);
+            return kOk;
         }
-        if (m == "DuplicateSoundBuffer") { // (original, duplicate**): the same sound, played apart
-            auto original = s->com.shared<Buffer>(c.arg(1));
-            if (!original || original->primary || !c.valid(c.arg(2), 4))
-                return kEInvalidArg;
-            auto b = makeBuffer();
-            b->flags = original->flags;
-            b->format = original->format;
-            b->wave = original->wave;
-            b->volume = original->volume;
-            b->pan = original->pan;
-            b->frequency = original->frequency;
-            c.write32(c.arg(2), s->com.pointer(b, s->buffer));
-            return kSOk;
+        if (m == "Initialize" || m == "Compact" || m == "SetSpeakerConfig")
+            return kOk;
+        if (m == "GetSpeakerConfig") { // DSSPEAKER_STEREO 4
+            if (c.valid(c.arg(1), 4))
+                c.write32(c.arg(1), 4);
+            return kOk;
         }
-        if (m == "GetCaps") { // DSCAPS*: mixed in software, any rate
+        // GetCaps(DSCAPS*): a card mixing 8 and 16 bits, mono and stereo, at
+        // any rate (DSCAPS_PRIMARYMONO to CONTINUOUSRATE, and the secondary
+        // ones), in software: no hardware buffers.
+        if (m == "GetCaps") {
             const uint32_t p = c.arg(1);
             if (!c.valid(p, 96))
-                return kEInvalidArg;
-            std::memset(c.memory().data() + p, 0, 96);
-            c.write32(p, 96);
-            // Primary mono, stereo, 8- and 16-bit; any rate; secondary the same.
+                return kErrInvalidParam;
+            std::memset(c.memory().data() + p + 4, 0, 92);
             c.write32(p + 4, 0x1 | 0x2 | 0x4 | 0x8 | 0x10 | 0x100 | 0x200 | 0x400 | 0x800);
             c.write32(p + 8, 100);
             c.write32(p + 12, 100000);
-            c.write32(p + 16, 1);
-            return kSOk;
+            c.write32(p + 16, 1); // primary buffers
+            return kOk;
         }
-        if (m == "SetCooperativeLevel" || m == "Compact" || m == "SetSpeakerConfig")
-            return kSOk;
-        if (m == "GetSpeakerConfig") {
-            if (c.valid(c.arg(1), 4))
-                c.write32(c.arg(1), kSpeakerStereo);
-            return kSOk;
+        // CreateSoundBuffer(DSBUFFERDESC*, out, outer): size, flags, bytes,
+        // reserved, format.
+        if (m == "CreateSoundBuffer") {
+            const uint32_t desc = c.arg(1);
+            const uint32_t out = c.arg(2);
+            if (!c.valid(desc, 20) || !c.valid(out, 4))
+                return kErrInvalidParam;
+            const uint32_t flags = c.read32(desc + 4);
+            auto b = std::make_shared<Buffer>(s);
+            b->flags = flags;
+            if (flags & kPrimary) {
+                b->primary = true;
+            } else {
+                const uint32_t bytes = c.read32(desc + 8);
+                const uint32_t fmt = c.read32(desc + 16);
+                if (!bytes || bytes > (16u << 20) || !c.valid(fmt, 16))
+                    return kErrInvalidParam;
+                b->format = WaveFormat::read(c, fmt);
+                if (!b->format.usable() || b->format.rate < 100 || b->format.rate > 100000)
+                    return kErrBadFormat;
+                const uint32_t address = s->process.memory().alloc(bytes);
+                if (!address)
+                    return kEOutOfMemory;
+                std::memset(c.memory().data() + address, b->format.bits == 8 ? 0x80 : 0, bytes);
+                b->memory = std::make_shared<Memory>(s->process, address, bytes);
+                b->frequency = b->format.rate;
+            }
+            b->attach();
+            c.write32(out, s->com->pointer(b, s->buffer));
+            return kOk;
         }
-        if (m == "Initialize")
-            return kErrAlreadyInitialized;
+        // DuplicateSoundBuffer(buffer, out): the same sound, its own playing.
+        if (m == "DuplicateSoundBuffer") {
+            auto from = s->com->shared<Buffer>(c.arg(1));
+            if (!from || from->primary || !c.valid(c.arg(2), 4))
+                return kErrInvalidParam;
+            auto b = std::make_shared<Buffer>(s);
+            {
+                std::lock_guard<std::mutex> lock(s->mutex);
+                b->memory = from->memory;
+                b->format = from->format;
+                b->flags = from->flags;
+                b->frequency = from->format.rate;
+                b->volume = from->volume;
+                b->pan = from->pan;
+                b->place = from->place;
+            }
+            b->attach();
+            c.write32(c.arg(2), s->com->pointer(b, s->buffer));
+            return kOk;
+        }
         return std::nullopt;
     }
 };
 
+class Output : public audio::OutputStream {
+public:
+    explicit Output(std::shared_ptr<DirectSound::State> s) : _s(std::move(s)) {}
+    void read(int16_t *out, int frames, int rate) override { _s->read(out, frames, rate); }
+
+private:
+    std::shared_ptr<DirectSound::State> _s;
+};
+
 } // namespace
 
-void DirectSound::State::update() {
-    buffers.erase(std::remove_if(buffers.begin(), buffers.end(), [](const auto &w) { return w.expired(); }),
-                  buffers.end());
-    for (const auto &w : buffers)
-        if (auto b = w.lock())
-            static_cast<Buffer *>(b.get())->advance();
+void DirectSound::State::read(int16_t *out, int frames, int rate) {
+    std::fill(out, out + size_t(std::max(frames, 0)) * 2, int16_t(0));
+    std::lock_guard<std::mutex> lock(mutex);
+    if (!open || frames <= 0 || rate <= 0)
+        return;
+    mix.assign(size_t(frames) * 2, 0);
+    const uint64_t at = now();
+    const uint8_t *bytes = cpu.memory().data();
+    const double master = decibels(masterVolume);
+    for (Buffer *b : buffers) {
+        if (b->primary || !b->memory)
+            continue;
+        const uint32_t position = b->position(at);
+        if (!b->playing)
+            continue;
+        const uint32_t block = b->block();
+        const uint32_t count = b->size() / block;
+        if (!count || !cpu.valid(b->memory->address, b->size()))
+            continue;
+        // Follow the play position the program sees; within a tenth of a
+        // second, keep to the mixer's own steady pace instead.
+        const double target = double(position / block);
+        const double drift = std::fmod(target - b->outCursor + 1.5 * count, double(count)) - 0.5 * count;
+        if (!b->outSynced || std::fabs(drift) > b->frequency / 10.0) {
+            b->outCursor = target;
+            b->outSynced = true;
+        }
+        const double gain = master * decibels(b->volume);
+        double left = gain * (b->pan > 0 ? decibels(-b->pan) : 1.0);
+        double right = gain * (b->pan < 0 ? decibels(b->pan) : 1.0);
+        double step = double(b->frequency) / double(rate);
+        double muffle = 1; // the rear's low-pass coefficient: 1 passes all
+        if (b->flags & kCtrl3d) {
+            const Ds3dResult placed = spatialize(listenerNow, b->place);
+            left = gain * placed.left;
+            right = gain * placed.right;
+            step *= placed.doppler;
+            if (placed.behind > 0)
+                muffle = lowPassCoefficient(rearCutoff(placed.behind), rate);
+        }
+        const uint8_t *data = bytes + b->memory->address;
+        const bool eight = b->format.bits == 8;
+        const int channels = b->format.channels;
+        auto sample = [&](uint32_t frame, int channel) {
+            const uint8_t *p = data + frame * block + uint32_t(channel * (eight ? 1 : 2));
+            return eight ? double((int(p[0]) - 128) << 8) : double(int16_t(p[0] | p[1] << 8));
+        };
+        for (int i = 0; i < frames; ++i) {
+            if (b->outCursor >= double(count)) {
+                if (!b->looping)
+                    break;
+                b->outCursor = std::fmod(b->outCursor, double(count));
+            }
+            const uint32_t f = uint32_t(b->outCursor);
+            double l = sample(f, 0);
+            double r = channels > 1 ? sample(f, 1) : l;
+            if (muffle < 1) {
+                l = b->rearLow[0] += muffle * (l - b->rearLow[0]);
+                r = b->rearLow[1] += muffle * (r - b->rearLow[1]);
+            }
+            mix[size_t(i) * 2] += int32_t(l * left);
+            mix[size_t(i) * 2 + 1] += int32_t(r * right);
+            b->outCursor += step;
+        }
+    }
+    for (size_t i = 0; i < mix.size(); ++i)
+        out[i] = int16_t(std::clamp(mix[i], -32768, 32767));
 }
 
-void DirectSound::State::heardAll() {
-    for (const auto &w : buffers)
-        if (auto b = w.lock())
-            static_cast<Buffer *>(b.get())->heard();
-}
-
-DirectSound::~DirectSound() = default;
-
-DirectSound::DirectSound(Win32Process &process) : _s(std::make_unique<State>(process)) {
+DirectSound::DirectSound(Win32Process &process) : _s(std::make_shared<State>(process)) {
     State *s = _s.get();
-    for (ComInterface *f : {&s->directSound, &s->buffer, &s->listener, &s->buffer3D})
-        s->com.define(*f);
-    process.provideStdcall("DSOUND.dll", "DirectSoundCreate", 3, [s, this](Cpu &c) -> uint32_t {
-        // (device GUID, the object**, outer): the default device, whichever asked for.
+    for (ComInterface *f : {&s->directSound, &s->buffer, &s->buffer3d, &s->listener})
+        s->com->define(*f);
+    // Called for each sound, many times a frame, writing no memory but
+    // through Cpu::write32: the instruction cache needn't check its code
+    // after each (Cpu::setWritesTracked).
+    for (const char *m : {"SetPosition", "SetVelocity", "SetMinDistance", "SetMaxDistance", "SetMode"})
+        process.cpu().setWritesTracked(s->buffer3d.name + "::" + m);
+    for (const char *m : {"SetVolume", "SetPan", "SetFrequency", "GetStatus", "GetCurrentPosition"})
+        process.cpu().setWritesTracked(s->buffer.name + "::" + m);
+    const char *dll = "DSOUND.dll";
+    // DirectSoundCreate(guid, out, outer): the one card.
+    process.provideStdcall(dll, "DirectSoundCreate", 3, [s](Cpu &c) {
         if (!c.valid(c.arg(1), 4))
-            return kEInvalidArg;
-        s->mixer = mixer;
-        auto api = std::make_shared<Api>();
-        api->s = s;
-        c.write32(c.arg(1), s->com.pointer(api, s->directSound));
-        return kSOk;
+            return kErrInvalidParam;
+        auto device = std::make_shared<Device>();
+        device->s = s;
+        c.write32(c.arg(1), s->com->pointer(device, s->directSound));
+        return kOk;
+    });
+    // DirectSoundEnumerateA(callback(guid, description, module, context), context)
+    const uint32_t names = process.memory().alloc(64);
+    process.cpu().writeString(names, "Primary Sound Driver", 32);
+    process.cpu().writeString(names + 32, "", 32);
+    process.provideStdcall(dll, "DirectSoundEnumerateA", 2, [names](Cpu &c) {
+        uint32_t keepGoing = 0;
+        c.call(c.arg(0), {0, names, names + 32, c.arg(1)}, keepGoing);
+        return kOk;
     });
 }
 
+DirectSound::~DirectSound() {
+    {
+        std::lock_guard<std::mutex> lock(_s->mutex);
+        _s->open = false;
+    }
+    _s->com.reset();
+}
+
+std::shared_ptr<audio::OutputStream> DirectSound::output() {
+    return std::make_shared<Output>(_s);
+}
+
 size_t DirectSound::buffersMade() const {
+    std::lock_guard<std::mutex> lock(_s->mutex);
     return _s->made;
 }
 
 size_t DirectSound::buffersPlaying() const {
+    std::lock_guard<std::mutex> lock(_s->mutex);
+    const uint64_t now = _s->now();
     size_t n = 0;
-    for (const auto &w : _s->buffers)
-        if (auto b = w.lock())
-            n += static_cast<Buffer *>(b.get())->playing;
+    for (Buffer *b : _s->buffers) {
+        b->position(now);
+        n += !b->primary && b->playing;
+    }
     return n;
 }
 

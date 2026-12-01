@@ -194,14 +194,14 @@ void process(const std::filesystem::path &tmp, Record &rec) {
         return out;
     };
     rec.add("process.registry", registry());
-    rec.add("process.joystick", p.joystick.present ? "yes" : "no");
+    rec.add("process.joystick", game.joystick() ? "yes" : "no");
     const PlaySettings settings =
         playSettings({{"device", "software"}, {"islandquality", "0"}, {"music", "0"}, {"usejoystick", "1"}});
     for (const auto &[name, value] : settings.registry)
         game.setSetting(name, value);
-    p.joystick.present = settings.joystick;
+    game.setJoystick(settings.joystick);
     rec.add("process.registry.set", registry());
-    rec.add("process.joystick.set", p.joystick.present ? "yes" : "no");
+    rec.add("process.joystick.set", game.joystick() ? "yes" : "no");
 
     rec.add("process.load", withoutDir(game.load().message, tmp));
     rec.add("process.turning", game.turningByTime() ? "by time" : "by frame");

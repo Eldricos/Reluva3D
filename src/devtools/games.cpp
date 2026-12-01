@@ -8,6 +8,7 @@
 
 #include "engines/registry.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -36,22 +37,51 @@ int cmdDetect(int argc, char **argv) {
 }
 
 int cmdImport(int argc, char **argv) {
+    constexpr const char *kUsage =
+        "usage: reluva-tool import <source folder> [destination folder] [--language <code>] [-patch file]...\n";
     if (argc < 3) {
-        std::fprintf(stderr, "usage: reluva-tool import <source folder> [destination folder] [-patch file]...\n");
+        std::fputs(kUsage, stderr);
         return 1;
     }
     std::vector<std::string> patches;
     std::vector<std::string> positional;
+    std::string language;
     for (int i = 3; i < argc; ++i) {
         if (std::strcmp(argv[i], "-patch") == 0 && i + 1 < argc)
             patches.emplace_back(argv[++i]);
-        else
+        else if (std::strcmp(argv[i], "--language") == 0) {
+            if (!language.empty() || i + 1 == argc || !argv[i + 1][0] || argv[i + 1][0] == '-') {
+                std::fputs(kUsage, stderr);
+                return 1;
+            }
+            language = argv[++i];
+        } else
             positional.emplace_back(argv[i]);
     }
     auto plans = reluva::planImports(argv[2]);
     if (plans.empty()) {
         std::printf("nothing to import found in %s\n", argv[2]);
         return 1;
+    }
+    const auto choices = reluva::importLanguageChoices(plans);
+    if (!language.empty()) {
+        const auto selected = std::find_if(choices.begin(), choices.end(),
+                                           [&](size_t index) { return plans[index].game.language == language; });
+        if (selected == choices.end()) {
+            std::fprintf(stderr, "%s is not an available import language", language.c_str());
+            for (size_t n = 0; n < choices.size(); ++n)
+                std::fprintf(stderr, "%s%s", n ? ", " : ". Choose from ", plans[choices[n]].game.language.c_str());
+            std::fputc('\n', stderr);
+            return 1;
+        }
+        reluva::ImportPlan plan = std::move(plans[*selected]);
+        plans.clear();
+        plans.push_back(std::move(plan));
+    } else if (!choices.empty()) {
+        std::printf("Import languages (default %s):", plans.front().game.language.c_str());
+        for (size_t index : choices)
+            std::printf(" %s", plans[index].game.language.c_str());
+        std::fputc('\n', stdout);
     }
     for (const std::string &patch : patches) {
         std::string message;
@@ -68,6 +98,8 @@ int cmdImport(int argc, char **argv) {
             std::string where;
             if (f.packed)
                 where = " (packed at " + std::to_string(f.packed->offset) + ")";
+            else if (f.archiveFile)
+                where = " (packed at " + std::to_string(f.archiveFile->offset) + ")";
             else if (f.cabinetFile)
                 where = " (file " + std::to_string(*f.cabinetFile) + ")";
             std::printf("  %-28s <- %s%s\n", f.to.c_str(), f.from.string().c_str(), where.c_str());
@@ -96,7 +128,7 @@ int cmdImport(int argc, char **argv) {
 const Commands kCommands("",
                          {
                              {"detect", "<folder>", "what the launcher finds in a folder (Add Game)", cmdDetect},
-                             {"import", "<source folder> [destination folder] [-patch file]...",
+                             {"import", "<source folder> [destination folder] [--language <code>] [-patch file]...",
                               "import a game as Import Game does: list what a folder holds to import, or copy it to a "
                               "destination, applying patches",
                               cmdImport},

@@ -9,6 +9,9 @@ be on different CDs, a file's data running on from the end of one into
 the next. As far as Reluva reads them: enough to install a game's files
 from its CDs on any system, without running setup.
 
+For older installers that use `DATA.Z`, see
+[InstallShield .Z archives](installshield-z.md).
+
 ## What Reluva supports
 
 `common/installshield.cpp` (`readInstallShieldCabinet`,

@@ -1,7 +1,7 @@
 saved.G0.GS: 0fd25ed64242e6a9
 saved.History.gsi: a617f597b2198015
 saved.Players.gsi: ade39b18be55bb9a
-act2: 9a780b54722f3f95 | stopped at frame 21000 after 6108873658 instructions, state 570c0d0882de4658
+act2: 22d90b88e6b40127 | stopped at frame 21000 after 6108873648 instructions, state 85179d355eb55a13
 G0.GS: 0fd25ed64242e6a9
 History.gsi: a617f597b2198015
 Players.gsi: ade39b18be55bb9a

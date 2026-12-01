@@ -1,4 +1,4 @@
-turning: 1ee349a4cb436fdf | stopped at frame 9501 after 3401292156 instructions, state b8e45fff4cace3c3
+turning: 74f2d0c9f9631d0b | stopped at frame 9501 after 3401292214 instructions, state 8d8f8610c1dd2e11
 Players.gsi: a53af3d5ddecddb0
 frame_00001.tga: 16dc43ade655176c
 frame_00501.tga: c8979af185c560b5

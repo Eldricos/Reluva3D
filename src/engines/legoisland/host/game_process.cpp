@@ -77,6 +77,13 @@ GameProcess::GameProcess(std::filesystem::path gameDir, uint32_t memoryMb) : _di
     _directSound = std::make_unique<x86::DirectSound>(*_process);
     _retainedMode = std::make_unique<x86::Direct3DRM>(*_process, *_directX);
     _directInput = std::make_unique<x86::DirectInput>(*_process);
+    _joysticks = std::make_unique<x86::Joysticks>(*_process);
+    // A newly connected joystick's registry settings written, by the
+    // program's clock, so a run on the fixed clock repeats.
+    _process->onSlice = [this](x86::Cpu &) {
+        if (_process->milliseconds)
+            _joysticks->update(_process->milliseconds());
+    };
 }
 
 std::optional<std::filesystem::path> GameProcess::mapPath(const std::string &path, bool forWriting) const {
@@ -142,6 +149,12 @@ Error GameProcess::run(uint32_t &exitCode) {
     if (!_exe)
         return Error::fail(std::string(kProgram) + " isn't loaded");
     return _process->run(*_exe, exitCode);
+}
+
+void GameProcess::setJoystick(bool present) {
+    static const x86::Joysticks::Device kJoystick{"Joystick", 2, 4, true};
+    _joysticks->connect(0, present ? &kJoystick : nullptr);
+    _joystick = present;
 }
 
 } // namespace reluva::legoisland

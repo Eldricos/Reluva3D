@@ -5,17 +5,21 @@
 
 #include "audio/decode.h"
 #include "audio/mixer.h"
+#include "audio/compressed.h"
 #include "audio/mp3.h"
 #include "audio/stream.h"
 #include "audio/wav.h"
 #include "tests/common/data/smacker_videos.h"
+#include "tests/common/data/tone440_flac.h"
 #include "tests/common/data/tone440_mp3.h"
+#include "tests/common/data/tone440_ogg.h"
 #include "tests/common/data/x86_testdll.h"
 #include "common/archive.h"
 #include "image/bmp.h"
 #include "common/bytes.h"
 #include "common/config.h"
 #include "common/cue.h"
+#include "common/iso9660.h"
 #include "graphics/cursor.h"
 #include "common/dcl.h"
 #include "common/detection.h"
@@ -25,6 +29,7 @@
 #include "common/headless_system.h"
 #include "graphics/gfx3d.h"
 #include "image/image.h"
+#include "common/installshield_z.h"
 #include "common/md4.h"
 #include "common/md5.h"
 #include "common/net.h"
@@ -39,6 +44,7 @@
 #include "video/flic.h"
 #include "video/movie.h"
 #include "video/smacker.h"
+#include "video/smush.h"
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/disasm.h"
 #include "emulation/x86/win32.h"
@@ -47,6 +53,7 @@
 #include "common/installshield.h"
 #include "common/wise.h"
 #include "tests/support/installshield_writer.h"
+#include "tests/support/iso_writer.h"
 #include "tests/support/test.h"
 #include "tests/support/zip_writer.h"
 
@@ -111,6 +118,21 @@ static void testFsAndDetection(const std::filesystem::path &tmp) {
     std::filesystem::remove_all(tmp);
 }
 
+static void testImportLanguageChoices() {
+    std::vector<ImportPlan> plans(6);
+    plans[0].game = {"engine", "game", "English game", "en", "windows"};
+    plans[1].game = {"engine", "expansion", "French expansion", "fr", "windows"};
+    plans[2].game = {"other", "game", "Different engine", "fr", "windows"};
+    plans[3].game = {"engine", "game", "DOS game", "fr", "dos"};
+    plans[4].game = {"engine", "game", "Updated English game", "en", "windows"};
+    plans[5].game = {"engine", "game", "German game", "de", "windows"};
+    const std::vector<size_t> expected{0, 5};
+    CHECK(importLanguageChoices(plans) == expected);
+    plans.pop_back();
+    CHECK(importLanguageChoices(plans).empty());
+    CHECK(importLanguageChoices({}).empty());
+}
+
 static void testConfig(const std::filesystem::path &tmp) {
     std::filesystem::create_directories(tmp);
     auto path = tmp / "test.ini";
@@ -171,6 +193,7 @@ static void testWindows1252() {
     CHECK(text::windows1252ToUtf8("\x95 caf\xe9 \x80") == "\xe2\x80\xa2 caf\xc3\xa9 \xe2\x82\xac");
     CHECK(text::windows1252ToUtf8("\x81") == "\xef\xbf\xbd");
     CHECK(text::toLatin1(0x2022) == 0xb7);
+    CHECK(text::toLowerWesternUtf8("ÉTÉ GRÜẞE ŒUVRE") == "été grüße œuvre");
 }
 
 static void testFont() {
@@ -185,6 +208,22 @@ static void testFont() {
     CHECK(red(3, 1) && red(2, 1) && red(4, 1) && !red(1, 2) && red(3, 4) && !red(0, 0));
     CHECK(red(9, 7) && !red(9, 8));                 // '|' runs rows 0-6
     font::drawText(s, 15, 10, "W", {255, 0, 0}, 2); // clipped, not out of bounds
+
+    s.create(24, 12, PixelFormat::kRGBA32);
+    CHECK(font::drawText(s, 0, 0, "eéüç", {255, 0, 0}) == 4 * font::kAdvance);
+    CHECK(!red(3, 0) && red(9, 0) && red(13, 1) && red(15, 1) && red(20, 7));
+
+    Surface fitted;
+    fitted.create(24, 18, PixelFormat::kRGBA32);
+    constexpr font::RasterFont kDigits{6, 10, font::Spacing::kTabular};
+    CHECK(kDigits.measure("18") == 12 && kDigits.measure("88") == 12);
+    CHECK(kDigits.measure("I I") < kDigits.measure("WWW"));
+    kDigits.draw(fitted, 0, 1, "88", {255, 255, 255}, {1, 2, 6, 12});
+    CHECK(fitted.row(2)[4 * 4] == 255 && fitted.row(10)[2 * 4] == 255);
+    CHECK(fitted.row(1)[2 * 4] == 0 && fitted.row(2)[0] == 0 && fitted.row(3)[7 * 4] == 0);
+    constexpr font::RasterFont kCompact{5, 9, font::Spacing::kProportional};
+    kCompact.draw(fitted, 12, 1, "N", {255, 255, 255}, {12, 1, 17, 13});
+    CHECK(fitted.row(5)[13 * 4] == 255 && fitted.row(5)[15 * 4] == 255);
 }
 
 static void testWav() {
@@ -283,6 +322,36 @@ static void testMp3() {
     Sound t;
     CHECK(!decodeSound(tagged, t) && t.samples == s.samples);
     CHECK(bool(decodeMp3(std::vector<uint8_t>(100, 0), t))); // no frames
+}
+
+// The same tone as Ogg Vorbis and as FLAC: their rate, length and
+// pitch, through decodeSound too; and something that isn't either refused.
+static void testVorbisAndFlac() {
+    using namespace reluva::audio;
+    auto crossings = [](const Sound &s) {
+        int n = 0;
+        for (size_t i = 1102; i < 3307 && i < s.samples.size(); ++i)
+            n += (s.samples[i - 1] < 0) != (s.samples[i] < 0);
+        return n;
+    };
+    const std::vector<uint8_t> ogg(std::begin(kTone440Ogg), std::end(kTone440Ogg));
+    Sound v;
+    CHECK(!decodeVorbis(ogg, v));
+    CHECK(v.format == kFormatVorbis && v.rate == 22050 && v.channels == 1);
+    CHECK(v.frames() >= 4410 && v.frames() <= 4410 + 2048);
+    CHECK(crossings(v) >= 84 && crossings(v) <= 92); // 440 Hz in the middle 0.1 s
+    Sound t;
+    CHECK(!decodeSound(ogg, t) && t.samples == v.samples);
+
+    const std::vector<uint8_t> flac(std::begin(kTone440Flac), std::end(kTone440Flac));
+    Sound f;
+    CHECK(!decodeFlac(flac, f));
+    CHECK(f.format == kFormatFlac && f.rate == 22050 && f.channels == 1 && f.frames() == 4410); // lossless: exact
+    CHECK(crossings(f) >= 84 && crossings(f) <= 92);
+    CHECK(!decodeSound(flac, t) && t.samples == f.samples);
+
+    const std::vector<uint8_t> junk(100, 7);
+    CHECK(bool(decodeVorbis(junk, t)) && bool(decodeFlac(junk, t)));
 }
 
 static void testMixer() {
@@ -466,6 +535,62 @@ static void testInstallShield(const std::filesystem::path &tmp) {
     CHECK(readInstallShieldCabinet(tmp / "bad" / "data1.hdr", cab));
 }
 
+static void testInstallShieldZ(const std::filesystem::path &tmp) {
+    constexpr std::array<uint8_t, 8> kPacked{0x00, 0x04, 0x82, 0x24, 0x25, 0x8f, 0x80, 0x7f};
+    const std::string folder = "Data\\Sub";
+    const std::string name = "File.bin";
+    constexpr uint32_t kData = 0xff;
+    constexpr uint32_t kFolder = kData + uint32_t(kPacked.size());
+    const uint32_t entry = kFolder + 6 + uint32_t(folder.size());
+    const uint32_t length = 30 + uint32_t(name.size());
+    std::vector<uint8_t> bytes(entry + length);
+    writeLE32(bytes.data(), 0x8c655d13);
+    writeLE16(bytes.data() + 0x0c, 1);
+    writeLE32(bytes.data() + 0x29, kFolder);
+    writeLE32(bytes.data() + 0x2d, entry - kFolder);
+    writeLE16(bytes.data() + 0x31, 1);
+    writeLE32(bytes.data() + 0x33, entry);
+    writeLE32(bytes.data() + 0x37, length);
+    std::copy(kPacked.begin(), kPacked.end(), bytes.begin() + kData);
+    writeLE16(bytes.data() + kFolder, 1);
+    writeLE16(bytes.data() + kFolder + 2, uint16_t(entry - kFolder));
+    writeLE16(bytes.data() + kFolder + 4, uint16_t(folder.size()));
+    std::copy(folder.begin(), folder.end(), bytes.begin() + kFolder + 6);
+    writeLE32(bytes.data() + entry + 3, 13);
+    writeLE32(bytes.data() + entry + 7, uint32_t(kPacked.size()));
+    writeLE32(bytes.data() + entry + 11, kData);
+    writeLE16(bytes.data() + entry + 23, uint16_t(length));
+    bytes[entry + 29] = uint8_t(name.size());
+    std::copy(name.begin(), name.end(), bytes.begin() + entry + 30);
+
+    const auto archive = tmp / "data.z";
+    test::writeFile(archive, bytes);
+    std::vector<InstallShieldZFile> files;
+    CHECK(!readInstallShieldZ(archive, files));
+    CHECK(files.size() == 1 && files.front().path == "Data/Sub/File.bin");
+    if (files.size() != 1)
+        return;
+    auto file = files.front();
+    std::vector<uint8_t> out;
+    CHECK(!extractInstallShieldZFile(archive, file, out) && test::toBytes("AIAIAIAIAIAIA") == out);
+    --file.size;
+    CHECK(extractInstallShieldZFile(archive, file, out) && out.empty());
+
+    writeLE32(bytes.data() + entry + 11, kFolder);
+    test::writeFile(archive, bytes);
+    CHECK(readInstallShieldZ(archive, files) && files.empty());
+    writeLE32(bytes.data() + entry + 11, kData);
+    bytes[entry + 30] = '\\';
+    test::writeFile(archive, bytes);
+    CHECK(readInstallShieldZ(archive, files) && files.empty());
+    bytes[entry + 30] = 'F';
+    bytes[kFolder + 6] = '.';
+    bytes[kFolder + 7] = '.';
+    bytes[kFolder + 8] = '\\';
+    test::writeFile(archive, bytes);
+    CHECK(readInstallShieldZ(archive, files) && files.empty());
+}
+
 static void testZip(const std::filesystem::path &tmp) {
     using test::toBytes;
     CHECK(crc32(reinterpret_cast<const uint8_t *>("123456789"), 9) == 0xcbf43926);
@@ -541,6 +666,73 @@ static void testSearchSet(const std::filesystem::path &tmp) {
     std::filesystem::remove_all(tmp);
 }
 
+// A disc's data track read as ISO 9660, raw through a cue sheet and bare
+// as an .iso; its files taken off it by an import.
+static void testIso(const std::filesystem::path &tmp) {
+    std::filesystem::remove_all(tmp);
+    std::filesystem::create_directories(tmp);
+    std::vector<uint8_t> big(5000);
+    for (size_t i = 0; i < big.size(); ++i)
+        big[i] = uint8_t(i * 7);
+    const std::vector<test::IsoEntry> files = {{"README.TXT", test::toBytes("hello")},
+                                               {"GAMEDATA/EXE/GAME.EXE", big},
+                                               {"GAMEDATA/RESOURCE/VIDEO/A.SAN", {1, 2, 3}},
+                                               {"GAMEDATA/RESOURCE/VIDEO/B.SAN", {4}},
+                                               {"NOEXT", {9}}};
+    test::writeFile(tmp / "Disc (Track 1).bin", test::makeIsoImage(files, "SITH", true));
+    test::writeFile(tmp / "Disc (Track 2).bin", std::vector<uint8_t>(2352, 0));
+    const std::string sheet = "FILE \"Disc (Track 1).bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n"
+                              "FILE \"Disc (Track 2).bin\" BINARY\n  TRACK 02 AUDIO\n    INDEX 01 00:00:00\n";
+    test::writeFile(tmp / "Disc.cue", test::toBytes(sheet));
+    test::writeFile(tmp / "bare.iso", test::makeIsoImage(files, "BARE"));
+    CHECK(discImagesIn(tmp).size() == 2 && discImagesIn(tmp)[0].filename() == "bare.iso");
+
+    for (const char *name : {"Disc.cue", "bare.iso"}) {
+        IsoImage image;
+        CHECK(!image.openFile(tmp / name));
+        CHECK(image.volume() == (std::string(name) == "Disc.cue" ? "SITH" : "BARE"));
+        CHECK(image.files().size() == 5);
+        const IsoFile *exe = image.find("gamedata\\exe\\game.exe");
+        CHECK(exe && exe->path == "GAMEDATA/EXE/GAME.EXE" && exe->size == big.size());
+        CHECK(image.find("NOEXT") && !image.find("GAMEDATA/EXE") && !image.find("MISSING.TXT"));
+        const auto videos = image.filesIn("gamedata/resource/video/");
+        CHECK(videos.size() == 2 && videos[0]->path == "GAMEDATA/RESOURCE/VIDEO/A.SAN");
+        CHECK(image.filesIn("GAMEDATA").empty());
+        std::vector<uint8_t> bytes;
+        CHECK(exe && !image.readAll(*exe, bytes) && bytes == big);
+        CHECK(exe && image.readAll(*exe, bytes, 100));
+        IsoTrack bounded = image.track();
+        bounded.size = uint64_t(bounded.sectorSize) * 17;
+        IsoTrackReader reader;
+        uint8_t byte = 0;
+        CHECK(!reader.open(bounded));
+        CHECK(!reader.read(16, 2047, &byte, 1));
+        CHECK(reader.read(17, 0, &byte, 1));
+
+        // Copied off it whole by an import.
+        ImportPlan plan;
+        if (exe) {
+            ImportPlan::File f{image.track().file, "out/game.exe", exe->size, std::nullopt, std::nullopt};
+            f.disc = image.track();
+            f.discSector = exe->sector;
+            plan.files.push_back(f);
+        }
+        const std::filesystem::path dest = tmp / (std::string(name) + ".out");
+        CHECK(!runImport(plan, dest, nullptr));
+        std::ifstream in(dest / "out/game.exe", std::ios::binary);
+        CHECK(std::vector<uint8_t>(std::istreambuf_iterator<char>(in), {}) == big);
+    }
+
+    // Not an image, or a cue sheet without its data track.
+    IsoImage image;
+    CHECK(image.openFile(tmp / "Disc (Track 2).bin"));
+    test::writeFile(tmp / "unsafe.iso", test::makeIsoImage({{"..\\OUT.TXT", {1}}}, "UNSAFE"));
+    CHECK(image.openFile(tmp / "unsafe.iso"));
+    test::writeFile(tmp / "lost.cue", test::toBytes("FILE \"gone.bin\" BINARY\n  TRACK 01 MODE1/2352\n"
+                                                    "    INDEX 01 00:00:00\n"));
+    CHECK(image.openFile(tmp / "lost.cue"));
+}
+
 static void testCue(const std::filesystem::path &tmp) {
     std::filesystem::remove_all(tmp);
     std::filesystem::create_directories(tmp);
@@ -595,8 +787,83 @@ static void testCue(const std::filesystem::path &tmp) {
         CHECK(writeCueTrackWav(tracks[0], tmp / "track01.wav")); // data, not audio
     }
     CHECK(parseCueSheet("FILE missing.bin BINARY\nTRACK 01 AUDIO\nINDEX 01 00:00:00\n", tmp, tracks));
+    // A data track's image left out, as with a CD's files copied instead:
+    // the audio tracks are still read.
+    CHECK(!parseCueSheet("FILE data.bin BINARY\nTRACK 01 MODE1/2352\nINDEX 01 00:00:00\n"
+                         "FILE b.bin BINARY\nTRACK 02 AUDIO\nINDEX 01 00:00:00\n",
+                         tmp, tracks));
+    CHECK(tracks.size() == 2 && tracks[0].size == 0 && tracks[1].audio && tracks[1].size == 2352);
     CHECK(parseCueSheet("FILE b.bin WAVE\nTRACK 01 AUDIO\nINDEX 01 00:00:00\n", tmp, tracks));
     CHECK(parseCueSheet("FILE b.bin BINARY\nTRACK 01 AUDIO\nINDEX 01 00:00:75\n", tmp, tracks));
+    std::filesystem::remove_all(tmp);
+}
+
+static void testCdImport(const std::filesystem::path &tmp) {
+    std::filesystem::create_directories(tmp);
+    constexpr size_t kStride = 2352;
+    constexpr size_t kDataSectors = 24;
+    std::vector<uint8_t> image((kDataSectors + 1) * kStride, 0);
+    const auto block = [&](size_t sector) { return image.data() + sector * kStride + 16; };
+    const auto record = [](uint8_t *out, uint8_t length, uint32_t sector, uint32_t size, uint8_t flags,
+                           std::string_view name) {
+        out[0] = length;
+        writeLE32(out + 2, sector);
+        writeBE32(out + 6, sector);
+        writeLE32(out + 10, size);
+        writeBE32(out + 14, size);
+        out[25] = flags;
+        out[32] = uint8_t(name.size());
+        std::copy(name.begin(), name.end(), out + 33);
+    };
+    auto *volume = block(16);
+    volume[0] = 1;
+    std::memcpy(volume + 1, "CD001", 5);
+    writeLE16(volume + 128, 2048);
+    auto *root = volume + 156;
+    record(root, 34, 20, 2048, 2, std::string_view("\0", 1));
+    // The Ultimate Yahtzee volume descriptor puts XA metadata in the root record.
+    root[25] = 'U';
+    root[26] = 'X';
+    root[27] = 'A';
+    record(block(20), 42, 21, 2050, 0, "CD.EXE;1");
+    std::fill_n(block(21), 2048, 'a');
+    std::fill_n(block(22), 2, 'b');
+    std::fill_n(image.data() + kDataSectors * kStride, kStride, uint8_t(0x42));
+    const auto bin = tmp / "test.bin";
+    test::writeFile(bin, image);
+
+    const auto cue = tmp / "test.cue";
+    test::writeFile(cue, test::toBytes("FILE test.bin BINARY\nTRACK 01 MODE1/2352\nINDEX 01 00:00:00\n"
+                                       "TRACK 02 AUDIO\nINDEX 01 00:00:24\n"));
+    std::vector<CueTrack> tracks;
+    CHECK(!readCueSheet(cue, tracks));
+    if (tracks.size() != 2)
+        return;
+    IsoImage disc;
+    CHECK(!disc.openFile(cue) && disc.files().size() == 1);
+    const IsoFile *file = disc.find("CD.EXE");
+    CHECK(file && file->size == 2050);
+    if (!file)
+        return;
+    ImportPlan plan;
+    ImportPlan::File dataFile{bin, "CD.EXE", file->size};
+    dataFile.disc = disc.track();
+    dataFile.discSector = file->sector;
+    plan.files.push_back(std::move(dataFile));
+    ImportPlan::File audioFile{bin, "track02.wav", 44 + kStride};
+    audioFile.audioTrack = tracks[1];
+    plan.files.push_back(std::move(audioFile));
+    const auto dest = tmp / "import";
+    CHECK(runImport(plan, dest, [](uint64_t done, uint64_t) { return done <= 2050; }));
+    CHECK(std::filesystem::exists(dest / "CD.EXE"));
+    CHECK(!std::filesystem::exists(dest / "track02.wav") && !std::filesystem::exists(dest / "track02.wav.part"));
+
+    CHECK(!runImport(plan, tmp / "retry", {}));
+    std::vector<uint8_t> bytes;
+    auto data = std::vector<uint8_t>(2050, 'a');
+    data[2048] = data[2049] = 'b';
+    CHECK(readFile(tmp / "retry/CD.EXE", bytes) && bytes == data);
+    CHECK(readFile(tmp / "retry/track02.wav", bytes) && bytes.size() == 44 + kStride && bytes.back() == 0x42);
     std::filesystem::remove_all(tmp);
 }
 
@@ -824,6 +1091,18 @@ static void testX86Dll() {
             CHECK(!cpu.call(again->exportAddress("testdll_run"), {13, kX86TestInputs[i][0], kX86TestInputs[i][1]}, r) &&
                   r == kX86TestExpected[13][i]);
     }
+
+    // Asking for the program's place (0x400000) before the program is
+    // loaded, it's put elsewhere. (Its header is changed, not its code, so
+    // it's only placed here, not run.)
+    std::vector<uint8_t> atProgram = file;
+    const uint32_t peHeader = uint32_t(atProgram[0x3c]) | uint32_t(atProgram[0x3d]) << 8;
+    writeLE32(&atProgram[peHeader + 0x34], 0x400000);
+    x86::Cpu cpu2(64u << 20);
+    x86::Win32Process withProgram(cpu2, "game.exe", true);
+    const x86::Win32Process::Module *moved = nullptr;
+    CHECK(!withProgram.load("early.dll", atProgram, moved));
+    CHECK(moved && (moved->base + moved->size <= 0x400000 || moved->base >= 0x1000000));
 }
 
 static void testStreams(const std::filesystem::path &tmp) {
@@ -1286,21 +1565,25 @@ static const reluva::test::Suite kFilesSuite(
     "common.unit.files",
     {
         {"filesystem and detection", [](const std::filesystem::path &tmp) { testFsAndDetection(tmp / "fs"); }},
+        {"import language choices", [](const std::filesystem::path &) { testImportLanguageChoices(); }},
         {"config", [](const std::filesystem::path &tmp) { testConfig(tmp / "cfg"); }},
         {"search set", [](const std::filesystem::path &tmp) { testSearchSet(tmp / "search"); }},
         {"streams", [](const std::filesystem::path &tmp) { testStreams(tmp / "streams"); }},
         {"serializer", [](const std::filesystem::path &) { testSerializer(); }},
+        {"disc images", [](const std::filesystem::path &tmp) { testIso(tmp / "iso"); }},
     });
 
-static const reluva::test::Suite
-    kArchivesSuite("common.unit.archives",
-                   {
-                       {"zip", [](const std::filesystem::path &tmp) { testZip(tmp / "zip"); }},
-                       {"inflate and wise", [](const std::filesystem::path &tmp) { testInflateAndWise(tmp / "wise"); }},
-                       {"installshield", [](const std::filesystem::path &tmp) { testInstallShield(tmp / "is"); }},
-                       {"dcl", [](const std::filesystem::path &) { testDcl(); }},
-                       {"cd images", [](const std::filesystem::path &tmp) { testCue(tmp / "cue"); }},
-                   });
+static const reluva::test::Suite kArchivesSuite(
+    "common.unit.archives",
+    {
+        {"zip", [](const std::filesystem::path &tmp) { testZip(tmp / "zip"); }},
+        {"inflate and wise", [](const std::filesystem::path &tmp) { testInflateAndWise(tmp / "wise"); }},
+        {"installshield", [](const std::filesystem::path &tmp) { testInstallShield(tmp / "is"); }},
+        {"InstallShield .Z", [](const std::filesystem::path &tmp) { testInstallShieldZ(tmp / "is-z"); }},
+        {"dcl", [](const std::filesystem::path &) { testDcl(); }},
+        {"cd images", [](const std::filesystem::path &tmp) { testCue(tmp / "cue"); }},
+        {"mixed-mode CD import", [](const std::filesystem::path &tmp) { testCdImport(tmp / "cd-import"); }},
+    });
 
 static const reluva::test::Suite
     kTextSuite("common.unit.text", {
@@ -1347,6 +1630,7 @@ static const reluva::test::Suite
                     {"wav", [](const std::filesystem::path &) { testWav(); }},
                     {"ima without a header", [](const std::filesystem::path &) { testImaWithoutHeader(); }},
                     {"mp3", [](const std::filesystem::path &) { testMp3(); }},
+                    {"vorbis and flac", [](const std::filesystem::path &) { testVorbisAndFlac(); }},
                     {"mixer", [](const std::filesystem::path &) { testMixer(); }},
                     {"streams", [](const std::filesystem::path &) { testAudioStreams(); }},
                     {"mixer streams", [](const std::filesystem::path &) { testMixerStreams(); }},
@@ -1833,10 +2117,116 @@ static void testBinkAudio() {
     }
 }
 
+// A SMUSH file of two 16x16 frames: a keyframe of runs with a table of
+// averages, then blocks of four kinds, a palette fade, sound split across
+// two IACT chunks and a subtitle.
+static void testSmush() {
+    auto put16 = [](std::vector<uint8_t> &v, int x) { v.insert(v.end(), {uint8_t(x), uint8_t(x >> 8)}); };
+    auto put32 = [](std::vector<uint8_t> &v, uint32_t x) {
+        v.insert(v.end(), {uint8_t(x), uint8_t(x >> 8), uint8_t(x >> 16), uint8_t(x >> 24)});
+    };
+    auto chunk = [](const char *tag, const std::vector<uint8_t> &data) {
+        std::vector<uint8_t> v(tag, tag + 4);
+        const uint32_t n = uint32_t(data.size());
+        v.insert(v.end(), {uint8_t(n >> 24), uint8_t(n >> 16), uint8_t(n >> 8), uint8_t(n)});
+        v.insert(v.end(), data.begin(), data.end());
+        if (n & 1)
+            v.push_back(0);
+        return v;
+    };
+    auto frameObject = [&](const std::vector<uint8_t> &codec) {
+        std::vector<uint8_t> v{48, 0};
+        for (int x : {0, 0, 16, 16, 0, 0})
+            put16(v, x);
+        v.insert(v.end(), codec.begin(), codec.end());
+        return chunk("FOBJ", v);
+    };
+    std::vector<uint8_t> header;
+    put16(header, 2);
+    put16(header, 2);
+    put16(header, 0);
+    for (int i = 0; i < 256; ++i)
+        header.insert(header.end(), {uint8_t(i), uint8_t(255 - i), uint8_t(i / 2)});
+    for (uint32_t x : {10u, 0u, 11025u, 0u, 0u})
+        put32(header, x);
+
+    // Frame 0: runs of literals (y * 16 + x), with averages (a + b) / 2.
+    std::vector<uint8_t> key{2, 1, 0, 0};
+    put32(key, 256);
+    key.insert(key.end(), {0, 0, 0, 0, 8, 0, 0, 0});
+    for (int i = 0; i < 256; ++i)
+        for (int j = i; j < 256; ++j)
+            key.push_back(uint8_t((i + j) / 2));
+    for (int half = 0; half < 2; ++half) {
+        key.push_back(0xfe);
+        for (int i = 0; i < 128; ++i)
+            key.push_back(uint8_t(half * 128 + i));
+    }
+    // A packet of sound: shifts 2 (left) and 1 (right); 3 and -2, then a
+    // whole sample and 1, the rest silent.
+    std::vector<uint8_t> packet{0x08, 0x03, 0x21, 3, 0xfe, 0x80, 0x12, 0x34, 1};
+    packet.resize(2 + 0x803, 0);
+    std::vector<uint8_t> iact;
+    for (int x : {8, 46, 0, 0, 1, 0, 0, 0, 0})
+        put16(iact, x);
+    std::vector<uint8_t> iact0 = iact;
+    iact0.insert(iact0.end(), packet.begin(), packet.begin() + 1000);
+    std::vector<uint8_t> iact1 = iact;
+    iact1.insert(iact1.end(), packet.begin() + 1000, packet.end());
+    std::vector<uint8_t> tres;
+    for (int x : {160, 20, 0, 0, 0, 641, 481, 0, 166})
+        put16(tres, x);
+    std::vector<uint8_t> frame0 = frameObject(key);
+    for (const auto &c : {chunk("IACT", iact0), chunk("TRES", tres)})
+        frame0.insert(frame0.end(), c.begin(), c.end());
+
+    // Frame 1: the palette set to black and faded by a step of 2; the
+    // blocks copied in place, moved 8 left, sixteen 50s, and one colour
+    // averaged with its neighbours.
+    std::vector<uint8_t> xpal{0, 0, 0, 2};
+    for (int i = 0; i < 768; ++i)
+        put16(xpal, 256);
+    xpal.resize(xpal.size() + 768, 0);
+    std::vector<uint8_t> blocks{3, 1, 1, 0};
+    put32(blocks, 0);
+    blocks.insert(blocks.end(), {0, 0, 0, 0, 4, 0, 0, 0});
+    blocks.insert(blocks.end(), {0x00, 0xfe, 0xf8, 0xff, 0xfa});
+    blocks.insert(blocks.end(), 16, 50);
+    blocks.insert(blocks.end(), {0xff, 100});
+    std::vector<uint8_t> frame1;
+    for (const auto &c :
+         {chunk("XPAL", xpal), chunk("XPAL", {0, 0, 0, 1, 0, 0}), frameObject(blocks), chunk("IACT", iact1)})
+        frame1.insert(frame1.end(), c.begin(), c.end());
+
+    std::vector<uint8_t> anim = chunk("AHDR", header);
+    for (const auto &c : {chunk("FRME", frame0), chunk("FRME", frame1)})
+        anim.insert(anim.end(), c.begin(), c.end());
+    const std::vector<uint8_t> file = chunk("ANIM", anim);
+
+    smush::Decoder dec;
+    CHECK(!dec.load({1, 2, 3}));
+    CHECK(dec.load(file));
+    CHECK(dec.width() == 16 && dec.height() == 16 && dec.frameCount() == 2 && dec.frameMicros() == 100000);
+    CHECK(dec.audioRate() == 11025 && dec.palette()[3] == 1 && dec.palette()[4] == 254);
+    CHECK(dec.decodeNextFrame());
+    const Surface &s = dec.surface();
+    CHECK(s.row(3)[5] == 53 && s.row(15)[15] == 255 && dec.subtitle() == 166);
+    CHECK(dec.takeAudio().empty()); // the packet isn't whole yet
+    CHECK(dec.decodeNextFrame() && dec.endOfVideo() && !dec.decodeNextFrame());
+    CHECK(dec.palette()[0] == 2 && dec.palette()[767] == 2 && dec.subtitle() == -1);
+    CHECK(s.row(3)[5] == 53 && s.row(3)[13] == 53 && s.row(9)[3] == 50);
+    // 100 averaged: with 119 above (row 7, column 15) and 50 to the left.
+    CHECK(s.row(14)[14] == 100 && s.row(8)[8] == 66 && s.row(8)[10] == 82 && s.row(10)[8] == 64);
+    CHECK(s.row(12)[14] == 104 && s.row(14)[12] == 87);
+    const std::vector<int16_t> sound = dec.takeAudio();
+    CHECK(sound.size() == 2048 && sound[0] == 12 && sound[1] == -4 && sound[2] == 0x1234 && sound[3] == 2);
+}
+
 static const reluva::test::Suite
     kVideoSuite("common.unit.video",
                 {
                     {"smacker", [](const std::filesystem::path &) { testSmacker(); }},
+                    {"smush", [](const std::filesystem::path &) { testSmush(); }},
                     {"cinepak", [](const std::filesystem::path &) { testCinepak(); }},
                     {"flic", [](const std::filesystem::path &) { testFlic(); }},
                     {"cinepak movie", [](const std::filesystem::path &tmp) { testCinepakMovie(tmp); }},

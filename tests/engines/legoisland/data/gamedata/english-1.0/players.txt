@@ -1,4 +1,4 @@
-quit: 9eb431cff3bb4959 | the program exited with 0, 7629 frames after 5435804286 instructions, state 641781d69b649147
+quit: e11f08c7ee8449f7 | the program exited with 0, 7629 frames after 5435829654 instructions, state 7a133769f2b0362b
 quit.G0.GS: 079b294dc6479104
 quit.History.gsi: bd2f2d3c91bddfb1
 quit.Players.gsi: a53af3d5ddecddb0
@@ -18,7 +18,7 @@ quit.frame_06001.tga: 4f6d62c7b2bd6472
 quit.frame_06501.tga: 2f770df82480ce1a
 quit.frame_07001.tga: a912e3e208820013
 quit.frame_07501.tga: c64e9bc25b23a695
-second: 88dcf64d255eed90 | stopped at frame 4500 after 2301677216 instructions, state 504777ea01060dbf
+second: 2eebde45fb93b928 | stopped at frame 4500 after 2301677274 instructions, state 748d56bd23a15cba
 second.G1.GS: 079b294dc6479104
 second.History.gsi: bd2f2d3c91bddfb1
 second.Players.gsi: a75c5e23b1f68f31

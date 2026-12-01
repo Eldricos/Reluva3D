@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/events.h"
+#include "emulation/x86/joystick.h"
 
 #include <chrono>
 #include <cstdint>
@@ -100,6 +101,7 @@ private:
     std::filesystem::path _saveDir;
     audio::Mixer *_mixer;
     bool _joystick = false;
+    x86::Joysticks::State _pad; // the joystick as its events have left it
     bool _gpu = false;
     bool _turningByTime = true;
     std::vector<std::pair<std::string, std::string>> _settings;

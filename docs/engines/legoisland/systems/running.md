@@ -22,7 +22,7 @@ DirectInput, WinMM (the timer, MIDI streams, the joystick), GDI32, USER32
 and KERNEL32.
 
 What Reluva's emulator doesn't stand in for yet, 43 functions
-(DirectSound is stood in for: [directsound.md](../../../common/x86/directsound.md);
+(DirectSound is stood in for: [dsound.md](../../../common/x86/dsound.md);
 so are the timers, window settings, semaphores and named mutexes it
 calls: [windows.md](../../../common/x86/windows.md)):
 

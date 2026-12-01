@@ -35,7 +35,7 @@ Each phase ends with something that runs, is tested and is committed.
    ([systems/running.md](systems/running.md)). The gate, the intro's first
    frame at a usable speed, is passed: the game loads its world and plays
    its intro movies about as fast as they should go, with DirectSound
-   ([directsound.md](../../common/x86/directsound.md)), DirectX 5's
+   ([dsound.md](../../common/x86/dsound.md)), DirectX 5's
    Direct3D and Retained Mode ([d3drm.md](../../common/x86/d3drm.md))
    stood in for as far as it needs them so far.
 5. **DirectDraw and DirectSound** (done): the engine plays the game, its

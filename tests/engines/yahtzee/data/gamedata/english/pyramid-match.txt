@@ -1,0 +1,1 @@
+play: 3885da01af868808 | Pyramid: verified scoring through 11 turns and saved the displayed high score

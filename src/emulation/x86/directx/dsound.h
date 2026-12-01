@@ -9,36 +9,41 @@
 #include <memory>
 
 namespace reluva::audio {
-class Mixer;
+class OutputStream;
 }
 
 namespace reluva::x86 {
 
 /**
- * DSOUND.dll: DirectSound up to DirectX 5, for the programs that use it,
- * written from Microsoft's DirectX documentation
- * (docs/common/x86/directsound.md).
+ * DirectSound (DSOUND.dll's DirectSoundCreate and DirectSoundEnumerateA,
+ * up to DirectX 5's interfaces) for the programs that use it, written from
+ * Microsoft's documentation and SDK headers: one sound card mixing in
+ * software, its buffers in the process's memory where the program writes
+ * them (Lock, Unlock), and DirectSound 3D's buffers and listener
+ * (sound3d.h).
  *
- * A buffer's sound lives in the process's memory, where the program writes
- * it (Lock, Unlock). Its play position follows the process's clock, so its
- * position and status move as they would, a buffer played once stops at
- * its end, and what it passes is handed to the mixer as a stream, at its
- * volume and pan. 3D buffers become a volume and a pan from where they are
- * from the listener.
+ * A buffer's play position follows the process's clock at its frequency,
+ * so programs that stream into a buffer or wait for one to end see it
+ * move whether or not anything is heard. What's heard is the card's mix,
+ * output(), read from each playing buffer's memory as it plays.
  */
 class DirectSound {
 public:
     /**
-     * Adds DirectSoundCreate to `process`. What it makes points into this
-     * object, so it has to outlive the program's use of it.
+     * Provides DSOUND.dll's functions to `process`. Their stand-ins point
+     * into this object, so it has to outlive the program's use of them;
+     * output() goes silent once it's gone.
      */
     explicit DirectSound(Win32Process &process);
     ~DirectSound();
 
-    // Where sound goes; none, and buffers play in silence (their positions
-    // still move).
-    audio::Mixer *mixer = nullptr;
-    /** Buffers made so far, the primary included, and those playing now. */
+    /**
+     * The card's output: every playing buffer mixed at its play position,
+     * for audio::Mixer::playOutput. It reads the process's memory on the
+     * mixer's thread.
+     */
+    std::shared_ptr<audio::OutputStream> output();
+    /** Buffers made so far (duplicates too), and those playing now. */
     ///@{
     size_t buffersMade() const;
     size_t buffersPlaying() const;
@@ -47,7 +52,7 @@ public:
     struct State;
 
 private:
-    std::unique_ptr<State> _s;
+    std::shared_ptr<State> _s;
 };
 
 } // namespace reluva::x86

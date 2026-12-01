@@ -112,10 +112,10 @@ Error parseCueSheet(std::string_view text, const std::filesystem::path &dir, std
             const std::string type = fs::toLower(w[2]);
             if (type != "binary" && type != "motorola")
                 return bad("FILE of type " + w[2] + " isn't supported, only BINARY and MOTOROLA");
+            // One that isn't there is only an error for an audio track
+            // (below): a data track's image may have been left out.
             const auto found = fs::findFile(dir, w[1]);
-            if (!found)
-                return bad("can't find " + w[1] + " in " + dir.string());
-            files.push_back({*found, type == "motorola"});
+            files.push_back({found ? *found : dir / w[1], type == "motorola"});
         } else if (cmd == "track") {
             if (w.size() < 3)
                 return bad("TRACK needs a number and a mode");
@@ -179,8 +179,16 @@ Error parseCueSheet(std::string_view text, const std::filesystem::path &dir, std
         CueTrack track = tracks[i].track;
         std::error_code ec;
         const uint64_t fileSize = std::filesystem::file_size(track.file, ec);
+        if (ec && !track.audio) {
+            // A data track's image left out (its files copied from the CD
+            // instead): the audio tracks are still there.
+            track.offset = track.size = 0;
+            out.push_back(std::move(track));
+            continue;
+        }
         if (ec)
-            return Error::fail("can't read the size of " + track.file.string());
+            return Error::fail("can't find " + track.file.filename().string() + " in " +
+                               track.file.parent_path().string());
         track.offset = regionStart[i] + uint64_t(tracks[i].index1 - tracks[i].firstIndex) * uint64_t(track.sectorSize);
         const bool lastInFile = i + 1 == tracks.size() || tracks[i + 1].fileIndex != tracks[i].fileIndex;
         const uint64_t end = lastInFile ? fileSize : regionStart[i + 1];
@@ -202,7 +210,8 @@ Error readCueSheet(const std::filesystem::path &cue, std::vector<CueTrack> &out)
     return parseCueSheet(text.str(), cue.parent_path(), out);
 }
 
-Error writeCueTrackWav(const CueTrack &track, const std::filesystem::path &wav) {
+Error writeCueTrackWav(const CueTrack &track, const std::filesystem::path &wav,
+                       const std::function<bool(uint64_t)> &progress) {
     if (!track.audio)
         return Error::fail("track " + std::to_string(track.number) + " isn't audio");
     std::ifstream in(track.file, std::ios::binary);
@@ -245,7 +254,12 @@ Error writeCueTrackWav(const CueTrack &track, const std::filesystem::path &wav) 
                 std::swap(buf[i], buf[i + 1]);
         out.write(buf.data(), std::streamsize(n));
         left -= n;
+        if (!out)
+            break;
+        if (progress && !progress(44 + size - left))
+            return Error::fail("Import cancelled");
     }
+    out.close();
     if (!out)
         return Error::fail("can't write " + wav.string());
     return Error::success();
