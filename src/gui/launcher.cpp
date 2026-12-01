@@ -436,6 +436,8 @@ Launcher::Launcher(SdlSystem &system, Config &config, LauncherPurpose purpose)
 
 Launcher::~Launcher() {
     destroyTray();
+    if (_screenshotPreview)
+        SDL_DestroyTexture(_screenshotPreview);
     _portableCancel = true;
     if (_portableThread.joinable())
         _portableThread.join();
@@ -1003,6 +1005,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     drawMoveGame();
     drawPortableMigration(quit);
     drawRemoveConfirmation();
+    drawScreenshotGallery();
     if (_updateNotice) {
         ImGui::OpenPopup("Reluva updates");
         if (ImGui::BeginPopupModal("Reluva updates", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
@@ -1401,6 +1404,12 @@ void Launcher::drawMaintenance() {
                 _maintenanceMessage = err ? err.message : "Desktop shortcut created.";
                 _maintenanceResultOpen = true;
             }
+            if (_purpose == LauncherPurpose::kPlay && ImGui::Button("Screenshots...", ImVec2(-1, 0))) {
+                _screenshotsTarget = _moreTarget;
+                _screenshotSelected.clear();
+                _screenshotDelete = false;
+                _screenshotsOpen = true;
+            }
             ImGui::SeparatorText("Backup and restore");
             if (ImGui::Button("Backup Game...", ImVec2(-1, 0)))
                 pickMaintenance(Pick::kBackupGame);
@@ -1732,6 +1741,9 @@ void Launcher::drawOptions() {
 void Launcher::drawGameplaySettings(const std::string &section, const std::string &engineId,
                                     const GameplayCapabilities *capabilities) {
     ImGui::SeparatorText("Gameplay and audio output");
+    drawSetting(section, engineId, {settings::kScreenshotKey, "Screenshot shortcut",
+        "Capture the displayed game frame as a PNG. The chosen shortcut is reserved by Reluva.", true,
+        {{"F12", "F12"}, {"F11", "F11"}, {"PrintScreen", "Print Screen"}, {"off", "Disabled"}}});
     GameOption output{settings::kAudioDevice, "Playback device",
         "Applied at game startup. Missing or unavailable devices fall back to the system default.", true,
         {{"", "System default"}}};
@@ -2638,6 +2650,116 @@ void Launcher::finishUpdateCheck() {
     _updateRunning = false;
     _updateMessage = _updateResult;
     _updateNotice = _updateManual || _updateAvailable;
+}
+
+void Launcher::drawScreenshotGallery() {
+    if (!_screenshotsOpen || !maintenance::safeTarget(_screenshotsTarget))
+        return;
+    namespace fs = std::filesystem;
+    const auto folder = _libraryDir.parent_path() / "games" / _screenshotsTarget / "screenshots";
+    const float scale = ImGui::GetStyle().FontScaleDpi;
+    ImGui::SetNextWindowSize(ImVec2(720 * scale, 480 * scale), ImGuiCond_FirstUseEver);
+    if (ImGui::Begin("Screenshots", &_screenshotsOpen)) {
+        ImGui::TextWrapped("%s", _config.get(_screenshotsTarget, "description", _screenshotsTarget).c_str());
+        std::error_code ec;
+        std::vector<fs::path> files;
+        if (fs::is_directory(fs::symlink_status(folder, ec)) && !ec) {
+            for (fs::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+                const auto &entry = *it;
+                std::error_code statusError;
+                if (fs::is_regular_file(entry.symlink_status(statusError)) && !statusError &&
+                    entry.path().extension() == ".png")
+                    files.push_back(entry.path());
+            }
+        }
+        std::sort(files.begin(), files.end(), std::greater<fs::path>{});
+        if (files.empty())
+            ImGui::TextDisabled("No screenshots yet.");
+        if (std::find(files.begin(), files.end(), _screenshotSelected) == files.end()) {
+            _screenshotSelected = files.empty() ? fs::path{} : files.front();
+            _screenshotDelete = false;
+        }
+        if (ImGui::Button("Open folder")) {
+            if (Error err = maintenance::openFolder(folder))
+                _status = err.message;
+        }
+        ImGui::SameLine();
+        ImGui::BeginDisabled(_screenshotSelected.empty());
+        if (ImGui::Button("Delete selected..."))
+            _screenshotDelete = true;
+        ImGui::EndDisabled();
+        const float footer = 2 * ImGui::GetFrameHeightWithSpacing();
+        ImGui::BeginChild("screenshot_list", ImVec2(220 * scale, -footer), ImGuiChildFlags_Borders);
+        for (const auto &file : files)
+            if (ImGui::Selectable(file.filename().string().c_str(), file == _screenshotSelected)) {
+                _screenshotSelected = file;
+                _screenshotDelete = false;
+            }
+        ImGui::EndChild();
+        ImGui::SameLine();
+        ImGui::BeginChild("screenshot_image", ImVec2(0, -footer), ImGuiChildFlags_Borders);
+        if (_screenshotSelected != _screenshotLoaded) {
+            if (_screenshotPreview)
+                SDL_DestroyTexture(_screenshotPreview);
+            _screenshotPreview = nullptr;
+            _screenshotLoaded = _screenshotSelected;
+            if (!_screenshotLoaded.empty()) {
+                const auto size = fs::file_size(_screenshotLoaded, ec);
+                if (!ec && size >= 24 && size <= 128ULL * 1024 * 1024) {
+                    std::ifstream in(_screenshotLoaded, std::ios::binary);
+                    std::vector<uint8_t> bytes(static_cast<size_t>(size));
+                    if (in.read(reinterpret_cast<char *>(bytes.data()), static_cast<std::streamsize>(size))) {
+                        auto be32 = [&](size_t offset) {
+                            return (uint32_t(bytes[offset]) << 24) | (uint32_t(bytes[offset + 1]) << 16) |
+                                   (uint32_t(bytes[offset + 2]) << 8) | bytes[offset + 3];
+                        };
+                        const uint32_t w = be32(16), h = be32(20);
+                        if (bytes[0] == 137 && bytes[1] == 80 && bytes[2] == 78 && bytes[3] == 71 &&
+                            w && h && uint64_t(w) * h <= 32ULL * 1024 * 1024) {
+                            image::Image decoded;
+                            if (!image::decode(bytes, decoded)) {
+                                _screenshotPreview = SDL_CreateTexture(_sys.renderer(), SDL_PIXELFORMAT_RGBA32,
+                                    SDL_TEXTUREACCESS_STATIC, decoded.w, decoded.h);
+                                if (_screenshotPreview && !SDL_UpdateTexture(_screenshotPreview, nullptr,
+                                        decoded.rgba.data(), decoded.w * 4)) {
+                                    SDL_DestroyTexture(_screenshotPreview);
+                                    _screenshotPreview = nullptr;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (_screenshotPreview) {
+            float w = 0, h = 0;
+            if (SDL_GetTextureSize(_screenshotPreview, &w, &h) && w > 0 && h > 0) {
+                const auto avail = ImGui::GetContentRegionAvail();
+                const float fit = std::max(0.01f, std::min(avail.x / w, avail.y / h));
+                ImGui::Image((ImTextureID)(intptr_t)_screenshotPreview, ImVec2(w * fit, h * fit));
+            }
+        } else if (!_screenshotSelected.empty()) {
+            ImGui::TextWrapped("Preview unavailable. Open the screenshot folder to view the file.");
+        }
+        ImGui::EndChild();
+        if (_screenshotDelete) {
+            ImGui::TextUnformatted("Permanently delete this screenshot?");
+            if (ImGui::Button("Confirm deletion")) {
+                ec.clear();
+                if (std::find(files.begin(), files.end(), _screenshotSelected) != files.end() &&
+                    fs::is_regular_file(fs::symlink_status(_screenshotSelected, ec)) && !ec &&
+                    fs::remove(_screenshotSelected, ec) && !ec)
+                    _screenshotSelected.clear();
+                else
+                    _status = "Could not delete screenshot.";
+                _screenshotDelete = false;
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Cancel deletion"))
+                _screenshotDelete = false;
+        }
+    }
+    ImGui::End();
 }
 
 void Launcher::drawRemoveConfirmation() {
