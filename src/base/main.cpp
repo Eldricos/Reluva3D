@@ -10,6 +10,7 @@
 #include "common/settings.h"
 #include "engines/registry.h"
 #include "gui/launcher.h"
+#include "gui/library_maintenance.h"
 #include "gui/desktop_integration.h"
 #include "gui/discord_presence.h"
 
@@ -169,6 +170,12 @@ int main(int argc, char **argv) {
             }
         }
         system.setDisplayOptions(display);
+        const auto shot = target->settings.find(settings::kScreenshotKey);
+        const std::string shotKey = shot == target->settings.end() ? "F12" : shot->second;
+        const SDL_Keycode captureKey = shotKey == "F11" ? SDLK_F11 :
+            shotKey == "PrintScreen" ? SDLK_PRINTSCREEN : shotKey == "off" ? SDLK_UNKNOWN : SDLK_F12;
+        system.setScreenshotDirectory(maintenance::safeTarget(target->target) && captureKey != SDLK_UNKNOWN
+            ? target->savePath / "screenshots" : std::filesystem::path{}, captureKey);
         auto title = meta->titleInfo(target->gameId, target->path);
         std::string description = target->description;
         if (title.language.empty())
