@@ -29,11 +29,19 @@ constexpr int kCapHeight = 7;
 /** Spacing between the built-in font's glyphs. */
 enum class Spacing { kFixed, kProportional, kTabular };
 
+/** Alternate glyphs for small desktop controls and score displays. */
+enum class Face { kDefault, kDesktop };
+
+/** Stroke weight of the rasterized glyphs. */
+enum class Weight { kRegular, kBold };
+
 /** Fits the built-in bitmap glyphs to pixel dimensions without depending on a system font. */
 struct RasterFont {
     int advance = kAdvance;
     int capHeight = kCapHeight;
     Spacing spacing = Spacing::kFixed;
+    Face face = Face::kDefault;
+    Weight weight = Weight::kRegular;
 
     /** Maximum ink height in pixels, including descenders. */
     int inkHeight() const;

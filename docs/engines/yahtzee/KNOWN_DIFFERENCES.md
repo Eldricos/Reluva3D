@@ -10,8 +10,9 @@ None yet.
 
 ## Not yet as the original
 
-The dialogs and scorecards use Reluva's bitmap glyphs. Glyph shapes, line
-breaks in long captions and window decorations can differ from Windows 95.
+The dialogs and scorecards use Reluva's bitmap glyphs with proportions
+based on Windows 95 captures. Individual letter shapes, line breaks
+in long captions and window decorations can differ.
 Save and Load show the game's `.yat` files in a single Reluva save
 folder. Help's **Save for Print** saves printable HTML with illustrations
 for opening in a browser.

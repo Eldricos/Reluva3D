@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/yahtzee/gdi.h"
+#include "engines/yahtzee/ui_fonts.h"
 
 #include "emulation/x86/win32.h"
 #include "graphics/draw.h"
@@ -35,7 +36,7 @@ struct LogicalPalette : KernelObject {
 
 struct Font : KernelObject {
     uint32_t height = 16;
-    font::RasterFont raster{7, 10, font::Spacing::kTabular};
+    font::RasterFont raster = kScoreFont;
 };
 
 struct DrawingContext : KernelObject {
@@ -192,7 +193,6 @@ void fillColor(Surface &surface, Rect bounds, Color color) {
     }
 }
 
-constexpr font::RasterFont kDialogFont{5, 9, font::Spacing::kProportional};
 constexpr int kDialogLineHeight = 13;
 constexpr Color kDialogFace{192, 192, 192};
 constexpr Color kDialogLight{255, 255, 255};
@@ -276,14 +276,15 @@ int alignedX(Rect area, int width, TextAlignment alignment) {
 }
 
 void dialogLabel(Surface &surface, Rect area, std::string_view label, Color ink,
-                 TextAlignment alignment = TextAlignment::kLeft, bool multiline = false) {
+                 TextAlignment alignment = TextAlignment::kLeft, bool multiline = false,
+                 const font::RasterFont &raster = kDialogFont) {
     if (area.isEmpty())
         return;
-    const auto lines = textLines(label, kDialogFont, area.width(), multiline);
-    const int height = kDialogFont.inkHeight() + (int(lines.size()) - 1) * kDialogLineHeight;
+    const auto lines = textLines(label, raster, area.width(), multiline);
+    const int height = raster.inkHeight() + (int(lines.size()) - 1) * kDialogLineHeight;
     int y = area.top + std::max(0, (area.height() - height) / 2);
     for (const auto line : lines) {
-        kDialogFont.draw(surface, alignedX(area, kDialogFont.measure(line), alignment), y, line, ink, area);
+        raster.draw(surface, alignedX(area, raster.measure(line), alignment), y, line, ink, area);
         y += kDialogLineHeight;
     }
 }
@@ -471,7 +472,7 @@ void showOkDialog(System &system, const Surface &display, std::string_view capti
     constexpr int kTitleHeight = 18;
     constexpr int kButtonWidth = 75;
     constexpr int kButtonHeight = 23;
-    const int captionWidth = kDialogFont.measure(caption) + 32;
+    const int captionWidth = kDialogTitleFont.measure(caption) + 32;
     const int messageWidth = kDialogFont.measure(message) + 2 * kPadding;
     const int width = std::clamp(std::max(captionWidth, messageWidth), 200, display.w - 32);
     const int lines = int(textLines(message, kDialogFont, width - 2 * kPadding, true).size());
@@ -488,7 +489,8 @@ void showOkDialog(System &system, const Surface &display, std::string_view capti
     dialogEdge(frame, box, kDialogLight, kBlack);
     dialogEdge(frame, {x + 1, y + 1, box.right - 1, box.bottom - 1}, kDialogFace, kDialogShadow);
     fillColor(frame, title, kBlue);
-    dialogLabel(frame, {title.left + 3, title.top, close.left - 3, title.bottom}, caption, kDialogLight);
+    dialogLabel(frame, {title.left + 3, title.top, close.left - 3, title.bottom}, caption, kDialogLight,
+                TextAlignment::kLeft, false, kDialogTitleFont);
     dialogButton(frame, close, false);
     dialogLabel(frame, close, "×", kBlack, TextAlignment::kCenter);
     dialogLabel(frame, {x + kPadding, title.bottom + kPadding, box.right - kPadding, ok.top - kPadding}, message,
@@ -583,7 +585,8 @@ std::optional<std::string> chooseGameFile(System &system, const Surface &display
         fillColor(frame, box, {212, 212, 212});
         dialogEdge(frame, box, kDialogLight, kDialogShadow);
         fillColor(frame, {x + 2, y + 2, box.right - 2, y + 24}, kBlue);
-        dialogLabel(frame, {x + 10, y + 2, box.right - 10, y + 24}, save ? "Save Game" : "Load Game", kWhite);
+        dialogLabel(frame, {x + 10, y + 2, box.right - 10, y + 24}, save ? "Save Game" : "Load Game", kWhite,
+                    TextAlignment::kLeft, false, kDialogTitleFont);
         fillColor(frame, list, kWhite);
         dialogEdge(frame, {list.left - 1, list.top - 1, list.right + 1, list.bottom + 1}, kDialogShadow, kDialogLight);
         if (files.empty())
@@ -868,7 +871,8 @@ addGdiSupport(Win32Process &process, std::function<void(const Surface &)> presen
             fillColor(*display, {left + 2, top + 2, left + win->width - 2, top + win->height - 2}, kFace);
             dialogEdge(*display, {left, top, left + win->width, top + win->height}, kWhite, kShadow);
             fillColor(*display, {left + 3, top + 3, left + win->width - 3, y - 1}, {0, 0, 128});
-            dialogLabel(*display, {left + 6, top + 3, left + win->width - 6, y - 1}, label, kWhite);
+            dialogLabel(*display, {left + 6, top + 3, left + win->width - 6, y - 1}, label, kWhite,
+                        TextAlignment::kLeft, false, kDialogTitleFont);
         } else if (cls == "combobox" || cls == "edit") {
             constexpr uint32_t kWsDisabled = 0x08000000;
             const bool enabled = !(win->style & kWsDisabled);

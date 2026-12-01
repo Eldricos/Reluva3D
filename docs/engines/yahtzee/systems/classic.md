@@ -44,9 +44,10 @@ match, it displays the high scores and saves them to the game's INI.
 **File → High Scores** opens the saved table again.
 
 The scorecard and high-score screen draw Reluva's bitmap glyphs at the
-guest's requested font size. Score digits use equal advances and player
-names use proportional advances. GDI measures and draws with the same
-metrics, so the guest can center values in their cells.
+guest's requested font size. At Classic's usual size, the score digits
+have single-pixel strokes, ten-pixel caps, and equal seven-pixel
+advances. Player names use proportional advances. GDI measures and
+draws with the same metrics, so the guest can center values in their cells.
 
 **File → Save Game** writes the retail game's `.yat` format into the
 Reluva save folder. Start Classic and choose **File → Load Game** to
@@ -95,8 +96,11 @@ the retail caption from string resource `0x613` in the selected language.
   69 to `[Classic HighScores]` in `WINDOWS/YAHTZEE.INI`.
 - **Scorecard text.** A hosted Classic trace showed `CreateFontA` with
   a height of −14 and a width of zero, returning to
-  `YAHTZEE.EXE+0x236bd`. The Windows 95 roll capture shows taller
-  score digits than the original 7-pixel bitmap glyphs at scale 1.
+  `YAHTZEE.EXE+0x236bd`. The Windows 95 Classic and Battle roll
+  captures show tall, narrow numerals with thin strokes. Reluva uses
+  its own glyphs drawn at that scale, with a plain zero and a narrow
+  one. The retail checks read back numbers from the live scorecards
+  and the final high-score screens.
 - **Saving and loading.** The game asks MFC for the Windows
   `GetSaveFileNameA` and `GetOpenFileNameA` dialogs. Reluva provides a
   file picker in the save folder. The retail executable writes and reads

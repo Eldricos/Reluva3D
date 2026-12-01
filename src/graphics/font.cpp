@@ -240,6 +240,42 @@ std::array<int, 2> glyphSpacing(uint32_t cp, const Bitmap &glyph, Spacing spacin
     return proportionalSpacing(glyph);
 }
 
+Bitmap rasterGlyph(uint32_t cp, Face face) {
+    if (face == Face::kDesktop) {
+        switch (cp) {
+        case 'I':
+            return {0b010, 0b010, 0b010, 0b010, 0b010, 0b010, 0b010};
+        case 'i':
+            return {0, 0b010, 0, 0b010, 0b010, 0b010, 0b010};
+        case 'l':
+            return {0b100, 0b100, 0b100, 0b100, 0b100, 0b100, 0b110};
+        case 't':
+            return {0, 0b01000, 0b11100, 0b01000, 0b01000, 0b01000, 0b00110};
+        default:
+            break;
+        }
+    }
+    return glyphFor(cp);
+}
+
+// These digits reach a ten-pixel cap height without doubling strokes.
+constexpr std::array<std::array<uint8_t, 10>, 10> kDesktopDigits{{
+    {0x1e, 0x21, 0x21, 0x21, 0x21, 0x21, 0x21, 0x21, 0x21, 0x1e},
+    {0x04, 0x0c, 0x14, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04},
+    {0x1e, 0x21, 0x01, 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x3f},
+    {0x1e, 0x21, 0x01, 0x01, 0x0e, 0x01, 0x01, 0x01, 0x21, 0x1e},
+    {0x02, 0x06, 0x0a, 0x0a, 0x12, 0x12, 0x22, 0x3f, 0x02, 0x02},
+    {0x3f, 0x20, 0x20, 0x20, 0x3e, 0x01, 0x01, 0x01, 0x21, 0x1e},
+    {0x0e, 0x10, 0x20, 0x20, 0x3e, 0x21, 0x21, 0x21, 0x21, 0x1e},
+    {0x3f, 0x01, 0x02, 0x02, 0x04, 0x04, 0x08, 0x08, 0x10, 0x10},
+    {0x1e, 0x21, 0x21, 0x21, 0x1e, 0x21, 0x21, 0x21, 0x21, 0x1e},
+    {0x1e, 0x21, 0x21, 0x21, 0x21, 0x1f, 0x01, 0x01, 0x02, 0x1c},
+}};
+
+int rasterAdvance(int step, int advance, bool bold) {
+    return std::max(1, (step * advance + kAdvance / 2) / kAdvance) + int(bold);
+}
+
 } // namespace
 
 int RasterFont::inkHeight() const {
@@ -250,8 +286,8 @@ int RasterFont::measure(std::string_view utf8) const {
     int64_t width = 0;
     for (size_t i = 0; i < utf8.size();) {
         const uint32_t cp = text::nextUtf8(utf8, i);
-        const auto [left, step] = glyphSpacing(cp, glyphFor(cp), spacing);
-        width += std::max(1, (step * advance + kAdvance / 2) / kAdvance);
+        const auto [left, step] = glyphSpacing(cp, rasterGlyph(cp, face), spacing);
+        width += rasterAdvance(step, advance, weight == Weight::kBold && cp != ' ');
     }
     return int(std::min<int64_t>(width, std::numeric_limits<int>::max()));
 }
@@ -264,22 +300,34 @@ void RasterFont::draw(Surface &surface, int x, int y, std::string_view utf8, Col
     int64_t origin = x;
     for (size_t i = 0; i < utf8.size() && origin < clip.right;) {
         const uint32_t cp = text::nextUtf8(utf8, i);
-        const Bitmap glyph = glyphFor(cp);
+        const Bitmap glyph = rasterGlyph(cp, face);
         const auto [left, step] = glyphSpacing(cp, glyph, spacing);
-        const int next = std::max(1, (step * advance + kAdvance / 2) / kAdvance);
-        const int sourceWidth = step - 1;
-        const int width = std::max(1, (sourceWidth * advance + kAdvance / 2) / kAdvance);
-        for (int py = std::max(y, clip.top); py < clip.bottom && int64_t(py) < int64_t(y) + inkHeight(); ++py) {
-            const int row = int((2 * (int64_t(py) - y) + 1) * kCapHeight / (2 * capHeight));
-            for (int64_t px = std::max<int64_t>(origin, clip.left); px < clip.right && px < origin + width; ++px) {
+        const bool bold = weight == Weight::kBold && cp != ' ';
+        const int next = rasterAdvance(step, advance, bold);
+        const bool tallDigit = face == Face::kDesktop && spacing == Spacing::kTabular && cp >= '0' && cp <= '9';
+        const int sourceWidth = tallDigit ? 6 : step - 1;
+        const int cell = tallDigit ? 7 : kAdvance;
+        const int width = std::max(1, (sourceWidth * advance + cell / 2) / cell);
+        const int sourceCap = tallDigit ? 10 : kCapHeight;
+        const int mask = tallDigit ? 0x40 : 0x20;
+        const int height = tallDigit ? capHeight : inkHeight();
+        for (int py = std::max(y, clip.top); py < clip.bottom && int64_t(py) < int64_t(y) + height; ++py) {
+            const auto row = size_t((2 * (int64_t(py) - y) + 1) * sourceCap / (2 * capHeight));
+            const uint8_t ink = tallDigit ? kDesktopDigits[cp - '0'][row] : glyph[row];
+            for (int64_t px = std::max<int64_t>(origin, clip.left - int(bold)); px < clip.right && px < origin + width;
+                 ++px) {
                 const int64_t column = px - origin;
                 // A narrow glyph keeps strokes from each source column in the merged pixel.
                 const int first = left + (width < sourceWidth ? int((column * sourceWidth + width / 2) / width)
                                                               : int((2 * column + 1) * sourceWidth / (2 * width)));
                 const int last =
                     width < sourceWidth ? left + int(((column + 1) * sourceWidth + width / 2) / width) : first + 1;
-                if (glyph[size_t(row)] & ((0x20 >> first) - (0x20 >> last)))
-                    std::copy(rgba.begin(), rgba.end(), surface.row(py) + px * 4);
+                if (ink & ((mask >> first) - (mask >> last))) {
+                    if (px >= clip.left)
+                        std::copy(rgba.begin(), rgba.end(), surface.row(py) + px * 4);
+                    if (bold && px + 1 < clip.right)
+                        std::copy(rgba.begin(), rgba.end(), surface.row(py) + (px + 1) * 4);
+                }
             }
         }
         origin += next;

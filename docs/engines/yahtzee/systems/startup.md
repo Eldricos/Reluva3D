@@ -80,10 +80,12 @@ and keypad **Enter**. The Save and Load picker supports cursor editing,
 Closing Game Settings reveals the table immediately, even when the game
 has no new RenderWare frame to draw.
 
-Dialog captions use compact proportional glyphs. The player setup
-instructions fit on one line, as in the Windows 95 capture. Longer
-captions wrap within their controls. Editable fields and dropdown
-rows clip their text before the arrow or scrollbar.
+Dialogs use compact proportional glyphs with eight-pixel caps.
+The title bars use a heavier weight, as in the Windows 95 player
+setup and Battle captures. The setup instructions fit on one line
+in the English edition. Longer captions wrap within their controls.
+Editable fields and dropdown rows clip their text before the arrow
+or scrollbar.
 Raised buttons and recessed fields distinguish the interactive controls.
 The default button and a focused button get an inner border. In the
 scorecards, wider tabular digits keep the columns aligned and make

@@ -9,6 +9,7 @@
 #include "common/stream.h"
 #include "devtools/tool.h"
 #include "engines/yahtzee/host.h"
+#include "engines/yahtzee/ui_fonts.h"
 #include "engines/registry.h"
 #include "graphics/draw.h"
 #include "graphics/font.h"
@@ -655,20 +656,19 @@ Ink readInk(const Surface &frame, Rect area, uint8_t shade, const Surface *backg
 
 // Compare visible tabular digits and keep the clock-dependent scores out of records.
 std::optional<int> readNumber(const Surface &frame, Rect area, uint8_t shade, const Surface *background = nullptr) {
-    static constexpr font::RasterFont kDigitsFont{7, 10, font::Spacing::kTabular};
     static const auto kDigits = [] {
         std::array<Ink, 10> masks;
         for (size_t digit = 0; digit < masks.size(); ++digit) {
             Surface glyph;
-            glyph.create(kDigitsFont.advance, kDigitsFont.capHeight, PixelFormat::kRGBA32);
+            glyph.create(yahtzee::kScoreFont.advance, yahtzee::kScoreFont.capHeight, PixelFormat::kRGBA32);
             const Rect bounds{0, 0, glyph.w, glyph.h};
-            kDigitsFont.draw(glyph, 0, 0, std::to_string(digit), {255, 255, 255}, bounds);
+            yahtzee::kScoreFont.draw(glyph, 0, 0, std::to_string(digit), {255, 255, 255}, bounds);
             masks[digit] = readInk(glyph, bounds, 255);
         }
         return masks;
     }();
-    for (int y = area.top; y + kDigitsFont.capHeight <= area.bottom; ++y) {
-        const Rect band{area.left, y, area.right, y + kDigitsFont.capHeight};
+    for (int y = area.top; y + yahtzee::kScoreFont.capHeight <= area.bottom; ++y) {
+        const Rect band{area.left, y, area.right, y + yahtzee::kScoreFont.capHeight};
         const auto columns = readInk(frame, band, shade, background);
         const auto used = [](uint16_t column) { return column != 0; };
         const auto first = std::find_if(columns.begin(), columns.end(), used);
@@ -676,11 +676,11 @@ std::optional<int> readNumber(const Surface &frame, Rect area, uint8_t shade, co
             continue;
         const auto last = std::find_if(columns.rbegin(), columns.rend(), used).base();
         const auto allInk = background ? readInk(frame, band, shade) : columns;
-        for (int padding = 0; padding < kDigitsFont.advance && first - columns.begin() >= padding; ++padding) {
+        for (int padding = 0; padding < yahtzee::kScoreFont.advance && first - columns.begin() >= padding; ++padding) {
             int result = 0;
             auto next = first - padding;
-            for (; next < last; next += kDigitsFont.advance) {
-                if (columns.end() - next < kDigitsFont.advance)
+            for (; next < last; next += yahtzee::kScoreFont.advance) {
+                if (columns.end() - next < yahtzee::kScoreFont.advance)
                     break;
                 const auto digit = std::find_if(kDigits.begin(), kDigits.end(), [&](const Ink &mask) {
                     // The texture can already contain pixels the same shade as the score.
@@ -880,7 +880,7 @@ bool checkSoloMatch(const yahtzee::HostOptions &options, const std::filesystem::
 }
 
 bool battleNotice(const Surface &frame) {
-    return blueAt(frame, {320, 197}) && pixel(frame, {320, 241}) == std::array<uint8_t, 3>{192, 192, 192} &&
+    return blueAt(frame, {320, 209}) && pixel(frame, {320, 241}) == std::array<uint8_t, 3>{192, 192, 192} &&
            pixel(frame, {283, 253}) == std::array<uint8_t, 3>{255, 255, 255};
 }
 
@@ -888,10 +888,9 @@ bool turnNotice(const Surface &frame, std::string_view label) {
     if (!handoff(frame))
         return false;
     constexpr Rect kText{220, 211, 415, 237};
-    constexpr font::RasterFont kCaptionFont{5, 9, font::Spacing::kProportional};
     Surface expected;
-    expected.create(kCaptionFont.measure(label), kCaptionFont.inkHeight(), PixelFormat::kRGBA32);
-    kCaptionFont.draw(expected, 0, 0, label, {255, 255, 255}, {0, 0, expected.w, expected.h});
+    expected.create(yahtzee::kDialogFont.measure(label), yahtzee::kDialogFont.inkHeight(), PixelFormat::kRGBA32);
+    yahtzee::kDialogFont.draw(expected, 0, 0, label, {255, 255, 255}, {0, 0, expected.w, expected.h});
     const auto black = [&](int x, int y) { return pixel(frame, {x, y}) == std::array<uint8_t, 3>{0, 0, 0}; };
     int left = kText.right;
     int top = kText.bottom;
@@ -1225,7 +1224,7 @@ bool checkBattleComputer(const yahtzee::HostOptions &options, const std::filesys
     bool redDiceRolled = false;
     const auto scoringNotice = [](const Surface &f) {
         // The computer can reach its red-dice scoring prompt before the test sees the hand-off.
-        return battleNotice(f) && fingerprint(f, {222, 225, 418, 239}) == "3b7fa06ffbac486599782a0d02593277";
+        return battleNotice(f) && fingerprint(f, {222, 225, 418, 239}) == "2243b6ec1c5d67ebb1510437ee85bb8d";
     };
     openTable(system, table, Opponent::kComputer);
     system.add(
