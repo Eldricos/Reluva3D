@@ -49,7 +49,29 @@ ControllerProfile controllerProfile(const std::map<std::string, std::string> &s)
     p.invertSteering = flag(s, "invert_steering", false);
     p.acceleratorAxis = static_cast<int>(number("accelerator_axis", -1, -1, 15));
     p.brakeAxis = static_cast<int>(number("brake_axis", -1, -1, 15));
-    if (p.acceleratorAxis == 0 || p.acceleratorAxis == p.brakeAxis)
+    p.clutchAxis = static_cast<int>(number("clutch_axis", -1, -1, 15));
+    p.steeringLeft = number("steering_left", -1, -1, 1);
+    p.steeringCentre = number("steering_centre", 0, -1, 1);
+    p.steeringRight = number("steering_right", 1, -1, 1);
+    if (p.steeringCentre - p.steeringLeft < .05f || p.steeringRight - p.steeringCentre < .05f) {
+        p.steeringLeft = -1; p.steeringCentre = 0; p.steeringRight = 1;
+    }
+    p.steeringCurve = number("steering_curve", 1, .25f, 4);
+    p.pedalCurve = number("pedal_curve", 1, .25f, 4);
+    p.stickCurve = number("stick_curve", 1, .25f, 4);
+    p.combinedPedals = flag(s, "combined_pedals", false);
+    p.acceleratorRest = number("accelerator_rest", 1, -1, 1);
+    p.acceleratorFull = number("accelerator_full", -1, -1, 1);
+    p.brakeRest = number("brake_rest", 1, -1, 1);
+    p.brakeFull = number("brake_full", -1, -1, 1);
+    p.clutchRest = number("clutch_rest", 1, -1, 1);
+    p.clutchFull = number("clutch_full", -1, -1, 1);
+    p.acceleratorCalibrated = flag(s, "accelerator_calibrated", false) && std::abs(p.acceleratorRest-p.acceleratorFull) >= .05f;
+    p.brakeCalibrated = flag(s, "brake_calibrated", false) && std::abs(p.brakeRest-p.brakeFull) >= .05f;
+    p.clutchCalibrated = flag(s, "clutch_calibrated", false) && std::abs(p.clutchRest-p.clutchFull) >= .05f;
+    if (p.clutchAxis == 0 || p.clutchAxis == p.acceleratorAxis || p.clutchAxis == p.brakeAxis)
+        p.clutchAxis = -1;
+    if (p.acceleratorAxis == 0 || (!p.combinedPedals && p.acceleratorAxis == p.brakeAxis))
         p.acceleratorAxis = -1;
     if (p.brakeAxis == 0)
         p.brakeAxis = -1;
@@ -58,19 +80,23 @@ ControllerProfile controllerProfile(const std::map<std::string, std::string> &s)
 
 void calibrateController(GamepadState &state, const ControllerProfile &p) {
     if (state.wheel) {
-        const float axis = std::clamp(state.axes[0], -1.0f, 1.0f);
+        const float raw = std::clamp(state.axes[0], -1.0f, 1.0f);
+        const float axis = std::clamp((raw - p.steeringCentre) /
+            (raw < p.steeringCentre ? p.steeringCentre - p.steeringLeft : p.steeringRight - p.steeringCentre), -1.0f, 1.0f);
         state.axes[0] = std::copysign(std::clamp((std::abs(axis) - p.wheelDeadZone) /
             (1 - p.wheelDeadZone) * p.wheelSensitivity, 0.0f, 1.0f), axis);
+        state.axes[0] = std::copysign(std::pow(std::abs(state.axes[0]), p.steeringCurve), state.axes[0]);
         if (p.invertSteering)
             state.axes[0] = -state.axes[0];
         for (int i = 4; i < 6; ++i)
-            state.axes[i] = std::clamp((state.axes[i] - p.pedalDeadZone) / (1 - p.pedalDeadZone), 0.0f, 1.0f);
+            state.axes[i] = std::pow(std::clamp((state.axes[i] - p.pedalDeadZone) / (1 - p.pedalDeadZone), 0.0f, 1.0f), p.pedalCurve);
+        state.clutch = std::pow(std::clamp((state.clutch - p.pedalDeadZone) / (1 - p.pedalDeadZone), 0.0f, 1.0f), p.pedalCurve);
         return;
     }
     for (int i = 0; i < 4; ++i) {
         const float axis = std::clamp(state.axes[i], -1.0f, 1.0f);
         const float magnitude = std::clamp((std::abs(axis) - p.deadZone) / (1 - p.deadZone) * p.sensitivity, 0.0f, 1.0f);
-        state.axes[i] = std::copysign(magnitude, axis);
+        state.axes[i] = std::copysign(std::pow(magnitude, p.stickCurve), axis);
     }
     if (p.invertLeftY)
         state.axes[1] = -state.axes[1];
