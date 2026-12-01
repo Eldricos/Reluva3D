@@ -81,6 +81,32 @@ private:
     GameTarget launchTarget(const std::string &name);
     void offerImport(std::vector<ImportPlan> plans, const std::string &source);
     void drawImport();
+    void drawMaintenance();
+    void handleMaintenancePick(const std::string &path);
+    enum class Pick;
+    void pickMaintenance(Pick purpose);
+    void startLibraryScan(const std::filesystem::path &root);
+    void updateMaintenance();
+    std::string duplicateTarget(const DetectedGame &game, const std::string &path) const;
+    void openGameFolder(bool saves);
+    bool _moreOpen = false;
+    std::string _moreTarget;
+    std::string _duplicateTarget;
+    std::string _maintenanceMessage;
+    std::string _restoreSource;
+    std::string _restoreTarget;
+    bool _columnsOpen = false;
+    std::thread _maintenanceThread;
+    std::atomic<bool> _maintenanceRunning{false};
+    std::atomic<bool> _maintenanceDone{false};
+    std::atomic<bool> _maintenanceCancel{false};
+    std::vector<std::pair<DetectedGame, std::string>> _scanResults;
+    std::vector<bool> _scanSelected;
+    bool _scanOpen = false;
+    std::string _maintenanceResult;
+    std::map<std::string, uint64_t> _installSizes;
+    std::map<std::string, bool> _columnVisible;
+    void startSizeScan();
     void startImport();
     void finishImport();
 
@@ -110,7 +136,13 @@ private:
         kImportDestination,
         kPatchForImport,
         kPatchForGame,
-        kExpansionForGame
+        kExpansionForGame,
+        kLocateGame,
+        kScanGames,
+        kBackupGame,
+        kRestoreGame,
+        kExportLibrary,
+        kImportLibrary
     } _pickFor = Pick::kAddGame;
     std::string _pickedGameTarget; // pinned when an installed-game add-on dialog opens
     void pickPatch(Pick purpose);
