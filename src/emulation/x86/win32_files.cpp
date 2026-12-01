@@ -19,6 +19,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <functional>
 #include <ctime>
 
 namespace reluva::x86 {
@@ -112,6 +113,23 @@ std::string lower(std::string s) {
 struct FileObject : KernelObject {
     std::FILE *file = nullptr;
     std::string path; // the Windows path
+    // Opened for writing but not written yet: `file` is the drive's own,
+    // read only, and this makes the writable copy and opens it.
+    std::function<std::FILE *()> makeWritable;
+    /** Moves to the writable copy, if it isn't there yet, where `file` was; false if it can't. */
+    bool writable() {
+        if (!makeWritable)
+            return true;
+        const long at = std::ftell(file);
+        std::FILE *copy = makeWritable();
+        makeWritable = nullptr;
+        if (!copy)
+            return false;
+        std::fclose(file);
+        file = copy;
+        std::fseek(file, at, SEEK_SET);
+        return true;
+    }
     ~FileObject() override {
         if (file)
             std::fclose(file);
@@ -412,8 +430,17 @@ void Win32Process::addDriveStandIns() {
                 _lastError = kAccessDenied;
                 return kInvalidHandle;
             }
-            const stdfs::path host = writableCopy(name, !truncate);
-            f->file = std::fopen(host.string().c_str(), truncate || !stdfs::exists(host, ec) ? "w+b" : "r+b");
+            if (exists && !truncate && hostPath(name, true) != existing) {
+                // Programs open files for writing that they only read (Jedi
+                // Knight its archives): the copy waits for the first write.
+                f->file = std::fopen(existing.string().c_str(), "rb");
+                f->makeWritable = [writableCopy, name] {
+                    return std::fopen(writableCopy(name, true).string().c_str(), "r+b");
+                };
+            } else {
+                const stdfs::path host = writableCopy(name, !truncate);
+                f->file = std::fopen(host.string().c_str(), truncate || !stdfs::exists(host, ec) ? "w+b" : "r+b");
+            }
         } else {
             f->file = std::fopen(existing.string().c_str(), "rb");
         }
@@ -500,6 +527,8 @@ void Win32Process::addDriveStandIns() {
         const size_t n = size ? std::fread(c.memory().data() + buffer, 1, size, f->file) : 0;
         if (done)
             c.write32(done, uint32_t(n));
+        if (fileRead && n)
+            fileRead(uint32_t(n));
         return 1u;
     });
     // GetOverlappedResult(handle, OVERLAPPED*, LPDWORD done, wait): a
@@ -559,6 +588,10 @@ void Win32Process::addDriveStandIns() {
             return ok ? 1u : 0u;
         } else {
             auto f = object<FileObject>(handle);
+            if (f && !f->writable()) {
+                _lastError = kAccessDenied;
+                return 0u;
+            }
             std::FILE *file = f ? f->file : nullptr;
             if (!f)
                 if (OpenFile *o = this->file(handle)) // the C runtime's (mapPath)
@@ -613,7 +646,7 @@ void Win32Process::addDriveStandIns() {
     });
     stdcall(k, "SetEndOfFile", 1, [this](Cpu &c) {
         auto f = object<FileObject>(c.arg(0));
-        if (!f)
+        if (!f || !f->writable())
             return 0u;
         std::fflush(f->file);
         const long at = std::ftell(f->file);
@@ -637,7 +670,8 @@ void Win32Process::addDriveStandIns() {
         if (!f)
             return 0u;
         std::error_code ec;
-        const uint64_t t = fileTime(stdfs::last_write_time(hostPath(f->path, false), ec));
+        const uint64_t t =
+            fixedFileTime ? fixedFileTime : fileTime(stdfs::last_write_time(hostPath(f->path, false), ec));
         for (int i = 1; i <= 3; ++i)
             if (c.arg(i)) {
                 c.write32(c.arg(i), uint32_t(t));
@@ -663,14 +697,14 @@ void Win32Process::addDriveStandIns() {
     });
 
     // Searches: FindFirstFileA(pattern, WIN32_FIND_DATAA*).
-    auto fillFind = [](Cpu &c, uint32_t p, const FindObject::Entry &e) {
+    auto fillFind = [this](Cpu &c, uint32_t p, const FindObject::Entry &e) {
         if (!c.valid(p, 320))
             return;
         std::memset(c.memory().data() + p, 0, 320);
         std::error_code ec;
         const bool dir = stdfs::is_directory(e.host, ec);
         c.write32(p, dir ? kDirectory : kArchive);
-        const uint64_t t = fileTime(stdfs::last_write_time(e.host, ec));
+        const uint64_t t = fixedFileTime ? fixedFileTime : fileTime(stdfs::last_write_time(e.host, ec));
         for (uint32_t at : {4u, 12u, 20u}) {
             c.write32(p + at, uint32_t(t));
             c.write32(p + at + 4, uint32_t(t >> 32));
@@ -919,9 +953,12 @@ void Win32Process::addDriveStandIns() {
             return 0u;
         const uint32_t bytes = c.arg(4) ? c.arg(4) : uint32_t(m->data.size() - offset);
         const uint32_t p = _arena->alloc(std::max(bytes, 1u), 0x10000);
-        if (p)
-            std::memcpy(c.memory().data() + p, m->data.data() + offset,
-                        std::min<size_t>(bytes, m->data.size() - offset));
+        if (p) {
+            const size_t n = std::min<size_t>(bytes, m->data.size() - offset);
+            std::memcpy(c.memory().data() + p, m->data.data() + offset, n);
+            if (fileRead && n)
+                fileRead(uint32_t(n));
+        }
         return p;
     });
     stdcall(k, "UnmapViewOfFile", 1, [this](Cpu &c) {
@@ -1044,6 +1081,8 @@ void Win32Process::addFileStandIns() {
         const size_t n = std::fread(c.memory().data() + buffer, 1, size, f->file);
         if (c.arg(3))
             c.write32(c.arg(3), uint32_t(n));
+        if (fileRead && n)
+            fileRead(uint32_t(n));
         return 1u;
     });
     // SetFilePointer(handle, low, high*, method): 32-bit offsets only.
@@ -1260,8 +1299,9 @@ void Win32Process::addFileStandIns() {
             const long at = std::ftell(f->file);
             std::fseek(f->file, long(offset), SEEK_SET);
             const size_t n = std::fread(c.memory().data() + view, 1, size, f->file);
-            (void)n;
             std::fseek(f->file, at, SEEK_SET);
+            if (fileRead && n)
+                fileRead(uint32_t(n));
         }
         return view;
     });

@@ -124,7 +124,7 @@ bool addLooseFile(ImportPlan &plan, const std::filesystem::path &source, const s
 
 struct DiscImage {
     std::vector<CueTrack> tracks;
-    CueTrack data;
+    IsoTrack data;
     std::map<std::string, IsoFile> files;
     std::string gamePrefix;
 };
@@ -137,12 +137,12 @@ std::optional<DiscImage> loadImage(const std::filesystem::path &cue) {
                                    [](const auto &track) { return track.number == 1 && !track.audio; });
     if (data == image.tracks.end())
         return {};
-    image.data = *data;
-    std::vector<IsoFile> files;
-    if (listIsoFiles(image.data, files))
+    IsoImage iso;
+    if (iso.openFile(cue))
         return {};
-    for (auto &file : files)
-        image.files.try_emplace(fs::toLower(file.name), std::move(file));
+    image.data = iso.track();
+    for (const auto &file : iso.files())
+        image.files.try_emplace(fs::toLower(file.path), file);
     if (!image.files.contains("yahtzee.id"))
         return {};
     if (std::any_of(kEditions.begin(), kEditions.end(), [&](const Edition &edition) {
@@ -158,13 +158,14 @@ bool matchesImage(const DiscImage &image, const GameVariant &variant) {
         if (file == image.files.end() || (signature.size >= 0 && file->second.size != uint64_t(signature.size)))
             return false;
         if (!signature.md5.empty()) {
+            IsoTrackReader reader;
+            std::array<uint8_t, kDetectionHashBytes> bytes;
+            const size_t size = size_t(std::min(file->second.size, kDetectionHashBytes));
+            if (reader.open(image.data) || reader.read(file->second.sector, 0, bytes.data(), size))
+                return false;
             Md5 hash;
-            if (readIsoFile(image.data, file->second, uint32_t(kDetectionHashBytes),
-                            [&](auto bytes) {
-                                hash.update(bytes.data(), bytes.size());
-                                return true;
-                            }) ||
-                hash.hexDigest() != signature.md5)
+            hash.update(bytes.data(), size);
+            if (hash.hexDigest() != signature.md5)
                 return false;
         }
     }
@@ -192,16 +193,19 @@ std::optional<std::filesystem::path> findCue(const std::filesystem::path &folder
 void addImageFiles(ImportPlan &plan, const DiscImage &image, const Edition &edition) {
     for (const auto &[key, file] : image.files) {
         const auto add = [&](std::string to) {
-            plan.files.push_back({image.data.file, std::move(to), file.size, {}, {}, image.data, file});
+            ImportPlan::File entry{image.data.file, std::move(to), file.size};
+            entry.disc = image.data;
+            entry.discSector = file.sector;
+            plan.files.push_back(std::move(entry));
         };
         if (std::any_of(kDiscFiles.begin(), kDiscFiles.end(),
                         [&](const char *name) { return key == fs::toLower(name); })) {
-            add(file.name);
+            add(file.path);
             continue;
         }
         if (key.starts_with(image.gamePrefix) &&
             isGameFile(edition, std::string_view(key).substr(image.gamePrefix.size())))
-            add("YAHTZEE/" + file.name.substr(image.gamePrefix.size()));
+            add("YAHTZEE/" + file.path.substr(image.gamePrefix.size()));
     }
 }
 
@@ -230,12 +234,10 @@ void addMusic(ImportPlan &plan, const DiscImage *image, const std::array<std::fi
         });
         if (track == image->tracks.end())
             continue;
-        plan.files.push_back({track->file,
-                              "YAHTZEE/" + cdTrackStem(number) + ".wav",
-                              (track->size & ~uint64_t(3)) + 44,
-                              {},
-                              {},
-                              *track});
+        ImportPlan::File entry{track->file, "YAHTZEE/" + cdTrackStem(number) + ".wav",
+                               (track->size & ~uint64_t(3)) + 44};
+        entry.audioTrack = *track;
+        plan.files.push_back(std::move(entry));
         ++extracted;
     }
     if (copied)
@@ -298,7 +300,8 @@ bool addSetupFiles(ImportPlan &plan, const Edition &edition, const GameVariant &
             const auto key = fs::toLower(relative);
             if (!isGameFile(edition, key))
                 continue;
-            ImportPlan::File file{*archive, "YAHTZEE/" + relative, entry.size, {}, {}, {}, {}, std::move(entry)};
+            ImportPlan::File file{*archive, "YAHTZEE/" + relative, entry.size};
+            file.archiveFile = std::move(entry);
             if (!files.emplace(key, std::move(file)).second)
                 return false;
         }

@@ -87,8 +87,7 @@ constexpr int kBorder = 1;
 // objects, device contexts.
 constexpr uint32_t kResourceHandles = 0x20000;
 constexpr uint32_t kStockObjects = 0x28000;
-constexpr uint32_t kDeviceContext = 0x30000;
-constexpr uint32_t kDesktopWindow = 0x10000;
+constexpr uint32_t kDesktopWindow = 0x10004;
 constexpr uint32_t kButtonTypeMask = 0x0f;
 constexpr uint32_t kAutoCheckBox = 3;
 constexpr uint32_t kRadioButton = 4;
@@ -551,6 +550,7 @@ uint32_t Win32Process::sendMessage(uint32_t window, uint32_t message, uint32_t w
 void Win32Process::addUserStandIns() {
     // Standard controls are registered when USER32 is installed.
     stdcall("COMCTL32.dll", "InitCommonControls", 0, [](Cpu &) { return 0u; });
+    stdcall("COMCTL32.dll", "#17", 0, [](Cpu &) { return 0u; });
     const char *u = "USER32.dll";
     const char *g = "GDI32.dll";
     provideCdecl(u, "wsprintfA", [](Cpu &c) {
@@ -581,8 +581,7 @@ void Win32Process::addUserStandIns() {
     stdcall(u, "RegisterWindowMessageA", 1, registerName);
     stdcall(u, "RegisterClipboardFormatA", 1, registerName);
     // RegisterClassA(WNDCLASSA*): the procedure is at +4, the name at +36.
-    stdcall(u, "RegisterClassA", 1, [this](Cpu &c) {
-        const uint32_t p = c.arg(0);
+    const auto registerClass = [this](Cpu &c, uint32_t p) {
         if (!c.valid(p, 40))
             return 0u;
         const std::string name = lower(c.string(c.read32(p + 36)));
@@ -592,7 +591,9 @@ void Win32Process::addUserStandIns() {
         for (uint32_t i = 0; i < fields.size(); ++i)
             fields[i] = c.read32(p + i * 4);
         return uint32_t(0xc000 + _classes.size()); // an atom
-    });
+    };
+    stdcall(u, "RegisterClassA", 1, [registerClass](Cpu &c) { return registerClass(c, c.arg(0)); });
+    stdcall(u, "RegisterClassExA", 1, [registerClass](Cpu &c) { return registerClass(c, c.arg(0) + 4); });
     stdcall(u, "GetClassInfoA", 3, [this](Cpu &c) {
         const uint32_t instance = c.arg(0);
         const uint32_t name = c.arg(1);
@@ -600,8 +601,10 @@ void Win32Process::addUserStandIns() {
         if (name < 0x10000 || !out || !c.valid(out, 40))
             return 0u;
         const auto found = _classes.find(lower(c.string(name)));
-        if (found == _classes.end() || (instance && instance != found->second.fields[4]))
+        if (found == _classes.end() || (instance && instance != found->second.fields[4])) {
+            setLastError(1411); // ERROR_CLASS_DOES_NOT_EXIST
             return 0u;
+        }
         const auto &fields = found->second.fields;
         for (uint32_t i = 0; i < fields.size(); ++i)
             c.write32(out + i * 4, fields[i]);
@@ -670,6 +673,7 @@ void Win32Process::addUserStandIns() {
         win.instance = instance;
         win.controlId = style & kWsChild ? menu : 0;
         win.x = x, win.y = y, win.width = w, win.height = h;
+        win.parent = parent;
 
         const uint32_t create = memory().alloc(56); // CREATESTRUCTA followed by CBT_CREATEWNDA
         if (!create) {
@@ -696,9 +700,12 @@ void Win32Process::addUserStandIns() {
             _windows.erase(handle);
             return 0u;
         }
-        if (style & kWsVisible)
+        if ((style & kWsVisible) && !paintOnShow) {
+            uint32_t ignored = 0;
+            if (Error error = c.call(standIn("USER32.dll", "ShowWindow"), {handle, 5}, ignored))
+                c.abort(error.message);
+        } else if (style & kWsVisible) {
             _windows[handle].visible = true;
-        if ((style & kWsVisible) && paintOnShow) {
             sendMessage(handle, kWmShowWindow, 1, 0);
             if (const auto area = clientArea(handle)) {
                 const Insets frame = frameOf(style, false, exStyle);
@@ -733,6 +740,7 @@ void Win32Process::addUserStandIns() {
         }
         sendMessage(handle, kWmNcDestroy, 0, 0);
         _windows.erase(handle);
+        _dialogs.erase(handle);
         std::erase_if(*timers, [handle](const auto &entry) { return entry.first.first == handle; });
         if (_captureWindow == handle)
             _captureWindow = 0;
@@ -906,31 +914,27 @@ void Win32Process::addUserStandIns() {
         }
         return 0u;
     });
-    stdcall(u, "GetDlgCtrlID", 1, [this](Cpu &c) {
-        const Window *win = window(c.arg(0));
-        return win ? win->controlId : 0u;
-    });
-    const auto dialogItem = [this](uint32_t parent, uint32_t id) {
-        if (parent)
-            for (const auto &[handle, win] : _windows)
-                if ((win.style & kWsChild) && win.parent == parent && win.controlId == id)
-                    return handle;
-        return 0u;
+    const auto callDialogStandIn = [](Cpu &c, uint32_t entry, const std::vector<uint32_t> &args) {
+        uint32_t result = 0;
+        if (Error error = c.call(entry, args, result))
+            c.abort(error.message);
+        return result;
     };
-    stdcall(u, "GetDlgItem", 2, [dialogItem](Cpu &c) { return dialogItem(c.arg(0), c.arg(1)); });
-    stdcall(u, "SendDlgItemMessageA", 5, [this, dialogItem](Cpu &c) {
-        const uint32_t child = dialogItem(c.arg(0), c.arg(1));
-        return sendMessage(child, c.arg(2), c.arg(3), c.arg(4));
+    const uint32_t getWindowText = provided(u, "GetWindowTextA");
+    stdcall(u, "GetWindowTextA", 3, [this, getWindowText, callDialogStandIn](Cpu &c) {
+        return paintOnShow ? sendMessage(c.arg(0), kWmGetText, c.arg(2), c.arg(1))
+                           : callDialogStandIn(c, getWindowText, {c.arg(0), c.arg(1), c.arg(2)});
     });
-    stdcall(u, "GetDlgItemTextA", 4, [this, dialogItem](Cpu &c) {
-        return sendMessage(dialogItem(c.arg(0), c.arg(1)), kWmGetText, c.arg(3), c.arg(2));
+    const uint32_t getWindowTextLength = provided(u, "GetWindowTextLengthA");
+    stdcall(u, "GetWindowTextLengthA", 1, [this, getWindowTextLength, callDialogStandIn](Cpu &c) {
+        return paintOnShow ? sendMessage(c.arg(0), kWmGetTextLength, 0, 0)
+                           : callDialogStandIn(c, getWindowTextLength, {c.arg(0)});
     });
-    stdcall(u, "SetDlgItemTextA", 3, [this, dialogItem](Cpu &c) {
-        return sendMessage(dialogItem(c.arg(0), c.arg(1)), kWmSetText, 0, c.arg(2));
+    const uint32_t setWindowText = provided(u, "SetWindowTextA");
+    stdcall(u, "SetWindowTextA", 2, [this, setWindowText, callDialogStandIn](Cpu &c) {
+        return paintOnShow ? sendMessage(c.arg(0), kWmSetText, 0, c.arg(1))
+                           : callDialogStandIn(c, setWindowText, {c.arg(0), c.arg(1)});
     });
-    stdcall(u, "GetWindowTextA", 3, [this](Cpu &c) { return sendMessage(c.arg(0), kWmGetText, c.arg(2), c.arg(1)); });
-    stdcall(u, "GetWindowTextLengthA", 1, [this](Cpu &c) { return sendMessage(c.arg(0), kWmGetTextLength, 0, 0); });
-    stdcall(u, "SetWindowTextA", 2, [this](Cpu &c) { return sendMessage(c.arg(0), kWmSetText, 0, c.arg(1)); });
     stdcall(u, "EnumChildWindows", 3, [this](Cpu &c) {
         const uint32_t root = c.arg(0);
         const uint32_t callback = c.arg(1);
@@ -990,11 +994,27 @@ void Win32Process::addUserStandIns() {
             return nullptr;
         }
     };
-    stdcall(u, "GetWindowLongA", 2, [windowLong](Cpu &c) {
+    stdcall(u, "GetWindowLongA", 2, [this, windowLong](Cpu &c) {
+        if (int32_t(c.arg(1)) == -16)
+            if (const Window *win = window(c.arg(0)))
+                return win->style | (win->visible ? kWsVisible : 0u);
         const uint32_t *value = windowLong(c.arg(0), int32_t(c.arg(1)));
         return value ? *value : 0u;
     });
-    stdcall(u, "SetWindowLongA", 3, [windowLong](Cpu &c) {
+    stdcall(u, "SetWindowLongA", 3, [this, windowLong](Cpu &c) {
+        if (int32_t(c.arg(1)) == -16) {
+            const auto found = _windows.find(c.arg(0));
+            if (found == _windows.end())
+                return 0u;
+            Window &win = found->second;
+            const uint32_t old = win.style | (win.visible ? kWsVisible : 0u);
+            const bool show = c.arg(2) & kWsVisible;
+            if (win.visible && !show && revealBehindWindow)
+                revealBehindWindow(found->first);
+            win.visible = show;
+            win.style = c.arg(2) & ~kWsVisible;
+            return old;
+        }
         uint32_t *value = windowLong(c.arg(0), int32_t(c.arg(1)));
         return value ? std::exchange(*value, c.arg(2)) : 0u;
     });
@@ -1036,6 +1056,13 @@ void Win32Process::addUserStandIns() {
         return focus(handle);
     });
     stdcall(u, "GetFocus", 0, [this](Cpu &) { return _focusWindow; });
+    stdcall(u, "GetWindowThreadProcessId", 2, [this](Cpu &c) {
+        if (!window(c.arg(0)))
+            return 0u;
+        if (c.arg(1) && c.valid(c.arg(1), 4))
+            c.write32(c.arg(1), 0x100); // GetCurrentProcessId's value
+        return 0x104u;                  // The main thread owns the windows.
+    });
     const auto activate = [this, activeWindow, focus](uint32_t handle) {
         if (*activeWindow == handle)
             return;
@@ -1154,6 +1181,28 @@ void Win32Process::addUserStandIns() {
         std::erase_if(_messages,
                       [hwnd](const Message &message) { return message.window == hwnd && message.message == kWmPaint; });
     };
+    stdcall(u, "ValidateRect", 2, [this, paints, removePaintMessage](Cpu &c) {
+        const uint32_t hwnd = c.arg(0);
+        if (!window(hwnd))
+            return 0u;
+        if (!c.arg(1)) {
+            paints->erase(hwnd);
+            removePaintMessage(hwnd);
+        }
+        return 1u;
+    });
+    stdcall(u, "GetUpdateRect", 3, [this, paints, rect](Cpu &c) {
+        const auto region = paints->find(c.arg(0));
+        if (c.arg(1) && c.valid(c.arg(1), 16)) {
+            if (region != paints->end()) {
+                const auto &bounds = region->second.bounds;
+                rect(c, c.arg(1), bounds[0], bounds[1], bounds[2], bounds[3]);
+            } else {
+                rect(c, c.arg(1), 0, 0, 0, 0);
+            }
+        }
+        return region != paints->end() ? 1u : 0u;
+    });
     stdcall(u, "InvalidateRect", 3, [this, paints](Cpu &c) {
         const uint32_t hwnd = c.arg(0);
         const auto area = clientArea(hwnd);
@@ -1521,10 +1570,18 @@ void Win32Process::addUserStandIns() {
         runThreads();
         if (findMessage() == _messages.end() && idle)
             idle();
-        if (!ready() && block && !wait(ready, 0xffffffffu)) {
-            if (ending())
-                c.abort("the message wait was interrupted");
-            return 0xffffffffu;
+        if (block) {
+            // Some hosts pump their platform events through idle, not idleTick.
+            while (!ready()) {
+                if (ending())
+                    return 0u;
+                if (!_running)
+                    return 0xffffffffu;
+                if (!wait(ready, kUserTimerMinimum) && idle && !ending())
+                    idle();
+            }
+        } else {
+            ready();
         }
         const auto it = findMessage();
         if (it == _messages.end())
@@ -1557,17 +1614,26 @@ void Win32Process::addUserStandIns() {
         return sendMessage(c.read32(m), c.read32(m + 4), c.read32(m + 8), c.read32(m + 12));
     });
     // TranslateMessage: a key that types a character (letters, digits,
-    // space, Enter, Backspace, Escape, Tab) queues WM_CHAR for it.
+    // marks, the keypad's, space, Enter, Backspace, Escape, Tab) queues
+    // WM_CHAR for it, unshifted, as on a US keyboard.
     stdcall(u, "TranslateMessage", 1, [this](Cpu &c) {
         const uint32_t m = c.arg(0);
         if (!c.valid(m, 16) || c.read32(m + 4) != kWmKeyDown)
             return 0u;
         const uint32_t key = c.read32(m + 8);
+        static const std::map<uint32_t, char> kMarks = {
+            {0xba, ';'},  {0xbb, '='}, {0xbc, ','},  {0xbd, '-'}, {0xbe, '.'}, {0xbf, '/'}, {0xc0, '`'}, {0xdb, '['},
+            {0xdc, '\\'}, {0xdd, ']'}, {0xde, '\''}, {0x6a, '*'}, {0x6b, '+'}, {0x6d, '-'}, {0x6e, '.'}, {0x6f, '/'},
+        };
         uint32_t ch = 0;
         if (key >= 'A' && key <= 'Z')
             ch = key - 'A' + 'a';
         else if ((key >= '0' && key <= '9') || key == ' ' || key == 8 || key == 9 || key == 13 || key == 27)
             ch = key;
+        else if (key >= 0x60 && key <= 0x69) // the keypad's digits
+            ch = '0' + (key - 0x60);
+        else if (auto mark = kMarks.find(key); mark != kMarks.end())
+            ch = uint8_t(mark->second);
         if (!ch)
             return 0u;
         postMessage(c.read32(m), kWmChar, ch, c.read32(m + 12));
@@ -1904,20 +1970,24 @@ void Win32Process::addUserStandIns() {
         return result;
     });
     _classes["combobox"].fields[1] = standIn(u, "ComboBoxWndProc");
-    stdcall(u, "EndDialog", 2, [this, dialogs](Cpu &c) {
+    const uint32_t endDialog = provided(u, "EndDialog");
+    stdcall(u, "EndDialog", 2, [this, dialogs, endDialog, callDialogStandIn](Cpu &c) {
         const uint32_t handle = c.arg(0);
         if (!dialogs->contains(handle))
-            return 0u;
+            return callDialogStandIn(c, endDialog, {handle, c.arg(1)});
         // MFC runs the modal loop itself and destroys the modeless dialog as it unwinds.
         uint32_t ignored = 0;
         if (Error error = c.call(standIn("USER32.dll", "ShowWindow"), {handle, 0}, ignored))
             c.abort(error.message);
         return 1u;
     });
-    stdcall(u, "IsDialogMessageA", 2, [this, dialogs, focus](Cpu &c) {
+    const uint32_t dialogMessage = provided(u, "IsDialogMessageA");
+    stdcall(u, "IsDialogMessageA", 2, [this, dialogs, focus, dialogMessage, callDialogStandIn](Cpu &c) {
         const uint32_t dialog = c.arg(0);
         const uint32_t msg = c.arg(1);
-        if (!dialogs->contains(dialog) || !msg || !c.valid(msg, 16) || c.read32(msg + 4) != kWmKeyDown)
+        if (!dialogs->contains(dialog))
+            return callDialogStandIn(c, dialogMessage, {dialog, msg});
+        if (!msg || !c.valid(msg, 16) || c.read32(msg + 4) != kWmKeyDown)
             return 0u;
         const uint32_t key = c.read32(msg + 8);
         if (key == 9) {
@@ -1951,7 +2021,10 @@ void Win32Process::addUserStandIns() {
         }
         return 0u;
     });
-    stdcall(u, "CreateDialogIndirectParamA", 5, [this, dialogs](Cpu &c) {
+    const uint32_t createDialogIndirect = provided(u, "CreateDialogIndirectParamA");
+    stdcall(u, "CreateDialogIndirectParamA", 5, [this, dialogs, createDialogIndirect, callDialogStandIn](Cpu &c) {
+        if (!paintOnShow)
+            return callDialogStandIn(c, createDialogIndirect, {c.arg(0), c.arg(1), c.arg(2), c.arg(3), c.arg(4)});
         const uint32_t instance = c.arg(0);
         const uint32_t owner = c.arg(2);
         const uint32_t procedure = c.arg(3);
@@ -2009,6 +2082,29 @@ void Win32Process::addUserStandIns() {
         }
         return handle;
     });
+    // MessageBoxW: MessageBoxA's, its UTF-16 text taken as Latin-1 ('?'
+    // beyond); answered OK.
+    stdcall(u, "MessageBoxW", 4, [this](Cpu &c) {
+        auto wide = [&c](uint32_t at) {
+            std::string out;
+            for (uint32_t i = 0; at && i < 8192 && c.valid(at + i, 2); i += 2) {
+                const uint16_t ch = c.read16(at + i);
+                if (!ch)
+                    break;
+                out.push_back(ch < 256 ? char(ch) : '?');
+            }
+            return out;
+        };
+        const std::string text = wide(c.arg(1));
+        const std::string caption = c.arg(2) ? wide(c.arg(2)) : std::string("Error");
+        if (messageBox)
+            messageBox(caption, text);
+        else if (output)
+            output("[" + caption + "] " + text + "\n");
+        return 1u; // IDOK
+    });
+    stdcall(u, "MessageBeep", 1, [](Cpu &) { return 1u; });
+
     // MessageBoxA(window, text, caption, type): reported, and answered with
     // the button that lets the program go on: OK, Yes, or Cancel/Abort
     // where there's no OK.
@@ -2071,7 +2167,7 @@ void Win32Process::addUserStandIns() {
     stdcall(u, "GetAsyncKeyState", 1, keyState);
 
     // Device contexts.
-    stdcall(u, "GetDC", 1, [](Cpu &c) { return kDeviceContext + (c.arg(0) & 0xffff); });
+    stdcall(u, "GetDC", 1, [](Cpu &c) { return kWindowDeviceContexts + (c.arg(0) & 0xffff); });
     stdcall(u, "ReleaseDC", 2, [](Cpu &) { return 1u; });
     // GetDeviceCaps(dc, index): the desktop's.
     stdcall(g, "GetDeviceCaps", 2, [this](Cpu &c) {

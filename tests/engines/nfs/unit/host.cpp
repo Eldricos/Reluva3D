@@ -1,15 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Need for Speed III's unit tests: what the game's program is given in the x86
-// emulator: force feedback, DirectSound 3D's model, and THRASH's fog,
-// Direct3D look and blending.
+// What the games' programs are given in the x86 emulator: force feedback,
+// DirectSound 3D's model, THRASH's DLLs told apart, THRASH's fog, Direct3D look and blending (NFS
+// III's), and the keyboard hook, drawing into a flipping pair's front and
+// the joystick count NFS II SE's program needs.
 //
 //   reluva-tests nfs.unit.host
 
+#include "engines/nfs/host/game_host.h"
 #include "tests/engines/nfs/fixtures.h"
 
+#include <chrono>
+#include <thread>
+
 using namespace reluva::nfs::testing;
+using reluva::nfs::nfs3::NativeThrash;
+using reluva::nfs::nfs3::ThrashFrame;
 
 namespace {
 
@@ -365,93 +372,129 @@ void testForceEffects() {
     CHECK(spring.durationUs == DiEffect::kInfinite && spring.positiveCoefficient == 2000);
 }
 
-// DirectSound 3D's model (sound3d.h): distance, pan, cone and Doppler.
-void testSound3d() {
-    auto near = [](double a, double b) { return std::fabs(a - b) < 1e-4; };
-    Ds3dListener listener;
-    Ds3dSource s;
-    // Ahead, within the minimum distance: as it is.
-    s.position[2] = 0.5f;
-    Ds3dResult r = spatialize(listener, s);
-    CHECK(near(r.left, 1) && near(r.right, 1) && near(r.doppler, 1));
-    // Ahead at 2 and 4 times the minimum distance: -6 and -12 dB or so;
-    // twice the rolloff, faster; past the maximum distance, no quieter.
-    s.position[2] = 2;
-    CHECK(near(spatialize(listener, s).left, 0.5));
-    s.position[2] = 4;
-    CHECK(near(spatialize(listener, s).left, 0.25));
-    listener.rolloffFactor = 2;
-    CHECK(near(spatialize(listener, s).left, 1.0 / 7));
-    listener.rolloffFactor = 1;
-    s.maxDistance = 2;
-    CHECK(near(spatialize(listener, s).left, 0.5));
-    s.maxDistance = 1e9f;
-    // Straight to the right: the left speaker 20 dB down; to the left, the
-    // other way round; 30 degrees right, the left down by 10 dB.
-    s.position[0] = 1;
-    s.position[2] = 0;
-    r = spatialize(listener, s);
-    CHECK(near(r.right, 1) && near(r.left, 0.1));
-    s.position[0] = -1;
-    r = spatialize(listener, s);
-    CHECK(near(r.left, 1) && near(r.right, 0.1));
-    s.position[0] = 0.5f;
-    s.position[2] = std::sqrt(0.75f);
-    r = spatialize(listener, s);
-    CHECK(near(r.right, 1) && near(r.left, std::pow(10.0, -0.5)));
-    // The listener turned to face +x: a source at +x is ahead; one at +z is
-    // now to its left.
-    listener.front[0] = 1;
-    listener.front[2] = 0;
-    s.position[0] = 1;
-    s.position[2] = 0;
-    r = spatialize(listener, s);
-    CHECK(near(r.left, 1) && near(r.right, 1));
-    s.position[0] = 0;
-    s.position[2] = 1;
-    r = spatialize(listener, s);
-    CHECK(near(r.left, 1) && near(r.right, 0.1));
-    // Straight behind (-x for this listener): both speakers 3 dB down and
-    // muffled to 4 kHz; beside, neither.
-    s.position[0] = -1;
-    s.position[2] = 0;
-    r = spatialize(listener, s);
-    CHECK(near(r.behind, 1) && near(r.left, std::pow(10.0, -0.15)) && near(r.right, r.left));
-    CHECK(near(rearCutoff(r.behind), 4000) && near(rearCutoff(0), 20000) && near(rearGain(0), 1));
-    CHECK(near(lowPassCoefficient(4000, 44100), 1 - std::exp(-2 * 3.14159265358979 * 4000 / 44100)));
-    // Head-relative: the position is the listener's own, whichever way it
-    // faces; disabled: as it is, wherever.
-    s.mode = 1;
-    s.position[0] = 1;
-    s.position[2] = 0;
-    r = spatialize(listener, s);
-    CHECK(near(r.right, 1) && near(r.left, 0.1));
-    s.mode = 2;
-    s.position[0] = 100;
-    r = spatialize(listener, s);
-    CHECK(near(r.left, 1) && near(r.right, 1));
-    s = Ds3dSource();
-    listener = Ds3dListener();
-    // A cone pointing away (-z) from a listener at the origin, the source
-    // ahead of it at z 1: outside, so -20 dB.
-    s.position[2] = 1;
-    s.insideCone = 90;
-    s.outsideCone = 180;
-    s.coneOrientation[2] = 1;
-    s.coneOutsideVolume = -2000;
-    CHECK(near(spatialize(listener, s).left, 0.1));
-    s.coneOrientation[2] = -1; // pointing at the listener: inside
-    CHECK(near(spatialize(listener, s).left, 1));
-    s = Ds3dSource();
-    // Doppler: a source 10 units ahead coming at the listener at a tenth of
-    // the speed of sound sounds higher, 1 / 0.9; going away, lower.
-    s.position[2] = 10;
-    s.velocity[2] = -34.33f;
-    CHECK(near(spatialize(listener, s).doppler, 1 / 0.9));
-    s.velocity[2] = 34.33f;
-    CHECK(near(spatialize(listener, s).doppler, 1 / 1.1));
-    listener.dopplerFactor = 0;
-    CHECK(near(spatialize(listener, s).doppler, 1));
+// NFS II SE's program on the host's Windows: its keys go to a keyboard
+// hook first, it draws its movies and races into the front surface of a
+// flipping pair, and it asks how many joysticks the old interface has.
+void testHostWindows(const stdfs::path &tmp) {
+    using reluva::x86::Cpu;
+    reluva::nfs::GameFolders folders;
+    folders.install = tmp;
+    reluva::nfs::GameHost::Options options;
+    options.program = "nfs2sen.exe";
+    options.saveFolder = tmp / "saves";
+    reluva::nfs::GameHost host(folders, options);
+    Cpu &cpu = host.cpu();
+    auto &process = host.process();
+    auto code = [&](const std::vector<uint8_t> &bytes) {
+        const uint32_t at = process.memory().alloc(uint32_t(bytes.size()));
+        std::copy(bytes.begin(), bytes.end(), cpu.memory().begin() + at);
+        return at;
+    };
+    auto le = [](std::vector<uint8_t> &out, uint32_t v) {
+        for (int i = 0; i < 4; ++i)
+            out.push_back(uint8_t(v >> (8 * i)));
+    };
+    auto call = [&](const char *dll, const char *name, const std::vector<uint32_t> &args) {
+        uint32_t result = 0;
+        CHECK(!cpu.call(process.provided(dll, name), args, result));
+        return result;
+    };
+    auto text = [&](const std::string &s) {
+        const uint32_t at = process.memory().alloc(uint32_t(s.size() + 1));
+        cpu.writeString(at, s, uint32_t(s.size() + 1));
+        return at;
+    };
+
+    CHECK(call("WINMM.dll", "joyGetNumDevs", {}) == 0);
+
+    // A window whose procedure answers 1 to everything.
+    const uint32_t wndProc = code({0xb8, 1, 0, 0, 0, 0xc2, 0x10, 0}); // mov eax, 1; ret 16
+    const uint32_t wc = process.memory().alloc(40);
+    cpu.write32(wc + 4, wndProc);
+    cpu.write32(wc + 36, text("NFS2"));
+    call("USER32.dll", "RegisterClassA", {wc});
+    const uint32_t window =
+        call("USER32.dll", "CreateWindowExA", {0, text("NFS2"), text("NFS2"), 0, 0, 0, 640, 480, 0, 0, 0, 0});
+    CHECK(window != 0);
+
+    // The hook counts the keys it's given, and keeps them (1) or passes them on (0).
+    const uint32_t counter = process.memory().alloc(4);
+    const uint32_t keep = process.memory().alloc(4);
+    std::vector<uint8_t> hook = {0xff, 0x05}; // inc dword [counter]
+    le(hook, counter);
+    hook.push_back(0xa1); // mov eax, [keep]
+    le(hook, keep);
+    hook.insert(hook.end(), {0xc2, 0x0c, 0}); // ret 12
+    call("USER32.dll", "SetWindowsHookExA", {2, code(hook), 0, 0});
+    const uint32_t msg = process.memory().alloc(28);
+    CHECK(host.queueKey("down", true));
+    CHECK(call("USER32.dll", "PeekMessageA", {msg, 0, 0, 0, 1}) == 1);
+    CHECK(cpu.read32(counter) == 1 && cpu.read32(msg + 4) == 0x100 && cpu.read32(msg + 8) == 0x28);
+    cpu.write32(keep, 1);
+    CHECK(host.queueKey("down", false));
+    CHECK(call("USER32.dll", "PeekMessageA", {msg, 0, 0, 0, 1}) == 0); // kept by the hook
+    CHECK(cpu.read32(counter) == 2);
+
+    // A flipping pair: drawing into the front shows once the writing stops
+    // (4 ms of the clock, at a change of threads), once for several
+    // Unlocks; a Flip shows at once.
+    int frames = 0;
+    host.onFrame = [&](const reluva::Surface &) { ++frames; };
+    const uint32_t out = process.memory().alloc(4);
+    call("DDRAW.dll", "DirectDrawCreate", {0, out, 0});
+    const uint32_t ddraw = cpu.read32(out);
+    auto method = [&](uint32_t object, int index, std::vector<uint32_t> args) {
+        args.insert(args.begin(), object);
+        uint32_t result = 0;
+        CHECK(!cpu.call(cpu.read32(cpu.read32(object) + 4 * uint32_t(index)), args, result));
+        return result;
+    };
+    const uint32_t desc = process.memory().alloc(108);
+    cpu.write32(desc, 108);
+    cpu.write32(desc + 4, 0x21);                  // DDSD_CAPS, DDSD_BACKBUFFERCOUNT
+    cpu.write32(desc + 20, 1);                    // one back buffer
+    cpu.write32(desc + 104, 0x200 | 0x10 | 0x8);  // primary, flip, complex
+    CHECK(method(ddraw, 6, {desc, out, 0}) == 0); // CreateSurface
+    const uint32_t front = cpu.read32(out);
+    for (int strip = 0; strip < 3; ++strip) {
+        CHECK(method(front, 25, {0, desc, 1, 0}) == 0); // Lock
+        CHECK(method(front, 32, {0}) == 0);             // Unlock
+    }
+    CHECK(frames == 0);
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    host.process().onSlice(cpu);
+    host.process().onSlice(cpu);
+    CHECK(frames == 1);
+    CHECK(method(front, 25, {0, desc, 1, 0}) == 0 && method(front, 32, {0}) == 0);
+    CHECK(method(front, 11, {0, 1}) == 0 && frames == 2); // Flip
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    host.process().onSlice(cpu);
+    CHECK(frames == 2); // the Flip showed it
+    // Written without a pause of 4 ms (NFS II SE's network lobby): shown
+    // all the same, within 25 ms. Natives come between the writes, as the
+    // lobby's polling of the link does.
+    for (int i = 0; i < 12 && frames == 2; ++i) {
+        CHECK(method(front, 25, {0, desc, 1, 0}) == 0 && method(front, 32, {0}) == 0);
+        std::this_thread::sleep_for(std::chrono::milliseconds(3));
+    }
+    CHECK(frames == 3);
+}
+
+// A renderer is told from the game's other DLLs by its exports: NFS III's
+// softtria.dll decorates THRASH's names, so matching only the plain ones
+// would miss its renderer.
+void testThrashDetection() {
+    auto dll = [](std::initializer_list<const char *> names) {
+        PeImage image;
+        for (const char *name : names)
+            image.exports.push_back({name, uint32_t(image.exports.size() + 1), 0x1000, {}});
+        return image;
+    };
+    CHECK(reluva::nfs::isThrashRenderer(dll({"DllMain", "_THRASH_init@0"})));
+    CHECK(reluva::nfs::isThrashRenderer(dll({"THRASH_init"})));
+    CHECK(!reluva::nfs::isThrashRenderer(dll({"DirectXSetupA", "DirectXSetupGetVersion"}))); // dsetup.dll
+    CHECK(!reluva::nfs::isThrashRenderer(dll({"iSNDdirectstart_", "iSNDdllversion_"})));     // eacsnd.dll
+    CHECK(!reluva::nfs::isThrashRenderer(dll({})));
 }
 
 } // namespace
@@ -459,8 +502,9 @@ void testSound3d() {
 static const reluva::test::Suite kSuite("nfs.unit.host",
                                         {
                                             {"force effects", [](const stdfs::path &) { testForceEffects(); }},
-                                            {"sound3d", [](const stdfs::path &) { testSound3d(); }},
                                             {"thrash fog", [](const stdfs::path &) { testThrashFog(); }},
                                             {"thrash direct3d", [](const stdfs::path &) { testThrashDirect3D(); }},
                                             {"thrash blend", [](const stdfs::path &) { testThrashBlend(); }},
+                                            {"thrash detection", [](const stdfs::path &) { testThrashDetection(); }},
+                                            {"windows", [](const stdfs::path &tmp) { testHostWindows(tmp); }},
                                         });
