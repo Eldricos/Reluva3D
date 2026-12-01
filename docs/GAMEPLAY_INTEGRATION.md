@@ -64,8 +64,10 @@ should be adapted rather than duplicated. The launcher stores reusable profiles 
 sections, with the registry in the global controller_profiles key.
 The inherited assignment keys are controller_profile, controller_profile_2,
 controller_device and controller_device_2. Explicit disconnected selections
-remain inactive. Device preferences use GUID, hardware serial when available,
-and model ordinal as fallback. Serial-based keys may require reselection
+remain inactive. Device preferences use GUID plus hardware serial when available,
+then SDL connection path, and finally model ordinal. Connection paths can
+change when moving USB ports or after driver changes; they are not guaranteed
+hardware identities. Serial-based keys may require reselection
 after upgrading. Identical devices without serials can be identified by
 pressing a button in the launcher, but reconnect order can still change.
 The launcher also offers live raw axes and button monitoring.
@@ -75,9 +77,7 @@ and to setGamepadForce. Engines consuming physical joystick events retain
 the legacy behaviour by default. They may call System::setRawJoystickEvents(false)
 to receive synthesized calibrated player-one events with six normalized axes
 and standard pad buttons/hat. Do not interpret those events as arbitrary
-physical axis/button numbers; do not apply calibration again. This mode
-does not expose all physical shifter buttons or player-two joystick events.
-For those, use the appropriate raw device interface or normalized polling.
+physical axis/button numbers; do not apply calibration again. Call System::setJoystickEventPlayers(2) to opt into both players; Event::joyPlayer identifies the source. Use normalized polling for physical shifter buttons and raw axis samples.
 Verify focus transitions, disconnects and held input before opting in.
 
 Wheel calibration includes separate steering endpoints and centre, independent
@@ -86,8 +86,11 @@ curves and force scaling. The launcher wizard samples axis zero for steering,
 then detects pedal axes from movement relative to their resting positions.
 Release other pedals before each sample. Calibration changes are saved only
 on confirmation. A raw wheel's steering axis is still assumed to be zero.
-Hardware rotation-range programming and hardware-specific gain/autocentre
-behaviour require further work and device verification. GamepadState::clutch
+Physical rotation-range programming remains driver-specific. Reluva scales
+engine forces and supports adjustable hardware autocentre gain when SDL
+reports support. Forces are stopped on focus loss, pause and device closure;
+engines must resend their intended forces after resume. Hardware behaviour
+still requires physical testing. GamepadState::clutch
 is normalized from zero to one when calibrated; existing games can ignore it.
 Native engine pedal requests are overridden only when a profile explicitly
 specifies the corresponding axis.
@@ -116,9 +119,14 @@ order; raw joyaxis and joybutton accept indices 0..31. A signed axis suffix
 selects one direction; an unsuffixed axis supplies its signed value.
 Raw event tokens only refer to the event stream the engine has selected.
 The launcher captures supported keyboard and controller buttons and offers
-explicit menus for other input types. It checks duplicate tokens within
-a context; overlapping axis directions and modifier semantics require
-additional engine verification. F11/F12, Ctrl+F5 and Alt+Enter remain reserved.
+explicit menus for other input types. Physical capture samples an armed resting
+baseline and detects new button presses or significant axis movement. It emits
+physical:/physical2: button tokens or physicalaxis:/physicalaxis2: axis tokens,
+which resolve against the selected player's raw samples, not calibrated axes.
+Use calibrated axis tokens for gameplay pedals that rest at an endpoint.
+The editor checks duplicate and overlapping full/directional axis tokens within
+a context, including equivalent key names. Cross-interface aliases (raw versus
+normalized mappings) still require device-specific conflict validation. F11/F12, Ctrl+F5 and Alt+Enter remain reserved.
 
 For native menu synchronization, engines must define a single authoritative
 binding representation, import supported native mappings and translate
@@ -169,3 +177,12 @@ belong in the engine's tests.
 
 All new shared backend behaviour and capability contracts on this branch require
 compilation and runtime verification before release.
+
+## Shared input regression coverage
+
+The common.unit.input_actions suite covers resolver alternatives, explicit
+unbinding, overlapping axis assignments, modifier controls, player isolation,
+focus loss, transient input and calibration math. The existing SDL virtual
+controller suite covers device polling and rumble. Run both alongside the
+engine-specific input tests before advertising a capability. These newly
+added tests have not been executed on the development branch.
