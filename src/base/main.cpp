@@ -10,6 +10,7 @@
 #include "common/settings.h"
 #include "engines/registry.h"
 #include "gui/launcher.h"
+#include "gui/desktop_integration.h"
 
 #include <SDL3/SDL_main.h>
 
@@ -27,14 +28,7 @@
 
 using namespace reluva;
 
-static std::filesystem::path dataDir() {
-    std::filesystem::path dir = ".";
-    if (char *pref = SDL_GetPrefPath("reluva", "reluva")) {
-        dir = pref;
-        SDL_free(pref);
-    }
-    return dir;
-}
+static std::filesystem::path dataDir() { return desktop::dataDir(); }
 
 static std::filesystem::path configPath() {
     return dataDir() / "reluva.ini";
@@ -95,6 +89,7 @@ int main(int argc, char **argv) {
 
     Config config;
     config.load(configPath());
+    desktop::resolvePortablePaths(config, dataDir());
 
     // `reluva <target>` starts a configured game directly and exits when it
     // ends; otherwise the launcher runs. (The testbed is reluva-viewer's.)
