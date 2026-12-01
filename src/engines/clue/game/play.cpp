@@ -1333,13 +1333,27 @@ std::vector<input::Action> Play::inputActions() {
 
 void Play::configureInput(const std::map<std::string, std::string> &settings) {
     _cameraInput.configure(inputActions(), settings);
+    _cameraEvents.configure(inputActions(), settings);
     _cameraConfigured = true;
     clearInput();
 }
 
 void Play::clearInput() {
     _cameraInput.clear();
+    _cameraEvents.clear();
     _cameraNextPad = 0;
+}
+
+void Play::setInputActive(bool active) {
+    if (_cameraActive != active) {
+        _cameraActive = active;
+        clearInput();
+    }
+}
+
+void Play::moveCamera(const input::Resolver &resolver, int step) {
+    _camX += step * (int(resolver.value("camera_right")) - int(resolver.value("camera_left")));
+    _camY += step * (int(resolver.value("camera_down")) - int(resolver.value("camera_up")));
 }
 
 void Play::handleEvent(const Event &ev) {
@@ -1354,20 +1368,21 @@ void Play::handleEvent(const Event &ev) {
         _cameraFocused = true;
         clearInput();
     }
-    if (_cameraConfigured && _cameraFocused && _editing < 0 && _window == Window::kNone) {
-        _cameraInput.setContext("board");
-        // Preserve the original key-repeat step size; only evaluate the key
-        // event here, so a held gamepad cannot amplify keyboard repeats.
-        if (ev.type == EventType::kKeyDown) {
-            _cameraInput.controller(0, nullptr);
-            _cameraInput.controller(1, nullptr);
-            _cameraInput.clear();
-            _cameraInput.event(ev);
+    if (_cameraConfigured && _cameraActive && _cameraFocused && _editing < 0 && _window == Window::kNone) {
+        _cameraEvents.setContext("board");
+        // Evaluate a single input event independently of polled controllers.
+        // Preserve keyboard repeat and avoid repeating a held mouse button on
+        // unrelated events.
+        _cameraEvents.clear();
+        _cameraEvents.event(ev);
+        if (ev.type == EventType::kKeyDown || ev.type == EventType::kMouseDown ||
+            ev.type == EventType::kMouseWheel || ev.type == EventType::kMouseMove ||
+            ev.type == EventType::kJoyButtonDown || ev.type == EventType::kJoyHat ||
+            ev.type == EventType::kJoyAxis) {
             const int step = (ev.mods & keymod::kShift) ? 128 : 32;
-            _camX += step * (int(_cameraInput.value("camera_right")) - int(_cameraInput.value("camera_left")));
-            _camY += step * (int(_cameraInput.value("camera_down")) - int(_cameraInput.value("camera_up")));
-            _cameraInput.clear();
+            moveCamera(_cameraEvents, step);
         }
+        _cameraEvents.clear();
     } else if (!_cameraConfigured && ev.type == EventType::kKeyDown && _editing < 0) {
         const int step = (ev.mods & keymod::kShift) ? 128 : 32;
         if (ev.key == key::kLeft) _camX -= step;
@@ -1842,15 +1857,14 @@ void Play::editNote(int card) {
 void Play::update(uint64_t nowMs) {
     const uint64_t dt = _now == 0 ? 0 : std::min<uint64_t>(nowMs - _now, 100);
     _now = nowMs;
-    if (_cameraConfigured && _cameraFocused && _editing < 0 && _window == Window::kNone && nowMs >= _cameraNextPad) {
+    if (_cameraConfigured && _cameraActive && _cameraFocused && _editing < 0 && _window == Window::kNone && nowMs >= _cameraNextPad) {
         _cameraInput.clear();
         _cameraInput.setContext("board");
         for (int player = 0; player < 2; ++player) {
             GamepadState pad;
             _cameraInput.controller(player, _sys.readGamepad(player, pad) ? &pad : nullptr);
         }
-        _camX += 32 * (int(_cameraInput.value("camera_right")) - int(_cameraInput.value("camera_left")));
-        _camY += 32 * (int(_cameraInput.value("camera_down")) - int(_cameraInput.value("camera_up")));
+        moveCamera(_cameraInput, 32);
         _cameraNextPad = nowMs + 100;
         _cameraInput.clear();
     }

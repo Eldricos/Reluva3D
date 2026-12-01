@@ -788,7 +788,7 @@ void FrontEnd::handleEvent(const Event &ev) {
         return;
     }
     if (_at == Screen::kGame) {
-        if (ev.type == EventType::kKeyDown && ev.key == key::kEscape)
+        if (ev.type == EventType::kKeyDown && ev.key == key::kEscape && (!_play || !_play->editingNote()))
             go(Screen::kGameMenu);
         else if (_play)
             _play->handleEvent(ev);
@@ -1107,6 +1107,7 @@ void FrontEnd::update(uint64_t nowMs) {
                         (_rulesReturn == Screen::kGameMenu && (_at == Screen::kRulesMenu || _at == Screen::kRules));
     if (_play && (_at == Screen::kGame || behind)) {
         _play->setLook(playLook());
+        _play->setInputActive(_at == Screen::kGame);
         _play->update(nowMs);
     }
     // Save as the game stands now (it goes on behind the menu).

@@ -116,6 +116,10 @@ public:
     void configureInput(const std::map<std::string, std::string> &settings);
     /** Release camera input when leaving the board view. */
     void clearInput();
+    /** Enable camera actions only while the board is the active screen. */
+    void setInputActive(bool active);
+    /** Whether a note is receiving text input. */
+    bool editingNote() const { return _editing >= 0; }
     /** Action declarations used by the launcher and the board. */
     static std::vector<input::Action> inputActions();
     /** Moves the game on to `nowMs`: walks, videos, the computer players' turns, the network's actions. */
@@ -268,6 +272,9 @@ private:
     input::Resolver _cameraInput;
     bool _cameraConfigured = false;
     bool _cameraFocused = true;
+    bool _cameraActive = true;
+    input::Resolver _cameraEvents;
+    void moveCamera(const input::Resolver &resolver, int step);
     uint64_t _cameraNextPad = 0;
     int _camX = 0;
     int _camY = 0;
