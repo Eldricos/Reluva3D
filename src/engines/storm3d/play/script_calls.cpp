@@ -330,6 +330,22 @@ std::optional<uint32_t> MissionView::scriptCall(const std::string &name, const M
             args.cpu.write32(args.scratch + 4 * k, bitsOf(at[k]));
         return args.scratch;
     }
+    if (name == "GetDistance" && args.kinds == "ii") {
+        // Between two placed objects, a map's or a unit, neither dying,
+        // across the plane; far if either isn't (0x4363e0). Vendetta's rules
+        // watch Worf's way through its wormholes so.
+        const int32_t a = int32_t(args.cpu.read32(args.word(0)));
+        const int32_t b = int32_t(args.cpu.read32(args.word(1)));
+        auto living = [&](int32_t handle) {
+            auto unit = unitOfHandle(handle);
+            return !unit || !_dead[*unit];
+        };
+        const auto from = placeOfHandle(a);
+        const auto to = placeOfHandle(b);
+        if (!from || !to || !living(a) || !living(b))
+            return bitsOf(kFar);
+        return bitsOf(std::hypot((*from)[0] - (*to)[0], (*from)[2] - (*to)[2]));
+    }
     if (name == "GetDistance") {
         // From the unit (its handle's address) to the path's point, across
         // the plane, the point kept within the path (0x436480).

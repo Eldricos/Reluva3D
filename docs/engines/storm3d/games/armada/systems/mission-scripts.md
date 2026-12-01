@@ -219,7 +219,9 @@ for what they take from Armada.exe.
   - **questions:** `IsValid` is whether the handle isn't 0, not whether
     the unit lives; `CountUnits` and `CountUnitsNearObject` count living
     units that aren't derelict, by player and definition, within the
-    radius across the plane; `GetDistance` to a path's point and
+    radius across the plane; `GetDistance` to a path's point, or
+    between two placed objects (0x4363e0: far if either is dying; the
+    second form, which Vendetta's rules watch Worf by), and
     `GetNearestEnemy` (in a square of the range) are across the plane
     too; `InAttackMode` is having a target; `InQueue` being in a
     wormhole's queue, going in or coming out; `LinkWormHoles` pairs two
