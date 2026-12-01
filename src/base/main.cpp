@@ -124,7 +124,23 @@ int main(int argc, char **argv) {
         target->savePath = dataDir() / "games" / target->target;
         // How the picture is shown: the player's display settings for it
         // (Reluva's own where none are set); the launcher puts its own back.
-        system.setDisplayOptions(settings::display(target->settings));
+        auto display = settings::display(target->settings);
+        const auto capabilities = meta->gameplayCapabilities(target->gameId);
+        display.manualPause = display.manualPause && capabilities.manualPause;
+        display.fpsLimit = capabilities.maximumSafeFps >= 15
+            ? std::min(display.fpsLimit, capabilities.maximumSafeFps) : 0;
+        if (!target->resumeSave.empty()) {
+            const auto saves = capabilities.resume ? meta->savedGames(*target) : std::vector<SavedGameInfo>{};
+            if (std::none_of(saves.begin(), saves.end(), [&](const SavedGameInfo &save) {
+                    return save.id == target->resumeSave;
+                })) {
+                launcher.setStatus("The requested saved game is no longer available.");
+                if (direct)
+                    return 1;
+                continue;
+            }
+        }
+        system.setDisplayOptions(display);
         auto title = meta->titleInfo(target->gameId, target->path);
         std::string description = target->description;
         if (title.language.empty())
