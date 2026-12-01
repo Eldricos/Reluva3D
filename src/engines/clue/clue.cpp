@@ -64,6 +64,7 @@ public:
 
         clue::FrontEnd game(_sys, _screen, _data, audioOut ? &mixer : nullptr,
                             _target.savePath.empty() ? std::filesystem::path() : _target.savePath / "preferences.ini");
+        game.configureInput(_target.settings);
         if (Error err = game.open())
             return err;
 
@@ -120,6 +121,16 @@ public:
         if (fs::findFile(dir, std::string("Data/UK/") + kUkOnlyFile))
             add(true, true);
         return found;
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        caps.actionBindings = gameId == "clue" || gameId == "clue-uk";
+        return caps;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameplayCapabilities(gameId).actionBindings ? clue::Play::inputActions() : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
