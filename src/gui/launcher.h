@@ -4,7 +4,7 @@
 #pragma once
 
 #include "common/config.h"
-#include <SDL3/SDL_render.h>
+#include <SDL3/SDL.h>
 #include "common/detection.h"
 #include "engines/engine.h"
 
@@ -125,6 +125,32 @@ private:
     void startUpdateCheck(bool manual);
     void finishUpdateCheck();
     void drawDesktopSettings();
+    void drawAppearanceSettings();
+    void applyAppearance();
+    void restoreLauncherWindow();
+    void rememberLauncherWindow();
+    void saveLauncherSession();
+    bool hideToTray();
+    void destroyTray();
+    void drawRemoveConfirmation();
+    std::string _removeTarget;
+    std::string _lastSelected;
+    int _windowX = 0, _windowY = 0, _windowW = 0, _windowH = 0;
+    bool _windowPositionValid = false;
+    bool _windowMaximized = false;
+    bool _trayHidden = false;
+    bool _trayRestore = false;
+    bool _trayQuit = false;
+    SDL_Tray *_tray = nullptr;
+    std::string _theme = "dark";
+    float _customAccent[3] = {0.26f, 0.52f, 0.85f};
+    float _customBackground[3] = {0.08f, 0.09f, 0.11f};
+    float _customText[3] = {0.94f, 0.94f, 0.94f};
+    float _interfaceScale = 1.0f;
+    float _dpiScale = 1.0f;
+    bool _appearanceDirty = false;
+    bool _minimizeToTray = false;
+    SDL_SystemTheme _systemTheme = SDL_SYSTEM_THEME_UNKNOWN;
     void drawPortableMigration(bool &quit);
     bool _portableChoiceOpen = false;
     bool _portableMigrationRunning = false;
