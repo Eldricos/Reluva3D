@@ -92,7 +92,20 @@ std::vector<DeviceChoice> devices() {
             SDL_GUIDToString(SDL_GetJoystickGUIDForID(ids[i]), guid, sizeof(guid));
             const char *raw = SDL_GetJoystickNameForID(ids[i]);
             const std::string label = raw ? raw : "Controller";
-            const std::string prefix = std::string(guid) + ":";
+            std::string prefix = std::string(guid) + ":";
+            // Serial numbers survive reconnects when the device exposes one.
+            if (auto *joystick = SDL_OpenJoystick(ids[i])) {
+                if (const char *serial = SDL_GetJoystickSerial(joystick); serial && *serial) {
+                    static constexpr char hex[] = "0123456789abcdef";
+                    prefix += "serial-";
+                    for (const unsigned char c : std::string(serial)) {
+                        prefix += hex[c >> 4];
+                        prefix += hex[c & 15];
+                    }
+                    prefix += ":";
+                }
+                SDL_CloseJoystick(joystick);
+            }
             const auto ordinal = std::count_if(result.begin(), result.end(), [&](const auto &d) {
                 return d.key.starts_with(prefix);
             });
