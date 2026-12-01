@@ -34,6 +34,16 @@ std::string base(const std::string &name) {
     return fs::toLower(name.starts_with('*') ? name.substr(1) : name);
 }
 
+// Whether a model's ROIs (in any case) hold one of this name.
+bool findRoi(const WdbRoi &roi, const std::string &name) {
+    if (fs::toLower(roi.name) == name)
+        return true;
+    for (const WdbRoi &child : roi.children)
+        if (findRoi(child, name))
+            return true;
+    return false;
+}
+
 } // namespace
 
 SiScenePage::SiScenePage(System &sys, Surface &screen, const WdbFile &wdb, CharacterLooks looks,
@@ -165,8 +175,10 @@ void SiScenePage::build() {
             const size_t before = _bindings.size();
             _dressing = _looks.find(base(actor.name));
             _character++;
+            _pieceKeyed.fill(false);
             for (const WdbAnimNode &child : node->children)
                 bindCharacter(child);
+            bindUnkeyedPieces(node->name);
             _drawnAs.push_back(actor.name + ": a character, " + std::to_string(_bindings.size() - before) + " pieces" +
                                (_dressing ? ", dressed" : ""));
             _dressing = nullptr;
@@ -222,6 +234,33 @@ void SiScenePage::bindModel(const WdbModel &model, const std::string &actorNode)
 // A character's nodes are named after the shared part's pieces: BODY,
 // HEAD, ARM-RT; the legs (LEG-RT, LEG-LFT) are both its "leg", and the
 // right claw its "claw-lft" (inferred).
+// The shared part's ROI drawn for a character's piece: the character's own
+// body or hat for those, else the piece's, the right ones taking the left's
+// LODs and the legs "leg"'s.
+const WdbRoi *SiScenePage::pieceRoi(const std::string &n, const CharacterPieceLook *dress) const {
+    const WdbRoi *roi = dress && !dress->part.empty() ? _lib.sharedRoi(dress->part) : nullptr;
+    if (!roi)
+        roi = _lib.sharedRoi(n);
+    if (!roi && n.ends_with("-rt"))
+        roi = _lib.sharedRoi(n.substr(0, n.size() - 3) + "-lft");
+    if (!roi && n.find('-') != std::string::npos)
+        roi = _lib.sharedRoi(n.substr(0, n.find('-')));
+    return roi;
+}
+
+void SiScenePage::addPiece(const WdbRoi &roi, const CharacterPieceLook *dress, Binding binding) {
+    const TextureLists lists = {&_lib.file().sharedPart().textures, &_lib.file().sharedTextures()};
+    PieceLook look;
+    if (dress) {
+        look.texture = dress->texture;
+        if (const LegoColor *c = _looks.color(dress->color))
+            look.color = c->rgb;
+    }
+    binding.piece = _scene->add(roi.lods, _lod, lists, dress ? &look : nullptr);
+    if (binding.piece != RoiScene::kNone)
+        _bindings.push_back(std::move(binding));
+}
+
 void SiScenePage::bindCharacter(const WdbAnimNode &node) {
     // Another actor it carries is drawn as that actor.
     for (const WdbActor &actor : _animation.actors)
@@ -237,33 +276,87 @@ void SiScenePage::bindCharacter(const WdbAnimNode &node) {
     // The character's own body and hat for those pieces, and its colours and
     // pictures, if the game's tables have it.
     const CharacterPieceLook *dress = nullptr;
-    if (_dressing)
-        for (size_t p = 0; p < kCharacterPieces.size(); p++)
-            if (n == kCharacterPieces[p])
+    for (size_t p = 0; p < kCharacterPieces.size(); p++)
+        if (n == kCharacterPieces[p]) {
+            _pieceKeyed[p] = true;
+            if (_dressing)
                 dress = &_dressing->pieces[p];
-    const WdbRoi *roi = dress && !dress->part.empty() ? _lib.sharedRoi(dress->part) : nullptr;
-    if (!roi)
-        roi = _lib.sharedRoi(n);
-    if (!roi && n.ends_with("-rt"))
-        roi = _lib.sharedRoi(n.substr(0, n.size() - 3) + "-lft");
-    if (!roi && n.find('-') != std::string::npos)
-        roi = _lib.sharedRoi(n.substr(0, n.find('-')));
-    if (roi) {
-        const TextureLists lists = {&_lib.file().sharedPart().textures, &_lib.file().sharedTextures()};
-        PieceLook look;
-        if (dress) {
-            look.texture = dress->texture;
-            if (const LegoColor *c = _looks.color(dress->color))
-                look.color = c->rgb;
         }
-        const size_t piece = _scene->add(roi->lods, _lod, lists, dress ? &look : nullptr);
-        if (piece != RoiScene::kNone)
-            _bindings.push_back({piece, node.name, "", gfx::identity(), _character, n == "head" || n == "infohat"});
-    } else {
-        _scene->addMissing("character piece " + node.name);
-    }
+    if (const WdbRoi *roi = pieceRoi(n, dress))
+        addPiece(*roi, dress, {0, node.name, "", gfx::identity(), _character, n == "head" || n == "infohat"});
+    else
+        bindProp(node);
     for (const WdbAnimNode &child : node.children)
         bindCharacter(child);
+}
+
+// A node under a character that's none of its pieces: a model or part of
+// its name without "*" or digits, as an actor is (Papa's PIZPIE01, the
+// model pizpie); an ROI of one of the animation's models, drawn by it; or
+// a node only (INHAND-R, SPRAY), which the game's data has nothing of.
+void SiScenePage::bindProp(const WdbAnimNode &node) {
+    const std::string n = base(node.name);
+    for (const WdbActor &actor : _animation.actors) {
+        WdbModel m;
+        if (actor.kind != uint32_t(DtaModelKind::kCharacter) && findModel(actor.name, m) && findRoi(m.roi, n))
+            return;
+    }
+    auto model = std::make_unique<WdbModel>();
+    if (findModel(n, *model)) {
+        _drawnAs.push_back(node.name + ": model " + model->roi.name + ", carried");
+        bindModel(*model, node.name);
+        _actorModels.push_back(std::move(model));
+        return;
+    }
+    const WdbPart *part = _lib.part(n);
+    if (!part)
+        part = _lib.part(withoutDigits(n));
+    const WdbRoi *roi = part && !part->rois.empty() ? &part->rois[0] : _lib.sharedRoi(withoutDigits(n));
+    if (!roi) {
+        _drawnAs.push_back(node.name + ": a node only");
+        return;
+    }
+    TextureLists lists;
+    if (part)
+        lists.push_back(&part->textures);
+    lists.push_back(&_lib.file().sharedPart().textures);
+    lists.push_back(&_lib.file().sharedTextures());
+    const size_t piece = _scene->add(roi->lods, _lod, lists);
+    if (piece != RoiScene::kNone)
+        _bindings.push_back({piece, node.name, "", gfx::identity()});
+    _drawnAs.push_back(node.name + ": part " + roi->name + ", carried");
+}
+
+// The pieces no node of the character's moves stand where the game's
+// pieces' table starts them, in the character's own space: its node's
+// (formats/characters.md). Not for one none of whose pieces is moved: its
+// slot carries something else (the jet race's ACTOR_01, a shark).
+void SiScenePage::bindUnkeyedPieces(const std::string &characterNode) {
+    if (!_looks.hasStarts || std::none_of(_pieceKeyed.begin(), _pieceKeyed.end(), [](bool k) { return k; }))
+        return;
+    for (size_t p = 0; p < kCharacterPieces.size(); p++) {
+        if (_pieceKeyed[p])
+            continue;
+        const CharacterPieceLook *dress = _dressing ? &_dressing->pieces[p] : nullptr;
+        const WdbRoi *roi = pieceRoi(kCharacterPieces[p], dress);
+        if (!roi)
+            continue;
+        const CharacterPieceStart &st = _looks.starts[p];
+        // The game's rows: right (up across direction), up again, direction, position.
+        auto norm = [](gfx::Vec3 v) {
+            const float l = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+            return l > 0 ? gfx::Vec3{v[0] / l, v[1] / l, v[2] / l} : v;
+        };
+        auto cross = [](const gfx::Vec3 &a, const gfx::Vec3 &b) {
+            return gfx::Vec3{a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
+        };
+        const gfx::Vec3 d = norm({st.direction[0], st.direction[1], st.direction[2]});
+        const gfx::Vec3 r = norm(cross(norm({st.up[0], st.up[1], st.up[2]}), d));
+        const gfx::Vec3 u = cross(d, r);
+        const gfx::Mat4 start = {r[0], r[1], r[2], 0, u[0],           u[1],           u[2],           0,
+                                 d[0], d[1], d[2], 0, st.position[0], st.position[1], st.position[2], 1};
+        addPiece(*roi, dress, {0, "", characterNode, start, _character, false});
+    }
 }
 
 gfx::Mat4 SiScenePage::placeOf(const Binding &b, const NodePlaces &places) const {

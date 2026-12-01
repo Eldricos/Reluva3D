@@ -169,7 +169,16 @@ later.
   hat; the other 89 are props held (`INHAND-R`,
   `PIZPIE01`, `SPRAY`). Another actor's node under a character's
   (the Brickster's `MOTOBK`) is that actor, and a node named with a `-`
-  in front only groups others. Checked against the game (November
+  in front only groups others. Of the props, some name a model or part
+  as an actor would (Papa's `PIZPIE01`, the model `pizpie`); some are
+  ROIs of a model actor in the same animation (the bird's `BIRDBODY`) or
+  of a part (the shark's `SHKHEAD`); the rest name nothing in the game's
+  data (`INHAND-R`, `INHAND-L`, `STUDS-FIG`, `SPRAY`, `POPIE`): points
+  and groups only *(inferred)*. A character none of whose pieces has a
+  node can carry something else: the jet race's `ACTOR_01` is a shark.
+  Of the 1,117 characters, 31 leave some of their pieces without a node
+  (18 their legs): those stand where the game starts them
+  ([characters.md](characters.md#behaviour)) *(inferred)*. Checked against the game (November
   2026): through the escape (`tns003br`), the Brickster's `BODY`,
   `INFOGRON`, arms, claws and legs are where the viewer puts them in
   each of the 282 frames the animation places him (all but a few
@@ -212,6 +221,8 @@ camera. Characters are dressed as `LEGO1.DLL`'s tables say, if it's in
 the game's folder ([characters.md](characters.md)); else they have no
 hats, and the shared part's own colours. Their heads and hats turn to
 the eye the page draws from, as the game turns them to its camera.
+Props are drawn as the models and parts they name, and a character's
+pieces without nodes where the game starts them.
 
 - `reluva-tool legoisland si-objects <file.si> [object id]`: each 3D
   object read, and what it holds.

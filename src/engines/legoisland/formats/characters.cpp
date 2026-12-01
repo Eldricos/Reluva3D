@@ -21,6 +21,10 @@ namespace {
 constexpr uint32_t kEntrySize = 0x108;
 constexpr uint32_t kPiecesAt = 0x18;
 constexpr uint32_t kRecordSize = 0x18;
+// A piece's entry: its name, the part whose LODs it takes, flags, a
+// bounding sphere and box, then where it starts: position, direction, up.
+constexpr uint32_t kPieceSize = 0x58;
+constexpr uint32_t kPieceStartAt = 0x34;
 // A colour's entry: its name, then red, green, blue and alpha, each a word.
 constexpr uint32_t kColorSize = 0x14;
 constexpr size_t kMostEntries = 256;
@@ -208,6 +212,33 @@ Error readCharacterLooks(const std::vector<uint8_t> &dll, CharacterLooks &out) {
     }
     if (out.colors.empty())
         return Error::fail("LEGO1.DLL's colours' table wasn't found");
+
+    // The pieces' table: each entry names its piece, in kCharacterPieces' order.
+    if (const auto body = img.stringAt("body"))
+        for (const uint32_t start : img.wordsEqual(*body)) {
+            if (img.word(start + 4) != *body)
+                continue;
+            bool fits = true;
+            for (size_t p = 0; p < kCharacterPieces.size() && fits; p++) {
+                const uint32_t at = start + uint32_t(p) * kPieceSize;
+                const auto nameAt = img.word(at);
+                const auto name = nameAt ? img.name(*nameAt) : std::nullopt;
+                fits = name && fs::toLower(*name) == kCharacterPieces[p];
+                CharacterPieceStart &st = out.starts[p];
+                for (uint32_t k = 0; k < 9 && fits; k++) {
+                    const auto w = img.word(at + kPieceStartAt + 4 * k);
+                    fits = w.has_value();
+                    float v = 0;
+                    if (fits)
+                        std::memcpy(&v, &*w, 4);
+                    (k < 3 ? st.position : k < 6 ? st.direction : st.up)[k % 3] = v;
+                }
+            }
+            if (fits) {
+                out.hasStarts = true;
+                break;
+            }
+        }
     return Error::success();
 }
 

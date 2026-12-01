@@ -16,7 +16,8 @@ using namespace reluva;
 using namespace reluva::legoisland;
 using namespace reluva::tool;
 
-// Each character's pieces: the part drawn, its colour or picture; then the colours.
+// Each character's pieces: the part drawn, its colour or picture; then where
+// each piece starts, and the colours.
 int cmdCharacters(int argc, char **argv) {
     if (argc < 3) {
         std::fprintf(stderr, "usage: reluva-tool legoisland characters <LEGO1.DLL>\n");
@@ -43,6 +44,13 @@ int cmdCharacters(int argc, char **argv) {
         }
         std::printf("\n");
     }
+    if (looks.hasStarts)
+        for (size_t p = 0; p < kCharacterPieces.size(); p++) {
+            const CharacterPieceStart &st = looks.starts[p];
+            std::printf("start %s: at %.3f %.3f %.3f, facing %.3f %.3f %.3f, up %.3f %.3f %.3f\n", kCharacterPieces[p],
+                        st.position[0], st.position[1], st.position[2], st.direction[0], st.direction[1],
+                        st.direction[2], st.up[0], st.up[1], st.up[2]);
+        }
     for (const LegoColor &c : looks.colors)
         std::printf("colour %s: %u %u %u\n", c.name.c_str(), c.rgb[0], c.rgb[1], c.rgb[2]);
     std::printf("%zu characters, %zu colours\n", looks.characters.size(), looks.colors.size());

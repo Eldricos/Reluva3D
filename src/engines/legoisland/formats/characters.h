@@ -40,10 +40,24 @@ struct LegoColor {
     std::array<uint8_t, 3> rgb{};
 };
 
+/**
+ * Where a piece starts in its character, before an animation moves it:
+ * where its middle is, the way it faces (its z) and its up (its y), in
+ * the character's own space.
+ */
+struct CharacterPieceStart {
+    std::array<float, 3> position{};
+    std::array<float, 3> direction{0, 0, 1};
+    std::array<float, 3> up{0, 1, 0};
+};
+
 /** The game's characters' looks and its colours, from its program. */
 struct CharacterLooks {
     std::vector<CharacterLook> characters;
     std::vector<LegoColor> colors;
+    /** Each piece's start, in kCharacterPieces' order; false if the table wasn't found. */
+    std::array<CharacterPieceStart, kCharacterPieces.size()> starts;
+    bool hasStarts = false;
 
     /** A character by name, in any case; null if there's none. */
     const CharacterLook *find(const std::string &name) const;
@@ -52,9 +66,11 @@ struct CharacterLooks {
 };
 
 /**
- * Reads the characters' looks and the colours from LEGO1.DLL's own tables:
- * found by what they point to (the first character's name, "pepper"; the
- * first colour's, "lego black"), as in the English 1.0 release.
+ * Reads the characters' looks, the colours and the pieces' starts from
+ * LEGO1.DLL's own tables: found by what they point to (the first
+ * character's name, "pepper"; the first colour's, "lego black"; the first
+ * piece's, "body", twice), as in the English 1.0 release. A missing
+ * pieces' table isn't an error: hasStarts says.
  */
 Error readCharacterLooks(const std::vector<uint8_t> &dll, CharacterLooks &out);
 

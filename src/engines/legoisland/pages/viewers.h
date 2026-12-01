@@ -278,6 +278,10 @@ private:
     void build();
     void bindModel(const WdbModel &model, const std::string &actorNode);
     void bindCharacter(const WdbAnimNode &node);
+    void bindProp(const WdbAnimNode &node);
+    void bindUnkeyedPieces(const std::string &characterNode);
+    const WdbRoi *pieceRoi(const std::string &n, const CharacterPieceLook *dress) const;
+    void addPiece(const WdbRoi &roi, const CharacterPieceLook *dress, Binding binding);
     bool findModel(const std::string &name, WdbModel &out) const;
     gfx::Mat4 placeOf(const Binding &b, const NodePlaces &places) const;
     void turnHeads(std::vector<gfx::Mat4> &at, const gfx::Vec3 &eye) const;
@@ -287,8 +291,9 @@ private:
     Surface &_screen;
     WdbLibrary _lib;
     CharacterLooks _looks;
-    const CharacterLook *_dressing = nullptr; // the character being bound, if the tables have it
-    int _character = -1;                      // its number, for its pieces' bindings
+    const CharacterLook *_dressing = nullptr;                // the character being bound, if the tables have it
+    int _character = -1;                                     // its number, for its pieces' bindings
+    std::array<bool, kCharacterPieces.size()> _pieceKeyed{}; // which of its pieces a node of it moves
     std::vector<std::filesystem::path> _files;
     size_t _file = 0;
     SiFile _si;

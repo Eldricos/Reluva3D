@@ -58,6 +58,19 @@ The colours (0x10101190), each 20 bytes, 22 of them:
 0, 120, 45; `lego brown` 74, 35, 26; `lego lt grey` 130, 130, 130; `lego
 drk grey` 64, 64, 64.
 
+The pieces (0x100da410), each 0x58 bytes, 10 of them in the order above:
+
+| Size | Field |
+|---|---|
+| 4 | its name's address (`body`, `arm-rt`) |
+| 4 | the address of the name of the part whose LODs it takes (`claw-lft` for `claw-rt`, `leg` for both legs) |
+| 4 | flags: 1 for `body` and `head` (they take pictures), 2 for the others (a click colours them) |
+| 16 | a bounding sphere: centre x, y, z, radius |
+| 24 | a bounding box: least x, y, z, then most |
+| 12 | where it starts in the character: x, y, z |
+| 12 | the way it faces (its z) |
+| 12 | its up (its y): the arms and claws lean out 10° or 11° |
+
 ## Behaviour
 
 From the code:
@@ -89,9 +102,10 @@ claw blue, black hips and legs.
 ## In Reluva
 
 `readCharacterLooks` (`src/engines/legoisland/formats/characters.cpp`)
-reads both tables from `LEGO1.DLL`, finding them by the addresses of
-the first character's name (`pepper`) and the first colour's (`lego
-black`) and reading on while the entries fit. The data viewer reads
+reads the tables from `LEGO1.DLL`, finding them by the addresses of
+the first character's name (`pepper`), the first colour's (`lego
+black`) and the first piece's (`body`, twice) and reading on while the
+entries fit. The data viewer reads
 them from the game's folder, and its SI 3D page
 (`src/engines/legoisland/pages/si_scene_viewer.cpp`) dresses an
 animation's characters so ([obj.md](obj.md#in-reluva)).

@@ -123,6 +123,22 @@ std::vector<uint8_t> charactersDll() {
     table.insert(table.end(), 0x108 / 4, 0); // then no more
     d.words(table);
     d.words({s["lego black"], 33, 33, 33, 0, s["lego red"], 203, 18, 32, 0, s["body"], 1, 2, 3, 0});
+    // The pieces: each its name twice, flags, a sphere and box, then
+    // position, direction and up; "body" already has its string.
+    std::vector<uint32_t> pieces;
+    auto bits = [](float f) {
+        uint32_t b = 0;
+        std::memcpy(&b, &f, 4);
+        return b;
+    };
+    for (size_t p = 0; p < kCharacterPieces.size(); p++) {
+        const uint32_t name = p == 0 ? s["body"] : d.text(kCharacterPieces[p]);
+        pieces.insert(pieces.end(), {name, name, 2});
+        pieces.insert(pieces.end(), 10, 0);
+        pieces.insert(pieces.end(), {bits(0.1f * float(p)), bits(1), 0, 0, 0, bits(1), bits(p == 4 ? 0.2f : 0.0f),
+                                     bits(1), 0});
+    }
+    d.words(pieces);
     return d.bytes();
 }
 
@@ -143,13 +159,18 @@ void testRead() {
     const LegoColor *red = looks.color("Lego Red");
     CHECK(red && red->rgb[0] == 203 && red->rgb[1] == 18 && red->rgb[2] == 32);
     CHECK(!looks.find("nick") && !looks.color("lego blue"));
+    // Where each piece starts.
+    CHECK(looks.hasStarts);
+    CHECK(looks.starts[3].position[0] > 0.29f && looks.starts[3].position[0] < 0.31f);
+    CHECK(looks.starts[3].position[1] == 1 && looks.starts[3].direction[2] == 1);
+    CHECK(looks.starts[4].up[0] > 0.19f && looks.starts[4].up[1] == 1);
 }
 
 void testBroken() {
     CharacterLooks looks;
     CHECK(bool(readCharacterLooks({'M', 'Z'}, looks)));
     Dll empty;
-    CHECK(bool(readCharacterLooks(empty.bytes(), looks)) && looks.characters.empty());
+    CHECK(bool(readCharacterLooks(empty.bytes(), looks)) && looks.characters.empty() && !looks.hasStarts);
 }
 
 } // namespace
