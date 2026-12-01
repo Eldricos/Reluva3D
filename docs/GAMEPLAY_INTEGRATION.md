@@ -11,16 +11,29 @@ games implement them. At present no game has been certified for these new capabi
 
 | Feature | Shared implementation | Required game integration | Status |
 |---|---|---|---|
-| Screenshots and gallery | Capture presented 2D/3D frames, PNG files under target data | Check rendering paths; respect hidden paused frames | Pending |
-| Continue Game | Select latest valid native save and pass resumeSave | Enumerate and validate saves; load during startup | Contract added; frontend and engines pending |
-| Manual pause | Backend pause, input release, clock/audio suspension | Test timers and input; forbid pause during live network play | Backend added; capability gating and tests pending |
+| Screenshots and gallery | Capture presented 2D/3D frames, PNG files under target data | Check rendering paths; respect hidden paused frames | Capture and list/preview gallery connected; tests pending |
+| Continue Game | Select latest valid native save and pass resumeSave | Enumerate and validate saves; load during startup | Frontend connected; native engine implementations pending |
+| Manual pause | Backend pause, input release, clock/audio suspension | Test timers and input; forbid pause during live network play | Backend and capability gating connected; tests pending |
 | Controller profiles | Store reusable device calibration and bindings | Implement action handling, axis semantics and contexts | Pending |
 | Keyboard remapping | Capture keys, conflicts, reset and storage | Register action IDs and consume bindings | Contract added; frontend and engines pending |
-| Mouse confinement | Backend focused window grab | Release in menus where appropriate | Backend added; UI and testing pending |
+| Mouse confinement | Backend focused window grab | Release in menus where appropriate | Backend and settings connected; tests pending |
 | Fullscreen | Backend desktop/exclusive modes | Check engine video-mode requests | Backend added; UI and testing pending |
-| Game window geometry | Per-target frontend persistence | Respect explicit geometry when engine requests a mode | Pending |
+| Game window geometry | Per-target frontend persistence | Respect explicit geometry when engine requests a mode | Frontend geometry persistence connected; engine mode changes need verification |
 | FPS limiter | Shared frame pacing | Verify simulation timing and declare safe cap | Backend added; capability gating and tests pending |
 | Audio output | Enumerate SDL devices and fall back to default | Verify channel format, mixing and hotplug | Backend added; UI and testing pending |
+
+## Screenshots
+
+The player frontend reserves F12 by default; F11, Print Screen and Disabled
+are alternatives inherited through screenshot_key. The SDL backend reads the
+composed backbuffer before presentation on the shared 2D and GPU paths and
+encodes PNG into games/<target>/screenshots. It does not capture paused frames.
+The More / Screenshots window lists PNGs, previews a selected image and asks
+before deleting it. Captures remain separate from original installations.
+Current limitations: composed display resolution only, synchronous readback
+and encoding, log-only notification, no thumbnail grid. Verify both rendering
+paths, static screens, cursor rendering, shortcut conflicts, pause concealment
+and PNG output; engines with unusual presentation paths may need integration.
 
 ## Resume support
 
