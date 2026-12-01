@@ -2004,13 +2004,13 @@ void Launcher::drawInputBindings() {
         for (const auto &other : actions) {
             const auto tokens = input::bindings(binding(other));
             if (keyFor(other) != _bindingCapture && other.context == selected->context &&
-                std::find(tokens.begin(), tokens.end(), value) != tokens.end()) {
+                std::any_of(tokens.begin(), tokens.end(), [&](const auto &token) { return input::bindingsConflict(token, value); })) {
                 _bindingError = "Already assigned to " + other.label + " in this context.";
                 return;
             }
         }
         auto tokens = input::bindings(binding(*selected));
-        if (std::find(tokens.begin(), tokens.end(), value) == tokens.end() && tokens.size() < 32)
+        if (std::none_of(tokens.begin(), tokens.end(), [&](const auto &token) { return input::bindingsConflict(token, value); }) && tokens.size() < 32)
             tokens.push_back(value);
         _pendingBindings[_bindingCapture] = input::encodeBindings(tokens);
         _bindingCapture.clear();
