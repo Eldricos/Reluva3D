@@ -29,6 +29,8 @@ struct SdlSystem::Controller {
     int periodic = -1;
     bool periodicSquare = false;
     bool autoCentre = true;
+    int autoCentreGain = 100;
+    int appliedAutoCentre = -1;
     bool rumble = false;
     uint16_t rumbleLow = 0;
     uint16_t rumbleHigh = 0;
