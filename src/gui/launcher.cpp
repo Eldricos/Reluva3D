@@ -2089,7 +2089,7 @@ void Launcher::drawInputBindings() {
                     }
                 };
                 for (const auto *token : {"mouse:left","mouse:right","mouse:middle","wheel:up","wheel:down",
-                    "motion:x","motion:y","hat:up","hat:down","hat:left","hat:right"})
+                    "motion:x","motion:y","clutch:1","clutch:2","hat:up","hat:down","hat:left","hat:right"})
                     option(token);
                 for (const auto *prefix : {"axis:", "axis2:", "joyaxis:"}) {
                     if (ImGui::BeginMenu(prefix)) {
