@@ -11,6 +11,7 @@
 #include "engines/registry.h"
 #include "gui/launcher.h"
 #include "gui/desktop_integration.h"
+#include "gui/discord_presence.h"
 
 #include <SDL3/SDL_main.h>
 
@@ -159,7 +160,21 @@ int main(int argc, char **argv) {
         config.set(target->target, "launch_count", std::to_string(launches));
         if (Error saveError = config.save())
             SDL_Log("%s", saveError.message.c_str());
-        Error err = engine->run();
+        const bool presence = discord::available() &&
+            config.get(Config::kGlobalSection, "discord_presence", "0") == "1";
+        if (presence)
+            discord::begin(title.name + (title.expansion.empty() ? "" : " - " + title.expansion),
+                           config.get(Config::kGlobalSection, "discord_elapsed", "1") == "1");
+        // Keep the presence lifetime bounded to gameplay even on an exception.
+        struct PresenceScope {
+            bool active;
+            ~PresenceScope() { if (active) discord::end(); }
+        };
+        Error err;
+        {
+            PresenceScope activity{presence};
+            err = engine->run();
+        }
         if (!err) {
             long long total = 0;
             try { total = std::max(0LL, std::stoll(config.get(target->target, "play_seconds", "0"))); }
