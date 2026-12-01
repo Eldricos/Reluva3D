@@ -94,6 +94,8 @@ public:
 
     /** Opt into unmodified physical joystick events. The default preserves legacy behaviour. */
     virtual void setRawJoystickEvents(bool raw) { (void)raw; }
+    /** Opt into calibrated events for both players; older adapters receive player one only. */
+    virtual void setJoystickEventPlayers(int players) { (void)players; }
 
     /** The next event that has come, without waiting; false when there's none. */
     virtual bool pollEvent(Event &event) = 0;
