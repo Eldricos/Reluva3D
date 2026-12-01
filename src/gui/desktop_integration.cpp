@@ -10,6 +10,7 @@
 #include <charconv>
 #include <fstream>
 #include <system_error>
+#include <string_view>
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -113,8 +114,12 @@ bool portableMode() {
 }
 
 fs::path dataDir() {
-    if (portableMode())
-        return baseDir() / "reluva-data";
+    if (portableMode()) {
+        auto path = baseDir() / "reluva-data";
+        std::error_code ec;
+        fs::create_directories(path, ec);
+        return path;
+    }
     if (char *pref = SDL_GetPrefPath("reluva", "reluva")) {
         const auto path = fs::u8path(pref);
         SDL_free(pref);
