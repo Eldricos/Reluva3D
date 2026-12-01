@@ -23,6 +23,8 @@ std::vector<std::string> bindings(const std::string &value);
 std::string encodeBindings(const std::vector<std::string> &values);
 /** Reject unknown or malformed input tokens before saving or using them. */
 bool validBinding(const std::string &token);
+/** Whether two tokens can activate the same physical input in the same context. */
+bool bindingsConflict(const std::string &a, const std::string &b);
 
 /** Action state owned by an engine. Feed events and calibrated controller samples once per tick. */
 class Resolver {
