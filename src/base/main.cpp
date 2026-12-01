@@ -130,6 +130,7 @@ int main(int argc, char **argv) {
         SDL_Log("Starting %s (%s)", target->description.c_str(), meta->name());
         auto engine = meta->create(system, *target);
         const auto started = std::chrono::steady_clock::now();
+        const auto pausedBefore = system.focusPausedMillis();
         const auto playedAt = std::time(nullptr);
         Error err = engine->run();
         if (!err) {
@@ -139,7 +140,9 @@ int main(int argc, char **argv) {
             const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(
                 std::chrono::steady_clock::now() - started).count();
             config.set(target->target, "last_played", std::to_string(playedAt));
-            config.set(target->target, "play_seconds", std::to_string(total + elapsed));
+            const auto pausedSeconds = (system.focusPausedMillis() - pausedBefore) / 1000;
+            const auto activeSeconds = std::max(0LL, static_cast<long long>(elapsed) - static_cast<long long>(pausedSeconds));
+            config.set(target->target, "play_seconds", std::to_string(total + activeSeconds));
             if (Error saveError = config.save())
                 SDL_Log("%s", saveError.message.c_str());
         }
