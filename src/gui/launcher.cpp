@@ -2019,7 +2019,64 @@ void Launcher::drawInputBindings() {
     ImGui::SetNextWindowSize(ImVec2(560, 500), ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Game controls", &_inputBindingsOpen)) {
         ImGui::TextWrapped("Add alternative bindings with a key or controller button, or choose an input from the list. Escape cancels capture.");
-        if (!_bindingCapture.empty() && ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows)) {
+        if (_bindingPhysicalCapture && !_bindingCapture.empty()) {
+            ImGui::TextWrapped("Select the assigned physical device and player. Keep controls at rest before arming capture.");
+            ImGui::RadioButton("Player 1", &_bindingPlayer, 0);
+            ImGui::SameLine();
+            ImGui::RadioButton("Player 2", &_bindingPlayer, 1);
+            const auto devices = SdlSystem::controllerDevices();
+            std::string label = "Choose device";
+            for (const auto &[id, name] : devices)
+                if (id == _bindingDevice) label = name;
+            if (ImGui::BeginCombo("Capture device", label.c_str())) {
+                for (const auto &[id, name] : devices)
+                    if (ImGui::Selectable((name + "##" + id).c_str(), id == _bindingDevice)) {
+                        _bindingDevice = id;
+                        _bindingBaseline.clear();
+                    }
+                ImGui::EndCombo();
+            }
+            std::vector<float> axes;
+            uint32_t buttons = 0;
+            const bool connected = SdlSystem::inspectController(_bindingDevice, axes, buttons);
+            ImGui::BeginDisabled(!connected || buttons != 0);
+            if (ImGui::Button("Arm physical capture")) {
+                _bindingBaseline = axes;
+                _bindingBaselineButtons = buttons;
+                _bindingError.clear();
+            }
+            ImGui::EndDisabled();
+            if (!_bindingBaseline.empty() && connected && axes.size() == _bindingBaseline.size()) {
+                const uint32_t pressed = buttons & ~_bindingBaselineButtons;
+                int button = -1, axis = -1;
+                float movement = .35f;
+                for (int i = 0; i < 32; ++i)
+                    if (pressed & (1u << i)) {
+                        if (button >= 0) { button = -2; break; }
+                        button = i;
+                    }
+                for (size_t i = 0; i < axes.size(); ++i)
+                    if (std::abs(axes[i] - _bindingBaseline[i]) > movement) {
+                        movement = std::abs(axes[i] - _bindingBaseline[i]);
+                        axis = static_cast<int>(i);
+                    }
+                if (button >= 0)
+                    assign(std::string(_bindingPlayer ? "physical2:" : "physical:") + std::to_string(button));
+                else if (button == -1 && axis >= 0)
+                    assign(std::string(_bindingPlayer ? "physicalaxis2:" : "physicalaxis:") + std::to_string(axis) +
+                        (axes[axis] > _bindingBaseline[axis] ? "+" : "-"));
+                if (_bindingCapture.empty()) {
+                    _bindingPhysicalCapture = false;
+                    _bindingBaseline.clear();
+                }
+            }
+            if (ImGui::Button("Cancel physical capture")) {
+                _bindingCapture.clear();
+                _bindingPhysicalCapture = false;
+                _bindingBaseline.clear();
+            }
+        }
+        if (!_bindingPhysicalCapture && !_bindingCapture.empty() && ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows)) {
             if (ImGui::IsKeyPressed(ImGuiKey_Escape, false))
                 _bindingCapture.clear();
             else {
@@ -2037,7 +2094,9 @@ void Launcher::drawInputBindings() {
                         (k >= ImGuiKey_F1 && k <= ImGuiKey_F12) || k == ImGuiKey_Space ||
                         k == ImGuiKey_Enter || k == ImGuiKey_Tab || k == ImGuiKey_Backspace ||
                         k == ImGuiKey_UpArrow || k == ImGuiKey_DownArrow || k == ImGuiKey_LeftArrow ||
-                        k == ImGuiKey_RightArrow || (k >= ImGuiKey_GamepadFaceLeft && k <= ImGuiKey_GamepadR3)) {
+                        k == ImGuiKey_RightArrow || k == ImGuiKey_LeftShift || k == ImGuiKey_RightShift ||
+                        k == ImGuiKey_LeftCtrl || k == ImGuiKey_RightCtrl || k == ImGuiKey_LeftAlt || k == ImGuiKey_RightAlt ||
+                        (k >= ImGuiKey_GamepadFaceLeft && k <= ImGuiKey_GamepadR3)) {
                         if (k == ImGuiKey_F11 || k == ImGuiKey_F12 ||
                             (k == ImGuiKey_F5 && ImGui::GetIO().KeyCtrl) ||
                             (k == ImGuiKey_Enter && ImGui::GetIO().KeyAlt)) {
@@ -2047,9 +2106,9 @@ void Launcher::drawInputBindings() {
                         const bool pad = k >= ImGuiKey_GamepadFaceLeft && k <= ImGuiKey_GamepadR3;
                         std::string value = pad ? "pad:" : "key:";
                         if (!pad) {
-                            if (ImGui::GetIO().KeyCtrl) value += "Ctrl+";
-                            if (ImGui::GetIO().KeyShift) value += "Shift+";
-                            if (ImGui::GetIO().KeyAlt) value += "Alt+";
+                            if (ImGui::GetIO().KeyCtrl && k != ImGuiKey_LeftCtrl && k != ImGuiKey_RightCtrl) value += "Ctrl+";
+                            if (ImGui::GetIO().KeyShift && k != ImGuiKey_LeftShift && k != ImGuiKey_RightShift) value += "Shift+";
+                            if (ImGui::GetIO().KeyAlt && k != ImGuiKey_LeftAlt && k != ImGuiKey_RightAlt) value += "Alt+";
                         }
                         assign(value + ImGui::GetKeyName(k));
                         break;
@@ -2078,6 +2137,14 @@ void Launcher::drawInputBindings() {
             }
             if (ImGui::Button(_bindingCapture == key ? "Press input..." : "Add binding", ImVec2(160, 0))) {
                 _bindingCapture = key;
+                _bindingPhysicalCapture = false;
+                _bindingError.clear();
+            }
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Capture axis / shifter")) {
+                _bindingCapture = key;
+                _bindingPhysicalCapture = true;
+                _bindingBaseline.clear();
                 _bindingError.clear();
             }
             ImGui::SameLine();
@@ -2093,9 +2160,9 @@ void Launcher::drawInputBindings() {
                 for (const auto *token : {"mouse:left","mouse:right","mouse:middle","wheel:up","wheel:down",
                     "motion:x","motion:y","clutch:1","clutch:2","hat2:up","hat2:down","hat2:left","hat2:right","hat:up","hat:down","hat:left","hat:right"})
                     option(token);
-                for (const auto *prefix : {"axis:", "axis2:", "joyaxis:", "joyaxis2:"}) {
+                for (const auto *prefix : {"axis:", "axis2:", "joyaxis:", "joyaxis2:", "physicalaxis:", "physicalaxis2:"}) {
                     if (ImGui::BeginMenu(prefix)) {
-                        const int count = std::string(prefix).starts_with("joyaxis") ? 32 : 6;
+                        const int count = std::string(prefix).starts_with("axis") ? 6 : 32;
                         for (int axis = 0; axis < count; ++axis)
                             for (const auto *direction : {"", "+", "-"})
                                 option(std::string(prefix) + std::to_string(axis) + direction);
