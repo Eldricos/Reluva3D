@@ -136,8 +136,9 @@ engine, by a tester), or *to try*.
    score on the cube. *Scripted as far as the race track and its race
    car's build room (the garage clicked); the races, steered, to try.*
 9. **Act 2:** the Brickster's escape (a pizza from Mama taken to the
-   jail), the bricks collected. *Its opening from a save: scripted. Played; the bricks' chirps were too
-   loud far off, fixed (3D sound's rolloff), to hear again.*
+   jail), the bricks collected. *Its opening from a save: scripted.
+   Played; the bricks' chirps, too loud far off, fixed (3D sound's
+   rolloff) and heard again, much better.*
 10. **Act 3:** the chase in the helicopter, and its end. *Its opening from
     a save: scripted. Played.*
 11. **Saving and loading:** quit through the door, start again, the
@@ -160,6 +161,7 @@ engine, by a tester), or *to try*.
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| December 2026 | English 1.0 | A tester's machine | Played in the engine: Act 2's bricks' chirps again, after the 3D sound's rolloff was fixed: much better, the near and far ones told apart |
 | December 2026 | English 1.0 | Linux | Against a recording of the original (a walkthrough on video), by eye and by pixel: the race track's pit lane, the race car's build room, the beach by the lifeguard's hut, the Information Center. The 3D was 3/4 the size it should be (a viewport's field taken on the shorter side) and twice as bright where lights add up past white (Direct3D's lighting rule, not Retained Mode's): both fixed, the pit lane now 99 to the recording's 101, the build room's floor 66 to 65 and its yellow 186 to 192, the beach 148 to 159 |
 | December 2026 | English 1.0 | Linux | `reluva-tool legoisland run`, by eye and by its calls: each of the five characters dragged to each place on the map, each reaching its place on the island but the Information Center, where the map stays; the race track's garage opening the race car's build room; from the Act 2 and 3 saves, Escape bringing up the Information Center's green and red bricks, the green one quitting the game with its save written; each setting with `-set`: the island's quality and texture, the software device and the game's cursor changing the frames, 3D sound off making no 3D sound buffers, music off four fewer buffers, the joystick polled, the 3D drawn on the GPU (software Vulkan) |
 | December 2026 | English 1.0 | A tester's machine | Played in the engine, each found right: the intro; the Information Center, its portraits, radio, elevator and the observation deck's controls; registering, a second player and the history book; the island on foot; every vehicle and the pizza deliveries; all four builds, painted and ridden |
