@@ -87,6 +87,11 @@ void MissionView::scriptOrder(size_t unit) {
     _ships[unit].goal.reset();
     _ships[unit].route.clear();
     _targets[unit] = -1;
+    // No longer chasing: else the chase, its target gone, would take away
+    // the goal the new order sets (Vendetta's Klingons sent into the
+    // wormhole after Worf).
+    if (unit < _chasing.size())
+        _chasing[unit] = false;
 }
 
 void MissionView::runScriptOrders() {
