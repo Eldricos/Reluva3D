@@ -1790,6 +1790,7 @@ void Launcher::drawControllerProfiles() {
             ImGui::SeparatorText("Gamepad");
             percent("Stick dead zone", "dead_zone", p.deadZone, 0, 45);
             percent("Sensitivity", "sensitivity", p.sensitivity, 25, 200);
+            percent("Stick response curve", "stick_curve", p.stickCurve, 25, 400);
             percent("Trigger dead zone", "trigger_dead_zone", p.triggerDeadZone, 0, 45);
             percent("Vibration", "vibration", p.vibration, 0, 100);
             toggle("Invert left Y", "invert_left_y", p.invertLeftY);
@@ -1799,6 +1800,9 @@ void Launcher::drawControllerProfiles() {
             percent("Steering sensitivity", "wheel_sensitivity", p.wheelSensitivity, 25, 200);
             percent("Pedal dead zone", "pedal_dead_zone", p.pedalDeadZone, 0, 45);
             percent("Force feedback", "wheel_force", p.wheelForce, 0, 100);
+            percent("Steering response curve", "steering_curve", p.steeringCurve, 25, 400);
+            percent("Pedal response curve", "pedal_curve", p.pedalCurve, 25, 400);
+            toggle("Combined pedals", "combined_pedals", p.combinedPedals);
             toggle("Invert steering", "invert_steering", p.invertSteering);
             auto axis = [&](const char *label, const char *key, int value, int other) {
                 const std::string current = value < 0 ? "Automatic" : std::to_string(value);
@@ -1816,7 +1820,127 @@ void Launcher::drawControllerProfiles() {
                 }
             };
             axis("Accelerator axis", "accelerator_axis", p.acceleratorAxis, p.brakeAxis);
-            axis("Brake axis", "brake_axis", p.brakeAxis, p.acceleratorAxis);
+            axis("Brake axis", "brake_axis", p.brakeAxis, p.combinedPedals ? -1 : p.acceleratorAxis);
+            axis("Clutch axis", "clutch_axis", p.clutchAxis, p.acceleratorAxis);
+            ImGui::SeparatorText("Live hardware input");
+            const auto devices = SdlSystem::controllerDevices();
+            std::string monitorLabel = "Select device";
+            for (const auto &[id, label] : devices)
+                if (id == _monitorDevice) monitorLabel = label;
+            if (ImGui::BeginCombo("Monitor device", monitorLabel.c_str())) {
+                for (const auto &[id, label] : devices)
+                    if (ImGui::Selectable((label + "##" + id).c_str(), id == _monitorDevice))
+                        _monitorDevice = id;
+                ImGui::EndCombo();
+            }
+            std::vector<float> raw;
+            uint32_t buttons = 0;
+            const bool connected = !_monitorDevice.empty() && SdlSystem::inspectController(_monitorDevice, raw, buttons);
+            if (connected) {
+                for (size_t i = 0; i < raw.size(); ++i) {
+                    char label[64];
+                    std::snprintf(label, sizeof(label), "Axis %zu: %.3f", i, double(raw[i]));
+                    ImGui::ProgressBar((raw[i] + 1) / 2, ImVec2(-1, 0), label);
+                }
+                ImGui::Text("Pressed buttons: 0x%08x", unsigned(buttons));
+            }
+            ImGui::BeginDisabled(!connected || raw.empty());
+            if (ImGui::Button("Calibrate wheel...")) {
+                _calibrationStep = 0;
+                _calibrationDevice = _monitorDevice;
+                _calibrationProfile = _editingProfile;
+                _calibrationValues.clear();
+                _calibrationRest.clear();
+                _calibrationError.clear();
+                ImGui::OpenPopup("Wheel calibration");
+            }
+            ImGui::EndDisabled();
+            if (ImGui::BeginPopupModal("Wheel calibration", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+                const char *steps[] = {"Turn fully left", "Centre the wheel", "Turn fully right",
+                    "Release all pedals", "Press accelerator fully", "Press brake fully", "Press clutch fully (optional)"};
+                std::vector<float> sample;
+                uint32_t ignored = 0;
+                const bool ready = SdlSystem::inspectController(_calibrationDevice, sample, ignored) && !sample.empty();
+                ImGui::Text("Step %d of 7", _calibrationStep + 1);
+                ImGui::TextWrapped("%s", steps[std::clamp(_calibrationStep, 0, 6)]);
+                if (!ready) ImGui::TextDisabled("Device disconnected.");
+                if (!_calibrationError.empty()) ImGui::TextWrapped("%s", _calibrationError.c_str());
+                ImGui::BeginDisabled(!ready || _calibrationStep >= 7);
+                if (ImGui::Button("Capture")) {
+                    _calibrationError.clear();
+                    if (_calibrationStep < 3) {
+                        const char *keys[] = {"steering_left", "steering_centre", "steering_right"};
+                        _calibrationValues[keys[_calibrationStep++]] = std::to_string(sample[0]);
+                    } else if (_calibrationStep == 3) {
+                        _calibrationRest = sample;
+                        ++_calibrationStep;
+                    } else {
+                        int best = -1;
+                        float distance = .15f;
+                        for (size_t i = 1; i < std::min(sample.size(), _calibrationRest.size()) && i < 16; ++i) {
+                            const float change = std::abs(sample[i] - _calibrationRest[i]);
+                            if (change > distance) { best = static_cast<int>(i); distance = change; }
+                        }
+                        if (best < 0)
+                            _calibrationError = "No pedal movement detected. Release the other pedals and try again.";
+                        else {
+                            const std::string pedal = _calibrationStep == 4 ? "accelerator" : _calibrationStep == 5 ? "brake" : "clutch";
+                            _calibrationValues[pedal + "_axis"] = std::to_string(best);
+                            _calibrationValues[pedal + "_rest"] = std::to_string(_calibrationRest[best]);
+                            _calibrationValues[pedal + "_full"] = std::to_string(sample[best]);
+                            _calibrationValues[pedal + "_calibrated"] = "1";
+                            ++_calibrationStep;
+                        }
+                    }
+                }
+                ImGui::EndDisabled();
+                if (_calibrationStep == 6 && ImGui::Button("Skip clutch")) {
+                    _calibrationValues["clutch_calibrated"] = "0";
+                    _calibrationValues["clutch_axis"] = "-1";
+                    ++_calibrationStep;
+                }
+                if (_calibrationStep >= 7) {
+                    const float left = std::stof(_calibrationValues.at("steering_left"));
+                    const float centre = std::stof(_calibrationValues.at("steering_centre"));
+                    const float right = std::stof(_calibrationValues.at("steering_right"));
+                    const bool valid = std::abs(centre-left) >= .05f && std::abs(right-centre) >= .05f &&
+                        (centre-left)*(right-centre) > 0;
+                    if (!valid) _calibrationError = "Steering endpoints are invalid. Restart calibration.";
+                    ImGui::BeginDisabled(!valid);
+                    if (ImGui::Button("Save calibration")) {
+                        if (left > right) {
+                            std::swap(_calibrationValues["steering_left"], _calibrationValues["steering_right"]);
+                            _calibrationValues["invert_steering"] = "1";
+                        } else _calibrationValues["invert_steering"] = "0";
+                        _calibrationValues["combined_pedals"] = _calibrationValues["accelerator_axis"] ==
+                            _calibrationValues["brake_axis"] ? "1" : "0";
+                        const auto before = _config;
+                        const auto destination = Config::engineSection("controller-profile:" + _calibrationProfile);
+                        for (const auto &[key, value] : _calibrationValues)
+                            _config.set(destination, key, value);
+                        if (Error err = _config.save()) {
+                            _config = before;
+                            _calibrationError = err.message;
+                        } else {
+                            _calibrationStep = -1;
+                            ImGui::CloseCurrentPopup();
+                        }
+                    }
+                    ImGui::EndDisabled();
+                }
+                ImGui::SameLine();
+                if (ImGui::Button("Restart")) {
+                    _calibrationStep = 0;
+                    _calibrationValues.clear();
+                    _calibrationError.clear();
+                }
+                ImGui::SameLine();
+                if (ImGui::Button("Cancel")) {
+                    _calibrationStep = -1;
+                    ImGui::CloseCurrentPopup();
+                }
+                ImGui::EndPopup();
+            }
             if (ImGui::Button("Reset calibration")) {
                 _config.removeSection(section);
                 _config.set(section, "dead_zone", "0");
@@ -2050,6 +2174,30 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
             [&](const auto &choice) { return choice.first == saved; }))
             device.choices.emplace_back(saved, saved + " (disconnected)");
         drawSetting(section, engineId, device);
+        ImGui::PushID(player);
+        if (ImGui::SmallButton("Identify controller...")) {
+            _identifySection = section;
+            _identifyKey = device.key;
+            _identifyArmed = false;
+            ImGui::OpenPopup("Identify controller");
+        }
+        if (ImGui::BeginPopupModal("Identify controller", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::TextWrapped("Release all controller buttons, then press a button on the desired controller.");
+            const auto detected = SdlSystem::identifyController();
+            if (detected.empty()) _identifyArmed = true;
+            if (_identifyArmed && !detected.empty()) {
+                const auto before = _config;
+                _config.set(_identifySection, _identifyKey, detected);
+                if (Error err = _config.save()) {
+                    _config = before;
+                    _status = err.message;
+                }
+                ImGui::CloseCurrentPopup();
+            }
+            if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
+            ImGui::EndPopup();
+        }
+        ImGui::PopID();
     }
     if (ImGui::Button("Manage controller profiles..."))
         _controllerProfilesOpen = true;
