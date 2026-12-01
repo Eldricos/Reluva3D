@@ -270,6 +270,8 @@ private:
         std::string node;
         std::string parent;
         gfx::Mat4 offset = gfx::identity();
+        int character = -1;      // the character it's a piece of, if one
+        bool turnsToEye = false; // a character's head or hat, which the game turns to the camera
     };
     void openFile(size_t index);
     void show(size_t index);
@@ -278,6 +280,7 @@ private:
     void bindCharacter(const WdbAnimNode &node);
     bool findModel(const std::string &name, WdbModel &out) const;
     gfx::Mat4 placeOf(const Binding &b, const NodePlaces &places) const;
+    void turnHeads(std::vector<gfx::Mat4> &at, const gfx::Vec3 &eye) const;
     void drawInfo();
 
     System &_sys;
@@ -285,6 +288,7 @@ private:
     WdbLibrary _lib;
     CharacterLooks _looks;
     const CharacterLook *_dressing = nullptr; // the character being bound, if the tables have it
+    int _character = -1;                      // its number, for its pieces' bindings
     std::vector<std::filesystem::path> _files;
     size_t _file = 0;
     SiFile _si;

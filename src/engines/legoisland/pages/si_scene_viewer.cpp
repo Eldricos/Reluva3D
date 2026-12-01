@@ -10,6 +10,7 @@
 #include "graphics/font.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <utility>
 
@@ -126,6 +127,7 @@ void SiScenePage::build() {
     _bindings.clear();
     _actorModels.clear();
     _drawnAs.clear();
+    _character = -1;
     _error.clear();
     _animation = WdbAnimation();
     _isAnimation = false;
@@ -162,6 +164,7 @@ void SiScenePage::build() {
         if (actor.kind == uint32_t(DtaModelKind::kCharacter)) {
             const size_t before = _bindings.size();
             _dressing = _looks.find(base(actor.name));
+            _character++;
             for (const WdbAnimNode &child : node->children)
                 bindCharacter(child);
             _drawnAs.push_back(actor.name + ": a character, " + std::to_string(_bindings.size() - before) + " pieces" +
@@ -255,7 +258,7 @@ void SiScenePage::bindCharacter(const WdbAnimNode &node) {
         }
         const size_t piece = _scene->add(roi->lods, _lod, lists, dress ? &look : nullptr);
         if (piece != RoiScene::kNone)
-            _bindings.push_back({piece, node.name, "", gfx::identity()});
+            _bindings.push_back({piece, node.name, "", gfx::identity(), _character, n == "head" || n == "infohat"});
     } else {
         _scene->addMissing("character piece " + node.name);
     }
@@ -370,6 +373,44 @@ void SiScenePage::drawInfo() {
         line("not found: " + m, kError);
 }
 
+// The game turns a character's head round the vertical, through its
+// middle, to face the camera across the ground, keeping the animation's
+// tilt (formats/obj.md), and its hat with it.
+void SiScenePage::turnHeads(std::vector<gfx::Mat4> &at, const gfx::Vec3 &eye) const {
+    for (size_t h = 0; h < _bindings.size(); h++) {
+        if (!_bindings[h].turnsToEye || fs::toLower(_bindings[h].node) != "head")
+            continue;
+        const gfx::Mat4 head = at[h];
+        // A row-vector matrix: rows 0 to 2 its axes, row 3 where it is.
+        const float fx = -head[8];
+        const float fz = -head[10];
+        const float dx = eye[0] - head[12];
+        const float dz = eye[2] - head[14];
+        if ((fx == 0 && fz == 0) || (dx == 0 && dz == 0))
+            continue;
+        const float a = std::atan2(dz, dx) - std::atan2(fz, fx);
+        const float c = std::cos(a);
+        const float s = std::sin(a);
+        auto turn = [&](float &x, float &z) {
+            const float nx = x * c - z * s;
+            z = x * s + z * c;
+            x = nx;
+        };
+        for (size_t i = 0; i < _bindings.size(); i++) {
+            if (!_bindings[i].turnsToEye || _bindings[i].character != _bindings[h].character)
+                continue;
+            gfx::Mat4 &m = at[i];
+            for (int row = 0; row < 3; row++)
+                turn(m[size_t(row * 4)], m[size_t(row * 4 + 2)]);
+            float px = m[12] - head[12];
+            float pz = m[14] - head[14];
+            turn(px, pz);
+            m[12] = head[12] + px;
+            m[14] = head[14] + pz;
+        }
+    }
+}
+
 void SiScenePage::update(uint64_t nowMs) {
     if (!_renderer)
         return;
@@ -383,8 +424,8 @@ void SiScenePage::update(uint64_t nowMs) {
     gfx::Mat4 viewProj = _orbit.viewProj(kViewerW, kViewerH, eye);
     if (_cameraView && !_animation.cameraEye.empty() && !_animation.cameraTarget.empty()) {
         // The camera's keys are placed by the root node, as its children
-        // are (the escape's, tns006br, matching the game's camera), then
-        // mirrored, as the models are.
+        // are (the escape's matching the game's camera), then mirrored, as
+        // the models are.
         const gfx::Mat4 *root = places.find(_animation.root.name);
         auto point = [&](const std::array<float, 4> &k) {
             gfx::Vec3 v{k[0], k[1], k[2]};
@@ -399,9 +440,16 @@ void SiScenePage::update(uint64_t nowMs) {
                                  gfx::lookAlong(eye, forward, {0, 1, 0}));
     }
     _renderer->beginFrame(viewProj, eye, {70, 74, 82});
+    std::vector<gfx::Mat4> at;
+    at.reserve(_bindings.size());
     for (const Binding &b : _bindings)
+        at.push_back(placeOf(b, places));
+    turnHeads(at, {eye[0], eye[1], -eye[2]});
+    for (size_t i = 0; i < _bindings.size(); i++) {
+        const Binding &b = _bindings[i];
         if (places.isShown(b.node.empty() ? b.parent : b.node))
-            _scene->put(b.piece, placeOf(b, places));
+            _scene->put(b.piece, at[i]);
+    }
     _scene->flush();
     drawInfo();
     _renderer->endFrame(&_overlay);

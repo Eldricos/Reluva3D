@@ -155,9 +155,9 @@ later.
   of its name is a part of that name, or one of the shared part's
   pieces (`*DONUT01`, the part `donut`). Checked against the game
   (November 2026): through the escape, the helicopter (`CHPTR`), the
-  power brick and the jail (`jailhaus`) are where the viewer puts them,
-  frame by frame. The jail's doors stand a constant 163° turned from
-  where the animation leaves them: the game opens them itself.
+  power brick are where the viewer puts them, frame by frame. The jail
+  isn't in the escape the save plays (`tns003br`): the game draws the
+  island's own, its doors open.
 - **A character** (kind 2) is made of the shared part's pieces
   ([wdb.md](wdb.md#a-part)), its nodes named after them: `BODY`,
   `HEAD`, `ARM-RT`, `INFOGRON`; `LEG-RT` and `LEG-LFT` are both `leg`,
@@ -167,14 +167,17 @@ later.
   `PIZPIE01`, `SPRAY`). Another actor's node under a character's
   (the Brickster's `MOTOBK`) is that actor, and a node named with a `-`
   in front only groups others. Checked against the game (November
-  2026): through the escape, the Brickster's `BODY`, `INFOGRON` and legs
-  are where the viewer puts them in each of the 282 frames the
-  animation places him. His `HEAD` is turned from 1° to 115° from the
-  animation's (the game turns heads itself), and his arms stand a
-  constant 14° or 15° further out, his claws following (a pose the game
-  gives him). His `INFOHAT` has no piece of that name in the shared
-  part: the game's program gives each character its hat, body, colours
-  and pictures, from its own tables ([characters.md](characters.md)).
+  2026): through the escape (`tns003br`), the Brickster's `BODY`,
+  `INFOGRON`, arms, claws and legs are where the viewer puts them in
+  each of the 282 frames the animation places him (all but a few
+  moments where his body can't time the frame). His `HEAD` is where the
+  animation puts it, but turned round the vertical, through its
+  middle, to face the camera across the ground: its back (its z) points
+  away from the camera within 2° in nearly every frame, the animation's
+  tilt kept; his hat, the one frame it shows, is turned with it.
+  His `INFOHAT` has no piece of that name in the shared part: the
+  game's program gives each character its hat, body, colours and
+  pictures, from its own tables ([characters.md](characters.md)).
 - **The camera**, in the 49 that move it, is at its first list's
   point, looking at its second's, both placed by the root node, as its
   children are: in the escape, the root is moved to (98.57, 0, -46.17)
@@ -204,7 +207,8 @@ and plays the animations, round and round, as [Behaviour](#behaviour)
 says, framing all the animation covers, and can look through its
 camera. Characters are dressed as `LEGO1.DLL`'s tables say, if it's in
 the game's folder ([characters.md](characters.md)); else they have no
-hats, and the shared part's own colours.
+hats, and the shared part's own colours. Their heads and hats turn to
+the eye the page draws from, as the game turns them to its camera.
 
 - `reluva-tool legoisland si-objects <file.si> [object id]`: each 3D
   object read, and what it holds.

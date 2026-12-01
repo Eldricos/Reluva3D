@@ -71,6 +71,14 @@ From the code:
   on the piece's `inh` meshes that have one.
 - **The body and the hat** are drawn with the shared part's ROI of the
   chosen name in place of `body` and `infohat`, at their nodes.
+- **Each piece starts** where the pieces' table puts it in the
+  character, by its position, direction and up (0x10083dce); an
+  animation's nodes then place it.
+- **A click on a piece** (0x10084830) steps a colour on to the next of
+  its allowed values, back to the first after the last: the arm's for a
+  hand, the hat's for the head, the hips' (`infogron`) for the body, the
+  piece's own for the others; a piece whose table entry doesn't allow it
+  (its flag 2) doesn't change.
 
 Pepper, so: `bodyred` with `peprchst.gif`, the hat `phat` in white,
 `peprface.gif`, red arms, yellow hands, blue hips and legs. The
@@ -110,5 +118,4 @@ animation's characters so ([obj.md](obj.md#in-reluva)).
 ## Open questions
 
 - What the game fills in, in the 20 bytes after a character's name.
-- How the player's clicks step through a piece's values (the same
-  tables, in the code not yet read).
+- How a click changes a hat itself (0x100849a0, not yet read).
