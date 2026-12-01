@@ -114,24 +114,22 @@ engine, by a tester), or *to try*.
 2. **The Information Center:** the Infomaniac's welcome; the portraits'
    films; the radio; the left arrow to the elevator's lobby, the right to
    the score cube; the elevator to the observation deck and its
-   controls (sun, moon, sky colour, the globe). *Scripted, but the
-   observation deck's controls: to try.*
+   controls (sun, moon, sky colour, the globe). *Scripted, played.*
 3. **Registering:** a name spelled in the book and its tick; a second
-   player; the history book. *A first and a second player: scripted,
-   played; the history book to try.*
+   player; the history book. *A first and a second player: scripted;
+   played.*
 4. **Choosing a character:** each of the five dragged to each place on
    the map: the Information Center, the pizzeria, the boat, the race
    track, the gas station, the hospital, the police. *Pepper to every
    place but the Information Center: scripted; the other four to try.*
 5. **The island on foot:** walking, turning (at the frame rate set),
    the islanders, the jukebox, the camera's height; its look against the
-   original's. *Walking and its look at the pizzeria: scripted, played.*
+   original's. *Walking and its look at the pizzeria: scripted. Played.*
 6. **Vehicles:** the skateboard, the bicycle, the motorcycle, the
    ambulance, the tow truck, the police car, the pizza deliveries.
-   *Skateboard: played; the rest to try.*
+   *Played.*
 7. **Building:** the jet-ski, the helicopter, the dune buggy, the race
-   car: built through, painted, ridden. *Jet-ski: played; the rest to
-   try.*
+   car: built through, painted, ridden. *Played.*
 8. **Races:** the jet-ski race and the car race, each to its end and its
    score on the cube. *To try.*
 9. **Act 2:** the Brickster's escape (a pizza from Mama taken to the
@@ -153,6 +151,7 @@ engine, by a tester), or *to try*.
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| December 2026 | English 1.0 | A tester's machine | Played in the engine, each found right: the intro; the Information Center, its portraits, radio, elevator and the observation deck's controls; registering, a second player and the history book; the island on foot; every vehicle and the pizza deliveries; all four builds, painted and ridden |
 | November 2026 | English 1.0 | A tester's machine | Played in the engine through Acts 2 and 3: the escape, the bricks, the helicopter built, the chase and its end. The bricks' chirps sounded nearly as loud far off as close by, so two were hard to tell apart: the 3D sound's rolloff, fixed since |
 | November 2026 | English 1.0 | A tester's machine, with a GPU | Played in the engine with *3D drawn by* the GPU: nothing drawn wrong seen. Its speed against the processor's not yet compared |
 | November 2026 | English 1.0 | Linux | Importing the CD; the data viewer on every SI file: the jukebox's stills, the intro's Smacker movie, the history book's letters, by eye |
