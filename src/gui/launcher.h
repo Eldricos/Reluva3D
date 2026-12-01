@@ -107,6 +107,15 @@ private:
     std::map<std::string, uint64_t> _installSizes;
     std::map<std::string, bool> _columnVisible;
     void startSizeScan();
+    void finishSizeScan();
+    void drawColumnSettings();
+    std::thread _sizeThread;
+    std::atomic<bool> _sizeCancel{false};
+    std::atomic<bool> _sizeDone{false};
+    std::map<std::string, uint64_t> _sizeResults;
+    std::chrono::steady_clock::time_point _nextSizeScan{};
+    std::map<std::string, GameTitleInfo> _columnTitles;
+    std::map<std::string, std::string> _columnLanguages;
     void startImport();
     void finishImport();
 
