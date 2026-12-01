@@ -35,7 +35,7 @@ All values little-endian; floats are 32-bit; strings as in
 | 4 | a distance, and |
 | 12 | a point, x, y, z: about where it starts *(inferred)*; 0 for some. Not all it covers: in `iic001in` Infomaniac walks 5.7 beyond it |
 | 4 | 1 if it moves the camera (49), else 0 |
-| 4 | 1 in every one |
+| 4 | 1 in every one: the game reads it and never uses it (LEGO1 0x10068dfe) |
 | 4 | actors |
 | each | an actor: its name in capitals (`INFOMAN`, `2X4RED`, `*CAPDB01`), and its kind (4), 1 to 5 as in the worlds' lists ([dta.md](dta.md#a-model)) |
 | 4 | its length, in milliseconds |
@@ -249,7 +249,6 @@ pieces without nodes where the game starts them.
 
 ## Open questions
 
-- What the animation's 1 is.
 - Which of the edge's flag bits says it bounds two faces: they are
   always 15 or 4.
 - What a face's two bytes, a trigger kind's top byte, and a trigger's

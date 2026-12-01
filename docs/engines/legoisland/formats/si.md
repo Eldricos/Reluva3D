@@ -71,7 +71,7 @@ The record's fields, in order:
 | 4 | 0 in every record |
 | string | name |
 | 4 | id: its chunks' object id, unique within the file |
-| 4 | flags: `0x20` always; `0x02` in most; `0x08` a still drawn with a transparent colour (cleared, the Information Center's radio is drawn with its black box); `0x01`, `0x04` in some sounds and containers |
+| 4 | flags: `0x20` always; `0x02` in most; `0x08` a still drawn with a transparent colour (cleared, the Information Center's radio is drawn with its black box); `0x01`, `0x04` in some sounds and containers. From the code: `0x01` loops it, a FLC, Smacker or MIDI medium then played by the game's looping presenter (LEGO1 0x100b4fc3); `0x04` repeats it its loop count's times, its duration that many times its own and its chunks kept to play again (0x100cace5, 0x100c6581). These are the action's flags, read just after its id (0x100ada18) |
 | 4 | start time, in milliseconds after its container starts |
 | 4 | duration, in milliseconds; -1 for as long as it's wanted |
 | 4 | times it plays: 1, or 100 to 10,000 for a loop |
@@ -215,7 +215,8 @@ from.
 ## Open questions
 
 - `MxOf`'s first value, and the medium's 0, 0 and last fields.
-- The flags `0x01`, `0x02` and `0x04`; what the medium's 1 or 0 does
+- The flag `0x02`, which no test in the code reached so far reads; what
+  the medium's 1 or 0 does
   (palette management, the jukebox's script suggests: changing it on the
   Information Center's radio changed nothing seen).
 - What an event's header and the race's `patch` events mean to the

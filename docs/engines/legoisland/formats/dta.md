@@ -46,10 +46,10 @@ length, and that many letters, with no NUL.
 |---|---|
 | name | 8 letters in all 664: `sjs012in`, `nin001pr`, `wns050p1` |
 | 4 | its SI object's id: 500, 501, 502... in order in every file |
-| 2 | 0xFFFF; in 322 of the 522 animations of `ACT1`, `ACT2`, `ACT3`, `RACC`, `RACJ` and `TEST`, 1 to 68 |
-| 1 | 0 (430) or 1 (234) |
+| 2 | 0xFFFF; in 322 of the 522 animations of `ACT1`, `ACT2`, `ACT3`, `RACC`, `RACJ` and `TEST`, 1 to 68: from the code, one of the game's 68 camera locations (below) |
+| 1 | 0 (430) or 1 (234): kept with the animation as it plays (LEGO1 0x100604f4), what for not yet read |
 | 1 | 0 (415) or 1 (249) |
-| 1 | a mask of 5 bits: 31 (278), one bit (350), or a few others |
+| 1 | a mask of 5 bits: 31 (278), one bit (350), or a few others: from the code, the characters the player can be (below) |
 | 1 | 0 (158) or 1 (506) |
 | 12 | a point: x, y, z |
 | 4 | a distance |
@@ -70,9 +70,19 @@ the ground (1,051 of `ACT1INF.DTA`'s 1,183, 156 of `OBSTINF.DTA`'s 161),
 and for 364 animations they are exactly the ones its `.ani` starts with
 ([obj.md](obj.md#an-animation-ani)).
 
-Five bits would be one for each of the five characters the player can
-be (Pepper, Mama, Papa, Nick and Laura) *(guessed)*; which characters
-an animation's models include doesn't follow them.
+From the code: the mask has a bit for each character the player can be,
+1 Pepper, 2 Mama, 4 Papa, 8 Nick, 16 Laura (LEGO1 0x10062480, the bits
+at 0x100d8b30). With the bit of the one the player is, the game plays
+the animation only if that character is among its models (0x10062290);
+without it, whoever the player is.
+
+The location, when it isn't 0xFFFF, numbers one of the game's 68 camera
+locations (`LCAMBA1` to `LCAMJS5`, 0x60 bytes each from 0x100f4c64,
+the 0th a placeholder): all 322 such animations play within 24 units of
+their location, half within 3.5, on an island some 200 across. An
+animation without one (0xFFFF) is one the island plays among its
+passers-by: the loader marks each of its models' characters in its cast
+of 47 (0x100f7048) as having one (0x1005f896).
 
 ### A model
 
@@ -125,8 +135,8 @@ the SI 3D page ([obj.md](obj.md#in-reluva)).
 
 ## Open questions
 
-- What the 16-bit value after the id, the four bytes after it, and the
-  model's last byte mean to the game.
+- What the first, second and fourth bytes after the location, and the
+  model's last byte, mean to the game.
 - What tells kinds 3 and 4 apart, and 5 from 1.
 - Why `OBSTINF.DTA`'s ids are 100 more than its objects', and what
   `TESTINF.DTA` is for.
