@@ -30,7 +30,6 @@ public:
     Error run() override {
         if (Error err = _sys.initGraphics(kWidth, kHeight, PixelFormat::kCLUT8))
             return err;
-        _sys.setWindowTitle(("Reluva - " + _target.description).c_str());
         Surface screen;
         screen.create(kWidth, kHeight, PixelFormat::kCLUT8);
         for (bool running = true; running;) {
@@ -65,6 +64,10 @@ public:
         return detectFromTable(id(), kVariants, dir);
     }
 
+    // Before adding a game to kVariants, follow the launcher integration
+    // checklist in docs/ADDING_AN_ENGINE.md: metadata/<game-id>.ini,
+    // iconCandidates, addons/addToImport and titleInfo as applicable.
+    // Use the shared System clock and focus-pause policy in gameplay.
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
         return std::make_unique<@CLASS@Engine>(system, target);
     }
