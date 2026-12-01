@@ -203,6 +203,10 @@ void SdlSystem::resetForLauncher() {
     _fpsFrames = 0;
     _focusPaused = false;
     _focusLostPending = false;
+    _manualPaused = false;
+    _frameDeadline = 0;
+    _confinementAllowed = true;
+    SDL_SetWindowMouseGrab(_window, false);
     _focusPauseAllowed = true;
     _focusScreen = FocusPauseScreen::kDimmed;
     _pauseStarted = 0;
@@ -292,10 +296,11 @@ void SdlSystem::applyPresentation(int width, int height) {
 
 void SdlSystem::setDisplayOptions(const DisplayOptions &options) {
     _display = options;
+    _frameDeadline = 0;
+    refreshMouseConfinement();
     SDL_SetRenderVSync(_renderer, options.vsync ? 1 : 0);
     if (options.fullscreen && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_FULLSCREEN)) {
-        SDL_SetWindowFullscreenMode(_window, nullptr);
-        SDL_SetWindowFullscreen(_window, true);
+        applyFullscreen(true);
         SDL_SyncWindow(_window);
     }
 }
@@ -363,6 +368,14 @@ void SdlSystem::updateGameWindowTitle() {
 }
 
 void SdlSystem::recordPresentedFrame() {
+    if (!_focusPaused && _display.fpsLimit > 0) {
+        const uint64_t interval = 1000000000ULL / static_cast<unsigned>(_display.fpsLimit);
+        const uint64_t now = SDL_GetTicksNS();
+        if (_frameDeadline > now)
+            SDL_DelayPrecise(_frameDeadline - now);
+        const uint64_t after = SDL_GetTicksNS();
+        _frameDeadline = after + interval;
+    }
     if (_titleName.empty() || !_display.titleFps || _focusPaused) return;
     ++_fpsFrames;
     const auto now = SDL_GetTicks();
@@ -413,10 +426,11 @@ bool SdlSystem::waitForFocus(Event &out) {
     if (_audioStream)
         SDL_PauseAudioStreamDevice(_audioStream);
     SDL_SetWindowRelativeMouseMode(_window, false);
+    SDL_SetWindowMouseGrab(_window, false);
     presentPausedFrame();
     bool quit = false;
     SDL_Event ev;
-    while (!(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS)) {
+    while (_manualPaused || (_display.pauseOnFocusLoss && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))) {
         if (!SDL_WaitEventTimeout(&ev, 50))
             continue;
         if (ev.type == SDL_EVENT_QUIT || ev.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
@@ -426,12 +440,16 @@ bool SdlSystem::waitForFocus(Event &out) {
         if (ev.type == SDL_EVENT_WINDOW_EXPOSED || ev.type == SDL_EVENT_WINDOW_RESIZED ||
             ev.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED || ev.type == SDL_EVENT_WINDOW_RESTORED)
             presentPausedFrame();
+        if (_manualPaused && ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && ev.key.key == SDLK_PAUSE)
+            _manualPaused = false;
         // Gameplay input is deliberately discarded while suspended.
     }
     const auto start = _pauseStarted.load();
     _pausedMillis += SDL_GetTicks() - start;
     _pauseStarted = 0;
     _focusPaused = false;
+    _manualPaused = false;
+    _frameDeadline = 0;
     _fpsSampleStart = SDL_GetTicks();
     _fpsFrames = 0;
     _fpsReady = false;
@@ -440,6 +458,8 @@ bool SdlSystem::waitForFocus(Event &out) {
         SDL_ResumeAudioStreamDevice(_audioStream);
     if (_relativeMouse && !quit)
         SDL_SetWindowRelativeMouseMode(_window, true);
+    if (!quit)
+        refreshMouseConfinement();
     out = Event{};
     if (quit) {
         _quitRequested = true;
@@ -453,8 +473,8 @@ bool SdlSystem::waitForFocus(Event &out) {
 bool SdlSystem::pollEvent(Event &out) {
     if (_focusLostPending) {
         _focusLostPending = false;
-        if (_display.pauseOnFocusLoss && _focusPauseAllowed &&
-            !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))
+        if (_focusPauseAllowed && (_manualPaused || (_display.pauseOnFocusLoss &&
+            !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))))
             return waitForFocus(out);
     }
     // The first joystick connected, opened when there's none: the launcher
@@ -478,6 +498,15 @@ bool SdlSystem::pollEvent(Event &out) {
             return true;
         case SDL_EVENT_KEY_DOWN:
         case SDL_EVENT_KEY_UP:
+            if (_display.manualPause && ev.key.key == SDLK_PAUSE) {
+                if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && _focusPauseAllowed) {
+                    _manualPaused = true;
+                    _focusLostPending = true;
+                    out.type = EventType::kFocusLost;
+                    return true;
+                }
+                continue;
+            }
             // Ctrl+F5 is the global "return to launcher" hotkey.
             if (ev.type == SDL_EVENT_KEY_DOWN && ev.key.key == SDLK_F5 && (ev.key.mod & SDL_KMOD_CTRL)) {
                 out.type = EventType::kReturnToLauncher;
@@ -486,7 +515,7 @@ bool SdlSystem::pollEvent(Event &out) {
             // Alt+Enter toggles fullscreen.
             if (ev.type == SDL_EVENT_KEY_DOWN && ev.key.key == SDLK_RETURN && (ev.key.mod & SDL_KMOD_ALT)) {
                 bool fs = SDL_GetWindowFlags(_window) & SDL_WINDOW_FULLSCREEN;
-                SDL_SetWindowFullscreen(_window, !fs);
+                applyFullscreen(!fs, _gameW, _gameH);
                 updateGameWindowTitle();
                 continue;
             }
@@ -575,11 +604,13 @@ bool SdlSystem::pollEvent(Event &out) {
             SDL_strlcpy(out.text, ev.text.text, sizeof out.text);
             return true;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
+            SDL_SetWindowMouseGrab(_window, false);
             if (_display.pauseOnFocusLoss && _focusPauseAllowed)
                 _focusLostPending = true;
             out.type = EventType::kFocusLost;
             return true;
         case SDL_EVENT_WINDOW_FOCUS_GAINED:
+            refreshMouseConfinement();
             if (_relativeMouse) {
                 SDL_SetWindowRelativeMouseMode(_window, false);
                 SDL_SetWindowRelativeMouseMode(_window, true);
@@ -759,8 +790,7 @@ void SdlSystem::setVideoMode(int width, int height, bool fullscreen) {
     // Fullscreen at the desktop's own mode (null), which needs no mode switch.
     const bool wasFullscreen = (SDL_GetWindowFlags(_window) & SDL_WINDOW_FULLSCREEN) != 0;
     if (fullscreen != wasFullscreen) {
-        SDL_SetWindowFullscreenMode(_window, nullptr);
-        SDL_SetWindowFullscreen(_window, fullscreen);
+        applyFullscreen(fullscreen, width, height);
     }
     SDL_Rect usable{};
     int w = 0;
@@ -792,10 +822,31 @@ bool SdlSystem::desktopMode(int &width, int &height, int &bits) {
     return bits > 0;
 }
 
+void SdlSystem::applyFullscreen(bool enabled, int width, int height) {
+    if (enabled && _display.fullscreenMode == "exclusive") {
+        SDL_DisplayMode mode{};
+        const auto display = SDL_GetDisplayForWindow(_window);
+        const auto *desktop = SDL_GetDesktopDisplayMode(display);
+        if (desktop && SDL_GetClosestFullscreenDisplayMode(display, width > 0 ? width : desktop->w,
+            height > 0 ? height : desktop->h, 0.0f, true, &mode) &&
+            SDL_SetWindowFullscreenMode(_window, &mode) && SDL_SetWindowFullscreen(_window, true))
+            return;
+    }
+    SDL_SetWindowFullscreenMode(_window, nullptr);
+    SDL_SetWindowFullscreen(_window, enabled);
+}
+
+void SdlSystem::refreshMouseConfinement() {
+    if (_window)
+        SDL_SetWindowMouseGrab(_window, _display.confineMouse && _confinementAllowed &&
+            !_relativeMouse && !_focusPaused && (SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS));
+}
+
 void SdlSystem::setRelativeMouse(bool on) {
     _relativeMouse = on;
     if (_window)
         SDL_SetWindowRelativeMouseMode(_window, on);
+    refreshMouseConfinement();
 }
 
 // A message box of the window's: the mouse is let go while it shows.
@@ -803,6 +854,8 @@ bool SdlSystem::confirmQuit(const std::string &text, bool toLauncher) {
     const bool held = _relativeMouse;
     if (_window && held)
         SDL_SetWindowRelativeMouseMode(_window, false);
+    if (_window)
+        SDL_SetWindowMouseGrab(_window, false);
     const SDL_MessageBoxButtonData buttons[] = {
         {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT | SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Keep playing"},
         {0, 1, toLauncher ? "Return to launcher" : "Quit"},
@@ -822,6 +875,7 @@ bool SdlSystem::confirmQuit(const std::string &text, bool toLauncher) {
         _quitRequested = false;
         if (_window && held)
             SDL_SetWindowRelativeMouseMode(_window, true);
+        refreshMouseConfinement();
     }
     return quit;
 }
@@ -852,9 +906,27 @@ Error SdlSystem::startAudio(AudioCallback callback) {
     return startAudioChannels(2, std::move(callback));
 }
 
+SDL_AudioDeviceID SdlSystem::selectedAudioDevice() const {
+    if (_display.audioDevice.empty())
+        return SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK;
+    int count = 0;
+    SDL_AudioDeviceID selected = SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK;
+    if (auto *devices = SDL_GetAudioPlaybackDevices(&count)) {
+        for (int i = 0; i < count; ++i) {
+            const char *name = SDL_GetAudioDeviceName(devices[i]);
+            if (name && _display.audioDevice == name) {
+                selected = devices[i];
+                break;
+            }
+        }
+        SDL_free(devices);
+    }
+    return selected;
+}
+
 int SdlSystem::audioDeviceChannels() const {
     SDL_AudioSpec spec{};
-    if (!SDL_GetAudioDeviceFormat(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr) || spec.channels <= 0)
+    if (!SDL_GetAudioDeviceFormat(selectedAudioDevice(), &spec, nullptr) || spec.channels <= 0)
         return 2;
     return spec.channels;
 }
@@ -866,7 +938,10 @@ Error SdlSystem::startAudioChannels(int channels, AudioCallback callback) {
     _audioCallback = std::move(callback);
     _audioChannels = channels;
     const SDL_AudioSpec spec{SDL_AUDIO_S16, channels, kAudioRate};
-    _audioStream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, audioThunk, this);
+    const auto device = selectedAudioDevice();
+    _audioStream = SDL_OpenAudioDeviceStream(device, &spec, audioThunk, this);
+    if (!_audioStream && device != SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK)
+        _audioStream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, audioThunk, this);
     if (!_audioStream) {
         _audioCallback = nullptr;
         return Error::fail(std::string("Cannot open audio: ") + SDL_GetError());
