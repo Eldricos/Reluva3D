@@ -140,6 +140,34 @@ int main(int argc, char **argv) {
                 continue;
             }
         }
+        const auto remember = target->settings.find(settings::kRememberGameWindow);
+        const bool rememberWindow = remember == target->settings.end() || remember->second != "0";
+        auto geometry = [&](const char *key) {
+            try { return std::clamp(std::stoi(config.get(target->target, key, "0")), -65536, 65536); }
+            catch (const std::exception &) { return 0; }
+        };
+        const int width = geometry("game_window_w"), height = geometry("game_window_h");
+        const bool haveGeometry = rememberWindow && width > 0 && height > 0;
+        if (haveGeometry) {
+            SDL_RestoreWindow(system.window());
+            SDL_Rect bounds{};
+            const SDL_Point center{geometry("game_window_x") + width / 2,
+                                   geometry("game_window_y") + height / 2};
+            auto monitor = SDL_GetDisplayForPoint(&center);
+            if (!monitor)
+                monitor = SDL_GetPrimaryDisplay();
+            if (SDL_GetDisplayUsableBounds(monitor, &bounds)) {
+                const int w = std::clamp(width, 1, bounds.w), h = std::clamp(height, 1, bounds.h);
+                SDL_SetWindowSize(system.window(), w, h);
+                SDL_SetWindowPosition(system.window(),
+                    std::clamp(geometry("game_window_x"), bounds.x, bounds.x + bounds.w - w),
+                    std::clamp(geometry("game_window_y"), bounds.y, bounds.y + bounds.h - h));
+                display.windowScale = 0;
+                if (config.get(target->target, "game_window_maximized") == "1" && !display.fullscreen)
+                    SDL_MaximizeWindow(system.window());
+                SDL_SyncWindow(system.window());
+            }
+        }
         system.setDisplayOptions(display);
         auto title = meta->titleInfo(target->gameId, target->path);
         std::string description = target->description;
@@ -203,6 +231,23 @@ int main(int argc, char **argv) {
             config.set(target->target, "play_seconds", std::to_string(total + activeSeconds));
             if (Error saveError = config.save())
                 SDL_Log("%s", saveError.message.c_str());
+        }
+        if (rememberWindow) {
+            const auto flags = SDL_GetWindowFlags(system.window());
+            if (!(flags & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MINIMIZED))) {
+                const bool maximized = (flags & SDL_WINDOW_MAXIMIZED) != 0;
+                config.set(target->target, "game_window_maximized", maximized ? "1" : "0");
+                int w = 0, h = 0, x = 0, y = 0;
+                if (!maximized && SDL_GetWindowSize(system.window(), &w, &h) &&
+                    SDL_GetWindowPosition(system.window(), &x, &y) && w > 0 && h > 0) {
+                    config.set(target->target, "game_window_w", std::to_string(w));
+                    config.set(target->target, "game_window_h", std::to_string(h));
+                    config.set(target->target, "game_window_x", std::to_string(x));
+                    config.set(target->target, "game_window_y", std::to_string(y));
+                }
+                if (Error saveError = config.save())
+                    SDL_Log("%s", saveError.message.c_str());
+            }
         }
         engine.reset();
 
