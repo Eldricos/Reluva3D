@@ -280,11 +280,15 @@ for what they take from Armada.exe.
   - **players:** `SetTeamCrew`, `AddCrew`, `SetOfficers`, `AddOfficers`
     (to the officers' limit) and `AddDilithium` set or add to a player's
     counters and give back the new value; `SetRelation(player, other,
-    stance)` sets one side's stance, 0 enemy, 1 neutral, 2 ally, and
-    two players are at war only while the lower of their two stances
-    is enemy, which units' choice of targets, the computer players and
-    `GetNearestEnemy` follow; with none set, every other player is an
-    enemy;
+    stance)` sets one side's stance, 0 enemy, 1 neutral, 2 ally. A
+    unit takes another for an enemy by its own player's stance alone
+    (0x46a2d0, 0x446ae0), and for an ally only if both stances are ally
+    (0x446b00); units' choice of targets, the computer players and
+    `GetNearestEnemy` follow that. Unset, a player is allied to itself,
+    neutral to and from player 0 (no one's), and an enemy of the rest,
+    as every save of the original's has them *(confirmed)*: Vendetta's
+    team 3 neutral to Worf, his side still taking it for an enemy;
+    the stances are read from such a save with the rest;
   - **computer players:** `AI_Team_Load_AIP(team, file)` turns its AI on
     with the `.aip`'s personality; `EnableTeam` and `DisableTeam` turn
     one on and off; `SetIsAITeam` makes a player a computer one, or not;

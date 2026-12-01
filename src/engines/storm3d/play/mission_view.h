@@ -723,7 +723,8 @@ private:
     // A player's stance towards another, by SetRelation: 0 enemy, 1
     // neutral, 2 ally; enemies where none's been set.
     std::map<std::pair<int, int>, int> _relations;
-    bool hostile(int slot, int other) const; // the lower of the two stances is enemy
+    int stanceOf(int slot, int other) const; // 0 enemy, 1 neutral, 2 ally
+    bool hostile(int slot, int other) const; // its stance to the other is enemy
     bool allied(int slot, int other) const;  // both stances ally: their sight shared (0x4462e0)
     // A campaign's sides' colours, by their records: on their ships, and on
     // the minimap.

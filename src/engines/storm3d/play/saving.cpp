@@ -440,6 +440,9 @@ Error MissionView::loadProgram(gfx::Renderer3D *renderer, const ProgramSave &sav
         bank->crew = int(p.crew);
         bank->maxOfficers = p.officers;
     }
+    for (size_t slot = 0; slot < save.players.size(); ++slot)
+        for (size_t other = 0; other < save.players[slot].relations.size(); ++other)
+            _relations[{int(slot), int(other)}] = save.players[slot].relations[other];
     // The computer players: a personality's file laid over each, and on or
     // off as they were.
     for (const ProgramSave::Computer &saved : save.computers) {

@@ -56,6 +56,8 @@ struct ProgramSave {
         float maxCrew = 0;
         int32_t teamColour = 0;
         int32_t mapColour = 0;
+        /** Its stance to each player, slot 0 to 8: 0 an enemy, 1 neutral, 2 an ally. */
+        std::array<int32_t, 9> relations{};
     };
     /** A computer player's (0x419680). */
     struct Computer {

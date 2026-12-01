@@ -30,14 +30,17 @@ constexpr float kNoShields = -33.0f;
 
 } // namespace
 
+int MissionView::stanceOf(int slot, int other) const {
+    // Unset, as every save of the original's has them: allied to itself,
+    // neutral to and from player 0, the others enemies.
+    if (auto it = _relations.find({slot, other}); it != _relations.end())
+        return it->second;
+    return slot == other ? 2 : slot == 0 || other == 0 ? 1 : 0;
+}
+
 bool MissionView::hostile(int slot, int other) const {
-    if (slot == other)
-        return false;
-    auto stance = [this](int a, int b) {
-        auto it = _relations.find({a, b});
-        return it == _relations.end() ? 0 : it->second;
-    };
-    return std::min(stance(slot, other), stance(other, slot)) == 0;
+    // One side's stance alone (0x46a2d0, 0x446ae0).
+    return slot != other && stanceOf(slot, other) == 0;
 }
 
 void MissionView::noteAttack(size_t attacker, size_t target) {
@@ -47,8 +50,7 @@ void MissionView::noteAttack(size_t attacker, size_t target) {
     const std::vector<MapScene::Unit> &units = _scene.units();
     const int victim = units[target].slot;
     const int by = units[attacker].slot;
-    auto stance = _relations.find({victim, by});
-    if (victim == by || stance == _relations.end() || stance->second == 0)
+    if (victim == by || stanceOf(victim, by) == 0)
         return;
     const bool station = !_moves[target];
     AllyAttacks &a = _allyAttacks[{victim, by, station}];
@@ -71,13 +73,8 @@ void MissionView::drawCredits(uint64_t millis) {
 }
 
 bool MissionView::allied(int slot, int other) const {
-    if (slot == other)
-        return false;
-    auto stance = [this](int a, int b) {
-        auto it = _relations.find({a, b});
-        return it == _relations.end() ? 0 : it->second;
-    };
-    return stance(slot, other) == 2 && stance(other, slot) == 2;
+    // Both sides' stances (0x446b00).
+    return slot != other && stanceOf(slot, other) == 2 && stanceOf(other, slot) == 2;
 }
 
 void MissionView::scriptOrder(size_t unit) {

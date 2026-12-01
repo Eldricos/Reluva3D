@@ -531,7 +531,10 @@ Error ProgramSave::parse(const std::vector<uint8_t> &file, const Odf::Loader &lo
         p.maxCrew = f.real("maxCrew");
         p.teamColour = f.integer("TeamColor");
         p.mapColour = f.integer("MapColor");
-        f.block(36, "teamRelation"), f.take(BznMap::kInt, 36, "allyShipAttacks");
+        const std::vector<uint8_t> &relations = f.block(36, "teamRelation");
+        for (size_t r = 0; r < p.relations.size() && relations.size() >= 36; ++r)
+            std::memcpy(&p.relations[r], relations.data() + 4 * r, 4);
+        f.take(BznMap::kInt, 36, "allyShipAttacks");
         f.take(BznMap::kInt, 36, "allyStationAttacks"), f.take(BznMap::kFloat, 36, "timeOfLastAllyAttack");
         players.push_back(p);
     }

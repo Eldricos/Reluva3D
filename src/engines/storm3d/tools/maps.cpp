@@ -157,9 +157,14 @@ int cmdProgramSave(int argc, char **argv) {
             std::printf("  %s \"%s\" team %d: shields %g of %g, crew %g, energy %g\n", o.head.odf.c_str(),
                         o.head.label.c_str(), o.head.team, double(o.health), double(o.maxHealth), double(o.crew),
                         double(o.energy));
-    for (size_t p = 0; p < save.players.size(); ++p)
-        std::printf("player %zu: dilithium %g, crew %g, officers %d\n", p, double(save.players[p].dilithium),
-                    double(save.players[p].crew), save.players[p].officers);
+    for (size_t p = 0; p < save.players.size(); ++p) {
+        std::string stances;
+        for (int32_t r : save.players[p].relations)
+            stances += std::to_string(r);
+        std::printf("player %zu: dilithium %g, crew %g, officers %d, to each player %s\n", p,
+                    double(save.players[p].dilithium), double(save.players[p].crew), save.players[p].officers,
+                    stances.c_str());
+    }
     std::printf("%s: %s, %s; %d processes%s%s\n", save.missionClass.c_str(), save.scripts.c_str(), save.rules.c_str(),
                 save.processes, save.done ? ", done" : "", save.failed ? ", failed" : "");
     std::printf("%d areas, %zu paths, %d shots, %d explosions, %d effects, %zu computer players, %zu script values, "
