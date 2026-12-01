@@ -20,7 +20,7 @@ Everything else the game reads stays on the CD.
 |---|---|---|
 | `ISLE.EXE` | install; CD `DATA\DISK\` | The game's program: a window, the registry's settings, and calls into `LEGO1.DLL` |
 | `LEGO1.DLL` | install; CD `DATA\DISK\` | The engine and the game ("LegoOmni Library"); draws through DirectDraw and Direct3D Retained Mode, plays through DirectSound, reads DirectInput |
-| `CONFIG.EXE` (also as `LEGOISLE.EXE`) | install; CD `DATA\DISK\` | The settings dialog the Start menu opens; writes the registry's settings, then starts `ISLE.EXE` *(inferred)* |
+| `CONFIG.EXE` (also as `LEGOISLE.EXE`) | install; CD `DATA\DISK\` | The settings dialog the Start menu opens; writes the registry's settings, then starts `ISLE.EXE`: what it writes and what `ISLE.EXE` reads are in [running.md](running.md#how-far-it-gets), from their code |
 | `MFC42.DLL`, `MSVCRT.DLL` | install; CD `DATA\DISK\` | Microsoft's libraries for `CONFIG.EXE` |
 | `lego\data\WORLD.WDB` | install; CD `DATA\DISK\LEGO\DATA\` | The world database: models, textures and parts (9.9 MB; [formats/wdb.md](../formats/wdb.md)) |
 | `lego\data\*INF.DTA` | install; CD `DATA\DISK\LEGO\DATA\` | 19 files, one per world (`ACT1INF.DTA`, `HOSPINF.DTA`...): its scripted animations ([formats/dta.md](../formats/dta.md)) |
@@ -94,6 +94,4 @@ Running from that folder, the game is told it as both `diskpath` and
 
 ## Open questions
 
-- Whether the game runs with `diskpath` and `cdpath` the same folder.
-- Which values `CONFIG.EXE` writes, and which `ISLE.EXE` reads.
 - 1.1's and other languages' files, to add them to `kVariants`.
