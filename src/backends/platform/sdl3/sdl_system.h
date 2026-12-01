@@ -67,6 +67,7 @@ public:
     void minimizeWindow() override;
     bool desktopMode(int &width, int &height, int &bits) override;
     void setRelativeMouse(bool on) override;
+    void setMouseConfinementAllowed(bool allowed) override { _confinementAllowed = allowed; refreshMouseConfinement(); }
     bool readGamepad(GamepadState &out) override;
     bool readGamepad(int index, GamepadState &out) override;
     void setGamepadForce(const GamepadForce &force) override;
@@ -109,6 +110,12 @@ private:
     void drawFocusOverlay();
     void updateGameWindowTitle();
     void recordPresentedFrame();
+    void refreshMouseConfinement();
+    void applyFullscreen(bool enabled, int width = 0, int height = 0);
+    SDL_AudioDeviceID selectedAudioDevice() const;
+    bool _confinementAllowed = true;
+    bool _manualPaused = false;
+    uint64_t _frameDeadline = 0;
     void presentPausedFrame();
     bool waitForFocus(Event &out);
 
