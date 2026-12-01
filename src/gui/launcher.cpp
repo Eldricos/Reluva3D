@@ -726,6 +726,353 @@ void Launcher::handlePickedFolder() {
     }
 }
 
+std::string Launcher::duplicateTarget(const DetectedGame &game, const std::string &path) const {
+    for (const auto &name : _config.targets())
+        if (_config.get(name, "engine") == game.engineId && _config.get(name, "gameid") == game.gameId &&
+            maintenance::sameFolder(_config.get(name, "path"), path))
+            return name;
+    return {};
+}
+
+void Launcher::pickMaintenance(Pick purpose) {
+    if (_pickInProgress || _importRunning || _maintenanceRunning || _importPlan)
+        return;
+    _pickFor = purpose;
+    if (purpose == Pick::kBackupGame || purpose == Pick::kRestoreGame)
+        _pickedGameTarget = _moreTarget;
+    _pickInProgress = true;
+    SDL_ShowOpenFolderDialog(pickFolderCallback, this, _sys.window(), nullptr, false);
+}
+
+void Launcher::openGameFolder(bool saves) {
+    if (!_config.hasSection(_moreTarget) || !maintenance::safeTarget(_moreTarget))
+        return;
+    std::filesystem::path path = _config.get(_moreTarget, "path");
+    if (saves) {
+        if (_libraryDir.empty())
+            return;
+        path = _libraryDir.parent_path() / "games" / _moreTarget;
+        std::error_code ec;
+        std::filesystem::create_directories(path, ec);
+        if (ec) {
+            _maintenanceMessage = "Cannot create save folder: " + ec.message();
+            _maintenanceResultOpen = true;
+            return;
+        }
+    }
+    if (Error err = maintenance::openFolder(path)) {
+        _maintenanceMessage = err.message;
+        _maintenanceResultOpen = true;
+    }
+}
+
+void Launcher::startLibraryScan(const std::filesystem::path &root) {
+    if (_maintenanceThread.joinable())
+        return;
+    _scanResults.clear();
+    _scanSelected.clear();
+    _maintenanceResult.clear();
+    _maintenanceIsScan = true;
+    _maintenanceCancel = false;
+    _maintenanceDone = false;
+    _maintenanceRunning = true;
+    // Detection is run once per directory, off the UI thread. Directory
+    // symlinks are not followed, avoiding cycles and unrelated drives.
+    _maintenanceThread = std::thread([this, root] {
+        try {
+            auto check = [&](const std::filesystem::path &dir) {
+                for (const auto &game : detectGames(dir)) {
+                    if (_maintenanceCancel)
+                        break;
+                    _scanResults.emplace_back(game, dir.string());
+                }
+            };
+            std::error_code ec;
+            check(root);
+            std::filesystem::recursive_directory_iterator it(root,
+                std::filesystem::directory_options::skip_permission_denied, ec), end;
+            for (; !ec && it != end && !_maintenanceCancel; it.increment(ec)) {
+                const auto st = it->symlink_status(ec);
+                if (ec)
+                    break;
+                if (std::filesystem::is_directory(st))
+                    check(it->path());
+            }
+            if (ec)
+                _maintenanceResult = "Scan ended early: " + ec.message();
+        } catch (const std::exception &e) {
+            _maintenanceResult = std::string("Scan failed: ") + e.what();
+        }
+        _maintenanceDone = true;
+    });
+}
+
+void Launcher::startVerification() {
+    if (_maintenanceThread.joinable() || !_config.hasSection(_moreTarget))
+        return;
+    const auto engine = _config.get(_moreTarget, "engine");
+    const auto game = _config.get(_moreTarget, "gameid");
+    const auto path = _config.get(_moreTarget, "path");
+    _maintenanceResult.clear();
+    _maintenanceIsScan = false;
+    _maintenanceCancel = false;
+    _maintenanceDone = false;
+    _maintenanceRunning = true;
+    _maintenanceThread = std::thread([this, engine, game, path] {
+        try {
+            const auto *meta = findEngine(engine);
+            if (!meta)
+                _maintenanceResult = "This engine is not available in this build.";
+            else if (Error err = meta->verifyGameFiles(game, path))
+                _maintenanceResult = err.message;
+            else
+                _maintenanceResult = "The engine's supported file checks passed. "
+                                     "This does not guarantee that every original file is intact.";
+        } catch (const std::exception &e) {
+            _maintenanceResult = std::string("Verification failed: ") + e.what();
+        }
+        _maintenanceDone = true;
+    });
+}
+
+void Launcher::updateMaintenance() {
+    if (!_maintenanceDone)
+        return;
+    if (_maintenanceThread.joinable())
+        _maintenanceThread.join();
+    _maintenanceRunning = false;
+    _maintenanceDone = false;
+    if (_maintenanceIsScan) {
+        std::erase_if(_scanResults, [&](const auto &entry) {
+            return !duplicateTarget(entry.first, entry.second).empty();
+        });
+        _scanSelected.assign(_scanResults.size(), true);
+        _scanOpen = true;
+        if (_maintenanceCancel)
+            _maintenanceResult = "Scan cancelled; results found so far are shown.";
+    } else {
+        _maintenanceMessage = _maintenanceResult;
+        _maintenanceResultOpen = true;
+    }
+    _nextAvailabilityCheck = {};
+}
+
+void Launcher::handleMaintenancePick(const std::string &path) {
+    if (_pickFor == Pick::kScanGames) {
+        startLibraryScan(path);
+        return;
+    }
+    if (_pickFor == Pick::kLocateGame) {
+        const auto target = _pickedGameTarget;
+        if (!_config.hasSection(target))
+            return;
+        const auto engine = _config.get(target, "engine");
+        const auto id = _config.get(target, "gameid");
+        for (const auto &game : detectGames(path)) {
+            if (game.engineId != engine || game.gameId != id)
+                continue;
+            const auto existing = duplicateTarget(game, path);
+            if (!existing.empty() && existing != target) {
+                _duplicateTarget = existing;
+                return;
+            }
+            const auto old = _config.values(target);
+            _config.set(target, "path", path);
+            _config.set(target, "description", game.description);
+            _config.set(target, "language", game.language);
+            _config.set(target, "platform", game.platform);
+            if (Error err = _config.save()) {
+                for (const auto &[key, value] : old)
+                    _config.set(target, key, value);
+                _maintenanceMessage = err.message;
+            } else {
+                _selected = target;
+                _listOptions.erase(target);
+                _optionsFor.clear();
+                _installSizes.erase(target);
+                _nextSizeScan = {};
+                _nextAvailabilityCheck = {};
+                cacheGameIcon(target, path);
+                _status = "Game location updated; settings and play history retained.";
+                return;
+            }
+            _maintenanceResultOpen = true;
+            return;
+        }
+        _maintenanceMessage = "That folder does not contain the selected game.";
+        _maintenanceResultOpen = true;
+        return;
+    }
+    if (_pickFor == Pick::kRestoreGame) {
+        _restoreTarget = _pickedGameTarget;
+        _restoreSource = path;
+        return;
+    }
+    Error err = Error::success();
+    if (_pickFor == Pick::kBackupGame) {
+        if (_libraryDir.empty())
+            err = Error::fail("Save directory is not configured");
+        else
+            err = maintenance::backupGame(_config, _pickedGameTarget, _libraryDir.parent_path() / "games", path);
+        _maintenanceMessage = "Backup created in a new folder inside the selected directory.";
+    } else if (_pickFor == Pick::kExportLibrary) {
+        err = maintenance::exportLibrary(_config, path);
+        _maintenanceMessage = "Library exported to a new folder inside the selected directory.";
+    } else if (_pickFor == Pick::kImportLibrary) {
+        size_t added = 0, skipped = 0;
+        err = maintenance::importLibrary(_config, path, added, skipped);
+        _maintenanceMessage = std::to_string(added) + " entries imported; " +
+                              std::to_string(skipped) + " duplicates or invalid entries skipped. "
+                              "Use Locate Game for any paths that are no longer valid.";
+        _nextAvailabilityCheck = {};
+        _nextSizeScan = {};
+    }
+    if (err)
+        _maintenanceMessage = err.message;
+    _maintenanceResultOpen = true;
+}
+
+void Launcher::drawMaintenance() {
+    const bool busy = _pickInProgress || _importRunning || _maintenanceRunning || _importPlan.has_value();
+    if (_moreOpen && !_config.hasSection(_moreTarget))
+        _moreOpen = false;
+    if (_moreOpen) {
+        ImGui::SetNextWindowSize(ImVec2(420, 330), ImGuiCond_FirstUseEver);
+        if (ImGui::Begin("More", &_moreOpen)) {
+            ImGui::TextWrapped("%s", _config.get(_moreTarget, "description", _moreTarget).c_str());
+            ImGui::BeginDisabled(busy);
+            ImGui::SeparatorText("Game files");
+            std::error_code ec;
+            ImGui::BeginDisabled(!std::filesystem::is_directory(_config.get(_moreTarget, "path"), ec));
+            if (ImGui::Button("Open Game Folder", ImVec2(-1, 0)))
+                openGameFolder(false);
+            ImGui::EndDisabled();
+            if (ImGui::Button("Open Save Folder", ImVec2(-1, 0)))
+                openGameFolder(true);
+            if (ImGui::Button("Verify Game Files", ImVec2(-1, 0)))
+                startVerification();
+            ImGui::SeparatorText("Backup and restore");
+            if (ImGui::Button("Backup Game...", ImVec2(-1, 0)))
+                pickMaintenance(Pick::kBackupGame);
+            if (ImGui::Button("Restore Backup...", ImVec2(-1, 0)))
+                pickMaintenance(Pick::kRestoreGame);
+            ImGui::TextWrapped("Backups include Reluva-managed saves and per-game settings, not original game files.");
+            ImGui::EndDisabled();
+        }
+        ImGui::End();
+    }
+    if (_maintenanceRunning) {
+        ImGui::OpenPopup("Maintenance in progress");
+        if (ImGui::BeginPopupModal("Maintenance in progress", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::TextUnformatted(_maintenanceIsScan ? "Scanning folders for games..." : "Verifying game files...");
+            if (_maintenanceIsScan) {
+                ImGui::BeginDisabled(_maintenanceCancel);
+                if (ImGui::Button("Cancel"))
+                    _maintenanceCancel = true;
+                ImGui::EndDisabled();
+            }
+            ImGui::EndPopup();
+        }
+    } else if (ImGui::IsPopupOpen("Maintenance in progress") &&
+               ImGui::BeginPopupModal("Maintenance in progress")) {
+        ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+    if (_scanOpen) {
+        ImGui::OpenPopup("Scan results");
+        ImGui::SetNextWindowSize(ImVec2(660, 440), ImGuiCond_FirstUseEver);
+        if (ImGui::BeginPopupModal("Scan results", nullptr)) {
+            ImGui::Text("%zu new game installations found", _scanResults.size());
+            if (!_maintenanceResult.empty())
+                ImGui::TextWrapped("%s", _maintenanceResult.c_str());
+            if (ImGui::Button("Select all"))
+                _scanSelected.assign(_scanResults.size(), true);
+            ImGui::SameLine();
+            if (ImGui::Button("Select none"))
+                _scanSelected.assign(_scanResults.size(), false);
+            ImGui::BeginChild("scan_results", ImVec2(0, -ImGui::GetFrameHeightWithSpacing()), ImGuiChildFlags_Borders);
+            for (size_t i = 0; i < _scanResults.size(); ++i) {
+                ImGui::PushID(static_cast<int>(i));
+                bool selected = _scanSelected[i];
+                if (ImGui::Checkbox(_scanResults[i].first.description.c_str(), &selected))
+                    _scanSelected[i] = selected;
+                ImGui::TextDisabled("%s", _scanResults[i].second.c_str());
+                ImGui::PopID();
+            }
+            ImGui::EndChild();
+            ImGui::BeginDisabled(std::none_of(_scanSelected.begin(), _scanSelected.end(), [](bool v) { return v; }));
+            if (ImGui::Button("Add selected")) {
+                for (size_t i = 0; i < _scanResults.size(); ++i)
+                    if (_scanSelected[i] && duplicateTarget(_scanResults[i].first, _scanResults[i].second).empty())
+                        addGame(_scanResults[i].first, _scanResults[i].second);
+                _scanOpen = false;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+            if (ImGui::Button("Close")) {
+                _scanOpen = false;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
+    }
+    if (!_duplicateTarget.empty()) {
+        ImGui::OpenPopup("Game already added");
+        if (ImGui::BeginPopupModal("Game already added", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::TextWrapped("This game installation is already in your library.");
+            ImGui::TextUnformatted(_config.get(_duplicateTarget, "description", _duplicateTarget).c_str());
+            if (ImGui::Button("Select existing game")) {
+                _selected = _duplicateTarget;
+                _duplicateTarget.clear();
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Close")) {
+                _duplicateTarget.clear();
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
+    }
+    if (!_restoreSource.empty()) {
+        ImGui::OpenPopup("Restore game backup?");
+        if (ImGui::BeginPopupModal("Restore game backup?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::TextWrapped("Restore saved data and game-specific settings for %s? "
+                               "The existing save directory will be retained beside the restored one.",
+                               _config.get(_restoreTarget, "description", _restoreTarget).c_str());
+            if (ImGui::Button("Restore")) {
+                const Error err = maintenance::restoreGame(_config, _restoreTarget,
+                    _libraryDir.empty() ? std::filesystem::path{} : _libraryDir.parent_path() / "games",
+                    _restoreSource);
+                _maintenanceMessage = err ? err.message : "Backup restored. Previous saves retained if present.";
+                _maintenanceResultOpen = true;
+                _optionsFor.clear();
+                _listOptions.erase(_restoreTarget);
+                _restoreSource.clear();
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Cancel")) {
+                _restoreSource.clear();
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
+    }
+    if (_maintenanceResultOpen) {
+        ImGui::OpenPopup("Maintenance result");
+        if (ImGui::BeginPopupModal("Maintenance result", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::TextWrapped("%s", _maintenanceMessage.c_str());
+            if (ImGui::Button("OK")) {
+                _maintenanceResultOpen = false;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
+    }
+}
+
 void Launcher::addGame(const DetectedGame &game, const std::string &path) {
     if (const auto existing = duplicateTarget(game, path); !existing.empty()) {
         _duplicateTarget = existing;
