@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <cmath>
 
 namespace reluva::settings {
 
@@ -23,6 +24,50 @@ bool flag(const std::map<std::string, std::string> &s, const char *key, bool fal
 }
 
 } // namespace
+
+ControllerProfile controllerProfile(const std::map<std::string, std::string> &s) {
+    auto number = [&](const char *key, float fallback, float low, float high) {
+        if (const auto *v = find(s, key)) {
+            char *end = nullptr;
+            const float n = std::strtof(v->c_str(), &end);
+            if (end && end != v->c_str() && !*end && std::isfinite(n))
+                return std::clamp(n, low, high);
+        }
+        return fallback;
+    };
+    ControllerProfile p;
+    p.deadZone = number("dead_zone", 0, 0, 0.45f);
+    p.sensitivity = number("sensitivity", 1, 0.25f, 2);
+    p.triggerDeadZone = number("trigger_dead_zone", 0, 0, 0.45f);
+    p.vibration = number("vibration", 1, 0, 1);
+    p.invertLeftY = flag(s, "invert_left_y", false);
+    p.invertRightY = flag(s, "invert_right_y", false);
+    return p;
+}
+
+void calibrateController(GamepadState &state, const ControllerProfile &p) {
+    if (state.wheel)
+        return;
+    for (int i = 0; i < 4; ++i) {
+        const float axis = std::clamp(state.axes[i], -1.0f, 1.0f);
+        const float magnitude = std::clamp((std::abs(axis) - p.deadZone) / (1 - p.deadZone) * p.sensitivity, 0.0f, 1.0f);
+        state.axes[i] = std::copysign(magnitude, axis);
+    }
+    if (p.invertLeftY)
+        state.axes[1] = -state.axes[1];
+    if (p.invertRightY)
+        state.axes[3] = -state.axes[3];
+    for (int i = 4; i < 6; ++i)
+        state.axes[i] = std::clamp((state.axes[i] - p.triggerDeadZone) / (1 - p.triggerDeadZone), 0.0f, 1.0f);
+}
+
+GamepadForce calibrateForce(GamepadForce force, const ControllerProfile &p, bool wheel) {
+    if (!wheel) {
+        force.constant *= p.vibration;
+        force.vibration *= p.vibration;
+    }
+    return force;
+}
 
 DisplayOptions display(const std::map<std::string, std::string> &s) {
     DisplayOptions d;
