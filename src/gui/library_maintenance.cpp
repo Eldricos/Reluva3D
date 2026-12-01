@@ -88,7 +88,7 @@ bool overlaps(const fs::path &a, const fs::path &b) {
 }
 
 Error copyVerifiedInstall(const fs::path &source, const fs::path &destination,
-                          const std::atomic<bool> &cancel) {
+                          const std::atomic<bool> &cancel, bool skipActiveLogs) {
     std::error_code ec;
     if (overlaps(source, destination))
         return Error::fail("Source and destination overlap");
@@ -107,7 +107,10 @@ Error copyVerifiedInstall(const fs::path &source, const fs::path &destination,
         const auto st = it->symlink_status(ec);
         if (ec)
             break;
-        const auto dest = destination / it->path().lexically_relative(source);
+        const auto relative = it->path().lexically_relative(source);
+        if (skipActiveLogs && (relative == "reluva.log" || relative == "reluva-viewer.log"))
+            continue;
+        const auto dest = destination / relative;
         if (fs::is_directory(st)) {
             fs::create_directory(dest, ec);
         } else if (fs::is_regular_file(st)) {
