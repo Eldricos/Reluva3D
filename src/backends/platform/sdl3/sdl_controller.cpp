@@ -174,10 +174,13 @@ std::string SdlSystem::identifyController() {
 }
 
 void SdlSystem::readState(Controller &c, GamepadState &out, const settings::ControllerProfile &p) {
-    if (auto *physical = c.joystick())
+    if (auto *physical = c.joystick()) {
+        for (int i = 0; i < std::min(32, SDL_GetNumJoystickAxes(physical)); ++i)
+            out.physicalAxes[i] = std::clamp(SDL_GetJoystickAxis(physical, i) / 32767.0f, -1.0f, 1.0f);
         for (int i = 0; i < std::min(32, SDL_GetNumJoystickButtons(physical)); ++i)
             if (SDL_GetJoystickButton(physical, i))
                 out.physicalButtons |= 1u << i;
+    }
     if (c.gamepad && !c.isWheel) {
         readPad(c.gamepad, out);
         return;
