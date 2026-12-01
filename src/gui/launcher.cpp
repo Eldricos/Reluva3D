@@ -61,6 +61,12 @@ const std::vector<GameOption> &sharedSettings() {
                      "Suspend gameplay and its clock when switching to another window. Games may hide their picture or disallow pausing during multiplayer.",
                      true,
                      {{"1", "Yes"}, {"0", "No"}}});
+        v.push_back({settings::kTitleLanguage, "Window title: language",
+                     "Include the detected game language.", false, {{"0", "No"}, {"1", "Yes"}}});
+        v.push_back({settings::kTitleVersion, "Window title: version",
+                     "Include the detected game release or patch version.", false, {{"0", "No"}, {"1", "Yes"}}});
+        v.push_back({settings::kTitleFps, "Window title: FPS",
+                     "Include the measured frame presentation rate in windowed mode.", false, {{"0", "No"}, {"1", "Yes"}}});
         GameOption volume{
             settings::kMasterVolume, "Master volume", "Every sound, as a share of how the game plays it.", true, {}};
         volume.choices.push_back({"100", "100%"});
