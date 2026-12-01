@@ -92,6 +92,9 @@ public:
 
     // Input, and the window.
 
+    /** Opt into unmodified physical joystick events. The default preserves legacy behaviour. */
+    virtual void setRawJoystickEvents(bool raw) { (void)raw; }
+
     /** The next event that has come, without waiting; false when there's none. */
     virtual bool pollEvent(Event &event) = 0;
     /** Whether typed text arrives as TextInput events (off by default). */
