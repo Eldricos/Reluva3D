@@ -87,6 +87,9 @@ private:
     void pickMaintenance(Pick purpose);
     void startLibraryScan(const std::filesystem::path &root);
     void updateMaintenance();
+    void startVerification();
+    bool _maintenanceIsScan = false;
+    bool _maintenanceResultOpen = false;
     std::string duplicateTarget(const DetectedGame &game, const std::string &path) const;
     void openGameFolder(bool saves);
     bool _moreOpen = false;
