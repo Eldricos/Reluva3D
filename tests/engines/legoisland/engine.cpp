@@ -55,8 +55,14 @@ void writeText(const std::filesystem::path &path, const std::string &text) {
 // `text` with `dir` taken out, as the record mustn't hold where the test ran.
 std::string withoutDir(std::string text, const std::filesystem::path &dir) {
     const std::string d = dir.string();
-    for (size_t at = text.find(d); at != std::string::npos; at = text.find(d, at))
+    for (size_t at = text.find(d); at != std::string::npos; at = text.find(d, at)) {
         text.replace(at, d.size(), "<dir>");
+        // The rest of that path with '/' between its names, as on every
+        // system, so the record is the same on Windows.
+        for (size_t i = at + 5; i < text.size() && text[i] != ' ' && text[i] != '"' && text[i] != ','; ++i)
+            if (text[i] == '\\')
+                text[i] = '/';
+    }
     return text;
 }
 
