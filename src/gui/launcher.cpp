@@ -13,6 +13,8 @@
 #include <algorithm>
 #include <ctime>
 #include <array>
+#include <set>
+#include "common/fs.h"
 #include <limits>
 #include <exception>
 #include <sstream>
@@ -209,6 +211,42 @@ std::string sizeLabel(uint64_t bytes) {
     return buf;
 }
 
+std::vector<std::string> decodeCollections(const std::string &value) {
+    std::vector<std::string> result;
+    size_t pos = 0;
+    while (pos < value.size()) {
+        const auto colon = value.find(':', pos);
+        if (colon == std::string::npos || colon == pos || colon - pos > 6)
+            break;
+        size_t length = 0;
+        bool valid = true;
+        for (size_t i = pos; i < colon; ++i) {
+            if (value[i] < '0' || value[i] > '9') {
+                valid = false;
+                break;
+            }
+            length = length * 10 + static_cast<size_t>(value[i] - '0');
+        }
+        pos = colon + 1;
+        if (!valid || !length || length > value.size() - pos)
+            break;
+        result.push_back(value.substr(pos, length));
+        pos += length;
+    }
+    return result;
+}
+
+std::string encodeCollections(const std::vector<std::string> &names) {
+    std::string value;
+    for (const auto &name : names)
+        value += std::to_string(name.size()) + ":" + name;
+    return value;
+}
+
+bool isFavourite(const Config &config, const std::string &target) {
+    return config.get(target, "favourite") == "1";
+}
+
 std::string shownValue(const GameOption &o, const std::string &value) {
     for (const auto &[v, text] : o.choices)
         if (v == value)
@@ -237,6 +275,15 @@ Launcher::Launcher(SdlSystem &system, Config &config, LauncherPurpose purpose)
     ImGui_ImplSDLRenderer3_Init(_sys.renderer());
 
     _selected = _config.get(Config::kGlobalSection, "last_target");
+    _libraryView = _config.get(Config::kGlobalSection, "library_view", "details");
+    if (_libraryView != "details" && _libraryView != "compact" && _libraryView != "icons")
+        _libraryView = "details";
+    _favouritesFirst = _config.get(Config::kGlobalSection, "favourites_first") == "1";
+    _collections = decodeCollections(_config.get(Config::kGlobalSection, "library_collections"));
+    for (const auto &target : _config.targets())
+        for (const auto &name : decodeCollections(_config.get(target, "collections")))
+            if (std::find(_collections.begin(), _collections.end(), name) == _collections.end())
+                _collections.push_back(name);
     for (const auto &column : kColumns)
         _columnVisible[column.key] = _config.get(Config::kGlobalSection,
             std::string("column_") + column.key, column.defaultVisible ? "1" : "0") != "0";
@@ -340,8 +387,15 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     // Game list
     ImGui::BeginChild("games", ImVec2(-buttonsWidth - ImGui::GetStyle().ItemSpacing.x, -footer), ImGuiChildFlags_Borders);
     auto targets = _config.targets();
-    if (targets.empty())
+    drawLibraryToolbar(targets);
+    const bool libraryEmpty = targets.empty();
+    std::erase_if(targets, [&](const std::string &name) { return !matchesLibraryFilter(name); });
+    if (libraryEmpty)
         ImGui::TextDisabled("No games yet. Use \"Add Game...\" and pick a game's install folder.");
+    if (!libraryEmpty && targets.empty())
+        ImGui::TextDisabled("No games match the current filters.");
+    if (std::find(targets.begin(), targets.end(), _selected) == targets.end())
+        _selected.clear();
     // A stable user ID keeps sorting independent of the visible column order.
     std::vector<int> visible;
     float tableWidth = 0;
@@ -368,7 +422,102 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
         if (auto it = _installSizes.find(name); it != _installSizes.end() && gameAvailable(name))
             row[kInstallSize] = sizeLabel(it->second);
     }
-    if (ImGui::BeginTable("game_details", static_cast<int>(visible.size()),
+    auto sortTargets = [&] {
+        std::sort(targets.begin(), targets.end(), [&](const std::string &a, const std::string &b) {
+            if (_favouritesFirst && isFavourite(_config, a) != isFavourite(_config, b))
+                return isFavourite(_config, a);
+            const auto &av = cells.at(a)[_sortColumn];
+            const auto &bv = cells.at(b)[_sortColumn];
+            if (av.empty() != bv.empty())
+                return !av.empty(); // unknown values stay last in either direction
+            int cmp = 0;
+            if (_sortColumn == kLastPlayed || _sortColumn == kPlayTime) {
+                const char *key = _sortColumn == kLastPlayed ? "last_played" : "play_seconds";
+                const auto x = statValue(_config, a, key), y = statValue(_config, b, key);
+                cmp = (x > y) - (x < y);
+            } else if (_sortColumn == kInstallSize && !av.empty()) {
+                const auto x = _installSizes.at(a), y = _installSizes.at(b);
+                cmp = (x > y) - (x < y);
+            } else if (_sortColumn == kReleaseYear) {
+                const auto x = std::strtol(av.c_str(), nullptr, 10), y = std::strtol(bv.c_str(), nullptr, 10);
+                cmp = (x > y) - (x < y);
+            } else {
+                cmp = SDL_strcasecmp(av.c_str(), bv.c_str());
+            }
+            if (!cmp)
+                return a < b;
+            return _sortAscending ? cmp < 0 : cmp > 0;
+        });
+    };
+    const bool canLaunch = !_importRunning && !_maintenanceRunning && !_pickInProgress && !_importPlan;
+    if (_libraryView != "details") {
+        sortTargets();
+        if (ImGui::BeginChild("alternative_library", ImVec2(0, 0))) {
+            const float scale = ImGui::GetStyle().FontScaleDpi;
+            if (_libraryView == "compact") {
+                for (const auto &name : targets) {
+                    ImGui::PushID(name.c_str());
+                    const bool available = gameAvailable(name);
+                    const std::string label = (isFavourite(_config, name) ? "* " : "") + cells.at(name)[kName];
+                    const auto pos = ImGui::GetCursorScreenPos();
+                    const float size = ImGui::GetTextLineHeight();
+                    if (!available)
+                        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+                    ImGui::SetCursorScreenPos(ImVec2(pos.x + size + ImGui::GetStyle().ItemInnerSpacing.x, pos.y));
+                    if (ImGui::Selectable((label + "##compact").c_str(), _selected == name,
+                                          ImGuiSelectableFlags_AllowDoubleClick)) {
+                        _selected = name;
+                        if (available && canLaunch && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
+                            launch = launchTarget(name);
+                    }
+                    drawGameContext(name);
+                    const auto after = ImGui::GetCursorScreenPos();
+                    ImGui::SetCursorScreenPos(pos);
+                    drawLibraryIcon(name, label, size, available);
+                    ImGui::SetCursorScreenPos(after);
+                    if (!available)
+                        ImGui::PopStyleColor();
+                    ImGui::PopID();
+                }
+            } else {
+                const float width = 128 * scale;
+                const int perRow = std::max(1, static_cast<int>(ImGui::GetContentRegionAvail().x / width));
+                if (ImGui::BeginTable("icon_grid", perRow, ImGuiTableFlags_SizingStretchSame)) {
+                    for (const auto &name : targets) {
+                        ImGui::TableNextColumn();
+                        ImGui::PushID(name.c_str());
+                        const bool available = gameAvailable(name);
+                        const std::string label = (isFavourite(_config, name) ? "* " : "") + cells.at(name)[kName];
+                        const auto pos = ImGui::GetCursorScreenPos();
+                        const float iconSize = 48 * scale;
+                        const float cellWidth = ImGui::GetContentRegionAvail().x;
+                        if (ImGui::Selectable("##tile", _selected == name, ImGuiSelectableFlags_AllowDoubleClick,
+                                              ImVec2(cellWidth, 94 * scale))) {
+                            _selected = name;
+                            if (available && canLaunch && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
+                                launch = launchTarget(name);
+                        }
+                        if (ImGui::IsItemHovered())
+                            ImGui::SetTooltip("%s", label.c_str());
+                        drawGameContext(name);
+                        const auto after = ImGui::GetCursorScreenPos();
+                        ImGui::SetCursorScreenPos(ImVec2(pos.x + std::max(0.0f, (cellWidth - iconSize) / 2), pos.y + 4 * scale));
+                        drawLibraryIcon(name, label, iconSize, available);
+                        auto *draw = ImGui::GetWindowDrawList();
+                        const ImVec2 textPos(pos.x + 3 * scale, pos.y + iconSize + 8 * scale);
+                        const ImVec4 clip(pos.x, pos.y, pos.x + cellWidth, pos.y + 94 * scale);
+                        draw->AddText(ImGui::GetFont(), ImGui::GetFontSize(), textPos,
+                            ImGui::GetColorU32(available ? ImGuiCol_Text : ImGuiCol_TextDisabled),
+                            label.c_str(), nullptr, cellWidth - 6 * scale, &clip);
+                        ImGui::SetCursorScreenPos(after);
+                        ImGui::PopID();
+                    }
+                    ImGui::EndTable();
+                }
+            }
+        }
+        ImGui::EndChild();
+    } else if (ImGui::BeginTable("game_details", static_cast<int>(visible.size()),
                          ImGuiTableFlags_Sortable | ImGuiTableFlags_Resizable |
                          ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV |
                          ImGuiTableFlags_ScrollY | ImGuiTableFlags_ScrollX,
@@ -402,29 +551,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
             }
             spec->SpecsDirty = false;
         }
-        std::sort(targets.begin(), targets.end(), [&](const std::string &a, const std::string &b) {
-            const auto &av = cells.at(a)[_sortColumn];
-            const auto &bv = cells.at(b)[_sortColumn];
-            if (av.empty() != bv.empty())
-                return !av.empty(); // unknown values stay last in either direction
-            int cmp = 0;
-            if (_sortColumn == kLastPlayed || _sortColumn == kPlayTime) {
-                const char *key = _sortColumn == kLastPlayed ? "last_played" : "play_seconds";
-                const auto x = statValue(_config, a, key), y = statValue(_config, b, key);
-                cmp = (x > y) - (x < y);
-            } else if (_sortColumn == kInstallSize && !av.empty()) {
-                const auto x = _installSizes.at(a), y = _installSizes.at(b);
-                cmp = (x > y) - (x < y);
-            } else if (_sortColumn == kReleaseYear) {
-                const auto x = std::strtol(av.c_str(), nullptr, 10), y = std::strtol(bv.c_str(), nullptr, 10);
-                cmp = (x > y) - (x < y);
-            } else {
-                cmp = SDL_strcasecmp(av.c_str(), bv.c_str());
-            }
-            if (!cmp)
-                return a < b;
-            return _sortAscending ? cmp < 0 : cmp > 0;
-        });
+        sortTargets();
         for (const auto &name : targets) {
             const bool available = gameAvailable(name);
             ImGui::PushID(name.c_str());
@@ -432,7 +559,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
                 ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
-            const std::string &label = cells.at(name)[kName];
+            const std::string label = (isFavourite(_config, name) ? "* " : "") + cells.at(name)[kName];
             // A small, deterministic game-specific tile when no artwork is bundled.
             const auto iconPos = ImGui::GetCursorScreenPos();
             const float iconSize = ImGui::GetTextLineHeight();
@@ -462,6 +589,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
             if (ImGui::IsItemHovered())
                 ImGui::SetTooltip("%s%s", available ? "" : "Game files missing or not recognized.\n",
                                   _config.get(name, "path").c_str());
+            drawGameContext(name);
             for (size_t i = 1; i < visible.size(); ++i) {
                 if (!ImGui::TableSetColumnIndex(static_cast<int>(i)))
                     continue;
@@ -594,6 +722,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     drawImport();
     drawSettingsWindow();
     drawColumnSettings();
+    drawCollectionsWindow();
     drawGameSettingsWindow();
     drawMaintenance();
     if (_extension)
@@ -1446,6 +1575,8 @@ void Launcher::drawSettingsWindow() {
     }
     if (ImGui::Button("Customize library columns..."))
         _columnsOpen = true;
+    if (ImGui::Button("Manage collections..."))
+        _collectionsOpen = true;
     ImGui::BeginDisabled(_pickInProgress || _importRunning || _maintenanceRunning || _importPlan.has_value());
     if (ImGui::Button("Export Library..."))
         pickMaintenance(Pick::kExportLibrary);
