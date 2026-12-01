@@ -16,6 +16,7 @@
 #include "common/fs.h"
 #include "engines/engine.h"
 #include "engines/idtech3/client/session.h"
+#include "engines/idtech3/client/player_input.h"
 #include "engines/idtech3/filesystem.h"
 #include "engines/idtech3/games.h"
 
@@ -299,6 +300,16 @@ public:
         }
         message = "the Expansion Pack isn't found in " + folder.filename().string();
         return false;
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        caps.actionBindings = gameId == "stvef";
+        return caps;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameplayCapabilities(gameId).actionBindings ? PlayerInput::inputActions() : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

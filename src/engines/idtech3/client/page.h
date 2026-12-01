@@ -93,6 +93,7 @@ struct PageContext {
     // vid_restart run: the engine starts the game's files again if fs_game
     // changed (the menus' Mods screens), as Elite Force's engines do.
     bool requestRestart = false;
+    std::map<std::string, std::string> actionSettings;
 };
 
 /**

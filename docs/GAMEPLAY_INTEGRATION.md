@@ -142,8 +142,19 @@ calls native handlers, keeps Escape and ordinary pointer interaction native,
 and suppresses polled actions during dialogue, movies, puzzles, menus, save
 name entry, loading and locked scripts. Controller shortcuts require a fresh
 press after returning to gameplay. And Then There Were None remains excluded.
-Neither adapter has been compiled or exercised yet. Other engines have not
-yet been adapted to the resolver. Keep that capability false until its consumer and native
+Elite Force's id Tech 3 PlayerInput supports explicit launcher overrides of
+movement, turning, looking, jump/crouch, primary/alternate attack and
+modifiers in single player and Holomatch. Missing overrides leave native
+bindings in charge; an explicit empty override suppresses standalone native
+commands for that action. Compound native bindings, mod commands, native
+mouse look and original analogue joystick behaviour remain intact. Overrides
+are session-local and are not written into reluva.cfg; native control menus
+continue to edit and save that file. Reset the launcher override to return
+authority to the native menu. This is coexistence, not bidirectional menu
+synchronization; native menus do not display launcher-only alternatives.
+The shared adapter is disabled in menus, console/text entry and cinematics.
+Other engines have not yet been adapted. None of these adapters has been
+compiled or exercised yet. Keep that capability false until its consumer and native
 defaults have been verified. Hosted engines should adapt their emulated
 input interface, rather than injecting arbitrary key events globally.
 

@@ -2123,6 +2123,10 @@ void Launcher::drawInputBindings() {
             ImGui::PushID(key.c_str());
             ImGui::Text("%s / %s", action.context.c_str(), action.label.c_str());
             auto tokens = input::bindings(binding(action));
+            if (tokens.empty() && action.defaultBindings.empty() && !_pendingBindings.count(key))
+                ImGui::TextDisabled("Native game controls");
+            else if (tokens.empty())
+                ImGui::TextDisabled("Unbound");
             for (size_t i = 0; i < tokens.size(); ++i) {
                 ImGui::PushID(static_cast<int>(i));
                 ImGui::TextUnformatted(tokens[i].c_str());

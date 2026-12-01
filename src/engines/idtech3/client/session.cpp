@@ -91,6 +91,7 @@ Error Session::run() {
         _shaders.load(_files, nullptr);
         return Error::success();
     };
+    ctx.actionSettings = _target.settings;
     startSettings(ctx);
     struct SaveConfig { // keeps settings changed while running, however it ends
         PageContext &ctx;

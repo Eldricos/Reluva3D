@@ -45,6 +45,7 @@ bool shaderFound(const ShaderLibrary &shaders, const SearchSet &files, const std
 } // namespace
 
 SpPlayPage::SpPlayPage(PageContext &ctx) : Page(ctx) {
+    _input.configureActions(ctx.actionSettings);
     // A game with its single-player game code beside the game folder.
     if (ctx.game.code != GameCode::kEliteForce || ctx.game.spGameDll.empty() || ctx.singlePlayerPath.empty())
         return;
@@ -796,6 +797,7 @@ bool SpPlayPage::takesKey(const Event &ev) const {
 }
 
 void SpPlayPage::handleEvent(const Event &ev) {
+    _input.actionEvent(ev, _renderer && _game && _game->clientGameRunning() && !menusHaveKeys() && !_cinematic && !_textInput);
     if (!_renderer)
         return;
     // The joystick, read once a frame (pollJoystick).
@@ -1026,6 +1028,7 @@ void SpPlayPage::update(uint64_t nowMs) {
     if (!_renderer)
         return;
     pollJoystick();
+    _input.updateActions(_ctx.sys, _renderer && _game && _game->clientGameRunning() && !menusHaveKeys() && !_cinematic && !_textInput);
     if (!_renderer)
         return;
     _nowMs = nowMs;

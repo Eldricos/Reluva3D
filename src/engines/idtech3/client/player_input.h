@@ -4,6 +4,8 @@
 #pragma once
 
 #include "engines/idtech3/cvars.h"
+#include "common/input_actions.h"
+#include "common/system.h"
 #include "engines/idtech3/games.h"
 
 #include <array>
@@ -33,7 +35,15 @@ public:
     /** Whether any key holds the engine's button ("forward", "attack"...). */
     bool held(const char *button) const;
     /** Lets go of every button, whatever keys hold them. */
-    void releaseAll() { _buttons.clear(); }
+    void releaseAll();
+    /** Native commands remain authoritative unless explicitly overridden in Reluva. */
+    static std::vector<input::Action> inputActions();
+    /** Configure only explicit launcher overrides, including empty/unbound values. */
+    void configureActions(const std::map<std::string, std::string> &settings);
+    /** Feed physical events only in the gameplay context, never menu/text input. */
+    void actionEvent(const Event &ev, bool playing);
+    /** Resolve held actions and calibrated devices before building the user command. */
+    void updateActions(System &sys, bool playing);
     /** The buttons held, each with the keys holding it. */
     const std::map<std::string, std::set<int32_t>> &buttons() const { return _buttons; }
 
@@ -84,6 +94,12 @@ public:
     static bool isButton(const std::string &name);
 
 private:
+    input::Resolver _actions;
+    std::set<std::string> _overridden;
+    bool _actionsFocused = true;
+    bool _actionsArmed = false;
+    bool _actionsActive = false;
+    void releaseActions();
     std::map<std::string, std::set<int32_t>> _buttons; // and the keys holding each
     // moved since the last turn
     float _mouseX = 0;

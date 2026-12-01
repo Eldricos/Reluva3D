@@ -27,6 +27,102 @@ float setting(const CvarStore &cvars, const char *name, float fallback) {
 
 } // namespace
 
+std::vector<input::Action> PlayerInput::inputActions() {
+    return {
+        {"forward", "Move forward", "gameplay", {}, false},
+        {"back", "Move backward", "gameplay", {}, false},
+        {"moveleft", "Strafe left", "gameplay", {}, false},
+        {"moveright", "Strafe right", "gameplay", {}, false},
+        {"moveup", "Jump / move up", "gameplay", {}, false},
+        {"movedown", "Crouch / move down", "gameplay", {}, false},
+        {"attack", "Primary attack", "gameplay", {}, false},
+        {"altattack", "Alternate attack", "gameplay", {}, false},
+        {"speed", "Walk / run modifier", "gameplay", {}, false},
+        {"left", "Turn left", "gameplay", {}, false},
+        {"right", "Turn right", "gameplay", {}, false},
+        {"lookup", "Look up", "gameplay", {}, false},
+        {"lookdown", "Look down", "gameplay", {}, false},
+        {"strafe", "Strafe modifier", "gameplay", {}, false},
+        {"mlook", "Mouse look modifier", "gameplay", {}, false}
+    };
+}
+
+void PlayerInput::configureActions(const std::map<std::string, std::string> &settings) {
+    releaseAll();
+    _overridden.clear();
+    std::vector<input::Action> actions;
+    for (const auto &action : inputActions())
+        if (settings.count("binding." + action.context + "." + action.id)) {
+            _overridden.insert(action.id);
+            actions.push_back(action);
+        }
+    _actions.configure(actions, settings);
+    _actions.setContext("gameplay");
+}
+
+void PlayerInput::releaseActions() {
+    for (const auto &name : _overridden)
+        _buttons[name].erase(-1);
+    _actions.clear();
+    _actionsActive = false;
+    _actionsArmed = false;
+}
+
+void PlayerInput::releaseAll() {
+    _buttons.clear();
+    releaseActions();
+    _joyX = _joyY = 0;
+    _mouseX = _mouseY = _lastMouseX = _lastMouseY = 0;
+}
+
+void PlayerInput::actionEvent(const Event &ev, bool playing) {
+    if (ev.type == EventType::kFocusLost) {
+        _actionsFocused = false;
+        releaseAll();
+        return;
+    }
+    if (ev.type == EventType::kFocusGained) {
+        _actionsFocused = true;
+        releaseActions();
+        return;
+    }
+    if (_overridden.empty())
+        return;
+    if (!playing || !_actionsFocused) {
+        releaseActions();
+        return;
+    }
+    _actionsActive = true;
+    _actions.event(ev);
+}
+
+void PlayerInput::updateActions(System &sys, bool playing) {
+    if (_overridden.empty())
+        return;
+    if (!playing || !_actionsFocused) {
+        releaseActions();
+        return;
+    }
+    for (int player = 0; player < 2; ++player) {
+        GamepadState pad;
+        _actions.controller(player, sys.readGamepad(player, pad) ? &pad : nullptr);
+    }
+    bool neutral = true;
+    for (const auto &name : _overridden)
+        neutral &= _actions.value(name) == 0;
+    // A control held across a menu or focus transition must be released
+    // before it can begin a new gameplay action.
+    if (!_actionsArmed)
+        _actionsArmed = neutral;
+    for (const auto &name : _overridden) {
+        if (_actionsArmed && _actions.value(name) != 0)
+            _buttons[name].insert(-1);
+        else
+            _buttons[name].erase(-1);
+    }
+    _actions.beginFrame();
+}
+
 bool PlayerInput::isButton(const std::string &name) {
     static const char *const kButtons[] = {"forward", "back",      "moveleft", "moveright", "moveup", "movedown",
                                            "left",    "right",     "lookup",   "lookdown",  "speed",  "strafe",
@@ -49,6 +145,10 @@ void PlayerInput::runBinding(const std::string &line, int32_t key, bool down,
                 continue; // a key bound to "-x" alone does nothing useful
             const std::string name = fs::toLower(w[0].substr(1));
             if (isButton(name)) {
+                // Preserve compound/mod-specific bindings: only a standalone
+                // native command is replaced by a launcher override.
+                if (_overridden.count(name) && key > 0 && splitCommands(line).size() == 1 && w.size() == 1)
+                    continue;
                 if (down)
                     _buttons[name].insert(key);
                 else

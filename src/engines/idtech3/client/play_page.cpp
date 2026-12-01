@@ -50,6 +50,7 @@ constexpr float kPi = 3.14159265358979f;
 } // namespace
 
 PlayPage::PlayPage(PageContext &ctx) : Page(ctx) {
+    _input.configureActions(ctx.actionSettings);
     if (ctx.game.code != GameCode::kEliteForce || !ctx.files.has("vm/qagame.qvm") || !ctx.files.has("vm/cgame.qvm"))
         return;
     for (const std::string &n : ctx.files.list()) {
@@ -1173,6 +1174,7 @@ void PlayPage::typingEvent(const Event &ev) {
 }
 
 void PlayPage::handleEvent(const Event &ev) {
+    _input.actionEvent(ev, !_menuOpen && _typing == Typing::kNone && _renderer && _cgame && !playingDemo());
     // The joystick, read once a frame (pollJoystick).
     if (ev.type == EventType::kJoyButtonDown || ev.type == EventType::kJoyButtonUp || ev.type == EventType::kJoyAxis ||
         ev.type == EventType::kJoyHat || ev.type == EventType::kJoyRemoved) {
@@ -1438,6 +1440,7 @@ void PlayPage::update(uint64_t nowMs) {
     if (!_renderer)
         return;
     pollJoystick();
+    _input.updateActions(_ctx.sys, !_menuOpen && _typing == Typing::kNone && _renderer && _cgame && !playingDemo());
     if (!_renderer)
         return;
     if (!_shownMs)
