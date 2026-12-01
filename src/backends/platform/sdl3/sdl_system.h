@@ -48,7 +48,9 @@ public:
      */
     void resetForLauncher();
     /** Configure shared normalized gamepad calibration for this game session. */
-    void setControllerProfile(const settings::ControllerProfile &profile) { _controllerProfile = profile; }
+    void setControllerProfile(int player, const settings::ControllerProfile &profile, std::string device);
+    /** Connected normalized gamepads and racing wheels, with persistent preference keys. */
+    static std::vector<std::pair<std::string, std::string>> controllerDevices();
     /** Enable frame capture in the target's managed screenshot directory; empty disables it. */
     void setScreenshotDirectory(std::filesystem::path path, SDL_Keycode key);
     /**
@@ -123,7 +125,8 @@ private:
     void refreshMouseConfinement();
     void applyFullscreen(bool enabled, int width = 0, int height = 0);
     SDL_AudioDeviceID selectedAudioDevice() const;
-    settings::ControllerProfile _controllerProfile;
+    settings::ControllerProfile _controllerProfile[2];
+    std::string _controllerDevice[2];
     bool _confinementAllowed = true;
     bool _manualPaused = false;
     uint64_t _frameDeadline = 0;
