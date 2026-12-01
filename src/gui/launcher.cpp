@@ -11,6 +11,8 @@
 #include <imgui.h>
 #include <algorithm>
 #include <ctime>
+#include <array>
+#include <limits>
 #include <exception>
 #include <sstream>
 #include <string_view>
@@ -157,6 +159,55 @@ void drawGameDetails(const Config &config, const std::string &target) {
     }
 }
 
+enum LibraryColumn {
+    kName, kLastPlayed, kPlayTime, kInstallSize, kDeveloper, kPublisher,
+    kReleaseYear, kGenre, kTheme, kEsrb, kLanguage, kVersion, kColumnCount
+};
+struct ColumnInfo {
+    const char *label;
+    const char *key;
+    bool defaultVisible;
+    float width;
+};
+constexpr std::array<ColumnInfo, kColumnCount> kColumns = {{
+    {"Name", "name", true, 240},
+    {"Last Played", "last_played", true, 140},
+    {"Time Spent Playing", "play_time", true, 150},
+    {"Installation Size", "install_size", false, 125},
+    {"Developer", "developer", false, 150},
+    {"Publisher", "publisher", false, 150},
+    {"Release Year", "release_year", false, 100},
+    {"Genre", "genre", false, 150},
+    {"Theme", "theme", false, 150},
+    {"ESRB", "esrb", false, 70},
+    {"Language", "language", false, 100},
+    {"Version", "version", false, 100}
+}};
+
+std::string languageName(const std::string &code) {
+    static const std::map<std::string, std::string> names = {
+        {"en", "English"}, {"en-gb", "English (UK)"}, {"en-us", "English (US)"},
+        {"de", "German"}, {"fr", "French"}, {"es", "Spanish"}, {"it", "Italian"},
+        {"ja", "Japanese"}, {"ru", "Russian"}, {"pt", "Portuguese"}, {"nl", "Dutch"},
+        {"pl", "Polish"}, {"ko", "Korean"}, {"zh", "Chinese"}
+    };
+    const auto it = names.find(code);
+    return it == names.end() ? code : it->second;
+}
+
+std::string sizeLabel(uint64_t bytes) {
+    constexpr const char *units[] = {"B", "KiB", "MiB", "GiB", "TiB"};
+    double value = static_cast<double>(bytes);
+    int unit = 0;
+    while (value >= 1024 && unit < 4) {
+        value /= 1024;
+        ++unit;
+    }
+    char buf[64];
+    SDL_snprintf(buf, sizeof(buf), unit == 0 ? "%.0f %s" : "%.1f %s", value, units[unit]);
+    return buf;
+}
+
 std::string shownValue(const GameOption &o, const std::string &value) {
     for (const auto &[v, text] : o.choices)
         if (v == value)
@@ -185,9 +236,21 @@ Launcher::Launcher(SdlSystem &system, Config &config, LauncherPurpose purpose)
     ImGui_ImplSDLRenderer3_Init(_sys.renderer());
 
     _selected = _config.get(Config::kGlobalSection, "last_target");
+    for (const auto &column : kColumns)
+        _columnVisible[column.key] = _config.get(Config::kGlobalSection,
+            std::string("column_") + column.key, column.defaultVisible ? "1" : "0") != "0";
+    _columnVisible["name"] = true;
+    const auto savedSort = _config.get(Config::kGlobalSection, "library_sort", "name");
+    for (int i = 0; i < kColumnCount; ++i)
+        if (savedSort == kColumns[i].key && i != kVersion && _columnVisible[kColumns[i].key])
+            _sortColumn = i;
+    _sortAscending = _config.get(Config::kGlobalSection, "library_sort_ascending", "1") != "0";
 }
 
 Launcher::~Launcher() {
+    _sizeCancel = true;
+    if (_sizeThread.joinable())
+        _sizeThread.join();
     // An import still copying stops first.
     _importCancel = true;
     if (_importThread.joinable())
@@ -222,6 +285,10 @@ std::optional<GameTarget> Launcher::run() {
 
         handlePickedFolder();
         finishImport();
+        finishSizeScan();
+        if (_columnVisible["install_size"] && !_sizeThread.joinable() && !_importRunning &&
+            std::chrono::steady_clock::now() >= _nextSizeScan)
+            startSizeScan();
         if (!_importRunning && std::chrono::steady_clock::now() >= _nextAvailabilityCheck)
             refreshAvailability();
 
@@ -270,29 +337,87 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     auto targets = _config.targets();
     if (targets.empty())
         ImGui::TextDisabled("No games yet. Use \"Add Game...\" and pick a game's install folder.");
-    if (ImGui::BeginTable("game_details", 3, ImGuiTableFlags_Sortable | ImGuiTableFlags_Resizable |
-                         ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_ScrollY)) {
-        ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_DefaultSort | ImGuiTableColumnFlags_WidthStretch);
-        ImGui::TableSetupColumn("Last Played", ImGuiTableColumnFlags_WidthStretch | ImGuiTableColumnFlags_PreferSortDescending);
-        ImGui::TableSetupColumn("Time Spent Playing", ImGuiTableColumnFlags_WidthStretch | ImGuiTableColumnFlags_PreferSortDescending);
-        ImGui::TableSetupScrollFreeze(0, 1);
+    // A stable user ID keeps sorting independent of the visible column order.
+    std::vector<int> visible;
+    float tableWidth = 0;
+    for (int i = 0; i < kColumnCount; ++i)
+        if (_columnVisible[kColumns[i].key]) {
+            visible.push_back(i);
+            tableWidth += kColumns[i].width * ImGui::GetStyle().FontScaleDpi;
+        }
+    std::map<std::string, std::array<std::string, kColumnCount>> cells;
+    for (const auto &name : targets) {
+        auto &row = cells[name];
+        row[kName] = listLabel(name);
+        const auto details = gameDetails(_config.get(name, "engine"), _config.get(name, "gameid"));
+        for (int i = kDeveloper; i <= kEsrb; ++i)
+            if (auto it = details.find(kColumns[i].key); it != details.end())
+                row[i] = it->second;
+        const auto language = _columnLanguages.find(name);
+        row[kLanguage] = languageName(language == _columnLanguages.end() ?
+            _config.get(name, "language") : language->second);
+        if (auto it = _columnTitles.find(name); it != _columnTitles.end())
+            row[kVersion] = it->second.version;
+        row[kLastPlayed] = playedDate(statValue(_config, name, "last_played"));
+        row[kPlayTime] = playDuration(statValue(_config, name, "play_seconds"));
+        if (auto it = _installSizes.find(name); it != _installSizes.end() && gameAvailable(name))
+            row[kInstallSize] = sizeLabel(it->second);
+    }
+    if (ImGui::BeginTable("game_details", static_cast<int>(visible.size()),
+                         ImGuiTableFlags_Sortable | ImGuiTableFlags_Resizable |
+                         ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV |
+                         ImGuiTableFlags_ScrollY | ImGuiTableFlags_ScrollX,
+                         ImVec2(0, 0), tableWidth)) {
+        for (int i : visible) {
+            ImGuiTableColumnFlags flags = ImGuiTableColumnFlags_WidthFixed;
+            if (i == kVersion)
+                flags |= ImGuiTableColumnFlags_NoSort;
+            else if (i == _sortColumn)
+                flags |= ImGuiTableColumnFlags_DefaultSort |
+                    (_sortAscending ? ImGuiTableColumnFlags_PreferSortAscending :
+                                      ImGuiTableColumnFlags_PreferSortDescending);
+            else if (i == kLastPlayed || i == kPlayTime || i == kInstallSize || i == kReleaseYear)
+                flags |= ImGuiTableColumnFlags_PreferSortDescending;
+            ImGui::TableSetupColumn(kColumns[i].label, flags,
+                kColumns[i].width * ImGui::GetStyle().FontScaleDpi, static_cast<ImGuiID>(i + 1));
+        }
+        ImGui::TableSetupScrollFreeze(1, 1);
         ImGui::TableHeadersRow();
-        if (auto *spec = ImGui::TableGetSortSpecs(); spec && spec->SpecsCount) {
-            _sortColumn = spec->Specs[0].ColumnIndex;
-            _sortAscending = spec->Specs[0].SortDirection == ImGuiSortDirection_Ascending;
+        if (ImGui::IsWindowHovered() && ImGui::IsMouseReleased(ImGuiMouseButton_Right) &&
+            ImGui::GetMousePos().y < ImGui::GetCursorScreenPos().y)
+            _columnsOpen = true;
+        if (auto *spec = ImGui::TableGetSortSpecs(); spec && spec->SpecsCount && spec->SpecsDirty) {
+            const int column = static_cast<int>(spec->Specs[0].ColumnUserID) - 1;
+            if (column >= 0 && column < kColumnCount && column != kVersion) {
+                _sortColumn = column;
+                _sortAscending = spec->Specs[0].SortDirection == ImGuiSortDirection_Ascending;
+                _config.set(Config::kGlobalSection, "library_sort", kColumns[column].key);
+                _config.set(Config::kGlobalSection, "library_sort_ascending", _sortAscending ? "1" : "0");
+                _config.save();
+            }
             spec->SpecsDirty = false;
         }
         std::sort(targets.begin(), targets.end(), [&](const std::string &a, const std::string &b) {
+            const auto &av = cells.at(a)[_sortColumn];
+            const auto &bv = cells.at(b)[_sortColumn];
+            if (av.empty() != bv.empty())
+                return !av.empty(); // unknown values stay last in either direction
             int cmp = 0;
-            if (_sortColumn == 0)
-                cmp = SDL_strcasecmp(_config.get(a, "description", a).c_str(),
-                                     _config.get(b, "description", b).c_str());
-            else {
-                const char *key = _sortColumn == 1 ? "last_played" : "play_seconds";
-                const auto av = statValue(_config, a, key), bv = statValue(_config, b, key);
-                cmp = (av > bv) - (av < bv);
+            if (_sortColumn == kLastPlayed || _sortColumn == kPlayTime) {
+                const char *key = _sortColumn == kLastPlayed ? "last_played" : "play_seconds";
+                const auto x = statValue(_config, a, key), y = statValue(_config, b, key);
+                cmp = (x > y) - (x < y);
+            } else if (_sortColumn == kInstallSize && !av.empty()) {
+                const auto x = _installSizes.at(a), y = _installSizes.at(b);
+                cmp = (x > y) - (x < y);
+            } else if (_sortColumn == kReleaseYear) {
+                const auto x = std::strtol(av.c_str(), nullptr, 10), y = std::strtol(bv.c_str(), nullptr, 10);
+                cmp = (x > y) - (x < y);
+            } else {
+                cmp = SDL_strcasecmp(av.c_str(), bv.c_str());
             }
-            if (!cmp) return a < b;
+            if (!cmp)
+                return a < b;
             return _sortAscending ? cmp < 0 : cmp > 0;
         });
         for (const auto &name : targets) {
@@ -302,7 +427,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
                 ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
-            const std::string label = listLabel(name);
+            const std::string &label = cells.at(name)[kName];
             // A small, deterministic game-specific tile when no artwork is bundled.
             const auto iconPos = ImGui::GetCursorScreenPos();
             const float iconSize = ImGui::GetTextLineHeight();
@@ -332,10 +457,12 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
             if (ImGui::IsItemHovered())
                 ImGui::SetTooltip("%s%s", available ? "" : "Game files missing or not recognized.\n",
                                   _config.get(name, "path").c_str());
-            ImGui::TableSetColumnIndex(1);
-            ImGui::TextUnformatted(playedDate(statValue(_config, name, "last_played")).c_str());
-            ImGui::TableSetColumnIndex(2);
-            ImGui::TextUnformatted(playDuration(statValue(_config, name, "play_seconds")).c_str());
+            for (size_t i = 1; i < visible.size(); ++i) {
+                if (!ImGui::TableSetColumnIndex(static_cast<int>(i)))
+                    continue;
+                const auto &value = cells.at(name)[visible[i]];
+                ImGui::TextUnformatted(value.empty() ? "-" : value.c_str());
+            }
             if (!available) ImGui::PopStyleColor();
             ImGui::PopID();
         }
@@ -403,6 +530,8 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
         std::error_code iconError;
         std::filesystem::remove(iconCachePath(_selected), iconError);
         _available.erase(_selected);
+        _installSizes.erase(_selected);
+        _nextSizeScan = {};
         _addons.erase(_selected);
         _listOptions.erase(_selected);
         _config.removeSection(_selected);
@@ -445,6 +574,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
 
     drawImport();
     drawSettingsWindow();
+    drawColumnSettings();
     drawGameSettingsWindow();
     if (_extension)
         _extension->drawWindows();
@@ -588,6 +718,7 @@ void Launcher::addGame(const DetectedGame &game, const std::string &path) {
     _selected = name;
     cacheGameIcon(name, path);
     _available[name] = true;
+    _nextSizeScan = {};
     _listOptions.erase(name);
     _nextAvailabilityCheck = {};
 }
@@ -655,6 +786,8 @@ bool Launcher::gameAvailable(const std::string &name) const {
 void Launcher::refreshAvailability() {
     _available.clear();
     _addons.clear();
+    _columnTitles.clear();
+    _columnLanguages.clear();
     for (const auto &name : _config.targets()) {
         const auto *meta = findEngine(_config.get(name, "engine"));
         bool found = false;
@@ -664,11 +797,15 @@ void Launcher::refreshAvailability() {
             for (const auto &game : meta->detect(path))
                 if (game.gameId == _config.get(name, "gameid")) {
                     found = true;
+                    _columnLanguages[name] = game.language;
                     break;
                 }
         _available[name] = found;
-        if (found && meta)
+        if (found && meta) {
             _addons[name] = meta->addons(_config.get(name, "gameid"), path);
+            if (_columnVisible["version"])
+                _columnTitles[name] = meta->titleInfo(_config.get(name, "gameid"), path);
+        }
         if (found) {
             auto it = _gameIcons.find(name);
             if (it != _gameIcons.end() && !it->second) _gameIcons.erase(it);
@@ -829,6 +966,82 @@ void Launcher::drawSetting(const std::string &section, const std::string &engine
     }
 }
 
+void Launcher::drawColumnSettings() {
+    if (!_columnsOpen)
+        return;
+    ImGui::SetNextWindowSize(ImVec2(340, 420), ImGuiCond_FirstUseEver);
+    if (ImGui::Begin("Library columns", &_columnsOpen)) {
+        ImGui::TextWrapped("Choose the columns shown in the game list. Name is always visible.");
+        for (int i = 0; i < kColumnCount; ++i) {
+            const auto &column = kColumns[i];
+            ImGui::BeginDisabled(i == kName);
+            bool &visible = _columnVisible[column.key];
+            if (ImGui::Checkbox(column.label, &visible)) {
+                _config.set(Config::kGlobalSection, std::string("column_") + column.key, visible ? "1" : "0");
+                if (!visible && _sortColumn == i) {
+                    _sortColumn = kName;
+                    _sortAscending = true;
+                    _config.set(Config::kGlobalSection, "library_sort", "name");
+                    _config.set(Config::kGlobalSection, "library_sort_ascending", "1");
+                }
+                _config.save();
+                _nextAvailabilityCheck = {};
+                _nextSizeScan = {};
+            }
+            ImGui::EndDisabled();
+        }
+        ImGui::TextDisabled("Version is display only.");
+        if (ImGui::Button("Close"))
+            _columnsOpen = false;
+    }
+    ImGui::End();
+}
+
+void Launcher::startSizeScan() {
+    std::map<std::string, std::filesystem::path> paths;
+    for (const auto &name : _config.targets())
+        if (gameAvailable(name))
+            paths.emplace(name, _config.get(name, "path"));
+    _sizeCancel = false;
+    _sizeDone = false;
+    _sizeResults.clear();
+    _sizeThread = std::thread([this, paths = std::move(paths)] {
+        for (const auto &[name, path] : paths) {
+            if (_sizeCancel)
+                break;
+            std::error_code ec;
+            uint64_t total = 0;
+            std::filesystem::recursive_directory_iterator it(path, ec), end;
+            for (; !ec && it != end && !_sizeCancel; it.increment(ec)) {
+                const auto status = it->symlink_status(ec);
+                if (ec)
+                    break;
+                if (std::filesystem::is_regular_file(status)) {
+                    const auto bytes = it->file_size(ec);
+                    if (ec || bytes > std::numeric_limits<uint64_t>::max() - total) {
+                        ec = std::make_error_code(std::errc::value_too_large);
+                        break;
+                    }
+                    total += bytes;
+                }
+            }
+            if (!ec && !_sizeCancel)
+                _sizeResults[name] = total;
+        }
+        _sizeDone = true;
+    });
+}
+
+void Launcher::finishSizeScan() {
+    if (!_sizeDone)
+        return;
+    if (_sizeThread.joinable())
+        _sizeThread.join();
+    _sizeDone = false;
+    _installSizes = std::move(_sizeResults);
+    _nextSizeScan = std::chrono::steady_clock::now() + std::chrono::minutes(1);
+}
+
 void Launcher::drawSettingsWindow() {
     if (!_settingsOpen)
         return;
@@ -854,6 +1067,8 @@ void Launcher::drawSettingsWindow() {
         }
         ImGui::EndCombo();
     }
+    if (ImGui::Button("Customize library columns..."))
+        _columnsOpen = true;
     ImGui::TextDisabled("For individual games, select a game and open Game Settings...");
     ImGui::Separator();
     const std::string section = engine ? Config::engineSection(engine->id()) : Config::kGlobalSection;
@@ -1028,6 +1243,7 @@ void Launcher::finishImport() {
                   (_importCancel && patched.empty() ? "; the files copied so far are in " + _importDest.string() : "");
         return;
     }
+    _nextSizeScan = {};
     _optionsFor.clear(); // what the folder holds may have changed
     _listOptions.clear();
     _nextAvailabilityCheck = {};
