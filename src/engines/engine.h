@@ -97,6 +97,15 @@ public:
      * their own to run from): none unless the engine knows how.
      */
     virtual std::vector<ImportPlan> planImport(const std::filesystem::path & /*source*/) const { return {}; }
+    /** Check an installation's required files. Detection is the minimum check;
+     * override for a more comprehensive manifest or archive verification.
+     */
+    virtual Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const {
+        for (const auto &game : detect(dir))
+            if (game.gameId == gameId)
+                return Error::success();
+        return Error::fail("Required detection files are missing, damaged or unrecognized");
+    }
     /** Optional structured release information for the window title. */
     virtual GameTitleInfo titleInfo(const std::string & /*gameId*/, const std::filesystem::path & /*dir*/) const {
         return {};
