@@ -936,10 +936,13 @@ void rollBattle(RetailTestSystem &system, const Table &table, const std::string 
                         system.click(table.tip);
                 },
                 1ms});
+    // Give the board time to settle after the plaque advances.
     system.add({label + " rolled",
-                [&](const Surface &f) { return !handoff(f) && fingerprint(f, table.plaque) == table.rolled; },
+                [&](const Surface &f) {
+                    return !system.relativeMouse() && !handoff(f) && fingerprint(f, table.plaque) == table.rolled;
+                },
                 {},
-                1ms});
+                300ms});
 }
 
 void playBattleGreen(RetailTestSystem &system, const Table &table, Point cell, const std::string &label,
