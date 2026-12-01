@@ -32,6 +32,7 @@ constexpr const char *kFpsLimit = "fps_limit";
 constexpr const char *kConfineMouse = "confine_mouse";
 constexpr const char *kManualPause = "manual_pause";
 constexpr const char *kAudioDevice = "audio_device";
+constexpr const char *kScreenshotKey = "screenshot_key";
 constexpr const char *kRememberGameWindow = "remember_game_window";
 // Sound (applied by each engine to its Mixer):
 constexpr const char *kMasterVolume = "master_volume"; // percent, 0..200 (default 100)
