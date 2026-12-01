@@ -11,6 +11,7 @@
 #include "emulation/x86/com.h"
 #include "image/image.h"
 #include "engines/legoisland/host/game_process.h"
+#include "engines/legoisland/play_settings.h"
 
 #include <algorithm>
 #include <atomic>
@@ -51,7 +52,7 @@ int cmdRun(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool legoisland run <game folder> [-log] [-files] [-limit instructions] "
-            "[-trace count] [-calls count] [-memory MB] [-save folder] [-shots folder] [-every frames] [-at address]... [-watch address,bytes] [-click frame@x,y]... [-drag frame@x,y:x,y,frames]... [-key frame@key,frames]... [-fixed-clock instructions-per-ms] [-until frame] [-speed frames] [-present-late] [-gpu] [-turn-by-frame]\n");
+            "[-trace count] [-calls count] [-memory MB] [-save folder] [-shots folder] [-every frames] [-at address]... [-watch address,bytes] [-click frame@x,y]... [-drag frame@x,y:x,y,frames]... [-key frame@key,frames]... [-fixed-clock instructions-per-ms] [-until frame] [-speed frames] [-present-late] [-gpu] [-turn-by-frame] [-set setting=value]...\n");
         return 2;
     }
     // A line at a time: a long run is often stopped, and what it said so far is wanted.
@@ -124,6 +125,9 @@ int cmdRun(int argc, char **argv) {
     // time is its instructions, so a route's turns would hang on which
     // frames are slow.
     bool turnByFrame = false;
+    // -set: an engine setting, as the launcher's (playSettings), for trying
+    // each: those of the registry, the joystick, turning and who draws.
+    std::map<std::string, std::string> settings;
     for (int a = 3; a < argc; ++a) {
         const std::string arg = argv[a];
         if (arg == "-log")
@@ -187,7 +191,18 @@ int cmdRun(int argc, char **argv) {
             shotsDir = argv[++a];
         else if (arg == "-every" && a + 1 < argc)
             every = std::max<uint64_t>(1, std::strtoull(argv[++a], nullptr, 0));
+        else if (arg == "-set" && a + 1 < argc) {
+            const std::string pair = argv[++a];
+            const size_t eq = pair.find('=');
+            if (eq != std::string::npos)
+                settings[pair.substr(0, eq)] = pair.substr(eq + 1);
+        }
     }
+    const PlaySettings played = playSettings(settings);
+    if (settings.count("turning"))
+        turnByFrame = !played.turningByTime;
+    if (settings.count("drawing"))
+        gpu = played.gpu;
 
     GameProcess game(argv[2], memoryMb);
     game.directX().presentLate = presentLate;
@@ -198,6 +213,12 @@ int cmdRun(int argc, char **argv) {
     }
     if (!saveDir.empty())
         game.setSaveFolder(saveDir);
+    for (const auto &[name, value] : played.registry) {
+        game.setSetting(name, value);
+        std::printf("[setting] %s = %s\n", name.c_str(), value.c_str());
+    }
+    if (settings.count("usejoystick"))
+        game.process().joystick.present = played.joystick;
     x86::Cpu &cpu = game.cpu();
     x86::Win32Process &process = game.process();
     cpu.setInstructionLimit(limit);

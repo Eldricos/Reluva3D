@@ -336,7 +336,11 @@ many, `-present-late` shows frames late, as the engine does, and `-turn-by-frame
 does (a route's turns on the fixed clock then don't hang on how slow each
 frame is), and `-gpu`
 draws the triangles on the GPU
-([directx.md](../../../common/x86/directx.md#drawing-on-the-gpu)). `-log` prints
+([directx.md](../../../common/x86/directx.md#drawing-on-the-gpu)).
+`-set <setting>=<value>` plays with one of the engine's settings, by
+its key (`-set islandquality=0`, `-set usejoystick=1`): the registry's,
+the joystick, turning and who draws, but for the frame rate, which the
+player keeps. `-log` prints
 every stand-in called (and, for `QueryInterface`, the interface asked
 for), `-files` each file the program asks for, and
 `-save <folder>` lets it write, `-shots <folder>` saves every
