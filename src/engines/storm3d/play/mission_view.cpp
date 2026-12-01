@@ -3720,7 +3720,10 @@ void MissionView::pursue() {
             continue;
         if (point && _moves[i]) {
             if (auto hole = shortcutFor(i, units[size_t(t)].at)) {
+                // Gone through after it: no longer one it only took up on
+                // its way, which it'd let go.
                 _chasing[i] = false;
+                _picked.erase(i);
                 sendThrough(i, *hole);
                 continue;
             }
