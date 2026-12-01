@@ -1472,6 +1472,249 @@ void Launcher::drawSetting(const std::string &section, const std::string &engine
     }
 }
 
+bool Launcher::matchesLibraryFilter(const std::string &target) const {
+    if (_librarySearch[0] && fs::toLower(_config.get(target, "description", target)).find(
+            fs::toLower(_librarySearch)) == std::string::npos)
+        return false;
+    if (_favouritesOnly && !isFavourite(_config, target))
+        return false;
+    if (!_activeCollection.empty()) {
+        const auto memberships = decodeCollections(_config.get(target, "collections"));
+        if (std::find(memberships.begin(), memberships.end(), _activeCollection) == memberships.end())
+            return false;
+    }
+    const auto details = gameDetails(_config.get(target, "engine"), _config.get(target, "gameid"));
+    for (const auto &[key, value] : _libraryFilters) {
+        if (value.empty())
+            continue;
+        std::string actual;
+        if (key == "engine")
+            actual = _config.get(target, "engine");
+        else if (key == "status")
+            actual = gameAvailable(target) ? "Available" : "Missing";
+        else if (auto it = details.find(key); it != details.end())
+            actual = it->second;
+        if (actual.empty())
+            actual = "Unknown";
+        if (actual != value)
+            return false;
+    }
+    return true;
+}
+
+void Launcher::drawLibraryToolbar(const std::vector<std::string> &targets) {
+    const float scale = ImGui::GetStyle().FontScaleDpi;
+    ImGui::SetNextItemWidth(std::max(70.0f * scale, ImGui::GetContentRegionAvail().x - 155 * scale));
+    ImGui::InputTextWithHint("##library_search", "Search games...", _librarySearch, sizeof(_librarySearch));
+    ImGui::SameLine();
+    const bool filtered = _favouritesOnly || !_activeCollection.empty() ||
+        std::any_of(_libraryFilters.begin(), _libraryFilters.end(), [](const auto &entry) {
+            return !entry.second.empty();
+        });
+    if (ImGui::Button(filtered ? "Filters *" : "Filters"))
+        ImGui::OpenPopup("library_filters");
+    if (ImGui::BeginPopup("library_filters")) {
+        ImGui::Checkbox("Favourites only", &_favouritesOnly);
+        if (ImGui::BeginCombo("Collection", _activeCollection.empty() ? "All games" : _activeCollection.c_str())) {
+            if (ImGui::Selectable("All games", _activeCollection.empty()))
+                _activeCollection.clear();
+            for (const auto &collection : _collections)
+                if (ImGui::Selectable(collection.c_str(), _activeCollection == collection))
+                    _activeCollection = collection;
+            ImGui::EndCombo();
+        }
+        const std::pair<const char *, const char *> filters[] = {
+            {"Genre", "genre"}, {"Developer", "developer"}, {"Publisher", "publisher"},
+            {"Release year", "release_year"}, {"Theme", "theme"}, {"Engine", "engine"},
+            {"Installation", "status"}
+        };
+        for (const auto &[label, key] : filters) {
+            std::set<std::string> values;
+            for (const auto &target : targets) {
+                std::string value;
+                if (std::string_view(key) == "engine")
+                    value = _config.get(target, "engine");
+                else if (std::string_view(key) == "status")
+                    value = gameAvailable(target) ? "Available" : "Missing";
+                else {
+                    const auto details = gameDetails(_config.get(target, "engine"), _config.get(target, "gameid"));
+                    if (auto it = details.find(key); it != details.end())
+                        value = it->second;
+                }
+                values.insert(value.empty() ? "Unknown" : value);
+            }
+            auto &selected = _libraryFilters[key];
+            if (ImGui::BeginCombo(label, selected.empty() ? "All" : selected.c_str())) {
+                if (ImGui::Selectable("All", selected.empty()))
+                    selected.clear();
+                for (const auto &value : values)
+                    if (ImGui::Selectable(value.c_str(), selected == value))
+                        selected = value;
+                ImGui::EndCombo();
+            }
+        }
+        if (ImGui::Button("Clear filters")) {
+            _libraryFilters.clear();
+            _favouritesOnly = false;
+            _activeCollection.clear();
+        }
+        ImGui::EndPopup();
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("View"))
+        ImGui::OpenPopup("library_view");
+    if (ImGui::BeginPopup("library_view")) {
+        for (const auto &[label, value] : {std::pair{"Details", "details"}, {"Compact list", "compact"},
+                                          {"Large icons", "icons"}}) {
+            if (ImGui::MenuItem(label, nullptr, _libraryView == value)) {
+                _libraryView = value;
+                _config.set(Config::kGlobalSection, "library_view", value);
+                _config.save();
+            }
+        }
+        ImGui::Separator();
+        if (ImGui::MenuItem("Favourites first", nullptr, &_favouritesFirst)) {
+            _config.set(Config::kGlobalSection, "favourites_first", _favouritesFirst ? "1" : "0");
+            _config.save();
+        }
+        if (ImGui::BeginMenu("Sort by")) {
+            for (int i = 0; i < kColumnCount; ++i) {
+                if (i == kVersion || !_columnVisible[kColumns[i].key])
+                    continue;
+                if (ImGui::MenuItem(kColumns[i].label, nullptr, _sortColumn == i)) {
+                    _sortColumn = i;
+                    _config.set(Config::kGlobalSection, "library_sort", kColumns[i].key);
+                    _config.save();
+                }
+            }
+            if (ImGui::MenuItem("Ascending", nullptr, _sortAscending)) {
+                _sortAscending = true;
+                _config.set(Config::kGlobalSection, "library_sort_ascending", "1");
+                _config.save();
+            }
+            if (ImGui::MenuItem("Descending", nullptr, !_sortAscending)) {
+                _sortAscending = false;
+                _config.set(Config::kGlobalSection, "library_sort_ascending", "0");
+                _config.save();
+            }
+            ImGui::EndMenu();
+        }
+        if (ImGui::MenuItem("Customize columns..."))
+            _columnsOpen = true;
+        if (ImGui::MenuItem("Manage collections..."))
+            _collectionsOpen = true;
+        ImGui::EndPopup();
+    }
+}
+
+void Launcher::saveCollections() {
+    _config.set(Config::kGlobalSection, "library_collections", encodeCollections(_collections));
+    if (Error err = _config.save())
+        _status = err.message;
+}
+
+void Launcher::drawGameContext(const std::string &target) {
+    if (!ImGui::BeginPopupContextItem("game_context"))
+        return;
+    _selected = target;
+    if (ImGui::MenuItem(isFavourite(_config, target) ? "Remove from favourites" : "Add to favourites")) {
+        _config.set(target, "favourite", isFavourite(_config, target) ? "0" : "1");
+        _config.save();
+    }
+    if (ImGui::BeginMenu("Collections")) {
+        auto memberships = decodeCollections(_config.get(target, "collections"));
+        for (const auto &collection : _collections) {
+            const auto it = std::find(memberships.begin(), memberships.end(), collection);
+            if (ImGui::MenuItem(collection.c_str(), nullptr, it != memberships.end())) {
+                if (it != memberships.end())
+                    memberships.erase(it);
+                else
+                    memberships.push_back(collection);
+                _config.set(target, "collections", encodeCollections(memberships));
+                _config.save();
+            }
+        }
+        if (ImGui::MenuItem("Manage collections..."))
+            _collectionsOpen = true;
+        ImGui::EndMenu();
+    }
+    ImGui::EndPopup();
+}
+
+void Launcher::drawCollectionsWindow() {
+    if (!_collectionsOpen)
+        return;
+    ImGui::SetNextWindowSize(ImVec2(400, 340), ImGuiCond_FirstUseEver);
+    if (ImGui::Begin("Collections", &_collectionsOpen)) {
+        ImGui::TextWrapped("Create collections, then right-click games to add or remove them. "
+                           "Deleting a collection never removes games.");
+        ImGui::InputTextWithHint("##collection_name", "Collection name", _collectionName, sizeof(_collectionName));
+        ImGui::SameLine();
+        if (ImGui::Button("Add")) {
+            std::string name = _collectionName;
+            const auto first = name.find_first_not_of(" \t");
+            if (first != std::string::npos)
+                name = name.substr(first, name.find_last_not_of(" \t") - first + 1);
+            else
+                name.clear();
+            if (name.empty() || name.find_first_of("\r\n") != std::string::npos ||
+                std::find(_collections.begin(), _collections.end(), name) != _collections.end()) {
+                _collectionError = "Enter a unique, non-empty collection name.";
+            } else {
+                _collections.push_back(name);
+                saveCollections();
+                _collectionName[0] = 0;
+                _collectionError.clear();
+            }
+        }
+        if (!_collectionError.empty())
+            ImGui::TextWrapped("%s", _collectionError.c_str());
+        for (const auto &collection : _collections) {
+            ImGui::PushID(collection.c_str());
+            if (ImGui::Selectable(collection.c_str(), _collectionEdit == collection))
+                _collectionEdit = collection;
+            ImGui::PopID();
+        }
+        ImGui::BeginDisabled(_collectionEdit.empty());
+        if (ImGui::Button("Delete selected collection")) {
+            const auto old = _collectionEdit;
+            for (const auto &target : _config.targets()) {
+                auto memberships = decodeCollections(_config.get(target, "collections"));
+                std::erase(memberships, old);
+                _config.set(target, "collections", encodeCollections(memberships));
+            }
+            std::erase(_collections, old);
+            if (_activeCollection == old)
+                _activeCollection.clear();
+            _collectionEdit.clear();
+            saveCollections();
+        }
+        ImGui::EndDisabled();
+    }
+    ImGui::End();
+}
+
+void Launcher::drawLibraryIcon(const std::string &target, const std::string &label, float size, bool available) {
+    const auto pos = ImGui::GetCursorScreenPos();
+    auto *draw = ImGui::GetWindowDrawList();
+    const ImVec2 end(pos.x + size, pos.y + size);
+    if (auto *texture = gameIcon(target)) {
+        draw->AddImage((ImTextureID)(intptr_t)texture, pos, end, ImVec2(0, 0), ImVec2(1, 1),
+                       available ? IM_COL32_WHITE : IM_COL32(150, 150, 150, 130));
+    } else {
+        unsigned hash = 2166136261u;
+        for (unsigned char c : _config.get(target, "gameid", target))
+            hash = (hash ^ c) * 16777619u;
+        const auto color = available ? IM_COL32(70 + (hash & 63), 70 + ((hash >> 8) & 63),
+                                               90 + ((hash >> 16) & 63), 255) : IM_COL32(75, 75, 75, 255);
+        draw->AddRectFilled(pos, end, color, 3);
+        const char initial[] = {label.empty() ? '?' : static_cast<char>(SDL_toupper(static_cast<unsigned char>(label[0]))), 0};
+        const auto text = ImGui::CalcTextSize(initial);
+        draw->AddText(ImVec2(pos.x + (size - text.x) / 2, pos.y + (size - text.y) / 2),
+                      ImGui::GetColorU32(ImGuiCol_Text), initial);
+    }
+}
+
 void Launcher::drawColumnSettings() {
     if (!_columnsOpen)
         return;
