@@ -159,6 +159,9 @@ std::vector<std::string> gameIconCandidates(const std::string &engine,const std:
     // can override these through MetaEngine::iconCandidates.
     static const std::map<std::pair<std::string,std::string>,std::vector<std::string>> paths={
         {{"age","mm2"},{"Midtown2.exe"}},
+        {{"awe","attwn"},{"ac.exe"}},
+        {{"awe","motoe"},{"motoe.exe","ac.ico"}},
+        {{"idtech3","stvef"},{"stvoy.exe"}},
         {{"botf","botf"},{"trek.exe"}},
         {{"clue","clue"},{"Clue.exe"}},
         {{"netimmerse","legoalphateam"},{"LEGOATeam.exe"}},
@@ -168,7 +171,7 @@ std::vector<std::string> gameIconCandidates(const std::string &engine,const std:
         {{"sith","jk"},{"JK.EXE"}},
         {{"sith","mots"},{"JKM.EXE"}},
         {{"stgenerations","stgenerations"},{"sgens.exe"}},
-        {{"stharbinger","stharbinger"},{"DEEP.EXE","SSE/DEEP.EXE"}},
+        {{"stharbinger","ds9harbinger"},{"DEEP.EXE","SSE/DEEP.EXE"}},
         {{"unreal","ds9fallen"},{"System/DS9.exe"}},
     };
     auto it=paths.find({engine,game});
@@ -190,10 +193,8 @@ bool decodeGameIcon(const std::filesystem::path &file,image::Image &out) {
         return out.w!=0;
     }
     if (b.size()>1024*1024) return false;
-    if (iconBitmap(b,out)) return true;
-    // Standalone PNG or BMP etc., explicitly supplied by a game.
-    if (image::decode(b,out) || out.w>256 || out.h>256) { out={}; return false; }
-    return out.w>0 && out.h>0;
+    // Only bounded PNG and icon bitmap payloads are accepted here.
+    return iconBitmap(b,out);
 }
 bool discoverGameIcon(const std::filesystem::path &folder,const std::vector<std::string> &candidates,image::Image &out) {
     for (const auto &name:candidates)
