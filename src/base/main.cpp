@@ -13,6 +13,10 @@
 
 #include <SDL3/SDL_main.h>
 
+#include <algorithm>
+#include <exception>
+#include <chrono>
+#include <ctime>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -125,7 +129,20 @@ int main(int argc, char **argv) {
         system.setDisplayOptions(settings::display(target->settings));
         SDL_Log("Starting %s (%s)", target->description.c_str(), meta->name());
         auto engine = meta->create(system, *target);
+        const auto started = std::chrono::steady_clock::now();
+        const auto playedAt = std::time(nullptr);
         Error err = engine->run();
+        if (!err) {
+            long long total = 0;
+            try { total = std::max(0LL, std::stoll(config.get(target->target, "play_seconds", "0"))); }
+            catch (const std::exception &) {}
+            const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(
+                std::chrono::steady_clock::now() - started).count();
+            config.set(target->target, "last_played", std::to_string(playedAt));
+            config.set(target->target, "play_seconds", std::to_string(total + elapsed));
+            if (Error saveError = config.save())
+                SDL_Log("%s", saveError.message.c_str());
+        }
         engine.reset();
 
         if (direct) {
