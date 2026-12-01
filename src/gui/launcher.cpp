@@ -1006,6 +1006,8 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     drawPortableMigration(quit);
     drawRemoveConfirmation();
     drawScreenshotGallery();
+    drawControllerProfiles();
+    drawInputBindings();
     if (_updateNotice) {
         ImGui::OpenPopup("Reluva updates");
         if (ImGui::BeginPopupModal("Reluva updates", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
@@ -1738,8 +1740,270 @@ void Launcher::drawOptions() {
     }
 }
 
+void Launcher::drawControllerProfiles() {
+    if (!_controllerProfilesOpen)
+        return;
+    ImGui::SetNextWindowSize(ImVec2(520, 630), ImGuiCond_FirstUseEver);
+    if (ImGui::Begin("Controller profiles", &_controllerProfilesOpen)) {
+        auto names = decodeCollections(_config.get(Config::kGlobalSection, "controller_profiles"));
+        ImGui::InputText("New profile", _newProfileName, sizeof(_newProfileName));
+        if (ImGui::Button("Create profile")) {
+            const std::string name = _newProfileName;
+            const bool valid = !name.empty() && name != "default" && name.find_first_not_of(
+                "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 _-") == std::string::npos;
+            if (!valid || std::find(names.begin(), names.end(), name) != names.end())
+                _status = "Choose a unique profile name using letters, numbers, spaces, hyphens or underscores.";
+            else {
+                names.push_back(name);
+                _editingProfile = name;
+                _config.set(Config::kGlobalSection, "controller_profiles", encodeCollections(names));
+                _config.set(Config::engineSection("controller-profile:" + name), "dead_zone", "0");
+                if (Error err = _config.save())
+                    _status = err.message;
+                _newProfileName[0] = 0;
+            }
+        }
+        if (ImGui::BeginCombo("Edit profile", _editingProfile.empty() ? "Select a profile" : _editingProfile.c_str())) {
+            for (const auto &name : names)
+                if (ImGui::Selectable(name.c_str(), _editingProfile == name))
+                    _editingProfile = name;
+            ImGui::EndCombo();
+        }
+        if (std::find(names.begin(), names.end(), _editingProfile) != names.end()) {
+            const auto section = Config::engineSection("controller-profile:" + _editingProfile);
+            auto p = settings::controllerProfile(_config.values(section));
+            bool changed = false;
+            auto percent = [&](const char *label, const char *key, float &value, int low, int high) {
+                int v = static_cast<int>(value * 100 + .5f);
+                if (ImGui::SliderInt(label, &v, low, high, "%d%%")) {
+                    value = v / 100.0f;
+                    _config.set(section, key, std::to_string(value));
+                    changed = true;
+                }
+            };
+            auto toggle = [&](const char *label, const char *key, bool &value) {
+                if (ImGui::Checkbox(label, &value)) {
+                    _config.set(section, key, value ? "1" : "0");
+                    changed = true;
+                }
+            };
+            ImGui::SeparatorText("Gamepad");
+            percent("Stick dead zone", "dead_zone", p.deadZone, 0, 45);
+            percent("Sensitivity", "sensitivity", p.sensitivity, 25, 200);
+            percent("Trigger dead zone", "trigger_dead_zone", p.triggerDeadZone, 0, 45);
+            percent("Vibration", "vibration", p.vibration, 0, 100);
+            toggle("Invert left Y", "invert_left_y", p.invertLeftY);
+            toggle("Invert right Y", "invert_right_y", p.invertRightY);
+            ImGui::SeparatorText("Racing wheel");
+            percent("Steering dead zone", "wheel_dead_zone", p.wheelDeadZone, 0, 45);
+            percent("Steering sensitivity", "wheel_sensitivity", p.wheelSensitivity, 25, 200);
+            percent("Pedal dead zone", "pedal_dead_zone", p.pedalDeadZone, 0, 45);
+            percent("Force feedback", "wheel_force", p.wheelForce, 0, 100);
+            toggle("Invert steering", "invert_steering", p.invertSteering);
+            auto axis = [&](const char *label, const char *key, int value, int other) {
+                const std::string current = value < 0 ? "Automatic" : std::to_string(value);
+                if (ImGui::BeginCombo(label, current.c_str())) {
+                    for (int i = -1; i <= 15; ++i) {
+                        if (i == 0 || (i >= 1 && i == other))
+                            continue;
+                        const std::string text = i < 0 ? "Automatic" : std::to_string(i);
+                        if (ImGui::Selectable(text.c_str(), value == i)) {
+                            _config.set(section, key, std::to_string(i));
+                            changed = true;
+                        }
+                    }
+                    ImGui::EndCombo();
+                }
+            };
+            axis("Accelerator axis", "accelerator_axis", p.acceleratorAxis, p.brakeAxis);
+            axis("Brake axis", "brake_axis", p.brakeAxis, p.acceleratorAxis);
+            if (ImGui::Button("Reset calibration")) {
+                _config.removeSection(section);
+                _config.set(section, "dead_zone", "0");
+                changed = true;
+            }
+            if (changed)
+                if (Error err = _config.save())
+                    _status = err.message;
+            if (ImGui::Button("Delete profile..."))
+                ImGui::OpenPopup("Delete controller profile?");
+            if (ImGui::BeginPopupModal("Delete controller profile?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+                ImGui::TextWrapped("Assignments to this profile will use neutral defaults.");
+                if (ImGui::Button("Delete")) {
+                    names.erase(std::remove(names.begin(), names.end(), _editingProfile), names.end());
+                    _config.removeSection(section);
+                    _config.set(Config::kGlobalSection, "controller_profiles", encodeCollections(names));
+                    _editingProfile.clear();
+                    if (Error err = _config.save())
+                        _status = err.message;
+                    ImGui::CloseCurrentPopup();
+                }
+                ImGui::SameLine();
+                if (ImGui::Button("Cancel"))
+                    ImGui::CloseCurrentPopup();
+                ImGui::EndPopup();
+            }
+        }
+    }
+    ImGui::End();
+}
+
+void Launcher::drawInputBindings() {
+    if (!_inputBindingsOpen)
+        return;
+    const auto *meta = findEngine(_config.get(_bindingsTarget, "engine"));
+    const auto gameId = _config.get(_bindingsTarget, "gameid");
+    if (!_config.hasSection(_bindingsTarget) || !meta || !meta->gameplayCapabilities(gameId).actionBindings) {
+        _inputBindingsOpen = false;
+        return;
+    }
+    const auto actions = meta->inputActions(gameId);
+    auto keyFor = [](const InputAction &action) { return "binding." + action.context + "." + action.id; };
+    auto binding = [&](const InputAction &action) {
+        const auto it = _pendingBindings.find(keyFor(action));
+        if (it != _pendingBindings.end())
+            return it->second;
+        return action.defaultBindings.empty() ? std::string{} : action.defaultBindings.front();
+    };
+    auto assign = [&](const std::string &value) {
+        const auto selected = std::find_if(actions.begin(), actions.end(), [&](const auto &a) {
+            return keyFor(a) == _bindingCapture;
+        });
+        if (selected == actions.end())
+            return;
+        for (const auto &other : actions)
+            if (keyFor(other) != _bindingCapture && other.context == selected->context &&
+                !value.empty() && binding(other) == value) {
+                _bindingError = "Already assigned to " + other.label + " in this context.";
+                return;
+            }
+        _pendingBindings[_bindingCapture] = value;
+        _bindingCapture.clear();
+        _bindingError.clear();
+    };
+    ImGui::SetNextWindowSize(ImVec2(560, 500), ImGuiCond_FirstUseEver);
+    if (ImGui::Begin("Game controls", &_inputBindingsOpen)) {
+        ImGui::TextWrapped("Choose an action, then press a keyboard key or controller button. Escape cancels capture.");
+        if (!_bindingCapture.empty() && ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows)) {
+            if (ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+                _bindingCapture.clear();
+            else {
+                for (int i = ImGuiKey_NamedKey_BEGIN; i < ImGuiKey_NamedKey_END; ++i) {
+                    const auto k = static_cast<ImGuiKey>(i);
+                    if (!ImGui::IsKeyPressed(k, false))
+                        continue;
+                    if ((k >= ImGuiKey_A && k <= ImGuiKey_Z) || (k >= ImGuiKey_0 && k <= ImGuiKey_9) ||
+                        (k >= ImGuiKey_F1 && k <= ImGuiKey_F12) || k == ImGuiKey_Space ||
+                        k == ImGuiKey_Enter || k == ImGuiKey_Tab || k == ImGuiKey_Backspace ||
+                        k == ImGuiKey_UpArrow || k == ImGuiKey_DownArrow || k == ImGuiKey_LeftArrow ||
+                        k == ImGuiKey_RightArrow || (k >= ImGuiKey_GamepadFaceLeft && k <= ImGuiKey_GamepadR3)) {
+                        if (k == ImGuiKey_F11 || k == ImGuiKey_F12 ||
+                            (k == ImGuiKey_F5 && ImGui::GetIO().KeyCtrl) ||
+                            (k == ImGuiKey_Enter && ImGui::GetIO().KeyAlt)) {
+                            _bindingError = "Reserved frontend shortcut.";
+                            break;
+                        }
+                        const bool pad = k >= ImGuiKey_GamepadFaceLeft && k <= ImGuiKey_GamepadR3;
+                        std::string value = pad ? "pad:" : "key:";
+                        if (!pad) {
+                            if (ImGui::GetIO().KeyCtrl) value += "Ctrl+";
+                            if (ImGui::GetIO().KeyShift) value += "Shift+";
+                            if (ImGui::GetIO().KeyAlt) value += "Alt+";
+                        }
+                        assign(value + ImGui::GetKeyName(k));
+                        break;
+                    }
+                }
+            }
+        }
+        if (!_bindingError.empty())
+            ImGui::TextWrapped("%s", _bindingError.c_str());
+        for (const auto &action : actions) {
+            const auto key = keyFor(action);
+            ImGui::PushID(key.c_str());
+            ImGui::Text("%s / %s", action.context.c_str(), action.label.c_str());
+            const auto value = binding(action);
+            if (ImGui::Button((_bindingCapture == key ? "Press input..." :
+                value.empty() ? "Unbound" : value.c_str()), ImVec2(220, 0))) {
+                _bindingCapture = key;
+                _bindingError.clear();
+            }
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Clear")) {
+                _pendingBindings[key] = "";
+                _bindingCapture.clear();
+            }
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Default"))
+                _pendingBindings.erase(key);
+            ImGui::PopID();
+        }
+        if (ImGui::Button("Reset all defaults"))
+            _pendingBindings.clear();
+        ImGui::SameLine();
+        if (ImGui::Button("Save")) {
+            const auto previous = _config;
+            for (const auto &action : actions) {
+                const auto key = keyFor(action);
+                if (const auto it = _pendingBindings.find(key); it != _pendingBindings.end())
+                    _config.set(_bindingsTarget, key, it->second);
+                else
+                    _config.unset(_bindingsTarget, key);
+            }
+            if (Error err = _config.save()) {
+                _config = previous;
+                _bindingError = err.message;
+            } else {
+                _inputBindingsOpen = false;
+                _bindingCapture.clear();
+            }
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel")) {
+            _inputBindingsOpen = false;
+            _bindingCapture.clear();
+        }
+    }
+    ImGui::End();
+}
+
 void Launcher::drawGameplaySettings(const std::string &section, const std::string &engineId,
                                     const GameplayCapabilities *capabilities) {
+    ImGui::SeparatorText("Controller assignments");
+    const auto profiles = decodeCollections(_config.get(Config::kGlobalSection, "controller_profiles"));
+    for (int player = 0; player < 2; ++player) {
+        GameOption profile{player == 0 ? settings::kControllerProfile : settings::kSecondControllerProfile,
+            "Player " + std::to_string(player + 1) + " profile", "Reusable calibration; native defaults preserve existing controls.",
+            true, {{"default", "Game defaults"}}};
+        for (const auto &name : profiles)
+            profile.choices.emplace_back(name, name);
+        drawSetting(section, engineId, profile);
+        GameOption device{player == 0 ? settings::kControllerDevice : settings::kSecondControllerDevice,
+            "Player " + std::to_string(player + 1) + " device", "Explicit devices remain inactive when disconnected.",
+            true, {{"auto", "Automatic"}, {"disabled", "Disabled"}}};
+        const auto connected = SdlSystem::controllerDevices();
+        device.choices.insert(device.choices.end(), connected.begin(), connected.end());
+        const auto saved = _config.get(section, device.key);
+        if (!saved.empty() && std::none_of(device.choices.begin(), device.choices.end(),
+            [&](const auto &choice) { return choice.first == saved; }))
+            device.choices.emplace_back(saved, saved + " (disconnected)");
+        drawSetting(section, engineId, device);
+    }
+    if (ImGui::Button("Manage controller profiles..."))
+        _controllerProfilesOpen = true;
+    if (capabilities && capabilities->actionBindings && ImGui::Button("Configure game actions...")) {
+        _bindingsTarget = section;
+        _pendingBindings.clear();
+        _bindingCapture.clear();
+        _bindingError.clear();
+        if (const auto *meta = findEngine(engineId))
+            for (const auto &action : meta->inputActions(_config.get(section, "gameid"))) {
+                const auto key = "binding." + action.context + "." + action.id;
+                if (_config.has(section, key))
+                    _pendingBindings[key] = _config.get(section, key);
+            }
+        _inputBindingsOpen = true;
+    }
     ImGui::SeparatorText("Gameplay and audio output");
     drawSetting(section, engineId, {settings::kScreenshotKey, "Screenshot shortcut",
         "Capture the displayed game frame as a PNG. The chosen shortcut is reserved by Reluva.", true,
