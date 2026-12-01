@@ -110,8 +110,11 @@ std::vector<MissionScripts::RuleListing> MissionScripts::rules() const {
             auto [at, depth] = todo.back();
             todo.pop_back();
             // The variable a hot_int's member is called on: the last address
-            // put in ecx through an import's slot.
+            // put in ecx, through an import's slot or of the scripts' own.
             std::string self;
+            // A function's address held in a register, called through it
+            // over and over: its slot, and where it was listed as read.
+            std::map<std::string, std::pair<uint32_t, size_t>> held;
             while (ours(at) && seen.insert(at).second && read++ < kMostInstructions && cpu.valid(at, 16)) {
                 uint8_t bytes[16];
                 for (uint32_t k = 0; k < 16; ++k)
@@ -137,12 +140,30 @@ std::vector<MissionScripts::RuleListing> MissionScripts::rules() const {
                 // flag), named by its import.
                 if (in.mnemonic == "push" || (in.mnemonic == "mov" && !in.operands.starts_with("ecx, "))) {
                     auto slot = absoluteOf(in.operands);
-                    if (slot && slots.count(*slot) && !fromScripts.count(*slot))
+                    if (slot && slots.count(*slot) && !fromScripts.count(*slot)) {
                         found.push_back("&" + slots.at(*slot));
+                        const size_t comma = in.operands.find(',');
+                        if (in.mnemonic == "mov" && comma != std::string::npos)
+                            held[in.operands.substr(0, comma)] = {*slot, found.size() - 1};
+                    }
                 }
                 if (in.mnemonic == "mov" && in.operands.starts_with("ecx, ")) {
                     auto slot = absoluteOf(in.operands);
-                    self = slot && slots.count(*slot) ? slots.at(*slot) : std::string();
+                    const std::string value = in.operands.substr(5);
+                    const uint32_t at =
+                        value.starts_with("0x") ? uint32_t(std::strtoul(value.c_str(), nullptr, 16)) : 0;
+                    self = slot && slots.count(*slot) ? slots.at(*slot)
+                           : exported.count(at)       ? exported.at(at)
+                                                      : std::string();
+                }
+                // Through a register holding a slot's function: that
+                // function, no longer listed as a value read.
+                if (in.mnemonic == "call" && held.count(in.operands)) {
+                    auto &[slot, listed] = held.at(in.operands);
+                    if (listed < found.size() && found[listed] == "&" + slots.at(slot))
+                        found[listed].clear();
+                    const std::string &name = slots.at(slot);
+                    found.push_back(name.find("::") != std::string::npos && !self.empty() ? self + "." + name : name);
                 }
                 // Through an import's slot: a game function named (with the
                 // variable it's a member of), or one of the scripts' own
@@ -176,6 +197,7 @@ std::vector<MissionScripts::RuleListing> MissionScripts::rules() const {
                 at += uint32_t(in.size);
             }
         }
+        std::erase(found, std::string());
         return found;
     };
     for (const auto &[at, rule] : _rules) {

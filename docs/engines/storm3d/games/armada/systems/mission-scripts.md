@@ -453,7 +453,10 @@ the game functions called (a variable's members named by the variable,
 sound files), and the steps of the scripts an action starts, each a
 function of the scripts' given by its address. The code is read, not
 run: calls through the imports are named, the scripts' own functions
-followed four deep. So a mission's triggers and what follows them are
+followed four deep. A variable is named whether it's reached through an
+import or is the scripts' own, and a function whose address is put in
+a register and called through it again and again (Dark Omens' scripts
+do this) is named at each call. So a mission's triggers and what follows them are
 known before it's played. Vendetta's `first_wormhole`, once the opening
 is over and a distance holds, centres the camera on `W1` and gives
 three `Goto`s, Toral's ships sent through after Worf; its
