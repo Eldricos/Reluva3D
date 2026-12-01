@@ -184,7 +184,10 @@ these phases start from, is in [formats/install.md](formats/install.md).
    made in the emulator, and loaded into play. Federation 2 won in both
    from one script of inputs, the original's ending about 100 seconds
    sooner (its starbase's crew, Search and Destroy and the units'
-   crew from the map fixed on the way). Left: the other missions played
+   crew from the map fixed on the way). Vendetta won in Reluva, played
+   on from checkpoints (its derelicts' shields, Worf's own guns on
+   them and the transporter's first party fixed on the way); its run
+   in the original is left. Left: the other missions played
    to their ends and set beside the original's, each wanting a script;
    the saves' records of stations, shots and effects checked on a save
    later in a mission, which wants such a run in the original; the
