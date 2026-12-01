@@ -827,7 +827,7 @@ static void testRetainedMode() {
     CHECK(near(float(cpu.fpuPop()), 0.25f));
     const uint32_t planes = mem(16);
     CHECK(call(viewport, 27, {planes, planes + 4, planes + 8, planes + 12}) == 0); // GetPlane: wider than high
-    CHECK(near(value(planes + 4), 0.25f * 64 / 48) && near(value(planes + 12), 0.25f));
+    CHECK(near(value(planes + 4), 0.25f) && near(value(planes + 12), 0.25f * 48 / 64));
     CHECK(call(scene, 49, {bits(1), 0, 0}) == 0); // SetSceneBackgroundRGB
     CHECK(call(viewport, 12, {}) == 0);           // Clear
     const uint32_t lock = mem(108);
@@ -1005,7 +1005,7 @@ static void testRetainedMode() {
     CHECK(call(surface, 32, {0}) == 0);            // Unlock
     CHECK((lit >> 11) >= 14 && (lit >> 11) <= 18); // grey, not white
 
-    // Partly out of view, across its right edge (at 3.33 at that depth),
+    // Partly out of view, across its right edge (at 2.5 at that depth),
     // it's still drawn; wholly out of it, not.
     auto pixelAt = [&](int x, int y) {
         std::memset(cpu.memory().data() + lock, 0, 108);
@@ -1017,7 +1017,7 @@ static void testRetainedMode() {
     };
     CHECK(call(holder, 61, {scene2, bits(3), 0, bits(5)}) == 0);     // SetPosition: 2 to 4 across
     CHECK(call(view, 12, {}) == 0 && call(view, 13, {scene2}) == 0); // Clear, Render
-    CHECK(pixelAt(56, 24) != 0 && pixelAt(32, 24) == 0);
+    CHECK(pixelAt(62, 24) != 0 && pixelAt(32, 24) == 0);
     CHECK(call(holder, 61, {scene2, bits(30), 0, bits(5)}) == 0);
     CHECK(call(view, 12, {}) == 0 && call(view, 13, {scene2}) == 0);
     CHECK(pixelAt(63, 24) == 0);

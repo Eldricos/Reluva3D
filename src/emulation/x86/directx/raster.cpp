@@ -438,6 +438,7 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
                 const Color mSpecular = source(kSpecularSource, material.specular);
                 const Color mEmissive = source(kEmissiveSource, material.emissive);
                 Color d = add(mEmissive, mul(ambientLight, mAmbient));
+                Color fallen = ambientLight; // with lightsAtMostWhite: the light alone
                 Color sp{};
                 float toEye[3] = {-eye[0], -eye[1], -eye[2]};
                 if (renderStates[kLocalViewer])
@@ -475,6 +476,7 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
                     d = add(d, scale(mul(l.ambient, mAmbient), atten));
                     const float ndotl = std::max(0.0f, dot3(normal, toLight));
                     d = add(d, scale(mul(l.diffuse, mDiffuse), atten * spot * ndotl));
+                    fallen = add(fallen, add(scale(l.ambient, atten), scale(l.diffuse, atten * spot * ndotl)));
                     if (specularOn && ndotl > 0 && material.power > 0) {
                         float h[3] = {toLight[0] + toEye[0], toLight[1] + toEye[1], toLight[2] + toEye[2]};
                         normalize3(h);
@@ -486,6 +488,8 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
                 // does: two bright lights on a surface saturate it, they
                 // don't brighten its texture past white.
                 auto clamp01 = [](float v) { return std::clamp(v, 0.0f, 1.0f); };
+                if (lightsAtMostWhite)
+                    d = add(mEmissive, mul({clamp01(fallen.r), clamp01(fallen.g), clamp01(fallen.b), 1}, mDiffuse));
                 o.diffuse = {clamp01(d.r), clamp01(d.g), clamp01(d.b), mDiffuse.a};
                 o.specular = {clamp01(sp.r), clamp01(sp.g), clamp01(sp.b), 1};
             } else {

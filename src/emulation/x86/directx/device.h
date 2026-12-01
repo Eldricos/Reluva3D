@@ -309,6 +309,13 @@ public:
     Viewport viewport;
     Material material;
     std::map<uint32_t, Light> lights;
+    /**
+     * Retained Mode's lighting: the lights falling on a vertex added up and
+     * held to white, then taken on its colour (its material's ambient and
+     * diffuse, the same there), where Direct3D's holds only what comes of
+     * them; so lights adding up past white don't wash a colour out.
+     */
+    bool lightsAtMostWhite = false;
     std::vector<uint32_t> clipStatus = std::vector<uint32_t>(6, 0);
 
     /** A state block: what it sets, replayed by ApplyStateBlock. */

@@ -1,33 +1,33 @@
-quit: 6f90e3020110e8d6 | the program exited with 0, 7629 frames after 5435804286 instructions, state c5e3002aabdc794f
+quit: 9eb431cff3bb4959 | the program exited with 0, 7629 frames after 5435804286 instructions, state 641781d69b649147
 quit.G0.GS: 079b294dc6479104
 quit.History.gsi: bd2f2d3c91bddfb1
 quit.Players.gsi: a53af3d5ddecddb0
 quit.frame_00001.tga: 16dc43ade655176c
 quit.frame_00501.tga: c8979af185c560b5
 quit.frame_01001.tga: e3592bbc885cc823
-quit.frame_01501.tga: 19c214b7bf51f5f1
-quit.frame_02001.tga: c04442b067e7fc59
-quit.frame_02501.tga: 212b67188f1248d1
-quit.frame_03001.tga: 0c1d2a12218297de
-quit.frame_03501.tga: 9288a07a713acc0b
-quit.frame_04001.tga: 3ce8810fdff19f70
-quit.frame_04501.tga: f4cd2d4f2d4b0da8
-quit.frame_05001.tga: aa71d2d3e3012022
-quit.frame_05501.tga: 22d720b8ffe30d63
+quit.frame_01501.tga: b2cf8b26c6e86b36
+quit.frame_02001.tga: 00f0e2192356bf6a
+quit.frame_02501.tga: 282e970fd3709621
+quit.frame_03001.tga: 9b7ae5b096fb6929
+quit.frame_03501.tga: 54c36fee31932a80
+quit.frame_04001.tga: bd763133ecd46ee4
+quit.frame_04501.tga: 167891357a78f7bd
+quit.frame_05001.tga: 95cf2ae485dcea8d
+quit.frame_05501.tga: aee4e5232b4b71ec
 quit.frame_06001.tga: 4f6d62c7b2bd6472
 quit.frame_06501.tga: 2f770df82480ce1a
 quit.frame_07001.tga: a912e3e208820013
 quit.frame_07501.tga: c64e9bc25b23a695
-second: c03a73d9d43cda17 | stopped at frame 4500 after 2301677216 instructions, state 01704beac9f98d36
+second: 88dcf64d255eed90 | stopped at frame 4500 after 2301677216 instructions, state 504777ea01060dbf
 second.G1.GS: 079b294dc6479104
 second.History.gsi: bd2f2d3c91bddfb1
 second.Players.gsi: a75c5e23b1f68f31
 second.frame_00001.tga: 16dc43ade655176c
 second.frame_00501.tga: c8979af185c560b5
 second.frame_01001.tga: e3592bbc885cc823
-second.frame_01501.tga: 19c214b7bf51f5f1
-second.frame_02001.tga: c04442b067e7fc59
-second.frame_02501.tga: dcdb2b036b7e6b48
-second.frame_03001.tga: cd78134315239f82
-second.frame_03501.tga: fb2a1d28ffe92579
-second.frame_04001.tga: 431d5e7612772e6e
+second.frame_01501.tga: b2cf8b26c6e86b36
+second.frame_02001.tga: 00f0e2192356bf6a
+second.frame_02501.tga: cf1e4c4fed328810
+second.frame_03001.tga: c07e22e4c0d14954
+second.frame_03501.tga: 014b0596f8ce0cf4
+second.frame_04001.tga: eb1e71ac819497b1

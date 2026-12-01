@@ -168,8 +168,8 @@ if(STEP STREQUAL "build")
     # Registered, Pepper dropped on the boat: the lifeguard hut, its
     # baseplate clicked, the jet-ski's build screen; a piece clicked, its
     # colours and decals offered, and one dragged.
-    record_game(build 14500 TRUE "" -every 500 ${register} -drag 4500@322,100:322,236,60 -click 10500@350,290
-                -click 13000@330,170 -click 13300@380,110 -drag 13600@330,170:320,380,40)
+    record_game(build 14500 TRUE "" -every 500 ${register} -drag 4500@322,100:322,236,60 -click 10500@380,322
+                -click 13000@333,147 -click 13300@400,67 -drag 13600@333,147:320,427,40)
 endif()
 
 if(STEP STREQUAL "elevator")

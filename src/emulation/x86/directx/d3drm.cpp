@@ -1533,8 +1533,10 @@ public:
         return iid == s->viewport.iid || iid == kIidObject ? &s->viewport : nullptr;
     }
 
-    // The view's edges on the front plane: SetPlane's, or the field's, the
-    // shorter side of the rectangle (both, scaled uniformly) spanning it.
+    // The view's edges on the front plane: SetPlane's, or the field's, from
+    // the middle to the longer side's edge, the shorter side's scaled to
+    // match (uniformly): LEGO Island's island and build rooms come out as
+    // in recordings of it only so, 4/3 nearer than with the shorter side.
     std::array<float, 4> plane() const {
         if (planeSet)
             return {left, right, bottom, top};
@@ -1542,9 +1544,9 @@ public:
         float h = field;
         if (uniformScaling && width > 0 && height > 0) {
             if (width > height)
-                w = field * float(width) / float(height);
-            else
                 h = field * float(height) / float(width);
+            else
+                w = field * float(width) / float(height);
         }
         return {-w, w, -h, h};
     }
@@ -1814,6 +1816,7 @@ void Viewport::render(Frame &root) {
         }
     auto clamp1 = [](float v) { return uint32_t(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f); };
     d.renderStates[kRsAmbient] = 0xff000000u | clamp1(ambient.r) << 16 | clamp1(ambient.g) << 8 | clamp1(ambient.b);
+    d.lightsAtMostWhite = true;
     d.renderStates[kRsZEnable] = d.depth ? 1 : 0;
     d.renderStates[kRsZWriteEnable] = d.depth ? 1 : 0;
     d.renderStates[kRsZFunc] = 4;    // D3DCMP_LESSEQUAL

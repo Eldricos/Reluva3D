@@ -29,8 +29,11 @@ None yet.
 - **The 3D is drawn by Direct3D's pipeline,** with Retained Mode's
   documented lighting rules (attenuation, range, parallel point lights)
   ([d3drm.md](../../common/x86/d3drm.md#drawing)). It matches a
-  screenshot of the original at the pizzeria; elsewhere it hasn't been
-  compared. On the way to the island it blends its translucent faces
+  screenshot of the original at the pizzeria, and a recording of it at
+  the race track, in its race car's build room and on the beach by the
+  lifeguard's hut, in size and in colour; but for the sky, a little
+  less blue than the recording's (222 to its 244), not yet looked
+  into. On the way to the island it blends its translucent faces
   (render mode 1) unsorted, sets no fog, and uses no decals, frame
   textures, material modes or colour keys; those are drawn as the
   documentation describes, should a later part use them.

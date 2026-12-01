@@ -92,7 +92,12 @@ device; the device's own states are put back after. The camera looks
 down its frame's z, y up. The projection maps the view's edges on the
 front plane (`GetPlane`'s) to the viewport's, and the front plane to the
 back to depths 0 to 1 *(inferred: the documentation gives the edges and
-planes, not the matrix)*. The lights in the frames drawn are Direct3D's,
+planes, not the matrix)*. Without `SetPlane`, the field (`SetField`) is
+the distance from the middle of the front plane to the edge of its
+longer side, the shorter side's edges scaled to match: LEGO Island's
+island and build rooms come out as a recording of the original shows
+them only so, where taking the shorter side drew them 3/4 as large
+*(confirmed)*. The lights in the frames drawn are Direct3D's,
 the ambient ones added together, with Retained Mode's rules: a light is
 where its frame is and shines down its frame's z (which axis, *inferred*); its
 attenuation, `1 / (constant + linear d + quadratic d²)`, never above 1;
@@ -100,7 +105,13 @@ its range a spotlight's alone, the others reaching any distance; a
 parallel point light shining from where it is one way across each
 object, aimed at the middle of the mesh's box (where, *inferred*);
 a spotlight's umbra and penumbra taken as half its cones' angles
-*(inferred)*.
+*(inferred)*. The light falling on a vertex, ambient and direct added
+up, is held to white before it's taken on the colour
+(`Device::lightsAtMostWhite`), where Direct3D holds only the lit colour:
+LEGO Island's race track, its build rooms and its beach, lit by an
+ambient light and two white ones, come out as dark as a recording of the
+original shows them only so, where Direct3D's way washed them out to
+twice as bright, their yellows to pale *(confirmed)*.
 
 Frames are drawn in order: a frame, the frames made its visuals, then
 its children, each in the order added, each before what's in it
