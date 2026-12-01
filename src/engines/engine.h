@@ -80,6 +80,8 @@ public:
      * their own to run from): none unless the engine knows how.
      */
     virtual std::vector<ImportPlan> planImport(const std::filesystem::path & /*source*/) const { return {}; }
+    /** Optional ordered relative paths to original executable or icon files. */
+    virtual std::vector<std::string> iconCandidates(const std::string & /*gameId*/) const { return {}; }
     /** The choices it offers for the game in `dir` (none by default). */
     virtual std::vector<GameOption> options(const std::string & /*gameId*/,
                                             const std::filesystem::path & /*dir*/) const {
