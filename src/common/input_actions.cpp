@@ -80,6 +80,7 @@ std::string encodeBindings(const std::vector<std::string> &values) {
 }
 bool validBinding(const std::string &s) {
     uint16_t mods=0; int direction=0;
+    if (s=="clutch:1"||s=="clutch:2") return true;
     if (s.starts_with("key:")) return parseKey(s.substr(4),mods)!=0;
     if (s.starts_with("pad:")) return padButton(s.substr(4))>=0;
     if (s.starts_with("pad2:")) return padButton(s.substr(5))>=0;
@@ -125,6 +126,7 @@ void Resolver::event(const Event &e) {
 }
 float Resolver::tokenValue(const std::string &s) const {
     uint16_t mods=0; int direction=0;
+    if(s=="clutch:1"||s=="clutch:2") return _pads[s.back()=='2'].clutch;
     if(s.starts_with("key:")) { const auto k=parseKey(s.substr(4),mods); return k&&_keys.count(k)&&_mods==mods?1:0; }
     if(s.starts_with("pad:")||s.starts_with("pad2:")) {
         const bool second=s.starts_with("pad2:"); const int n=padButton(s.substr(second?5:4));
