@@ -109,6 +109,14 @@ Use the stable detection game ID, not the installation's target name.
   thread. Store saves and game-specific mutable state under
   `GameTarget::savePath` so the shared backup and restore tools can include
   them; document any original-game saves stored elsewhere.
+- **Gameplay capabilities:** consult [Gameplay integration](GAMEPLAY_INTEGRATION.md)
+  before opting into direct resume, action bindings, manual pause or frame rate
+  overrides. Implement `MetaEngine::gameplayCapabilities(gameId)` only for
+  verified capabilities; its default deliberately advertises none.
+  Enumerate native saved games through `savedGames(target)`, consume
+  `GameTarget::resumeSave` on startup, and expose contextual actions through
+  `inputActions(gameId)` when the corresponding engine input handling exists.
+  Shared backend features must not be reimplemented in engines.
 - **Verify launcher behaviour:** check missing/restored game files,
   icon extraction and fallback, metadata, title options, supported and
   already-installed add-ons, focus loss/resume (including timers, audio
