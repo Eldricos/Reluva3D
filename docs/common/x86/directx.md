@@ -117,7 +117,10 @@ How it's kept quick, each change giving the same pixels:
   processors (`RowThreads`). Each thread takes groups of 8 rows, dealt
   round, and draws every triangle there in order. Small draws stay on
   one thread. `DirectX::drawThreads` can choose one thread, or threads
-  always, which the test uses to check both give the same image.
+  always, which the test uses to check both give the same image. A draw
+  done at once (with one thread, or on the GPU) first waits for those
+  still queued for the threads, so changing it as the program runs keeps
+  the draws in order.
 - Threads with nothing to draw sleep, and are woken only once the draws
   given since come to 32K pixels (by their bounding boxes), or something
   waits for them; those awake take each draw as it comes. Waking them for
