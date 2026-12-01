@@ -282,6 +282,16 @@ private:
     std::vector<GameOption> _options;
     void drawOptions();
     void drawGameSettingsWindow();
+    void drawControllerProfiles();
+    void drawInputBindings();
+    bool _controllerProfilesOpen = false;
+    std::string _editingProfile;
+    char _newProfileName[80]{};
+    bool _inputBindingsOpen = false;
+    std::string _bindingsTarget;
+    std::string _bindingCapture;
+    std::string _bindingError;
+    std::map<std::string, std::string> _pendingBindings;
     void drawGameplaySettings(const std::string &section, const std::string &engineId,
                               const GameplayCapabilities *capabilities);
     bool _gameSettingsOpen = false;
