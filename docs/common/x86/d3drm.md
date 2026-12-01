@@ -113,6 +113,13 @@ ambient light and two white ones, come out as dark as a recording of the
 original shows them only so, where Direct3D's way washed them out to
 twice as bright, their yellows to pale *(confirmed)*.
 
+LEGO Island (`LEGO1.DLL`) sets its device up once (render mode,
+quality, shades, dither, texture quality) and, through its island, its
+build rooms and Acts 2 and 3, never asks for fog, decals, frame
+textures, material or sort modes or a texture's colour key: what it
+draws is the lights, meshes and textures above. Its render mode is
+blended transparency, unsorted, as the documentation has it.
+
 Frames are drawn in order: a frame, the frames made its visuals, then
 its children, each in the order added, each before what's in it
 *(inferred)*. With sorted transparency (`D3DRMRENDERMODE_SORTEDTRANSPARENCY`)
