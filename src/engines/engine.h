@@ -51,6 +51,14 @@ struct GameOption {
  * Unsupported is the default: engines opt in only for implemented add-ons.
  */
 enum class AddonStatus { kUnsupported, kAvailable, kInstalled };
+/** Structured title information; unknown fields are left empty. */
+struct GameTitleInfo {
+    std::string name;
+    std::string expansion;
+    std::string version;
+    std::string language;
+};
+
 struct GameAddons {
     AddonStatus patch = AddonStatus::kUnsupported;
     AddonStatus expansion = AddonStatus::kUnsupported;
@@ -89,6 +97,10 @@ public:
      * their own to run from): none unless the engine knows how.
      */
     virtual std::vector<ImportPlan> planImport(const std::filesystem::path & /*source*/) const { return {}; }
+    /** Optional structured release information for the window title. */
+    virtual GameTitleInfo titleInfo(const std::string & /*gameId*/, const std::filesystem::path & /*dir*/) const {
+        return {};
+    }
     /** Whether supported patches and expansions can still be added to this install. */
     virtual GameAddons addons(const std::string & /*gameId*/, const std::filesystem::path & /*dir*/) const {
         return {};
