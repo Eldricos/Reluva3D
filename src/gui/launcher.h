@@ -286,6 +286,13 @@ private:
     void drawInputBindings();
     bool _controllerProfilesOpen = false;
     std::string _editingProfile;
+    std::string _monitorDevice, _identifySection, _identifyKey;
+    bool _identifyArmed = false;
+    int _calibrationStep = -1;
+    std::string _calibrationDevice, _calibrationProfile;
+    std::vector<float> _calibrationRest;
+    std::map<std::string, std::string> _calibrationValues;
+    std::string _calibrationError;
     char _newProfileName[80]{};
     bool _inputBindingsOpen = false;
     std::string _bindingsTarget;
