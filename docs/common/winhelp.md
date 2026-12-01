@@ -6,10 +6,12 @@ The help files of Windows 3.1 to 98, compiled by Microsoft's help compilers. Rea
 
 ## What Reluva supports
 
-Help files of Windows 3.1 and later (minor version above 16): the topics' titles and text, the links between topics, and the pictures stored by number (`|bm<n>`). What it doesn't read:
-
-- The hot spots in pictures, the keywords (`|KWBTREE`...), the fonts
-  (`|FONT`), the macros and the contents.
+Help files of Windows 3.1 and later (minor version above 16): topic
+titles, text, links, numbered pictures (`|bm<n>`), local contents from
+a companion CNT, and keyword targets from `|KWBTREE` and `|KWDATA`.
+The viewer uses its own fonts and searches decoded topic text.
+Windows metafiles supply embedded bitmaps. Picture hot spots, font
+records and macros remain outside the supported subset.
 
 ## The format
 
@@ -124,8 +126,9 @@ LinkData2:
 
 The older phrase form (`|Phrases`) isn't read: this file doesn't have it.
 
-**Text.** It's in Windows' character set. Reluva changes the quotes,
-dashes, ellipsis, bullet and marks to ASCII.
+**Text.** Reluva decodes the Western Windows-1252 character set into UTF-8
+and keeps the accented letters in titles, body text, contents and keywords.
+Quotes, dashes, ellipsis, bullets and common marks use ASCII equivalents.
 
 ### Links
 
@@ -143,13 +146,30 @@ topics. Reluva's reader marks a link's words in the topic's text with
 the topic it goes to (`winhelp.h`'s marks), and a picture's place with
 its number.
 
+### Contents and keyword index
+
+A companion CNT lists headings and topics as `depth label` or
+`depth label=context`, with depth starting at 1. Local context names
+are folded to the same case and hashed with a multiplier of 43.
+Letters A through Z map to 17 through 42, digits 1 through 9 to their
+value, zero to 10, period to 12, and underscore to 13. The resulting
+32-bit hash resolves through `|CONTEXT`, just like an in-page jump.
+
+The `|KWBTREE` leaves (key form `F24`) store a zero-terminated keyword,
+a 16-bit target count and a 32-bit byte offset into `|KWDATA`. Each
+target is a 32-bit topic offset, resolved through `|TTLBTREE`. The
+English Yahtzee file has 13 keywords and one target per keyword.
+The reader accepts multiple topic targets and skips macro references.
+The fields and context name hashes were checked against the English
+`YAHTZEE.HLP` and `YAHTZEE.CNT` supplied on the disc.
+
 ### Pictures
 
 `|bm<n>`: the help compiler's own bitmap files. Each is:
 
 - a magic (`lP`, `0x506C`; or `lp`) and how many pictures it holds, each
   one's offset (32-bit), then each picture:
-- a type (5 a device's bitmap, 6 a DIB, 8 a metafile, not read) and a
+- a type (5 a device's bitmap, 6 a DIB, 8 a metafile) and a
   packing (0 none, 1 runs, 2 LZ77, 3 LZ77 then runs);
 - in compressed numbers (as above): the resolution (two longs), planes
   and bits a pixel (words), width, height, colours used and important,
@@ -161,6 +181,18 @@ The data unpacks to rows from the bottom, each a whole 4 bytes (2 for a
 device's bitmap). Runs: a byte with its top bit set is followed by that
 many (less the bit) bytes as they are, else by one byte to repeat that
 many times.
+
+For type 8, the wrapper stores the mapping mode as a compressed word,
+two 16-bit extents, and the unpacked, packed and hot spot byte counts
+as compressed longs. The next two 32-bit fields locate the packed
+data and hot spots. In `YAHTZEE.HLP`, the packed data is plain or LZ77.
+After unpacking, a Windows metafile has a nine-word header and records
+with a 32-bit word count and a 16-bit function. The rule illustrations
+carry a `META_STRETCHDIB` (`0x0f43`) record with `SRCCOPY` and RGB
+palette entries. Reluva extracts the full bitmap from that record.
+The DIB starts 28 bytes from the record start, with the same palette
+and bottom-up rows described above. The WMF header's file size excludes
+some trailing bytes in the Yahtzee data.
 
 `MM2HELP.HLP`'s 24 are all type 6 packed with LZ77: 23 at 24 bits (the
 help's banner, the cars, the screens and the HUD, 385 x 206 to 640 x 480)
@@ -185,7 +217,11 @@ be the record before it (they all are). Those things are:
   tables.
 
 - **Confidence:** published unless marked (docs/DOCUMENTATION_STANDARD.md).
+- **Yahtzee pictures.** Checked the type 8 wrapper and record bounds
+  against the English `YAHTZEE.HLP`. The record fields are documented in
+  the [Windows Metafile Format specification](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-wmf/).
 
 ## Used by
 
 - **`age`**: Midtown Madness 2's `MM2HELP.HLP` (2.7 MB: 183 topics, 135 with titles, and 24 pictures), shown by the menus' Help button ([menus.md](../engines/age/games/mm2/systems/menus.md#the-navigation-bar-and-quit)).
+- **`yahtzee`** uses the English `YAHTZEE.HLP` for the game's [Help menu](../engines/yahtzee/systems/help.md).

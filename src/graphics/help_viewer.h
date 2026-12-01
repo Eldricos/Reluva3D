@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/events.h"
+#include "common/types.h"
+#include "common/winhelp.h"
+
+#include <filesystem>
+#include <functional>
+#include <map>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace reluva {
+
+struct Rect;
+
+/** The help's pages over the menus: the list of topics, or a topic. */
+class HelpViewer {
+public:
+    /** Reads help data. When requested, use the first line to label topics with empty title records. */
+    Error load(std::vector<uint8_t> file, std::string title, bool useTextTitles = false);
+    /** Reads help with Contents, Index and Find. Browser controls use the given language code. */
+    Error loadBrowser(std::vector<uint8_t> file, std::string title, std::string_view contents,
+                      std::string_view language = "en");
+    /** The destination of a printable topic and any error writing it. */
+    struct PrintResult {
+        std::filesystem::path path;
+        Error error;
+    };
+    /** Supplies printable output for this browser using the topic and its source file. */
+    using PrintPage = std::function<PrintResult(int, const winhelp::Topic &, const std::vector<uint8_t> &)>;
+    /** Sets the action for Save for Print and Ctrl+P. */
+    void setPrintPage(PrintPage action) { _printPage = std::move(action); }
+    /** Whether the desktop should send text input to the search field. */
+    bool wantsTextInput() const;
+    /** Whether load() found topics to list. */
+    bool loaded() const { return !_list.empty(); }
+
+    /** Opens it at the list of topics, and whether it's open. */
+    ///@{
+    void open();
+    bool isOpen() const { return _open; }
+    ///@}
+    /** Takes the keys and clicks while open. */
+    void handle(const Event &ev);
+    /** Draws it over a 640 x 480 overlay. */
+    void draw(Surface &overlay) const;
+
+    /**
+     * For tests: the topic being read (-1: the list), its links (each the
+     * topic it goes to), the one chosen.
+     */
+    ///@{
+    int reading() const { return _reading; }
+    const std::vector<int> &links() const { return _links; }
+    int chosenLink() const { return _link; }
+    ///@}
+
+private:
+    // A line of the topic as it's laid out: its UTF-8 bytes, each one's link
+    // (an index into _links, or -1); or a picture's rows.
+    struct Line {
+        std::string text;
+        std::vector<int> link;
+        int picture = -1; // the picture starting on this line
+    };
+    enum class Tab { kContents, kIndex, kFind };
+    struct BrowserRow {
+        std::string label;
+        int topic = -1;
+        int depth = 0;
+        int group = -1;
+    };
+    Error loadFile(std::vector<uint8_t> file, std::string title, bool useTextTitles, std::string_view contents);
+    void setTab(Tab tab);
+    void rebuildBrowser();
+    void activateRow();
+    void moveInContents(bool right);
+    int listTop() const;
+    int listSize() const;
+    void printPage();
+    void drawPrintResult(Surface &overlay) const;
+    void openTopic(int index, bool remember = true);
+    void layOut();
+    void scroll(int lines);
+    int scrollRange() const;
+    void setScrollOffset(int offset);
+    Rect scrollThumb() const;
+    bool handleScrollbar(const Event &ev);
+    void follow(int link);
+    void showLink(int link); // scrolled into view
+    int visibleRows() const;
+    const winhelp::Picture *picture(int number) const;
+    int pictureLines(const winhelp::Picture &p) const;
+
+    std::vector<uint8_t> _file; // the help, for its pictures
+    std::string _title;
+    std::string_view _language = "en";
+    std::vector<winhelp::Topic> _topics;               // every topic (links go to any)
+    std::vector<int> _list;                            // those listed: with a title and text
+    mutable std::map<int, winhelp::Picture> _pictures; // read when first shown
+    bool _open = false;
+    bool _browser = false;
+    Tab _tab = Tab::kContents;
+    winhelp::Navigation _navigation;
+    std::vector<bool> _expanded;
+    std::vector<BrowserRow> _browserRows;
+    std::vector<std::string> _searchable;
+    std::string _query;
+    bool _querySelected = false;
+    int _scrollDrag = -1;
+    PrintPage _printPage;
+    std::optional<PrintResult> _printResult;
+    // the list's chosen topic, and its first shown
+    int _row = 0;
+    int _top = 0;
+    int _reading = -1; // the topic open, or -1 for the list
+    struct HistoryPage {
+        int topic;
+        int line;
+        int link;
+    };
+    std::vector<HistoryPage> _back;
+    std::vector<Line> _lines;
+    std::vector<int> _links; // the topic's links' targets
+    int _link = -1;          // the link chosen (Tab)
+    int _line = 0;           // the first line shown
+};
+
+} // namespace reluva

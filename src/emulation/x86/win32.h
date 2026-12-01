@@ -152,6 +152,8 @@ public:
      * @param out The module loaded, or null if it failed.
      */
     Error load(const std::string &name, const std::vector<uint8_t> &file, const Module *&out);
+    /** Optional notification after imports are bound and before the module can run. */
+    std::function<void(const Module &)> moduleLoaded;
     /** The modules loaded, in order. */
     std::vector<const Module *> modules() const {
         std::vector<const Module *> all;
@@ -537,7 +539,7 @@ public:
         uint32_t proc = 0; // its window procedure
         uint32_t style = 0;
         uint32_t exStyle = 0;
-        // the whole window, on the screen
+        // The whole window, relative to its parent's client area for a child or to the screen otherwise.
         int x = 0;
         int y = 0;
         int width = 0;
@@ -545,15 +547,18 @@ public:
         bool visible = false;
         uint32_t classStyle = 0; // its class's (CS_DBLCLKS: it gets double clicks)
         uint32_t parent = 0;
-        uint32_t id = 0;       // a child's identifier (CreateWindowExA's menu)
-        uint32_t userData = 0; // GWL_USERDATA
-        // A dialog's control's state (win32_dialog.cpp).
-        uint32_t checked = 0;           // a button's: BST_CHECKED 1
+        uint32_t instance = 0;
+        uint32_t userData = 0;
+        uint32_t controlId = 0;
+        uint32_t checkState = 0;
+        // List and combo box state for dialogs answered by the host.
         std::vector<std::string> items; // a list box's or combo box's
         int selection = -1;             // which item is chosen, -1 none
     };
     /** The window with that handle, or null. */
     const Window *window(uint32_t handle) const;
+    /** Whether the guest control has keyboard focus. */
+    bool hasFocus(uint32_t handle) const { return handle != 0 && handle == _focusWindow; }
     /** A window's client area on the screen: left, top, width, height; nothing if there's no such window. */
     std::optional<std::array<int, 4>> clientArea(uint32_t handle) const;
     /** Moves and sizes a window (as SetWindowPos does). */
@@ -564,6 +569,28 @@ public:
     void postMessage(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam);
     /** Calls a window's procedure as SendMessageA does; 0 if there's no such window. */
     uint32_t sendMessage(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam);
+    /** Whether a window paint or a queued repaint still needs to finish. */
+    bool windowPaintPending() const;
+    // Schedule the first paint when the host draws the window through GDI.
+    bool paintOnShow = false;
+    // Draws a standard window when its default procedure receives WM_PAINT.
+    std::function<void(uint32_t)> paintStockWindow;
+    // Reveals the area behind a window before it is hidden or destroyed.
+    std::function<void(uint32_t)> revealBehindWindow;
+    /** An entry in a popup menu presented by the host. */
+    struct PopupMenuItem {
+        std::string label;
+        bool enabled;
+        bool checked;
+        bool separator;
+    };
+    // The selected entry's index, if the host presents a menu and the user chooses an item.
+    std::function<std::optional<size_t>(const std::vector<PopupMenuItem> &, int, int, uint32_t)> selectPopupMenu;
+    static constexpr int kComboFieldHeight = 20;
+    static constexpr int kComboArrowWidth = 18;
+    // The bounds are those of the closed field, in screen coordinates.
+    std::function<std::optional<size_t>(const std::vector<std::string> &, const std::array<int, 4> &, size_t)>
+        selectComboItem;
     // The mouse pointer, on the screen.
     int cursorX = 0;
     int cursorY = 0;
@@ -579,6 +606,9 @@ public:
      * coordinates, with the buttons held.
      */
     void mouseMoveTo(int x, int y);
+
+    /** Whether the guest has set clipping bounds for the pointer. */
+    bool cursorClipped() const { return _clip.has_value(); }
     /**
      * A mouse button (0 left, 1 right, 2 middle) pressed or released where
      * the pointer is; a second press soon after, near the first, is a
@@ -718,6 +748,9 @@ private:
     void addStandIns();
     void addFileStandIns();
     void addSystemStandIns();
+    void addResourceStandIns();
+    uint32_t findModuleResource(const Module &module, uint32_t type, uint32_t name) const;
+    std::pair<uint32_t, uint32_t> resourceData(const Module &module, uint32_t handle) const;
     void addUserStandIns();
     void addRegistryStandIns();
     void addGdiStandIns();
@@ -736,7 +769,6 @@ private:
     uint32_t _controlProc = 0; // the controls': buttons, edits, lists
     // A module's resource of a type and a name (a string) or id (below
     // 0x10000): its address, and its size in `size`; 0 if there's none.
-    uint32_t findResource(uint32_t module, uint32_t type, uint32_t name, uint32_t *size);
     // Makes a dialog from its template (DLGTEMPLATE or DLGTEMPLATEEX in
     // memory) and runs its WM_INITDIALOG; the window, 0 if it can't.
     uint32_t makeDialog(uint32_t dialogTemplate, uint32_t parent, uint32_t proc, uint32_t param);
@@ -786,13 +818,16 @@ private:
     // After a blit into `dc`: windowDrawn told, if it's a window's.
     void drawnOn(uint32_t dc);
     struct WindowClass {
-        uint32_t proc = 0;
-        uint32_t style = 0;
+        std::array<uint32_t, 10> fields{};
     };
     std::map<std::string, WindowClass> _classes; // by lower-case name
-    uint32_t _buttons = 0;                       // MK_ flags held
-    std::array<uint8_t, 256> _keysDown{};        // by virtual key
-    std::optional<std::array<int, 4>> _clip;     // ClipCursor's: left, top, right, bottom
+    uint32_t pointerWindow() const;
+    void movePointerTo(int x, int y, bool physical);
+    uint32_t _captureWindow = 0;
+    uint32_t _focusWindow = 0;
+    uint32_t _buttons = 0;                   // MK_ flags held
+    std::array<uint8_t, 256> _keysDown{};    // by virtual key
+    std::optional<std::array<int, 4>> _clip; // ClipCursor's: left, top, right, bottom
     uint32_t _lastClickTime = 0;
     int _lastClickButton = -1;
     int _lastClickX = 0;
@@ -803,8 +838,6 @@ private:
     }
     std::map<uint32_t, Window> _windows;
     uint32_t _nextWindow = 0x10010;
-    uint32_t _focus = 0;  // the window with the keyboard's focus
-    uint32_t _active = 0; // the active top-level window
     struct Message {
         uint32_t window;
         uint32_t message;
@@ -812,6 +845,7 @@ private:
         uint32_t lParam;
     };
     std::vector<Message> _messages;
+    bool _paintingWindow = false;
     int _cursorShown = 0;
     struct RegistryKey {
         std::string path; // as first given

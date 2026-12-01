@@ -8,8 +8,24 @@
 #include <fstream>
 #include <map>
 #include <optional>
+#include <set>
 
 namespace reluva {
+
+std::vector<size_t> importLanguageChoices(const std::vector<ImportPlan> &plans) {
+    if (plans.empty() || plans.front().game.language.empty())
+        return {};
+    const DetectedGame &first = plans.front().game;
+    std::set<std::string> seen;
+    std::vector<size_t> choices;
+    for (size_t index = 0; index < plans.size(); ++index) {
+        const DetectedGame &game = plans[index].game;
+        if (game.engineId == first.engineId && game.gameId == first.gameId && game.platform == first.platform &&
+            !game.language.empty() && seen.insert(game.language).second)
+            choices.push_back(index);
+    }
+    return choices.size() > 1 ? choices : std::vector<size_t>{};
+}
 
 FileLookup folderLookup(const std::filesystem::path &dir) {
     return [dir](const std::string &name) -> std::optional<FoundFile> {
@@ -72,24 +88,41 @@ Error runImport(const ImportPlan &plan, const std::filesystem::path &dest,
     uint64_t done = 0;
     std::vector<char> buffer(1 << 20);
     for (const ImportPlan::File &f : plan.files) {
-        const std::filesystem::path to = dest / std::filesystem::path(f.to);
+        const auto relative = f.archiveFile ? std::filesystem::path(std::u8string(f.to.begin(), f.to.end()))
+                                            : std::filesystem::path(f.to);
+        const auto to = dest / relative;
         std::error_code ec;
         std::filesystem::create_directories(to.parent_path(), ec);
         if (ec)
             return Error::fail("Couldn't make " + to.parent_path().string() + ": " + ec.message());
         std::filesystem::path part = to;
         part += ".part";
-        if (f.packed || f.cabinetFile) {
+        if (f.audioTrack) {
+            bool cancelled = false;
+            const auto result = writeCueTrackWav(*f.audioTrack, part, [&](uint64_t written) {
+                cancelled = progress && !progress(done + written, total);
+                return !cancelled;
+            });
+            if (result || cancelled) {
+                std::filesystem::remove(part, ec);
+                return cancelled ? Error::fail("Import cancelled") : result;
+            }
+            done += f.size;
+        } else if (f.packed || f.cabinetFile || f.archiveFile) {
             // Out of an installer or a cabinet: unpacked whole, then written.
             std::vector<uint8_t> bytes;
-            if (Error err = f.packed       ? extractWiseStream(f.from, *f.packed, bytes)
-                            : plan.cabinet ? extractInstallShieldFile(*plan.cabinet, *f.cabinetFile, bytes)
-                                           : Error::fail("No cabinet for " + f.to))
+            if (Error err = f.packed        ? extractWiseStream(f.from, *f.packed, bytes)
+                            : f.archiveFile ? extractInstallShieldZFile(f.from, *f.archiveFile, bytes)
+                            : plan.cabinet  ? extractInstallShieldFile(*plan.cabinet, *f.cabinetFile, bytes)
+                                            : Error::fail("No cabinet for " + f.to))
                 return err;
             std::ofstream out(part, std::ios::binary | std::ios::trunc);
-            if (!out.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size())))
-                return Error::fail("Couldn't write " + part.string() + " (is the disk full?)");
+            out.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
             out.close();
+            if (!out) {
+                std::filesystem::remove(part, ec);
+                return Error::fail("Couldn't write " + part.string() + " (is the disk full?)");
+            }
             done += f.size;
             if (progress && !progress(done, total)) {
                 std::filesystem::remove(part, ec);
@@ -102,19 +135,29 @@ Error runImport(const ImportPlan &plan, const std::filesystem::path &dest,
             std::ofstream out(part, std::ios::binary | std::ios::trunc);
             if (!out)
                 return Error::fail("Couldn't write " + part.string());
+            Error result;
             for (uint64_t at = 0; at < f.size;) {
                 const size_t n = size_t(std::min<uint64_t>(buffer.size(), f.size - at));
-                if (Error err = in.read(f.discSector, at, buffer.data(), n))
-                    return err;
-                if (!out.write(buffer.data(), std::streamsize(n)))
-                    return Error::fail("Couldn't write " + part.string() + " (is the disk full?)");
+                result = in.read(f.discSector, at, buffer.data(), n);
+                if (result)
+                    break;
+                if (!out.write(buffer.data(), std::streamsize(n))) {
+                    result = Error::fail("Couldn't write " + part.string() + " (is the disk full?)");
+                    break;
+                }
                 at += n;
                 done += n;
                 if (progress && !progress(done, total)) {
-                    out.close();
-                    std::filesystem::remove(part, ec);
-                    return Error::fail("Import cancelled");
+                    result = Error::fail("Import cancelled");
+                    break;
                 }
+            }
+            out.close();
+            if (!out && !result)
+                result = Error::fail("Couldn't write " + part.string() + " (is the disk full?)");
+            if (result) {
+                std::filesystem::remove(part, ec);
+                return result;
             }
         } else {
             std::ifstream in(f.from, std::ios::binary);

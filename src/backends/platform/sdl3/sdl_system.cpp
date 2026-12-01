@@ -660,7 +660,7 @@ void SdlSystem::setRelativeMouse(bool on) {
 }
 
 // A message box of the window's: the mouse is let go while it shows.
-bool SdlSystem::confirmQuit(const std::string &text, bool toLauncher) {
+bool SdlSystem::confirmQuit(const std::string &text, bool toLauncher, const std::string &caption) {
     const bool held = _relativeMouse;
     if (_window && held)
         SDL_SetWindowRelativeMouseMode(_window, false);
@@ -668,13 +668,9 @@ bool SdlSystem::confirmQuit(const std::string &text, bool toLauncher) {
         {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT | SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Keep playing"},
         {0, 1, toLauncher ? "Return to launcher" : "Quit"},
     };
-    const SDL_MessageBoxData box{SDL_MESSAGEBOX_WARNING,
-                                 _window,
-                                 toLauncher ? "Return to the launcher?" : "Quit Reluva?",
-                                 text.c_str(),
-                                 SDL_arraysize(buttons),
-                                 buttons,
-                                 nullptr};
+    const char *title = caption.empty() ? (toLauncher ? "Return to the launcher?" : "Quit Reluva?") : caption.c_str();
+    const SDL_MessageBoxData box{SDL_MESSAGEBOX_WARNING, _window, title,  text.c_str(),
+                                 SDL_arraysize(buttons), buttons, nullptr};
     int chosen = 0;
     if (!SDL_ShowMessageBox(&box, &chosen))
         chosen = 1; // no box to show: quit, as without asking

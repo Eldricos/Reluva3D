@@ -1,0 +1,15 @@
+edition: yahtzee/yahtzee: Ultimate Yahtzee (en, windows)
+YAHTZEE.ID: 66c4add6337b3f5f
+YAHTZEE.SMK: 98b0119181ee8f15
+CREDITS.SMK: 6822e0f3bd3aa597
+track02.wav: e38159e8e6bdfbc7
+track03.wav: 931594f256476b14
+track04.wav: 30ec9edd45ed317f
+track05.wav: 5d8a1472def1ff25
+track06.wav: 98dfafaeffe26876
+track07.wav: 28d0312882b5a318
+playback: en track03.wav
+edition: yahtzee/yahtzee: Ultimate Yahtzee (French) (fr, windows)
+playback: fr track03.wav
+edition: yahtzee/yahtzee: Ultimate Yahtzee (German) (de, windows)
+playback: de track03.wav

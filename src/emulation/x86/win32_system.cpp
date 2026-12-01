@@ -151,6 +151,125 @@ constexpr uint64_t kUnixEpochTicks = 116444736000000000ull;
 
 void Win32Process::addSystemStandIns() {
     const char *k = "KERNEL32.dll";
+    constexpr uint32_t kEnglishUs = 0x0409;
+    stdcall(k, "IsValidLocale", 2, [](Cpu &thread) { return thread.arg(0) == kEnglishUs ? 1u : 0u; });
+    const auto localeInfo = [this](Cpu &thread, bool wide) {
+        const uint32_t type = thread.arg(1) & 0xffff;
+        std::string_view value;
+        const uint32_t locale = thread.arg(0);
+        if (locale != kEnglishUs && locale != 0x400 && locale != 0x800) {
+            setLastError(87); // ERROR_INVALID_PARAMETER
+            return 0u;
+        }
+        if (type >= 0x2a && type <= 0x37) {
+            const bool abbreviated = type >= 0x31;
+            const auto name = std::string_view(kDays[(type - (abbreviated ? 0x31 : 0x2a) + 1) % 7]);
+            value = abbreviated ? name.substr(0, 3) : name;
+        } else if (type >= 0x38 && type <= 0x4f) {
+            const bool abbreviated = type >= 0x44;
+            const auto name = std::string_view(kMonths[type - (abbreviated ? 0x44 : 0x38)]);
+            value = abbreviated ? name.substr(0, 3) : name;
+        } else
+            switch (type) {
+            case 0x1:
+                value = "0409";
+                break; // LOCALE_ILANGUAGE
+            case 0xb:
+                value = "437";
+                break; // LOCALE_IDEFAULTCODEPAGE
+            case 0xe:
+                value = ".";
+                break; // LOCALE_SDECIMAL
+            case 0xf:
+                value = ",";
+                break; // LOCALE_STHOUSAND
+            case 0x10:
+                value = "3;0";
+                break; // LOCALE_SGROUPING
+            case 0x14:
+                value = "$";
+                break; // LOCALE_SCURRENCY
+            case 0x15:
+                value = "USD";
+                break; // LOCALE_SINTLSYMBOL
+            case 0x16:
+                value = ".";
+                break; // LOCALE_SMONDECIMALSEP
+            case 0x17:
+                value = ",";
+                break; // LOCALE_SMONTHOUSANDSEP
+            case 0x18:
+                value = "3;0";
+                break; // LOCALE_SMONGROUPING
+            case 0x19:
+            case 0x1a:
+                value = "2";
+                break; // Currency decimal places.
+            case 0x1b:
+            case 0x1c:
+                value = "0";
+                break; // Currency formats.
+            case 0x1f:
+                value = "M/d/yy";
+                break; // LOCALE_SSHORTDATE
+            case 0x20:
+                value = "dddd, MMMM d, yyyy";
+                break; // LOCALE_SLONGDATE
+            case 0x28:
+                value = "AM";
+                break; // LOCALE_S1159
+            case 0x29:
+                value = "PM";
+                break; // LOCALE_S2359
+            case 0x50:
+                value = "";
+                break; // LOCALE_SPOSITIVESIGN
+            case 0x51:
+                value = "-";
+                break; // LOCALE_SNEGATIVESIGN
+            case 0x1001:
+                value = "English";
+                break; // LOCALE_SENGLANGUAGE
+            case 0x1002:
+                value = "United States";
+                break; // LOCALE_SENGCOUNTRY
+            case 0x1003:
+                value = "h:mm:ss tt";
+                break; // LOCALE_STIMEFORMAT
+            case 0x1004:
+                value = "1252";
+                break; // LOCALE_IDEFAULTANSICODEPAGE
+            default:
+                setLastError(1004); // ERROR_INVALID_FLAGS
+                return 0u;
+            }
+        const uint32_t length = uint32_t(value.size() + 1);
+        const uint32_t out = thread.arg(2);
+        if (!thread.arg(3))
+            return length;
+        if (!out || thread.arg(3) < length || !thread.valid(out, length * (wide ? 2u : 1u)))
+            return 0u;
+        if (!wide)
+            return thread.writeString(out, value, length) ? length : 0u;
+        for (uint32_t i = 0; i + 1 < length; ++i)
+            thread.write16(out + i * 2, uint8_t(value[i]));
+        thread.write16(out + (length - 1) * 2, 0);
+        return length;
+    };
+    stdcall(k, "GetLocaleInfoA", 4, [localeInfo](Cpu &thread) { return localeInfo(thread, false); });
+    stdcall(k, "GetLocaleInfoW", 4, [localeInfo](Cpu &thread) { return localeInfo(thread, true); });
+    stdcall(k, "GetLocalTime", 1, [](Cpu &c) {
+        const uint32_t address = c.arg(0);
+        if (c.valid(address, 16)) {
+            const SystemTime time = x86::now();
+            const uint16_t fields[] = {
+                uint16_t(time.year), uint16_t(time.month),  uint16_t(time.dayOfWeek), uint16_t(time.day),
+                uint16_t(time.hour), uint16_t(time.minute), uint16_t(time.second),    0};
+            for (uint32_t i = 0; i < 8; ++i)
+                c.write16(address + i * 2, fields[i]);
+        }
+        return 0u;
+    });
 
     // A Pentium II-class single processor, 4 KB pages.
     stdcall(k, "GetSystemInfo", 1, [](Cpu &c) {

@@ -457,7 +457,31 @@ void Win32Process::addDriveStandIns() {
             [open](Cpu &c) { return open(c.string(c.arg(0)), (c.arg(1) & kGenericWrite) != 0, c.arg(4)); });
     // _lopen(name, mode): OF_READ 0, OF_WRITE 1, OF_READWRITE 2; an HFILE, -1 if it fails.
     stdcall(k, "_lopen", 2, [open](Cpu &c) { return open(c.string(c.arg(0)), (c.arg(1) & 3) != 0, 3); });
-    stdcall(k, "_lclose", 1, [this](Cpu &c) { return closeHandle(c.arg(0)) ? 0u : kInvalidHandle; });
+    stdcall(k, "_lclose", 1,
+            [this](Cpu &c) { return closeHandle(c.arg(0)) || closeFile(c.arg(0)) ? 0u : kInvalidHandle; });
+    const auto legacyFile = [this](uint32_t handle) -> std::FILE * {
+        if (const auto open = object<FileObject>(handle))
+            return open->file;
+        const OpenFile *open = file(handle);
+        return open ? open->file : nullptr;
+    };
+    stdcall(k, "_lread", 3, [legacyFile](Cpu &c) {
+        auto *file = legacyFile(c.arg(0));
+        const uint32_t count = c.arg(2);
+        if (!file || !c.valid(c.arg(1), count))
+            return kInvalidHandle;
+        return uint32_t(std::fread(c.memory().data() + c.arg(1), 1, count, file));
+    });
+    stdcall(k, "_llseek", 3, [legacyFile](Cpu &c) {
+        auto *file = legacyFile(c.arg(0));
+        const uint32_t method = c.arg(2);
+        if (!file || method > 2)
+            return kInvalidHandle;
+        constexpr int kOrigins[] = {SEEK_SET, SEEK_CUR, SEEK_END};
+        if (std::fseek(file, int32_t(c.arg(1)), kOrigins[method]) != 0)
+            return kInvalidHandle;
+        return uint32_t(std::ftell(file));
+    });
 
     stdcall(k, "ReadFile", 5, [this](Cpu &c) {
         const uint32_t buffer = c.arg(1);

@@ -9,6 +9,7 @@
 
 #include <imgui.h>
 #include <algorithm>
+#include <map>
 #include <utility>
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_sdlrenderer3.h>
@@ -16,6 +17,14 @@
 namespace reluva {
 
 namespace {
+
+const char *languageLabel(const std::string &language) {
+    static const std::map<std::string, const char *> kNames = {
+        {"de", "German"}, {"en", "English"}, {"es", "Spanish"}, {"fr", "French"}, {"it", "Italian"},
+    };
+    const auto found = kNames.find(language);
+    return found == kNames.end() ? language.c_str() : found->second;
+}
 
 // The settings every engine has (common/settings.h), as the launcher shows
 // them. Each one's first choice is Reluva's default.
@@ -304,7 +313,8 @@ void SDLCALL Launcher::pickFolderCallback(void *userdata, const char *const *fil
         std::lock_guard lock(self->_pickMutex);
         if (!files)
             self->_pickError = std::string("Folder dialog failed: ") + SDL_GetError();
-        else if (files[0])
+        // Some SDL dialog backends report cancellation as an empty path.
+        else if (files[0] && *files[0])
             self->_pickedFolder = files[0];
     }
     self->_pickInProgress = false;
@@ -581,8 +591,10 @@ GameTarget Launcher::launchTarget(const std::string &name) {
     // A patch (or more of the game) may have been added to the folder since.
     const std::string engine = _config.get(name, "engine");
     const std::string gameId = _config.get(name, "gameid");
+    const std::string language = _config.get(name, "language");
     for (const DetectedGame &g : detectGames(_config.get(name, "path")))
-        if (g.engineId == engine && g.gameId == gameId && g.description != _config.get(name, "description")) {
+        if (g.engineId == engine && g.gameId == gameId && (language.empty() || g.language == language) &&
+            g.description != _config.get(name, "description")) {
             _config.set(name, "description", g.description);
             _config.save();
             break;
@@ -605,7 +617,11 @@ void Launcher::pickExpansion(Pick purpose) {
 
 void Launcher::offerImport(std::vector<ImportPlan> plans, const std::string &source) {
     _patchTarget.clear();
-    _importPlan = std::move(plans.front());
+    _importLanguages.clear();
+    _importLanguage = 0;
+    for (size_t index : importLanguageChoices(plans))
+        _importLanguages.push_back(std::move(plans[index]));
+    _importPlan = _importLanguages.empty() ? std::move(plans.front()) : _importLanguages.front();
     _importSource = source;
     // A new folder in the library, named after the game.
     std::filesystem::path dest = _libraryDir / _importPlan->game.gameId;
@@ -624,12 +640,34 @@ void Launcher::drawImport() {
         }
         return;
     }
-    ImGui::OpenPopup("Import game");
+    if (!ImGui::IsPopupOpen("Import game"))
+        ImGui::OpenPopup("Import game");
     ImGui::SetNextWindowSize(ImVec2(ImGui::GetMainViewport()->WorkSize.x * 0.8f, 0));
     if (!ImGui::BeginPopupModal("Import game", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
         return;
-    const ImportPlan &plan = *_importPlan;
     const bool patching = !_patchTarget.empty();
+    if (!_importLanguages.empty()) {
+        ImGui::BeginDisabled(_importRunning || _pickInProgress);
+        const float rows = float(std::min<size_t>(4, _importLanguages.size()));
+        const float height = rows * ImGui::GetTextLineHeightWithSpacing() + ImGui::GetStyle().FramePadding.y * 2;
+        if (ImGui::BeginListBox("Language", ImVec2(0, height))) {
+            for (size_t index = 0; index < _importLanguages.size(); ++index) {
+                const bool selected = index == _importLanguage;
+                ImGui::PushID(int(index));
+                if (ImGui::Selectable(languageLabel(_importLanguages[index].game.language), selected) && !selected) {
+                    _importLanguages[_importLanguage] = std::move(*_importPlan);
+                    _importPlan = _importLanguages[index];
+                    _importLanguage = index;
+                }
+                if (selected)
+                    ImGui::SetItemDefaultFocus();
+                ImGui::PopID();
+            }
+            ImGui::EndListBox();
+        }
+        ImGui::EndDisabled();
+    }
+    const ImportPlan &plan = *_importPlan;
     ImGui::TextUnformatted(plan.game.description.c_str());
     ImGui::TextDisabled("%s %s", patching ? "adding from" : "from", _importSource.c_str());
     ImGui::Spacing();
@@ -679,6 +717,7 @@ void Launcher::drawImport() {
         ImGui::SameLine();
         if (ImGui::Button("Cancel")) {
             _importPlan.reset();
+            _importLanguages.clear();
             _patchTarget.clear();
             ImGui::CloseCurrentPopup();
         }
@@ -726,6 +765,8 @@ void Launcher::finishImport() {
     }
     const ImportPlan plan = std::move(*_importPlan);
     _importPlan.reset();
+    const bool multilingual = !_importLanguages.empty();
+    _importLanguages.clear();
     const std::string patched = std::exchange(_patchTarget, std::string());
     if (!error.empty()) {
         _status = error +
@@ -742,7 +783,8 @@ void Launcher::finishImport() {
     }
     // Added as the folder it went to, as detected there.
     for (const DetectedGame &g : detectGames(_importDest))
-        if (g.engineId == plan.game.engineId && g.gameId == plan.game.gameId) {
+        if (g.engineId == plan.game.engineId && g.gameId == plan.game.gameId &&
+            (!multilingual || (g.language == plan.game.language && g.platform == plan.game.platform))) {
             addGame(g, _importDest.string());
             _status = "Imported " + g.description + " to " + _importDest.string();
             return;

@@ -161,12 +161,12 @@ public:
     }
     /**
      * After a Quit event (or, with `toLauncher`, a ReturnToLauncher one):
-     * asks the player whether to leave after all, showing `text`. True to
-     * leave; false keeps the game going and the event is forgotten. Without
-     * a way to ask, leaves.
+     * asks the player whether to leave after all, showing `text`. An empty
+     * `caption` uses the backend's default title. True to leave; false keeps
+     * the game going and the event is forgotten. Without a way to ask, leaves.
      */
-    virtual bool confirmQuit(const std::string &text, bool toLauncher = false) {
-        (void)text, (void)toLauncher;
+    virtual bool confirmQuit(const std::string &text, bool toLauncher = false, const std::string &caption = {}) {
+        (void)text, (void)toLauncher, (void)caption;
         return true;
     }
     /**

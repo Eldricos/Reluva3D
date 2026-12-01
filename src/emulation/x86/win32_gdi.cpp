@@ -385,7 +385,8 @@ void Win32Process::addGdiStandIns() {
         }
         return object;
     });
-    stdcall(g, "DeleteObject", 1, [this](Cpu &c) {
+    const uint32_t deleteBrushOrPen = provided(g, "DeleteObject");
+    stdcall(g, "DeleteObject", 1, [this, deleteBrushOrPen](Cpu &c) {
         const uint32_t object = c.arg(0);
         _fonts.erase(object);
         _palettes.erase(object);
@@ -393,6 +394,10 @@ void Win32Process::addGdiStandIns() {
             if (it->second.block)
                 _arena->free(it->second.block);
             _bitmaps.erase(it);
+        } else if (deleteBrushOrPen && _handles.contains(object)) {
+            uint32_t ignored = 0;
+            if (Error error = c.call(deleteBrushOrPen, {object}, ignored))
+                c.abort(error.message);
         }
         return 1u;
     });

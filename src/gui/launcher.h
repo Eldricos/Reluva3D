@@ -116,6 +116,8 @@ private:
     // thread of its own, and how it ended.
     std::filesystem::path _libraryDir;
     std::optional<ImportPlan> _importPlan;
+    std::vector<ImportPlan> _importLanguages;
+    size_t _importLanguage = 0;
     std::string _importSource;
     std::filesystem::path _importDest;
     std::thread _importThread;

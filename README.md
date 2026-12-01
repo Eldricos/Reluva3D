@@ -28,6 +28,7 @@ Each engine is a module that can run a family of games.
 | `age` | Midtown Madness 2 (English, Windows); later, Midtown Madness | Playable: races, Crash Course and cruising in both cities from the game's menus, city life, multiplayer between copies of Reluva; the handling not yet checked against the original; a data viewer of its files | [docs/engines/age](docs/engines/age/README.md) |
 | `botf` | Star Trek: Birth of the Federation (English retail, Windows) | The main menu and its screens (options, loading and saving, Hall of Fame, multiplayer setup) and the start of a new game (game setup, empire selection); a data viewer of its files | [docs/engines/botf](docs/engines/botf/README.md) |
 | `sith` | Jedi Knight: Dark Forces II (US retail, two CDs); later, Mysteries of the Sith | Recognised and imported from its CDs; played through its menus, cut scenes and levels by its own program in the x86 emulator, with its sound, the CDs' music and multiplayer between copies of Reluva; a data viewer of its pictures, materials, fonts, strings, sounds, episodes and cut scenes | [docs/engines/sith](docs/engines/sith/README.md) |
+| `yahtzee` | Ultimate Yahtzee (Windows) | All five modes tested in English, French and German | [docs/engines/yahtzee](docs/engines/yahtzee/README.md) |
 | `testbed` | A test pattern, no game | For checking a system's graphics, sound and input | — |
 
 ## Requirements
@@ -219,7 +220,9 @@ render check and troubleshooting.
 - **Import Game...** copies a game from its CD, a disc image, or an install
   into Reluva's own library folder. It takes only the files Reluva needs, so
   nothing has to be installed, on any system. Some engines can apply a
-  game's patches and expansions as they're copied.
+  game's patches and expansions as they're copied. If the source offers
+  more than one supported language for the game, **Language** lets you
+  pick the edition to import.
 - **Start** (or a double-click) plays the selected game. Settings for the
   selected game, where an engine has them, are shown below the buttons.
 

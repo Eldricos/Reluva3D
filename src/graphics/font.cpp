@@ -3,8 +3,11 @@
 
 #include "graphics/font.h"
 #include "common/text.h"
+#include "graphics/draw.h"
 
+#include <algorithm>
 #include <array>
+#include <limits>
 
 namespace reluva::font {
 
@@ -136,7 +139,7 @@ const std::array<Bitmap, 95> &bitmaps() {
     return kTable;
 }
 
-// The ASCII character a code point is drawn as.
+// The fallback for code points without a glyph of their own.
 char asAscii(uint32_t cp) {
     cp = text::toLatin1(cp);
     if (cp >= 32 && cp < 127)
@@ -161,7 +164,175 @@ char asAscii(uint32_t cp) {
     return '?';
 }
 
+Bitmap glyphFor(uint32_t cp) {
+    if (cp >= 32 && cp < 127)
+        return bitmaps()[size_t(cp - 32)];
+    struct Accent {
+        std::u32string_view letters;
+        std::string_view bases;
+        uint8_t top;
+        uint8_t bottom;
+    };
+    constexpr Accent kAccents[] = {
+        {U"ÀÈÌÒÙàèìòù", "AEIOUaeiou", 0b01000, 0b00100},
+        {U"ÁÉÍÓÚÝáéíóúý", "AEIOUYaeiouy", 0b00010, 0b00100},
+        {U"ÂÊÎÔÛâêîôû", "AEIOUaeiou", 0b00100, 0b01010},
+        {U"ÄËÏÖÜŸäëïöüÿ", "AEIOUYaeiouy", 0b00000, 0b01010},
+        {U"ÃÑÕãñõ", "ANOano", 0b01010, 0b10100},
+        {U"Åå", "Aa", 0b00100, 0b01010},
+        {U"ŠŽšž", "SZsz", 0b01010, 0b00100},
+    };
+    for (const auto &accent : kAccents) {
+        const size_t at = accent.letters.find(char32_t(cp));
+        if (at == std::u32string_view::npos)
+            continue;
+        const char base = accent.bases[at];
+        Bitmap glyph = bitmaps()[size_t(base - 32)];
+        if (base >= 'A' && base <= 'Z') {
+            // Leave the letter's baseline in place while making room above the cap.
+            glyph = {0, 0, glyph[0], glyph[1], glyph[3], glyph[5], glyph[6]};
+        }
+        glyph[0] = accent.top;
+        glyph[1] = accent.bottom;
+        return glyph;
+    }
+    if (cp == U'Ç' || cp == U'ç') {
+        auto glyph = bitmaps()[size_t((cp == U'Ç' ? 'C' : 'c') - 32)];
+        glyph[7] = 0b00100;
+        glyph[8] = 0b01000;
+        return glyph;
+    }
+    switch (cp) {
+    case U'ß':
+    case U'ẞ':
+        return {0b01100, 0b10010, 0b10010, 0b10100, 0b10010, 0b10001, 0b10010, 0b01100};
+    case U'Œ':
+        return {0b01111, 0b10100, 0b10100, 0b10110, 0b10100, 0b10100, 0b01111};
+    case U'œ':
+        return {0, 0, 0b01110, 0b10101, 0b10111, 0b10100, 0b01111};
+    case U'Æ':
+        return {0b01111, 0b10100, 0b10100, 0b11110, 0b10100, 0b10100, 0b10111};
+    case U'æ':
+        return {0, 0, 0b01010, 0b00101, 0b01111, 0b10100, 0b01111};
+    default:
+        return bitmaps()[size_t(asAscii(cp) - 32)];
+    }
+}
+
+std::array<int, 2> proportionalSpacing(const Bitmap &glyph) {
+    int ink = 0;
+    for (const uint8_t row : glyph)
+        ink |= row;
+    if (!ink)
+        return {0, 3};
+    int left = 0;
+    int right = kW - 1;
+    while (!(ink & (0x10 >> left)))
+        ++left;
+    while (!(ink & (0x10 >> right)))
+        --right;
+    return {left, right - left + 2};
+}
+
+std::array<int, 2> glyphSpacing(uint32_t cp, const Bitmap &glyph, Spacing spacing) {
+    if (spacing == Spacing::kFixed || (spacing == Spacing::kTabular && cp >= '0' && cp <= '9'))
+        return {0, kAdvance};
+    return proportionalSpacing(glyph);
+}
+
+Bitmap rasterGlyph(uint32_t cp, Face face) {
+    if (face == Face::kDesktop) {
+        switch (cp) {
+        case 'I':
+            return {0b010, 0b010, 0b010, 0b010, 0b010, 0b010, 0b010};
+        case 'i':
+            return {0, 0b010, 0, 0b010, 0b010, 0b010, 0b010};
+        case 'l':
+            return {0b100, 0b100, 0b100, 0b100, 0b100, 0b100, 0b110};
+        case 't':
+            return {0, 0b01000, 0b11100, 0b01000, 0b01000, 0b01000, 0b00110};
+        default:
+            break;
+        }
+    }
+    return glyphFor(cp);
+}
+
+// These digits reach a ten-pixel cap height without doubling strokes.
+constexpr std::array<std::array<uint8_t, 10>, 10> kDesktopDigits{{
+    {0x1e, 0x21, 0x21, 0x21, 0x21, 0x21, 0x21, 0x21, 0x21, 0x1e},
+    {0x04, 0x0c, 0x14, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04},
+    {0x1e, 0x21, 0x01, 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x3f},
+    {0x1e, 0x21, 0x01, 0x01, 0x0e, 0x01, 0x01, 0x01, 0x21, 0x1e},
+    {0x02, 0x06, 0x0a, 0x0a, 0x12, 0x12, 0x22, 0x3f, 0x02, 0x02},
+    {0x3f, 0x20, 0x20, 0x20, 0x3e, 0x01, 0x01, 0x01, 0x21, 0x1e},
+    {0x0e, 0x10, 0x20, 0x20, 0x3e, 0x21, 0x21, 0x21, 0x21, 0x1e},
+    {0x3f, 0x01, 0x02, 0x02, 0x04, 0x04, 0x08, 0x08, 0x10, 0x10},
+    {0x1e, 0x21, 0x21, 0x21, 0x1e, 0x21, 0x21, 0x21, 0x21, 0x1e},
+    {0x1e, 0x21, 0x21, 0x21, 0x21, 0x1f, 0x01, 0x01, 0x02, 0x1c},
+}};
+
+int rasterAdvance(int step, int advance, bool bold) {
+    return std::max(1, (step * advance + kAdvance / 2) / kAdvance) + int(bold);
+}
+
 } // namespace
+
+int RasterFont::inkHeight() const {
+    return (kH * capHeight + kCapHeight / 2) / kCapHeight;
+}
+
+int RasterFont::measure(std::string_view utf8) const {
+    int64_t width = 0;
+    for (size_t i = 0; i < utf8.size();) {
+        const uint32_t cp = text::nextUtf8(utf8, i);
+        const auto [left, step] = glyphSpacing(cp, rasterGlyph(cp, face), spacing);
+        width += rasterAdvance(step, advance, weight == Weight::kBold && cp != ' ');
+    }
+    return int(std::min<int64_t>(width, std::numeric_limits<int>::max()));
+}
+
+void RasterFont::draw(Surface &surface, int x, int y, std::string_view utf8, Color color, Rect clip) const {
+    clip.clip({0, 0, surface.w, surface.h});
+    if (surface.format != PixelFormat::kRGBA32 || clip.isEmpty() || capHeight <= 0 || advance <= 0)
+        return;
+    const std::array<uint8_t, 4> rgba{color.r, color.g, color.b, 255};
+    int64_t origin = x;
+    for (size_t i = 0; i < utf8.size() && origin < clip.right;) {
+        const uint32_t cp = text::nextUtf8(utf8, i);
+        const Bitmap glyph = rasterGlyph(cp, face);
+        const auto [left, step] = glyphSpacing(cp, glyph, spacing);
+        const bool bold = weight == Weight::kBold && cp != ' ';
+        const int next = rasterAdvance(step, advance, bold);
+        const bool tallDigit = face == Face::kDesktop && spacing == Spacing::kTabular && cp >= '0' && cp <= '9';
+        const int sourceWidth = tallDigit ? 6 : step - 1;
+        const int cell = tallDigit ? 7 : kAdvance;
+        const int width = std::max(1, (sourceWidth * advance + cell / 2) / cell);
+        const int sourceCap = tallDigit ? 10 : kCapHeight;
+        const int mask = tallDigit ? 0x40 : 0x20;
+        const int height = tallDigit ? capHeight : inkHeight();
+        for (int py = std::max(y, clip.top); py < clip.bottom && int64_t(py) < int64_t(y) + height; ++py) {
+            const auto row = size_t((2 * (int64_t(py) - y) + 1) * sourceCap / (2 * capHeight));
+            const uint8_t ink = tallDigit ? kDesktopDigits[cp - '0'][row] : glyph[row];
+            for (int64_t px = std::max<int64_t>(origin, clip.left - int(bold)); px < clip.right && px < origin + width;
+                 ++px) {
+                const int64_t column = px - origin;
+                // A narrow glyph keeps strokes from each source column in the merged pixel.
+                const int first = left + (width < sourceWidth ? int((column * sourceWidth + width / 2) / width)
+                                                              : int((2 * column + 1) * sourceWidth / (2 * width)));
+                const int last =
+                    width < sourceWidth ? left + int(((column + 1) * sourceWidth + width / 2) / width) : first + 1;
+                if (ink & ((mask >> first) - (mask >> last))) {
+                    if (px >= clip.left)
+                        std::copy(rgba.begin(), rgba.end(), surface.row(py) + px * 4);
+                    if (bold && px + 1 < clip.right)
+                        std::copy(rgba.begin(), rgba.end(), surface.row(py) + (px + 1) * 4);
+                }
+            }
+        }
+        origin += next;
+    }
+}
 
 size_t length(std::string_view utf8) {
     size_t n = 0;
@@ -170,19 +341,28 @@ size_t length(std::string_view utf8) {
     return n;
 }
 
-int drawText(Surface &surface, int x, int y, std::string_view utf8, Color color, int scale) {
+int measureProportionalText(std::string_view utf8) {
+    int width = 0;
+    for (size_t i = 0; i < utf8.size();) {
+        width += proportionalSpacing(glyphFor(text::nextUtf8(utf8, i)))[1];
+    }
+    return width;
+}
+
+int drawText(Surface &surface, int x, int y, std::string_view utf8, Color color, int scale, Spacing spacing) {
     if (surface.format != PixelFormat::kRGBA32)
         return x;
     for (size_t i = 0; i < utf8.size();) {
-        const char c = asAscii(text::nextUtf8(utf8, i));
-        const Bitmap &glyph = bitmaps()[size_t(c - 32)];
+        const uint32_t cp = text::nextUtf8(utf8, i);
+        const Bitmap glyph = glyphFor(cp);
+        const auto [left, advance] = glyphSpacing(cp, glyph, spacing);
         for (int row = 0; row < kH; ++row)
             for (int col = 0; col < kW; ++col) {
                 if (!(glyph[size_t(row)] & (0x10 >> col)))
                     continue;
                 for (int dy = 0; dy < scale; ++dy)
                     for (int dx = 0; dx < scale; ++dx) {
-                        const int px = x + col * scale + dx;
+                        const int px = x + (col - left) * scale + dx;
                         const int py = y + row * scale + dy;
                         if (px < 0 || py < 0 || px >= surface.w || py >= surface.h)
                             continue;
@@ -190,7 +370,7 @@ int drawText(Surface &surface, int x, int y, std::string_view utf8, Color color,
                         p[0] = color.r, p[1] = color.g, p[2] = color.b, p[3] = 255;
                     }
             }
-        x += kAdvance * scale;
+        x += advance * scale;
     }
     return x;
 }

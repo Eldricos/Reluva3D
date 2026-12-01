@@ -70,7 +70,7 @@ public:
     void setGamepadForce(int index, const GamepadForce &force) override;
     void setWheelPedals(int index, int accelerator, int brake) override;
     void setWheelPedals(int accelerator, int brake) override;
-    bool confirmQuit(const std::string &text, bool toLauncher) override;
+    bool confirmQuit(const std::string &text, bool toLauncher, const std::string &caption) override;
     void setDisplayOptions(const DisplayOptions &options) override;
     uint64_t getMillis() const override;
     void delayMillis(uint32_t ms) override;

@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -23,6 +24,7 @@ struct IsoTrack {
     uint64_t offset = 0;   // bytes to the track's first sector
     int sectorSize = 2048; // 2048, or 2352 (raw) or 2336 (mode 2)
     int dataOffset = 0;    // the data's place in a sector: 16 in a raw mode 1 sector, 24 in mode 2
+    uint64_t size = 0;     // bytes in the track, or zero to use the rest of the file
 };
 
 /** A file on a disc's data track. */
@@ -36,12 +38,15 @@ struct IsoFile {
 class IsoTrackReader {
 public:
     Error open(const IsoTrack &track);
+    /** Whether the extent fits in the data track. */
+    bool contains(uint32_t sector, uint64_t size) const;
     /** `n` bytes of the data from `at` on, in the sectors from `sector` on. */
     Error read(uint32_t sector, uint64_t at, void *out, size_t n);
 
 private:
     IsoTrack _track;
     std::ifstream _in;
+    uint64_t _sectors = 0;
 };
 
 /**
@@ -72,7 +77,8 @@ public:
     Error readAll(const IsoFile &file, std::vector<uint8_t> &out, uint64_t limit = 1u << 20) const;
 
 private:
-    Error readFolder(IsoTrackReader &reader, uint32_t sector, uint32_t size, const std::string &prefix, int depth);
+    Error readFolder(IsoTrackReader &reader, uint32_t sector, uint32_t size, const std::string &prefix, int depth,
+                     std::set<uint32_t> &ancestors);
 
     IsoTrack _track;
     std::string _volume;

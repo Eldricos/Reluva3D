@@ -5,6 +5,7 @@
 
 #include "common/cue.h"
 #include "common/fs.h"
+#include "common/bytes.h"
 
 #include <algorithm>
 #include <cstring>
@@ -20,10 +21,6 @@ constexpr uint32_t kSectorData = 2048;
 constexpr uint32_t kFirstDescriptor = 16;
 // ISO 9660 allows 8 levels of folders; more is a broken or looping image.
 constexpr int kMostDepth = 16;
-
-uint32_t le32(const uint8_t *p) {
-    return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24;
-}
 
 // A name as the disc keeps it ("JK_.CD;1", "VIDEO", "README."), as a
 // folder lists it.
@@ -61,6 +58,13 @@ int dataOffsetOf(const std::string &mode, int sectorSize) {
 
 Error IsoTrackReader::open(const IsoTrack &track) {
     _track = track;
+    _sectors = 0;
+    std::error_code error;
+    const auto size = stdfs::file_size(track.file, error);
+    if (error || track.offset > size || track.dataOffset < 0 ||
+        int64_t(track.dataOffset) + kSectorData > track.sectorSize || (track.size && track.size > size - track.offset))
+        return Error::fail("Invalid ISO data track in " + track.file.string());
+    _sectors = (track.size ? track.size : size - track.offset) / uint64_t(track.sectorSize);
     _in.close();
     _in.clear();
     _in.open(track.file, std::ios::binary);
@@ -69,7 +73,13 @@ Error IsoTrackReader::open(const IsoTrack &track) {
     return Error::success();
 }
 
+bool IsoTrackReader::contains(uint32_t sector, uint64_t size) const {
+    return sector <= _sectors && size / kSectorData + uint64_t(size % kSectorData != 0) <= _sectors - sector;
+}
+
 Error IsoTrackReader::read(uint32_t sector, uint64_t at, void *out, size_t n) {
+    if (at > UINT64_MAX - n || !contains(sector, at + n))
+        return Error::fail("Invalid ISO extent in " + _track.file.string());
     auto *dest = static_cast<uint8_t *>(out);
     uint64_t sectorAt = sector + at / kSectorData;
     uint64_t within = at % kSectorData;
@@ -111,14 +121,20 @@ Error IsoImage::open(const IsoTrack &track) {
         volume.erase(volume.find_last_not_of(' ') + 1);
         _volume = volume;
         const uint8_t *root = d + 156;
-        return readFolder(reader, le32(root + 2), le32(root + 10), "", 0);
+        // Some XA discs put additional metadata after the root extent.
+        const uint32_t sector = readLE32(root + 2);
+        if (readLE16(d + 128) != kSectorData || sector != readBE32(root + 6) ||
+            readLE32(root + 10) != readBE32(root + 14) || sector > UINT32_MAX - root[1])
+            break;
+        std::set<uint32_t> ancestors;
+        return readFolder(reader, sector + root[1], readLE32(root + 10), "", 0, ancestors);
     }
     return Error::fail(track.file.string() + " has no ISO 9660 file system");
 }
 
-Error IsoImage::readFolder(IsoTrackReader &reader, uint32_t sector, uint32_t size, const std::string &prefix,
-                           int depth) {
-    if (depth > kMostDepth || size > (64u << 20))
+Error IsoImage::readFolder(IsoTrackReader &reader, uint32_t sector, uint32_t size, const std::string &prefix, int depth,
+                           std::set<uint32_t> &ancestors) {
+    if (depth > kMostDepth || size > (64u << 20) || !ancestors.insert(sector).second)
         return Error::fail("A folder of " + _track.file.string() + " is broken");
     std::vector<uint8_t> data((size + kSectorData - 1) / kSectorData * kSectorData);
     if (Error e = reader.read(sector, 0, data.data(), data.size()))
@@ -136,22 +152,33 @@ Error IsoImage::readFolder(IsoTrackReader &reader, uint32_t sector, uint32_t siz
             p = (p / kSectorData + 1) * kSectorData;
             continue;
         }
-        if (length < 34 || p + length > data.size() || 33u + data[p + 32] > length)
+        if (length < 34 || p + length > size || length > kSectorData - p % kSectorData || !data[p + 32] ||
+            33u + data[p + 32] > length)
             return Error::fail("A folder of " + _track.file.string() + " is broken");
         const uint8_t *r = &data[p];
         const std::string_view raw(reinterpret_cast<const char *>(r + 33), r[32]);
         p += length;
         if (raw.size() == 1 && (raw[0] == 0 || raw[0] == 1)) // the folder itself, its parent
             continue;
-        const std::string path = prefix + plainName(raw);
+        const std::string name = plainName(raw);
+        const uint32_t recordSector = readLE32(r + 2);
+        const uint32_t lengthBytes = readLE32(r + 10);
+        if (name.empty() || name == "." || name == ".." ||
+            std::any_of(name.begin(), name.end(),
+                        [](unsigned char ch) { return ch < 32 || ch == '/' || ch == '\\' || ch == ':'; }) ||
+            r[26] || r[27] || (r[25] & 0x80) || recordSector != readBE32(r + 6) || lengthBytes != readBE32(r + 14) ||
+            recordSector > UINT32_MAX - r[1] || !reader.contains(recordSector + r[1], lengthBytes))
+            return Error::fail("A directory entry of " + _track.file.string() + " is broken");
+        const std::string path = prefix + name;
         if (r[25] & 2)
-            folders.push_back({le32(r + 2), le32(r + 10), path});
+            folders.push_back({recordSector + r[1], lengthBytes, path});
         else
-            _files.push_back({path, le32(r + 10), le32(r + 2)});
+            _files.push_back({path, lengthBytes, recordSector + r[1]});
     }
     for (const Folder &f : folders)
-        if (Error e = readFolder(reader, f.sector, f.size, f.path + "/", depth + 1))
+        if (Error e = readFolder(reader, f.sector, f.size, f.path + "/", depth + 1, ancestors))
             return e;
+    ancestors.erase(sector);
     return Error::success();
 }
 
@@ -170,6 +197,7 @@ Error IsoImage::openFile(const stdfs::path &cueOrIso) {
         IsoTrack track;
         track.file = t.file;
         track.offset = t.offset;
+        track.size = t.size;
         track.sectorSize = t.sectorSize;
         track.dataOffset = dataOffsetOf(t.mode, t.sectorSize);
         if (t.size == 0)

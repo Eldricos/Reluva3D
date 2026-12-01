@@ -26,6 +26,7 @@
 #include "emulation/x86/directx/internal.h"
 #include "emulation/x86/msvcp60.h"
 #include "emulation/x86/msvcrt.h"
+#include "emulation/x86/wave_out.h"
 #include "emulation/x86/win32.h"
 #include "tests/common/data/tone440_flac.h"
 #include "tests/common/data/tone440_ogg.h"
@@ -63,6 +64,101 @@ static void testMixerStream() {
     m.mix(out.data(), 20);
     CHECK(out[0] == 500 && out[21] == 500 && out[22] == 0 && !m.isPlaying(a));
     CHECK(m.playStream(nullptr, SoundType::kEffects) == kNoSound);
+}
+
+static void testWaveOut() {
+    x86::Cpu cpu(8u << 20);
+    x86::Win32Process process(cpu);
+    process.useHostThreads();
+    audio::Mixer mixer(22050);
+    x86::WaveOut wave(process, &mixer);
+    const uint32_t format = process.memory().alloc(18);
+    cpu.write16(format, 1);
+    cpu.write16(format + 2, 1);
+    cpu.write32(format + 4, 22050);
+    cpu.write32(format + 8, 22050);
+    cpu.write16(format + 12, 1);
+    cpu.write16(format + 14, 8);
+    const uint32_t output = process.memory().alloc(4);
+    const uint32_t header = process.memory().alloc(32);
+    const uint32_t pcm = process.memory().alloc(4);
+    cpu.write32(header, pcm);
+    cpu.write32(header + 4, 4);
+    cpu.write32(pcm, 0xc0c0c0c0);
+
+    uint32_t mainThread = 0;
+    std::vector<uint32_t> messages;
+    process.provideStdcall("TEST.dll", "WaveCallback", 5, [&](x86::Cpu &c) {
+        CHECK(process.currentThread()->id != mainThread);
+        CHECK(c.arg(0) == cpu.read32(output) && c.arg(2) == 123);
+        if (c.arg(1) == 0x3bd) {
+            CHECK(c.arg(3) == header);
+            CHECK(cpu.read32(header + 16) == 3); // WHDR_DONE | WHDR_PREPARED
+        }
+        messages.push_back(c.arg(1));
+        return 0u;
+    });
+    const auto call = [&](const char *name, const std::vector<uint32_t> &args) {
+        uint32_t result = 0;
+        CHECK(!cpu.call(process.provided("WINMM.dll", name), args, result));
+        return result;
+    };
+    process.provideStdcall("TEST.dll", "Main", 0, [&](x86::Cpu &) {
+        mainThread = process.currentThread()->id;
+        const uint32_t callback = process.provided("TEST.dll", "WaveCallback");
+        CHECK(call("waveOutOpen", {output, 0xffffffff, format, callback, 123, 0x30000}) == 0);
+        const uint32_t device = cpu.read32(output);
+        CHECK(call("waveOutPrepareHeader", {device, header, 32}) == 0);
+        CHECK(call("waveOutWrite", {device, header, 32}) == 0);
+        CHECK(call("waveOutClose", {device}) == 33);
+        CHECK(cpu.read32(header + 16) == 18); // WHDR_PREPARED | WHDR_INQUEUE
+        int16_t samples[12]{};
+        mixer.mix(samples, 6);
+        CHECK(samples[0] == 16384 && samples[7] == 16384 && samples[8] == 0);
+        CHECK(process.wait([&] { return messages.size() >= 2; }, 500));
+        CHECK(call("waveOutWrite", {device, header, 32}) == 0);
+        CHECK(call("waveOutReset", {device}) == 0);
+        mixer.mix(samples, 6);
+        CHECK(samples[0] == 0);
+        CHECK(process.wait([&] { return messages.size() >= 3; }, 500));
+        CHECK(call("waveOutUnprepareHeader", {device, header, 32}) == 0);
+        CHECK(call("waveOutClose", {device}) == 0);
+        CHECK(process.wait([&] { return messages.size() >= 4; }, 500));
+        return 0u;
+    });
+    x86::Win32Process::Module exe;
+    exe.entry = process.provided("TEST.dll", "Main");
+    uint32_t exitCode = 0;
+    CHECK(!process.run(exe, exitCode));
+    CHECK((messages == std::vector<uint32_t>{0x3bb, 0x3bd, 0x3bd, 0x3bc}));
+}
+
+static void testMessageWaitPumpsIdle() {
+    x86::Cpu cpu(8u << 20);
+    x86::Win32Process process(cpu);
+    process.useHostThreads();
+    uint32_t elapsed = 0;
+    int polls = 0;
+    process.milliseconds = [&] { return elapsed; };
+    process.idleTick = [&] {
+        if (++elapsed > 50)
+            process.requestExit();
+    };
+    process.idle = [&] {
+        if (++polls == 2)
+            process.postMessage(0, 0x400, 17, 0); // WM_USER
+    };
+    const uint32_t msg = process.memory().alloc(28);
+    process.provideStdcall("TEST.dll", "Main", 0, [&](x86::Cpu &) {
+        uint32_t result = 0;
+        const uint32_t getMessage = process.provided("USER32.dll", "GetMessageA");
+        CHECK(!cpu.call(getMessage, {msg, 0, 0, 0}, result) && result == 1 && cpu.read32(msg + 8) == 17);
+        return 0u;
+    });
+    x86::Win32Process::Module exe;
+    exe.entry = process.provided("TEST.dll", "Main");
+    uint32_t exitCode = 0;
+    CHECK(!process.run(exe, exitCode) && polls == 2);
 }
 
 static void testThreads() {
@@ -883,9 +979,41 @@ static void testInput() {
     CHECK(!cpu.call(fn("USER32.dll", "ClipCursor"), {rc}, r) && r == 1);
     process.mouseMoveTo(1000, 0);
     CHECK(process.cursorX == 419 && process.cursorY == 50);
+    CHECK(next()[1] == 0x200);
+    CHECK(!cpu.call(fn("USER32.dll", "SetCursorPos"), {150, 60}, r) && r == 1);
+    CHECK((next() == std::array<uint32_t, 4>{hwnd, 0x200, 0, 50 | 10u << 16}));
+    CHECK(!cpu.call(fn("USER32.dll", "SetCursorPos"), {150, 60}, r) && next()[1] == 0);
     CHECK(!cpu.call(fn("USER32.dll", "ClipCursor"), {0}, r));
     process.mouseMoveTo(130, 70);
     while (next()[1]) {}
+
+    CHECK(!cpu.call(fn("USER32.dll", "SetTimer"), {hwnd, 2, 500, 0}, r) && r == 2);
+    now += 499;
+    CHECK(next()[1] == 0);
+    ++now;
+    process.postMessage(hwnd, 0x400, 0, 0);
+    CHECK(next()[1] == 0x400);
+    CHECK((next() == std::array<uint32_t, 4>{hwnd, 0x113, 2, 0}));
+    now += 1200;
+    CHECK(next()[1] == 0x113 && next()[1] == 0);
+    CHECK(!cpu.call(fn("USER32.dll", "KillTimer"), {hwnd, 2}, r) && r == 1);
+    now += 500;
+    CHECK(next()[1] == 0);
+
+    CHECK(!cpu.call(fn("USER32.dll", "CreatePopupMenu"), {}, r) && r != 0);
+    const uint32_t menu = r;
+    CHECK(!cpu.call(fn("USER32.dll", "AppendMenuA"), {menu, 0, 42, text("Open")}, r) && r == 1);
+    process.selectPopupMenu = [](const std::vector<x86::Win32Process::PopupMenuItem> &items, int x, int y,
+                                 uint32_t) -> std::optional<size_t> {
+        CHECK(x == 20 && y == 40);
+        CHECK(items.size() == 1 && items[0].label == "Open" && items[0].enabled);
+        return 0;
+    };
+    const uint32_t trackMenu = fn("USER32.dll", "TrackPopupMenu");
+    CHECK(!cpu.call(trackMenu, {menu, 0x100, 20, 40, 0, hwnd, 0}, r) && r == 42 && next()[1] == 0);
+    CHECK(!cpu.call(trackMenu, {menu, 0, 20, 40, 0, hwnd, 0}, r) && r == 1);
+    CHECK((next() == std::array<uint32_t, 4>{hwnd, 0x111, 42, 0}));
+    CHECK(!cpu.call(fn("USER32.dll", "DestroyMenu"), {menu}, r) && r == 1);
 
     // DirectInput.
     auto guid = [&](const char *g) {
@@ -2761,10 +2889,12 @@ static const test::Suite
     kSuite("common.unit.windows",
            {
                {"sound streams", [](const std::filesystem::path &) { testMixerStream(); }},
+               {"WinMM wave output", [](const std::filesystem::path &) { testWaveOut(); }},
                {"threads", [](const std::filesystem::path &) { testThreads(); }},
                {"msvcrt and files", [](const std::filesystem::path &tmp) { testMsvcrtAndFiles(tmp / "msvcrt"); }},
                {"msvcp60", [](const std::filesystem::path &tmp) { testMsvcp60(tmp / "msvcp60"); }},
                {"windows and registry", [](const std::filesystem::path &) { testWindowsAndRegistry(); }},
+               {"message wait pumps idle", [](const std::filesystem::path &) { testMessageWaitPumpsIdle(); }},
                {"directx", [](const std::filesystem::path &) { testDirectX(); }},
                {"input", [](const std::filesystem::path &) { testInput(); }},
                {"a3d", [](const std::filesystem::path &) { testA3d(); }},
