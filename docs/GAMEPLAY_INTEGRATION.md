@@ -14,8 +14,8 @@ games implement them. At present no game has been certified for these new capabi
 | Screenshots and gallery | Capture presented 2D/3D frames, PNG files under target data | Check rendering paths; respect hidden paused frames | Capture and list/preview gallery connected; tests pending |
 | Continue Game | Select latest valid native save and pass resumeSave | Enumerate and validate saves; load during startup | Frontend connected; native engine implementations pending |
 | Manual pause | Backend pause, input release, clock/audio suspension | Test timers and input; forbid pause during live network play | Backend and capability gating connected; tests pending |
-| Controller profiles | Store reusable device calibration and bindings | Implement action handling, axis semantics and contexts | Pending |
-| Keyboard remapping | Capture keys, conflicts, reset and storage | Register action IDs and consume bindings | Contract added; frontend and engines pending |
+| Controller profiles | Store reusable device calibration and bindings | Implement action handling, axis semantics and contexts | Shared calibration, assignments and profile editor connected; raw joystick integration pending |
+| Keyboard remapping | Capture keys, conflicts, reset and storage | Register action IDs and consume bindings | Editor and storage connected; engine consumers pending |
 | Mouse confinement | Backend focused window grab | Release in menus where appropriate | Backend and settings connected; tests pending |
 | Fullscreen | Backend desktop/exclusive modes | Check engine video-mode requests | Backend added; UI and testing pending |
 | Game window geometry | Per-target frontend persistence | Respect explicit geometry when engine requests a mode | Frontend geometry persistence connected; engine mode changes need verification |
@@ -60,8 +60,45 @@ the active context, not by replacing raw key codes globally. Reserve frontend
 hotkeys, preserve text input, support binding conflict checks within contexts,
 and reset to native defaults. Wheel axes, pedals, force feedback and split-screen
 controllers require individual verification. Existing native binding systems
-should be adapted rather than duplicated. The binding serialization format and
-profile editor are not yet implemented.
+should be adapted rather than duplicated. The launcher now stores named calibration profiles in
+`[engine:controller-profile:<name>]` sections with the profile registry
+in the global controller_profiles key. The four inherited assignment
+keys are controller_profile, controller_profile_2, controller_device
+and controller_device_2. Default/automatic assignments preserve the native
+selection order; a disconnected explicitly selected device stays inactive.
+Device preferences use SDL GUID and model ordinal, not transient instance IDs.
+Identical devices may change ordinal after reconnecting; this is not a
+hardware-serial identity guarantee.
+
+Shared calibration is applied to System::readGamepad for player indices
+0 and 1 and corresponding setGamepadForce calls. Raw joystick Event streams
+are not transformed or reassigned by this feature. Engines relying on those
+streams must integrate normalized controller polling or document the limitation.
+Wheel profiles provide steering dead zone, sensitivity and inversion, pedal
+dead zone, accelerator/brake axis overrides and force gain. Axis zero remains
+the steering axis for raw wheels. Auto pedal discovery uses existing resting-axis
+detection. Physical wheel range and endpoint calibration are not yet provided.
+Test the force direction and spring centre after inversion, including zero gain
+and hardware autocentring. Native engine pedal requests are respected unless an
+explicit profile axis overrides them.
+
+The action editor writes per-target keys named binding.<context>.<action-id>.
+Use stable ASCII context and action IDs without dots or INI delimiters; keys
+must be unique. Missing keys mean native defaults; an explicitly empty value
+means unbound. An override currently replaces the action's native binding list
+with one binding. Tokens are key:<name> (optional Ctrl+, Shift+, Alt+ in that
+order) or pad:<name>, using the ImGui key names emitted by the editor; engines
+must translate the tokens to their own actions without depending on ImGui or SDL.
+For example key:W, key:Ctrl+F, pad:GamepadFaceDown. The editor currently captures
+letters, digits, common navigation keys, function keys and gamepad buttons;
+axis, mouse, chord-only modifier and multiple alternative binding support
+remain future work. F11/F12, Ctrl+F5 and Alt+Enter are conservatively reserved.
+Engines must additionally respect the active screenshot and pause shortcuts.
+The editor checks the displayed primary binding within a context; engines with
+multiple native defaults must also validate conflicts at load time.
+Do not advertise actionBindings until the game actually consumes these tokens
+and handles native defaults, explicit unbinding, focus loss and context changes.
+No existing engine has been opted in yet.
 
 ## Pause and timing
 
