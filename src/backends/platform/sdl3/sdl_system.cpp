@@ -201,7 +201,14 @@ Error SdlSystem::init3D(int width, int height, gfx::Renderer3D *&out) {
 }
 
 void SdlSystem::resetForLauncher() {
-    _controllerProfile = {};
+    closeController();
+    closeSecond();
+    _controllerProfile[0] = {};
+    _controllerProfile[1] = {};
+    _controllerDevice[0].clear();
+    _controllerDevice[1].clear();
+    setWheelPedals(0, -1, -1);
+    setWheelPedals(1, -1, -1);
     _screenshotDirectory.clear();
     _screenshotRequested = false;
     _titleName.clear();
