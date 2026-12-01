@@ -849,7 +849,16 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     ImGui::GetWindowDrawList()->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(),
         ImGui::GetColorU32(ImGui::IsItemActive() ? ImGuiCol_SeparatorActive : ImGuiCol_Separator));
     ImGui::SameLine();
-    ImGui::BeginChild("game_sidebar", ImVec2(0, -footer), ImGuiChildFlags_Borders);
+    ImGui::BeginChild("game_sidebar", ImVec2(0, -footer), ImGuiChildFlags_Borders,
+                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+    // Reserve space for details even when accessibility scaling or a short
+    // window makes the action group taller than the available sidebar.
+    const float sidebarHeight = ImGui::GetContentRegionAvail().y;
+    const float actionRow = ImGui::GetFrameHeightWithSpacing();
+    const float desiredActions = (viewing ? 15.0f : 13.0f) * actionRow;
+    const float actionHeight = std::max(1.0f, std::min(desiredActions,
+        sidebarHeight - std::max(3.0f * actionRow, sidebarHeight * 0.25f)));
+    ImGui::BeginChild("game_actions", ImVec2(0, actionHeight), ImGuiChildFlags_None);
     const ImVec2 bsize(-1, 0);
     const bool haveSelection = _config.hasSection(_selected) && _selected != Config::kGlobalSection;
 
@@ -940,12 +949,22 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     ImGui::Spacing();
     if (ImGui::Button("Quit", bsize))
         quit = true;
-    ImGui::Spacing();
+    ImGui::EndChild();
+    ImGui::Separator();
+    // Details scroll independently, leaving the action group in place.
+    // A target-specific child ID prevents one game's scroll state leaking
+    // into another; reset on selection changes so the summary is visible.
+    ImGui::BeginChild("game_details_panel", ImVec2(0, 0), ImGuiChildFlags_None);
+    if (_detailsScrollTarget != _selected) {
+        ImGui::SetScrollY(0.0f);
+        _detailsScrollTarget = _selected;
+    }
     const auto detailsAddons = _addons.find(_selected);
     const auto detailsTitle = _columnTitles.find(_selected);
     drawGameDetails(_config, _selected, gameAvailable(_selected),
         detailsAddons == _addons.end() ? GameAddons{} : detailsAddons->second,
         detailsTitle == _columnTitles.end() ? GameTitleInfo{} : detailsTitle->second);
+    ImGui::EndChild();
     ImGui::EndChild();
 
     // Status bar
