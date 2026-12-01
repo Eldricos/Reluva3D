@@ -125,6 +125,13 @@ private:
     void startUpdateCheck(bool manual);
     void finishUpdateCheck();
     void drawDesktopSettings();
+    void drawPortableMigration(bool &quit);
+    bool _portableChoiceOpen = false;
+    bool _portableMigrationRunning = false;
+    bool _portableRestartRequired = false;
+    std::thread _portableThread;
+    std::atomic<bool> _portableDone{false}, _portableCancel{false};
+    std::string _portableError;
     std::vector<std::string> _libraryFolders;
     std::string _defaultLibrary;
     bool _libraryFoldersOpen = false;
