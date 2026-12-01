@@ -203,6 +203,10 @@ Error SdlSystem::init3D(int width, int height, gfx::Renderer3D *&out) {
 void SdlSystem::resetForLauncher() {
     closeController();
     closeSecond();
+    _rawJoystickEvents = true;
+    _eventPad = {};
+    _eventPadConnected = false;
+    _controllerEvents.clear();
     _controllerProfile[0] = {};
     _controllerProfile[1] = {};
     _controllerDevice[0].clear();
@@ -552,6 +556,68 @@ bool SdlSystem::waitForFocus(Event &out) {
     return true;
 }
 
+void SdlSystem::setRawJoystickEvents(bool raw) {
+    if (_rawJoystickEvents == raw) return;
+    _rawJoystickEvents = raw;
+    _controllerEvents.clear();
+    _eventPad = {};
+    _eventPadConnected = false;
+    Event released{};
+    released.type = EventType::kJoyRemoved;
+    _controllerEvents.push_back(released);
+}
+
+void SdlSystem::sampleControllerEvents() {
+    if (_rawJoystickEvents) return;
+    GamepadState current;
+    const bool connected = (SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS) && readGamepad(current);
+    if (!connected) {
+        if (_eventPadConnected) {
+            Event e{};
+            e.type = EventType::kJoyRemoved;
+            _controllerEvents.push_back(e);
+        }
+        _eventPadConnected = false;
+        _eventPad = {};
+        return;
+    }
+    for (int i = 0; i < 6; ++i) {
+        const int value = static_cast<int>(std::lround(std::clamp(current.axes[i], -1.0f, 1.0f) * 32767));
+        const int previous = static_cast<int>(std::lround(std::clamp(_eventPad.axes[i], -1.0f, 1.0f) * 32767));
+        if (!_eventPadConnected || value != previous) {
+            Event e{};
+            e.type = EventType::kJoyAxis;
+            e.joyAxis = i;
+            e.joyValue = value;
+            _controllerEvents.push_back(e);
+        }
+    }
+    for (int i = 0; i < kPadButtons; ++i) {
+        const bool down = (current.buttons & (1u << i)) != 0;
+        const bool previous = (_eventPad.buttons & (1u << i)) != 0;
+        if (down != previous) {
+            Event e{};
+            e.type = down ? EventType::kJoyButtonDown : EventType::kJoyButtonUp;
+            e.joyButton = i;
+            _controllerEvents.push_back(e);
+        }
+    }
+    auto hat = [](uint32_t buttons) {
+        return uint8_t(((buttons & (1u << kPadUp)) ? joyhat::kUp : 0) |
+            ((buttons & (1u << kPadDown)) ? joyhat::kDown : 0) |
+            ((buttons & (1u << kPadLeft)) ? joyhat::kLeft : 0) |
+            ((buttons & (1u << kPadRight)) ? joyhat::kRight : 0));
+    };
+    if (hat(current.buttons) != hat(_eventPad.buttons)) {
+        Event e{};
+        e.type = EventType::kJoyHat;
+        e.joyHat = hat(current.buttons);
+        _controllerEvents.push_back(e);
+    }
+    _eventPad = current;
+    _eventPadConnected = true;
+}
+
 bool SdlSystem::pollEvent(Event &out) {
     if (_focusLostPending) {
         _focusLostPending = false;
@@ -561,7 +627,7 @@ bool SdlSystem::pollEvent(Event &out) {
     }
     // The first joystick connected, opened when there's none: the launcher
     // takes SDL's events itself, connection notices included.
-    if (!_joystick && SDL_HasJoystick()) {
+    if (_rawJoystickEvents && !_joystick && SDL_HasJoystick()) {
         int count = 0;
         if (SDL_JoystickID *ids = SDL_GetJoysticks(&count)) {
             if (count > 0 && (_joystick = SDL_OpenJoystick(ids[0])))
@@ -654,6 +720,7 @@ bool SdlSystem::pollEvent(Event &out) {
                     _joystickId = ev.jdevice.which;
             break;
         case SDL_EVENT_JOYSTICK_REMOVED:
+            if (!_rawJoystickEvents) break;
             if (_joystick && ev.jdevice.which == _joystickId) {
                 SDL_CloseJoystick(_joystick);
                 _joystick = nullptr;
@@ -663,12 +730,14 @@ bool SdlSystem::pollEvent(Event &out) {
             break;
         case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
         case SDL_EVENT_JOYSTICK_BUTTON_UP:
+            if (!_rawJoystickEvents) break;
             if (!_joystick || ev.jbutton.which != _joystickId)
                 break;
             out.type = ev.type == SDL_EVENT_JOYSTICK_BUTTON_DOWN ? EventType::kJoyButtonDown : EventType::kJoyButtonUp;
             out.joyButton = ev.jbutton.button;
             return true;
         case SDL_EVENT_JOYSTICK_AXIS_MOTION:
+            if (!_rawJoystickEvents) break;
             if (!_joystick || ev.jaxis.which != _joystickId)
                 break;
             out.type = EventType::kJoyAxis;
@@ -676,6 +745,7 @@ bool SdlSystem::pollEvent(Event &out) {
             out.joyValue = ev.jaxis.value;
             return true;
         case SDL_EVENT_JOYSTICK_HAT_MOTION:
+            if (!_rawJoystickEvents) break;
             if (!_joystick || ev.jhat.which != _joystickId || ev.jhat.hat != 0)
                 break;
             out.type = EventType::kJoyHat;
@@ -728,6 +798,13 @@ bool SdlSystem::pollEvent(Event &out) {
         default:
             break; // ignore everything else
         }
+    }
+    if (_controllerEvents.empty())
+        sampleControllerEvents();
+    if (!_controllerEvents.empty()) {
+        out = _controllerEvents.front();
+        _controllerEvents.erase(_controllerEvents.begin());
+        return true;
     }
     return false;
 }
