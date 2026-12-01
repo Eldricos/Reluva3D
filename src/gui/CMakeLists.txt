@@ -3,7 +3,7 @@
 
 # reluva_gui: the launcher (Dear ImGui): the games list, adding games,
 # settings, and each engine's pages.
-add_library(reluva_gui STATIC launcher.cpp game_icon.cpp library_maintenance.cpp)
+add_library(reluva_gui STATIC launcher.cpp game_icon.cpp library_maintenance.cpp desktop_integration.cpp discord_presence.cpp)
 target_link_libraries(reluva_gui PUBLIC reluva_engines imgui PRIVATE reluva_warnings reluva_image)
 
 # Compile factual per-game records into the launcher, so no runtime source
@@ -23,3 +23,20 @@ foreach(record IN LISTS game_metadata)
 endforeach()
 file(GENERATE OUTPUT "${metadata_header}" CONTENT "${metadata_content}")
 target_include_directories(reluva_gui PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+
+target_compile_definitions(reluva_gui PRIVATE RELUVA_BUILD_VERSION="${PROJECT_VERSION}")
+option(RELUVA_UPDATE_CHECKS "Enable HTTPS update checks when libcurl is available" ON)
+if(RELUVA_UPDATE_CHECKS)
+    find_package(CURL QUIET)
+    if(CURL_FOUND)
+        target_link_libraries(reluva_gui PRIVATE CURL::libcurl)
+        target_compile_definitions(reluva_gui PRIVATE RELUVA_HAVE_CURL)
+    endif()
+endif()
+if(WIN32)
+    target_link_libraries(reluva_gui PRIVATE ole32 uuid)
+endif()
+set(RELUVA_DISCORD_APP_ID "" CACHE STRING "Registered Discord application ID; empty disables presence")
+if(RELUVA_DISCORD_APP_ID MATCHES "^[0-9]+$")
+    target_compile_definitions(reluva_gui PRIVATE RELUVA_DISCORD_APP_ID="${RELUVA_DISCORD_APP_ID}")
+endif()
