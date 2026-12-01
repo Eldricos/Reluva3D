@@ -60,6 +60,9 @@ ControllerProfile controllerProfile(const std::map<std::string, std::string> &s)
     p.pedalCurve = number("pedal_curve", 1, .25f, 4);
     p.stickCurve = number("stick_curve", 1, .25f, 4);
     p.combinedPedals = flag(s, "combined_pedals", false);
+    p.wheelRotationDegrees = static_cast<int>(number("wheel_rotation_degrees", 0, 0, 2160));
+    if (p.wheelRotationDegrees < 90) p.wheelRotationDegrees = 0;
+    p.wheelAutoCentre = number("wheel_auto_centre", 1, 0, 1);
     p.acceleratorRest = number("accelerator_rest", 1, -1, 1);
     p.acceleratorFull = number("accelerator_full", -1, -1, 1);
     p.brakeRest = number("brake_rest", 1, -1, 1);
