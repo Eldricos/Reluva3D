@@ -42,12 +42,31 @@ ControllerProfile controllerProfile(const std::map<std::string, std::string> &s)
     p.vibration = number("vibration", 1, 0, 1);
     p.invertLeftY = flag(s, "invert_left_y", false);
     p.invertRightY = flag(s, "invert_right_y", false);
+    p.wheelDeadZone = number("wheel_dead_zone", 0, 0, .45f);
+    p.wheelSensitivity = number("wheel_sensitivity", 1, .25f, 2);
+    p.pedalDeadZone = number("pedal_dead_zone", 0, 0, .45f);
+    p.wheelForce = number("wheel_force", 1, 0, 1);
+    p.invertSteering = flag(s, "invert_steering", false);
+    p.acceleratorAxis = static_cast<int>(number("accelerator_axis", -1, -1, 15));
+    p.brakeAxis = static_cast<int>(number("brake_axis", -1, -1, 15));
+    if (p.acceleratorAxis == 0 || p.acceleratorAxis == p.brakeAxis)
+        p.acceleratorAxis = -1;
+    if (p.brakeAxis == 0)
+        p.brakeAxis = -1;
     return p;
 }
 
 void calibrateController(GamepadState &state, const ControllerProfile &p) {
-    if (state.wheel)
+    if (state.wheel) {
+        const float axis = std::clamp(state.axes[0], -1.0f, 1.0f);
+        state.axes[0] = std::copysign(std::clamp((std::abs(axis) - p.wheelDeadZone) /
+            (1 - p.wheelDeadZone) * p.wheelSensitivity, 0.0f, 1.0f), axis);
+        if (p.invertSteering)
+            state.axes[0] = -state.axes[0];
+        for (int i = 4; i < 6; ++i)
+            state.axes[i] = std::clamp((state.axes[i] - p.pedalDeadZone) / (1 - p.pedalDeadZone), 0.0f, 1.0f);
         return;
+    }
     for (int i = 0; i < 4; ++i) {
         const float axis = std::clamp(state.axes[i], -1.0f, 1.0f);
         const float magnitude = std::clamp((std::abs(axis) - p.deadZone) / (1 - p.deadZone) * p.sensitivity, 0.0f, 1.0f);
@@ -65,6 +84,17 @@ GamepadForce calibrateForce(GamepadForce force, const ControllerProfile &p, bool
     if (!wheel) {
         force.constant *= p.vibration;
         force.vibration *= p.vibration;
+    } else {
+        force.constant *= p.wheelForce;
+        force.spring *= p.wheelForce;
+        force.damper *= p.wheelForce;
+        force.vibration *= p.wheelForce;
+        if (p.invertSteering) {
+            force.constant = -force.constant;
+            force.springCentre = -force.springCentre;
+        }
+        if (p.wheelForce == 0)
+            force.autoCentre = false;
     }
     return force;
 }
