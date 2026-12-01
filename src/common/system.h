@@ -25,6 +25,11 @@ namespace reluva {
  */
 struct DisplayOptions {
     static constexpr int kAutoScale = -1;
+    std::string fullscreenMode = "borderless"; ///< Desktop or exclusive fullscreen, when fullscreen is active.
+    int fpsLimit = 0; ///< Zero leaves the engine's presentation rate unchanged.
+    bool confineMouse = false; ///< Confine the visible pointer while the game has focus.
+    bool manualPause = false; ///< Opt in only after the engine has verified safe pause behaviour.
+    std::string audioDevice; ///< Preferred playback device name, empty means system default.
     bool fullscreen = false;     // start in full screen (Alt+Enter still switches)
     int windowScale = 0;         // the window as a multiple of the game's size; 0: as it is;
                                  // kAutoScale: 2 where it fits, else 1
@@ -189,6 +194,9 @@ public:
     virtual void setFocusPauseScreen(FocusPauseScreen mode) { (void)mode; }
     /** Multiplayer or other real-time modes may temporarily forbid automatic pausing. */
     virtual void setFocusPauseAllowed(bool allowed) { (void)allowed; }
+
+    /** Engines may release ordinary cursor confinement during menus or dialogs. */
+    virtual void setMouseConfinementAllowed(bool allowed) { (void)allowed; }
 
     // Time.
 
