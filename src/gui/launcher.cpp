@@ -3,6 +3,7 @@
 
 #include "gui/launcher.h"
 #include "gui/game_icon.h"
+#include "gui/library_maintenance.h"
 
 #include "backends/platform/sdl3/sdl_system.h"
 #include "common/settings.h"
@@ -248,6 +249,9 @@ Launcher::Launcher(SdlSystem &system, Config &config, LauncherPurpose purpose)
 }
 
 Launcher::~Launcher() {
+    _maintenanceCancel = true;
+    if (_maintenanceThread.joinable())
+        _maintenanceThread.join();
     _sizeCancel = true;
     if (_sizeThread.joinable())
         _sizeThread.join();
@@ -285,11 +289,12 @@ std::optional<GameTarget> Launcher::run() {
 
         handlePickedFolder();
         finishImport();
+        updateMaintenance();
         finishSizeScan();
         if (_columnVisible["install_size"] && !_sizeThread.joinable() && !_importRunning &&
             std::chrono::steady_clock::now() >= _nextSizeScan)
             startSizeScan();
-        if (!_importRunning && std::chrono::steady_clock::now() >= _nextAvailabilityCheck)
+        if (!_importRunning && !_maintenanceRunning && std::chrono::steady_clock::now() >= _nextAvailabilityCheck)
             refreshAvailability();
 
         ImGui_ImplSDLRenderer3_NewFrame();
@@ -451,7 +456,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
             if (ImGui::Selectable((label + "##game").c_str(), _selected == name,
                                   ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick)) {
                 _selected = name;
-                if (available && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && !_importRunning)
+                if (available && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && !_importRunning && !_maintenanceRunning && !_pickInProgress && !_importPlan)
                     launch = launchTarget(name);
             }
             if (ImGui::IsItemHovered())
@@ -476,12 +481,20 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     const ImVec2 bsize(-1, 0);
     const bool haveSelection = _config.hasSection(_selected) && _selected != Config::kGlobalSection;
 
-    ImGui::BeginDisabled(!haveSelection || !gameAvailable(_selected) || _importRunning);
-    if (ImGui::Button(viewing ? "View" : "Start", bsize))
-        launch = launchTarget(_selected);
+    const bool busy = _importRunning || _maintenanceRunning || _pickInProgress || _importPlan.has_value();
+    const bool locating = haveSelection && !gameAvailable(_selected);
+    ImGui::BeginDisabled(!haveSelection || busy);
+    if (ImGui::Button(locating ? "Locate Game..." : viewing ? "View" : "Start", bsize)) {
+        if (locating) {
+            _pickedGameTarget = _selected;
+            pickMaintenance(Pick::kLocateGame);
+        } else {
+            launch = launchTarget(_selected);
+        }
+    }
     ImGui::EndDisabled();
 
-    ImGui::BeginDisabled(_pickInProgress || _importRunning || _importPlan);
+    ImGui::BeginDisabled(busy);
     if (ImGui::Button("Add Game...", bsize)) {
         _pickInProgress = true;
         _pickFor = Pick::kAddGame;
@@ -497,11 +510,13 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Copy a game's files from its CD or an install into a folder of Reluva's,\n"
                           "only those Reluva needs; nothing is installed");
+    if (ImGui::Button("Scan for Games...", bsize))
+        pickMaintenance(Pick::kScanGames);
     ImGui::EndDisabled();
 
     const auto addonIt = _addons.find(_selected);
     const GameAddons addons = addonIt == _addons.end() ? GameAddons{} : addonIt->second;
-    const bool addonBusy = !haveSelection || !gameAvailable(_selected) || _importRunning || _importPlan || _pickInProgress;
+    const bool addonBusy = !haveSelection || !gameAvailable(_selected) || busy;
     ImGui::BeginDisabled(addonBusy || addons.patch != AddonStatus::kAvailable);
     if (ImGui::Button("Apply Patch...", bsize))
         pickPatch(Pick::kPatchForGame);
@@ -521,7 +536,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
             "Add an expansion from its CD or installed folder");
     ImGui::EndDisabled();
 
-    ImGui::BeginDisabled(!haveSelection || _importRunning);
+    ImGui::BeginDisabled(!haveSelection || busy);
     if (ImGui::Button("Remove", bsize)) {
         if (auto it = _gameIcons.find(_selected); it != _gameIcons.end()) {
             if (it->second) SDL_DestroyTexture(it->second);
@@ -552,13 +567,17 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
         _gameSettingsTarget = _selected;
         _gameSettingsOpen = true;
     }
+    if (ImGui::Button("More...", bsize)) {
+        _moreTarget = _selected;
+        _moreOpen = true;
+    }
     ImGui::EndDisabled();
     if (ImGui::Button("Settings...", bsize))
         _settingsOpen = true;
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Display and sound settings for every game, and each engine's settings for its games");
     // The testbed checks the backend, with no game: for developers only.
-    if (viewing && ImGui::Button("Run Testbed", bsize))
+    if (viewing && !busy && ImGui::Button("Run Testbed", bsize))
         launch = GameTarget{"testbed", "testbed", "testbed", "Testbed", {}, {}, _config.settingsFor("testbed")};
 
     ImGui::Spacing();
@@ -576,6 +595,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     drawSettingsWindow();
     drawColumnSettings();
     drawGameSettingsWindow();
+    drawMaintenance();
     if (_extension)
         _extension->drawWindows();
 
@@ -629,6 +649,12 @@ void Launcher::handlePickedFolder() {
     if (!folder)
         return;
 
+    if (_pickFor == Pick::kLocateGame || _pickFor == Pick::kScanGames ||
+        _pickFor == Pick::kBackupGame || _pickFor == Pick::kRestoreGame ||
+        _pickFor == Pick::kExportLibrary || _pickFor == Pick::kImportLibrary) {
+        handleMaintenancePick(*folder);
+        return;
+    }
     const bool installedAddon = _pickFor == Pick::kPatchForGame || _pickFor == Pick::kExpansionForGame;
     if (_pickFor == Pick::kPatchForImport || installedAddon) {
         // A patch for the import shown, or for the selected game (a plan
@@ -701,6 +727,10 @@ void Launcher::handlePickedFolder() {
 }
 
 void Launcher::addGame(const DetectedGame &game, const std::string &path) {
+    if (const auto existing = duplicateTarget(game, path); !existing.empty()) {
+        _duplicateTarget = existing;
+        return;
+    }
     std::string name = game.gameId;
     for (int n = 2; _config.hasSection(name); ++n)
         name = game.gameId + "-" + std::to_string(n);
@@ -1069,6 +1099,13 @@ void Launcher::drawSettingsWindow() {
     }
     if (ImGui::Button("Customize library columns..."))
         _columnsOpen = true;
+    ImGui::BeginDisabled(_pickInProgress || _importRunning || _maintenanceRunning || _importPlan.has_value());
+    if (ImGui::Button("Export Library..."))
+        pickMaintenance(Pick::kExportLibrary);
+    ImGui::SameLine();
+    if (ImGui::Button("Import Library..."))
+        pickMaintenance(Pick::kImportLibrary);
+    ImGui::EndDisabled();
     ImGui::TextDisabled("For individual games, select a game and open Game Settings...");
     ImGui::Separator();
     const std::string section = engine ? Config::engineSection(engine->id()) : Config::kGlobalSection;
