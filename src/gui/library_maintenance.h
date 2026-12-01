@@ -7,6 +7,7 @@
 
 #include <filesystem>
 #include <string>
+#include <atomic>
 
 namespace reluva::maintenance {
 
@@ -14,6 +15,13 @@ namespace reluva::maintenance {
 bool safeTarget(const std::string &name);
 /** Compare paths, resolving existing symlinks and redundant components. */
 bool sameFolder(const std::filesystem::path &a, const std::filesystem::path &b);
+/** Whether one path contains the other, including equality. */
+bool overlaps(const std::filesystem::path &a, const std::filesystem::path &b);
+/** Copy an installation into a new directory and compare every file byte-for-byte.
+ * The source is never modified. A failed copy removes only the newly created destination.
+ */
+Error copyVerifiedInstall(const std::filesystem::path &source, const std::filesystem::path &destination,
+                          const std::atomic<bool> &cancel);
 /** Open a directory in the platform's file manager. */
 Error openFolder(const std::filesystem::path &path);
 /** Export settings and engine-managed saves into a new backup directory. */
