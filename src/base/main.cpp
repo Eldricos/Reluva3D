@@ -22,6 +22,7 @@
 #include <filesystem>
 #include <optional>
 #include <map>
+#include <limits>
 #include <string>
 
 using namespace reluva;
@@ -154,6 +155,15 @@ int main(int argc, char **argv) {
         const auto started = std::chrono::steady_clock::now();
         const auto pausedBefore = system.focusPausedMillis();
         const auto playedAt = std::time(nullptr);
+        long long launches = 0;
+        try {
+            launches = std::max(0LL, std::stoll(config.get(target->target, "launch_count", "0")));
+        } catch (const std::exception &) {}
+        if (launches < std::numeric_limits<long long>::max())
+            ++launches;
+        config.set(target->target, "launch_count", std::to_string(launches));
+        if (Error saveError = config.save())
+            SDL_Log("%s", saveError.message.c_str());
         Error err = engine->run();
         if (!err) {
             long long total = 0;
