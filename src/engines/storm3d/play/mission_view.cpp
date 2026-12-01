@@ -4364,6 +4364,7 @@ void MissionView::draw(uint64_t millis) {
             _ships[i].speed = 0;
         _scene.moveUnit(i, _ships[i].at, _ships[i].heading);
     }
+    logWatched();
     // What the player's units see now, after they've moved.
     std::vector<MapScene::Sight> sights;
     for (size_t i = 0; i < _scene.units().size() && i < _dead.size() && i < _scans.size(); ++i)

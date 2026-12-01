@@ -190,6 +190,22 @@ under the pointer, (214, 146, 74), where Reluva doesn't, so the pointer
 waits clear of it. The two games' ship, the same, bore different names
 (USS Hancock, USS Wright): each picks one of its class's at random.
 
+A mission tried over and over need not be played from the main menu
+each time. Reluva's run saves the mission at a time on its clock
+(`engine-shot ... -save-at <ms> <file>`) and starts from such a save
+(`-load <file>`), the intro and menus passed over, its script then
+counting from the save; `-watch` writes the named units' state to
+stderr each second (an index, a definition such as `ktoral`, or a
+player's, `slot2`, comma separated): place, heading, speed, goal and
+way, target and chase, order, alert, shields and crew, and whether it's
+bound for a wormhole, in one, hidden or cloaked. So a run is played to
+a checkpoint once, and each try from there costs only its own minutes
+(Vendetta's 160 seconds took 3 minutes 40 to reach; 30 more from the
+save took 3 seconds). The original saves by its MENU button and Save
+Game, as a script can press them, and its saves are read by
+`program-save`; its Load Game list isn't drawn in the emulator, so it
+isn't yet started from a save by a script.
+
 A skirmish: Multiplayer, a name typed (`PLAYER`), Instant Action, then
 the Game Setup screen's launch:
 

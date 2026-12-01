@@ -2,11 +2,14 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // reluva-tool storm3d engine-shot <game folder> <out.png> <ms> [-save dir]
-// [-script file] [event...]: runs the game itself (its front end) without
-// a window, by a clock of its own, the player's moves given as events or as
-// a script waiting on the screen (devtools/input_script.h), its player's
-// files in `dir` if given, and writes the screen at `ms` as PNG, to set
-// beside the original's frames from `host`.
+// [-script file] [-load file] [-save-at ms file] [-watch units] [event...]:
+// runs the game itself (its front end) without a window, by a clock of its
+// own, the player's moves given as events or as a script waiting on the
+// screen (devtools/input_script.h), its player's files in `dir` if given,
+// and writes the screen at `ms` as PNG, to set beside the original's frames
+// from `host`. A run can start from a saved mission, save one at a time on
+// its clock, and write units' state each second, so a mission is played to
+// a checkpoint once and tried on from there.
 
 #include "common/headless_system.h"
 #include "common/text.h"
@@ -21,6 +24,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -194,16 +198,24 @@ int cmdEngineShot(int argc, char **argv) {
     if (argc < 5) {
         std::fprintf(stderr,
                      "usage: reluva-tool storm3d engine-shot <game folder> <out.png> <ms> [-save dir] [-script file] "
-                     "[event...]\n");
+                     "[-load file] [-save-at ms file] [-watch units] [event...]\n");
         return 2;
     }
     ScriptSystem sys;
     sys.shotAt = std::strtoull(argv[4], nullptr, 10);
     std::filesystem::path save;
     tools::InputScript script;
+    std::map<std::string, std::string> settings{{"seed", "86"}};
     for (int i = 5; i < argc; ++i)
         if (std::string(argv[i]) == "-save" && i + 1 < argc) {
             save = argv[++i];
+        } else if (std::string(argv[i]) == "-load" && i + 1 < argc) {
+            settings["load"] = std::filesystem::absolute(argv[++i]).string();
+        } else if (std::string(argv[i]) == "-save-at" && i + 2 < argc) {
+            const std::string at = argv[++i];
+            settings["saveAt"] = at + ":" + std::filesystem::absolute(argv[++i]).string();
+        } else if (std::string(argv[i]) == "-watch" && i + 1 < argc) {
+            settings["watch"] = argv[++i];
         } else if (std::string(argv[i]) == "-script" && i + 1 < argc) {
             if (Error err = script.readFile(argv[++i])) {
                 std::fprintf(stderr, "%s\n", err.message.c_str());
@@ -222,7 +234,7 @@ int cmdEngineShot(int argc, char **argv) {
     // Seed 86 rolls a skirmish's Random sides and places as the original's
     // runs in the emulator had them: the player at Camera_1, the computer
     // at Camera_4, both Federation.
-    GameTarget target{"armada", "storm3d", "armada", "Star Trek: Armada", argv[2], save, {{"seed", "86"}}};
+    GameTarget target{"armada", "storm3d", "armada", "Star Trek: Armada", argv[2], save, settings};
     if (Error err = engine->create(sys, target)->run()) {
         std::fprintf(stderr, "%s\n", err.message.c_str());
         return 1;
@@ -245,9 +257,13 @@ int cmdEngineShot(int argc, char **argv) {
 const tool::Commands kCommands(
     "storm3d",
     {
-        {"engine-shot", "<game folder> <out.png> <ms> [-save dir] [-script file] [event...]",
+        {"engine-shot",
+         "<game folder> <out.png> <ms> [-save dir] [-script file] [-load file] [-save-at ms file] [-watch units] "
+         "[event...]",
          "the game run without a window, events at their times (1500:move:x:y, "
-         "2000:click:x:y, 2000:rclick:x:y, 2000:down:x:y, 2500:up:x:y, 300:key:escape), the player's files in dir, its screen at ms written as PNG",
+         "2000:click:x:y, 2000:rclick:x:y, 2000:down:x:y, 2500:up:x:y, 300:key:escape), the player's files in dir, its screen at ms written as PNG; "
+         "started from a saved mission, saving one at ms, and writing the units named (an index, a definition, slotN; "
+         "comma separated) each second",
          cmdEngineShot},
     });
 

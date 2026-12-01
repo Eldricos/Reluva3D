@@ -358,6 +358,12 @@ public:
         _alertAudio = alerts;
     }
     /** Whether ships fight as the Director's Cut has them: the centres of combat and their parts. */
+    /**
+     * For the tools: units whose state is written to stderr each second,
+     * by index, by definition ("ktoral"), or a player's ("slot2"), comma
+     * separated.
+     */
+    void setWatch(const std::string &what);
     void setDirectorsCut(bool on) { _directorsCut = on; }
     void setGameSpeed(int speed) { _gameSpeed = speed >= 1 && speed <= 12 ? speed : 3; }
     /**
@@ -536,6 +542,9 @@ private:
     std::vector<bool> _veiled;           // a unit hidden by a nebula this pass
     std::vector<float> _speedBy;         // its nebulae's least coefficient this pass
     std::vector<float> _speedMost;       // and least limit, negative none
+    std::vector<std::string> _watch;     // the units whose state is written each second (setWatch)
+    uint64_t _watchedAt = 0;
+    void logWatched();
     void readNebulae(const BznMap &map);
     void runNebulae(double seconds);
     /** Whether `unit` can see and fire on `target`: not one a nebula hides from it. */

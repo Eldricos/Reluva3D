@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// A unit's state written each second, for the tools (engine-shot -watch):
+// what the code makes of it, without a build of one's own to print it.
+
+#include "common/text.h"
+#include "engines/storm3d/play/mission_view.h"
+
+#include <cstdio>
+#include <string>
+
+namespace reluva::storm3d {
+
+void MissionView::setWatch(const std::string &what) {
+    _watch = text::split(what, ',');
+}
+
+void MissionView::logWatched() {
+    if (_watch.empty() || _last / 1000 == _watchedAt / 1000)
+        return;
+    _watchedAt = _last;
+    const std::vector<MapScene::Unit> &units = _scene.units();
+    // By index, by definition ("ktoral"), or every unit of a player ("slot2").
+    auto wanted = [&](size_t i) {
+        for (const std::string &w : _watch) {
+            if (w == std::to_string(i) || text::equalsIgnoreCase(w, units[i].odf) ||
+                (w.starts_with("slot") && w.substr(4) == std::to_string(units[i].slot)))
+                return true;
+        }
+        return false;
+    };
+    const double clock = _missionScripts ? double(_missionScripts->clock()) : 0;
+    for (size_t i = 0; i < units.size() && i < _ships.size() && i < _vitals.size(); ++i) {
+        if (!wanted(i))
+            continue;
+        const Movement::Ship &ship = _ships[i];
+        const Combat::Vitals &v = _vitals[i];
+        std::string order = "-";
+        if (auto o = _scriptOrders.find(i); o != _scriptOrders.end()) {
+            static const char *const kKinds[] = {"path", "follow", "attack", "hunt"};
+            order = std::string(kKinds[size_t(o->second.kind)]) + ":" + std::to_string(o->second.target);
+            if (!o->second.path.empty())
+                order += ":" + o->second.path;
+        }
+        if (_searching.count(i))
+            order += "+search";
+        std::string goal = "-";
+        if (ship.goal)
+            goal = text::format("%.0f,%.0f", (*ship.goal)[0], (*ship.goal)[2]);
+        std::fprintf(stderr,
+                     "watch %.2f (scripts %.2f) %zu %s slot %d%s at %.0f,%.0f,%.0f heading %.2f speed %.1f goal %s "
+                     "route %zu target %d%s order %s alert %d shields %.0f/%.0f crew %.0f/%.0f%s%s%s%s\n",
+                     double(_last) / 1000, clock, i, units[i].odf.c_str(), units[i].slot,
+                     i < _dead.size() && _dead[i] ? " dead" : "", ship.at[0], ship.at[1], ship.at[2],
+                     double(ship.heading), double(ship.speed), goal.c_str(), ship.route.size(),
+                     i < _targets.size() ? _targets[i] : -1, i < _chasing.size() && _chasing[i] ? " chasing" : "",
+                     order.c_str(), alertOf(i), double(v.shields), double(v.maxShields), double(v.crew),
+                     double(v.maxCrew), _boundFor.count(i) ? " bound-for-wormhole" : "",
+                     inWormholeQueue(i) ? " in-wormhole" : "", i < _veiled.size() && _veiled[i] ? " hidden" : "",
+                     i < _cloaked.size() && _cloaked[i] ? " cloaked" : "");
+    }
+}
+
+} // namespace reluva::storm3d

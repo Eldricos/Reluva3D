@@ -27,6 +27,8 @@
 #include "engines/storm3d/shell/single_player.h"
 
 #include <algorithm>
+#include <cstdio>
+#include <fstream>
 #include <optional>
 #include <ctime>
 #include <cstdlib>
@@ -173,11 +175,8 @@ public:
         };
         // A saved game read and its map loaded, as a mission starts; the
         // mission then put back as it was saved (0x53b8b0).
-        auto loadSaved = [&](const std::string &name) -> Error {
-            std::vector<uint8_t> data;
+        auto loadData = [&](const std::vector<uint8_t> &data) -> Error {
             SavedGame game;
-            if (player().read("save/" + name, data))
-                return Error::success();
             // Reluva's own, else the program's, its campaign's mission
             // started and set as it was; else the list stays.
             std::optional<ProgramSave> program;
@@ -213,6 +212,12 @@ public:
             loadingOn = true;
             return Error::success();
         };
+        auto loadSaved = [&](const std::string &name) -> Error {
+            std::vector<uint8_t> data;
+            if (player().read("save/" + name, data))
+                return Error::success();
+            return loadData(data);
+        };
         // The mission saved, a new file or over the one chosen; the screen
         // stays, its list read again (0x53eac0).
         auto saveGame = [&]() {
@@ -237,6 +242,26 @@ public:
             (void)player().write("save/" + name, game.bytes());
             listSaved();
         };
+        // For the tools (engine-shot's -load, -save-at and -watch): a saved
+        // game started at once, the intro passed over; the mission saved at
+        // a time on the run's clock; a unit's state written each second.
+        std::optional<std::pair<uint64_t, std::string>> saveAt;
+        if (auto it = _target.settings.find("saveAt"); it != _target.settings.end()) {
+            const size_t colon = it->second.find(':');
+            if (colon != std::string::npos)
+                saveAt = {std::strtoull(it->second.c_str(), nullptr, 10), it->second.substr(colon + 1)};
+        }
+        if (auto it = _target.settings.find("watch"); it != _target.settings.end())
+            mission.setWatch(it->second);
+        if (auto it = _target.settings.find("load"); it != _target.settings.end()) {
+            std::ifstream in(it->second, std::ios::binary);
+            const std::vector<uint8_t> data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            if (data.empty())
+                return Error::fail("can't read " + it->second);
+            intro = stopIntro();
+            if (Error err = loadData(data))
+                return err;
+        }
         // A saved game deleted, with the picture and track the program
         // keeps beside some (0x53c186).
         auto deleteSaved = [&]() {
@@ -682,6 +707,24 @@ public:
                     mission.drawScreen(screen, now);
                 } else {
                     mission.draw(now);
+                    if (saveAt && now >= saveAt->first) {
+                        SavedGame game;
+                        if (Error err = mission.save(game.state)) {
+                            std::fprintf(stderr, "not saved at %llu ms: %s\n", (unsigned long long)now,
+                                         err.message.c_str());
+                        } else {
+                            game.description = mission.map();
+                            game.campaign = single.campaign();
+                            game.mission = single.missionIndex();
+                            game.map = mission.map();
+                            const std::vector<uint8_t> bytes = game.bytes();
+                            std::ofstream out(saveAt->second, std::ios::binary);
+                            out.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
+                            std::fprintf(stderr, "saved at %llu ms: %s\n", (unsigned long long)now,
+                                         saveAt->second.c_str());
+                        }
+                        saveAt.reset();
+                    }
                     if (mission.takeMenuRequest()) {
                         if (Error err = gameMenu.load(_files, mission.menu())) {
                             stopAll();
