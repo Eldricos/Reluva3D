@@ -116,6 +116,13 @@ private:
     void drawGameContext(const std::string &target);
     void drawCollectionsWindow();
     void saveCollections();
+    void saveLibraryFilters();
+    bool _rememberFilters = true;
+    std::map<std::string, float> _columnWidths;
+    int _tableRevision = 0;
+    bool _widthsDirty = false;
+    char _renameCollection[128]{};
+    std::string _renameFrom;
     bool matchesLibraryFilter(const std::string &target) const;
     void drawLibraryIcon(const std::string &target, const std::string &label, float size, bool available);
     std::string _libraryView = "details";
