@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "emulation/x86/directx/sound3d.h"
 #include "emulation/x86/win32.h"
 
 #include <cstddef>
@@ -43,6 +44,8 @@ public:
      * mixer's thread.
      */
     std::shared_ptr<audio::OutputStream> output();
+    /** How 3D buffers fall off with distance (Rolloff::kInverse unless set). */
+    void setRolloff(Rolloff rolloff);
     /** Buffers made so far (duplicates too), and those playing now. */
     ///@{
     size_t buffersMade() const;

@@ -9,6 +9,7 @@ add_library(reluva_video STATIC
     bink.cpp
     bink_tables.cpp
     cinepak.cpp
+    flic.cpp
     indeo5.cpp
     indeo5_tables.cpp
     mdec.cpp

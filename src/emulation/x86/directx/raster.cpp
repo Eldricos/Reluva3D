@@ -15,6 +15,7 @@
 //   whatever their pixel formats.
 
 #include "emulation/x86/directx/device.h"
+#include "emulation/x86/directx/gpu_raster.h"
 
 #include <algorithm>
 #include <cmath>
@@ -260,15 +261,106 @@ float planeDistance(const ClipVertex &v, int plane) {
 
 } // namespace
 
+ClipVertex TriangleSetup::project(const ClipVertex &v) const {
+    ClipVertex p = v;
+    const float rhw = 1 / v.w;
+    p.x = float(viewport.x) + (v.x * rhw + 1) * float(viewport.width) / 2;
+    p.y = float(viewport.y) + (1 - v.y * rhw) * float(viewport.height) / 2;
+    p.z = viewport.minZ + v.z * rhw * (viewport.maxZ - viewport.minZ);
+    p.w = rhw;
+    return p;
+}
+
+void TriangleSetup::add(const ClipVertex &a, const ClipVertex &b, const ClipVertex &c,
+                        std::vector<std::array<ClipVertex, 3>> &out) const {
+    // Each plane adds at most one corner: 3 + 6 at most.
+    struct Polygon {
+        ClipVertex v[9];
+        size_t n = 0;
+        size_t size() const { return n; }
+        ClipVertex &operator[](size_t i) { return v[i]; }
+        const ClipVertex &operator[](size_t i) const { return v[i]; }
+    } polys[2];
+    Polygon *poly = &polys[0];
+    poly->v[0] = a, poly->v[1] = b, poly->v[2] = c, poly->n = 3;
+    // Flat shaded, the triangle is the first vertex's colour however it's
+    // clipped (which can cut that vertex away): every corner given it,
+    // the fog factor (specular's alpha) still each its own.
+    if (flat)
+        for (size_t i = 1; i < 3; ++i) {
+            poly->v[i].diffuse = a.diffuse;
+            poly->v[i].specular = {a.specular.r, a.specular.g, a.specular.b, poly->v[i].specular.a};
+        }
+    if (!projected) {
+        for (int plane = 0; plane < 6 && poly->n; ++plane) {
+            Polygon &next = poly == &polys[0] ? polys[1] : polys[0];
+            next.n = 0;
+            for (size_t i = 0; i < poly->n; ++i) {
+                const ClipVertex &p = (*poly)[i];
+                const ClipVertex &q = (*poly)[(i + 1) % poly->n];
+                const float dp = planeDistance(p, plane);
+                const float dq = planeDistance(q, plane);
+                if (dp >= 0)
+                    next.v[next.n++] = p;
+                if ((dp >= 0) != (dq >= 0))
+                    next.v[next.n++] = lerp(p, q, dp / (dp - dq));
+            }
+            poly = &next;
+        }
+        if (poly->n < 3)
+            return;
+        for (size_t i = 0; i < poly->n; ++i) {
+            if (poly->v[i].w <= 0)
+                return;
+            poly->v[i] = project(poly->v[i]);
+        }
+    }
+    const Polygon &shape = *poly;
+    // Winding on the screen (y down): positive is clockwise.
+    float area = 0;
+    for (size_t i = 0; i < shape.size(); ++i) {
+        const ClipVertex &p = shape[i];
+        const ClipVertex &q = shape[(i + 1) % shape.size()];
+        area += p.x * q.y - q.x * p.y;
+    }
+    if ((cull == 2 && area > 0) || (cull == 3 && area < 0) || area == 0)
+        return;
+    for (size_t i = 1; i + 1 < shape.size(); ++i)
+        out.push_back({shape[0], shape[i], shape[i + 1]});
+}
+
+size_t TriangleSetup::count(uint32_t primitive, size_t indices) {
+    if (primitive == 4)
+        return indices / 3;
+    return (primitive == 5 || primitive == 6) && indices >= 3 ? indices - 2 : 0;
+}
+
+void TriangleSetup::addRange(uint32_t primitive, const std::vector<ClipVertex> &v, const std::vector<uint32_t> &order,
+                             size_t first, size_t last, std::vector<std::array<ClipVertex, 3>> &out) const {
+    for (size_t t = first; t < last; ++t)
+        switch (primitive) {
+        case 4: // triangle list
+            add(v[order[3 * t]], v[order[3 * t + 1]], v[order[3 * t + 2]], out);
+            break;
+        case 5: // triangle strip: every other one turned round to keep the winding
+            if (t & 1)
+                add(v[order[t + 1]], v[order[t]], v[order[t + 2]], out);
+            else
+                add(v[order[t]], v[order[t + 1]], v[order[t + 2]], out);
+            break;
+        case 6: // triangle fan
+            add(v[order[0]], v[order[t + 1]], v[order[t + 2]], out);
+            break;
+        default:
+            return;
+        }
+}
+
 // Vertices.
 
-void Device::transformAndLight(const VertexLayout &layout, uint32_t vertices, uint32_t stride, uint32_t count,
+void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, uint32_t stride, uint32_t count,
                                std::vector<ClipVertex> &out) {
-    Cpu &c = s->cpu;
     out.resize(count);
-    if (!c.valid(vertices, stride * count))
-        return out.clear();
-    const uint8_t *mem = c.memory().data() + vertices;
     const Matrix world = transforms[1];
     const Matrix view = transforms[2];
     const Matrix proj = transforms[3];
@@ -346,6 +438,7 @@ void Device::transformAndLight(const VertexLayout &layout, uint32_t vertices, ui
                 const Color mSpecular = source(kSpecularSource, material.specular);
                 const Color mEmissive = source(kEmissiveSource, material.emissive);
                 Color d = add(mEmissive, mul(ambientLight, mAmbient));
+                Color fallen = ambientLight; // with lightsAtMostWhite: the light alone
                 Color sp{};
                 float toEye[3] = {-eye[0], -eye[1], -eye[2]};
                 if (renderStates[kLocalViewer])
@@ -367,6 +460,8 @@ void Device::transformAndLight(const VertexLayout &layout, uint32_t vertices, ui
                         normalize3(toLight);
                         const float a = l.att0 + l.att1 * dist + l.att2 * dist * dist;
                         atten = a > 0 ? 1 / a : 1;
+                        if (l.attenuationAtMostOne)
+                            atten = std::min(atten, 1.0f);
                         if (l.type == 2) { // spot
                             const float rho = -dot3(toLight, e.dir);
                             const float cosPhi = std::cos(l.phi / 2);
@@ -381,6 +476,7 @@ void Device::transformAndLight(const VertexLayout &layout, uint32_t vertices, ui
                     d = add(d, scale(mul(l.ambient, mAmbient), atten));
                     const float ndotl = std::max(0.0f, dot3(normal, toLight));
                     d = add(d, scale(mul(l.diffuse, mDiffuse), atten * spot * ndotl));
+                    fallen = add(fallen, add(scale(l.ambient, atten), scale(l.diffuse, atten * spot * ndotl)));
                     if (specularOn && ndotl > 0 && material.power > 0) {
                         float h[3] = {toLight[0] + toEye[0], toLight[1] + toEye[1], toLight[2] + toEye[2]};
                         normalize3(h);
@@ -388,8 +484,14 @@ void Device::transformAndLight(const VertexLayout &layout, uint32_t vertices, ui
                         sp = add(sp, scale(mul(l.specular, mSpecular), atten * spot * s));
                     }
                 }
-                o.diffuse = {d.r, d.g, d.b, mDiffuse.a};
-                o.specular = {sp.r, sp.g, sp.b, 1};
+                // A lit colour is clamped to 0..1 at the vertex, as Direct3D
+                // does: two bright lights on a surface saturate it, they
+                // don't brighten its texture past white.
+                auto clamp01 = [](float v) { return std::clamp(v, 0.0f, 1.0f); };
+                if (lightsAtMostWhite)
+                    d = add(mEmissive, mul({clamp01(fallen.r), clamp01(fallen.g), clamp01(fallen.b), 1}, mDiffuse));
+                o.diffuse = {clamp01(d.r), clamp01(d.g), clamp01(d.b), mDiffuse.a};
+                o.specular = {clamp01(sp.r), clamp01(sp.g), clamp01(sp.b), 1};
             } else {
                 o.diffuse = vDiffuse;
                 o.specular = vSpecular;
@@ -448,19 +550,33 @@ void Device::transformAndLight(const VertexLayout &layout, uint32_t vertices, ui
 }
 
 ClipVertex Device::project(const ClipVertex &v) const {
-    ClipVertex p = v;
-    const float rhw = 1 / v.w;
-    p.x = float(viewport.x) + (v.x * rhw + 1) * float(viewport.width) / 2;
-    p.y = float(viewport.y) + (1 - v.y * rhw) * float(viewport.height) / 2;
-    p.z = viewport.minZ + v.z * rhw * (viewport.maxZ - viewport.minZ);
-    p.w = rhw;
-    return p;
+    return setup().project(v);
+}
+
+TriangleSetup Device::setup() const {
+    return {viewport, _projected, _cfg.flat, renderStates[kCullMode]};
 }
 
 // Primitives.
 
 void Device::draw(uint32_t primitive, uint32_t fvf, uint32_t vertices, uint32_t stride, uint32_t vertexCount,
                   uint32_t indices, uint32_t indexCount) {
+    Cpu &c = s->cpu;
+    if (!vertexCount || !c.valid(vertices, stride * vertexCount))
+        return;
+    std::vector<uint32_t> order;
+    if (indices) {
+        if (!c.valid(indices, indexCount * 2))
+            return;
+        order.resize(indexCount);
+        for (uint32_t i = 0; i < indexCount; ++i)
+            order[i] = c.read16(indices + 2 * i);
+    }
+    drawVertices(primitive, fvf, c.memory().data() + vertices, stride, vertexCount, indices ? &order : nullptr);
+}
+
+void Device::drawVertices(uint32_t primitive, uint32_t fvf, const uint8_t *vertices, uint32_t stride,
+                          uint32_t vertexCount, const std::vector<uint32_t> *indices) {
     const VertexLayout layout(fvf);
     if (!layout.position || !target || !vertexCount)
         return;
@@ -475,24 +591,25 @@ void Device::draw(uint32_t primitive, uint32_t fvf, uint32_t vertices, uint32_t 
     transformAndLight(layout, vertices, stride, vertexCount, v);
     if (v.empty())
         return;
-    Cpu &c = s->cpu;
     std::vector<uint32_t> order;
     if (indices) {
-        if (!c.valid(indices, indexCount * 2))
-            return;
-        order.resize(indexCount);
-        for (uint32_t i = 0; i < indexCount; ++i) {
-            order[i] = c.read16(indices + 2 * i);
-            if (order[i] >= v.size())
+        order = *indices;
+        for (const uint32_t i : order)
+            if (i >= v.size())
                 return;
-        }
     } else {
         order.resize(vertexCount);
         for (uint32_t i = 0; i < vertexCount; ++i)
             order[i] = i;
     }
     const size_t n = order.size();
-    _batching = primitive >= 4 && primitive <= 6; // triangles: gathered, then drawn on several threads
+    if (primitive >= 4 && primitive <= 6) {
+        drawTriangles(primitive, std::move(v), std::move(order));
+        target->touched();
+        if (depth)
+            depth->touched();
+        return;
+    }
     switch (primitive) {
     case 1: // points
         for (size_t i = 0; i < n; ++i)
@@ -506,26 +623,9 @@ void Device::draw(uint32_t primitive, uint32_t fvf, uint32_t vertices, uint32_t 
         for (size_t i = 0; i + 1 < n; ++i)
             line(v[order[i]], v[order[i + 1]]);
         break;
-    case 4: // triangle list
-        for (size_t i = 0; i + 2 < n; i += 3)
-            triangle(v[order[i]], v[order[i + 1]], v[order[i + 2]]);
-        break;
-    case 5: // triangle strip: every other one turned round to keep the winding
-        for (size_t i = 0; i + 2 < n; ++i)
-            if (i & 1)
-                triangle(v[order[i + 1]], v[order[i]], v[order[i + 2]]);
-            else
-                triangle(v[order[i]], v[order[i + 1]], v[order[i + 2]]);
-        break;
-    case 6: // triangle fan
-        for (size_t i = 1; i + 1 < n; ++i)
-            triangle(v[order[0]], v[order[i]], v[order[i + 1]]);
-        break;
     default:
         break;
     }
-    _batching = false;
-    drawBatch();
     target->touched();
     if (depth)
         depth->touched();
@@ -540,6 +640,27 @@ void Device::draw(uint32_t primitive, uint32_t fvf, uint32_t vertices, uint32_t 
 // a draw is done once every thread is past it. (Drawing draws in batches,
 // every thread waiting for the slowest at the end of each, a profile at
 // 1024x768 found the threads idle a third of the time.)
+// A triangle primitive's lit vertices, set up into triangles (clipped,
+// projected, culled) once, by whichever draw thread comes to them first.
+struct Primitives {
+    TriangleSetup setup;
+    uint32_t primitive = 0;
+    std::vector<ClipVertex> vertices;
+    std::vector<uint32_t> order;
+    const std::vector<std::array<ClipVertex, 3>> &triangles() {
+        std::call_once(_once, [this] {
+            setup.addRange(primitive, vertices, order, 0, TriangleSetup::count(primitive, order.size()), _triangles);
+            vertices = {};
+            order = {};
+        });
+        return _triangles;
+    }
+
+private:
+    std::once_flag _once;
+    std::vector<std::array<ClipVertex, 3>> _triangles;
+};
+
 struct DrawQueue {
     struct Job {
         Draw draw;
@@ -548,6 +669,9 @@ struct DrawQueue {
         // Instead of triangles: filling the rows of one band of bands (a
         // clear), in turn with the draws.
         std::function<void(int band, int bands)> fill = {};
+        // Or a primitive's lit vertices, their triangles set up by the
+        // first thread to come to them, for all.
+        std::shared_ptr<Primitives> primitives = {};
     };
     explicit DrawQueue(DirectX::DrawThreads) {
         const int n = std::clamp(int(std::thread::hardware_concurrency()), 1, 8);
@@ -564,14 +688,26 @@ struct DrawQueue {
         for (std::thread &t : _threads)
             t.join();
     }
+    // Threads asleep are woken once the jobs since the last wake come to
+    // this many pixels (by their bounding boxes), or something waits for
+    // them: waking them for each of many small draws took a fifth of the
+    // program's thread in a profile of LEGO Island. Those awake take new
+    // jobs as they come.
+    static constexpr double kWakeArea = 32 * 1024;
+
     void push(Job job) {
+        const double area = job.area + (job.fill ? kWakeArea : 0);
         auto shared = std::make_shared<const Job>(std::move(job));
-        bool wake;
+        bool wake = false;
         {
             std::lock_guard<std::mutex> lock(_mutex);
             _jobs.push_back(std::move(shared));
             ++_pushed;
-            wake = _sleeping > 0;
+            _heldArea += area;
+            if (_sleeping > 0 && _heldArea >= kWakeArea) {
+                wake = true;
+                _heldArea = 0;
+            }
         }
         if (wake)
             _wake.notify_all();
@@ -584,11 +720,13 @@ struct DrawQueue {
     // Waits for the first `count` jobs pushed to be drawn.
     void finishThrough(uint64_t count) {
         std::unique_lock<std::mutex> lock(_mutex);
+        wakeHeld(lock);
         _done.wait(lock, [&] { return _drawn >= count; });
     }
     // Waits for every job pushed to be drawn.
     void finish() {
         std::unique_lock<std::mutex> lock(_mutex);
+        wakeHeld(lock);
         _done.wait(lock, [this] { return _drawn == _pushed; });
     }
     // Draws jobs in order on this thread (DrawThreads::kOne).
@@ -597,12 +735,21 @@ struct DrawQueue {
         for (const Job &j : jobs) {
             if (j.fill)
                 j.fill(0, 1);
-            for (const auto &t : j.triangles)
+            for (const auto &t : j.primitives ? j.primitives->triangles() : j.triangles)
                 j.draw.rasterize(r, t[0], t[1], t[2]);
         }
     }
 
 private:
+    // Under the lock: wakes the threads asleep if jobs are waiting.
+    void wakeHeld(std::unique_lock<std::mutex> &lock) {
+        if (_sleeping == 0 || _drawn == _pushed)
+            return;
+        _heldArea = 0;
+        lock.unlock();
+        _wake.notify_all();
+        lock.lock();
+    }
     void work(int band, int bands) {
         Draw::Raster r;
         r.band = band, r.bands = bands;
@@ -619,7 +766,7 @@ private:
             lock.unlock();
             if (job->fill)
                 job->fill(band, bands);
-            for (const auto &t : job->triangles)
+            for (const auto &t : job->primitives ? job->primitives->triangles() : job->triangles)
                 job->draw.rasterize(r, t[0], t[1], t[2]);
             job.reset();
             lock.lock();
@@ -651,6 +798,7 @@ private:
     uint64_t _drawn = 0;
     std::vector<uint64_t> _passed; // by thread: the jobs it's past
     int _sleeping = 0;
+    double _heldArea = 0; // pushed since the threads were last woken
     bool _quit = false;
     std::vector<std::thread> _threads;
 };
@@ -663,9 +811,39 @@ Device::~Device() {
     }
 }
 
+void Device::finishQueue() {
+    if (_queue)
+        _queue->finish();
+}
+
 void Device::finishDraws() {
     if (_queue)
         _queue->finish();
+    if (GpuRaster *g = gpu())
+        g->sync();
+}
+
+GpuRaster *Device::gpu() const {
+    return s->owner.drawThreads == DirectX::DrawThreads::kGpu ? s->gpuRaster() : nullptr;
+}
+
+DirectX::DrawThreads Device::drawMode() const {
+    gpu(); // without a GPU, kGpu becomes kAuto
+    return s->owner.drawThreads;
+}
+
+// On the GPU, if it can draw `d`: else what's waiting there first, then
+// here and now.
+bool Device::drawOnGpu(const Draw &d, const std::vector<std::array<ClipVertex, 3>> &triangles) {
+    GpuRaster *g = gpu();
+    if (!g)
+        return false;
+    if (GpuRaster::canDraw(d)) {
+        g->add(d, triangles);
+        return true;
+    }
+    g->sync();
+    return false;
 }
 
 uint64_t Device::drawsQueued() {
@@ -675,6 +853,8 @@ uint64_t Device::drawsQueued() {
 void Device::finishDrawsThrough(uint64_t count) {
     if (_queue)
         _queue->finishThrough(count);
+    if (GpuRaster *g = gpu())
+        g->sync();
 }
 
 Draw Device::current() const {
@@ -708,16 +888,52 @@ void Device::drawBatch() {
         const auto [y0, y1] = std::minmax({t[0].y, t[1].y, t[2].y});
         area += double(x1 - x0) * double(y1 - y0);
     }
-    const DirectX::DrawThreads mode = s->owner.drawThreads;
+    const DirectX::DrawThreads mode = drawMode();
     std::vector<DrawQueue::Job> job;
     job.push_back({current(), std::move(_batch), area});
     _batch.clear();
-    if (mode == DirectX::DrawThreads::kOne) {
+    if (mode == DirectX::DrawThreads::kGpu && drawOnGpu(job.front().draw, job.front().triangles))
+        return;
+    if (mode == DirectX::DrawThreads::kOne || mode == DirectX::DrawThreads::kGpu) {
         DrawQueue::draw(job, mode);
         return;
     }
     if (!_queue)
         _queue = std::make_shared<DrawQueue>(mode);
+    _queue->push(std::move(job.front()));
+}
+
+// A triangle primitive: its triangles set up and drawn on the draw
+// threads, in turn with the draws before them, while the program goes on
+// (setting them up here took a fifth of LEGO Island's thread); with
+// DirectX::DrawThreads::kOne, here and now.
+void Device::drawTriangles(uint32_t primitive, std::vector<ClipVertex> vertices, std::vector<uint32_t> order) {
+    drawBatch();
+    const DirectX::DrawThreads mode = drawMode();
+    // Set up here for the GPU, or for a scene kept, which takes them as set up.
+    if (mode == DirectX::DrawThreads::kGpu || capturing()) {
+        std::vector<std::array<ClipVertex, 3>> triangles;
+        setup().addRange(primitive, vertices, order, 0, TriangleSetup::count(primitive, order.size()), triangles);
+        _batch = std::move(triangles);
+        drawBatch();
+        return;
+    }
+    if (mode != DirectX::DrawThreads::kOne && !_queue)
+        _queue = std::make_shared<DrawQueue>(mode);
+    auto prims = std::make_shared<Primitives>();
+    prims->setup = setup();
+    prims->primitive = primitive;
+    prims->vertices = std::move(vertices);
+    prims->order = std::move(order);
+    // Their pixels aren't known until they're set up: roughly, for waking
+    // the threads, so many a triangle.
+    const double area = double(prims->order.size()) * 64;
+    std::vector<DrawQueue::Job> job;
+    job.push_back({current(), {}, area, {}, std::move(prims)});
+    if (mode == DirectX::DrawThreads::kOne) {
+        DrawQueue::draw(job, mode);
+        return;
+    }
     _queue->push(std::move(job.front()));
 }
 
@@ -832,53 +1048,7 @@ void Device::depthFilled(uint32_t value) {
 // Clips a triangle to the view volume, projects it, culls it by its
 // winding, and fills what's left.
 void Device::triangle(const ClipVertex &a, const ClipVertex &b, const ClipVertex &c) {
-    // Each plane adds at most one corner: 3 + 6 at most.
-    struct Polygon {
-        ClipVertex v[9];
-        size_t n = 0;
-        size_t size() const { return n; }
-        ClipVertex &operator[](size_t i) { return v[i]; }
-        const ClipVertex &operator[](size_t i) const { return v[i]; }
-    } polys[2];
-    Polygon *poly = &polys[0];
-    poly->v[0] = a, poly->v[1] = b, poly->v[2] = c, poly->n = 3;
-    if (!_projected) {
-        for (int plane = 0; plane < 6 && poly->n; ++plane) {
-            Polygon &next = poly == &polys[0] ? polys[1] : polys[0];
-            next.n = 0;
-            for (size_t i = 0; i < poly->n; ++i) {
-                const ClipVertex &p = (*poly)[i];
-                const ClipVertex &q = (*poly)[(i + 1) % poly->n];
-                const float dp = planeDistance(p, plane);
-                const float dq = planeDistance(q, plane);
-                if (dp >= 0)
-                    next.v[next.n++] = p;
-                if ((dp >= 0) != (dq >= 0))
-                    next.v[next.n++] = lerp(p, q, dp / (dp - dq));
-            }
-            poly = &next;
-        }
-        if (poly->n < 3)
-            return;
-        for (size_t i = 0; i < poly->n; ++i) {
-            if (poly->v[i].w <= 0)
-                return;
-            poly->v[i] = project(poly->v[i]);
-        }
-    }
-    const Polygon &shape = *poly;
-    // Winding on the screen (y down): positive is clockwise.
-    float area = 0;
-    for (size_t i = 0; i < shape.size(); ++i) {
-        const ClipVertex &p = shape[i];
-        const ClipVertex &q = shape[(i + 1) % shape.size()];
-        area += p.x * q.y - q.x * p.y;
-    }
-    const uint32_t cull = renderStates[kCullMode];
-    if ((cull == 2 && area > 0) || (cull == 3 && area < 0) || area == 0)
-        return;
-    for (size_t i = 1; i + 1 < shape.size(); ++i)
-        _batch.push_back({shape[0], shape[i], shape[i + 1]});
+    setup().add(a, b, c, _batch);
     if (!_batching)
         drawBatch();
 }
@@ -1435,7 +1605,7 @@ const DecodedTexture *Device::texture(int stage) {
         fresh = d.versions[i] == levels[i]->d.version;
     if (fresh)
         return &d;
-    finishDraws();             // a draw waiting may use the texture as it was decoded
+    finishQueue();             // a draw waiting may use the texture as it was decoded (the GPU has its own copy)
     if (decoded.size() > 4096) // forget textures since freed
         for (auto it = decoded.begin(); it != decoded.end();)
             it = it->second.owner.expired() ? decoded.erase(it) : std::next(it);
@@ -1977,6 +2147,13 @@ void Device::clear(uint32_t count, uint32_t rects, uint32_t flags, uint32_t colo
     }
     if (fills.empty() || areas.empty())
         return;
+    if (GpuRaster *g = gpu();
+        g && GpuRaster::canClear((flags & 1) ? target.get() : nullptr, (flags & 2) ? depth.get() : nullptr)) {
+        const uint32_t depthValue = fills.back().value;
+        if (g->clear((flags & 1) ? target : nullptr, (flags & 2) ? depth : nullptr, areas,
+                     (flags & 1) && target ? fills.front().value : 0, depthValue))
+            return;
+    }
     auto fill = [fills, areas](int band, int bands) {
         for (const Fill &f : fills)
             for (Rect r : areas) {
@@ -2004,14 +2181,20 @@ void Device::clear(uint32_t count, uint32_t rects, uint32_t flags, uint32_t colo
     double area = 0;
     for (const Rect &r : areas)
         area += double(std::max(0, r.right - r.left)) * double(std::max(0, r.bottom - r.top));
-    const DirectX::DrawThreads mode = s->owner.drawThreads;
-    if (mode == DirectX::DrawThreads::kOne) {
-        fill(0, 1);
+    queueRows(std::move(fill), area);
+}
+
+void Device::queueRows(std::function<void(int band, int bands)> rows, double area) {
+    const DirectX::DrawThreads mode = drawMode();
+    if (GpuRaster *g = gpu())
+        g->sync(); // what's drawn there first
+    if (mode == DirectX::DrawThreads::kOne || mode == DirectX::DrawThreads::kGpu) {
+        rows(0, 1);
         return;
     }
     if (!_queue)
         _queue = std::make_shared<DrawQueue>(mode);
-    _queue->push({Draw{}, {}, area, fill});
+    _queue->push({Draw{}, {}, area, std::move(rows)});
 }
 
 } // namespace reluva::x86::dx

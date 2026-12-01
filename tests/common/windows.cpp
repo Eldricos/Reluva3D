@@ -7,6 +7,7 @@
 //
 //   reluva-tests common.unit.windows
 
+#include "backends/graphics/sdl3/sdl_compute.h"
 #include "audio/mixer.h"
 #include "audio/wav.h"
 #include "common/fs.h"
@@ -22,7 +23,9 @@
 #include "emulation/x86/com.h"
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/directx/dinput.h"
+#include "emulation/x86/directx/d3drm.h"
 #include "emulation/x86/directx/directx.h"
+#include "emulation/x86/directx/dsound.h"
 #include "emulation/x86/directx/internal.h"
 #include "emulation/x86/msvcp60.h"
 #include "emulation/x86/msvcrt.h"
@@ -635,6 +638,698 @@ static void testWindowsAndRegistry() {
 // DirectDraw and Direct3D 7 called through their vtables as a program
 // calls them: a 64x48 fullscreen mode with a back buffer and Z buffer, a
 // clear, a Gouraud triangle, a textured quad, the depth test, a flip.
+// More of USER32 and KERNEL32: window timers, a window's longs, the work
+// area, WIN.INI's defaults; with host threads, semaphores and named
+// mutexes.
+static void testUserAndKernelMore(const std::filesystem::path &tmp) {
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    uint32_t clock = 1000;
+    process.milliseconds = [&] { return clock; };
+    process.useHostThreads();
+    auto fn = [&](const char *dll, const char *name) { return process.provided(dll, name); };
+    auto text = [&](const std::string &s) {
+        const uint32_t a = process.memory().alloc(uint32_t(s.size() + 1));
+        cpu.writeString(a, s, uint32_t(s.size() + 1));
+        return a;
+    };
+    uint32_t r = 0;
+    const uint32_t proc = cpu.addNative("test!WndProc2", [&](x86::Cpu &c) {
+        c.reg[x86::Cpu::EAX] = c.arg(1) == 0x81 ? 1 : 0;
+        return 16u;
+    });
+    const uint32_t wc = process.memory().alloc(40);
+    cpu.write32(wc + 4, proc);
+    cpu.write32(wc + 36, text("More"));
+    CHECK(!cpu.call(fn("USER32.dll", "RegisterClassA"), {wc}, r) && r != 0);
+    CHECK(!cpu.call(fn("USER32.dll", "CreateWindowExA"),
+                    {0, text("More"), text("T"), 0x00cf0000, 0, 0, 100, 100, 0, 0, 0, 0}, r) &&
+          r != 0);
+    const uint32_t hwnd = r;
+
+    // A timer: WM_TIMER once it's due, one waiting at a time.
+    const uint32_t msg = process.memory().alloc(28);
+    CHECK(!cpu.call(fn("USER32.dll", "SetTimer"), {hwnd, 7, 100, 0}, r) && r == 7);
+    CHECK(!cpu.call(fn("USER32.dll", "PeekMessageA"), {msg, 0, 0, 0, 1}, r) && r == 0);
+    clock = 1350;
+    CHECK(!cpu.call(fn("USER32.dll", "PeekMessageA"), {msg, 0, 0, 0, 1}, r) && r == 1 && cpu.read32(msg + 4) == 0x113 &&
+          cpu.read32(msg + 8) == 7);
+    CHECK(!cpu.call(fn("USER32.dll", "PeekMessageA"), {msg, 0, 0, 0, 1}, r) && r == 0);
+    CHECK(!cpu.call(fn("USER32.dll", "KillTimer"), {hwnd, 7}, r) && r == 1);
+    clock = 2000;
+    CHECK(!cpu.call(fn("USER32.dll", "PeekMessageA"), {msg, 0, 0, 0, 1}, r) && r == 0);
+
+    // Its style and user data; a rectangle; the work area.
+    CHECK(!cpu.call(fn("USER32.dll", "GetWindowLongA"), {hwnd, uint32_t(-16)}, r) && r == 0x00cf0000);
+    CHECK(!cpu.call(fn("USER32.dll", "SetWindowLongA"), {hwnd, uint32_t(-21), 42}, r) && r == 0);
+    CHECK(!cpu.call(fn("USER32.dll", "GetWindowLongA"), {hwnd, uint32_t(-21)}, r) && r == 42);
+    const uint32_t rc = process.memory().alloc(16);
+    CHECK(!cpu.call(fn("USER32.dll", "SetRect"), {rc, 1, 2, 3, 4}, r) && r == 1 && cpu.read32(rc + 12) == 4);
+    CHECK(!cpu.call(fn("USER32.dll", "SystemParametersInfoA"), {0x30, 0, rc, 0}, r) && r == 1 &&
+          cpu.read32(rc + 8) == uint32_t(process.screenWidth));
+    CHECK(!cpu.call(fn("USER32.dll", "MoveWindow"), {hwnd, 5, 6, 70, 80, 1}, r) && r == 1 &&
+          process.window(hwnd)->x == 5 && process.window(hwnd)->height == 80);
+
+    // WIN.INI holds nothing: a key reads as its default, trailing spaces off.
+    const uint32_t buf = process.memory().alloc(16);
+    CHECK(!cpu.call(fn("KERNEL32.dll", "GetProfileStringA"), {text("windows"), text("device"), text("none  "), buf, 16},
+                    r) &&
+          r == 4 && cpu.string(buf) == "none");
+    CHECK(!cpu.call(fn("KERNEL32.dll", "GetProfileStringA"), {text("a"), text("b"), text("abcdefgh"), buf, 4}, r) &&
+          r == 3 && cpu.string(buf) == "abc");
+
+    // A semaphore of 1 of 2: taken once, then not; released by 2, too many.
+    const uint32_t wait = fn("KERNEL32.dll", "WaitForSingleObject");
+    CHECK(!cpu.call(fn("KERNEL32.dll", "CreateSemaphoreA"), {0, 1, 2, 0}, r) && r != 0);
+    const uint32_t sem = r;
+    CHECK(!cpu.call(wait, {sem, 0}, r) && r == 0);
+    CHECK(!cpu.call(wait, {sem, 0}, r) && r == 0x102);
+    const uint32_t prev = process.memory().alloc(4);
+    CHECK(!cpu.call(fn("KERNEL32.dll", "ReleaseSemaphore"), {sem, 2, prev}, r) && r == 1 && cpu.read32(prev) == 0);
+    CHECK(!cpu.call(fn("KERNEL32.dll", "ReleaseSemaphore"), {sem, 1, prev}, r) && r == 0);
+    CHECK(!cpu.call(fn("KERNEL32.dll", "CreateSemaphoreA"), {0, 3, 2, 0}, r) && r == 0);
+
+    // A named mutex: made once, found again, opened; an unknown one isn't.
+    CHECK(!cpu.call(fn("KERNEL32.dll", "CreateMutexA"), {0, 0, text("Island")}, r) && r != 0);
+    const uint32_t mutex = r;
+    CHECK(!cpu.call(fn("KERNEL32.dll", "CreateMutexA"), {0, 0, text("ISLAND")}, r) && r == mutex);
+    CHECK(!cpu.call(fn("KERNEL32.dll", "GetLastError"), {}, r) && r == 183);
+    CHECK(!cpu.call(fn("KERNEL32.dll", "OpenMutexA"), {0x1f0001, 0, text("island")}, r) && r == mutex);
+    CHECK(!cpu.call(fn("KERNEL32.dll", "OpenMutexA"), {0x1f0001, 0, text("other")}, r) && r == 0);
+
+    // A file through OpenFile, read and moved through with the 16-bit
+    // functions; written with _hwrite.
+    { std::ofstream(tmp / "data.bin", std::ios::binary) << "0123456789"; }
+    process.mapPath = [&](const std::string &path, bool) -> std::optional<std::filesystem::path> {
+        return tmp / path.substr(path.find_last_of('\\') + 1);
+    };
+    const uint32_t ofs = process.memory().alloc(136);
+    CHECK(!cpu.call(fn("KERNEL32.dll", "OpenFile"), {text("C:\\data.bin"), ofs, 2}, r) && r != 0xffffffffu);
+    const uint32_t file = r;
+    // On a disk: a C runtime closes a handle of no known type at once.
+    CHECK(!cpu.call(fn("KERNEL32.dll", "GetFileType"), {file}, r) && r == 1);
+    CHECK(!cpu.call(fn("KERNEL32.dll", "GetFileType"), {0x7777}, r) && r == 0);
+    CHECK(!cpu.call(fn("KERNEL32.dll", "_llseek"), {file, 4, 0}, r) && r == 4);
+    CHECK(!cpu.call(fn("KERNEL32.dll", "_hread"), {file, buf, 3}, r) && r == 3 && cpu.read8(buf) == '4');
+    CHECK(!cpu.call(fn("KERNEL32.dll", "_llseek"), {file, uint32_t(-2), 2}, r) && r == 8);
+    CHECK(!cpu.call(fn("KERNEL32.dll", "_hwrite"), {file, text("xy"), 2}, r) && r == 2);
+    CHECK(!cpu.call(fn("KERNEL32.dll", "_llseek"), {file, 5, 3}, r) && r == 0xffffffffu); // no such origin
+    CHECK(!cpu.call(fn("KERNEL32.dll", "_lclose"), {file}, r) && r == 0);
+    std::string written;
+    std::getline(std::ifstream(tmp / "data.bin", std::ios::binary), written);
+    CHECK(written == "01234567xy");
+    // Moved, as a game shifts its saves along: not onto a file that's
+    // there, nor from one that isn't.
+    CHECK(!cpu.call(fn("KERNEL32.dll", "MoveFileA"), {text("C:\\data.bin"), text("C:\\moved.bin")}, r) && r == 1);
+    CHECK(!std::filesystem::exists(tmp / "data.bin") && std::filesystem::exists(tmp / "moved.bin"));
+    CHECK(!cpu.call(fn("KERNEL32.dll", "MoveFileA"), {text("C:\\data.bin"), text("C:\\other.bin")}, r) && r == 0);
+    CHECK(!cpu.call(fn("KERNEL32.dll", "GetLastError"), {}, r) && r == 2); // ERROR_FILE_NOT_FOUND
+    { std::ofstream(tmp / "data.bin") << "new"; }
+    CHECK(!cpu.call(fn("KERNEL32.dll", "MoveFileA"), {text("C:\\data.bin"), text("C:\\moved.bin")}, r) && r == 0);
+    CHECK(!cpu.call(fn("KERNEL32.dll", "GetLastError"), {}, r) && r == 183); // ERROR_ALREADY_EXISTS
+
+    // The locale (US English), as the C runtime asks for it: a length of 0
+    // asks for the room.
+    const uint32_t info = process.memory().alloc(64);
+    CHECK(!cpu.call(fn("KERNEL32.dll", "GetLocaleInfoA"), {0x409, 0x1004, info, 0}, r) && r == 5);
+    CHECK(!cpu.call(fn("KERNEL32.dll", "GetLocaleInfoA"), {0x409, 0x1004, info, 16}, r) && r == 5 &&
+          cpu.string(info) == "1252");
+    CHECK(!cpu.call(fn("KERNEL32.dll", "GetLocaleInfoW"), {0x409, 0x2a, info, 16}, r) && r == 7 &&
+          cpu.read16(info) == 'M' && cpu.read16(info + 12) == 0); // "Monday"
+    CHECK(!cpu.call(fn("KERNEL32.dll", "GetLocaleInfoA"), {0x409, 0x7777, info, 16}, r) && r == 0);
+    // No mapping shared by name; no view where one is asked for; the own
+    // process only; no other program run; no MIDI device.
+    CHECK(!cpu.call(fn("KERNEL32.dll", "OpenFileMappingA"), {4, 0, text("SmartHeap")}, r) && r == 0);
+    CHECK(!cpu.call(fn("KERNEL32.dll", "MapViewOfFileEx"), {1, 4, 0, 0, 0, 0x10000000}, r) && r == 0);
+    CHECK(!cpu.call(fn("KERNEL32.dll", "GetLastError"), {}, r) && r == 487);
+    CHECK(!cpu.call(fn("KERNEL32.dll", "OpenProcess"), {0x1f0fff, 0, 0x100}, r) && r == 0xffffffffu);
+    CHECK(!cpu.call(fn("KERNEL32.dll", "OpenProcess"), {0x1f0fff, 0, 0x200}, r) && r == 0);
+    CHECK(!cpu.call(fn("KERNEL32.dll", "CreateProcessA"), {text("CONFIG.EXE"), 0, 0, 0, 0, 0, 0, 0, info, info}, r) &&
+          r == 0);
+    CHECK(!cpu.call(fn("KERNEL32.dll", "GetExitCodeProcess"), {0xffffffffu, info}, r) && r == 1 &&
+          cpu.read32(info) == 259);
+    CHECK(!cpu.call(fn("WINMM.dll", "midiOutGetNumDevs"), {}, r) && r == 0);
+    CHECK(!cpu.call(fn("WINMM.dll", "midiStreamOpen"), {info, info, 1, 0, 0, 0}, r) && r == 2);
+
+    // VirtualQuery: inside a block VirtualAlloc gave, and beyond memory.
+    CHECK(!cpu.call(fn("KERNEL32.dll", "VirtualAlloc"), {0, 0x3000, 0x3000, 4}, r) && r != 0);
+    const uint32_t block = r;
+    const uint32_t mbi = process.memory().alloc(28);
+    CHECK(!cpu.call(fn("KERNEL32.dll", "VirtualQuery"), {block + 0x1234, mbi, 28}, r) && r == 28);
+    CHECK(cpu.read32(mbi) == block + 0x1000 && cpu.read32(mbi + 4) == block && cpu.read32(mbi + 12) == 0x2000 &&
+          cpu.read32(mbi + 16) == 0x1000); // its page, the block, what's left of it, committed
+    CHECK(!cpu.call(fn("KERNEL32.dll", "VirtualQuery"), {0xfff00000u, mbi, 28}, r) && r == 28 &&
+          cpu.read32(mbi + 16) == 0x10000); // free
+}
+
+// DirectX 5's Direct3D, as LEGO Island reaches it: IDirect3D2 from the
+// DirectDraw object, its devices listed and found, and a device made on a
+// surface, with its DirectX 5 descriptions.
+static void testDirect3D5() {
+    x86::Cpu cpu(32u << 20);
+    x86::Win32Process process(cpu);
+    x86::DirectX dx(process);
+    dx.modes.push_back({64, 48, 16});
+    uint32_t r = 0;
+    auto mem = [&](uint32_t size) { return process.memory().alloc(size); };
+    auto guid = [&](const char *g) {
+        const uint32_t a = mem(16);
+        x86::ComHost::writeGuid(cpu, a, g);
+        return a;
+    };
+    auto call = [&](uint32_t self, int index, std::vector<uint32_t> args) {
+        args.insert(args.begin(), self);
+        CHECK(!cpu.call(cpu.read32(cpu.read32(self) + 4 * uint32_t(index)), args, r));
+        return r;
+    };
+    const uint32_t out = mem(4);
+    CHECK(!cpu.call(process.provided("DDRAW.dll", "DirectDrawCreate"), {0, out, 0}, r) && r == 0);
+    const uint32_t dd = cpu.read32(out);
+    CHECK(call(dd, 20, {0, 0x11}) == 0);    // SetCooperativeLevel: exclusive, fullscreen
+    CHECK(call(dd, 21, {64, 48, 16}) == 0); // SetDisplayMode
+    CHECK(call(dd, 0, {guid("{6aae1ec1-662a-11d0-889d-00aa00bbb76a}"), out}) == 0);
+    const uint32_t d3d = cpu.read32(out);
+
+    // EnumDevices: emulation, then hardware, told apart by the hardware
+    // description's flags; both describe the software side.
+    std::vector<std::pair<std::string, bool>> devices;
+    const uint32_t callback = cpu.addNative("test!EnumDevices5", [&](x86::Cpu &c) {
+        const bool hardware = c.read32(c.arg(3)) == 204 && c.read32(c.arg(3) + 4) != 0;
+        CHECK(c.read32(c.arg(4)) == 204 && c.read32(c.arg(4) + 4) != 0);
+        devices.emplace_back(c.string(c.arg(2)), hardware);
+        c.reg[x86::Cpu::EAX] = 1;
+        return 24u;
+    });
+    CHECK(call(d3d, 3, {callback, 0}) == 0);
+    CHECK((devices == std::vector<std::pair<std::string, bool>>{{"RGB Emulation", false}, {"Direct3D HAL", true}}));
+
+    // FindDevice: the hardware one.
+    const uint32_t search = mem(92);
+    std::memset(cpu.memory().data() + search, 0, 92);
+    cpu.write32(search, 92);
+    cpu.write32(search + 4, 0x4); // D3DFDS_HARDWARE
+    cpu.write32(search + 8, 1);
+    const uint32_t found = mem(428);
+    CHECK(call(d3d, 7, {search, found}) == 0 && cpu.read32(found) == 428);
+    CHECK(x86::ComHost::guid(cpu, found + 4) == "{84e63de0-46aa-11cf-816f-0000c020156e}");
+    cpu.write32(search + 4, 0x2); // D3DFDS_GUID: one there isn't
+    x86::ComHost::writeGuid(cpu, search + 16, "{00000000-0000-0000-0000-000000000001}");
+    CHECK(call(d3d, 7, {search, found}) != 0);
+
+    // A device on an offscreen 3D surface.
+    const uint32_t desc = mem(108);
+    std::memset(cpu.memory().data() + desc, 0, 108);
+    cpu.write32(desc, 108);
+    cpu.write32(desc + 4, 0x1 | 0x2 | 0x4); // CAPS, HEIGHT, WIDTH
+    cpu.write32(desc + 8, 48);
+    cpu.write32(desc + 12, 64);
+    cpu.write32(desc + 104, 0x40 | 0x2000); // OFFSCREENPLAIN, 3DDEVICE
+    CHECK(call(dd, 6, {desc, out, 0}) == 0);
+    const uint32_t surface = cpu.read32(out);
+    CHECK(call(d3d, 8, {guid("{84e63de0-46aa-11cf-816f-0000c020156e}"), surface, out}) == 0); // CreateDevice
+    const uint32_t device = cpu.read32(out);
+    const uint32_t hal = mem(204);
+    const uint32_t hel = mem(204);
+    CHECK(call(device, 3, {hal, hel}) == 0 && cpu.read32(hal) == 204 && cpu.read32(hal + 4) != 0 &&
+          cpu.read32(hel) == 204); // GetCaps
+    int formats = 0;
+    const uint32_t onFormat = cpu.addNative("test!EnumTextureFormats5", [&](x86::Cpu &c) {
+        CHECK(c.read32(c.arg(0)) == 108 && c.read32(c.arg(0) + 72) == 32); // a DDSURFACEDESC, its DDPIXELFORMAT
+        ++formats;
+        c.reg[x86::Cpu::EAX] = 1;
+        return 8u;
+    });
+    CHECK(call(device, 9, {onFormat, 0}) == 0 && formats > 0);
+    CHECK(call(device, 12, {out}) == 0 && cpu.read32(out) == d3d);                                   // GetDirect3D
+    CHECK(call(device, 23, {7, 1}) == 0 && call(device, 22, {7, out}) == 0 && cpu.read32(out) == 1); // ZENABLE
+    CHECK(call(device, 10, {}) == 0 && call(device, 11, {}) == 0); // BeginScene, EndScene
+}
+
+// Retained Mode on a DirectX 5 device, as LEGO Island builds its scene:
+// frames placed and turned relative to each other, a device and a viewport
+// that clears to the scene's background, a light, a material, names; the
+// floats its getters give are on the x87 stack.
+static void testRetainedMode() {
+    x86::Cpu cpu(32u << 20);
+    x86::Win32Process process(cpu);
+    x86::DirectX dx(process);
+    dx.modes.push_back({64, 48, 16});
+    x86::Direct3DRM rm(process, dx);
+    uint32_t r = 0;
+    auto mem = [&](uint32_t size) { return process.memory().alloc(size); };
+    auto guid = [&](const char *g) {
+        const uint32_t a = mem(16);
+        x86::ComHost::writeGuid(cpu, a, g);
+        return a;
+    };
+    auto call = [&](uint32_t self, int index, std::vector<uint32_t> args) {
+        args.insert(args.begin(), self);
+        CHECK(!cpu.call(cpu.read32(cpu.read32(self) + 4 * uint32_t(index)), args, r));
+        return r;
+    };
+    auto bits = [](float f) {
+        uint32_t v;
+        std::memcpy(&v, &f, 4);
+        return v;
+    };
+    auto value = [&](uint32_t p) {
+        float f;
+        const uint32_t v = cpu.read32(p);
+        std::memcpy(&f, &v, 4);
+        return f;
+    };
+    auto near = [](float a, float b) { return std::fabs(a - b) < 1e-4f; };
+    auto writeVec = [&](uint32_t p, float x, float y, float z) {
+        cpu.write32(p, bits(x));
+        cpu.write32(p + 4, bits(y));
+        cpu.write32(p + 8, bits(z));
+    };
+    const uint32_t out = mem(4);
+    const uint32_t vec = mem(12);
+    const uint32_t vec2 = mem(12);
+
+    // The Direct3D device it's made on.
+    CHECK(!cpu.call(process.provided("DDRAW.dll", "DirectDrawCreate"), {0, out, 0}, r) && r == 0);
+    const uint32_t dd = cpu.read32(out);
+    CHECK(call(dd, 20, {0, 0x11}) == 0 && call(dd, 21, {64, 48, 16}) == 0);
+    CHECK(call(dd, 0, {guid("{6aae1ec1-662a-11d0-889d-00aa00bbb76a}"), out}) == 0);
+    const uint32_t d3d = cpu.read32(out);
+    const uint32_t desc = mem(108);
+    std::memset(cpu.memory().data() + desc, 0, 108);
+    cpu.write32(desc, 108);
+    cpu.write32(desc + 4, 0x1 | 0x2 | 0x4);
+    cpu.write32(desc + 8, 48);
+    cpu.write32(desc + 12, 64);
+    cpu.write32(desc + 104, 0x40 | 0x2000);
+    CHECK(call(dd, 6, {desc, out, 0}) == 0);
+    const uint32_t surface = cpu.read32(out);
+    CHECK(call(d3d, 8, {guid("{84e63de0-46aa-11cf-816f-0000c020156e}"), surface, out}) == 0);
+    const uint32_t d3dDevice = cpu.read32(out);
+
+    // Direct3DRMCreate, as IDirect3DRM2.
+    CHECK(!cpu.call(process.provided("d3drm.dll", "Direct3DRMCreate"), {out}, r) && r == 0);
+    const uint32_t rm1 = cpu.read32(out);
+    CHECK(call(rm1, 0, {guid("{4516ecc8-8f20-11d0-9b6d-0000c0781bc3}"), out}) == 0);
+    const uint32_t rm2 = cpu.read32(out);
+
+    // A scene and a child: the child put at (1, 2, 3) in the scene's
+    // terms, then the scene moved by (10, 0, 0) and turned a quarter about
+    // y. Row vectors: (1, 0, 0) turned a quarter about y is (0, 0, -1).
+    CHECK(call(rm2, 4, {0, out}) == 0);
+    const uint32_t scene = cpu.read32(out);
+    CHECK(call(rm2, 4, {scene, out}) == 0);
+    const uint32_t child = cpu.read32(out);
+    CHECK(call(child, 61, {scene, bits(1), bits(2), bits(3)}) == 0); // SetPosition
+    CHECK(call(child, 24, {scene, vec}) == 0 && near(value(vec), 1) && near(value(vec + 8), 3));
+    CHECK(call(scene, 17, {0, 0, bits(1), 0, bits(1.5707964f)}) == 0); // AddRotation, replacing
+    CHECK(call(scene, 15, {2, bits(10), 0, 0}) == 0);                  // AddTranslation, after
+    // Its origin in the world (Transform), and its position from its parent
+    // when no reference is given.
+    std::memset(cpu.memory().data() + vec2, 0, 12);
+    CHECK(call(child, 68, {vec, vec2}) == 0);
+    CHECK(near(value(vec), 13) && near(value(vec + 4), 2) && near(value(vec + 8), -1));
+    CHECK(call(child, 24, {0, vec}) == 0 && near(value(vec), 1) && near(value(vec + 8), 3));
+    CHECK(call(child, 24, {scene, vec}) == 0 && near(value(vec), 1) && near(value(vec + 4), 2));
+    // The child faces +x in the scene's terms: its own z then.
+    CHECK(call(child, 60, {scene, bits(1), 0, 0, 0, bits(1), 0}) == 0); // SetOrientation
+    CHECK(call(child, 31, {scene, vec, vec2}) == 0 && near(value(vec), 1) && near(value(vec2 + 4), 1));
+    // A point to the world and back.
+    for (uint32_t i = 0; i < 3; ++i)
+        cpu.write32(vec2 + 4 * i, bits(float(i)));
+    CHECK(call(child, 68, {vec, vec2}) == 0 && call(child, 34, {vec2, vec}) == 0); // Transform, InverseTransform
+    CHECK(near(value(vec2), 0) && near(value(vec2 + 4), 1) && near(value(vec2 + 8), 2));
+    CHECK(call(child, 23, {out}) == 0 && cpu.read32(out) != 0); // GetParent
+    // Names and the class's.
+    const uint32_t name = mem(16);
+    cpu.writeString(name, "camera", 16);
+    CHECK(call(child, 8, {name}) == 0);
+    cpu.write32(out, 16);
+    CHECK(call(child, 9, {out, name + 8}) == 0 && cpu.read32(out) == 7 && cpu.string(name + 8) == "camera");
+    cpu.write32(out, 16);
+    CHECK(call(child, 10, {out, name}) == 0 && cpu.string(name) == "Frame");
+
+    // A device on the Direct3D one, a viewport of it seen from the child,
+    // cleared to the scene's background: red.
+    CHECK(call(rm2, 16, {d3d, d3dDevice, out}) == 0); // CreateDeviceFromD3D
+    const uint32_t device = cpu.read32(out);
+    CHECK(call(device, 27, {}) == 64 && call(device, 26, {}) == 48); // GetWidth, GetHeight
+    CHECK(call(rm2, 20, {device, child, 0, 0, 64, 48, out}) == 0);   // CreateViewport
+    const uint32_t viewport = cpu.read32(out);
+    CHECK(call(viewport, 16, {bits(0.25f)}) == 0); // SetField
+    cpu.fpu.top = 0;
+    call(viewport, 34, {}); // GetField, on the x87 stack
+    CHECK(near(float(cpu.fpuPop()), 0.25f));
+    const uint32_t planes = mem(16);
+    CHECK(call(viewport, 27, {planes, planes + 4, planes + 8, planes + 12}) == 0); // GetPlane: wider than high
+    CHECK(near(value(planes + 4), 0.25f) && near(value(planes + 12), 0.25f * 48 / 64));
+    CHECK(call(scene, 49, {bits(1), 0, 0}) == 0); // SetSceneBackgroundRGB
+    CHECK(call(viewport, 12, {}) == 0);           // Clear
+    const uint32_t lock = mem(108);
+    std::memset(cpu.memory().data() + lock, 0, 108);
+    cpu.write32(lock, 108);
+    CHECK(call(surface, 25, {0, lock, 1, 0}) == 0);     // Lock
+    CHECK(cpu.read16(cpu.read32(lock + 36)) == 0xf800); // red in 565
+    CHECK(call(surface, 32, {0}) == 0);                 // Unlock
+
+    // A light and a material.
+    CHECK(call(rm2, 12, {3, bits(1), bits(0.5f), 0, out}) == 0); // CreateLightRGB, directional
+    const uint32_t light = cpu.read32(out);
+    CHECK(call(light, 27, {}) == 3 && call(light, 26, {}) == 0xffff8000u); // GetType, GetColor
+    cpu.fpu.top = 0;
+    call(light, 20, {}); // GetRange: 256 unless set
+    CHECK(near(float(cpu.fpuPop()), 256));
+    CHECK(call(child, 12, {light}) == 0);      // AddLight
+    CHECK(call(rm2, 13, {bits(8), out}) == 0); // CreateMaterial
+    cpu.fpu.top = 0;
+    call(cpu.read32(out), 14, {}); // GetPower
+    CHECK(near(float(cpu.fpuPop()), 8));
+
+    // A texture on the surface, and a mesh: a group of two triangles, its
+    // vertices, its box, the group read back; a clone, apart from it.
+    CHECK(call(rm2, 18, {surface, out}) == 0); // CreateTextureFromSurface
+    const uint32_t texture = cpu.read32(out);
+    CHECK(call(texture, 6, {77}) == 0 && call(texture, 7, {}) == 77); // SetAppData, GetAppData
+    CHECK(call(rm2, 5, {out}) == 0);                                  // CreateMesh
+    const uint32_t mesh = cpu.read32(out);
+    const uint32_t faces = mem(4 * 8);
+    const uint32_t faceData[8] = {3, 0, 1, 2, 3, 1, 3, 2}; // each face's count, then its vertices
+    for (uint32_t i = 0; i < 8; ++i)
+        cpu.write32(faces + 4 * i, faceData[i]);
+    CHECK(call(mesh, 14, {4, 2, 0, faces, out}) == 0 && cpu.read32(out) == 0); // AddGroup
+    const uint32_t vertices = mem(36 * 4);
+    std::memset(cpu.memory().data() + vertices, 0, 36 * 4);
+    for (uint32_t i = 0; i < 4; ++i) {
+        cpu.write32(vertices + 36 * i, bits(float(i)));       // x
+        cpu.write32(vertices + 36 * i + 8, bits(-float(i)));  // z
+        cpu.write32(vertices + 36 * i + 32, 0xff000000u | i); // colour
+    }
+    CHECK(call(mesh, 15, {0, 0, 4, vertices}) == 0);                                    // SetVertices
+    CHECK(call(mesh, 15, {0, 3, 2, vertices}) != 0);                                    // past its end
+    CHECK(call(mesh, 21, {0, texture}) == 0);                                           // SetGroupTexture
+    CHECK(call(mesh, 16, {0, 0xff00ff00u}) == 0 && call(mesh, 25, {0}) == 0xff00ff00u); // its colour
+    const uint32_t box = mem(24);
+    CHECK(call(mesh, 13, {box}) == 0 && near(value(box + 8), -3) && near(value(box + 12), 3)); // GetBox
+    const uint32_t counts = mem(16);
+    const uint32_t data = mem(32);
+    CHECK(call(mesh, 23, {0, counts, counts + 4, counts + 8, counts + 12, data}) == 0); // GetGroup
+    CHECK(cpu.read32(counts) == 4 && cpu.read32(counts + 4) == 2 && cpu.read32(counts + 12) == 8 &&
+          cpu.read32(data + 16) == 3 && cpu.read32(data + 28) == 2);
+    CHECK(call(mesh, 3, {0, guid("{a3a80d01-6e12-11cf-ac4a-0000c03825a1}"), out}) == 0); // Clone
+    const uint32_t copy = cpu.read32(out);
+    CHECK(copy != mesh && call(copy, 22, {}) == 1); // GetGroupCount
+    CHECK(call(copy, 13, {box}) == 0 && near(value(box + 12), 3));
+    CHECK(call(mesh, 11, {bits(2), bits(1), bits(1)}) == 0); // Scale: the mesh, not its copy
+    CHECK(call(copy, 13, {box}) == 0 && near(value(box + 12), 3));
+    CHECK(call(child, 18, {mesh}) == 0); // AddVisual
+    CHECK(rm.objectsMade() == 9);
+
+    // A scene drawn and picked: a camera at its origin, looking down its z,
+    // and an unlit green square 5 in front of it, its faces clockwise as
+    // the camera sees them. The square fills the viewport's middle, not its
+    // corners.
+    CHECK(call(rm2, 4, {0, out}) == 0);
+    const uint32_t scene2 = cpu.read32(out);
+    CHECK(call(rm2, 4, {scene2, out}) == 0);
+    const uint32_t camera = cpu.read32(out);
+    CHECK(call(rm2, 4, {scene2, out}) == 0);
+    const uint32_t holder = cpu.read32(out);
+    CHECK(call(holder, 61, {scene2, 0, 0, bits(5)}) == 0); // SetPosition
+    CHECK(call(rm2, 5, {out}) == 0);                       // CreateMesh
+    const uint32_t square = cpu.read32(out);
+    const uint32_t quadFaces = mem(4 * 8);
+    const uint32_t quadData[8] = {3, 3, 2, 1, 3, 3, 1, 0};
+    for (uint32_t i = 0; i < 8; ++i)
+        cpu.write32(quadFaces + 4 * i, quadData[i]);
+    CHECK(call(square, 14, {4, 2, 0, quadFaces, out}) == 0); // AddGroup
+    const uint32_t corners = mem(36 * 4);
+    std::memset(cpu.memory().data() + corners, 0, 36 * 4);
+    const float xy[4][2] = {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}};
+    for (uint32_t i = 0; i < 4; ++i) {
+        cpu.write32(corners + 36 * i, bits(xy[i][0]));
+        cpu.write32(corners + 36 * i + 4, bits(xy[i][1]));
+    }
+    CHECK(call(square, 15, {0, 0, 4, corners}) == 0);               // SetVertices
+    CHECK(call(square, 16, {0, 0xff00ff00u}) == 0);                 // SetGroupColor
+    CHECK(call(square, 19, {0, 0x80}) == 0);                        // SetGroupQuality: flat, unlit, solid
+    CHECK(call(holder, 18, {square}) == 0);                         // AddVisual
+    CHECK(call(rm2, 20, {device, camera, 0, 0, 64, 48, out}) == 0); // CreateViewport
+    const uint32_t view = cpu.read32(out);
+    CHECK(call(scene2, 49, {0, 0, 0}) == 0); // SetSceneBackgroundRGB: black
+    CHECK(call(view, 12, {}) == 0);          // Clear
+    CHECK(call(view, 13, {scene2}) == 0);    // Render
+    std::memset(cpu.memory().data() + lock, 0, 108);
+    cpu.write32(lock, 108);
+    CHECK(call(surface, 25, {0, lock, 1, 0}) == 0); // Lock
+    const uint32_t pixels = cpu.read32(lock + 36);
+    const uint32_t pitch = cpu.read32(lock + 16);
+    CHECK(cpu.read16(pixels + 24 * pitch + 32 * 2) == 0x07e0); // the middle: green in 565
+    CHECK(cpu.read16(pixels) == 0);                            // a corner: the background
+    CHECK(call(surface, 32, {0}) == 0);                        // Unlock
+    // Picked in the middle: the square, its frames from the scene down, its
+    // group; nothing at a corner.
+    CHECK(call(view, 28, {32, 24, out}) == 0); // Pick
+    const uint32_t picked = cpu.read32(out);
+    CHECK(call(picked, 3, {}) == 1); // GetSize
+    const uint32_t pickDesc = mem(20);
+    const uint32_t frameArray = mem(4);
+    CHECK(call(picked, 4, {0, out, frameArray, pickDesc}) == 0); // GetPick
+    CHECK(cpu.read32(out) == square && cpu.read32(pickDesc + 4) == 0);
+    const uint32_t path = cpu.read32(frameArray);
+    CHECK(call(path, 3, {}) == 2);                                             // GetSize
+    CHECK(call(holder, 6, {55}) == 0);                                         // SetAppData
+    CHECK(call(path, 4, {1, out}) == 0 && call(cpu.read32(out), 7, {}) == 55); // GetElement, its app data
+    CHECK(call(view, 28, {0, 0, out}) == 0 && call(cpu.read32(out), 3, {}) == 0);
+    // Points to the screen and back: the square's middle is the viewport's,
+    // its right edge to the right (homogeneous: x and y over w).
+    const uint32_t h4 = mem(16);
+    const uint32_t world = mem(12);
+    writeVec(world, 0, 0, 5);
+    CHECK(call(view, 20, {h4, world}) == 0); // Transform
+    CHECK(near(value(h4) / value(h4 + 12), 32) && near(value(h4 + 4) / value(h4 + 12), 24));
+    const float depth = value(h4 + 8) / value(h4 + 12);
+    CHECK(depth > 0 && depth < 1);
+    writeVec(world, 0, 0, 0);
+    CHECK(call(view, 21, {world, h4}) == 0); // InverseTransform
+    CHECK(std::fabs(value(world)) < 1e-3f && std::fabs(value(world + 8) - 5) < 1e-3f);
+    writeVec(world, 1, 0, 5);
+    CHECK(call(view, 20, {h4, world}) == 0 && value(h4) / value(h4 + 12) > 40);
+
+    // Lit by two white lights shining straight at it, and textured mid-grey:
+    // the lit colour saturates at white, and the texture stays grey.
+    for (uint32_t i = 0; i < 4; ++i) {
+        cpu.write32(corners + 36 * i + 20, bits(-1));           // normal: towards the camera
+        cpu.write32(corners + 36 * i + 24, bits(xy[i][0] > 0)); // u
+        cpu.write32(corners + 36 * i + 28, bits(xy[i][1] > 0)); // v
+    }
+    CHECK(call(square, 15, {0, 0, 4, corners}) == 0); // SetVertices
+    std::memset(cpu.memory().data() + desc, 0, 108);
+    cpu.write32(desc, 108);
+    cpu.write32(desc + 4, 0x1 | 0x2 | 0x4 | 0x1000);
+    cpu.write32(desc + 8, 2);
+    cpu.write32(desc + 12, 2);
+    cpu.write32(desc + 72, 32);
+    cpu.write32(desc + 76, 0x40); // RGB
+    cpu.write32(desc + 84, 16);
+    cpu.write32(desc + 88, 0xf800);
+    cpu.write32(desc + 92, 0x07e0);
+    cpu.write32(desc + 96, 0x001f);
+    cpu.write32(desc + 104, 0x1000); // TEXTURE
+    CHECK(call(dd, 6, {desc, out, 0}) == 0);
+    const uint32_t greySurface = cpu.read32(out);
+    std::memset(cpu.memory().data() + lock, 0, 108);
+    cpu.write32(lock, 108);
+    CHECK(call(greySurface, 25, {0, lock, 1, 0}) == 0); // Lock
+    for (uint32_t y = 0; y < 2; ++y)
+        for (uint32_t x = 0; x < 2; ++x)
+            cpu.write16(cpu.read32(lock + 36) + y * cpu.read32(lock + 16) + 2 * x, 0x8410);
+    CHECK(call(greySurface, 32, {0}) == 0);             // Unlock
+    CHECK(call(rm2, 18, {greySurface, out}) == 0);      // CreateTextureFromSurface
+    CHECK(call(square, 21, {0, cpu.read32(out)}) == 0); // SetGroupTexture
+    CHECK(call(square, 16, {0, 0xffffffffu}) == 0);     // SetGroupColor: white
+    CHECK(call(square, 19, {0, 0x80 | 0x8}) == 0);      // flat, lit, solid
+    for (int i = 0; i < 2; ++i) {
+        CHECK(call(rm2, 12, {3, bits(1), bits(1), bits(1), out}) == 0); // CreateLightRGB, directional
+        CHECK(call(camera, 12, {cpu.read32(out)}) == 0);                // AddLight
+    }
+    CHECK(call(view, 12, {}) == 0 && call(view, 13, {scene2}) == 0); // Clear, Render
+    std::memset(cpu.memory().data() + lock, 0, 108);
+    cpu.write32(lock, 108);
+    CHECK(call(surface, 25, {0, lock, 1, 0}) == 0); // Lock
+    const uint16_t lit = cpu.read16(cpu.read32(lock + 36) + 24 * cpu.read32(lock + 16) + 32 * 2);
+    CHECK(call(surface, 32, {0}) == 0);            // Unlock
+    CHECK((lit >> 11) >= 14 && (lit >> 11) <= 18); // grey, not white
+
+    // Partly out of view, across its right edge (at 2.5 at that depth),
+    // it's still drawn; wholly out of it, not.
+    auto pixelAt = [&](int x, int y) {
+        std::memset(cpu.memory().data() + lock, 0, 108);
+        cpu.write32(lock, 108);
+        CHECK(call(surface, 25, {0, lock, 1, 0}) == 0); // Lock
+        const uint16_t v = cpu.read16(cpu.read32(lock + 36) + uint32_t(y) * cpu.read32(lock + 16) + uint32_t(x) * 2);
+        CHECK(call(surface, 32, {0}) == 0); // Unlock
+        return v;
+    };
+    CHECK(call(holder, 61, {scene2, bits(3), 0, bits(5)}) == 0);     // SetPosition: 2 to 4 across
+    CHECK(call(view, 12, {}) == 0 && call(view, 13, {scene2}) == 0); // Clear, Render
+    CHECK(pixelAt(62, 24) != 0 && pixelAt(32, 24) == 0);
+    CHECK(call(holder, 61, {scene2, bits(30), 0, bits(5)}) == 0);
+    CHECK(call(view, 12, {}) == 0 && call(view, 13, {scene2}) == 0);
+    CHECK(pixelAt(63, 24) == 0);
+
+    // The scene's fog: linear from 1 to 6, the square at 5 a fifth its own
+    // green and four fifths the fog's red.
+    CHECK(call(holder, 61, {scene2, 0, 0, bits(5)}) == 0);     // SetPosition
+    CHECK(call(square, 21, {0, 0}) == 0);                      // SetGroupTexture: none
+    CHECK(call(square, 16, {0, 0xff00ff00u}) == 0);            // SetGroupColor: green
+    CHECK(call(square, 19, {0, 0x80}) == 0);                   // unlit
+    CHECK(call(scene2, 52, {1}) == 0);                         // SetSceneFogEnable
+    CHECK(call(scene2, 53, {0xffff0000u}) == 0);               // SetSceneFogColor: red
+    CHECK(call(scene2, 54, {0}) == 0);                         // SetSceneFogMode: D3DRMFOG_LINEAR
+    CHECK(call(scene2, 55, {bits(1), bits(6), bits(1)}) == 0); // SetSceneFogParams
+    CHECK(call(view, 12, {}) == 0 && call(view, 13, {scene2}) == 0);
+    const uint16_t fogged = pixelAt(32, 24);
+    CHECK((fogged >> 11) >= 23 && (fogged >> 11) <= 27);             // red: 0.8 of 31
+    CHECK(((fogged >> 5) & 63) >= 10 && ((fogged >> 5) & 63) <= 15); // green: 0.2 of 63
+    CHECK(call(scene2, 52, {0}) == 0);
+
+    // Two half-transparent squares, the near red one added first, the far
+    // blue one after (no Z buffer): drawn as they come, the far blends over
+    // the near, more blue than red; sorted
+    // (D3DRMRENDERMODE_SORTEDTRANSPARENCY), the far is drawn first, the
+    // near over it, more red than blue.
+    CHECK(call(holder, 61, {scene2, 0, 0, bits(4)}) == 0);
+    CHECK(call(square, 16, {0, 0x80ff0000u}) == 0);                                        // red, half
+    CHECK(call(square, 3, {0, guid("{a3a80d01-6e12-11cf-ac4a-0000c03825a1}"), out}) == 0); // Clone
+    const uint32_t farSquare = cpu.read32(out);
+    CHECK(call(farSquare, 16, {0, 0x800000ffu}) == 0); // blue, half
+    CHECK(call(rm2, 4, {scene2, out}) == 0);           // CreateFrame
+    const uint32_t farHolder = cpu.read32(out);
+    CHECK(call(farHolder, 61, {scene2, 0, 0, bits(6)}) == 0);
+    CHECK(call(farHolder, 18, {farSquare}) == 0); // AddVisual
+    CHECK(call(device, 36, {1}) == 0);            // SetRenderMode: blended
+    CHECK(call(view, 12, {}) == 0 && call(view, 13, {scene2}) == 0);
+    const uint16_t asAdded = pixelAt(32, 24);
+    CHECK((asAdded & 0x1f) >= 14 && (asAdded >> 11) >= 6 && (asAdded >> 11) <= 9);
+    CHECK(call(device, 36, {1 | 2}) == 0); // blended and sorted
+    CHECK(call(view, 12, {}) == 0 && call(view, 13, {scene2}) == 0);
+    const uint16_t both = pixelAt(32, 24);
+    CHECK((both & 0x1f) >= 6 && (both & 0x1f) <= 9 && (both >> 11) >= 14 && (both >> 11) <= 17);
+
+    // Lighting as Retained Mode's: a grey square lit by one light at a time
+    // in a scene of its own, its front facing the camera.
+    CHECK(call(device, 36, {1}) == 0); // blended, not sorted
+    CHECK(call(rm2, 4, {0, out}) == 0);
+    const uint32_t scene3 = cpu.read32(out);
+    CHECK(call(rm2, 4, {scene3, out}) == 0);
+    const uint32_t camera3 = cpu.read32(out);
+    CHECK(call(rm2, 4, {scene3, out}) == 0);
+    const uint32_t litHolder = cpu.read32(out);
+    CHECK(call(litHolder, 61, {scene3, 0, 0, bits(5)}) == 0);
+    CHECK(call(square, 3, {0, guid("{a3a80d01-6e12-11cf-ac4a-0000c03825a1}"), out}) == 0); // Clone
+    const uint32_t litSquare = cpu.read32(out);
+    CHECK(call(litSquare, 16, {0, 0xff404040u}) == 0); // a quarter grey
+    CHECK(call(litSquare, 19, {0, 0x88}) == 0);        // flat, lit, solid
+    CHECK(call(litHolder, 18, {litSquare}) == 0);
+    CHECK(call(rm2, 20, {device, camera3, 0, 0, 64, 48, out}) == 0); // CreateViewport
+    const uint32_t view3 = cpu.read32(out);
+    CHECK(call(scene3, 49, {0, 0, 0}) == 0); // black behind
+    auto litMiddle = [&](uint32_t lightFrame, uint32_t type, auto setUp) {
+        CHECK(call(rm2, 12, {type, bits(1), bits(1), bits(1), out}) == 0); // CreateLightRGB
+        const uint32_t light = cpu.read32(out);
+        setUp(light);
+        CHECK(call(lightFrame, 12, {light}) == 0); // AddLight
+        CHECK(call(view3, 12, {}) == 0 && call(view3, 13, {scene3}) == 0);
+        CHECK(call(lightFrame, 39, {light}) == 0); // DeleteLight
+        return pixelAt(32, 24) >> 11;              // red, of 31
+    };
+    // A point light at the camera, 5 away: its range (1) doesn't cut it
+    // off, a spotlight's alone; a constant attenuation of a quarter doesn't
+    // make it four times as bright.
+    CHECK(litMiddle(camera3, 1, [&](uint32_t l) { CHECK(call(l, 14, {bits(1)}) == 0); }) >= 7); // SetRange
+    const uint32_t attenuated = litMiddle(camera3, 1, [&](uint32_t l) {
+        CHECK(call(l, 17, {bits(0.25f)}) == 0); // SetConstantAttenuation
+    });
+    CHECK(attenuated >= 7 && attenuated <= 9);
+    // Behind the square (10 away), facing the way it does: a directional
+    // light shines on its front; a parallel point light, from where it is,
+    // on its back.
+    CHECK(call(rm2, 4, {scene3, out}) == 0);
+    const uint32_t behind = cpu.read32(out);
+    CHECK(call(behind, 61, {scene3, 0, 0, bits(10)}) == 0);
+    CHECK(litMiddle(behind, 3, [](uint32_t) {}) >= 7);
+    CHECK(litMiddle(behind, 4, [](uint32_t) {}) == 0);
+    // Just in front of its middle, Gouraud shaded: a point light reaches its
+    // corners at a slant, dark; a parallel point light one way across it,
+    // straight on, bright.
+    CHECK(call(litSquare, 19, {0, 0x89}) == 0);
+    CHECK(call(behind, 61, {scene3, 0, 0, bits(4.9f)}) == 0);
+    CHECK(litMiddle(behind, 1, [](uint32_t) {}) <= 2);
+    CHECK(litMiddle(behind, 4, [](uint32_t) {}) >= 7);
+
+    // Where a group's colour comes from (D3DRMMATERIALMODE): its frame's
+    // (FROMFRAME, blue); its frame's parent's (FROMPARENT, the scene's,
+    // FROMFRAME, green); its own (FROMMESH, the default: grey).
+    CHECK(call(litSquare, 19, {0, 0x80}) == 0); // unlit
+    auto drawn = [&] {
+        CHECK(call(view3, 12, {}) == 0 && call(view3, 13, {scene3}) == 0);
+        return pixelAt(32, 24);
+    };
+    CHECK(call(litHolder, 22, {}) == 0);              // GetMaterialMode: FROMMESH
+    CHECK(call(litHolder, 59, {2}) == 0);             // SetMaterialMode: FROMFRAME
+    CHECK(call(litHolder, 57, {0, 0, bits(1)}) == 0); // SetColorRGB: blue
+    CHECK(drawn() == 0x001f);
+    CHECK(call(scene3, 59, {2}) == 0 && call(scene3, 57, {0, bits(1), 0}) == 0); // green
+    CHECK(call(litHolder, 59, {1}) == 0);                                        // FROMPARENT
+    CHECK(drawn() == 0x07e0);
+    CHECK(call(litHolder, 59, {0}) == 0 && call(scene3, 59, {0}) == 0); // FROMMESH
+    CHECK(drawn() == 0x4208);                                           // its own quarter grey
+    // A frame's texture, on a group with none of its own: the grey one,
+    // times the group's white.
+    CHECK(call(rm2, 18, {greySurface, out}) == 0); // CreateTextureFromSurface
+    const uint32_t greyTexture = cpu.read32(out);
+    CHECK(call(litSquare, 16, {0, 0xffffffffu}) == 0);
+    CHECK(call(litHolder, 64, {greyTexture}) == 0); // SetTexture
+    CHECK(drawn() == 0x8410);
+    CHECK(call(litHolder, 28, {out}) == 0 && cpu.read32(out) != 0); // GetTexture
+
+    // A decal: a texture of two texels, black then red, as a visual, its
+    // origin (its top-left corner) at its frame's position in the middle;
+    // 2 by 2 units at a depth of 5, 19.2 pixels across; black, the
+    // transparent colour, left out, the blue behind showing.
+    CHECK(call(litHolder, 41, {litSquare}) == 0);  // DeleteVisual
+    CHECK(call(scene3, 49, {0, 0, bits(1)}) == 0); // blue behind
+    std::memset(cpu.memory().data() + desc, 0, 108);
+    cpu.write32(desc, 108);
+    cpu.write32(desc + 4, 0x1 | 0x2 | 0x4 | 0x1000);
+    cpu.write32(desc + 8, 1);
+    cpu.write32(desc + 12, 2);
+    cpu.write32(desc + 72, 32);
+    cpu.write32(desc + 76, 0x40); // RGB
+    cpu.write32(desc + 84, 16);
+    cpu.write32(desc + 88, 0xf800);
+    cpu.write32(desc + 92, 0x07e0);
+    cpu.write32(desc + 96, 0x001f);
+    cpu.write32(desc + 104, 0x1000); // TEXTURE
+    CHECK(call(dd, 6, {desc, out, 0}) == 0);
+    const uint32_t decalSurface = cpu.read32(out);
+    std::memset(cpu.memory().data() + lock, 0, 108);
+    cpu.write32(lock, 108);
+    CHECK(call(decalSurface, 25, {0, lock, 1, 0}) == 0); // Lock
+    cpu.write16(cpu.read32(lock + 36), 0x0000);
+    cpu.write16(cpu.read32(lock + 36) + 2, 0xf800);
+    CHECK(call(decalSurface, 32, {0}) == 0); // Unlock
+    CHECK(call(rm2, 18, {decalSurface, out}) == 0);
+    const uint32_t decal = cpu.read32(out);
+    CHECK(call(decal, 17, {bits(2), bits(2)}) == 0);               // SetDecalSize
+    CHECK(call(decal, 20, {1}) == 0);                              // SetDecalTransparency
+    CHECK(call(decal, 22, {out, out}) == 0 && value(out) == 2.0f); // GetDecalSize
+    CHECK(call(litHolder, 18, {decal}) == 0);                      // AddVisual
+    CHECK(call(view3, 12, {}) == 0 && call(view3, 13, {scene3}) == 0);
+    CHECK(pixelAt(46, 30) == 0xf800); // the red half
+    CHECK(pixelAt(36, 30) == 0x001f); // the black half, left out
+    CHECK(pixelAt(28, 30) == 0x001f); // left of its origin: nothing
+}
+
 static void testDirectX() {
     x86::Cpu cpu(32u << 20);
     x86::Win32Process process(cpu);
@@ -809,7 +1504,88 @@ static void testDirectX() {
     vertex(2, 40, 48, 0.5f, 0xffffffffu, 0, 1);
     vertex(3, 64, 48, 0.5f, 0xffffffffu, 1, 1);
     CHECK(call(device, 25, {5, fvf, verts, 4, 0}) == 0); // a strip
-    CHECK(call(primary, 11, {0, 1}) == 0);               // Flip
+    // Flat shaded, a triangle whose first (red) corner is off the screen's
+    // left is still red where it shows, however it's clipped. Not
+    // transformed (clip space, the transforms being the identity), unlit.
+    const uint32_t flatVerts = mem(3 * 16);
+    const float flatXy[3][2] = {{-3.0f, -0.5f}, {-0.5f, -0.3f}, {-0.5f, -0.9f}};
+    const uint32_t flatColors[3] = {0xffff0000u, 0xff00ff00u, 0xff0000ffu};
+    for (uint32_t i = 0; i < 3; ++i) {
+        cpu.write32(flatVerts + 16 * i, bits(flatXy[i][0]));
+        cpu.write32(flatVerts + 16 * i + 4, bits(flatXy[i][1]));
+        cpu.write32(flatVerts + 16 * i + 8, bits(0.5f));
+        cpu.write32(flatVerts + 16 * i + 12, flatColors[i]);
+    }
+    CHECK(call(device, 35, {0, 0}) == 0);                           // SetTexture: none
+    CHECK(call(device, 37, {0, 1, 2}) == 0);                        // COLOROP: SELECTARG1
+    CHECK(call(device, 37, {0, 2, 0}) == 0);                        // COLORARG1: diffuse
+    CHECK(call(device, 20, {137, 0}) == 0);                         // LIGHTING: off
+    CHECK(call(device, 20, {9, 1}) == 0);                           // SHADEMODE: flat
+    CHECK(call(device, 25, {4, 0x2 | 0x40, flatVerts, 3, 0}) == 0); // XYZ | DIFFUSE
+    CHECK(call(device, 20, {9, 2}) == 0);                           // SHADEMODE: Gouraud again
+    CHECK(call(device, 35, {0, texture}) == 0);                     // the texture again,
+    CHECK(call(device, 37, {0, 1, 4}) == 0);                        // modulated
+    CHECK(call(device, 37, {0, 2, 2}) == 0);
+    // GDI on a surface's device context (GetDC): a red "I" in a font 9 high,
+    // transparent behind, its size measured; a 2x2 bitmap of 24 bits,
+    // bottom-up, stretched twice its size. In 565 once let go (ReleaseDC).
+    clearDesc();
+    cpu.write32(desc + 4, 0x1 | 0x2 | 0x4 | 0x1000);
+    cpu.write32(desc + 8, 16);
+    cpu.write32(desc + 12, 32);
+    cpu.write32(desc + 72, 32);
+    cpu.write32(desc + 76, 0x40); // RGB
+    cpu.write32(desc + 84, 16);
+    cpu.write32(desc + 88, 0xf800);
+    cpu.write32(desc + 92, 0x07e0);
+    cpu.write32(desc + 96, 0x001f);
+    cpu.write32(desc + 104, 0x40); // OFFSCREENPLAIN
+    CHECK(call(dd, 6, {desc, out, 0}) == 0);
+    const uint32_t canvas = cpu.read32(out);
+    CHECK(call(canvas, 17, {out}) == 0); // GetDC
+    const uint32_t hdc = cpu.read32(out);
+    const uint32_t small = gdi("CreateFontA", {uint32_t(-9), 0, 0, 0, 400, 0, 0, 0, 0, 0, 0, 0, 0, 0});
+    CHECK(small != 0);
+    gdi("SelectObject", {hdc, small});
+    CHECK(gdi("SetTextColor", {hdc, 0x0000ff}) == 0); // was black; red as COLORREF
+    CHECK(gdi("SetBkMode", {hdc, 1}) == 2);           // TRANSPARENT; was OPAQUE
+    const uint32_t textAt = mem(4);
+    const uint32_t size = mem(8);
+    cpu.writeString(textAt, "I", 4);
+    CHECK(gdi("GetTextExtentPoint32A", {hdc, textAt, 1, size}) == 1 && cpu.read32(size) == 6 &&
+          cpu.read32(size + 4) == 11);
+    CHECK(gdi("ExtTextOutA", {hdc, 0, 0, 0, 0, textAt, 1, 0}) == 1);
+    const uint32_t dib = mem(16);
+    const uint32_t info = mem(40);
+    std::memset(cpu.memory().data() + info, 0, 40);
+    cpu.write32(info, 40);
+    cpu.write32(info + 4, 2);
+    cpu.write32(info + 8, 2); // bottom-up
+    cpu.write16(info + 12, 1);
+    cpu.write16(info + 14, 24);
+    const uint8_t rows[16] = {0, 255, 0,   255, 0,   0,   0, 0,  // bottom: green, blue (B, G, R), padding
+                              0, 0,   255, 255, 255, 255, 0, 0}; // top: red, white
+    for (uint32_t i = 0; i < 16; ++i)
+        cpu.write8(dib + i, rows[i]);
+    CHECK(gdi("StretchDIBits", {hdc, 20, 0, 4, 4, 0, 0, 2, 2, dib, info, 0, 0xcc0020}) == 2);
+    CHECK(call(canvas, 26, {hdc}) == 0); // ReleaseDC
+    std::memset(cpu.memory().data() + desc, 0, 124);
+    cpu.write32(desc, 124);
+    CHECK(call(canvas, 25, {0, desc, 1, 0}) == 0); // Lock
+    const uint32_t canvasPixels = cpu.read32(desc + 36);
+    const uint32_t canvasPitch = cpu.read32(desc + 16);
+    auto canvasAt = [&](int x, int y) {
+        return cpu.read16(canvasPixels + uint32_t(y) * canvasPitch + uint32_t(x) * 2);
+    };
+    bool red = false;
+    for (int y = 0; y < 11; ++y)
+        for (int x = 0; x < 6; ++x)
+            red = red || canvasAt(x, y) == 0xf800;
+    CHECK(red && canvasAt(5, 10) == 0); // the "I" drawn; nothing behind it
+    CHECK(canvasAt(20, 0) == 0xf800 && canvasAt(23, 1) == 0xffff && canvasAt(21, 3) == 0x07e0 &&
+          canvasAt(23, 3) == 0x001f);
+    CHECK(call(canvas, 32, {0}) == 0);     // Unlock
+    CHECK(call(primary, 11, {0, 1}) == 0); // Flip
 
     const x86::DirectX::Frame &f = dx.frame();
     CHECK(f.width == 64 && f.height == 48 && f.number == 1);
@@ -818,6 +1594,7 @@ static void testDirectX() {
     CHECK(at(40, 5) == 0x0000ff);  // the clear colour
     CHECK(at(31, 31) == 0x0000ff); // past the hypotenuse
     CHECK(at(45, 28) == 0xffffff && at(58, 28) == 0xff0000 && at(45, 44) == 0x00ff00 && at(58, 44) == 0x000000);
+    CHECK(at(10, 38) == 0xff0000 && at(2, 38) == 0xff0000); // the flat triangle, clipped
     // The display's gamma ramp (IDirectDrawGammaControl, from the primary):
     // red turned upside down, shown from then on.
     CHECK(call(primary, 0, {guid("{69c11c3e-b46b-11d1-ad7a-00c04fc29b4e}"), out}) == 0);
@@ -846,6 +1623,18 @@ static void testDirectX() {
     CHECK(f.number == shown + 1 && at(40, 5) == 0x00ff00); // the green one
     CHECK(call(primary, 11, {0, 1}) == 0);
     CHECK(f.number == shown + 2 && at(40, 5) == 0xffff00);
+    // A blt to the primary from the back buffer the device draws to,
+    // late: each blt shows the frame before, copied in turn with the
+    // draws; the back buffer drawn again meanwhile doesn't change it.
+    CHECK(call(device, 10, {0, 0, 1, 0xffff0000u, bits(1.0f), 0}) == 0); // red
+    CHECK(call(primary, 5, {0, back, 0, 0, 0}) == 0);                    // Blt
+    CHECK(f.number == shown + 3 && at(40, 5) == 0x00ff00);               // the front buffer as the last flip left it
+    CHECK(call(device, 10, {0, 0, 1, 0xff00ffffu, bits(1.0f), 0}) == 0); // cyan
+    CHECK(call(primary, 5, {0, back, 0, 0, 0}) == 0);
+    CHECK(f.number == shown + 4 && at(40, 5) == 0xff0000);               // the red frame
+    CHECK(call(device, 10, {0, 0, 1, 0xffffffffu, bits(1.0f), 0}) == 0); // white, not blted
+    CHECK(call(primary, 5, {0, back, 0, 0, 0}) == 0);
+    CHECK(f.number == shown + 5 && at(40, 5) == 0x00ffff); // the cyan one
     dx.presentLate = false;
     // Drawing by rows on several threads draws the same as on one:
     // overlapping triangles, depth tested, bilinear, blended.
@@ -864,6 +1653,28 @@ static void testDirectX() {
                        next() | 0x40000000u, float(next() % 300) / 100, float(next() % 300) / 100);
             CHECK(call(device, 25, {4, fvf, verts, 3, 0}) == 0);
         }
+        // Between draws, a fill and a copy keyed by a colour (the texture's
+        // white left out), then more triangles over them: on the GPU, in
+        // their turn with the draws.
+        const uint32_t rect = mem(16);
+        const uint32_t fx = mem(100);
+        auto setRect = [&](int l, int t, int r, int b) {
+            cpu.write32(rect, uint32_t(l)), cpu.write32(rect + 4, uint32_t(t));
+            cpu.write32(rect + 8, uint32_t(r)), cpu.write32(rect + 12, uint32_t(b));
+        };
+        cpu.write32(fx, 100);
+        cpu.write32(fx + 80, 0x001f); // blue
+        setRect(8, 8, 24, 20);
+        CHECK(call(back, 5, {rect, 0, 0, 0x400, fx}) == 0); // Blt: COLORFILL
+        cpu.write32(fx + 92, 0xffff), cpu.write32(fx + 96, 0xffff);
+        setRect(40, 30, 42, 32);
+        CHECK(call(back, 5, {rect, texture, 0, 0x10000, fx}) == 0); // Blt: KEYSRCOVERRIDE
+        for (int t = 0; t < 5; ++t) {
+            for (uint32_t i = 0; i < 3; ++i)
+                vertex(i, float(next() % 900) / 10 - 13, float(next() % 700) / 10 - 11, float(next() % 1000) / 1000,
+                       next() | 0x40000000u, float(next() % 300) / 100, float(next() % 300) / 100);
+            CHECK(call(device, 25, {4, fvf, verts, 3, 0}) == 0);
+        }
         CHECK(call(back, 25, {0, desc, 1, 0}) == 0); // Lock
         const uint32_t pixels = cpu.read32(desc + 36);
         const uint32_t rowBytes = cpu.read32(desc + 16);
@@ -874,6 +1685,27 @@ static void testDirectX() {
     const std::vector<uint8_t> one = scene(x86::DirectX::DrawThreads::kOne);
     CHECK(scene(x86::DirectX::DrawThreads::kAlways) == one);
     CHECK(std::adjacent_find(one.begin(), one.end(), std::not_equal_to<>()) != one.end()); // something was drawn
+    // On the GPU (where there's one: else on one thread), the same but for
+    // a little rounding: the values' planes are worked out at each pixel,
+    // not stepped along the row. 565 pixels, each channel a step at most.
+    reluva::gfx::setComputeFactory(reluva::makeSdlCompute);
+    const std::vector<uint8_t> gpu = scene(x86::DirectX::DrawThreads::kGpu);
+    reluva::gfx::setComputeFactory(nullptr);
+    CHECK(gpu.size() == one.size());
+    int differ = 0;
+    int far = 0;
+    for (size_t i = 0; i + 1 < std::min(gpu.size(), one.size()); i += 2) {
+        const int p = one[i] | one[i + 1] << 8;
+        const int q = gpu[i] | gpu[i + 1] << 8;
+        if (p == q)
+            continue;
+        ++differ;
+        if (std::abs((p >> 11) - (q >> 11)) > 1 || std::abs((p >> 5 & 63) - (q >> 5 & 63)) > 1 ||
+            std::abs((p & 31) - (q & 31)) > 1)
+            ++far;
+    }
+    std::printf("dx gpu: %d of %zu pixels differ, %d by more than a step\n", differ, one.size() / 2, far);
+    CHECK(far == 0);
     // The scene kept for the engine instead of drawn (SceneCapture::kInstead):
     // its Z clear and its triangle as given, the buffer showing it through
     // under the triangle, and 2D drawn after it on top.
@@ -1120,6 +1952,7 @@ static void testSound3d() {
     CHECK(near(spatialize(listener, s).left, 0.25));
     listener.rolloffFactor = 2;
     CHECK(near(spatialize(listener, s).left, 1.0 / 7));
+    CHECK(near(spatialize(listener, s, Rolloff::kPower).left, 1.0 / 16));
     listener.rolloffFactor = 1;
     s.maxDistance = 2;
     CHECK(near(spatialize(listener, s).left, 0.5));
@@ -2898,6 +3731,9 @@ static const test::Suite
                {"directx", [](const std::filesystem::path &) { testDirectX(); }},
                {"input", [](const std::filesystem::path &) { testInput(); }},
                {"a3d", [](const std::filesystem::path &) { testA3d(); }},
+               {"direct3d 5", [](const std::filesystem::path &) { testDirect3D5(); }},
+               {"retained mode", [](const std::filesystem::path &) { testRetainedMode(); }},
+               {"user and kernel, more", [](const std::filesystem::path &tmp) { testUserAndKernelMore(tmp); }},
                {"direct3d 1", [](const std::filesystem::path &) { testDirect3D1(); }},
                {"directplay", [](const std::filesystem::path &) { testDirectPlay(); }},
                {"directplay changes", [](const std::filesystem::path &) { testDirectPlayChanges(); }},

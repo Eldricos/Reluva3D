@@ -22,7 +22,8 @@ Laid out as `src/common/` is, a page per component:
   Windows game code: [the processor](common/x86/cpu.md),
   [native code for it](common/x86/jit.md), the stand-ins for
   [Windows](common/x86/windows.md),
-  [DirectX](common/x86/directx.md) and [Aureal A3D](common/x86/a3d.md),
+  [DirectX](common/x86/directx.md), [DirectSound](common/x86/dsound.md),
+  [Direct3D Retained Mode](common/x86/d3drm.md) and [Aureal A3D](common/x86/a3d.md),
   [MSVCP60](common/x86/msvcp60.md), and
   [a disassembler](common/x86/disasm.md).
 - **[graphics/](common/graphics/):** [the Glide stand-in](common/graphics/glide.md),
@@ -38,8 +39,9 @@ Laid out as `src/common/` is, a page per component:
   [SMUSH](common/video/smush.md),
   [Cinepak](common/video/cinepak.md),
   [AVI files](common/video/avi.md),
-  [Intel Indeo 5](common/video/indeo5.md) and
-  [MDEC frames](common/video/mdec.md).
+  [Intel Indeo 5](common/video/indeo5.md),
+  [MDEC frames](common/video/mdec.md) and
+  [FLIC animations](common/video/flic.md).
 - **[dcl.md](common/dcl.md):** PKWARE DCL ("implode") compression.
 - **[wise.md](common/wise.md):** Wise installers, taken apart without
   running them.

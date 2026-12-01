@@ -328,6 +328,25 @@ stdfs::path Win32Process::hostPath(const std::string &windowsPath, bool forWriti
     return resolve(drive->root, names);
 }
 
+// A mapping by name, and a view at an address: as on Windows where no
+// other program shares the name (mappings here have none), and the
+// address asked for isn't free (views go where there's room). With no
+// address asked for, MapViewOfFileEx is `mapView`.
+void Win32Process::addMappingLookups(const std::function<uint32_t(Cpu &)> &mapView) {
+    const char *k = "KERNEL32.dll";
+    stdcall(k, "OpenFileMappingA", 3, [this](Cpu &) {
+        _lastError = kErrorFileNotFound;
+        return 0u;
+    });
+    stdcall(k, "MapViewOfFileEx", 6, [this, mapView](Cpu &c) {
+        if (c.arg(5)) {
+            _lastError = 487; // ERROR_INVALID_ADDRESS
+            return 0u;
+        }
+        return mapView(c);
+    });
+}
+
 void Win32Process::addDriveStandIns() {
     const char *k = "KERNEL32.dll";
     auto driveOf = [this](const std::string &full) -> const Drive * {
@@ -944,7 +963,7 @@ void Win32Process::addDriveStandIns() {
             m->data.resize(c.arg(4));
         return addHandle(m);
     });
-    stdcall(k, "MapViewOfFile", 5, [this](Cpu &c) -> uint32_t {
+    auto mapView = [this](Cpu &c) -> uint32_t {
         auto m = object<MappingObject>(c.arg(0));
         if (!m)
             return 0u;
@@ -960,7 +979,9 @@ void Win32Process::addDriveStandIns() {
                 fileRead(uint32_t(n));
         }
         return p;
-    });
+    };
+    stdcall(k, "MapViewOfFile", 5, mapView);
+    addMappingLookups(mapView);
     stdcall(k, "UnmapViewOfFile", 1, [this](Cpu &c) {
         _arena->free(c.arg(0));
         return 1u;
@@ -1011,11 +1032,13 @@ uint32_t Win32Process::openFile(const std::string &windowsPath, const char *mode
     const std::string full = fullPath(windowsPath);
     const bool writing = std::strpbrk(mode, "wa+") != nullptr;
     const auto host = mapPath ? mapPath(full, writing) : std::nullopt;
+    std::FILE *f = host ? std::fopen(host->string().c_str(), mode) : nullptr;
+    if (fileOpened)
+        fileOpened(full, f != nullptr);
     if (!host) {
         _lastError = writing ? kErrorAccessDenied : kErrorFileNotFound;
         return 0;
     }
-    std::FILE *f = std::fopen(host->string().c_str(), mode);
     if (!f) {
         _lastError = kErrorFileNotFound;
         return 0;
@@ -1152,6 +1175,38 @@ void Win32Process::addFileStandIns() {
         }
         return 1u;
     });
+    // MoveFileA(from, to): fails if `from` isn't there or `to` is. A file
+    // where writes go is renamed; one only where they don't (the game's
+    // own) is copied, as it can't be taken away.
+    stdcall(k, "MoveFileA", 2, [this](Cpu &c) {
+        const std::string from = fullPath(c.string(c.arg(0)));
+        const std::string to = fullPath(c.string(c.arg(1)));
+        const auto source = mapPath ? mapPath(from, false) : std::nullopt;
+        const auto writableSource = mapPath ? mapPath(from, true) : std::nullopt;
+        const auto target = mapPath ? mapPath(to, true) : std::nullopt;
+        std::error_code ec;
+        if (!source || !std::filesystem::is_regular_file(*source, ec)) {
+            _lastError = kErrorFileNotFound;
+            return 0u;
+        }
+        if (!target) {
+            _lastError = kErrorAccessDenied;
+            return 0u;
+        }
+        if (std::filesystem::exists(*target, ec)) {
+            _lastError = kAlreadyExists;
+            return 0u;
+        }
+        if (writableSource && std::filesystem::is_regular_file(*writableSource, ec))
+            std::filesystem::rename(*writableSource, *target, ec);
+        else
+            std::filesystem::copy_file(*source, *target, ec);
+        if (ec) {
+            _lastError = kErrorAccessDenied;
+            return 0u;
+        }
+        return 1u;
+    });
     stdcall(k, "GetFileAttributesA", 1, [this](Cpu &c) {
         const auto host = mapPath ? mapPath(fullPath(c.string(c.arg(0))), false) : std::nullopt;
         std::error_code ec;
@@ -1197,6 +1252,30 @@ void Win32Process::addFileStandIns() {
         if (!f || !c.valid(c.arg(1), c.arg(2)))
             return 0xffffffffu;
         return uint32_t(std::fread(c.memory().data() + c.arg(1), 1, c.arg(2), f->file));
+    });
+    // _hread is _lread's 32-bit twin: the same, a long count.
+    stdcall(k, "_hread", 3, [this](Cpu &c) {
+        OpenFile *f = file(c.arg(0));
+        if (!f || !c.valid(c.arg(1), c.arg(2)))
+            return 0xffffffffu;
+        return uint32_t(std::fread(c.memory().data() + c.arg(1), 1, c.arg(2), f->file));
+    });
+    // _hwrite(file, data, count): a count of 0 cuts the file there, which
+    // isn't done here.
+    stdcall(k, "_hwrite", 3, [this](Cpu &c) {
+        OpenFile *f = file(c.arg(0));
+        if (!f || !c.valid(c.arg(1), c.arg(2)))
+            return 0xffffffffu;
+        return uint32_t(std::fwrite(c.memory().data() + c.arg(1), 1, c.arg(2), f->file));
+    });
+    // _llseek(file, offset, from: 0 the start, 1 here, 2 the end): where it
+    // is then.
+    stdcall(k, "_llseek", 3, [this](Cpu &c) {
+        OpenFile *f = file(c.arg(0));
+        const uint32_t from = c.arg(2);
+        if (!f || from > 2 || std::fseek(f->file, long(int32_t(c.arg(1))), int(from)) != 0)
+            return 0xffffffffu;
+        return uint32_t(std::ftell(f->file));
     });
     stdcall(k, "_lclose", 1, [this](Cpu &c) { return closeFile(c.arg(0)) ? 0u : 0xffffffffu; });
 
@@ -1279,7 +1358,7 @@ void Win32Process::addFileStandIns() {
         _mappings[handle] = m;
         return handle;
     });
-    stdcall(k, "MapViewOfFile", 5, [this](Cpu &c) {
+    auto mapView = [this](Cpu &c) {
         auto it = _mappings.find(c.arg(0));
         if (it == _mappings.end()) {
             _lastError = kErrorInvalidHandle;
@@ -1304,7 +1383,9 @@ void Win32Process::addFileStandIns() {
                 fileRead(uint32_t(n));
         }
         return view;
-    });
+    };
+    stdcall(k, "MapViewOfFile", 5, mapView);
+    addMappingLookups(mapView);
     stdcall(k, "UnmapViewOfFile", 1, [this](Cpu &c) {
         _arena->free(c.arg(0));
         return 1u;

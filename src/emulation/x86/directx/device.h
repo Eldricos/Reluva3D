@@ -53,6 +53,7 @@ struct Light {
     float theta = 0;
     float phi = 0;
     bool enabled = false;
+    bool attenuationAtMostOne = false; // Retained Mode's lights: never brighter for it
 };
 
 /** A D3DMATERIAL7. */
@@ -98,6 +99,7 @@ struct DecodedTexture {
 };
 
 class Device;
+class GpuRaster;
 struct VertexLayout;
 
 /** A D3DVIEWPORT7: the area drawn to, in pixels, and the depths it maps z to. */
@@ -108,6 +110,29 @@ struct Viewport {
     int height = 0;
     float minZ = 0;
     float maxZ = 1;
+};
+
+/**
+ * How a device's triangles are set up for drawing, from its states when
+ * they're given: clipped to the view volume (unless they came projected),
+ * projected to the viewport, and culled by their winding.
+ */
+struct TriangleSetup {
+    Viewport viewport;
+    bool projected = false; // the vertices came transformed (XYZRHW)
+    bool flat = false;      // flat shaded: the first vertex's colours
+    uint32_t cull = 1;      // D3DCULL: 1 none, 2 clockwise, 3 counter-clockwise
+
+    /** A clip-space vertex on the screen: x, y, z and 1/w. */
+    ClipVertex project(const ClipVertex &v) const;
+    /** Adds what's left of the triangle to `out`, as triangles on the screen. */
+    void add(const ClipVertex &a, const ClipVertex &b, const ClipVertex &c,
+             std::vector<std::array<ClipVertex, 3>> &out) const;
+    /** How many triangles a list, strip or fan (D3DPRIMITIVETYPE 4 to 6) of so many indices makes. */
+    static size_t count(uint32_t primitive, size_t indices);
+    /** Adds such a primitive's triangles `first` to `last` (not included), `order` indexing `v`. */
+    void addRange(uint32_t primitive, const std::vector<ClipVertex> &v, const std::vector<uint32_t> &order,
+                  size_t first, size_t last, std::vector<std::array<ClipVertex, 3>> &out) const;
 };
 
 /**
@@ -287,6 +312,13 @@ public:
     Viewport viewport;
     Material material;
     std::map<uint32_t, Light> lights;
+    /**
+     * Retained Mode's lighting: the lights falling on a vertex added up and
+     * held to white, then taken on its colour (its material's ambient and
+     * diffuse, the same there), where Direct3D's holds only what comes of
+     * them; so lights adding up past white don't wash a colour out.
+     */
+    bool lightsAtMostWhite = false;
     std::vector<uint32_t> clipStatus = std::vector<uint32_t>(6, 0);
 
     /** A state block: what it sets, replayed by ApplyStateBlock. */
@@ -316,11 +348,15 @@ public:
      * another thread): before anything else reads or writes the surfaces.
      */
     void finishDraws();
+    /** Waits for the draws drawing on threads here (not the GPU's). */
+    void finishQueue();
     /** The draws (and clears) queued so far, and waiting for the first so many to be drawn. */
     ///@{
     uint64_t drawsQueued();
     void finishDrawsThrough(uint64_t count);
     ///@}
+    /** IDirect3DDevice2's own methods (d3d5.cpp); nothing for those it shares with IDirect3DDevice7. */
+    std::optional<uint32_t> invoke2(std::string_view method, Cpu &c) const;
     std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) override;
     const ComInterface *query(const std::string &iid) override;
 
@@ -330,6 +366,9 @@ public:
      */
     void draw(uint32_t primitive, uint32_t fvf, uint32_t vertices, uint32_t stride, uint32_t vertexCount,
               uint32_t indices, uint32_t indexCount);
+    /** As draw, but the vertices (and the indices, if any) are the host's. */
+    void drawVertices(uint32_t primitive, uint32_t fvf, const uint8_t *vertices, uint32_t stride, uint32_t vertexCount,
+                      const std::vector<uint32_t> *indices);
     /**
      * IDirect3DDevice7::Clear: the target to `color` (0xAARRGGBB, flag 1)
      * and the Z buffer to `z` (0 to 1, flag 2), within the viewport.
@@ -337,6 +376,14 @@ public:
      *        viewport; 0 for the whole viewport.
      */
     void clear(uint32_t count, uint32_t rects, uint32_t flags, uint32_t color, float z);
+    /**
+     * Work on the target's pixels done in turn with the draws, on their
+     * threads: `rows(band, bands)` does the rows a thread draws (groups of
+     * 8, dealt round: those with (y >> 3) % bands == band; all with one
+     * band). With one draw thread, here and now.
+     * @param area The pixels it comes to, roughly.
+     */
+    void queueRows(std::function<void(int band, int bands)> rows, double area);
     /** EndScene: with DirectX::SceneCapture::kAlso, the scene kept gets the picture drawn. */
     void endScene();
     /** The Z buffer filled with `value` (Blt's depth fill), in the scene kept if there is one. */
@@ -352,12 +399,17 @@ private:
     // The batch's triangles kept in the scene, with the states.
     void keep(DirectX::Scene &scene);
     void setRenderState(uint32_t state, uint32_t value);
-    void transformAndLight(const VertexLayout &layout, uint32_t vertices, uint32_t stride, uint32_t count,
+    void transformAndLight(const VertexLayout &layout, const uint8_t *vertices, uint32_t stride, uint32_t count,
                            std::vector<ClipVertex> &out);
     void triangle(const ClipVertex &a, const ClipVertex &b, const ClipVertex &c);
     void line(const ClipVertex &a, const ClipVertex &b);
     void point(const ClipVertex &a);
     ClipVertex project(const ClipVertex &v) const;
+    TriangleSetup setup() const;
+    GpuRaster *gpu() const;                // with DirectX::DrawThreads::kGpu, if there's a GPU
+    DirectX::DrawThreads drawMode() const; // DirectX::drawThreads, kGpu only if there's a GPU
+    bool drawOnGpu(const Draw &d, const std::vector<std::array<ClipVertex, 3>> &triangles);
+    void drawTriangles(uint32_t primitive, std::vector<ClipVertex> vertices, std::vector<uint32_t> order);
     const DecodedTexture *texture(int stage);
     // The draw as the states are now.
     Draw current() const;

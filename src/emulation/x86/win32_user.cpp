@@ -1394,6 +1394,12 @@ void Win32Process::addUserStandIns() {
         rect(c, c.arg(1), x, y, x + w->width, y + w->height);
         return 1u;
     });
+    stdcall(u, "SetRect", 5, [rect](Cpu &c) {
+        if (!c.valid(c.arg(0), 16))
+            return 0u;
+        rect(c, c.arg(0), int32_t(c.arg(1)), int32_t(c.arg(2)), int32_t(c.arg(3)), int32_t(c.arg(4)));
+        return 1u;
+    });
     stdcall(u, "SetRectEmpty", 1, [](Cpu &c) {
         const uint32_t address = c.arg(0);
         if (!address || !c.valid(address, 16))
@@ -1471,6 +1477,12 @@ void Win32Process::addUserStandIns() {
     };
     stdcall(u, "AdjustWindowRect", 3, [adjustWindowRect](Cpu &c) { return adjustWindowRect(c, 0); });
     stdcall(u, "AdjustWindowRectEx", 4, [adjustWindowRect](Cpu &c) { return adjustWindowRect(c, c.arg(3)); });
+    // The menu bar (there's none), the window's painting and its being at
+    // the front: nothing to do.
+    stdcall(u, "GetMenu", 1, [](Cpu &) { return 0u; });
+    stdcall(u, "DrawMenuBar", 1, [](Cpu &) { return 1u; });
+    stdcall(u, "RedrawWindow", 4, [](Cpu &) { return 1u; });
+    stdcall(u, "SetForegroundWindow", 1, [this](Cpu &c) { return _windows.count(c.arg(0)) ? 1u : 0u; });
     stdcall(u, "GetSystemMetrics", 1, [this](Cpu &c) {
         switch (c.arg(0)) {
         case 0:

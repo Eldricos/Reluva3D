@@ -32,6 +32,7 @@ const char *const kIidLight = "{4417c142-33ad-11cf-816f-0000c020156e}";
 const char *const kIidTexture = "{2cdcd9e0-25a0-11cf-a31a-00aa00b93356}";
 const char *const kIidRampDevice = "{f2086b20-259f-11cf-a31a-00aa00b93356}";
 const char *const kIidDirect3D7 = "{f5049e77-4861-11d2-a407-00a0c90629a8}";
+const char *const kIidDevice2 = "{93281501-8cf8-11d0-89ab-00a0c9054129}";
 const char *const kIidDevice7 = "{f5049e79-4861-11d2-a407-00a0c90629a8}";
 const char *const kIidVertexBuffer7 = "{f5049e7d-4861-11d2-a407-00a0c90629a8}";
 const char *const kIidHalDevice = "{84e63de0-46aa-11cf-816f-0000c020156e}";
@@ -234,6 +235,37 @@ Interfaces::Interfaces() {
                        {"CreateVertexBuffer", 3},
                        {"EnumZBufferFormats", 3},
                        {"EvictManagedTextures", 0}})};
+    device2 = {"IDirect3DDevice2", kIidDevice2,
+               with({{"GetCaps", 2},
+                     {"SwapTextureHandles", 2},
+                     {"GetStats", 1},
+                     {"AddViewport", 1},
+                     {"DeleteViewport", 1},
+                     {"NextViewport", 3},
+                     {"EnumTextureFormats", 2},
+                     {"BeginScene", 0},
+                     {"EndScene", 0},
+                     {"GetDirect3D", 1},
+                     {"SetCurrentViewport", 1},
+                     {"GetCurrentViewport", 1},
+                     {"SetRenderTarget", 2},
+                     {"GetRenderTarget", 1},
+                     {"Begin", 3},
+                     {"BeginIndexed", 5},
+                     {"Vertex", 1},
+                     {"Index", 1},
+                     {"End", 1},
+                     {"GetRenderState", 2},
+                     {"SetRenderState", 2},
+                     {"GetLightState", 2},
+                     {"SetLightState", 2},
+                     {"SetTransform", 2},
+                     {"GetTransform", 2},
+                     {"MultiplyTransform", 2},
+                     {"DrawPrimitive", 5},
+                     {"DrawIndexedPrimitive", 7},
+                     {"SetClipStatus", 1},
+                     {"GetClipStatus", 1}})};
     device7 = {"IDirect3DDevice7", kIidDevice7,
                with({{"GetCaps", 1},
                      {"EnumTextureFormats", 2},

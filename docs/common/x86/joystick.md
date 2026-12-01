@@ -93,5 +93,8 @@ connected or else a racing wheel).
 
 ## Used by
 
+- **`legoisland`**: LEGO Island's joystick, when its settings use one:
+  two axes, four buttons and a hat, from the host's joystick's events
+  ([running.md](../../engines/legoisland/systems/running.md)).
 - **`sith`**: Jedi Knight's joysticks
   ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).

@@ -17,6 +17,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <string>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -419,53 +420,81 @@ void Win32Process::addGdiStandIns() {
         auto it = _fonts.find(dc.font);
         return scaleFor(it == _fonts.end() ? 16 : it->second.height);
     };
-    // GetTextExtentPoint32A(dc, text, count, SIZE*)
-    stdcall(g, "GetTextExtentPoint32A", 4, [this, fontScale](Cpu &c) {
+    // GetTextExtentPoint32A and GetTextExtentPointA(dc, text, count, SIZE*)
+    auto extent = [this, fontScale](Cpu &c) {
         const int scale = fontScale(deviceContext(c.arg(0)));
         if (!c.valid(c.arg(3), 8))
             return 0u;
         c.write32(c.arg(3), c.arg(2) * uint32_t(font::kAdvance * scale));
         c.write32(c.arg(3) + 4, uint32_t(font::kLineHeight * scale));
         return 1u;
-    });
-    // TextOutA(dc, x, y, text, count): with the opaque background mode, the
-    // text's box is filled with the background colour first.
-    stdcall(g, "TextOutA", 5, [this, fontScale](Cpu &c) {
-        DeviceContext &dc = deviceContext(c.arg(0));
-        const uint32_t count = std::min(c.arg(4), 4096u);
-        if (!dc.target || !c.valid(c.arg(3), count))
-            return 1u;
+    };
+    stdcall(g, "GetTextExtentPoint32A", 4, extent);
+    stdcall(g, "GetTextExtentPointA", 4, extent);
+    // Text at (x, y) on a device context, within `clip` (left, top, right,
+    // bottom): with the opaque background mode, on the background colour.
+    auto drawText = [this, fontScale](Cpu &c, DeviceContext &dc, int x0, int y0, uint32_t text, uint32_t count,
+                                      std::array<int, 4> clip) {
+        count = std::min(count, 4096u);
+        if (!dc.target || !c.valid(text, count))
+            return;
         const GdiBitmap &b = *dc.target;
+        clip = {std::max(clip[0], 0), std::max(clip[1], 0), std::min(clip[2], b.width), std::min(clip[3], b.height)};
         const int scale = fontScale(dc);
-        std::string text(count, '\0');
-        std::memcpy(text.data(), c.memory().data() + c.arg(3), count);
+        std::string chars(count, '\0');
+        std::memcpy(chars.data(), c.memory().data() + text, count);
         Surface glyphs;
-        glyphs.create(int(count) * font::kAdvance * scale, font::kLineHeight * scale, PixelFormat::kRGBA32);
-        font::drawText(glyphs, 0, 0, text, {255, 255, 255}, scale);
-        const int x0 = int32_t(c.arg(1));
-        const int y0 = int32_t(c.arg(2));
+        glyphs.create(std::max(1, int(count) * font::kAdvance * scale), font::kLineHeight * scale,
+                      PixelFormat::kRGBA32);
+        font::drawText(glyphs, 0, 0, chars, {255, 255, 255}, scale);
         const uint32_t ink = b.pixelOf(dc.textColor);
         const uint32_t paper = b.pixelOf(dc.backColor);
         const int bytes = b.bits / 8;
         for (int y = 0; y < glyphs.h; ++y) {
             const int ty = y0 + y;
-            if (ty < 0 || ty >= b.height)
+            if (ty < clip[1] || ty >= clip[3])
                 continue;
             for (int x = 0; x < glyphs.w; ++x) {
                 const int tx = x0 + x;
-                if (tx < 0 || tx >= b.width)
+                if (tx < clip[0] || tx >= clip[2])
                     continue;
                 const bool set = glyphs.row(y)[x * 4 + 3] != 0;
                 if (!set && dc.backMode == kTransparent)
                     continue;
                 const uint32_t at = b.memory + uint32_t(ty * b.pitch + tx * bytes);
-                if (!c.valid(at, uint32_t(bytes)))
-                    continue;
-                const uint32_t v = set ? ink : paper;
-                for (int i = 0; i < bytes; ++i)
-                    c.write8(at + uint32_t(i), uint8_t(v >> (8 * i)));
+                if (c.valid(at, uint32_t(bytes)))
+                    writePixel(c, b, tx, ty, set ? ink : paper);
             }
         }
+    };
+    constexpr std::array<int, 4> kAnywhere = {0, 0, 1 << 30, 1 << 30};
+    // TextOutA(dc, x, y, text, count)
+    stdcall(g, "TextOutA", 5, [this, drawText, kAnywhere](Cpu &c) {
+        drawText(c, deviceContext(c.arg(0)), int32_t(c.arg(1)), int32_t(c.arg(2)), c.arg(3), c.arg(4), kAnywhere);
+        return 1u;
+    });
+    // ExtTextOutA(dc, x, y, options, RECT*, text, count, spacing): the
+    // rectangle filled with the background colour first (ETO_OPAQUE, 2),
+    // and the text clipped to it if asked (ETO_CLIPPED, 4).
+    stdcall(g, "ExtTextOutA", 8, [this, drawText, kAnywhere](Cpu &c) {
+        DeviceContext &dc = deviceContext(c.arg(0));
+        const uint32_t options = c.arg(3);
+        std::array<int, 4> clip = kAnywhere;
+        if (c.arg(4) && c.valid(c.arg(4), 16)) {
+            std::array<int, 4> rect{};
+            for (uint32_t i = 0; i < 4; ++i)
+                rect[i] = int32_t(c.read32(c.arg(4) + 4 * i));
+            if ((options & 0x2) && dc.target) {
+                const GdiBitmap &b = *dc.target;
+                const uint32_t paper = b.pixelOf(dc.backColor);
+                for (int y = std::max(rect[1], 0); y < std::min(rect[3], b.height); ++y)
+                    for (int x = std::max(rect[0], 0); x < std::min(rect[2], b.width); ++x)
+                        writePixel(c, b, x, y, paper);
+            }
+            if (options & 0x4)
+                clip = rect;
+        }
+        drawText(c, dc, int32_t(c.arg(1)), int32_t(c.arg(2)), c.arg(5), c.arg(6), clip);
         return 1u;
     });
 

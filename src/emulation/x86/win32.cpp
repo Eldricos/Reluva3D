@@ -6,6 +6,7 @@
 #include "common/text.h"
 
 #include <algorithm>
+#include <map>
 #include <cctype>
 #include <chrono>
 #include <cstring>
@@ -735,6 +736,53 @@ void Win32Process::addStandIns() {
         }
         return 1u;
     });
+    // VirtualQuery(address, MEMORY_BASIC_INFORMATION*, size): the region
+    // round an address: a block VirtualAlloc gave, a module's image, a page
+    // of the process's other memory (committed), or free.
+    auto virtualQuery = [this](Cpu &c, uint32_t address, uint32_t info, uint32_t size) -> uint32_t {
+        constexpr uint32_t kInfoSize = 28;
+        if (size < kInfoSize || !c.valid(info, kInfoSize))
+            return 0u;
+        uint32_t base = address & ~0xfffu;
+        uint32_t allocation = base;
+        uint32_t regionSize = 0x1000;
+        uint32_t state = 0x1000; // MEM_COMMIT
+        uint32_t type = 0x20000; // MEM_PRIVATE
+        uint32_t protect = 4;    // PAGE_READWRITE
+        auto it = _virtualBlocks.upper_bound(address);
+        bool found = false;
+        if (it != _virtualBlocks.begin()) {
+            --it;
+            if (address < it->first + it->second) {
+                allocation = it->first;
+                regionSize = it->first + it->second - base;
+                found = true;
+            }
+        }
+        if (!found)
+            for (const Module *m : modules())
+                if (address >= m->base && address < m->base + m->size) {
+                    allocation = m->base;
+                    regionSize = m->base + m->size - base;
+                    type = 0x1000000; // MEM_IMAGE
+                    found = true;
+                    break;
+                }
+        if (!found && !c.valid(base, 1)) {
+            state = 0x10000; // MEM_FREE
+            type = 0;
+            protect = 1; // PAGE_NOACCESS
+            allocation = 0;
+        }
+        const uint32_t fields[7] = {base, allocation, state == 0x10000 ? 0 : protect, regionSize, state, protect, type};
+        for (uint32_t i = 0; i < 7; ++i)
+            c.write32(info + 4 * i, fields[i]);
+        return kInfoSize;
+    };
+    stdcall(k, "VirtualQuery", 3, [virtualQuery](Cpu &c) { return virtualQuery(c, c.arg(0), c.arg(1), c.arg(2)); });
+    stdcall(k, "VirtualQueryEx", 4, [virtualQuery](Cpu &c) { return virtualQuery(c, c.arg(1), c.arg(2), c.arg(3)); });
+    // Every page stays in memory anyway.
+    stdcall(k, "VirtualLock", 2, [](Cpu &) { return 1u; });
     // Page protection isn't kept (every page is readable and writable).
     stdcall(k, "VirtualProtect", 4, [](Cpu &c) {
         if (c.arg(3))
@@ -839,6 +887,28 @@ void Win32Process::addStandIns() {
     stdcall(k, "DisableThreadLibraryCalls", 1, [](Cpu &) { return 1u; });
     stdcall(k, "GetCurrentProcess", 0, [](Cpu &) { return 0xffffffffu; });
     stdcall(k, "GetCurrentProcessId", 0, [](Cpu &) { return 0x100u; });
+    // OpenProcess(access, inherit, id): the program's own process is the
+    // only one there is.
+    // CreateProcessA(...): no other program can be run, so it isn't found;
+    // GetExitCodeProcess: the program's own process is still running.
+    stdcall(k, "CreateProcessA", 10, [this](Cpu &) {
+        _lastError = 2; // ERROR_FILE_NOT_FOUND
+        return 0u;
+    });
+    stdcall(k, "GetExitCodeProcess", 2, [this](Cpu &c) {
+        if (c.arg(0) != 0xffffffffu || !c.valid(c.arg(1), 4)) {
+            _lastError = 6; // ERROR_INVALID_HANDLE
+            return 0u;
+        }
+        c.write32(c.arg(1), 259); // STILL_ACTIVE
+        return 1u;
+    });
+    stdcall(k, "OpenProcess", 3, [this](Cpu &c) {
+        if (c.arg(2) == 0x100)
+            return 0xffffffffu; // GetCurrentProcess's handle
+        _lastError = 87;        // ERROR_INVALID_PARAMETER
+        return 0u;
+    });
     stdcall(k, "GetCurrentThreadId", 0, [](Cpu &) { return 0x104u; });
     stdcall(k, "GetLastError", 0, [this](Cpu &) { return _lastError; });
     stdcall(k, "SetLastError", 1, [this](Cpu &c) {
@@ -887,8 +957,12 @@ void Win32Process::addStandIns() {
         return which >= -12 && which <= -10 ? kStdHandles + uint32_t(-10 - which) : kInvalidHandle;
     });
     stdcall(k, "SetStdHandle", 2, [](Cpu &) { return 1u; });
-    stdcall(k, "GetFileType", 1, [](Cpu &c) {
-        return c.arg(0) >= kStdHandles && c.arg(0) <= kStdHandles + 2 ? 2u : 0u; // FILE_TYPE_CHAR
+    // The standard handles are characters; a file opened is on a disk. A C
+    // runtime asks, and closes a handle of no known type at once.
+    stdcall(k, "GetFileType", 1, [this](Cpu &c) {
+        if (c.arg(0) >= kStdHandles && c.arg(0) <= kStdHandles + 2)
+            return 2u;                   // FILE_TYPE_CHAR
+        return file(c.arg(0)) ? 1u : 0u; // FILE_TYPE_DISK
     });
     stdcall(k, "WriteFile", 5, [this, say](Cpu &c) {
         const uint32_t handle = c.arg(0);
@@ -913,6 +987,7 @@ void Win32Process::addStandIns() {
     addUserStandIns();
     addRegistryStandIns();
     addGdiStandIns();
+    addMidiStandIns();
 
     // Text: code page 1252, mapped to Unicode's first 256 characters (the
     // C runtime's locale tables are built from these; the "C" locale only

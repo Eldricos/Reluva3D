@@ -754,7 +754,9 @@ private:
     void addUserStandIns();
     void addRegistryStandIns();
     void addGdiStandIns();
+    void addMidiStandIns();
     void addDialogStandIns();
+    void addMappingLookups(const std::function<uint32_t(Cpu &)> &mapView);
     // A dialog box: its procedure (DLGPROC), and its end (EndDialog).
     struct Dialog {
         uint32_t proc = 0;

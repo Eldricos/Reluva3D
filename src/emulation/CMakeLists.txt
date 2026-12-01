@@ -30,13 +30,16 @@ add_library(reluva_emulation STATIC
     x86/win32_system.cpp
     x86/win32_threads.cpp
     x86/win32_user.cpp
+    x86/win32_midi.cpp
     x86/wave_out.cpp
     x86/directx/d3d5.cpp
     x86/directx/d3d7.cpp
+    x86/directx/d3drm.cpp
     x86/directx/ddraw.cpp
     x86/directx/dinput.cpp
     x86/directx/dsound.cpp
     x86/directx/interfaces.cpp
+    x86/directx/gpu_raster.cpp
     x86/directx/raster.cpp
     x86/directx/sound3d.cpp
     x86/directx/surface.cpp
