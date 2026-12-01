@@ -2089,11 +2089,11 @@ void Launcher::drawInputBindings() {
                     }
                 };
                 for (const auto *token : {"mouse:left","mouse:right","mouse:middle","wheel:up","wheel:down",
-                    "motion:x","motion:y","clutch:1","clutch:2","hat:up","hat:down","hat:left","hat:right"})
+                    "motion:x","motion:y","clutch:1","clutch:2","hat2:up","hat2:down","hat2:left","hat2:right","hat:up","hat:down","hat:left","hat:right"})
                     option(token);
-                for (const auto *prefix : {"axis:", "axis2:", "joyaxis:"}) {
+                for (const auto *prefix : {"axis:", "axis2:", "joyaxis:", "joyaxis2:"}) {
                     if (ImGui::BeginMenu(prefix)) {
-                        const int count = std::string(prefix) == "joyaxis:" ? 32 : 6;
+                        const int count = std::string(prefix).starts_with("joyaxis") ? 32 : 6;
                         for (int axis = 0; axis < count; ++axis)
                             for (const auto *direction : {"", "+", "-"})
                                 option(std::string(prefix) + std::to_string(axis) + direction);
@@ -2101,8 +2101,12 @@ void Launcher::drawInputBindings() {
                     }
                 }
                 if (ImGui::BeginMenu("Raw buttons / shifter")) {
-                    for (int i = 0; i < 32; ++i)
+                    for (int i = 0; i < 32; ++i) {
+                        option("physical:" + std::to_string(i));
+                        option("physical2:" + std::to_string(i));
                         option("joybutton:" + std::to_string(i));
+                        option("joybutton2:" + std::to_string(i));
+                    }
                     ImGui::EndMenu();
                 }
                 if (ImGui::BeginMenu("Player 2 buttons")) {
