@@ -6,6 +6,7 @@
 # interface the backends implement). No SDL here. Includes are from src/
 # ("common/fs.h"), for everything that links it.
 add_library(reluva_common STATIC
+    input_actions.cpp
     archive.cpp
     config.cpp
     cue.cpp
