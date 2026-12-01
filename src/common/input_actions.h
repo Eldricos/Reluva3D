@@ -48,9 +48,9 @@ private:
     std::string _context;
     std::set<uint32_t> _keys;
     uint16_t _mods = 0;
-    uint32_t _mouse = 0, _joyButtons = 0;
-    uint8_t _hat = 0;
-    std::map<int, float> _joyAxes;
+    uint32_t _mouse = 0, _joyButtons[2] = {};
+    uint8_t _hat[2] = {};
+    std::map<int, float> _joyAxes[2];
     GamepadState _pads[2];
     float _wheel = 0, _mouseX = 0, _mouseY = 0;
 };
