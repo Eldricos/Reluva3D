@@ -297,6 +297,11 @@ private:
     bool _inputBindingsOpen = false;
     std::string _bindingsTarget;
     std::string _bindingCapture;
+    std::string _bindingDevice;
+    int _bindingPlayer = 0;
+    std::vector<float> _bindingBaseline;
+    uint32_t _bindingBaselineButtons = 0;
+    bool _bindingPhysicalCapture = false;
     std::string _bindingError;
     std::map<std::string, std::string> _pendingBindings;
     void drawGameplaySettings(const std::string &section, const std::string &engineId,
