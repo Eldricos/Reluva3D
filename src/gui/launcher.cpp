@@ -1863,7 +1863,7 @@ void Launcher::drawInputBindings() {
         const auto it = _pendingBindings.find(keyFor(action));
         if (it != _pendingBindings.end())
             return it->second;
-        return action.defaultBindings.empty() ? std::string{} : action.defaultBindings.front();
+        return input::encodeBindings(action.defaultBindings);
     };
     auto assign = [&](const std::string &value) {
         const auto selected = std::find_if(actions.begin(), actions.end(), [&](const auto &a) {
@@ -1871,26 +1871,41 @@ void Launcher::drawInputBindings() {
         });
         if (selected == actions.end())
             return;
-        for (const auto &other : actions)
+        if (!input::validBinding(value)) {
+            _bindingError = "Unsupported input.";
+            return;
+        }
+        for (const auto &other : actions) {
+            const auto tokens = input::bindings(binding(other));
             if (keyFor(other) != _bindingCapture && other.context == selected->context &&
-                !value.empty() && binding(other) == value) {
+                std::find(tokens.begin(), tokens.end(), value) != tokens.end()) {
                 _bindingError = "Already assigned to " + other.label + " in this context.";
                 return;
             }
-        _pendingBindings[_bindingCapture] = value;
+        }
+        auto tokens = input::bindings(binding(*selected));
+        if (std::find(tokens.begin(), tokens.end(), value) == tokens.end() && tokens.size() < 32)
+            tokens.push_back(value);
+        _pendingBindings[_bindingCapture] = input::encodeBindings(tokens);
         _bindingCapture.clear();
         _bindingError.clear();
     };
     ImGui::SetNextWindowSize(ImVec2(560, 500), ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Game controls", &_inputBindingsOpen)) {
-        ImGui::TextWrapped("Choose an action, then press a keyboard key or controller button. Escape cancels capture.");
+        ImGui::TextWrapped("Add alternative bindings with a key or controller button, or choose an input from the list. Escape cancels capture.");
         if (!_bindingCapture.empty() && ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows)) {
             if (ImGui::IsKeyPressed(ImGuiKey_Escape, false))
                 _bindingCapture.clear();
             else {
+                if (ImGui::IsMouseClicked(ImGuiMouseButton_Right))
+                    assign("mouse:right");
+                else if (ImGui::IsMouseClicked(ImGuiMouseButton_Middle))
+                    assign("mouse:middle");
+                else if (ImGui::GetIO().MouseWheel != 0)
+                    assign(ImGui::GetIO().MouseWheel > 0 ? "wheel:up" : "wheel:down");
                 for (int i = ImGuiKey_NamedKey_BEGIN; i < ImGuiKey_NamedKey_END; ++i) {
                     const auto k = static_cast<ImGuiKey>(i);
-                    if (!ImGui::IsKeyPressed(k, false))
+                    if (_bindingCapture.empty() || !ImGui::IsKeyPressed(k, false))
                         continue;
                     if ((k >= ImGuiKey_A && k <= ImGuiKey_Z) || (k >= ImGuiKey_0 && k <= ImGuiKey_9) ||
                         (k >= ImGuiKey_F1 && k <= ImGuiKey_F12) || k == ImGuiKey_Space ||
@@ -1922,11 +1937,58 @@ void Launcher::drawInputBindings() {
             const auto key = keyFor(action);
             ImGui::PushID(key.c_str());
             ImGui::Text("%s / %s", action.context.c_str(), action.label.c_str());
-            const auto value = binding(action);
-            if (ImGui::Button((_bindingCapture == key ? "Press input..." :
-                value.empty() ? "Unbound" : value.c_str()), ImVec2(220, 0))) {
+            auto tokens = input::bindings(binding(action));
+            for (size_t i = 0; i < tokens.size(); ++i) {
+                ImGui::PushID(static_cast<int>(i));
+                ImGui::TextUnformatted(tokens[i].c_str());
+                ImGui::SameLine();
+                if (ImGui::SmallButton("Remove")) {
+                    tokens.erase(tokens.begin() + static_cast<std::ptrdiff_t>(i));
+                    _pendingBindings[key] = input::encodeBindings(tokens);
+                    ImGui::PopID();
+                    break;
+                }
+                ImGui::PopID();
+            }
+            if (ImGui::Button(_bindingCapture == key ? "Press input..." : "Add binding", ImVec2(160, 0))) {
                 _bindingCapture = key;
                 _bindingError.clear();
+            }
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Choose input..."))
+                ImGui::OpenPopup("input_choices");
+            if (ImGui::BeginPopup("input_choices")) {
+                auto option = [&](const std::string &token) {
+                    if (ImGui::MenuItem(token.c_str())) {
+                        _bindingCapture = key;
+                        assign(token);
+                    }
+                };
+                for (const auto *token : {"mouse:left","mouse:right","mouse:middle","wheel:up","wheel:down",
+                    "motion:x","motion:y","hat:up","hat:down","hat:left","hat:right"})
+                    option(token);
+                for (const auto *prefix : {"axis:", "axis2:", "joyaxis:"}) {
+                    if (ImGui::BeginMenu(prefix)) {
+                        const int count = std::string(prefix) == "joyaxis:" ? 32 : 6;
+                        for (int axis = 0; axis < count; ++axis)
+                            for (const auto *direction : {"", "+", "-"})
+                                option(std::string(prefix) + std::to_string(axis) + direction);
+                        ImGui::EndMenu();
+                    }
+                }
+                if (ImGui::BeginMenu("Raw buttons / shifter")) {
+                    for (int i = 0; i < 32; ++i)
+                        option("joybutton:" + std::to_string(i));
+                    ImGui::EndMenu();
+                }
+                if (ImGui::BeginMenu("Player 2 buttons")) {
+                    for (const auto *name : {"GamepadFaceDown","GamepadFaceRight","GamepadFaceLeft","GamepadFaceUp",
+                        "GamepadBack","GamepadStart","GamepadL1","GamepadR1","GamepadL3","GamepadR3",
+                        "GamepadDpadUp","GamepadDpadDown","GamepadDpadLeft","GamepadDpadRight"})
+                        option(std::string("pad2:") + name);
+                    ImGui::EndMenu();
+                }
+                ImGui::EndPopup();
             }
             ImGui::SameLine();
             if (ImGui::SmallButton("Clear")) {
