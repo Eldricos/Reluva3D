@@ -275,6 +275,8 @@ private:
     std::vector<GameOption> _options;
     void drawOptions();
     void drawGameSettingsWindow();
+    void drawGameplaySettings(const std::string &section, const std::string &engineId,
+                              const GameplayCapabilities *capabilities);
     bool _gameSettingsOpen = false;
     std::string _gameSettingsTarget;
     // Every game's options, for the list (found once per game).
