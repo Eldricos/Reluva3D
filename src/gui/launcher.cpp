@@ -1800,6 +1800,8 @@ void Launcher::drawControllerProfiles() {
             percent("Steering sensitivity", "wheel_sensitivity", p.wheelSensitivity, 25, 200);
             percent("Pedal dead zone", "pedal_dead_zone", p.pedalDeadZone, 0, 45);
             percent("Force feedback", "wheel_force", p.wheelForce, 0, 100);
+            percent("Automatic centring strength", "wheel_auto_centre", p.wheelAutoCentre, 0, 100);
+            ImGui::TextWrapped("Physical rotation range is configured in the wheel driver. The calibration wizard maps its measured endpoints to full steering.");
             percent("Steering response curve", "steering_curve", p.steeringCurve, 25, 400);
             percent("Pedal response curve", "pedal_curve", p.pedalCurve, 25, 400);
             toggle("Combined pedals", "combined_pedals", p.combinedPedals);
