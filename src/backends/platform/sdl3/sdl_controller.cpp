@@ -95,10 +95,14 @@ std::vector<DeviceChoice> devices() {
             std::string prefix = std::string(guid) + ":";
             // Serial numbers survive reconnects when the device exposes one.
             if (auto *joystick = SDL_OpenJoystick(ids[i])) {
-                if (const char *serial = SDL_GetJoystickSerial(joystick); serial && *serial) {
+                const char *identity = SDL_GetJoystickSerial(joystick);
+                const bool serial = identity && *identity;
+                if (!serial)
+                    identity = SDL_GetJoystickPath(joystick);
+                if (identity && *identity) {
                     static constexpr char hex[] = "0123456789abcdef";
-                    prefix += "serial-";
-                    for (const unsigned char c : std::string(serial)) {
+                    prefix += serial ? "serial-" : "path-";
+                    for (const unsigned char c : std::string(identity)) {
                         prefix += hex[c >> 4];
                         prefix += hex[c & 15];
                     }
