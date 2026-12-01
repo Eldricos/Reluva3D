@@ -310,7 +310,9 @@ code)*:
 - **`hideContents`:** a unit inside is seen, and kept as a target, only
   from inside such a field: the program sees by the field's own region
   (0x444490), which Reluva takes as any unit in a hiding nebula
-  *(inferred)*. Others' attacks on it break off (0x4e7729).
+  *(inferred)*. Others' weapons let it go (0x4e7729), but an attack
+  order keeps it, and the ship chases it still: a save of the original
+  had Vendetta's Klingons after a hidden Worf, through a wormhole.
 - **`damageValue`** a second, give or take `damageVariance`, lands as a
   hit, with `damageThreshold` and the crew modifiers (0x449d60);
   **`regenValue`** a second is added to its shields. `repairValue` (the

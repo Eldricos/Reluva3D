@@ -1798,11 +1798,15 @@ void MissionView::fight(double seconds) {
         const int t = _targets[i];
         if (t < 0)
             continue;
-        // Hidden by a nebula from it, the attack's broken off (0x4e7729).
-        if (_dead[i] || size_t(t) >= count || _dead[size_t(t)] || !notVeiled(i, size_t(t))) {
+        if (_dead[i] || size_t(t) >= count || _dead[size_t(t)]) {
             _targets[i] = -1;
             continue;
         }
+        // Hidden by a nebula from it, its weapons let it go (0x4e7729); its
+        // order keeps it, and it's chased still, as the original's Klingons
+        // went on after Vendetta's Worf in a Mutara Nebula.
+        if (!notVeiled(i, size_t(t)))
+            continue;
         const gfx::Vec3 from = units[i].middle();
         const gfx::Vec3 to = units[size_t(t)].middle();
         const float distance = std::hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
