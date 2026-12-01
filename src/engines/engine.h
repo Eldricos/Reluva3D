@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/detection.h"
+#include "common/input_actions.h"
 #include "common/system.h"
 #include "common/types.h"
 
@@ -73,12 +74,7 @@ struct SavedGameInfo {
 };
 
 /** An input action in a particular gameplay context, not a global key substitution. */
-struct InputAction {
-    std::string id;
-    std::string label;
-    std::string context;
-    std::vector<std::string> defaultBindings;
-};
+using InputAction = input::Action;
 
 /** Engine opt-in for features whose safety depends on simulation or input handling. */
 struct GameplayCapabilities {
