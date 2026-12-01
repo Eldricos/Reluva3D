@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <chrono>
 #include <fstream>
 #include <system_error>
 #include <string_view>
@@ -175,6 +176,61 @@ Error setPortableMode(bool enabled) {
         if (ec)
             return Error::fail("Cannot remove portable.flag: " + ec.message());
     }
+    return Error::success();
+}
+
+Error migrateToPortable(const fs::path &source, const std::atomic<bool> &cancel) {
+    const auto base = baseDir();
+    if (base.empty())
+        return Error::fail("Cannot locate Reluva's executable directory");
+    const auto destination = base / "reluva-data";
+    if (maintenance::overlaps(source, destination))
+        return Error::fail("Existing and portable data directories overlap");
+    std::error_code ec;
+    const auto status = fs::symlink_status(destination, ec);
+    if (ec && ec != std::errc::no_such_file_or_directory)
+        return Error::fail("Cannot inspect portable data: " + ec.message());
+    ec.clear();
+    const bool existed = fs::exists(status);
+    if (existed && (!fs::is_directory(status) || !fs::is_empty(destination, ec) || ec))
+        return Error::fail("Portable data already exists. It will not be overwritten.");
+    const auto stage = base / ("reluva-data-migration-" +
+        std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    if (Error err = maintenance::copyVerifiedInstall(source, stage, cancel, true))
+        return err;
+    auto fail = [&](const std::string &message) {
+        std::error_code ignored;
+        fs::remove_all(stage, ignored);
+        return Error::fail(message);
+    };
+    Config migrated;
+    if (Error err = migrated.load(stage / "reluva.ini"))
+        return fail(err.message);
+    for (const auto &target : migrated.targets()) {
+        const fs::path original = migrated.get(target, "path");
+        migrated.unset(target, "portable_path");
+        if (original.empty())
+            continue;
+        const auto relative = fs::relative(original, source, ec);
+        if (!ec && !relative.empty() && relative != "." && !relative.is_absolute() &&
+            !relative.has_root_name() && *relative.begin() != "..") {
+            migrated.set(target, "portable_path", relative.generic_string());
+            migrated.set(target, "path", (destination / relative).string());
+        }
+        ec.clear();
+    }
+    if (Error err = migrated.save())
+        return fail(err.message);
+    if (cancel)
+        return fail("Migration cancelled");
+    if (existed && (!fs::remove(destination, ec) || ec))
+        return fail("Portable data directory is no longer empty or cannot be removed.");
+    fs::rename(stage, destination, ec);
+    if (ec)
+        return fail("Cannot publish portable copy: " + ec.message());
+    // The source remains untouched even if enabling the marker fails.
+    if (Error err = setPortableMode(true))
+        return Error::fail(err.message + ". Verified copy retained at " + destination.string());
     return Error::success();
 }
 
