@@ -232,7 +232,9 @@ From the definitions:
   built as a model on one of the facility's arms, growing, and done 40
   seconds on, its button in the menu was dark: a pod is built once.
 - **Antimatter Mines** (`gamine`, its ordnance `amine`, an `antimine`):
-  a mine left where the ship is, seeing ships within its `detectRadius`
+  a mine left where the ship is, seeing units within its `detectRadius`,
+  stations as well as ships (any with orders and systems, +0xbc & 8,
+  0x4e6895; Vendetta's hint has them help destroy a base)
   (250), going for them at its `shotSpeed` (45), for 30 seconds
   (`lifeSpan`), doing 50 give or take 5; drawn as `wantmine.sod`.
   *(from the code)* (0x4e6780, 0x4e6330, 0x4e6490): a mine stays still
