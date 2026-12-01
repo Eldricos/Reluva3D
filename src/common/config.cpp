@@ -4,6 +4,8 @@
 #include "common/config.h"
 
 #include <fstream>
+#include <chrono>
+#include <system_error>
 
 namespace reluva {
 
@@ -44,7 +46,10 @@ Error Config::load(const std::filesystem::path &path) {
 }
 
 Error Config::save() const {
-    std::ofstream out(_path, std::ios::trunc);
+    // Commit only a fully written file. A failed write must leave the old library intact.
+    const auto temp = _path.string() + ".tmp-" +
+        std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+    std::ofstream out(temp, std::ios::trunc);
     if (!out)
         return Error::fail("Cannot write " + _path.string());
     for (const auto &[name, values] : _sections) {
@@ -53,7 +58,19 @@ Error Config::save() const {
             out << k << '=' << v << '\n';
         out << '\n';
     }
-    return out ? Error::success() : Error::fail("Error writing " + _path.string());
+    out.close();
+    std::error_code ec;
+    if (!out) {
+        std::filesystem::remove(temp, ec);
+        return Error::fail("Error writing " + _path.string());
+    }
+    std::filesystem::rename(temp, _path, ec);
+    if (ec) {
+        const auto message = ec.message();
+        std::filesystem::remove(temp, ec);
+        return Error::fail("Cannot replace " + _path.string() + ": " + message);
+    }
+    return Error::success();
 }
 
 std::string Config::get(const std::string &section, const std::string &key, const std::string &fallback) const {
