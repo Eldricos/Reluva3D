@@ -107,6 +107,32 @@ bool parseVersion(std::string_view text, std::array<unsigned, 3> &parts) {
 #endif
 } // namespace
 
+void setInstallPath(Config &config, const std::string &target, const fs::path &path, const fs::path &root) {
+    std::error_code ec;
+    const auto absolute = fs::absolute(path, ec);
+    config.set(target, "path", (ec ? path : absolute).string());
+    config.unset(target, "portable_path");
+    if (root.empty())
+        return;
+    const auto relative = fs::relative(path, root, ec);
+    if (!ec && !relative.empty() && !relative.is_absolute() && *relative.begin() != "..")
+        config.set(target, "portable_path", relative.generic_string());
+}
+
+void resolvePortablePaths(Config &config, const fs::path &root) {
+    if (!portableMode())
+        return;
+    for (const auto &target : config.targets()) {
+        const fs::path relative = config.get(target, "portable_path");
+        if (relative.empty() || relative.is_absolute() || relative.has_root_name())
+            continue;
+        const auto normalized = relative.lexically_normal();
+        if (normalized.empty() || *normalized.begin() == "..")
+            continue;
+        config.set(target, "path", (root / normalized).string());
+    }
+}
+
 bool portableMode() {
     const auto marker = markerPath();
     std::error_code ec;
