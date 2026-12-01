@@ -27,6 +27,12 @@ constexpr const char *kPauseOnFocusLoss = "pause_on_focus_loss"; // "0": no (def
 constexpr const char *kTitleLanguage = "title_language";
 constexpr const char *kTitleVersion = "title_version";
 constexpr const char *kTitleFps = "title_fps";
+constexpr const char *kFullscreenMode = "fullscreen_mode";
+constexpr const char *kFpsLimit = "fps_limit";
+constexpr const char *kConfineMouse = "confine_mouse";
+constexpr const char *kManualPause = "manual_pause";
+constexpr const char *kAudioDevice = "audio_device";
+constexpr const char *kRememberGameWindow = "remember_game_window";
 // Sound (applied by each engine to its Mixer):
 constexpr const char *kMasterVolume = "master_volume"; // percent, 0..200 (default 100)
 
