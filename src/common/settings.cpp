@@ -27,6 +27,18 @@ bool flag(const std::map<std::string, std::string> &s, const char *key, bool fal
 DisplayOptions display(const std::map<std::string, std::string> &s) {
     DisplayOptions d;
     d.fullscreen = flag(s, kFullscreen, d.fullscreen);
+    if (const auto *v = find(s, kFullscreenMode))
+        d.fullscreenMode = *v == "exclusive" ? "exclusive" : "borderless";
+    if (const auto *v = find(s, kFpsLimit)) {
+        char *end = nullptr;
+        const long fps = std::strtol(v->c_str(), &end, 10);
+        if (end && !*end && fps >= 15 && fps <= 360)
+            d.fpsLimit = static_cast<int>(fps);
+    }
+    d.confineMouse = flag(s, kConfineMouse, false);
+    d.manualPause = flag(s, kManualPause, false);
+    if (const auto *v = find(s, kAudioDevice))
+        d.audioDevice = *v;
     if (const std::string *v = find(s, kWindowScale))
         d.windowScale = *v == "auto" ? DisplayOptions::kAutoScale : std::clamp(std::atoi(v->c_str()), 0, 8);
     d.integerScaling = flag(s, kIntegerScaling, d.integerScaling);
