@@ -8,6 +8,7 @@
 #include "engines/engine.h"
 
 #include <atomic>
+#include <chrono>
 #include <filesystem>
 #include <map>
 #include <mutex>
@@ -138,6 +139,12 @@ private:
     // Every game's options, for the list (found once per game).
     std::map<std::string, std::vector<GameOption>> _listOptions;
     std::string listLabel(const std::string &name);
+    bool gameAvailable(const std::string &name) const;
+    void refreshAvailability();
+    std::map<std::string, bool> _available;
+    std::chrono::steady_clock::time_point _nextAvailabilityCheck{};
+    int _sortColumn = 0;
+    bool _sortAscending = true;
 
     // Settings at three levels (common/settings.h): for every game, for an
     // engine's games, and with each game. The Settings window edits the
