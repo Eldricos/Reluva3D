@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/config.h"
+#include <SDL3/SDL_render.h>
 #include "common/detection.h"
 #include "engines/engine.h"
 
@@ -142,6 +143,10 @@ private:
     // Every game's options, for the list (found once per game).
     std::map<std::string, std::vector<GameOption>> _listOptions;
     std::string listLabel(const std::string &name);
+    SDL_Texture *gameIcon(const std::string &name);
+    void cacheGameIcon(const std::string &name, const std::filesystem::path &source);
+    std::filesystem::path iconCachePath(const std::string &name) const;
+    std::map<std::string, SDL_Texture *> _gameIcons;
     bool gameAvailable(const std::string &name) const;
     void refreshAvailability();
     std::map<std::string, bool> _available;
