@@ -86,6 +86,8 @@ bool validBinding(const std::string &s) {
     if (s.starts_with("pad2:")) return padButton(s.substr(5))>=0;
     if (s.starts_with("axis:")) return axisCode(s.substr(5),direction,5)>=0;
     if (s.starts_with("axis2:")) return axisCode(s.substr(6),direction,5)>=0;
+    if (s.starts_with("physicalaxis:")) return axisCode(s.substr(13),direction,31)>=0;
+    if (s.starts_with("physicalaxis2:")) return axisCode(s.substr(14),direction,31)>=0;
     if (s.starts_with("physical:")) return integer(s.substr(9),31)>=0;
     if (s.starts_with("physical2:")) return integer(s.substr(10),31)>=0;
     if (s.starts_with("joyaxis2:")) return axisCode(s.substr(9),direction,31)>=0;
@@ -107,7 +109,7 @@ bool bindingsConflict(const std::string &a, const std::string &b) {
         const auto ak = parseKey(a.substr(4), am), bk = parseKey(b.substr(4), bm);
         return ak == bk && am == bm;
     }
-    for (const auto *prefix : {"axis:", "axis2:", "joyaxis:", "joyaxis2:"}) {
+    for (const auto *prefix : {"axis:", "axis2:", "joyaxis:", "joyaxis2:", "physicalaxis:", "physicalaxis2:"}) {
         if (a.starts_with(prefix) && b.starts_with(prefix)) {
             int ad = 0, bd = 0;
             const auto ai = axisCode(a.substr(std::char_traits<char>::length(prefix)), ad, 31);
@@ -173,6 +175,11 @@ float Resolver::tokenValue(const std::string &s) const {
     if(s.starts_with("axis:")||s.starts_with("axis2:")) {
         const bool second=s.starts_with("axis2:"); const int n=axisCode(s.substr(second?6:5),direction,5);
         return n<0?0:directional(_pads[second].axes[n],direction);
+    }
+    if(s.starts_with("physicalaxis:")||s.starts_with("physicalaxis2:")) {
+        const bool second=s.starts_with("physicalaxis2:");
+        const int n=axisCode(s.substr(second?14:13),direction,31);
+        return n<0?0:directional(_pads[second].physicalAxes[n],direction);
     }
     if(s.starts_with("physical:")||s.starts_with("physical2:")) {
         const bool second=s.starts_with("physical2:");
