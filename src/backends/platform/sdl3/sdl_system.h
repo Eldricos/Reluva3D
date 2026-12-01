@@ -51,6 +51,10 @@ public:
     void setControllerProfile(int player, const settings::ControllerProfile &profile, std::string device);
     /** Connected normalized gamepads and racing wheels, with persistent preference keys. */
     static std::vector<std::pair<std::string, std::string>> controllerDevices();
+    /** Read physical axes/buttons without opening haptics or modifying player assignments. */
+    static bool inspectController(const std::string &device, std::vector<float> &axes, uint32_t &buttons);
+    /** Report a connected device with a pressed button, excluding ambiguous simultaneous presses. */
+    static std::string identifyController();
     /** Enable frame capture in the target's managed screenshot directory; empty disables it. */
     void setScreenshotDirectory(std::filesystem::path path, SDL_Keycode key);
     /**
@@ -139,7 +143,7 @@ private:
     struct Controller;
     std::unique_ptr<Controller> _controller;
     void closeController();
-    static void readState(Controller &c, GamepadState &out); // a pad's, or a wheel's by its axes
+    static void readState(Controller &c, GamepadState &out, const settings::ControllerProfile &profile); // a pad's, or a wheel's by its axes
     // A controller's forces: its haptics or rumble opened, a force given,
     // the rumble sent again before it runs out; and its devices closed.
     static void openForces(Controller &c);
