@@ -12,6 +12,8 @@
 #include <algorithm>
 #include <ctime>
 #include <exception>
+#include <sstream>
+#include <string_view>
 #include <utility>
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_sdlrenderer3.h>
@@ -107,6 +109,52 @@ std::string playedDate(long long value) {
 std::string playDuration(long long seconds) {
     if (seconds < 60) return std::to_string(seconds) + " s";
     return std::to_string(seconds / 3600) + " h " + std::to_string(seconds / 60 % 60) + " m";
+}
+
+// Each engine supplies one INI record per game, compiled into the launcher.
+const std::map<std::string, std::string> &metadataRecords() {
+    static const std::map<std::string, std::string> records = {
+#include "game_metadata.inc"
+    };
+    return records;
+}
+
+std::map<std::string, std::string> gameDetails(const std::string &engine, const std::string &id) {
+    const auto &records = metadataRecords();
+    // Clue and its UK release (Cluedo) share the original PC credits.
+    const auto key = engine + "/" + (engine == "clue" && id == "clue-uk" ? "clue" : id);
+    const auto it = records.find(key);
+    if (it == records.end()) return {};
+    std::map<std::string, std::string> result;
+    std::istringstream input(it->second);
+    std::string line;
+    while (std::getline(input, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.empty() || line.front() == '#' || line.front() == ';' || line.front() == '[') continue;
+        const auto eq = line.find('=');
+        if (eq != std::string::npos)
+            result[line.substr(0, eq)] = line.substr(eq + 1);
+    }
+    return result;
+}
+
+void drawGameDetails(const Config &config, const std::string &target) {
+    ImGui::SeparatorText("Game details");
+    if (target.empty() || !config.hasSection(target) || target == Config::kGlobalSection ||
+        Config::isEngineSection(target)) {
+        ImGui::TextDisabled("Select a game.");
+        return;
+    }
+    const auto details = gameDetails(config.get(target, "engine"), config.get(target, "gameid"));
+    const std::pair<const char *, const char *> fields[] = {
+        {"Developer", "developer"}, {"Publisher", "publisher"}, {"Release Year", "release_year"},
+        {"Genre", "genre"}, {"Theme", "theme"}, {"ESRB", "esrb"}
+    };
+    for (const auto &[label, key] : fields) {
+        ImGui::TextDisabled("%s", label);
+        const auto it = details.find(key);
+        ImGui::TextWrapped("%s", it == details.end() || it->second.empty() ? "Unknown" : it->second.c_str());
+    }
 }
 
 std::string shownValue(const GameOption &o, const std::string &value) {
@@ -214,11 +262,11 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
                                 : "v0.1 - classic game engine reimplementations");
     ImGui::Separator();
 
-    const float buttonsWidth = 200.0f * ImGui::GetStyle().FontScaleDpi;
+    const float buttonsWidth = 240.0f * ImGui::GetStyle().FontScaleDpi;
     const float footer = ImGui::GetFrameHeightWithSpacing() + ImGui::GetStyle().ItemSpacing.y;
 
     // Game list
-    ImGui::BeginChild("games", ImVec2(-buttonsWidth, -footer), ImGuiChildFlags_Borders);
+    ImGui::BeginChild("games", ImVec2(-buttonsWidth - ImGui::GetStyle().ItemSpacing.x, -footer), ImGuiChildFlags_Borders);
     auto targets = _config.targets();
     if (targets.empty())
         ImGui::TextDisabled("No games yet. Use \"Add Game...\" and pick a game's install folder.");
@@ -297,7 +345,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
 
     // Buttons
     ImGui::SameLine();
-    ImGui::BeginGroup();
+    ImGui::BeginChild("game_sidebar", ImVec2(0, -footer), ImGuiChildFlags_Borders);
     const ImVec2 bsize(-1, 0);
     const bool haveSelection = _config.hasSection(_selected) && _selected != Config::kGlobalSection;
 
@@ -387,7 +435,9 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     ImGui::Spacing();
     if (ImGui::Button("Quit", bsize))
         quit = true;
-    ImGui::EndGroup();
+    ImGui::Spacing();
+    drawGameDetails(_config, _selected);
+    ImGui::EndChild();
 
     // Status bar
     ImGui::Separator();
