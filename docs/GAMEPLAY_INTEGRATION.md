@@ -14,7 +14,7 @@ games implement them. At present no game has been certified for these new capabi
 | Screenshots and gallery | Capture presented 2D/3D frames, PNG files under target data | Check rendering paths; respect hidden paused frames | Capture and list/preview gallery connected; tests pending |
 | Continue Game | Select latest valid native save and pass resumeSave | Enumerate and validate saves; load during startup | Frontend connected; native engine implementations pending |
 | Manual pause | Backend pause, input release, clock/audio suspension | Test timers and input; forbid pause during live network play | Backend and capability gating connected; tests pending |
-| Controller profiles | Store reusable device calibration and bindings | Implement action handling, axis semantics and contexts | Shared calibration, assignments and profile editor connected; raw joystick integration pending |
+| Controller profiles | Store reusable device calibration and bindings | Implement action handling, axis semantics and contexts | Shared calibration, assignments and profile editor connected; opt-in calibrated event mode added; engine verification pending |
 | Keyboard remapping | Capture keys, conflicts, reset and storage | Register action IDs and consume bindings | Editor and storage connected; engine consumers pending |
 | Mouse confinement | Backend focused window grab | Release in menus where appropriate | Backend and settings connected; tests pending |
 | Fullscreen | Backend desktop/exclusive modes | Check engine video-mode requests | Backend added; UI and testing pending |
@@ -60,45 +60,73 @@ the active context, not by replacing raw key codes globally. Reserve frontend
 hotkeys, preserve text input, support binding conflict checks within contexts,
 and reset to native defaults. Wheel axes, pedals, force feedback and split-screen
 controllers require individual verification. Existing native binding systems
-should be adapted rather than duplicated. The launcher now stores named calibration profiles in
-`[engine:controller-profile:<name>]` sections with the profile registry
-in the global controller_profiles key. The four inherited assignment
-keys are controller_profile, controller_profile_2, controller_device
-and controller_device_2. Default/automatic assignments preserve the native
-selection order; a disconnected explicitly selected device stays inactive.
-Device preferences use SDL GUID and model ordinal, not transient instance IDs.
-Identical devices may change ordinal after reconnecting; this is not a
-hardware-serial identity guarantee.
+should be adapted rather than duplicated. The launcher stores reusable profiles in `[engine:controller-profile:<name>]`
+sections, with the registry in the global controller_profiles key.
+The inherited assignment keys are controller_profile, controller_profile_2,
+controller_device and controller_device_2. Explicit disconnected selections
+remain inactive. Device preferences use GUID, hardware serial when available,
+and model ordinal as fallback. Serial-based keys may require reselection
+after upgrading. Identical devices without serials can be identified by
+pressing a button in the launcher, but reconnect order can still change.
+The launcher also offers live raw axes and button monitoring.
 
-Shared calibration is applied to System::readGamepad for player indices
-0 and 1 and corresponding setGamepadForce calls. Raw joystick Event streams
-are not transformed or reassigned by this feature. Engines relying on those
-streams must integrate normalized controller polling or document the limitation.
-Wheel profiles provide steering dead zone, sensitivity and inversion, pedal
-dead zone, accelerator/brake axis overrides and force gain. Axis zero remains
-the steering axis for raw wheels. Auto pedal discovery uses existing resting-axis
-detection. Physical wheel range and endpoint calibration are not yet provided.
-Test the force direction and spring centre after inversion, including zero gain
-and hardware autocentring. Native engine pedal requests are respected unless an
-explicit profile axis overrides them.
+Shared calibration applies to System::readGamepad for player indices 0 and 1,
+and to setGamepadForce. Engines consuming physical joystick events retain
+the legacy behaviour by default. They may call System::setRawJoystickEvents(false)
+to receive synthesized calibrated player-one events with six normalized axes
+and standard pad buttons/hat. Do not interpret those events as arbitrary
+physical axis/button numbers; do not apply calibration again. This mode
+does not expose all physical shifter buttons or player-two joystick events.
+For those, use the appropriate raw device interface or normalized polling.
+Verify focus transitions, disconnects and held input before opting in.
 
-The action editor writes per-target keys named binding.<context>.<action-id>.
-Use stable ASCII context and action IDs without dots or INI delimiters; keys
-must be unique. Missing keys mean native defaults; an explicitly empty value
-means unbound. An override currently replaces the action's native binding list
-with one binding. Tokens are key:<name> (optional Ctrl+, Shift+, Alt+ in that
-order) or pad:<name>, using the ImGui key names emitted by the editor; engines
-must translate the tokens to their own actions without depending on ImGui or SDL.
-For example key:W, key:Ctrl+F, pad:GamepadFaceDown. The editor currently captures
-letters, digits, common navigation keys, function keys and gamepad buttons;
-axis, mouse, chord-only modifier and multiple alternative binding support
-remain future work. F11/F12, Ctrl+F5 and Alt+Enter are conservatively reserved.
-Engines must additionally respect the active screenshot and pause shortcuts.
-The editor checks the displayed primary binding within a context; engines with
-multiple native defaults must also validate conflicts at load time.
-Do not advertise actionBindings until the game actually consumes these tokens
-and handles native defaults, explicit unbinding, focus loss and context changes.
-No existing engine has been opted in yet.
+Wheel calibration includes separate steering endpoints and centre, independent
+pedal endpoints, inversion, combined pedals, clutch, dead zones, response
+curves and force scaling. The launcher wizard samples axis zero for steering,
+then detects pedal axes from movement relative to their resting positions.
+Release other pedals before each sample. Calibration changes are saved only
+on confirmation. A raw wheel's steering axis is still assumed to be zero.
+Hardware rotation-range programming and hardware-specific gain/autocentre
+behaviour require further work and device verification. GamepadState::clutch
+is normalized from zero to one when calibrated; existing games can ignore it.
+Native engine pedal requests are overridden only when a profile explicitly
+specifies the corresponding axis.
+
+## Shared action resolver
+
+Use common/input_actions.h (input::Resolver) instead of implementing a new
+binding parser in each engine. MetaEngine::inputActions returns input::Action
+declarations (also aliased as InputAction). Each declaration has a stable
+context, ID, label, default bindings and an analogue flag. Use ASCII context
+and action IDs without dots or INI delimiters. IDs must be unique within a
+context. Configure the resolver using the declarations and GameTarget::settings,
+select the active context, call beginFrame before processing a tick, feed Event
+values and calibrated GamepadState samples, then query value(actionId).
+Supply nullptr for disconnected controllers. Do not feed gameplay actions
+during text entry or focus loss. Context switches clear held state.
+The resolver selects the strongest alternative; digital values use a threshold
+and analogue values may be signed or exceed one for mouse motion.
+
+Overrides use binding.<context>.<action-id> keys. Missing keys use native
+defaults, empty values unbind, and semicolon-separated tokens supply up to
+32 alternatives. Examples: key:W;pad:GamepadFaceDown, key:Ctrl+F, mouse:left,
+wheel:up, motion:x, axis:0-, axis2:5+, pad2:GamepadFaceDown, joyaxis:3+,
+joybutton:12, hat:up, clutch:1. Axis 0..5 means normalized stick/trigger
+order; raw joyaxis and joybutton accept indices 0..31. A signed axis suffix
+selects one direction; an unsuffixed axis supplies its signed value.
+Raw event tokens only refer to the event stream the engine has selected.
+The launcher captures supported keyboard and controller buttons and offers
+explicit menus for other input types. It checks duplicate tokens within
+a context; overlapping axis directions and modifier semantics require
+additional engine verification. F11/F12, Ctrl+F5 and Alt+Enter remain reserved.
+
+For native menu synchronization, engines must define a single authoritative
+binding representation, import supported native mappings and translate
+changes in both directions without overwriting unknown native commands.
+No existing engine has yet been adapted to this resolver or certified for
+actionBindings. Keep that capability false until its consumer and native
+defaults have been verified. Hosted engines should adapt their emulated
+input interface, rather than injecting arbitrary key events globally.
 
 ## Pause and timing
 
