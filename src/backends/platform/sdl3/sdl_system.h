@@ -8,6 +8,7 @@
 #include <SDL3/SDL.h>
 
 #include <atomic>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -45,6 +46,8 @@ public:
      * window back to the launcher as it was.
      */
     void resetForLauncher();
+    /** Enable frame capture in the target's managed screenshot directory; empty disables it. */
+    void setScreenshotDirectory(std::filesystem::path path, SDL_Keycode key);
     /**
      * True once the user closed the window during a game (and didn't take
      * it back when confirmQuit asked).
@@ -110,6 +113,10 @@ private:
     void drawFocusOverlay();
     void updateGameWindowTitle();
     void recordPresentedFrame();
+    void captureRequestedFrame();
+    std::filesystem::path _screenshotDirectory;
+    SDL_Keycode _screenshotKey = SDLK_F12;
+    bool _screenshotRequested = false;
     void refreshMouseConfinement();
     void applyFullscreen(bool enabled, int width = 0, int height = 0);
     SDL_AudioDeviceID selectedAudioDevice() const;
