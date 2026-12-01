@@ -31,6 +31,9 @@ struct DisplayOptions {
     bool integerScaling = false; // whole multiples only, with borders
     bool smooth = false;         // smoothed (linear) instead of sharp pixels, when scaled
     bool pauseOnFocusLoss = true; // suspend gameplay when the window loses focus
+    bool titleLanguage = false;
+    bool titleVersion = false;
+    bool titleFps = false;
     bool vsync = true;           // wait for the display's refresh
 
     /** Compared field by field: equal to DisplayOptions{} when nothing is set. */
