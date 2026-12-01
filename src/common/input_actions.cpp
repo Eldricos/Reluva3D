@@ -97,6 +97,33 @@ bool validBinding(const std::string &s) {
     return s=="mouse:left"||s=="mouse:right"||s=="mouse:middle"||s=="wheel:up"||s=="wheel:down"||
         s=="motion:x"||s=="motion:y"||s=="motion:x+"||s=="motion:x-"||s=="motion:y+"||s=="motion:y-";
 }
+bool bindingsConflict(const std::string &a, const std::string &b) {
+    if (!validBinding(a) || !validBinding(b))
+        return false;
+    if (a == b)
+        return true;
+    if (a.starts_with("key:") && b.starts_with("key:")) {
+        uint16_t am = 0, bm = 0;
+        const auto ak = parseKey(a.substr(4), am), bk = parseKey(b.substr(4), bm);
+        return ak == bk && am == bm;
+    }
+    for (const auto *prefix : {"axis:", "axis2:", "joyaxis:", "joyaxis2:"}) {
+        if (a.starts_with(prefix) && b.starts_with(prefix)) {
+            int ad = 0, bd = 0;
+            const auto ai = axisCode(a.substr(std::char_traits<char>::length(prefix)), ad, 31);
+            const auto bi = axisCode(b.substr(std::char_traits<char>::length(prefix)), bd, 31);
+            return ai == bi && (ad == 0 || bd == 0 || ad == bd);
+        }
+    }
+    if (a.starts_with("motion:") && b.starts_with("motion:"))
+        return a[7] == b[7] && (a.size() == 8 || b.size() == 8 || a.back() == b.back());
+    for (const auto *prefix : {"physical:", "physical2:", "joybutton:", "joybutton2:"})
+        if (a.starts_with(prefix) && b.starts_with(prefix))
+            return integer(a.substr(std::char_traits<char>::length(prefix)),31) ==
+                   integer(b.substr(std::char_traits<char>::length(prefix)),31);
+    return false;
+}
+
 void Resolver::configure(const std::vector<Action> &actions,const std::map<std::string,std::string> &settings) {
     clear(); _actions.clear();
     for (const auto &a : actions) {
@@ -135,7 +162,10 @@ void Resolver::event(const Event &e) {
 float Resolver::tokenValue(const std::string &s) const {
     uint16_t mods=0; int direction=0;
     if(s=="clutch:1"||s=="clutch:2") return _pads[s.back()=='2'].clutch;
-    if(s.starts_with("key:")) { const auto k=parseKey(s.substr(4),mods); return k&&_keys.count(k)&&_mods==mods?1:0; }
+    if(s.starts_with("key:")) { const auto k=parseKey(s.substr(4),mods); const uint16_t self = k==key::kLShift||k==key::kRShift ? keymod::kShift :
+            k==key::kLCtrl||k==key::kRCtrl ? keymod::kCtrl :
+            k==key::kLAlt||k==key::kRAlt ? keymod::kAlt : 0;
+        return k && _keys.count(k) && (_mods & ~self)==(mods & ~self) ? 1 : 0; }
     if(s.starts_with("pad:")||s.starts_with("pad2:")) {
         const bool second=s.starts_with("pad2:"); const int n=padButton(s.substr(second?5:4));
         return n>=0&&(_pads[second].buttons&(1u<<n))?1:0;
