@@ -21,6 +21,7 @@
 #include <cstring>
 #include <filesystem>
 #include <optional>
+#include <map>
 #include <string>
 
 using namespace reluva;
@@ -127,6 +128,27 @@ int main(int argc, char **argv) {
         // How the picture is shown: the player's display settings for it
         // (Reluva's own where none are set); the launcher puts its own back.
         system.setDisplayOptions(settings::display(target->settings));
+        auto title = meta->titleInfo(target->gameId, target->path);
+        std::string description = target->description;
+        if (title.language.empty())
+            title.language = config.get(target->target, "language");
+        // Use current detection rather than stale saved metadata where possible.
+        for (const auto &detected : meta->detect(target->path))
+            if (detected.gameId == target->gameId) {
+                description = detected.description;
+                if (!detected.language.empty()) title.language = detected.language;
+                break;
+            }
+        if (title.name.empty()) title.name = description;
+        // Friendly names for common detection language codes; preserve others.
+        const std::map<std::string, std::string> languages = {
+            {"en", "English"}, {"de", "German"}, {"fr", "French"}, {"es", "Spanish"},
+            {"it", "Italian"}, {"ja", "Japanese"}, {"ru", "Russian"}, {"pt", "Portuguese"},
+            {"nl", "Dutch"}, {"pl", "Polish"}
+        };
+        if (const auto it = languages.find(title.language); it != languages.end())
+            title.language = it->second;
+        system.setGameWindowTitle(title.name, title.expansion, title.language, title.version);
         SDL_Log("Starting %s (%s)", target->description.c_str(), meta->name());
         auto engine = meta->create(system, *target);
         const auto started = std::chrono::steady_clock::now();
