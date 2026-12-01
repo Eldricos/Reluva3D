@@ -239,6 +239,20 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
             const std::string label = listLabel(name);
+            // A small, deterministic game-specific tile when no artwork is bundled.
+            const auto iconPos = ImGui::GetCursorScreenPos();
+            const float iconSize = ImGui::GetTextLineHeight();
+            const auto gameId = _config.get(name, "gameid", name);
+            unsigned hash = 2166136261u;
+            for (unsigned char c : gameId) hash = (hash ^ c) * 16777619u;
+            const ImU32 color = available ? IM_COL32(70 + (hash & 63), 70 + ((hash >> 8) & 63),
+                                                      90 + ((hash >> 16) & 63), 255)
+                                          : IM_COL32(75, 75, 75, 255);
+            ImGui::GetWindowDrawList()->AddRectFilled(iconPos, ImVec2(iconPos.x + iconSize, iconPos.y + iconSize), color, 3);
+            const char initial[] = {label.empty() ? '?' : static_cast<char>(SDL_toupper(static_cast<unsigned char>(label[0]))), 0};
+            ImGui::GetWindowDrawList()->AddText(ImVec2(iconPos.x + (iconSize - ImGui::CalcTextSize(initial).x) * 0.5f, iconPos.y),
+                                               ImGui::GetColorU32(ImGuiCol_Text), initial);
+            ImGui::SetCursorScreenPos(ImVec2(iconPos.x + iconSize + ImGui::GetStyle().ItemInnerSpacing.x, iconPos.y));
             if (ImGui::Selectable((label + "##game").c_str(), _selected == name,
                                   ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick)) {
                 _selected = name;
