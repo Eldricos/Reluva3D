@@ -31,6 +31,7 @@ struct GameTarget {
     // game and for its engine's (common/settings.h), merged as
     // Config::settingsFor does: the most specific one set wins.
     std::map<std::string, std::string> settings;
+    std::string resumeSave; ///< Empty starts normally; otherwise an engine-owned validated save ID.
 };
 
 /**
@@ -62,6 +63,29 @@ struct GameTitleInfo {
 struct GameAddons {
     AddonStatus patch = AddonStatus::kUnsupported;
     AddonStatus expansion = AddonStatus::kUnsupported;
+};
+
+/** An engine-validated save, with an opaque identifier understood only by that engine. */
+struct SavedGameInfo {
+    std::string id;
+    std::string label;
+    int64_t modified = 0;
+};
+
+/** An input action in a particular gameplay context, not a global key substitution. */
+struct InputAction {
+    std::string id;
+    std::string label;
+    std::string context;
+    std::vector<std::string> defaultBindings;
+};
+
+/** Engine opt-in for features whose safety depends on simulation or input handling. */
+struct GameplayCapabilities {
+    bool resume = false;
+    bool actionBindings = false;
+    bool manualPause = false;
+    int maximumSafeFps = 0; ///< Zero: do not expose a shared FPS override yet.
 };
 
 /** A running game. Created by its MetaEngine, run once, then destroyed. */
@@ -138,6 +162,21 @@ public:
                              std::string &message) const {
         message = "not a file Reluva can use for this game";
         return false;
+    }
+    /** Declare only capabilities verified for this game and its supported modes. */
+    virtual GameplayCapabilities gameplayCapabilities(const std::string &gameId) const {
+        (void)gameId;
+        return {};
+    }
+    /** Enumerate valid native saves without modifying them. */
+    virtual std::vector<SavedGameInfo> savedGames(const GameTarget &target) const {
+        (void)target;
+        return {};
+    }
+    /** Declare stable action IDs and contexts; engines consume the corresponding bindings. */
+    virtual std::vector<InputAction> inputActions(const std::string &gameId) const {
+        (void)gameId;
+        return {};
     }
     /** The game in `target`, ready to run; `system` must outlive it. */
     virtual std::unique_ptr<Engine> create(System &system, const GameTarget &target) const = 0;
