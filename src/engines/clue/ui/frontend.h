@@ -97,6 +97,8 @@ public:
      * first time), and starts the intro; fails without dialogInfo.res.
      */
     Error open();
+    /** Pass launcher input preferences to subsequently created board views. */
+    void configureInput(const std::map<std::string, std::string> &settings) { _inputSettings = settings; _inputConfigured = true; }
 
     /** A mouse or key event from the player. */
     void handleEvent(const Event &ev);
@@ -222,6 +224,8 @@ private:
     Level _level;
     std::unique_ptr<Mansion> _mansion;
     std::unique_ptr<Play> _play;
+    std::map<std::string, std::string> _inputSettings;
+    bool _inputConfigured = false;
     std::unique_ptr<DialogView> _gameMenu; // the Esc menu, or its Save window
     int _saveSlot = -1;
     int _loadSlot = -1;
