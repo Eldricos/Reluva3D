@@ -313,16 +313,26 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
                           "only those Reluva needs; nothing is installed");
     ImGui::EndDisabled();
 
-    ImGui::BeginDisabled(!haveSelection || !gameAvailable(_selected) || _importRunning || _importPlan || _pickInProgress);
+    const auto addonIt = _addons.find(_selected);
+    const GameAddons addons = addonIt == _addons.end() ? GameAddons{} : addonIt->second;
+    const bool addonBusy = !haveSelection || !gameAvailable(_selected) || _importRunning || _importPlan || _pickInProgress;
+    ImGui::BeginDisabled(addonBusy || addons.patch != AddonStatus::kAvailable);
     if (ImGui::Button("Apply Patch...", bsize))
         pickPatch(Pick::kPatchForGame);
-    if (ImGui::IsItemHovered())
-        ImGui::SetTooltip(
-            "Update the selected game with its patch's installer\n(e.g. eliteforcepatch1_2.exe), on any system");
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("%s", !haveSelection ? "Select a game first" :
+            addons.patch == AddonStatus::kInstalled ? "Latest supported official patch already installed" :
+            addons.patch == AddonStatus::kUnsupported ? "No patch support for this game" :
+            "Update this game with its official patch installer");
+    ImGui::EndDisabled();
+    ImGui::BeginDisabled(addonBusy || addons.expansion != AddonStatus::kAvailable);
     if (ImGui::Button("Add Expansion...", bsize))
-        pickExpansion(Pick::kPatchForGame);
-    if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Add an expansion to the selected game from its CD\n(or a folder it was installed to)");
+        pickExpansion(Pick::kExpansionForGame);
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("%s", !haveSelection ? "Select a game first" :
+            addons.expansion == AddonStatus::kInstalled ? "Expansion already installed" :
+            addons.expansion == AddonStatus::kUnsupported ? "No expansion support for this game" :
+            "Add an expansion from its CD or installed folder");
     ImGui::EndDisabled();
 
     ImGui::BeginDisabled(!haveSelection || _importRunning);
@@ -334,6 +344,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
         std::error_code iconError;
         std::filesystem::remove(iconCachePath(_selected), iconError);
         _available.erase(_selected);
+        _addons.erase(_selected);
         _listOptions.erase(_selected);
         _config.removeSection(_selected);
         _config.save();
@@ -427,13 +438,22 @@ void Launcher::handlePickedFolder() {
     if (!folder)
         return;
 
-    if (_pickFor == Pick::kPatchForImport || _pickFor == Pick::kPatchForGame) {
+    const bool installedAddon = _pickFor == Pick::kPatchForGame || _pickFor == Pick::kExpansionForGame;
+    if (_pickFor == Pick::kPatchForImport || installedAddon) {
         // A patch for the import shown, or for the selected game (a plan
         // of the patch's files alone, into its folder).
-        if (_pickFor == Pick::kPatchForGame) {
-            const std::string path = _config.get(_selected, "path");
-            const std::string engine = _config.get(_selected, "engine");
-            const std::string gameId = _config.get(_selected, "gameid");
+        if (installedAddon) {
+            const std::string target = _pickedGameTarget;
+            const std::string path = _config.get(target, "path");
+            const std::string engine = _config.get(target, "engine");
+            const std::string gameId = _config.get(target, "gameid");
+            const auto *meta = findEngine(engine);
+            const auto current = meta ? meta->addons(gameId, path) : GameAddons{};
+            const auto state = _pickFor == Pick::kPatchForGame ? current.patch : current.expansion;
+            if (!_config.hasSection(target) || state != AddonStatus::kAvailable) {
+                _status = "This add-on is no longer available for the selected game";
+                return;
+            }
             ImportPlan plan;
             for (const DetectedGame &g : detectGames(path))
                 if (g.engineId == engine && g.gameId == gameId)
@@ -445,13 +465,13 @@ void Launcher::handlePickedFolder() {
             _importPlan = std::move(plan);
             _importSource = *folder;
             _importDest = path;
-            _patchTarget = _selected;
+            _patchTarget = target;
         }
         std::string message;
         const MetaEngine *meta = _importPlan ? findEngine(_importPlan->game.engineId) : nullptr;
         if (!meta || !meta->addToImport(*_importPlan, *folder, message)) {
             _status = std::filesystem::path(*folder).filename().string() + ": " + message;
-            if (_pickFor == Pick::kPatchForGame) {
+            if (installedAddon) {
                 _importPlan.reset();
                 _patchTarget.clear();
             }
@@ -573,6 +593,7 @@ bool Launcher::gameAvailable(const std::string &name) const {
 
 void Launcher::refreshAvailability() {
     _available.clear();
+    _addons.clear();
     for (const auto &name : _config.targets()) {
         const auto *meta = findEngine(_config.get(name, "engine"));
         bool found = false;
@@ -585,6 +606,8 @@ void Launcher::refreshAvailability() {
                     break;
                 }
         _available[name] = found;
+        if (found && meta)
+            _addons[name] = meta->addons(_config.get(name, "gameid"), path);
         if (found) {
             auto it = _gameIcons.find(name);
             if (it != _gameIcons.end() && !it->second) _gameIcons.erase(it);
@@ -801,6 +824,7 @@ GameTarget Launcher::launchTarget(const std::string &name) {
 }
 
 void Launcher::pickPatch(Pick purpose) {
+    if (purpose == Pick::kPatchForGame) _pickedGameTarget = _selected;
     static const SDL_DialogFileFilter kFilters[] = {{"Patch installers", "exe"}, {"All files", "*"}};
     _pickInProgress = true;
     _pickFor = purpose;
@@ -808,6 +832,7 @@ void Launcher::pickPatch(Pick purpose) {
 }
 
 void Launcher::pickExpansion(Pick purpose) {
+    if (purpose == Pick::kExpansionForGame) _pickedGameTarget = _selected;
     _pickInProgress = true;
     _pickFor = purpose;
     SDL_ShowOpenFolderDialog(pickFolderCallback, this, _sys.window(), nullptr, false);
