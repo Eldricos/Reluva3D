@@ -480,6 +480,71 @@ void testHostWindows(const stdfs::path &tmp) {
     CHECK(frames == 3);
 }
 
+// Exercise the guest ABI itself: DirectInputCreateA, CreateDevice and
+// GetDeviceState, including the reserved H-pattern and clutch buttons.
+void testGuestTransmission(const stdfs::path &tmp) {
+    using namespace reluva;
+    nfs::GameFolders folders;
+    folders.install = tmp;
+    nfs::GameHost::Options options;
+    options.program = "nfs2sen.exe";
+    options.saveFolder = tmp / "saves";
+    options.joystick = "Reluva transmission test";
+    nfs::GameHost host(folders, options);
+    auto &cpu = host.cpu();
+    auto &process = host.process();
+    const uint32_t out = process.memory().alloc(4);
+    uint32_t result = 0;
+    CHECK(!cpu.call(process.provided("DINPUT.dll", "DirectInputCreateA"), {0, 0x500, out, 0}, result));
+    CHECK(result == 0);
+    const uint32_t input = cpu.read32(out);
+    auto method = [&](uint32_t object, int index, std::vector<uint32_t> args) {
+        args.insert(args.begin(), object);
+        uint32_t value = 0;
+        CHECK(!cpu.call(cpu.read32(cpu.read32(object) + 4 * uint32_t(index)), args, value));
+        return value;
+    };
+    const uint32_t guid = process.memory().alloc(16);
+    cpu.write32(guid, 0x52e1a000);
+    CHECK(method(input, 3, {guid, out, 0}) == 0);
+    const uint32_t device = cpu.read32(out);
+    const uint32_t caps = process.memory().alloc(44);
+    cpu.write32(caps, 44);
+    CHECK(method(device, 3, {caps}) == 0);
+    CHECK(cpu.read32(caps + 12) == 5);
+    CHECK(cpu.read32(caps + 16) == 12);
+    CHECK(cpu.read32(caps + 20) == 1);
+    const uint32_t state = process.memory().alloc(84);
+    constexpr GamepadButton order[] = {kPadSouth, kPadEast, kPadWest, kPadNorth,
+        kPadLeftShoulder, kPadRightShoulder, kPadBack, kPadStart, kPadLeftStick};
+    auto read = [&](const GamepadState &pad) {
+        host.setJoystick(pad);
+        cpu.write32(state + 80, 0x12345678);
+        CHECK(method(device, 9, {80, state}) == 0);
+        CHECK(cpu.read32(state + 80) == 0x12345678);
+    };
+    for (int gear = 0; gear < 9; ++gear) {
+        GamepadState pad;
+        pad.buttons = (1u << order[gear]) | (1u << kPadRightStick) | (1u << kPadGuide) | (1u << kPadUp);
+        pad.virtualButtons = 1u << 11;
+        read(pad);
+        for (int b = 0; b < 12; ++b)
+            CHECK(cpu.read8(state + 48 + b) == ((b == gear || b >= 9) ? 0x80 : 0));
+        CHECK(cpu.read32(state + 32) == 0);
+    }
+    GamepadState neutral;
+    read(neutral);
+    for (int b = 0; b < 32; ++b)
+        CHECK(cpu.read8(state + 48 + b) == 0);
+    CHECK(cpu.read32(state + 32) == 0xffffffffu);
+    CHECK(cpu.read32(state) == 32768);
+    neutral.virtualButtons = 1u << 11;
+    read(neutral);
+    CHECK(cpu.read8(state + 59) == 0x80);
+    for (int b = 0; b < 11; ++b)
+        CHECK(cpu.read8(state + 48 + b) == 0);
+}
+
 // A renderer is told from the game's other DLLs by its exports: NFS III's
 // softtria.dll decorates THRASH's names, so matching only the plain ones
 // would miss its renderer.
@@ -507,4 +572,5 @@ static const reluva::test::Suite kSuite("nfs.unit.host",
                                             {"thrash blend", [](const stdfs::path &) { testThrashBlend(); }},
                                             {"thrash detection", [](const stdfs::path &) { testThrashDetection(); }},
                                             {"windows", [](const stdfs::path &tmp) { testHostWindows(tmp); }},
+                                            {"guest transmission", [](const stdfs::path &tmp) { testGuestTransmission(tmp); }},
                                         });
