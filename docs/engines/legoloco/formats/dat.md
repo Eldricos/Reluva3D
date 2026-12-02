@@ -42,7 +42,7 @@ Read by `loco.exe` at `0x41ea60`, in a loop until `-9`:
 |---|---|---|
 | `physical_occupancy` | columns, rows, layers; then the grids ([below](#occupancy-grids)) | the squares the piece fills |
 | `bitmap_occupancy` | columns, rows; then one grid | which squares its picture covers *(guessed)* |
-| `entry_exit` | four numbers: the doors on its left, bottom, right and top edges (`0x41f0c0`, kept at `+0x5fc`) | where a piece joins its neighbours: each door a point on that edge (0 none; 1 to 3, quarters of the edge, 2 its middle; larger, pixels along it), and two pieces joined where a door meets the next piece's door on the facing side within about 4 pixels (`0x4579d0`) *(from the code)*. From the joins the board builds two networks of ways, one of paths and one of another kind (roads, likely), again whenever the board changes (`0x457320`); their nodes are the pieces where a way branches, turns or ends, a zebra crossing passed straight through (`0x45ce40`, `0x4573e0`) *(from the code)*. Paths give `2 2 2 2`, a building one door in its bottom edge (`0 24 0 0`) |
+| `entry_exit` | four numbers: the doors on its left, bottom, right and top edges (`0x41f0c0`, kept at `+0x5fc`) | where a piece joins its neighbours: each door a point on that edge (0 none; 1 to 3, quarters of the edge, 2 its middle; larger, pixels along it), and two pieces joined where a door meets the next piece's door on the facing side within about 4 pixels (`0x4579d0`) *(from the code)*. From the joins the board builds two networks of ways, one for minifigures and one for vehicles (resource types 7 and 8, numbers 7168 to 8191 and 8192 to 9215), again whenever the board changes (`0x457320`); their nodes are the pieces where a way branches, turns or ends, zebra crossings (and, likely, level crossings) passed straight through (`0x45ce40`, `0x45d1c0`). For every pair of nodes each keeps the first door of the shortest way between them (`0x45d6c0`, `0x45dbc0`), and a minifigure or vehicle at a node takes the door towards where it's going (`0x45dd80`, from `0x432c94` and `0x453938`) *(from the code)*. Paths give `2 2 2 2`, a building one door in its bottom edge (`0 24 0 0`) |
 | `RMBSeq` | signed 16-bit; 0 if not given | what a right click on the piece does (`0x411281`): 0, its next frame set, round to the first; above 0, the piece becomes that resource; below 0 (the CD's 54 `-1`s), nothing *(from the code)* |
 | `ClosedFS` | signed 16-bit; -1 if not given | the frame set shown outside its `Shifts`, by the computer's clock: the game checks the hours each time (`0x458940`) and puts the default set back when they come round *(from the code)*; the CD's shops close so |
 | `EEReplayDelay` | 32-bit; 0 if not given | shortens the wait before the piece's surprises can play again: a surprise holds them off for 60 seconds (`+0xb8`, `0x434f71`), less this many; below 0, never again (`0x434dc9`) *(from the code)* |
@@ -218,5 +218,4 @@ angry       28 31  3 0    1 5     0 0 0    0
 
 ## Open questions
 
-- Who goes along the networks of ways (minifigures, vehicles), and the
-  second network's kind (`0x45d1c0`).
+- What picks where a minifigure or vehicle is going (its target node).
