@@ -630,3 +630,10 @@ Analogue shifter position capture averages eight consecutive launcher samples.
 Capture is enabled only when each axis spans at most half the configured
 position tolerance. Invalid samples, assignment or axis changes, and gaps in
 sampling discard the window. Runtime gear selection and hysteresis are unchanged.
+
+Wheel and standalone pedal wizard captures also average eight consecutive
+launcher samples, requiring every raw axis to remain within a 0.04 normalized
+peak-to-peak spread. Each wizard step starts a fresh window. Held buttons,
+invalid samples, interrupted sampling, changed axis layouts and device loss
+prevent stale samples from being captured. Existing travel and axis-conflict
+checks use the averaged values; no runtime filtering is introduced.

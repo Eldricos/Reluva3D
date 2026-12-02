@@ -340,6 +340,36 @@ bool StablePosition::average(float tolerance, float &x, float &y) const {
     return true;
 }
 
+void StableAxes::reset() {
+    _axes.clear();
+}
+
+void StableAxes::sample(const std::vector<float> &axes) {
+    if (axes.empty() || std::any_of(axes.begin(), axes.end(), [](float v) {
+            return !std::isfinite(v) || std::abs(v) > 1;
+        })) {
+        reset();
+        return;
+    }
+    if (_axes.size() != axes.size()) {
+        reset();
+        _axes.resize(axes.size());
+    }
+    for (size_t i = 0; i < axes.size(); ++i)
+        _axes[i].sample(axes[i], 0);
+}
+
+bool StableAxes::average(float tolerance, std::vector<float> &axes) const {
+    if (_axes.empty()) return false;
+    std::vector<float> result(_axes.size());
+    for (size_t i = 0; i < _axes.size(); ++i) {
+        float unused = 0;
+        if (!_axes[i].average(tolerance, result[i], unused)) return false;
+    }
+    axes = std::move(result);
+    return true;
+}
+
 TransmissionProfile transmissionProfile(const std::map<std::string, std::string> &s, int player) {
     TransmissionProfile p;
     if (player < 0 || player > 1) return p;

@@ -6,6 +6,7 @@
 #include "common/system.h"
 
 #include <array>
+#include <vector>
 #include <utility>
 #include <map>
 #include <string>
@@ -86,6 +87,16 @@ private:
     std::array<std::array<float, 2>, 8> _samples{};
     unsigned _count = 0;
     unsigned _next = 0;
+};
+
+/** Stable calibration window for a complete raw axis layout. */
+class StableAxes {
+public:
+    void reset();
+    void sample(const std::vector<float> &axes);
+    bool average(float tolerance, std::vector<float> &axes) const;
+private:
+    std::vector<StablePosition> _axes;
 };
 
 enum class TransmissionMode { kNative, kSequential, kHPattern };

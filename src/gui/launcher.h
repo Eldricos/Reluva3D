@@ -305,6 +305,9 @@ private:
     std::vector<float> _calibrationRest;
     std::map<std::string, std::string> _calibrationValues;
     std::string _calibrationError;
+    settings::StableAxes _calibrationSamples;
+    int _calibrationSampleFrame = -1;
+    int _calibrationSampleStep = -1;
     settings::StablePosition _shifterCapture[2];
     std::string _shifterCaptureIdentity[2];
     int _shifterCaptureFrame[2] = {-1, -1};

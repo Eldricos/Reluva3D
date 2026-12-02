@@ -1984,6 +1984,8 @@ void Launcher::drawControllerProfiles() {
                 _calibrationValues.clear();
                 _calibrationRest.clear();
                 _calibrationError.clear();
+                _calibrationSamples.reset();
+                _calibrationSampleFrame = -1;
                 ImGui::OpenPopup("Standalone pedal calibration");
             }
             ImGui::EndDisabled();
@@ -2003,7 +2005,18 @@ void Launcher::drawControllerProfiles() {
                 if (_calibrationStep < 5)
                     ImGui::TextWrapped("Step %d of 5: %s", _calibrationStep + 1, steps[_calibrationStep]);
                 if (!_calibrationError.empty()) ImGui::TextWrapped("%s", _calibrationError.c_str());
-                ImGui::BeginDisabled(!ready || held != 0 || _calibrationStep >= 5);
+                const int frame = ImGui::GetFrameCount();
+                const bool sampling = ready && held == 0;
+                if (!sampling || _calibrationSampleFrame != frame - 1 ||
+                    _calibrationSampleStep != _calibrationStep)
+                    _calibrationSamples.reset();
+                _calibrationSampleFrame = frame;
+                _calibrationSampleStep = _calibrationStep;
+                if (sampling) _calibrationSamples.sample(sample);
+                const bool stable = sampling && _calibrationSamples.average(.04f, sample);
+                if (_calibrationStep < 5 && sampling && !stable)
+                    ImGui::TextDisabled("Hold controls steady for eight samples.");
+                ImGui::BeginDisabled(!stable || _calibrationStep >= 5);
                 if (ImGui::Button("Capture")) {
                     _calibrationError.clear();
                     if (_calibrationStep == 0) {
@@ -2068,6 +2081,7 @@ void Launcher::drawControllerProfiles() {
                     ImGui::EndDisabled();
                 }
                 if (ImGui::Button("Restart")) {
+                    _calibrationSamples.reset();
                     _calibrationStep = 0;
                     _calibrationRest.clear();
                     _calibrationValues.clear();
@@ -2089,6 +2103,8 @@ void Launcher::drawControllerProfiles() {
                 _calibrationValues.clear();
                 _calibrationRest.clear();
                 _calibrationError.clear();
+                _calibrationSamples.reset();
+                _calibrationSampleFrame = -1;
                 ImGui::OpenPopup("Wheel calibration");
             }
             ImGui::EndDisabled();
@@ -2107,14 +2123,35 @@ void Launcher::drawControllerProfiles() {
                 }
                 if (!ready) {
                     ImGui::TextDisabled("Device disconnected. Restart calibration after reconnecting.");
-                    if (_calibrationStep > 0)
-                        _calibrationError = "Device disconnected. Restart calibration.";
+                    _calibrationStep = 0;
+                    _calibrationSteeringAxis = -1;
+                    _calibrationRest.clear();
+                    _calibrationValues.clear();
+                    _calibrationSamples.reset();
+                    _calibrationError = "Device disconnected. Restart with controls at rest.";
                 }
                 if (!_calibrationError.empty()) ImGui::TextWrapped("%s", _calibrationError.c_str());
                 const bool sameAxes = _calibrationStep == 0 || sample.size() == _calibrationRest.size();
-                if (ready && !sameAxes)
-                    ImGui::TextDisabled("Axis layout changed. Restart calibration.");
-                ImGui::BeginDisabled(!ready || !sameAxes || ignored != 0 || _calibrationStep >= 7);
+                if (ready && !sameAxes) {
+                    _calibrationStep = 0;
+                    _calibrationSteeringAxis = -1;
+                    _calibrationRest.clear();
+                    _calibrationValues.clear();
+                    _calibrationSamples.reset();
+                    _calibrationError = "Axis layout changed. Restart with controls at rest.";
+                }
+                const int frame = ImGui::GetFrameCount();
+                const bool sampling = ready && sameAxes && ignored == 0;
+                if (!sampling || _calibrationSampleFrame != frame - 1 ||
+                    _calibrationSampleStep != _calibrationStep)
+                    _calibrationSamples.reset();
+                _calibrationSampleFrame = frame;
+                _calibrationSampleStep = _calibrationStep;
+                if (sampling) _calibrationSamples.sample(sample);
+                const bool stable = sampling && _calibrationSamples.average(.04f, sample);
+                if (_calibrationStep < 7 && sampling && !stable)
+                    ImGui::TextDisabled("Hold controls steady for eight samples.");
+                ImGui::BeginDisabled(!stable || _calibrationStep >= 7);
                 if (ImGui::Button("Capture")) {
                     _calibrationError.clear();
                     auto moved = [&](int except) {
@@ -2227,6 +2264,7 @@ void Launcher::drawControllerProfiles() {
                 }
                 ImGui::SameLine();
                 if (ImGui::Button("Restart")) {
+                    _calibrationSamples.reset();
                     _calibrationStep = 0;
                     _calibrationSteeringAxis = -1;
                     _calibrationRest.clear();

@@ -34,6 +34,28 @@ void testStablePosition() {
     CHECK(!samples.average(.05f, x, y));
 }
 
+void testStableAxes() {
+    settings::StableAxes samples;
+    std::vector<float> result{9};
+    for (int i = 0; i < 7; ++i) samples.sample({0, -1, 1});
+    CHECK(!samples.average(.04f, result) && result.size() == 1 && result[0] == 9);
+    samples.sample({.02f, -.98f, .98f});
+    CHECK(samples.average(.04f, result) && result.size() == 3);
+    CHECK(near(result[0], .0025f) && near(result[1], -.9975f));
+    samples.sample({0, -.5f, 1});
+    CHECK(!samples.average(.04f, result));
+    for (int i = 0; i < 8; ++i) samples.sample({0, -.5f, 1});
+    CHECK(samples.average(.04f, result) && near(result[1], -.5f));
+    samples.sample({0, 1});
+    CHECK(!samples.average(.04f, result));
+    for (int i = 0; i < 7; ++i) samples.sample({0, 1});
+    CHECK(samples.average(.04f, result) && result.size() == 2);
+    samples.sample({0, 2});
+    CHECK(!samples.average(.04f, result));
+    samples.reset();
+    CHECK(!samples.average(.04f, result));
+}
+
 void testGearSelection() {
     bool armed = false;
     CHECK(settings::captureGearButton(true, 4, armed) == -1 && !armed);
@@ -564,6 +586,7 @@ void testCalibration() {
 
 static const reluva::test::Suite kSuite("common.unit.input_actions", {
     {"binding conflicts", [](const std::filesystem::path &) { testBindings(); }},
+    {"stable axis capture", [](const std::filesystem::path &) { testStableAxes(); }},
     {"stable position capture", [](const std::filesystem::path &) { testStablePosition(); }},
     {"direct gear selection", [](const std::filesystem::path &) { testGearSelection(); }},
     {"resolver state", [](const std::filesystem::path &) { testResolver(); }},
