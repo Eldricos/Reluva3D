@@ -60,6 +60,21 @@ where -1 is any and 0 is empty"; `EasterEgg`'s fields as "new
 resourceid, new frameset, easter egg res, easter egg frameset, R/W/S, x,
 y".
 
+#### Who goes where
+
+A minifigure or vehicle heads for a point, kept with the node of the
+way nearest it, and at each node takes the door the networks' table
+gives towards that node; where no way leads, it heads for the
+reachable node nearest the point (`0x432940`, `0x4343f0`). A
+minifigure chooses by the clock against the pieces' `Shifts`
+(`0x434040`): within its employer's hours it goes to work, outside its
+home's hours it goes home, and otherwise to a `LeisureDestination`
+picked by chance (`0x41e404`), into a random point of the piece's
+`FreeToRoam` where it has one (`0x434260`); with nowhere to go it
+waits 10 to 30 seconds, and it gives a target up after 180. A vehicle
+drives to a road piece picked by chance (`0x45350b`) *(from the
+code)*.
+
 #### Surprises
 
 An `EasterEgg` line has ten fields, not the comment's seven: the new
@@ -218,4 +233,6 @@ angry       28 31  3 0    1 5     0 0 0    0
 
 ## Open questions
 
-- What picks where a minifigure or vehicle is going (its target node).
+- Which piece is a minifigure's home (likely the piece that made it, by
+  `PossibleMinifigs`), what its `+0x88` counts, and what the ways'
+  table's value `0x80` marks.
