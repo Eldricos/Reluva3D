@@ -538,3 +538,10 @@ on timeout, disconnect, focus loss, stop, monitor closure and launcher exit.
 Wheel tests use sine only; non-wheel rumble is the alternative. Unsupported
 square gameplay effects may fall back to sine; the reverse substitution is not
 made. A successful start reports driver acceptance, not measured motor output.
+
+Runtime haptic failures are reported once per opened device and effect category.
+Non-wheel gamepads with rumble can substitute motor output for unsupported or
+failed constant and periodic channels, without doubling successfully delivered
+haptic effects. Spring and damper are not translated into rumble, and wheels
+never use the gamepad fallback. Motor routing and clipping have regression
+assertions; actual driver delivery still requires hardware verification.

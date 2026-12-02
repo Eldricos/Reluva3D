@@ -5,6 +5,7 @@
 
 #include "common/system.h"
 
+#include <utility>
 #include <map>
 #include <string>
 
@@ -56,6 +57,8 @@ bool auxiliaryNeutralForArming(const AuxiliaryInputState &state, const PedalProf
 void armReconnectedAuxiliary(AuxiliaryInputState &state, const PedalProfile *profile, bool &armed);
 /** Scale pad rumble or wheel forces by the selected profile. */
 GamepadForce calibrateForce(GamepadForce force, const ControllerProfile &profile, bool wheel);
+/** Translate only undelivered constant/periodic channels to low/high pad motors. */
+std::pair<float, float> fallbackRumble(const GamepadForce &force, bool constantDelivered, bool periodicDelivered);
 constexpr const char *kControllerProfile = "controller_profile";
 constexpr const char *kSecondControllerProfile = "controller_profile_2";
 constexpr const char *kControllerDevice = "controller_device";

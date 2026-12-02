@@ -248,6 +248,15 @@ GamepadForce calibrateForce(GamepadForce force, const ControllerProfile &p, bool
     return force;
 }
 
+std::pair<float, float> fallbackRumble(const GamepadForce &force, bool constantDelivered, bool periodicDelivered) {
+    const bool quick = force.vibrationPeriodMs > 0 && force.vibrationPeriodMs < 50;
+    const float constant = constantDelivered || !std::isfinite(force.constant) ? 0 :
+        std::clamp(std::abs(force.constant), 0.0f, 1.0f);
+    const float vibration = periodicDelivered || !std::isfinite(force.vibration) ? 0 :
+        std::clamp(force.vibration, 0.0f, 1.0f);
+    return {std::min(1.0f, constant + (quick ? 0 : vibration)), quick ? vibration : 0};
+}
+
 DisplayOptions display(const std::map<std::string, std::string> &s) {
     DisplayOptions d;
     d.fullscreen = flag(s, kFullscreen, d.fullscreen);

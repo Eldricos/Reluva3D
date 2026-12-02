@@ -38,6 +38,7 @@ struct SdlSystem::Controller {
     uint16_t rumbleLow = 0;
     uint16_t rumbleHigh = 0;
     uint64_t rumbleSentMs = 0;
+    uint32_t forceWarnings = 0; ///< Once per opened device and failure category.
 
     /** The joystick under it, the gamepad's or the wheel; null if neither is open. */
     SDL_Joystick *joystick() const { return gamepad ? SDL_GetGamepadJoystick(gamepad) : wheel; }
