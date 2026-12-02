@@ -20,48 +20,57 @@ uint32_t keyCode(const std::string &s) {
     }
     if (s.size() > 1 && s[0] == 'F') {
         int n = integer(s.substr(1), 12);
-        if (n > 0) return key::kF1 + n - 1;
+        if (n > 0)
+            return key::kF1 + n - 1;
     }
     const std::map<std::string, uint32_t> names = {
-        {"Space",key::kSpace},{"Enter",key::kReturn},{"Tab",key::kTab},
-        {"Escape",key::kEscape},{"Backspace",key::kBackspace},{"Delete",key::kDelete},
-        {"UpArrow",key::kUp},{"DownArrow",key::kDown},{"LeftArrow",key::kLeft},{"RightArrow",key::kRight},
-        {"Home",key::kHome},{"End",key::kEnd},{"PageUp",key::kPageUp},{"PageDown",key::kPageDown},
-        {"Insert",key::kInsert},{"LeftShift",key::kLShift},{"RightShift",key::kRShift},
-        {"LeftCtrl",key::kLCtrl},{"RightCtrl",key::kRCtrl},{"LeftAlt",key::kLAlt},{"RightAlt",key::kRAlt}
-    };
+        {"Space", key::kSpace},      {"Enter", key::kReturn},        {"Tab", key::kTab},
+        {"Escape", key::kEscape},    {"Backspace", key::kBackspace}, {"Delete", key::kDelete},
+        {"UpArrow", key::kUp},       {"DownArrow", key::kDown},      {"LeftArrow", key::kLeft},
+        {"RightArrow", key::kRight}, {"Home", key::kHome},           {"End", key::kEnd},
+        {"PageUp", key::kPageUp},    {"PageDown", key::kPageDown},   {"Insert", key::kInsert},
+        {"LeftShift", key::kLShift}, {"RightShift", key::kRShift},   {"LeftCtrl", key::kLCtrl},
+        {"RightCtrl", key::kRCtrl},  {"LeftAlt", key::kLAlt},        {"RightAlt", key::kRAlt}};
     auto it = names.find(s);
     return it == names.end() ? 0 : it->second;
 }
 uint32_t parseKey(std::string s, uint16_t &mods) {
     mods = 0;
-    for (const auto &[prefix, bit] : std::vector<std::pair<std::string,uint16_t>>{
-        {"Ctrl+",keymod::kCtrl},{"Shift+",keymod::kShift},{"Alt+",keymod::kAlt}}) {
-        if (s.starts_with(prefix)) { mods |= bit; s.erase(0,prefix.size()); }
+    for (const auto &[prefix, bit] : std::vector<std::pair<std::string, uint16_t>>{
+             {"Ctrl+", keymod::kCtrl}, {"Shift+", keymod::kShift}, {"Alt+", keymod::kAlt}}) {
+        if (s.starts_with(prefix)) {
+            mods |= bit;
+            s.erase(0, prefix.size());
+        }
     }
     return keyCode(s);
 }
 int padButton(const std::string &s) {
-    const std::vector<std::string> names = {"GamepadFaceDown","GamepadFaceRight","GamepadFaceLeft",
-        "GamepadFaceUp","GamepadBack","GamepadGuide","GamepadStart","GamepadL3","GamepadR3",
-        "GamepadL1","GamepadR1","GamepadDpadUp","GamepadDpadDown","GamepadDpadLeft","GamepadDpadRight"};
+    const std::vector<std::string> names = {"GamepadFaceDown", "GamepadFaceRight", "GamepadFaceLeft", "GamepadFaceUp",
+                                            "GamepadBack",     "GamepadGuide",     "GamepadStart",    "GamepadL3",
+                                            "GamepadR3",       "GamepadL1",        "GamepadR1",       "GamepadDpadUp",
+                                            "GamepadDpadDown", "GamepadDpadLeft",  "GamepadDpadRight"};
     const auto it = std::find(names.begin(), names.end(), s);
     return it == names.end() ? -1 : static_cast<int>(it - names.begin());
 }
 int axisCode(std::string s, int &direction, int max) {
     direction = 0;
     if (!s.empty() && (s.back() == '+' || s.back() == '-')) {
-        direction = s.back() == '+' ? 1 : -1; s.pop_back();
+        direction = s.back() == '+' ? 1 : -1;
+        s.pop_back();
     }
-    return integer(s,max);
+    return integer(s, max);
 }
-float directional(float v,int direction) { return direction ? std::max(0.0f,v*direction) : v; }
+float directional(float v, int direction) {
+    return direction ? std::max(0.0f, v * direction) : v;
+}
 uint16_t modifierFor(uint32_t k) {
-    return k==key::kLShift||k==key::kRShift ? keymod::kShift :
-        k==key::kLCtrl||k==key::kRCtrl ? keymod::kCtrl :
-        k==key::kLAlt||k==key::kRAlt ? keymod::kAlt : 0;
+    return k == key::kLShift || k == key::kRShift ? keymod::kShift
+           : k == key::kLCtrl || k == key::kRCtrl ? keymod::kCtrl
+           : k == key::kLAlt || k == key::kRAlt   ? keymod::kAlt
+                                                  : 0;
 }
-}
+} // namespace
 bool actionsConflict(const Action &a, const Action &b) {
     const auto &ac = a.conflictContext.empty() ? a.context : a.conflictContext;
     const auto &bc = b.conflictContext.empty() ? b.context : b.conflictContext;
@@ -72,47 +81,70 @@ std::vector<std::string> bindings(const std::string &s) {
     std::vector<std::string> result;
     size_t pos = 0;
     while (pos < s.size() && result.size() < 32) {
-        const auto end = s.find(';',pos);
-        auto token = s.substr(pos,end == std::string::npos ? end : end-pos);
-        if (validBinding(token) && std::find(result.begin(),result.end(),token)==result.end())
+        const auto end = s.find(';', pos);
+        auto token = s.substr(pos, end == std::string::npos ? end : end - pos);
+        if (validBinding(token) && std::find(result.begin(), result.end(), token) == result.end())
             result.push_back(token);
-        if (end == std::string::npos) break;
-        pos=end+1;
+        if (end == std::string::npos)
+            break;
+        pos = end + 1;
     }
     return result;
 }
 std::string encodeBindings(const std::vector<std::string> &values) {
     std::string result;
-    for (const auto &v : values) if (validBinding(v)) {
-        if (!result.empty()) result += ';';
-        result += v;
-    }
+    for (const auto &v : values)
+        if (validBinding(v)) {
+            if (!result.empty())
+                result += ';';
+            result += v;
+        }
     return result;
 }
 bool validBinding(const std::string &s) {
-    uint16_t mods=0; int direction=0;
-    if (s=="clutch:1"||s=="clutch:2") return true;
+    uint16_t mods = 0;
+    int direction = 0;
+    if (s == "clutch:1" || s == "clutch:2")
+        return true;
     for (const std::string prefix : {"pedalaxis:", "pedalaxis2:", "shifteraxis:", "shifteraxis2:"})
-        if (s.starts_with(prefix)) return axisCode(s.substr(prefix.size()),direction,31)>=0;
+        if (s.starts_with(prefix))
+            return axisCode(s.substr(prefix.size()), direction, 31) >= 0;
     for (const std::string prefix : {"pedalbutton:", "pedalbutton2:", "shifterbutton:", "shifterbutton2:"})
-        if (s.starts_with(prefix)) return integer(s.substr(prefix.size()),31)>=0;
-    if (s.starts_with("key:")) return parseKey(s.substr(4),mods)!=0;
-    if (s.starts_with("pad:")) return padButton(s.substr(4))>=0;
-    if (s.starts_with("pad2:")) return padButton(s.substr(5))>=0;
-    if (s.starts_with("axis:")) return axisCode(s.substr(5),direction,5)>=0;
-    if (s.starts_with("axis2:")) return axisCode(s.substr(6),direction,5)>=0;
-    if (s.starts_with("physicalaxis:")) return axisCode(s.substr(13),direction,31)>=0;
-    if (s.starts_with("physicalaxis2:")) return axisCode(s.substr(14),direction,31)>=0;
-    if (s.starts_with("physical:")) return integer(s.substr(9),31)>=0;
-    if (s.starts_with("physical2:")) return integer(s.substr(10),31)>=0;
-    if (s.starts_with("joyaxis2:")) return axisCode(s.substr(9),direction,31)>=0;
-    if (s.starts_with("joybutton2:")) return integer(s.substr(11),31)>=0;
-    if (s.starts_with("hat2:")) return s=="hat2:up"||s=="hat2:down"||s=="hat2:left"||s=="hat2:right";
-    if (s.starts_with("joyaxis:")) return axisCode(s.substr(8),direction,31)>=0;
-    if (s.starts_with("joybutton:")) return integer(s.substr(10),31)>=0;
-    if (s.starts_with("hat:")) return s=="hat:up"||s=="hat:down"||s=="hat:left"||s=="hat:right";
-    return s=="mouse:left"||s=="mouse:right"||s=="mouse:middle"||s=="wheel:up"||s=="wheel:down"||
-        s=="motion:x"||s=="motion:y"||s=="motion:x+"||s=="motion:x-"||s=="motion:y+"||s=="motion:y-";
+        if (s.starts_with(prefix))
+            return integer(s.substr(prefix.size()), 31) >= 0;
+    if (s.starts_with("key:"))
+        return parseKey(s.substr(4), mods) != 0;
+    if (s.starts_with("pad:"))
+        return padButton(s.substr(4)) >= 0;
+    if (s.starts_with("pad2:"))
+        return padButton(s.substr(5)) >= 0;
+    if (s.starts_with("axis:"))
+        return axisCode(s.substr(5), direction, 5) >= 0;
+    if (s.starts_with("axis2:"))
+        return axisCode(s.substr(6), direction, 5) >= 0;
+    if (s.starts_with("physicalaxis:"))
+        return axisCode(s.substr(13), direction, 31) >= 0;
+    if (s.starts_with("physicalaxis2:"))
+        return axisCode(s.substr(14), direction, 31) >= 0;
+    if (s.starts_with("physical:"))
+        return integer(s.substr(9), 31) >= 0;
+    if (s.starts_with("physical2:"))
+        return integer(s.substr(10), 31) >= 0;
+    if (s.starts_with("joyaxis2:"))
+        return axisCode(s.substr(9), direction, 31) >= 0;
+    if (s.starts_with("joybutton2:"))
+        return integer(s.substr(11), 31) >= 0;
+    if (s.starts_with("hat2:"))
+        return s == "hat2:up" || s == "hat2:down" || s == "hat2:left" || s == "hat2:right";
+    if (s.starts_with("joyaxis:"))
+        return axisCode(s.substr(8), direction, 31) >= 0;
+    if (s.starts_with("joybutton:"))
+        return integer(s.substr(10), 31) >= 0;
+    if (s.starts_with("hat:"))
+        return s == "hat:up" || s == "hat:down" || s == "hat:left" || s == "hat:right";
+    return s == "mouse:left" || s == "mouse:right" || s == "mouse:middle" || s == "wheel:up" || s == "wheel:down" ||
+           s == "motion:x" || s == "motion:y" || s == "motion:x+" || s == "motion:x-" || s == "motion:y+" ||
+           s == "motion:y-";
 }
 bool bindingsConflict(const std::string &a, const std::string &b) {
     if (!validBinding(a) || !validBinding(b))
@@ -124,7 +156,8 @@ bool bindingsConflict(const std::string &a, const std::string &b) {
         const auto ak = parseKey(a.substr(4), am), bk = parseKey(b.substr(4), bm);
         return ak == bk && (am & ~modifierFor(ak)) == (bm & ~modifierFor(bk));
     }
-    for (const auto *prefix : {"axis:", "axis2:", "joyaxis:", "joyaxis2:", "physicalaxis:", "physicalaxis2:", "pedalaxis:", "pedalaxis2:", "shifteraxis:", "shifteraxis2:"}) {
+    for (const auto *prefix : {"axis:", "axis2:", "joyaxis:", "joyaxis2:", "physicalaxis:", "physicalaxis2:",
+                               "pedalaxis:", "pedalaxis2:", "shifteraxis:", "shifteraxis2:"}) {
         if (a.starts_with(prefix) && b.starts_with(prefix)) {
             int ad = 0, bd = 0;
             const auto ai = axisCode(a.substr(std::char_traits<char>::length(prefix)), ad, 31);
@@ -134,15 +167,17 @@ bool bindingsConflict(const std::string &a, const std::string &b) {
     }
     if (a.starts_with("motion:") && b.starts_with("motion:"))
         return a[7] == b[7] && (a.size() == 8 || b.size() == 8 || a.back() == b.back());
-    for (const auto *prefix : {"physical:", "physical2:", "joybutton:", "joybutton2:", "pedalbutton:", "pedalbutton2:", "shifterbutton:", "shifterbutton2:"})
+    for (const auto *prefix : {"physical:", "physical2:", "joybutton:", "joybutton2:", "pedalbutton:", "pedalbutton2:",
+                               "shifterbutton:", "shifterbutton2:"})
         if (a.starts_with(prefix) && b.starts_with(prefix))
-            return integer(a.substr(std::char_traits<char>::length(prefix)),31) ==
-                   integer(b.substr(std::char_traits<char>::length(prefix)),31);
+            return integer(a.substr(std::char_traits<char>::length(prefix)), 31) ==
+                   integer(b.substr(std::char_traits<char>::length(prefix)), 31);
     return false;
 }
 
 bool bindingsConflict(const std::string &a, const std::string &b, const BindingAliases &aliases) {
-    if (bindingsConflict(a, b)) return true;
+    if (bindingsConflict(a, b))
+        return true;
     for (const auto &[standard, raw] : aliases)
         if ((bindingsConflict(a, standard) && bindingsConflict(b, raw)) ||
             (bindingsConflict(b, standard) && bindingsConflict(a, raw)))
@@ -151,17 +186,17 @@ bool bindingsConflict(const std::string &a, const std::string &b, const BindingA
     // Do not take an unrestricted transitive closure: a full axis can overlap
     // both directions without making those directions equivalent.
     auto eventToken = [](const std::string &t) {
-        return t.starts_with("joybutton:") || t.starts_with("joybutton2:") ||
-            t.starts_with("joyaxis:") || t.starts_with("joyaxis2:") ||
-            t.starts_with("hat:") || t.starts_with("hat2:");
+        return t.starts_with("joybutton:") || t.starts_with("joybutton2:") || t.starts_with("joyaxis:") ||
+               t.starts_with("joyaxis2:") || t.starts_with("hat:") || t.starts_with("hat2:");
     };
     for (const auto &[standard, event] : aliases) {
-        if (!eventToken(event) || eventToken(standard)) continue;
+        if (!eventToken(event) || eventToken(standard))
+            continue;
         for (const auto &[mapped, physical] : aliases) {
-            if (eventToken(mapped) || eventToken(physical)) continue;
-            if (bindingsConflict(standard, mapped) &&
-                ((bindingsConflict(a, physical) && bindingsConflict(b, event)) ||
-                 (bindingsConflict(b, physical) && bindingsConflict(a, event))))
+            if (eventToken(mapped) || eventToken(physical))
+                continue;
+            if (bindingsConflict(standard, mapped) && ((bindingsConflict(a, physical) && bindingsConflict(b, event)) ||
+                                                       (bindingsConflict(b, physical) && bindingsConflict(a, event))))
                 return true;
         }
     }
@@ -170,14 +205,14 @@ bool bindingsConflict(const std::string &a, const std::string &b, const BindingA
 
 bool reservesNativeBinding(const std::vector<std::string> &bindings, const std::string &token,
                            const BindingAliases &aliases) {
-    return std::any_of(bindings.begin(), bindings.end(), [&](const auto &binding) {
-        return bindingsConflict(binding, token, aliases);
-    });
+    return std::any_of(bindings.begin(), bindings.end(),
+                       [&](const auto &binding) { return bindingsConflict(binding, token, aliases); });
 }
 
 void maskReservedController(GamepadState &state, const std::vector<std::string> &reserved,
                             const BindingAliases &eventAliases) {
-    if (reserved.empty()) return;
+    if (reserved.empty())
+        return;
     BindingAliases aliases = state.bindingAliases;
     aliases.insert(aliases.end(), eventAliases.begin(), eventAliases.end());
     for (int axis = 0; axis < 6; ++axis) {
@@ -186,72 +221,96 @@ void maskReservedController(GamepadState &state, const std::vector<std::string> 
             state.axes[axis] = 0;
     }
     const char *names[] = {"GamepadFaceDown", "GamepadFaceRight", "GamepadFaceLeft", "GamepadFaceUp",
-        "GamepadBack", "GamepadGuide", "GamepadStart", "GamepadL3", "GamepadR3", "GamepadL1", "GamepadR1",
-        "GamepadDpadUp", "GamepadDpadDown", "GamepadDpadLeft", "GamepadDpadRight"};
+                           "GamepadBack",     "GamepadGuide",     "GamepadStart",    "GamepadL3",
+                           "GamepadR3",       "GamepadL1",        "GamepadR1",       "GamepadDpadUp",
+                           "GamepadDpadDown", "GamepadDpadLeft",  "GamepadDpadRight"};
     for (int button = 0; button < kPadButtons; ++button)
         if (reservesNativeBinding(reserved, std::string("pad:") + names[button], aliases))
             state.buttons &= ~(1u << button);
 }
 
 void addNormalizedEventAliases(BindingAliases &aliases, int player) {
-    if (player < 0 || player > 1) return;
+    if (player < 0 || player > 1)
+        return;
     const std::string suffix = player ? "2:" : ":";
-    const char *names[] = {"GamepadFaceDown","GamepadFaceRight","GamepadFaceLeft","GamepadFaceUp",
-        "GamepadBack","GamepadGuide","GamepadStart","GamepadL3","GamepadR3","GamepadL1","GamepadR1",
-        "GamepadDpadUp","GamepadDpadDown","GamepadDpadLeft","GamepadDpadRight"};
+    const char *names[] = {"GamepadFaceDown", "GamepadFaceRight", "GamepadFaceLeft", "GamepadFaceUp",
+                           "GamepadBack",     "GamepadGuide",     "GamepadStart",    "GamepadL3",
+                           "GamepadR3",       "GamepadL1",        "GamepadR1",       "GamepadDpadUp",
+                           "GamepadDpadDown", "GamepadDpadLeft",  "GamepadDpadRight"};
     for (int i = 0; i < kPadButtons; ++i)
         aliases.emplace_back("pad" + suffix + names[i], "joybutton" + suffix + std::to_string(i));
     for (int i = 0; i < 6; ++i)
         for (const char *direction : {"+", "-"})
             aliases.emplace_back("axis" + suffix + std::to_string(i) + direction,
-                "joyaxis" + suffix + std::to_string(i) + direction);
+                                 "joyaxis" + suffix + std::to_string(i) + direction);
     const char *directions[] = {"up", "down", "left", "right"};
     for (int i = 0; i < 4; ++i) {
-        aliases.emplace_back("pad" + suffix + names[kPadUp+i], "hat" + suffix + directions[i]);
-        aliases.emplace_back("joybutton" + suffix + std::to_string(kPadUp+i), "hat" + suffix + directions[i]);
+        aliases.emplace_back("pad" + suffix + names[kPadUp + i], "hat" + suffix + directions[i]);
+        aliases.emplace_back("joybutton" + suffix + std::to_string(kPadUp + i), "hat" + suffix + directions[i]);
     }
 }
 
-void addAxisAliases(BindingAliases &aliases, const std::string &standard, const std::string &raw,
-                    float inputMin, float inputMax, float outputMin, float outputMax) {
-    if (!std::isfinite(inputMin) || !std::isfinite(inputMax) ||
-        !std::isfinite(outputMin) || !std::isfinite(outputMax) ||
-        inputMin == inputMax || outputMin == outputMax) return;
+void addAxisAliases(BindingAliases &aliases, const std::string &standard, const std::string &raw, float inputMin,
+                    float inputMax, float outputMin, float outputMax) {
+    if (!std::isfinite(inputMin) || !std::isfinite(inputMax) || !std::isfinite(outputMin) ||
+        !std::isfinite(outputMax) || inputMin == inputMax || outputMin == outputMax)
+        return;
     // Split the input interval at the point mapped to output zero. A
     // half-axis mapping may never reach zero, in which case use its endpoint.
     const float zero = std::clamp(-outputMin / (outputMax - outputMin), 0.0f, 1.0f);
     const float middle = inputMin + zero * (inputMax - inputMin);
     auto add = [&](const char *direction, float a, float b) {
         const auto token = standard + direction;
-        if (!validBinding(token) || !validBinding(raw)) return;
-        if (std::max(a, b) > 0) aliases.emplace_back(token, raw + "+");
-        if (std::min(a, b) < 0) aliases.emplace_back(token, raw + "-");
+        if (!validBinding(token) || !validBinding(raw))
+            return;
+        if (std::max(a, b) > 0)
+            aliases.emplace_back(token, raw + "+");
+        if (std::min(a, b) < 0)
+            aliases.emplace_back(token, raw + "-");
     };
-    if (outputMin > 0) add("+", inputMin, middle);
-    if (outputMin < 0) add("-", inputMin, middle);
-    if (outputMax > 0) add("+", middle, inputMax);
-    if (outputMax < 0) add("-", middle, inputMax);
+    if (outputMin > 0)
+        add("+", inputMin, middle);
+    if (outputMin < 0)
+        add("-", inputMin, middle);
+    if (outputMax > 0)
+        add("+", middle, inputMax);
+    if (outputMax < 0)
+        add("-", middle, inputMax);
 }
 
-void addPedalAliases(BindingAliases &aliases, const std::string &standard, const std::string &raw, float rest, float full) {
+void addPedalAliases(BindingAliases &aliases, const std::string &standard, const std::string &raw, float rest,
+                     float full) {
     if (!validBinding(standard) || !validBinding(raw) || !std::isfinite(rest) || !std::isfinite(full) ||
-        std::abs(full - rest) < .05f) return;
+        std::abs(full - rest) < .05f)
+        return;
     // Raw directional inputs are measured from zero, not the pedal rest.
     // A nonzero rest may already activate a raw binding, so conservatively
     // include each sign present anywhere in the measured travel.
-    if (std::max(rest, full) > 0) aliases.emplace_back(standard, raw + "+");
-    if (std::min(rest, full) < 0) aliases.emplace_back(standard, raw + "-");
+    if (std::max(rest, full) > 0)
+        aliases.emplace_back(standard, raw + "+");
+    if (std::min(rest, full) < 0)
+        aliases.emplace_back(standard, raw + "-");
 }
 
-void Resolver::configure(const std::vector<Action> &actions,const std::map<std::string,std::string> &settings) {
-    clear(); _actions.clear(); _aliases.clear();
+void Resolver::configure(const std::vector<Action> &actions, const std::map<std::string, std::string> &settings) {
+    clear();
+    _actions.clear();
+    _aliases.clear();
     for (const auto &a : actions) {
-        const auto it=settings.find("binding."+a.context+"."+a.id);
-        _actions.push_back({a,it==settings.end()?bindings(encodeBindings(a.defaultBindings)):bindings(it->second)});
+        const auto it = settings.find("binding." + a.context + "." + a.id);
+        _actions.push_back(
+            {a, it == settings.end() ? bindings(encodeBindings(a.defaultBindings)) : bindings(it->second)});
     }
 }
-void Resolver::setBindingAliases(BindingAliases aliases) { _aliases = std::move(aliases); }
-void Resolver::setContext(std::string c) { if (_context!=c) { clear(); _context=std::move(c); } }
+void Resolver::setBindingAliases(BindingAliases aliases) {
+    _aliases = std::move(aliases);
+}
+void Resolver::setContext(std::string c) {
+    if (_context != c) {
+        clear();
+        _context = std::move(c);
+    }
+}
 void Resolver::clearEventSuppression() {
     for (int i = 0; i < 2; ++i) {
         _suppressedButtons[i] = 0;
@@ -259,40 +318,90 @@ void Resolver::clearEventSuppression() {
         _suppressedAxes[i].clear();
     }
 }
-void Resolver::beginFrame() { _wheel=_mouseX=_mouseY=0; clearEventSuppression(); }
+void Resolver::beginFrame() {
+    _wheel = _mouseX = _mouseY = 0;
+    clearEventSuppression();
+}
 void Resolver::clear() {
-    _keys.clear(); _mods=0; _mouse=0;
-    for (int i=0;i<2;++i) { _joyButtons[i]=0; _hat[i]=0; _joyAxes[i].clear(); _pads[i]={}; }
+    _keys.clear();
+    _mods = 0;
+    _mouse = 0;
+    for (int i = 0; i < 2; ++i) {
+        _joyButtons[i] = 0;
+        _hat[i] = 0;
+        _joyAxes[i].clear();
+        _pads[i] = {};
+    }
     beginFrame();
 }
-void Resolver::controller(int player,const GamepadState *state) {
-    if (player>=0&&player<2) _pads[player]=state?*state:GamepadState{};
+void Resolver::controller(int player, const GamepadState *state) {
+    if (player >= 0 && player < 2)
+        _pads[player] = state ? *state : GamepadState{};
 }
 void Resolver::event(const Event &e) {
     const int player = e.joyPlayer;
-    if ((e.type == EventType::kJoyAxis || e.type == EventType::kJoyButtonDown ||
-         e.type == EventType::kJoyButtonUp || e.type == EventType::kJoyHat ||
-         e.type == EventType::kJoyRemoved) && (player < 0 || player >= 2)) return;
-    switch(e.type) {
-    case EventType::kFocusLost: clear(); break;
-    case EventType::kKeyDown: _keys.insert(e.key); _mods=e.mods; break;
-    case EventType::kKeyUp: _keys.erase(e.key); _mods=e.mods; break;
-    case EventType::kMouseDown: _mouse|=1u<<static_cast<unsigned>(e.button); break;
-    case EventType::kMouseUp: _mouse&=~(1u<<static_cast<unsigned>(e.button)); break;
-    case EventType::kMouseWheel: _wheel+=e.wheelY; break;
-    case EventType::kMouseMove: _mouseX+=e.moveX; _mouseY+=e.moveY; break;
-    case EventType::kJoyAxis: if(e.joyAxis>=0&&e.joyAxis<32) _joyAxes[player][e.joyAxis]=std::clamp(e.joyValue/32767.0f,-1.0f,1.0f); break;
-    case EventType::kJoyButtonDown: if(e.joyButton>=0&&e.joyButton<32) _joyButtons[player]|=1u<<e.joyButton; break;
-    case EventType::kJoyButtonUp: if(e.joyButton>=0&&e.joyButton<32) _joyButtons[player]&=~(1u<<e.joyButton); break;
-    case EventType::kJoyHat: _hat[player]=e.joyHat; break;
-    case EventType::kJoyRemoved: _joyAxes[player].clear(); _joyButtons[player]=0; _hat[player]=0; _pads[player]={};
-        _suppressedButtons[player]=0; _suppressedHat[player]=0; _suppressedAxes[player].clear(); break;
-    default: break;
+    if ((e.type == EventType::kJoyAxis || e.type == EventType::kJoyButtonDown || e.type == EventType::kJoyButtonUp ||
+         e.type == EventType::kJoyHat || e.type == EventType::kJoyRemoved) &&
+        (player < 0 || player >= 2))
+        return;
+    switch (e.type) {
+    case EventType::kFocusLost:
+        clear();
+        break;
+    case EventType::kKeyDown:
+        _keys.insert(e.key);
+        _mods = e.mods;
+        break;
+    case EventType::kKeyUp:
+        _keys.erase(e.key);
+        _mods = e.mods;
+        break;
+    case EventType::kMouseDown:
+        _mouse |= 1u << static_cast<unsigned>(e.button);
+        break;
+    case EventType::kMouseUp:
+        _mouse &= ~(1u << static_cast<unsigned>(e.button));
+        break;
+    case EventType::kMouseWheel:
+        _wheel += e.wheelY;
+        break;
+    case EventType::kMouseMove:
+        _mouseX += e.moveX;
+        _mouseY += e.moveY;
+        break;
+    case EventType::kJoyAxis:
+        if (e.joyAxis >= 0 && e.joyAxis < 32)
+            _joyAxes[player][e.joyAxis] = std::clamp(e.joyValue / 32767.0f, -1.0f, 1.0f);
+        break;
+    case EventType::kJoyButtonDown:
+        if (e.joyButton >= 0 && e.joyButton < 32)
+            _joyButtons[player] |= 1u << e.joyButton;
+        break;
+    case EventType::kJoyButtonUp:
+        if (e.joyButton >= 0 && e.joyButton < 32)
+            _joyButtons[player] &= ~(1u << e.joyButton);
+        break;
+    case EventType::kJoyHat:
+        _hat[player] = e.joyHat;
+        break;
+    case EventType::kJoyRemoved:
+        _joyAxes[player].clear();
+        _joyButtons[player] = 0;
+        _hat[player] = 0;
+        _pads[player] = {};
+        _suppressedButtons[player] = 0;
+        _suppressedHat[player] = 0;
+        _suppressedAxes[player].clear();
+        break;
+    default:
+        break;
     }
 }
 float Resolver::tokenValue(const std::string &s) const {
-    uint16_t mods=0; int direction=0;
-    if(s=="clutch:1"||s=="clutch:2") return _pads[s.back()=='2'].clutch;
+    uint16_t mods = 0;
+    int direction = 0;
+    if (s == "clutch:1" || s == "clutch:2")
+        return _pads[s.back() == '2'].clutch;
     for (int player = 0; player < 2; ++player) {
         for (const bool pedal : {true, false}) {
             const auto &aux = pedal ? _pads[player].pedals : _pads[player].shifter;
@@ -310,50 +419,64 @@ float Resolver::tokenValue(const std::string &s) const {
             }
         }
     }
-    if(s.starts_with("key:")) { const auto k=parseKey(s.substr(4),mods); const uint16_t self = modifierFor(k);
-        return k && _keys.count(k) && (_mods & ~self)==(mods & ~self) ? 1 : 0; }
-    if(s.starts_with("pad:")||s.starts_with("pad2:")) {
-        const bool second=s.starts_with("pad2:"); const int n=padButton(s.substr(second?5:4));
-        return n>=0&&(_pads[second].buttons&(1u<<n))?1:0;
+    if (s.starts_with("key:")) {
+        const auto k = parseKey(s.substr(4), mods);
+        const uint16_t self = modifierFor(k);
+        return k && _keys.count(k) && (_mods & ~self) == (mods & ~self) ? 1 : 0;
     }
-    if(s.starts_with("axis:")||s.starts_with("axis2:")) {
-        const bool second=s.starts_with("axis2:"); const int n=axisCode(s.substr(second?6:5),direction,5);
-        return n<0?0:directional(_pads[second].axes[n],direction);
+    if (s.starts_with("pad:") || s.starts_with("pad2:")) {
+        const bool second = s.starts_with("pad2:");
+        const int n = padButton(s.substr(second ? 5 : 4));
+        return n >= 0 && (_pads[second].buttons & (1u << n)) ? 1 : 0;
     }
-    if(s.starts_with("physicalaxis:")||s.starts_with("physicalaxis2:")) {
-        const bool second=s.starts_with("physicalaxis2:");
-        const int n=axisCode(s.substr(second?14:13),direction,31);
-        return n<0?0:directional(_pads[second].physicalAxes[n],direction);
+    if (s.starts_with("axis:") || s.starts_with("axis2:")) {
+        const bool second = s.starts_with("axis2:");
+        const int n = axisCode(s.substr(second ? 6 : 5), direction, 5);
+        return n < 0 ? 0 : directional(_pads[second].axes[n], direction);
     }
-    if(s.starts_with("physical:")||s.starts_with("physical2:")) {
-        const bool second=s.starts_with("physical2:");
-        const int n=integer(s.substr(second?10:9),31);
-        return n>=0&&(_pads[second].physicalButtons&(1u<<n))?1:0;
+    if (s.starts_with("physicalaxis:") || s.starts_with("physicalaxis2:")) {
+        const bool second = s.starts_with("physicalaxis2:");
+        const int n = axisCode(s.substr(second ? 14 : 13), direction, 31);
+        return n < 0 ? 0 : directional(_pads[second].physicalAxes[n], direction);
     }
-    if(s.starts_with("joyaxis:")||s.starts_with("joyaxis2:")) {
-        const bool second=s.starts_with("joyaxis2:");
-        const int n=axisCode(s.substr(second?9:8),direction,31);
-        const auto it=_joyAxes[second].find(n);
-        return it==_joyAxes[second].end() || _suppressedAxes[second].count(n) ? 0 : directional(it->second,direction);
+    if (s.starts_with("physical:") || s.starts_with("physical2:")) {
+        const bool second = s.starts_with("physical2:");
+        const int n = integer(s.substr(second ? 10 : 9), 31);
+        return n >= 0 && (_pads[second].physicalButtons & (1u << n)) ? 1 : 0;
     }
-    if(s.starts_with("joybutton:")||s.starts_with("joybutton2:")) {
-        const bool second=s.starts_with("joybutton2:");
-        const int n=integer(s.substr(second?11:10),31);
-        return n>=0&&((_joyButtons[second]&~_suppressedButtons[second])&(1u<<n))?1:0;
+    if (s.starts_with("joyaxis:") || s.starts_with("joyaxis2:")) {
+        const bool second = s.starts_with("joyaxis2:");
+        const int n = axisCode(s.substr(second ? 9 : 8), direction, 31);
+        const auto it = _joyAxes[second].find(n);
+        return it == _joyAxes[second].end() || _suppressedAxes[second].count(n) ? 0
+                                                                                : directional(it->second, direction);
     }
-    if(s.starts_with("hat:")||s.starts_with("hat2:")) {
-        const bool second=s.starts_with("hat2:");
-        const auto name=s.substr(second?5:4);
-        const int bit=name=="up"?joyhat::kUp:name=="down"?joyhat::kDown:name=="left"?joyhat::kLeft:joyhat::kRight;
-        return ((_hat[second]&~_suppressedHat[second])&bit)?1:0;
+    if (s.starts_with("joybutton:") || s.starts_with("joybutton2:")) {
+        const bool second = s.starts_with("joybutton2:");
+        const int n = integer(s.substr(second ? 11 : 10), 31);
+        return n >= 0 && ((_joyButtons[second] & ~_suppressedButtons[second]) & (1u << n)) ? 1 : 0;
     }
-    if(s.starts_with("mouse:")) {
-        const auto b=s=="mouse:left"?MouseButton::kLeft:s=="mouse:right"?MouseButton::kRight:MouseButton::kMiddle;
-        return (_mouse&(1u<<static_cast<unsigned>(b)))?1:0;
+    if (s.starts_with("hat:") || s.starts_with("hat2:")) {
+        const bool second = s.starts_with("hat2:");
+        const auto name = s.substr(second ? 5 : 4);
+        const int bit = name == "up"     ? joyhat::kUp
+                        : name == "down" ? joyhat::kDown
+                        : name == "left" ? joyhat::kLeft
+                                         : joyhat::kRight;
+        return ((_hat[second] & ~_suppressedHat[second]) & bit) ? 1 : 0;
     }
-    if(s=="wheel:up") return std::max(0.0f,_wheel);
-    if(s=="wheel:down") return std::max(0.0f,-_wheel);
-    if(s.starts_with("motion:")) return directional(s[7]=='x'?_mouseX:_mouseY,s.back()=='+'?1:s.back()=='-'?-1:0);
+    if (s.starts_with("mouse:")) {
+        const auto b = s == "mouse:left"    ? MouseButton::kLeft
+                       : s == "mouse:right" ? MouseButton::kRight
+                                            : MouseButton::kMiddle;
+        return (_mouse & (1u << static_cast<unsigned>(b))) ? 1 : 0;
+    }
+    if (s == "wheel:up")
+        return std::max(0.0f, _wheel);
+    if (s == "wheel:down")
+        return std::max(0.0f, -_wheel);
+    if (s.starts_with("motion:"))
+        return directional(s[7] == 'x' ? _mouseX : _mouseY, s.back() == '+' ? 1 : s.back() == '-' ? -1 : 0);
     return 0;
 }
 void Resolver::suppressPolledEvents(const Resolver &polled, const BindingAliases &aliases) {
@@ -379,8 +502,8 @@ void Resolver::suppressPolledEvents(const Resolver &polled, const BindingAliases
         for (auto &[index, value] : _joyAxes[player])
             if (value != 0 && represented("joyaxis" + suffix + std::to_string(index) + (value > 0 ? "+" : "-")))
                 _suppressedAxes[player].insert(index);
-        const char *names[] = {"up","down","left","right"};
-        const int bits[] = {joyhat::kUp,joyhat::kDown,joyhat::kLeft,joyhat::kRight};
+        const char *names[] = {"up", "down", "left", "right"};
+        const int bits[] = {joyhat::kUp, joyhat::kDown, joyhat::kLeft, joyhat::kRight};
         for (int i = 0; i < 4; ++i)
             if ((_hat[player] & bits[i]) && represented("hat" + suffix + names[i]))
                 _suppressedHat[player] |= bits[i];
@@ -393,20 +516,24 @@ std::vector<Resolver::AcceptedBinding> Resolver::acceptedBindings() const {
     for (const auto &pad : _pads)
         aliases.insert(aliases.end(), pad.bindingAliases.begin(), pad.bindingAliases.end());
     for (const auto &entry : _actions) {
-        if (entry.action.context != _context) continue;
+        if (entry.action.context != _context)
+            continue;
         for (const auto &token : entry.tokens) {
             const float v = tokenValue(token);
-            if (entry.action.analogue ? v == 0 : std::abs(v) < .5f) continue;
+            if (entry.action.analogue ? v == 0 : std::abs(v) < .5f)
+                continue;
             bool blocked = false;
             if (entry.action.exclusive)
                 for (const auto &[action, other] : accepted) {
-                    if (!action->exclusive || action == &entry.action || !actionsConflict(*action, entry.action)) continue;
+                    if (!action->exclusive || action == &entry.action || !actionsConflict(*action, entry.action))
+                        continue;
                     if (bindingsConflict(token, *other, aliases)) {
                         blocked = true;
                         break;
                     }
                 }
-            if (!blocked) accepted.emplace_back(&entry.action, &token);
+            if (!blocked)
+                accepted.emplace_back(&entry.action, &token);
         }
     }
     return accepted;
@@ -415,10 +542,13 @@ std::vector<Resolver::AcceptedBinding> Resolver::acceptedBindings() const {
 float Resolver::value(const std::string &id) const {
     float result = 0;
     for (const auto &[action, token] : acceptedBindings()) {
-        if (action->id != id) continue;
+        if (action->id != id)
+            continue;
         const float v = tokenValue(*token);
-        if (!action->analogue) return 1;
-        if (std::abs(v) > std::abs(result)) result = v;
+        if (!action->analogue)
+            return 1;
+        if (std::abs(v) > std::abs(result))
+            result = v;
     }
     return result;
 }

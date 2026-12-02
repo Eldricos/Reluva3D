@@ -38,19 +38,22 @@ std::vector<InputAction> joystickActions() {
         const std::string context = player ? "joystick2" : "joystick1";
         const std::string axis = player ? "axis2:" : "axis:";
         const std::string pad = player ? "pad2:" : "pad:";
-        const char *axisNames[] = {"Left stick X", "Left stick Y", "Right stick X", "Right stick Y",
-                                   "Brake / left trigger", "Accelerator / right trigger"};
+        const char *axisNames[] = {"Left stick X",  "Left stick Y",         "Right stick X",
+                                   "Right stick Y", "Brake / left trigger", "Accelerator / right trigger"};
         for (int i = 0; i < 6; ++i)
             actions.push_back({"axis" + std::to_string(i), axisNames[i], context, {axis + std::to_string(i)}, true});
         const char *names[] = {"GamepadFaceDown", "GamepadFaceRight", "GamepadFaceLeft", "GamepadFaceUp",
-            "GamepadBack", "GamepadGuide", "GamepadStart", "GamepadL3", "GamepadR3",
-            "GamepadL1", "GamepadR1", "GamepadDpadUp", "GamepadDpadDown", "GamepadDpadLeft", "GamepadDpadRight"};
+                               "GamepadBack",     "GamepadGuide",     "GamepadStart",    "GamepadL3",
+                               "GamepadR3",       "GamepadL1",        "GamepadR1",       "GamepadDpadUp",
+                               "GamepadDpadDown", "GamepadDpadLeft",  "GamepadDpadRight"};
         for (int i = 0; i < kPadButtons; ++i) {
-            if (i == kPadGuide) continue; // WINMM has no equivalent
+            if (i == kPadGuide)
+                continue; // WINMM has no equivalent
             actions.push_back({"button" + std::to_string(i), names[i], context, {pad + names[i]}, false});
         }
     }
-    for (auto &action : actions) action.conflictContext = "virtual-joysticks";
+    for (auto &action : actions)
+        action.conflictContext = "virtual-joysticks";
     return actions;
 }
 
@@ -62,7 +65,8 @@ public:
         for (auto action : joystickActions()) {
             const auto key = "binding." + action.context + "." + action.id;
             const auto it = settings.find(key);
-            if (it == settings.end()) continue;
+            if (it == settings.end())
+                continue;
             const int player = action.context == "joystick2" ? 1 : 0;
             _ids[player].push_back(action.id);
             action.id = action.context + "." + action.id;
@@ -76,8 +80,10 @@ public:
     }
 
     void event(const Event &ev) {
-        if (ev.type == EventType::kFocusLost) _focused = false;
-        if (ev.type == EventType::kFocusGained) _focused = true;
+        if (ev.type == EventType::kFocusLost)
+            _focused = false;
+        if (ev.type == EventType::kFocusGained)
+            _focused = true;
         _resolver.event(ev);
     }
 
@@ -102,7 +108,8 @@ public:
             // not silently advertised to the retail game's setup.
             if (!_focused) {
                 mapped.buttons = 0;
-                for (float &axis : mapped.axes) axis = 0;
+                for (float &axis : mapped.axes)
+                    axis = 0;
             } else if (_gameplay && connected[i]) {
                 for (const auto &id : _ids[i]) {
                     const float value = _resolver.value(std::string(i ? "joystick2." : "joystick1.") + id);
@@ -111,8 +118,10 @@ public:
                         mapped.axes[axis] = std::clamp(value, axis >= 4 ? 0.0f : -1.0f, 1.0f);
                     } else {
                         const int button = std::stoi(id.substr(6));
-                        if (value != 0) mapped.buttons |= 1u << button;
-                        else mapped.buttons &= ~(1u << button);
+                        if (value != 0)
+                            mapped.buttons |= 1u << button;
+                        else
+                            mapped.buttons &= ~(1u << button);
                     }
                 }
             }
@@ -120,13 +129,13 @@ public:
         }
         _resolver.beginFrame();
     }
+
 private:
     input::Resolver _resolver;
     std::vector<std::string> _ids[2];
     bool _focused = true;
     bool _gameplay = false;
 };
-
 
 /**
  * The game running: its program on a thread of its own, its frames shown in the
@@ -438,7 +447,8 @@ public:
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.actionBindings = gameId == "jk" || gameId == "mots";
-        if (caps.actionBindings) caps.joystickEventMode = JoystickEventMode::kRaw;
+        if (caps.actionBindings)
+            caps.joystickEventMode = JoystickEventMode::kRaw;
         return caps;
     }
 

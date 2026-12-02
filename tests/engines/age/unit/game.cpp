@@ -405,8 +405,8 @@ void testReplays(const std::filesystem::path &tmp) {
         v3.erase(v3.begin() + at, v3.begin() + at + 9);
     }
     Replay old3;
-    CHECK(!decodeReplay(v3, old3) && old3.frames[8].clutch == 0 &&
-          !(old3.frames[8].flags & kReplayDirectGear) && old3.frames[7].padThrottle == 200);
+    CHECK(!decodeReplay(v3, old3) && old3.frames[8].clutch == 0 && !(old3.frames[8].flags & kReplayDirectGear) &&
+          old3.frames[7].padThrottle == 200);
     v1 = v3;
     v1[7] = 1;
     v1.erase(v1.begin() + start, v1.begin() + start + 14);

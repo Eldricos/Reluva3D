@@ -19,7 +19,9 @@ const char *applicationId() {
 #endif
 }
 
-void begin(const std::string &, bool) {}
-void end() {}
+void begin(const std::string &, bool) {
+}
+void end() {
+}
 
 } // namespace reluva::discord

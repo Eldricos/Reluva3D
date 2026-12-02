@@ -56,29 +56,28 @@ void PadDrive::apply(CarControls &c) const {
 }
 
 void maskNativePad(GamepadState &state, const std::vector<std::string> &reserved, bool normalizedEvents) {
-    if (reserved.empty()) return;
+    if (reserved.empty())
+        return;
     auto aliases = state.bindingAliases;
     if (normalizedEvents)
         input::addNormalizedEventAliases(aliases, 0);
-    auto claimed = [&](const std::string &token) {
-        return input::reservesNativeBinding(reserved, token, aliases);
-    };
+    auto claimed = [&](const std::string &token) { return input::reservesNativeBinding(reserved, token, aliases); };
     for (int axis : {kAxisLeftX, kAxisLeftTrigger, kAxisRightTrigger}) {
         const auto token = "axis:" + std::to_string(axis) + (state.axes[axis] < 0 ? "-" : "+");
         if (claimed(token))
             state.axes[axis] = 0;
     }
     const char *names[] = {"GamepadFaceDown", "GamepadFaceRight", "GamepadFaceLeft", "GamepadFaceUp",
-        "GamepadBack", "GamepadGuide", "GamepadStart", "GamepadL3", "GamepadR3", "GamepadL1", "GamepadR1",
-        "GamepadDpadUp", "GamepadDpadDown", "GamepadDpadLeft", "GamepadDpadRight"};
+                           "GamepadBack",     "GamepadGuide",     "GamepadStart",    "GamepadL3",
+                           "GamepadR3",       "GamepadL1",        "GamepadR1",       "GamepadDpadUp",
+                           "GamepadDpadDown", "GamepadDpadLeft",  "GamepadDpadRight"};
     for (int button = 0; button < kPadButtons; ++button)
         if (button != kPadStart && claimed(std::string("pad:") + names[button]))
             state.buttons &= ~(1u << button);
 }
 
-bool pollPad(System &sys, PadDrive &pad, bool driving, bool axes, const GameOptions &options,
-             std::vector<Event> &keys, GamepadState *sample, const std::vector<std::string> &reserved,
-             bool normalizedEvents) {
+bool pollPad(System &sys, PadDrive &pad, bool driving, bool axes, const GameOptions &options, std::vector<Event> &keys,
+             GamepadState *sample, const std::vector<std::string> &reserved, bool normalizedEvents) {
     GamepadState state;
     const bool connected = options.controller != GameOptions::kKeyboardOnly && sys.readGamepad(state);
     if (!connected)
@@ -167,7 +166,8 @@ float padRumble(float impact) {
 }
 
 void PadShaker::knock(System &sys, float strength, uint64_t nowMs) {
-    if (!std::isfinite(strength) || strength <= 0) return;
+    if (!std::isfinite(strength) || strength <= 0)
+        return;
     GamepadForce force;
     force.vibration = std::clamp(strength, 0.0f, 1.0f);
     force.vibrationPeriodMs = kShakePeriodMs;
@@ -181,7 +181,8 @@ void PadShaker::update(System &sys, uint64_t nowMs) {
 }
 
 void PadShaker::stop(System &sys) {
-    if (_until) sys.setGamepadForce({});
+    if (_until)
+        sys.setGamepadForce({});
     _until = 0;
 }
 

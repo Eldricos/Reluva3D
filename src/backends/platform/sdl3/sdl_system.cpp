@@ -194,8 +194,13 @@ Error SdlSystem::init3D(int width, int height, gfx::Renderer3D *&out) {
         return err;
     _renderer3d = std::move(r);
     _renderer3d->setBeforePresent([this] {
-        if (_focusPaused) drawFocusOverlay();
-        else { drawSoftwareCursor(); captureRequestedFrame(); recordPresentedFrame(); }
+        if (_focusPaused)
+            drawFocusOverlay();
+        else {
+            drawSoftwareCursor();
+            captureRequestedFrame();
+            recordPresentedFrame();
+        }
     });
     applyPresentation(width, height);
     out = _renderer3d.get();
@@ -210,7 +215,10 @@ void SdlSystem::resetForLauncher() {
     closeSecond();
     _rawJoystickEvents = true;
     _joystickEventPlayers = 1;
-    for (int i = 0; i < 2; ++i) { _eventPad[i] = {}; _eventPadConnected[i] = false; }
+    for (int i = 0; i < 2; ++i) {
+        _eventPad[i] = {};
+        _eventPadConnected[i] = false;
+    }
     _controllerEvents.clear();
     _controllerProfile[0] = {};
     _controllerProfile[1] = {};
@@ -368,8 +376,7 @@ void SdlSystem::setWindowTitle(const std::string &title) {
         SDL_SetWindowTitle(_window, title.c_str());
 }
 
-void SdlSystem::setGameWindowTitle(std::string name, std::string expansion, std::string language,
-                                   std::string version) {
+void SdlSystem::setGameWindowTitle(std::string name, std::string expansion, std::string language, std::string version) {
     _titleName = std::move(name);
     _titleExpansion = std::move(expansion);
     _titleLanguage = std::move(language);
@@ -382,11 +389,15 @@ void SdlSystem::setGameWindowTitle(std::string name, std::string expansion, std:
 }
 
 void SdlSystem::updateGameWindowTitle() {
-    if (_titleName.empty()) return;
+    if (_titleName.empty())
+        return;
     std::string title = _titleName;
-    if (!_titleExpansion.empty()) title += " - " + _titleExpansion;
-    if (_display.titleLanguage && !_titleLanguage.empty()) title += " - " + _titleLanguage;
-    if (_display.titleVersion && !_titleVersion.empty()) title += " - Version " + _titleVersion;
+    if (!_titleExpansion.empty())
+        title += " - " + _titleExpansion;
+    if (_display.titleLanguage && !_titleLanguage.empty())
+        title += " - " + _titleLanguage;
+    if (_display.titleVersion && !_titleVersion.empty())
+        title += " - Version " + _titleVersion;
     if (_display.titleFps && _fpsReady && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_FULLSCREEN))
         title += " - " + std::to_string(_titleFps) + " FPS";
     if (title != _lastWindowTitle) {
@@ -428,7 +439,7 @@ void SdlSystem::captureRequestedFrame() {
         frame.rgba.resize(rowBytes * frame.h);
         for (int y = 0; y < frame.h; ++y)
             std::memcpy(frame.rgba.data() + rowBytes * y,
-                static_cast<const uint8_t *>(rgba->pixels) + size_t(rgba->pitch) * y, rowBytes);
+                        static_cast<const uint8_t *>(rgba->pixels) + size_t(rgba->pitch) * y, rowBytes);
         for (size_t i = 3; i < frame.rgba.size(); i += 4)
             frame.rgba[i] = 255;
         namespace fs = std::filesystem;
@@ -471,7 +482,8 @@ void SdlSystem::recordPresentedFrame() {
         const uint64_t after = SDL_GetTicksNS();
         _frameDeadline = after + interval;
     }
-    if (_titleName.empty() || !_display.titleFps || _focusPaused) return;
+    if (_titleName.empty() || !_display.titleFps || _focusPaused)
+        return;
     ++_fpsFrames;
     const auto now = SDL_GetTicks();
     const auto elapsed = now - _fpsSampleStart;
@@ -505,7 +517,8 @@ void SdlSystem::presentPausedFrame() {
         _renderer3d->presentLastFrame();
         return;
     }
-    if (!_renderer) return;
+    if (!_renderer)
+        return;
     SDL_SetRenderDrawColor(_renderer, 0, 0, 0, 255);
     SDL_RenderClear(_renderer);
     if (_gameTexture && _focusScreen != FocusPauseScreen::kBlack)
@@ -529,7 +542,8 @@ bool SdlSystem::waitForFocus(Event &out) {
     presentPausedFrame();
     bool quit = false;
     SDL_Event ev;
-    while (_manualPaused || (_window && _display.pauseOnFocusLoss && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))) {
+    while (_manualPaused ||
+           (_window && _display.pauseOnFocusLoss && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))) {
         if (!SDL_WaitEventTimeout(&ev, 50))
             continue;
         if (ev.type == SDL_EVENT_QUIT || ev.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
@@ -571,11 +585,15 @@ bool SdlSystem::waitForFocus(Event &out) {
 }
 
 void SdlSystem::setRawJoystickEvents(bool raw) {
-    if (_rawJoystickEvents == raw) return;
+    if (_rawJoystickEvents == raw)
+        return;
     _rawJoystickEvents = raw;
     closeRawJoystick();
     _controllerEvents.clear();
-    for (int i = 0; i < 2; ++i) { _eventPad[i] = {}; _eventPadConnected[i] = false; }
+    for (int i = 0; i < 2; ++i) {
+        _eventPad[i] = {};
+        _eventPadConnected[i] = false;
+    }
     for (int player = 0; player < 2; ++player) {
         Event released{};
         released.type = EventType::kJoyRemoved;
@@ -599,85 +617,86 @@ void SdlSystem::setJoystickEventPlayers(int players) {
 
 bool SdlSystem::joystickEventSample(int player, GamepadState &out) const {
     out = {};
-    if (_rawJoystickEvents || !controllerInputAllowed() || player < 0 ||
-        player >= _joystickEventPlayers || !_eventPadConnected[player])
+    if (_rawJoystickEvents || !controllerInputAllowed() || player < 0 || player >= _joystickEventPlayers ||
+        !_eventPadConnected[player])
         return false;
     out = _eventPad[player];
     return true;
 }
 
 void SdlSystem::sampleControllerEvents() {
-    if (_rawJoystickEvents) return;
+    if (_rawJoystickEvents)
+        return;
     for (int player = 0; player < _joystickEventPlayers; ++player) {
-    auto &previousPad = _eventPad[player];
-    auto &wasConnected = _eventPadConnected[player];
-    GamepadState current;
-    const bool connected = controllerInputAllowed() && readGamepad(player, current);
-    if (!connected) {
-        if (wasConnected) {
+        auto &previousPad = _eventPad[player];
+        auto &wasConnected = _eventPadConnected[player];
+        GamepadState current;
+        const bool connected = controllerInputAllowed() && readGamepad(player, current);
+        if (!connected) {
+            if (wasConnected) {
+                Event e{};
+                e.joyPlayer = player;
+                e.type = EventType::kJoyRemoved;
+                _controllerEvents.push_back(e);
+            }
+            wasConnected = false;
+            previousPad = {};
+            continue;
+        }
+        if (wasConnected && settings::controllerSourceChanged(previousPad, current)) {
             Event e{};
             e.joyPlayer = player;
             e.type = EventType::kJoyRemoved;
             _controllerEvents.push_back(e);
+            previousPad = {};
+            wasConnected = false;
         }
-        wasConnected = false;
-        previousPad = {};
-        continue;
-    }
-    if (wasConnected && settings::controllerSourceChanged(previousPad, current)) {
-        Event e{};
-        e.joyPlayer = player;
-        e.type = EventType::kJoyRemoved;
-        _controllerEvents.push_back(e);
-        previousPad = {};
-        wasConnected = false;
-    }
-    for (int i = 0; i < 6; ++i) {
-        const int value = static_cast<int>(std::lround(std::clamp(current.axes[i], -1.0f, 1.0f) * 32767));
-        const int previous = static_cast<int>(std::lround(std::clamp(previousPad.axes[i], -1.0f, 1.0f) * 32767));
-        if (!wasConnected || value != previous) {
+        for (int i = 0; i < 6; ++i) {
+            const int value = static_cast<int>(std::lround(std::clamp(current.axes[i], -1.0f, 1.0f) * 32767));
+            const int previous = static_cast<int>(std::lround(std::clamp(previousPad.axes[i], -1.0f, 1.0f) * 32767));
+            if (!wasConnected || value != previous) {
+                Event e{};
+                e.joyPlayer = player;
+                e.type = EventType::kJoyAxis;
+                e.joyAxis = i;
+                e.joyValue = value;
+                _controllerEvents.push_back(e);
+            }
+        }
+        for (int i = 0; i < kPadButtons; ++i) {
+            const bool down = (current.buttons & (1u << i)) != 0;
+            const bool previous = (previousPad.buttons & (1u << i)) != 0;
+            if (down != previous) {
+                Event e{};
+                e.joyPlayer = player;
+                e.type = down ? EventType::kJoyButtonDown : EventType::kJoyButtonUp;
+                e.joyButton = i;
+                _controllerEvents.push_back(e);
+            }
+        }
+        auto hat = [](uint32_t buttons) {
+            return uint8_t(((buttons & (1u << kPadUp)) ? joyhat::kUp : 0) |
+                           ((buttons & (1u << kPadDown)) ? joyhat::kDown : 0) |
+                           ((buttons & (1u << kPadLeft)) ? joyhat::kLeft : 0) |
+                           ((buttons & (1u << kPadRight)) ? joyhat::kRight : 0));
+        };
+        if (hat(current.buttons) != hat(previousPad.buttons)) {
             Event e{};
             e.joyPlayer = player;
-            e.type = EventType::kJoyAxis;
-            e.joyAxis = i;
-            e.joyValue = value;
+            e.type = EventType::kJoyHat;
+            e.joyHat = hat(current.buttons);
             _controllerEvents.push_back(e);
         }
-    }
-    for (int i = 0; i < kPadButtons; ++i) {
-        const bool down = (current.buttons & (1u << i)) != 0;
-        const bool previous = (previousPad.buttons & (1u << i)) != 0;
-        if (down != previous) {
-            Event e{};
-            e.joyPlayer = player;
-            e.type = down ? EventType::kJoyButtonDown : EventType::kJoyButtonUp;
-            e.joyButton = i;
-            _controllerEvents.push_back(e);
-        }
-    }
-    auto hat = [](uint32_t buttons) {
-        return uint8_t(((buttons & (1u << kPadUp)) ? joyhat::kUp : 0) |
-            ((buttons & (1u << kPadDown)) ? joyhat::kDown : 0) |
-            ((buttons & (1u << kPadLeft)) ? joyhat::kLeft : 0) |
-            ((buttons & (1u << kPadRight)) ? joyhat::kRight : 0));
-    };
-    if (hat(current.buttons) != hat(previousPad.buttons)) {
-        Event e{};
-            e.joyPlayer = player;
-        e.type = EventType::kJoyHat;
-        e.joyHat = hat(current.buttons);
-        _controllerEvents.push_back(e);
-    }
-    previousPad = current;
-    wasConnected = true;
+        previousPad = current;
+        wasConnected = true;
     }
 }
 
 bool SdlSystem::pollEvent(Event &out) {
     if (_focusLostPending) {
         _focusLostPending = false;
-        if (_focusPauseAllowed && (_manualPaused || (_display.pauseOnFocusLoss &&
-            !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))))
+        if (_focusPauseAllowed &&
+            (_manualPaused || (_display.pauseOnFocusLoss && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))))
             return waitForFocus(out);
     }
     // Deliver device-loss notification before selecting a replacement.
@@ -786,14 +805,16 @@ bool SdlSystem::pollEvent(Event &out) {
             break;
         case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
         case SDL_EVENT_JOYSTICK_BUTTON_UP:
-            if (!_rawJoystickEvents) break;
+            if (!_rawJoystickEvents)
+                break;
             if (!controllerInputAllowed() || !_rawJoystickArmed || !_joystick || ev.jbutton.which != _joystickId)
                 break;
             out.type = ev.type == SDL_EVENT_JOYSTICK_BUTTON_DOWN ? EventType::kJoyButtonDown : EventType::kJoyButtonUp;
             out.joyButton = ev.jbutton.button;
             return true;
         case SDL_EVENT_JOYSTICK_AXIS_MOTION:
-            if (!_rawJoystickEvents) break;
+            if (!_rawJoystickEvents)
+                break;
             if (!controllerInputAllowed() || !_rawJoystickArmed || !_joystick || ev.jaxis.which != _joystickId)
                 break;
             out.type = EventType::kJoyAxis;
@@ -801,8 +822,10 @@ bool SdlSystem::pollEvent(Event &out) {
             out.joyValue = ev.jaxis.value;
             return true;
         case SDL_EVENT_JOYSTICK_HAT_MOTION:
-            if (!_rawJoystickEvents) break;
-            if (!controllerInputAllowed() || !_rawJoystickArmed || !_joystick || ev.jhat.which != _joystickId || ev.jhat.hat != 0)
+            if (!_rawJoystickEvents)
+                break;
+            if (!controllerInputAllowed() || !_rawJoystickArmed || !_joystick || ev.jhat.which != _joystickId ||
+                ev.jhat.hat != 0)
                 break;
             out.type = EventType::kJoyHat;
             out.joyHat = uint8_t((ev.jhat.value & SDL_HAT_UP ? joyhat::kUp : 0) |
@@ -860,7 +883,8 @@ bool SdlSystem::pollEvent(Event &out) {
     }
     // Arm only after draining queued events, so held or stale events from
     // before the neutral sample cannot leak into the newly armed device.
-    if (_rawJoystickEvents) armRawJoystick();
+    if (_rawJoystickEvents)
+        armRawJoystick();
     if (!controllerInputAllowed()) {
         _controllerEvents.clear();
         return false;
@@ -1057,8 +1081,9 @@ void SdlSystem::applyFullscreen(bool enabled, int width, int height) {
         SDL_DisplayMode mode{};
         const auto display = SDL_GetDisplayForWindow(_window);
         const auto *desktop = SDL_GetDesktopDisplayMode(display);
-        if (desktop && SDL_GetClosestFullscreenDisplayMode(display, width > 0 ? width : desktop->w,
-            height > 0 ? height : desktop->h, 0.0f, true, &mode) &&
+        if (desktop &&
+            SDL_GetClosestFullscreenDisplayMode(display, width > 0 ? width : desktop->w,
+                                                height > 0 ? height : desktop->h, 0.0f, true, &mode) &&
             SDL_SetWindowFullscreenMode(_window, &mode) && SDL_SetWindowFullscreen(_window, true))
             return;
     }
@@ -1068,8 +1093,8 @@ void SdlSystem::applyFullscreen(bool enabled, int width, int height) {
 
 void SdlSystem::refreshMouseConfinement() {
     if (_window)
-        SDL_SetWindowMouseGrab(_window, _display.confineMouse && _confinementAllowed &&
-            !_relativeMouse && !_focusPaused && (SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS));
+        SDL_SetWindowMouseGrab(_window, _display.confineMouse && _confinementAllowed && !_relativeMouse &&
+                                            !_focusPaused && (SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS));
 }
 
 void SdlSystem::setRelativeMouse(bool on) {

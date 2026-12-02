@@ -60,9 +60,8 @@ Error copyTree(const fs::path &from, const fs::path &to) {
 }
 
 bool identityKey(const std::string &key) {
-    return key == "engine" || key == "gameid" || key == "path" || key == "description" ||
-           key == "language" || key == "platform" || key == "last_played" || key == "play_seconds" ||
-           key == "launch_count";
+    return key == "engine" || key == "gameid" || key == "path" || key == "description" || key == "language" ||
+           key == "platform" || key == "last_played" || key == "play_seconds" || key == "launch_count";
 }
 
 fs::path uniqueChild(const fs::path &parent, const std::string &prefix) {
@@ -87,8 +86,8 @@ bool overlaps(const fs::path &a, const fs::path &b) {
     return containsPath(a, b) || containsPath(b, a);
 }
 
-Error copyVerifiedInstall(const fs::path &source, const fs::path &destination,
-                          const std::atomic<bool> &cancel, bool skipActiveLogs) {
+Error copyVerifiedInstall(const fs::path &source, const fs::path &destination, const std::atomic<bool> &cancel,
+                          bool skipActiveLogs) {
     std::error_code ec;
     if (overlaps(source, destination))
         return Error::fail("Source and destination overlap");
@@ -146,8 +145,7 @@ bool safeTarget(const std::string &name) {
     if (name.empty() || name == "." || name == ".." || name == Config::kGlobalSection)
         return false;
     for (unsigned char c : name)
-        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-              (c >= '0' && c <= '9') || c == '-' || c == '_'))
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_'))
             return false;
     return true;
 }
@@ -179,8 +177,8 @@ Error openFolder(const fs::path &path) {
         url += '/';
     constexpr char hex[] = "0123456789ABCDEF";
     for (unsigned char c : utf8) {
-        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-            (c >= '0' && c <= '9') || c == '/' || c == ':' || c == '-' || c == '_' || c == '.' || c == '~')
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '/' || c == ':' ||
+            c == '-' || c == '_' || c == '.' || c == '~')
             url += static_cast<char>(c);
         else {
             url += '%';
@@ -222,8 +220,7 @@ Error backupGame(const Config &config, const std::string &target, const fs::path
     return err;
 }
 
-Error restoreGame(Config &config, const std::string &target, const fs::path &saveRoot,
-                  const fs::path &source) {
+Error restoreGame(Config &config, const std::string &target, const fs::path &saveRoot, const fs::path &source) {
     if (!safeTarget(target) || !config.hasSection(target) || saveRoot.empty())
         return Error::fail("Invalid game target");
     Config record;

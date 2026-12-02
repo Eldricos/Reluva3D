@@ -3741,7 +3741,8 @@ std::vector<input::Action> ScenePage::inputActions() {
 
 void ScenePage::configureInput(const std::map<std::string, std::string> &settings) {
     auto actions = inputActions();
-    for (auto &action : actions) action.exclusive = true;
+    for (auto &action : actions)
+        action.exclusive = true;
     _adventureEvents.configure(actions, settings);
     _adventurePads.configure(actions, settings);
     _adventureConfigured = true;
@@ -3749,9 +3750,9 @@ void ScenePage::configureInput(const std::map<std::string, std::string> &setting
 }
 
 bool ScenePage::adventureInputActive() const {
-    return _adventureConfigured && _adventureFocused && _playing && !inMenuScene() && !atMainMenu() &&
-        !_movie && !_yesNo && !_slots && !_optionsMenu && !_messageTime && !_dialogue->active() &&
-        !_load.state && !_actLoad.phase && _fade == _fadeTarget && !puzzleActive() && !_runner->locked();
+    return _adventureConfigured && _adventureFocused && _playing && !inMenuScene() && !atMainMenu() && !_movie &&
+           !_yesNo && !_slots && !_optionsMenu && !_messageTime && !_dialogue->active() && !_load.state &&
+           !_actLoad.phase && _fade == _fadeTarget && !puzzleActive() && !_runner->locked();
 }
 
 bool ScenePage::dispatchAdventureAction(const std::string &id) {
@@ -3764,11 +3765,16 @@ bool ScenePage::dispatchAdventureAction(const std::string &id) {
         }
         return true;
     }
-    if (id == "menu") return gameKey('p');
-    if (id == "save") return gameKey('s');
-    if (id == "load") return gameKey('l');
-    if (id == "quick_save") return gameKey(key::kF1 + 1);
-    if (id == "quick_load") return gameKey(key::kF1 + 2);
+    if (id == "menu")
+        return gameKey('p');
+    if (id == "save")
+        return gameKey('s');
+    if (id == "load")
+        return gameKey('l');
+    if (id == "quick_save")
+        return gameKey(key::kF1 + 1);
+    if (id == "quick_load")
+        return gameKey(key::kF1 + 2);
     return false;
 }
 
@@ -3806,9 +3812,9 @@ bool ScenePage::handleAdventureInput(const Event &ev) {
         }
         _adventureEvents.suppressPolledEvents(_adventurePads, aliases);
     }
-    if (ev.type == EventType::kKeyDown || ev.type == EventType::kMouseDown ||
-        ev.type == EventType::kMouseWheel || ev.type == EventType::kMouseMove ||
-        ev.type == EventType::kJoyButtonDown || ev.type == EventType::kJoyAxis || ev.type == EventType::kJoyHat) {
+    if (ev.type == EventType::kKeyDown || ev.type == EventType::kMouseDown || ev.type == EventType::kMouseWheel ||
+        ev.type == EventType::kMouseMove || ev.type == EventType::kJoyButtonDown || ev.type == EventType::kJoyAxis ||
+        ev.type == EventType::kJoyHat) {
         for (const auto &action : inputActions()) {
             if (_adventureEvents.value(action.id) != 0) {
                 _adventureEvents.clear();
@@ -3823,10 +3829,15 @@ bool ScenePage::handleAdventureInput(const Event &ev) {
     // shortcut in this context, rather than leaving two active bindings.
     if (ev.type == EventType::kKeyDown) {
         switch (ev.key) {
-        case 'i': case 'p': case 's': case 'l':
-        case key::kF1 + 1: case key::kF1 + 2:
+        case 'i':
+        case 'p':
+        case 's':
+        case 'l':
+        case key::kF1 + 1:
+        case key::kF1 + 2:
             return true;
-        default: break;
+        default:
+            break;
         }
     }
     return false;

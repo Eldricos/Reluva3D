@@ -76,23 +76,22 @@ constexpr int kScreenH = 600;
 
 // These are interface actions, not commands for unimplemented strategy play.
 std::vector<InputAction> interfaceActions() {
-    return {
-        {"left", "Pointer left", "interface", {"axis:0-"}, true},
-        {"right", "Pointer right", "interface", {"axis:0+"}, true},
-        {"up", "Pointer up", "interface", {"axis:1-"}, true},
-        {"down", "Pointer down", "interface", {"axis:1+"}, true},
-        {"select", "Select / drag", "interface", {"pad:GamepadFaceDown"}, false},
-        {"accept", "Accept dialog", "interface", {"pad:GamepadStart"}, false},
-        {"cancel", "Cancel dialog", "interface", {"pad:GamepadFaceRight"}, false},
-        {"next_field", "Next text field", "interface", {"pad:GamepadR1"}, false}
-    };
+    return {{"left", "Pointer left", "interface", {"axis:0-"}, true},
+            {"right", "Pointer right", "interface", {"axis:0+"}, true},
+            {"up", "Pointer up", "interface", {"axis:1-"}, true},
+            {"down", "Pointer down", "interface", {"axis:1+"}, true},
+            {"select", "Select / drag", "interface", {"pad:GamepadFaceDown"}, false},
+            {"accept", "Accept dialog", "interface", {"pad:GamepadStart"}, false},
+            {"cancel", "Cancel dialog", "interface", {"pad:GamepadFaceRight"}, false},
+            {"next_field", "Next text field", "interface", {"pad:GamepadR1"}, false}};
 }
 
 class InterfaceInput {
 public:
     explicit InterfaceInput(const std::map<std::string, std::string> &settings) {
         auto actions = interfaceActions();
-        for (auto &action : actions) action.exclusive = true;
+        for (auto &action : actions)
+            action.exclusive = true;
         _resolver.configure(actions, settings);
         _resolver.setContext("interface");
     }
@@ -100,8 +99,7 @@ public:
     // Native pointer coordinates always take precedence when the mouse moves.
     void event(const Event &ev) {
         _resolver.event(ev);
-        if (ev.type == EventType::kMouseMove || ev.type == EventType::kMouseDown ||
-            ev.type == EventType::kMouseUp) {
+        if (ev.type == EventType::kMouseMove || ev.type == EventType::kMouseDown || ev.type == EventType::kMouseUp) {
             _x = std::clamp(float(ev.mouseX), 0.0f, float(kScreenW - 1));
             _y = std::clamp(float(ev.mouseY), 0.0f, float(kScreenH - 1));
             _virtualPointer = false;
@@ -154,8 +152,7 @@ public:
         const uint32_t keys[] = {key::kReturn, key::kEscape, key::kTab};
         for (int i = 0; i < 3; ++i) {
             const bool down = value(ids[i]) != 0;
-            if (down && !_heldKeys[i] && !nativeDown && !_heldSelect &&
-                ((i < 2 && dialog) || (i == 2 && fields))) {
+            if (down && !_heldKeys[i] && !nativeDown && !_heldSelect && ((i < 2 && dialog) || (i == 2 && fields))) {
                 Event ev;
                 ev.type = EventType::kKeyDown;
                 ev.key = keys[i];
@@ -422,8 +419,8 @@ public:
                     if (!sampled) {
                         sampled = true;
                         if (focused)
-                            input.sample(_sys, mapped, showing != Showing::kMenu,
-                                         showing == Showing::kMultiplayer, nativeDown);
+                            input.sample(_sys, mapped, showing != Showing::kMenu, showing == Showing::kMultiplayer,
+                                         nativeDown);
                     }
                     if (mapped.empty())
                         break;
@@ -627,7 +624,8 @@ public:
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.actionBindings = gameId == "botf";
-        if (caps.actionBindings) caps.joystickEventMode = JoystickEventMode::kRaw;
+        if (caps.actionBindings)
+            caps.joystickEventMode = JoystickEventMode::kRaw;
         return caps;
     }
 

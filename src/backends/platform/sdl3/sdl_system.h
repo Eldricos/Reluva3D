@@ -113,9 +113,9 @@ public:
     /** Report a connected device with a pressed button, excluding ambiguous simultaneous presses. */
     static std::string identifyController();
     /** Inspect explicit primary hardware mappings without modifying player assignments. */
-    static std::vector<std::pair<std::string, std::string>> primaryBindingAliases(
-        const std::string &device, int player, const settings::ControllerProfile &profile,
-        const settings::PedalProfile &auxiliary);
+    static std::vector<std::pair<std::string, std::string>>
+    primaryBindingAliases(const std::string &device, int player, const settings::ControllerProfile &profile,
+                          const settings::PedalProfile &auxiliary);
     /** Enable frame capture in the target's managed screenshot directory; empty disables it. */
     void setScreenshotDirectory(std::filesystem::path path, SDL_Keycode key);
     /**
@@ -144,7 +144,10 @@ public:
     void minimizeWindow() override;
     bool desktopMode(int &width, int &height, int &bits) override;
     void setRelativeMouse(bool on) override;
-    void setMouseConfinementAllowed(bool allowed) override { _confinementAllowed = allowed; refreshMouseConfinement(); }
+    void setMouseConfinementAllowed(bool allowed) override {
+        _confinementAllowed = allowed;
+        refreshMouseConfinement();
+    }
     bool readGamepad(GamepadState &out) override;
     bool readGamepad(int index, GamepadState &out) override;
     void setGamepadForce(const GamepadForce &force) override;
@@ -226,7 +229,8 @@ private:
     void suspendControllerInput();
     bool controllerInputAllowed() const;
     bool _controllerFocusLost = false;
-    static void readState(Controller &c, GamepadState &out, const settings::ControllerProfile &profile); // a pad's, or a wheel's by its axes
+    static void readState(Controller &c, GamepadState &out,
+                          const settings::ControllerProfile &profile); // a pad's, or a wheel's by its axes
     // A controller's forces: its haptics or rumble opened, a force given,
     // the rumble sent again before it runs out; and its devices closed.
     static void openForces(Controller &c);
@@ -293,7 +297,7 @@ private:
     unsigned _fpsFrames = 0;
     unsigned _titleFps = 0;
     bool _fpsReady = false;
-    DisplayOptions _display;   // the game's; the launcher's are the defaults
+    DisplayOptions _display; // the game's; the launcher's are the defaults
     // the window's size before a game resized it
     int _launcherW = 0;
     int _launcherH = 0;

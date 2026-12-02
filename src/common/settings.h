@@ -39,7 +39,7 @@ struct ControllerProfile {
     float stickCurve = 1;
     bool combinedPedals = false;
     int wheelRotationDegrees = 0; ///< Zero uses the driver's configured physical range.
-    float wheelAutoCentre = 1; ///< Maximum hardware centring strength.
+    float wheelAutoCentre = 1;    ///< Maximum hardware centring strength.
     float wheelConstantGain = 1;
     float wheelSpringGain = 1;
     float wheelDamperGain = 1;
@@ -63,6 +63,7 @@ class AnalogueFilter {
 public:
     void reset();
     void update(GamepadState &state, float band, uint64_t now, bool active);
+
 private:
     std::array<float, 6> _values{};
     uint64_t _time = 0;
@@ -102,6 +103,7 @@ public:
     void reset();
     unsigned consecutiveFailures() const { return _failures; }
     uint64_t remaining(uint64_t now) const { return now < _retryAt ? _retryAt - now : 0; }
+
 private:
     uint64_t _retryAt = 0;
     unsigned _failures = 0;
@@ -113,7 +115,7 @@ GamepadForce calibrateForce(GamepadForce force, const ControllerProfile &profile
 std::pair<float, float> fallbackRumble(const GamepadForce &force, bool constantDelivered, bool periodicDelivered);
 /** Direct gear request from a set of mutually exclusive selectors. */
 struct GearSelection {
-    int gear = 0; ///< -1 reverse, 0 neutral, 1..8 forward.
+    int gear = 0;       ///< -1 reverse, 0 neutral, 1..8 forward.
     bool valid = false; ///< False for conflicting or unsupported selections.
 };
 /** Bit zero is reverse; bits 1..8 are forward gears. No buttons means neutral. */
@@ -133,6 +135,7 @@ public:
     void reset();
     void sample(float x, float y);
     bool average(float tolerance, float &x, float &y) const;
+
 private:
     std::array<std::array<float, 2>, 8> _samples{};
     unsigned _count = 0;
@@ -145,6 +148,7 @@ public:
     void reset();
     void sample(const std::vector<float> &axes);
     bool average(float tolerance, std::vector<float> &axes) const;
+
 private:
     std::vector<StablePosition> _axes;
 };
@@ -154,10 +158,10 @@ struct TransmissionProfile {
     TransmissionMode mode = TransmissionMode::kNative;
     bool clutchRequired = false;
     float clutchThreshold = .75f;
-    int gearButton[9] = {-1,-1,-1,-1,-1,-1,-1,-1,-1}; ///< Reverse then gears 1..8.
+    int gearButton[9] = {-1, -1, -1, -1, -1, -1, -1, -1, -1}; ///< Reverse then gears 1..8.
     bool axisMode = false;
     int positionAxis[2] = {-1, -1}; ///< First required, second optional.
-    float position[10][2] = {}; ///< Reverse, 1..8, neutral.
+    float position[10][2] = {};     ///< Reverse, 1..8, neutral.
     bool positionSet[10] = {};
     float tolerance = .15f;
     bool valid = true; ///< False for conflicting or malformed assignments.
@@ -184,6 +188,7 @@ class GearSelector {
 public:
     void reset();
     GearSelection update(const TransmissionProfile &profile, const AuxiliaryInputState &shifter, int forwardGears);
+
 private:
     uint64_t _instance = 0;
     bool _armed = false;
@@ -197,12 +202,12 @@ private:
 // Each constant is a key; the comment beside it, its values.
 
 // Display (applied by the frontend, System::setDisplayOptions):
-constexpr const char *kFullscreen = "fullscreen";          // "1": start in full screen (default "0")
-constexpr const char *kWindowScale = "window_scale";       // "" (default): leave the window as it is;
-                                                           // "auto": 2x where it fits, else 1x; "1".."4"
-constexpr const char *kIntegerScaling = "integer_scaling"; // "1": whole multiples only, with borders
-constexpr const char *kSmooth = "smooth";                  // "1": smooth the picture when scaled
-constexpr const char *kVsync = "vsync";                    // "0": don't wait for the display (default "1")
+constexpr const char *kFullscreen = "fullscreen";                // "1": start in full screen (default "0")
+constexpr const char *kWindowScale = "window_scale";             // "" (default): leave the window as it is;
+                                                                 // "auto": 2x where it fits, else 1x; "1".."4"
+constexpr const char *kIntegerScaling = "integer_scaling";       // "1": whole multiples only, with borders
+constexpr const char *kSmooth = "smooth";                        // "1": smooth the picture when scaled
+constexpr const char *kVsync = "vsync";                          // "0": don't wait for the display (default "1")
 constexpr const char *kPauseOnFocusLoss = "pause_on_focus_loss"; // "0": no (default "1")
 constexpr const char *kTitleLanguage = "title_language";
 constexpr const char *kTitleVersion = "title_version";

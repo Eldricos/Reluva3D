@@ -130,7 +130,8 @@ public:
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.actionBindings = gameId == "nfs2se" || gameId == "nfs3";
-        if (caps.actionBindings) caps.joystickEventMode = JoystickEventMode::kRaw;
+        if (caps.actionBindings)
+            caps.joystickEventMode = JoystickEventMode::kRaw;
         return caps;
     }
 

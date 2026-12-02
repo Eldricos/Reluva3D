@@ -116,17 +116,20 @@ void testCarSim() {
     CarControls direct;
     direct.directGear = true;
     direct.throttle = 1;
-    for (int i = 0; i < 30; ++i) car.step(direct, flat, .1f);
+    for (int i = 0; i < 30; ++i)
+        car.step(direct, flat, .1f);
     CHECK(car.gear == 0 && std::fabs(car.forwardSpeed()) < .1f);
     direct.requestedGear = 1;
     direct.clutchThreshold = .75f;
     car.step(direct, flat, .1f);
     CHECK(car.gear == 0);
     direct.clutch = 1;
-    for (int i = 0; i < 20; ++i) car.step(direct, flat, .1f);
+    for (int i = 0; i < 20; ++i)
+        car.step(direct, flat, .1f);
     CHECK(car.gear == 1 && std::fabs(car.forwardSpeed()) < .1f);
     direct.clutch = 0;
-    for (int i = 0; i < 40; ++i) car.step(direct, flat, .1f);
+    for (int i = 0; i < 40; ++i)
+        car.step(direct, flat, .1f);
     CHECK(car.forwardSpeed() > 1);
     direct.requestedGear = -1;
     direct.clutch = 1;
@@ -338,22 +341,19 @@ void testPadInput() {
     sys.pad.bindingAliases = {{"axis:5+", "physicalaxis:3+"}};
     PadDrive reservedPad;
     keys.clear();
-    CHECK(pollPad(sys, reservedPad, true, true, o, keys, &sample,
-        {"physicalaxis:3+", "pad:GamepadFaceDown", "axis:0+"}));
+    CHECK(
+        pollPad(sys, reservedPad, true, true, o, keys, &sample, {"physicalaxis:3+", "pad:GamepadFaceDown", "axis:0+"}));
     CHECK(reservedPad.throttle == 0 && reservedPad.steer < 0);
     CHECK(reservedPad.buttons == (1u << kPadStart));
     CHECK(sample.axes[5] == 1 && (sample.buttons & (1u << kPadSouth)));
     keys.clear();
     CHECK(pollPad(sys, reservedPad, true, true, o, keys, &sample));
     CHECK(reservedPad.throttle == 1 && (reservedPad.buttons & (1u << kPadSouth)));
-    CHECK(pollPad(sys, reservedPad, true, true, o, keys, &sample,
-        {"joybutton:0"}, true));
+    CHECK(pollPad(sys, reservedPad, true, true, o, keys, &sample, {"joybutton:0"}, true));
     CHECK(!(reservedPad.buttons & (1u << kPadSouth)));
-    CHECK(pollPad(sys, reservedPad, true, true, o, keys, &sample,
-        {"joybutton:0"}, false));
+    CHECK(pollPad(sys, reservedPad, true, true, o, keys, &sample, {"joybutton:0"}, false));
     CHECK(reservedPad.buttons & (1u << kPadSouth));
-    CHECK(pollPad(sys, reservedPad, false, true, o, keys, &sample,
-        {"pad:GamepadFaceDown"}));
+    CHECK(pollPad(sys, reservedPad, false, true, o, keys, &sample, {"pad:GamepadFaceDown"}));
     CHECK(reservedPad.buttons & (1u << kPadSouth));
     // A knock shakes it for a fifth of a second.
     CHECK(padRumble(1) == 0 && padRumble(15) == 1 && padRumble(8) > 0);

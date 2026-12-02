@@ -60,7 +60,8 @@ void RaceScreen::transmissionControls(CarControls &c, bool &manual) const {
     }
     // Each peer simulates its own car; existing snapshots carry the resulting motion,
     // RPM and lamps, so local transmission controls need no wire-format change.
-    if (currentOptions().controller == GameOptions::kKeyboardOnly) return;
+    if (currentOptions().controller == GameOptions::kKeyboardOnly)
+        return;
     if (_transmission.mode == settings::TransmissionMode::kSequential)
         manual = true;
     else if (_transmission.mode == settings::TransmissionMode::kHPattern) {

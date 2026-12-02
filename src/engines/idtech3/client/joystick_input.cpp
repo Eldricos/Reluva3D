@@ -63,9 +63,7 @@ JoystickInput::Frame JoystickInput::frame(const CvarStore &cvars, const std::vec
     Frame out;
     const bool on = cvars.find("in_joystick") && cvars.integer("in_joystick") != 0;
     // The buttons that changed.
-    auto claimed = [&](const std::string &token) {
-        return input::reservesNativeBinding(reserved, token, aliases);
-    };
+    auto claimed = [&](const std::string &token) { return input::reservesNativeBinding(reserved, token, aliases); };
     uint32_t buttons = on ? _buttons : 0;
     if (!reserved.empty())
         for (int i = 0; i < 32; ++i)
@@ -100,16 +98,20 @@ JoystickInput::Frame JoystickInput::frame(const CvarStore &cvars, const std::vec
         // diagonals).
         switch (_hat) {
         case joyhat::kUp:
-            if (!claimed("hat:up")) ways |= 0x1000;
+            if (!claimed("hat:up"))
+                ways |= 0x1000;
             break;
         case joyhat::kDown:
-            if (!claimed("hat:down")) ways |= 0x2000;
+            if (!claimed("hat:down"))
+                ways |= 0x2000;
             break;
         case joyhat::kRight:
-            if (!claimed("hat:right")) ways |= 0x4000;
+            if (!claimed("hat:right"))
+                ways |= 0x4000;
             break;
         case joyhat::kLeft:
-            if (!claimed("hat:left")) ways |= 0x8000;
+            if (!claimed("hat:left"))
+                ways |= 0x8000;
             break;
         default:
             break;

@@ -61,20 +61,18 @@ const std::vector<GameVariant> kFallback = {
 // Map to the host's documented input interface, rather than guessing
 // mission-specific commands or changing the original executable.
 std::vector<InputAction> pointerActions() {
-    return {
-        {"pointer_left", "Pointer left", "pointer", {"axis:0-"}, true},
-        {"pointer_right", "Pointer right", "pointer", {"axis:0+"}, true},
-        {"pointer_up", "Pointer up", "pointer", {"axis:1-"}, true},
-        {"pointer_down", "Pointer down", "pointer", {"axis:1+"}, true},
-        {"left_click", "Left mouse button / drag", "pointer", {"pad:GamepadFaceDown"}, false},
-        {"right_click", "Right mouse button", "pointer", {"pad:GamepadFaceRight"}, false},
-        {"middle_click", "Middle mouse button", "pointer", {}, false},
-        {"wheel_up", "Mouse wheel up", "pointer", {"pad:GamepadDpadUp"}, false},
-        {"wheel_down", "Mouse wheel down", "pointer", {"pad:GamepadDpadDown"}, false},
-        {"enter", "Enter", "pointer", {"pad:GamepadStart"}, false},
-        {"escape", "Escape", "pointer", {"pad:GamepadBack"}, false},
-        {"space", "Space", "pointer", {"pad:GamepadFaceLeft"}, false}
-    };
+    return {{"pointer_left", "Pointer left", "pointer", {"axis:0-"}, true},
+            {"pointer_right", "Pointer right", "pointer", {"axis:0+"}, true},
+            {"pointer_up", "Pointer up", "pointer", {"axis:1-"}, true},
+            {"pointer_down", "Pointer down", "pointer", {"axis:1+"}, true},
+            {"left_click", "Left mouse button / drag", "pointer", {"pad:GamepadFaceDown"}, false},
+            {"right_click", "Right mouse button", "pointer", {"pad:GamepadFaceRight"}, false},
+            {"middle_click", "Middle mouse button", "pointer", {}, false},
+            {"wheel_up", "Mouse wheel up", "pointer", {"pad:GamepadDpadUp"}, false},
+            {"wheel_down", "Mouse wheel down", "pointer", {"pad:GamepadDpadDown"}, false},
+            {"enter", "Enter", "pointer", {"pad:GamepadStart"}, false},
+            {"escape", "Escape", "pointer", {"pad:GamepadBack"}, false},
+            {"space", "Space", "pointer", {"pad:GamepadFaceLeft"}, false}};
 }
 
 class PointerInput {
@@ -82,7 +80,8 @@ public:
     using Player = netimmerse::alphateam::Player;
     explicit PointerInput(const std::map<std::string, std::string> &settings) {
         auto actions = pointerActions();
-        for (auto &action : actions) action.exclusive = true;
+        for (auto &action : actions)
+            action.exclusive = true;
         _resolver.configure(actions, settings);
         _resolver.setContext("pointer");
     }
@@ -106,8 +105,10 @@ public:
         }
         if (ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp) {
             const bool down = ev.type == EventType::kKeyDown;
-            if (down) _nativeKeys.insert(ev.key);
-            else _nativeKeys.erase(ev.key);
+            if (down)
+                _nativeKeys.insert(ev.key);
+            else
+                _nativeKeys.erase(ev.key);
             for (int i = 0; i < 3; ++i)
                 if (ev.key == keyFor(i)) {
                     sendKey(player, i, ev.repeat);
@@ -188,12 +189,12 @@ public:
 
 private:
     static int mouseIndex(MouseButton button) {
-        return button == MouseButton::kLeft ? 0 : button == MouseButton::kRight ? 1 :
-               button == MouseButton::kMiddle ? 2 : -1;
+        return button == MouseButton::kLeft     ? 0
+               : button == MouseButton::kRight  ? 1
+               : button == MouseButton::kMiddle ? 2
+                                                : -1;
     }
-    static uint32_t keyFor(int i) {
-        return i == 0 ? key::kReturn : i == 1 ? key::kEscape : key::kSpace;
-    }
+    static uint32_t keyFor(int i) { return i == 0 ? key::kReturn : i == 1 ? key::kEscape : key::kSpace; }
     void sendMouse(Player &player, int i) {
         const bool down = _nativeMouse[i] || _mappedMouse[i];
         if (down == _sentMouse[i])
@@ -365,7 +366,8 @@ public:
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.actionBindings = gameId == "legoalphateam";
-        if (caps.actionBindings) caps.joystickEventMode = JoystickEventMode::kRaw;
+        if (caps.actionBindings)
+            caps.joystickEventMode = JoystickEventMode::kRaw;
         return caps;
     }
 

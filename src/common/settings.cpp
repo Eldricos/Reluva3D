@@ -56,14 +56,17 @@ ControllerProfile controllerProfile(const std::map<std::string, std::string> &s)
     p.steeringCentre = number("steering_centre", 0, -1, 1);
     p.steeringRight = number("steering_right", 1, -1, 1);
     if (p.steeringCentre - p.steeringLeft < .05f || p.steeringRight - p.steeringCentre < .05f) {
-        p.steeringLeft = -1; p.steeringCentre = 0; p.steeringRight = 1;
+        p.steeringLeft = -1;
+        p.steeringCentre = 0;
+        p.steeringRight = 1;
     }
     p.steeringCurve = number("steering_curve", 1, .25f, 4);
     p.pedalCurve = number("pedal_curve", 1, .25f, 4);
     p.stickCurve = number("stick_curve", 1, .25f, 4);
     p.combinedPedals = flag(s, "combined_pedals", false);
     p.wheelRotationDegrees = static_cast<int>(number("wheel_rotation_degrees", 0, 0, 2160));
-    if (p.wheelRotationDegrees < 90) p.wheelRotationDegrees = 0;
+    if (p.wheelRotationDegrees < 90)
+        p.wheelRotationDegrees = 0;
     p.wheelAutoCentre = number("wheel_auto_centre", 1, 0, 1);
     p.wheelConstantGain = number("wheel_constant_gain", 1, 0, 1);
     p.wheelSpringGain = number("wheel_spring_gain", 1, 0, 1);
@@ -76,9 +79,10 @@ ControllerProfile controllerProfile(const std::map<std::string, std::string> &s)
     p.brakeFull = number("brake_full", -1, -1, 1);
     p.clutchRest = number("clutch_rest", 1, -1, 1);
     p.clutchFull = number("clutch_full", -1, -1, 1);
-    p.acceleratorCalibrated = flag(s, "accelerator_calibrated", false) && std::abs(p.acceleratorRest-p.acceleratorFull) >= .05f;
-    p.brakeCalibrated = flag(s, "brake_calibrated", false) && std::abs(p.brakeRest-p.brakeFull) >= .05f;
-    p.clutchCalibrated = flag(s, "clutch_calibrated", false) && std::abs(p.clutchRest-p.clutchFull) >= .05f;
+    p.acceleratorCalibrated =
+        flag(s, "accelerator_calibrated", false) && std::abs(p.acceleratorRest - p.acceleratorFull) >= .05f;
+    p.brakeCalibrated = flag(s, "brake_calibrated", false) && std::abs(p.brakeRest - p.brakeFull) >= .05f;
+    p.clutchCalibrated = flag(s, "clutch_calibrated", false) && std::abs(p.clutchRest - p.clutchFull) >= .05f;
     if (p.clutchAxis == p.steeringAxis || p.clutchAxis == p.acceleratorAxis || p.clutchAxis == p.brakeAxis)
         p.clutchAxis = -1;
     if (p.acceleratorAxis == p.steeringAxis || (!p.combinedPedals && p.acceleratorAxis == p.brakeAxis))
@@ -86,9 +90,9 @@ ControllerProfile controllerProfile(const std::map<std::string, std::string> &s)
     if (p.brakeAxis == p.steeringAxis)
         p.brakeAxis = -1;
     if (p.combinedPedals && (p.acceleratorAxis < 0 || p.acceleratorAxis != p.brakeAxis ||
-        (p.acceleratorCalibrated && p.brakeCalibrated &&
-         (std::abs(p.acceleratorRest - p.brakeRest) > .05f ||
-          (p.acceleratorFull - p.acceleratorRest) * (p.brakeFull - p.brakeRest) >= 0)))) {
+                             (p.acceleratorCalibrated && p.brakeCalibrated &&
+                              (std::abs(p.acceleratorRest - p.brakeRest) > .05f ||
+                               (p.acceleratorFull - p.acceleratorRest) * (p.brakeFull - p.brakeRest) >= 0)))) {
         // Invalid combined calibration must not apply both pedals together.
         if (p.acceleratorAxis == p.brakeAxis)
             p.acceleratorAxis = p.brakeAxis = -1;
@@ -104,7 +108,8 @@ PedalProfile pedalProfile(const std::map<std::string, std::string> &s) {
     PedalProfile p;
     auto number = [&](const std::string &key, float &out) {
         const auto *v = find(s, key.c_str());
-        if (!v) return false;
+        if (!v)
+            return false;
         char *end = nullptr;
         out = std::strtof(v->c_str(), &end);
         return end != v->c_str() && !*end && std::isfinite(out);
@@ -114,16 +119,14 @@ PedalProfile pedalProfile(const std::map<std::string, std::string> &s) {
         const std::string name = names[i];
         float axis = -1;
         if (number(name + "_axis", axis) && axis >= 0 && axis < 32 && std::floor(axis) == axis &&
-            number(name + "_rest", p.rest[i]) && number(name + "_full", p.full[i]) &&
-            std::abs(p.rest[i]) <= 1 && std::abs(p.full[i]) <= 1 &&
-            std::abs(p.full[i] - p.rest[i]) >= .05f)
+            number(name + "_rest", p.rest[i]) && number(name + "_full", p.full[i]) && std::abs(p.rest[i]) <= 1 &&
+            std::abs(p.full[i]) <= 1 && std::abs(p.full[i] - p.rest[i]) >= .05f)
             p.axis[i] = static_cast<int>(axis);
     }
     if (p.axis[2] >= 0 && (p.axis[2] == p.axis[0] || p.axis[2] == p.axis[1]))
         p.axis[2] = -1;
     if (p.axis[0] >= 0 && p.axis[0] == p.axis[1] &&
-        (std::abs(p.rest[0] - p.rest[1]) > .05f ||
-         (p.full[0] - p.rest[0]) * (p.full[1] - p.rest[1]) >= 0))
+        (std::abs(p.rest[0] - p.rest[1]) > .05f || (p.full[0] - p.rest[0]) * (p.full[1] - p.rest[1]) >= 0))
         p.axis[0] = p.axis[1] = -1;
     return p;
 }
@@ -131,27 +134,29 @@ PedalProfile pedalProfile(const std::map<std::string, std::string> &s) {
 void calibrateAuxiliaryPedals(GamepadState &state, const PedalProfile &p, const ControllerProfile &response) {
     float *outputs[] = {&state.axes[5], &state.axes[4], &state.clutch};
     for (int i = 0; i < 3; ++i) {
-        if (p.axis[i] < 0) continue;
+        if (p.axis[i] < 0)
+            continue;
         float value = 0;
         if (state.pedals.connected && p.axis[i] < state.pedals.axisCount && p.axis[i] < 32 &&
             std::abs(p.full[i] - p.rest[i]) >= .05f)
             value = std::clamp((state.pedals.axes[p.axis[i]] - p.rest[i]) / (p.full[i] - p.rest[i]), 0.0f, 1.0f);
-        *outputs[i] = std::pow(std::clamp((value - response.pedalDeadZone) /
-            (1 - response.pedalDeadZone), 0.0f, 1.0f), response.pedalCurve);
+        *outputs[i] = std::pow(std::clamp((value - response.pedalDeadZone) / (1 - response.pedalDeadZone), 0.0f, 1.0f),
+                               response.pedalCurve);
     }
 }
 
 bool auxiliaryNeutralForArming(const AuxiliaryInputState &state, const PedalProfile *profile) {
-    if (!state.connected) return false;
+    if (!state.connected)
+        return false;
     bool neutral = state.buttons == 0;
     if (profile)
         for (int i = 0; i < 3; ++i) {
             const int axis = profile->axis[i];
-            if (axis < 0) continue;
+            if (axis < 0)
+                continue;
             const float span = std::abs(profile->full[i] - profile->rest[i]);
-            neutral &= axis < state.axisCount && axis < 32 && span >= .05f &&
-                std::isfinite(state.axes[axis]) &&
-                std::abs(state.axes[axis] - profile->rest[i]) <= .15f * span;
+            neutral &= axis < state.axisCount && axis < 32 && span >= .05f && std::isfinite(state.axes[axis]) &&
+                       std::abs(state.axes[axis] - profile->rest[i]) <= .15f * span;
         }
     return neutral;
 }
@@ -162,7 +167,8 @@ void armReconnectedAuxiliary(AuxiliaryInputState &state, const PedalProfile *pro
         state = {};
         return;
     }
-    if (armed) return;
+    if (armed)
+        return;
     armed = auxiliaryNeutralForArming(state, profile);
     // Suppress both raw and calibrated consumers for the entire arming sample.
     state = {};
@@ -171,24 +177,28 @@ void armReconnectedAuxiliary(AuxiliaryInputState &state, const PedalProfile *pro
 
 bool controllerNeutralForArming(const GamepadState &state) {
     bool neutral = state.buttons == 0 && state.physicalButtons == 0 && std::abs(state.clutch) <= .15f;
-    for (float value : state.axes) neutral &= std::isfinite(value) && std::abs(value) <= .15f;
+    for (float value : state.axes)
+        neutral &= std::isfinite(value) && std::abs(value) <= .15f;
     return neutral;
 }
 
 void armReconnectedController(GamepadState &state, bool &armed) {
-    if (armed) return;
+    if (armed)
+        return;
     armed = controllerNeutralForArming(state);
     // The arming sample itself is neutral, so no held input leaks through.
-    for (float &value : state.axes) value = 0;
-    for (float &value : state.physicalAxes) value = 0;
+    for (float &value : state.axes)
+        value = 0;
+    for (float &value : state.physicalAxes)
+        value = 0;
     state.buttons = state.physicalButtons = state.virtualButtons = 0;
     state.clutch = 0;
 }
 
 bool controllerSourceChanged(const GamepadState &previous, const GamepadState &current) {
     return previous.deviceInstance != current.deviceInstance ||
-        previous.pedals.deviceInstance != current.pedals.deviceInstance ||
-        previous.shifter.deviceInstance != current.shifter.deviceInstance;
+           previous.pedals.deviceInstance != current.pedals.deviceInstance ||
+           previous.shifter.deviceInstance != current.shifter.deviceInstance;
 }
 
 void AnalogueFilter::reset() {
@@ -208,17 +218,16 @@ void AnalogueFilter::update(GamepadState &state, float band, uint64_t now, bool 
         reset();
         return;
     }
-    const bool fresh = !_valid || _primary != primary || _pedals != pedals ||
-        _primaryReady != primaryReady || _pedalsReady != pedalsReady ||
-        now < _time || now - _time > 100;
+    const bool fresh = !_valid || _primary != primary || _pedals != pedals || _primaryReady != primaryReady ||
+                       _pedalsReady != pedalsReady || now < _time || now - _time > 100;
     const float weight = fresh ? 1.0f : 1.0f - std::exp(-static_cast<float>(now - _time) / 12.0f);
     for (int i = 0; i < 6; ++i) {
         float &value = state.axes[i];
-        if (!std::isfinite(value)) value = 0;
+        if (!std::isfinite(value))
+            value = 0;
         // Never delay a release, an endpoint, a reversal, or deliberate movement.
-        if (fresh || value == 0 || std::abs(value) >= 1 ||
-            value * _values[i] < 0 || std::abs(value) < std::abs(_values[i]) ||
-            std::abs(value - _values[i]) > band)
+        if (fresh || value == 0 || std::abs(value) >= 1 || value * _values[i] < 0 ||
+            std::abs(value) < std::abs(_values[i]) || std::abs(value - _values[i]) > band)
             _values[i] = value;
         else
             _values[i] += weight * (value - _values[i]);
@@ -235,21 +244,27 @@ void AnalogueFilter::update(GamepadState &state, float band, uint64_t now, bool 
 void calibrateController(GamepadState &state, const ControllerProfile &p) {
     if (state.wheel) {
         const float raw = std::clamp(state.axes[0], -1.0f, 1.0f);
-        const float axis = std::clamp((raw - p.steeringCentre) /
-            (raw < p.steeringCentre ? p.steeringCentre - p.steeringLeft : p.steeringRight - p.steeringCentre), -1.0f, 1.0f);
-        state.axes[0] = std::copysign(std::clamp((std::abs(axis) - p.wheelDeadZone) /
-            (1 - p.wheelDeadZone) * p.wheelSensitivity, 0.0f, 1.0f), axis);
+        const float axis =
+            std::clamp((raw - p.steeringCentre) / (raw < p.steeringCentre ? p.steeringCentre - p.steeringLeft
+                                                                          : p.steeringRight - p.steeringCentre),
+                       -1.0f, 1.0f);
+        state.axes[0] = std::copysign(
+            std::clamp((std::abs(axis) - p.wheelDeadZone) / (1 - p.wheelDeadZone) * p.wheelSensitivity, 0.0f, 1.0f),
+            axis);
         state.axes[0] = std::copysign(std::pow(std::abs(state.axes[0]), p.steeringCurve), state.axes[0]);
         if (p.invertSteering)
             state.axes[0] = -state.axes[0];
         for (int i = 4; i < 6; ++i)
-            state.axes[i] = std::pow(std::clamp((state.axes[i] - p.pedalDeadZone) / (1 - p.pedalDeadZone), 0.0f, 1.0f), p.pedalCurve);
-        state.clutch = std::pow(std::clamp((state.clutch - p.pedalDeadZone) / (1 - p.pedalDeadZone), 0.0f, 1.0f), p.pedalCurve);
+            state.axes[i] = std::pow(std::clamp((state.axes[i] - p.pedalDeadZone) / (1 - p.pedalDeadZone), 0.0f, 1.0f),
+                                     p.pedalCurve);
+        state.clutch =
+            std::pow(std::clamp((state.clutch - p.pedalDeadZone) / (1 - p.pedalDeadZone), 0.0f, 1.0f), p.pedalCurve);
         return;
     }
     for (int i = 0; i < 4; ++i) {
         const float axis = std::clamp(state.axes[i], -1.0f, 1.0f);
-        const float magnitude = std::clamp((std::abs(axis) - p.deadZone) / (1 - p.deadZone) * p.sensitivity, 0.0f, 1.0f);
+        const float magnitude =
+            std::clamp((std::abs(axis) - p.deadZone) / (1 - p.deadZone) * p.sensitivity, 0.0f, 1.0f);
         state.axes[i] = std::copysign(std::pow(magnitude, p.stickCurve), axis);
     }
     if (p.invertLeftY)
@@ -279,9 +294,7 @@ void ForceRetry::reset() {
 }
 
 GamepadForce calibrateForce(GamepadForce force, const ControllerProfile &p, bool wheel) {
-    auto bounded = [](float v, float low, float high) {
-        return std::isfinite(v) ? std::clamp(v, low, high) : 0.0f;
-    };
+    auto bounded = [](float v, float low, float high) { return std::isfinite(v) ? std::clamp(v, low, high) : 0.0f; };
     force.constant = bounded(force.constant, -1, 1);
     force.spring = bounded(force.spring, 0, 1);
     force.damper = bounded(force.damper, 0, 1);
@@ -317,19 +330,23 @@ GamepadForce calibrateForce(GamepadForce force, const ControllerProfile &p, bool
 
 std::pair<float, float> fallbackRumble(const GamepadForce &force, bool constantDelivered, bool periodicDelivered) {
     const bool quick = force.vibrationPeriodMs > 0 && force.vibrationPeriodMs < 50;
-    const float constant = constantDelivered || !std::isfinite(force.constant) ? 0 :
-        std::clamp(std::abs(force.constant), 0.0f, 1.0f);
-    const float vibration = periodicDelivered || !std::isfinite(force.vibration) ? 0 :
-        std::clamp(force.vibration, 0.0f, 1.0f);
+    const float constant =
+        constantDelivered || !std::isfinite(force.constant) ? 0 : std::clamp(std::abs(force.constant), 0.0f, 1.0f);
+    const float vibration =
+        periodicDelivered || !std::isfinite(force.vibration) ? 0 : std::clamp(force.vibration, 0.0f, 1.0f);
     return {std::min(1.0f, constant + (quick ? 0 : vibration)), quick ? vibration : 0};
 }
 
 GearSelection decodeGearSelection(uint32_t selected, int forwardGears) {
-    if (!selected) return {0, true};
-    if (selected & (selected - 1)) return {};
-    if (selected == 1) return {-1, true};
+    if (!selected)
+        return {0, true};
+    if (selected & (selected - 1))
+        return {};
+    if (selected == 1)
+        return {-1, true};
     for (int gear = 1; gear <= std::clamp(forwardGears, 0, 8); ++gear)
-        if (selected == (1u << gear)) return {gear, true};
+        if (selected == (1u << gear))
+            return {gear, true};
     return {};
 }
 
@@ -342,10 +359,12 @@ int captureGearButton(bool connected, uint32_t buttons, bool &armed) {
         armed = true;
         return -1;
     }
-    if (!armed) return -1;
+    if (!armed)
+        return -1;
     armed = false;
     for (int button = 0; button < 32; ++button)
-        if (buttons == (1u << button)) return button;
+        if (buttons == (1u << button))
+            return button;
     return -1;
 }
 
@@ -359,19 +378,25 @@ std::string shifterPositionKey(int player, int selector) {
 std::string shifterAxisKey(int player, int axis) {
     return "shifter_axis_" + std::to_string(axis) + (player == 1 ? "_p2" : "");
 }
-std::string shifterAxisModeKey(int player) { return player == 1 ? "shifter_axis_mode_2" : "shifter_axis_mode"; }
-std::string shifterToleranceKey(int player) { return player == 1 ? "shifter_tolerance_2" : "shifter_tolerance"; }
+std::string shifterAxisModeKey(int player) {
+    return player == 1 ? "shifter_axis_mode_2" : "shifter_axis_mode";
+}
+std::string shifterToleranceKey(int player) {
+    return player == 1 ? "shifter_tolerance_2" : "shifter_tolerance";
+}
 
 std::string shifterCalibrationKey(int player, int selector) {
     return shifterPositionKey(player, selector) + "_identity";
 }
 
 std::string shifterCalibrationIdentity(const std::map<std::string, std::string> &s, int player) {
-    if (player < 0 || player > 1) return {};
+    if (player < 0 || player > 1)
+        return {};
     const auto *device = find(s, kShifterDevice[player]);
     const auto *x = find(s, shifterAxisKey(player, 0).c_str());
     const auto *y = find(s, shifterAxisKey(player, 1).c_str());
-    if (!device || device->empty() || *device == "disabled" || *device == "auto" || !x) return {};
+    if (!device || device->empty() || *device == "disabled" || *device == "auto" || !x)
+        return {};
     return *device + "|" + *x + "|" + (y ? *y : "-1");
 }
 
@@ -386,11 +411,13 @@ void StablePosition::sample(float x, float y) {
     }
     _samples[_next] = {x, y};
     _next = (_next + 1) % _samples.size();
-    if (_count < _samples.size()) ++_count;
+    if (_count < _samples.size())
+        ++_count;
 }
 
 bool StablePosition::average(float tolerance, float &x, float &y) const {
-    if (_count != _samples.size() || !std::isfinite(tolerance) || tolerance <= 0) return false;
+    if (_count != _samples.size() || !std::isfinite(tolerance) || tolerance <= 0)
+        return false;
     float mean[2] = {};
     for (int axis = 0; axis < 2; ++axis) {
         float low = _samples[0][axis];
@@ -400,7 +427,8 @@ bool StablePosition::average(float tolerance, float &x, float &y) const {
             high = std::max(high, sample[axis]);
             mean[axis] += sample[axis];
         }
-        if (high - low > tolerance) return false;
+        if (high - low > tolerance)
+            return false;
         mean[axis] /= static_cast<float>(_samples.size());
     }
     x = mean[0];
@@ -413,9 +441,8 @@ void StableAxes::reset() {
 }
 
 void StableAxes::sample(const std::vector<float> &axes) {
-    if (axes.empty() || std::any_of(axes.begin(), axes.end(), [](float v) {
-            return !std::isfinite(v) || std::abs(v) > 1;
-        })) {
+    if (axes.empty() ||
+        std::any_of(axes.begin(), axes.end(), [](float v) { return !std::isfinite(v) || std::abs(v) > 1; })) {
         reset();
         return;
     }
@@ -428,11 +455,13 @@ void StableAxes::sample(const std::vector<float> &axes) {
 }
 
 bool StableAxes::average(float tolerance, std::vector<float> &axes) const {
-    if (_axes.empty()) return false;
+    if (_axes.empty())
+        return false;
     std::vector<float> result(_axes.size());
     for (size_t i = 0; i < _axes.size(); ++i) {
         float unused = 0;
-        if (!_axes[i].average(tolerance, result[i], unused)) return false;
+        if (!_axes[i].average(tolerance, result[i], unused))
+            return false;
     }
     axes = std::move(result);
     return true;
@@ -440,10 +469,13 @@ bool StableAxes::average(float tolerance, std::vector<float> &axes) const {
 
 TransmissionProfile transmissionProfile(const std::map<std::string, std::string> &s, int player) {
     TransmissionProfile p;
-    if (player < 0 || player > 1) return p;
+    if (player < 0 || player > 1)
+        return p;
     if (const auto *mode = find(s, kTransmissionMode[player])) {
-        if (*mode == "sequential") p.mode = TransmissionMode::kSequential;
-        else if (*mode == "hpattern") p.mode = TransmissionMode::kHPattern;
+        if (*mode == "sequential")
+            p.mode = TransmissionMode::kSequential;
+        else if (*mode == "hpattern")
+            p.mode = TransmissionMode::kHPattern;
     }
     p.clutchRequired = flag(s, kClutchRequired[player], false);
     if (const auto *value = find(s, kClutchThreshold[player])) {
@@ -461,17 +493,20 @@ TransmissionProfile transmissionProfile(const std::map<std::string, std::string>
                 const long n = std::strtol(value->c_str(), &end, 10);
                 if (end != value->c_str() && !*end && n >= -1 && n < 32)
                     p.positionAxis[a] = static_cast<int>(n);
-                else p.valid = false;
+                else
+                    p.valid = false;
             }
         }
-        if (p.positionAxis[0] < 0 || p.positionAxis[0] == p.positionAxis[1]) p.valid = false;
+        if (p.positionAxis[0] < 0 || p.positionAxis[0] == p.positionAxis[1])
+            p.valid = false;
         const auto toleranceKey = shifterToleranceKey(player);
         if (const auto *value = find(s, toleranceKey.c_str())) {
             char *end = nullptr;
             const float n = std::strtof(value->c_str(), &end);
             if (end != value->c_str() && !*end && std::isfinite(n) && n >= .02f && n <= .4f)
                 p.tolerance = n;
-            else p.valid = false;
+            else
+                p.valid = false;
         }
         const auto identity = shifterCalibrationIdentity(s, player);
         for (int i = 0; i < 10; ++i) {
@@ -500,8 +535,10 @@ TransmissionProfile transmissionProfile(const std::map<std::string, std::string>
             }
         }
         bool anyGear = false;
-        for (int i = 0; i < 9; ++i) anyGear |= p.positionSet[i];
-        if (!p.positionSet[9] || !anyGear) p.valid = false;
+        for (int i = 0; i < 9; ++i)
+            anyGear |= p.positionSet[i];
+        if (!p.positionSet[9] || !anyGear)
+            p.valid = false;
         for (int i = 0; i < 10; ++i)
             for (int j = i + 1; j < 10; ++j)
                 if (p.positionSet[i] && p.positionSet[j] &&
@@ -519,7 +556,8 @@ TransmissionProfile transmissionProfile(const std::map<std::string, std::string>
             if (end != value->c_str() && !*end && n >= 0 && n < 32) {
                 p.gearButton[i] = static_cast<int>(n);
                 const uint32_t bit = 1u << n;
-                if (used & bit) p.valid = false;
+                if (used & bit)
+                    p.valid = false;
                 used |= bit;
             }
         }
@@ -528,39 +566,50 @@ TransmissionProfile transmissionProfile(const std::map<std::string, std::string>
 }
 
 GearSelection selectedGear(const TransmissionProfile &profile, const AuxiliaryInputState &shifter, int forwardGears) {
-    if (!profile.valid || profile.mode != TransmissionMode::kHPattern || !shifter.connected || !shifter.inputReady) return {};
+    if (!profile.valid || profile.mode != TransmissionMode::kHPattern || !shifter.connected || !shifter.inputReady)
+        return {};
     if (profile.axisMode) {
         const int x = profile.positionAxis[0];
         const int y = profile.positionAxis[1];
         if (x < 0 || x >= 32 || x >= shifter.axisCount || y >= 32 || y >= shifter.axisCount ||
-            !std::isfinite(shifter.axes[x]) || (y >= 0 && !std::isfinite(shifter.axes[y]))) return {};
+            !std::isfinite(shifter.axes[x]) || (y >= 0 && !std::isfinite(shifter.axes[y])))
+            return {};
         int match = -1;
         for (int i = 0; i < 10; ++i) {
             if (!profile.positionSet[i] || std::abs(shifter.axes[x] - profile.position[i][0]) > profile.tolerance ||
-                (y >= 0 && std::abs(shifter.axes[y] - profile.position[i][1]) > profile.tolerance)) continue;
-            if (match >= 0) return {};
+                (y >= 0 && std::abs(shifter.axes[y] - profile.position[i][1]) > profile.tolerance))
+                continue;
+            if (match >= 0)
+                return {};
             match = i;
         }
-        if (match == 9) return {0, true};
-        if (match < 0) return {};
+        if (match == 9)
+            return {0, true};
+        if (match < 0)
+            return {};
         return decodeGearSelection(1u << match, forwardGears);
     }
     uint32_t selected = 0;
     uint32_t used = 0;
     for (int i = 0; i < 9; ++i) {
         const int button = profile.gearButton[i];
-        if (button < 0 || button >= 32) continue;
+        if (button < 0 || button >= 32)
+            continue;
         const uint32_t bit = 1u << button;
-        if (used & bit) return {};
+        if (used & bit)
+            return {};
         used |= bit;
-        if (shifter.buttons & bit) selected |= 1u << i;
+        if (shifter.buttons & bit)
+            selected |= 1u << i;
     }
-    if (!used) return {};
+    if (!used)
+        return {};
     return decodeGearSelection(selected, forwardGears);
 }
 
 uint32_t transmissionButtons(const TransmissionProfile &profile, GearSelection selection, float clutch) {
-    if (profile.mode != TransmissionMode::kHPattern) return 0;
+    if (profile.mode != TransmissionMode::kHPattern)
+        return 0;
     const bool depressed = std::isfinite(clutch) && clutch >= profile.clutchThreshold;
     uint32_t buttons = depressed ? 1u << 11 : 0;
     if (profile.valid && selection.valid && selection.gear >= -1 && selection.gear <= 8 && selection.gear != 0)
@@ -569,9 +618,10 @@ uint32_t transmissionButtons(const TransmissionProfile &profile, GearSelection s
 }
 
 bool transmissionReservesButton(const TransmissionProfile &profile, const std::string &action) {
-    if (profile.mode != TransmissionMode::kHPattern) return false;
-    return (action.size() == 7 && action.compare(0, 6, "button") == 0 &&
-            action[6] >= '0' && action[6] <= '8') || action == "button11";
+    if (profile.mode != TransmissionMode::kHPattern)
+        return false;
+    return (action.size() == 7 && action.compare(0, 6, "button") == 0 && action[6] >= '0' && action[6] <= '8') ||
+           action == "button11";
 }
 
 void GearSelector::reset() {
@@ -580,7 +630,8 @@ void GearSelector::reset() {
     _last = {};
 }
 
-GearSelection GearSelector::update(const TransmissionProfile &profile, const AuxiliaryInputState &shifter, int forwardGears) {
+GearSelection GearSelector::update(const TransmissionProfile &profile, const AuxiliaryInputState &shifter,
+                                   int forwardGears) {
     if (!profile.valid || profile.mode != TransmissionMode::kHPattern || !shifter.connected || !shifter.inputReady) {
         reset();
         return {};
@@ -591,8 +642,10 @@ GearSelection GearSelector::update(const TransmissionProfile &profile, const Aux
     }
     auto next = selectedGear(profile, shifter, forwardGears);
     if (!_armed) {
-        if (next.valid && next.gear == 0) _armed = true;
-        else return {};
+        if (next.valid && next.gear == 0)
+            _armed = true;
+        else
+            return {};
     }
     // Retain the previous engaged gear only just outside its entry region.
     // Never override a valid new selection or preserve neutral outside its region.
@@ -601,10 +654,11 @@ GearSelection GearSelector::update(const TransmissionProfile &profile, const Aux
         const int x = profile.positionAxis[0];
         const int y = profile.positionAxis[1];
         const float exitTolerance = profile.tolerance * 1.25f;
-        if (selector >= 0 && selector < 9 && _last.gear <= forwardGears && profile.positionSet[selector] &&
-            x >= 0 && x < 32 && x < shifter.axisCount && y < 32 && y < shifter.axisCount &&
-            std::isfinite(shifter.axes[x]) && std::abs(shifter.axes[x] - profile.position[selector][0]) <= exitTolerance &&
-            (y < 0 || (std::isfinite(shifter.axes[y]) && std::abs(shifter.axes[y] - profile.position[selector][1]) <= exitTolerance)))
+        if (selector >= 0 && selector < 9 && _last.gear <= forwardGears && profile.positionSet[selector] && x >= 0 &&
+            x < 32 && x < shifter.axisCount && y < 32 && y < shifter.axisCount && std::isfinite(shifter.axes[x]) &&
+            std::abs(shifter.axes[x] - profile.position[selector][0]) <= exitTolerance &&
+            (y < 0 || (std::isfinite(shifter.axes[y]) &&
+                       std::abs(shifter.axes[y] - profile.position[selector][1]) <= exitTolerance)))
             next = _last;
     }
     _last = next;

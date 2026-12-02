@@ -203,7 +203,8 @@ void FrontEnd::showDialog(int id, int x, int y) {
 }
 
 void FrontEnd::go(Screen s) {
-    if (_play) _play->clearInput();
+    if (_play)
+        _play->clearInput();
     _at = s;
     _flashClick = -1; // a new screen hides the lightning (Clue.exe 0x40C420)
     // The screens without the storm stop its thunder: the character picker
@@ -315,7 +316,8 @@ void FrontEnd::go(Screen s) {
             _loadSlot = -1;
             started = true;
             _play = std::make_unique<Play>(_sys, _screen, _data, _mixer, _resi, *_fonts, *_mansion, _level);
-            if (_inputConfigured) _play->configureInput(_inputSettings);
+            if (_inputConfigured)
+                _play->configureInput(_inputSettings);
             _play->setLook(playLook());
             if (loadGame(slot)) {
                 _play.reset();
@@ -326,7 +328,8 @@ void FrontEnd::go(Screen s) {
         if (!_play && _mansion) {
             started = true;
             _play = std::make_unique<Play>(_sys, _screen, _data, _mixer, _resi, *_fonts, *_mansion, _level);
-            if (_inputConfigured) _play->configureInput(_inputSettings);
+            if (_inputConfigured)
+                _play->configureInput(_inputSettings);
             _play->setLook(playLook());
             const Error err = _net ? _play->startNetwork(*_net)
                                    : _play->start(_players, _noDieRoll, uint32_t(_sys.getMillis() * 2654435761u));
@@ -637,7 +640,8 @@ void FrontEnd::onClick(int id) {
             _prefs.on[size_t((id - 1) / 4)] = (id - 1) % 4 < 2;
             refreshPrefs(*_gameMenu, 1, 29);
             if (_play)
-                if (_inputConfigured) _play->configureInput(_inputSettings);
+                if (_inputConfigured)
+                    _play->configureInput(_inputSettings);
             _play->setLook(playLook());
         } else if (id == 29 || id == 30) {
             (id == 29 ? _prefs.musicVolume : _prefs.masterVolume) = _gameMenu->value(id);

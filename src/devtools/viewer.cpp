@@ -35,7 +35,9 @@ using namespace reluva;
 namespace {
 
 // The launcher's folder, so both programs share the list of games.
-std::filesystem::path dataDir() { return desktop::dataDir(); }
+std::filesystem::path dataDir() {
+    return desktop::dataDir();
+}
 
 int listViewers() {
     for (const MetaViewer *v : allViewers()) {
