@@ -237,6 +237,9 @@ std::vector<std::pair<std::string, std::string>> SdlSystem::primaryBindingAliase
         } else if (auto *gamepad = SDL_OpenGamepad(d.id)) {
             int count = 0;
             auto **bindings = SDL_GetGamepadBindings(gamepad, &count);
+            const auto normalized = [](int value) {
+                return value / (value < 0 ? 32768.0f : 32767.0f);
+            };
             if (bindings) {
                 for (int i = 0; i < count; ++i) {
                     const auto &b = *bindings[i];
@@ -249,7 +252,7 @@ std::vector<std::pair<std::string, std::string>> SdlSystem::primaryBindingAliase
                             if (b.output.button == buttons[n] && b.input.axis.axis >= 0 && b.input.axis.axis < 32)
                                 input::addPedalAliases(aliases, pad + names[n],
                                     rawAxis + std::to_string(b.input.axis.axis),
-                                    float(b.input.axis.axis_min) / 32768.0f, float(b.input.axis.axis_max) / 32768.0f);
+                                    normalized(b.input.axis.axis_min), normalized(b.input.axis.axis_max));
                     } else if (b.output_type == SDL_GAMEPAD_BINDTYPE_AXIS && b.input_type == SDL_GAMEPAD_BINDTYPE_BUTTON) {
                         for (int n = 0; n < 6; ++n)
                             if (b.output.axis.axis == axes[n] && b.input.button >= 0 && b.input.button < 32 &&
@@ -279,10 +282,10 @@ std::vector<std::pair<std::string, std::string>> SdlSystem::primaryBindingAliase
                                 const float sign = invert ? -1.0f : 1.0f;
                                 input::addAxisAliases(aliases, axis + std::to_string(n),
                                     rawAxis + std::to_string(b.input.axis.axis),
-                                    float(b.input.axis.axis_min) / 32768.0f,
-                                    float(b.input.axis.axis_max) / 32768.0f,
-                                    sign * float(b.output.axis.axis_min < 0 ? -1 : b.output.axis.axis_min > 0 ? 1 : 0),
-                                    sign * float(b.output.axis.axis_max < 0 ? -1 : b.output.axis.axis_max > 0 ? 1 : 0));
+                                    normalized(b.input.axis.axis_min),
+                                    normalized(b.input.axis.axis_max),
+                                    sign * normalized(b.output.axis.axis_min),
+                                    sign * normalized(b.output.axis.axis_max));
                             }
                         }
                     }
@@ -1026,6 +1029,15 @@ void SdlSystem::openForces(Controller &c) {
 }
 
 void SdlSystem::resendRumble(Controller &c) {
+    // A failed stop must never refresh the previous active motor values.
+    if (c.rumbleStopPending) {
+        if (c.connected() && c.rumble) {
+            c.rumbleStopPending = !SDL_RumbleGamepad(c.gamepad, 0, 0, 0);
+            if (c.rumbleStopPending)
+                forceWarning(c.forceWarnings, 1024, c.deviceKey, "stop rumble failed");
+        }
+        return;
+    }
     // The rumble runs out unless sent again.
     if (c.connected() && c.inputArmed && c.rumble && (c.rumbleLow || c.rumbleHigh) && SDL_GetTicks() - c.rumbleSentMs > 500) {
         const auto now = SDL_GetTicks();
@@ -1051,7 +1063,8 @@ void SdlSystem::stopForces(Controller &c) {
         c.autoCentre = false;
         c.appliedAutoCentre = -1;
     }
-    if (c.gamepad && c.rumble && !SDL_RumbleGamepad(c.gamepad, 0, 0, 0))
+    c.rumbleStopPending = c.gamepad && c.rumble && !SDL_RumbleGamepad(c.gamepad, 0, 0, 0);
+    if (c.rumbleStopPending)
         forceWarning(c.forceWarnings, 1024, c.deviceKey, "stop rumble failed");
     c.rumbleLow = c.rumbleHigh = 0;
     for (auto &retry : c.forceRetry) retry.reset();
@@ -1163,8 +1176,17 @@ void SdlSystem::applyForce(Controller &c, const GamepadForce &f) {
         const auto motors = settings::fallbackRumble(f, constantDelivered, periodicDelivered);
         const auto low = uint16_t(std::lround(motors.first * 65535));
         const auto high = uint16_t(std::lround(motors.second * 65535));
-        if ((low != c.rumbleLow || high != c.rumbleHigh) &&
-            c.forceRetry[4].ready(now, low != 0 || high != 0)) {
+        const bool active = low != 0 || high != 0;
+        if (!active) {
+            if (c.rumbleLow || c.rumbleHigh || c.rumbleStopPending) {
+                c.rumbleStopPending = !SDL_RumbleGamepad(c.gamepad, 0, 0, 0);
+                if (c.rumbleStopPending)
+                    forceWarning(c.forceWarnings, 1024, c.deviceKey, "stop rumble failed");
+            }
+            c.rumbleLow = c.rumbleHigh = 0;
+            c.forceRetry[4].reset();
+        } else if (!c.rumbleStopPending && (low != c.rumbleLow || high != c.rumbleHigh) &&
+                   c.forceRetry[4].ready(now, true)) {
             const bool ok = SDL_RumbleGamepad(c.gamepad, low, high, 1000);
             c.forceRetry[4].result(now, ok);
             if (!ok)

@@ -697,3 +697,8 @@ Player-two polling reserves the primary device through discovery only; it does
 not consume player one's neutral arming sample, update its auxiliary inputs or
 analogue filter, or refresh its rumble. Each player's sampled state advances
 only when that player's input is actually read.
+
+SDL mapping endpoints use sign-specific normalization to preserve full-range
+symmetry and fractional endpoints. A failed rumble stop suppresses active
+refresh and subsequent active commands until a zero command succeeds; the
+polling path retries the stop and records a stop-specific driver warning.

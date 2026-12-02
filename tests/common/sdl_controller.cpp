@@ -27,11 +27,17 @@ struct Rumble {
     uint16_t low = 0;
     uint16_t high = 0;
     bool failActive = false;
+    bool failStop = false;
+    int activeCalls = 0;
 };
 
 bool SDLCALL rumble(void *userdata, Uint16 low, Uint16 high) {
     auto *r = static_cast<Rumble *>(userdata);
     ++r->calls;
+    if (low || high)
+        ++r->activeCalls;
+    if (r->failStop && !low && !high)
+        return SDL_SetError("Injected virtual stop failure");
     if (r->failActive && (low || high))
         return SDL_SetError("Injected virtual rumble failure");
     r->low = low;
@@ -311,6 +317,52 @@ void testRumbleRecovery() {
     CHECK(sys.forceReport(device).warnings & 16u);
     sys.clearForceReport(device);
     CHECK(sys.forceReport(device).warnings == 0);
+}
+
+// A failed stop must never extend the previous motor command.
+void testRumbleStopRecovery() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    Rumble r;
+    SdlSystem sys;
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    desc.name = "Stop Recovery Pad";
+    desc.Rumble = rumble;
+    desc.userdata = &r;
+    const auto id = SDL_AttachVirtualJoystick(&desc);
+    CHECK(id != 0);
+    std::string device;
+    for (const auto &[key, name] : SdlSystem::controllerDevices())
+        if (name.starts_with("Stop Recovery Pad"))
+            device = key;
+    CHECK(!device.empty());
+    sys.setControllerProfile(0, {}, device);
+    GamepadState sample;
+    CHECK(sys.readGamepad(sample));
+    CHECK(sys.readGamepad(sample) && sample.inputReady);
+    GamepadForce force;
+    force.constant = .5f;
+    sys.setGamepadForce(force);
+    CHECK(r.low > 0);
+    r.failStop = true;
+    sys.setGamepadForce({});
+    CHECK(sys.forceReport(device).warnings & 1024u);
+    const int active = r.activeCalls;
+    SDL_Delay(550);
+    CHECK(sys.readGamepad(sample));
+    CHECK(r.activeCalls == active);
+    sys.setGamepadForce(force);
+    CHECK(r.activeCalls == active);
+    r.failStop = false;
+    CHECK(sys.readGamepad(sample));
+    CHECK(r.low == 0 && r.high == 0);
+    sys.setGamepadForce(force);
+    CHECK(r.activeCalls > active && r.low > 0);
+    sys.setGamepadForce({});
+    SDL_DetachVirtualJoystick(id);
 }
 
 // Polling player two must not consume player one's neutral arming sample.
@@ -607,6 +659,7 @@ static const reluva::test::Suite
                {"wheel", [](const std::filesystem::path &) { testWheel(); }},
                {"pad rumble", [](const std::filesystem::path &) { testPadRumble(); }},
                {"second", [](const std::filesystem::path &) { testSecond(); }},
+               {"rumble stop recovery", [](const std::filesystem::path &) { testRumbleStopRecovery(); }},
                {"rumble recovery", [](const std::filesystem::path &) { testRumbleRecovery(); }},
                {"independent player polling", [](const std::filesystem::path &) { testIndependentPolling(); }},
                {"primary replacement", [](const std::filesystem::path &) { testPrimaryReplacement(); }},

@@ -38,6 +38,7 @@ struct SdlSystem::Controller {
     uint16_t rumbleLow = 0;
     uint16_t rumbleHigh = 0;
     uint64_t rumbleSentMs = 0;
+    bool rumbleStopPending = false; ///< Never refresh a previous active command after requesting stop.
     settings::ForceRetry forceRetry[6]; ///< Constant, spring, damper, periodic, rumble, centring.
     uint32_t forceWarnings = 0; ///< Once per opened device and failure category.
 
