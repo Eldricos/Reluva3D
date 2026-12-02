@@ -6,6 +6,8 @@
 // A level drawn and played (see the keys in level_view.cpp).
 
 #include "engines/unreal/render/view.h"
+#include "common/input_actions.h"
+#include <set>
 
 #include <unordered_set>
 
@@ -86,6 +88,10 @@ public:
     /** Over the maps in the package set. */
     explicit LevelView(ViewContext &ctx);
     ~LevelView() override;
+    /** Shared gameplay actions; absent overrides retain the existing input path. */
+    static std::vector<input::Action> inputActions();
+    /** Set per-target overrides before starting the game. */
+    void configureInput(const std::map<std::string, std::string> &settings);
     const char *name() const override { return "Maps"; }
     size_t count() const override { return _names.size(); }
     void activate() override;
@@ -414,6 +420,12 @@ private:
     // they play borrowed from the shared sets if it's not its own: an
     // index into _meshes / _gpuMeshes, -1 if it doesn't read.
     int liveMesh(const ObjectRef &mesh, const std::string &anim);
+    input::Resolver _gameInput;
+    std::set<std::string> _inputOverrides, _inputHeld;
+    bool _inputConfigured = false, _inputFocused = true, _inputArmed = false, _inputActive = false;
+    bool gameplayInputActive() const;
+    void releaseGameplayInput();
+    void applyGameplayInput(ScriptLevel::Controls &controls);
     std::unique_ptr<LevelPlay> _play;
     // A travel's level, started as it loads (its start's changes drawn
     // from it, rather than from a second start), for startPlay to take.

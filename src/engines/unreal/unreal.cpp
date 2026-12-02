@@ -100,6 +100,8 @@ public:
 
         LevelView level(ctx);
         level.setGame(true);
+        if (_target.gameId == "ds9fallen")
+            level.configureInput(_target.settings);
         level.activate();
         level.travel(map);
         while (true) {
@@ -131,6 +133,16 @@ public:
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         return unreal::detect(id(), dir);
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        caps.actionBindings = gameId == "ds9fallen";
+        return caps;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameplayCapabilities(gameId).actionBindings ? LevelView::inputActions() : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

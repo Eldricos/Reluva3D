@@ -191,7 +191,18 @@ bits and shift fields so replay recording needs no format change. Shared
 actions are gated by driving context, focus, menus, chat and replay playback.
 The native control menu still edits options.txt, not launcher overrides.
 Direct H-pattern selection, neutral and analogue clutch require simulation
-and replay changes and are not advertised. Other engines have not yet been adapted. None of these adapters has been compiled or exercised yet. Keep that capability false until its consumer and native
+and replay changes and are not advertised. Unreal's The Fallen exposes eleven gameplay overrides for movement, turning,
+looking, jump, crouch and fire. Directional axes feed the existing scripted
+player controls as proportional magnitudes; jump and fire retain native exec
+calls on the rising edge. Missing overrides preserve the existing key path.
+Explicit empty overrides disable the corresponding gameplay action.
+The adapter clears state at focus loss, menu transitions and level teardown;
+it does not run in paused gameplay, HUD menus, UWindow options, free camera
+or letterboxed scenes. Numeric weapon keys and function-key bindings continue
+to use the game's existing configuration. Native mouse dragging and console
+input remain unchanged. The unidentified UE1 target and data viewer are not
+opted in. Native control-menu synchronization and broader scripted action
+coverage remain outstanding. Other engines have not yet been adapted. None of these adapters has been compiled or exercised yet. Keep that capability false until its consumer and native
 defaults have been verified. Hosted engines should adapt their emulated
 input interface, rather than injecting arbitrary key events globally.
 
