@@ -2183,6 +2183,29 @@ void Launcher::drawInputBindings() {
         return;
     }
     const auto actions = meta->inputActions(gameId);
+    const auto effective = _config.settingsFor(_bindingsTarget);
+    auto setting = [&](const char *key) {
+        const auto it = effective.find(key);
+        return it == effective.end() ? std::string{} : it->second;
+    };
+    input::BindingAliases aliases;
+    for (int player = 0; player < 2; ++player) {
+        const auto device = setting(settings::kPedalDevice[player]);
+        if (device.empty() || device == "disabled" || device == "auto") continue;
+        int assignments = 0;
+        for (int other = 0; other < 2; ++other)
+            for (const auto *key : {settings::kPedalDevice[other], settings::kShifterDevice[other]})
+                if (setting(key) == device) ++assignments;
+        if (assignments != 1) continue;
+        const auto profile = settings::pedalProfile(_config.values(Config::engineSection("pedal-device:" + device)));
+        const std::string axis = player ? "axis2:" : "axis:";
+        const std::string raw = player ? "pedalaxis2:" : "pedalaxis:";
+        const std::string standard[] = {axis + "5+", axis + "4+", player ? "clutch:2" : "clutch:1"};
+        for (int pedal = 0; pedal < 3; ++pedal)
+            if (profile.axis[pedal] >= 0)
+                input::addPedalAliases(aliases, standard[pedal], raw + std::to_string(profile.axis[pedal]),
+                    profile.rest[pedal], profile.full[pedal]);
+    }
     auto keyFor = [](const InputAction &action) { return "binding." + action.context + "." + action.id; };
     auto binding = [&](const InputAction &action) {
         const auto it = _pendingBindings.find(keyFor(action));
@@ -2203,13 +2226,13 @@ void Launcher::drawInputBindings() {
         for (const auto &other : actions) {
             const auto tokens = input::bindings(binding(other));
             if (keyFor(other) != _bindingCapture && other.context == selected->context &&
-                std::any_of(tokens.begin(), tokens.end(), [&](const auto &token) { return input::bindingsConflict(token, value); })) {
+                std::any_of(tokens.begin(), tokens.end(), [&](const auto &token) { return input::bindingsConflict(token, value, aliases); })) {
                 _bindingError = "Already assigned to " + other.label + " in this context.";
                 return;
             }
         }
         auto tokens = input::bindings(binding(*selected));
-        if (std::none_of(tokens.begin(), tokens.end(), [&](const auto &token) { return input::bindingsConflict(token, value); }) && tokens.size() < 32)
+        if (std::none_of(tokens.begin(), tokens.end(), [&](const auto &token) { return input::bindingsConflict(token, value, aliases); }) && tokens.size() < 32)
             tokens.push_back(value);
         _pendingBindings[_bindingCapture] = input::encodeBindings(tokens);
         cancelCapture();
@@ -2413,6 +2436,16 @@ void Launcher::drawInputBindings() {
             ImGui::PushID(key.c_str());
             ImGui::Text("%s / %s", action.context.c_str(), action.label.c_str());
             auto tokens = input::bindings(binding(action));
+            for (const auto &other : actions) {
+                if (keyFor(other) == key || other.context != action.context) continue;
+                const auto others = input::bindings(binding(other));
+                if (std::any_of(tokens.begin(), tokens.end(), [&](const auto &token) {
+                    return std::any_of(others.begin(), others.end(), [&](const auto &candidate) {
+                        return input::bindingsConflict(token, candidate, aliases);
+                    });
+                }))
+                    ImGui::TextDisabled("Overlaps with %s", other.label.c_str());
+            }
             if (tokens.empty() && action.defaultBindings.empty() && !_pendingBindings.count(key))
                 ImGui::TextDisabled("Native game controls");
             else if (tokens.empty())

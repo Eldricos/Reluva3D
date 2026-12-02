@@ -4,6 +4,7 @@
 #pragma once
 #include "common/events.h"
 #include <map>
+#include <utility>
 #include <set>
 #include <string>
 #include <vector>
@@ -25,6 +26,12 @@ std::string encodeBindings(const std::vector<std::string> &values);
 bool validBinding(const std::string &token);
 /** Whether two tokens can activate the same physical input in the same context. */
 bool bindingsConflict(const std::string &a, const std::string &b);
+/** Known aliases between calibrated controls and raw inputs, supplied by the frontend. */
+using BindingAliases = std::vector<std::pair<std::string, std::string>>;
+/** Check direct overlap and known hardware aliases without assuming unknown SDL mappings. */
+bool bindingsConflict(const std::string &a, const std::string &b, const BindingAliases &aliases);
+/** Add raw directions reached during a calibrated pedal's active travel. */
+void addPedalAliases(BindingAliases &aliases, const std::string &standard, const std::string &raw, float rest, float full);
 
 /** Action state owned by an engine. Feed events and calibrated controller samples once per tick. */
 class Resolver {

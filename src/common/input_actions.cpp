@@ -56,6 +56,11 @@ int axisCode(std::string s, int &direction, int max) {
     return integer(s,max);
 }
 float directional(float v,int direction) { return direction ? std::max(0.0f,v*direction) : v; }
+uint16_t modifierFor(uint32_t k) {
+    return k==key::kLShift||k==key::kRShift ? keymod::kShift :
+        k==key::kLCtrl||k==key::kRCtrl ? keymod::kCtrl :
+        k==key::kLAlt||k==key::kRAlt ? keymod::kAlt : 0;
+}
 }
 std::vector<std::string> bindings(const std::string &s) {
     std::vector<std::string> result;
@@ -111,7 +116,7 @@ bool bindingsConflict(const std::string &a, const std::string &b) {
     if (a.starts_with("key:") && b.starts_with("key:")) {
         uint16_t am = 0, bm = 0;
         const auto ak = parseKey(a.substr(4), am), bk = parseKey(b.substr(4), bm);
-        return ak == bk && am == bm;
+        return ak == bk && (am & ~modifierFor(ak)) == (bm & ~modifierFor(bk));
     }
     for (const auto *prefix : {"axis:", "axis2:", "joyaxis:", "joyaxis2:", "physicalaxis:", "physicalaxis2:", "pedalaxis:", "pedalaxis2:", "shifteraxis:", "shifteraxis2:"}) {
         if (a.starts_with(prefix) && b.starts_with(prefix)) {
@@ -128,6 +133,25 @@ bool bindingsConflict(const std::string &a, const std::string &b) {
             return integer(a.substr(std::char_traits<char>::length(prefix)),31) ==
                    integer(b.substr(std::char_traits<char>::length(prefix)),31);
     return false;
+}
+
+bool bindingsConflict(const std::string &a, const std::string &b, const BindingAliases &aliases) {
+    if (bindingsConflict(a, b)) return true;
+    for (const auto &[standard, raw] : aliases)
+        if ((bindingsConflict(a, standard) && bindingsConflict(b, raw)) ||
+            (bindingsConflict(b, standard) && bindingsConflict(a, raw)))
+            return true;
+    return false;
+}
+
+void addPedalAliases(BindingAliases &aliases, const std::string &standard, const std::string &raw, float rest, float full) {
+    if (!validBinding(standard) || !validBinding(raw) || !std::isfinite(rest) || !std::isfinite(full) ||
+        std::abs(full - rest) < .05f) return;
+    // Raw directional inputs are measured from zero, not the pedal rest.
+    // A nonzero rest may already activate a raw binding, so conservatively
+    // include each sign present anywhere in the measured travel.
+    if (std::max(rest, full) > 0) aliases.emplace_back(standard, raw + "+");
+    if (std::min(rest, full) < 0) aliases.emplace_back(standard, raw + "-");
 }
 
 void Resolver::configure(const std::vector<Action> &actions,const std::map<std::string,std::string> &settings) {
@@ -185,9 +209,7 @@ float Resolver::tokenValue(const std::string &s) const {
             }
         }
     }
-    if(s.starts_with("key:")) { const auto k=parseKey(s.substr(4),mods); const uint16_t self = k==key::kLShift||k==key::kRShift ? keymod::kShift :
-            k==key::kLCtrl||k==key::kRCtrl ? keymod::kCtrl :
-            k==key::kLAlt||k==key::kRAlt ? keymod::kAlt : 0;
+    if(s.starts_with("key:")) { const auto k=parseKey(s.substr(4),mods); const uint16_t self = modifierFor(k);
         return k && _keys.count(k) && (_mods & ~self)==(mods & ~self) ? 1 : 0; }
     if(s.starts_with("pad:")||s.starts_with("pad2:")) {
         const bool second=s.starts_with("pad2:"); const int n=padButton(s.substr(second?5:4));

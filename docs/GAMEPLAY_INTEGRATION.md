@@ -351,3 +351,11 @@ corresponding standard accelerator, brake and clutch outputs after primary
 calibration, using the player's pedal curve and dead zone. Assigned calibrated
 axes become neutral if the device is unavailable or the axis is missing.
 Raw auxiliary binding tokens remain available independently.
+
+Binding conflict checks now recognize redundant modifier-only chords and
+known aliases between device-calibrated standalone pedals and standard
+accelerator, brake and clutch bindings. Raw directions are conservatively
+checked across the measured range, including nonzero rest positions. The
+binding editor rejects new same-context conflicts and displays overlaps in
+existing bindings without rewriting them. Unknown primary SDL mappings and
+legacy raw versus normalized joystick events are not assumed equivalent.

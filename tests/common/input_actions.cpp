@@ -28,6 +28,16 @@ void testBindings() {
     CHECK(input::bindingsConflict("key:w", "key:W"));
     CHECK(!input::bindingsConflict("key:W", "key:Ctrl+W"));
     CHECK(input::bindingsConflict("motion:x", "motion:x-"));
+    CHECK(input::bindingsConflict("key:LeftShift", "key:Shift+LeftShift"));
+    input::BindingAliases aliases;
+    input::addPedalAliases(aliases, "axis:5+", "pedalaxis:0", 1, -1);
+    input::addPedalAliases(aliases, "clutch:2", "pedalaxis2:3", 0, 1);
+    CHECK(input::bindingsConflict("axis:5", "pedalaxis:0-", aliases));
+    CHECK(input::bindingsConflict("pedalaxis:0+", "axis:5+", aliases));
+    CHECK(!input::bindingsConflict("axis:5-", "pedalaxis:0-", aliases));
+    CHECK(!input::bindingsConflict("axis2:5+", "pedalaxis:0-", aliases));
+    CHECK(input::bindingsConflict("clutch:2", "pedalaxis2:3+", aliases));
+    CHECK(!input::bindingsConflict("clutch:2", "pedalaxis2:3-", aliases));
 }
 
 void testResolver() {
