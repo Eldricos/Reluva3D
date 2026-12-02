@@ -448,3 +448,10 @@ SDL gamepad remapping refreshes the affected open controller's hardware aliases,
 stops its force effects and requires neutral input before rearming. Other devices
 remain open. Devices lacking a distinguishing serial/path cannot be reliably
 identified across unplug/replug or process restart; ordinals are best effort.
+
+Legacy raw joystick events now respect explicit player-one assignments and
+exclude devices assigned to auxiliary roles or player two. Automatic selection
+prefers an already opened primary controller, retaining support for legacy raw
+joysticks. Device loss is delivered before a replacement is opened, and mode
+changes release both players' event state. Raw axes retain their legacy values;
+neutral arming for raw events is not yet implemented.

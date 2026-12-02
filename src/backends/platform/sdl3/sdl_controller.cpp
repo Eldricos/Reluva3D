@@ -254,10 +254,43 @@ std::vector<std::pair<std::string, std::string>> SdlSystem::primaryBindingAliase
     return aliases;
 }
 
+void SdlSystem::closeRawJoystick() {
+    if (_joystick) SDL_CloseJoystick(_joystick);
+    _joystick = nullptr;
+    _joystickId = 0;
+}
+
+void SdlSystem::openRawJoystick() {
+    if (_joystick || !_rawJoystickEvents || _controllerDevice[0] == "disabled") return;
+    const auto &assigned = _controllerDevice[0];
+    const bool automatic = assigned.empty() || assigned == "auto";
+    auto choices = devices(true);
+    // Respect the active primary device if polling has already selected it.
+    if (automatic && _controller && _controller->connected()) {
+        const auto id = SDL_GetJoystickID(_controller->joystick());
+        std::stable_partition(choices.begin(), choices.end(), [&](const auto &d) { return d.id == id; });
+    }
+    for (const auto &d : choices) {
+        if (!automatic && d.key != assigned) continue;
+        if (d.key == _controllerDevice[1]) continue;
+        if (_second && _second->connected() && SDL_GetJoystickID(_second->joystick()) == d.id) continue;
+        bool auxiliary = false;
+        for (const auto &player : _auxiliaryDevice)
+            for (const auto &key : player)
+                auxiliary |= key == d.key;
+        if (auxiliary) continue;
+        if ((_joystick = SDL_OpenJoystick(d.id))) {
+            _joystickId = d.id;
+            break;
+        }
+    }
+}
+
 void SdlSystem::setControllerProfile(int player, const settings::ControllerProfile &profile, std::string device) {
     if (player < 0 || player > 1)
         return;
     closeController();
+    closeRawJoystick();
     if (_controllerDevice[player] != device)
         _lastAutomaticDevice[player].clear();
     _controllerProfile[player] = profile;
@@ -309,6 +342,7 @@ void SdlSystem::setAuxiliaryDevices(int player, std::string pedals, std::string 
                                     const settings::PedalProfile &calibration) {
     if (player < 0 || player > 1) return;
     closeAuxiliary();
+    closeRawJoystick();
     _auxiliaryDevice[player][0] = std::move(pedals);
     _auxiliaryDevice[player][1] = std::move(shifter);
     _pedalProfile[player] = calibration;

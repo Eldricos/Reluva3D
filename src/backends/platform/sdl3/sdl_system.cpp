@@ -567,11 +567,15 @@ bool SdlSystem::waitForFocus(Event &out) {
 void SdlSystem::setRawJoystickEvents(bool raw) {
     if (_rawJoystickEvents == raw) return;
     _rawJoystickEvents = raw;
+    closeRawJoystick();
     _controllerEvents.clear();
     for (int i = 0; i < 2; ++i) { _eventPad[i] = {}; _eventPadConnected[i] = false; }
-    Event released{};
-    released.type = EventType::kJoyRemoved;
-    _controllerEvents.push_back(released);
+    for (int player = 0; player < 2; ++player) {
+        Event released{};
+        released.type = EventType::kJoyRemoved;
+        released.joyPlayer = player;
+        _controllerEvents.push_back(released);
+    }
 }
 
 void SdlSystem::setJoystickEventPlayers(int players) {
@@ -653,16 +657,16 @@ bool SdlSystem::pollEvent(Event &out) {
             !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))))
             return waitForFocus(out);
     }
-    // The first joystick connected, opened when there's none: the launcher
-    // takes SDL's events itself, connection notices included.
-    if (_rawJoystickEvents && !_joystick && SDL_HasJoystick()) {
-        int count = 0;
-        if (SDL_JoystickID *ids = SDL_GetJoysticks(&count)) {
-            if (count > 0 && (_joystick = SDL_OpenJoystick(ids[0])))
-                _joystickId = ids[0];
-            SDL_free(ids);
+    // Deliver device-loss notification before selecting a replacement.
+    if (_joystick && !SDL_JoystickConnected(_joystick)) {
+        closeRawJoystick();
+        if (_rawJoystickEvents) {
+            out = Event{};
+            out.type = EventType::kJoyRemoved;
+            return true;
         }
     }
+    openRawJoystick();
     SDL_Event ev;
     while (SDL_PollEvent(&ev)) {
         SDL_ConvertEventToRenderCoordinates(_renderer, &ev);
@@ -741,22 +745,18 @@ bool SdlSystem::pollEvent(Event &out) {
             out.wheelY = ev.wheel.integer_y;
             return true;
         case SDL_EVENT_JOYSTICK_ADDED:
-            // The first joystick connected is the one used, as the
-            // original's engine read joystick 1.
-            if (!_joystick)
-                if ((_joystick = SDL_OpenJoystick(ev.jdevice.which)))
-                    _joystickId = ev.jdevice.which;
+            openRawJoystick();
             break;
         case SDL_EVENT_GAMEPAD_REMAPPED:
             refreshControllerMapping(ev.gdevice.which);
             break;
         case SDL_EVENT_JOYSTICK_REMOVED:
-            if (!_rawJoystickEvents) break;
             if (_joystick && ev.jdevice.which == _joystickId) {
-                SDL_CloseJoystick(_joystick);
-                _joystick = nullptr;
-                out.type = EventType::kJoyRemoved;
-                return true;
+                closeRawJoystick();
+                if (_rawJoystickEvents) {
+                    out.type = EventType::kJoyRemoved;
+                    return true;
+                }
             }
             break;
         case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
