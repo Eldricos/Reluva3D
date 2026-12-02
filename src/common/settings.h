@@ -45,6 +45,8 @@ void calibrateAuxiliaryPedals(GamepadState &state, const PedalProfile &pedals, c
 ControllerProfile controllerProfile(const std::map<std::string, std::string> &values);
 /** Transform normalized gamepad state; wheel calibration is separately configurable. */
 void calibrateController(GamepadState &state, const ControllerProfile &profile);
+/** Suppress primary input until calibrated controls are neutral; retain device metadata. */
+void armReconnectedController(GamepadState &state, bool &armed);
 /** Scale pad rumble or wheel forces by the selected profile. */
 GamepadForce calibrateForce(GamepadForce force, const ControllerProfile &profile, bool wheel);
 constexpr const char *kControllerProfile = "controller_profile";

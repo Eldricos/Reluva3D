@@ -135,6 +135,18 @@ void calibrateAuxiliaryPedals(GamepadState &state, const PedalProfile &p, const 
     }
 }
 
+void armReconnectedController(GamepadState &state, bool &armed) {
+    if (armed) return;
+    bool neutral = state.buttons == 0 && state.physicalButtons == 0 && std::abs(state.clutch) <= .15f;
+    for (float value : state.axes) neutral &= std::isfinite(value) && std::abs(value) <= .15f;
+    armed = neutral;
+    // The arming sample itself is neutral, so no held input leaks through.
+    for (float &value : state.axes) value = 0;
+    for (float &value : state.physicalAxes) value = 0;
+    state.buttons = state.physicalButtons = state.virtualButtons = 0;
+    state.clutch = 0;
+}
+
 void calibrateController(GamepadState &state, const ControllerProfile &p) {
     if (state.wheel) {
         const float raw = std::clamp(state.axes[0], -1.0f, 1.0f);

@@ -427,3 +427,10 @@ including its force-feedback state. Automatic assignments prefer their last
 opened device when available and skip the other player's active device.
 Automatic preference is session-local and cleared on returning to the launcher;
 if the previous device is absent, automatic selection may use another free device.
+
+Newly opened primary devices require a neutral calibrated sample before input
+or force commands are accepted. The arming sample itself publishes zero primary
+axes and buttons; auxiliary devices retain independent sampling. The neutral
+threshold is 0.15 in calibrated units and physical buttons must be released.
+Unmapped raw axes are not used to decide neutrality because their rest positions
+are device-specific; auxiliary rearming and raw-event recovery remain separate.

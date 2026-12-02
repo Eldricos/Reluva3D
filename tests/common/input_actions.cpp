@@ -200,6 +200,25 @@ void testVirtualJoystickScopes() {
     CHECK(near(resolver.value(b.id), .6f));
 }
 
+void testReconnectArming() {
+    bool armed = false;
+    GamepadState state;
+    state.name = "Wheel";
+    state.wheel = true;
+    state.axes[5] = .9f;
+    state.physicalAxes[3] = -1;
+    state.physicalButtons = 8;
+    settings::armReconnectedController(state, armed);
+    CHECK(!armed && state.axes[5] == 0 && state.physicalAxes[3] == 0 && state.physicalButtons == 0);
+    CHECK(state.wheel && state.name == "Wheel");
+    state.axes[0] = .1f;
+    settings::armReconnectedController(state, armed);
+    CHECK(armed && state.axes[0] == 0);
+    state.axes[5] = .8f;
+    settings::armReconnectedController(state, armed);
+    CHECK(near(state.axes[5], .8f));
+}
+
 void testExclusiveActions() {
     input::Resolver resolver;
     resolver.configure({
@@ -292,6 +311,7 @@ static const reluva::test::Suite kSuite("common.unit.input_actions", {
     {"binding conflicts", [](const std::filesystem::path &) { testBindings(); }},
     {"resolver state", [](const std::filesystem::path &) { testResolver(); }},
     {"exclusive actions", [](const std::filesystem::path &) { testExclusiveActions(); }},
+    {"reconnect arming", [](const std::filesystem::path &) { testReconnectArming(); }},
     {"virtual joystick scopes", [](const std::filesystem::path &) { testVirtualJoystickScopes(); }},
     {"split input deduplication", [](const std::filesystem::path &) { testSplitInputDeduplication(); }},
     {"exclusive claim chain", [](const std::filesystem::path &) { testExclusiveClaimChain(); }},

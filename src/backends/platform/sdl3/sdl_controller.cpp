@@ -483,6 +483,7 @@ bool SdlSystem::readGamepad(GamepadState &out) {
     resendRumble(c);
     readState(c, out, _controllerProfile[0]);
     settings::calibrateController(out, _controllerProfile[0]);
+    settings::armReconnectedController(out, c.inputArmed);
     readAuxiliary(0, out);
     return true;
 }
@@ -569,19 +570,20 @@ bool SdlSystem::readGamepad(int index, GamepadState &out) {
     resendRumble(*_second);
     readState(*_second, out, _controllerProfile[1]);
     settings::calibrateController(out, _controllerProfile[1]);
+    settings::armReconnectedController(out, _second->inputArmed);
     readAuxiliary(1, out);
     return true;
 }
 
 void SdlSystem::setGamepadForce(const GamepadForce &f) {
-    if (_controller && !_focusPaused && (!_window || (SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS)))
+    if (_controller && _controller->inputArmed && !_focusPaused && (!_window || (SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS)))
         applyForce(*_controller, settings::calibrateForce(f, _controllerProfile[0], _controller->isWheel));
 }
 
 void SdlSystem::setGamepadForce(int index, const GamepadForce &f) {
     if (index == 0)
         setGamepadForce(f);
-    else if (index == 1 && _second && !_focusPaused && (!_window || (SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS)))
+    else if (index == 1 && _second && _second->inputArmed && !_focusPaused && (!_window || (SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS)))
         applyForce(*_second, settings::calibrateForce(f, _controllerProfile[1], _second->isWheel));
 }
 
