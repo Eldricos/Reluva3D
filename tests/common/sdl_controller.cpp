@@ -66,7 +66,15 @@ void testWheel() {
         GamepadState s;
         CHECK(sys.readGamepad(s));
         CHECK(s.wheel && s.name == "Test Wheel" && !s.forceFeedback);
-        CHECK(near(s.axes[0], 0.5f) && s.axes[4] == 0 && s.axes[5] == 0);
+        CHECK(!s.inputReady && s.axes[0] == 0 && s.axes[4] == 0 && s.axes[5] == 0);
+        set(0, 0);
+        SDL_UpdateJoysticks();
+        CHECK(sys.readGamepad(s));
+        CHECK(!s.inputReady && s.axes[0] == 0);
+        set(0, 16384);
+        SDL_UpdateJoysticks();
+        CHECK(sys.readGamepad(s));
+        CHECK(s.inputReady && near(s.axes[0], 0.5f) && s.axes[4] == 0 && s.axes[5] == 0);
         // Pressed: the accelerator all the way, the brake half.
         set(1, -32768);
         set(2, 0);
@@ -158,7 +166,15 @@ void testSecond() {
         GamepadState second;
         CHECK(sys.readGamepad(0, first) && first.name == "Test Pad" && !first.wheel);
         CHECK(sys.readGamepad(1, second) && second.name == "Test Wheel" && second.wheel);
-        CHECK(near(second.axes[0], -0.5f) && second.axes[5] == 0 && second.axes[4] == 0);
+        CHECK(!second.inputReady && second.axes[0] == 0 && second.axes[5] == 0 && second.axes[4] == 0);
+        SDL_SetJoystickVirtualAxis(w, 0, 0);
+        SDL_UpdateJoysticks();
+        CHECK(sys.readGamepad(1, second));
+        CHECK(!second.inputReady && second.axes[0] == 0);
+        SDL_SetJoystickVirtualAxis(w, 0, -16384);
+        SDL_UpdateJoysticks();
+        CHECK(sys.readGamepad(1, second));
+        CHECK(second.inputReady && near(second.axes[0], -0.5f) && second.axes[5] == 0 && second.axes[4] == 0);
         // The accelerator pressed all the way.
         SDL_SetJoystickVirtualAxis(w, 1, -32768);
         SDL_SetJoystickVirtualButton(w, 1, true);
