@@ -298,7 +298,6 @@ controller suite covers device polling and rumble. Run both alongside the
 engine-specific input tests before advertising a capability. These newly
 added tests have not been executed on the development branch.
 
-
 Stage 3 input capture: physical capture is explicitly armed, including
 button-only devices with no axes. Changing player/device, closing or
 unfocusing the binding editor, Escape, and disconnecting disarm capture.

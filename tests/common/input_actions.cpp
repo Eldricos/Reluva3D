@@ -15,7 +15,8 @@ bool near(float a, float b) { return std::abs(a-b) < .001f; }
 
 void testStablePosition() {
     settings::StablePosition samples;
-    float x = 7, y = 7;
+    float x = 7;
+    float y = 7;
     for (int i = 0; i < 7; ++i) samples.sample(.5f, -.5f);
     CHECK(!samples.average(.05f, x, y) && x == 7 && y == 7);
     samples.sample(.52f, -.48f);
@@ -95,7 +96,8 @@ void testAnalogueFilter() {
 }
 
 void testControllerSourceChange() {
-    GamepadState a, b;
+    GamepadState a;
+    GamepadState b;
     a.deviceInstance = b.deviceInstance = 1;
     CHECK(!settings::controllerSourceChanged(a, b));
     b.deviceInstance = 2;
@@ -390,7 +392,8 @@ void testResolver() {
         {"scroll","Scroll","menu",{"wheel:up"},false}
     }, {{"binding.play.disabled",""}});
     resolver.setContext("play");
-    GamepadState p1, p2;
+    GamepadState p1;
+    GamepadState p2;
     p1.axes[1] = -.75f;
     p1.physicalAxes[1] = -.75f; // Alternatives must not sum or double activation.
     p2.physicalButtons = 1u << 19;
@@ -476,7 +479,8 @@ void testSplitInputDeduplication() {
         {"polled","Polled","play",{"pad:GamepadFaceDown"},false,true},
         {"event","Event","play",{"joybutton:0","joybutton:1"},false,true}
     };
-    input::Resolver polled, events;
+    input::Resolver polled;
+    input::Resolver events;
     polled.configure(actions, {});
     events.configure(actions, {});
     polled.setContext("play");
@@ -510,7 +514,8 @@ void testSplitInputDeduplication() {
 }
 
 void testSplitSuppressionArbitration() {
-    input::Resolver polled, events;
+    input::Resolver polled;
+    input::Resolver events;
     polled.configure({
         {"first","First","play",{"physical:7"},false,true},
         {"blocked","Blocked","play",{"pad:GamepadFaceDown"},false,true}
@@ -554,7 +559,8 @@ void testVirtualJoystickScopes() {
     input::Resolver resolver;
     resolver.configure({a,b}, {});
     resolver.setContext("virtual-joysticks");
-    GamepadState first, second;
+    GamepadState first;
+    GamepadState second;
     first.axes[0] = .8f;
     resolver.controller(0,&first);
     CHECK(near(resolver.value(a.id), .8f));

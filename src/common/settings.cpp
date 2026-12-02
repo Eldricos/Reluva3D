@@ -393,7 +393,8 @@ bool StablePosition::average(float tolerance, float &x, float &y) const {
     if (_count != _samples.size() || !std::isfinite(tolerance) || tolerance <= 0) return false;
     float mean[2] = {};
     for (int axis = 0; axis < 2; ++axis) {
-        float low = _samples[0][axis], high = low;
+        float low = _samples[0][axis];
+        float high = low;
         for (const auto &sample : _samples) {
             low = std::min(low, sample[axis]);
             high = std::max(high, sample[axis]);
@@ -529,7 +530,8 @@ TransmissionProfile transmissionProfile(const std::map<std::string, std::string>
 GearSelection selectedGear(const TransmissionProfile &profile, const AuxiliaryInputState &shifter, int forwardGears) {
     if (!profile.valid || profile.mode != TransmissionMode::kHPattern || !shifter.connected || !shifter.inputReady) return {};
     if (profile.axisMode) {
-        const int x = profile.positionAxis[0], y = profile.positionAxis[1];
+        const int x = profile.positionAxis[0];
+        const int y = profile.positionAxis[1];
         if (x < 0 || x >= 32 || x >= shifter.axisCount || y >= 32 || y >= shifter.axisCount ||
             !std::isfinite(shifter.axes[x]) || (y >= 0 && !std::isfinite(shifter.axes[y]))) return {};
         int match = -1;
@@ -543,7 +545,8 @@ GearSelection selectedGear(const TransmissionProfile &profile, const AuxiliaryIn
         if (match < 0) return {};
         return decodeGearSelection(1u << match, forwardGears);
     }
-    uint32_t selected = 0, used = 0;
+    uint32_t selected = 0;
+    uint32_t used = 0;
     for (int i = 0; i < 9; ++i) {
         const int button = profile.gearButton[i];
         if (button < 0 || button >= 32) continue;
@@ -595,7 +598,8 @@ GearSelection GearSelector::update(const TransmissionProfile &profile, const Aux
     // Never override a valid new selection or preserve neutral outside its region.
     if (!next.valid && profile.axisMode && _last.valid && _last.gear != 0) {
         const int selector = _last.gear < 0 ? 0 : _last.gear;
-        const int x = profile.positionAxis[0], y = profile.positionAxis[1];
+        const int x = profile.positionAxis[0];
+        const int y = profile.positionAxis[1];
         const float exitTolerance = profile.tolerance * 1.25f;
         if (selector >= 0 && selector < 9 && _last.gear <= forwardGears && profile.positionSet[selector] &&
             x >= 0 && x < 32 && x < shifter.axisCount && y < 32 && y < shifter.axisCount &&
