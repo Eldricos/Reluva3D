@@ -219,6 +219,29 @@ void testReconnectArming() {
     CHECK(near(state.axes[5], .8f));
 }
 
+void testRuntimeEventAliasJoin() {
+    input::Action a{"physical","Physical","game",{"physical:7"},false,true};
+    input::Action b{"event","Event","game",{"joybutton:0"},false,true};
+    input::Resolver resolver;
+    resolver.configure({a,b}, {});
+    resolver.setContext("game");
+    GamepadState pad;
+    pad.physicalButtons = 1u << 7;
+    pad.bindingAliases.emplace_back("pad:GamepadFaceDown", "physical:7");
+    resolver.controller(0, &pad);
+    Event ev{};
+    ev.type = EventType::kJoyButtonDown;
+    ev.joyButton = 0;
+    resolver.event(ev);
+    CHECK(resolver.value(a.id) == 1 && resolver.value(b.id) == 1);
+    input::BindingAliases events;
+    input::addNormalizedEventAliases(events, 0);
+    resolver.setBindingAliases(events);
+    CHECK(resolver.value(a.id) == 1 && resolver.value(b.id) == 0);
+    resolver.setBindingAliases({});
+    CHECK(resolver.value(b.id) == 1);
+}
+
 void testExclusiveActions() {
     input::Resolver resolver;
     resolver.configure({
@@ -345,6 +368,7 @@ static const reluva::test::Suite kSuite("common.unit.input_actions", {
     {"binding conflicts", [](const std::filesystem::path &) { testBindings(); }},
     {"resolver state", [](const std::filesystem::path &) { testResolver(); }},
     {"exclusive actions", [](const std::filesystem::path &) { testExclusiveActions(); }},
+    {"runtime event alias join", [](const std::filesystem::path &) { testRuntimeEventAliasJoin(); }},
     {"reconnect arming", [](const std::filesystem::path &) { testReconnectArming(); }},
     {"virtual joystick scopes", [](const std::filesystem::path &) { testVirtualJoystickScopes(); }},
     {"split input deduplication", [](const std::filesystem::path &) { testSplitInputDeduplication(); }},

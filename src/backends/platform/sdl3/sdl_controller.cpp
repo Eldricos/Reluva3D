@@ -383,6 +383,10 @@ void SdlSystem::setAuxiliaryDevices(int player, std::string pedals, std::string 
 bool SdlSystem::readAuxiliary(int player, GamepadState &out) {
     out.pedals = {};
     out.shifter = {};
+    // Use the actual runtime event mode, not an assumption based on the
+    // game's name. Include these even when only auxiliary devices are open.
+    if (!_rawJoystickEvents && player < _joystickEventPlayers)
+        input::addNormalizedEventAliases(out.bindingAliases, player);
     if (_focusPaused || (_window && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))) {
         _auxiliaryArmed[player][0] = _auxiliaryArmed[player][1] = false;
         settings::calibrateAuxiliaryPedals(out, _pedalProfile[player], _controllerProfile[player]);

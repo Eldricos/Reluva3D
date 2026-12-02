@@ -340,6 +340,9 @@ float Resolver::value(const std::string &id) const {
     // Only accepted inputs can reserve a control. A suppressed action must
     // not block a later action via a different, overlapping alias.
     std::vector<std::pair<const Action *, const std::string *>> claimed;
+    BindingAliases aliases = _aliases;
+    for (const auto &pad : _pads)
+        aliases.insert(aliases.end(), pad.bindingAliases.begin(), pad.bindingAliases.end());
     for (const auto &entry : _actions) {
         if (entry.action.context != _context) continue;
         if (!entry.action.exclusive && entry.action.id != id) continue;
@@ -351,9 +354,7 @@ float Resolver::value(const std::string &id) const {
                 bool blocked = false;
                 for (const auto &[action, other] : claimed) {
                     if (action == &entry.action || !actionsConflict(*action, entry.action)) continue;
-                    if (bindingsConflict(token, *other, _aliases) ||
-                        bindingsConflict(token, *other, _pads[0].bindingAliases) ||
-                        bindingsConflict(token, *other, _pads[1].bindingAliases)) {
+                    if (bindingsConflict(token, *other, aliases)) {
                         blocked = true;
                         break;
                     }

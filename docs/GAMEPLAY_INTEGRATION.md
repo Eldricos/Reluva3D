@@ -468,3 +468,10 @@ fallback. Legacy raw input also prefers and records its automatic selection.
 Player one avoids player two's remembered automatic device when another candidate
 exists, unless both preferences name the same device. Explicit assignments
 retain precedence. No device identity is inferred beyond SDL serial/path keys.
+
+Runtime controller samples now include normalized joystick aliases only when
+SDL is configured to emit normalized events for that player. The action
+resolver joins configured and sampled alias sets before conflict checks, so
+physical-to-standard-to-event overlap is recognized even across alias sources.
+Raw event mode does not assume standardized event indices. Launcher mode
+validation remains conservative until engine declarations are available.
