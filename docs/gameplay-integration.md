@@ -715,3 +715,12 @@ stop effects and disable supported automatic centring before use. No cached
 haptic effects are replayed; subsequent game force requests create new effects.
 Devices not reported as haptic are not repeatedly probed. Recovery of an
 already-open but malfunctioning haptic handle remains separate from open retry.
+
+An already-open haptic handle is retired when every currently requested,
+supported active haptic channel has accumulated at least three actual failed
+delivery attempts. A healthy requested channel prevents this whole-handle
+recovery. Effects and rumble are stopped before closing, and reopening is
+eligible after a 1600 ms minimum delay, followed by the existing initialization
+backoff and neutral checks. The failing command is not replayed. Historical
+warning bit 2048 records scheduled handle recovery. Hardware validation of
+this policy remains necessary.

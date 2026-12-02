@@ -116,6 +116,7 @@ void testForceRetry() {
     settings::ForceRetry retry;
     CHECK(retry.ready(100, true));
     retry.result(100, false);
+    CHECK(retry.consecutiveFailures() == 1);
     CHECK(!retry.ready(199, true));
     CHECK(retry.ready(199, false));
     CHECK(retry.ready(200, true));
@@ -123,8 +124,10 @@ void testForceRetry() {
     CHECK(!retry.ready(399, true));
     CHECK(retry.ready(400, true));
     retry.result(400, true);
+    CHECK(retry.consecutiveFailures() == 0);
     CHECK(retry.ready(400, true));
     for (int i = 0; i < 10; ++i) retry.result(500, false);
+    CHECK(retry.consecutiveFailures() == 5);
     CHECK(!retry.ready(2099, true));
     CHECK(retry.ready(2100, true));
     retry.reset();

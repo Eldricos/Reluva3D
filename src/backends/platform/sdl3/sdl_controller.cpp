@@ -1028,7 +1028,7 @@ void SdlSystem::retryHapticOpen(Controller &c) {
     if (!c.hapticOpenPending || c.haptic || !c.connected())
         return;
     const auto now = SDL_GetTicks();
-    if (!c.hapticOpenRetry.ready(now, true))
+    if (now < c.hapticReopenAfter || !c.hapticOpenRetry.ready(now, true))
         return;
     if (SDL_WasInit(SDL_INIT_HAPTIC) || SDL_InitSubSystem(SDL_INIT_HAPTIC))
         c.haptic = SDL_OpenHapticFromJoystick(c.joystick());
@@ -1061,9 +1061,10 @@ void SdlSystem::retryHapticOpen(Controller &c) {
     if ((c.features & SDL_HAPTIC_GAIN) && !SDL_SetHapticGain(c.haptic, 100))
         forceWarning(c.forceWarnings, 128, c.deviceKey, "hardware gain update failed");
     c.hapticOpenPending = false;
+    c.hapticReopenAfter = 0;
     c.hapticOpenRetry.reset();
-    for (auto &retry : c.forceRetry)
-        retry.reset();
+    for (int channel : {0, 1, 2, 3, 5})
+        c.forceRetry[channel].reset();
 }
 
 void SdlSystem::resendRumble(Controller &c) {
@@ -1143,11 +1144,23 @@ void SdlSystem::closeDevices(Controller &c) {
 void SdlSystem::applyForce(Controller &c, const GamepadForce &f) {
     if (!c.connected()) return;
     const auto now = SDL_GetTicks();
+    unsigned requestedHaptics = 0;
+    unsigned exhaustedHaptics = 0;
+    auto observe = [&](int channel, bool active) {
+        if (!active) return;
+        ++requestedHaptics;
+        if (c.forceRetry[channel].consecutiveFailures() >= 3)
+            ++exhaustedHaptics;
+    };
     auto deliver = [&](int channel, int &id, const SDL_HapticEffect &effect, bool active) {
         auto &retry = c.forceRetry[channel];
-        if (!retry.ready(now, active)) return false;
+        if (!retry.ready(now, active)) {
+            observe(channel, active);
+            return false;
+        }
         const bool ok = apply(c.haptic, id, effect, active);
         retry.result(now, ok);
+        observe(channel, active);
         return ok;
     };
     bool constantDelivered = false, periodicDelivered = false;
@@ -1162,6 +1175,8 @@ void SdlSystem::applyForce(Controller &c, const GamepadForce &f) {
             else
                 forceWarning(c.forceWarnings, 32, c.deviceKey, "automatic centring update failed");
         }
+        if (c.features & SDL_HAPTIC_AUTOCENTER)
+            observe(5, centre != 0);
         c.autoCentre = f.autoCentre;
         if (c.features & SDL_HAPTIC_CONSTANT) {
             SDL_HapticEffect e = effectOf(SDL_HAPTIC_CONSTANT);
@@ -1207,6 +1222,20 @@ void SdlSystem::applyForce(Controller &c, const GamepadForce &f) {
             if (!periodicDelivered)
                 forceWarning(c.forceWarnings, 8, c.deviceKey, "periodic effect failed");
         }
+    }
+    // Reopen only when every currently requested, supported haptic channel
+    // has repeatedly failed. An isolated effect failure must not disrupt a
+    // working spring, damper or centring effect.
+    if (c.haptic && requestedHaptics && requestedHaptics == exhaustedHaptics) {
+        forceWarning(c.forceWarnings, 2048, c.deviceKey, "haptic handle recovery scheduled");
+        stopForces(c);
+        SDL_CloseHaptic(c.haptic);
+        c.haptic = nullptr;
+        c.features = 0;
+        c.hapticOpenPending = true;
+        c.hapticReopenAfter = now + 1600;
+        c.hapticOpenRetry.reset();
+        return; // Do not replay this command on a replacement handle.
     }
     if (c.rumble && !c.isWheel) {
         // Only translate force channels that were not delivered by haptics.

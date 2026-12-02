@@ -27,6 +27,7 @@ struct SdlSystem::Controller {
     SDL_Haptic *haptic = nullptr;
     settings::ForceRetry hapticOpenRetry;
     bool hapticOpenPending = false;
+    uint64_t hapticReopenAfter = 0;
     uint32_t features = 0;
     int constant = -1;
     int spring = -1;

@@ -100,6 +100,7 @@ public:
     bool ready(uint64_t now, bool active) const;
     void result(uint64_t now, bool success);
     void reset();
+    unsigned consecutiveFailures() const { return _failures; }
 private:
     uint64_t _retryAt = 0;
     unsigned _failures = 0;
