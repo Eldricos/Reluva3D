@@ -2385,7 +2385,8 @@ void Launcher::drawAssignedInputMonitor() {
                 std::vector<float> raw;
                 uint32_t buttons = 0;
                 aux.connected = enabled && assignments == 1 && !available(key) &&
-                    SdlSystem::inspectController(key, raw, buttons);
+                    SdlSystem::inspectController(key, raw, buttons, &aux.deviceInstance);
+                aux.inputReady = aux.connected; // Preview, not the gameplay arming latch.
                 ImGui::TextWrapped("%s: %s", role ? "Shifter" : "Pedals", label(key).c_str());
                 if (aux.connected) {
                     aux.axisCount = static_cast<int>(std::min(raw.size(), size_t(32)));
@@ -2404,6 +2405,23 @@ void Launcher::drawAssignedInputMonitor() {
                 }
             }
             settings::calibrateAuxiliaryPedals(sample, pedalProfile, profile);
+            const GamepadState calibrated = sample;
+            // Match the runtime filter, but never mutate the backend's gameplay history.
+            auto filterSettings = effective;
+            if (!profileName.empty() && profileName != "default")
+                for (const auto &[key, value] : _config.values(Config::engineSection("controller-profile:" + profileName)))
+                    filterSettings["profile." + key] = value;
+            if (!pedalKey.empty() && pedalKey != "disabled" && pedalKey != "auto")
+                for (const auto &[key, value] : _config.values(Config::engineSection("pedal-device:" + pedalKey)))
+                    filterSettings["pedal." + key] = value;
+            const int frame = ImGui::GetFrameCount();
+            auto &filter = _assignedFilter[player];
+            if (_assignedFilterFrame[player] != frame - 1 || _assignedFilterSettings[player] != filterSettings)
+                filter.reset();
+            _assignedFilterFrame[player] = frame;
+            _assignedFilterSettings[player] = std::move(filterSettings);
+            filter.update(sample, profile.analogueSmoothing, SDL_GetTicks(), true);
+            ImGui::TextDisabled("Analogue smoothing: %.0f%% (preview)", double(profile.analogueSmoothing * 100));
             if (primaryConnected) {
                 const auto mapped = SdlSystem::primaryBindingAliases(keys[player], player, profile, pedalProfile);
                 aliases.insert(aliases.end(), mapped.begin(), mapped.end());
@@ -2449,11 +2467,18 @@ void Launcher::drawAssignedInputMonitor() {
                 ImGui::Text("Transmission: %s", transmission.mode == settings::TransmissionMode::kSequential ?
                     "Sequential" : "Game defaults");
             ImGui::Text("Standardized buttons: 0x%08x", unsigned(sample.buttons));
-            if (primaryConnected && ImGui::TreeNode("Primary raw versus final output")) {
+            if ((primaryConnected || sample.pedals.connected) && ImGui::TreeNode("Calibrated versus filtered output")) {
+                ImGui::TextDisabled("Primary raw / calibrated incl. pedals / filtered");
                 const auto &before = _assignedPreview[player].uncalibrated;
-                for (int i = 0; i < 6; ++i)
-                    ImGui::Text("Axis %d: %.3f -> %.3f", i, double(before.axes[i]), double(sample.axes[i]));
-                ImGui::Text("Clutch: %.3f -> %.3f", double(before.clutch), double(sample.clutch));
+                for (int i = 0; i < 6; ++i) {
+                    if (primaryConnected)
+                        ImGui::Text("Axis %d: %.3f / %.3f / %.3f", i, double(before.axes[i]),
+                            double(calibrated.axes[i]), double(sample.axes[i]));
+                    else
+                        ImGui::Text("Axis %d: -- / %.3f / %.3f", i,
+                            double(calibrated.axes[i]), double(sample.axes[i]));
+                }
+                ImGui::Text("Clutch: %.3f (unfiltered)", double(sample.clutch));
                 ImGui::TreePop();
             }
             ImGui::PopID();
@@ -2462,7 +2487,7 @@ void Launcher::drawAssignedInputMonitor() {
         const auto gameId = _config.get(_assignedMonitorTarget, "gameid");
         if (meta && meta->gameplayCapabilities(gameId).actionBindings &&
             ImGui::CollapsingHeader("Live action preview", ImGuiTreeNodeFlags_DefaultOpen)) {
-            ImGui::TextWrapped("Polled controller bindings only. Keyboard, mouse, legacy joystick events and native game controls are not simulated. Each context is previewed separately.");
+            ImGui::TextWrapped("Polled controller bindings use the filtered preview values. Keyboard, mouse, legacy joystick events and native game controls are not simulated. Each context is previewed separately.");
             const auto actions = meta->inputActions(gameId);
             const auto caps = meta->gameplayCapabilities(gameId);
             if (caps.joystickEventMode == JoystickEventMode::kNormalized)
@@ -3193,6 +3218,7 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
         _controllerProfilesOpen = true;
     if (ImGui::Button("Monitor assigned controllers...")) {
         _assignedMonitorTarget = section;
+        for (auto &filter : _assignedFilter) filter.reset();
         _assignedPreview[0] = {};
         _assignedPreview[1] = {};
         _assignedMonitorOpen = true;

@@ -57,7 +57,8 @@ public:
     /** Connected gamepads and wheels, optionally including other raw joysticks for inspection. */
     static std::vector<std::pair<std::string, std::string>> controllerDevices(bool includeAuxiliary = false);
     /** Read physical axes/buttons without opening haptics or modifying player assignments. */
-    static bool inspectController(const std::string &device, std::vector<float> &axes, uint32_t &buttons);
+    static bool inspectController(const std::string &device, std::vector<float> &axes, uint32_t &buttons,
+                                  uint64_t *instance = nullptr);
     /** Preview a primary device using gameplay calibration, without opening force effects. */
     struct ControllerPreview {
         std::string key;

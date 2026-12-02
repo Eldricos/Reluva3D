@@ -291,6 +291,9 @@ private:
     std::string _editingProfile;
     std::string _monitorDevice, _identifySection, _identifyKey;
     SdlSystem::ControllerPreview _profilePreview, _assignedPreview[2];
+    settings::AnalogueFilter _assignedFilter[2];
+    std::map<std::string, std::string> _assignedFilterSettings[2];
+    int _assignedFilterFrame[2] = {-1, -1};
     SdlSystem::ForceCapabilities _forceCapabilities;
     std::string _forceCapabilityDevice, _forceTestMessage;
     std::string _assignedMonitorTarget;

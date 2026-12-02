@@ -672,3 +672,10 @@ including inverted stick profiles and split trigger mappings. A full raw axis
 still overlaps either sign. Wheel steering with a shifted calibrated centre
 retains a conservative full-axis alias in the SDL gamepad layout. These aliases
 are shared by runtime arbitration and launcher conflict warnings.
+
+The assigned controller monitor now compares primary pre-calibration axes,
+calibrated values including auxiliary pedals, and optional filtered values.
+Live action previews consume the filtered sample. The monitor uses independent
+filter history per player and actual SDL device instances, resets on settings
+changes or interrupted sampling, and does not simulate gameplay neutral arming.
+No force feedback is applied by this preview.

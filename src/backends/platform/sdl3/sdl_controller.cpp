@@ -378,8 +378,10 @@ void SdlSystem::setControllerProfile(int player, const settings::ControllerProfi
 }
 
 // A controller's state: a pad's, or a wheel's by its axes.
-bool SdlSystem::inspectController(const std::string &device, std::vector<float> &axes, uint32_t &buttons) {
+bool SdlSystem::inspectController(const std::string &device, std::vector<float> &axes, uint32_t &buttons,
+                                  uint64_t *instance) {
     axes.clear(); buttons = 0;
+    if (instance) *instance = 0;
     for (const auto &d : devices(true)) {
         if (d.key != device) continue;
         auto *j = SDL_OpenJoystick(d.id);
@@ -389,8 +391,11 @@ bool SdlSystem::inspectController(const std::string &device, std::vector<float> 
             axes.push_back(std::clamp(SDL_GetJoystickAxis(j, i) / 32767.0f, -1.0f, 1.0f));
         for (int i = 0; i < std::min(32, SDL_GetNumJoystickButtons(j)); ++i)
             if (SDL_GetJoystickButton(j, i)) buttons |= 1u << i;
+        const bool connected = SDL_JoystickConnected(j);
+        if (connected && instance) *instance = d.id;
         SDL_CloseJoystick(j);
-        return true;
+        if (!connected) { axes.clear(); buttons = 0; }
+        return connected;
     }
     return false;
 }
@@ -432,6 +437,8 @@ bool SdlSystem::previewController(const std::string &device, const settings::Con
         readState(preview, out, profile);
         std::copy_n(preview.rest, 32, history.rest);
         std::copy_n(preview.pedalAxis, 2, history.pedalAxis);
+        out.deviceInstance = d.id;
+        out.inputReady = true; // Preview only; runtime neutral arming is not simulated.
         history.uncalibrated = out;
         settings::calibrateController(out, profile);
         const bool connected = preview.connected();
