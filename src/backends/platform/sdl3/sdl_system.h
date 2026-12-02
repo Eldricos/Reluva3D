@@ -63,7 +63,11 @@ public:
     struct ControllerPreview {
         std::string key;
         SDL_JoystickID instance = 0;
-        int steering = -1, accelerator = -1, brake = -1, clutch = -1, axisCount = 0;
+        int steering = -1;
+        int accelerator = -1;
+        int brake = -1;
+        int clutch = -1;
+        int axisCount = 0;
         int pedalAxis[2] = {-1, -1};
         float rest[32] = {};
         GamepadState uncalibrated;
@@ -71,9 +75,16 @@ public:
     static bool previewController(const std::string &device, const settings::ControllerProfile &profile,
                                   GamepadState &out, ControllerPreview &history);
     struct ForceCapabilities {
-        bool connected = false, rumble = false, haptic = false;
-        bool constant = false, spring = false, damper = false, sine = false, square = false;
-        bool autoCentre = false, gain = false;
+        bool connected = false;
+        bool rumble = false;
+        bool haptic = false;
+        bool constant = false;
+        bool spring = false;
+        bool damper = false;
+        bool sine = false;
+        bool square = false;
+        bool autoCentre = false;
+        bool gain = false;
         int effectSlots = 0;
         std::string inspectionError;
     };
@@ -260,7 +271,10 @@ private:
     bool _focusLostPending = false;
     std::atomic<uint64_t> _pausedMillis{0};
     std::atomic<uint64_t> _pauseStarted{0};
-    std::string _titleName, _titleExpansion, _titleLanguage, _titleVersion;
+    std::string _titleName;
+    std::string _titleExpansion;
+    std::string _titleLanguage;
+    std::string _titleVersion;
     std::string _lastWindowTitle;
     uint64_t _fpsSampleStart = 0;
     unsigned _fpsFrames = 0;

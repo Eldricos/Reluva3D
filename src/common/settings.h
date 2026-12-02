@@ -22,21 +22,38 @@ struct ControllerProfile {
     float vibration = 1;
     bool invertLeftY = false;
     bool invertRightY = false;
-    float wheelDeadZone = 0, wheelSensitivity = 1, pedalDeadZone = 0, wheelForce = 1;
+    float wheelDeadZone = 0;
+    float wheelSensitivity = 1;
+    float pedalDeadZone = 0;
+    float wheelForce = 1;
     bool invertSteering = false;
     int steeringAxis = 0; ///< Physical wheel axis; legacy profiles use axis zero.
-    int acceleratorAxis = -1, brakeAxis = -1, clutchAxis = -1;
-    float steeringLeft = -1, steeringCentre = 0, steeringRight = 1;
-    float steeringCurve = 1, pedalCurve = 1, stickCurve = 1;
+    int acceleratorAxis = -1;
+    int brakeAxis = -1;
+    int clutchAxis = -1;
+    float steeringLeft = -1;
+    float steeringCentre = 0;
+    float steeringRight = 1;
+    float steeringCurve = 1;
+    float pedalCurve = 1;
+    float stickCurve = 1;
     bool combinedPedals = false;
     int wheelRotationDegrees = 0; ///< Zero uses the driver's configured physical range.
     float wheelAutoCentre = 1; ///< Maximum hardware centring strength.
-    float wheelConstantGain = 1, wheelSpringGain = 1, wheelDamperGain = 1, wheelVibrationGain = 1;
+    float wheelConstantGain = 1;
+    float wheelSpringGain = 1;
+    float wheelDamperGain = 1;
+    float wheelVibrationGain = 1;
     bool invertForceFeedback = false; ///< Additional force-direction reversal, independent of steering input.
-    float acceleratorRest = 1, acceleratorFull = -1;
-    float brakeRest = 1, brakeFull = -1;
-    float clutchRest = 1, clutchFull = -1;
-    bool acceleratorCalibrated = false, brakeCalibrated = false, clutchCalibrated = false;
+    float acceleratorRest = 1;
+    float acceleratorFull = -1;
+    float brakeRest = 1;
+    float brakeFull = -1;
+    float clutchRest = 1;
+    float clutchFull = -1;
+    bool acceleratorCalibrated = false;
+    bool brakeCalibrated = false;
+    bool clutchCalibrated = false;
 };
 /** Detect a replaced primary or auxiliary device in normalized event history. */
 bool controllerSourceChanged(const GamepadState &previous, const GamepadState &current);
@@ -49,14 +66,18 @@ public:
 private:
     std::array<float, 6> _values{};
     uint64_t _time = 0;
-    uint64_t _primary = 0, _pedals = 0;
-    bool _primaryReady = false, _pedalsReady = false, _valid = false;
+    uint64_t _primary = 0;
+    uint64_t _pedals = 0;
+    bool _primaryReady = false;
+    bool _pedalsReady = false;
+    bool _valid = false;
 };
 
 /** Calibration of an independent pedal device; disabled axes leave primary controls alone. */
 struct PedalProfile {
     int axis[3] = {-1, -1, -1}; ///< Accelerator, brake, clutch.
-    float rest[3] = {}, full[3] = {};
+    float rest[3] = {};
+    float full[3] = {};
 };
 /** Parse the device-specific calibration, rejecting invalid or conflicting axes. */
 PedalProfile pedalProfile(const std::map<std::string, std::string> &values);
