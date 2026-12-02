@@ -545,3 +545,9 @@ failed constant and periodic channels, without doubling successfully delivered
 haptic effects. Spring and damper are not translated into rumble, and wheels
 never use the gamepad fallback. Motor routing and clipping have regression
 assertions; actual driver delivery still requires hardware verification.
+
+NFS refreshes unchanged force commands at 250 ms intervals to allow recovery
+from transient driver failures. Backend samples expose connection identity and
+pre-sample neutral arming readiness; NFS resets its input and force cache on
+replacement, capability change or suppressed input, including a reconnect that
+occurs between polls. The guest's initial joystick layout remains unchanged.

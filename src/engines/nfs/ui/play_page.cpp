@@ -216,7 +216,7 @@ GamepadState PlayPage::mappedController(const GamepadState &primary, bool connec
     _drivingInput.controller(0, connected ? &primary : nullptr);
     GamepadState secondary;
     _drivingInput.controller(1, _sys && _sys->readGamepad(1, secondary) ? &secondary : nullptr);
-    if (!_inputFocused || !connected) {
+    if (!_inputFocused || !connected || !primary.inputReady) {
         state = {};
         state.wheel = _primaryWheel;
         _inputArmed = false;
@@ -312,6 +312,7 @@ void PlayPage::stopForces() {
         _sys->setGamepadForce({});
     _force = {};
     _forceShown = false;
+    _forceSentMs = 0;
 }
 
 void PlayPage::passForces() {
@@ -325,11 +326,15 @@ void PlayPage::passForces() {
         return;
     }
     const GamepadForce f = _host->gamepadForce();
-    if (_forceShown && f == _force)
+    const auto now = _sys->getMillis();
+    // Refresh unchanged requests periodically so a transient driver failure,
+    // remapping or rearming cannot permanently suppress an active effect.
+    if (_forceShown && f == _force && now - _forceSentMs < 250)
         return;
     _sys->setGamepadForce(f);
     _force = f;
     _forceShown = true;
+    _forceSentMs = now;
 }
 
 void PlayPage::start() {
@@ -434,6 +439,7 @@ void PlayPage::start() {
             _primaryConnected = true;
             _primaryWheel = _pad.wheel;
             _primaryForceFeedback = _pad.forceFeedback;
+            _primaryInstance = _pad.deviceInstance;
         }
     }
     _host = std::make_unique<GameHost>(_folders, options);
@@ -586,8 +592,11 @@ void PlayPage::pollGamepad() {
         return;
     GamepadState primary;
     const bool connected = _sys->readGamepad(primary);
-    if (connected != _primaryConnected) {
+    if (connected != _primaryConnected || primary.deviceInstance != _primaryInstance ||
+        primary.forceFeedback != _primaryForceFeedback || !primary.inputReady) {
         _primaryConnected = connected;
+        _primaryInstance = primary.deviceInstance;
+        _primaryForceFeedback = connected && primary.forceFeedback;
         _inputArmed = false;
         stopForces();
     }

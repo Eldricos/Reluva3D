@@ -149,6 +149,8 @@ struct GamepadState {
     bool wheel = false;         // a racing wheel
     bool forceFeedback = false; // it can be given forces (a wheel's motor) or rumble (System::setGamepadForce)
     std::vector<std::pair<std::string, std::string>> bindingAliases; ///< Player-qualified mappings for this sample.
+    uint64_t deviceInstance = 0; ///< Backend connection identity, zero when unavailable.
+    bool inputReady = true; ///< False while backend neutral-input arming suppresses a sample.
 };
 
 /**

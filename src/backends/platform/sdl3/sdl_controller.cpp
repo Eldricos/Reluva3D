@@ -776,7 +776,9 @@ bool SdlSystem::readGamepad(GamepadState &out) {
     }
     out.bindingAliases = c.bindingAliases;
     out.wheel = c.isWheel;
-    out.forceFeedback = c.haptic || c.rumble;
+    out.forceFeedback = (c.haptic && (c.features & (SDL_HAPTIC_CONSTANT | SDL_HAPTIC_SPRING | SDL_HAPTIC_DAMPER | SDL_HAPTIC_SINE | SDL_HAPTIC_SQUARE | SDL_HAPTIC_AUTOCENTER))) || (!c.isWheel && c.rumble);
+    out.deviceInstance = SDL_GetJoystickID(c.joystick());
+    out.inputReady = c.inputArmed;
     resendRumble(c);
     readState(c, out, _controllerProfile[0]);
     settings::calibrateController(out, _controllerProfile[0]);
@@ -876,7 +878,9 @@ bool SdlSystem::readGamepad(int index, GamepadState &out) {
     }
     out.bindingAliases = _second->bindingAliases;
     out.wheel = _second->isWheel;
-    out.forceFeedback = _second->haptic || _second->rumble;
+    out.forceFeedback = (_second->haptic && (_second->features & (SDL_HAPTIC_CONSTANT | SDL_HAPTIC_SPRING | SDL_HAPTIC_DAMPER | SDL_HAPTIC_SINE | SDL_HAPTIC_SQUARE | SDL_HAPTIC_AUTOCENTER))) || (!_second->isWheel && _second->rumble);
+    out.deviceInstance = SDL_GetJoystickID(_second->joystick());
+    out.inputReady = _second->inputArmed;
     resendRumble(*_second);
     readState(*_second, out, _controllerProfile[1]);
     settings::calibrateController(out, _controllerProfile[1]);

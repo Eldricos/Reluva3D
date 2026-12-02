@@ -117,7 +117,7 @@ private:
     void say(const std::string &line);
     // The game controller's state passed on to the game, when it changes.
     void pollGamepad();
-    // The forces the game's effects add up to, passed on when they change;
+    // The forces the game's effects add up to, passed on when they change or need refreshing;
     // stopped when the page is left or the game ends.
     void passForces();
     void stopForces();
@@ -145,6 +145,7 @@ private:
     bool _inputFocused = true;
     bool _inputArmed = false;
     bool _primaryConnected = false;
+    uint64_t _primaryInstance = 0;
     bool _primaryWheel = false;
     bool _primaryForceFeedback = false;
     bool _leftMouseHeld = false;
@@ -164,6 +165,7 @@ private:
     std::string _keysLine = "Keys and mouse go to the game   Ctrl+F5: launcher";
     GamepadForce _force; // as last passed on
     bool _forceShown = false;
+    uint64_t _forceSentMs = 0;
     bool _padOffered = false; // a joystick offered to the game at its start
     // the mouse's moves not yet passed on (fractions)
     float _mouseLeftX = 0;
