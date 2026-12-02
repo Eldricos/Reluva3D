@@ -3740,8 +3740,10 @@ std::vector<input::Action> ScenePage::inputActions() {
 }
 
 void ScenePage::configureInput(const std::map<std::string, std::string> &settings) {
-    _adventureEvents.configure(inputActions(), settings);
-    _adventurePads.configure(inputActions(), settings);
+    auto actions = inputActions();
+    for (auto &action : actions) action.exclusive = true;
+    _adventureEvents.configure(actions, settings);
+    _adventurePads.configure(actions, settings);
     _adventureConfigured = true;
     _adventurePadsArmed = false;
 }
@@ -3793,6 +3795,17 @@ bool ScenePage::handleAdventureInput(const Event &ev) {
     _adventureEvents.setContext("adventure");
     _adventureEvents.clear();
     _adventureEvents.event(ev);
+    if (_ctx.sys.normalizedJoystickEvents() &&
+        (ev.type == EventType::kJoyButtonDown || ev.type == EventType::kJoyHat || ev.type == EventType::kJoyAxis)) {
+        _adventurePads.setContext("adventure");
+        input::BindingAliases aliases;
+        for (int player = 0; player < 2; ++player) {
+            GamepadState pad;
+            _adventurePads.controller(player, _ctx.sys.readGamepad(player, pad) ? &pad : nullptr);
+            input::addNormalizedEventAliases(aliases, player);
+        }
+        _adventureEvents.suppressPolledEvents(_adventurePads, aliases);
+    }
     if (ev.type == EventType::kKeyDown || ev.type == EventType::kMouseDown ||
         ev.type == EventType::kMouseWheel || ev.type == EventType::kMouseMove ||
         ev.type == EventType::kJoyButtonDown || ev.type == EventType::kJoyAxis || ev.type == EventType::kJoyHat) {

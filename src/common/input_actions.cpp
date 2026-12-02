@@ -281,6 +281,37 @@ float Resolver::tokenValue(const std::string &s) const {
     if(s.starts_with("motion:")) return directional(s[7]=='x'?_mouseX:_mouseY,s.back()=='+'?1:s.back()=='-'?-1:0);
     return 0;
 }
+void Resolver::suppressPolledEvents(const Resolver &polled, const BindingAliases &aliases) {
+    // Only the event resolver's transient joystick state is changed. Keyboard,
+    // mouse and independent raw joystick events retain their normal handling.
+    for (int player = 0; player < 2; ++player) {
+        const std::string suffix = player ? "2:" : ":";
+        auto represented = [&](const std::string &token) {
+            for (const auto &entry : polled._actions) {
+                if (entry.action.context != polled._context) continue;
+                for (const auto &other : entry.tokens) {
+                    const float active = std::abs(polled.tokenValue(other));
+                    if ((entry.action.analogue ? active > 0 : active >= .5f) &&
+                        bindingsConflict(token, other, aliases))
+                        return true;
+                }
+            }
+            return false;
+        };
+        for (int i = 0; i < 32; ++i)
+            if ((_joyButtons[player] & (1u << i)) && represented("joybutton" + suffix + std::to_string(i)))
+                _joyButtons[player] &= ~(1u << i);
+        for (auto &[index, value] : _joyAxes[player])
+            if (value != 0 && represented("joyaxis" + suffix + std::to_string(index) + (value > 0 ? "+" : "-")))
+                value = 0;
+        const char *names[] = {"up","down","left","right"};
+        const int bits[] = {joyhat::kUp,joyhat::kDown,joyhat::kLeft,joyhat::kRight};
+        for (int i = 0; i < 4; ++i)
+            if ((_hat[player] & bits[i]) && represented("hat" + suffix + names[i]))
+                _hat[player] &= ~bits[i];
+    }
+}
+
 float Resolver::value(const std::string &id) const {
     // Only accepted inputs can reserve a control. A suppressed action must
     // not block a later action via a different, overlapping alias.

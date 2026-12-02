@@ -401,3 +401,9 @@ in BOTF, NetImmerse, Generations and Harbinger. Accepted active tokens alone
 reserve inputs: a suppressed intermediate action cannot block another independent
 action. The split event/controller resolvers in Clue and AWE still need coordination;
 Sith's separate player resolvers do not arbitrate across virtual devices.
+
+Clue and AWE enable exclusive arbitration in both their event and polled
+resolvers. A backend query identifies normalized joystick events at runtime;
+when a matching polled binding is active, the transient duplicate event is
+suppressed in favor of polling. Independent event bindings and legacy raw
+events remain available. Existing repeat and edge-trigger behavior is retained.

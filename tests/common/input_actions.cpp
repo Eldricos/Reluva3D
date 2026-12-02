@@ -135,6 +135,37 @@ void testExclusiveClaimChain() {
     CHECK(resolver.value("second") == 1);
 }
 
+void testSplitInputDeduplication() {
+    const std::vector<input::Action> actions = {
+        {"polled","Polled","play",{"pad:GamepadFaceDown"},false,true},
+        {"event","Event","play",{"joybutton:0","joybutton:1"},false,true}
+    };
+    input::Resolver polled, events;
+    polled.configure(actions, {});
+    events.configure(actions, {});
+    polled.setContext("play");
+    events.setContext("play");
+    GamepadState pad;
+    pad.buttons = 1u << kPadSouth;
+    polled.controller(0,&pad);
+    input::BindingAliases aliases;
+    input::addNormalizedEventAliases(aliases, 0);
+    Event e{};
+    e.type = EventType::kJoyButtonDown; e.joyButton = 0;
+    events.event(e);
+    CHECK(events.value("event") == 1);
+    events.suppressPolledEvents(polled, aliases);
+    CHECK(events.value("event") == 0);
+    CHECK(polled.value("polled") == 1);
+    e.joyButton = 1; events.event(e);
+    events.suppressPolledEvents(polled, aliases);
+    CHECK(events.value("event") == 1);
+    polled.controller(0,nullptr);
+    events.clear(); e.joyButton = 0; events.event(e);
+    events.suppressPolledEvents(polled, aliases);
+    CHECK(events.value("event") == 1);
+}
+
 void testExclusiveActions() {
     input::Resolver resolver;
     resolver.configure({
@@ -227,6 +258,7 @@ static const reluva::test::Suite kSuite("common.unit.input_actions", {
     {"binding conflicts", [](const std::filesystem::path &) { testBindings(); }},
     {"resolver state", [](const std::filesystem::path &) { testResolver(); }},
     {"exclusive actions", [](const std::filesystem::path &) { testExclusiveActions(); }},
+    {"split input deduplication", [](const std::filesystem::path &) { testSplitInputDeduplication(); }},
     {"exclusive claim chain", [](const std::filesystem::path &) { testExclusiveClaimChain(); }},
     {"runtime conflict scopes", [](const std::filesystem::path &) { testConflictScopes(); }},
     {"calibration", [](const std::filesystem::path &) { testCalibration(); }},

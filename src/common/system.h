@@ -94,6 +94,8 @@ public:
 
     /** Opt into unmodified physical joystick events. The default preserves legacy behaviour. */
     virtual void setRawJoystickEvents(bool raw) { (void)raw; }
+    /** Whether joystick events are synthesized from normalized controller samples. */
+    virtual bool normalizedJoystickEvents() const { return false; }
     /** Opt into calibrated events for both players; older adapters receive player one only. */
     virtual void setJoystickEventPlayers(int players) { (void)players; }
 

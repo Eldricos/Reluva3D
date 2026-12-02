@@ -59,6 +59,8 @@ public:
     void clear();
     /** Strongest alternative value, signed for analogue actions; digital values are zero or one. */
     float value(const std::string &id) const;
+    /** Drop normalized event tokens already represented by an active polled binding. */
+    void suppressPolledEvents(const Resolver &polled, const BindingAliases &aliases);
 private:
     float tokenValue(const std::string &token) const;
     struct Entry { Action action; std::vector<std::string> tokens; };

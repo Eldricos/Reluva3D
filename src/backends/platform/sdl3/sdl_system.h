@@ -80,6 +80,7 @@ public:
     Error init3D(int width, int height, gfx::Renderer3D *&out) override;
     bool pollEvent(Event &event) override;
     void setRawJoystickEvents(bool raw) override;
+    bool normalizedJoystickEvents() const override { return !_rawJoystickEvents; }
     void setJoystickEventPlayers(int players) override;
     void setTextInput(bool on) override;
     void setMouseCursorVisible(bool visible) override;

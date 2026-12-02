@@ -1332,8 +1332,10 @@ std::vector<input::Action> Play::inputActions() {
 }
 
 void Play::configureInput(const std::map<std::string, std::string> &settings) {
-    _cameraInput.configure(inputActions(), settings);
-    _cameraEvents.configure(inputActions(), settings);
+    auto actions = inputActions();
+    for (auto &action : actions) action.exclusive = true;
+    _cameraInput.configure(actions, settings);
+    _cameraEvents.configure(actions, settings);
     _cameraConfigured = true;
     clearInput();
 }
@@ -1375,6 +1377,17 @@ void Play::handleEvent(const Event &ev) {
         // unrelated events.
         _cameraEvents.clear();
         _cameraEvents.event(ev);
+        if (_sys.normalizedJoystickEvents() &&
+            (ev.type == EventType::kJoyButtonDown || ev.type == EventType::kJoyHat || ev.type == EventType::kJoyAxis)) {
+            _cameraInput.setContext("board");
+            input::BindingAliases aliases;
+            for (int player = 0; player < 2; ++player) {
+                GamepadState pad;
+                _cameraInput.controller(player, _sys.readGamepad(player, pad) ? &pad : nullptr);
+                input::addNormalizedEventAliases(aliases, player);
+            }
+            _cameraEvents.suppressPolledEvents(_cameraInput, aliases);
+        }
         if (ev.type == EventType::kKeyDown || ev.type == EventType::kMouseDown ||
             ev.type == EventType::kMouseWheel || ev.type == EventType::kMouseMove ||
             ev.type == EventType::kJoyButtonDown || ev.type == EventType::kJoyHat ||
