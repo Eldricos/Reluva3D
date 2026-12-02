@@ -302,6 +302,8 @@ private:
     std::vector<float> _bindingBaseline;
     uint32_t _bindingBaselineButtons = 0;
     bool _bindingPhysicalCapture = false;
+    bool _bindingPhysicalArmed = false;
+    int _bindingModifierCandidate = 0;
     std::string _bindingError;
     std::map<std::string, std::string> _pendingBindings;
     void drawGameplaySettings(const std::string &section, const std::string &engineId,

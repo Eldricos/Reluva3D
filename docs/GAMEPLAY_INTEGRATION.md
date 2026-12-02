@@ -297,3 +297,15 @@ focus loss, transient input and calibration math. The existing SDL virtual
 controller suite covers device polling and rumble. Run both alongside the
 engine-specific input tests before advertising a capability. These newly
 added tests have not been executed on the development branch.
+
+
+Stage 3 input capture: physical capture is explicitly armed, including
+button-only devices with no axes. Changing player/device, closing or
+unfocusing the binding editor, Escape, and disconnecting disarm capture.
+Simultaneous axis/button motion is rejected instead of guessing a binding.
+Raw directional axis capture requires a direction that is inactive at
+rest and crosses the digital activation threshold; calibrated pedal or
+clutch tokens should be used for other rest/full ranges. Explicit device
+assignments constrain capture; automatic assignments warn that a raw
+binding may refer to a different device. Modifier-only keys are captured
+on release to allow the main key of a keyboard chord to arrive first.
