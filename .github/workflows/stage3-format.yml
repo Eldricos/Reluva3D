@@ -1,0 +1,44 @@
+name: Stage 3 formatting preparation
+
+on:
+  push:
+    branches:
+      - launcher/format-stage3
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    if: github.ref == 'refs/heads/launcher/format-stage3'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install repository formatter
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-format-18
+      - name: Apply and verify formatting
+        run: |
+          python3 tools/format.py
+          python3 tools/format.py --check
+          git diff --check
+          git diff --stat
+          git diff --binary > /tmp/stage3-format.patch
+      - name: Keep formatting patch
+        uses: actions/upload-artifact@v7
+        with:
+          name: stage3-format-patch
+          path: /tmp/stage3-format.patch
+      - name: Save formatted sources on preparation branch only
+        run: |
+          git add -- src tests
+          if git diff --cached --quiet; then
+            echo "No formatting changes needed"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "style: apply clang-format 18 to repository sources"
+          git push origin HEAD:refs/heads/launcher/format-stage3
