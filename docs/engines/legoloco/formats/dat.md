@@ -75,6 +75,45 @@ waits 10 to 30 seconds, and it gives a target up after 180. A vehicle
 drives to a road piece picked by chance (`0x45350b`) *(from the
 code)*.
 
+The networks' table has a byte for each pair of nodes, the row being
+the larger node (`0x45dd80`): bits 2 and 3 are the door from the lower
+node towards the higher, bits 0 and 1 the door back, and `0xff` means
+no way. When the networks are rebuilt every byte starts as `0x80`, "not
+worked out yet" (`0x45d152`, `0x45d4ef`); working a pair out tries each
+of the four doors, keeps the shortest, and writes its door into every
+pair along the way still at `0x80` (`0x45dbc0`, `0x45dad0`). The
+chooser takes `0x80` and `0xff` alike as no known way (`0x434445`)
+*(from the code)*; after a full build none should be left *(inferred)*.
+
+A minifigure's home is the piece that made it, and never changes: a
+piece's spawner makes it, one of the five `PossibleMinifigs` picked by
+chance where none is asked for, up to the definition's limit alive
+(`0x458490`, `0x4349d0`). Deleting the piece removes what it made, and
+sends its workers looking for work again (`0x458270`). Made, a
+minifigure looks for a job at once, and again when it would go to work
+with none: the first piece, in the order placed, with fewer workers
+than its `MaxEmployees` whose `PossibleEmployees` names it (`0x433ca0`)
+*(from the code)*. A vehicle's piece is kept the same way, but it never
+looks for work.
+
+At its target (`0x434100`) a minifigure at home or at leisure waits 10
+to 30 seconds; at work it stays until the game's clock has gone 3600
+further, an hour if that clock counts seconds *(inferred)*.
+
+Each minifigure has a mood, a byte starting at 4 (`+0x88`, `0x433a5e`)
+*(from the code)*; the name
+is inferred from the frame sets it picks:
+
+- up 1 on reaching home or work, and 2 on reaching leisure, while it's
+  at most 6 (`0x43416d`, `0x4341e3`);
+- up 1, to at most 7, on getting a seat on a train at a station, and
+  down 1 when the train is full (`0x433530`);
+- down 1, to no lower than 0, on giving a target up (`0x433c71`).
+
+Standing still it shows it (`0x433160`): `angry` at 0, `sad` at 1 or 2,
+`normal` at 3 or 4, and `extactic` (the files' spelling) at 5 or more.
+Nothing else was found to read it.
+
 #### Surprises
 
 An `EasterEgg` line has ten fields, not the comment's seven: the new
@@ -87,10 +126,10 @@ sequence plays (`0x434f71`, `0x434fc5`) *(from the code)*:
 - the vehicle or minifigure that set it off becomes the easter egg
   resource and frame set, the same way (`0x435580`), for the number's
   seconds (`time()` plus it, kept at its `+0x68`): 0, 5, 10 or 300 on
-  the CD *(from the code; that it then goes back is inferred)*;
+  the CD *(from the code)*, after which it goes back *(inferred)*;
 - with each change the game plays `sounds\specialfx\reveal3` (22302)
   at the screen's middle (`0x447930`) and has the zoombox look at the
-  piece again (`0x459180`) *(from the code; the zoombox inferred)*;
+  piece again (`0x459180`) *(from the code)*, the zoombox's part *(inferred)*;
 - an object of the given resource (above 0) is made, as EE.INI's time
   events make theirs ([ee-ini.md](ee-ini.md#what-the-type-letters-do)):
   `R` at x, y from the piece, `W` from the board's corner, `S` from the
@@ -233,6 +272,6 @@ angry       28 31  3 0    1 5     0 0 0    0
 
 ## Open questions
 
-- Which piece is a minifigure's home (likely the piece that made it, by
-  `PossibleMinifigs`), what its `+0x88` counts, and what the ways'
-  table's value `0x80` marks.
+- What the game's clock at `0x4a99b4` counts in (the hour at work
+  suggests seconds), and whether a vehicle's mood, also set to 4, is
+  ever read.

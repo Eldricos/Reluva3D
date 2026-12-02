@@ -268,11 +268,11 @@ calls named were seen made, from the addresses given:
   | `0x3ea` | – | a player's number, kept in its profile (`0x439a19`), after which it sends `0x3ec`; nothing in this release sends it |
   | `0x3ec` | `0x14` + `0x390` a card | the cards a train's cars carry; the receiver sends them on in a new train with mail wagons (`0x43cd33`, `0x43ce10`) |
   | `0x3f3` | 10 | where a train is: its id, its owner's place, the place it's in, and its heading (`0x43b60d`, `0x43b9c7`) |
-  | `0x3f6` | from 17 | the trains for the map, 8 bytes each: id, two numbers, owner's place, place (`0x43bf65`, `0x43df5f`) *(inferred: the map's)* |
+  | `0x3f6` | from 17 | the trains for the map, 8 bytes each: id, two numbers, owner's place, place (`0x43bf65`, `0x43df5f`); that they're the map's is *(inferred)* |
   | `0x3f8` | 6 | calls a place's trains home: the map's button; its trains away come back, others' are let go (`0x43235e`, `0x43a6d0`) |
   | `0x3fa` | 4 | asks for an area's squares, answered with `0x3f9` (`0x43d520`) |
   | `0x3f4`, `0x3f5` | 4 | "my map is open" and "closed", sent as a player opens and closes the map; the others send their trains for the map (`0x3f6`) only to players whose map is open (`0x440310`, `0x440390`, `0x43df32`) |
-  | `0x3f7` | 12 | a train gone from a board, not by a gate: its id, its owner's place and the place it was in, sent by that place's copy (`0x440410`, from the train's destructor `0x44c0d0`); the owner takes it off its trains away and turns it round (`0x43a4b0`) *(the coming back inferred)* |
+  | `0x3f7` | 12 | a train gone from a board, not by a gate: its id, its owner's place and the place it was in, sent by that place's copy (`0x440410`, from the train's destructor `0x44c0d0`); the owner takes it off its trains away and turns it round (`0x43a4b0`); that it then comes back is *(inferred)* |
   | `0x3fb` | 8 | a card's attachment's number and its new one, from `LEGO.INI`'s `[POSTCARD]` `NextAttId`, to the card's addressee (`0x43b430`) |
 
   The arrangement (`0x3f1`) begins with the number of places and the
