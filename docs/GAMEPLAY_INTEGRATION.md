@@ -475,3 +475,9 @@ resolver joins configured and sampled alias sets before conflict checks, so
 physical-to-standard-to-event overlap is recognized even across alias sources.
 Raw event mode does not assume standardized event indices. Launcher mode
 validation remains conservative until engine declarations are available.
+
+Meta engines can declare raw or normalized joystick event mode and player count.
+Startup applies explicit declarations, and launcher conflict validation uses the
+same declaration. Normalized aliases are definitive only for declared players;
+unknown engines retain possible-overlap warnings. Clue and AWE retain the raw
+startup mode; other engines remain unspecified pending individual verification.

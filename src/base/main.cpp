@@ -215,6 +215,11 @@ int main(int argc, char **argv) {
             title.language = it->second;
         system.setGameWindowTitle(title.name, title.expansion, title.language, title.version);
         SDL_Log("Starting %s (%s)", target->description.c_str(), meta->name());
+        const auto eventCapabilities = meta->gameplayCapabilities(target->gameId);
+        if (eventCapabilities.joystickEventMode != JoystickEventMode::kUnspecified) {
+            system.setRawJoystickEvents(eventCapabilities.joystickEventMode == JoystickEventMode::kRaw);
+            system.setJoystickEventPlayers(eventCapabilities.joystickEventPlayers);
+        }
         auto engine = meta->create(system, *target);
         const auto started = std::chrono::steady_clock::now();
         const auto pausedBefore = system.focusPausedMillis();

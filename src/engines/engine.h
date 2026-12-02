@@ -77,11 +77,15 @@ struct SavedGameInfo {
 using InputAction = input::Action;
 
 /** Engine opt-in for features whose safety depends on simulation or input handling. */
+enum class JoystickEventMode { kUnspecified, kRaw, kNormalized };
+
 struct GameplayCapabilities {
     bool resume = false;
     bool actionBindings = false;
     bool manualPause = false;
     int maximumSafeFps = 0; ///< Zero: do not expose a shared FPS override yet.
+    JoystickEventMode joystickEventMode = JoystickEventMode::kUnspecified;
+    int joystickEventPlayers = 1;
 };
 
 /** A running game. Created by its MetaEngine, run once, then destroyed. */
