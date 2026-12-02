@@ -318,3 +318,10 @@ Profiles now support physical axis indices 0–31; the selected steering axis
 is excluded from pedal autodetection. Legacy profiles default to steering
 axis zero. Manual axis reassignment invalidates its previous calibration.
 The wizard measures logical travel, not hardware rotation range.
+
+Stage 3 auxiliary discovery: the live hardware monitor includes raw SDL
+joysticks in addition to gamepads and wheels, including button-only devices.
+Other joysticks are marked auxiliary and cannot start wheel calibration.
+Primary player selection, identification and automatic assignment still use
+only gamepads and wheels. Auxiliary runtime assignments and calibration are
+not yet available.

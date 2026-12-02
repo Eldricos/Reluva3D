@@ -49,8 +49,8 @@ public:
     void resetForLauncher();
     /** Configure shared normalized gamepad calibration for this game session. */
     void setControllerProfile(int player, const settings::ControllerProfile &profile, std::string device);
-    /** Connected normalized gamepads and racing wheels, with persistent preference keys. */
-    static std::vector<std::pair<std::string, std::string>> controllerDevices();
+    /** Connected gamepads and wheels, optionally including other raw joysticks for inspection. */
+    static std::vector<std::pair<std::string, std::string>> controllerDevices(bool includeAuxiliary = false);
     /** Read physical axes/buttons without opening haptics or modifying player assignments. */
     static bool inspectController(const std::string &device, std::vector<float> &axes, uint32_t &buttons);
     /** Report a connected device with a pressed button, excluding ambiguous simultaneous presses. */

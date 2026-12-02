@@ -80,13 +80,14 @@ struct DeviceChoice {
     bool pad;
 };
 
-std::vector<DeviceChoice> devices() {
+std::vector<DeviceChoice> devices(bool includeAuxiliary = false) {
     std::vector<DeviceChoice> result;
     int count = 0;
     if (auto *ids = SDL_GetJoysticks(&count)) {
         for (int i = 0; i < count; ++i) {
             const bool pad = SDL_IsGamepad(ids[i]);
-            if (!pad && SDL_GetJoystickTypeForID(ids[i]) != SDL_JOYSTICK_TYPE_WHEEL)
+            const bool primary = pad || SDL_GetJoystickTypeForID(ids[i]) == SDL_JOYSTICK_TYPE_WHEEL;
+            if (!primary && !includeAuxiliary)
                 continue;
             char guid[33]{};
             SDL_GUIDToString(SDL_GetJoystickGUIDForID(ids[i]), guid, sizeof(guid));
@@ -114,7 +115,7 @@ std::vector<DeviceChoice> devices() {
                 return d.key.starts_with(prefix);
             });
             result.push_back({ids[i], prefix + std::to_string(ordinal),
-                label + " (" + std::to_string(ordinal + 1) + ")", pad});
+                label + " (" + std::to_string(ordinal + 1) + ")" + (primary ? "" : " [auxiliary]"), pad});
         }
         SDL_free(ids);
     }
@@ -126,9 +127,9 @@ std::vector<DeviceChoice> devices() {
 
 } // namespace
 
-std::vector<std::pair<std::string, std::string>> SdlSystem::controllerDevices() {
+std::vector<std::pair<std::string, std::string>> SdlSystem::controllerDevices(bool includeAuxiliary) {
     std::vector<std::pair<std::string, std::string>> result;
-    for (const auto &d : devices())
+    for (const auto &d : devices(includeAuxiliary))
         result.emplace_back(d.key, d.label);
     return result;
 }
@@ -146,7 +147,7 @@ void SdlSystem::setControllerProfile(int player, const settings::ControllerProfi
 // A controller's state: a pad's, or a wheel's by its axes.
 bool SdlSystem::inspectController(const std::string &device, std::vector<float> &axes, uint32_t &buttons) {
     axes.clear(); buttons = 0;
-    for (const auto &d : devices()) {
+    for (const auto &d : devices(true)) {
         if (d.key != device) continue;
         auto *j = SDL_OpenJoystick(d.id);
         if (!j) return false;

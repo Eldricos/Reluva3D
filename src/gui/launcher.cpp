@@ -1839,7 +1839,7 @@ void Launcher::drawControllerProfiles() {
             axis("Clutch axis", "clutch_axis", p.clutchAxis,
                  {p.steeringAxis, p.acceleratorAxis, p.brakeAxis}, true, "clutch_calibrated");
             ImGui::SeparatorText("Live hardware input");
-            const auto devices = SdlSystem::controllerDevices();
+            const auto devices = SdlSystem::controllerDevices(true);
             std::string monitorLabel = "Select device";
             for (const auto &[id, label] : devices)
                 if (id == _monitorDevice) monitorLabel = label;
@@ -1860,7 +1860,12 @@ void Launcher::drawControllerProfiles() {
                 }
                 ImGui::Text("Pressed buttons: 0x%08x", unsigned(buttons));
             }
-            ImGui::BeginDisabled(!connected || raw.empty());
+            const auto primaryDevices = SdlSystem::controllerDevices();
+            const bool primary = std::any_of(primaryDevices.begin(), primaryDevices.end(),
+                [&](const auto &device) { return device.first == _monitorDevice; });
+            if (connected && !primary)
+                ImGui::TextDisabled("Auxiliary device: raw monitoring only; wheel calibration is unavailable.");
+            ImGui::BeginDisabled(!connected || raw.empty() || !primary);
             if (ImGui::Button("Calibrate wheel...")) {
                 _calibrationStep = 0;
                 _calibrationSteeringAxis = -1;
