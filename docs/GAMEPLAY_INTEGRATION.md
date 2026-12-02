@@ -334,3 +334,10 @@ are `pedalaxis:0-`, `pedalbutton:0`, `shifteraxis:0+`, `shifterbutton:0`
 and corresponding `2:` prefixes for player two. Disconnected devices
 contribute zero. Raw auxiliary values are not calibrated yet; use manual
 binding tokens until auxiliary capture and pedal calibration are added.
+
+The physical binding editor can now select a primary, pedal or shifter
+role for either player. Capture uses effective inherited assignments,
+rejects disabled, duplicate or unavailable auxiliary roles, and emits the
+role-specific tokens. The manual input menu also includes auxiliary tokens.
+Raw axis capture still requires an inactive-at-rest direction; standalone
+pedal calibration is a separate remaining task.

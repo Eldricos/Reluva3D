@@ -300,6 +300,7 @@ private:
     std::string _bindingCapture;
     std::string _bindingDevice;
     int _bindingPlayer = 0;
+    int _bindingRole = 0; ///< Primary, auxiliary pedals, or auxiliary shifter.
     std::vector<float> _bindingBaseline;
     uint32_t _bindingBaselineButtons = 0;
     bool _bindingPhysicalCapture = false;

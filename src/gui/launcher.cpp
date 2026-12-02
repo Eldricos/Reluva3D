@@ -2123,19 +2123,42 @@ void Launcher::drawInputBindings() {
         if (_bindingPhysicalCapture && !_bindingCapture.empty()) {
             ImGui::TextWrapped("Choose a player and its assigned device. Release all buttons, rest the axes, then arm capture.");
             const int previousPlayer = _bindingPlayer;
+            const int previousRole = _bindingRole;
             ImGui::RadioButton("Player 1", &_bindingPlayer, 0);
             ImGui::SameLine();
             ImGui::RadioButton("Player 2", &_bindingPlayer, 1);
-            if (previousPlayer != _bindingPlayer) {
+            ImGui::RadioButton("Primary", &_bindingRole, 0);
+            ImGui::SameLine();
+            ImGui::RadioButton("Pedals", &_bindingRole, 1);
+            ImGui::SameLine();
+            ImGui::RadioButton("Shifter", &_bindingRole, 2);
+            if (previousPlayer != _bindingPlayer || previousRole != _bindingRole) {
                 disarm();
                 _bindingDevice.clear();
                 _bindingError.clear();
             }
-            const auto devices = SdlSystem::controllerDevices();
-            const std::string assignment = _config.get(_bindingsTarget,
+            const auto merged = _config.settingsFor(_bindingsTarget);
+            auto assigned = [&](const char *key) {
+                const auto it = merged.find(key);
+                return it == merged.end() ? std::string{} : it->second;
+            };
+            const auto primary = SdlSystem::controllerDevices();
+            auto devices = _bindingRole ? SdlSystem::controllerDevices(true) : primary;
+            if (_bindingRole)
+                devices.erase(std::remove_if(devices.begin(), devices.end(), [&](const auto &device) {
+                    return std::any_of(primary.begin(), primary.end(), [&](const auto &p) { return p.first == device.first; });
+                }), devices.end());
+            const std::string assignment = assigned(_bindingRole == 1 ? settings::kPedalDevice[_bindingPlayer] :
+                _bindingRole == 2 ? settings::kShifterDevice[_bindingPlayer] :
                 _bindingPlayer ? settings::kSecondControllerDevice : settings::kControllerDevice);
-            const bool automatic = assignment.empty() || assignment == "auto";
-            if (!automatic && assignment != "disabled" && _bindingDevice != assignment) {
+            const bool automatic = !_bindingRole && (assignment.empty() || assignment == "auto");
+            const bool disabled = assignment == "disabled" || (_bindingRole && (assignment.empty() || assignment == "auto"));
+            int duplicates = 0;
+            if (_bindingRole && !disabled)
+                for (int player = 0; player < 2; ++player)
+                    for (const auto *key : {settings::kPedalDevice[player], settings::kShifterDevice[player]})
+                        if (assigned(key) == assignment) ++duplicates;
+            if (!automatic && _bindingDevice != assignment) {
                 _bindingDevice = assignment;
                 disarm();
             }
@@ -2155,11 +2178,21 @@ void Launcher::drawInputBindings() {
             ImGui::EndDisabled();
             if (automatic)
                 ImGui::TextDisabled("Automatic assignment may select another device. Assign this device explicitly for reliable raw bindings.");
-            else if (assignment == "disabled")
-                ImGui::TextDisabled("This player is disabled in controller assignments.");
+            else if (disabled)
+                ImGui::TextDisabled("This device role is disabled in controller assignments.");
+            else if (duplicates > 1)
+                ImGui::TextDisabled("This auxiliary device is assigned more than once. Resolve the duplicate first.");
             std::vector<float> axes;
             uint32_t buttons = 0;
-            const bool connected = assignment != "disabled" && SdlSystem::inspectController(_bindingDevice, axes, buttons);
+            const bool eligible = std::any_of(devices.begin(), devices.end(),
+                [&](const auto &device) { return device.first == _bindingDevice; });
+            const bool connected = !disabled && duplicates <= 1 && eligible &&
+                SdlSystem::inspectController(_bindingDevice, axes, buttons);
+            const std::string suffix = _bindingPlayer ? "2:" : ":";
+            const std::string buttonPrefix = (_bindingRole == 1 ? "pedalbutton" :
+                _bindingRole == 2 ? "shifterbutton" : "physical") + suffix;
+            const std::string axisPrefix = (_bindingRole == 1 ? "pedalaxis" :
+                _bindingRole == 2 ? "shifteraxis" : "physicalaxis") + suffix;
             if (_bindingPhysicalArmed && (!connected || axes.size() != _bindingBaseline.size())) {
                 disarm();
                 _bindingError = "Device disconnected or changed. Re-arm after reconnecting.";
@@ -2191,7 +2224,7 @@ void Launcher::drawInputBindings() {
                     disarm();
                     _bindingError = "Multiple inputs moved. Release them and re-arm to capture one input.";
                 } else if (buttonCount == 1) {
-                    assign(std::string(_bindingPlayer ? "physical2:" : "physical:") + std::to_string(button));
+                    assign(buttonPrefix + std::to_string(button));
                     if (!_bindingCapture.empty()) disarm();
                 } else if (axisCount == 1) {
                     // Raw axis tokens are relative to zero, not a pedal's resting
@@ -2204,8 +2237,7 @@ void Launcher::drawInputBindings() {
                         disarm();
                         _bindingError = "This axis does not reach an inactive-at-rest raw direction. Use its calibrated pedal or clutch binding.";
                     } else {
-                        assign(std::string(_bindingPlayer ? "physicalaxis2:" : "physicalaxis:") +
-                            std::to_string(axis) + (positive ? "+" : "-"));
+                        assign(axisPrefix + std::to_string(axis) + (positive ? "+" : "-"));
                         if (!_bindingCapture.empty()) disarm();
                     }
                 }
@@ -2322,7 +2354,8 @@ void Launcher::drawInputBindings() {
                 for (const auto *token : {"mouse:left","mouse:right","mouse:middle","wheel:up","wheel:down",
                     "motion:x","motion:y","clutch:1","clutch:2","hat2:up","hat2:down","hat2:left","hat2:right","hat:up","hat:down","hat:left","hat:right"})
                     option(token);
-                for (const auto *prefix : {"axis:", "axis2:", "joyaxis:", "joyaxis2:", "physicalaxis:", "physicalaxis2:"}) {
+                for (const auto *prefix : {"axis:", "axis2:", "joyaxis:", "joyaxis2:", "physicalaxis:", "physicalaxis2:",
+                    "pedalaxis:", "pedalaxis2:", "shifteraxis:", "shifteraxis2:"}) {
                     if (ImGui::BeginMenu(prefix)) {
                         const int count = std::string(prefix).starts_with("axis") ? 6 : 32;
                         for (int axis = 0; axis < count; ++axis)
@@ -2337,6 +2370,10 @@ void Launcher::drawInputBindings() {
                         option("physical2:" + std::to_string(i));
                         option("joybutton:" + std::to_string(i));
                         option("joybutton2:" + std::to_string(i));
+                        option("pedalbutton:" + std::to_string(i));
+                        option("pedalbutton2:" + std::to_string(i));
+                        option("shifterbutton:" + std::to_string(i));
+                        option("shifterbutton2:" + std::to_string(i));
                     }
                     ImGui::EndMenu();
                 }
