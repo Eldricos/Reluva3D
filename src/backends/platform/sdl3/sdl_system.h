@@ -58,6 +58,10 @@ public:
     static bool inspectController(const std::string &device, std::vector<float> &axes, uint32_t &buttons);
     /** Report a connected device with a pressed button, excluding ambiguous simultaneous presses. */
     static std::string identifyController();
+    /** Inspect explicit primary hardware mappings without modifying player assignments. */
+    static std::vector<std::pair<std::string, std::string>> primaryBindingAliases(
+        const std::string &device, int player, const settings::ControllerProfile &profile,
+        const settings::PedalProfile &auxiliary);
     /** Enable frame capture in the target's managed screenshot directory; empty disables it. */
     void setScreenshotDirectory(std::filesystem::path path, SDL_Keycode key);
     /**

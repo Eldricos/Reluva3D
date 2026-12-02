@@ -8,6 +8,7 @@
 // player's joystick, its pedals found as they rest, with forces of its own.
 
 #include "backends/platform/sdl3/sdl_controller.h"
+#include "common/input_actions.h"
 
 #include <algorithm>
 #include <cmath>
@@ -132,6 +133,80 @@ std::vector<std::pair<std::string, std::string>> SdlSystem::controllerDevices(bo
     for (const auto &d : devices(includeAuxiliary))
         result.emplace_back(d.key, d.label);
     return result;
+}
+
+std::vector<std::pair<std::string, std::string>> SdlSystem::primaryBindingAliases(
+    const std::string &device, int player, const settings::ControllerProfile &p,
+    const settings::PedalProfile &auxiliary) {
+    input::BindingAliases aliases;
+    if (player < 0 || player > 1 || device.empty() || device == "auto" || device == "disabled") return aliases;
+    const std::string suffix = player ? "2:" : ":";
+    const std::string axis = "axis" + suffix, rawAxis = "physicalaxis" + suffix;
+    const std::string pad = "pad" + suffix, rawButton = "physical" + suffix;
+    const std::string names[kPadButtons] = {"GamepadFaceDown", "GamepadFaceRight", "GamepadFaceLeft",
+        "GamepadFaceUp", "GamepadBack", "GamepadGuide", "GamepadStart", "GamepadL3", "GamepadR3",
+        "GamepadL1", "GamepadR1", "GamepadDpadUp", "GamepadDpadDown", "GamepadDpadLeft", "GamepadDpadRight"};
+    const SDL_GamepadButton buttons[kPadButtons] = {
+        SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_WEST,
+        SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_BACK, SDL_GAMEPAD_BUTTON_GUIDE,
+        SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_LEFT_STICK, SDL_GAMEPAD_BUTTON_RIGHT_STICK,
+        SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, SDL_GAMEPAD_BUTTON_DPAD_UP,
+        SDL_GAMEPAD_BUTTON_DPAD_DOWN, SDL_GAMEPAD_BUTTON_DPAD_LEFT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT};
+    const SDL_GamepadAxis axes[6] = {SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_LEFTY,
+        SDL_GAMEPAD_AXIS_RIGHTX, SDL_GAMEPAD_AXIS_RIGHTY, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER};
+    for (const auto &d : devices()) {
+        if (d.key != device) continue;
+        const bool wheel = SDL_GetJoystickTypeForID(d.id) == SDL_JOYSTICK_TYPE_WHEEL;
+        const bool rawWheel = !d.pad || (wheel && (p.acceleratorCalibrated || p.brakeCalibrated ||
+            p.clutchCalibrated || p.combinedPedals || p.acceleratorAxis >= 0 || p.brakeAxis >= 0));
+        if (rawWheel) {
+            auto *j = SDL_OpenJoystick(d.id);
+            if (!j) break;
+            for (int i = 0; i < std::min(SDL_GetNumJoystickButtons(j), int(kPadUp)); ++i)
+                aliases.emplace_back(pad + names[i], rawButton + std::to_string(i));
+            const int count = SDL_GetNumJoystickAxes(j);
+            if (p.steeringAxis >= 0 && p.steeringAxis < count) {
+                // A shifted centre may cross raw zero on either side.
+                input::addPedalAliases(aliases, axis + "0+", rawAxis + std::to_string(p.steeringAxis),
+                    p.steeringCentre, p.invertSteering ? p.steeringLeft : p.steeringRight);
+                input::addPedalAliases(aliases, axis + "0-", rawAxis + std::to_string(p.steeringAxis),
+                    p.steeringCentre, p.invertSteering ? p.steeringRight : p.steeringLeft);
+            }
+            const int indices[] = {p.acceleratorAxis, p.brakeAxis, p.clutchAxis};
+            const bool calibrated[] = {p.acceleratorCalibrated, p.brakeCalibrated, p.clutchCalibrated};
+            const float rest[] = {p.acceleratorRest, p.brakeRest, p.clutchRest};
+            const float full[] = {p.acceleratorFull, p.brakeFull, p.clutchFull};
+            const std::string standard[] = {axis + "5+", axis + "4+", player ? "clutch:2" : "clutch:1"};
+            for (int i = 0; i < 3; ++i)
+                if (auxiliary.axis[i] < 0 && calibrated[i] && indices[i] >= 0 && indices[i] < count)
+                    input::addPedalAliases(aliases, standard[i], rawAxis + std::to_string(indices[i]), rest[i], full[i]);
+            SDL_CloseJoystick(j);
+        } else if (auto *gamepad = SDL_OpenGamepad(d.id)) {
+            int count = 0;
+            auto **bindings = SDL_GetGamepadBindings(gamepad, &count);
+            if (bindings) {
+                for (int i = 0; i < count; ++i) {
+                    const auto &b = *bindings[i];
+                    if (b.output_type == SDL_GAMEPAD_BINDTYPE_BUTTON && b.input_type == SDL_GAMEPAD_BINDTYPE_BUTTON) {
+                        for (int n = 0; n < kPadButtons; ++n)
+                            if (b.output.button == buttons[n] && b.input.button >= 0 && b.input.button < 32)
+                                aliases.emplace_back(pad + names[n], rawButton + std::to_string(b.input.button));
+                    } else if (b.output_type == SDL_GAMEPAD_BINDTYPE_AXIS && b.input_type == SDL_GAMEPAD_BINDTYPE_AXIS) {
+                        for (int n = 0; n < 6; ++n) {
+                            if (b.output.axis.axis != axes[n] || b.input.axis.axis < 0 || b.input.axis.axis >= 32 ||
+                                (n == 5 && auxiliary.axis[0] >= 0) || (n == 4 && auxiliary.axis[1] >= 0)) continue;
+                            // Conservative full-axis alias: SDL can invert or split ranges.
+                            aliases.emplace_back(axis + std::to_string(n), rawAxis + std::to_string(b.input.axis.axis));
+                        }
+                    }
+                }
+                SDL_free(bindings);
+            }
+            SDL_CloseGamepad(gamepad);
+        }
+        break;
+    }
+    return aliases;
 }
 
 void SdlSystem::setControllerProfile(int player, const settings::ControllerProfile &profile, std::string device) {

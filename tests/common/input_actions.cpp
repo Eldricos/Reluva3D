@@ -38,6 +38,11 @@ void testBindings() {
     CHECK(!input::bindingsConflict("axis2:5+", "pedalaxis:0-", aliases));
     CHECK(input::bindingsConflict("clutch:2", "pedalaxis2:3+", aliases));
     CHECK(!input::bindingsConflict("clutch:2", "pedalaxis2:3-", aliases));
+    aliases.emplace_back("pad:GamepadFaceDown", "physical:7");
+    aliases.emplace_back("axis2:0", "physicalaxis2:3");
+    CHECK(input::bindingsConflict("physical:7", "pad:GamepadFaceDown", aliases));
+    CHECK(!input::bindingsConflict("physical2:7", "pad:GamepadFaceDown", aliases));
+    CHECK(input::bindingsConflict("axis2:0-", "physicalaxis2:3+", aliases));
 }
 
 void testResolver() {

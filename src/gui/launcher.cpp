@@ -2191,13 +2191,19 @@ void Launcher::drawInputBindings() {
     input::BindingAliases aliases;
     for (int player = 0; player < 2; ++player) {
         const auto device = setting(settings::kPedalDevice[player]);
-        if (device.empty() || device == "disabled" || device == "auto") continue;
+        settings::PedalProfile profile;
+        const auto primary = setting(player ? settings::kSecondControllerDevice : settings::kControllerDevice);
+        const auto profileName = setting(player ? settings::kSecondControllerProfile : settings::kControllerProfile);
+        const auto primaryProfile = profileName.empty() || profileName == "default" ? settings::ControllerProfile{} :
+            settings::controllerProfile(_config.values(Config::engineSection("controller-profile:" + profileName)));
         int assignments = 0;
         for (int other = 0; other < 2; ++other)
             for (const auto *key : {settings::kPedalDevice[other], settings::kShifterDevice[other]})
                 if (setting(key) == device) ++assignments;
-        if (assignments != 1) continue;
-        const auto profile = settings::pedalProfile(_config.values(Config::engineSection("pedal-device:" + device)));
+        if (!device.empty() && device != "disabled" && device != "auto" && assignments == 1)
+            profile = settings::pedalProfile(_config.values(Config::engineSection("pedal-device:" + device)));
+        const auto primaryAliases = SdlSystem::primaryBindingAliases(primary, player, primaryProfile, profile);
+        aliases.insert(aliases.end(), primaryAliases.begin(), primaryAliases.end());
         const std::string axis = player ? "axis2:" : "axis:";
         const std::string raw = player ? "pedalaxis2:" : "pedalaxis:";
         const std::string standard[] = {axis + "5+", axis + "4+", player ? "clutch:2" : "clutch:1"};

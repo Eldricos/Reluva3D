@@ -359,3 +359,9 @@ checked across the measured range, including nonzero rest positions. The
 binding editor rejects new same-context conflicts and displays overlaps in
 existing bindings without rewriting them. Unknown primary SDL mappings and
 legacy raw versus normalized joystick events are not assumed equivalent.
+
+For explicit connected primary controllers, the binding editor also checks
+SDL button-to-button and axis-to-axis gamepad mappings, or raw-wheel button
+order and calibrated steering/pedal axes. Gamepad axis mappings are treated
+conservatively as full-axis overlaps. Automatic or unavailable devices and
+unresolved legacy event mappings remain unknown; no bindings are rewritten.
