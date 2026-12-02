@@ -46,8 +46,11 @@ void testGearSelection() {
     CHECK(p2.mode == settings::TransmissionMode::kSequential && p2.gearButton[1] == 9);
     const auto axis = settings::transmissionProfile({
         {"transmission_mode","hpattern"},{"shifter_axis_mode","1"},{"shifter_axis_0","0"},
-        {"shifter_axis_1","1"},{"shifter_position_9","0,0"},{"shifter_position_1","-1,1"},
-        {"shifter_position_2","-1,-1"},{"shifter_position_0","1,-1"}
+        {"shifter_axis_1","1"},{"shifter_device","test-shifter"},
+        {"shifter_position_9","0,0"},{"shifter_position_9_identity","test-shifter|0|1"},
+        {"shifter_position_1","-1,1"},{"shifter_position_1_identity","test-shifter|0|1"},
+        {"shifter_position_2","-1,-1"},{"shifter_position_2_identity","test-shifter|0|1"},
+        {"shifter_position_0","1,-1"},{"shifter_position_0_identity","test-shifter|0|1"}
     },0);
     CHECK(axis.valid && axis.axisMode);
     shifter.axisCount = 2;
@@ -62,9 +65,37 @@ void testGearSelection() {
     shifter.inputReady = true;
     auto overlapping = settings::transmissionProfile({
         {"transmission_mode","hpattern"},{"shifter_axis_mode","1"},{"shifter_axis_0","0"},
-        {"shifter_position_9","0,0"},{"shifter_position_1","0.1,0"}
+        {"shifter_device","test-shifter"},
+        {"shifter_position_9","0,0"},{"shifter_position_9_identity","test-shifter|0|-1"},
+        {"shifter_position_1","0.1,0"},{"shifter_position_1_identity","test-shifter|0|-1"}
     },0);
     CHECK(!overlapping.valid);
+    auto stale = settings::transmissionProfile({
+        {"transmission_mode","hpattern"},{"shifter_axis_mode","1"},{"shifter_axis_0","0"},
+        {"shifter_device","replacement"},
+        {"shifter_position_9","0,0"},{"shifter_position_9_identity","test-shifter|0|-1"},
+        {"shifter_position_1","1,0"},{"shifter_position_1_identity","test-shifter|0|-1"}
+    },0);
+    CHECK(!stale.valid);
+    settings::GearSelector selector;
+    shifter.deviceInstance = 1;
+    shifter.axes[0] = -1; shifter.axes[1] = 1;
+    CHECK(!selector.update(axis,shifter,6).valid);
+    shifter.axes[0] = 0; shifter.axes[1] = 0;
+    CHECK(selector.update(axis,shifter,6).valid);
+    shifter.axes[0] = -1; shifter.axes[1] = 1;
+    CHECK(selector.update(axis,shifter,6).gear == 1);
+    shifter.axes[0] = -.83f;
+    CHECK(!settings::selectedGear(axis,shifter,6).valid);
+    CHECK(selector.update(axis,shifter,6).gear == 1);
+    shifter.axes[0] = -.75f;
+    CHECK(!selector.update(axis,shifter,6).valid);
+    shifter.axes[0] = -1;
+    CHECK(selector.update(axis,shifter,6).gear == 1);
+    shifter.deviceInstance = 2;
+    CHECK(!selector.update(axis,shifter,6).valid);
+    shifter.axes[0] = 0; shifter.axes[1] = 0;
+    CHECK(selector.update(axis,shifter,6).valid);
     CHECK(settings::decodeGearSelection(0, 6).valid);
     CHECK(settings::decodeGearSelection(0, 6).gear == 0);
     CHECK(settings::decodeGearSelection(1, 6).gear == -1);

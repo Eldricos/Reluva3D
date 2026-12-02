@@ -342,7 +342,7 @@ private:
     settings::TransmissionProfile _transmission;
     settings::GearSelection _gearRequest;
     float _clutch = 0;
-    bool _shifterArmed = false;
+    settings::GearSelector _gearSelector;
     std::set<Control> _driveOverrides;
     std::set<Control> _driveHeld;
     uint32_t _nativeDriveKeys = 0;

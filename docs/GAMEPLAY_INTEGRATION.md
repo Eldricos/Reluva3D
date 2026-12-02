@@ -587,3 +587,10 @@ missing, overlapping, malformed and unmatched positions are invalid, rather
 than treated as neutral. The same decoder is used by the assigned monitor and
 AGE. Suppressed auxiliary reconnect samples are marked not ready. Axis changes
 require recapturing positions; hardware stability and hysteresis are untested.
+
+Each analogue position now records its assigned device and axis identity.
+Legacy unsigned positions and positions captured with another device or axis
+selection require recapture. AGE uses a shared stateful selector: replacement,
+disconnection and suppressed input reset arming; neutral is required before
+engagement. An engaged analogue gear has a 25% wider exit tolerance, but a
+valid new selection takes priority. The monitor continues to show raw requests.

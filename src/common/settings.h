@@ -94,10 +94,23 @@ std::string shifterPositionKey(int player, int selector);
 std::string shifterAxisKey(int player, int axis);
 std::string shifterAxisModeKey(int player);
 std::string shifterToleranceKey(int player);
+/** Identity of the assigned hardware and selected axes, saved with each captured position. */
+std::string shifterCalibrationKey(int player, int selector);
+std::string shifterCalibrationIdentity(const std::map<std::string, std::string> &values, int player);
 /** Capture a single button only after a fully released sample; disconnect or ambiguity disarms. */
 int captureGearButton(bool connected, uint32_t buttons, bool &armed);
 /** Decode held selectors from the player's independent shifter; disconnected is invalid. */
 GearSelection selectedGear(const TransmissionProfile &profile, const AuxiliaryInputState &shifter, int forwardGears);
+/** Runtime selector history. Disconnection or replacement requires a new neutral sample. */
+class GearSelector {
+public:
+    void reset();
+    GearSelection update(const TransmissionProfile &profile, const AuxiliaryInputState &shifter, int forwardGears);
+private:
+    uint64_t _instance = 0;
+    bool _armed = false;
+    GearSelection _last;
+};
 
 // The settings every engine has, as kept in reluva.ini: for every game
 // ([reluva]), for an engine's games ([engine:<id>]) or for one game (its own

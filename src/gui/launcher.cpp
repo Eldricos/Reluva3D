@@ -3004,6 +3004,8 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
                         if (ImGui::SmallButton("Capture position")) {
                             const auto before = _config;
                             _config.set(section, key, std::to_string(axes[x]) + "," + std::to_string(y < 0 ? 0.0f : axes[y]));
+                            _config.set(section, settings::shifterCalibrationKey(player, selector),
+                                settings::shifterCalibrationIdentity(effective, player));
                             if (Error err = _config.save()) { _config = before; _status = err.message; }
                         }
                         ImGui::EndDisabled();
@@ -3011,11 +3013,12 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
                         if (ImGui::SmallButton("Clear position")) {
                             const auto before = _config;
                             _config.set(section, key, "");
+                            _config.set(section, settings::shifterCalibrationKey(player, selector), "");
                             if (Error err = _config.save()) { _config = before; _status = err.message; }
                         }
                         ImGui::PopID();
                     }
-                    if (!current.valid) ImGui::TextWrapped("Incomplete or overlapping positions: gear selection disabled.");
+                    if (!current.valid) ImGui::TextWrapped("Incomplete, stale or overlapping positions: recapture or clear invalid positions.");
                 } else for (int selector = 0; selector < 9; ++selector) {
                     const auto key = settings::gearButtonKey(player, selector);
                     GameOption gear{key, selector ? "Gear " + std::to_string(selector) : "Reverse gear",

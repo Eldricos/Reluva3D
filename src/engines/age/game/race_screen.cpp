@@ -141,7 +141,7 @@ void RaceScreen::configureInput(const std::map<std::string, std::string> &settin
     _transmission = settings::transmissionProfile(settings, 0);
     _gearRequest = {};
     _clutch = 0;
-    _shifterArmed = false;
+    _gearSelector.reset();
     _driveOverrides.clear();
     for (const auto &a : kDriveActions)
         if (settings.count(std::string("binding.driving.") + a.id))
@@ -167,7 +167,7 @@ void RaceScreen::releaseDriveInput() {
     _driveArmed = false;
     _gearRequest = {};
     _clutch = 0;
-    _shifterArmed = false;
+    _gearSelector.reset();
     _driveContext = false;
     _nativeDriveKeys = 0;
     if (!_replaying) {
@@ -193,11 +193,11 @@ void RaceScreen::updateDriveInput() {
         _driveInput.controller(player, connected ? &pad : nullptr);
         if (player == 0) {
             _clutch = connected && std::isfinite(pad.clutch) ? std::clamp(pad.clutch, 0.0f, 1.0f) : 0;
-            const auto selection = settings::selectedGear(_transmission, pad.shifter, 8);
-            if (!connected || !pad.shifter.connected || !pad.inputReady) _shifterArmed = false;
-            if (!_shifterArmed && selection.valid && selection.gear == 0 && connected && pad.inputReady)
-                _shifterArmed = true;
-            _gearRequest = _shifterArmed ? selection : settings::GearSelection{};
+            if (!connected || !pad.inputReady) {
+                _gearSelector.reset();
+                _gearRequest = {};
+            } else
+                _gearRequest = _gearSelector.update(_transmission, pad.shifter, 8);
         }
     }
     bool neutral = true;

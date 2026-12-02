@@ -295,6 +295,19 @@ std::string shifterAxisKey(int player, int axis) {
 std::string shifterAxisModeKey(int player) { return player == 1 ? "shifter_axis_mode_2" : "shifter_axis_mode"; }
 std::string shifterToleranceKey(int player) { return player == 1 ? "shifter_tolerance_2" : "shifter_tolerance"; }
 
+std::string shifterCalibrationKey(int player, int selector) {
+    return shifterPositionKey(player, selector) + "_identity";
+}
+
+std::string shifterCalibrationIdentity(const std::map<std::string, std::string> &s, int player) {
+    if (player < 0 || player > 1) return {};
+    const auto *device = find(s, kShifterDevice[player]);
+    const auto *x = find(s, shifterAxisKey(player, 0).c_str());
+    const auto *y = find(s, shifterAxisKey(player, 1).c_str());
+    if (!device || device->empty() || *device == "disabled" || *device == "auto" || !x) return {};
+    return *device + "|" + *x + "|" + (y ? *y : "-1");
+}
+
 TransmissionProfile transmissionProfile(const std::map<std::string, std::string> &s, int player) {
     TransmissionProfile p;
     if (player < 0 || player > 1) return p;
@@ -330,9 +343,15 @@ TransmissionProfile transmissionProfile(const std::map<std::string, std::string>
                 p.tolerance = n;
             else p.valid = false;
         }
+        const auto identity = shifterCalibrationIdentity(s, player);
         for (int i = 0; i < 10; ++i) {
             const auto key = shifterPositionKey(player, i);
             if (const auto *value = find(s, key.c_str())) {
+                const auto *savedIdentity = find(s, shifterCalibrationKey(player, i).c_str());
+                if (identity.empty() || !savedIdentity || *savedIdentity != identity) {
+                    p.valid = false;
+                    continue;
+                }
                 char *end = nullptr;
                 const float x = std::strtof(value->c_str(), &end);
                 if (end == value->c_str() || *end != ',' || !std::isfinite(x) || std::abs(x) > 1) {
@@ -406,6 +425,42 @@ GearSelection selectedGear(const TransmissionProfile &profile, const AuxiliaryIn
     }
     if (!used) return {};
     return decodeGearSelection(selected, forwardGears);
+}
+
+void GearSelector::reset() {
+    _instance = 0;
+    _armed = false;
+    _last = {};
+}
+
+GearSelection GearSelector::update(const TransmissionProfile &profile, const AuxiliaryInputState &shifter, int forwardGears) {
+    if (!profile.valid || profile.mode != TransmissionMode::kHPattern || !shifter.connected || !shifter.inputReady) {
+        reset();
+        return {};
+    }
+    if (_instance != shifter.deviceInstance) {
+        reset();
+        _instance = shifter.deviceInstance;
+    }
+    auto next = selectedGear(profile, shifter, forwardGears);
+    if (!_armed) {
+        if (next.valid && next.gear == 0) _armed = true;
+        else return {};
+    }
+    // Retain the previous engaged gear only just outside its entry region.
+    // Never override a valid new selection or preserve neutral outside its region.
+    if (!next.valid && profile.axisMode && _last.valid && _last.gear != 0) {
+        const int selector = _last.gear < 0 ? 0 : _last.gear;
+        const int x = profile.positionAxis[0], y = profile.positionAxis[1];
+        const float exitTolerance = profile.tolerance * 1.25f;
+        if (selector >= 0 && selector < 9 && _last.gear <= forwardGears && profile.positionSet[selector] &&
+            x >= 0 && x < 32 && x < shifter.axisCount && y < 32 && y < shifter.axisCount &&
+            std::isfinite(shifter.axes[x]) && std::abs(shifter.axes[x] - profile.position[selector][0]) <= exitTolerance &&
+            (y < 0 || (std::isfinite(shifter.axes[y]) && std::abs(shifter.axes[y] - profile.position[selector][1]) <= exitTolerance)))
+            next = _last;
+    }
+    _last = next;
+    return next;
 }
 
 DisplayOptions display(const std::map<std::string, std::string> &s) {
