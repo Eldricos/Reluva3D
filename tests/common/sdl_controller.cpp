@@ -247,6 +247,109 @@ void testSecondForces() {
     SDL_DetachVirtualJoystick(firstId);
 }
 
+// Explicitly assigned player two remains armed when player one disappears.
+void testPrimaryReplacement() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    desc.name = "Replacement Primary";
+    const auto firstId = SDL_AttachVirtualJoystick(&desc);
+    desc.name = "Independent Second";
+    const auto secondId = SDL_AttachVirtualJoystick(&desc);
+    CHECK(firstId && secondId);
+    SDL_Joystick *second = SDL_OpenJoystick(secondId);
+    CHECK(second != nullptr);
+    std::string firstKey;
+    std::string secondKey;
+    for (const auto &[key, name] : SdlSystem::controllerDevices()) {
+        if (name.starts_with("Replacement Primary")) firstKey = key;
+        if (name.starts_with("Independent Second")) secondKey = key;
+    }
+    CHECK(!firstKey.empty() && !secondKey.empty() && firstKey != secondKey);
+    sys.setControllerProfile(0, {}, firstKey);
+    sys.setControllerProfile(1, {}, secondKey);
+    GamepadState a;
+    GamepadState b;
+    CHECK(sys.readGamepad(0, a));
+    CHECK(sys.readGamepad(1, b));
+    CHECK(sys.readGamepad(1, b) && b.inputReady);
+    SDL_SetJoystickVirtualButton(second, SDL_GAMEPAD_BUTTON_SOUTH, true);
+    SDL_UpdateJoysticks();
+    CHECK(sys.readGamepad(1, b) && (b.buttons & (1u << kPadSouth)));
+    SDL_DetachVirtualJoystick(firstId);
+    SDL_UpdateJoysticks();
+    CHECK(!sys.readGamepad(0, a));
+    CHECK(sys.readGamepad(1, b) && b.inputReady && b.deviceInstance == secondId);
+    CHECK(b.buttons & (1u << kPadSouth));
+
+    desc.name = "Replacement Primary";
+    const auto replacementId = SDL_AttachVirtualJoystick(&desc);
+    CHECK(replacementId && replacementId != firstId);
+    SDL_Joystick *replacement = SDL_OpenJoystick(replacementId);
+    CHECK(replacement != nullptr);
+    SDL_SetJoystickVirtualButton(replacement, SDL_GAMEPAD_BUTTON_SOUTH, true);
+    SDL_UpdateJoysticks();
+    CHECK(sys.readGamepad(0, a) && a.deviceInstance == replacementId);
+    CHECK(!a.inputReady && a.buttons == 0 && a.physicalButtons == 0);
+    SDL_SetJoystickVirtualButton(replacement, SDL_GAMEPAD_BUTTON_SOUTH, false);
+    SDL_UpdateJoysticks();
+    CHECK(sys.readGamepad(0, a) && !a.inputReady);
+    SDL_SetJoystickVirtualButton(replacement, SDL_GAMEPAD_BUTTON_SOUTH, true);
+    SDL_UpdateJoysticks();
+    CHECK(sys.readGamepad(0, a) && a.inputReady && (a.buttons & (1u << kPadSouth)));
+    CHECK(sys.readGamepad(1, b) && b.inputReady && b.deviceInstance == secondId);
+    SDL_CloseJoystick(replacement);
+    SDL_CloseJoystick(second);
+    SDL_DetachVirtualJoystick(replacementId);
+    SDL_DetachVirtualJoystick(secondId);
+}
+
+// A standalone pedal set must neutralize assigned outputs on removal.
+void testAuxiliaryPedalRemoval() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_UNKNOWN;
+    desc.naxes = 3;
+    desc.name = "Standalone Test Pedals";
+    const auto id = SDL_AttachVirtualJoystick(&desc);
+    CHECK(id != 0);
+    SDL_Joystick *pedals = SDL_OpenJoystick(id);
+    CHECK(pedals != nullptr);
+    std::string key;
+    for (const auto &[candidate, name] : SdlSystem::controllerDevices(true))
+        if (name.starts_with("Standalone Test Pedals")) key = candidate;
+    CHECK(!key.empty());
+    settings::PedalProfile profile;
+    for (int i = 0; i < 3; ++i) {
+        profile.axis[i] = i;
+        profile.rest[i] = -1;
+        profile.full[i] = 1;
+        SDL_SetJoystickVirtualAxis(pedals, i, -32768);
+    }
+    sys.setControllerProfile(0, {}, "disabled");
+    sys.setAuxiliaryDevices(0, key, "", profile);
+    SDL_UpdateJoysticks();
+    GamepadState sample;
+    CHECK(sys.readGamepad(0, sample));
+    CHECK(!sample.pedals.inputReady && sample.axes[5] == 0);
+    for (int i = 0; i < 3; ++i) SDL_SetJoystickVirtualAxis(pedals, i, 32767);
+    SDL_UpdateJoysticks();
+    CHECK(sys.readGamepad(0, sample) && sample.pedals.inputReady);
+    CHECK(sample.pedals.deviceInstance == id);
+    CHECK(near(sample.axes[5], 1) && near(sample.axes[4], 1) && near(sample.clutch, 1));
+    SDL_CloseJoystick(pedals);
+    SDL_DetachVirtualJoystick(id);
+    SDL_UpdateJoysticks();
+    CHECK(!sys.readGamepad(0, sample));
+    CHECK(!sample.pedals.connected && sample.axes[5] == 0 && sample.axes[4] == 0 && sample.clutch == 0);
+}
+
 } // namespace
 
 } // namespace
@@ -257,5 +360,7 @@ static const reluva::test::Suite
                {"wheel", [](const std::filesystem::path &) { testWheel(); }},
                {"pad rumble", [](const std::filesystem::path &) { testPadRumble(); }},
                {"second", [](const std::filesystem::path &) { testSecond(); }},
+               {"primary replacement", [](const std::filesystem::path &) { testPrimaryReplacement(); }},
+               {"auxiliary pedal removal", [](const std::filesystem::path &) { testAuxiliaryPedalRemoval(); }},
                {"second's forces", [](const std::filesystem::path &) { testSecondForces(); }},
            });
