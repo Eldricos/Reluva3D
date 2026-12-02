@@ -81,10 +81,19 @@ struct TransmissionProfile {
     bool clutchRequired = false;
     float clutchThreshold = .75f;
     int gearButton[9] = {-1,-1,-1,-1,-1,-1,-1,-1,-1}; ///< Reverse then gears 1..8.
-    bool valid = true; ///< False if selectors have duplicate assignments.
+    bool axisMode = false;
+    int positionAxis[2] = {-1, -1}; ///< First required, second optional.
+    float position[10][2] = {}; ///< Reverse, 1..8, neutral.
+    bool positionSet[10] = {};
+    float tolerance = .15f;
+    bool valid = true; ///< False for conflicting or malformed assignments.
 };
 TransmissionProfile transmissionProfile(const std::map<std::string, std::string> &values, int player);
 std::string gearButtonKey(int player, int selector);
+std::string shifterPositionKey(int player, int selector);
+std::string shifterAxisKey(int player, int axis);
+std::string shifterAxisModeKey(int player);
+std::string shifterToleranceKey(int player);
 /** Capture a single button only after a fully released sample; disconnect or ambiguity disarms. */
 int captureGearButton(bool connected, uint32_t buttons, bool &armed);
 /** Decode held selectors from the player's independent shifter; disconnected is invalid. */

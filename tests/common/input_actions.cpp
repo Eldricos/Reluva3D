@@ -44,6 +44,27 @@ void testGearSelection() {
     CHECK(!duplicate.valid && !settings::selectedGear(duplicate,shifter,6).valid);
     const auto p2 = settings::transmissionProfile({{"transmission_mode_2","sequential"},{"gear_button_1_p2","9"}},1);
     CHECK(p2.mode == settings::TransmissionMode::kSequential && p2.gearButton[1] == 9);
+    const auto axis = settings::transmissionProfile({
+        {"transmission_mode","hpattern"},{"shifter_axis_mode","1"},{"shifter_axis_0","0"},
+        {"shifter_axis_1","1"},{"shifter_position_9","0,0"},{"shifter_position_1","-1,1"},
+        {"shifter_position_2","-1,-1"},{"shifter_position_0","1,-1"}
+    },0);
+    CHECK(axis.valid && axis.axisMode);
+    shifter.axisCount = 2;
+    shifter.axes[0] = -1; shifter.axes[1] = 1;
+    CHECK(settings::selectedGear(axis,shifter,6).gear == 1);
+    shifter.axes[0] = 0; shifter.axes[1] = 0;
+    CHECK(settings::selectedGear(axis,shifter,6).valid && settings::selectedGear(axis,shifter,6).gear == 0);
+    shifter.axes[0] = .5f;
+    CHECK(!settings::selectedGear(axis,shifter,6).valid);
+    shifter.inputReady = false;
+    CHECK(!settings::selectedGear(axis,shifter,6).valid);
+    shifter.inputReady = true;
+    auto overlapping = settings::transmissionProfile({
+        {"transmission_mode","hpattern"},{"shifter_axis_mode","1"},{"shifter_axis_0","0"},
+        {"shifter_position_9","0,0"},{"shifter_position_1","0.1,0"}
+    },0);
+    CHECK(!overlapping.valid);
     CHECK(settings::decodeGearSelection(0, 6).valid);
     CHECK(settings::decodeGearSelection(0, 6).gear == 0);
     CHECK(settings::decodeGearSelection(1, 6).gear == -1);

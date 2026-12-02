@@ -131,6 +131,8 @@ struct AuxiliaryInputState {
     uint32_t buttons = 0; ///< Raw button indices.
     bool connected = false; ///< False when disabled or unavailable.
     int axisCount = 0; ///< Number of sampled physical axes.
+    bool inputReady = true; ///< False for suppressed reconnect samples.
+    uint64_t deviceInstance = 0; ///< Backend connection identity.
 };
 
 /** A player controller sample, including explicitly assigned auxiliary devices. */

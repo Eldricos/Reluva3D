@@ -580,3 +580,10 @@ Ambiguous samples and disconnections disarm capture; duplicate gear mappings
 are rejected, and failed saves roll back. The assigned monitor displays both
 players' decoded gear requests and configured clutch threshold status. These
 are selector diagnostics, not actual vehicle gear or runtime arming state.
+
+Analogue H-pattern selectors use one or two physical axes and explicit captured
+neutral and gear coordinates. Position matching uses per-axis tolerance;
+missing, overlapping, malformed and unmatched positions are invalid, rather
+than treated as neutral. The same decoder is used by the assigned monitor and
+AGE. Suppressed auxiliary reconnect samples are marked not ready. Axis changes
+require recapturing positions; hardware stability and hysteresis are untested.

@@ -2963,7 +2963,60 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
                     "Minimum clutch depression for gear changes.", true,
                     {{"0.25", "25%"}, {"0.5", "50%"}, {"0.75", "75%"}, {"1", "100%"}}};
                 drawSetting(section, engineId, threshold);
-                for (int selector = 0; selector < 9; ++selector) {
+                GameOption selectorMode{settings::shifterAxisModeKey(player), "Selector type",
+                    "Buttons or calibrated analogue positions.", true, {{"0", "Buttons"}, {"1", "Axes"}}};
+                drawSetting(section, engineId, selectorMode);
+                if (transmission.axisMode) {
+                    for (int a = 0; a < 2; ++a) {
+                        GameOption axis{settings::shifterAxisKey(player, a), a ? "Second selector axis" : "First selector axis",
+                            "Choose the physical shifter axis.", true, {{"-1", "Unassigned"}}};
+                        for (int i = 0; i < 32; ++i) axis.choices.emplace_back(std::to_string(i), "Axis " + std::to_string(i));
+                        drawSetting(section, engineId, axis);
+                    }
+                    drawSetting(section, engineId, {settings::shifterToleranceKey(player), "Position tolerance",
+                        "Maximum distance from calibrated position on each axis.", true,
+                        {{"0.05","0.05"},{"0.1","0.10"},{"0.15","0.15"},{"0.2","0.20"},{"0.3","0.30"}}});
+                    const auto effective = _config.settingsFor(section);
+                    const auto current = settings::transmissionProfile(effective, player);
+                    const auto it = effective.find(settings::kShifterDevice[player]);
+                    const auto shifter = it == effective.end() ? std::string{} : it->second;
+                    int uses = 0;
+                    for (int other = 0; other < 2; ++other)
+                        for (const auto *role : {settings::kPedalDevice[other], settings::kShifterDevice[other]}) {
+                            const auto found = effective.find(role);
+                            if (found != effective.end() && found->second == shifter) ++uses;
+                        }
+                    std::vector<float> axes;
+                    uint32_t buttons = 0;
+                    const int x = current.positionAxis[0], y = current.positionAxis[1];
+                    const bool ready = !shifter.empty() && shifter != "disabled" && shifter != "auto" && uses == 1 &&
+                        std::none_of(connected.begin(), connected.end(), [&](const auto &d) { return d.first == shifter; }) &&
+                        SdlSystem::inspectController(shifter, axes, buttons) && x >= 0 && x < int(axes.size()) &&
+                        y < int(axes.size()) && x != y && std::isfinite(axes[x]) && (y < 0 || std::isfinite(axes[y]));
+                    ImGui::TextWrapped("Hold each gear or neutral position, then capture its coordinates. Recalibrate all positions after changing axes.");
+                    for (int selector = 0; selector < 10; ++selector) {
+                        ImGui::PushID(selector);
+                        const auto key = settings::shifterPositionKey(player, selector);
+                        const auto label = selector == 9 ? std::string("Neutral") : selector == 0 ? std::string("Reverse") : "Gear " + std::to_string(selector);
+                        ImGui::Text("%s: %s", label.c_str(), current.positionSet[selector] ? "Calibrated" : "Unassigned");
+                        ImGui::SameLine();
+                        ImGui::BeginDisabled(!ready);
+                        if (ImGui::SmallButton("Capture position")) {
+                            const auto before = _config;
+                            _config.set(section, key, std::to_string(axes[x]) + "," + std::to_string(y < 0 ? 0.0f : axes[y]));
+                            if (Error err = _config.save()) { _config = before; _status = err.message; }
+                        }
+                        ImGui::EndDisabled();
+                        ImGui::SameLine();
+                        if (ImGui::SmallButton("Clear position")) {
+                            const auto before = _config;
+                            _config.set(section, key, "");
+                            if (Error err = _config.save()) { _config = before; _status = err.message; }
+                        }
+                        ImGui::PopID();
+                    }
+                    if (!current.valid) ImGui::TextWrapped("Incomplete or overlapping positions: gear selection disabled.");
+                } else for (int selector = 0; selector < 9; ++selector) {
                     const auto key = settings::gearButtonKey(player, selector);
                     GameOption gear{key, selector ? "Gear " + std::to_string(selector) : "Reverse gear",
                         "Physical button on the assigned standalone shifter; duplicate buttons are invalid.", true,
@@ -3027,8 +3080,10 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
                     }
                     ImGui::PopID();
                 }
-                if (!transmission.valid) ImGui::TextWrapped("Duplicate gear buttons: selection disabled until corrected.");
-                ImGui::TextDisabled("Release all assigned gear selectors for neutral.");
+                if (!transmission.axisMode) {
+                    if (!transmission.valid) ImGui::TextWrapped("Duplicate gear buttons: selection disabled until corrected.");
+                    ImGui::TextDisabled("Release all assigned gear selectors for neutral.");
+                }
             }
             ImGui::TreePop();
         }

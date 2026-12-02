@@ -601,6 +601,8 @@ bool SdlSystem::readAuxiliary(int player, GamepadState &out) {
             if (SDL_GetJoystickButton(joystick, i)) state.buttons |= 1u << i;
         state.connected = true;
         connected = true;
+        state.deviceInstance = SDL_GetJoystickID(joystick);
+        state.inputReady = armed;
         settings::armReconnectedAuxiliary(state, role == 0 ? &_pedalProfile[player] : nullptr, armed);
     }
     settings::calibrateAuxiliaryPedals(out, _pedalProfile[player], _controllerProfile[player]);

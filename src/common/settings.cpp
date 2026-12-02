@@ -286,6 +286,15 @@ std::string gearButtonKey(int player, int selector) {
     return "gear_button_" + std::to_string(selector) + (player == 1 ? "_p2" : "");
 }
 
+std::string shifterPositionKey(int player, int selector) {
+    return "shifter_position_" + std::to_string(selector) + (player == 1 ? "_p2" : "");
+}
+std::string shifterAxisKey(int player, int axis) {
+    return "shifter_axis_" + std::to_string(axis) + (player == 1 ? "_p2" : "");
+}
+std::string shifterAxisModeKey(int player) { return player == 1 ? "shifter_axis_mode_2" : "shifter_axis_mode"; }
+std::string shifterToleranceKey(int player) { return player == 1 ? "shifter_tolerance_2" : "shifter_tolerance"; }
+
 TransmissionProfile transmissionProfile(const std::map<std::string, std::string> &s, int player) {
     TransmissionProfile p;
     if (player < 0 || player > 1) return p;
@@ -299,6 +308,58 @@ TransmissionProfile transmissionProfile(const std::map<std::string, std::string>
         const float n = std::strtof(value->c_str(), &end);
         if (end != value->c_str() && !*end && std::isfinite(n))
             p.clutchThreshold = std::clamp(n, .05f, 1.0f);
+    }
+    p.axisMode = flag(s, shifterAxisModeKey(player).c_str(), false);
+    if (p.axisMode) {
+        for (int a = 0; a < 2; ++a) {
+            const auto key = shifterAxisKey(player, a);
+            if (const auto *value = find(s, key.c_str())) {
+                char *end = nullptr;
+                const long n = std::strtol(value->c_str(), &end, 10);
+                if (end != value->c_str() && !*end && n >= -1 && n < 32)
+                    p.positionAxis[a] = static_cast<int>(n);
+                else p.valid = false;
+            }
+        }
+        if (p.positionAxis[0] < 0 || p.positionAxis[0] == p.positionAxis[1]) p.valid = false;
+        const auto toleranceKey = shifterToleranceKey(player);
+        if (const auto *value = find(s, toleranceKey.c_str())) {
+            char *end = nullptr;
+            const float n = std::strtof(value->c_str(), &end);
+            if (end != value->c_str() && !*end && std::isfinite(n) && n >= .02f && n <= .4f)
+                p.tolerance = n;
+            else p.valid = false;
+        }
+        for (int i = 0; i < 10; ++i) {
+            const auto key = shifterPositionKey(player, i);
+            if (const auto *value = find(s, key.c_str())) {
+                char *end = nullptr;
+                const float x = std::strtof(value->c_str(), &end);
+                if (end == value->c_str() || *end != ',' || !std::isfinite(x) || std::abs(x) > 1) {
+                    p.valid = false;
+                    continue;
+                }
+                const char *second = end + 1;
+                const float y = std::strtof(second, &end);
+                if (end == second || *end || !std::isfinite(y) || std::abs(y) > 1) {
+                    p.valid = false;
+                    continue;
+                }
+                p.position[i][0] = x;
+                p.position[i][1] = y;
+                p.positionSet[i] = true;
+            }
+        }
+        bool anyGear = false;
+        for (int i = 0; i < 9; ++i) anyGear |= p.positionSet[i];
+        if (!p.positionSet[9] || !anyGear) p.valid = false;
+        for (int i = 0; i < 10; ++i)
+            for (int j = i + 1; j < 10; ++j)
+                if (p.positionSet[i] && p.positionSet[j] &&
+                    std::abs(p.position[i][0] - p.position[j][0]) <= 2 * p.tolerance &&
+                    (p.positionAxis[1] < 0 || std::abs(p.position[i][1] - p.position[j][1]) <= 2 * p.tolerance))
+                    p.valid = false;
+        return p;
     }
     uint32_t used = 0;
     for (int i = 0; i < 9; ++i) {
@@ -318,7 +379,22 @@ TransmissionProfile transmissionProfile(const std::map<std::string, std::string>
 }
 
 GearSelection selectedGear(const TransmissionProfile &profile, const AuxiliaryInputState &shifter, int forwardGears) {
-    if (!profile.valid || profile.mode != TransmissionMode::kHPattern || !shifter.connected) return {};
+    if (!profile.valid || profile.mode != TransmissionMode::kHPattern || !shifter.connected || !shifter.inputReady) return {};
+    if (profile.axisMode) {
+        const int x = profile.positionAxis[0], y = profile.positionAxis[1];
+        if (x < 0 || x >= 32 || x >= shifter.axisCount || y >= 32 || y >= shifter.axisCount ||
+            !std::isfinite(shifter.axes[x]) || (y >= 0 && !std::isfinite(shifter.axes[y]))) return {};
+        int match = -1;
+        for (int i = 0; i < 10; ++i) {
+            if (!profile.positionSet[i] || std::abs(shifter.axes[x] - profile.position[i][0]) > profile.tolerance ||
+                (y >= 0 && std::abs(shifter.axes[y] - profile.position[i][1]) > profile.tolerance)) continue;
+            if (match >= 0) return {};
+            match = i;
+        }
+        if (match == 9) return {0, true};
+        if (match < 0) return {};
+        return decodeGearSelection(1u << match, forwardGears);
+    }
     uint32_t selected = 0, used = 0;
     for (int i = 0; i < 9; ++i) {
         const int button = profile.gearButton[i];
