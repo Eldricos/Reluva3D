@@ -97,8 +97,14 @@ than its `MaxEmployees` whose `PossibleEmployees` names it (`0x433ca0`)
 looks for work.
 
 At its target (`0x434100`) a minifigure at home or at leisure waits 10
-to 30 seconds; at work it stays until the game's clock has gone 3600
-further, an hour if that clock counts seconds *(inferred)*.
+to 30 seconds; at work it stays a real hour. The game's clock
+(`0x4a99b4`) is the computer's own, in whole seconds from the C
+runtime's `time()`, read once a 28 ms tick (`0x45c3c0`): it isn't
+scaled and doesn't wrap, and the hour at work is 3600 of it
+(`0x4341c6`). `Shifts` are checked against the same clock's local hour
+and minute (`localtime()`, `0x412710`), an opening later than the
+closing running past midnight *(from the code)*. So a game left
+running keeps its people's hours by the computer's time of day.
 
 Each minifigure has a mood, a byte starting at 4 (`+0x88`, `0x433a5e`)
 *(from the code)*; the name
@@ -112,7 +118,11 @@ is inferred from the frame sets it picks:
 
 Standing still it shows it (`0x433160`): `angry` at 0, `sad` at 1 or 2,
 `normal` at 3 or 4, and `extactic` (the files' spelling) at 5 or more.
-Nothing else was found to read it.
+Nothing else was found to read it. A vehicle has the same byte, set
+to 4 and lowered when it gives a road target up (`0x433c50`, called at
+`0x453468`); it's never raised, and nothing reads it, so it has no
+effect (the vehicle's own methods replace the minifigure's that show
+it) *(from the code)*.
 
 #### Surprises
 
@@ -272,6 +282,4 @@ angry       28 31  3 0    1 5     0 0 0    0
 
 ## Open questions
 
-- What the game's clock at `0x4a99b4` counts in (the hour at work
-  suggests seconds), and whether a vehicle's mood, also set to 4, is
-  ever read.
+None now.
