@@ -2245,6 +2245,8 @@ void Launcher::drawAssignedInputMonitor() {
     ImGui::SetNextWindowSize(ImVec2(560, 650), ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Assigned controller monitor", &_assignedMonitorOpen)) {
         ImGui::TextWrapped("Saved game settings. Automatic selections are estimates; gameplay arming and force effects are not applied.");
+        GamepadState samples[2];
+        input::BindingAliases aliases;
         for (int player = 0; player < 2; ++player) {
             ImGui::PushID(player);
             ImGui::SeparatorText(player ? "Player 2" : "Player 1");
@@ -2252,7 +2254,7 @@ void Launcher::drawAssignedInputMonitor() {
             const auto profile = profileName.empty() || profileName == "default" ? settings::ControllerProfile{} :
                 settings::controllerProfile(_config.values(Config::engineSection("controller-profile:" + profileName)));
             ImGui::Text("Profile: %s", profileName.empty() ? "Game defaults" : profileName.c_str());
-            GamepadState sample;
+            auto &sample = samples[player];
             const bool primaryConnected = SdlSystem::previewController(keys[player], profile, sample);
             auto label = [&](const std::string &key) {
                 for (const auto &d : all) if (d.first == key) return d.second;
@@ -2290,6 +2292,16 @@ void Launcher::drawAssignedInputMonitor() {
                 }
             }
             settings::calibrateAuxiliaryPedals(sample, pedalProfile, profile);
+            if (primaryConnected) {
+                const auto mapped = SdlSystem::primaryBindingAliases(keys[player], player, profile, pedalProfile);
+                aliases.insert(aliases.end(), mapped.begin(), mapped.end());
+            }
+            const std::string suffix = player ? "2:" : ":";
+            const std::string standard[] = {"axis" + suffix + "5+", "axis" + suffix + "4+", player ? "clutch:2" : "clutch:1"};
+            for (int i = 0; i < 3; ++i)
+                if (sample.pedals.connected && pedalProfile.axis[i] >= 0 && pedalProfile.axis[i] < sample.pedals.axisCount)
+                    input::addPedalAliases(aliases, standard[i], "pedalaxis" + suffix + std::to_string(pedalProfile.axis[i]),
+                        pedalProfile.rest[i], pedalProfile.full[i]);
             auto meter = [](const char *name, float value, bool bipolar) {
                 char text[80];
                 std::snprintf(text, sizeof(text), "%s: %.3f", name, double(value));
@@ -2306,6 +2318,64 @@ void Launcher::drawAssignedInputMonitor() {
             meter("Clutch", sample.clutch, false);
             ImGui::Text("Standardized buttons: 0x%08x", unsigned(sample.buttons));
             ImGui::PopID();
+        }
+        const auto *meta = findEngine(_config.get(_assignedMonitorTarget, "engine"));
+        const auto gameId = _config.get(_assignedMonitorTarget, "gameid");
+        if (meta && meta->gameplayCapabilities(gameId).actionBindings &&
+            ImGui::CollapsingHeader("Live action preview", ImGuiTreeNodeFlags_DefaultOpen)) {
+            ImGui::TextWrapped("Polled controller bindings only. Keyboard, mouse, legacy joystick events and native game controls are not simulated. Each context is previewed separately.");
+            const auto actions = meta->inputActions(gameId);
+            const auto caps = meta->gameplayCapabilities(gameId);
+            if (caps.joystickEventMode == JoystickEventMode::kNormalized)
+                for (int player = 0; player < std::clamp(caps.joystickEventPlayers, 1, 2); ++player)
+                    input::addNormalizedEventAliases(aliases, player);
+            auto tokensFor = [&](const InputAction &action) {
+                const auto it = effective.find("binding." + action.context + "." + action.id);
+                return it == effective.end() ? action.defaultBindings : input::bindings(it->second);
+            };
+            auto polled = [](const std::string &token) {
+                return token.starts_with("pad:") || token.starts_with("pad2:") ||
+                    token.starts_with("axis:") || token.starts_with("axis2:") ||
+                    token.starts_with("physical:") || token.starts_with("physical2:") ||
+                    token.starts_with("physicalaxis:") || token.starts_with("physicalaxis2:") ||
+                    token.starts_with("pedal") || token.starts_with("shifter") || token.starts_with("clutch:");
+            };
+            input::Resolver resolver;
+            resolver.configure(actions, effective);
+            resolver.setBindingAliases(aliases);
+            std::set<std::string> contexts;
+            for (const auto &action : actions) contexts.insert(action.context);
+            for (const auto &context : contexts) {
+                ImGui::PushID(context.c_str());
+                ImGui::SeparatorText(context.c_str());
+                resolver.setContext(context);
+                for (int player = 0; player < 2; ++player) resolver.controller(player, &samples[player]);
+                for (const auto &action : actions) {
+                    if (action.context != context) continue;
+                    const auto tokens = tokensFor(action);
+                    const bool observable = std::any_of(tokens.begin(), tokens.end(), polled);
+                    const float value = resolver.value(action.id);
+                    ImGui::PushID(action.id.c_str());
+                    if (observable) {
+                        char caption[128];
+                        std::snprintf(caption, sizeof(caption), "%s: %.3f", action.label.c_str(), double(value));
+                        ImGui::ProgressBar(std::clamp(std::abs(value), 0.0f, 1.0f), ImVec2(-1, 0), caption);
+                    } else {
+                        ImGui::TextDisabled("%s: %s", action.label.c_str(), tokens.empty() ? "No declared bindings" : "Event input not previewed");
+                    }
+                    for (const auto &other : actions) {
+                        if (&other == &action || !input::actionsConflict(action, other)) continue;
+                        const auto otherTokens = tokensFor(other);
+                        if (std::any_of(tokens.begin(), tokens.end(), [&](const auto &token) {
+                            return std::any_of(otherTokens.begin(), otherTokens.end(), [&](const auto &candidate) {
+                                return input::bindingsConflict(token, candidate, aliases);
+                            });
+                        })) ImGui::TextWrapped("Binding overlap: %s", other.label.c_str());
+                    }
+                    ImGui::PopID();
+                }
+                ImGui::PopID();
+            }
         }
     }
     ImGui::End();

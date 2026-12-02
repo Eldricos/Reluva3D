@@ -497,3 +497,9 @@ overrides and raw shifter axes/buttons. Duplicate auxiliary assignments are
 inactive, and unavailable calibrated pedals produce neutral overrides. Automatic
 selection is an estimate based on saved preferences and connected devices;
 monitoring does not change assignments, preferences, arming or force feedback.
+
+The assigned monitor also previews declared actions by context using the shared
+resolver and current calibrated samples. It reports binding overlaps using
+connected hardware aliases and declared normalized event mode. Native controls,
+keyboard/mouse and event-only inputs are not simulated; engine-specific runtime
+arbitration and context changes may differ from the declaration preview.
