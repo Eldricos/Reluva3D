@@ -282,34 +282,34 @@ float Resolver::tokenValue(const std::string &s) const {
     return 0;
 }
 float Resolver::value(const std::string &id) const {
-    for(const auto &entry:_actions) if(entry.action.id==id&&entry.action.context==_context) {
-        float result=0;
-        for(const auto &token:entry.tokens) {
-            const float v=tokenValue(token);
-            if (entry.action.exclusive && v != 0) {
-                bool claimed = false;
-                // Declaration order is stable, independent of the order callers query actions.
-                for (const auto &prior : _actions) {
-                    if (&prior == &entry) break;
-                    if (!prior.action.exclusive || prior.action.context != _context ||
-                        !actionsConflict(prior.action, entry.action)) continue;
-                    for (const auto &other : prior.tokens) {
-                        const float active = std::abs(tokenValue(other));
-                        if ((prior.action.analogue ? active > 0 : active >= .5f) &&
-                            (bindingsConflict(token, other, _aliases) ||
-                             bindingsConflict(token, other, _pads[0].bindingAliases) ||
-                             bindingsConflict(token, other, _pads[1].bindingAliases))) {
-                            claimed = true;
-                            break;
-                        }
+    // Only accepted inputs can reserve a control. A suppressed action must
+    // not block a later action via a different, overlapping alias.
+    std::vector<std::pair<const Action *, const std::string *>> claimed;
+    for (const auto &entry : _actions) {
+        if (entry.action.context != _context) continue;
+        if (!entry.action.exclusive && entry.action.id != id) continue;
+        float result = 0;
+        for (const auto &token : entry.tokens) {
+            const float v = tokenValue(token);
+            if (entry.action.analogue ? v == 0 : std::abs(v) < .5f) continue;
+            if (entry.action.exclusive) {
+                bool blocked = false;
+                for (const auto &[action, other] : claimed) {
+                    if (action == &entry.action || !actionsConflict(*action, entry.action)) continue;
+                    if (bindingsConflict(token, *other, _aliases) ||
+                        bindingsConflict(token, *other, _pads[0].bindingAliases) ||
+                        bindingsConflict(token, *other, _pads[1].bindingAliases)) {
+                        blocked = true;
+                        break;
                     }
-                    if (claimed) break;
                 }
-                if (claimed) continue;
+                if (blocked) continue;
+                claimed.emplace_back(&entry.action, &token);
             }
-            if(std::abs(v)>std::abs(result)) result=v;
+            if (std::abs(v) > std::abs(result)) result = v;
         }
-        return entry.action.analogue?result:std::abs(result)>=.5f?1.0f:0.0f;
+        if (entry.action.id == id)
+            return entry.action.analogue ? result : std::abs(result) >= .5f ? 1.0f : 0.0f;
     }
     return 0;
 }

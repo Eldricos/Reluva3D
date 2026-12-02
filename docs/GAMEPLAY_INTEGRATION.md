@@ -394,3 +394,10 @@ when sampling connected pedals. Resolvers use those sample aliases alongside
 explicitly supplied aliases; replacing or clearing a sample removes its mappings.
 Exclusive AGE and NFS overrides consume them without SDL-specific engine code.
 Mappings are refreshed on device reopen or profile/auxiliary assignment changes.
+
+Exclusive arbitration is now enabled for explicit gameplay overrides in id Tech 3,
+Unreal and each Sith virtual joystick, and for shared pointer/interface actions
+in BOTF, NetImmerse, Generations and Harbinger. Accepted active tokens alone
+reserve inputs: a suppressed intermediate action cannot block another independent
+action. The split event/controller resolvers in Clue and AWE still need coordination;
+Sith's separate player resolvers do not arbitrate across virtual devices.

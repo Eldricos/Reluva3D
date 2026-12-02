@@ -63,6 +63,7 @@ public:
             for (const auto &action : declarations)
                 if (action.context == context && settings.count("binding." + context + "." + action.id)) {
                     overrides.push_back(action);
+                    overrides.back().exclusive = true;
                     _ids[player].push_back(action.id);
                 }
             _resolver[player].configure(overrides, settings);

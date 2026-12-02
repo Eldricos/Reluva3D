@@ -55,6 +55,7 @@ void PlayerInput::configureActions(const std::map<std::string, std::string> &set
         if (settings.count("binding." + action.context + "." + action.id)) {
             _overridden.insert(action.id);
             actions.push_back(action);
+            actions.back().exclusive = true;
         }
     _actions.configure(actions, settings);
     _actions.setContext("gameplay");

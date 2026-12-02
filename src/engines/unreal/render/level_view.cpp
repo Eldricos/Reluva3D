@@ -1151,6 +1151,7 @@ void LevelView::configureInput(const std::map<std::string, std::string> &setting
         if (settings.count("binding." + action.context + "." + action.id)) {
             _inputOverrides.insert(action.id);
             overrides.push_back(action);
+            overrides.back().exclusive = true;
         }
     _gameInput.configure(overrides, settings);
     _gameInput.setContext("gameplay");

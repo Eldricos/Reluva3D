@@ -81,7 +81,9 @@ class PointerInput {
 public:
     using Player = netimmerse::alphateam::Player;
     explicit PointerInput(const std::map<std::string, std::string> &settings) {
-        _resolver.configure(pointerActions(), settings);
+        auto actions = pointerActions();
+        for (auto &action : actions) action.exclusive = true;
+        _resolver.configure(actions, settings);
         _resolver.setContext("pointer");
     }
 

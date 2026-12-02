@@ -46,6 +46,7 @@ public:
     void configure(bool generations, const std::map<std::string, std::string> &settings) {
         _generations = generations;
         _actions = actions(generations);
+        for (auto &action : _actions) action.exclusive = true;
         _resolver.configure(_actions, settings);
         _resolver.setContext("interface");
         _enabled = true;

@@ -91,7 +91,9 @@ std::vector<InputAction> interfaceActions() {
 class InterfaceInput {
 public:
     explicit InterfaceInput(const std::map<std::string, std::string> &settings) {
-        _resolver.configure(interfaceActions(), settings);
+        auto actions = interfaceActions();
+        for (auto &action : actions) action.exclusive = true;
+        _resolver.configure(actions, settings);
         _resolver.setContext("interface");
     }
 

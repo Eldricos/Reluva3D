@@ -115,6 +115,26 @@ void testConflictScopes() {
     CHECK(input::actionsConflict(brake, steering));
 }
 
+void testExclusiveClaimChain() {
+    input::Resolver resolver;
+    resolver.configure({
+        {"first","First","play",{"key:a"},false,true},
+        {"second","Second","play",{"key:b"},false,true},
+        {"third","Third","play",{"key:c"},false,true}
+    }, {});
+    resolver.setBindingAliases({{"key:a","key:b"},{"key:b","key:c"}});
+    resolver.setContext("play");
+    Event e{};
+    e.type = EventType::kKeyDown;
+    for (const char k : {'a','b','c'}) { e.key = k; resolver.event(e); }
+    CHECK(resolver.value("third") == 1);
+    CHECK(resolver.value("second") == 0);
+    CHECK(resolver.value("first") == 1);
+    e.type = EventType::kKeyUp; e.key = 'a'; resolver.event(e);
+    CHECK(resolver.value("third") == 0);
+    CHECK(resolver.value("second") == 1);
+}
+
 void testExclusiveActions() {
     input::Resolver resolver;
     resolver.configure({
@@ -207,6 +227,7 @@ static const reluva::test::Suite kSuite("common.unit.input_actions", {
     {"binding conflicts", [](const std::filesystem::path &) { testBindings(); }},
     {"resolver state", [](const std::filesystem::path &) { testResolver(); }},
     {"exclusive actions", [](const std::filesystem::path &) { testExclusiveActions(); }},
+    {"exclusive claim chain", [](const std::filesystem::path &) { testExclusiveClaimChain(); }},
     {"runtime conflict scopes", [](const std::filesystem::path &) { testConflictScopes(); }},
     {"calibration", [](const std::filesystem::path &) { testCalibration(); }},
     {"auxiliary calibration", [](const std::filesystem::path &) { testAuxiliaryCalibration(); }},
