@@ -75,6 +75,27 @@ feedback plays once the wheel is the game's controller: in *options*,
 software with `glide=software`), the others its software one. `reluva-viewer
 <its name in the launcher>` shows its files.
 
+### H-pattern shifters and clutch
+
+Reluva's controller profile can expose an H-pattern shifter to the hosted game
+as DirectInput buttons 1–9 (reverse, then forward gears 1–8), with button 12
+representing the clutch threshold. Neutral releases the gear buttons. Buttons
+10 and 11 and the directional hat remain available for other assignments.
+Connect and configure the controller before starting the hosted executable;
+the guest discovers its joystick at startup. If the controller was not offered
+then, restart the Play page after connecting it.
+
+These are virtual button assignments, not direct writes to the game's
+transmission. The game's own controls must support and bind the relevant gear
+actions. The shared host interface provides the buttons, but direct gear and
+clutch binding support in the retail executables has not been verified.
+Use the standard/sequential controller configuration if the guest offers only
+shift-up and shift-down actions. The clutch-required option gates the virtual
+gear selection in Reluva; it does not add a native clutch simulation to the
+guest. The hosted joystick is player one only.
+
+### Network play
+
 Two players race each other (*game setup*, *game type*) over:
 
 - **a serial link:** `serial=listen:2300` in one copy's section of
