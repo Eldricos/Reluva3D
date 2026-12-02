@@ -180,11 +180,14 @@ void PlayPage::configureInput(const std::map<std::string, std::string> &settings
     _acceptedGear = {};
     auto declarations = inputActions();
     _drivingOverrides.clear();
+    _reservedNativeBindings.clear();
     std::map<std::string, std::string> overrides;
     for (auto &a : declarations) {
         const auto key = "binding." + a.context + "." + a.id;
         if (const auto it = settings.find(key); it != settings.end() && !settings::transmissionReservesButton(_transmission, a.id)) {
             _drivingOverrides.insert(a.id);
+            const auto tokens = input::bindings(it->second);
+            _reservedNativeBindings.insert(_reservedNativeBindings.end(), tokens.begin(), tokens.end());
             overrides["binding.controller." + a.id] = it->second;
             a.exclusive = true;
         }
@@ -226,7 +229,7 @@ GamepadState PlayPage::mappedController(const GamepadState &primary, bool connec
         for (int player = 0; player < 2; ++player)
             input::addNormalizedEventAliases(eventAliases, player);
     }
-    _drivingInput.setBindingAliases(std::move(eventAliases));
+    _drivingInput.setBindingAliases(eventAliases);
     _drivingInput.controller(0, connected ? &primary : nullptr);
     GamepadState secondary;
     _drivingInput.controller(1, _sys && _sys->readGamepad(1, secondary) ? &secondary : nullptr);
@@ -251,6 +254,8 @@ GamepadState PlayPage::mappedController(const GamepadState &primary, bool connec
         state.wheel = _primaryWheel;
         return state;
     }
+    // Mask native outputs only; the resolver and transmission retain the original sample.
+    input::maskReservedController(state, _reservedNativeBindings, eventAliases);
     auto axis = [&](const char *id, int index, float low) {
         if (_drivingOverrides.count(id))
             state.axes[index] = std::clamp(_drivingInput.value(id), low, 1.0f);

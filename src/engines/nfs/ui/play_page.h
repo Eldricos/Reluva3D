@@ -142,6 +142,7 @@ private:
     GamepadState _pad; // as last passed on
     input::Resolver _drivingInput;
     std::set<std::string> _drivingOverrides;
+    std::vector<std::string> _reservedNativeBindings;
     std::set<std::string> _heldKeys;
     bool _inputFocused = true;
     bool _inputArmed = false;

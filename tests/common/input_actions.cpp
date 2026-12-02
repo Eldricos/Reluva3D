@@ -171,6 +171,32 @@ void testCombinedEventArbitration() {
     CHECK(resolver.value("event") == 1);
 }
 
+void testNativeControllerReservation() {
+    GamepadState source;
+    source.axes[0] = -.75f;
+    source.axes[1] = .5f;
+    source.axes[5] = 1;
+    source.buttons = (1u << kPadSouth) | (1u << kPadUp) | (1u << kPadGuide);
+    source.bindingAliases = {{"axis:5+", "physicalaxis:3+"}};
+    source.physicalAxes[3] = 1;
+    source.clutch = .8f;
+    auto state = source;
+    input::BindingAliases aliases;
+    input::addNormalizedEventAliases(aliases, 0);
+    input::maskReservedController(state, {"physicalaxis:3+", "axis:0+", "hat:up",
+        "joybutton:0", "pad2:GamepadGuide"}, aliases);
+    CHECK(state.axes[5] == 0 && state.axes[0] == -.75f && state.axes[1] == .5f);
+    CHECK(state.buttons == (1u << kPadGuide));
+    CHECK(state.physicalAxes[3] == 1 && state.clutch == .8f);
+    CHECK(source.axes[5] == 1 && (source.buttons & (1u << kPadSouth)));
+    state = source;
+    input::maskReservedController(state, {"joybutton:0", "hat:up"}, {});
+    CHECK(state.buttons == source.buttons);
+    state = source;
+    input::maskReservedController(state, {}, aliases);
+    CHECK(state.buttons == source.buttons && state.axes[5] == 1);
+}
+
 void testDirectionalAxisAliases() {
     input::BindingAliases aliases;
     input::addAxisAliases(aliases, "axis:0", "physicalaxis:3", -1, 1, -1, 1);
@@ -781,6 +807,7 @@ static const reluva::test::Suite kSuite("common.unit.input_actions", {
     {"stable position capture", [](const std::filesystem::path &) { testStablePosition(); }},
     {"direct gear selection", [](const std::filesystem::path &) { testGearSelection(); }},
     {"resolver state", [](const std::filesystem::path &) { testResolver(); }},
+    {"native controller reservation", [](const std::filesystem::path &) { testNativeControllerReservation(); }},
     {"combined event arbitration", [](const std::filesystem::path &) { testCombinedEventArbitration(); }},
     {"exclusive actions", [](const std::filesystem::path &) { testExclusiveActions(); }},
     {"runtime event alias join", [](const std::filesystem::path &) { testRuntimeEventAliasJoin(); }},

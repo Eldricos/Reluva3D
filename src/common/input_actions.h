@@ -49,6 +49,10 @@ void addPedalAliases(BindingAliases &aliases, const std::string &standard, const
 bool reservesNativeBinding(const std::vector<std::string> &bindings, const std::string &token,
                            const BindingAliases &aliases);
 
+/** Mask native standardized controls reserved by configured remappings; leave source metadata intact. */
+void maskReservedController(GamepadState &state, const std::vector<std::string> &reserved,
+                            const BindingAliases &eventAliases);
+
 /** Action state owned by an engine. Feed events and calibrated controller samples once per tick. */
 class Resolver {
 public:

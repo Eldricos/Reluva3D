@@ -755,3 +755,10 @@ sample is passed unchanged to the remapping and transmission resolver.
 Reservation is configuration-based, so an analogue input does not activate
 its native action below the remapped digital action's threshold. Native
 keyboard assignments are not altered by this controller-only reservation.
+
+NFS explicit controller remappings reserve conflicting native joystick outputs
+before mapped outputs are written. Physical and normalized event aliases and
+individual axis directions are respected. Reserved H-pattern output actions
+are excluded from the remapping claims, and the original controller sample
+remains available for gear selection and clutch gating. Guest keyboard and
+mouse forwarding are unchanged.
