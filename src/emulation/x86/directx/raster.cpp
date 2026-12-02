@@ -892,6 +892,10 @@ void Device::drawBatch() {
     std::vector<DrawQueue::Job> job;
     job.push_back({current(), std::move(_batch), area});
     _batch.clear();
+    // Drawn here or on the GPU: after what's still queued for the threads
+    // (from before drawThreads changed), as it would be drawn there.
+    if (mode == DirectX::DrawThreads::kOne || mode == DirectX::DrawThreads::kGpu)
+        finishQueue();
     if (mode == DirectX::DrawThreads::kGpu && drawOnGpu(job.front().draw, job.front().triangles))
         return;
     if (mode == DirectX::DrawThreads::kOne || mode == DirectX::DrawThreads::kGpu) {
@@ -931,6 +935,7 @@ void Device::drawTriangles(uint32_t primitive, std::vector<ClipVertex> vertices,
     std::vector<DrawQueue::Job> job;
     job.push_back({current(), {}, area, {}, std::move(prims)});
     if (mode == DirectX::DrawThreads::kOne) {
+        finishQueue();
         DrawQueue::draw(job, mode);
         return;
     }
@@ -2189,6 +2194,7 @@ void Device::queueRows(std::function<void(int band, int bands)> rows, double are
     if (GpuRaster *g = gpu())
         g->sync(); // what's drawn there first
     if (mode == DirectX::DrawThreads::kOne || mode == DirectX::DrawThreads::kGpu) {
+        finishQueue();
         rows(0, 1);
         return;
     }
