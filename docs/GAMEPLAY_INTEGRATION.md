@@ -503,3 +503,10 @@ resolver and current calibrated samples. It reports binding overlaps using
 connected hardware aliases and declared normalized event mode. Native controls,
 keyboard/mouse and event-only inputs are not simulated; engine-specific runtime
 arbitration and context changes may differ from the declaration preview.
+
+Controller previews retain automatic wheel pedal discovery across frames in
+separate caller-owned histories. Discovery resets on disconnect, instance or
+axis layout changes, axis assignment changes and monitor closure. Expandable
+comparisons show standardized input before response calibration alongside final
+output (including auxiliary overrides in the assigned monitor). Raw physical
+axes remain separately visible in the device monitor. No haptic handles are opened.

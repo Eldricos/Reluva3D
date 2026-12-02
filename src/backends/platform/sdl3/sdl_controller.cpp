@@ -347,7 +347,8 @@ bool SdlSystem::inspectController(const std::string &device, std::vector<float> 
     return false;
 }
 
-bool SdlSystem::previewController(const std::string &device, const settings::ControllerProfile &profile, GamepadState &out) {
+bool SdlSystem::previewController(const std::string &device, const settings::ControllerProfile &profile,
+                                  GamepadState &out, ControllerPreview &history) {
     out = {};
     for (const auto &d : devices()) {
         if (d.key != device) continue;
@@ -357,6 +358,7 @@ bool SdlSystem::previewController(const std::string &device, const settings::Con
         if (!preview.connected()) {
             if (preview.gamepad) SDL_CloseGamepad(preview.gamepad);
             if (preview.wheel) SDL_CloseJoystick(preview.wheel);
+            history = {};
             return false;
         }
         preview.isWheel = preview.wheel || SDL_GetJoystickType(preview.joystick()) == SDL_JOYSTICK_TYPE_WHEEL;
@@ -364,14 +366,33 @@ bool SdlSystem::previewController(const std::string &device, const settings::Con
         preview.brake = profile.brakeAxis;
         out.wheel = preview.isWheel;
         SDL_UpdateJoysticks();
+        const int axisCount = SDL_GetNumJoystickAxes(preview.joystick());
+        if (history.key != device || history.instance != d.id || history.axisCount != axisCount ||
+            history.steering != profile.steeringAxis || history.accelerator != profile.acceleratorAxis ||
+            history.brake != profile.brakeAxis || history.clutch != profile.clutchAxis) {
+            history = {};
+            history.key = device;
+            history.instance = d.id;
+            history.axisCount = axisCount;
+            history.steering = profile.steeringAxis;
+            history.accelerator = profile.acceleratorAxis;
+            history.brake = profile.brakeAxis;
+            history.clutch = profile.clutchAxis;
+        }
+        std::copy_n(history.rest, 32, preview.rest);
+        std::copy_n(history.pedalAxis, 2, preview.pedalAxis);
         readState(preview, out, profile);
+        std::copy_n(preview.rest, 32, history.rest);
+        std::copy_n(preview.pedalAxis, 2, history.pedalAxis);
+        history.uncalibrated = out;
         settings::calibrateController(out, profile);
         const bool connected = preview.connected();
         if (preview.gamepad) SDL_CloseGamepad(preview.gamepad);
         if (preview.wheel) SDL_CloseJoystick(preview.wheel);
-        if (!connected) out = {};
+        if (!connected) { out = {}; history = {}; }
         return connected;
     }
+    history = {};
     return false;
 }
 

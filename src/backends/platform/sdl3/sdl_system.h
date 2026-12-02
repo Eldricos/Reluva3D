@@ -59,7 +59,16 @@ public:
     /** Read physical axes/buttons without opening haptics or modifying player assignments. */
     static bool inspectController(const std::string &device, std::vector<float> &axes, uint32_t &buttons);
     /** Preview a primary device using gameplay calibration, without opening force effects. */
-    static bool previewController(const std::string &device, const settings::ControllerProfile &profile, GamepadState &out);
+    struct ControllerPreview {
+        std::string key;
+        SDL_JoystickID instance = 0;
+        int steering = -1, accelerator = -1, brake = -1, clutch = -1, axisCount = 0;
+        int pedalAxis[2] = {-1, -1};
+        float rest[32] = {};
+        GamepadState uncalibrated;
+    };
+    static bool previewController(const std::string &device, const settings::ControllerProfile &profile,
+                                  GamepadState &out, ControllerPreview &history);
     /** Report a connected device with a pressed button, excluding ambiguous simultaneous presses. */
     static std::string identifyController();
     /** Inspect explicit primary hardware mappings without modifying player assignments. */

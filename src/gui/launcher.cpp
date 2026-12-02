@@ -1742,8 +1742,10 @@ void Launcher::drawOptions() {
 }
 
 void Launcher::drawControllerProfiles() {
-    if (!_controllerProfilesOpen)
+    if (!_controllerProfilesOpen) {
+        _profilePreview = {};
         return;
+    }
     ImGui::SetNextWindowSize(ImVec2(520, 630), ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Controller profiles", &_controllerProfilesOpen)) {
         auto names = decodeCollections(_config.get(Config::kGlobalSection, "controller_profiles"));
@@ -1864,6 +1866,7 @@ void Launcher::drawControllerProfiles() {
             const auto primaryDevices = SdlSystem::controllerDevices();
             const bool primary = std::any_of(primaryDevices.begin(), primaryDevices.end(),
                 [&](const auto &device) { return device.first == _monitorDevice; });
+            if (!connected || !primary) _profilePreview = {};
             if (!connected && !_monitorDevice.empty())
                 ImGui::TextDisabled("Selected device disconnected; waiting for reconnection.");
             if (connected) {
@@ -1873,9 +1876,9 @@ void Launcher::drawControllerProfiles() {
                 bool available = false;
                 bool calibrated[3] = {};
                 if (primary) {
-                    available = SdlSystem::previewController(_monitorDevice, current, preview);
+                    available = SdlSystem::previewController(_monitorDevice, current, preview, _profilePreview);
                     if (available && preview.wheel)
-                        ImGui::TextDisabled("Uncalibrated wheel pedals use a temporary sample; calibrate them for an accurate preview.");
+                        ImGui::TextDisabled("Release pedals initially for automatic discovery; explicit calibration is more reliable.");
                 } else {
                     const auto pedals = settings::pedalProfile(_config.values(
                         Config::engineSection("pedal-device:" + _monitorDevice)));
@@ -1904,6 +1907,13 @@ void Launcher::drawControllerProfiles() {
                     meter(preview.wheel ? "Accelerator" : "Right trigger", preview.axes[5], false);
                     if (preview.wheel) meter("Clutch", preview.clutch, false);
                     ImGui::Text("Standardized buttons: 0x%08x", unsigned(preview.buttons));
+                    if (ImGui::TreeNode("Before response curves and dead zones")) {
+                        const auto &before = _profilePreview.uncalibrated;
+                        for (int i = 0; i < 6; ++i)
+                            ImGui::Text("Axis %d: %.3f -> %.3f", i, double(before.axes[i]), double(preview.axes[i]));
+                        ImGui::Text("Clutch: %.3f -> %.3f", double(before.clutch), double(preview.clutch));
+                        ImGui::TreePop();
+                    }
                 } else if (available) {
                     if (calibrated[0]) meter("Accelerator", preview.axes[5], false);
                     if (calibrated[1]) meter("Brake", preview.axes[4], false);
@@ -2210,7 +2220,11 @@ void Launcher::drawControllerProfiles() {
 }
 
 void Launcher::drawAssignedInputMonitor() {
-    if (!_assignedMonitorOpen) return;
+    if (!_assignedMonitorOpen) {
+        _assignedPreview[0] = {};
+        _assignedPreview[1] = {};
+        return;
+    }
     if (!_config.hasSection(_assignedMonitorTarget)) {
         _assignedMonitorOpen = false;
         return;
@@ -2255,7 +2269,7 @@ void Launcher::drawAssignedInputMonitor() {
                 settings::controllerProfile(_config.values(Config::engineSection("controller-profile:" + profileName)));
             ImGui::Text("Profile: %s", profileName.empty() ? "Game defaults" : profileName.c_str());
             auto &sample = samples[player];
-            const bool primaryConnected = SdlSystem::previewController(keys[player], profile, sample);
+            const bool primaryConnected = SdlSystem::previewController(keys[player], profile, sample, _assignedPreview[player]);
             auto label = [&](const std::string &key) {
                 for (const auto &d : all) if (d.first == key) return d.second;
                 return key.empty() ? std::string("Unavailable") : key;
@@ -2317,6 +2331,13 @@ void Launcher::drawAssignedInputMonitor() {
             meter("Accelerator / right trigger", sample.axes[5], false);
             meter("Clutch", sample.clutch, false);
             ImGui::Text("Standardized buttons: 0x%08x", unsigned(sample.buttons));
+            if (primaryConnected && ImGui::TreeNode("Primary raw versus final output")) {
+                const auto &before = _assignedPreview[player].uncalibrated;
+                for (int i = 0; i < 6; ++i)
+                    ImGui::Text("Axis %d: %.3f -> %.3f", i, double(before.axes[i]), double(sample.axes[i]));
+                ImGui::Text("Clutch: %.3f -> %.3f", double(before.clutch), double(sample.clutch));
+                ImGui::TreePop();
+            }
             ImGui::PopID();
         }
         const auto *meta = findEngine(_config.get(_assignedMonitorTarget, "engine"));
@@ -2877,6 +2898,8 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
         _controllerProfilesOpen = true;
     if (ImGui::Button("Monitor assigned controllers...")) {
         _assignedMonitorTarget = section;
+        _assignedPreview[0] = {};
+        _assignedPreview[1] = {};
         _assignedMonitorOpen = true;
     }
     if (capabilities && capabilities->actionBindings && ImGui::Button("Configure game actions...")) {

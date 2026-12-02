@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/config.h"
+#include "backends/platform/sdl3/sdl_system.h"
 #include <SDL3/SDL.h>
 #include "common/detection.h"
 #include "engines/engine.h"
@@ -288,6 +289,7 @@ private:
     bool _controllerProfilesOpen = false;
     std::string _editingProfile;
     std::string _monitorDevice, _identifySection, _identifyKey;
+    SdlSystem::ControllerPreview _profilePreview, _assignedPreview[2];
     std::string _assignedMonitorTarget;
     bool _assignedMonitorOpen = false;
     bool _identifyArmed = false;
