@@ -296,7 +296,9 @@ float Resolver::value(const std::string &id) const {
                     for (const auto &other : prior.tokens) {
                         const float active = std::abs(tokenValue(other));
                         if ((prior.action.analogue ? active > 0 : active >= .5f) &&
-                            bindingsConflict(token, other, _aliases)) {
+                            (bindingsConflict(token, other, _aliases) ||
+                             bindingsConflict(token, other, _pads[0].bindingAliases) ||
+                             bindingsConflict(token, other, _pads[1].bindingAliases))) {
                             claimed = true;
                             break;
                         }

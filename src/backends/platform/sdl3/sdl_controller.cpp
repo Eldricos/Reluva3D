@@ -275,6 +275,8 @@ void SdlSystem::setAuxiliaryDevices(int player, std::string pedals, std::string 
     _auxiliaryDevice[player][0] = std::move(pedals);
     _auxiliaryDevice[player][1] = std::move(shifter);
     _pedalProfile[player] = calibration;
+    closeController();
+    closeSecond(); // Primary mappings depend on calibrated auxiliary overrides.
 }
 
 bool SdlSystem::readAuxiliary(int player, GamepadState &out) {
@@ -312,6 +314,15 @@ bool SdlSystem::readAuxiliary(int player, GamepadState &out) {
         connected = true;
     }
     settings::calibrateAuxiliaryPedals(out, _pedalProfile[player], _controllerProfile[player]);
+    if (out.pedals.connected) {
+        const auto &profile = _pedalProfile[player];
+        const std::string suffix = player ? "2:" : ":";
+        const std::string standard[] = {"axis" + suffix + "5+", "axis" + suffix + "4+", player ? "clutch:2" : "clutch:1"};
+        for (int i = 0; i < 3; ++i)
+            if (profile.axis[i] >= 0 && profile.axis[i] < out.pedals.axisCount)
+                input::addPedalAliases(out.bindingAliases, standard[i], "pedalaxis" + suffix + std::to_string(profile.axis[i]),
+                    profile.rest[i], profile.full[i]);
+    }
     return connected;
 }
 
@@ -440,8 +451,10 @@ bool SdlSystem::readGamepad(GamepadState &out) {
                 c.gamepad = SDL_OpenGamepad(d.id);
             else
                 c.wheel = SDL_OpenJoystick(d.id);
-            if (c.gamepad || c.wheel)
+            if (c.gamepad || c.wheel) {
+                c.bindingAliases = primaryBindingAliases(d.key, 0, _controllerProfile[0], _pedalProfile[0]);
                 break;
+            }
         }
         if (!c.gamepad && !c.wheel)
             return readAuxiliary(0, out);
@@ -452,6 +465,7 @@ bool SdlSystem::readGamepad(GamepadState &out) {
         if (c.haptic && (c.features & SDL_HAPTIC_AUTOCENTER))
             SDL_SetHapticAutocenter(c.haptic, 0);
     }
+    out.bindingAliases = c.bindingAliases;
     out.wheel = c.isWheel;
     out.forceFeedback = c.haptic || c.rumble;
     resendRumble(c);
@@ -515,8 +529,10 @@ bool SdlSystem::readGamepad(int index, GamepadState &out) {
                 second->gamepad = SDL_OpenGamepad(d.id);
             else
                 second->wheel = SDL_OpenJoystick(d.id);
-            if (second->gamepad || second->wheel)
+            if (second->gamepad || second->wheel) {
+                second->bindingAliases = primaryBindingAliases(d.key, 1, _controllerProfile[1], _pedalProfile[1]);
                 break;
+            }
         }
         if (!second->gamepad && !second->wheel)
             return readAuxiliary(1, out);
@@ -529,6 +545,7 @@ bool SdlSystem::readGamepad(int index, GamepadState &out) {
             SDL_SetHapticAutocenter(second->haptic, 0);
         _second = std::move(second);
     }
+    out.bindingAliases = _second->bindingAliases;
     out.wheel = _second->isWheel;
     out.forceFeedback = _second->haptic || _second->rumble;
     resendRumble(*_second);

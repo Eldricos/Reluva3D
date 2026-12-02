@@ -386,3 +386,11 @@ three steering actions intentionally share their inputs. AGE driving overrides
 and explicitly remapped NFS actions opt into exclusive resolver arbitration.
 Native defaults remain unchanged; runtime hardware aliases are not yet supplied
 by these engines.
+
+Runtime controller samples now carry player-qualified hardware binding aliases.
+The SDL backend caches primary aliases when opening the actual selected device
+(including automatic assignments) and attaches auxiliary calibration aliases
+when sampling connected pedals. Resolvers use those sample aliases alongside
+explicitly supplied aliases; replacing or clearing a sample removes its mappings.
+Exclusive AGE and NFS overrides consume them without SDL-specific engine code.
+Mappings are refreshed on device reopen or profile/auxiliary assignment changes.

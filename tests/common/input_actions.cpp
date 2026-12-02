@@ -123,14 +123,21 @@ void testExclusiveActions() {
         {"shared","Shared","play",{"physical:7"},false},
         {"menu","Menu","menu",{"physical:7"},false,true}
     }, {});
-    resolver.setBindingAliases({{"pad:GamepadFaceDown","physical:7"}});
+    // Backend-provided mappings travel with the sampled device.
     resolver.setContext("play");
     GamepadState pad;
     pad.buttons = 1u << kPadSouth;
     pad.physicalButtons = 1u << 7;
+    pad.bindingAliases.emplace_back("pad:GamepadFaceDown", "physical:7");
     resolver.controller(0,&pad);
     CHECK(resolver.value("second")==0);
     CHECK(resolver.value("first")==1 && resolver.value("shared")==1);
+    pad.bindingAliases.clear();
+    resolver.controller(0,&pad);
+    CHECK(resolver.value("second")==1);
+    pad.bindingAliases.emplace_back("pad:GamepadFaceDown", "physical:7");
+    resolver.controller(0,&pad);
+    CHECK(resolver.value("second")==0);
     Event e{};
     e.type=EventType::kKeyDown; e.key='q';
     resolver.event(e);
