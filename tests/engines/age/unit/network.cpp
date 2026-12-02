@@ -300,6 +300,7 @@ void testNetSessionMore() {
     s.position = {0, 0, 0};
     s.rpm = 4200;
     s.throttle = 0.5f;
+    s.lamps = kLampReverse;
     s.damage = 0.25f;
     s.dents = 1;
     s.dentAt[0] = {1.2f, 0.4f, -2.0f};
@@ -313,6 +314,17 @@ void testNetSessionMore() {
     const NetCarState &got = host->cars().at(2).back();
     CHECK(std::fabs(got.rpm - 4200) < 1 && std::fabs(got.throttle - 0.5f) < 0.01f &&
           std::fabs(got.damage - 0.25f) < 1e-3f && got.dents == 1 && std::fabs(got.dentAt[0][2] + 2) < 0.03f);
+    CHECK((got.lamps & kLampReverse) != 0);
+    // A neutral or disengaged clutch can produce engine RPM without motion.
+    // This requires no new packet fields and must not trigger host rejection.
+    s.lamps = 0;
+    s.rpm = 5500;
+    s.throttle = 1;
+    s.clock = bob->clock(t);
+    bob->sendCar(s);
+    run(100);
+    CHECK(host->rejected(2) == 0 && host->cars().at(2).back().rpm == 5500 &&
+          host->cars().at(2).back().throttle == 1 && !(host->cars().at(2).back().lamps & kLampReverse));
     s.position = {500, 0, 0};
     s.clock = bob->clock(t);
     bob->sendCar(s);

@@ -600,3 +600,10 @@ full-precision clutch depression and threshold per frame. Playback uses saved
 transmission controls rather than the connected hardware or current profile.
 Versions 1–3 retain legacy transmission defaults. The decoder checks frame
 sizes and transmission ranges. Multiplayer remains on the legacy input path.
+
+AGE multiplayer now permits local sequential and H-pattern transmission controls.
+Peers simulate their own cars and exchange existing position, velocity, RPM,
+throttle and lamp snapshots; the wire format is unchanged and remote cars do
+not reproduce the sender's actual selected gear or clutch position. Starting or
+ending a network race and entering chat explicitly release local driving input
+and reset the gear selector. Multiplayer replays remain unsupported.

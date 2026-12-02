@@ -86,6 +86,7 @@ void RaceScreen::startNetGame() {
     const NetSettings set = session->settings();
     _netMenus = false;
     _garageForNet = false;
+    releaseDriveInput();
     _netGame = true;
     _chatting = false;
     _ctx.sys.setTextInput(false);
@@ -267,6 +268,7 @@ void RaceScreen::startNetGame() {
 }
 
 void RaceScreen::endNetGame() {
+    releaseDriveInput();
     _netGame = false;
     _chatting = false;
     _ctx.sys.setTextInput(false);
@@ -772,6 +774,7 @@ bool RaceScreen::netEvent(const Event &ev) {
         return false;
     NetSession *session = _net ? _net->session() : nullptr;
     if (controlOf(ev.key) == Control::kChat) {
+        releaseDriveInput();
         _chatting = true;
         _chatLine.clear();
         _keys = 0;

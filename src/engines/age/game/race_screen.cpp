@@ -1785,7 +1785,7 @@ void RaceScreen::update(uint64_t nowMs) {
     // its own), its buttons press keys.
     {
         const bool driving = _state != State::kMenu && !_racers.empty() && !_paused && !_results && !_replaying &&
-                             !(_game && _game->isOpen()) && !(_help && _help->isOpen());
+                             !(_game && _game->isOpen()) && !(_help && _help->isOpen()) && !_chatting;
         if (_driveConfigured && !drivingInputActive() && _driveContext)
             releaseDriveInput();
         if (_driveFocused) {
