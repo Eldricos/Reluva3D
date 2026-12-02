@@ -1863,6 +1863,55 @@ void Launcher::drawControllerProfiles() {
             const auto primaryDevices = SdlSystem::controllerDevices();
             const bool primary = std::any_of(primaryDevices.begin(), primaryDevices.end(),
                 [&](const auto &device) { return device.first == _monitorDevice; });
+            if (!connected && !_monitorDevice.empty())
+                ImGui::TextDisabled("Selected device disconnected; waiting for reconnection.");
+            if (connected) {
+                ImGui::SeparatorText("Calibrated gameplay preview");
+                const auto current = settings::controllerProfile(_config.values(section));
+                GamepadState preview;
+                bool available = false;
+                bool calibrated[3] = {};
+                if (primary) {
+                    available = SdlSystem::previewController(_monitorDevice, current, preview);
+                    if (available && preview.wheel)
+                        ImGui::TextDisabled("Uncalibrated wheel pedals use a temporary sample; calibrate them for an accurate preview.");
+                } else {
+                    const auto pedals = settings::pedalProfile(_config.values(
+                        Config::engineSection("pedal-device:" + _monitorDevice)));
+                    preview.pedals.connected = true;
+                    preview.pedals.axisCount = static_cast<int>(std::min(raw.size(), size_t(32)));
+                    for (int i = 0; i < preview.pedals.axisCount; ++i)
+                        preview.pedals.axes[i] = raw[i];
+                    preview.pedals.buttons = buttons;
+                    for (int i = 0; i < 3; ++i)
+                        calibrated[i] = pedals.axis[i] >= 0 && pedals.axis[i] < preview.pedals.axisCount;
+                    available = calibrated[0] || calibrated[1] || calibrated[2];
+                    settings::calibrateAuxiliaryPedals(preview, pedals, current);
+                }
+                auto meter = [](const char *name, float value, bool bipolar) {
+                    char label[96];
+                    std::snprintf(label, sizeof(label), "%s: %.3f", name, double(value));
+                    ImGui::ProgressBar(std::clamp(bipolar ? (value + 1) / 2 : value, 0.0f, 1.0f),
+                        ImVec2(-1, 0), label);
+                };
+                if (available && primary) {
+                    meter(preview.wheel ? "Steering" : "Left X", preview.axes[0], true);
+                    meter("Left Y", preview.axes[1], true);
+                    meter("Right X", preview.axes[2], true);
+                    meter("Right Y", preview.axes[3], true);
+                    meter(preview.wheel ? "Brake" : "Left trigger", preview.axes[4], false);
+                    meter(preview.wheel ? "Accelerator" : "Right trigger", preview.axes[5], false);
+                    if (preview.wheel) meter("Clutch", preview.clutch, false);
+                    ImGui::Text("Standardized buttons: 0x%08x", unsigned(preview.buttons));
+                } else if (available) {
+                    if (calibrated[0]) meter("Accelerator", preview.axes[5], false);
+                    if (calibrated[1]) meter("Brake", preview.axes[4], false);
+                    if (calibrated[2]) meter("Clutch", preview.clutch, false);
+                } else {
+                    ImGui::TextDisabled(primary ? "Preview unavailable." : "No calibrated pedal axes available.");
+                }
+                ImGui::TextDisabled("Preview uses the edited profile; gameplay arming and assignments are not applied.");
+            }
             if (connected && !primary)
                 ImGui::TextDisabled("Auxiliary device: use standalone pedal calibration for a pedal set.");
             ImGui::BeginDisabled(!connected || raw.empty() || primary);

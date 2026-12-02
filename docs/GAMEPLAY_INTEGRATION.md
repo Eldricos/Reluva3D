@@ -483,3 +483,10 @@ unknown engines retain possible-overlap warnings. All eleven action-binding engi
 mode for supported targets. Normalized mode remains available for future opt-in;
 these declarations do not change any later engine-controlled event-mode switch.
 Other targets retain the unspecified default.
+
+The controller profile monitor displays raw axes/buttons alongside calibrated
+primary output or standalone pedal output using the currently edited profile.
+Primary previews reuse gameplay sampling and calibration without opening haptics
+or changing runtime assignments. Automatic wheel pedal discovery is temporary
+in the preview, so explicit calibration is recommended. The preview intentionally
+omits runtime arming and combined device assignments and reports disconnects.

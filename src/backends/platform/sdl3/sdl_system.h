@@ -58,6 +58,8 @@ public:
     static std::vector<std::pair<std::string, std::string>> controllerDevices(bool includeAuxiliary = false);
     /** Read physical axes/buttons without opening haptics or modifying player assignments. */
     static bool inspectController(const std::string &device, std::vector<float> &axes, uint32_t &buttons);
+    /** Preview a primary device using gameplay calibration, without opening force effects. */
+    static bool previewController(const std::string &device, const settings::ControllerProfile &profile, GamepadState &out);
     /** Report a connected device with a pressed button, excluding ambiguous simultaneous presses. */
     static std::string identifyController();
     /** Inspect explicit primary hardware mappings without modifying player assignments. */

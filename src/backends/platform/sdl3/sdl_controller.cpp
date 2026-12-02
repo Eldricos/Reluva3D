@@ -347,6 +347,34 @@ bool SdlSystem::inspectController(const std::string &device, std::vector<float> 
     return false;
 }
 
+bool SdlSystem::previewController(const std::string &device, const settings::ControllerProfile &profile, GamepadState &out) {
+    out = {};
+    for (const auto &d : devices()) {
+        if (d.key != device) continue;
+        Controller preview;
+        if (d.pad) preview.gamepad = SDL_OpenGamepad(d.id);
+        else preview.wheel = SDL_OpenJoystick(d.id);
+        if (!preview.connected()) {
+            if (preview.gamepad) SDL_CloseGamepad(preview.gamepad);
+            if (preview.wheel) SDL_CloseJoystick(preview.wheel);
+            return false;
+        }
+        preview.isWheel = preview.wheel || SDL_GetJoystickType(preview.joystick()) == SDL_JOYSTICK_TYPE_WHEEL;
+        preview.accelerator = profile.acceleratorAxis;
+        preview.brake = profile.brakeAxis;
+        out.wheel = preview.isWheel;
+        SDL_UpdateJoysticks();
+        readState(preview, out, profile);
+        settings::calibrateController(out, profile);
+        const bool connected = preview.connected();
+        if (preview.gamepad) SDL_CloseGamepad(preview.gamepad);
+        if (preview.wheel) SDL_CloseJoystick(preview.wheel);
+        if (!connected) out = {};
+        return connected;
+    }
+    return false;
+}
+
 std::string SdlSystem::identifyController() {
     std::string found;
     for (const auto &d : devices()) {
