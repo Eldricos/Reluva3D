@@ -73,6 +73,17 @@ bool controllerNeutralForArming(const GamepadState &state);
 bool auxiliaryNeutralForArming(const AuxiliaryInputState &state, const PedalProfile *profile);
 /** Require released buttons and calibrated pedal rest before publishing auxiliary input. */
 void armReconnectedAuxiliary(AuxiliaryInputState &state, const PedalProfile *profile, bool &armed);
+/** Per-channel retry cooldown; stopping is never delayed. */
+class ForceRetry {
+public:
+    bool ready(uint64_t now, bool active) const;
+    void result(uint64_t now, bool success);
+    void reset();
+private:
+    uint64_t _retryAt = 0;
+    unsigned _failures = 0;
+};
+
 /** Scale pad rumble or wheel forces by the selected profile. */
 GamepadForce calibrateForce(GamepadForce force, const ControllerProfile &profile, bool wheel);
 /** Translate only undelivered constant/periodic channels to low/high pad motors. */

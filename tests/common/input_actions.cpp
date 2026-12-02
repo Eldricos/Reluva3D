@@ -112,6 +112,25 @@ void testControllerSourceChange() {
     CHECK(!settings::controllerSourceChanged(a, b));
 }
 
+void testForceRetry() {
+    settings::ForceRetry retry;
+    CHECK(retry.ready(100, true));
+    retry.result(100, false);
+    CHECK(!retry.ready(199, true));
+    CHECK(retry.ready(199, false));
+    CHECK(retry.ready(200, true));
+    retry.result(200, false);
+    CHECK(!retry.ready(399, true));
+    CHECK(retry.ready(400, true));
+    retry.result(400, true);
+    CHECK(retry.ready(400, true));
+    for (int i = 0; i < 10; ++i) retry.result(500, false);
+    CHECK(!retry.ready(2099, true));
+    CHECK(retry.ready(2100, true));
+    retry.reset();
+    CHECK(retry.ready(500, true));
+}
+
 void testGearSelection() {
     bool armed = false;
     CHECK(settings::captureGearButton(true, 4, armed) == -1 && !armed);
@@ -642,6 +661,7 @@ void testCalibration() {
 
 static const reluva::test::Suite kSuite("common.unit.input_actions", {
     {"binding conflicts", [](const std::filesystem::path &) { testBindings(); }},
+    {"force retry cooldown", [](const std::filesystem::path &) { testForceRetry(); }},
     {"controller source changes", [](const std::filesystem::path &) { testControllerSourceChange(); }},
     {"analogue filtering", [](const std::filesystem::path &) { testAnalogueFilter(); }},
     {"stable axis capture", [](const std::filesystem::path &) { testStableAxes(); }},

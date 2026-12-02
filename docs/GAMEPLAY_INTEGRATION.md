@@ -653,3 +653,11 @@ unavailable input. Resume requires fresh neutral arming samples. Losing player
 one's primary closes only that device, preserving player two's smoothing and
 force state. Normalized event history emits a player-specific removal before
 publishing a changed primary or auxiliary instance's state.
+
+Force delivery failures use independent retry cooldowns for constant, spring,
+damper, periodic, rumble and automatic centring commands. Repeated active
+failures back off from 100 ms to a maximum of 1600 ms; successful delivery or
+suspension resets history. Stop requests bypass the cooldown. Haptic open,
+hardware gain and stop failures are logged once per opened device and category
+with the SDL error. Existing gamepad rumble fallback remains in use; a failed
+physical stop cannot be guaranteed by software alone.

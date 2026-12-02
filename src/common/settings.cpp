@@ -259,6 +259,24 @@ void calibrateController(GamepadState &state, const ControllerProfile &p) {
         state.axes[i] = std::clamp((state.axes[i] - p.triggerDeadZone) / (1 - p.triggerDeadZone), 0.0f, 1.0f);
 }
 
+bool ForceRetry::ready(uint64_t now, bool active) const {
+    return !active || now >= _retryAt;
+}
+
+void ForceRetry::result(uint64_t now, bool success) {
+    if (success) {
+        reset();
+        return;
+    }
+    _failures = std::min(_failures + 1, 5u);
+    _retryAt = now + (100u << (_failures - 1));
+}
+
+void ForceRetry::reset() {
+    _retryAt = 0;
+    _failures = 0;
+}
+
 GamepadForce calibrateForce(GamepadForce force, const ControllerProfile &p, bool wheel) {
     auto bounded = [](float v, float low, float high) {
         return std::isfinite(v) ? std::clamp(v, low, high) : 0.0f;

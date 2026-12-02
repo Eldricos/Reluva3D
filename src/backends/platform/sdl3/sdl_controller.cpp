@@ -70,7 +70,7 @@ bool apply(SDL_Haptic *haptic, int &id, const SDL_HapticEffect &e, bool active) 
 void forceWarning(uint32_t &reported, uint32_t bit, const std::string &device, const char *message) {
     if (reported & bit) return;
     reported |= bit;
-    SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Controller %s: %s", device.c_str(), message);
+    SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Controller %s: %s (%s)", device.c_str(), message, SDL_GetError());
 }
 
 // A pad's sticks, triggers, buttons and name, in GamepadState's layout.
@@ -935,10 +935,12 @@ void SdlSystem::openForces(Controller &c) {
     SDL_Joystick *j = c.joystick();
     if (SDL_IsJoystickHaptic(j) && (SDL_WasInit(SDL_INIT_HAPTIC) || SDL_InitSubSystem(SDL_INIT_HAPTIC)))
         c.haptic = SDL_OpenHapticFromJoystick(j);
+    if (!c.haptic && SDL_IsJoystickHaptic(j))
+        forceWarning(c.forceWarnings, 64, c.deviceKey, "haptic open failed");
     if (c.haptic) {
         c.features = SDL_GetHapticFeatures(c.haptic);
-        if (c.features & SDL_HAPTIC_GAIN)
-            SDL_SetHapticGain(c.haptic, 100);
+        if ((c.features & SDL_HAPTIC_GAIN) && !SDL_SetHapticGain(c.haptic, 100))
+            forceWarning(c.forceWarnings, 128, c.deviceKey, "hardware gain update failed");
     }
     c.rumble = c.gamepad &&
                SDL_GetBooleanProperty(SDL_GetGamepadProperties(c.gamepad), SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN, false);
@@ -947,27 +949,33 @@ void SdlSystem::openForces(Controller &c) {
 void SdlSystem::resendRumble(Controller &c) {
     // The rumble runs out unless sent again.
     if (c.connected() && c.inputArmed && c.rumble && (c.rumbleLow || c.rumbleHigh) && SDL_GetTicks() - c.rumbleSentMs > 500) {
-        if (!SDL_RumbleGamepad(c.gamepad, c.rumbleLow, c.rumbleHigh, 1000))
+        const auto now = SDL_GetTicks();
+        if (!c.forceRetry[4].ready(now, true)) return;
+        const bool ok = SDL_RumbleGamepad(c.gamepad, c.rumbleLow, c.rumbleHigh, 1000);
+        c.forceRetry[4].result(now, ok);
+        if (!ok)
             forceWarning(c.forceWarnings, 16, c.deviceKey, "rumble refresh failed");
-        c.rumbleSentMs = SDL_GetTicks();
+        c.rumbleSentMs = now;
     }
 }
 
 void SdlSystem::stopForces(Controller &c) {
     if (c.haptic) {
-        SDL_StopHapticEffects(c.haptic);
+        if (!SDL_StopHapticEffects(c.haptic))
+            forceWarning(c.forceWarnings, 256, c.deviceKey, "stop all haptics failed");
         for (int *id : {&c.constant, &c.spring, &c.damper, &c.periodic}) {
             if (*id >= 0) SDL_DestroyHapticEffect(c.haptic, *id);
             *id = -1;
         }
-        if (c.features & SDL_HAPTIC_AUTOCENTER)
-            SDL_SetHapticAutocenter(c.haptic, 0);
+        if ((c.features & SDL_HAPTIC_AUTOCENTER) && !SDL_SetHapticAutocenter(c.haptic, 0))
+            forceWarning(c.forceWarnings, 512, c.deviceKey, "stop automatic centring failed");
         c.autoCentre = false;
         c.appliedAutoCentre = -1;
     }
-    if (c.gamepad)
-        SDL_RumbleGamepad(c.gamepad, 0, 0, 0);
+    if (c.gamepad && c.rumble && !SDL_RumbleGamepad(c.gamepad, 0, 0, 0))
+        forceWarning(c.forceWarnings, 1024, c.deviceKey, "stop rumble failed");
     c.rumbleLow = c.rumbleHigh = 0;
+    for (auto &retry : c.forceRetry) retry.reset();
 }
 
 void SdlSystem::suspendControllerInput() {
@@ -999,11 +1007,22 @@ void SdlSystem::closeDevices(Controller &c) {
 
 void SdlSystem::applyForce(Controller &c, const GamepadForce &f) {
     if (!c.connected()) return;
+    const auto now = SDL_GetTicks();
+    auto deliver = [&](int channel, int &id, const SDL_HapticEffect &effect, bool active) {
+        auto &retry = c.forceRetry[channel];
+        if (!retry.ready(now, active)) return false;
+        const bool ok = apply(c.haptic, id, effect, active);
+        retry.result(now, ok);
+        return ok;
+    };
     bool constantDelivered = false, periodicDelivered = false;
     if (c.haptic) {
         const int centre = f.autoCentre ? c.autoCentreGain : 0;
-        if ((c.features & SDL_HAPTIC_AUTOCENTER) && centre != c.appliedAutoCentre) {
-            if (SDL_SetHapticAutocenter(c.haptic, centre))
+        if ((c.features & SDL_HAPTIC_AUTOCENTER) && centre != c.appliedAutoCentre &&
+            c.forceRetry[5].ready(now, centre != 0)) {
+            const bool ok = SDL_SetHapticAutocenter(c.haptic, centre);
+            c.forceRetry[5].result(now, ok);
+            if (ok)
                 c.appliedAutoCentre = centre;
             else
                 forceWarning(c.forceWarnings, 32, c.deviceKey, "automatic centring update failed");
@@ -1012,7 +1031,7 @@ void SdlSystem::applyForce(Controller &c, const GamepadForce &f) {
         if (c.features & SDL_HAPTIC_CONSTANT) {
             SDL_HapticEffect e = effectOf(SDL_HAPTIC_CONSTANT);
             e.constant.level = level(f.constant);
-            constantDelivered = apply(c.haptic, c.constant, e, e.constant.level != 0);
+            constantDelivered = deliver(0, c.constant, e, e.constant.level != 0);
             if (!constantDelivered)
                 forceWarning(c.forceWarnings, 1, c.deviceKey, "constant effect failed");
         }
@@ -1028,7 +1047,7 @@ void SdlSystem::applyForce(Controller &c, const GamepadForce &f) {
             e.condition.right_sat[0] = e.condition.left_sat[0] = saturation;
             if (isSpring)
                 e.condition.center[0] = level(f.springCentre);
-            if (!apply(c.haptic, isSpring ? c.spring : c.damper, e, k != 0 && saturation != 0))
+            if (!deliver(isSpring ? 1 : 2, isSpring ? c.spring : c.damper, e, k != 0 && saturation != 0))
                 forceWarning(c.forceWarnings, isSpring ? 2 : 4, c.deviceKey,
                     isSpring ? "spring effect failed" : "damper effect failed");
         }
@@ -1039,16 +1058,17 @@ void SdlSystem::applyForce(Controller &c, const GamepadForce &f) {
         if (!(c.features & wave) && f.vibrationSquare && (c.features & SDL_HAPTIC_SINE))
             wave = SDL_HAPTIC_SINE;
         const bool square = wave == SDL_HAPTIC_SQUARE;
-        if (!(c.features & wave) || f.vibration == 0)
+        if (!(c.features & wave) || f.vibration == 0) {
             discard(c.haptic, c.periodic);
-        else {
+            c.forceRetry[3].reset();
+        } else {
             if (c.periodic >= 0 && c.periodicSquare != square)
                 discard(c.haptic, c.periodic);
             c.periodicSquare = square;
             SDL_HapticEffect e = effectOf(uint16_t(wave));
             e.periodic.magnitude = level(f.vibration);
             e.periodic.period = uint16_t(std::clamp<uint32_t>(f.vibrationPeriodMs, 1, 65535));
-            periodicDelivered = apply(c.haptic, c.periodic, e, e.periodic.magnitude != 0);
+            periodicDelivered = deliver(3, c.periodic, e, e.periodic.magnitude != 0);
             if (!periodicDelivered)
                 forceWarning(c.forceWarnings, 8, c.deviceKey, "periodic effect failed");
         }
@@ -1059,8 +1079,11 @@ void SdlSystem::applyForce(Controller &c, const GamepadForce &f) {
         const auto motors = settings::fallbackRumble(f, constantDelivered, periodicDelivered);
         const auto low = uint16_t(std::lround(motors.first * 65535));
         const auto high = uint16_t(std::lround(motors.second * 65535));
-        if (low != c.rumbleLow || high != c.rumbleHigh) {
-            if (!SDL_RumbleGamepad(c.gamepad, low, high, 1000))
+        if ((low != c.rumbleLow || high != c.rumbleHigh) &&
+            c.forceRetry[4].ready(now, low != 0 || high != 0)) {
+            const bool ok = SDL_RumbleGamepad(c.gamepad, low, high, 1000);
+            c.forceRetry[4].result(now, ok);
+            if (!ok)
                 forceWarning(c.forceWarnings, 16, c.deviceKey, "rumble command failed");
             else {
                 c.rumbleLow = low;
