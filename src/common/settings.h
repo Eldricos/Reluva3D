@@ -38,6 +38,9 @@ struct ControllerProfile {
     float clutchRest = 1, clutchFull = -1;
     bool acceleratorCalibrated = false, brakeCalibrated = false, clutchCalibrated = false;
 };
+/** Detect a replaced primary or auxiliary device in normalized event history. */
+bool controllerSourceChanged(const GamepadState &previous, const GamepadState &current);
+
 /** Time-based smoothing of small changes only; endpoints and large changes bypass it. */
 class AnalogueFilter {
 public:

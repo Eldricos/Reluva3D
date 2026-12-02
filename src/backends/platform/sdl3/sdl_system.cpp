@@ -520,7 +520,7 @@ bool SdlSystem::waitForFocus(Event &out) {
         SDL_PauseAudioStreamDevice(_audioStream);
     SDL_SetWindowRelativeMouseMode(_window, false);
     SDL_SetWindowMouseGrab(_window, false);
-    releaseControllerForces();
+    suspendControllerInput();
     _controllerEvents.clear();
     for (int i = 0; i < 2; ++i) { _eventPad[i] = {}; _eventPadConnected[i] = false; }
     presentPausedFrame();
@@ -611,6 +611,14 @@ void SdlSystem::sampleControllerEvents() {
         previousPad = {};
         continue;
     }
+    if (wasConnected && settings::controllerSourceChanged(previousPad, current)) {
+        Event e{};
+        e.joyPlayer = player;
+        e.type = EventType::kJoyRemoved;
+        _controllerEvents.push_back(e);
+        previousPad = {};
+        wasConnected = false;
+    }
     for (int i = 0; i < 6; ++i) {
         const int value = static_cast<int>(std::lround(std::clamp(current.axes[i], -1.0f, 1.0f) * 32767));
         const int previous = static_cast<int>(std::lround(std::clamp(previousPad.axes[i], -1.0f, 1.0f) * 32767));
@@ -688,6 +696,7 @@ bool SdlSystem::pollEvent(Event &out) {
             if (_display.manualPause && ev.key.key == SDLK_PAUSE) {
                 if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && _focusPauseAllowed) {
                     _manualPaused = true;
+                    suspendControllerInput();
                     _focusLostPending = true;
                     out.type = EventType::kFocusLost;
                     return true;
@@ -794,8 +803,7 @@ bool SdlSystem::pollEvent(Event &out) {
             SDL_strlcpy(out.text, ev.text.text, sizeof out.text);
             return true;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
-            _rawJoystickArmed = false;
-            releaseControllerForces();
+            suspendControllerInput();
             _controllerEvents.clear();
             for (int i = 0; i < 2; ++i) { _eventPad[i] = {}; _eventPadConnected[i] = false; }
             SDL_SetWindowMouseGrab(_window, false);

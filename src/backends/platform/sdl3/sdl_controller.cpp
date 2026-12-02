@@ -708,8 +708,12 @@ void SdlSystem::readState(Controller &c, GamepadState &out, const settings::Cont
 }
 
 void SdlSystem::closeController() {
-    _analogueFilter[0].reset();
     closeSecond();
+    closePrimary();
+}
+
+void SdlSystem::closePrimary() {
+    _analogueFilter[0].reset();
     if (!_controller)
         return;
     Controller &c = *_controller;
@@ -731,13 +735,15 @@ void SdlSystem::setWheelPedals(int accelerator, int brake) {
 
 bool SdlSystem::readGamepad(GamepadState &out) {
     out = GamepadState{};
+    if (_focusPaused || (_window && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))) {
+        suspendControllerInput();
+        return false;
+    }
     if (!_controller)
         _controller = std::make_unique<Controller>();
     if ((_controller->gamepad || _controller->wheel) && !_controller->connected()) {
         // Losing player one's device must not tear down a healthy player two.
-        auto second = std::move(_second);
-        closeController();
-        _second = std::move(second);
+        closePrimary();
     }
     Controller &c = *_controller;
     if (!c.gamepad && !c.wheel) {
@@ -844,6 +850,10 @@ bool SdlSystem::readGamepad(int index, GamepadState &out) {
     out = GamepadState{};
     if (index != 1)
         return false;
+    if (_focusPaused || (_window && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))) {
+        suspendControllerInput();
+        return false;
+    }
     // The first is opened first, so the second is another: the next pad,
     // or else a racing wheel (the first is a wheel only when there's no pad).
     GamepadState first;
@@ -958,6 +968,15 @@ void SdlSystem::stopForces(Controller &c) {
     if (c.gamepad)
         SDL_RumbleGamepad(c.gamepad, 0, 0, 0);
     c.rumbleLow = c.rumbleHigh = 0;
+}
+
+void SdlSystem::suspendControllerInput() {
+    if (_controller) _controller->inputArmed = false;
+    if (_second) _second->inputArmed = false;
+    for (auto &roles : _auxiliaryArmed)
+        for (auto &armed : roles) armed = false;
+    _rawJoystickArmed = false;
+    releaseControllerForces();
 }
 
 void SdlSystem::releaseControllerForces() {

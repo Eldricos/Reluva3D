@@ -94,6 +94,24 @@ void testAnalogueFilter() {
     CHECK(near(pad.axes[0], .08f));
 }
 
+void testControllerSourceChange() {
+    GamepadState a, b;
+    a.deviceInstance = b.deviceInstance = 1;
+    CHECK(!settings::controllerSourceChanged(a, b));
+    b.deviceInstance = 2;
+    CHECK(settings::controllerSourceChanged(a, b));
+    b = a;
+    b.pedals.deviceInstance = 3;
+    CHECK(settings::controllerSourceChanged(a, b));
+    b = a;
+    b.shifter.deviceInstance = 4;
+    CHECK(settings::controllerSourceChanged(a, b));
+    b = a;
+    b.axes[0] = .5f;
+    b.buttons = 1;
+    CHECK(!settings::controllerSourceChanged(a, b));
+}
+
 void testGearSelection() {
     bool armed = false;
     CHECK(settings::captureGearButton(true, 4, armed) == -1 && !armed);
@@ -624,6 +642,7 @@ void testCalibration() {
 
 static const reluva::test::Suite kSuite("common.unit.input_actions", {
     {"binding conflicts", [](const std::filesystem::path &) { testBindings(); }},
+    {"controller source changes", [](const std::filesystem::path &) { testControllerSourceChange(); }},
     {"analogue filtering", [](const std::filesystem::path &) { testAnalogueFilter(); }},
     {"stable axis capture", [](const std::filesystem::path &) { testStableAxes(); }},
     {"stable position capture", [](const std::filesystem::path &) { testStablePosition(); }},

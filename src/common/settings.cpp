@@ -184,6 +184,12 @@ void armReconnectedController(GamepadState &state, bool &armed) {
     state.clutch = 0;
 }
 
+bool controllerSourceChanged(const GamepadState &previous, const GamepadState &current) {
+    return previous.deviceInstance != current.deviceInstance ||
+        previous.pedals.deviceInstance != current.pedals.deviceInstance ||
+        previous.shifter.deviceInstance != current.shifter.deviceInstance;
+}
+
 void AnalogueFilter::reset() {
     _valid = false;
 }

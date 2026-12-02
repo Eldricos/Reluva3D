@@ -646,3 +646,10 @@ and changes outside the selected band pass immediately. Physical axes, buttons,
 raw auxiliary bindings and clutch thresholds are unchanged. Device readiness or
 identity changes, focus suspension, profile changes and gaps over 100 ms reset
 history. The calibration preview remains unfiltered.
+
+Focus loss and manual suspension disarm primary and auxiliary controls, stop
+forces, and reset smoothing. Unfocused primary polling returns neutral,
+unavailable input. Resume requires fresh neutral arming samples. Losing player
+one's primary closes only that device, preserving player two's smoothing and
+force state. Normalized event history emits a player-specific removal before
+publishing a changed primary or auxiliary instance's state.

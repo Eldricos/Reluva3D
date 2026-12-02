@@ -190,6 +190,8 @@ private:
     std::unique_ptr<Controller> _forceTest;
     uint64_t _forceTestDeadline = 0;
     void closeController();
+    void closePrimary();
+    void suspendControllerInput();
     static void readState(Controller &c, GamepadState &out, const settings::ControllerProfile &profile); // a pad's, or a wheel's by its axes
     // A controller's forces: its haptics or rumble opened, a force given,
     // the rumble sent again before it runs out; and its devices closed.
