@@ -102,6 +102,8 @@ int captureGearButton(bool connected, uint32_t buttons, bool &armed);
 /** Decode held selectors from the player's independent shifter; disconnected is invalid. */
 GearSelection selectedGear(const TransmissionProfile &profile, const AuxiliaryInputState &shifter, int forwardGears);
 /** Runtime selector history. Disconnection or replacement requires a new neutral sample. */
+/** NFS opt-in virtual button layout: reverse bit 0, gears 1–8, clutch bit 11. */
+uint32_t transmissionButtons(const TransmissionProfile &profile, GearSelection selection, float clutch);
 class GearSelector {
 public:
     void reset();

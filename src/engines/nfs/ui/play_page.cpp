@@ -175,6 +175,9 @@ std::vector<input::Action> PlayPage::inputActions() {
 }
 
 void PlayPage::configureInput(const std::map<std::string, std::string> &settings) {
+    _transmission = settings::transmissionProfile(settings, 0);
+    _gearSelector.reset();
+    _acceptedGear = {};
     auto declarations = inputActions();
     _drivingOverrides.clear();
     std::map<std::string, std::string> overrides;
@@ -192,6 +195,8 @@ void PlayPage::configureInput(const std::map<std::string, std::string> &settings
 }
 
 void PlayPage::releaseInput() {
+    _gearSelector.reset();
+    _acceptedGear = {};
     _drivingInput.clear();
     _inputArmed = false;
     if (_host && _running) {
@@ -220,6 +225,8 @@ GamepadState PlayPage::mappedController(const GamepadState &primary, bool connec
         state = {};
         state.wheel = _primaryWheel;
         _inputArmed = false;
+        _gearSelector.reset();
+        _acceptedGear = {};
         _drivingInput.clear();
         return state;
     }
@@ -268,8 +275,27 @@ GamepadState PlayPage::mappedController(const GamepadState &primary, bool connec
                 state.buttons |= 1u << (kPadUp + d);
         }
     }
-    // The host consumes only bit 11 of this separate virtual extension.
+    // H-pattern mode explicitly reserves guest buttons 1–9 and 12.
+    // Other buttons and POV keep their native/remapped values. The guest
+    // must bind direct gears; the advertised device layout stays unchanged.
     state.virtualButtons = _drivingOverrides.count("button11") && _drivingInput.value("button11") != 0 ? 1u << 11 : 0;
+    if (_transmission.mode == settings::TransmissionMode::kHPattern) {
+        auto selection = _gearSelector.update(_transmission, primary.shifter, 8);
+        if (!selection.valid || selection.gear == 0) {
+            _acceptedGear = {};
+        } else if (!_acceptedGear.valid || _acceptedGear.gear != selection.gear) {
+            _acceptedGear = {};
+            if (!_transmission.clutchRequired ||
+                (std::isfinite(primary.clutch) && primary.clutch >= _transmission.clutchThreshold))
+                _acceptedGear = selection;
+        }
+        const uint32_t buttons = settings::transmissionButtons(_transmission, _acceptedGear, primary.clutch);
+        for (int b = 0; b < 9; ++b) {
+            state.buttons &= ~(1u << order[b]);
+            if (buttons & (1u << b)) state.buttons |= 1u << order[b];
+        }
+        state.virtualButtons = buttons & (1u << 11);
+    }
     return state;
 }
 
@@ -542,6 +568,8 @@ void PlayPage::handleEvent(const Event &ev) {
     if (ev.type == EventType::kFocusGained) {
         _inputFocused = true;
         _inputArmed = false;
+        _gearSelector.reset();
+        _acceptedGear = {};
         _drivingInput.clear();
         return;
     }
@@ -598,6 +626,8 @@ void PlayPage::pollGamepad() {
         _primaryInstance = primary.deviceInstance;
         _primaryForceFeedback = connected && primary.forceFeedback;
         _inputArmed = false;
+        _gearSelector.reset();
+        _acceptedGear = {};
         stopForces();
     }
     GamepadState state = mappedController(primary, connected);

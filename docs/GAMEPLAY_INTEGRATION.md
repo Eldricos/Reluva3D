@@ -607,3 +607,15 @@ throttle and lamp snapshots; the wire format is unchanged and remote cars do
 not reproduce the sender's actual selected gear or clutch position. Starting or
 ending a network race and entering chat explicitly release local driving input
 and reset the gear selector. Multiplayer replays remain unsupported.
+
+NFS opt-in H-pattern mode maps player one's shared selector to the existing
+12-button guest DirectInput device: button 1 is reverse, buttons 2–9 are
+forward gears 1–8, and button 12 is the calibrated clutch threshold switch.
+Neutral releases all gear buttons. These reserved buttons replace native and
+remapped inputs in H-pattern mode; buttons 10–11 and POV remain available.
+Configure direct gear bindings in the guest if it supports them. The clutch
+switch does not add analogue clutch physics to the guest; an analogue clutch
+can separately be mapped to an available rotation axis through action bindings.
+Native and sequential modes retain the existing guest button mappings; guest
+transmission options still need to be configured in-game. Direct gear support
+in individual NFS executables has not been verified.

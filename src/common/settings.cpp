@@ -427,6 +427,15 @@ GearSelection selectedGear(const TransmissionProfile &profile, const AuxiliaryIn
     return decodeGearSelection(selected, forwardGears);
 }
 
+uint32_t transmissionButtons(const TransmissionProfile &profile, GearSelection selection, float clutch) {
+    if (profile.mode != TransmissionMode::kHPattern) return 0;
+    const bool depressed = std::isfinite(clutch) && clutch >= profile.clutchThreshold;
+    uint32_t buttons = depressed ? 1u << 11 : 0;
+    if (profile.valid && selection.valid && selection.gear >= -1 && selection.gear <= 8 && selection.gear != 0)
+        buttons |= 1u << (selection.gear < 0 ? 0 : selection.gear);
+    return buttons;
+}
+
 void GearSelector::reset() {
     _instance = 0;
     _armed = false;

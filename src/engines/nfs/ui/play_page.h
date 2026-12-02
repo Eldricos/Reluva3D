@@ -5,6 +5,7 @@
 
 #include "engines/nfs/folders.h"
 #include "common/input_actions.h"
+#include "common/settings.h"
 #include <set>
 #include "engines/nfs/nfs3/render/thrash_gpu.h"
 #include "engines/nfs/ui/page.h"
@@ -144,6 +145,9 @@ private:
     std::set<std::string> _heldKeys;
     bool _inputFocused = true;
     bool _inputArmed = false;
+    settings::TransmissionProfile _transmission;
+    settings::GearSelector _gearSelector;
+    settings::GearSelection _acceptedGear;
     bool _primaryConnected = false;
     uint64_t _primaryInstance = 0;
     bool _primaryWheel = false;

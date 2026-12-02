@@ -70,6 +70,13 @@ void testGearSelection() {
         {"shifter_position_1","0.1,0"},{"shifter_position_1_identity","test-shifter|0|-1"}
     },0);
     CHECK(!overlapping.valid);
+    CHECK(settings::transmissionButtons(axis, {1,true}, 0) == 2);
+    CHECK(settings::transmissionButtons(axis, {-1,true}, 1) == (1u | (1u << 11)));
+    CHECK(settings::transmissionButtons(axis, {8,true}, 0) == (1u << 8));
+    CHECK(settings::transmissionButtons(axis, {0,true}, 0) == 0);
+    CHECK(settings::transmissionButtons(axis, {9,true}, 0) == 0);
+    CHECK(settings::transmissionButtons(axis, {}, 1) == (1u << 11));
+    CHECK(settings::transmissionButtons(settings::TransmissionProfile{}, {1,true}, 1) == 0);
     auto stale = settings::transmissionProfile({
         {"transmission_mode","hpattern"},{"shifter_axis_mode","1"},{"shifter_axis_0","0"},
         {"shifter_device","replacement"},
