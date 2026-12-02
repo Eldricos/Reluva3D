@@ -455,3 +455,9 @@ prefers an already opened primary controller, retaining support for legacy raw
 joysticks. Device loss is delivered before a replacement is opened, and mode
 changes release both players' event state. Raw axes retain their legacy values;
 neutral arming for raw events is not yet implemented.
+
+Legacy raw event sources rearm only after their buttons and hats are released
+and the pending SDL event queue is drained. Focus loss also disarms the source.
+Raw axis values are not used for arming because legacy devices may rest at
+nonzero positions; axis motion is suppressed while disarmed but can resume
+after digital controls are neutral. No synthetic axis events are generated.

@@ -762,14 +762,14 @@ bool SdlSystem::pollEvent(Event &out) {
         case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
         case SDL_EVENT_JOYSTICK_BUTTON_UP:
             if (!_rawJoystickEvents) break;
-            if (!_joystick || ev.jbutton.which != _joystickId)
+            if (!_rawJoystickArmed || !_joystick || ev.jbutton.which != _joystickId)
                 break;
             out.type = ev.type == SDL_EVENT_JOYSTICK_BUTTON_DOWN ? EventType::kJoyButtonDown : EventType::kJoyButtonUp;
             out.joyButton = ev.jbutton.button;
             return true;
         case SDL_EVENT_JOYSTICK_AXIS_MOTION:
             if (!_rawJoystickEvents) break;
-            if (!_joystick || ev.jaxis.which != _joystickId)
+            if (!_rawJoystickArmed || !_joystick || ev.jaxis.which != _joystickId)
                 break;
             out.type = EventType::kJoyAxis;
             out.joyAxis = ev.jaxis.axis;
@@ -777,7 +777,7 @@ bool SdlSystem::pollEvent(Event &out) {
             return true;
         case SDL_EVENT_JOYSTICK_HAT_MOTION:
             if (!_rawJoystickEvents) break;
-            if (!_joystick || ev.jhat.which != _joystickId || ev.jhat.hat != 0)
+            if (!_rawJoystickArmed || !_joystick || ev.jhat.which != _joystickId || ev.jhat.hat != 0)
                 break;
             out.type = EventType::kJoyHat;
             out.joyHat = uint8_t((ev.jhat.value & SDL_HAT_UP ? joyhat::kUp : 0) |
@@ -792,6 +792,7 @@ bool SdlSystem::pollEvent(Event &out) {
             SDL_strlcpy(out.text, ev.text.text, sizeof out.text);
             return true;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
+            _rawJoystickArmed = false;
             releaseControllerForces();
             _controllerEvents.clear();
             for (int i = 0; i < 2; ++i) { _eventPad[i] = {}; _eventPadConnected[i] = false; }
@@ -833,6 +834,9 @@ bool SdlSystem::pollEvent(Event &out) {
             break; // ignore everything else
         }
     }
+    // Arm only after draining queued events, so held or stale events from
+    // before the neutral sample cannot leak into the newly armed device.
+    if (_rawJoystickEvents) armRawJoystick();
     if (_controllerEvents.empty())
         sampleControllerEvents();
     if (!_controllerEvents.empty()) {

@@ -258,6 +258,20 @@ void SdlSystem::closeRawJoystick() {
     if (_joystick) SDL_CloseJoystick(_joystick);
     _joystick = nullptr;
     _joystickId = 0;
+    _rawJoystickArmed = false;
+}
+
+void SdlSystem::armRawJoystick() {
+    if (!_joystick || _rawJoystickArmed || !SDL_JoystickConnected(_joystick) ||
+        _focusPaused || (_window && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS)))
+        return;
+    // Raw axes may rest at either endpoint (pedals) or at a calibrated
+    // offset. Do not assume zero is neutral on an arbitrary legacy device.
+    for (int i = 0; i < SDL_GetNumJoystickButtons(_joystick); ++i)
+        if (SDL_GetJoystickButton(_joystick, i)) return;
+    for (int i = 0; i < SDL_GetNumJoystickHats(_joystick); ++i)
+        if (SDL_GetJoystickHat(_joystick, i) != SDL_HAT_CENTERED) return;
+    _rawJoystickArmed = true;
 }
 
 void SdlSystem::openRawJoystick() {
