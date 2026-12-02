@@ -3801,7 +3801,7 @@ bool ScenePage::handleAdventureInput(const Event &ev) {
         input::BindingAliases aliases;
         for (int player = 0; player < 2; ++player) {
             GamepadState pad;
-            _adventurePads.controller(player, _ctx.sys.readGamepad(player, pad) ? &pad : nullptr);
+            _adventurePads.controller(player, _ctx.sys.joystickEventSample(player, pad) ? &pad : nullptr);
             input::addNormalizedEventAliases(aliases, player);
         }
         _adventureEvents.suppressPolledEvents(_adventurePads, aliases);

@@ -597,6 +597,15 @@ void SdlSystem::setJoystickEventPlayers(int players) {
     }
 }
 
+bool SdlSystem::joystickEventSample(int player, GamepadState &out) const {
+    out = {};
+    if (_rawJoystickEvents || !controllerInputAllowed() || player < 0 ||
+        player >= _joystickEventPlayers || !_eventPadConnected[player])
+        return false;
+    out = _eventPad[player];
+    return true;
+}
+
 void SdlSystem::sampleControllerEvents() {
     if (_rawJoystickEvents) return;
     for (int player = 0; player < _joystickEventPlayers; ++player) {

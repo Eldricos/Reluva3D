@@ -50,6 +50,50 @@ bool near(float a, float b) {
     return std::fabs(a - b) < 0.01f;
 }
 
+// Normalized event arbitration reads the sample that generated the event,
+// not a newer physical state or another input-arming sample.
+void testEventSampleSnapshot() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    desc.name = "Event Snapshot Pad";
+    const auto id = SDL_AttachVirtualJoystick(&desc);
+    CHECK(id != 0);
+    SDL_Joystick *joystick = SDL_OpenJoystick(id);
+    CHECK(joystick != nullptr);
+    sys.setRawJoystickEvents(false);
+    GamepadState pad;
+    CHECK(!sys.joystickEventSample(0, pad));
+    Event event{};
+    for (int i = 0; i < 64 && sys.pollEvent(event); ++i) {}
+    CHECK(sys.joystickEventSample(0, pad));
+    CHECK(!sys.joystickEventSample(1, pad));
+    CHECK(!sys.joystickEventSample(-1, pad));
+    SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, true);
+    SDL_UpdateJoysticks();
+    bool pressed = false;
+    for (int i = 0; i < 64 && sys.pollEvent(event); ++i)
+        if (event.type == EventType::kJoyButtonDown && event.joyButton == kPadSouth) {
+            pressed = true;
+            break;
+        }
+    CHECK(pressed);
+    CHECK(sys.joystickEventSample(0, pad) && (pad.buttons & (1u << kPadSouth)));
+    SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, false);
+    SDL_UpdateJoysticks();
+    CHECK(sys.joystickEventSample(0, pad) && (pad.buttons & (1u << kPadSouth)));
+    for (int i = 0; i < 64 && sys.pollEvent(event); ++i) {}
+    CHECK(sys.joystickEventSample(0, pad) && !(pad.buttons & (1u << kPadSouth)));
+    sys.setRawJoystickEvents(true);
+    CHECK(!sys.joystickEventSample(0, pad) && pad.buttons == 0);
+    SDL_CloseJoystick(joystick);
+    SDL_DetachVirtualJoystick(id);
+}
+
 // Exercise SDL's actual mapping endpoints, not just synthetic float ranges.
 void testDirectionalMappings() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
@@ -780,6 +824,7 @@ static const reluva::test::Suite
     kSuite("common.unit.sdl_controller",
            {
                {"wheel", [](const std::filesystem::path &) { testWheel(); }},
+               {"normalized event snapshot", [](const std::filesystem::path &) { testEventSampleSnapshot(); }},
                {"directional SDL mappings", [](const std::filesystem::path &) { testDirectionalMappings(); }},
                {"pad rumble", [](const std::filesystem::path &) { testPadRumble(); }},
                {"second", [](const std::filesystem::path &) { testSecond(); }},

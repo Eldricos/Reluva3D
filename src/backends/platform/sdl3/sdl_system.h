@@ -135,6 +135,7 @@ public:
     bool pollEvent(Event &event) override;
     void setRawJoystickEvents(bool raw) override;
     bool normalizedJoystickEvents() const override { return !_rawJoystickEvents; }
+    bool joystickEventSample(int player, GamepadState &out) const override;
     void setJoystickEventPlayers(int players) override;
     void setTextInput(bool on) override;
     void setMouseCursorVisible(bool visible) override;

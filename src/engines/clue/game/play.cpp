@@ -1383,7 +1383,7 @@ void Play::handleEvent(const Event &ev) {
             input::BindingAliases aliases;
             for (int player = 0; player < 2; ++player) {
                 GamepadState pad;
-                _cameraInput.controller(player, _sys.readGamepad(player, pad) ? &pad : nullptr);
+                _cameraInput.controller(player, _sys.joystickEventSample(player, pad) ? &pad : nullptr);
                 input::addNormalizedEventAliases(aliases, player);
             }
             _cameraEvents.suppressPolledEvents(_cameraInput, aliases);

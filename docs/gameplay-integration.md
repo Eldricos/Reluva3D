@@ -735,3 +735,9 @@ The NFS combined event/polling resolver supplies normalized joystick aliases
 only when the backend explicitly reports normalized events. Legacy raw event
 indices are not assumed to match standardized controls. The shared regression
 covers exclusive arbitration, held event restoration and player isolation.
+
+AWE and Clue use the SDL normalized-event batch's read-only controller snapshot
+when suppressing duplicate polled bindings. Event dispatch no longer performs
+extra hardware reads or advances controller arming, smoothing and force
+refresh for each queued joystick event. Regular gameplay polling is unchanged.
+Legacy raw events and unavailable snapshots are not treated as normalized input.

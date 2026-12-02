@@ -96,6 +96,12 @@ public:
     virtual void setRawJoystickEvents(bool raw) { (void)raw; }
     /** Whether joystick events are synthesized from normalized controller samples. */
     virtual bool normalizedJoystickEvents() const { return false; }
+    /** Controller sample associated with the normalized event batch, without advancing polling state. */
+    virtual bool joystickEventSample(int player, GamepadState &out) const {
+        (void)player;
+        out = {};
+        return false;
+    }
     /** Opt into calibrated events for both players; older adapters receive player one only. */
     virtual void setJoystickEventPlayers(int players) { (void)players; }
 
