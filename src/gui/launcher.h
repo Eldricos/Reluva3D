@@ -289,6 +289,7 @@ private:
     std::string _monitorDevice, _identifySection, _identifyKey;
     bool _identifyArmed = false;
     int _calibrationStep = -1;
+    int _calibrationSteeringAxis = -1;
     std::string _calibrationDevice, _calibrationProfile;
     std::vector<float> _calibrationRest;
     std::map<std::string, std::string> _calibrationValues;

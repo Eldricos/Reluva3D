@@ -20,6 +20,7 @@ struct ControllerProfile {
     bool invertRightY = false;
     float wheelDeadZone = 0, wheelSensitivity = 1, pedalDeadZone = 0, wheelForce = 1;
     bool invertSteering = false;
+    int steeringAxis = 0; ///< Physical wheel axis; legacy profiles use axis zero.
     int acceleratorAxis = -1, brakeAxis = -1, clutchAxis = -1;
     float steeringLeft = -1, steeringCentre = 0, steeringRight = 1;
     float steeringCurve = 1, pedalCurve = 1, stickCurve = 1;

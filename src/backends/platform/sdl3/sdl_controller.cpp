@@ -189,45 +189,45 @@ void SdlSystem::readState(Controller &c, GamepadState &out, const settings::Cont
         readPad(c.gamepad, out);
         return;
     }
-    // A wheel by its axes: the wheel on the first; the pedals as set, or
+    // A wheel by its axes: steering as calibrated; the pedals as set, or
     // the first two after it found resting at an end (pressed, they move
     // to the other). Each pedal 0 up to 1 pressed.
     SDL_Joystick *j = c.joystick();
     const int axisCount = SDL_GetNumJoystickAxes(j);
     auto axis = [&](int i) { return i >= 0 && i < axisCount ? float(SDL_GetJoystickAxis(j, i)) / 32767.0f : 0.0f; };
-    out.axes[0] = std::max(-1.0f, axis(0));
-    for (int i = 1; i < std::min(axisCount, 16); ++i)
-        if (c.rest[i] == 0 && std::fabs(axis(i)) > 0.9f)
+    out.axes[0] = std::max(-1.0f, axis(p.steeringAxis));
+    for (int i = 0; i < std::min(axisCount, 32); ++i)
+        if (i != p.steeringAxis && c.rest[i] == 0 && std::fabs(axis(i)) > 0.9f)
             c.rest[i] = axis(i) > 0 ? 1.0f : -1.0f;
     const int chosen[2] = {c.accelerator, c.brake};
-    for (int p = 0; p < 2; ++p) {
-        if (c.pedalAxis[p] < 0) {
-            if (chosen[p] >= 0) {
-                c.pedalAxis[p] = chosen[p];
+    for (int pedalIndex = 0; pedalIndex < 2; ++pedalIndex) {
+        if (c.pedalAxis[pedalIndex] < 0) {
+            if (chosen[pedalIndex] >= 0 && chosen[pedalIndex] != p.steeringAxis) {
+                c.pedalAxis[pedalIndex] = chosen[pedalIndex];
             } else {
-                const int other = c.pedalAxis[1 - p] >= 0 ? c.pedalAxis[1 - p] : chosen[1 - p];
-                for (int i = 1; i < axisCount; ++i)
-                    if (i != other && i < 16 && c.rest[i] != 0) {
-                        c.pedalAxis[p] = i;
+                const int other = c.pedalAxis[1 - pedalIndex] >= 0 ? c.pedalAxis[1 - pedalIndex] : chosen[1 - pedalIndex];
+                for (int i = 0; i < std::min(axisCount, 32); ++i)
+                    if (i != other && i != p.steeringAxis && i != p.clutchAxis && c.rest[i] != 0) {
+                        c.pedalAxis[pedalIndex] = i;
                         break;
                     }
             }
         }
-        const int a = c.pedalAxis[p];
-        if (a < 1 || a >= 16 || c.rest[a] == 0)
+        const int a = c.pedalAxis[pedalIndex];
+        if (a < 0 || a >= axisCount || a >= 32 || a == p.steeringAxis || c.rest[a] == 0)
             continue;
         const float v = std::clamp(axis(a), -1.0f, 1.0f);
-        out.axes[p == 0 ? 5 : 4] = std::clamp((c.rest[a] - v) * c.rest[a] / 2, 0.0f, 1.0f);
+        out.axes[pedalIndex == 0 ? 5 : 4] = std::clamp((c.rest[a] - v) * c.rest[a] / 2, 0.0f, 1.0f);
     }
     auto pedal = [&](int index, float rest, float full) {
-        if (index < 1 || index >= axisCount || std::abs(full-rest) < .05f) return 0.0f;
+        if (index < 0 || index == p.steeringAxis || index >= axisCount || std::abs(full-rest) < .05f) return 0.0f;
         return std::clamp((axis(index)-rest)/(full-rest), 0.0f, 1.0f);
     };
     if (p.acceleratorCalibrated)
         out.axes[5] = pedal(p.acceleratorAxis, p.acceleratorRest, p.acceleratorFull);
     if (p.brakeCalibrated)
         out.axes[4] = pedal(p.brakeAxis, p.brakeRest, p.brakeFull);
-    if (p.combinedPedals && p.acceleratorAxis >= 1 && p.acceleratorAxis < axisCount) {
+    if (p.combinedPedals && p.acceleratorAxis >= 0 && p.acceleratorAxis != p.steeringAxis && p.acceleratorAxis < axisCount) {
         const float v = axis(p.acceleratorAxis);
         out.axes[5] = std::max(0.0f, v);
         out.axes[4] = std::max(0.0f, -v);
@@ -264,15 +264,15 @@ void SdlSystem::closeController() {
     const int accelerator = c.accelerator;
     const int brake = c.brake;
     _controller = std::make_unique<Controller>();
-    _controller->accelerator = _controllerProfile[0].acceleratorAxis >= 1 ? _controllerProfile[0].acceleratorAxis : accelerator;
-    _controller->brake = _controllerProfile[0].brakeAxis >= 1 ? _controllerProfile[0].brakeAxis : brake;
+    _controller->accelerator = _controllerProfile[0].acceleratorAxis >= 0 ? _controllerProfile[0].acceleratorAxis : accelerator;
+    _controller->brake = _controllerProfile[0].brakeAxis >= 0 ? _controllerProfile[0].brakeAxis : brake;
 }
 
 void SdlSystem::setWheelPedals(int accelerator, int brake) {
     if (!_controller)
         _controller = std::make_unique<Controller>();
-    _controller->accelerator = _controllerProfile[0].acceleratorAxis >= 1 ? _controllerProfile[0].acceleratorAxis : accelerator;
-    _controller->brake = _controllerProfile[0].brakeAxis >= 1 ? _controllerProfile[0].brakeAxis : brake;
+    _controller->accelerator = _controllerProfile[0].acceleratorAxis >= 0 ? _controllerProfile[0].acceleratorAxis : accelerator;
+    _controller->brake = _controllerProfile[0].brakeAxis >= 0 ? _controllerProfile[0].brakeAxis : brake;
     _controller->pedalAxis[0] = _controller->pedalAxis[1] = -1;
 }
 
@@ -332,8 +332,8 @@ void SdlSystem::setWheelPedals(int index, int accelerator, int brake) {
     }
     if (index != 1)
         return;
-    _secondAccelerator = _controllerProfile[1].acceleratorAxis >= 1 ? _controllerProfile[1].acceleratorAxis : accelerator;
-    _secondBrake = _controllerProfile[1].brakeAxis >= 1 ? _controllerProfile[1].brakeAxis : brake;
+    _secondAccelerator = _controllerProfile[1].acceleratorAxis >= 0 ? _controllerProfile[1].acceleratorAxis : accelerator;
+    _secondBrake = _controllerProfile[1].brakeAxis >= 0 ? _controllerProfile[1].brakeAxis : brake;
     if (_second) {
         _second->accelerator = _secondAccelerator;
         _second->brake = _secondBrake;

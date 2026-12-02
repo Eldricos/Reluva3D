@@ -1806,24 +1806,38 @@ void Launcher::drawControllerProfiles() {
             percent("Pedal response curve", "pedal_curve", p.pedalCurve, 25, 400);
             toggle("Combined pedals", "combined_pedals", p.combinedPedals);
             toggle("Invert steering", "invert_steering", p.invertSteering);
-            auto axis = [&](const char *label, const char *key, int value, int other) {
+            auto axis = [&](const char *label, const char *key, int value, std::initializer_list<int> excluded,
+                            bool automatic, const char *calibrated) {
                 const std::string current = value < 0 ? "Automatic" : std::to_string(value);
                 if (ImGui::BeginCombo(label, current.c_str())) {
-                    for (int i = -1; i <= 15; ++i) {
-                        if (i == 0 || (i >= 1 && i == other))
+                    for (int i = automatic ? -1 : 0; i <= 31; ++i) {
+                        if (i >= 0 && std::find(excluded.begin(), excluded.end(), i) != excluded.end())
                             continue;
                         const std::string text = i < 0 ? "Automatic" : std::to_string(i);
                         if (ImGui::Selectable(text.c_str(), value == i)) {
                             _config.set(section, key, std::to_string(i));
+                            if (i != value) {
+                                if (calibrated)
+                                    _config.set(section, calibrated, "0");
+                                else {
+                                    _config.set(section, "steering_left", "-1");
+                                    _config.set(section, "steering_centre", "0");
+                                    _config.set(section, "steering_right", "1");
+                                }
+                            }
                             changed = true;
                         }
                     }
                     ImGui::EndCombo();
                 }
             };
-            axis("Accelerator axis", "accelerator_axis", p.acceleratorAxis, p.brakeAxis);
-            axis("Brake axis", "brake_axis", p.brakeAxis, p.combinedPedals ? -1 : p.acceleratorAxis);
-            axis("Clutch axis", "clutch_axis", p.clutchAxis, p.acceleratorAxis);
+            axis("Steering axis", "steering_axis", p.steeringAxis, {p.acceleratorAxis, p.brakeAxis, p.clutchAxis}, false, nullptr);
+            axis("Accelerator axis", "accelerator_axis", p.acceleratorAxis,
+                 {p.steeringAxis, p.clutchAxis, p.combinedPedals ? -1 : p.brakeAxis}, true, "accelerator_calibrated");
+            axis("Brake axis", "brake_axis", p.brakeAxis,
+                 {p.steeringAxis, p.clutchAxis, p.combinedPedals ? -1 : p.acceleratorAxis}, true, "brake_calibrated");
+            axis("Clutch axis", "clutch_axis", p.clutchAxis,
+                 {p.steeringAxis, p.acceleratorAxis, p.brakeAxis}, true, "clutch_calibrated");
             ImGui::SeparatorText("Live hardware input");
             const auto devices = SdlSystem::controllerDevices();
             std::string monitorLabel = "Select device";
@@ -1849,6 +1863,7 @@ void Launcher::drawControllerProfiles() {
             ImGui::BeginDisabled(!connected || raw.empty());
             if (ImGui::Button("Calibrate wheel...")) {
                 _calibrationStep = 0;
+                _calibrationSteeringAxis = -1;
                 _calibrationDevice = _monitorDevice;
                 _calibrationProfile = _editingProfile;
                 _calibrationValues.clear();
@@ -1858,40 +1873,96 @@ void Launcher::drawControllerProfiles() {
             }
             ImGui::EndDisabled();
             if (ImGui::BeginPopupModal("Wheel calibration", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-                const char *steps[] = {"Turn fully left", "Centre the wheel", "Turn fully right",
-                    "Release all pedals", "Press accelerator fully", "Press brake fully", "Press clutch fully (optional)"};
+                const char *steps[] = {"Centre wheel and release every pedal", "Turn fully left", "Turn fully right",
+                    "Centre wheel and release every pedal again", "Press accelerator fully",
+                    "Release accelerator and press brake fully", "Release brake and press clutch fully (optional)"};
                 std::vector<float> sample;
                 uint32_t ignored = 0;
                 const bool ready = SdlSystem::inspectController(_calibrationDevice, sample, ignored) && !sample.empty();
-                ImGui::Text("Step %d of 7", _calibrationStep + 1);
-                ImGui::TextWrapped("%s", steps[std::clamp(_calibrationStep, 0, 6)]);
-                if (!ready) ImGui::TextDisabled("Device disconnected.");
+                if (_calibrationStep < 7) {
+                    ImGui::Text("Step %d of 7", _calibrationStep + 1);
+                    ImGui::TextWrapped("%s", steps[std::clamp(_calibrationStep, 0, 6)]);
+                } else {
+                    ImGui::TextWrapped("Review measured ranges before saving.");
+                }
+                if (!ready) {
+                    ImGui::TextDisabled("Device disconnected. Restart calibration after reconnecting.");
+                    if (_calibrationStep > 0)
+                        _calibrationError = "Device disconnected. Restart calibration.";
+                }
                 if (!_calibrationError.empty()) ImGui::TextWrapped("%s", _calibrationError.c_str());
-                ImGui::BeginDisabled(!ready || _calibrationStep >= 7);
+                const bool sameAxes = _calibrationStep == 0 || sample.size() == _calibrationRest.size();
+                if (ready && !sameAxes)
+                    ImGui::TextDisabled("Axis layout changed. Restart calibration.");
+                ImGui::BeginDisabled(!ready || !sameAxes || ignored != 0 || _calibrationStep >= 7);
                 if (ImGui::Button("Capture")) {
                     _calibrationError.clear();
-                    if (_calibrationStep < 3) {
-                        const char *keys[] = {"steering_left", "steering_centre", "steering_right"};
-                        _calibrationValues[keys[_calibrationStep++]] = std::to_string(sample[0]);
-                    } else if (_calibrationStep == 3) {
+                    auto moved = [&](int except) {
+                        std::vector<int> axes;
+                        for (size_t i = 0; i < sample.size() && i < _calibrationRest.size(); ++i)
+                            if (int(i) != except && std::abs(sample[i] - _calibrationRest[i]) >= .20f)
+                                axes.push_back(int(i));
+                        return axes;
+                    };
+                    if (_calibrationStep == 0) {
                         _calibrationRest = sample;
                         ++_calibrationStep;
-                    } else {
-                        int best = -1;
-                        float distance = .15f;
-                        for (size_t i = 1; i < std::min(sample.size(), _calibrationRest.size()) && i < 16; ++i) {
-                            const float change = std::abs(sample[i] - _calibrationRest[i]);
-                            if (change > distance) { best = static_cast<int>(i); distance = change; }
-                        }
-                        if (best < 0)
-                            _calibrationError = "No pedal movement detected. Release the other pedals and try again.";
+                    } else if (_calibrationStep == 1) {
+                        const auto axes = moved(-1);
+                        if (axes.size() != 1)
+                            _calibrationError = "Move only the steering wheel through a sufficient range.";
                         else {
-                            const std::string pedal = _calibrationStep == 4 ? "accelerator" : _calibrationStep == 5 ? "brake" : "clutch";
-                            _calibrationValues[pedal + "_axis"] = std::to_string(best);
-                            _calibrationValues[pedal + "_rest"] = std::to_string(_calibrationRest[best]);
-                            _calibrationValues[pedal + "_full"] = std::to_string(sample[best]);
-                            _calibrationValues[pedal + "_calibrated"] = "1";
+                            _calibrationSteeringAxis = axes.front();
+                            _calibrationValues["steering_axis"] = std::to_string(_calibrationSteeringAxis);
+                            _calibrationValues["steering_centre"] = std::to_string(_calibrationRest[_calibrationSteeringAxis]);
+                            _calibrationValues["steering_left"] = std::to_string(sample[_calibrationSteeringAxis]);
                             ++_calibrationStep;
+                        }
+                    } else if (_calibrationStep == 2) {
+                        const auto axes = moved(-1);
+                        const float centre = _calibrationRest[_calibrationSteeringAxis];
+                        const float left = std::stof(_calibrationValues.at("steering_left"));
+                        const float right = sample[_calibrationSteeringAxis];
+                        if (axes.size() != 1 || axes.front() != _calibrationSteeringAxis ||
+                            (left - centre) * (right - centre) >= 0 || std::abs(right - centre) < .20f)
+                            _calibrationError = "Turn the same wheel axis to the opposite endpoint; keep pedals released.";
+                        else {
+                            _calibrationValues["steering_right"] = std::to_string(right);
+                            ++_calibrationStep;
+                        }
+                    } else if (_calibrationStep == 3) {
+                        bool rested = true;
+                        for (size_t i = 0; i < sample.size(); ++i)
+                            rested &= std::abs(sample[i] - _calibrationRest[i]) < .10f;
+                        if (!rested)
+                            _calibrationError = "Return the wheel and all pedals to their initial resting positions.";
+                        else {
+                            _calibrationRest = sample;
+                            _calibrationValues["steering_centre"] = std::to_string(sample[_calibrationSteeringAxis]);
+                            ++_calibrationStep;
+                        }
+                    } else {
+                        const auto axes = moved(_calibrationSteeringAxis);
+                        if (axes.size() != 1 || std::abs(sample[_calibrationSteeringAxis] - _calibrationRest[_calibrationSteeringAxis]) >= .10f)
+                            _calibrationError = "Move only the requested pedal; centre steering and release the other pedals.";
+                        else {
+                            const int best = axes.front();
+                            const std::string pedal = _calibrationStep == 4 ? "accelerator" : _calibrationStep == 5 ? "brake" : "clutch";
+                            const bool sharesAccelerator = _calibrationStep > 4 && _calibrationValues.at("accelerator_axis") == std::to_string(best);
+                            const bool sharesBrake = _calibrationStep == 6 && _calibrationValues.at("brake_axis") == std::to_string(best);
+                            if (_calibrationStep == 6 && (sharesAccelerator || sharesBrake))
+                                _calibrationError = "The clutch needs its own independent axis.";
+                            else if (_calibrationStep == 5 && sharesAccelerator &&
+                                (sample[best] - _calibrationRest[best]) *
+                                (std::stof(_calibrationValues.at("accelerator_full")) - _calibrationRest[best]) >= 0)
+                                _calibrationError = "Combined pedals must travel in opposite directions from their shared rest.";
+                            else {
+                                _calibrationValues[pedal + "_axis"] = std::to_string(best);
+                                _calibrationValues[pedal + "_rest"] = std::to_string(_calibrationRest[best]);
+                                _calibrationValues[pedal + "_full"] = std::to_string(sample[best]);
+                                _calibrationValues[pedal + "_calibrated"] = "1";
+                                ++_calibrationStep;
+                            }
                         }
                     }
                 }
@@ -1908,7 +1979,11 @@ void Launcher::drawControllerProfiles() {
                     const bool valid = std::abs(centre-left) >= .05f && std::abs(right-centre) >= .05f &&
                         (centre-left)*(right-centre) > 0;
                     if (!valid) _calibrationError = "Steering endpoints are invalid. Restart calibration.";
-                    ImGui::BeginDisabled(!valid);
+                    ImGui::Text("Steering axis: %d", _calibrationSteeringAxis);
+                    ImGui::Text("Accelerator axis: %s", _calibrationValues.at("accelerator_axis").c_str());
+                    ImGui::Text("Brake axis: %s", _calibrationValues.at("brake_axis").c_str());
+                    ImGui::Text("Clutch axis: %s", _calibrationValues.at("clutch_axis").c_str());
+                    ImGui::BeginDisabled(!valid || !ready || !sameAxes);
                     if (ImGui::Button("Save calibration")) {
                         if (left > right) {
                             std::swap(_calibrationValues["steering_left"], _calibrationValues["steering_right"]);
@@ -1933,6 +2008,8 @@ void Launcher::drawControllerProfiles() {
                 ImGui::SameLine();
                 if (ImGui::Button("Restart")) {
                     _calibrationStep = 0;
+                    _calibrationSteeringAxis = -1;
+                    _calibrationRest.clear();
                     _calibrationValues.clear();
                     _calibrationError.clear();
                 }

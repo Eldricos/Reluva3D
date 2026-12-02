@@ -47,9 +47,10 @@ ControllerProfile controllerProfile(const std::map<std::string, std::string> &s)
     p.pedalDeadZone = number("pedal_dead_zone", 0, 0, .45f);
     p.wheelForce = number("wheel_force", 1, 0, 1);
     p.invertSteering = flag(s, "invert_steering", false);
-    p.acceleratorAxis = static_cast<int>(number("accelerator_axis", -1, -1, 15));
-    p.brakeAxis = static_cast<int>(number("brake_axis", -1, -1, 15));
-    p.clutchAxis = static_cast<int>(number("clutch_axis", -1, -1, 15));
+    p.steeringAxis = static_cast<int>(number("steering_axis", 0, 0, 31));
+    p.acceleratorAxis = static_cast<int>(number("accelerator_axis", -1, -1, 31));
+    p.brakeAxis = static_cast<int>(number("brake_axis", -1, -1, 31));
+    p.clutchAxis = static_cast<int>(number("clutch_axis", -1, -1, 31));
     p.steeringLeft = number("steering_left", -1, -1, 1);
     p.steeringCentre = number("steering_centre", 0, -1, 1);
     p.steeringRight = number("steering_right", 1, -1, 1);
@@ -72,12 +73,24 @@ ControllerProfile controllerProfile(const std::map<std::string, std::string> &s)
     p.acceleratorCalibrated = flag(s, "accelerator_calibrated", false) && std::abs(p.acceleratorRest-p.acceleratorFull) >= .05f;
     p.brakeCalibrated = flag(s, "brake_calibrated", false) && std::abs(p.brakeRest-p.brakeFull) >= .05f;
     p.clutchCalibrated = flag(s, "clutch_calibrated", false) && std::abs(p.clutchRest-p.clutchFull) >= .05f;
-    if (p.clutchAxis == 0 || p.clutchAxis == p.acceleratorAxis || p.clutchAxis == p.brakeAxis)
+    if (p.clutchAxis == p.steeringAxis || p.clutchAxis == p.acceleratorAxis || p.clutchAxis == p.brakeAxis)
         p.clutchAxis = -1;
-    if (p.acceleratorAxis == 0 || (!p.combinedPedals && p.acceleratorAxis == p.brakeAxis))
+    if (p.acceleratorAxis == p.steeringAxis || (!p.combinedPedals && p.acceleratorAxis == p.brakeAxis))
         p.acceleratorAxis = -1;
-    if (p.brakeAxis == 0)
+    if (p.brakeAxis == p.steeringAxis)
         p.brakeAxis = -1;
+    if (p.combinedPedals && (p.acceleratorAxis < 0 || p.acceleratorAxis != p.brakeAxis ||
+        (p.acceleratorCalibrated && p.brakeCalibrated &&
+         (std::abs(p.acceleratorRest - p.brakeRest) > .05f ||
+          (p.acceleratorFull - p.acceleratorRest) * (p.brakeFull - p.brakeRest) >= 0)))) {
+        // Invalid combined calibration must not apply both pedals together.
+        if (p.acceleratorAxis == p.brakeAxis)
+            p.acceleratorAxis = p.brakeAxis = -1;
+        p.combinedPedals = false;
+    }
+    p.acceleratorCalibrated &= p.acceleratorAxis >= 0;
+    p.brakeCalibrated &= p.brakeAxis >= 0;
+    p.clutchCalibrated &= p.clutchAxis >= 0;
     return p;
 }
 

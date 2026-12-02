@@ -309,3 +309,12 @@ clutch tokens should be used for other rest/full ranges. Explicit device
 assignments constrain capture; automatic assignments warn that a raw
 binding may refer to a different device. Modifier-only keys are captured
 on release to allow the main key of a keyboard chord to arrive first.
+
+Stage 3 calibration: the wheel wizard begins with a neutral sample, detects
+the steering axis from isolated motion, validates opposite steering endpoints
+and checks the return to neutral before measuring pedals. Multiple moving
+axes, shared clutch axes and same-direction combined pedals are rejected.
+Profiles now support physical axis indices 0–31; the selected steering axis
+is excluded from pedal autodetection. Legacy profiles default to steering
+axis zero. Manual axis reassignment invalidates its previous calibration.
+The wizard measures logical travel, not hardware rotation range.

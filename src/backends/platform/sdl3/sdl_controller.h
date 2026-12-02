@@ -17,7 +17,7 @@ struct SdlSystem::Controller {
     int accelerator = -1;
     int brake = -1;
     int pedalAxis[2] = {-1, -1};
-    float rest[16] = {};
+    float rest[32] = {};
 
     // Forces: the haptic device and an effect for each kind it can do (-1
     // none yet), or else the pad's rumble, sent again before it runs out.
