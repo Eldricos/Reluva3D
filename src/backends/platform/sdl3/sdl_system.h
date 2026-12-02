@@ -213,6 +213,7 @@ private:
     void retainForceReport(const Controller &controller);
     void closeController();
     void closePrimary();
+    bool ensurePrimaryController();
     void suspendControllerInput();
     bool controllerInputAllowed() const;
     bool _controllerFocusLost = false;

@@ -692,3 +692,8 @@ Controller polling, raw joystick events, filtering and force delivery share a
 focus/suspension gate, including the interval before the manual pause loop
 starts. Suspension clears queued normalized events and disarms all devices.
 A delivered focus-loss event remains effective until focus is restored.
+
+Player-two polling reserves the primary device through discovery only; it does
+not consume player one's neutral arming sample, update its auxiliary inputs or
+analogue filter, or refresh its rumble. Each player's sampled state advances
+only when that player's input is actually read.

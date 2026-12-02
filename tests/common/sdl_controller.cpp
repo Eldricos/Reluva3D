@@ -313,6 +313,58 @@ void testRumbleRecovery() {
     CHECK(sys.forceReport(device).warnings == 0);
 }
 
+// Polling player two must not consume player one's neutral arming sample.
+void testIndependentPolling() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    desc.name = "Polling First";
+    const auto firstId = SDL_AttachVirtualJoystick(&desc);
+    desc.name = "Polling Second";
+    const auto secondId = SDL_AttachVirtualJoystick(&desc);
+    CHECK(firstId != 0 && secondId != 0);
+    SDL_Joystick *first = SDL_OpenJoystick(firstId);
+    CHECK(first != nullptr);
+    std::string firstKey;
+    std::string secondKey;
+    for (const auto &[key, name] : SdlSystem::controllerDevices()) {
+        if (name.starts_with("Polling First"))
+            firstKey = key;
+        if (name.starts_with("Polling Second"))
+            secondKey = key;
+    }
+    CHECK(!firstKey.empty() && !secondKey.empty() && firstKey != secondKey);
+    sys.setControllerProfile(0, {}, firstKey);
+    sys.setControllerProfile(1, {}, secondKey);
+    GamepadState a;
+    GamepadState b;
+    CHECK(sys.readGamepad(1, b) && b.deviceInstance == secondId);
+    CHECK(sys.readGamepad(1, b) && b.inputReady);
+    SDL_SetJoystickVirtualButton(first, SDL_GAMEPAD_BUTTON_SOUTH, true);
+    SDL_UpdateJoysticks();
+    CHECK(sys.readGamepad(0, a) && a.deviceInstance == firstId);
+    CHECK(!a.inputReady && a.buttons == 0);
+    SDL_SetJoystickVirtualButton(first, SDL_GAMEPAD_BUTTON_SOUTH, false);
+    SDL_UpdateJoysticks();
+    CHECK(sys.readGamepad(1, b) && b.inputReady);
+    SDL_SetJoystickVirtualButton(first, SDL_GAMEPAD_BUTTON_SOUTH, true);
+    SDL_UpdateJoysticks();
+    CHECK(sys.readGamepad(0, a) && !a.inputReady && a.buttons == 0);
+    SDL_SetJoystickVirtualButton(first, SDL_GAMEPAD_BUTTON_SOUTH, false);
+    SDL_UpdateJoysticks();
+    CHECK(sys.readGamepad(0, a) && !a.inputReady);
+    SDL_SetJoystickVirtualButton(first, SDL_GAMEPAD_BUTTON_SOUTH, true);
+    SDL_UpdateJoysticks();
+    CHECK(sys.readGamepad(0, a) && a.inputReady && (a.buttons & (1u << kPadSouth)));
+    SDL_CloseJoystick(first);
+    SDL_DetachVirtualJoystick(firstId);
+    SDL_DetachVirtualJoystick(secondId);
+}
+
 // Explicitly assigned player two remains armed when player one disappears.
 void testPrimaryReplacement() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
@@ -556,6 +608,7 @@ static const reluva::test::Suite
                {"pad rumble", [](const std::filesystem::path &) { testPadRumble(); }},
                {"second", [](const std::filesystem::path &) { testSecond(); }},
                {"rumble recovery", [](const std::filesystem::path &) { testRumbleRecovery(); }},
+               {"independent player polling", [](const std::filesystem::path &) { testIndependentPolling(); }},
                {"primary replacement", [](const std::filesystem::path &) { testPrimaryReplacement(); }},
                {"auxiliary pedal reconnection", [](const std::filesystem::path &) { testAuxiliaryPedalRemoval(); }},
                {"controller focus loss", [](const std::filesystem::path &) { testControllerFocusLoss(); }},

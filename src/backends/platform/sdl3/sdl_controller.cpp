@@ -805,12 +805,7 @@ void SdlSystem::setWheelPedals(int accelerator, int brake) {
     _controller->pedalAxis[0] = _controller->pedalAxis[1] = -1;
 }
 
-bool SdlSystem::readGamepad(GamepadState &out) {
-    out = GamepadState{};
-    if (!controllerInputAllowed()) {
-        suspendControllerInput();
-        return false;
-    }
+bool SdlSystem::ensurePrimaryController() {
     if (!_controller)
         _controller = std::make_unique<Controller>();
     if ((_controller->gamepad || _controller->wheel) && !_controller->connected()) {
@@ -853,11 +848,8 @@ bool SdlSystem::readGamepad(GamepadState &out) {
                 break;
             }
         }
-        if (!c.gamepad && !c.wheel) {
-            const bool connected = readAuxiliary(0, out);
-            filterControllerSample(0, out);
-            return connected;
-        }
+        if (!c.gamepad && !c.wheel)
+            return false;
         SDL_Joystick *j = c.joystick();
         c.isWheel = c.wheel || SDL_GetJoystickType(j) == SDL_JOYSTICK_TYPE_WHEEL;
         openForces(c);
@@ -865,6 +857,21 @@ bool SdlSystem::readGamepad(GamepadState &out) {
         if (c.haptic && (c.features & SDL_HAPTIC_AUTOCENTER))
             SDL_SetHapticAutocenter(c.haptic, 0);
     }
+    return true;
+}
+
+bool SdlSystem::readGamepad(GamepadState &out) {
+    out = GamepadState{};
+    if (!controllerInputAllowed()) {
+        suspendControllerInput();
+        return false;
+    }
+    if (!ensurePrimaryController()) {
+        const bool connected = readAuxiliary(0, out);
+        filterControllerSample(0, out);
+        return connected;
+    }
+    Controller &c = *_controller;
     out.bindingAliases = c.bindingAliases;
     out.wheel = c.isWheel;
     out.forceFeedback = (c.haptic && (c.features & (SDL_HAPTIC_CONSTANT | SDL_HAPTIC_SPRING | SDL_HAPTIC_DAMPER | SDL_HAPTIC_SINE | SDL_HAPTIC_SQUARE | SDL_HAPTIC_AUTOCENTER))) || (!c.isWheel && c.rumble);
@@ -927,10 +934,9 @@ bool SdlSystem::readGamepad(int index, GamepadState &out) {
         suspendControllerInput();
         return false;
     }
-    // The first is opened first, so the second is another: the next pad,
-    // or else a racing wheel (the first is a wheel only when there's no pad).
-    GamepadState first;
-    readGamepad(first);
+    // Reserve the first device before selecting the second, without sampling
+    // player one's inputs, advancing its arming latch or refreshing its forces.
+    ensurePrimaryController();
     SDL_Joystick *firstJoystick = _controller ? _controller->joystick() : nullptr;
     const SDL_JoystickID firstId = firstJoystick ? SDL_GetJoystickID(firstJoystick) : 0;
     if (_second && (!_second->connected() || SDL_GetJoystickID(_second->joystick()) == firstId))
