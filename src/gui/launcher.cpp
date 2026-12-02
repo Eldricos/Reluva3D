@@ -435,6 +435,7 @@ Launcher::Launcher(SdlSystem &system, Config &config, LauncherPurpose purpose)
 }
 
 Launcher::~Launcher() {
+    _sys.stopForceTest();
     destroyTray();
     if (_screenshotPreview)
         SDL_DestroyTexture(_screenshotPreview);
@@ -494,6 +495,7 @@ std::optional<GameTarget> Launcher::run() {
             if (ev.type == SDL_EVENT_SYSTEM_THEME_CHANGED && _theme == "system")
                 _appearanceDirty = true;
         }
+        _sys.updateForceTest();
         if (_trayQuit)
             quit = true;
         if (_trayRestore) {
@@ -555,6 +557,7 @@ std::optional<GameTarget> Launcher::run() {
         ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
         SDL_RenderPresent(renderer);
     }
+    _sys.stopForceTest();
     SDL_SetRenderScale(renderer, 1.0f, 1.0f);
     rememberLauncherWindow();
     saveLauncherSession();
@@ -1743,6 +1746,7 @@ void Launcher::drawOptions() {
 
 void Launcher::drawControllerProfiles() {
     if (!_controllerProfilesOpen) {
+        _sys.stopForceTest();
         _profilePreview = {};
         return;
     }
@@ -1957,6 +1961,17 @@ void Launcher::drawControllerProfiles() {
                     report("Hardware gain", caps.gain);
                     ImGui::Text("Effect slots: %d", caps.effectSlots);
                     if (!caps.connected) ImGui::TextDisabled("Device unavailable during inspection.");
+                    ImGui::TextWrapped("Diagnostic pulse: keep hands clear of moving wheel parts. Release controls before testing.");
+                    ImGui::BeginDisabled(_sys.forceTestActive() || (!caps.sine && !caps.rumble));
+                    if (ImGui::Button("Test vibration (250 ms, max 10%)")) {
+                        _forceTestMessage = _sys.startForceTest(_monitorDevice,
+                            settings::controllerProfile(_config.values(section)));
+                        if (_forceTestMessage.empty()) _forceTestMessage = "Diagnostic pulse started.";
+                    }
+                    ImGui::EndDisabled();
+                    ImGui::SameLine();
+                    if (ImGui::Button("Stop test")) _sys.stopForceTest();
+                    if (!_forceTestMessage.empty()) ImGui::TextWrapped("%s", _forceTestMessage.c_str());
                 }
                 ImGui::TreePop();
             }

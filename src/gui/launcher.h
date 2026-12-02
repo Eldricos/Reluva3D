@@ -291,7 +291,7 @@ private:
     std::string _monitorDevice, _identifySection, _identifyKey;
     SdlSystem::ControllerPreview _profilePreview, _assignedPreview[2];
     SdlSystem::ForceCapabilities _forceCapabilities;
-    std::string _forceCapabilityDevice;
+    std::string _forceCapabilityDevice, _forceTestMessage;
     std::string _assignedMonitorTarget;
     bool _assignedMonitorOpen = false;
     bool _identifyArmed = false;

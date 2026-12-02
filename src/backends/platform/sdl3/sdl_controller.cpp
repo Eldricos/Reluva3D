@@ -441,6 +441,80 @@ SdlSystem::ForceCapabilities SdlSystem::inspectForceCapabilities(const std::stri
     return result;
 }
 
+std::string SdlSystem::startForceTest(const std::string &device, const settings::ControllerProfile &profile) {
+    stopForceTest();
+    if (!_window || !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))
+        return "The launcher must have input focus.";
+    if (_controller || _second) return "Gameplay controllers are already open.";
+    for (const auto &d : devices()) {
+        if (d.key != device) continue;
+        auto test = std::make_unique<Controller>();
+        if (d.pad) test->gamepad = SDL_OpenGamepad(d.id);
+        else test->wheel = SDL_OpenJoystick(d.id);
+        if (!test->connected()) {
+            closeDevices(*test);
+            return "Controller unavailable.";
+        }
+        test->isWheel = test->wheel || SDL_GetJoystickType(test->joystick()) == SDL_JOYSTICK_TYPE_WHEEL;
+        test->accelerator = profile.acceleratorAxis;
+        test->brake = profile.brakeAxis;
+        GamepadState sample;
+        sample.wheel = test->isWheel;
+        SDL_UpdateJoysticks();
+        readState(*test, sample, profile);
+        settings::calibrateController(sample, profile);
+        if (!settings::controllerNeutralForArming(sample)) {
+            closeDevices(*test);
+            return "Release buttons and return controls to neutral before testing.";
+        }
+        constexpr uint32_t duration = 250;
+        GamepadForce request;
+        request.vibration = .10f;
+        request.vibrationPeriodMs = 40;
+        const auto force = settings::calibrateForce(request, profile, test->isWheel);
+        if (force.vibration <= 0) {
+            closeDevices(*test);
+            return "Vibration strength is disabled in this profile.";
+        }
+        openForces(*test);
+        bool started = false;
+        if (test->haptic && (test->features & SDL_HAPTIC_SINE)) {
+            SDL_HapticEffect effect = effectOf(SDL_HAPTIC_SINE);
+            effect.periodic.length = duration;
+            effect.periodic.period = 40;
+            effect.periodic.magnitude = level(force.vibration);
+            test->periodic = SDL_CreateHapticEffect(test->haptic, &effect);
+            if (test->periodic >= 0)
+                started = SDL_RunHapticEffect(test->haptic, test->periodic, 1);
+        } else if (!test->isWheel && test->rumble) {
+            const auto magnitude = uint16_t(std::lround(force.vibration * 65535));
+            started = SDL_RumbleGamepad(test->gamepad, magnitude, magnitude, duration);
+        }
+        if (!started) {
+            closeDevices(*test);
+            return "No supported diagnostic pulse could be started.";
+        }
+        _forceTestDeadline = SDL_GetTicks() + duration;
+        _forceTest = std::move(test);
+        return {};
+    }
+    return "Selected device is not connected.";
+}
+
+void SdlSystem::stopForceTest() {
+    if (_forceTest) {
+        closeDevices(*_forceTest);
+        _forceTest.reset();
+    }
+    _forceTestDeadline = 0;
+}
+
+void SdlSystem::updateForceTest() {
+    if (_forceTest && (!_forceTest->connected() || SDL_GetTicks() >= _forceTestDeadline ||
+        !_window || !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS)))
+        stopForceTest();
+}
+
 std::string SdlSystem::identifyController() {
     std::string found;
     for (const auto &d : devices()) {
@@ -898,13 +972,18 @@ void SdlSystem::applyForce(Controller &c, const GamepadForce &f) {
             apply(c.haptic, isSpring ? c.spring : c.damper, e, k != 0 && saturation != 0);
         }
         // A sine or square, made again when it changes from one to the other.
-        const uint32_t wave = f.vibrationSquare ? SDL_HAPTIC_SQUARE : SDL_HAPTIC_SINE;
+        uint32_t wave = f.vibrationSquare ? SDL_HAPTIC_SQUARE : SDL_HAPTIC_SINE;
+        // Prefer a smooth sine as the substitute for an unavailable square.
+        // Do not substitute a harsher square for a requested sine.
+        if (!(c.features & wave) && f.vibrationSquare && (c.features & SDL_HAPTIC_SINE))
+            wave = SDL_HAPTIC_SINE;
+        const bool square = wave == SDL_HAPTIC_SQUARE;
         if (!(c.features & wave) || f.vibration == 0)
             discard(c.haptic, c.periodic);
         else {
-            if (c.periodic >= 0 && c.periodicSquare != f.vibrationSquare)
+            if (c.periodic >= 0 && c.periodicSquare != square)
                 discard(c.haptic, c.periodic);
-            c.periodicSquare = f.vibrationSquare;
+            c.periodicSquare = square;
             SDL_HapticEffect e = effectOf(uint16_t(wave));
             e.periodic.magnitude = level(f.vibration);
             e.periodic.period = uint16_t(std::clamp<uint32_t>(f.vibrationPeriodMs, 1, 65535));

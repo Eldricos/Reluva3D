@@ -530,3 +530,11 @@ Spring gain limits both coefficient and saturation. The launcher can explicitly
 inspect reported haptic/rumble capabilities and effect capacity without creating
 or running effects. Capability snapshots are not proof that a driver can start
 an effect successfully.
+
+An explicit launcher diagnostic pulse uses a separate device handle, requires
+focus and neutral calibrated controls, and respects profile vibration gains.
+It uses a finite 250 ms duration and at most 10% command amplitude, with cleanup
+on timeout, disconnect, focus loss, stop, monitor closure and launcher exit.
+Wheel tests use sine only; non-wheel rumble is the alternative. Unsupported
+square gameplay effects may fall back to sine; the reverse substitution is not
+made. A successful start reports driver acceptance, not measured motor output.

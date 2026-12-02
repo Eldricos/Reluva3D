@@ -117,6 +117,7 @@ MouseButton translateButton(uint8_t b) {
 SdlSystem::SdlSystem() = default;
 
 SdlSystem::~SdlSystem() {
+    stopForceTest();
     closeAuxiliary();
     closeController();
     stopAudio();
@@ -202,6 +203,7 @@ Error SdlSystem::init3D(int width, int height, gfx::Renderer3D *&out) {
 }
 
 void SdlSystem::resetForLauncher() {
+    stopForceTest();
     setAuxiliaryDevices(0, {}, {});
     setAuxiliaryDevices(1, {}, {});
     closeController();

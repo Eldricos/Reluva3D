@@ -77,6 +77,11 @@ public:
     };
     /** Query capabilities without creating or running effects. */
     static ForceCapabilities inspectForceCapabilities(const std::string &device);
+    /** Explicit, bounded diagnostic pulse. Returns a driver error or an empty string on start. */
+    std::string startForceTest(const std::string &device, const settings::ControllerProfile &profile);
+    void stopForceTest();
+    void updateForceTest();
+    bool forceTestActive() const { return bool(_forceTest); }
     /** Report a connected device with a pressed button, excluding ambiguous simultaneous presses. */
     static std::string identifyController();
     /** Inspect explicit primary hardware mappings without modifying player assignments. */
@@ -180,6 +185,8 @@ private:
     // the first wheel, opened when asked for; its forces.
     struct Controller;
     std::unique_ptr<Controller> _controller;
+    std::unique_ptr<Controller> _forceTest;
+    uint64_t _forceTestDeadline = 0;
     void closeController();
     static void readState(Controller &c, GamepadState &out, const settings::ControllerProfile &profile); // a pad's, or a wheel's by its axes
     // A controller's forces: its haptics or rumble opened, a force given,
