@@ -11,25 +11,30 @@
 namespace {
 using namespace reluva;
 
-bool near(float a, float b) { return std::abs(a-b) < .001f; }
+bool near(float a, float b) {
+    return std::abs(a - b) < .001f;
+}
 
 void testStablePosition() {
     settings::StablePosition samples;
     float x = 7;
     float y = 7;
-    for (int i = 0; i < 7; ++i) samples.sample(.5f, -.5f);
+    for (int i = 0; i < 7; ++i)
+        samples.sample(.5f, -.5f);
     CHECK(!samples.average(.05f, x, y) && x == 7 && y == 7);
     samples.sample(.52f, -.48f);
     CHECK(samples.average(.05f, x, y));
     CHECK(near(x, .5025f) && near(y, -.4975f));
     samples.sample(-.5f, -.5f);
     CHECK(!samples.average(.05f, x, y));
-    for (int i = 0; i < 8; ++i) samples.sample(-.5f, -.5f);
+    for (int i = 0; i < 8; ++i)
+        samples.sample(-.5f, -.5f);
     CHECK(samples.average(.05f, x, y) && near(x, -.5f));
     CHECK(!samples.average(0, x, y));
     samples.sample(2, 0);
     CHECK(!samples.average(.05f, x, y));
-    for (int i = 0; i < 8; ++i) samples.sample(0, 0);
+    for (int i = 0; i < 8; ++i)
+        samples.sample(0, 0);
     CHECK(samples.average(.05f, x, y));
     samples.reset();
     CHECK(!samples.average(.05f, x, y));
@@ -38,18 +43,21 @@ void testStablePosition() {
 void testStableAxes() {
     settings::StableAxes samples;
     std::vector<float> result{9};
-    for (int i = 0; i < 7; ++i) samples.sample({0, -1, 1});
+    for (int i = 0; i < 7; ++i)
+        samples.sample({0, -1, 1});
     CHECK(!samples.average(.04f, result) && result.size() == 1 && result[0] == 9);
     samples.sample({.02f, -.98f, .98f});
     CHECK(samples.average(.04f, result) && result.size() == 3);
     CHECK(near(result[0], .0025f) && near(result[1], -.9975f));
     samples.sample({0, -.5f, 1});
     CHECK(!samples.average(.04f, result));
-    for (int i = 0; i < 8; ++i) samples.sample({0, -.5f, 1});
+    for (int i = 0; i < 8; ++i)
+        samples.sample({0, -.5f, 1});
     CHECK(samples.average(.04f, result) && near(result[1], -.5f));
     samples.sample({0, 1});
     CHECK(!samples.average(.04f, result));
-    for (int i = 0; i < 7; ++i) samples.sample({0, 1});
+    for (int i = 0; i < 7; ++i)
+        samples.sample({0, 1});
     CHECK(samples.average(.04f, result) && result.size() == 2);
     samples.sample({0, 2});
     CHECK(!samples.average(.04f, result));
@@ -132,7 +140,8 @@ void testForceRetry() {
     CHECK(retry.consecutiveFailures() == 0);
     CHECK(retry.remaining(400) == 0);
     CHECK(retry.ready(400, true));
-    for (int i = 0; i < 10; ++i) retry.result(500, false);
+    for (int i = 0; i < 10; ++i)
+        retry.result(500, false);
     CHECK(retry.consecutiveFailures() == 5);
     CHECK(!retry.ready(2099, true));
     CHECK(retry.ready(2100, true));
@@ -144,11 +153,10 @@ void testForceRetry() {
 // in normalized mode, but must not assume a legacy raw mapping.
 void testCombinedEventArbitration() {
     input::Resolver resolver;
-    resolver.configure({
-        {"polled", "Polled", "drive", {"pad:GamepadFaceDown"}, false, true},
-        {"event", "Event", "drive", {"joybutton:0"}, false, true},
-        {"second", "Second", "drive", {"joybutton2:0"}, false, true}
-    }, {});
+    resolver.configure({{"polled", "Polled", "drive", {"pad:GamepadFaceDown"}, false, true},
+                        {"event", "Event", "drive", {"joybutton:0"}, false, true},
+                        {"second", "Second", "drive", {"joybutton2:0"}, false, true}},
+                       {});
     resolver.setContext("drive");
     GamepadState pad;
     pad.buttons = 1u << kPadSouth;
@@ -185,8 +193,8 @@ void testNativeControllerReservation() {
     auto state = source;
     input::BindingAliases aliases;
     input::addNormalizedEventAliases(aliases, 0);
-    input::maskReservedController(state, {"physicalaxis:3+", "axis:0+", "hat:up",
-        "joybutton:0", "pad2:GamepadGuide"}, aliases);
+    input::maskReservedController(state, {"physicalaxis:3+", "axis:0+", "hat:up", "joybutton:0", "pad2:GamepadGuide"},
+                                  aliases);
     CHECK(state.axes[5] == 0 && state.axes[0] == -.75f && state.axes[1] == .5f);
     CHECK(state.buttons == (1u << kPadGuide));
     CHECK(state.physicalAxes[3] == 1 && state.clutch == .8f);
@@ -237,53 +245,66 @@ void testGearSelection() {
     CHECK(settings::captureGearButton(true, 0, armed) == -1 && armed);
     CHECK(settings::captureGearButton(true, 1u << 31, armed) == 31 && !armed);
     CHECK(settings::captureGearButton(true, 1u << 31, armed) == -1);
-    const auto p = settings::transmissionProfile({
-        {"transmission_mode","hpattern"},{"gear_button_0","7"},{"gear_button_1","3"},
-        {"clutch_required","1"},{"clutch_threshold","0.5"}
-    },0);
+    const auto p = settings::transmissionProfile({{"transmission_mode", "hpattern"},
+                                                  {"gear_button_0", "7"},
+                                                  {"gear_button_1", "3"},
+                                                  {"clutch_required", "1"},
+                                                  {"clutch_threshold", "0.5"}},
+                                                 0);
     CHECK(p.mode == settings::TransmissionMode::kHPattern && p.clutchRequired);
-    CHECK(near(p.clutchThreshold,.5f) && p.valid);
+    CHECK(near(p.clutchThreshold, .5f) && p.valid);
     AuxiliaryInputState shifter;
-    CHECK(!settings::selectedGear(p,shifter,6).valid);
+    CHECK(!settings::selectedGear(p, shifter, 6).valid);
     shifter.connected = true;
-    CHECK(settings::selectedGear(p,shifter,6).valid && settings::selectedGear(p,shifter,6).gear == 0);
+    CHECK(settings::selectedGear(p, shifter, 6).valid && settings::selectedGear(p, shifter, 6).gear == 0);
     shifter.buttons = 1u << 3;
-    CHECK(settings::selectedGear(p,shifter,6).gear == 1);
+    CHECK(settings::selectedGear(p, shifter, 6).gear == 1);
     shifter.buttons |= 1u << 7;
-    CHECK(!settings::selectedGear(p,shifter,6).valid);
-    const auto duplicate = settings::transmissionProfile({
-        {"transmission_mode","hpattern"},{"gear_button_1","4"},{"gear_button_2","4"}
-    },0);
-    CHECK(!duplicate.valid && !settings::selectedGear(duplicate,shifter,6).valid);
-    const auto p2 = settings::transmissionProfile({{"transmission_mode_2","sequential"},{"gear_button_1_p2","9"}},1);
+    CHECK(!settings::selectedGear(p, shifter, 6).valid);
+    const auto duplicate = settings::transmissionProfile(
+        {{"transmission_mode", "hpattern"}, {"gear_button_1", "4"}, {"gear_button_2", "4"}}, 0);
+    CHECK(!duplicate.valid && !settings::selectedGear(duplicate, shifter, 6).valid);
+    const auto p2 =
+        settings::transmissionProfile({{"transmission_mode_2", "sequential"}, {"gear_button_1_p2", "9"}}, 1);
     CHECK(p2.mode == settings::TransmissionMode::kSequential && p2.gearButton[1] == 9);
-    const auto axis = settings::transmissionProfile({
-        {"transmission_mode","hpattern"},{"shifter_axis_mode","1"},{"shifter_axis_0","0"},
-        {"shifter_axis_1","1"},{"shifter_device","test-shifter"},
-        {"shifter_position_9","0,0"},{"shifter_position_9_identity","test-shifter|0|1"},
-        {"shifter_position_1","-1,1"},{"shifter_position_1_identity","test-shifter|0|1"},
-        {"shifter_position_2","-1,-1"},{"shifter_position_2_identity","test-shifter|0|1"},
-        {"shifter_position_0","1,-1"},{"shifter_position_0_identity","test-shifter|0|1"}
-    },0);
+    const auto axis = settings::transmissionProfile({{"transmission_mode", "hpattern"},
+                                                     {"shifter_axis_mode", "1"},
+                                                     {"shifter_axis_0", "0"},
+                                                     {"shifter_axis_1", "1"},
+                                                     {"shifter_device", "test-shifter"},
+                                                     {"shifter_position_9", "0,0"},
+                                                     {"shifter_position_9_identity", "test-shifter|0|1"},
+                                                     {"shifter_position_1", "-1,1"},
+                                                     {"shifter_position_1_identity", "test-shifter|0|1"},
+                                                     {"shifter_position_2", "-1,-1"},
+                                                     {"shifter_position_2_identity", "test-shifter|0|1"},
+                                                     {"shifter_position_0", "1,-1"},
+                                                     {"shifter_position_0_identity", "test-shifter|0|1"}},
+                                                    0);
     CHECK(axis.valid && axis.axisMode);
     shifter.axisCount = 2;
-    shifter.axes[0] = -1; shifter.axes[1] = 1;
-    CHECK(settings::selectedGear(axis,shifter,6).gear == 1);
-    shifter.axes[0] = 0; shifter.axes[1] = 0;
-    CHECK(settings::selectedGear(axis,shifter,6).valid && settings::selectedGear(axis,shifter,6).gear == 0);
+    shifter.axes[0] = -1;
+    shifter.axes[1] = 1;
+    CHECK(settings::selectedGear(axis, shifter, 6).gear == 1);
+    shifter.axes[0] = 0;
+    shifter.axes[1] = 0;
+    CHECK(settings::selectedGear(axis, shifter, 6).valid && settings::selectedGear(axis, shifter, 6).gear == 0);
     shifter.axes[0] = .5f;
-    CHECK(!settings::selectedGear(axis,shifter,6).valid);
+    CHECK(!settings::selectedGear(axis, shifter, 6).valid);
     shifter.inputReady = false;
-    CHECK(!settings::selectedGear(axis,shifter,6).valid);
+    CHECK(!settings::selectedGear(axis, shifter, 6).valid);
     shifter.inputReady = true;
-    auto overlapping = settings::transmissionProfile({
-        {"transmission_mode","hpattern"},{"shifter_axis_mode","1"},{"shifter_axis_0","0"},
-        {"shifter_device","test-shifter"},
-        {"shifter_position_9","0,0"},{"shifter_position_9_identity","test-shifter|0|-1"},
-        {"shifter_position_1","0.1,0"},{"shifter_position_1_identity","test-shifter|0|-1"}
-    },0);
+    auto overlapping = settings::transmissionProfile({{"transmission_mode", "hpattern"},
+                                                      {"shifter_axis_mode", "1"},
+                                                      {"shifter_axis_0", "0"},
+                                                      {"shifter_device", "test-shifter"},
+                                                      {"shifter_position_9", "0,0"},
+                                                      {"shifter_position_9_identity", "test-shifter|0|-1"},
+                                                      {"shifter_position_1", "0.1,0"},
+                                                      {"shifter_position_1_identity", "test-shifter|0|-1"}},
+                                                     0);
     CHECK(!overlapping.valid);
-    CHECK(settings::transmissionButtons(axis, {1,true}, 0) == 2);
+    CHECK(settings::transmissionButtons(axis, {1, true}, 0) == 2);
     for (int b = 0; b < 12; ++b) {
         const auto action = "button" + std::to_string(b);
         CHECK(settings::transmissionReservesButton(axis, action) == (b < 9 || b == 11));
@@ -291,38 +312,45 @@ void testGearSelection() {
     }
     CHECK(!settings::transmissionReservesButton(axis, "steering"));
     CHECK(!settings::transmissionReservesButton(axis, "button01"));
-    CHECK(settings::transmissionButtons(axis, {-1,true}, 1) == (1u | (1u << 11)));
-    CHECK(settings::transmissionButtons(axis, {8,true}, 0) == (1u << 8));
-    CHECK(settings::transmissionButtons(axis, {0,true}, 0) == 0);
-    CHECK(settings::transmissionButtons(axis, {9,true}, 0) == 0);
+    CHECK(settings::transmissionButtons(axis, {-1, true}, 1) == (1u | (1u << 11)));
+    CHECK(settings::transmissionButtons(axis, {8, true}, 0) == (1u << 8));
+    CHECK(settings::transmissionButtons(axis, {0, true}, 0) == 0);
+    CHECK(settings::transmissionButtons(axis, {9, true}, 0) == 0);
     CHECK(settings::transmissionButtons(axis, {}, 1) == (1u << 11));
-    CHECK(settings::transmissionButtons(settings::TransmissionProfile{}, {1,true}, 1) == 0);
-    auto stale = settings::transmissionProfile({
-        {"transmission_mode","hpattern"},{"shifter_axis_mode","1"},{"shifter_axis_0","0"},
-        {"shifter_device","replacement"},
-        {"shifter_position_9","0,0"},{"shifter_position_9_identity","test-shifter|0|-1"},
-        {"shifter_position_1","1,0"},{"shifter_position_1_identity","test-shifter|0|-1"}
-    },0);
+    CHECK(settings::transmissionButtons(settings::TransmissionProfile{}, {1, true}, 1) == 0);
+    auto stale = settings::transmissionProfile({{"transmission_mode", "hpattern"},
+                                                {"shifter_axis_mode", "1"},
+                                                {"shifter_axis_0", "0"},
+                                                {"shifter_device", "replacement"},
+                                                {"shifter_position_9", "0,0"},
+                                                {"shifter_position_9_identity", "test-shifter|0|-1"},
+                                                {"shifter_position_1", "1,0"},
+                                                {"shifter_position_1_identity", "test-shifter|0|-1"}},
+                                               0);
     CHECK(!stale.valid);
     settings::GearSelector selector;
     shifter.deviceInstance = 1;
-    shifter.axes[0] = -1; shifter.axes[1] = 1;
-    CHECK(!selector.update(axis,shifter,6).valid);
-    shifter.axes[0] = 0; shifter.axes[1] = 0;
-    CHECK(selector.update(axis,shifter,6).valid);
-    shifter.axes[0] = -1; shifter.axes[1] = 1;
-    CHECK(selector.update(axis,shifter,6).gear == 1);
-    shifter.axes[0] = -.83f;
-    CHECK(!settings::selectedGear(axis,shifter,6).valid);
-    CHECK(selector.update(axis,shifter,6).gear == 1);
-    shifter.axes[0] = -.75f;
-    CHECK(!selector.update(axis,shifter,6).valid);
     shifter.axes[0] = -1;
-    CHECK(selector.update(axis,shifter,6).gear == 1);
+    shifter.axes[1] = 1;
+    CHECK(!selector.update(axis, shifter, 6).valid);
+    shifter.axes[0] = 0;
+    shifter.axes[1] = 0;
+    CHECK(selector.update(axis, shifter, 6).valid);
+    shifter.axes[0] = -1;
+    shifter.axes[1] = 1;
+    CHECK(selector.update(axis, shifter, 6).gear == 1);
+    shifter.axes[0] = -.83f;
+    CHECK(!settings::selectedGear(axis, shifter, 6).valid);
+    CHECK(selector.update(axis, shifter, 6).gear == 1);
+    shifter.axes[0] = -.75f;
+    CHECK(!selector.update(axis, shifter, 6).valid);
+    shifter.axes[0] = -1;
+    CHECK(selector.update(axis, shifter, 6).gear == 1);
     shifter.deviceInstance = 2;
-    CHECK(!selector.update(axis,shifter,6).valid);
-    shifter.axes[0] = 0; shifter.axes[1] = 0;
-    CHECK(selector.update(axis,shifter,6).valid);
+    CHECK(!selector.update(axis, shifter, 6).valid);
+    shifter.axes[0] = 0;
+    shifter.axes[1] = 0;
+    CHECK(selector.update(axis, shifter, 6).valid);
     CHECK(settings::decodeGearSelection(0, 6).valid);
     CHECK(settings::decodeGearSelection(0, 6).gear == 0);
     CHECK(settings::decodeGearSelection(1, 6).gear == -1);
@@ -382,15 +410,14 @@ void testBindings() {
 
 void testResolver() {
     input::Resolver resolver;
-    resolver.configure({
-        {"move","Move","play",{"key:W","axis:1-","physicalaxis:1-"},true},
-        {"gear","Gear","play",{"physical2:19"},false},
-        {"auxgear","Aux gear","play",{"shifterbutton2:19"},false},
-        {"auxpedal","Aux pedal","play",{"pedalaxis:0-"},true},
-        {"shift","Shift","play",{"key:LeftShift"},false},
-        {"disabled","Disabled","play",{"key:Q"},false},
-        {"scroll","Scroll","menu",{"wheel:up"},false}
-    }, {{"binding.play.disabled",""}});
+    resolver.configure({{"move", "Move", "play", {"key:W", "axis:1-", "physicalaxis:1-"}, true},
+                        {"gear", "Gear", "play", {"physical2:19"}, false},
+                        {"auxgear", "Aux gear", "play", {"shifterbutton2:19"}, false},
+                        {"auxpedal", "Aux pedal", "play", {"pedalaxis:0-"}, true},
+                        {"shift", "Shift", "play", {"key:LeftShift"}, false},
+                        {"disabled", "Disabled", "play", {"key:Q"}, false},
+                        {"scroll", "Scroll", "menu", {"wheel:up"}, false}},
+                       {{"binding.play.disabled", ""}});
     resolver.setContext("play");
     GamepadState p1;
     GamepadState p2;
@@ -402,52 +429,60 @@ void testResolver() {
     p1.pedals.connected = true;
     p1.pedals.axisCount = 1;
     p1.pedals.axes[0] = -.8f;
-    resolver.controller(0,&p1);
-    resolver.controller(1,&p2);
-    CHECK(near(resolver.value("move"),.75f));
-    CHECK(resolver.value("gear")==1);
-    CHECK(resolver.value("auxgear")==1);
+    resolver.controller(0, &p1);
+    resolver.controller(1, &p2);
+    CHECK(near(resolver.value("move"), .75f));
+    CHECK(resolver.value("gear") == 1);
+    CHECK(resolver.value("auxgear") == 1);
     CHECK(near(resolver.value("auxpedal"), .8f));
     p1.pedals.axisCount = 0;
-    resolver.controller(0,&p1);
+    resolver.controller(0, &p1);
     CHECK(resolver.value("auxpedal") == 0);
     p1.pedals.axisCount = 1;
-    resolver.controller(0,&p1);
+    resolver.controller(0, &p1);
     p2.shifter.connected = false;
-    resolver.controller(1,&p2);
-    CHECK(resolver.value("auxgear")==0 && resolver.value("gear")==1);
+    resolver.controller(1, &p2);
+    CHECK(resolver.value("auxgear") == 0 && resolver.value("gear") == 1);
     Event e{};
-    e.type=EventType::kKeyDown; e.key='w';
+    e.type = EventType::kKeyDown;
+    e.key = 'w';
     resolver.event(e);
-    CHECK(resolver.value("move")==1);
-    e.key=key::kLShift; e.mods=keymod::kShift;
+    CHECK(resolver.value("move") == 1);
+    e.key = key::kLShift;
+    e.mods = keymod::kShift;
     resolver.event(e);
-    CHECK(resolver.value("shift")==1);
-    e.key='q'; resolver.event(e);
-    CHECK(resolver.value("disabled")==0);
-    e.type=EventType::kJoyRemoved; e.joyPlayer=7;
+    CHECK(resolver.value("shift") == 1);
+    e.key = 'q';
     resolver.event(e);
-    CHECK(resolver.value("gear")==1);
-    e.joyPlayer=-1;
+    CHECK(resolver.value("disabled") == 0);
+    e.type = EventType::kJoyRemoved;
+    e.joyPlayer = 7;
+    resolver.event(e);
+    CHECK(resolver.value("gear") == 1);
+    e.joyPlayer = -1;
     resolver.event(e);
     CHECK(near(resolver.value("auxpedal"), .8f));
-    e.joyPlayer=1;
+    e.joyPlayer = 1;
     resolver.event(e);
-    CHECK(resolver.value("gear")==0);
-    e.type=EventType::kFocusLost; resolver.event(e);
-    CHECK(resolver.value("move")==0 && resolver.value("shift")==0);
+    CHECK(resolver.value("gear") == 0);
+    e.type = EventType::kFocusLost;
+    resolver.event(e);
+    CHECK(resolver.value("move") == 0 && resolver.value("shift") == 0);
     resolver.setContext("menu");
-    e.type=EventType::kMouseWheel; e.wheelY=1; resolver.event(e);
-    CHECK(resolver.value("scroll")==1);
+    e.type = EventType::kMouseWheel;
+    e.wheelY = 1;
+    resolver.event(e);
+    CHECK(resolver.value("scroll") == 1);
     resolver.beginFrame();
-    CHECK(resolver.value("scroll")==0);
+    CHECK(resolver.value("scroll") == 0);
 }
 
 void testConflictScopes() {
-    const input::Action steering{"steering","Steering","controller",{"axis:0"},true,true,"controller","steering"};
-    const input::Action left{"left","Left","steering directions",{"axis:0-"},true,true,"controller","steering"};
-    const input::Action brake{"brake","Brake","controller",{"axis:0-"},true,true,"controller"};
-    const input::Action menu{"menu","Menu","menu",{"axis:0-"},true,true};
+    const input::Action steering{"steering", "Steering", "controller", {"axis:0"},
+                                 true,       true,       "controller", "steering"};
+    const input::Action left{"left", "Left", "steering directions", {"axis:0-"}, true, true, "controller", "steering"};
+    const input::Action brake{"brake", "Brake", "controller", {"axis:0-"}, true, true, "controller"};
+    const input::Action menu{"menu", "Menu", "menu", {"axis:0-"}, true, true};
     CHECK(!input::actionsConflict(steering, left));
     CHECK(input::actionsConflict(left, brake));
     CHECK(!input::actionsConflict(left, menu));
@@ -456,29 +491,32 @@ void testConflictScopes() {
 
 void testExclusiveClaimChain() {
     input::Resolver resolver;
-    resolver.configure({
-        {"first","First","play",{"key:a"},false,true},
-        {"second","Second","play",{"key:b"},false,true},
-        {"third","Third","play",{"key:c"},false,true}
-    }, {});
-    resolver.setBindingAliases({{"key:a","key:b"},{"key:b","key:c"}});
+    resolver.configure({{"first", "First", "play", {"key:a"}, false, true},
+                        {"second", "Second", "play", {"key:b"}, false, true},
+                        {"third", "Third", "play", {"key:c"}, false, true}},
+                       {});
+    resolver.setBindingAliases({{"key:a", "key:b"}, {"key:b", "key:c"}});
     resolver.setContext("play");
     Event e{};
     e.type = EventType::kKeyDown;
-    for (const char k : {'a','b','c'}) { e.key = k; resolver.event(e); }
+    for (const char k : {'a', 'b', 'c'}) {
+        e.key = k;
+        resolver.event(e);
+    }
     CHECK(resolver.value("third") == 1);
     CHECK(resolver.value("second") == 0);
     CHECK(resolver.value("first") == 1);
-    e.type = EventType::kKeyUp; e.key = 'a'; resolver.event(e);
+    e.type = EventType::kKeyUp;
+    e.key = 'a';
+    resolver.event(e);
     CHECK(resolver.value("third") == 0);
     CHECK(resolver.value("second") == 1);
 }
 
 void testSplitInputDeduplication() {
     const std::vector<input::Action> actions = {
-        {"polled","Polled","play",{"pad:GamepadFaceDown"},false,true},
-        {"event","Event","play",{"joybutton:0","joybutton:1"},false,true}
-    };
+        {"polled", "Polled", "play", {"pad:GamepadFaceDown"}, false, true},
+        {"event", "Event", "play", {"joybutton:0", "joybutton:1"}, false, true}};
     input::Resolver polled;
     input::Resolver events;
     polled.configure(actions, {});
@@ -487,28 +525,32 @@ void testSplitInputDeduplication() {
     events.setContext("play");
     GamepadState pad;
     pad.buttons = 1u << kPadSouth;
-    polled.controller(0,&pad);
+    polled.controller(0, &pad);
     input::BindingAliases aliases;
     input::addNormalizedEventAliases(aliases, 0);
     Event e{};
-    e.type = EventType::kJoyButtonDown; e.joyButton = 0;
+    e.type = EventType::kJoyButtonDown;
+    e.joyButton = 0;
     events.event(e);
     CHECK(events.value("event") == 1);
     events.suppressPolledEvents(polled, aliases);
     CHECK(events.value("event") == 0);
     CHECK(polled.value("polled") == 1);
     // No new SDL button-down event is needed when the polled owner releases.
-    polled.controller(0,nullptr);
+    polled.controller(0, nullptr);
     events.suppressPolledEvents(polled, aliases);
     CHECK(events.value("event") == 1);
-    polled.controller(0,&pad);
+    polled.controller(0, &pad);
     events.suppressPolledEvents(polled, aliases);
     CHECK(events.value("event") == 0);
-    e.joyButton = 1; events.event(e);
+    e.joyButton = 1;
+    events.event(e);
     events.suppressPolledEvents(polled, aliases);
     CHECK(events.value("event") == 1);
-    polled.controller(0,nullptr);
-    events.clear(); e.joyButton = 0; events.event(e);
+    polled.controller(0, nullptr);
+    events.clear();
+    e.joyButton = 0;
+    events.event(e);
     events.suppressPolledEvents(polled, aliases);
     CHECK(events.value("event") == 1);
 }
@@ -516,11 +558,10 @@ void testSplitInputDeduplication() {
 void testSplitSuppressionArbitration() {
     input::Resolver polled;
     input::Resolver events;
-    polled.configure({
-        {"first","First","play",{"physical:7"},false,true},
-        {"blocked","Blocked","play",{"pad:GamepadFaceDown"},false,true}
-    }, {});
-    events.configure({{"event","Event","play",{"joybutton:0"},false,true}}, {});
+    polled.configure({{"first", "First", "play", {"physical:7"}, false, true},
+                      {"blocked", "Blocked", "play", {"pad:GamepadFaceDown"}, false, true}},
+                     {});
+    events.configure({{"event", "Event", "play", {"joybutton:0"}, false, true}}, {});
     polled.setContext("play");
     events.setContext("play");
     GamepadState pad;
@@ -528,7 +569,7 @@ void testSplitSuppressionArbitration() {
     pad.buttons = 1u << kPadSouth;
     // The two polled bindings conflict, but only the rejected one aliases the
     // event under the supplied event mapping.
-    polled.setBindingAliases({{"physical:7","pad:GamepadFaceDown"}});
+    polled.setBindingAliases({{"physical:7", "pad:GamepadFaceDown"}});
     polled.controller(0, &pad);
     CHECK(polled.value("first") == 1 && polled.value("blocked") == 0);
     Event e{};
@@ -538,15 +579,13 @@ void testSplitSuppressionArbitration() {
     // Use a distinct action token on a second resolver to exercise a
     // non-transitive conflict chain.
     input::Resolver chain;
-    chain.configure({
-        {"a","A","play",{"physical:7"},false,true},
-        {"b","B","play",{"physical:8"},false,true}
-    }, {});
+    chain.configure({{"a", "A", "play", {"physical:7"}, false, true}, {"b", "B", "play", {"physical:8"}, false, true}},
+                    {});
     chain.setContext("play");
-    chain.setBindingAliases({{"physical:7","physical:8"}});
+    chain.setBindingAliases({{"physical:7", "physical:8"}});
     pad.physicalButtons |= 1u << 8;
     chain.controller(0, &pad);
-    events.suppressPolledEvents(chain, {{"physical:8","joybutton:0"}});
+    events.suppressPolledEvents(chain, {{"physical:8", "joybutton:0"}});
     CHECK(chain.value("b") == 0 && events.value("event") == 1);
     chain.controller(0, nullptr);
     events.suppressPolledEvents(chain, {});
@@ -554,19 +593,19 @@ void testSplitSuppressionArbitration() {
 }
 
 void testVirtualJoystickScopes() {
-    input::Action a{"joystick1.axis0","First","virtual-joysticks",{"axis:0+"},true,true};
-    input::Action b{"joystick2.axis0","Second","virtual-joysticks",{"axis:0+","axis2:0+"},true,true};
+    input::Action a{"joystick1.axis0", "First", "virtual-joysticks", {"axis:0+"}, true, true};
+    input::Action b{"joystick2.axis0", "Second", "virtual-joysticks", {"axis:0+", "axis2:0+"}, true, true};
     input::Resolver resolver;
-    resolver.configure({a,b}, {});
+    resolver.configure({a, b}, {});
     resolver.setContext("virtual-joysticks");
     GamepadState first;
     GamepadState second;
     first.axes[0] = .8f;
-    resolver.controller(0,&first);
+    resolver.controller(0, &first);
     CHECK(near(resolver.value(a.id), .8f));
     CHECK(resolver.value(b.id) == 0);
     second.axes[0] = .6f;
-    resolver.controller(1,&second);
+    resolver.controller(1, &second);
     CHECK(near(resolver.value(b.id), .6f));
 }
 
@@ -618,10 +657,10 @@ void testReconnectArming() {
 }
 
 void testRuntimeEventAliasJoin() {
-    input::Action a{"physical","Physical","game",{"physical:7"},false,true};
-    input::Action b{"event","Event","game",{"joybutton:0"},false,true};
+    input::Action a{"physical", "Physical", "game", {"physical:7"}, false, true};
+    input::Action b{"event", "Event", "game", {"joybutton:0"}, false, true};
     input::Resolver resolver;
-    resolver.configure({a,b}, {});
+    resolver.configure({a, b}, {});
     resolver.setContext("game");
     GamepadState pad;
     pad.physicalButtons = 1u << 7;
@@ -642,34 +681,34 @@ void testRuntimeEventAliasJoin() {
 
 void testExclusiveActions() {
     input::Resolver resolver;
-    resolver.configure({
-        {"first","First","play",{"pad:GamepadFaceDown"},false,true},
-        {"second","Second","play",{"physical:7","key:q"},false,true},
-        {"shared","Shared","play",{"physical:7"},false},
-        {"menu","Menu","menu",{"physical:7"},false,true}
-    }, {});
+    resolver.configure({{"first", "First", "play", {"pad:GamepadFaceDown"}, false, true},
+                        {"second", "Second", "play", {"physical:7", "key:q"}, false, true},
+                        {"shared", "Shared", "play", {"physical:7"}, false},
+                        {"menu", "Menu", "menu", {"physical:7"}, false, true}},
+                       {});
     // Backend-provided mappings travel with the sampled device.
     resolver.setContext("play");
     GamepadState pad;
     pad.buttons = 1u << kPadSouth;
     pad.physicalButtons = 1u << 7;
     pad.bindingAliases.emplace_back("pad:GamepadFaceDown", "physical:7");
-    resolver.controller(0,&pad);
-    CHECK(resolver.value("second")==0);
-    CHECK(resolver.value("first")==1 && resolver.value("shared")==1);
+    resolver.controller(0, &pad);
+    CHECK(resolver.value("second") == 0);
+    CHECK(resolver.value("first") == 1 && resolver.value("shared") == 1);
     pad.bindingAliases.clear();
-    resolver.controller(0,&pad);
-    CHECK(resolver.value("second")==1);
+    resolver.controller(0, &pad);
+    CHECK(resolver.value("second") == 1);
     pad.bindingAliases.emplace_back("pad:GamepadFaceDown", "physical:7");
-    resolver.controller(0,&pad);
-    CHECK(resolver.value("second")==0);
+    resolver.controller(0, &pad);
+    CHECK(resolver.value("second") == 0);
     Event e{};
-    e.type=EventType::kKeyDown; e.key='q';
+    e.type = EventType::kKeyDown;
+    e.key = 'q';
     resolver.event(e);
-    CHECK(resolver.value("second")==1);
+    CHECK(resolver.value("second") == 1);
     resolver.setContext("menu");
-    resolver.controller(0,&pad);
-    CHECK(resolver.value("menu")==1 && resolver.value("first")==0);
+    resolver.controller(0, &pad);
+    CHECK(resolver.value("menu") == 1 && resolver.value("first") == 0);
 }
 
 void testAuxiliaryRearming() {
@@ -680,8 +719,10 @@ void testAuxiliaryRearming() {
     bool armed = false;
     AuxiliaryInputState state;
     auto sample = [&](float axis, uint32_t buttons) {
-        state.connected = true; state.axisCount = 1;
-        state.axes[0] = axis; state.buttons = buttons;
+        state.connected = true;
+        state.axisCount = 1;
+        state.axes[0] = axis;
+        state.buttons = buttons;
         settings::armReconnectedAuxiliary(state, &profile, armed);
     };
     sample(-1, 0);
@@ -698,7 +739,8 @@ void testAuxiliaryRearming() {
     state.connected = true;
     settings::armReconnectedAuxiliary(state, &profile, armed);
     CHECK(!armed);
-    state.connected = true; state.buttons = 4;
+    state.connected = true;
+    state.buttons = 4;
     settings::armReconnectedAuxiliary(state, nullptr, armed);
     CHECK(!armed && !state.connected);
     state.connected = true;
@@ -707,11 +749,15 @@ void testAuxiliaryRearming() {
 }
 
 void testAuxiliaryCalibration() {
-    const auto p = settings::pedalProfile({
-        {"accelerator_axis","0"},{"accelerator_rest","1"},{"accelerator_full","-1"},
-        {"brake_axis","1"},{"brake_rest","-1"},{"brake_full","1"},
-        {"clutch_axis","2"},{"clutch_rest","0"},{"clutch_full","1"}
-    });
+    const auto p = settings::pedalProfile({{"accelerator_axis", "0"},
+                                           {"accelerator_rest", "1"},
+                                           {"accelerator_full", "-1"},
+                                           {"brake_axis", "1"},
+                                           {"brake_rest", "-1"},
+                                           {"brake_full", "1"},
+                                           {"clutch_axis", "2"},
+                                           {"clutch_rest", "0"},
+                                           {"clutch_full", "1"}});
     GamepadState state;
     state.pedals.connected = true;
     state.pedals.axisCount = 3;
@@ -726,65 +772,83 @@ void testAuxiliaryCalibration() {
     state.pedals.connected = false;
     settings::calibrateAuxiliaryPedals(state, p, {});
     CHECK(near(state.axes[5], 0));
-    const auto combined = settings::pedalProfile({
-        {"accelerator_axis","0"},{"accelerator_rest","0"},{"accelerator_full","1"},
-        {"brake_axis","0"},{"brake_rest","0"},{"brake_full","-1"}
-    });
+    const auto combined = settings::pedalProfile({{"accelerator_axis", "0"},
+                                                  {"accelerator_rest", "0"},
+                                                  {"accelerator_full", "1"},
+                                                  {"brake_axis", "0"},
+                                                  {"brake_rest", "0"},
+                                                  {"brake_full", "-1"}});
     CHECK(combined.axis[0] == 0 && combined.axis[1] == 0);
-    const auto invalid = settings::pedalProfile({
-        {"accelerator_axis","0"},{"accelerator_rest","0"},{"accelerator_full","1"},
-        {"brake_axis","0"},{"brake_rest","0"},{"brake_full",".5"}
-    });
+    const auto invalid = settings::pedalProfile({{"accelerator_axis", "0"},
+                                                 {"accelerator_rest", "0"},
+                                                 {"accelerator_full", "1"},
+                                                 {"brake_axis", "0"},
+                                                 {"brake_rest", "0"},
+                                                 {"brake_full", ".5"}});
     CHECK(invalid.axis[0] == -1 && invalid.axis[1] == -1);
 }
 
 void testCalibration() {
-    const auto p = settings::controllerProfile({
-        {"dead_zone","0.2"},{"sensitivity","1"},{"invert_left_y","1"},
-        {"steering_left","-0.8"},{"steering_centre","0.1"},{"steering_right","0.9"},
-        {"steering_curve","2"},{"pedal_curve","2"},{"wheel_force","0.25"},
-        {"wheel_auto_centre","0.5"},{"vibration","nan"}
-    });
-    CHECK(near(p.vibration,1));
+    const auto p = settings::controllerProfile({{"dead_zone", "0.2"},
+                                                {"sensitivity", "1"},
+                                                {"invert_left_y", "1"},
+                                                {"steering_left", "-0.8"},
+                                                {"steering_centre", "0.1"},
+                                                {"steering_right", "0.9"},
+                                                {"steering_curve", "2"},
+                                                {"pedal_curve", "2"},
+                                                {"wheel_force", "0.25"},
+                                                {"wheel_auto_centre", "0.5"},
+                                                {"vibration", "nan"}});
+    CHECK(near(p.vibration, 1));
     GamepadState pad;
-    pad.axes[0]=.1f; pad.axes[1]=.6f;
-    settings::calibrateController(pad,p);
-    CHECK(near(pad.axes[0],0) && near(pad.axes[1],-.5f));
+    pad.axes[0] = .1f;
+    pad.axes[1] = .6f;
+    settings::calibrateController(pad, p);
+    CHECK(near(pad.axes[0], 0) && near(pad.axes[1], -.5f));
     GamepadState wheel;
-    wheel.wheel=true; wheel.axes[0]=.5f; wheel.axes[5]=.5f; wheel.clutch=.5f;
-    settings::calibrateController(wheel,p);
-    CHECK(near(wheel.axes[0],.25f) && near(wheel.axes[5],.25f) && near(wheel.clutch,.25f));
-    GamepadForce force; force.constant=.8f; force.spring=1;
-    force=settings::calibrateForce(force,p,true);
-    CHECK(near(force.constant,.2f) && near(force.spring,.25f));
-    CHECK(near(force.springSaturation,.25f));
-    const auto individual = settings::controllerProfile({
-        {"wheel_force","0.5"},{"wheel_constant_gain","0.4"},{"wheel_spring_gain","0.2"},
-        {"wheel_damper_gain","0"},{"wheel_vibration_gain","0.8"},{"invert_force_feedback","1"}
-    });
+    wheel.wheel = true;
+    wheel.axes[0] = .5f;
+    wheel.axes[5] = .5f;
+    wheel.clutch = .5f;
+    settings::calibrateController(wheel, p);
+    CHECK(near(wheel.axes[0], .25f) && near(wheel.axes[5], .25f) && near(wheel.clutch, .25f));
+    GamepadForce force;
+    force.constant = .8f;
+    force.spring = 1;
+    force = settings::calibrateForce(force, p, true);
+    CHECK(near(force.constant, .2f) && near(force.spring, .25f));
+    CHECK(near(force.springSaturation, .25f));
+    const auto individual = settings::controllerProfile({{"wheel_force", "0.5"},
+                                                         {"wheel_constant_gain", "0.4"},
+                                                         {"wheel_spring_gain", "0.2"},
+                                                         {"wheel_damper_gain", "0"},
+                                                         {"wheel_vibration_gain", "0.8"},
+                                                         {"invert_force_feedback", "1"}});
     GamepadForce all;
-    all.constant = .5f; all.spring = all.damper = all.vibration = 1;
+    all.constant = .5f;
+    all.spring = all.damper = all.vibration = 1;
     all.springCentre = .3f;
-    const auto scaled = settings::calibrateForce(all,individual,true);
-    CHECK(near(scaled.constant,-.1f) && near(scaled.spring,.1f) && near(scaled.springSaturation,.1f));
-    CHECK(near(scaled.damper,0) && near(scaled.vibration,.4f) && near(scaled.springCentre,.3f));
-    const auto padForce = settings::calibrateForce(all,individual,false);
-    CHECK(near(padForce.constant,.5f) && near(padForce.vibration,1));
+    const auto scaled = settings::calibrateForce(all, individual, true);
+    CHECK(near(scaled.constant, -.1f) && near(scaled.spring, .1f) && near(scaled.springSaturation, .1f));
+    CHECK(near(scaled.damper, 0) && near(scaled.vibration, .4f) && near(scaled.springCentre, .3f));
+    const auto padForce = settings::calibrateForce(all, individual, false);
+    CHECK(near(padForce.constant, .5f) && near(padForce.vibration, 1));
     GamepadForce fallback;
     fallback.constant = -.6f;
     fallback.vibration = .7f;
     fallback.vibrationPeriodMs = 40;
-    auto motors = settings::fallbackRumble(fallback,false,false);
-    CHECK(near(motors.first,.6f) && near(motors.second,.7f));
-    motors = settings::fallbackRumble(fallback,true,false);
-    CHECK(near(motors.first,0) && near(motors.second,.7f));
-    motors = settings::fallbackRumble(fallback,false,true);
-    CHECK(near(motors.first,.6f) && near(motors.second,0));
-    motors = settings::fallbackRumble(fallback,true,true);
-    CHECK(near(motors.first,0) && near(motors.second,0));
+    auto motors = settings::fallbackRumble(fallback, false, false);
+    CHECK(near(motors.first, .6f) && near(motors.second, .7f));
+    motors = settings::fallbackRumble(fallback, true, false);
+    CHECK(near(motors.first, 0) && near(motors.second, .7f));
+    motors = settings::fallbackRumble(fallback, false, true);
+    CHECK(near(motors.first, .6f) && near(motors.second, 0));
+    motors = settings::fallbackRumble(fallback, true, true);
+    CHECK(near(motors.first, 0) && near(motors.second, 0));
     fallback.vibrationPeriodMs = 100;
-    motors = settings::fallbackRumble(fallback,false,false);
-    CHECK(near(motors.first,1) && near(motors.second,0));
+    motors = settings::fallbackRumble(fallback, false, false);
+    CHECK(near(motors.first, 1) && near(motors.second, 0));
     GamepadForce malformed;
     malformed.constant = 10;
     malformed.spring = -1;
@@ -792,40 +856,43 @@ void testCalibration() {
     malformed.vibration = -1;
     malformed.springCentre = 10;
     malformed.autoCentre = true;
-    const auto safe = settings::calibrateForce(malformed,p,true);
-    CHECK(near(safe.constant,.25f) && near(safe.spring,0) && near(safe.damper,.25f));
-    CHECK(near(safe.vibration,0) && near(safe.springCentre,1));
+    const auto safe = settings::calibrateForce(malformed, p, true);
+    CHECK(near(safe.constant, .25f) && near(safe.spring, 0) && near(safe.damper, .25f));
+    CHECK(near(safe.vibration, 0) && near(safe.springCentre, 1));
     auto disabled = p;
     disabled.wheelForce = 0;
-    const auto silent = settings::calibrateForce(malformed,disabled,true);
+    const auto silent = settings::calibrateForce(malformed, disabled, true);
     CHECK(silent.constant == 0 && silent.damper == 0 && !silent.autoCentre);
-    const auto invalid=settings::controllerProfile({{"steering_left","1"},{"steering_right","-1"},{"dead_zone","99"}});
-    CHECK(near(invalid.steeringLeft,-1) && near(invalid.steeringRight,1) && near(invalid.deadZone,.45f));
+    const auto invalid =
+        settings::controllerProfile({{"steering_left", "1"}, {"steering_right", "-1"}, {"dead_zone", "99"}});
+    CHECK(near(invalid.steeringLeft, -1) && near(invalid.steeringRight, 1) && near(invalid.deadZone, .45f));
 }
 } // namespace
 
-static const reluva::test::Suite kSuite("common.unit.input_actions", {
-    {"binding conflicts", [](const std::filesystem::path &) { testBindings(); }},
-    {"force retry cooldown", [](const std::filesystem::path &) { testForceRetry(); }},
-    {"controller source changes", [](const std::filesystem::path &) { testControllerSourceChange(); }},
-    {"analogue filtering", [](const std::filesystem::path &) { testAnalogueFilter(); }},
-    {"stable axis capture", [](const std::filesystem::path &) { testStableAxes(); }},
-    {"stable position capture", [](const std::filesystem::path &) { testStablePosition(); }},
-    {"direct gear selection", [](const std::filesystem::path &) { testGearSelection(); }},
-    {"resolver state", [](const std::filesystem::path &) { testResolver(); }},
-    {"native controller reservation", [](const std::filesystem::path &) { testNativeControllerReservation(); }},
-    {"combined event arbitration", [](const std::filesystem::path &) { testCombinedEventArbitration(); }},
-    {"exclusive actions", [](const std::filesystem::path &) { testExclusiveActions(); }},
-    {"runtime event alias join", [](const std::filesystem::path &) { testRuntimeEventAliasJoin(); }},
-    {"reconnect arming", [](const std::filesystem::path &) { testReconnectArming(); }},
-    {"arming readiness", [](const std::filesystem::path &) { testArmingReadiness(); }},
-    {"virtual joystick scopes", [](const std::filesystem::path &) { testVirtualJoystickScopes(); }},
-    {"directional axis aliases", [](const std::filesystem::path &) { testDirectionalAxisAliases(); }},
-    {"split suppression arbitration", [](const std::filesystem::path &) { testSplitSuppressionArbitration(); }},
-    {"split input deduplication", [](const std::filesystem::path &) { testSplitInputDeduplication(); }},
-    {"exclusive claim chain", [](const std::filesystem::path &) { testExclusiveClaimChain(); }},
-    {"runtime conflict scopes", [](const std::filesystem::path &) { testConflictScopes(); }},
-    {"calibration", [](const std::filesystem::path &) { testCalibration(); }},
-    {"auxiliary calibration", [](const std::filesystem::path &) { testAuxiliaryCalibration(); }},
-    {"auxiliary rearming", [](const std::filesystem::path &) { testAuxiliaryRearming(); }},
-});
+static const reluva::test::Suite kSuite(
+    "common.unit.input_actions",
+    {
+        {"binding conflicts", [](const std::filesystem::path &) { testBindings(); }},
+        {"force retry cooldown", [](const std::filesystem::path &) { testForceRetry(); }},
+        {"controller source changes", [](const std::filesystem::path &) { testControllerSourceChange(); }},
+        {"analogue filtering", [](const std::filesystem::path &) { testAnalogueFilter(); }},
+        {"stable axis capture", [](const std::filesystem::path &) { testStableAxes(); }},
+        {"stable position capture", [](const std::filesystem::path &) { testStablePosition(); }},
+        {"direct gear selection", [](const std::filesystem::path &) { testGearSelection(); }},
+        {"resolver state", [](const std::filesystem::path &) { testResolver(); }},
+        {"native controller reservation", [](const std::filesystem::path &) { testNativeControllerReservation(); }},
+        {"combined event arbitration", [](const std::filesystem::path &) { testCombinedEventArbitration(); }},
+        {"exclusive actions", [](const std::filesystem::path &) { testExclusiveActions(); }},
+        {"runtime event alias join", [](const std::filesystem::path &) { testRuntimeEventAliasJoin(); }},
+        {"reconnect arming", [](const std::filesystem::path &) { testReconnectArming(); }},
+        {"arming readiness", [](const std::filesystem::path &) { testArmingReadiness(); }},
+        {"virtual joystick scopes", [](const std::filesystem::path &) { testVirtualJoystickScopes(); }},
+        {"directional axis aliases", [](const std::filesystem::path &) { testDirectionalAxisAliases(); }},
+        {"split suppression arbitration", [](const std::filesystem::path &) { testSplitSuppressionArbitration(); }},
+        {"split input deduplication", [](const std::filesystem::path &) { testSplitInputDeduplication(); }},
+        {"exclusive claim chain", [](const std::filesystem::path &) { testExclusiveClaimChain(); }},
+        {"runtime conflict scopes", [](const std::filesystem::path &) { testConflictScopes(); }},
+        {"calibration", [](const std::filesystem::path &) { testCalibration(); }},
+        {"auxiliary calibration", [](const std::filesystem::path &) { testAuxiliaryCalibration(); }},
+        {"auxiliary rearming", [](const std::filesystem::path &) { testAuxiliaryRearming(); }},
+    });

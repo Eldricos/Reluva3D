@@ -28,8 +28,7 @@ public:
             {"left_click", "Left mouse button", "interface", {"pad:GamepadFaceDown"}, false},
             {"right_click", "Right mouse button", "interface", {"pad:GamepadFaceRight"}, false},
             {"escape", "Escape", "interface", {"pad:GamepadBack"}, false},
-            {"enter", "Enter", "interface", {"pad:GamepadStart"}, false}
-        };
+            {"enter", "Enter", "interface", {"pad:GamepadStart"}, false}};
         if (generations) {
             result.push_back({"middle_click", "Middle mouse button", "interface", {}, false});
             result.push_back({"wheel_up", "Wheel up", "interface", {"pad:GamepadDpadUp"}, false});
@@ -46,7 +45,8 @@ public:
     void configure(bool generations, const std::map<std::string, std::string> &settings) {
         _generations = generations;
         _actions = actions(generations);
-        for (auto &action : _actions) action.exclusive = true;
+        for (auto &action : _actions)
+            action.exclusive = true;
         _resolver.configure(_actions, settings);
         _resolver.setContext("interface");
         _enabled = true;
@@ -138,8 +138,7 @@ public:
 
 private:
     static int buttonIndex(MouseButton b) {
-        return b == MouseButton::kLeft ? 0 : b == MouseButton::kRight ? 1 :
-               b == MouseButton::kMiddle ? 2 : -1;
+        return b == MouseButton::kLeft ? 0 : b == MouseButton::kRight ? 1 : b == MouseButton::kMiddle ? 2 : -1;
     }
     Event pointer(EventType type) const {
         Event e;

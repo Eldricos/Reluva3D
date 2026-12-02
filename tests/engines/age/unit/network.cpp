@@ -323,8 +323,8 @@ void testNetSessionMore() {
     s.clock = bob->clock(t);
     bob->sendCar(s);
     run(100);
-    CHECK(host->rejected(2) == 0 && host->cars().at(2).back().rpm == 5500 &&
-          host->cars().at(2).back().throttle == 1 && !(host->cars().at(2).back().lamps & kLampReverse));
+    CHECK(host->rejected(2) == 0 && host->cars().at(2).back().rpm == 5500 && host->cars().at(2).back().throttle == 1 &&
+          !(host->cars().at(2).back().lamps & kLampReverse));
     s.position = {500, 0, 0};
     s.clock = bob->clock(t);
     bob->sendCar(s);

@@ -30,7 +30,9 @@
 
 using namespace reluva;
 
-static std::filesystem::path dataDir() { return desktop::dataDir(); }
+static std::filesystem::path dataDir() {
+    return desktop::dataDir();
+}
 
 static std::filesystem::path configPath() {
     return dataDir() / "reluva.ini";
@@ -128,13 +130,12 @@ int main(int argc, char **argv) {
         auto display = settings::display(target->settings);
         const auto capabilities = meta->gameplayCapabilities(target->gameId);
         display.manualPause = display.manualPause && capabilities.manualPause;
-        display.fpsLimit = capabilities.maximumSafeFps >= 15
-            ? std::min(display.fpsLimit, capabilities.maximumSafeFps) : 0;
+        display.fpsLimit =
+            capabilities.maximumSafeFps >= 15 ? std::min(display.fpsLimit, capabilities.maximumSafeFps) : 0;
         if (!target->resumeSave.empty()) {
             const auto saves = capabilities.resume ? meta->savedGames(*target) : std::vector<SavedGameInfo>{};
-            if (std::none_of(saves.begin(), saves.end(), [&](const SavedGameInfo &save) {
-                    return save.id == target->resumeSave;
-                })) {
+            if (std::none_of(saves.begin(), saves.end(),
+                             [&](const SavedGameInfo &save) { return save.id == target->resumeSave; })) {
                 launcher.setStatus("The requested saved game is no longer available.");
                 if (direct)
                     return 1;
@@ -144,16 +145,18 @@ int main(int argc, char **argv) {
         const auto remember = target->settings.find(settings::kRememberGameWindow);
         const bool rememberWindow = remember == target->settings.end() || remember->second != "0";
         auto geometry = [&](const char *key) {
-            try { return std::clamp(std::stoi(config.get(target->target, key, "0")), -65536, 65536); }
-            catch (const std::exception &) { return 0; }
+            try {
+                return std::clamp(std::stoi(config.get(target->target, key, "0")), -65536, 65536);
+            } catch (const std::exception &) {
+                return 0;
+            }
         };
         const int width = geometry("game_window_w"), height = geometry("game_window_h");
         const bool haveGeometry = rememberWindow && width > 0 && height > 0;
         if (haveGeometry) {
             SDL_RestoreWindow(system.window());
             SDL_Rect bounds{};
-            const SDL_Point center{geometry("game_window_x") + width / 2,
-                                   geometry("game_window_y") + height / 2};
+            const SDL_Point center{geometry("game_window_x") + width / 2, geometry("game_window_y") + height / 2};
             auto monitor = SDL_GetDisplayForPoint(&center);
             if (!monitor)
                 monitor = SDL_GetPrimaryDisplay();
@@ -161,8 +164,8 @@ int main(int argc, char **argv) {
                 const int w = std::clamp(width, 1, bounds.w), h = std::clamp(height, 1, bounds.h);
                 SDL_SetWindowSize(system.window(), w, h);
                 SDL_SetWindowPosition(system.window(),
-                    std::clamp(geometry("game_window_x"), bounds.x, bounds.x + bounds.w - w),
-                    std::clamp(geometry("game_window_y"), bounds.y, bounds.y + bounds.h - h));
+                                      std::clamp(geometry("game_window_x"), bounds.x, bounds.x + bounds.w - w),
+                                      std::clamp(geometry("game_window_y"), bounds.y, bounds.y + bounds.h - h));
                 display.windowScale = 0;
                 if (config.get(target->target, "game_window_maximized") == "1" && !display.fullscreen)
                     SDL_MaximizeWindow(system.window());
@@ -171,28 +174,39 @@ int main(int argc, char **argv) {
         }
         system.setDisplayOptions(display);
         for (int player = 0; player < 2; ++player) {
-            const auto profile = target->settings.find(player == 0 ? settings::kControllerProfile : settings::kSecondControllerProfile);
-            const auto device = target->settings.find(player == 0 ? settings::kControllerDevice : settings::kSecondControllerDevice);
-            system.setControllerProfile(player, profile == target->settings.end() || profile->second.empty() ||
-                profile->second == "default" ? settings::ControllerProfile{} : settings::controllerProfile(
-                config.values(Config::engineSection("controller-profile:" + profile->second))),
+            const auto profile =
+                target->settings.find(player == 0 ? settings::kControllerProfile : settings::kSecondControllerProfile);
+            const auto device =
+                target->settings.find(player == 0 ? settings::kControllerDevice : settings::kSecondControllerDevice);
+            system.setControllerProfile(
+                player,
+                profile == target->settings.end() || profile->second.empty() || profile->second == "default"
+                    ? settings::ControllerProfile{}
+                    : settings::controllerProfile(
+                          config.values(Config::engineSection("controller-profile:" + profile->second))),
                 device == target->settings.end() ? "" : device->second);
-            system.setAutomaticDevicePreference(player, config.get(target->target,
-                player == 0 ? "last_auto_controller" : "last_auto_controller_2", ""));
+            system.setAutomaticDevicePreference(
+                player,
+                config.get(target->target, player == 0 ? "last_auto_controller" : "last_auto_controller_2", ""));
             const auto pedals = target->settings.find(settings::kPedalDevice[player]);
             const auto shifter = target->settings.find(settings::kShifterDevice[player]);
             const std::string pedalDevice = pedals == target->settings.end() ? "" : pedals->second;
-            system.setAuxiliaryDevices(player, pedalDevice,
-                shifter == target->settings.end() ? "" : shifter->second,
-                pedalDevice.empty() || pedalDevice == "disabled" || pedalDevice == "auto" ? settings::PedalProfile{} :
-                    settings::pedalProfile(config.values(Config::engineSection("pedal-device:" + pedalDevice))));
+            system.setAuxiliaryDevices(
+                player, pedalDevice, shifter == target->settings.end() ? "" : shifter->second,
+                pedalDevice.empty() || pedalDevice == "disabled" || pedalDevice == "auto"
+                    ? settings::PedalProfile{}
+                    : settings::pedalProfile(config.values(Config::engineSection("pedal-device:" + pedalDevice))));
         }
         const auto shot = target->settings.find(settings::kScreenshotKey);
         const std::string shotKey = shot == target->settings.end() ? "F12" : shot->second;
-        const SDL_Keycode captureKey = shotKey == "F11" ? SDLK_F11 :
-            shotKey == "PrintScreen" ? SDLK_PRINTSCREEN : shotKey == "off" ? SDLK_UNKNOWN : SDLK_F12;
+        const SDL_Keycode captureKey = shotKey == "F11"           ? SDLK_F11
+                                       : shotKey == "PrintScreen" ? SDLK_PRINTSCREEN
+                                       : shotKey == "off"         ? SDLK_UNKNOWN
+                                                                  : SDLK_F12;
         system.setScreenshotDirectory(maintenance::safeTarget(target->target) && captureKey != SDLK_UNKNOWN
-            ? target->savePath / "screenshots" : std::filesystem::path{}, captureKey);
+                                          ? target->savePath / "screenshots"
+                                          : std::filesystem::path{},
+                                      captureKey);
         auto title = meta->titleInfo(target->gameId, target->path);
         std::string description = target->description;
         if (title.language.empty())
@@ -201,16 +215,16 @@ int main(int argc, char **argv) {
         for (const auto &detected : meta->detect(target->path))
             if (detected.gameId == target->gameId) {
                 description = detected.description;
-                if (!detected.language.empty()) title.language = detected.language;
+                if (!detected.language.empty())
+                    title.language = detected.language;
                 break;
             }
-        if (title.name.empty()) title.name = description;
+        if (title.name.empty())
+            title.name = description;
         // Friendly names for common detection language codes; preserve others.
         const std::map<std::string, std::string> languages = {
-            {"en", "English"}, {"de", "German"}, {"fr", "French"}, {"es", "Spanish"},
-            {"it", "Italian"}, {"ja", "Japanese"}, {"ru", "Russian"}, {"pt", "Portuguese"},
-            {"nl", "Dutch"}, {"pl", "Polish"}
-        };
+            {"en", "English"},  {"de", "German"},  {"fr", "French"},     {"es", "Spanish"}, {"it", "Italian"},
+            {"ja", "Japanese"}, {"ru", "Russian"}, {"pt", "Portuguese"}, {"nl", "Dutch"},   {"pl", "Polish"}};
         if (const auto it = languages.find(title.language); it != languages.end())
             title.language = it->second;
         system.setGameWindowTitle(title.name, title.expansion, title.language, title.version);
@@ -233,15 +247,18 @@ int main(int argc, char **argv) {
         config.set(target->target, "launch_count", std::to_string(launches));
         if (Error saveError = config.save())
             SDL_Log("%s", saveError.message.c_str());
-        const bool presence = discord::available() &&
-            config.get(Config::kGlobalSection, "discord_presence", "0") == "1";
+        const bool presence =
+            discord::available() && config.get(Config::kGlobalSection, "discord_presence", "0") == "1";
         if (presence)
             discord::begin(title.name + (title.expansion.empty() ? "" : " - " + title.expansion),
                            config.get(Config::kGlobalSection, "discord_elapsed", "1") == "1");
         // Keep the presence lifetime bounded to gameplay even on an exception.
         struct PresenceScope {
             bool active;
-            ~PresenceScope() { if (active) discord::end(); }
+            ~PresenceScope() {
+                if (active)
+                    discord::end();
+            }
         };
         Error err;
         {
@@ -264,13 +281,15 @@ int main(int argc, char **argv) {
                 SDL_Log("%s", saveError.message.c_str());
         if (!err) {
             long long total = 0;
-            try { total = std::max(0LL, std::stoll(config.get(target->target, "play_seconds", "0"))); }
-            catch (const std::exception &) {}
-            const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(
-                std::chrono::steady_clock::now() - started).count();
+            try {
+                total = std::max(0LL, std::stoll(config.get(target->target, "play_seconds", "0")));
+            } catch (const std::exception &) {}
+            const auto elapsed =
+                std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - started).count();
             config.set(target->target, "last_played", std::to_string(playedAt));
             const auto pausedSeconds = (system.focusPausedMillis() - pausedBefore) / 1000;
-            const auto activeSeconds = std::max(0LL, static_cast<long long>(elapsed) - static_cast<long long>(pausedSeconds));
+            const auto activeSeconds =
+                std::max(0LL, static_cast<long long>(elapsed) - static_cast<long long>(pausedSeconds));
             config.set(target->target, "play_seconds", std::to_string(total + activeSeconds));
             if (Error saveError = config.save())
                 SDL_Log("%s", saveError.message.c_str());

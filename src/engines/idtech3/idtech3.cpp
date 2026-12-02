@@ -305,7 +305,8 @@ public:
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.actionBindings = gameId == "stvef";
-        if (caps.actionBindings) caps.joystickEventMode = JoystickEventMode::kRaw;
+        if (caps.actionBindings)
+            caps.joystickEventMode = JoystickEventMode::kRaw;
         return caps;
     }
 

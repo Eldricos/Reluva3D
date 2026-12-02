@@ -83,8 +83,10 @@ void Platform::updateScreen() {
         for (int i = 0; i < 256; ++i) {
             const uint8_t *rgb = _palette.data() + 3 * i;
             const int sum = int(rgb[0]) + rgb[1] + rgb[2];
-            if (sum > high) high = sum, light = i;
-            if (sum < low) low = sum, dark = i;
+            if (sum > high)
+                high = sum, light = i;
+            if (sum < low)
+                low = sum, dark = i;
         }
         _adventureInput.drawMarker(_pointerFrame, uint8_t(light), uint8_t(dark));
         _system.updateScreen(_pointerFrame);

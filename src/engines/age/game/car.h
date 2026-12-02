@@ -120,11 +120,11 @@ struct CarControls {
     float brake = 0;    // 0..1; held when stopped, reverses
     float steer = 0;    // -1 (left) .. 1 (right)
     bool handbrake = false;
-    int shift = 0;        // manual gears: +1 up a gear, -1 down (from first, when stopped, to reverse)
-    bool reverse = false; // pressed when stopped: into reverse, or out of it
-    bool directGear = false; ///< H-pattern request, including neutral.
-    int requestedGear = 0; ///< -1 reverse, 0 neutral, positive forward.
-    float clutch = 0; ///< Pedal depression, 0 engaged to 1 disengaged.
+    int shift = 0;             // manual gears: +1 up a gear, -1 down (from first, when stopped, to reverse)
+    bool reverse = false;      // pressed when stopped: into reverse, or out of it
+    bool directGear = false;   ///< H-pattern request, including neutral.
+    int requestedGear = 0;     ///< -1 reverse, 0 neutral, positive forward.
+    float clutch = 0;          ///< Pedal depression, 0 engaged to 1 disengaged.
     float clutchThreshold = 0; ///< Minimum depression for engagement; zero disables the gate.
 };
 

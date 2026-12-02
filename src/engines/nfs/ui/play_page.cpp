@@ -144,25 +144,30 @@ void PlayPage::say(const std::string &line) {
 }
 
 std::vector<input::Action> PlayPage::inputActions() {
-    std::vector<input::Action> actions = {
-        {"steering", "Steering (X axis)", "controller", {"axis:0"}, true},
-        {"steer_left", "Steer left", "steering directions", {}, true},
-        {"steer_right", "Steer right", "steering directions", {}, true},
-        {"brake", "Brake", "controller", {"axis:4"}, true},
-        {"accelerator", "Accelerator", "controller", {"axis:5"}, true},
-        {"stick_y", "Stick Y (non-wheel)", "controller", {"axis:1"}, true},
-        {"rotation_x", "X rotation", "controller", {"axis:2"}, true},
-        {"rotation_y", "Y rotation", "controller", {"axis:3"}, true}
-    };
+    std::vector<input::Action> actions = {{"steering", "Steering (X axis)", "controller", {"axis:0"}, true},
+                                          {"steer_left", "Steer left", "steering directions", {}, true},
+                                          {"steer_right", "Steer right", "steering directions", {}, true},
+                                          {"brake", "Brake", "controller", {"axis:4"}, true},
+                                          {"accelerator", "Accelerator", "controller", {"axis:5"}, true},
+                                          {"stick_y", "Stick Y (non-wheel)", "controller", {"axis:1"}, true},
+                                          {"rotation_x", "X rotation", "controller", {"axis:2"}, true},
+                                          {"rotation_y", "Y rotation", "controller", {"axis:3"}, true}};
     const char *names[] = {"GamepadFaceDown", "GamepadFaceRight", "GamepadFaceLeft", "GamepadFaceUp",
-        "GamepadL1", "GamepadR1", "GamepadBack", "GamepadStart", "GamepadL3", "GamepadR3", "GamepadGuide"};
+                           "GamepadL1",       "GamepadR1",        "GamepadBack",     "GamepadStart",
+                           "GamepadL3",       "GamepadR3",        "GamepadGuide"};
     for (int b = 0; b < 11; ++b)
-        actions.push_back({"button" + std::to_string(b), "Virtual button " + std::to_string(b + 1) +
-            " (assign in game)", "controller", {std::string("pad:") + names[b]}, false});
+        actions.push_back({"button" + std::to_string(b),
+                           "Virtual button " + std::to_string(b + 1) + " (assign in game)",
+                           "controller",
+                           {std::string("pad:") + names[b]},
+                           false});
     const char *directions[] = {"Up", "Down", "Left", "Right"};
     for (int d = 0; d < 4; ++d)
-        actions.push_back({"hat" + std::to_string(d), std::string("Hat ") + directions[d], "controller",
-            {std::string("pad:GamepadDpad") + directions[d]}, false});
+        actions.push_back({"hat" + std::to_string(d),
+                           std::string("Hat ") + directions[d],
+                           "controller",
+                           {std::string("pad:GamepadDpad") + directions[d]},
+                           false});
     // The twelfth DirectInput button was advertised but unused. It can
     // carry a clutch switch or another physical shifter button.
     actions.push_back({"button11", "Virtual button 12 (assign in game)", "controller", {}, false});
@@ -184,7 +189,8 @@ void PlayPage::configureInput(const std::map<std::string, std::string> &settings
     std::map<std::string, std::string> overrides;
     for (auto &a : declarations) {
         const auto key = "binding." + a.context + "." + a.id;
-        if (const auto it = settings.find(key); it != settings.end() && !settings::transmissionReservesButton(_transmission, a.id)) {
+        if (const auto it = settings.find(key);
+            it != settings.end() && !settings::transmissionReservesButton(_transmission, a.id)) {
             _drivingOverrides.insert(a.id);
             const auto tokens = input::bindings(it->second);
             _reservedNativeBindings.insert(_reservedNativeBindings.end(), tokens.begin(), tokens.end());
@@ -193,9 +199,10 @@ void PlayPage::configureInput(const std::map<std::string, std::string> &settings
         }
         a.context = "controller";
     }
-    declarations.erase(std::remove_if(declarations.begin(), declarations.end(), [&](const auto &a) {
-        return settings::transmissionReservesButton(_transmission, a.id);
-    }), declarations.end());
+    declarations.erase(
+        std::remove_if(declarations.begin(), declarations.end(),
+                       [&](const auto &a) { return settings::transmissionReservesButton(_transmission, a.id); }),
+        declarations.end());
     _drivingInput.configure(declarations, overrides);
     _drivingInput.setContext("controller");
 }
@@ -262,8 +269,10 @@ GamepadState PlayPage::mappedController(const GamepadState &primary, bool connec
     };
     axis("steering", 0, -1.0f);
     if (_drivingOverrides.count("steer_left") || _drivingOverrides.count("steer_right")) {
-        const float left = _drivingOverrides.count("steer_left") ? std::abs(_drivingInput.value("steer_left")) : std::max(0.0f, -state.axes[0]);
-        const float right = _drivingOverrides.count("steer_right") ? std::abs(_drivingInput.value("steer_right")) : std::max(0.0f, state.axes[0]);
+        const float left = _drivingOverrides.count("steer_left") ? std::abs(_drivingInput.value("steer_left"))
+                                                                 : std::max(0.0f, -state.axes[0]);
+        const float right = _drivingOverrides.count("steer_right") ? std::abs(_drivingInput.value("steer_right"))
+                                                                   : std::max(0.0f, state.axes[0]);
         state.axes[0] = std::clamp(right - left, -1.0f, 1.0f);
     }
     axis("stick_y", 1, -1.0f);
@@ -271,8 +280,9 @@ GamepadState PlayPage::mappedController(const GamepadState &primary, bool connec
     axis("rotation_y", 3, -1.0f);
     axis("brake", 4, 0.0f);
     axis("accelerator", 5, 0.0f);
-    static constexpr GamepadButton order[] = {kPadSouth, kPadEast, kPadWest, kPadNorth, kPadLeftShoulder,
-        kPadRightShoulder, kPadBack, kPadStart, kPadLeftStick, kPadRightStick, kPadGuide};
+    static constexpr GamepadButton order[] = {kPadSouth,        kPadEast,          kPadWest, kPadNorth,
+                                              kPadLeftShoulder, kPadRightShoulder, kPadBack, kPadStart,
+                                              kPadLeftStick,    kPadRightStick,    kPadGuide};
     for (int b = 0; b < 11; ++b) {
         const auto id = "button" + std::to_string(b);
         if (_drivingOverrides.count(id)) {
@@ -306,7 +316,8 @@ GamepadState PlayPage::mappedController(const GamepadState &primary, bool connec
         const uint32_t buttons = settings::transmissionButtons(_transmission, _acceptedGear, primary.clutch);
         for (int b = 0; b < 9; ++b) {
             state.buttons &= ~(1u << order[b]);
-            if (buttons & (1u << b)) state.buttons |= 1u << order[b];
+            if (buttons & (1u << b))
+                state.buttons |= 1u << order[b];
         }
         state.virtualButtons = buttons & (1u << 11);
     }
@@ -597,8 +608,10 @@ void PlayPage::handleEvent(const Event &ev) {
             return;
         const std::string name = keyName(ev.key);
         if (!name.empty()) {
-            if (ev.type == EventType::kKeyDown) _heldKeys.insert(name);
-            else _heldKeys.erase(name);
+            if (ev.type == EventType::kKeyDown)
+                _heldKeys.insert(name);
+            else
+                _heldKeys.erase(name);
             _host->queueKey(name, ev.type == EventType::kKeyDown);
         }
         break;
@@ -646,8 +659,8 @@ void PlayPage::pollGamepad() {
     }
     GamepadState state = mappedController(primary, connected);
     _drivingInput.beginFrame();
-    if (state.buttons == _pad.buttons && state.virtualButtons == _pad.virtualButtons &&
-        state.wheel == _pad.wheel && std::equal(state.axes, state.axes + 6, _pad.axes))
+    if (state.buttons == _pad.buttons && state.virtualButtons == _pad.virtualButtons && state.wheel == _pad.wheel &&
+        std::equal(state.axes, state.axes + 6, _pad.axes))
         return;
     _pad = state;
     _host->setJoystick(state);

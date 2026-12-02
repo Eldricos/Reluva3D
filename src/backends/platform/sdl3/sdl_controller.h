@@ -12,7 +12,7 @@ struct SdlSystem::Controller {
     SDL_Gamepad *gamepad = nullptr;
     SDL_Joystick *wheel = nullptr; // a wheel with no gamepad layout
     bool isWheel = false;
-    std::string deviceKey; ///< Identity captured when this device was opened.
+    std::string deviceKey;   ///< Identity captured when this device was opened.
     bool inputArmed = false; ///< Require neutral calibrated controls after opening.
     std::vector<std::pair<std::string, std::string>> bindingAliases; ///< Cached mappings for this opened device.
     // A wheel's pedals by axis (-1: found as they rest), and the end each
@@ -41,9 +41,9 @@ struct SdlSystem::Controller {
     uint16_t rumbleLow = 0;
     uint16_t rumbleHigh = 0;
     uint64_t rumbleSentMs = 0;
-    bool rumbleStopPending = false; ///< Never refresh a previous active command after requesting stop.
+    bool rumbleStopPending = false;     ///< Never refresh a previous active command after requesting stop.
     settings::ForceRetry forceRetry[6]; ///< Constant, spring, damper, periodic, rumble, centring.
-    uint32_t forceWarnings = 0; ///< Once per opened device and failure category.
+    uint32_t forceWarnings = 0;         ///< Once per opened device and failure category.
 
     /** The joystick under it, the gamepad's or the wheel; null if neither is open. */
     SDL_Joystick *joystick() const { return gamepad ? SDL_GetGamepadJoystick(gamepad) : wheel; }

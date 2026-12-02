@@ -73,12 +73,14 @@ public:
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.actionBindings = gameId == "motoe";
-        if (caps.actionBindings) caps.joystickEventMode = JoystickEventMode::kRaw;
+        if (caps.actionBindings)
+            caps.joystickEventMode = JoystickEventMode::kRaw;
         return caps;
     }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {
-        return gameplayCapabilities(gameId).actionBindings ? awe::ScenePage::inputActions() : std::vector<InputAction>{};
+        return gameplayCapabilities(gameId).actionBindings ? awe::ScenePage::inputActions()
+                                                           : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

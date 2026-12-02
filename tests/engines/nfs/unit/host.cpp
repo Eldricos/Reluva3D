@@ -515,8 +515,8 @@ void testGuestTransmission(const stdfs::path &tmp) {
     CHECK(cpu.read32(caps + 16) == 12);
     CHECK(cpu.read32(caps + 20) == 1);
     const uint32_t state = process.memory().alloc(84);
-    constexpr GamepadButton order[] = {kPadSouth, kPadEast, kPadWest, kPadNorth,
-        kPadLeftShoulder, kPadRightShoulder, kPadBack, kPadStart, kPadLeftStick};
+    constexpr GamepadButton order[] = {kPadSouth,         kPadEast, kPadWest,  kPadNorth,    kPadLeftShoulder,
+                                       kPadRightShoulder, kPadBack, kPadStart, kPadLeftStick};
     auto read = [&](const GamepadState &pad) {
         host.setJoystick(pad);
         cpu.write32(state + 80, 0x12345678);
@@ -564,13 +564,13 @@ void testThrashDetection() {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("nfs.unit.host",
-                                        {
-                                            {"force effects", [](const stdfs::path &) { testForceEffects(); }},
-                                            {"thrash fog", [](const stdfs::path &) { testThrashFog(); }},
-                                            {"thrash direct3d", [](const stdfs::path &) { testThrashDirect3D(); }},
-                                            {"thrash blend", [](const stdfs::path &) { testThrashBlend(); }},
-                                            {"thrash detection", [](const stdfs::path &) { testThrashDetection(); }},
-                                            {"windows", [](const stdfs::path &tmp) { testHostWindows(tmp); }},
-                                            {"guest transmission", [](const stdfs::path &tmp) { testGuestTransmission(tmp); }},
-                                        });
+static const reluva::test::Suite
+    kSuite("nfs.unit.host", {
+                                {"force effects", [](const stdfs::path &) { testForceEffects(); }},
+                                {"thrash fog", [](const stdfs::path &) { testThrashFog(); }},
+                                {"thrash direct3d", [](const stdfs::path &) { testThrashDirect3D(); }},
+                                {"thrash blend", [](const stdfs::path &) { testThrashBlend(); }},
+                                {"thrash detection", [](const stdfs::path &) { testThrashDetection(); }},
+                                {"windows", [](const stdfs::path &tmp) { testHostWindows(tmp); }},
+                                {"guest transmission", [](const stdfs::path &tmp) { testGuestTransmission(tmp); }},
+                            });

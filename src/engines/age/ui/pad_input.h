@@ -45,9 +45,9 @@ struct PadDrive {
  * since the last poll as the key event it stands for, into `keys`.
  * Returns connection status and optionally the exact sample used for driving.
  */
-bool pollPad(System &sys, PadDrive &pad, bool driving, bool axes, const GameOptions &options,
-             std::vector<Event> &keys, GamepadState *sample = nullptr,
-             const std::vector<std::string> &reserved = {}, bool normalizedEvents = false);
+bool pollPad(System &sys, PadDrive &pad, bool driving, bool axes, const GameOptions &options, std::vector<Event> &keys,
+             GamepadState *sample = nullptr, const std::vector<std::string> &reserved = {},
+             bool normalizedEvents = false);
 
 /** Mask native driving controls reserved by explicit remappings; leave Start for pause. */
 void maskNativePad(GamepadState &state, const std::vector<std::string> &reserved, bool normalizedEvents);

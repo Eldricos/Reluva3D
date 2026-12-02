@@ -336,8 +336,8 @@ private:
     std::vector<CarCamera> _cameras;
     int _camera = 0;
     CameraFollow _cameraPos{};
-    CameraBlend _blend;      // a change of camera, blended
-    ViewControls _view;      // the game's view controls (Thrill Cam, looking round...)
+    CameraBlend _blend; // a change of camera, blended
+    ViewControls _view; // the game's view controls (Thrill Cam, looking round...)
     input::Resolver _driveInput;
     settings::TransmissionProfile _transmission;
     settings::GearSelection _gearRequest;

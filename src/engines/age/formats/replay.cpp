@@ -174,9 +174,8 @@ Error decodeReplay(const std::vector<uint8_t> &data, Replay &out) {
             f.requestedGear = int8_t(in.u8());
             f.clutch = in.f32();
             f.clutchThreshold = in.f32();
-            if (f.requestedGear < -1 || f.requestedGear > 8 || !std::isfinite(f.clutch) ||
-                f.clutch < 0 || f.clutch > 1 || !std::isfinite(f.clutchThreshold) ||
-                f.clutchThreshold < 0 || f.clutchThreshold > 1)
+            if (f.requestedGear < -1 || f.requestedGear > 8 || !std::isfinite(f.clutch) || f.clutch < 0 ||
+                f.clutch > 1 || !std::isfinite(f.clutchThreshold) || f.clutchThreshold < 0 || f.clutchThreshold > 1)
                 return Error::fail("invalid replay transmission controls");
         } else
             f.flags &= ~kReplayDirectGear;

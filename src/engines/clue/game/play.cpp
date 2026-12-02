@@ -1323,17 +1323,16 @@ void Play::openLoser() {
 // Clicks
 
 std::vector<input::Action> Play::inputActions() {
-    return {
-        {"camera_left", "Camera left", "board", {"key:LeftArrow", "key:Shift+LeftArrow", "axis:0-"}, false},
-        {"camera_right", "Camera right", "board", {"key:RightArrow", "key:Shift+RightArrow", "axis:0+"}, false},
-        {"camera_up", "Camera up", "board", {"key:UpArrow", "key:Shift+UpArrow", "axis:1-"}, false},
-        {"camera_down", "Camera down", "board", {"key:DownArrow", "key:Shift+DownArrow", "axis:1+"}, false}
-    };
+    return {{"camera_left", "Camera left", "board", {"key:LeftArrow", "key:Shift+LeftArrow", "axis:0-"}, false},
+            {"camera_right", "Camera right", "board", {"key:RightArrow", "key:Shift+RightArrow", "axis:0+"}, false},
+            {"camera_up", "Camera up", "board", {"key:UpArrow", "key:Shift+UpArrow", "axis:1-"}, false},
+            {"camera_down", "Camera down", "board", {"key:DownArrow", "key:Shift+DownArrow", "axis:1+"}, false}};
 }
 
 void Play::configureInput(const std::map<std::string, std::string> &settings) {
     auto actions = inputActions();
-    for (auto &action : actions) action.exclusive = true;
+    for (auto &action : actions)
+        action.exclusive = true;
     _cameraInput.configure(actions, settings);
     _cameraEvents.configure(actions, settings);
     _cameraConfigured = true;
@@ -1388,9 +1387,8 @@ void Play::handleEvent(const Event &ev) {
             }
             _cameraEvents.suppressPolledEvents(_cameraInput, aliases);
         }
-        if (ev.type == EventType::kKeyDown || ev.type == EventType::kMouseDown ||
-            ev.type == EventType::kMouseWheel || ev.type == EventType::kMouseMove ||
-            ev.type == EventType::kJoyButtonDown || ev.type == EventType::kJoyHat ||
+        if (ev.type == EventType::kKeyDown || ev.type == EventType::kMouseDown || ev.type == EventType::kMouseWheel ||
+            ev.type == EventType::kMouseMove || ev.type == EventType::kJoyButtonDown || ev.type == EventType::kJoyHat ||
             ev.type == EventType::kJoyAxis) {
             const int step = (ev.mods & keymod::kShift) ? 128 : 32;
             moveCamera(_cameraEvents, step);
@@ -1398,10 +1396,14 @@ void Play::handleEvent(const Event &ev) {
         _cameraEvents.clear();
     } else if (!_cameraConfigured && ev.type == EventType::kKeyDown && _editing < 0) {
         const int step = (ev.mods & keymod::kShift) ? 128 : 32;
-        if (ev.key == key::kLeft) _camX -= step;
-        else if (ev.key == key::kRight) _camX += step;
-        else if (ev.key == key::kUp) _camY -= step;
-        else if (ev.key == key::kDown) _camY += step;
+        if (ev.key == key::kLeft)
+            _camX -= step;
+        else if (ev.key == key::kRight)
+            _camX += step;
+        else if (ev.key == key::kUp)
+            _camY -= step;
+        else if (ev.key == key::kDown)
+            _camY += step;
     }
     // Typing a note.
     if (_editing >= 0 && _panelOwner >= 0) {
@@ -1870,7 +1872,8 @@ void Play::editNote(int card) {
 void Play::update(uint64_t nowMs) {
     const uint64_t dt = _now == 0 ? 0 : std::min<uint64_t>(nowMs - _now, 100);
     _now = nowMs;
-    if (_cameraConfigured && _cameraActive && _cameraFocused && _editing < 0 && _window == Window::kNone && nowMs >= _cameraNextPad) {
+    if (_cameraConfigured && _cameraActive && _cameraFocused && _editing < 0 && _window == Window::kNone &&
+        nowMs >= _cameraNextPad) {
         _cameraInput.clear();
         _cameraInput.setContext("board");
         for (int player = 0; player < 2; ++player) {

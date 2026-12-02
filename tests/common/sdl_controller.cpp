@@ -110,7 +110,8 @@ void testDirectionalMappings() {
     CHECK(joystick != nullptr);
     char guid[33]{};
     SDL_GUIDToString(SDL_GetJoystickGUID(joystick), guid, sizeof(guid));
-    const std::string mapping = std::string(guid) +
+    const std::string mapping =
+        std::string(guid) +
         ",Directional Mapping Pad,leftx:a0,lefty:a1,rightx:a2~,lefttrigger:-a3,righttrigger:+a3,a:b0,";
     CHECK(SDL_AddGamepadMapping(mapping.c_str()) >= 0);
     SDL_UpdateJoysticks();
@@ -536,8 +537,10 @@ void testPrimaryReplacement() {
     std::string firstKey;
     std::string secondKey;
     for (const auto &[key, name] : SdlSystem::controllerDevices()) {
-        if (name.starts_with("Replacement Primary")) firstKey = key;
-        if (name.starts_with("Independent Second")) secondKey = key;
+        if (name.starts_with("Replacement Primary"))
+            firstKey = key;
+        if (name.starts_with("Independent Second"))
+            secondKey = key;
     }
     CHECK(!firstKey.empty() && !secondKey.empty() && firstKey != secondKey);
     sys.setControllerProfile(0, {}, firstKey);
@@ -593,7 +596,8 @@ void testAuxiliaryPedalRemoval() {
     CHECK(pedals != nullptr);
     std::string key;
     for (const auto &[candidate, name] : SdlSystem::controllerDevices(true))
-        if (name.starts_with("Standalone Test Pedals")) key = candidate;
+        if (name.starts_with("Standalone Test Pedals"))
+            key = candidate;
     CHECK(!key.empty());
     settings::PedalProfile profile;
     for (int i = 0; i < 3; ++i) {
@@ -608,7 +612,8 @@ void testAuxiliaryPedalRemoval() {
     GamepadState sample;
     CHECK(sys.readGamepad(0, sample));
     CHECK(!sample.pedals.inputReady && sample.axes[5] == 0);
-    for (int i = 0; i < 3; ++i) SDL_SetJoystickVirtualAxis(pedals, i, 32767);
+    for (int i = 0; i < 3; ++i)
+        SDL_SetJoystickVirtualAxis(pedals, i, 32767);
     SDL_UpdateJoysticks();
     CHECK(sys.readGamepad(0, sample) && sample.pedals.inputReady);
     CHECK(sample.pedals.deviceInstance == id);
@@ -820,21 +825,21 @@ void testDuplicateAuxiliaryAssignment() {
 
 } // namespace
 
-static const reluva::test::Suite
-    kSuite("common.unit.sdl_controller",
-           {
-               {"wheel", [](const std::filesystem::path &) { testWheel(); }},
-               {"normalized event snapshot", [](const std::filesystem::path &) { testEventSampleSnapshot(); }},
-               {"directional SDL mappings", [](const std::filesystem::path &) { testDirectionalMappings(); }},
-               {"pad rumble", [](const std::filesystem::path &) { testPadRumble(); }},
-               {"second", [](const std::filesystem::path &) { testSecond(); }},
-               {"rumble stop recovery", [](const std::filesystem::path &) { testRumbleStopRecovery(); }},
-               {"rumble recovery", [](const std::filesystem::path &) { testRumbleRecovery(); }},
-               {"independent player polling", [](const std::filesystem::path &) { testIndependentPolling(); }},
-               {"primary replacement", [](const std::filesystem::path &) { testPrimaryReplacement(); }},
-               {"auxiliary pedal reconnection", [](const std::filesystem::path &) { testAuxiliaryPedalRemoval(); }},
-               {"manual pause", [](const std::filesystem::path &) { testManualPause(); }},
-               {"controller focus loss", [](const std::filesystem::path &) { testControllerFocusLoss(); }},
-               {"duplicate auxiliary assignment", [](const std::filesystem::path &) { testDuplicateAuxiliaryAssignment(); }},
-               {"second's forces", [](const std::filesystem::path &) { testSecondForces(); }},
-           });
+static const reluva::test::Suite kSuite(
+    "common.unit.sdl_controller",
+    {
+        {"wheel", [](const std::filesystem::path &) { testWheel(); }},
+        {"normalized event snapshot", [](const std::filesystem::path &) { testEventSampleSnapshot(); }},
+        {"directional SDL mappings", [](const std::filesystem::path &) { testDirectionalMappings(); }},
+        {"pad rumble", [](const std::filesystem::path &) { testPadRumble(); }},
+        {"second", [](const std::filesystem::path &) { testSecond(); }},
+        {"rumble stop recovery", [](const std::filesystem::path &) { testRumbleStopRecovery(); }},
+        {"rumble recovery", [](const std::filesystem::path &) { testRumbleRecovery(); }},
+        {"independent player polling", [](const std::filesystem::path &) { testIndependentPolling(); }},
+        {"primary replacement", [](const std::filesystem::path &) { testPrimaryReplacement(); }},
+        {"auxiliary pedal reconnection", [](const std::filesystem::path &) { testAuxiliaryPedalRemoval(); }},
+        {"manual pause", [](const std::filesystem::path &) { testManualPause(); }},
+        {"controller focus loss", [](const std::filesystem::path &) { testControllerFocusLoss(); }},
+        {"duplicate auxiliary assignment", [](const std::filesystem::path &) { testDuplicateAuxiliaryAssignment(); }},
+        {"second's forces", [](const std::filesystem::path &) { testSecondForces(); }},
+    });

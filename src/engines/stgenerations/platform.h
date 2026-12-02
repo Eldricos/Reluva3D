@@ -89,7 +89,9 @@ public:
      */
     Platform(System &system, audio::Mixer *mixer, std::filesystem::path saveDir);
     /** Enable shared controller pointer mappings for this game launch. */
-    void configureInput(const std::map<std::string, std::string> &settings) { _adventureInput.configure(true, settings); }
+    void configureInput(const std::map<std::string, std::string> &settings) {
+        _adventureInput.configure(true, settings);
+    }
 
     /** The System underneath. */
     System &system() { return _system; }

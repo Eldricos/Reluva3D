@@ -40,8 +40,8 @@ fs::path markerPath() {
 std::string safeFilename(const std::string &description) {
     std::string name;
     for (unsigned char c : description) {
-        if (c < 32 || c == '<' || c == '>' || c == ':' || c == '"' || c == '/' ||
-            c == '\\' || c == '|' || c == '?' || c == '*')
+        if (c < 32 || c == '<' || c == '>' || c == ':' || c == '"' || c == '/' || c == '\\' || c == '|' || c == '?' ||
+            c == '*')
             name += '_';
         else
             name += static_cast<char>(c);
@@ -63,7 +63,7 @@ std::string desktopExec(const std::string &value) {
     // Desktop Entry Exec uses its own quoting, not shell quoting.
     std::string result = "\"";
     for (char c : value) {
-        if (c == '%' )
+        if (c == '%')
             result += "%%";
         else if (c == '\\')
             result += "\\\\\\\\";
@@ -194,8 +194,8 @@ Error migrateToPortable(const fs::path &source, const std::atomic<bool> &cancel)
     const bool existed = fs::exists(status);
     if (existed && (!fs::is_directory(status) || !fs::is_empty(destination, ec) || ec))
         return Error::fail("Portable data already exists. It will not be overwritten.");
-    const auto stage = base / ("reluva-data-migration-" +
-        std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    const auto stage =
+        base / ("reluva-data-migration-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     if (Error err = maintenance::copyVerifiedInstall(source, stage, cancel, true))
         return err;
     auto fail = [&](const std::string &message) {
@@ -212,8 +212,8 @@ Error migrateToPortable(const fs::path &source, const std::atomic<bool> &cancel)
         if (original.empty())
             continue;
         const auto relative = fs::relative(original, source, ec);
-        if (!ec && !relative.empty() && relative != "." && !relative.is_absolute() &&
-            !relative.has_root_name() && *relative.begin() != "..") {
+        if (!ec && !relative.empty() && relative != "." && !relative.is_absolute() && !relative.has_root_name() &&
+            *relative.begin() != "..") {
             migrated.set(target, "portable_path", relative.generic_string());
             migrated.set(target, "path", (destination / relative).string());
         }
@@ -265,8 +265,8 @@ Error createShortcut(const std::string &target, const std::string &description, 
     if (FAILED(initialized) && initialized != RPC_E_CHANGED_MODE)
         return Error::fail("Cannot initialize Windows shortcut services");
     IShellLinkW *link = nullptr;
-    HRESULT hr = CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER,
-                                  IID_IShellLinkW, reinterpret_cast<void **>(&link));
+    HRESULT hr = CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_IShellLinkW,
+                                  reinterpret_cast<void **>(&link));
     if (SUCCEEDED(hr)) {
         hr = link->SetPath(exe.c_str());
         if (SUCCEEDED(hr))
@@ -295,8 +295,8 @@ Error createShortcut(const std::string &target, const std::string &description, 
     std::string display = name;
     std::replace(display.begin(), display.end(), '\n', ' ');
     std::replace(display.begin(), display.end(), '\r', ' ');
-    out << "[Desktop Entry]\nType=Application\nName=" << display << "\nExec="
-        << desktopExec(exe.string()) << ' ' << desktopExec(target) << "\nTerminal=false\n";
+    out << "[Desktop Entry]\nType=Application\nName=" << display << "\nExec=" << desktopExec(exe.string()) << ' '
+        << desktopExec(target) << "\nTerminal=false\n";
 #endif
     out.close();
     if (!out)

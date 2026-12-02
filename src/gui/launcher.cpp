@@ -43,13 +43,21 @@ const std::vector<GameOption> &sharedSettings() {
                      "Alt+Enter switches between the two in a game.",
                      true,
                      {{"0", "A window"}, {"1", "Full screen"}}});
-        v.push_back({settings::kFullscreenMode, "Fullscreen mode",
-                     "Borderless uses the desktop mode. Exclusive requests a supported display mode.", true,
+        v.push_back({settings::kFullscreenMode,
+                     "Fullscreen mode",
+                     "Borderless uses the desktop mode. Exclusive requests a supported display mode.",
+                     true,
                      {{"borderless", "Borderless"}, {"exclusive", "Exclusive"}}});
-        v.push_back({settings::kConfineMouse, "Confine mouse while focused",
-                     "Keep the visible pointer inside the focused game window; engines may release it for menus.", false, {}});
-        v.push_back({settings::kRememberGameWindow, "Remember game window",
-                     "Restore the last windowed size and position for this installation.", true, {}});
+        v.push_back({settings::kConfineMouse,
+                     "Confine mouse while focused",
+                     "Keep the visible pointer inside the focused game window; engines may release it for menus.",
+                     false,
+                     {}});
+        v.push_back({settings::kRememberGameWindow,
+                     "Remember game window",
+                     "Restore the last windowed size and position for this installation.",
+                     true,
+                     {}});
         v.push_back({settings::kWindowScale,
                      "Window size",
                      "The window's size for a game, as a multiple of the game's own picture.",
@@ -76,17 +84,27 @@ const std::vector<GameOption> &sharedSettings() {
                      "Wait for the display's refresh: no tearing.",
                      true,
                      {{"1", "On"}, {"0", "Off"}}});
-        v.push_back({settings::kPauseOnFocusLoss,
-                     "Pause when window loses focus",
-                     "Suspend gameplay and its clock when switching to another window. Games may hide their picture or disallow pausing during multiplayer.",
-                     true,
-                     {{"1", "Yes"}, {"0", "No"}}});
-        v.push_back({settings::kTitleLanguage, "Window title: language",
-                     "Include the detected game language.", false, {{"0", "No"}, {"1", "Yes"}}});
-        v.push_back({settings::kTitleVersion, "Window title: version",
-                     "Include the detected game release or patch version.", false, {{"0", "No"}, {"1", "Yes"}}});
-        v.push_back({settings::kTitleFps, "Window title: FPS",
-                     "Include the measured frame presentation rate in windowed mode.", false, {{"0", "No"}, {"1", "Yes"}}});
+        v.push_back(
+            {settings::kPauseOnFocusLoss,
+             "Pause when window loses focus",
+             "Suspend gameplay and its clock when switching to another window. Games may hide their picture or disallow pausing during multiplayer.",
+             true,
+             {{"1", "Yes"}, {"0", "No"}}});
+        v.push_back({settings::kTitleLanguage,
+                     "Window title: language",
+                     "Include the detected game language.",
+                     false,
+                     {{"0", "No"}, {"1", "Yes"}}});
+        v.push_back({settings::kTitleVersion,
+                     "Window title: version",
+                     "Include the detected game release or patch version.",
+                     false,
+                     {{"0", "No"}, {"1", "Yes"}}});
+        v.push_back({settings::kTitleFps,
+                     "Window title: FPS",
+                     "Include the measured frame presentation rate in windowed mode.",
+                     false,
+                     {{"0", "No"}, {"1", "Yes"}}});
         GameOption volume{
             settings::kMasterVolume, "Master volume", "Every sound, as a share of how the game plays it.", true, {}};
         volume.choices.push_back({"100", "100%"});
@@ -110,12 +128,16 @@ GameOption asChoices(const GameOption &o) {
 }
 
 long long statValue(const Config &config, const std::string &name, const char *key) {
-    try { return std::max(0LL, std::stoll(config.get(name, key, "0"))); }
-    catch (const std::exception &) { return 0; }
+    try {
+        return std::max(0LL, std::stoll(config.get(name, key, "0")));
+    } catch (const std::exception &) {
+        return 0;
+    }
 }
 
 std::string playedDate(long long value) {
-    if (!value) return "Never";
+    if (!value)
+        return "Never";
     const std::time_t stamp = static_cast<std::time_t>(value);
     char date[64]{};
     const auto *local = std::localtime(&stamp);
@@ -125,7 +147,8 @@ std::string playedDate(long long value) {
 }
 
 std::string playDuration(long long seconds) {
-    if (seconds < 60) return std::to_string(seconds) + " s";
+    if (seconds < 60)
+        return std::to_string(seconds) + " s";
     return std::to_string(seconds / 3600) + " h " + std::to_string(seconds / 60 % 60) + " m";
 }
 
@@ -142,13 +165,16 @@ std::map<std::string, std::string> gameDetails(const std::string &engine, const 
     // Clue and its UK release (Cluedo) share the original PC credits.
     const auto key = engine + "/" + (engine == "clue" && id == "clue-uk" ? "clue" : id);
     const auto it = records.find(key);
-    if (it == records.end()) return {};
+    if (it == records.end())
+        return {};
     std::map<std::string, std::string> result;
     std::istringstream input(it->second);
     std::string line;
     while (std::getline(input, line)) {
-        if (!line.empty() && line.back() == '\r') line.pop_back();
-        if (line.empty() || line.front() == '#' || line.front() == ';' || line.front() == '[') continue;
+        if (!line.empty() && line.back() == '\r')
+            line.pop_back();
+        if (line.empty() || line.front() == '#' || line.front() == ';' || line.front() == '[')
+            continue;
         const auto eq = line.find('=');
         if (eq != std::string::npos)
             result[line.substr(0, eq)] = line.substr(eq + 1);
@@ -156,8 +182,8 @@ std::map<std::string, std::string> gameDetails(const std::string &engine, const 
     return result;
 }
 
-void drawGameDetails(const Config &config, const std::string &target, bool available,
-                     const GameAddons &addons, const GameTitleInfo &release) {
+void drawGameDetails(const Config &config, const std::string &target, bool available, const GameAddons &addons,
+                     const GameTitleInfo &release) {
     ImGui::SeparatorText("Game details");
     if (target.empty() || !config.hasSection(target) || target == Config::kGlobalSection ||
         Config::isEngineSection(target)) {
@@ -196,19 +222,22 @@ void drawGameDetails(const Config &config, const std::string &target, bool avail
     if (!value("compatibility_notes").empty())
         ImGui::TextWrapped("%s", value("compatibility_notes").c_str());
     if (ImGui::CollapsingHeader("Game information", ImGuiTreeNodeFlags_DefaultOpen)) {
-        const std::pair<const char *, const char *> fields[] = {
-            {"Developer", "developer"}, {"Publisher", "publisher"}, {"Release Year", "release_year"},
-            {"Genre", "genre"}, {"Theme", "theme"}, {"ESRB", "esrb"}, {"Series / franchise", "series"}
-        };
+        const std::pair<const char *, const char *> fields[] = {{"Developer", "developer"},
+                                                                {"Publisher", "publisher"},
+                                                                {"Release Year", "release_year"},
+                                                                {"Genre", "genre"},
+                                                                {"Theme", "theme"},
+                                                                {"ESRB", "esrb"},
+                                                                {"Series / franchise", "series"}};
         for (const auto &[label, key] : fields)
             field(label, value(key));
     }
     if (ImGui::CollapsingHeader("Gameplay and platforms")) {
-        const std::pair<const char *, const char *> fields[] = {
-            {"Game modes", "game_modes"}, {"Maximum players", "max_players"},
-            {"Input devices", "input_devices"}, {"Available languages", "languages"},
-            {"Original platforms", "original_platforms"}
-        };
+        const std::pair<const char *, const char *> fields[] = {{"Game modes", "game_modes"},
+                                                                {"Maximum players", "max_players"},
+                                                                {"Input devices", "input_devices"},
+                                                                {"Available languages", "languages"},
+                                                                {"Original platforms", "original_platforms"}};
         for (const auto &[label, key] : fields)
             field(label, value(key));
         ImGui::TextDisabled("Original game features; Reluva support may differ.");
@@ -223,14 +252,18 @@ void drawGameDetails(const Config &config, const std::string &target, bool avail
         } else {
             auto addonLabel = [](AddonStatus state) {
                 switch (state) {
-                case AddonStatus::kInstalled: return "Installed";
-                case AddonStatus::kAvailable: return "Not installed / update available";
-                default: return "Not supported / not detected";
+                case AddonStatus::kInstalled:
+                    return "Installed";
+                case AddonStatus::kAvailable:
+                    return "Not installed / update available";
+                default:
+                    return "Not supported / not detected";
                 }
             };
             field("Detected version", release.version);
             field("Latest supported patch", addonLabel(addons.patch));
-            field("Expansion", release.expansion.empty() ? addonLabel(addons.expansion) : release.expansion + " (installed)");
+            field("Expansion",
+                  release.expansion.empty() ? addonLabel(addons.expansion) : release.expansion + " (installed)");
         }
         field("Installed language", config.get(target, "language"));
     }
@@ -243,8 +276,19 @@ void drawGameDetails(const Config &config, const std::string &target, bool avail
 }
 
 enum LibraryColumn {
-    kName, kLastPlayed, kPlayTime, kInstallSize, kDeveloper, kPublisher,
-    kReleaseYear, kGenre, kTheme, kEsrb, kLanguage, kVersion, kColumnCount
+    kName,
+    kLastPlayed,
+    kPlayTime,
+    kInstallSize,
+    kDeveloper,
+    kPublisher,
+    kReleaseYear,
+    kGenre,
+    kTheme,
+    kEsrb,
+    kLanguage,
+    kVersion,
+    kColumnCount
 };
 struct ColumnInfo {
     const char *label;
@@ -252,28 +296,25 @@ struct ColumnInfo {
     bool defaultVisible;
     float width;
 };
-constexpr std::array<ColumnInfo, kColumnCount> kColumns = {{
-    {"Name", "name", true, 240},
-    {"Last Played", "last_played", true, 140},
-    {"Time Spent Playing", "play_time", true, 150},
-    {"Installation Size", "install_size", false, 125},
-    {"Developer", "developer", false, 150},
-    {"Publisher", "publisher", false, 150},
-    {"Release Year", "release_year", false, 100},
-    {"Genre", "genre", false, 150},
-    {"Theme", "theme", false, 150},
-    {"ESRB", "esrb", false, 70},
-    {"Language", "language", false, 100},
-    {"Version", "version", false, 100}
-}};
+constexpr std::array<ColumnInfo, kColumnCount> kColumns = {{{"Name", "name", true, 240},
+                                                            {"Last Played", "last_played", true, 140},
+                                                            {"Time Spent Playing", "play_time", true, 150},
+                                                            {"Installation Size", "install_size", false, 125},
+                                                            {"Developer", "developer", false, 150},
+                                                            {"Publisher", "publisher", false, 150},
+                                                            {"Release Year", "release_year", false, 100},
+                                                            {"Genre", "genre", false, 150},
+                                                            {"Theme", "theme", false, 150},
+                                                            {"ESRB", "esrb", false, 70},
+                                                            {"Language", "language", false, 100},
+                                                            {"Version", "version", false, 100}}};
 
 std::string languageName(const std::string &code) {
     static const std::map<std::string, std::string> names = {
-        {"en", "English"}, {"en-gb", "English (UK)"}, {"en-us", "English (US)"},
-        {"de", "German"}, {"fr", "French"}, {"es", "Spanish"}, {"it", "Italian"},
-        {"ja", "Japanese"}, {"ru", "Russian"}, {"pt", "Portuguese"}, {"nl", "Dutch"},
-        {"pl", "Polish"}, {"ko", "Korean"}, {"zh", "Chinese"}
-    };
+        {"en", "English"}, {"en-gb", "English (UK)"}, {"en-us", "English (US)"}, {"de", "German"},
+        {"fr", "French"},  {"es", "Spanish"},         {"it", "Italian"},         {"ja", "Japanese"},
+        {"ru", "Russian"}, {"pt", "Portuguese"},      {"nl", "Dutch"},           {"pl", "Polish"},
+        {"ko", "Korean"},  {"zh", "Chinese"}};
     const auto it = names.find(code);
     return it == names.end() ? code : it->second;
 }
@@ -364,8 +405,7 @@ Launcher::Launcher(SdlSystem &system, Config &config, LauncherPurpose purpose)
     _sidebarWidth = number("sidebar_width", 240.0f, 180.0f, 800.0f);
     const std::pair<const char *, float *> palette[] = {
         {"accent", _customAccent}, {"background", _customBackground}, {"text", _customText},
-        {"panel", _customPanel}, {"selection", _customSelection}, {"button", _customButton}
-    };
+        {"panel", _customPanel},   {"selection", _customSelection},   {"button", _customButton}};
     for (const auto &[key, rgb] : palette)
         for (int i = 0; i < 3; ++i)
             rgb[i] = number((std::string("theme_") + key + "_" + std::to_string(i)).c_str(), rgb[i], 0, 1);
@@ -382,8 +422,8 @@ Launcher::Launcher(SdlSystem &system, Config &config, LauncherPurpose purpose)
     ImGui_ImplSDLRenderer3_Init(_sys.renderer());
 
     _portableAtStartup = desktop::portableMode();
-    _lastSelected = _config.get(Config::kGlobalSection, "last_selected",
-        _config.get(Config::kGlobalSection, "last_target"));
+    _lastSelected =
+        _config.get(Config::kGlobalSection, "last_selected", _config.get(Config::kGlobalSection, "last_target"));
     if (!_config.hasSection(_lastSelected) || Config::isEngineSection(_lastSelected) ||
         _lastSelected == Config::kGlobalSection)
         _lastSelected.clear();
@@ -398,14 +438,14 @@ Launcher::Launcher(SdlSystem &system, Config &config, LauncherPurpose purpose)
             if (std::find(_collections.begin(), _collections.end(), name) == _collections.end())
                 _collections.push_back(name);
     for (const auto &column : kColumns)
-        _columnVisible[column.key] = _config.get(Config::kGlobalSection,
-            std::string("column_") + column.key, column.defaultVisible ? "1" : "0") != "0";
+        _columnVisible[column.key] = _config.get(Config::kGlobalSection, std::string("column_") + column.key,
+                                                 column.defaultVisible ? "1" : "0") != "0";
     _columnVisible["name"] = true;
     for (const auto &column : kColumns) {
         float width = column.width;
         try {
-            const auto saved = std::stof(_config.get(Config::kGlobalSection,
-                std::string("column_width_") + column.key, std::to_string(width)));
+            const auto saved = std::stof(
+                _config.get(Config::kGlobalSection, std::string("column_width_") + column.key, std::to_string(width)));
             if (std::isfinite(saved))
                 width = std::clamp(saved, 25.0f, 4000.0f);
         } catch (const std::exception &) {}
@@ -465,7 +505,8 @@ Launcher::~Launcher() {
         _importThread.join();
     for (const auto &[name, texture] : _gameIcons) {
         (void)name;
-        if (texture) SDL_DestroyTexture(texture);
+        if (texture)
+            SDL_DestroyTexture(texture);
     }
     ImGui_ImplSDLRenderer3_Shutdown();
     ImGui_ImplSDL3_Shutdown();
@@ -535,7 +576,8 @@ std::optional<GameTarget> Launcher::run() {
         if (_columnVisible["install_size"] && !_sizeThread.joinable() && !_importRunning &&
             std::chrono::steady_clock::now() >= _nextSizeScan)
             startSizeScan();
-        if (!_importRunning && !_maintenanceRunning && !_moveRunning && std::chrono::steady_clock::now() >= _nextAvailabilityCheck)
+        if (!_importRunning && !_maintenanceRunning && !_moveRunning &&
+            std::chrono::steady_clock::now() >= _nextAvailabilityCheck)
             refreshAvailability();
 
         ImGui_ImplSDLRenderer3_NewFrame();
@@ -603,7 +645,8 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     const float footer = ImGui::GetFrameHeightWithSpacing() + ImGui::GetStyle().ItemSpacing.y;
 
     // Game list
-    ImGui::BeginChild("games", ImVec2(-buttonsWidth - splitterWidth - 2 * ImGui::GetStyle().ItemSpacing.x, -footer), ImGuiChildFlags_Borders);
+    ImGui::BeginChild("games", ImVec2(-buttonsWidth - splitterWidth - 2 * ImGui::GetStyle().ItemSpacing.x, -footer),
+                      ImGuiChildFlags_Borders);
     auto targets = _config.targets();
     drawLibraryToolbar(targets);
     const bool libraryEmpty = targets.empty();
@@ -622,7 +665,8 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     for (int i = 0; i < kColumnCount; ++i)
         if (_columnVisible[kColumns[i].key]) {
             visible.push_back(i);
-            tableWidth += _columnWidths.at(kColumns[i].key) * ImGui::GetStyle().FontScaleDpi + 2 * ImGui::GetStyle().CellPadding.x;
+            tableWidth += _columnWidths.at(kColumns[i].key) * ImGui::GetStyle().FontScaleDpi +
+                          2 * ImGui::GetStyle().CellPadding.x;
         }
     std::map<std::string, std::array<std::string, kColumnCount>> cells;
     for (const auto &name : targets) {
@@ -633,8 +677,8 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
             if (auto it = details.find(kColumns[i].key); it != details.end())
                 row[i] = it->second;
         const auto language = _columnLanguages.find(name);
-        row[kLanguage] = languageName(language == _columnLanguages.end() ?
-            _config.get(name, "language") : language->second);
+        row[kLanguage] =
+            languageName(language == _columnLanguages.end() ? _config.get(name, "language") : language->second);
         if (auto it = _columnTitles.find(name); it != _columnTitles.end())
             row[kVersion] = it->second.version;
         row[kLastPlayed] = playedDate(statValue(_config, name, "last_played"));
@@ -721,14 +765,15 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
                             ImGui::SetTooltip("%s", label.c_str());
                         drawGameContext(name);
                         const auto after = ImGui::GetCursorScreenPos();
-                        ImGui::SetCursorScreenPos(ImVec2(pos.x + std::max(0.0f, (cellWidth - iconSize) / 2), pos.y + 4 * scale));
+                        ImGui::SetCursorScreenPos(
+                            ImVec2(pos.x + std::max(0.0f, (cellWidth - iconSize) / 2), pos.y + 4 * scale));
                         drawLibraryIcon(name, label, iconSize, available);
                         auto *draw = ImGui::GetWindowDrawList();
                         const ImVec2 textPos(pos.x + 3 * scale, pos.y + iconSize + 8 * scale);
                         const ImVec4 clip(pos.x, pos.y, pos.x + cellWidth, pos.y + 94 * scale);
                         draw->AddText(ImGui::GetFont(), ImGui::GetFontSize(), textPos,
-                            ImGui::GetColorU32(available ? ImGuiCol_Text : ImGuiCol_TextDisabled),
-                            label.c_str(), nullptr, cellWidth - 6 * scale, &clip);
+                                      ImGui::GetColorU32(available ? ImGuiCol_Text : ImGuiCol_TextDisabled),
+                                      label.c_str(), nullptr, cellWidth - 6 * scale, &clip);
                         ImGui::SetCursorScreenPos(after);
                         ImGui::PopID();
                     }
@@ -737,23 +782,24 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
             }
         }
         ImGui::EndChild();
-    } else if (ImGui::BeginTable(("game_details_" + std::to_string(_tableRevision)).c_str(), static_cast<int>(visible.size()),
-                         ImGuiTableFlags_Sortable | ImGuiTableFlags_Resizable |
-                         ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV |
-                         ImGuiTableFlags_ScrollY | ImGuiTableFlags_ScrollX,
-                         ImVec2(0, 0), tableWidth)) {
+    } else if (ImGui::BeginTable(("game_details_" + std::to_string(_tableRevision)).c_str(),
+                                 static_cast<int>(visible.size()),
+                                 ImGuiTableFlags_Sortable | ImGuiTableFlags_Resizable | ImGuiTableFlags_RowBg |
+                                     ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_ScrollY | ImGuiTableFlags_ScrollX,
+                                 ImVec2(0, 0), tableWidth)) {
         for (int i : visible) {
             ImGuiTableColumnFlags flags = ImGuiTableColumnFlags_WidthFixed;
             if (i == kVersion)
                 flags |= ImGuiTableColumnFlags_NoSort;
             else if (i == _sortColumn)
-                flags |= ImGuiTableColumnFlags_DefaultSort |
-                    (_sortAscending ? ImGuiTableColumnFlags_PreferSortAscending :
-                                      ImGuiTableColumnFlags_PreferSortDescending);
+                flags |=
+                    ImGuiTableColumnFlags_DefaultSort | (_sortAscending ? ImGuiTableColumnFlags_PreferSortAscending
+                                                                        : ImGuiTableColumnFlags_PreferSortDescending);
             else if (i == kLastPlayed || i == kPlayTime || i == kInstallSize || i == kReleaseYear)
                 flags |= ImGuiTableColumnFlags_PreferSortDescending;
             ImGui::TableSetupColumn(kColumns[i].label, flags,
-                _columnWidths.at(kColumns[i].key) * ImGui::GetStyle().FontScaleDpi, static_cast<ImGuiID>(i + 1));
+                                    _columnWidths.at(kColumns[i].key) * ImGui::GetStyle().FontScaleDpi,
+                                    static_cast<ImGuiID>(i + 1));
         }
         ImGui::TableSetupScrollFreeze(1, 1);
         ImGui::TableHeadersRow();
@@ -764,8 +810,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
             for (size_t i = 0; i < visible.size(); ++i) {
                 const float width = table->Columns[static_cast<int>(i)].WidthRequest / scale;
                 auto &stored = _columnWidths[kColumns[visible[i]].key];
-                if (std::isfinite(width) && width >= 25.0f && width <= 4000.0f &&
-                    std::abs(stored - width) > 0.5f) {
+                if (std::isfinite(width) && width >= 25.0f && width <= 4000.0f && std::abs(stored - width) > 0.5f) {
                     stored = width;
                     _widthsDirty = true;
                 }
@@ -807,25 +852,30 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
             const float iconSize = ImGui::GetTextLineHeight();
             const auto gameId = _config.get(name, "gameid", name);
             unsigned hash = 2166136261u;
-            for (unsigned char c : gameId) hash = (hash ^ c) * 16777619u;
-            const ImU32 color = available ? IM_COL32(70 + (hash & 63), 70 + ((hash >> 8) & 63),
-                                                      90 + ((hash >> 16) & 63), 255)
-                                          : IM_COL32(75, 75, 75, 255);
+            for (unsigned char c : gameId)
+                hash = (hash ^ c) * 16777619u;
+            const ImU32 color = available
+                                    ? IM_COL32(70 + (hash & 63), 70 + ((hash >> 8) & 63), 90 + ((hash >> 16) & 63), 255)
+                                    : IM_COL32(75, 75, 75, 255);
             if (auto *texture = gameIcon(name)) {
-                ImGui::GetWindowDrawList()->AddImage((ImTextureID)(intptr_t)texture, iconPos,
-                    ImVec2(iconPos.x + iconSize, iconPos.y + iconSize), ImVec2(0, 0), ImVec2(1, 1),
-                    available ? IM_COL32_WHITE : IM_COL32(150, 150, 150, 130));
+                ImGui::GetWindowDrawList()->AddImage(
+                    (ImTextureID)(intptr_t)texture, iconPos, ImVec2(iconPos.x + iconSize, iconPos.y + iconSize),
+                    ImVec2(0, 0), ImVec2(1, 1), available ? IM_COL32_WHITE : IM_COL32(150, 150, 150, 130));
             } else {
-            ImGui::GetWindowDrawList()->AddRectFilled(iconPos, ImVec2(iconPos.x + iconSize, iconPos.y + iconSize), color, 3);
-            const char initial[] = {label.empty() ? '?' : static_cast<char>(SDL_toupper(static_cast<unsigned char>(label[0]))), 0};
-            ImGui::GetWindowDrawList()->AddText(ImVec2(iconPos.x + (iconSize - ImGui::CalcTextSize(initial).x) * 0.5f, iconPos.y),
-                                               ImGui::GetColorU32(ImGuiCol_Text), initial);
+                ImGui::GetWindowDrawList()->AddRectFilled(iconPos, ImVec2(iconPos.x + iconSize, iconPos.y + iconSize),
+                                                          color, 3);
+                const char initial[] = {
+                    label.empty() ? '?' : static_cast<char>(SDL_toupper(static_cast<unsigned char>(label[0]))), 0};
+                ImGui::GetWindowDrawList()->AddText(
+                    ImVec2(iconPos.x + (iconSize - ImGui::CalcTextSize(initial).x) * 0.5f, iconPos.y),
+                    ImGui::GetColorU32(ImGuiCol_Text), initial);
             }
             ImGui::SetCursorScreenPos(ImVec2(iconPos.x + iconSize + ImGui::GetStyle().ItemInnerSpacing.x, iconPos.y));
             if (ImGui::Selectable((label + "##game").c_str(), _selected == name,
                                   ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick)) {
                 _selected = name;
-                if (available && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && !_importRunning && !_maintenanceRunning && !_moveRunning && !_pickInProgress && !_importPlan)
+                if (available && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && !_importRunning &&
+                    !_maintenanceRunning && !_moveRunning && !_pickInProgress && !_importPlan)
                     launch = launchTarget(name);
             }
             if (ImGui::IsItemHovered())
@@ -838,7 +888,8 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
                 const auto &value = cells.at(name)[visible[i]];
                 ImGui::TextUnformatted(value.empty() ? "-" : value.c_str());
             }
-            if (!available) ImGui::PopStyleColor();
+            if (!available)
+                ImGui::PopStyleColor();
             ImGui::PopID();
         }
         ImGui::EndTable();
@@ -852,13 +903,14 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     if (ImGui::IsItemHovered() || ImGui::IsItemActive())
         ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
     if (ImGui::IsItemActive())
-        _sidebarWidth = std::clamp((buttonsWidth - ImGui::GetIO().MouseDelta.x) / scale,
-                                   minSidebar / scale, maxSidebar / scale);
+        _sidebarWidth =
+            std::clamp((buttonsWidth - ImGui::GetIO().MouseDelta.x) / scale, minSidebar / scale, maxSidebar / scale);
     if (ImGui::IsItemDeactivated())
         saveLauncherSession();
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Drag to resize Game Details");
-    ImGui::GetWindowDrawList()->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(),
+    ImGui::GetWindowDrawList()->AddRectFilled(
+        ImGui::GetItemRectMin(), ImGui::GetItemRectMax(),
         ImGui::GetColorU32(ImGui::IsItemActive() ? ImGuiCol_SeparatorActive : ImGuiCol_Separator));
     ImGui::SameLine();
     ImGui::BeginChild("game_sidebar", ImVec2(0, -footer), ImGuiChildFlags_Borders,
@@ -868,13 +920,14 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     const float sidebarHeight = ImGui::GetContentRegionAvail().y;
     const float actionRow = ImGui::GetFrameHeightWithSpacing();
     const float desiredActions = (viewing ? 15.0f : 13.0f) * actionRow;
-    const float actionHeight = std::max(1.0f, std::min(desiredActions,
-        sidebarHeight - std::max(3.0f * actionRow, sidebarHeight * 0.25f)));
+    const float actionHeight =
+        std::max(1.0f, std::min(desiredActions, sidebarHeight - std::max(3.0f * actionRow, sidebarHeight * 0.25f)));
     ImGui::BeginChild("game_actions", ImVec2(0, actionHeight), ImGuiChildFlags_None);
     const ImVec2 bsize(-1, 0);
     const bool haveSelection = _config.hasSection(_selected) && _selected != Config::kGlobalSection;
 
-    const bool busy = _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning || _pickInProgress || _importPlan.has_value();
+    const bool busy = _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning ||
+                      _pickInProgress || _importPlan.has_value();
     const bool locating = haveSelection && !gameAvailable(_selected);
     ImGui::BeginDisabled(!haveSelection || busy);
     if (ImGui::Button(locating ? "Locate Game..." : viewing ? "View" : "Start", bsize)) {
@@ -892,9 +945,8 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
         if (meta && meta->gameplayCapabilities(resumeTarget.gameId).resume) {
             resumeTarget.savePath = _libraryDir.parent_path() / "games" / resumeTarget.target;
             const auto saves = meta->savedGames(resumeTarget);
-            const auto latest = std::max_element(saves.begin(), saves.end(), [](const auto &a, const auto &b) {
-                return a.modified < b.modified;
-            });
+            const auto latest = std::max_element(saves.begin(), saves.end(),
+                                                 [](const auto &a, const auto &b) { return a.modified < b.modified; });
             if (latest != saves.end() && !latest->id.empty() && ImGui::Button("Continue Game", bsize)) {
                 resumeTarget.resumeSave = latest->id;
                 launch = std::move(resumeTarget);
@@ -929,19 +981,21 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     if (ImGui::Button("Apply Patch...", bsize))
         pickPatch(Pick::kPatchForGame);
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-        ImGui::SetTooltip("%s", !haveSelection ? "Select a game first" :
-            addons.patch == AddonStatus::kInstalled ? "Latest supported official patch already installed" :
-            addons.patch == AddonStatus::kUnsupported ? "No patch support for this game" :
-            "Update this game with its official patch installer");
+        ImGui::SetTooltip(
+            "%s", !haveSelection                              ? "Select a game first"
+                  : addons.patch == AddonStatus::kInstalled   ? "Latest supported official patch already installed"
+                  : addons.patch == AddonStatus::kUnsupported ? "No patch support for this game"
+                                                              : "Update this game with its official patch installer");
     ImGui::EndDisabled();
     ImGui::BeginDisabled(addonBusy || addons.expansion != AddonStatus::kAvailable);
     if (ImGui::Button("Add Expansion...", bsize))
         pickExpansion(Pick::kExpansionForGame);
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-        ImGui::SetTooltip("%s", !haveSelection ? "Select a game first" :
-            addons.expansion == AddonStatus::kInstalled ? "Expansion already installed" :
-            addons.expansion == AddonStatus::kUnsupported ? "No expansion support for this game" :
-            "Add an expansion from its CD or installed folder");
+        ImGui::SetTooltip("%s", !haveSelection                                ? "Select a game first"
+                                : addons.expansion == AddonStatus::kInstalled ? "Expansion already installed"
+                                : addons.expansion == AddonStatus::kUnsupported
+                                    ? "No expansion support for this game"
+                                    : "Add an expansion from its CD or installed folder");
     ImGui::EndDisabled();
 
     ImGui::BeginDisabled(!haveSelection || busy);
@@ -989,8 +1043,8 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     const auto detailsAddons = _addons.find(_selected);
     const auto detailsTitle = _columnTitles.find(_selected);
     drawGameDetails(_config, _selected, gameAvailable(_selected),
-        detailsAddons == _addons.end() ? GameAddons{} : detailsAddons->second,
-        detailsTitle == _columnTitles.end() ? GameTitleInfo{} : detailsTitle->second);
+                    detailsAddons == _addons.end() ? GameAddons{} : detailsAddons->second,
+                    detailsTitle == _columnTitles.end() ? GameTitleInfo{} : detailsTitle->second);
     ImGui::EndChild();
     ImGui::EndChild();
 
@@ -1079,9 +1133,9 @@ void Launcher::handlePickedFolder() {
     if (!folder)
         return;
 
-    if (_pickFor == Pick::kLocateGame || _pickFor == Pick::kScanGames ||
-        _pickFor == Pick::kBackupGame || _pickFor == Pick::kRestoreGame ||
-        _pickFor == Pick::kExportLibrary || _pickFor == Pick::kImportLibrary || _pickFor == Pick::kAddLibraryFolder) {
+    if (_pickFor == Pick::kLocateGame || _pickFor == Pick::kScanGames || _pickFor == Pick::kBackupGame ||
+        _pickFor == Pick::kRestoreGame || _pickFor == Pick::kExportLibrary || _pickFor == Pick::kImportLibrary ||
+        _pickFor == Pick::kAddLibraryFolder) {
         handleMaintenancePick(*folder);
         return;
     }
@@ -1219,8 +1273,9 @@ void Launcher::startLibraryScan(const std::filesystem::path &root) {
             };
             std::error_code ec;
             check(root);
-            std::filesystem::recursive_directory_iterator it(root,
-                std::filesystem::directory_options::skip_permission_denied, ec), end;
+            std::filesystem::recursive_directory_iterator it(
+                root, std::filesystem::directory_options::skip_permission_denied, ec),
+                end;
             for (; !ec && it != end && !_maintenanceCancel; it.increment(ec)) {
                 const auto st = it->symlink_status(ec);
                 if (ec)
@@ -1273,9 +1328,8 @@ void Launcher::updateMaintenance() {
     _maintenanceRunning = false;
     _maintenanceDone = false;
     if (_maintenanceIsScan) {
-        std::erase_if(_scanResults, [&](const auto &entry) {
-            return !duplicateTarget(entry.first, entry.second).empty();
-        });
+        std::erase_if(_scanResults,
+                      [&](const auto &entry) { return !duplicateTarget(entry.first, entry.second).empty(); });
         _scanSelected.assign(_scanResults.size(), true);
         _scanOpen = true;
         if (_maintenanceCancel)
@@ -1369,8 +1423,8 @@ void Launcher::handleMaintenancePick(const std::string &path) {
     } else if (_pickFor == Pick::kImportLibrary) {
         size_t added = 0, skipped = 0;
         err = maintenance::importLibrary(_config, path, added, skipped);
-        _maintenanceMessage = std::to_string(added) + " entries imported; " +
-                              std::to_string(skipped) + " duplicates or invalid entries skipped. "
+        _maintenanceMessage = std::to_string(added) + " entries imported; " + std::to_string(skipped) +
+                              " duplicates or invalid entries skipped. "
                               "Use Locate Game for any paths that are no longer valid.";
         _nextAvailabilityCheck = {};
         _nextSizeScan = {};
@@ -1381,7 +1435,8 @@ void Launcher::handleMaintenancePick(const std::string &path) {
 }
 
 void Launcher::drawMaintenance() {
-    const bool busy = _pickInProgress || _importRunning || _maintenanceRunning || _moveRunning || _importPlan.has_value();
+    const bool busy =
+        _pickInProgress || _importRunning || _maintenanceRunning || _moveRunning || _importPlan.has_value();
     if (_moreOpen && !_config.hasSection(_moreTarget))
         _moreOpen = false;
     if (_moreOpen) {
@@ -1405,8 +1460,9 @@ void Launcher::drawMaintenance() {
             if (ImGui::Button("Verify Game Files", ImVec2(-1, 0)))
                 startVerification();
             if (ImGui::Button("Create Desktop Shortcut", ImVec2(-1, 0))) {
-                const auto err = desktop::createShortcut(_moreTarget,
-                    _config.get(_moreTarget, "description", _moreTarget), _purpose == LauncherPurpose::kView);
+                const auto err =
+                    desktop::createShortcut(_moreTarget, _config.get(_moreTarget, "description", _moreTarget),
+                                            _purpose == LauncherPurpose::kView);
                 _maintenanceMessage = err ? err.message : "Desktop shortcut created.";
                 _maintenanceResultOpen = true;
             }
@@ -1438,8 +1494,7 @@ void Launcher::drawMaintenance() {
             }
             ImGui::EndPopup();
         }
-    } else if (ImGui::IsPopupOpen("Maintenance in progress") &&
-               ImGui::BeginPopupModal("Maintenance in progress")) {
+    } else if (ImGui::IsPopupOpen("Maintenance in progress") && ImGui::BeginPopupModal("Maintenance in progress")) {
         ImGui::CloseCurrentPopup();
         ImGui::EndPopup();
     }
@@ -1508,8 +1563,9 @@ void Launcher::drawMaintenance() {
                                _config.get(_restoreTarget, "description", _restoreTarget).c_str());
             if (ImGui::Button("Restore")) {
                 const Error err = maintenance::restoreGame(_config, _restoreTarget,
-                    _libraryDir.empty() ? std::filesystem::path{} : _libraryDir.parent_path() / "games",
-                    _restoreSource);
+                                                           _libraryDir.empty() ? std::filesystem::path{}
+                                                                               : _libraryDir.parent_path() / "games",
+                                                           _restoreSource);
                 _maintenanceMessage = err ? err.message : "Backup restored. Previous saves retained if present.";
                 _maintenanceResultOpen = true;
                 _optionsFor.clear();
@@ -1547,9 +1603,8 @@ void Launcher::addGame(const DetectedGame &game, const std::string &path) {
     std::string name;
     for (const auto &[candidate, record] : _config.values(removed)) {
         const auto parts = decodeCollections(record);
-        if (maintenance::safeTarget(candidate) && !_config.hasSection(candidate) &&
-            parts.size() == 3 && parts[0] == game.engineId && parts[1] == game.gameId &&
-            maintenance::sameFolder(parts[2], path)) {
+        if (maintenance::safeTarget(candidate) && !_config.hasSection(candidate) && parts.size() == 3 &&
+            parts[0] == game.engineId && parts[1] == game.gameId && maintenance::sameFolder(parts[2], path)) {
             name = candidate;
             _config.unset(removed, candidate);
             break;
@@ -1591,7 +1646,8 @@ std::filesystem::path Launcher::iconCachePath(const std::string &name) const {
 }
 
 void Launcher::cacheGameIcon(const std::string &name, const std::filesystem::path &source) {
-    if (_libraryDir.empty()) return;
+    if (_libraryDir.empty())
+        return;
     const auto engine = _config.get(name, "engine");
     const auto game = _config.get(name, "gameid");
     auto candidates = gameIconCandidates(engine, game);
@@ -1600,16 +1656,20 @@ void Launcher::cacheGameIcon(const std::string &name, const std::filesystem::pat
         candidates.insert(candidates.begin(), preferred.begin(), preferred.end());
     }
     image::Image icon;
-    if (!discoverGameIcon(source, candidates, icon) || !saveGameIcon(iconCachePath(name), icon)) return;
+    if (!discoverGameIcon(source, candidates, icon) || !saveGameIcon(iconCachePath(name), icon))
+        return;
     if (auto it = _gameIcons.find(name); it != _gameIcons.end()) {
-        if (it->second) SDL_DestroyTexture(it->second);
+        if (it->second)
+            SDL_DestroyTexture(it->second);
         _gameIcons.erase(it);
     }
 }
 
 SDL_Texture *Launcher::gameIcon(const std::string &name) {
-    if (auto it = _gameIcons.find(name); it != _gameIcons.end()) return it->second;
-    if (_libraryDir.empty()) return nullptr;
+    if (auto it = _gameIcons.find(name); it != _gameIcons.end())
+        return it->second;
+    if (_libraryDir.empty())
+        return nullptr;
     image::Image icon;
     if (!decodeGameIcon(iconCachePath(name), icon)) {
         cacheGameIcon(name, _config.get(name, "path"));
@@ -1618,8 +1678,8 @@ SDL_Texture *Launcher::gameIcon(const std::string &name) {
             return nullptr;
         }
     }
-    auto *texture = SDL_CreateTexture(_sys.renderer(), SDL_PIXELFORMAT_RGBA32,
-                                      SDL_TEXTUREACCESS_STATIC, icon.w, icon.h);
+    auto *texture =
+        SDL_CreateTexture(_sys.renderer(), SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, icon.w, icon.h);
     if (texture) {
         if (!SDL_UpdateTexture(texture, nullptr, icon.rgba.data(), icon.w * 4)) {
             SDL_DestroyTexture(texture);
@@ -1635,8 +1695,7 @@ SDL_Texture *Launcher::gameIcon(const std::string &name) {
 bool Launcher::gameAvailable(const std::string &name) const {
     auto it = _available.find(name);
     std::error_code ec;
-    return it != _available.end() && it->second &&
-           std::filesystem::is_directory(_config.get(name, "path"), ec);
+    return it != _available.end() && it->second && std::filesystem::is_directory(_config.get(name, "path"), ec);
 }
 
 void Launcher::refreshAvailability() {
@@ -1663,7 +1722,8 @@ void Launcher::refreshAvailability() {
         }
         if (found) {
             auto it = _gameIcons.find(name);
-            if (it != _gameIcons.end() && !it->second) _gameIcons.erase(it);
+            if (it != _gameIcons.end() && !it->second)
+                _gameIcons.erase(it);
         }
     }
     _nextAvailabilityCheck = std::chrono::steady_clock::now() + std::chrono::seconds(10);
@@ -1702,10 +1762,11 @@ void Launcher::drawOptions() {
         _options.clear();
         if (_config.hasSection(_gameSettingsTarget) && _gameSettingsTarget != Config::kGlobalSection)
             if (const MetaEngine *meta = findEngine(_config.get(_gameSettingsTarget, "engine")))
-                _options = meta->options(_config.get(_gameSettingsTarget, "gameid"), _config.get(_gameSettingsTarget, "path"));
+                _options =
+                    meta->options(_config.get(_gameSettingsTarget, "gameid"), _config.get(_gameSettingsTarget, "path"));
     }
-    const bool haveGame =
-        _config.hasSection(_gameSettingsTarget) && _gameSettingsTarget != Config::kGlobalSection && !Config::isEngineSection(_gameSettingsTarget);
+    const bool haveGame = _config.hasSection(_gameSettingsTarget) && _gameSettingsTarget != Config::kGlobalSection &&
+                          !Config::isEngineSection(_gameSettingsTarget);
     if (!haveGame)
         return;
     if (!_options.empty())
@@ -1756,8 +1817,10 @@ void Launcher::drawControllerProfiles() {
         ImGui::InputText("New profile", _newProfileName, sizeof(_newProfileName));
         if (ImGui::Button("Create profile")) {
             const std::string name = _newProfileName;
-            const bool valid = !name.empty() && name != "default" && name.find_first_not_of(
-                "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 _-") == std::string::npos;
+            const bool valid =
+                !name.empty() && name != "default" &&
+                name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 _-") ==
+                    std::string::npos;
             if (!valid || std::find(names.begin(), names.end(), name) != names.end())
                 _status = "Choose a unique profile name using letters, numbers, spaces, hyphens or underscores.";
             else {
@@ -1800,7 +1863,8 @@ void Launcher::drawControllerProfiles() {
             percent("Stick response curve", "stick_curve", p.stickCurve, 25, 400);
             percent("Trigger dead zone", "trigger_dead_zone", p.triggerDeadZone, 0, 45);
             percent("Analogue smoothing band", "analogue_smoothing", p.analogueSmoothing, 0, 10);
-            ImGui::TextWrapped("Optional small-change smoothing for normalized axes. Zero disables it; raw bindings and clutch are unchanged.");
+            ImGui::TextWrapped(
+                "Optional small-change smoothing for normalized axes. Zero disables it; raw bindings and clutch are unchanged.");
             percent("Vibration", "vibration", p.vibration, 0, 100);
             toggle("Invert left Y", "invert_left_y", p.invertLeftY);
             toggle("Invert right Y", "invert_right_y", p.invertRightY);
@@ -1819,7 +1883,8 @@ void Launcher::drawControllerProfiles() {
                 ImGui::TreePop();
             }
             percent("Automatic centring strength", "wheel_auto_centre", p.wheelAutoCentre, 0, 100);
-            ImGui::TextWrapped("Physical rotation range is configured in the wheel driver. The calibration wizard maps its measured endpoints to full steering.");
+            ImGui::TextWrapped(
+                "Physical rotation range is configured in the wheel driver. The calibration wizard maps its measured endpoints to full steering.");
             percent("Steering response curve", "steering_curve", p.steeringCurve, 25, 400);
             percent("Pedal response curve", "pedal_curve", p.pedalCurve, 25, 400);
             toggle("Combined pedals", "combined_pedals", p.combinedPedals);
@@ -1849,18 +1914,20 @@ void Launcher::drawControllerProfiles() {
                     ImGui::EndCombo();
                 }
             };
-            axis("Steering axis", "steering_axis", p.steeringAxis, {p.acceleratorAxis, p.brakeAxis, p.clutchAxis}, false, nullptr);
+            axis("Steering axis", "steering_axis", p.steeringAxis, {p.acceleratorAxis, p.brakeAxis, p.clutchAxis},
+                 false, nullptr);
             axis("Accelerator axis", "accelerator_axis", p.acceleratorAxis,
                  {p.steeringAxis, p.clutchAxis, p.combinedPedals ? -1 : p.brakeAxis}, true, "accelerator_calibrated");
             axis("Brake axis", "brake_axis", p.brakeAxis,
                  {p.steeringAxis, p.clutchAxis, p.combinedPedals ? -1 : p.acceleratorAxis}, true, "brake_calibrated");
-            axis("Clutch axis", "clutch_axis", p.clutchAxis,
-                 {p.steeringAxis, p.acceleratorAxis, p.brakeAxis}, true, "clutch_calibrated");
+            axis("Clutch axis", "clutch_axis", p.clutchAxis, {p.steeringAxis, p.acceleratorAxis, p.brakeAxis}, true,
+                 "clutch_calibrated");
             ImGui::SeparatorText("Live hardware input");
             const auto devices = SdlSystem::controllerDevices(true);
             std::string monitorLabel = "Select device";
             for (const auto &[id, label] : devices)
-                if (id == _monitorDevice) monitorLabel = label;
+                if (id == _monitorDevice)
+                    monitorLabel = label;
             if (ImGui::BeginCombo("Monitor device", monitorLabel.c_str())) {
                 for (const auto &[id, label] : devices)
                     if (ImGui::Selectable((label + "##" + id).c_str(), id == _monitorDevice))
@@ -1869,7 +1936,8 @@ void Launcher::drawControllerProfiles() {
             }
             std::vector<float> raw;
             uint32_t buttons = 0;
-            const bool connected = !_monitorDevice.empty() && SdlSystem::inspectController(_monitorDevice, raw, buttons);
+            const bool connected =
+                !_monitorDevice.empty() && SdlSystem::inspectController(_monitorDevice, raw, buttons);
             if (connected) {
                 for (size_t i = 0; i < raw.size(); ++i) {
                     char label[64];
@@ -1880,8 +1948,9 @@ void Launcher::drawControllerProfiles() {
             }
             const auto primaryDevices = SdlSystem::controllerDevices();
             const bool primary = std::any_of(primaryDevices.begin(), primaryDevices.end(),
-                [&](const auto &device) { return device.first == _monitorDevice; });
-            if (!connected || !primary) _profilePreview = {};
+                                             [&](const auto &device) { return device.first == _monitorDevice; });
+            if (!connected || !primary)
+                _profilePreview = {};
             if (!connected && !_monitorDevice.empty())
                 ImGui::TextDisabled("Selected device disconnected; waiting for reconnection.");
             if (connected) {
@@ -1893,10 +1962,11 @@ void Launcher::drawControllerProfiles() {
                 if (primary) {
                     available = SdlSystem::previewController(_monitorDevice, current, preview, _profilePreview);
                     if (available && preview.wheel)
-                        ImGui::TextDisabled("Release pedals initially for automatic discovery; explicit calibration is more reliable.");
+                        ImGui::TextDisabled(
+                            "Release pedals initially for automatic discovery; explicit calibration is more reliable.");
                 } else {
-                    const auto pedals = settings::pedalProfile(_config.values(
-                        Config::engineSection("pedal-device:" + _monitorDevice)));
+                    const auto pedals =
+                        settings::pedalProfile(_config.values(Config::engineSection("pedal-device:" + _monitorDevice)));
                     preview.pedals.connected = true;
                     preview.pedals.axisCount = static_cast<int>(std::min(raw.size(), size_t(32)));
                     for (int i = 0; i < preview.pedals.axisCount; ++i)
@@ -1910,8 +1980,7 @@ void Launcher::drawControllerProfiles() {
                 auto meter = [](const char *name, float value, bool bipolar) {
                     char label[96];
                     std::snprintf(label, sizeof(label), "%s: %.3f", name, double(value));
-                    ImGui::ProgressBar(std::clamp(bipolar ? (value + 1) / 2 : value, 0.0f, 1.0f),
-                        ImVec2(-1, 0), label);
+                    ImGui::ProgressBar(std::clamp(bipolar ? (value + 1) / 2 : value, 0.0f, 1.0f), ImVec2(-1, 0), label);
                 };
                 if (available && primary) {
                     meter(preview.wheel ? "Steering" : "Left X", preview.axes[0], true);
@@ -1920,7 +1989,8 @@ void Launcher::drawControllerProfiles() {
                     meter("Right Y", preview.axes[3], true);
                     meter(preview.wheel ? "Brake" : "Left trigger", preview.axes[4], false);
                     meter(preview.wheel ? "Accelerator" : "Right trigger", preview.axes[5], false);
-                    if (preview.wheel) meter("Clutch", preview.clutch, false);
+                    if (preview.wheel)
+                        meter("Clutch", preview.clutch, false);
                     ImGui::Text("Standardized buttons: 0x%08x", unsigned(preview.buttons));
                     if (ImGui::TreeNode("Before response curves and dead zones")) {
                         const auto &before = _profilePreview.uncalibrated;
@@ -1930,13 +2000,17 @@ void Launcher::drawControllerProfiles() {
                         ImGui::TreePop();
                     }
                 } else if (available) {
-                    if (calibrated[0]) meter("Accelerator", preview.axes[5], false);
-                    if (calibrated[1]) meter("Brake", preview.axes[4], false);
-                    if (calibrated[2]) meter("Clutch", preview.clutch, false);
+                    if (calibrated[0])
+                        meter("Accelerator", preview.axes[5], false);
+                    if (calibrated[1])
+                        meter("Brake", preview.axes[4], false);
+                    if (calibrated[2])
+                        meter("Clutch", preview.clutch, false);
                 } else {
                     ImGui::TextDisabled(primary ? "Preview unavailable." : "No calibrated pedal axes available.");
                 }
-                ImGui::TextDisabled("Preview uses the edited profile; gameplay arming and assignments are not applied.");
+                ImGui::TextDisabled(
+                    "Preview uses the edited profile; gameplay arming and assignments are not applied.");
             }
             if (connected && primary && ImGui::TreeNode("Force feedback capabilities")) {
                 // Explicit query only: do not repeatedly open haptic handles
@@ -1962,35 +2036,43 @@ void Launcher::drawControllerProfiles() {
                     report("Automatic centring", caps.autoCentre);
                     report("Hardware gain", caps.gain);
                     ImGui::Text("Effect slots: %d", caps.effectSlots);
-                    if (!caps.connected) ImGui::TextDisabled("Device unavailable during inspection.");
-                    if (!caps.inspectionError.empty()) ImGui::TextWrapped("Inspection error: %s", caps.inspectionError.c_str());
-                    ImGui::TextWrapped("Diagnostic pulse: keep hands clear of moving wheel parts. Release controls before testing.");
+                    if (!caps.connected)
+                        ImGui::TextDisabled("Device unavailable during inspection.");
+                    if (!caps.inspectionError.empty())
+                        ImGui::TextWrapped("Inspection error: %s", caps.inspectionError.c_str());
+                    ImGui::TextWrapped(
+                        "Diagnostic pulse: keep hands clear of moving wheel parts. Release controls before testing.");
                     ImGui::BeginDisabled(_sys.forceTestActive() || (!caps.sine && !caps.rumble));
                     if (ImGui::Button("Test vibration (250 ms, max 10%)")) {
-                        _forceTestMessage = _sys.startForceTest(_monitorDevice,
-                            settings::controllerProfile(_config.values(section)));
+                        _forceTestMessage =
+                            _sys.startForceTest(_monitorDevice, settings::controllerProfile(_config.values(section)));
                         _forceTestMessageDevice = _monitorDevice;
                     }
                     ImGui::EndDisabled();
                     ImGui::SameLine();
-                    if (ImGui::Button("Stop test")) _sys.stopForceTest();
+                    if (ImGui::Button("Stop test"))
+                        _sys.stopForceTest();
                     if (_forceTestMessageDevice == _monitorDevice && !_forceTestMessage.empty())
                         ImGui::TextWrapped("%s", _forceTestMessage.c_str());
                     const auto history = _sys.forceReport(_monitorDevice);
-                    if (!history.testStatus.empty()) ImGui::TextWrapped("%s", history.testStatus.c_str());
+                    if (!history.testStatus.empty())
+                        ImGui::TextWrapped("%s", history.testStatus.c_str());
                     ImGui::SeparatorText("Live force-feedback recovery");
-                    const char *channels[] = {"Constant force", "Spring", "Damper", "Periodic vibration",
-                        "Rumble", "Automatic centring"};
+                    const char *channels[] = {"Constant force",     "Spring", "Damper",
+                                              "Periodic vibration", "Rumble", "Automatic centring"};
                     if (!history.liveHandle) {
                         ImGui::TextDisabled("No active force handle. Session warnings below are historical.");
                     } else {
-                        ImGui::Text("Haptic handle: %s", history.hapticOpen ? "Open" :
-                            history.hapticPending ? "Recovery pending" : "Not open");
+                        ImGui::Text("Haptic handle: %s", history.hapticOpen      ? "Open"
+                                                         : history.hapticPending ? "Recovery pending"
+                                                                                 : "Not open");
                         if (history.hapticPending) {
                             if (history.retrySuspended)
-                                ImGui::TextWrapped("Automatic reopening waits for armed gameplay input; diagnostic pulses do not reopen.");
+                                ImGui::TextWrapped(
+                                    "Automatic reopening waits for armed gameplay input; diagnostic pulses do not reopen.");
                             if (history.hapticRetryMs)
-                                ImGui::Text("Retry cooldown: %llu ms", static_cast<unsigned long long>(history.hapticRetryMs));
+                                ImGui::Text("Retry cooldown: %llu ms",
+                                            static_cast<unsigned long long>(history.hapticRetryMs));
                             else
                                 ImGui::TextDisabled("Cooldown elapsed; waiting for eligible gameplay polling.");
                         }
@@ -1999,23 +2081,29 @@ void Launcher::drawControllerProfiles() {
                         for (int i = 0; i < 6; ++i)
                             if (history.channelRetryMs[i])
                                 ImGui::Text("%s retry cooldown: %llu ms", channels[i],
-                                    static_cast<unsigned long long>(history.channelRetryMs[i]));
+                                            static_cast<unsigned long long>(history.channelRetryMs[i]));
                         if (history.diagnosticHandle)
                             ImGui::TextDisabled("Diagnostic handle: bounded pulse only.");
                     }
                     ImGui::SeparatorText("Session force-feedback history");
-                    ImGui::TextWrapped("Historical driver failures, not current effect state. Active force retries use 100–1600 ms backoff; stop requests bypass it.");
-                    const char *warnings[] = {"Constant force", "Spring", "Damper", "Periodic vibration",
-                        "Rumble", "Automatic centring", "Haptic open", "Hardware gain",
-                        "Stop all haptics", "Stop automatic centring", "Stop rumble", "Haptic handle recovery scheduled"};
-                    if (!history.warnings) ImGui::TextDisabled("No recorded driver warnings for this device.");
+                    ImGui::TextWrapped(
+                        "Historical driver failures, not current effect state. Active force retries use 100–1600 ms backoff; stop requests bypass it.");
+                    const char *warnings[] = {"Constant force",   "Spring",
+                                              "Damper",           "Periodic vibration",
+                                              "Rumble",           "Automatic centring",
+                                              "Haptic open",      "Hardware gain",
+                                              "Stop all haptics", "Stop automatic centring",
+                                              "Stop rumble",      "Haptic handle recovery scheduled"};
+                    if (!history.warnings)
+                        ImGui::TextDisabled("No recorded driver warnings for this device.");
                     for (unsigned i = 0; i < 12; ++i)
                         if (history.warnings & (1u << i))
                             ImGui::TextWrapped("%s%s", warnings[i], i == 11 ? "" : ": failure reported");
                     ImGui::BeginDisabled(_sys.forceTestActive());
                     if (ImGui::Button("Clear diagnostic history")) {
                         _sys.clearForceReport(_monitorDevice);
-                        if (_forceTestMessageDevice == _monitorDevice) _forceTestMessage.clear();
+                        if (_forceTestMessageDevice == _monitorDevice)
+                            _forceTestMessage.clear();
                     }
                     ImGui::EndDisabled();
                 }
@@ -2037,8 +2125,8 @@ void Launcher::drawControllerProfiles() {
             ImGui::EndDisabled();
             if (ImGui::BeginPopupModal("Standalone pedal calibration", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
                 const char *steps[] = {"Release every pedal", "Press accelerator fully",
-                    "Release accelerator and press brake fully", "Release brake and press clutch fully (optional)",
-                    "Release every pedal again"};
+                                       "Release accelerator and press brake fully",
+                                       "Release brake and press clutch fully (optional)", "Release every pedal again"};
                 std::vector<float> sample;
                 uint32_t held = 0;
                 const bool ready = SdlSystem::inspectController(_calibrationDevice, sample, held) && !sample.empty();
@@ -2050,15 +2138,16 @@ void Launcher::drawControllerProfiles() {
                 }
                 if (_calibrationStep < 5)
                     ImGui::TextWrapped("Step %d of 5: %s", _calibrationStep + 1, steps[_calibrationStep]);
-                if (!_calibrationError.empty()) ImGui::TextWrapped("%s", _calibrationError.c_str());
+                if (!_calibrationError.empty())
+                    ImGui::TextWrapped("%s", _calibrationError.c_str());
                 const int frame = ImGui::GetFrameCount();
                 const bool sampling = ready && held == 0;
-                if (!sampling || _calibrationSampleFrame != frame - 1 ||
-                    _calibrationSampleStep != _calibrationStep)
+                if (!sampling || _calibrationSampleFrame != frame - 1 || _calibrationSampleStep != _calibrationStep)
                     _calibrationSamples.reset();
                 _calibrationSampleFrame = frame;
                 _calibrationSampleStep = _calibrationStep;
-                if (sampling) _calibrationSamples.sample(sample);
+                if (sampling)
+                    _calibrationSamples.sample(sample);
                 const bool stable = sampling && _calibrationSamples.average(.04f, sample);
                 if (_calibrationStep < 5 && sampling && !stable)
                     ImGui::TextDisabled("Hold controls steady for eight samples.");
@@ -2072,8 +2161,10 @@ void Launcher::drawControllerProfiles() {
                         bool rested = true;
                         for (size_t i = 0; i < sample.size(); ++i)
                             rested &= std::abs(sample[i] - _calibrationRest[i]) < .10f;
-                        if (rested) ++_calibrationStep;
-                        else _calibrationError = "Release every pedal before finishing.";
+                        if (rested)
+                            ++_calibrationStep;
+                        else
+                            _calibrationError = "Release every pedal before finishing.";
                     } else {
                         int axis = -1, moved = 0;
                         for (size_t i = 0; i < sample.size(); ++i)
@@ -2084,8 +2175,9 @@ void Launcher::drawControllerProfiles() {
                         if (moved != 1)
                             _calibrationError = "Move only the requested pedal through its full travel.";
                         else {
-                            const std::string name = _calibrationStep == 1 ? "accelerator" :
-                                _calibrationStep == 2 ? "brake" : "clutch";
+                            const std::string name = _calibrationStep == 1   ? "accelerator"
+                                                     : _calibrationStep == 2 ? "brake"
+                                                                             : "clutch";
                             auto candidate = _calibrationValues;
                             candidate[name + "_axis"] = std::to_string(axis);
                             candidate[name + "_rest"] = std::to_string(_calibrationRest[axis]);
@@ -2093,7 +2185,8 @@ void Launcher::drawControllerProfiles() {
                             const auto parsed = settings::pedalProfile(candidate);
                             if (parsed.axis[_calibrationStep - 1] < 0 || parsed.axis[0] < 0 ||
                                 (_calibrationStep >= 2 && parsed.axis[1] < 0))
-                                _calibrationError = "Conflicting pedal axes. Combined pedals need opposite travel; clutch needs its own axis.";
+                                _calibrationError =
+                                    "Conflicting pedal axes. Combined pedals need opposite travel; clutch needs its own axis.";
                             else {
                                 _calibrationValues = std::move(candidate);
                                 ++_calibrationStep;
@@ -2108,7 +2201,8 @@ void Launcher::drawControllerProfiles() {
                 }
                 if (_calibrationStep == 5) {
                     const auto parsed = settings::pedalProfile(_calibrationValues);
-                    ImGui::Text("Accelerator axis: %d; brake: %d; clutch: %d", parsed.axis[0], parsed.axis[1], parsed.axis[2]);
+                    ImGui::Text("Accelerator axis: %d; brake: %d; clutch: %d", parsed.axis[0], parsed.axis[1],
+                                parsed.axis[2]);
                     ImGui::BeginDisabled(!ready || held != 0 || parsed.axis[0] < 0 || parsed.axis[1] < 0);
                     if (ImGui::Button("Save pedal calibration")) {
                         const auto before = _config;
@@ -2155,9 +2249,13 @@ void Launcher::drawControllerProfiles() {
             }
             ImGui::EndDisabled();
             if (ImGui::BeginPopupModal("Wheel calibration", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-                const char *steps[] = {"Centre wheel and release every pedal", "Turn fully left", "Turn fully right",
-                    "Centre wheel and release every pedal again", "Press accelerator fully",
-                    "Release accelerator and press brake fully", "Release brake and press clutch fully (optional)"};
+                const char *steps[] = {"Centre wheel and release every pedal",
+                                       "Turn fully left",
+                                       "Turn fully right",
+                                       "Centre wheel and release every pedal again",
+                                       "Press accelerator fully",
+                                       "Release accelerator and press brake fully",
+                                       "Release brake and press clutch fully (optional)"};
                 std::vector<float> sample;
                 uint32_t ignored = 0;
                 const bool ready = SdlSystem::inspectController(_calibrationDevice, sample, ignored) && !sample.empty();
@@ -2176,7 +2274,8 @@ void Launcher::drawControllerProfiles() {
                     _calibrationSamples.reset();
                     _calibrationError = "Device disconnected. Restart with controls at rest.";
                 }
-                if (!_calibrationError.empty()) ImGui::TextWrapped("%s", _calibrationError.c_str());
+                if (!_calibrationError.empty())
+                    ImGui::TextWrapped("%s", _calibrationError.c_str());
                 const bool sameAxes = _calibrationStep == 0 || sample.size() == _calibrationRest.size();
                 if (ready && !sameAxes) {
                     _calibrationStep = 0;
@@ -2188,12 +2287,12 @@ void Launcher::drawControllerProfiles() {
                 }
                 const int frame = ImGui::GetFrameCount();
                 const bool sampling = ready && sameAxes && ignored == 0;
-                if (!sampling || _calibrationSampleFrame != frame - 1 ||
-                    _calibrationSampleStep != _calibrationStep)
+                if (!sampling || _calibrationSampleFrame != frame - 1 || _calibrationSampleStep != _calibrationStep)
                     _calibrationSamples.reset();
                 _calibrationSampleFrame = frame;
                 _calibrationSampleStep = _calibrationStep;
-                if (sampling) _calibrationSamples.sample(sample);
+                if (sampling)
+                    _calibrationSamples.sample(sample);
                 const bool stable = sampling && _calibrationSamples.average(.04f, sample);
                 if (_calibrationStep < 7 && sampling && !stable)
                     ImGui::TextDisabled("Hold controls steady for eight samples.");
@@ -2217,7 +2316,8 @@ void Launcher::drawControllerProfiles() {
                         else {
                             _calibrationSteeringAxis = axes.front();
                             _calibrationValues["steering_axis"] = std::to_string(_calibrationSteeringAxis);
-                            _calibrationValues["steering_centre"] = std::to_string(_calibrationRest[_calibrationSteeringAxis]);
+                            _calibrationValues["steering_centre"] =
+                                std::to_string(_calibrationRest[_calibrationSteeringAxis]);
                             _calibrationValues["steering_left"] = std::to_string(sample[_calibrationSteeringAxis]);
                             ++_calibrationStep;
                         }
@@ -2228,7 +2328,8 @@ void Launcher::drawControllerProfiles() {
                         const float right = sample[_calibrationSteeringAxis];
                         if (axes.size() != 1 || axes.front() != _calibrationSteeringAxis ||
                             (left - centre) * (right - centre) >= 0 || std::abs(right - centre) < .20f)
-                            _calibrationError = "Turn the same wheel axis to the opposite endpoint; keep pedals released.";
+                            _calibrationError =
+                                "Turn the same wheel axis to the opposite endpoint; keep pedals released.";
                         else {
                             _calibrationValues["steering_right"] = std::to_string(right);
                             ++_calibrationStep;
@@ -2246,19 +2347,29 @@ void Launcher::drawControllerProfiles() {
                         }
                     } else {
                         const auto axes = moved(_calibrationSteeringAxis);
-                        if (axes.size() != 1 || std::abs(sample[_calibrationSteeringAxis] - _calibrationRest[_calibrationSteeringAxis]) >= .10f)
-                            _calibrationError = "Move only the requested pedal; centre steering and release the other pedals.";
+                        if (axes.size() != 1 || std::abs(sample[_calibrationSteeringAxis] -
+                                                         _calibrationRest[_calibrationSteeringAxis]) >= .10f)
+                            _calibrationError =
+                                "Move only the requested pedal; centre steering and release the other pedals.";
                         else {
                             const int best = axes.front();
-                            const std::string pedal = _calibrationStep == 4 ? "accelerator" : _calibrationStep == 5 ? "brake" : "clutch";
-                            const bool sharesAccelerator = _calibrationStep > 4 && _calibrationValues.at("accelerator_axis") == std::to_string(best);
-                            const bool sharesBrake = _calibrationStep == 6 && _calibrationValues.at("brake_axis") == std::to_string(best);
+                            const std::string pedal = _calibrationStep == 4   ? "accelerator"
+                                                      : _calibrationStep == 5 ? "brake"
+                                                                              : "clutch";
+                            const bool sharesAccelerator =
+                                _calibrationStep > 4 &&
+                                _calibrationValues.at("accelerator_axis") == std::to_string(best);
+                            const bool sharesBrake =
+                                _calibrationStep == 6 && _calibrationValues.at("brake_axis") == std::to_string(best);
                             if (_calibrationStep == 6 && (sharesAccelerator || sharesBrake))
                                 _calibrationError = "The clutch needs its own independent axis.";
                             else if (_calibrationStep == 5 && sharesAccelerator &&
-                                (sample[best] - _calibrationRest[best]) *
-                                (std::stof(_calibrationValues.at("accelerator_full")) - _calibrationRest[best]) >= 0)
-                                _calibrationError = "Combined pedals must travel in opposite directions from their shared rest.";
+                                     (sample[best] - _calibrationRest[best]) *
+                                             (std::stof(_calibrationValues.at("accelerator_full")) -
+                                              _calibrationRest[best]) >=
+                                         0)
+                                _calibrationError =
+                                    "Combined pedals must travel in opposite directions from their shared rest.";
                             else {
                                 _calibrationValues[pedal + "_axis"] = std::to_string(best);
                                 _calibrationValues[pedal + "_rest"] = std::to_string(_calibrationRest[best]);
@@ -2279,9 +2390,10 @@ void Launcher::drawControllerProfiles() {
                     const float left = std::stof(_calibrationValues.at("steering_left"));
                     const float centre = std::stof(_calibrationValues.at("steering_centre"));
                     const float right = std::stof(_calibrationValues.at("steering_right"));
-                    const bool valid = std::abs(centre-left) >= .05f && std::abs(right-centre) >= .05f &&
-                        (centre-left)*(right-centre) > 0;
-                    if (!valid) _calibrationError = "Steering endpoints are invalid. Restart calibration.";
+                    const bool valid = std::abs(centre - left) >= .05f && std::abs(right - centre) >= .05f &&
+                                       (centre - left) * (right - centre) > 0;
+                    if (!valid)
+                        _calibrationError = "Steering endpoints are invalid. Restart calibration.";
                     ImGui::Text("Steering axis: %d", _calibrationSteeringAxis);
                     ImGui::Text("Accelerator axis: %s", _calibrationValues.at("accelerator_axis").c_str());
                     ImGui::Text("Brake axis: %s", _calibrationValues.at("brake_axis").c_str());
@@ -2291,9 +2403,10 @@ void Launcher::drawControllerProfiles() {
                         if (left > right) {
                             std::swap(_calibrationValues["steering_left"], _calibrationValues["steering_right"]);
                             _calibrationValues["invert_steering"] = "1";
-                        } else _calibrationValues["invert_steering"] = "0";
-                        _calibrationValues["combined_pedals"] = _calibrationValues["accelerator_axis"] ==
-                            _calibrationValues["brake_axis"] ? "1" : "0";
+                        } else
+                            _calibrationValues["invert_steering"] = "0";
+                        _calibrationValues["combined_pedals"] =
+                            _calibrationValues["accelerator_axis"] == _calibrationValues["brake_axis"] ? "1" : "0";
                         const auto before = _config;
                         const auto destination = Config::engineSection("controller-profile:" + _calibrationProfile);
                         for (const auto &[key, value] : _calibrationValues)
@@ -2380,40 +2493,56 @@ void Launcher::drawAssignedInputMonitor() {
     // Resolve explicit assignments first; automatic choices are only a preview
     // of startup selection and never modify the saved preferences.
     for (int player = 0; player < 2; ++player) {
-        if (!automatic[player]) continue;
-        const auto preferred = _config.get(_assignedMonitorTarget,
-            player ? "last_auto_controller_2" : "last_auto_controller", "");
-        const auto other = keys[1-player];
+        if (!automatic[player])
+            continue;
+        const auto preferred =
+            _config.get(_assignedMonitorTarget, player ? "last_auto_controller_2" : "last_auto_controller", "");
+        const auto other = keys[1 - player];
         keys[player].clear();
-        if (preferred != other && available(preferred)) keys[player] = preferred;
+        if (preferred != other && available(preferred))
+            keys[player] = preferred;
         if (keys[player].empty())
             for (const auto &d : primary)
-                if (d.first != other) { keys[player] = d.first; break; }
+                if (d.first != other) {
+                    keys[player] = d.first;
+                    break;
+                }
     }
     if (!keys[0].empty() && keys[0] == keys[1] && keys[0] != "disabled")
         keys[1].clear();
     ImGui::SetNextWindowSize(ImVec2(560, 650), ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Assigned controller monitor", &_assignedMonitorOpen)) {
-        ImGui::TextWrapped("Saved game settings. Automatic selections are estimates. Reconnect readiness shows whether the current sample could arm; it is not live gameplay arming state. Force effects are not applied.");
+        ImGui::TextWrapped(
+            "Saved game settings. Automatic selections are estimates. Reconnect readiness shows whether the current sample could arm; it is not live gameplay arming state. Force effects are not applied.");
         GamepadState samples[2];
         input::BindingAliases aliases;
         for (int player = 0; player < 2; ++player) {
             ImGui::PushID(player);
             ImGui::SeparatorText(player ? "Player 2" : "Player 1");
-            const auto profileName = setting(player ? settings::kSecondControllerProfile : settings::kControllerProfile);
-            const auto profile = profileName.empty() || profileName == "default" ? settings::ControllerProfile{} :
-                settings::controllerProfile(_config.values(Config::engineSection("controller-profile:" + profileName)));
+            const auto profileName =
+                setting(player ? settings::kSecondControllerProfile : settings::kControllerProfile);
+            const auto profile = profileName.empty() || profileName == "default"
+                                     ? settings::ControllerProfile{}
+                                     : settings::controllerProfile(
+                                           _config.values(Config::engineSection("controller-profile:" + profileName)));
             ImGui::Text("Profile: %s", profileName.empty() ? "Game defaults" : profileName.c_str());
             auto &sample = samples[player];
-            const bool primaryConnected = SdlSystem::previewController(keys[player], profile, sample, _assignedPreview[player]);
+            const bool primaryConnected =
+                SdlSystem::previewController(keys[player], profile, sample, _assignedPreview[player]);
             auto label = [&](const std::string &key) {
-                for (const auto &d : all) if (d.first == key) return d.second;
+                for (const auto &d : all)
+                    if (d.first == key)
+                        return d.second;
                 return key.empty() ? std::string("Unavailable") : key;
             };
-            ImGui::TextWrapped("Primary: %s%s", label(keys[player]).c_str(), automatic[player] ? " (automatic preview)" : "");
-            if (!primaryConnected) ImGui::TextDisabled("Primary input unavailable or disabled.");
-            else ImGui::TextDisabled("Reconnect readiness: %s", settings::controllerNeutralForArming(sample) ?
-                "Neutral; ready to arm" : "Release buttons and calibrated controls");
+            ImGui::TextWrapped("Primary: %s%s", label(keys[player]).c_str(),
+                               automatic[player] ? " (automatic preview)" : "");
+            if (!primaryConnected)
+                ImGui::TextDisabled("Primary input unavailable or disabled.");
+            else
+                ImGui::TextDisabled("Reconnect readiness: %s", settings::controllerNeutralForArming(sample)
+                                                                   ? "Neutral; ready to arm"
+                                                                   : "Release buttons and calibrated controls");
             const auto pedalKey = setting(settings::kPedalDevice[player]);
             settings::PedalProfile pedalProfile;
             for (int role = 0; role < 2; ++role) {
@@ -2422,30 +2551,35 @@ void Launcher::drawAssignedInputMonitor() {
                 int assignments = 0;
                 for (int other = 0; other < 2; ++other)
                     for (const auto *k : {settings::kPedalDevice[other], settings::kShifterDevice[other]})
-                        if (setting(k) == key) ++assignments;
+                        if (setting(k) == key)
+                            ++assignments;
                 const bool enabled = !key.empty() && key != "auto" && key != "disabled";
                 if (!role && enabled)
                     pedalProfile = settings::pedalProfile(_config.values(Config::engineSection("pedal-device:" + key)));
                 std::vector<float> raw;
                 uint32_t buttons = 0;
                 aux.connected = enabled && assignments == 1 && !available(key) &&
-                    SdlSystem::inspectController(key, raw, buttons, &aux.deviceInstance);
+                                SdlSystem::inspectController(key, raw, buttons, &aux.deviceInstance);
                 aux.inputReady = aux.connected; // Preview, not the gameplay arming latch.
                 ImGui::TextWrapped("%s: %s", role ? "Shifter" : "Pedals", label(key).c_str());
                 if (aux.connected) {
                     aux.axisCount = static_cast<int>(std::min(raw.size(), size_t(32)));
-                    for (int i = 0; i < aux.axisCount; ++i) aux.axes[i] = raw[i];
+                    for (int i = 0; i < aux.axisCount; ++i)
+                        aux.axes[i] = raw[i];
                     aux.buttons = buttons;
                     ImGui::Text("Physical buttons: 0x%08x", unsigned(buttons));
                     ImGui::TextDisabled("Reconnect readiness: %s",
-                        settings::auxiliaryNeutralForArming(aux, role ? nullptr : &pedalProfile) ?
-                            "Neutral; ready to arm" : "Release buttons and calibrated pedals");
-                    if (role) ImGui::TextDisabled("Shifter readiness checks buttons only.");
+                                        settings::auxiliaryNeutralForArming(aux, role ? nullptr : &pedalProfile)
+                                            ? "Neutral; ready to arm"
+                                            : "Release buttons and calibrated pedals");
+                    if (role)
+                        ImGui::TextDisabled("Shifter readiness checks buttons only.");
                     if (role)
                         for (int i = 0; i < aux.axisCount; ++i)
                             ImGui::Text("Axis %d: %.3f", i, double(aux.axes[i]));
                 } else if (enabled) {
-                    ImGui::TextDisabled(assignments != 1 ? "Duplicate assignment; inactive." : "Device unavailable or ineligible.");
+                    ImGui::TextDisabled(assignments != 1 ? "Duplicate assignment; inactive."
+                                                         : "Device unavailable or ineligible.");
                 }
             }
             settings::calibrateAuxiliaryPedals(sample, pedalProfile, profile);
@@ -2453,7 +2587,8 @@ void Launcher::drawAssignedInputMonitor() {
             // Match the runtime filter, but never mutate the backend's gameplay history.
             auto filterSettings = effective;
             if (!profileName.empty() && profileName != "default")
-                for (const auto &[key, value] : _config.values(Config::engineSection("controller-profile:" + profileName)))
+                for (const auto &[key, value] :
+                     _config.values(Config::engineSection("controller-profile:" + profileName)))
                     filterSettings["profile." + key] = value;
             if (!pedalKey.empty() && pedalKey != "disabled" && pedalKey != "auto")
                 for (const auto &[key, value] : _config.values(Config::engineSection("pedal-device:" + pedalKey)))
@@ -2471,11 +2606,14 @@ void Launcher::drawAssignedInputMonitor() {
                 aliases.insert(aliases.end(), mapped.begin(), mapped.end());
             }
             const std::string suffix = player ? "2:" : ":";
-            const std::string standard[] = {"axis" + suffix + "5+", "axis" + suffix + "4+", player ? "clutch:2" : "clutch:1"};
+            const std::string standard[] = {"axis" + suffix + "5+", "axis" + suffix + "4+",
+                                            player ? "clutch:2" : "clutch:1"};
             for (int i = 0; i < 3; ++i)
-                if (sample.pedals.connected && pedalProfile.axis[i] >= 0 && pedalProfile.axis[i] < sample.pedals.axisCount)
-                    input::addPedalAliases(aliases, standard[i], "pedalaxis" + suffix + std::to_string(pedalProfile.axis[i]),
-                        pedalProfile.rest[i], pedalProfile.full[i]);
+                if (sample.pedals.connected && pedalProfile.axis[i] >= 0 &&
+                    pedalProfile.axis[i] < sample.pedals.axisCount)
+                    input::addPedalAliases(aliases, standard[i],
+                                           "pedalaxis" + suffix + std::to_string(pedalProfile.axis[i]),
+                                           pedalProfile.rest[i], pedalProfile.full[i]);
             auto meter = [](const char *name, float value, bool bipolar) {
                 char text[80];
                 std::snprintf(text, sizeof(text), "%s: %.3f", name, double(value));
@@ -2504,12 +2642,14 @@ void Launcher::drawAssignedInputMonitor() {
                     ImGui::Text("Gear request: %d", selection.gear);
                 if (transmission.clutchRequired)
                     ImGui::Text("Clutch gate: %s (%.0f%% required)",
-                        sample.clutch >= transmission.clutchThreshold ? "Threshold met" : "Below threshold",
-                        double(transmission.clutchThreshold * 100));
-                ImGui::TextDisabled("Selector preview only; vehicle gear limits, speed and runtime arming are not simulated.");
+                                sample.clutch >= transmission.clutchThreshold ? "Threshold met" : "Below threshold",
+                                double(transmission.clutchThreshold * 100));
+                ImGui::TextDisabled(
+                    "Selector preview only; vehicle gear limits, speed and runtime arming are not simulated.");
             } else
-                ImGui::Text("Transmission: %s", transmission.mode == settings::TransmissionMode::kSequential ?
-                    "Sequential" : "Game defaults");
+                ImGui::Text("Transmission: %s", transmission.mode == settings::TransmissionMode::kSequential
+                                                    ? "Sequential"
+                                                    : "Game defaults");
             ImGui::Text("Standardized buttons: 0x%08x", unsigned(sample.buttons));
             if ((primaryConnected || sample.pedals.connected) && ImGui::TreeNode("Calibrated versus filtered output")) {
                 ImGui::TextDisabled("Primary raw / calibrated incl. pedals / filtered");
@@ -2517,10 +2657,9 @@ void Launcher::drawAssignedInputMonitor() {
                 for (int i = 0; i < 6; ++i) {
                     if (primaryConnected)
                         ImGui::Text("Axis %d: %.3f / %.3f / %.3f", i, double(before.axes[i]),
-                            double(calibrated.axes[i]), double(sample.axes[i]));
+                                    double(calibrated.axes[i]), double(sample.axes[i]));
                     else
-                        ImGui::Text("Axis %d: -- / %.3f / %.3f", i,
-                            double(calibrated.axes[i]), double(sample.axes[i]));
+                        ImGui::Text("Axis %d: -- / %.3f / %.3f", i, double(calibrated.axes[i]), double(sample.axes[i]));
                 }
                 ImGui::Text("Clutch: %.3f (unfiltered)", double(sample.clutch));
                 ImGui::TreePop();
@@ -2531,7 +2670,8 @@ void Launcher::drawAssignedInputMonitor() {
         const auto gameId = _config.get(_assignedMonitorTarget, "gameid");
         if (meta && meta->gameplayCapabilities(gameId).actionBindings &&
             ImGui::CollapsingHeader("Live action preview", ImGuiTreeNodeFlags_DefaultOpen)) {
-            ImGui::TextWrapped("Polled controller bindings use the filtered preview values. Keyboard, mouse, legacy joystick events and native game controls are not simulated. Each context is previewed separately.");
+            ImGui::TextWrapped(
+                "Polled controller bindings use the filtered preview values. Keyboard, mouse, legacy joystick events and native game controls are not simulated. Each context is previewed separately.");
             const auto actions = meta->inputActions(gameId);
             const auto caps = meta->gameplayCapabilities(gameId);
             if (caps.joystickEventMode == JoystickEventMode::kNormalized)
@@ -2542,24 +2682,27 @@ void Launcher::drawAssignedInputMonitor() {
                 return it == effective.end() ? action.defaultBindings : input::bindings(it->second);
             };
             auto polled = [](const std::string &token) {
-                return token.starts_with("pad:") || token.starts_with("pad2:") ||
-                    token.starts_with("axis:") || token.starts_with("axis2:") ||
-                    token.starts_with("physical:") || token.starts_with("physical2:") ||
-                    token.starts_with("physicalaxis:") || token.starts_with("physicalaxis2:") ||
-                    token.starts_with("pedal") || token.starts_with("shifter") || token.starts_with("clutch:");
+                return token.starts_with("pad:") || token.starts_with("pad2:") || token.starts_with("axis:") ||
+                       token.starts_with("axis2:") || token.starts_with("physical:") ||
+                       token.starts_with("physical2:") || token.starts_with("physicalaxis:") ||
+                       token.starts_with("physicalaxis2:") || token.starts_with("pedal") ||
+                       token.starts_with("shifter") || token.starts_with("clutch:");
             };
             input::Resolver resolver;
             resolver.configure(actions, effective);
             resolver.setBindingAliases(aliases);
             std::set<std::string> contexts;
-            for (const auto &action : actions) contexts.insert(action.context);
+            for (const auto &action : actions)
+                contexts.insert(action.context);
             for (const auto &context : contexts) {
                 ImGui::PushID(context.c_str());
                 ImGui::SeparatorText(context.c_str());
                 resolver.setContext(context);
-                for (int player = 0; player < 2; ++player) resolver.controller(player, &samples[player]);
+                for (int player = 0; player < 2; ++player)
+                    resolver.controller(player, &samples[player]);
                 for (const auto &action : actions) {
-                    if (action.context != context) continue;
+                    if (action.context != context)
+                        continue;
                     const auto tokens = tokensFor(action);
                     const bool observable = std::any_of(tokens.begin(), tokens.end(), polled);
                     const float value = resolver.value(action.id);
@@ -2569,16 +2712,19 @@ void Launcher::drawAssignedInputMonitor() {
                         std::snprintf(caption, sizeof(caption), "%s: %.3f", action.label.c_str(), double(value));
                         ImGui::ProgressBar(std::clamp(std::abs(value), 0.0f, 1.0f), ImVec2(-1, 0), caption);
                     } else {
-                        ImGui::TextDisabled("%s: %s", action.label.c_str(), tokens.empty() ? "No declared bindings" : "Event input not previewed");
+                        ImGui::TextDisabled("%s: %s", action.label.c_str(),
+                                            tokens.empty() ? "No declared bindings" : "Event input not previewed");
                     }
                     for (const auto &other : actions) {
-                        if (&other == &action || !input::actionsConflict(action, other)) continue;
+                        if (&other == &action || !input::actionsConflict(action, other))
+                            continue;
                         const auto otherTokens = tokensFor(other);
                         if (std::any_of(tokens.begin(), tokens.end(), [&](const auto &token) {
-                            return std::any_of(otherTokens.begin(), otherTokens.end(), [&](const auto &candidate) {
-                                return input::bindingsConflict(token, candidate, aliases);
-                            });
-                        })) ImGui::TextWrapped("Binding overlap: %s", other.label.c_str());
+                                return std::any_of(otherTokens.begin(), otherTokens.end(), [&](const auto &candidate) {
+                                    return input::bindingsConflict(token, candidate, aliases);
+                                });
+                            }))
+                            ImGui::TextWrapped("Binding overlap: %s", other.label.c_str());
                     }
                     ImGui::PopID();
                 }
@@ -2624,12 +2770,15 @@ void Launcher::drawInputBindings() {
         settings::PedalProfile profile;
         const auto primary = setting(player ? settings::kSecondControllerDevice : settings::kControllerDevice);
         const auto profileName = setting(player ? settings::kSecondControllerProfile : settings::kControllerProfile);
-        const auto primaryProfile = profileName.empty() || profileName == "default" ? settings::ControllerProfile{} :
-            settings::controllerProfile(_config.values(Config::engineSection("controller-profile:" + profileName)));
+        const auto primaryProfile = profileName.empty() || profileName == "default"
+                                        ? settings::ControllerProfile{}
+                                        : settings::controllerProfile(_config.values(
+                                              Config::engineSection("controller-profile:" + profileName)));
         int assignments = 0;
         for (int other = 0; other < 2; ++other)
             for (const auto *key : {settings::kPedalDevice[other], settings::kShifterDevice[other]})
-                if (setting(key) == device) ++assignments;
+                if (setting(key) == device)
+                    ++assignments;
         if (!device.empty() && device != "disabled" && device != "auto" && assignments == 1)
             profile = settings::pedalProfile(_config.values(Config::engineSection("pedal-device:" + device)));
         const auto primaryAliases = SdlSystem::primaryBindingAliases(primary, player, primaryProfile, profile);
@@ -2640,7 +2789,7 @@ void Launcher::drawInputBindings() {
         for (int pedal = 0; pedal < 3; ++pedal)
             if (profile.axis[pedal] >= 0)
                 input::addPedalAliases(aliases, standard[pedal], raw + std::to_string(profile.axis[pedal]),
-                    profile.rest[pedal], profile.full[pedal]);
+                                       profile.rest[pedal], profile.full[pedal]);
     }
     const auto capabilities = meta->gameplayCapabilities(gameId);
     const bool normalizedEvents = capabilities.joystickEventMode == JoystickEventMode::kNormalized;
@@ -2655,7 +2804,7 @@ void Launcher::drawInputBindings() {
     const auto transmission = settings::transmissionProfile(effective, 0);
     auto reserved = [&](const InputAction &action) {
         return _config.get(_bindingsTarget, "engine") == "nfs" &&
-            settings::transmissionReservesButton(transmission, action.id);
+               settings::transmissionReservesButton(transmission, action.id);
     };
     auto keyFor = [](const InputAction &action) { return "binding." + action.context + "." + action.id; };
     auto binding = [&](const InputAction &action) {
@@ -2665,9 +2814,8 @@ void Launcher::drawInputBindings() {
         return input::encodeBindings(action.defaultBindings);
     };
     auto assign = [&](const std::string &value) {
-        const auto selected = std::find_if(actions.begin(), actions.end(), [&](const auto &a) {
-            return keyFor(a) == _bindingCapture;
-        });
+        const auto selected =
+            std::find_if(actions.begin(), actions.end(), [&](const auto &a) { return keyFor(a) == _bindingCapture; });
         if (selected == actions.end())
             return;
         if (reserved(*selected)) {
@@ -2682,13 +2830,16 @@ void Launcher::drawInputBindings() {
         for (const auto &other : actions) {
             const auto tokens = input::bindings(binding(other));
             if (!reserved(other) && keyFor(other) != _bindingCapture && input::actionsConflict(other, *selected) &&
-                std::any_of(tokens.begin(), tokens.end(), [&](const auto &token) { return input::bindingsConflict(token, value, aliases); })) {
+                std::any_of(tokens.begin(), tokens.end(),
+                            [&](const auto &token) { return input::bindingsConflict(token, value, aliases); })) {
                 _bindingError = "Already assigned to " + other.label + " in this context.";
                 return;
             }
         }
         auto tokens = input::bindings(binding(*selected));
-        if (std::none_of(tokens.begin(), tokens.end(), [&](const auto &token) { return input::bindingsConflict(token, value, aliases); }) && tokens.size() < 32)
+        if (std::none_of(tokens.begin(), tokens.end(),
+                         [&](const auto &token) { return input::bindingsConflict(token, value, aliases); }) &&
+            tokens.size() < 32)
             tokens.push_back(value);
         _pendingBindings[_bindingCapture] = input::encodeBindings(tokens);
         cancelCapture();
@@ -2696,14 +2847,16 @@ void Launcher::drawInputBindings() {
     };
     ImGui::SetNextWindowSize(ImVec2(560, 500), ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Game controls", &_inputBindingsOpen)) {
-        ImGui::TextWrapped("Add alternative bindings with a key or controller button, or choose an input from the list. Escape cancels capture.");
+        ImGui::TextWrapped(
+            "Add alternative bindings with a key or controller button, or choose an input from the list. Escape cancels capture.");
         const bool captureFocused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
         if (!_bindingCapture.empty() && (!captureFocused || ImGui::IsKeyPressed(ImGuiKey_Escape, false))) {
             cancelCapture();
             _bindingError.clear();
         }
         if (_bindingPhysicalCapture && !_bindingCapture.empty()) {
-            ImGui::TextWrapped("Choose a player and its assigned device. Release all buttons, rest the axes, then arm capture.");
+            ImGui::TextWrapped(
+                "Choose a player and its assigned device. Release all buttons, rest the axes, then arm capture.");
             const int previousPlayer = _bindingPlayer;
             const int previousRole = _bindingRole;
             ImGui::RadioButton("Player 1", &_bindingPlayer, 0);
@@ -2727,26 +2880,34 @@ void Launcher::drawInputBindings() {
             const auto primary = SdlSystem::controllerDevices();
             auto devices = _bindingRole ? SdlSystem::controllerDevices(true) : primary;
             if (_bindingRole)
-                devices.erase(std::remove_if(devices.begin(), devices.end(), [&](const auto &device) {
-                    return std::any_of(primary.begin(), primary.end(), [&](const auto &p) { return p.first == device.first; });
-                }), devices.end());
-            const std::string assignment = assigned(_bindingRole == 1 ? settings::kPedalDevice[_bindingPlayer] :
-                _bindingRole == 2 ? settings::kShifterDevice[_bindingPlayer] :
-                _bindingPlayer ? settings::kSecondControllerDevice : settings::kControllerDevice);
+                devices.erase(std::remove_if(devices.begin(), devices.end(),
+                                             [&](const auto &device) {
+                                                 return std::any_of(primary.begin(), primary.end(), [&](const auto &p) {
+                                                     return p.first == device.first;
+                                                 });
+                                             }),
+                              devices.end());
+            const std::string assignment = assigned(_bindingRole == 1   ? settings::kPedalDevice[_bindingPlayer]
+                                                    : _bindingRole == 2 ? settings::kShifterDevice[_bindingPlayer]
+                                                    : _bindingPlayer    ? settings::kSecondControllerDevice
+                                                                        : settings::kControllerDevice);
             const bool automatic = !_bindingRole && (assignment.empty() || assignment == "auto");
-            const bool disabled = assignment == "disabled" || (_bindingRole && (assignment.empty() || assignment == "auto"));
+            const bool disabled =
+                assignment == "disabled" || (_bindingRole && (assignment.empty() || assignment == "auto"));
             int duplicates = 0;
             if (_bindingRole && !disabled)
                 for (int player = 0; player < 2; ++player)
                     for (const auto *key : {settings::kPedalDevice[player], settings::kShifterDevice[player]})
-                        if (assigned(key) == assignment) ++duplicates;
+                        if (assigned(key) == assignment)
+                            ++duplicates;
             if (!automatic && _bindingDevice != assignment) {
                 _bindingDevice = assignment;
                 disarm();
             }
             std::string label = "Choose device";
             for (const auto &[id, name] : devices)
-                if (id == _bindingDevice) label = name;
+                if (id == _bindingDevice)
+                    label = name;
             ImGui::BeginDisabled(!automatic);
             if (ImGui::BeginCombo("Capture device", label.c_str())) {
                 for (const auto &[id, name] : devices)
@@ -2759,7 +2920,8 @@ void Launcher::drawInputBindings() {
             }
             ImGui::EndDisabled();
             if (automatic)
-                ImGui::TextDisabled("Automatic assignment may select another device. Assign this device explicitly for reliable raw bindings.");
+                ImGui::TextDisabled(
+                    "Automatic assignment may select another device. Assign this device explicitly for reliable raw bindings.");
             else if (disabled)
                 ImGui::TextDisabled("This device role is disabled in controller assignments.");
             else if (duplicates > 1)
@@ -2767,14 +2929,18 @@ void Launcher::drawInputBindings() {
             std::vector<float> axes;
             uint32_t buttons = 0;
             const bool eligible = std::any_of(devices.begin(), devices.end(),
-                [&](const auto &device) { return device.first == _bindingDevice; });
-            const bool connected = !disabled && duplicates <= 1 && eligible &&
-                SdlSystem::inspectController(_bindingDevice, axes, buttons);
+                                              [&](const auto &device) { return device.first == _bindingDevice; });
+            const bool connected =
+                !disabled && duplicates <= 1 && eligible && SdlSystem::inspectController(_bindingDevice, axes, buttons);
             const std::string suffix = _bindingPlayer ? "2:" : ":";
-            const std::string buttonPrefix = (_bindingRole == 1 ? "pedalbutton" :
-                _bindingRole == 2 ? "shifterbutton" : "physical") + suffix;
-            const std::string axisPrefix = (_bindingRole == 1 ? "pedalaxis" :
-                _bindingRole == 2 ? "shifteraxis" : "physicalaxis") + suffix;
+            const std::string buttonPrefix = (_bindingRole == 1   ? "pedalbutton"
+                                              : _bindingRole == 2 ? "shifterbutton"
+                                                                  : "physical") +
+                                             suffix;
+            const std::string axisPrefix = (_bindingRole == 1   ? "pedalaxis"
+                                            : _bindingRole == 2 ? "shifteraxis"
+                                                                : "physicalaxis") +
+                                           suffix;
             if (_bindingPhysicalArmed && (!connected || axes.size() != _bindingBaseline.size())) {
                 disarm();
                 _bindingError = "Device disconnected or changed. Re-arm after reconnecting.";
@@ -2807,7 +2973,8 @@ void Launcher::drawInputBindings() {
                     _bindingError = "Multiple inputs moved. Release them and re-arm to capture one input.";
                 } else if (buttonCount == 1) {
                     assign(buttonPrefix + std::to_string(button));
-                    if (!_bindingCapture.empty()) disarm();
+                    if (!_bindingCapture.empty())
+                        disarm();
                 } else if (axisCount == 1) {
                     // Raw axis tokens are relative to zero, not a pedal's resting
                     // endpoint. Reject movements which cannot represent an
@@ -2817,10 +2984,12 @@ void Launcher::drawInputBindings() {
                     const float active = positive ? axes[axis] : -axes[axis];
                     if (rest > .1f || active < .5f) {
                         disarm();
-                        _bindingError = "This axis does not reach an inactive-at-rest raw direction. Use its calibrated pedal or clutch binding.";
+                        _bindingError =
+                            "This axis does not reach an inactive-at-rest raw direction. Use its calibrated pedal or clutch binding.";
                     } else {
                         assign(axisPrefix + std::to_string(axis) + (positive ? "+" : "-"));
-                        if (!_bindingCapture.empty()) disarm();
+                        if (!_bindingCapture.empty())
+                            disarm();
                     }
                 }
             }
@@ -2829,14 +2998,14 @@ void Launcher::drawInputBindings() {
                 _bindingError.clear();
             }
         }
-        if (!_bindingPhysicalCapture && !_bindingCapture.empty() && ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows)) {
+        if (!_bindingPhysicalCapture && !_bindingCapture.empty() &&
+            ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows)) {
             {
                 // A modifier by itself is captured on release, allowing
                 // Ctrl/Shift/Alt to be pressed before the chord's main key.
                 auto modifier = [](ImGuiKey k) {
-                    return k == ImGuiKey_LeftShift || k == ImGuiKey_RightShift ||
-                           k == ImGuiKey_LeftCtrl || k == ImGuiKey_RightCtrl ||
-                           k == ImGuiKey_LeftAlt || k == ImGuiKey_RightAlt;
+                    return k == ImGuiKey_LeftShift || k == ImGuiKey_RightShift || k == ImGuiKey_LeftCtrl ||
+                           k == ImGuiKey_RightCtrl || k == ImGuiKey_LeftAlt || k == ImGuiKey_RightAlt;
                 };
                 if (_bindingModifierCandidate &&
                     ImGui::IsKeyReleased(static_cast<ImGuiKey>(_bindingModifierCandidate))) {
@@ -2859,14 +3028,13 @@ void Launcher::drawInputBindings() {
                         continue;
                     }
                     if ((k >= ImGuiKey_A && k <= ImGuiKey_Z) || (k >= ImGuiKey_0 && k <= ImGuiKey_9) ||
-                        (k >= ImGuiKey_F1 && k <= ImGuiKey_F12) || k == ImGuiKey_Space ||
-                        k == ImGuiKey_Enter || k == ImGuiKey_Tab || k == ImGuiKey_Backspace ||
-                        k == ImGuiKey_UpArrow || k == ImGuiKey_DownArrow || k == ImGuiKey_LeftArrow ||
-                        k == ImGuiKey_RightArrow || k == ImGuiKey_LeftShift || k == ImGuiKey_RightShift ||
-                        k == ImGuiKey_LeftCtrl || k == ImGuiKey_RightCtrl || k == ImGuiKey_LeftAlt || k == ImGuiKey_RightAlt ||
+                        (k >= ImGuiKey_F1 && k <= ImGuiKey_F12) || k == ImGuiKey_Space || k == ImGuiKey_Enter ||
+                        k == ImGuiKey_Tab || k == ImGuiKey_Backspace || k == ImGuiKey_UpArrow ||
+                        k == ImGuiKey_DownArrow || k == ImGuiKey_LeftArrow || k == ImGuiKey_RightArrow ||
+                        k == ImGuiKey_LeftShift || k == ImGuiKey_RightShift || k == ImGuiKey_LeftCtrl ||
+                        k == ImGuiKey_RightCtrl || k == ImGuiKey_LeftAlt || k == ImGuiKey_RightAlt ||
                         (k >= ImGuiKey_GamepadFaceLeft && k <= ImGuiKey_GamepadR3)) {
-                        if (k == ImGuiKey_F11 || k == ImGuiKey_F12 ||
-                            (k == ImGuiKey_F5 && ImGui::GetIO().KeyCtrl) ||
+                        if (k == ImGuiKey_F11 || k == ImGuiKey_F12 || (k == ImGuiKey_F5 && ImGui::GetIO().KeyCtrl) ||
                             (k == ImGuiKey_Enter && ImGui::GetIO().KeyAlt)) {
                             _bindingError = "Reserved frontend shortcut.";
                             break;
@@ -2875,9 +3043,12 @@ void Launcher::drawInputBindings() {
                         const bool pad = k >= ImGuiKey_GamepadFaceLeft && k <= ImGuiKey_GamepadR3;
                         std::string value = pad ? "pad:" : "key:";
                         if (!pad) {
-                            if (ImGui::GetIO().KeyCtrl && k != ImGuiKey_LeftCtrl && k != ImGuiKey_RightCtrl) value += "Ctrl+";
-                            if (ImGui::GetIO().KeyShift && k != ImGuiKey_LeftShift && k != ImGuiKey_RightShift) value += "Shift+";
-                            if (ImGui::GetIO().KeyAlt && k != ImGuiKey_LeftAlt && k != ImGuiKey_RightAlt) value += "Alt+";
+                            if (ImGui::GetIO().KeyCtrl && k != ImGuiKey_LeftCtrl && k != ImGuiKey_RightCtrl)
+                                value += "Ctrl+";
+                            if (ImGui::GetIO().KeyShift && k != ImGuiKey_LeftShift && k != ImGuiKey_RightShift)
+                                value += "Shift+";
+                            if (ImGui::GetIO().KeyAlt && k != ImGuiKey_LeftAlt && k != ImGuiKey_RightAlt)
+                                value += "Alt+";
                         }
                         assign(value + ImGui::GetKeyName(k));
                         break;
@@ -2893,25 +3064,27 @@ void Launcher::drawInputBindings() {
             ImGui::Text("%s / %s", action.context.c_str(), action.label.c_str());
             if (reserved(action)) {
                 ImGui::TextDisabled("Reserved by H-pattern; saved mappings retained but inactive.");
-                if (_bindingCapture == key) cancelCapture();
+                if (_bindingCapture == key)
+                    cancelCapture();
                 ImGui::PopID();
                 continue;
             }
             auto tokens = input::bindings(binding(action));
             for (const auto &other : actions) {
-                if (reserved(other) || keyFor(other) == key || !input::actionsConflict(other, action)) continue;
+                if (reserved(other) || keyFor(other) == key || !input::actionsConflict(other, action))
+                    continue;
                 const auto others = input::bindings(binding(other));
                 if (std::any_of(tokens.begin(), tokens.end(), [&](const auto &token) {
-                    return std::any_of(others.begin(), others.end(), [&](const auto &candidate) {
-                        return input::bindingsConflict(token, candidate, aliases);
-                    });
-                }))
+                        return std::any_of(others.begin(), others.end(), [&](const auto &candidate) {
+                            return input::bindingsConflict(token, candidate, aliases);
+                        });
+                    }))
                     ImGui::TextDisabled("Overlaps with %s", other.label.c_str());
                 else if (unknownEvents && std::any_of(tokens.begin(), tokens.end(), [&](const auto &token) {
-                    return std::any_of(others.begin(), others.end(), [&](const auto &candidate) {
-                        return input::bindingsConflict(token, candidate, eventAliases);
-                    });
-                }))
+                             return std::any_of(others.begin(), others.end(), [&](const auto &candidate) {
+                                 return input::bindingsConflict(token, candidate, eventAliases);
+                             });
+                         }))
                     ImGui::TextDisabled("Possible overlap with %s (normalized joystick events)", other.label.c_str());
             }
             if (tokens.empty() && action.defaultBindings.empty() && !_pendingBindings.count(key))
@@ -2955,11 +3128,13 @@ void Launcher::drawInputBindings() {
                         assign(token);
                     }
                 };
-                for (const auto *token : {"mouse:left","mouse:right","mouse:middle","wheel:up","wheel:down",
-                    "motion:x","motion:y","clutch:1","clutch:2","hat2:up","hat2:down","hat2:left","hat2:right","hat:up","hat:down","hat:left","hat:right"})
+                for (const auto *token : {"mouse:left", "mouse:right", "mouse:middle", "wheel:up", "wheel:down",
+                                          "motion:x", "motion:y", "clutch:1", "clutch:2", "hat2:up", "hat2:down",
+                                          "hat2:left", "hat2:right", "hat:up", "hat:down", "hat:left", "hat:right"})
                     option(token);
-                for (const auto *prefix : {"axis:", "axis2:", "joyaxis:", "joyaxis2:", "physicalaxis:", "physicalaxis2:",
-                    "pedalaxis:", "pedalaxis2:", "shifteraxis:", "shifteraxis2:"}) {
+                for (const auto *prefix :
+                     {"axis:", "axis2:", "joyaxis:", "joyaxis2:", "physicalaxis:", "physicalaxis2:", "pedalaxis:",
+                      "pedalaxis2:", "shifteraxis:", "shifteraxis2:"}) {
                     if (ImGui::BeginMenu(prefix)) {
                         const int count = std::string(prefix).starts_with("axis") ? 6 : 32;
                         for (int axis = 0; axis < count; ++axis)
@@ -2982,9 +3157,10 @@ void Launcher::drawInputBindings() {
                     ImGui::EndMenu();
                 }
                 if (ImGui::BeginMenu("Player 2 buttons")) {
-                    for (const auto *name : {"GamepadFaceDown","GamepadFaceRight","GamepadFaceLeft","GamepadFaceUp",
-                        "GamepadBack","GamepadStart","GamepadL1","GamepadR1","GamepadL3","GamepadR3",
-                        "GamepadDpadUp","GamepadDpadDown","GamepadDpadLeft","GamepadDpadRight"})
+                    for (const auto *name :
+                         {"GamepadFaceDown", "GamepadFaceRight", "GamepadFaceLeft", "GamepadFaceUp", "GamepadBack",
+                          "GamepadStart", "GamepadL1", "GamepadR1", "GamepadL3", "GamepadR3", "GamepadDpadUp",
+                          "GamepadDpadDown", "GamepadDpadLeft", "GamepadDpadRight"})
                         option(std::string("pad2:") + name);
                     ImGui::EndMenu();
                 }
@@ -3043,71 +3219,97 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
     const auto profiles = decodeCollections(_config.get(Config::kGlobalSection, "controller_profiles"));
     for (int player = 0; player < 2; ++player) {
         GameOption profile{player == 0 ? settings::kControllerProfile : settings::kSecondControllerProfile,
-            "Player " + std::to_string(player + 1) + " profile", "Reusable calibration; native defaults preserve existing controls.",
-            true, {{"default", "Game defaults"}}};
+                           "Player " + std::to_string(player + 1) + " profile",
+                           "Reusable calibration; native defaults preserve existing controls.",
+                           true,
+                           {{"default", "Game defaults"}}};
         for (const auto &name : profiles)
             profile.choices.emplace_back(name, name);
         drawSetting(section, engineId, profile);
         GameOption device{player == 0 ? settings::kControllerDevice : settings::kSecondControllerDevice,
-            "Player " + std::to_string(player + 1) + " device", "Explicit devices remain inactive when disconnected.",
-            true, {{"auto", "Automatic"}, {"disabled", "Disabled"}}};
+                          "Player " + std::to_string(player + 1) + " device",
+                          "Explicit devices remain inactive when disconnected.",
+                          true,
+                          {{"auto", "Automatic"}, {"disabled", "Disabled"}}};
         const auto connected = SdlSystem::controllerDevices();
         device.choices.insert(device.choices.end(), connected.begin(), connected.end());
         const auto saved = _config.get(section, device.key);
         if (!saved.empty() && std::none_of(device.choices.begin(), device.choices.end(),
-            [&](const auto &choice) { return choice.first == saved; }))
+                                           [&](const auto &choice) { return choice.first == saved; }))
             device.choices.emplace_back(saved, saved + " (disconnected)");
         drawSetting(section, engineId, device);
         for (const bool pedals : {true, false}) {
             GameOption auxiliary{pedals ? settings::kPedalDevice[player] : settings::kShifterDevice[player],
-                "Player " + std::to_string(player + 1) + (pedals ? " pedals" : " shifter"),
-                "Explicit raw joystick assignment. Duplicate auxiliary assignments remain inactive.",
-                true, {{"disabled", "Disabled"}}};
+                                 "Player " + std::to_string(player + 1) + (pedals ? " pedals" : " shifter"),
+                                 "Explicit raw joystick assignment. Duplicate auxiliary assignments remain inactive.",
+                                 true,
+                                 {{"disabled", "Disabled"}}};
             for (const auto &choice : SdlSystem::controllerDevices(true))
-                if (std::none_of(connected.begin(), connected.end(), [&](const auto &primary) { return primary.first == choice.first; }))
+                if (std::none_of(connected.begin(), connected.end(),
+                                 [&](const auto &primary) { return primary.first == choice.first; }))
                     auxiliary.choices.push_back(choice);
             const auto selected = _config.get(section, auxiliary.key);
             if (!selected.empty() && std::none_of(auxiliary.choices.begin(), auxiliary.choices.end(),
-                [&](const auto &choice) { return choice.first == selected; }))
+                                                  [&](const auto &choice) { return choice.first == selected; }))
                 auxiliary.choices.emplace_back(selected, selected + " (unavailable)");
             drawSetting(section, engineId, auxiliary);
         }
         ImGui::PushID(player);
         if (ImGui::TreeNode("Transmission setup")) {
             if (player != 0 || (engineId != "age" && engineId != "nfs"))
-                ImGui::TextWrapped("Shared profile only: this player/engine does not yet consume transmission settings.");
-            GameOption mode{settings::kTransmissionMode[player], "Transmission mode",
-                "Shared transmission configuration; engine support is being integrated.", true,
-                {{"native", "Game defaults"}, {"sequential", "Sequential"}, {"hpattern", "H-pattern"}}};
+                ImGui::TextWrapped(
+                    "Shared profile only: this player/engine does not yet consume transmission settings.");
+            GameOption mode{settings::kTransmissionMode[player],
+                            "Transmission mode",
+                            "Shared transmission configuration; engine support is being integrated.",
+                            true,
+                            {{"native", "Game defaults"}, {"sequential", "Sequential"}, {"hpattern", "H-pattern"}}};
             drawSetting(section, engineId, mode);
             const auto transmission = settings::transmissionProfile(_config.settingsFor(section), player);
             if (engineId == "nfs" && player == 0) {
-                ImGui::TextWrapped("The guest game must support and bind direct gear controls. Sequential/manual mode is selected in the game.");
+                ImGui::TextWrapped(
+                    "The guest game must support and bind direct gear controls. Sequential/manual mode is selected in the game.");
                 if (transmission.mode == settings::TransmissionMode::kHPattern)
-                    ImGui::TextWrapped("H-pattern reserves virtual button 1 (reverse), 2–9 (gears 1–8), and 12 (clutch switch). Existing bindings are retained but inactive. Buttons 10–11 and POV remain available. No new guest clutch physics are provided.");
+                    ImGui::TextWrapped(
+                        "H-pattern reserves virtual button 1 (reverse), 2–9 (gears 1–8), and 12 (clutch switch). Existing bindings are retained but inactive. Buttons 10–11 and POV remain available. No new guest clutch physics are provided.");
             }
             if (transmission.mode == settings::TransmissionMode::kHPattern) {
-                GameOption clutch{settings::kClutchRequired[player], "Require clutch",
-                    "Require calibrated clutch travel for a gear change in supporting engines.", true,
-                    {{"0", "No"}, {"1", "Yes"}}};
+                GameOption clutch{settings::kClutchRequired[player],
+                                  "Require clutch",
+                                  "Require calibrated clutch travel for a gear change in supporting engines.",
+                                  true,
+                                  {{"0", "No"}, {"1", "Yes"}}};
                 drawSetting(section, engineId, clutch);
-                GameOption threshold{settings::kClutchThreshold[player], "Clutch threshold",
-                    "Minimum clutch depression for gear changes.", true,
-                    {{"0.25", "25%"}, {"0.5", "50%"}, {"0.75", "75%"}, {"1", "100%"}}};
+                GameOption threshold{settings::kClutchThreshold[player],
+                                     "Clutch threshold",
+                                     "Minimum clutch depression for gear changes.",
+                                     true,
+                                     {{"0.25", "25%"}, {"0.5", "50%"}, {"0.75", "75%"}, {"1", "100%"}}};
                 drawSetting(section, engineId, threshold);
-                GameOption selectorMode{settings::shifterAxisModeKey(player), "Selector type",
-                    "Buttons or calibrated analogue positions.", true, {{"0", "Buttons"}, {"1", "Axes"}}};
+                GameOption selectorMode{settings::shifterAxisModeKey(player),
+                                        "Selector type",
+                                        "Buttons or calibrated analogue positions.",
+                                        true,
+                                        {{"0", "Buttons"}, {"1", "Axes"}}};
                 drawSetting(section, engineId, selectorMode);
                 if (transmission.axisMode) {
                     for (int a = 0; a < 2; ++a) {
-                        GameOption axis{settings::shifterAxisKey(player, a), a ? "Second selector axis" : "First selector axis",
-                            "Choose the physical shifter axis.", true, {{"-1", "Unassigned"}}};
-                        for (int i = 0; i < 32; ++i) axis.choices.emplace_back(std::to_string(i), "Axis " + std::to_string(i));
+                        GameOption axis{settings::shifterAxisKey(player, a),
+                                        a ? "Second selector axis" : "First selector axis",
+                                        "Choose the physical shifter axis.",
+                                        true,
+                                        {{"-1", "Unassigned"}}};
+                        for (int i = 0; i < 32; ++i)
+                            axis.choices.emplace_back(std::to_string(i), "Axis " + std::to_string(i));
                         drawSetting(section, engineId, axis);
                     }
-                    drawSetting(section, engineId, {settings::shifterToleranceKey(player), "Position tolerance",
-                        "Maximum distance from calibrated position on each axis.", true,
-                        {{"0.05","0.05"},{"0.1","0.10"},{"0.15","0.15"},{"0.2","0.20"},{"0.3","0.30"}}});
+                    drawSetting(
+                        section, engineId,
+                        {settings::shifterToleranceKey(player),
+                         "Position tolerance",
+                         "Maximum distance from calibrated position on each axis.",
+                         true,
+                         {{"0.05", "0.05"}, {"0.1", "0.10"}, {"0.15", "0.15"}, {"0.2", "0.20"}, {"0.3", "0.30"}}});
                     const auto effective = _config.settingsFor(section);
                     const auto current = settings::transmissionProfile(effective, player);
                     const auto it = effective.find(settings::kShifterDevice[player]);
@@ -3116,16 +3318,20 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
                     for (int other = 0; other < 2; ++other)
                         for (const auto *role : {settings::kPedalDevice[other], settings::kShifterDevice[other]}) {
                             const auto found = effective.find(role);
-                            if (found != effective.end() && found->second == shifter) ++uses;
+                            if (found != effective.end() && found->second == shifter)
+                                ++uses;
                         }
                     std::vector<float> axes;
                     uint32_t buttons = 0;
                     const int x = current.positionAxis[0], y = current.positionAxis[1];
                     const bool ready = !shifter.empty() && shifter != "disabled" && shifter != "auto" && uses == 1 &&
-                        std::none_of(connected.begin(), connected.end(), [&](const auto &d) { return d.first == shifter; }) &&
-                        SdlSystem::inspectController(shifter, axes, buttons) && x >= 0 && x < int(axes.size()) &&
-                        y < int(axes.size()) && x != y && std::isfinite(axes[x]) && (y < 0 || std::isfinite(axes[y]));
-                    const auto captureIdentity = section + "\n" + settings::shifterCalibrationIdentity(effective, player);
+                                       std::none_of(connected.begin(), connected.end(),
+                                                    [&](const auto &d) { return d.first == shifter; }) &&
+                                       SdlSystem::inspectController(shifter, axes, buttons) && x >= 0 &&
+                                       x < int(axes.size()) && y < int(axes.size()) && x != y &&
+                                       std::isfinite(axes[x]) && (y < 0 || std::isfinite(axes[y]));
+                    const auto captureIdentity =
+                        section + "\n" + settings::shifterCalibrationIdentity(effective, player);
                     const int frame = ImGui::GetFrameCount();
                     auto &capture = _shifterCapture[player];
                     if (!ready || _shifterCaptureIdentity[player] != captureIdentity ||
@@ -3133,24 +3339,33 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
                         capture.reset();
                     _shifterCaptureIdentity[player] = captureIdentity;
                     _shifterCaptureFrame[player] = frame;
-                    if (ready) capture.sample(axes[x], y < 0 ? 0.0f : axes[y]);
+                    if (ready)
+                        capture.sample(axes[x], y < 0 ? 0.0f : axes[y]);
                     float captureX = 0, captureY = 0;
                     const bool stable = ready && capture.average(current.tolerance * .5f, captureX, captureY);
-                    ImGui::TextWrapped("Hold each gear or neutral steady for eight samples before capturing. Recalibrate all positions after changing axes.");
-                    if (ready && !stable) ImGui::TextDisabled("Waiting for stable position...");
+                    ImGui::TextWrapped(
+                        "Hold each gear or neutral steady for eight samples before capturing. Recalibrate all positions after changing axes.");
+                    if (ready && !stable)
+                        ImGui::TextDisabled("Waiting for stable position...");
                     for (int selector = 0; selector < 10; ++selector) {
                         ImGui::PushID(selector);
                         const auto key = settings::shifterPositionKey(player, selector);
-                        const auto label = selector == 9 ? std::string("Neutral") : selector == 0 ? std::string("Reverse") : "Gear " + std::to_string(selector);
-                        ImGui::Text("%s: %s", label.c_str(), current.positionSet[selector] ? "Calibrated" : "Unassigned");
+                        const auto label = selector == 9   ? std::string("Neutral")
+                                           : selector == 0 ? std::string("Reverse")
+                                                           : "Gear " + std::to_string(selector);
+                        ImGui::Text("%s: %s", label.c_str(),
+                                    current.positionSet[selector] ? "Calibrated" : "Unassigned");
                         ImGui::SameLine();
                         ImGui::BeginDisabled(!stable);
                         if (ImGui::SmallButton("Capture position")) {
                             const auto before = _config;
                             _config.set(section, key, std::to_string(captureX) + "," + std::to_string(captureY));
                             _config.set(section, settings::shifterCalibrationKey(player, selector),
-                                settings::shifterCalibrationIdentity(effective, player));
-                            if (Error err = _config.save()) { _config = before; _status = err.message; }
+                                        settings::shifterCalibrationIdentity(effective, player));
+                            if (Error err = _config.save()) {
+                                _config = before;
+                                _status = err.message;
+                            }
                         }
                         ImGui::EndDisabled();
                         ImGui::SameLine();
@@ -3158,77 +3373,95 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
                             const auto before = _config;
                             _config.set(section, key, "");
                             _config.set(section, settings::shifterCalibrationKey(player, selector), "");
-                            if (Error err = _config.save()) { _config = before; _status = err.message; }
+                            if (Error err = _config.save()) {
+                                _config = before;
+                                _status = err.message;
+                            }
                         }
                         ImGui::PopID();
                     }
-                    if (!current.valid) ImGui::TextWrapped("Incomplete, stale or overlapping positions: recapture or clear invalid positions.");
-                } else for (int selector = 0; selector < 9; ++selector) {
-                    const auto key = settings::gearButtonKey(player, selector);
-                    GameOption gear{key, selector ? "Gear " + std::to_string(selector) : "Reverse gear",
-                        "Physical button on the assigned standalone shifter; duplicate buttons are invalid.", true,
-                        {{"-1", "Unassigned"}}};
-                    for (int button = 0; button < 32; ++button)
-                        gear.choices.emplace_back(std::to_string(button), "Button " + std::to_string(button));
-                    drawSetting(section, engineId, gear);
-                    ImGui::PushID(selector);
-                    const auto effective = _config.settingsFor(section);
-                    const auto assigned = effective.find(settings::kShifterDevice[player]);
-                    const std::string shifter = assigned == effective.end() ? "" : assigned->second;
-                    int uses = 0;
-                    for (int other = 0; other < 2; ++other)
-                        for (const auto *role : {settings::kPedalDevice[other], settings::kShifterDevice[other]}) {
-                            const auto it = effective.find(role);
-                            if (it != effective.end() && it->second == shifter) ++uses;
-                        }
-                    const bool eligible = !shifter.empty() && shifter != "disabled" && shifter != "auto" &&
-                        uses == 1 && std::none_of(connected.begin(), connected.end(),
-                            [&](const auto &d) { return d.first == shifter; });
-                    ImGui::BeginDisabled(!eligible);
-                    if (ImGui::SmallButton("Capture gear button...")) {
-                        _gearCaptureSection = section;
-                        _gearCaptureDevice = shifter;
-                        _gearCaptureSelector = selector;
-                        _gearCaptureArmed = false;
-                        _gearCaptureMessage.clear();
-                        ImGui::OpenPopup("Capture gear");
-                    }
-                    ImGui::EndDisabled();
-                    if (ImGui::BeginPopupModal("Capture gear", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-                        ImGui::TextWrapped("Return the assigned shifter to neutral, then engage the desired gear.");
-                        std::vector<float> axes;
-                        uint32_t buttons = 0;
-                        const bool ready = eligible && _gearCaptureSection == section &&
-                            _gearCaptureDevice == shifter && _gearCaptureSelector == selector &&
-                            SdlSystem::inspectController(shifter, axes, buttons);
-                        const int captured = settings::captureGearButton(ready, buttons, _gearCaptureArmed);
-                        if (!ready) ImGui::TextDisabled("Assigned shifter unavailable or changed.");
-                        else if (!_gearCaptureArmed) ImGui::TextDisabled("Waiting for neutral.");
-                        else ImGui::TextDisabled("Ready; engage a single gear.");
-                        if (captured >= 0) {
-                            bool duplicate = false;
-                            for (int other = 0; other < 9; ++other)
-                                if (other != selector && transmission.gearButton[other] == captured) duplicate = true;
-                            if (duplicate)
-                                _gearCaptureMessage = "Button is assigned to another gear. Release and retry.";
-                            else {
-                                const auto before = _config;
-                                _config.set(section, key, std::to_string(captured));
-                                if (Error err = _config.save()) {
-                                    _config = before;
-                                    _gearCaptureMessage = err.message;
-                                } else ImGui::CloseCurrentPopup();
+                    if (!current.valid)
+                        ImGui::TextWrapped(
+                            "Incomplete, stale or overlapping positions: recapture or clear invalid positions.");
+                } else
+                    for (int selector = 0; selector < 9; ++selector) {
+                        const auto key = settings::gearButtonKey(player, selector);
+                        GameOption gear{
+                            key,
+                            selector ? "Gear " + std::to_string(selector) : "Reverse gear",
+                            "Physical button on the assigned standalone shifter; duplicate buttons are invalid.",
+                            true,
+                            {{"-1", "Unassigned"}}};
+                        for (int button = 0; button < 32; ++button)
+                            gear.choices.emplace_back(std::to_string(button), "Button " + std::to_string(button));
+                        drawSetting(section, engineId, gear);
+                        ImGui::PushID(selector);
+                        const auto effective = _config.settingsFor(section);
+                        const auto assigned = effective.find(settings::kShifterDevice[player]);
+                        const std::string shifter = assigned == effective.end() ? "" : assigned->second;
+                        int uses = 0;
+                        for (int other = 0; other < 2; ++other)
+                            for (const auto *role : {settings::kPedalDevice[other], settings::kShifterDevice[other]}) {
+                                const auto it = effective.find(role);
+                                if (it != effective.end() && it->second == shifter)
+                                    ++uses;
                             }
+                        const bool eligible = !shifter.empty() && shifter != "disabled" && shifter != "auto" &&
+                                              uses == 1 &&
+                                              std::none_of(connected.begin(), connected.end(),
+                                                           [&](const auto &d) { return d.first == shifter; });
+                        ImGui::BeginDisabled(!eligible);
+                        if (ImGui::SmallButton("Capture gear button...")) {
+                            _gearCaptureSection = section;
+                            _gearCaptureDevice = shifter;
+                            _gearCaptureSelector = selector;
+                            _gearCaptureArmed = false;
+                            _gearCaptureMessage.clear();
+                            ImGui::OpenPopup("Capture gear");
                         }
-                        if (!_gearCaptureMessage.empty())
-                            ImGui::TextWrapped("%s", _gearCaptureMessage.c_str());
-                        if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
-                        ImGui::EndPopup();
+                        ImGui::EndDisabled();
+                        if (ImGui::BeginPopupModal("Capture gear", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+                            ImGui::TextWrapped("Return the assigned shifter to neutral, then engage the desired gear.");
+                            std::vector<float> axes;
+                            uint32_t buttons = 0;
+                            const bool ready = eligible && _gearCaptureSection == section &&
+                                               _gearCaptureDevice == shifter && _gearCaptureSelector == selector &&
+                                               SdlSystem::inspectController(shifter, axes, buttons);
+                            const int captured = settings::captureGearButton(ready, buttons, _gearCaptureArmed);
+                            if (!ready)
+                                ImGui::TextDisabled("Assigned shifter unavailable or changed.");
+                            else if (!_gearCaptureArmed)
+                                ImGui::TextDisabled("Waiting for neutral.");
+                            else
+                                ImGui::TextDisabled("Ready; engage a single gear.");
+                            if (captured >= 0) {
+                                bool duplicate = false;
+                                for (int other = 0; other < 9; ++other)
+                                    if (other != selector && transmission.gearButton[other] == captured)
+                                        duplicate = true;
+                                if (duplicate)
+                                    _gearCaptureMessage = "Button is assigned to another gear. Release and retry.";
+                                else {
+                                    const auto before = _config;
+                                    _config.set(section, key, std::to_string(captured));
+                                    if (Error err = _config.save()) {
+                                        _config = before;
+                                        _gearCaptureMessage = err.message;
+                                    } else
+                                        ImGui::CloseCurrentPopup();
+                                }
+                            }
+                            if (!_gearCaptureMessage.empty())
+                                ImGui::TextWrapped("%s", _gearCaptureMessage.c_str());
+                            if (ImGui::Button("Cancel"))
+                                ImGui::CloseCurrentPopup();
+                            ImGui::EndPopup();
+                        }
+                        ImGui::PopID();
                     }
-                    ImGui::PopID();
-                }
                 if (!transmission.axisMode) {
-                    if (!transmission.valid) ImGui::TextWrapped("Duplicate gear buttons: selection disabled until corrected.");
+                    if (!transmission.valid)
+                        ImGui::TextWrapped("Duplicate gear buttons: selection disabled until corrected.");
                     ImGui::TextDisabled("Release all assigned gear selectors for neutral.");
                 }
             }
@@ -3243,7 +3476,8 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
         if (ImGui::BeginPopupModal("Identify controller", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
             ImGui::TextWrapped("Release all controller buttons, then press a button on the desired controller.");
             const auto detected = SdlSystem::identifyController();
-            if (detected.empty()) _identifyArmed = true;
+            if (detected.empty())
+                _identifyArmed = true;
             if (_identifyArmed && !detected.empty()) {
                 const auto before = _config;
                 _config.set(_identifySection, _identifyKey, detected);
@@ -3253,7 +3487,8 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
                 }
                 ImGui::CloseCurrentPopup();
             }
-            if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
+            if (ImGui::Button("Cancel"))
+                ImGui::CloseCurrentPopup();
             ImGui::EndPopup();
         }
         ImGui::PopID();
@@ -3262,7 +3497,8 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
         _controllerProfilesOpen = true;
     if (ImGui::Button("Monitor assigned controllers...")) {
         _assignedMonitorTarget = section;
-        for (auto &filter : _assignedFilter) filter.reset();
+        for (auto &filter : _assignedFilter)
+            filter.reset();
         _assignedPreview[0] = {};
         _assignedPreview[1] = {};
         _assignedMonitorOpen = true;
@@ -3281,37 +3517,51 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
         _inputBindingsOpen = true;
     }
     ImGui::SeparatorText("Gameplay and audio output");
-    drawSetting(section, engineId, {settings::kScreenshotKey, "Screenshot shortcut",
-        "Capture the displayed game frame as a PNG. The chosen shortcut is reserved by Reluva.", true,
-        {{"F12", "F12"}, {"F11", "F11"}, {"PrintScreen", "Print Screen"}, {"off", "Disabled"}}});
-    GameOption output{settings::kAudioDevice, "Playback device",
-        "Applied at game startup. Missing or unavailable devices fall back to the system default.", true,
-        {{"", "System default"}}};
+    drawSetting(section, engineId,
+                {settings::kScreenshotKey,
+                 "Screenshot shortcut",
+                 "Capture the displayed game frame as a PNG. The chosen shortcut is reserved by Reluva.",
+                 true,
+                 {{"F12", "F12"}, {"F11", "F11"}, {"PrintScreen", "Print Screen"}, {"off", "Disabled"}}});
+    GameOption output{settings::kAudioDevice,
+                      "Playback device",
+                      "Applied at game startup. Missing or unavailable devices fall back to the system default.",
+                      true,
+                      {{"", "System default"}}};
     int count = 0;
     if (auto *devices = SDL_GetAudioPlaybackDevices(&count)) {
         for (int i = 0; i < count; ++i) {
             const char *name = SDL_GetAudioDeviceName(devices[i]);
-            if (name && *name && std::none_of(output.choices.begin(), output.choices.end(),
-                    [&](const auto &choice) { return choice.first == name; }))
+            if (name && *name && std::none_of(output.choices.begin(), output.choices.end(), [&](const auto &choice) {
+                    return choice.first == name;
+                }))
                 output.choices.emplace_back(name, name);
         }
         SDL_free(devices);
     }
     const auto configured = _config.get(section, settings::kAudioDevice);
     if (!configured.empty() && std::none_of(output.choices.begin(), output.choices.end(),
-            [&](const auto &choice) { return choice.first == configured; }))
+                                            [&](const auto &choice) { return choice.first == configured; }))
         output.choices.emplace_back(configured, configured + " (unavailable)");
     drawSetting(section, engineId, output);
     if (!capabilities) {
-        ImGui::TextWrapped("Manual pause and custom frame rate limits are available in Game Settings only for verified games.");
+        ImGui::TextWrapped(
+            "Manual pause and custom frame rate limits are available in Game Settings only for verified games.");
         return;
     }
     if (capabilities->manualPause)
-        drawSetting(section, engineId, {settings::kManualPause, "Manual pause (Pause/Break)",
-            "Suspend gameplay only when the engine permits it.", false, {}});
+        drawSetting(section, engineId,
+                    {settings::kManualPause,
+                     "Manual pause (Pause/Break)",
+                     "Suspend gameplay only when the engine permits it.",
+                     false,
+                     {}});
     if (capabilities->maximumSafeFps >= 15) {
-        GameOption fps{settings::kFpsLimit, "Maximum FPS", "Frame pacing within the game's verified range.",
-            true, {{"0", "Engine default"}}};
+        GameOption fps{settings::kFpsLimit,
+                       "Maximum FPS",
+                       "Frame pacing within the game's verified range.",
+                       true,
+                       {{"0", "Engine default"}}};
         for (int rate : {15, 30, 45, 60, 90, 120, 144, 165, 240, 360})
             if (rate <= capabilities->maximumSafeFps)
                 fps.choices.emplace_back(std::to_string(rate), std::to_string(rate) + " FPS");
@@ -3345,8 +3595,8 @@ void Launcher::drawGameSettingsWindow() {
         for (const GameOption &o : sharedSettings())
             drawSetting(_gameSettingsTarget, engineId, o);
         const auto *meta = findEngine(engineId);
-        const auto capabilities = meta ? meta->gameplayCapabilities(_config.get(_gameSettingsTarget, "gameid"))
-                                       : GameplayCapabilities{};
+        const auto capabilities =
+            meta ? meta->gameplayCapabilities(_config.get(_gameSettingsTarget, "gameid")) : GameplayCapabilities{};
         drawGameplaySettings(_gameSettingsTarget, engineId, &capabilities);
     }
     ImGui::End();
@@ -3401,8 +3651,8 @@ void Launcher::drawSetting(const std::string &section, const std::string &engine
 }
 
 bool Launcher::matchesLibraryFilter(const std::string &target) const {
-    if (_librarySearch[0] && fs::toLower(_config.get(target, "description", target)).find(
-            fs::toLower(_librarySearch)) == std::string::npos)
+    if (_librarySearch[0] &&
+        fs::toLower(_config.get(target, "description", target)).find(fs::toLower(_librarySearch)) == std::string::npos)
         return false;
     if (_favouritesOnly && !isFavourite(_config, target))
         return false;
@@ -3438,9 +3688,8 @@ void Launcher::drawLibraryToolbar(const std::vector<std::string> &targets) {
         saveLibraryFilters();
     ImGui::SameLine();
     const bool filtered = _favouritesOnly || !_activeCollection.empty() ||
-        std::any_of(_libraryFilters.begin(), _libraryFilters.end(), [](const auto &entry) {
-            return !entry.second.empty();
-        });
+                          std::any_of(_libraryFilters.begin(), _libraryFilters.end(),
+                                      [](const auto &entry) { return !entry.second.empty(); });
     if (ImGui::Button(filtered ? "Filters *" : "Filters"))
         ImGui::OpenPopup("library_filters");
     if (ImGui::BeginPopup("library_filters")) {
@@ -3458,10 +3707,10 @@ void Launcher::drawLibraryToolbar(const std::vector<std::string> &targets) {
             ImGui::EndCombo();
         }
         const std::pair<const char *, const char *> filters[] = {
-            {"Genre", "genre"}, {"Developer", "developer"}, {"Publisher", "publisher"},
-            {"Release year", "release_year"}, {"Theme", "theme"}, {"Engine", "engine"},
-            {"Installation", "status"}
-        };
+            {"Genre", "genre"},         {"Developer", "developer"},
+            {"Publisher", "publisher"}, {"Release year", "release_year"},
+            {"Theme", "theme"},         {"Engine", "engine"},
+            {"Installation", "status"}};
         for (const auto &[label, key] : filters) {
             std::set<std::string> values;
             for (const auto &target : targets) {
@@ -3505,8 +3754,8 @@ void Launcher::drawLibraryToolbar(const std::vector<std::string> &targets) {
     if (ImGui::Button("View"))
         ImGui::OpenPopup("library_view");
     if (ImGui::BeginPopup("library_view")) {
-        for (const auto &[label, value] : {std::pair{"Details", "details"}, {"Compact list", "compact"},
-                                          {"Large icons", "icons"}}) {
+        for (const auto &[label, value] :
+             {std::pair{"Details", "details"}, {"Compact list", "compact"}, {"Large icons", "icons"}}) {
             if (ImGui::MenuItem(label, nullptr, _libraryView == value)) {
                 _libraryView = value;
                 ++_tableRevision;
@@ -3562,8 +3811,8 @@ void Launcher::saveLibraryFilters() {
         }
     };
     store("remember_filters", _rememberFilters ? "1" : "0");
-    store("library_search", _rememberFilters && _librarySearch[0] ?
-        encodeCollections({std::string(_librarySearch) + "\x01"}) : "");
+    store("library_search",
+          _rememberFilters && _librarySearch[0] ? encodeCollections({std::string(_librarySearch) + "\x01"}) : "");
     store("filter_favourites", _rememberFilters && _favouritesOnly ? "1" : "0");
     store("filter_collection", _rememberFilters ? _activeCollection : "");
     for (const char *key : {"genre", "developer", "publisher", "release_year", "theme", "engine", "status"}) {
@@ -3585,7 +3834,8 @@ void Launcher::drawGameContext(const std::string &target) {
     if (!ImGui::BeginPopupContextItem("game_context"))
         return;
     _selected = target;
-    const bool busy = _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning || _pickInProgress || _importPlan.has_value();
+    const bool busy = _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning ||
+                      _pickInProgress || _importPlan.has_value();
     ImGui::BeginDisabled(busy);
     if (ImGui::MenuItem("Game Settings...")) {
         _gameSettingsTarget = target;
@@ -3689,7 +3939,8 @@ void Launcher::drawCollectionsWindow() {
                 const auto first = name.find_first_not_of(" \t");
                 name = first == std::string::npos ? "" : name.substr(first, name.find_last_not_of(" \t") - first + 1);
                 if (name.empty() || name.find_first_of("\r\n") != std::string::npos ||
-                    (name != _renameFrom && std::find(_collections.begin(), _collections.end(), name) != _collections.end())) {
+                    (name != _renameFrom &&
+                     std::find(_collections.begin(), _collections.end(), name) != _collections.end())) {
                     _collectionError = "Enter a unique, non-empty collection name.";
                 } else {
                     const auto old = _renameFrom;
@@ -3740,10 +3991,12 @@ void Launcher::drawLibraryIcon(const std::string &target, const std::string &lab
         unsigned hash = 2166136261u;
         for (unsigned char c : _config.get(target, "gameid", target))
             hash = (hash ^ c) * 16777619u;
-        const auto color = available ? IM_COL32(70 + (hash & 63), 70 + ((hash >> 8) & 63),
-                                               90 + ((hash >> 16) & 63), 255) : IM_COL32(75, 75, 75, 255);
+        const auto color = available
+                               ? IM_COL32(70 + (hash & 63), 70 + ((hash >> 8) & 63), 90 + ((hash >> 16) & 63), 255)
+                               : IM_COL32(75, 75, 75, 255);
         draw->AddRectFilled(pos, end, color, 3);
-        const char initial[] = {label.empty() ? '?' : static_cast<char>(SDL_toupper(static_cast<unsigned char>(label[0]))), 0};
+        const char initial[] = {
+            label.empty() ? '?' : static_cast<char>(SDL_toupper(static_cast<unsigned char>(label[0]))), 0};
         const auto text = ImGui::CalcTextSize(initial);
         draw->AddText(ImVec2(pos.x + (size - text.x) / 2, pos.y + (size - text.y) / 2),
                       ImGui::GetColorU32(ImGuiCol_Text), initial);
@@ -3779,7 +4032,8 @@ void Launcher::drawColumnSettings() {
         if (ImGui::Button("Reset column widths")) {
             for (const auto &column : kColumns) {
                 _columnWidths[column.key] = column.width;
-                _config.set(Config::kGlobalSection, std::string("column_width_") + column.key, std::to_string(column.width));
+                _config.set(Config::kGlobalSection, std::string("column_width_") + column.key,
+                            std::to_string(column.width));
             }
             ++_tableRevision;
             if (Error err = _config.save()) {
@@ -3875,7 +4129,8 @@ void Launcher::drawSettingsWindow() {
         _libraryFoldersOpen = true;
     drawAppearanceSettings();
     drawDesktopSettings();
-    ImGui::BeginDisabled(_pickInProgress || _importRunning || _maintenanceRunning || _moveRunning || _importPlan.has_value());
+    ImGui::BeginDisabled(_pickInProgress || _importRunning || _maintenanceRunning || _moveRunning ||
+                         _importPlan.has_value());
     if (ImGui::Button("Export Library..."))
         pickMaintenance(Pick::kExportLibrary);
     ImGui::SameLine();
@@ -3914,7 +4169,8 @@ GameTarget Launcher::launchTarget(const std::string &name) {
 }
 
 void Launcher::pickPatch(Pick purpose) {
-    if (purpose == Pick::kPatchForGame) _pickedGameTarget = _selected;
+    if (purpose == Pick::kPatchForGame)
+        _pickedGameTarget = _selected;
     static const SDL_DialogFileFilter kFilters[] = {{"Patch installers", "exe"}, {"All files", "*"}};
     _pickInProgress = true;
     _pickFor = purpose;
@@ -3922,7 +4178,8 @@ void Launcher::pickPatch(Pick purpose) {
 }
 
 void Launcher::pickExpansion(Pick purpose) {
-    if (purpose == Pick::kExpansionForGame) _pickedGameTarget = _selected;
+    if (purpose == Pick::kExpansionForGame)
+        _pickedGameTarget = _selected;
     _pickInProgress = true;
     _pickFor = purpose;
     SDL_ShowOpenFolderDialog(pickFolderCallback, this, _sys.window(), nullptr, false);
@@ -3941,15 +4198,13 @@ void Launcher::setLibraryDir(std::filesystem::path dir) {
     };
     for (auto &folder : _libraryFolders)
         resolve(folder);
-    if (std::none_of(_libraryFolders.begin(), _libraryFolders.end(), [&](const auto &folder) {
-            return maintenance::sameFolder(folder, _libraryDir);
-        }))
+    if (std::none_of(_libraryFolders.begin(), _libraryFolders.end(),
+                     [&](const auto &folder) { return maintenance::sameFolder(folder, _libraryDir); }))
         _libraryFolders.insert(_libraryFolders.begin(), _libraryDir.string());
     _defaultLibrary = _config.get(Config::kGlobalSection, "default_library", _libraryDir.string());
     resolve(_defaultLibrary);
-    if (std::none_of(_libraryFolders.begin(), _libraryFolders.end(), [&](const auto &folder) {
-            return maintenance::sameFolder(folder, _defaultLibrary);
-        }))
+    if (std::none_of(_libraryFolders.begin(), _libraryFolders.end(),
+                     [&](const auto &folder) { return maintenance::sameFolder(folder, _defaultLibrary); }))
         _defaultLibrary = _libraryDir.string();
 }
 
@@ -3976,7 +4231,8 @@ void Launcher::drawLibraryFolders() {
     ImGui::SetNextWindowSize(ImVec2(540, 360), ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Library folders", &_libraryFoldersOpen)) {
         ImGui::TextWrapped("All registered games appear together. Choose the default for new imports.");
-        const bool busy = _pickInProgress || _importRunning || _maintenanceRunning || _moveRunning || _importPlan.has_value();
+        const bool busy =
+            _pickInProgress || _importRunning || _maintenanceRunning || _moveRunning || _importPlan.has_value();
         ImGui::BeginDisabled(busy);
         int remove = -1;
         for (size_t i = 0; i < _libraryFolders.size(); ++i) {
@@ -3989,8 +4245,7 @@ void Launcher::drawLibraryFolders() {
             }
             ImGui::SameLine();
             std::error_code ec;
-            ImGui::TextWrapped("%s%s", folder.c_str(),
-                std::filesystem::is_directory(folder, ec) ? "" : " (offline)");
+            ImGui::TextWrapped("%s%s", folder.c_str(), std::filesystem::is_directory(folder, ec) ? "" : " (offline)");
             ImGui::BeginDisabled(maintenance::sameFolder(folder, _libraryDir));
             if (ImGui::SmallButton("Remove from list"))
                 remove = static_cast<int>(i);
@@ -4013,8 +4268,7 @@ void Launcher::drawLibraryFolders() {
 }
 
 void Launcher::startMoveGame() {
-    if (_moveRunning || _moveLibrary.empty() || !gameAvailable(_moveTarget) ||
-        !maintenance::safeTarget(_moveTarget))
+    if (_moveRunning || _moveLibrary.empty() || !gameAvailable(_moveTarget) || !maintenance::safeTarget(_moveTarget))
         return;
     namespace fs = std::filesystem;
     std::error_code ec;
@@ -4048,9 +4302,8 @@ void Launcher::startMoveGame() {
             return;
         }
     for (const auto &target : _config.targets())
-        if (target != _moveTarget &&
-            (maintenance::overlaps(_moveSource, _config.get(target, "path")) ||
-             maintenance::overlaps(_moveDestination, _config.get(target, "path")))) {
+        if (target != _moveTarget && (maintenance::overlaps(_moveSource, _config.get(target, "path")) ||
+                                      maintenance::overlaps(_moveDestination, _config.get(target, "path")))) {
             _status = "Another game shares the source or destination directory.";
             return;
         }
@@ -4098,8 +4351,8 @@ void Launcher::finishMoveGame() {
     _moveDone = false;
     _moveRunning = false;
     if (!_moveError.empty() || _moveCancel) {
-        _maintenanceMessage = (_moveError.empty() ? "Move cancelled." : _moveError) +
-            " Original installation retained.";
+        _maintenanceMessage =
+            (_moveError.empty() ? "Move cancelled." : _moveError) + " Original installation retained.";
     } else {
         const auto old = _config.values(_moveTarget);
         desktop::setInstallPath(_config, _moveTarget, _moveDestination, _libraryDir.parent_path());
@@ -4107,14 +4360,13 @@ void Launcher::finishMoveGame() {
             _config.removeSection(_moveTarget);
             for (const auto &[key, value] : old)
                 _config.set(_moveTarget, key, value);
-            _maintenanceMessage = "Could not save new location: " + err.message +
-                ". Both copies retained.";
+            _maintenanceMessage = "Could not save new location: " + err.message + ". Both copies retained.";
         } else {
             // Only after the verified destination is recorded may the old copy be removed.
             std::error_code ec;
             std::filesystem::remove_all(_moveSource, ec);
             _maintenanceMessage = ec ? "Game moved; some original files remain at " + _moveSource.string()
-                : "Game moved successfully. Saves, settings and history retained.";
+                                     : "Game moved successfully. Saves, settings and history retained.";
             _listOptions.erase(_moveTarget);
             _optionsFor.clear();
             _installSizes.erase(_moveTarget);
@@ -4129,7 +4381,8 @@ void Launcher::drawMoveGame() {
     if (_moveOpen) {
         ImGui::OpenPopup("Move game");
         if (ImGui::BeginPopupModal("Move game", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-            ImGui::TextWrapped("Move %s to another library?", _config.get(_moveTarget, "description", _moveTarget).c_str());
+            ImGui::TextWrapped("Move %s to another library?",
+                               _config.get(_moveTarget, "description", _moveTarget).c_str());
             ImGui::TextWrapped("The destination will be copied and verified before the original is removed.");
             if (ImGui::BeginCombo("Destination", _moveLibrary.empty() ? "Choose library" : _moveLibrary.c_str())) {
                 for (const auto &folder : _libraryFolders)
@@ -4254,14 +4507,14 @@ void Launcher::drawScreenshotGallery() {
                                    (uint32_t(bytes[offset + 2]) << 8) | bytes[offset + 3];
                         };
                         const uint32_t w = be32(16), h = be32(20);
-                        if (bytes[0] == 137 && bytes[1] == 80 && bytes[2] == 78 && bytes[3] == 71 &&
-                            w && h && uint64_t(w) * h <= 32ULL * 1024 * 1024) {
+                        if (bytes[0] == 137 && bytes[1] == 80 && bytes[2] == 78 && bytes[3] == 71 && w && h &&
+                            uint64_t(w) * h <= 32ULL * 1024 * 1024) {
                             image::Image decoded;
                             if (!image::decode(bytes, decoded)) {
                                 _screenshotPreview = SDL_CreateTexture(_sys.renderer(), SDL_PIXELFORMAT_RGBA32,
-                                    SDL_TEXTUREACCESS_STATIC, decoded.w, decoded.h);
+                                                                       SDL_TEXTUREACCESS_STATIC, decoded.w, decoded.h);
                                 if (_screenshotPreview && !SDL_UpdateTexture(_screenshotPreview, nullptr,
-                                        decoded.rgba.data(), decoded.w * 4)) {
+                                                                             decoded.rgba.data(), decoded.w * 4)) {
                                     SDL_DestroyTexture(_screenshotPreview);
                                     _screenshotPreview = nullptr;
                                 }
@@ -4313,8 +4566,8 @@ void Launcher::drawRemoveConfirmation() {
     const auto target = _removeTarget;
     const fs::path path = _config.get(target, "path");
     std::error_code ec;
-    bool owned = _config.get(target, "import_owned") == "1" && maintenance::safeTarget(target) &&
-        !path.empty() && fs::is_directory(fs::symlink_status(path, ec)) && !ec;
+    bool owned = _config.get(target, "import_owned") == "1" && maintenance::safeTarget(target) && !path.empty() &&
+                 fs::is_directory(fs::symlink_status(path, ec)) && !ec;
     if (owned) {
         const auto marker = path / ".reluva-install-owner";
         std::string recorded;
@@ -4327,9 +4580,9 @@ void Launcher::drawRemoveConfirmation() {
     if (owned) {
         const auto canonical = fs::weakly_canonical(path, ec);
         owned = !ec && canonical != canonical.root_path() &&
-            !maintenance::overlaps(path, _libraryDir.parent_path() / "games") &&
-            !maintenance::overlaps(path, _libraryDir.parent_path() / "icons") &&
-            !maintenance::overlaps(path, _libraryDir.parent_path() / "reluva.ini");
+                !maintenance::overlaps(path, _libraryDir.parent_path() / "games") &&
+                !maintenance::overlaps(path, _libraryDir.parent_path() / "icons") &&
+                !maintenance::overlaps(path, _libraryDir.parent_path() / "reluva.ini");
         for (const auto &folder : _libraryFolders)
             if (maintenance::sameFolder(path, folder))
                 owned = false;
@@ -4356,7 +4609,8 @@ void Launcher::drawRemoveConfirmation() {
     ImGui::TextWrapped("Saved games will not be deleted.");
     if (owned)
         ImGui::TextWrapped("Reluva imported this installation. You may also delete its installed files.");
-    const bool busy = _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning || _pickInProgress || _importPlan.has_value();
+    const bool busy = _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning ||
+                      _pickInProgress || _importPlan.has_value();
     ImGui::BeginDisabled(busy);
     const bool entryOnly = ImGui::Button("Remove from library only");
     bool uninstall = false;
@@ -4367,8 +4621,8 @@ void Launcher::drawRemoveConfirmation() {
         const auto before = _config;
         // Retain a non-library record for reattaching the saved target ID later.
         const auto section = Config::engineSection("removed-targets");
-        _config.set(section, target, encodeCollections({_config.get(target, "engine"),
-            _config.get(target, "gameid"), path.string()}));
+        _config.set(section, target,
+                    encodeCollections({_config.get(target, "engine"), _config.get(target, "gameid"), path.string()}));
         _config.removeSection(target);
         if (Error err = _config.save()) {
             _config = before;
@@ -4399,7 +4653,8 @@ void Launcher::drawRemoveConfirmation() {
                 _selected.clear();
             if (_lastSelected == target)
                 _lastSelected.clear();
-            _status = uninstall ? "Game uninstalled. Saved games retained." : "Removed from library. Files and saves retained.";
+            _status = uninstall ? "Game uninstalled. Saved games retained."
+                                : "Removed from library. Files and saves retained.";
             _removeTarget.clear();
             ImGui::CloseCurrentPopup();
         }
@@ -4415,7 +4670,8 @@ void Launcher::drawPortableMigration(bool &quit) {
     if (_portableChoiceOpen) {
         ImGui::OpenPopup("Enable portable mode");
         if (ImGui::BeginPopupModal("Enable portable mode", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-            ImGui::TextWrapped("Copy the current profile, saves, cached icons and internally stored games to portable data? External games stay linked. Original data is retained.");
+            ImGui::TextWrapped(
+                "Copy the current profile, saves, cached icons and internally stored games to portable data? External games stay linked. Original data is retained.");
             if (ImGui::Button("Migrate existing data")) {
                 saveLibraryFilters();
                 saveLibraryFolders();
@@ -4486,7 +4742,8 @@ void Launcher::drawPortableMigration(bool &quit) {
     if (_portableRestartRequired) {
         ImGui::OpenPopup("Restart required");
         if (ImGui::BeginPopupModal("Restart required", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-            ImGui::TextWrapped("The data directory has been changed for the next startup. Close and reopen Reluva to continue.");
+            ImGui::TextWrapped(
+                "The data directory has been changed for the next startup. Close and reopen Reluva to continue.");
             if (ImGui::Button("Exit Reluva"))
                 quit = true;
             ImGui::EndPopup();
@@ -4504,9 +4761,7 @@ void Launcher::applyAppearance() {
     else
         ImGui::StyleColorsDark(&style);
     if (_theme == "custom") {
-        auto color = [](const float *rgb, float alpha = 1.0f) {
-            return ImVec4(rgb[0], rgb[1], rgb[2], alpha);
-        };
+        auto color = [](const float *rgb, float alpha = 1.0f) { return ImVec4(rgb[0], rgb[1], rgb[2], alpha); };
         auto &c = style.Colors;
         c[ImGuiCol_WindowBg] = color(_customBackground);
         c[ImGuiCol_ChildBg] = c[ImGuiCol_PopupBg] = color(_customPanel);
@@ -4535,8 +4790,8 @@ void Launcher::drawAppearanceSettings() {
         return;
     bool changed = false;
     if (ImGui::BeginCombo("Theme", _theme.c_str())) {
-        for (const auto &[label, value] : {std::pair{"Dark", "dark"}, {"Light", "light"},
-                                          {"System", "system"}, {"Custom", "custom"}})
+        for (const auto &[label, value] :
+             {std::pair{"Dark", "dark"}, {"Light", "light"}, {"System", "system"}, {"Custom", "custom"}})
             if (ImGui::Selectable(label, _theme == value)) {
                 _theme = value;
                 changed = true;
@@ -4545,14 +4800,13 @@ void Launcher::drawAppearanceSettings() {
     }
     const std::pair<const char *, float *> palette[] = {
         {"accent", _customAccent}, {"background", _customBackground}, {"text", _customText},
-        {"panel", _customPanel}, {"selection", _customSelection}, {"button", _customButton}
-    };
+        {"panel", _customPanel},   {"selection", _customSelection},   {"button", _customButton}};
     if (_theme == "custom") {
         for (const auto &[key, rgb] : palette)
             changed |= ImGui::ColorEdit3(key, rgb);
         if (ImGui::Button("Reset custom colours")) {
-            const float defaults[][3] = {{.26f,.52f,.85f},{.08f,.09f,.11f},{.94f,.94f,.94f},
-                                          {.12f,.13f,.16f},{.19f,.36f,.62f},{.20f,.30f,.45f}};
+            const float defaults[][3] = {{.26f, .52f, .85f}, {.08f, .09f, .11f}, {.94f, .94f, .94f},
+                                         {.12f, .13f, .16f}, {.19f, .36f, .62f}, {.20f, .30f, .45f}};
             for (size_t i = 0; i < 6; ++i)
                 std::copy_n(defaults[i], 3, palette[i].second);
             changed = true;
@@ -4622,7 +4876,7 @@ void Launcher::restoreLauncherWindow() {
         SDL_SetWindowSize(_sys.window(), w, h);
         if (_windowPositionValid)
             SDL_SetWindowPosition(_sys.window(), std::clamp(_windowX, bounds.x, bounds.x + bounds.w - w),
-                                 std::clamp(_windowY, bounds.y, bounds.y + bounds.h - h));
+                                  std::clamp(_windowY, bounds.y, bounds.y + bounds.h - h));
     }
     if (_windowMaximized)
         SDL_MaximizeWindow(_sys.window());
@@ -4647,8 +4901,8 @@ bool Launcher::hideToTray() {
     if (_trayHidden)
         return true;
     // Do not hide the only way to cancel an ongoing file operation.
-    if (_pickInProgress || _importRunning || _maintenanceRunning || _moveRunning ||
-        _portableMigrationRunning || _portableRestartRequired || _importPlan)
+    if (_pickInProgress || _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning ||
+        _portableRestartRequired || _importPlan)
         return false;
     SDL_Surface *icon = SDL_CreateSurface(24, 24, SDL_PIXELFORMAT_RGBA32);
     if (icon) {
@@ -4674,12 +4928,10 @@ bool Launcher::hideToTray() {
         _status = "System tray menu unavailable; using normal minimisation.";
         return false;
     }
-    SDL_SetTrayEntryCallback(restore, [](void *data, SDL_TrayEntry *) {
-        static_cast<Launcher *>(data)->_trayRestore = true;
-    }, this);
-    SDL_SetTrayEntryCallback(quit, [](void *data, SDL_TrayEntry *) {
-        static_cast<Launcher *>(data)->_trayQuit = true;
-    }, this);
+    SDL_SetTrayEntryCallback(
+        restore, [](void *data, SDL_TrayEntry *) { static_cast<Launcher *>(data)->_trayRestore = true; }, this);
+    SDL_SetTrayEntryCallback(
+        quit, [](void *data, SDL_TrayEntry *) { static_cast<Launcher *>(data)->_trayQuit = true; }, this);
     if (!SDL_HideWindow(_sys.window())) {
         destroyTray();
         return false;
@@ -4701,8 +4953,8 @@ void Launcher::drawDesktopSettings() {
     if (!ImGui::CollapsingHeader("Desktop and updates"))
         return;
     bool portable = desktop::portableMode();
-    ImGui::BeginDisabled(_portableMigrationRunning || _portableRestartRequired ||
-        _pickInProgress || _importRunning || _maintenanceRunning || _moveRunning || _importPlan.has_value());
+    ImGui::BeginDisabled(_portableMigrationRunning || _portableRestartRequired || _pickInProgress || _importRunning ||
+                         _maintenanceRunning || _moveRunning || _importPlan.has_value());
     if (ImGui::Checkbox("Portable mode (restart required)", &portable)) {
         if (portable && !_portableAtStartup)
             _portableChoiceOpen = true;
@@ -4779,7 +5031,8 @@ void Launcher::drawImport() {
     ImGui::Text("%zu files, %.0f MB, %s:", plan.files.size(), double(plan.totalBytes()) / (1024 * 1024),
                 patching ? "written into the game's folder" : "copied to");
     ImGui::TextWrapped("%s", _importDest.string().c_str());
-    if (!patching && !_importRunning && ImGui::BeginCombo("Library folder", _importDest.parent_path().string().c_str())) {
+    if (!patching && !_importRunning &&
+        ImGui::BeginCombo("Library folder", _importDest.parent_path().string().c_str())) {
         for (const auto &folder : _libraryFolders) {
             if (ImGui::Selectable(folder.c_str(), maintenance::sameFolder(folder, _importDest.parent_path()))) {
                 std::error_code ec;

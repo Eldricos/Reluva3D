@@ -98,7 +98,10 @@ public:
      */
     Error open();
     /** Pass launcher input preferences to subsequently created board views. */
-    void configureInput(const std::map<std::string, std::string> &settings) { _inputSettings = settings; _inputConfigured = true; }
+    void configureInput(const std::map<std::string, std::string> &settings) {
+        _inputSettings = settings;
+        _inputConfigured = true;
+    }
 
     /** A mouse or key event from the player. */
     void handleEvent(const Event &ev);

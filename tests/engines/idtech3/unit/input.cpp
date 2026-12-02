@@ -270,9 +270,10 @@ void testVideoSettings() {
 }
 
 static const reluva::test::Suite
-    kSuite("idtech3.unit.input", {
-                                     {"joystick", [](const std::filesystem::path &) { testJoystick(); }},
-                                     {"joystick reservations", [](const std::filesystem::path &) { testJoystickReservations(); }},
-                                     {"key bindings", [](const std::filesystem::path &) { testKeyBindings(); }},
-                                     {"video settings", [](const std::filesystem::path &) { testVideoSettings(); }},
-                                 });
+    kSuite("idtech3.unit.input",
+           {
+               {"joystick", [](const std::filesystem::path &) { testJoystick(); }},
+               {"joystick reservations", [](const std::filesystem::path &) { testJoystickReservations(); }},
+               {"key bindings", [](const std::filesystem::path &) { testKeyBindings(); }},
+               {"video settings", [](const std::filesystem::path &) { testVideoSettings(); }},
+           });

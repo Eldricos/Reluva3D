@@ -1429,8 +1429,9 @@ void PlayPage::pollJoystick() {
         if (_ctx.sys.joystickEventSample(0, sample))
             aliases.insert(aliases.end(), sample.bindingAliases.begin(), sample.bindingAliases.end());
     }
-    const JoystickInput::Frame f = playing && _cgame && !playingDemo() ?
-        _joystick.frame(_cvars, _input.reservedJoystickBindings(), aliases) : _joystick.frame(_cvars);
+    const JoystickInput::Frame f = playing && _cgame && !playingDemo()
+                                       ? _joystick.frame(_cvars, _input.reservedJoystickBindings(), aliases)
+                                       : _joystick.frame(_cvars);
     _input.setJoystick(playing ? f.x : 0, playing ? f.y : 0);
     for (const auto &[k, down] : f.keys) {
         if (_menuOpen) {

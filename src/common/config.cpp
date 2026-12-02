@@ -47,8 +47,8 @@ Error Config::load(const std::filesystem::path &path) {
 
 Error Config::save() const {
     // Commit only a fully written file. A failed write must leave the old library intact.
-    const auto temp = _path.string() + ".tmp-" +
-        std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+    const auto temp =
+        _path.string() + ".tmp-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
     std::ofstream out(temp, std::ios::trunc);
     if (!out)
         return Error::fail("Cannot write " + _path.string());

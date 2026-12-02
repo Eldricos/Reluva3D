@@ -18,9 +18,9 @@ struct Action {
     std::string context;
     std::vector<std::string> defaultBindings;
     bool analogue = false;
-    bool exclusive = false; ///< Opt in to deterministic cross-action conflict protection.
+    bool exclusive = false;           ///< Opt in to deterministic cross-action conflict protection.
     std::string conflictContext = {}; ///< Optional shared runtime conflict scope; does not change the saved key.
-    std::string conflictGroup = {}; ///< Nonempty matching groups intentionally share controls.
+    std::string conflictGroup = {};   ///< Nonempty matching groups intentionally share controls.
 };
 
 /** Whether actions share a conflict scope and are not intentional partners. */
@@ -40,10 +40,11 @@ bool bindingsConflict(const std::string &a, const std::string &b, const BindingA
 /** Add aliases for engines consuming normalized joystick events (not legacy raw SDL events). */
 void addNormalizedEventAliases(BindingAliases &aliases, int player);
 /** Map each standardized axis direction to the raw signs reached by a linear SDL binding. */
-void addAxisAliases(BindingAliases &aliases, const std::string &standard, const std::string &raw,
-                    float inputMin, float inputMax, float outputMin, float outputMax);
+void addAxisAliases(BindingAliases &aliases, const std::string &standard, const std::string &raw, float inputMin,
+                    float inputMax, float outputMin, float outputMax);
 /** Add raw directions reached during a calibrated pedal's active travel. */
-void addPedalAliases(BindingAliases &aliases, const std::string &standard, const std::string &raw, float rest, float full);
+void addPedalAliases(BindingAliases &aliases, const std::string &standard, const std::string &raw, float rest,
+                     float full);
 
 /** Whether a configured binding in the context reserves the given native token. */
 bool reservesNativeBinding(const std::vector<std::string> &bindings, const std::string &token,
@@ -74,12 +75,16 @@ public:
     float value(const std::string &id) const;
     /** Temporarily mask normalized event tokens represented by accepted polled bindings. */
     void suppressPolledEvents(const Resolver &polled, const BindingAliases &aliases);
+
 private:
     float tokenValue(const std::string &token) const;
     void clearEventSuppression();
     using AcceptedBinding = std::pair<const Action *, const std::string *>;
     std::vector<AcceptedBinding> acceptedBindings() const;
-    struct Entry { Action action; std::vector<std::string> tokens; };
+    struct Entry {
+        Action action;
+        std::vector<std::string> tokens;
+    };
     std::vector<Entry> _actions;
     BindingAliases _aliases;
     std::string _context;

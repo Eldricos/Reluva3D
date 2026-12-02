@@ -1129,19 +1129,17 @@ bool LevelView::viewerKeys() const {
 }
 
 std::vector<input::Action> LevelView::inputActions() {
-    return {
-        {"forward", "Move forward", "gameplay", {"key:W"}, true},
-        {"back", "Move backward", "gameplay", {"key:S"}, true},
-        {"left", "Strafe left", "gameplay", {"key:A"}, true},
-        {"right", "Strafe right", "gameplay", {"key:D"}, true},
-        {"turn_left", "Turn left", "gameplay", {"key:LeftArrow"}, true},
-        {"turn_right", "Turn right", "gameplay", {"key:RightArrow"}, true},
-        {"look_up", "Look up", "gameplay", {"key:UpArrow"}, true},
-        {"look_down", "Look down", "gameplay", {"key:DownArrow"}, true},
-        {"jump", "Jump", "gameplay", {"key:Space", "key:E"}, false},
-        {"duck", "Crouch", "gameplay", {"key:C", "key:Q"}, false},
-        {"fire", "Fire", "gameplay", {"key:LeftCtrl", "key:RightCtrl", "key:F"}, false}
-    };
+    return {{"forward", "Move forward", "gameplay", {"key:W"}, true},
+            {"back", "Move backward", "gameplay", {"key:S"}, true},
+            {"left", "Strafe left", "gameplay", {"key:A"}, true},
+            {"right", "Strafe right", "gameplay", {"key:D"}, true},
+            {"turn_left", "Turn left", "gameplay", {"key:LeftArrow"}, true},
+            {"turn_right", "Turn right", "gameplay", {"key:RightArrow"}, true},
+            {"look_up", "Look up", "gameplay", {"key:UpArrow"}, true},
+            {"look_down", "Look down", "gameplay", {"key:DownArrow"}, true},
+            {"jump", "Jump", "gameplay", {"key:Space", "key:E"}, false},
+            {"duck", "Crouch", "gameplay", {"key:C", "key:Q"}, false},
+            {"fire", "Fire", "gameplay", {"key:LeftCtrl", "key:RightCtrl", "key:F"}, false}};
 }
 
 void LevelView::configureInput(const std::map<std::string, std::string> &settings) {
@@ -1159,8 +1157,8 @@ void LevelView::configureInput(const std::map<std::string, std::string> &setting
 }
 
 bool LevelView::gameplayInputActive() const {
-    return _inputConfigured && _inputFocused && _play && !_freeCam &&
-        !_play->paused() && !_play->windowsOpen() && !_play->menuShowing() && !_view.letterbox;
+    return _inputConfigured && _inputFocused && _play && !_freeCam && !_play->paused() && !_play->windowsOpen() &&
+           !_play->menuShowing() && !_view.letterbox;
 }
 
 void LevelView::releaseGameplayInput() {
@@ -1193,7 +1191,7 @@ void LevelView::applyGameplayInput(ScriptLevel::Controls &c) {
         _inputArmed = neutral;
     auto amount = [&](const char *id, bool native) {
         return _inputOverrides.count(id) ? (_inputArmed ? std::clamp(std::abs(_gameInput.value(id)), 0.0f, 1.0f) : 0.0f)
-                                        : float(native);
+                                         : float(native);
     };
     c.forward = amount("forward", _held[kForward]) - amount("back", _held[kBack]);
     c.strafe = amount("right", _held[kRight]) - amount("left", _held[kLeft]);
@@ -1210,8 +1208,10 @@ void LevelView::applyGameplayInput(ScriptLevel::Controls &c) {
         const bool down = id == "jump" ? c.jump : c.fire;
         if (down && !_inputHeld.count(id))
             _play->press(id == "jump" ? "Jump" : "Fire");
-        if (down) _inputHeld.insert(id);
-        else _inputHeld.erase(id);
+        if (down)
+            _inputHeld.insert(id);
+        else
+            _inputHeld.erase(id);
     }
     _gameInput.beginFrame();
 }
@@ -1313,8 +1313,7 @@ void LevelView::handleEvent(const Event &ev) {
             } else if (ev.key == key::kLCtrl || ev.key == key::kRCtrl || ev.key == 'f') {
                 if (!gameplayInputActive() || !_inputOverrides.count("fire"))
                     _play->press("Fire");
-            }
-            else if (ev.key >= '0' && ev.key <= '9') // the weapons, as the game binds them
+            } else if (ev.key >= '0' && ev.key <= '9') // the weapons, as the game binds them
                 _play->pressKey(std::string(1, char(ev.key)));
             else if (ev.key >= key::kF1 && ev.key < key::kF1 + 12) // the communicator, the tricorder...
                 _play->pressKey("F" + std::to_string(ev.key - key::kF1 + 1));
@@ -3112,8 +3111,8 @@ void LevelView::updatePlay(float dt) {
     c.fire = _held[kFire];
     if (gameplayInputActive())
         applyGameplayInput(c);
-    else if (_inputConfigured && (!_inputFocused || _view.letterbox || _play->paused() ||
-                                   _play->windowsOpen() || _play->menuShowing()))
+    else if (_inputConfigured &&
+             (!_inputFocused || _view.letterbox || _play->paused() || _play->windowsOpen() || _play->menuShowing()))
         c = {};
     _mouseDx = _mouseDy = 0;
     _play->advance(dt);

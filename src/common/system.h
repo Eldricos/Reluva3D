@@ -26,20 +26,20 @@ namespace reluva {
 struct DisplayOptions {
     static constexpr int kAutoScale = -1;
     std::string fullscreenMode = "borderless"; ///< Desktop or exclusive fullscreen, when fullscreen is active.
-    int fpsLimit = 0; ///< Zero leaves the engine's presentation rate unchanged.
-    bool confineMouse = false; ///< Confine the visible pointer while the game has focus.
-    bool manualPause = false; ///< Opt in only after the engine has verified safe pause behaviour.
-    std::string audioDevice; ///< Preferred playback device name, empty means system default.
-    bool fullscreen = false;     // start in full screen (Alt+Enter still switches)
-    int windowScale = 0;         // the window as a multiple of the game's size; 0: as it is;
-                                 // kAutoScale: 2 where it fits, else 1
-    bool integerScaling = false; // whole multiples only, with borders
-    bool smooth = false;         // smoothed (linear) instead of sharp pixels, when scaled
-    bool pauseOnFocusLoss = true; // suspend gameplay when the window loses focus
+    int fpsLimit = 0;                          ///< Zero leaves the engine's presentation rate unchanged.
+    bool confineMouse = false;                 ///< Confine the visible pointer while the game has focus.
+    bool manualPause = false;                  ///< Opt in only after the engine has verified safe pause behaviour.
+    std::string audioDevice;                   ///< Preferred playback device name, empty means system default.
+    bool fullscreen = false;                   // start in full screen (Alt+Enter still switches)
+    int windowScale = 0;                       // the window as a multiple of the game's size; 0: as it is;
+                                               // kAutoScale: 2 where it fits, else 1
+    bool integerScaling = false;               // whole multiples only, with borders
+    bool smooth = false;                       // smoothed (linear) instead of sharp pixels, when scaled
+    bool pauseOnFocusLoss = true;              // suspend gameplay when the window loses focus
     bool titleLanguage = false;
     bool titleVersion = false;
     bool titleFps = false;
-    bool vsync = true;           // wait for the display's refresh
+    bool vsync = true; // wait for the display's refresh
 
     /** Compared field by field: equal to DisplayOptions{} when nothing is set. */
     bool operator==(const DisplayOptions &) const = default;

@@ -201,8 +201,7 @@ void CarSim::step(const CarControls &controls, const CollisionWorld &world, floa
         const bool directionSafe = requested == 0 || (requested < 0 ? speed < 1 : speed > -1);
         const bool clutchReady = controls.clutchThreshold <= 0 || controls.clutch >= controls.clutchThreshold;
         if (requested != gear) {
-            if (requested >= -1 && requested <= _setup.gears && directionSafe &&
-                (requested == 0 || clutchReady)) {
+            if (requested >= -1 && requested <= _setup.gears && directionSafe && (requested == 0 || clutchReady)) {
                 gear = requested;
                 _shiftTimer = gear == 0 ? 0 : _setup.gearChangeTime / 2;
             } else {
@@ -273,7 +272,8 @@ void CarSim::substep(const CarControls &controls, const CollisionWorld &world, f
     // then brakes; the throttle when stopped in reverse goes forward again.
     if (automatic && gear > 0 && controls.brake > 0.1f && controls.throttle < 0.1f && speed < 0.5f)
         gear = -1;
-    else if (automatic && gear < 0 && !_backingOut && controls.throttle > 0.1f && controls.brake < 0.1f && speed > -0.5f)
+    else if (automatic && gear < 0 && !_backingOut && controls.throttle > 0.1f && controls.brake < 0.1f &&
+             speed > -0.5f)
         gear = 1;
     else if (automatic && controls.reverse && !_reverseHeld && std::fabs(speed) < 0.5f)
         gear = gear < 0 ? 1 : -1;
@@ -290,8 +290,7 @@ void CarSim::substep(const CarControls &controls, const CollisionWorld &world, f
         gear = 1;
     }
     const bool backwards = gear < 0 && automatic && !_backingOut; // the pedals swap
-    const float coupling = controls.directGear && gear == 0 ? 0 :
-        1 - std::clamp(controls.clutch, 0.0f, 1.0f);
+    const float coupling = controls.directGear && gear == 0 ? 0 : 1 - std::clamp(controls.clutch, 0.0f, 1.0f);
     const float drive = coupling * (_backingOut ? controls.throttle : backwards ? controls.brake : controls.throttle);
     const float braking = backwards ? controls.throttle : controls.brake;
 
