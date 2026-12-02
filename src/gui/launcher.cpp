@@ -2928,6 +2928,35 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
             drawSetting(section, engineId, auxiliary);
         }
         ImGui::PushID(player);
+        if (ImGui::TreeNode("Transmission setup")) {
+            GameOption mode{settings::kTransmissionMode[player], "Transmission mode",
+                "Shared transmission configuration; engine support is being integrated.", true,
+                {{"native", "Game defaults"}, {"sequential", "Sequential"}, {"hpattern", "H-pattern"}}};
+            drawSetting(section, engineId, mode);
+            const auto transmission = settings::transmissionProfile(_config.settingsFor(section), player);
+            if (transmission.mode == settings::TransmissionMode::kHPattern) {
+                GameOption clutch{settings::kClutchRequired[player], "Require clutch",
+                    "Require calibrated clutch travel for a gear change in supporting engines.", true,
+                    {{"0", "No"}, {"1", "Yes"}}};
+                drawSetting(section, engineId, clutch);
+                GameOption threshold{settings::kClutchThreshold[player], "Clutch threshold",
+                    "Minimum clutch depression for gear changes.", true,
+                    {{"0.25", "25%"}, {"0.5", "50%"}, {"0.75", "75%"}, {"1", "100%"}}};
+                drawSetting(section, engineId, threshold);
+                for (int selector = 0; selector < 9; ++selector) {
+                    const auto key = settings::gearButtonKey(player, selector);
+                    GameOption gear{key, selector ? "Gear " + std::to_string(selector) : "Reverse gear",
+                        "Physical button on the assigned standalone shifter; duplicate buttons are invalid.", true,
+                        {{"-1", "Unassigned"}}};
+                    for (int button = 0; button < 32; ++button)
+                        gear.choices.emplace_back(std::to_string(button), "Button " + std::to_string(button));
+                    drawSetting(section, engineId, gear);
+                }
+                if (!transmission.valid) ImGui::TextWrapped("Duplicate gear buttons: selection disabled until corrected.");
+                ImGui::TextDisabled("Release all assigned gear selectors for neutral.");
+            }
+            ImGui::TreePop();
+        }
         if (ImGui::SmallButton("Identify controller...")) {
             _identifySection = section;
             _identifyKey = device.key;

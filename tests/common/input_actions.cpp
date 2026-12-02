@@ -14,6 +14,26 @@ using namespace reluva;
 bool near(float a, float b) { return std::abs(a-b) < .001f; }
 
 void testGearSelection() {
+    const auto p = settings::transmissionProfile({
+        {"transmission_mode","hpattern"},{"gear_button_0","7"},{"gear_button_1","3"},
+        {"clutch_required","1"},{"clutch_threshold","0.5"}
+    },0);
+    CHECK(p.mode == settings::TransmissionMode::kHPattern && p.clutchRequired);
+    CHECK(near(p.clutchThreshold,.5f) && p.valid);
+    AuxiliaryInputState shifter;
+    CHECK(!settings::selectedGear(p,shifter,6).valid);
+    shifter.connected = true;
+    CHECK(settings::selectedGear(p,shifter,6).valid && settings::selectedGear(p,shifter,6).gear == 0);
+    shifter.buttons = 1u << 3;
+    CHECK(settings::selectedGear(p,shifter,6).gear == 1);
+    shifter.buttons |= 1u << 7;
+    CHECK(!settings::selectedGear(p,shifter,6).valid);
+    const auto duplicate = settings::transmissionProfile({
+        {"transmission_mode","hpattern"},{"gear_button_1","4"},{"gear_button_2","4"}
+    },0);
+    CHECK(!duplicate.valid && !settings::selectedGear(duplicate,shifter,6).valid);
+    const auto p2 = settings::transmissionProfile({{"transmission_mode_2","sequential"},{"gear_button_1_p2","9"}},1);
+    CHECK(p2.mode == settings::TransmissionMode::kSequential && p2.gearButton[1] == 9);
     CHECK(settings::decodeGearSelection(0, 6).valid);
     CHECK(settings::decodeGearSelection(0, 6).gear == 0);
     CHECK(settings::decodeGearSelection(1, 6).gear == -1);

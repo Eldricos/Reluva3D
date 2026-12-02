@@ -266,6 +266,56 @@ GearSelection decodeGearSelection(uint32_t selected, int forwardGears) {
     return {};
 }
 
+std::string gearButtonKey(int player, int selector) {
+    return "gear_button_" + std::to_string(selector) + (player == 1 ? "_p2" : "");
+}
+
+TransmissionProfile transmissionProfile(const std::map<std::string, std::string> &s, int player) {
+    TransmissionProfile p;
+    if (player < 0 || player > 1) return p;
+    if (const auto *mode = find(s, kTransmissionMode[player])) {
+        if (*mode == "sequential") p.mode = TransmissionMode::kSequential;
+        else if (*mode == "hpattern") p.mode = TransmissionMode::kHPattern;
+    }
+    p.clutchRequired = flag(s, kClutchRequired[player], false);
+    if (const auto *value = find(s, kClutchThreshold[player])) {
+        char *end = nullptr;
+        const float n = std::strtof(value->c_str(), &end);
+        if (end != value->c_str() && !*end && std::isfinite(n))
+            p.clutchThreshold = std::clamp(n, .05f, 1.0f);
+    }
+    uint32_t used = 0;
+    for (int i = 0; i < 9; ++i) {
+        const auto key = gearButtonKey(player, i);
+        if (const auto *value = find(s, key.c_str())) {
+            char *end = nullptr;
+            const long n = std::strtol(value->c_str(), &end, 10);
+            if (end != value->c_str() && !*end && n >= 0 && n < 32) {
+                p.gearButton[i] = static_cast<int>(n);
+                const uint32_t bit = 1u << n;
+                if (used & bit) p.valid = false;
+                used |= bit;
+            }
+        }
+    }
+    return p;
+}
+
+GearSelection selectedGear(const TransmissionProfile &profile, const AuxiliaryInputState &shifter, int forwardGears) {
+    if (!profile.valid || profile.mode != TransmissionMode::kHPattern || !shifter.connected) return {};
+    uint32_t selected = 0, used = 0;
+    for (int i = 0; i < 9; ++i) {
+        const int button = profile.gearButton[i];
+        if (button < 0 || button >= 32) continue;
+        const uint32_t bit = 1u << button;
+        if (used & bit) return {};
+        used |= bit;
+        if (shifter.buttons & bit) selected |= 1u << i;
+    }
+    if (!used) return {};
+    return decodeGearSelection(selected, forwardGears);
+}
+
 DisplayOptions display(const std::map<std::string, std::string> &s) {
     DisplayOptions d;
     d.fullscreen = flag(s, kFullscreen, d.fullscreen);

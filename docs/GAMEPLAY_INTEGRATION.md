@@ -559,3 +559,9 @@ are ignored. The shared direct-gear decoder is the first transmission primitive:
 no active selector means neutral, a single supported selector means that gear,
 and simultaneous or out-of-range selectors are invalid. Engine integration
 and selector configuration are separate subsequent steps.
+
+Per-player transmission settings now persist through the launcher: native,
+sequential or H-pattern mode, clutch requirement and threshold, and standalone
+shifter buttons for reverse and gears 1–8. Duplicate mappings invalidate the
+selector profile; disconnected or wholly unassigned shifters report invalid,
+not neutral. These settings are preparatory until engine integration is complete.

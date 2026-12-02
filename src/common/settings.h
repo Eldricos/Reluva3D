@@ -72,6 +72,21 @@ constexpr const char *kControllerDevice = "controller_device";
 constexpr const char *kSecondControllerDevice = "controller_device_2";
 constexpr const char *kPedalDevice[2] = {"pedal_device", "pedal_device_2"};
 constexpr const char *kShifterDevice[2] = {"shifter_device", "shifter_device_2"};
+constexpr const char *kTransmissionMode[2] = {"transmission_mode", "transmission_mode_2"};
+constexpr const char *kClutchRequired[2] = {"clutch_required", "clutch_required_2"};
+constexpr const char *kClutchThreshold[2] = {"clutch_threshold", "clutch_threshold_2"};
+enum class TransmissionMode { kNative, kSequential, kHPattern };
+struct TransmissionProfile {
+    TransmissionMode mode = TransmissionMode::kNative;
+    bool clutchRequired = false;
+    float clutchThreshold = .75f;
+    int gearButton[9] = {-1,-1,-1,-1,-1,-1,-1,-1,-1}; ///< Reverse then gears 1..8.
+    bool valid = true; ///< False if selectors have duplicate assignments.
+};
+TransmissionProfile transmissionProfile(const std::map<std::string, std::string> &values, int player);
+std::string gearButtonKey(int player, int selector);
+/** Decode held selectors from the player's independent shifter; disconnected is invalid. */
+GearSelection selectedGear(const TransmissionProfile &profile, const AuxiliaryInputState &shifter, int forwardGears);
 
 // The settings every engine has, as kept in reluva.ini: for every game
 // ([reluva]), for an engine's games ([engine:<id>]) or for one game (its own
