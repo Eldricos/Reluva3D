@@ -71,7 +71,26 @@ void Platform::updateScreen() {
             }
         }
     }
-    _system.updateScreen(_frame);
+    const bool virtualCursor = _adventureInput.virtualPointer() && _mouseVisible;
+    if (_virtualCursor != virtualCursor) {
+        _virtualCursor = virtualCursor;
+        _system.setMouseCursorVisible(_mouseVisible && !_virtualCursor);
+    }
+    if (_virtualCursor) {
+        _pointerFrame = _frame;
+        // Pick the lightest and darkest palette entries for indexed frames.
+        int light = 255, dark = 0, high = -1, low = 766;
+        for (int i = 0; i < 256; ++i) {
+            const uint8_t *rgb = _palette.data() + 3 * i;
+            const int sum = int(rgb[0]) + rgb[1] + rgb[2];
+            if (sum > high) high = sum, light = i;
+            if (sum < low) low = sum, dark = i;
+        }
+        _adventureInput.drawMarker(_pointerFrame, uint8_t(light), uint8_t(dark));
+        _system.updateScreen(_pointerFrame);
+    } else {
+        _system.updateScreen(_frame);
+    }
 }
 
 void Platform::setWindowCaption(const std::string &caption) {
@@ -81,7 +100,7 @@ void Platform::setWindowCaption(const std::string &caption) {
 bool Platform::showMouse(bool visible) {
     const bool was = _mouseVisible;
     _mouseVisible = visible;
-    _system.setMouseCursorVisible(visible);
+    _system.setMouseCursorVisible(visible && !_virtualCursor);
     return was;
 }
 
@@ -107,6 +126,7 @@ void Platform::refreshCursor() {
 }
 
 void Platform::setTextInput(bool on) {
+    _adventureInput.textInput(on);
     if (on == _textInput)
         return;
     _textInput = on;
@@ -227,7 +247,7 @@ bool Platform::pollEvent(Event &event) {
         return true;
     }
     reluva::Event in;
-    while (_system.pollEvent(in))
+    while (_adventureInput.poll(_system, in, _screen.w, _screen.h))
         if (translate(in, event))
             return true;
     return false;

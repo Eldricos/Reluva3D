@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "common/adventure_pointer.h"
+
 #include "audio/mixer.h"
 #include "graphics/cursor.h"
 #include "graphics/draw.h"
@@ -86,6 +88,8 @@ public:
      *        none, when nothing is read or written.
      */
     Platform(System &system, audio::Mixer *mixer, std::filesystem::path saveDir);
+    /** Enable shared controller pointer mappings for this game launch. */
+    void configureInput(const std::map<std::string, std::string> &settings) { _adventureInput.configure(true, settings); }
 
     /** The System underneath. */
     System &system() { return _system; }
@@ -192,6 +196,9 @@ private:
     Point clampToScreen(int x, int y) const;
     bool translate(const reluva::Event &in, Event &out);
 
+    input::AdventurePointer _adventureInput;
+    bool _virtualCursor = false;
+    Surface _pointerFrame;
     System &_system;
     audio::Mixer *_mixer;
     std::filesystem::path _saveDir;

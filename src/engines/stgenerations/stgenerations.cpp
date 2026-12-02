@@ -217,6 +217,16 @@ public:
         return options;
     }
 
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        caps.actionBindings = gameId == kGameId;
+        return caps;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameplayCapabilities(gameId).actionBindings ? input::AdventurePointer::actions(true) : std::vector<InputAction>{};
+    }
+
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
         return std::make_unique<StgenerationsEngine>(system, target);
     }
@@ -239,6 +249,7 @@ Error runGame(System &system, const GameTarget &target, const MakeGame &make) {
     if (audioErr)
         log::warning("No sound: %s", audioErr.message.c_str());
     Platform platform(system, &mixer, target.savePath);
+    platform.configureInput(target.settings);
     platform.setSoundOutput(!audioErr);
     platform.setWindowCaption("Reluva - " + target.description);
     // The game goes before the mixer it plays through.

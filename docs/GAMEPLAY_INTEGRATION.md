@@ -226,7 +226,24 @@ triggering the main menu's Escape-to-quit shortcut. Text entry remains
 native keyboard input. Strategy play and actual save/load and multiplayer
 sessions are not implemented in BOTF, so no commands for those systems
 are advertised. This completes the initial nine-engine adapter pass;
-other engines remain to be assessed. None of these adapters has been compiled or exercised yet. Keep that capability false until its consumer and native
+other engines remain to be assessed.
+
+Generations and Harbinger now expose shared controller pointer and native
+interface-key mappings through their existing platform event loops.
+Generations supports left/right/middle clicks, scrolling, Escape, Enter,
+Space and Tab (the native combat next-target key). Harbinger supports
+left/right click, Escape, Enter and M (the native deck map shortcut).
+Both expose four analogue pointer directions, allow either assigned
+controller and retain native keyboard/mouse input. Mapped keys are
+suppressed while entering text, and focus changes clear mappings.
+Pointer motion is time-based with a 420-pixel/second maximum per axis.
+A presentation-only marker follows the controller pointer while the
+game's pointer is visible; indexed Harbinger frames currently use
+palette indices 0 and 255. These are interface mappings, not complete
+combat/action-specific command remappings; native contexts and original
+mode continue to determine what the keys do. New Worlds remains excluded
+because its Engine::run reports that it is not playable, and testbed
+is not a game target. None of these adapters has been compiled or exercised yet. Keep that capability false until its consumer and native
 defaults have been verified. Hosted engines should adapt their emulated
 input interface, rather than injecting arbitrary key events globally.
 

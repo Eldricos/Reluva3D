@@ -162,6 +162,7 @@ public:
         } audioOff{_sys};
 
         Platform platform(_sys, audioOut ? &mixer : nullptr, _target.savePath);
+        platform.configureInput(_target.settings);
         try {
             Harbinger game(&platform, options);
             game.run();
@@ -281,6 +282,16 @@ public:
                             {{"0", "None"}, {"1", "Some"}, {"2", "More"}, {"3", "All"}}},
                        });
         return options;
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        caps.actionBindings = gameId == kGameId;
+        return caps;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameplayCapabilities(gameId).actionBindings ? input::AdventurePointer::actions(false) : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
