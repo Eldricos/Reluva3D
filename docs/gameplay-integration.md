@@ -762,3 +762,9 @@ individual axis directions are respected. Reserved H-pattern output actions
 are excluded from the remapping claims, and the original controller sample
 remains available for gear selection and clutch gating. Guest keyboard and
 mouse forwarding are unchanged.
+
+id Tech 3's native joystick adapter consumes only player-one joystick events;
+shared action remappings retain both player sources. Focus loss clears the
+native adapter's held buttons, axes and hat, allowing the next frame to emit
+releases. Shared gameplay arbitration uses normalized event aliases only when
+advertised by the backend.

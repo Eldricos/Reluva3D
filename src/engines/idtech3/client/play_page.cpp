@@ -1176,6 +1176,8 @@ void PlayPage::typingEvent(const Event &ev) {
 void PlayPage::handleEvent(const Event &ev) {
     _input.actionEvent(ev, !_menuOpen && _typing == Typing::kNone && _renderer && _cgame && !playingDemo());
     // The joystick, read once a frame (pollJoystick).
+    if (ev.type == EventType::kFocusLost)
+        _joystick.event(ev);
     if (ev.type == EventType::kJoyButtonDown || ev.type == EventType::kJoyButtonUp || ev.type == EventType::kJoyAxis ||
         ev.type == EventType::kJoyHat || ev.type == EventType::kJoyRemoved) {
         _joystick.event(ev);

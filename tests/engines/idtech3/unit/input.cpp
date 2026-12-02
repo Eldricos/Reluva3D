@@ -123,6 +123,32 @@ static void testJoystick() {
     CHECK(KeyBindings::keyName(185) == "JOY1" && KeyBindings::keyName(216) == "JOY32" &&
           KeyBindings::keyName(232) == "AUX16");
 
+    // Secondary events cannot change or remove the native primary joystick.
+    cvars.set("in_joystick", "1");
+    event(EventType::kJoyRemoved);
+    joy.frame(cvars);
+    event(EventType::kJoyButtonDown, 0);
+    event(EventType::kJoyAxis, 1, -32768);
+    f = joy.frame(cvars);
+    CHECK(f.keys.size() == 1 && f.y == 127);
+    Event secondary{};
+    secondary.joyPlayer = 1;
+    secondary.type = EventType::kJoyRemoved;
+    joy.event(secondary);
+    secondary.type = EventType::kJoyButtonDown;
+    secondary.joyButton = 1;
+    joy.event(secondary);
+    secondary.type = EventType::kJoyAxis;
+    secondary.joyAxis = 1;
+    secondary.joyValue = 32767;
+    joy.event(secondary);
+    f = joy.frame(cvars);
+    CHECK(f.keys.empty() && f.y == 127);
+    event(EventType::kFocusLost);
+    f = joy.frame(cvars);
+    CHECK(f.keys.size() == 1 && f.keys[0] == std::make_pair(185, false) && f.y == 0);
+    CHECK(joy.frame(cvars).keys.empty());
+
     // The player: y forward moves forward, added to the keys' and held to
     // 127; x turns at a hundredth of cl_yawspeed per step (right: negative).
     PlayerInput input;

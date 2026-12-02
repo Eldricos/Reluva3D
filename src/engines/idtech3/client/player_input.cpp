@@ -104,6 +104,11 @@ void PlayerInput::updateActions(System &sys, bool playing) {
         releaseActions();
         return;
     }
+    input::BindingAliases aliases;
+    if (sys.normalizedJoystickEvents())
+        for (int player = 0; player < 2; ++player)
+            input::addNormalizedEventAliases(aliases, player);
+    _actions.setBindingAliases(std::move(aliases));
     for (int player = 0; player < 2; ++player) {
         GamepadState pad;
         _actions.controller(player, sys.readGamepad(player, pad) ? &pad : nullptr);

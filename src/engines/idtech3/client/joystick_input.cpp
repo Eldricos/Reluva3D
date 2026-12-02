@@ -29,6 +29,9 @@ void JoystickInput::registerCvars(CvarStore &cvars) {
 }
 
 void JoystickInput::event(const Event &ev) {
+    // The legacy joystick belongs to player one; shared actions can use both.
+    if (ev.type != EventType::kFocusLost && ev.joyPlayer != 0)
+        return;
     switch (ev.type) {
     case EventType::kJoyButtonDown:
     case EventType::kJoyButtonUp:
@@ -44,6 +47,7 @@ void JoystickInput::event(const Event &ev) {
     case EventType::kJoyHat:
         _hat = ev.joyHat;
         break;
+    case EventType::kFocusLost:
     case EventType::kJoyRemoved:
         _buttons = 0;
         _axes = {};
