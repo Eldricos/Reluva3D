@@ -62,6 +62,12 @@ uint16_t modifierFor(uint32_t k) {
         k==key::kLAlt||k==key::kRAlt ? keymod::kAlt : 0;
 }
 }
+bool actionsConflict(const Action &a, const Action &b) {
+    const auto &ac = a.conflictContext.empty() ? a.context : a.conflictContext;
+    const auto &bc = b.conflictContext.empty() ? b.context : b.conflictContext;
+    return ac == bc && (a.conflictGroup.empty() || a.conflictGroup != b.conflictGroup);
+}
+
 std::vector<std::string> bindings(const std::string &s) {
     std::vector<std::string> result;
     size_t pos = 0;
@@ -285,7 +291,8 @@ float Resolver::value(const std::string &id) const {
                 // Declaration order is stable, independent of the order callers query actions.
                 for (const auto &prior : _actions) {
                     if (&prior == &entry) break;
-                    if (!prior.action.exclusive || prior.action.context != _context) continue;
+                    if (!prior.action.exclusive || prior.action.context != _context ||
+                        !actionsConflict(prior.action, entry.action)) continue;
                     for (const auto &other : prior.tokens) {
                         const float active = std::abs(tokenValue(other));
                         if ((prior.action.analogue ? active > 0 : active >= .5f) &&

@@ -2236,7 +2236,7 @@ void Launcher::drawInputBindings() {
         }
         for (const auto &other : actions) {
             const auto tokens = input::bindings(binding(other));
-            if (keyFor(other) != _bindingCapture && other.context == selected->context &&
+            if (keyFor(other) != _bindingCapture && input::actionsConflict(other, *selected) &&
                 std::any_of(tokens.begin(), tokens.end(), [&](const auto &token) { return input::bindingsConflict(token, value, aliases); })) {
                 _bindingError = "Already assigned to " + other.label + " in this context.";
                 return;
@@ -2448,7 +2448,7 @@ void Launcher::drawInputBindings() {
             ImGui::Text("%s / %s", action.context.c_str(), action.label.c_str());
             auto tokens = input::bindings(binding(action));
             for (const auto &other : actions) {
-                if (keyFor(other) == key || other.context != action.context) continue;
+                if (keyFor(other) == key || !input::actionsConflict(other, action)) continue;
                 const auto others = input::bindings(binding(other));
                 if (std::any_of(tokens.begin(), tokens.end(), [&](const auto &token) {
                     return std::any_of(others.begin(), others.end(), [&](const auto &candidate) {

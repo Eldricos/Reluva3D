@@ -104,6 +104,17 @@ void testResolver() {
     CHECK(resolver.value("scroll")==0);
 }
 
+void testConflictScopes() {
+    const input::Action steering{"steering","Steering","controller",{"axis:0"},true,true,"controller","steering"};
+    const input::Action left{"left","Left","steering directions",{"axis:0-"},true,true,"controller","steering"};
+    const input::Action brake{"brake","Brake","controller",{"axis:0-"},true,true,"controller"};
+    const input::Action menu{"menu","Menu","menu",{"axis:0-"},true,true};
+    CHECK(!input::actionsConflict(steering, left));
+    CHECK(input::actionsConflict(left, brake));
+    CHECK(!input::actionsConflict(left, menu));
+    CHECK(input::actionsConflict(brake, steering));
+}
+
 void testExclusiveActions() {
     input::Resolver resolver;
     resolver.configure({
@@ -189,6 +200,7 @@ static const reluva::test::Suite kSuite("common.unit.input_actions", {
     {"binding conflicts", [](const std::filesystem::path &) { testBindings(); }},
     {"resolver state", [](const std::filesystem::path &) { testResolver(); }},
     {"exclusive actions", [](const std::filesystem::path &) { testExclusiveActions(); }},
+    {"runtime conflict scopes", [](const std::filesystem::path &) { testConflictScopes(); }},
     {"calibration", [](const std::filesystem::path &) { testCalibration(); }},
     {"auxiliary calibration", [](const std::filesystem::path &) { testAuxiliaryCalibration(); }},
 });

@@ -378,3 +378,11 @@ aliases. Earlier exclusive declarations reserve overlapping active inputs
 within the current context; independent alternatives remain available.
 Nonexclusive actions keep their historical behavior. Engines must explicitly
 opt in and supply confirmed aliases; this is not yet enabled engine-wide.
+
+Action declarations can specify a conflict scope independently of their
+persistent binding context, plus an intentional sharing group. NFS uses the
+controller scope for both steering directions and controller actions; the
+three steering actions intentionally share their inputs. AGE driving overrides
+and explicitly remapped NFS actions opt into exclusive resolver arbitration.
+Native defaults remain unchanged; runtime hardware aliases are not yet supplied
+by these engines.

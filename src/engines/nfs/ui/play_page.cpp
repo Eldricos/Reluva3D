@@ -166,17 +166,24 @@ std::vector<input::Action> PlayPage::inputActions() {
     // The twelfth DirectInput button was advertised but unused. It can
     // carry a clutch switch or another physical shifter button.
     actions.push_back({"button11", "Virtual button 12 (assign in game)", "controller", {}, false});
+    for (auto &action : actions) {
+        action.conflictContext = "controller";
+        if (action.id == "steering" || action.id == "steer_left" || action.id == "steer_right")
+            action.conflictGroup = "steering";
+    }
     return actions;
 }
 
 void PlayPage::configureInput(const std::map<std::string, std::string> &settings) {
     auto declarations = inputActions();
+    _drivingOverrides.clear();
     std::map<std::string, std::string> overrides;
     for (auto &a : declarations) {
         const auto key = "binding." + a.context + "." + a.id;
         if (const auto it = settings.find(key); it != settings.end()) {
             _drivingOverrides.insert(a.id);
             overrides["binding.controller." + a.id] = it->second;
+            a.exclusive = true;
         }
         a.context = "controller";
     }

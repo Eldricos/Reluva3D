@@ -133,7 +133,7 @@ uint32_t controlBit(Control control) {
 std::vector<input::Action> RaceScreen::inputActions() {
     std::vector<input::Action> actions;
     for (const auto &a : kDriveActions)
-        actions.push_back({a.id, controlFallbackName(a.control), "driving", {}, a.analogue});
+        actions.push_back({a.id, controlFallbackName(a.control), "driving", {}, a.analogue, true});
     return actions;
 }
 

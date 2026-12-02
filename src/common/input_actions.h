@@ -17,8 +17,12 @@ struct Action {
     std::vector<std::string> defaultBindings;
     bool analogue = false;
     bool exclusive = false; ///< Opt in to deterministic cross-action conflict protection.
+    std::string conflictContext; ///< Optional shared runtime conflict scope; does not change the saved key.
+    std::string conflictGroup; ///< Nonempty matching groups intentionally share controls.
 };
 
+/** Whether actions share a conflict scope and are not intentional partners. */
+bool actionsConflict(const Action &a, const Action &b);
 /** Decode alternatives separated by semicolons; an empty override is unbound. */
 std::vector<std::string> bindings(const std::string &value);
 /** Encode alternative input tokens for an INI value. */
