@@ -281,6 +281,8 @@ jobs:
         shell: bash
         run: python3 tools/format.py --check | tee format.txt
       - name: clang-tidy (changed files)
+        # Formatting failures must not prevent creation of the compile database.
+        if: always()
         shell: bash
         env:
           BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}

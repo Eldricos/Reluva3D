@@ -166,6 +166,7 @@ void armReconnectedAuxiliary(AuxiliaryInputState &state, const PedalProfile *pro
     armed = auxiliaryNeutralForArming(state, profile);
     // Suppress both raw and calibrated consumers for the entire arming sample.
     state = {};
+    state.inputReady = false;
 }
 
 bool controllerNeutralForArming(const GamepadState &state) {

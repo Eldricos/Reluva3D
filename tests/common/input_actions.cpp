@@ -679,11 +679,11 @@ void testAuxiliaryRearming() {
         settings::armReconnectedAuxiliary(state, &profile, armed);
     };
     sample(-1, 0);
-    CHECK(!armed && !state.connected);
+    CHECK(!armed && !state.connected && !state.inputReady);
     sample(1, 1);
     CHECK(!armed && !state.connected);
     sample(1, 0);
-    CHECK(armed && !state.connected);
+    CHECK(armed && !state.connected && !state.inputReady);
     sample(-1, 0);
     CHECK(state.connected && near(state.axes[0], -1));
     state = {};

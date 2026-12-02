@@ -40,6 +40,7 @@ public:
     static std::vector<input::Action> inputActions();
     /** Configure only explicit launcher overrides, including empty/unbound values. */
     void configureActions(const std::map<std::string, std::string> &settings);
+    /** Explicit gameplay bindings that reserve native joystick inputs. */
     const std::vector<std::string> &reservedJoystickBindings() const { return _reservedJoystickBindings; }
     /** Feed physical events only in the gameplay context, never menu/text input. */
     void actionEvent(const Event &ev, bool playing);

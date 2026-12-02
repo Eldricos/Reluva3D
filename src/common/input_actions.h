@@ -19,8 +19,8 @@ struct Action {
     std::vector<std::string> defaultBindings;
     bool analogue = false;
     bool exclusive = false; ///< Opt in to deterministic cross-action conflict protection.
-    std::string conflictContext; ///< Optional shared runtime conflict scope; does not change the saved key.
-    std::string conflictGroup; ///< Nonempty matching groups intentionally share controls.
+    std::string conflictContext = {}; ///< Optional shared runtime conflict scope; does not change the saved key.
+    std::string conflictGroup = {}; ///< Nonempty matching groups intentionally share controls.
 };
 
 /** Whether actions share a conflict scope and are not intentional partners. */
