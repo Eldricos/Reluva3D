@@ -35,6 +35,7 @@ std::string saveDescription(const Lexicon &lexicon, int empire, int turn, int ga
 /** The Load Game and Save Game screens. */
 class LoadSaveScreen : LayoutScreen {
 public:
+    using LayoutScreen::cancelPointerInput;
     using LayoutScreen::setSoundHandler;
     /** Whether the screen is still open, or how it was left. */
     enum class Result { kOpen, kAccepted, kCancelled };

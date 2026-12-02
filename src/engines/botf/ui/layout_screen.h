@@ -47,6 +47,11 @@ enum class UiSound {
 /** A screen drawn from a .wdf layout, over the main menu or as it: what every such screen shares. */
 class LayoutScreen {
 public:
+    /** Cancel a press or timer repeat without dispatching a click. */
+    void cancelPointerInput() {
+        _pressed = _repeating = 0;
+        _repeatNext = 0;
+    }
     /** The time, in milliseconds, for a pulsing button; the engine's, each frame. */
     void setTime(uint64_t millis) { _now = millis; }
     /** Whether a button is pulsing: the screen changes as time passes. */

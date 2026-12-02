@@ -214,7 +214,19 @@ before rearming. Pointer movement uses elapsed time with a capped step.
 The mappings are active in menus and missions because the hosted game
 draws its own pointer in both. They are device-interface mappings, not
 mission-specific commands; native menu synchronization is not provided.
-Other engines have not yet been adapted. None of these adapters has been compiled or exercised yet. Keep that capability false until its consumer and native
+BOTF exposes eight interface actions for the currently implemented main
+menu and setup screens: four proportional pointer directions, selection
+(including dragging and holding timer arrows), dialog accept/cancel and
+next multiplayer text field. The controller pointer is drawn separately
+from the cached screen; native mouse input remains available. Focus and
+screen transitions cancel pending presses, repeats and slider drags
+without activating a button, and mapped inputs require neutral before
+rearming. Mapped accept/cancel is restricted to dialogs rather than
+triggering the main menu's Escape-to-quit shortcut. Text entry remains
+native keyboard input. Strategy play and actual save/load and multiplayer
+sessions are not implemented in BOTF, so no commands for those systems
+are advertised. This completes the initial nine-engine adapter pass;
+other engines remain to be assessed. None of these adapters has been compiled or exercised yet. Keep that capability false until its consumer and native
 defaults have been verified. Hosted engines should adapt their emulated
 input interface, rather than injecting arbitrary key events globally.
 

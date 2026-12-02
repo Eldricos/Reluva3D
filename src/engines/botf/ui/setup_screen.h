@@ -55,6 +55,7 @@ std::map<std::string, std::string> setupIniValues(const GameSetup &setup);
 /** The single-player game setup screen. */
 class SetupScreen : LayoutScreen {
 public:
+    using LayoutScreen::cancelPointerInput;
     using LayoutScreen::repeating;
     using LayoutScreen::setSoundHandler;
     /** Whether the screen is still open, or how it was left. */

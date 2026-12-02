@@ -52,6 +52,8 @@ std::map<std::string, std::string> optionsIniValues(const GameOptions &options);
 /** The options screen. */
 class OptionsScreen : LayoutScreen {
 public:
+    /** Cancel dragging and held buttons without accepting a choice. */
+    void cancelPointerInput() { LayoutScreen::cancelPointerInput(); _dragging = 0; }
     using LayoutScreen::repeating;
     using LayoutScreen::setSoundHandler;
     /** Whether the screen is still open, or how it was left. */

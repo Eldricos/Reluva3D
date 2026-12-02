@@ -21,6 +21,7 @@ namespace reluva::botf {
 /** The main menu: nine buttons, some of which can be used only with a game in progress. */
 class MainMenu : LayoutScreen {
 public:
+    using LayoutScreen::cancelPointerInput;
     /** What the player chose. */
     enum class Choice {
         kNone,

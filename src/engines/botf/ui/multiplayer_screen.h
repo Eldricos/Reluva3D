@@ -23,6 +23,7 @@ namespace reluva::botf {
 /** The Multiplayer Setup screen. */
 class MultiplayerScreen : LayoutScreen {
 public:
+    using LayoutScreen::cancelPointerInput;
     using LayoutScreen::setSoundHandler;
     /** Whether the screen is still open, or how it was left. */
     enum class Result { kOpen, kCancelled };
