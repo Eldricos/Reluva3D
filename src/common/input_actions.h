@@ -45,6 +45,10 @@ void addAxisAliases(BindingAliases &aliases, const std::string &standard, const 
 /** Add raw directions reached during a calibrated pedal's active travel. */
 void addPedalAliases(BindingAliases &aliases, const std::string &standard, const std::string &raw, float rest, float full);
 
+/** Whether a configured binding in the context reserves the given native token. */
+bool reservesNativeBinding(const std::vector<std::string> &bindings, const std::string &token,
+                           const BindingAliases &aliases);
+
 /** Action state owned by an engine. Feed events and calibrated controller samples once per tick. */
 class Resolver {
 public:

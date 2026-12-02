@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/events.h"
+#include "common/input_actions.h"
 #include "common/system.h"
 #include "engines/age/game/car.h"
 #include "engines/age/game/options.h"
@@ -45,7 +46,11 @@ struct PadDrive {
  * Returns connection status and optionally the exact sample used for driving.
  */
 bool pollPad(System &sys, PadDrive &pad, bool driving, bool axes, const GameOptions &options,
-             std::vector<Event> &keys, GamepadState *sample = nullptr);
+             std::vector<Event> &keys, GamepadState *sample = nullptr,
+             const std::vector<std::string> &reserved = {}, bool normalizedEvents = false);
+
+/** Mask native driving controls reserved by explicit remappings; leave Start for pause. */
+void maskNativePad(GamepadState &state, const std::vector<std::string> &reserved, bool normalizedEvents);
 
 /**
  * The key a button (GamepadButton) stands for while driving (a control's

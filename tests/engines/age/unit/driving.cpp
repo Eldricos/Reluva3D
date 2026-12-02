@@ -330,6 +330,31 @@ void testPadInput() {
     CHECK(sys.reads == readsBefore && sample.buttons == 0 && sample.axes[0] == 0);
     CHECK(polled.steer == 0 && keys.empty());
     o.controller = GameOptions::kGamePad;
+    // Explicit claims mask only native driving input, not the original sample.
+    sys.pad = {};
+    sys.pad.axes[0] = -.75f;
+    sys.pad.axes[5] = 1;
+    sys.pad.buttons = (1u << kPadSouth) | (1u << kPadStart);
+    sys.pad.bindingAliases = {{"axis:5+", "physicalaxis:3+"}};
+    PadDrive reservedPad;
+    keys.clear();
+    CHECK(pollPad(sys, reservedPad, true, true, o, keys, &sample,
+        {"physicalaxis:3+", "pad:GamepadFaceDown", "axis:0+"}));
+    CHECK(reservedPad.throttle == 0 && reservedPad.steer < 0);
+    CHECK(reservedPad.buttons == (1u << kPadStart));
+    CHECK(sample.axes[5] == 1 && (sample.buttons & (1u << kPadSouth)));
+    keys.clear();
+    CHECK(pollPad(sys, reservedPad, true, true, o, keys, &sample));
+    CHECK(reservedPad.throttle == 1 && (reservedPad.buttons & (1u << kPadSouth)));
+    CHECK(pollPad(sys, reservedPad, true, true, o, keys, &sample,
+        {"joybutton:0"}, true));
+    CHECK(!(reservedPad.buttons & (1u << kPadSouth)));
+    CHECK(pollPad(sys, reservedPad, true, true, o, keys, &sample,
+        {"joybutton:0"}, false));
+    CHECK(reservedPad.buttons & (1u << kPadSouth));
+    CHECK(pollPad(sys, reservedPad, false, true, o, keys, &sample,
+        {"pad:GamepadFaceDown"}));
+    CHECK(reservedPad.buttons & (1u << kPadSouth));
     // A knock shakes it for a fifth of a second.
     CHECK(padRumble(1) == 0 && padRumble(15) == 1 && padRumble(8) > 0);
     PadShaker shaker;

@@ -55,14 +55,38 @@ void PadDrive::apply(CarControls &c) const {
     c.brake = std::max(c.brake, brake);
 }
 
+void maskNativePad(GamepadState &state, const std::vector<std::string> &reserved, bool normalizedEvents) {
+    if (reserved.empty()) return;
+    auto aliases = state.bindingAliases;
+    if (normalizedEvents)
+        input::addNormalizedEventAliases(aliases, 0);
+    auto claimed = [&](const std::string &token) {
+        return input::reservesNativeBinding(reserved, token, aliases);
+    };
+    for (int axis : {kAxisLeftX, kAxisLeftTrigger, kAxisRightTrigger}) {
+        const auto token = "axis:" + std::to_string(axis) + (state.axes[axis] < 0 ? "-" : "+");
+        if (claimed(token))
+            state.axes[axis] = 0;
+    }
+    const char *names[] = {"GamepadFaceDown", "GamepadFaceRight", "GamepadFaceLeft", "GamepadFaceUp",
+        "GamepadBack", "GamepadGuide", "GamepadStart", "GamepadL3", "GamepadR3", "GamepadL1", "GamepadR1",
+        "GamepadDpadUp", "GamepadDpadDown", "GamepadDpadLeft", "GamepadDpadRight"};
+    for (int button = 0; button < kPadButtons; ++button)
+        if (button != kPadStart && claimed(std::string("pad:") + names[button]))
+            state.buttons &= ~(1u << button);
+}
+
 bool pollPad(System &sys, PadDrive &pad, bool driving, bool axes, const GameOptions &options,
-             std::vector<Event> &keys, GamepadState *sample) {
+             std::vector<Event> &keys, GamepadState *sample, const std::vector<std::string> &reserved,
+             bool normalizedEvents) {
     GamepadState state;
     const bool connected = options.controller != GameOptions::kKeyboardOnly && sys.readGamepad(state);
     if (!connected)
         state = {}; // the keyboard alone, or unplugged: everything let go
     if (sample)
         *sample = state;
+    if (driving)
+        maskNativePad(state, reserved, normalizedEvents);
     pad.deadZone = options.deadZone * 0.5f;
     if (axes)
         for (int a : {kAxisLeftX, kAxisLeftTrigger, kAxisRightTrigger})

@@ -747,3 +747,11 @@ share the same primary controller sample per race update. Normalized event
 aliases are supplied to the driving resolver only when the backend advertises
 normalized events; native synthetic key events remain outside that resolver.
 Keyboard-only mode does not read the controller.
+
+AGE explicit driving remappings reserve matching native controller inputs,
+including confirmed physical aliases and directional axis overlap. Native
+menu navigation and Start/pause remain available. The original controller
+sample is passed unchanged to the remapping and transmission resolver.
+Reservation is configuration-based, so an analogue input does not activate
+its native action below the remapped digital action's threshold. Native
+keyboard assignments are not altered by this controller-only reservation.

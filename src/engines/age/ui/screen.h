@@ -344,6 +344,7 @@ private:
     float _clutch = 0;
     settings::GearSelector _gearSelector;
     std::set<Control> _driveOverrides;
+    std::vector<std::string> _reservedNativeBindings;
     std::set<Control> _driveHeld;
     uint32_t _nativeDriveKeys = 0;
     bool _driveConfigured = false;

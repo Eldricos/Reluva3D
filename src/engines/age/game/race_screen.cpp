@@ -147,6 +147,13 @@ void RaceScreen::configureInput(const std::map<std::string, std::string> &settin
         if (settings.count(std::string("binding.driving.") + a.id))
             _driveOverrides.insert(a.control);
     _driveInput.configure(inputActions(), settings);
+    _reservedNativeBindings.clear();
+    for (const auto &a : kDriveActions) {
+        const auto it = settings.find(std::string("binding.driving.") + a.id);
+        if (it == settings.end()) continue;
+        const auto tokens = input::bindings(it->second);
+        _reservedNativeBindings.insert(_reservedNativeBindings.end(), tokens.begin(), tokens.end());
+    }
     _driveInput.setContext("driving");
     _driveConfigured = true;
 }
@@ -1794,7 +1801,8 @@ void RaceScreen::update(uint64_t nowMs) {
         if (_driveFocused) {
             std::vector<Event> keys;
             GamepadState primary;
-            const bool connected = pollPad(_ctx.sys, _pad, driving, !_replaying, currentOptions(), keys, &primary);
+            const bool connected = pollPad(_ctx.sys, _pad, driving, !_replaying, currentOptions(), keys, &primary,
+                _reservedNativeBindings, _ctx.sys.normalizedJoystickEvents());
             // Native pad events are already represented by the sampled pad.
             // Do not feed their synthetic key events back into the resolver.
             const bool configured = _driveConfigured;

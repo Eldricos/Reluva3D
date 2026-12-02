@@ -168,6 +168,13 @@ bool bindingsConflict(const std::string &a, const std::string &b, const BindingA
     return false;
 }
 
+bool reservesNativeBinding(const std::vector<std::string> &bindings, const std::string &token,
+                           const BindingAliases &aliases) {
+    return std::any_of(bindings.begin(), bindings.end(), [&](const auto &binding) {
+        return bindingsConflict(binding, token, aliases);
+    });
+}
+
 void addNormalizedEventAliases(BindingAliases &aliases, int player) {
     if (player < 0 || player > 1) return;
     const std::string suffix = player ? "2:" : ":";
