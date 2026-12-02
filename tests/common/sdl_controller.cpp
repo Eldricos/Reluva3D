@@ -7,6 +7,7 @@
 // with forces of its own. No window or real controller is needed.
 
 #include "backends/platform/sdl3/sdl_system.h"
+#include "common/input_actions.h"
 #include "tests/support/test.h"
 
 #include <filesystem>
@@ -47,6 +48,57 @@ bool SDLCALL rumble(void *userdata, Uint16 low, Uint16 high) {
 
 bool near(float a, float b) {
     return std::fabs(a - b) < 0.01f;
+}
+
+// Exercise SDL's actual mapping endpoints, not just synthetic float ranges.
+void testDirectionalMappings() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    desc.name = "Directional Mapping Pad";
+    const auto id = SDL_AttachVirtualJoystick(&desc);
+    CHECK(id != 0);
+    SDL_Joystick *joystick = SDL_OpenJoystick(id);
+    CHECK(joystick != nullptr);
+    char guid[33]{};
+    SDL_GUIDToString(SDL_GetJoystickGUID(joystick), guid, sizeof(guid));
+    const std::string mapping = std::string(guid) +
+        ",Directional Mapping Pad,leftx:a0,lefty:a1,rightx:a2~,lefttrigger:-a3,righttrigger:+a3,a:b0,";
+    CHECK(SDL_AddGamepadMapping(mapping.c_str()) >= 0);
+    SDL_UpdateJoysticks();
+    std::string device;
+    for (const auto &[key, name] : SdlSystem::controllerDevices())
+        if (name.starts_with("Directional Mapping Pad"))
+            device = key;
+    CHECK(!device.empty());
+    settings::ControllerProfile profile;
+    profile.invertLeftY = false;
+    auto aliases = SdlSystem::primaryBindingAliases(device, 0, profile, {});
+    CHECK(input::bindingsConflict("axis:0+", "physicalaxis:0+", aliases));
+    CHECK(input::bindingsConflict("axis:0-", "physicalaxis:0-", aliases));
+    CHECK(!input::bindingsConflict("axis:0+", "physicalaxis:0-", aliases));
+    CHECK(!input::bindingsConflict("axis:0-", "physicalaxis:0+", aliases));
+    CHECK(input::bindingsConflict("axis:2+", "physicalaxis:2-", aliases));
+    CHECK(!input::bindingsConflict("axis:2+", "physicalaxis:2+", aliases));
+    CHECK(input::bindingsConflict("axis:4+", "physicalaxis:3-", aliases));
+    CHECK(input::bindingsConflict("axis:5+", "physicalaxis:3+", aliases));
+    CHECK(!input::bindingsConflict("axis:4+", "physicalaxis:3+", aliases));
+    CHECK(!input::bindingsConflict("axis:5+", "physicalaxis:3-", aliases));
+    profile.invertLeftY = true;
+    aliases = SdlSystem::primaryBindingAliases(device, 1, profile, {});
+    CHECK(input::bindingsConflict("axis2:1+", "physicalaxis2:1-", aliases));
+    CHECK(!input::bindingsConflict("axis2:1+", "physicalaxis2:1+", aliases));
+    CHECK(!input::bindingsConflict("axis:1+", "physicalaxis2:1-", aliases));
+    settings::PedalProfile pedals;
+    pedals.axis[0] = 0;
+    aliases = SdlSystem::primaryBindingAliases(device, 0, profile, pedals);
+    CHECK(!input::bindingsConflict("axis:5+", "physicalaxis:3+", aliases));
+    SDL_CloseJoystick(joystick);
+    SDL_DetachVirtualJoystick(id);
 }
 
 // A virtual wheel: the wheel, two pedals resting at either end and a
@@ -657,6 +709,7 @@ static const reluva::test::Suite
     kSuite("common.unit.sdl_controller",
            {
                {"wheel", [](const std::filesystem::path &) { testWheel(); }},
+               {"directional SDL mappings", [](const std::filesystem::path &) { testDirectionalMappings(); }},
                {"pad rumble", [](const std::filesystem::path &) { testPadRumble(); }},
                {"second", [](const std::filesystem::path &) { testSecond(); }},
                {"rumble stop recovery", [](const std::filesystem::path &) { testRumbleStopRecovery(); }},
