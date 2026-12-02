@@ -661,3 +661,8 @@ suspension resets history. Stop requests bypass the cooldown. Haptic open,
 hardware gain and stop failures are logged once per opened device and category
 with the SDL error. Existing gamepad rumble fallback remains in use; a failed
 physical stop cannot be guaranteed by software alone.
+
+Split event/polling resolvers mask duplicate joystick events without erasing
+held event state. Recompute suppression each frame; a held event becomes
+available again when its polled owner releases, even without a new SDL event.
+Only bindings accepted by exclusive arbitration can suppress event input.

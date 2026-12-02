@@ -206,7 +206,14 @@ void Resolver::configure(const std::vector<Action> &actions,const std::map<std::
 }
 void Resolver::setBindingAliases(BindingAliases aliases) { _aliases = std::move(aliases); }
 void Resolver::setContext(std::string c) { if (_context!=c) { clear(); _context=std::move(c); } }
-void Resolver::beginFrame() { _wheel=_mouseX=_mouseY=0; }
+void Resolver::clearEventSuppression() {
+    for (int i = 0; i < 2; ++i) {
+        _suppressedButtons[i] = 0;
+        _suppressedHat[i] = 0;
+        _suppressedAxes[i].clear();
+    }
+}
+void Resolver::beginFrame() { _wheel=_mouseX=_mouseY=0; clearEventSuppression(); }
 void Resolver::clear() {
     _keys.clear(); _mods=0; _mouse=0;
     for (int i=0;i<2;++i) { _joyButtons[i]=0; _hat[i]=0; _joyAxes[i].clear(); _pads[i]={}; }
@@ -232,7 +239,8 @@ void Resolver::event(const Event &e) {
     case EventType::kJoyButtonDown: if(e.joyButton>=0&&e.joyButton<32) _joyButtons[player]|=1u<<e.joyButton; break;
     case EventType::kJoyButtonUp: if(e.joyButton>=0&&e.joyButton<32) _joyButtons[player]&=~(1u<<e.joyButton); break;
     case EventType::kJoyHat: _hat[player]=e.joyHat; break;
-    case EventType::kJoyRemoved: _joyAxes[player].clear(); _joyButtons[player]=0; _hat[player]=0; _pads[player]={}; break;
+    case EventType::kJoyRemoved: _joyAxes[player].clear(); _joyButtons[player]=0; _hat[player]=0; _pads[player]={};
+        _suppressedButtons[player]=0; _suppressedHat[player]=0; _suppressedAxes[player].clear(); break;
     default: break;
     }
 }
@@ -280,18 +288,18 @@ float Resolver::tokenValue(const std::string &s) const {
         const bool second=s.starts_with("joyaxis2:");
         const int n=axisCode(s.substr(second?9:8),direction,31);
         const auto it=_joyAxes[second].find(n);
-        return it==_joyAxes[second].end()?0:directional(it->second,direction);
+        return it==_joyAxes[second].end() || _suppressedAxes[second].count(n) ? 0 : directional(it->second,direction);
     }
     if(s.starts_with("joybutton:")||s.starts_with("joybutton2:")) {
         const bool second=s.starts_with("joybutton2:");
         const int n=integer(s.substr(second?11:10),31);
-        return n>=0&&(_joyButtons[second]&(1u<<n))?1:0;
+        return n>=0&&((_joyButtons[second]&~_suppressedButtons[second])&(1u<<n))?1:0;
     }
     if(s.starts_with("hat:")||s.starts_with("hat2:")) {
         const bool second=s.starts_with("hat2:");
         const auto name=s.substr(second?5:4);
         const int bit=name=="up"?joyhat::kUp:name=="down"?joyhat::kDown:name=="left"?joyhat::kLeft:joyhat::kRight;
-        return (_hat[second]&bit)?1:0;
+        return ((_hat[second]&~_suppressedHat[second])&bit)?1:0;
     }
     if(s.starts_with("mouse:")) {
         const auto b=s=="mouse:left"?MouseButton::kLeft:s=="mouse:right"?MouseButton::kRight:MouseButton::kMiddle;
@@ -303,70 +311,69 @@ float Resolver::tokenValue(const std::string &s) const {
     return 0;
 }
 void Resolver::suppressPolledEvents(const Resolver &polled, const BindingAliases &aliases) {
+    clearEventSuppression();
+    const auto accepted = polled.acceptedBindings();
     BindingAliases combined = aliases;
+    combined.insert(combined.end(), polled._aliases.begin(), polled._aliases.end());
     for (const auto &pad : polled._pads)
         combined.insert(combined.end(), pad.bindingAliases.begin(), pad.bindingAliases.end());
-    // Only the event resolver's transient joystick state is changed. Keyboard,
-    // mouse and independent raw joystick events retain their normal handling.
+    // Mask, rather than erase, held event state. SDL need not repeat a held
+    // event when a competing polled binding releases.
     for (int player = 0; player < 2; ++player) {
         const std::string suffix = player ? "2:" : ":";
         auto represented = [&](const std::string &token) {
-            for (const auto &entry : polled._actions) {
-                if (entry.action.context != polled._context) continue;
-                for (const auto &other : entry.tokens) {
-                    const float active = std::abs(polled.tokenValue(other));
-                    if ((entry.action.analogue ? active > 0 : active >= .5f) &&
-                        bindingsConflict(token, other, combined))
-                        return true;
-                }
-            }
+            for (const auto &[action, other] : accepted)
+                if (bindingsConflict(token, *other, combined))
+                    return true;
             return false;
         };
         for (int i = 0; i < 32; ++i)
             if ((_joyButtons[player] & (1u << i)) && represented("joybutton" + suffix + std::to_string(i)))
-                _joyButtons[player] &= ~(1u << i);
+                _suppressedButtons[player] |= 1u << i;
         for (auto &[index, value] : _joyAxes[player])
             if (value != 0 && represented("joyaxis" + suffix + std::to_string(index) + (value > 0 ? "+" : "-")))
-                value = 0;
+                _suppressedAxes[player].insert(index);
         const char *names[] = {"up","down","left","right"};
         const int bits[] = {joyhat::kUp,joyhat::kDown,joyhat::kLeft,joyhat::kRight};
         for (int i = 0; i < 4; ++i)
             if ((_hat[player] & bits[i]) && represented("hat" + suffix + names[i]))
-                _hat[player] &= ~bits[i];
+                _suppressedHat[player] |= bits[i];
     }
 }
 
-float Resolver::value(const std::string &id) const {
-    // Only accepted inputs can reserve a control. A suppressed action must
-    // not block a later action via a different, overlapping alias.
-    std::vector<std::pair<const Action *, const std::string *>> claimed;
+std::vector<Resolver::AcceptedBinding> Resolver::acceptedBindings() const {
+    std::vector<AcceptedBinding> accepted;
     BindingAliases aliases = _aliases;
     for (const auto &pad : _pads)
         aliases.insert(aliases.end(), pad.bindingAliases.begin(), pad.bindingAliases.end());
     for (const auto &entry : _actions) {
         if (entry.action.context != _context) continue;
-        if (!entry.action.exclusive && entry.action.id != id) continue;
-        float result = 0;
         for (const auto &token : entry.tokens) {
             const float v = tokenValue(token);
             if (entry.action.analogue ? v == 0 : std::abs(v) < .5f) continue;
-            if (entry.action.exclusive) {
-                bool blocked = false;
-                for (const auto &[action, other] : claimed) {
-                    if (action == &entry.action || !actionsConflict(*action, entry.action)) continue;
+            bool blocked = false;
+            if (entry.action.exclusive)
+                for (const auto &[action, other] : accepted) {
+                    if (!action->exclusive || action == &entry.action || !actionsConflict(*action, entry.action)) continue;
                     if (bindingsConflict(token, *other, aliases)) {
                         blocked = true;
                         break;
                     }
                 }
-                if (blocked) continue;
-                claimed.emplace_back(&entry.action, &token);
-            }
-            if (std::abs(v) > std::abs(result)) result = v;
+            if (!blocked) accepted.emplace_back(&entry.action, &token);
         }
-        if (entry.action.id == id)
-            return entry.action.analogue ? result : std::abs(result) >= .5f ? 1.0f : 0.0f;
     }
-    return 0;
+    return accepted;
+}
+
+float Resolver::value(const std::string &id) const {
+    float result = 0;
+    for (const auto &[action, token] : acceptedBindings()) {
+        if (action->id != id) continue;
+        const float v = tokenValue(*token);
+        if (!action->analogue) return 1;
+        if (std::abs(v) > std::abs(result)) result = v;
+    }
+    return result;
 }
 } // namespace reluva::input

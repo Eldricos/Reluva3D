@@ -400,12 +400,58 @@ void testSplitInputDeduplication() {
     events.suppressPolledEvents(polled, aliases);
     CHECK(events.value("event") == 0);
     CHECK(polled.value("polled") == 1);
+    // No new SDL button-down event is needed when the polled owner releases.
+    polled.controller(0,nullptr);
+    events.suppressPolledEvents(polled, aliases);
+    CHECK(events.value("event") == 1);
+    polled.controller(0,&pad);
+    events.suppressPolledEvents(polled, aliases);
+    CHECK(events.value("event") == 0);
     e.joyButton = 1; events.event(e);
     events.suppressPolledEvents(polled, aliases);
     CHECK(events.value("event") == 1);
     polled.controller(0,nullptr);
     events.clear(); e.joyButton = 0; events.event(e);
     events.suppressPolledEvents(polled, aliases);
+    CHECK(events.value("event") == 1);
+}
+
+void testSplitSuppressionArbitration() {
+    input::Resolver polled, events;
+    polled.configure({
+        {"first","First","play",{"physical:7"},false,true},
+        {"blocked","Blocked","play",{"pad:GamepadFaceDown"},false,true}
+    }, {});
+    events.configure({{"event","Event","play",{"joybutton:0"},false,true}}, {});
+    polled.setContext("play");
+    events.setContext("play");
+    GamepadState pad;
+    pad.physicalButtons = 1u << 7;
+    pad.buttons = 1u << kPadSouth;
+    // The two polled bindings conflict, but only the rejected one aliases the
+    // event under the supplied event mapping.
+    polled.setBindingAliases({{"physical:7","pad:GamepadFaceDown"}});
+    polled.controller(0, &pad);
+    CHECK(polled.value("first") == 1 && polled.value("blocked") == 0);
+    Event e{};
+    e.type = EventType::kJoyButtonDown;
+    e.joyButton = 0;
+    events.event(e);
+    // Use a distinct action token on a second resolver to exercise a
+    // non-transitive conflict chain.
+    input::Resolver chain;
+    chain.configure({
+        {"a","A","play",{"physical:7"},false,true},
+        {"b","B","play",{"physical:8"},false,true}
+    }, {});
+    chain.setContext("play");
+    chain.setBindingAliases({{"physical:7","physical:8"}});
+    pad.physicalButtons |= 1u << 8;
+    chain.controller(0, &pad);
+    events.suppressPolledEvents(chain, {{"physical:8","joybutton:0"}});
+    CHECK(chain.value("b") == 0 && events.value("event") == 1);
+    chain.controller(0, nullptr);
+    events.suppressPolledEvents(chain, {});
     CHECK(events.value("event") == 1);
 }
 
@@ -673,6 +719,7 @@ static const reluva::test::Suite kSuite("common.unit.input_actions", {
     {"reconnect arming", [](const std::filesystem::path &) { testReconnectArming(); }},
     {"arming readiness", [](const std::filesystem::path &) { testArmingReadiness(); }},
     {"virtual joystick scopes", [](const std::filesystem::path &) { testVirtualJoystickScopes(); }},
+    {"split suppression arbitration", [](const std::filesystem::path &) { testSplitSuppressionArbitration(); }},
     {"split input deduplication", [](const std::filesystem::path &) { testSplitInputDeduplication(); }},
     {"exclusive claim chain", [](const std::filesystem::path &) { testExclusiveClaimChain(); }},
     {"runtime conflict scopes", [](const std::filesystem::path &) { testConflictScopes(); }},

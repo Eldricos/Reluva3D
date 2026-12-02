@@ -59,10 +59,13 @@ public:
     void clear();
     /** Strongest alternative value, signed for analogue actions; digital values are zero or one. */
     float value(const std::string &id) const;
-    /** Drop normalized event tokens already represented by an active polled binding. */
+    /** Temporarily mask normalized event tokens represented by accepted polled bindings. */
     void suppressPolledEvents(const Resolver &polled, const BindingAliases &aliases);
 private:
     float tokenValue(const std::string &token) const;
+    void clearEventSuppression();
+    using AcceptedBinding = std::pair<const Action *, const std::string *>;
+    std::vector<AcceptedBinding> acceptedBindings() const;
     struct Entry { Action action; std::vector<std::string> tokens; };
     std::vector<Entry> _actions;
     BindingAliases _aliases;
@@ -72,6 +75,9 @@ private:
     uint32_t _mouse = 0, _joyButtons[2] = {};
     uint8_t _hat[2] = {};
     std::map<int, float> _joyAxes[2];
+    uint32_t _suppressedButtons[2] = {};
+    uint8_t _suppressedHat[2] = {};
+    std::set<int> _suppressedAxes[2];
     GamepadState _pads[2];
     float _wheel = 0, _mouseX = 0, _mouseY = 0;
 };
