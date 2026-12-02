@@ -1007,6 +1007,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     drawRemoveConfirmation();
     drawScreenshotGallery();
     drawControllerProfiles();
+    drawAssignedInputMonitor();
     drawInputBindings();
     if (_updateNotice) {
         ImGui::OpenPopup("Reluva updates");
@@ -2208,6 +2209,108 @@ void Launcher::drawControllerProfiles() {
     ImGui::End();
 }
 
+void Launcher::drawAssignedInputMonitor() {
+    if (!_assignedMonitorOpen) return;
+    if (!_config.hasSection(_assignedMonitorTarget)) {
+        _assignedMonitorOpen = false;
+        return;
+    }
+    const auto effective = _config.settingsFor(_assignedMonitorTarget);
+    auto setting = [&](const char *key) {
+        const auto it = effective.find(key);
+        return it == effective.end() ? std::string{} : it->second;
+    };
+    const auto primary = SdlSystem::controllerDevices();
+    const auto all = SdlSystem::controllerDevices(true);
+    std::string keys[2] = {setting(settings::kControllerDevice), setting(settings::kSecondControllerDevice)};
+    const bool automatic[2] = {keys[0].empty() || keys[0] == "auto", keys[1].empty() || keys[1] == "auto"};
+    auto available = [&](const std::string &key) {
+        return std::any_of(primary.begin(), primary.end(), [&](const auto &d) { return d.first == key; });
+    };
+    // Resolve explicit assignments first; automatic choices are only a preview
+    // of startup selection and never modify the saved preferences.
+    for (int player = 0; player < 2; ++player) {
+        if (!automatic[player]) continue;
+        const auto preferred = _config.get(_assignedMonitorTarget,
+            player ? "last_auto_controller_2" : "last_auto_controller", "");
+        const auto other = keys[1-player];
+        keys[player].clear();
+        if (preferred != other && available(preferred)) keys[player] = preferred;
+        if (keys[player].empty())
+            for (const auto &d : primary)
+                if (d.first != other) { keys[player] = d.first; break; }
+    }
+    if (!keys[0].empty() && keys[0] == keys[1] && keys[0] != "disabled")
+        keys[1].clear();
+    ImGui::SetNextWindowSize(ImVec2(560, 650), ImGuiCond_FirstUseEver);
+    if (ImGui::Begin("Assigned controller monitor", &_assignedMonitorOpen)) {
+        ImGui::TextWrapped("Saved game settings. Automatic selections are estimates; gameplay arming and force effects are not applied.");
+        for (int player = 0; player < 2; ++player) {
+            ImGui::PushID(player);
+            ImGui::SeparatorText(player ? "Player 2" : "Player 1");
+            const auto profileName = setting(player ? settings::kSecondControllerProfile : settings::kControllerProfile);
+            const auto profile = profileName.empty() || profileName == "default" ? settings::ControllerProfile{} :
+                settings::controllerProfile(_config.values(Config::engineSection("controller-profile:" + profileName)));
+            ImGui::Text("Profile: %s", profileName.empty() ? "Game defaults" : profileName.c_str());
+            GamepadState sample;
+            const bool primaryConnected = SdlSystem::previewController(keys[player], profile, sample);
+            auto label = [&](const std::string &key) {
+                for (const auto &d : all) if (d.first == key) return d.second;
+                return key.empty() ? std::string("Unavailable") : key;
+            };
+            ImGui::TextWrapped("Primary: %s%s", label(keys[player]).c_str(), automatic[player] ? " (automatic preview)" : "");
+            if (!primaryConnected) ImGui::TextDisabled("Primary input unavailable or disabled.");
+            const auto pedalKey = setting(settings::kPedalDevice[player]);
+            settings::PedalProfile pedalProfile;
+            for (int role = 0; role < 2; ++role) {
+                const auto key = role ? setting(settings::kShifterDevice[player]) : pedalKey;
+                auto &aux = role ? sample.shifter : sample.pedals;
+                int assignments = 0;
+                for (int other = 0; other < 2; ++other)
+                    for (const auto *k : {settings::kPedalDevice[other], settings::kShifterDevice[other]})
+                        if (setting(k) == key) ++assignments;
+                const bool enabled = !key.empty() && key != "auto" && key != "disabled";
+                if (!role && enabled)
+                    pedalProfile = settings::pedalProfile(_config.values(Config::engineSection("pedal-device:" + key)));
+                std::vector<float> raw;
+                uint32_t buttons = 0;
+                aux.connected = enabled && assignments == 1 && !available(key) &&
+                    SdlSystem::inspectController(key, raw, buttons);
+                ImGui::TextWrapped("%s: %s", role ? "Shifter" : "Pedals", label(key).c_str());
+                if (aux.connected) {
+                    aux.axisCount = static_cast<int>(std::min(raw.size(), size_t(32)));
+                    for (int i = 0; i < aux.axisCount; ++i) aux.axes[i] = raw[i];
+                    aux.buttons = buttons;
+                    ImGui::Text("Physical buttons: 0x%08x", unsigned(buttons));
+                    if (role)
+                        for (int i = 0; i < aux.axisCount; ++i)
+                            ImGui::Text("Axis %d: %.3f", i, double(aux.axes[i]));
+                } else if (enabled) {
+                    ImGui::TextDisabled(assignments != 1 ? "Duplicate assignment; inactive." : "Device unavailable or ineligible.");
+                }
+            }
+            settings::calibrateAuxiliaryPedals(sample, pedalProfile, profile);
+            auto meter = [](const char *name, float value, bool bipolar) {
+                char text[80];
+                std::snprintf(text, sizeof(text), "%s: %.3f", name, double(value));
+                ImGui::ProgressBar(std::clamp(bipolar ? (value + 1) / 2 : value, 0.0f, 1.0f), ImVec2(-1, 0), text);
+            };
+            meter(sample.wheel ? "Steering" : "Left X", sample.axes[0], true);
+            if (!sample.wheel) {
+                meter("Left Y", sample.axes[1], true);
+                meter("Right X", sample.axes[2], true);
+                meter("Right Y", sample.axes[3], true);
+            }
+            meter("Brake / left trigger", sample.axes[4], false);
+            meter("Accelerator / right trigger", sample.axes[5], false);
+            meter("Clutch", sample.clutch, false);
+            ImGui::Text("Standardized buttons: 0x%08x", unsigned(sample.buttons));
+            ImGui::PopID();
+        }
+    }
+    ImGui::End();
+}
+
 void Launcher::drawInputBindings() {
     auto disarm = [&] {
         _bindingPhysicalArmed = false;
@@ -2702,6 +2805,10 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
     }
     if (ImGui::Button("Manage controller profiles..."))
         _controllerProfilesOpen = true;
+    if (ImGui::Button("Monitor assigned controllers...")) {
+        _assignedMonitorTarget = section;
+        _assignedMonitorOpen = true;
+    }
     if (capabilities && capabilities->actionBindings && ImGui::Button("Configure game actions...")) {
         _bindingsTarget = section;
         _pendingBindings.clear();

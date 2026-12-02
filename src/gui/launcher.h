@@ -283,10 +283,13 @@ private:
     void drawOptions();
     void drawGameSettingsWindow();
     void drawControllerProfiles();
+    void drawAssignedInputMonitor();
     void drawInputBindings();
     bool _controllerProfilesOpen = false;
     std::string _editingProfile;
     std::string _monitorDevice, _identifySection, _identifyKey;
+    std::string _assignedMonitorTarget;
+    bool _assignedMonitorOpen = false;
     bool _identifyArmed = false;
     int _calibrationStep = -1;
     int _calibrationSteeringAxis = -1;

@@ -490,3 +490,10 @@ Primary previews reuse gameplay sampling and calibration without opening haptics
 or changing runtime assignments. Automatic wheel pedal discovery is temporary
 in the preview, so explicit calibration is recommended. The preview intentionally
 omits runtime arming and combined device assignments and reports disconnects.
+
+Game controller settings now offer a separate assigned-controller monitor for
+both players, including profile-calibrated primary input, standalone pedal
+overrides and raw shifter axes/buttons. Duplicate auxiliary assignments are
+inactive, and unavailable calibrated pedals produce neutral overrides. Automatic
+selection is an estimate based on saved preferences and connected devices;
+monitoring does not change assignments, preferences, arming or force feedback.
