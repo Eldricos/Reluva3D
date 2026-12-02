@@ -264,7 +264,9 @@ class PadSystem : public HeadlessSystem {
 public:
     GamepadState pad;
     std::vector<GamepadForce> forces;
+    int reads = 0;
     bool readGamepad(GamepadState &out) override {
+        ++reads;
         out = pad;
         return true;
     }
@@ -296,7 +298,13 @@ void testPadInput() {
     sys.pad.axes[0] = 0.5f;
     sys.pad.axes[4] = 1;
     sys.pad.buttons = 1u << kPadEast;
-    pollPad(sys, polled, false, true, o, keys);
+    GamepadState sample;
+    CHECK(pollPad(sys, polled, false, true, o, keys, &sample));
+    CHECK(sys.reads == 1);
+    CHECK(sample.buttons == sys.pad.buttons && sample.axes[4] == 1);
+    sys.pad.axes[4] = 0;
+    CHECK(sample.axes[4] == 1);
+    sys.pad.axes[4] = 1;
     CHECK(polled.steer > 0.4f && polled.brake == 1 && keys.size() == 1 && keys[0].type == EventType::kKeyDown &&
           keys[0].key == key::kEscape);
     keys.clear();
@@ -317,7 +325,9 @@ void testPadInput() {
     keys.clear();
     sys.pad.axes[0] = 1;
     sys.pad.buttons = 1u << kPadSouth;
-    pollPad(sys, polled, true, true, o, keys);
+    const int readsBefore = sys.reads;
+    CHECK(!pollPad(sys, polled, true, true, o, keys, &sample));
+    CHECK(sys.reads == readsBefore && sample.buttons == 0 && sample.axes[0] == 0);
     CHECK(polled.steer == 0 && keys.empty());
     o.controller = GameOptions::kGamePad;
     // A knock shakes it for a fifth of a second.

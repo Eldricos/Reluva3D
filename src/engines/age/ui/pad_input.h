@@ -42,8 +42,10 @@ struct PadDrive {
  * Reads the controller: its axes into `pad` (unless `axes` is false, as
  * while a replay plays back its own), and each button pressed or let go
  * since the last poll as the key event it stands for, into `keys`.
+ * Returns connection status and optionally the exact sample used for driving.
  */
-void pollPad(System &sys, PadDrive &pad, bool driving, bool axes, const GameOptions &options, std::vector<Event> &keys);
+bool pollPad(System &sys, PadDrive &pad, bool driving, bool axes, const GameOptions &options,
+             std::vector<Event> &keys, GamepadState *sample = nullptr);
 
 /**
  * The key a button (GamepadButton) stands for while driving (a control's

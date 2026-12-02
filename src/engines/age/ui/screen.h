@@ -352,7 +352,7 @@ private:
     bool _driveContext = false;
     bool drivingInputActive() const;
     void releaseDriveInput();
-    void updateDriveInput();
+    void updateDriveInput(const GamepadState *primary);
     void pressDriveControl(Control control, bool down);
     PadDrive _pad;           // a game controller's sticks and triggers
     PadShaker _shaker;       // a knock felt through it

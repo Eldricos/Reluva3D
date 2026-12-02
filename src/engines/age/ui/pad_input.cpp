@@ -55,12 +55,14 @@ void PadDrive::apply(CarControls &c) const {
     c.brake = std::max(c.brake, brake);
 }
 
-void pollPad(System &sys, PadDrive &pad, bool driving, bool axes, const GameOptions &options,
-             std::vector<Event> &keys) {
+bool pollPad(System &sys, PadDrive &pad, bool driving, bool axes, const GameOptions &options,
+             std::vector<Event> &keys, GamepadState *sample) {
     GamepadState state;
-    if (options.controller == GameOptions::kKeyboardOnly || !sys.readGamepad(state)) {
+    const bool connected = options.controller != GameOptions::kKeyboardOnly && sys.readGamepad(state);
+    if (!connected)
         state = {}; // the keyboard alone, or unplugged: everything let go
-    }
+    if (sample)
+        *sample = state;
     pad.deadZone = options.deadZone * 0.5f;
     if (axes)
         for (int a : {kAxisLeftX, kAxisLeftTrigger, kAxisRightTrigger})
@@ -77,6 +79,7 @@ void pollPad(System &sys, PadDrive &pad, bool driving, bool axes, const GameOpti
         }
     }
     pad.buttons = state.buttons;
+    return connected;
 }
 
 uint32_t padKey(int button, bool driving, const GameOptions &options) {

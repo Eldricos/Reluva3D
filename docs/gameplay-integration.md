@@ -741,3 +741,9 @@ when suppressing duplicate polled bindings. Event dispatch no longer performs
 extra hardware reads or advances controller arming, smoothing and force
 refresh for each queued joystick event. Regular gameplay polling is unchanged.
 Legacy raw events and unavailable snapshots are not treated as normalized input.
+
+AGE native driving controls, remapped actions and transmission selection now
+share the same primary controller sample per race update. Normalized event
+aliases are supplied to the driving resolver only when the backend advertises
+normalized events; native synthetic key events remain outside that resolver.
+Keyboard-only mode does not read the controller.

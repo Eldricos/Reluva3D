@@ -179,7 +179,7 @@ void RaceScreen::releaseDriveInput() {
     _ctx.sys.setGamepadForce({});
 }
 
-void RaceScreen::updateDriveInput() {
+void RaceScreen::updateDriveInput(const GamepadState *primary) {
     if (!drivingInputActive()) {
         if (_driveContext)
             releaseDriveInput();
@@ -187,18 +187,21 @@ void RaceScreen::updateDriveInput() {
     }
     _driveContext = true;
     const bool controllers = currentOptions().controller != GameOptions::kKeyboardOnly;
-    for (int player = 0; player < 2; ++player) {
-        GamepadState pad;
-        const bool connected = controllers && _ctx.sys.readGamepad(player, pad);
-        _driveInput.controller(player, connected ? &pad : nullptr);
-        if (player == 0) {
-            _clutch = connected && std::isfinite(pad.clutch) ? std::clamp(pad.clutch, 0.0f, 1.0f) : 0;
-            if (!connected || !pad.inputReady) {
-                _gearSelector.reset();
-                _gearRequest = {};
-            } else
-                _gearRequest = _gearSelector.update(_transmission, pad.shifter, 8);
-        }
+    input::BindingAliases aliases;
+    if (_ctx.sys.normalizedJoystickEvents())
+        for (int player = 0; player < 2; ++player)
+            input::addNormalizedEventAliases(aliases, player);
+    _driveInput.setBindingAliases(std::move(aliases));
+    _driveInput.controller(0, controllers ? primary : nullptr);
+    GamepadState secondary;
+    _driveInput.controller(1, controllers && _ctx.sys.readGamepad(1, secondary) ? &secondary : nullptr);
+    _clutch = controllers && primary && std::isfinite(primary->clutch) ?
+        std::clamp(primary->clutch, 0.0f, 1.0f) : 0;
+    if (!controllers || !primary || !primary->inputReady) {
+        _gearSelector.reset();
+        _gearRequest = {};
+    } else {
+        _gearRequest = _gearSelector.update(_transmission, primary->shifter, 8);
     }
     bool neutral = true;
     for (const auto &a : kDriveActions)
@@ -1790,7 +1793,8 @@ void RaceScreen::update(uint64_t nowMs) {
             releaseDriveInput();
         if (_driveFocused) {
             std::vector<Event> keys;
-            pollPad(_ctx.sys, _pad, driving, !_replaying, currentOptions(), keys);
+            GamepadState primary;
+            const bool connected = pollPad(_ctx.sys, _pad, driving, !_replaying, currentOptions(), keys, &primary);
             // Native pad events are already represented by the sampled pad.
             // Do not feed their synthetic key events back into the resolver.
             const bool configured = _driveConfigured;
@@ -1802,7 +1806,7 @@ void RaceScreen::update(uint64_t nowMs) {
                 _driveConfigured = configured;
             }
             if (configured)
-                updateDriveInput();
+                updateDriveInput(connected ? &primary : nullptr);
         }
         if (!_driveFocused && !_replaying)
             _pad.steer = _pad.throttle = _pad.brake = 0;
