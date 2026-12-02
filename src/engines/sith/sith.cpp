@@ -123,7 +123,8 @@ public:
 private:
     input::Resolver _resolver;
     std::vector<std::string> _ids[2];
-    bool _focused = true, _gameplay = false;
+    bool _focused = true;
+    bool _gameplay = false;
 };
 
 

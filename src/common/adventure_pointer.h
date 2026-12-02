@@ -244,11 +244,21 @@ private:
     Resolver _resolver;
     std::vector<Action> _actions;
     std::deque<Event> _pending;
-    bool _enabled = false, _generations = false, _focused = true, _text = false, _armed = false;
-    bool _positionKnown = false, _virtualPointer = false;
-    bool _native[3] = {}, _mapped[3] = {}, _sent[3] = {}, _held[5] = {};
-    bool _wheelUp = false, _wheelDown = false;
-    float _x = 0, _y = 0;
+    bool _enabled = false;
+    bool _generations = false;
+    bool _focused = true;
+    bool _text = false;
+    bool _armed = false;
+    bool _positionKnown = false;
+    bool _virtualPointer = false;
+    bool _native[3] = {};
+    bool _mapped[3] = {};
+    bool _sent[3] = {};
+    bool _held[5] = {};
+    bool _wheelUp = false;
+    bool _wheelDown = false;
+    float _x = 0;
+    float _y = 0;
     uint64_t _last = 0;
 };
 

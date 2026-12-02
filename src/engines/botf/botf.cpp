@@ -192,8 +192,11 @@ private:
         return ev;
     }
     input::Resolver _resolver;
-    float _x = kScreenW / 2.0f, _y = kScreenH / 2.0f;
-    bool _virtualPointer = false, _armed = false, _heldSelect = false;
+    float _x = kScreenW / 2.0f;
+    float _y = kScreenH / 2.0f;
+    bool _virtualPointer = false;
+    bool _armed = false;
+    bool _heldSelect = false;
     bool _heldKeys[3] = {};
     uint64_t _last = 0;
 };
@@ -371,7 +374,9 @@ public:
         bool cursorShown = true;
         InterfaceInput input(_target.settings);
         Surface presentation;
-        bool focused = true, nativeDown = false, virtualCursor = false;
+        bool focused = true;
+        bool nativeDown = false;
+        bool virtualCursor = false;
         auto cancelPointer = [&] {
             menu.cancelPointerInput();
             options.cancelPointerInput();

@@ -217,9 +217,15 @@ private:
     }
     input::Resolver _resolver;
     std::set<uint32_t> _nativeKeys;
-    bool _nativeMouse[3] = {}, _mappedMouse[3] = {}, _sentMouse[3] = {};
-    bool _mappedKeys[3] = {}, _sentKeys[3] = {};
-    bool _focused = true, _armed = false, _wheelUp = false, _wheelDown = false;
+    bool _nativeMouse[3] = {};
+    bool _mappedMouse[3] = {};
+    bool _sentMouse[3] = {};
+    bool _mappedKeys[3] = {};
+    bool _sentKeys[3] = {};
+    bool _focused = true;
+    bool _armed = false;
+    bool _wheelUp = false;
+    bool _wheelDown = false;
     uint64_t _last = 0;
 };
 
