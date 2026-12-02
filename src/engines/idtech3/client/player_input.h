@@ -40,6 +40,7 @@ public:
     static std::vector<input::Action> inputActions();
     /** Configure only explicit launcher overrides, including empty/unbound values. */
     void configureActions(const std::map<std::string, std::string> &settings);
+    const std::vector<std::string> &reservedJoystickBindings() const { return _reservedJoystickBindings; }
     /** Feed physical events only in the gameplay context, never menu/text input. */
     void actionEvent(const Event &ev, bool playing);
     /** Resolve held actions and calibrated devices before building the user command. */
@@ -96,6 +97,7 @@ public:
 private:
     input::Resolver _actions;
     std::set<std::string> _overridden;
+    std::vector<std::string> _reservedJoystickBindings;
     bool _actionsFocused = true;
     bool _actionsArmed = false;
     bool _actionsActive = false;

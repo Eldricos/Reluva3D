@@ -159,6 +159,45 @@ static void testJoystick() {
     CHECK(c.forward == 127 && c.right == 0 && std::fabs(input.yaw + 140 * 1.27f) < 0.01f);
 }
 
+void testJoystickReservations() {
+    CvarStore cvars;
+    JoystickInput::registerCvars(cvars);
+    cvars.set("in_joystick", "1");
+    cvars.set("joy_xbutton", "0");
+    JoystickInput joy;
+    Event ev{};
+    ev.type = EventType::kJoyButtonDown;
+    ev.joyButton = 0;
+    joy.event(ev);
+    ev.type = EventType::kJoyAxis;
+    ev.joyAxis = 0;
+    ev.joyValue = -32768;
+    joy.event(ev);
+    ev.type = EventType::kJoyHat;
+    ev.joyHat = joyhat::kUp;
+    joy.event(ev);
+    auto f = joy.frame(cvars);
+    CHECK(f.keys.size() == 2 && f.x == 127);
+    input::BindingAliases aliases;
+    input::addNormalizedEventAliases(aliases, 0);
+    aliases.emplace_back("axis:0-", "physicalaxis:3+");
+    f = joy.frame(cvars, {"pad:GamepadFaceDown", "physicalaxis:3+", "pad:GamepadDpadUp"}, aliases);
+    CHECK(f.keys.size() == 2 && f.x == 0);
+    for (const auto &[key, down] : f.keys)
+        CHECK(!down);
+    f = joy.frame(cvars, {"axis:0+", "pad2:GamepadFaceDown"}, aliases);
+    CHECK(f.keys.size() == 2 && f.x == 127);
+    f = joy.frame(cvars, {"joybutton:0", "joyaxis:0-", "hat:up"});
+    CHECK(f.keys.size() == 2 && f.x == 0);
+    f = joy.frame(cvars); // menus and removed overrides retain native controls
+    CHECK(f.keys.size() == 2 && f.x == 127);
+    PlayerInput player;
+    player.configureActions({{"binding.gameplay.attack", "joybutton:0"}});
+    CHECK(player.reservedJoystickBindings().size() == 1);
+    player.configureActions({{"binding.gameplay.attack", ""}});
+    CHECK(player.reservedJoystickBindings().empty());
+}
+
 void testKeyBindings() {
     using reluva::idtech3::KeyBindings;
     namespace q3key = reluva::idtech3::q3key;
@@ -233,6 +272,7 @@ void testVideoSettings() {
 static const reluva::test::Suite
     kSuite("idtech3.unit.input", {
                                      {"joystick", [](const std::filesystem::path &) { testJoystick(); }},
+                                     {"joystick reservations", [](const std::filesystem::path &) { testJoystickReservations(); }},
                                      {"key bindings", [](const std::filesystem::path &) { testKeyBindings(); }},
                                      {"video settings", [](const std::filesystem::path &) { testVideoSettings(); }},
                                  });

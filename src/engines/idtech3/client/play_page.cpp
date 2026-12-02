@@ -1421,8 +1421,16 @@ void PlayPage::pollJoystick() {
     // As the original reads it each frame: its keys (buttons, and axes
     // and hat taken as keys) run their bindings, or go to the menus over
     // the match; its analog axes move and turn the player.
-    const JoystickInput::Frame f = _joystick.frame(_cvars);
     const bool playing = !_menuOpen && _typing == Typing::kNone;
+    input::BindingAliases aliases;
+    if (playing && _ctx.sys.normalizedJoystickEvents()) {
+        input::addNormalizedEventAliases(aliases, 0);
+        GamepadState sample;
+        if (_ctx.sys.joystickEventSample(0, sample))
+            aliases.insert(aliases.end(), sample.bindingAliases.begin(), sample.bindingAliases.end());
+    }
+    const JoystickInput::Frame f = playing && _cgame && !playingDemo() ?
+        _joystick.frame(_cvars, _input.reservedJoystickBindings(), aliases) : _joystick.frame(_cvars);
     _input.setJoystick(playing ? f.x : 0, playing ? f.y : 0);
     for (const auto &[k, down] : f.keys) {
         if (_menuOpen) {

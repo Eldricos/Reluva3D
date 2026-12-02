@@ -6,6 +6,7 @@
 #include "engines/idtech3/cvars.h"
 
 #include "common/events.h"
+#include "common/input_actions.h"
 
 #include <array>
 #include <cstdint>
@@ -46,7 +47,8 @@ public:
         int32_t y = 0;
     };
     /** This frame's reading, at the settings in `cvars`. */
-    Frame frame(const CvarStore &cvars);
+    Frame frame(const CvarStore &cvars, const std::vector<std::string> &reserved = {},
+                const input::BindingAliases &aliases = {});
 
 private:
     // JOY1 to JOY32 held

@@ -58,11 +58,19 @@ void JoystickInput::event(const Event &ev) {
     }
 }
 
-JoystickInput::Frame JoystickInput::frame(const CvarStore &cvars) {
+JoystickInput::Frame JoystickInput::frame(const CvarStore &cvars, const std::vector<std::string> &reserved,
+                                          const input::BindingAliases &aliases) {
     Frame out;
     const bool on = cvars.find("in_joystick") && cvars.integer("in_joystick") != 0;
     // The buttons that changed.
-    const uint32_t buttons = on ? _buttons : 0;
+    auto claimed = [&](const std::string &token) {
+        return input::reservesNativeBinding(reserved, token, aliases);
+    };
+    uint32_t buttons = on ? _buttons : 0;
+    if (!reserved.empty())
+        for (int i = 0; i < 32; ++i)
+            if ((buttons & (1u << i)) && claimed("joybutton:" + std::to_string(i)))
+                buttons &= ~(1u << i);
     for (int i = 0; i < 32; ++i)
         if ((buttons ^ _lastButtons) & (1u << i))
             out.keys.emplace_back(kJoy1 + i, (buttons >> i) & 1);
@@ -74,7 +82,9 @@ JoystickInput::Frame JoystickInput::frame(const CvarStore &cvars) {
     if (on) {
         const float threshold = cvars.value("joy_threshold");
         for (size_t i = 0; i < _axes.size(); ++i) {
-            const float v = std::clamp(float(_axes[i]) / 32768.0f, -1.0f, 1.0f);
+            float v = std::clamp(float(_axes[i]) / 32768.0f, -1.0f, 1.0f);
+            if (v != 0 && claimed("joyaxis:" + std::to_string(i) + (v < 0 ? "-" : "+")))
+                v = 0;
             const bool analog =
                 (i == 0 && cvars.integer("joy_xbutton") == 0) || (i == 1 && cvars.integer("joy_ybutton") == 0);
             if (analog) {
@@ -90,16 +100,16 @@ JoystickInput::Frame JoystickInput::frame(const CvarStore &cvars) {
         // diagonals).
         switch (_hat) {
         case joyhat::kUp:
-            ways |= 0x1000;
+            if (!claimed("hat:up")) ways |= 0x1000;
             break;
         case joyhat::kDown:
-            ways |= 0x2000;
+            if (!claimed("hat:down")) ways |= 0x2000;
             break;
         case joyhat::kRight:
-            ways |= 0x4000;
+            if (!claimed("hat:right")) ways |= 0x4000;
             break;
         case joyhat::kLeft:
-            ways |= 0x8000;
+            if (!claimed("hat:left")) ways |= 0x8000;
             break;
         default:
             break;

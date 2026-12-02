@@ -768,3 +768,10 @@ shared action remappings retain both player sources. Focus loss clears the
 native adapter's held buttons, axes and hat, allowing the next frame to emit
 releases. Shared gameplay arbitration uses normalized event aliases only when
 advertised by the backend.
+
+id Tech 3 reserves native joystick event outputs for explicit gameplay remappings
+before generating legacy key transitions and analogue movement. Reservations
+use direct event tokens in raw mode and confirmed normalized aliases when
+available. Menu and text contexts retain their existing native handling.
+The underlying held event state remains intact so removing a reservation can
+restore native input. Keyboard and mouse bindings are unchanged.

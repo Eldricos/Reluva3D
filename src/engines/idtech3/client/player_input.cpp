@@ -50,10 +50,13 @@ std::vector<input::Action> PlayerInput::inputActions() {
 void PlayerInput::configureActions(const std::map<std::string, std::string> &settings) {
     releaseAll();
     _overridden.clear();
+    _reservedJoystickBindings.clear();
     std::vector<input::Action> actions;
     for (const auto &action : inputActions())
         if (settings.count("binding." + action.context + "." + action.id)) {
             _overridden.insert(action.id);
+            const auto tokens = input::bindings(settings.at("binding." + action.context + "." + action.id));
+            _reservedJoystickBindings.insert(_reservedJoystickBindings.end(), tokens.begin(), tokens.end());
             actions.push_back(action);
             actions.back().exclusive = true;
         }
