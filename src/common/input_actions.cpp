@@ -216,7 +216,10 @@ void Resolver::controller(int player,const GamepadState *state) {
     if (player>=0&&player<2) _pads[player]=state?*state:GamepadState{};
 }
 void Resolver::event(const Event &e) {
-    const int player = std::clamp(e.joyPlayer, 0, 1);
+    const int player = e.joyPlayer;
+    if ((e.type == EventType::kJoyAxis || e.type == EventType::kJoyButtonDown ||
+         e.type == EventType::kJoyButtonUp || e.type == EventType::kJoyHat ||
+         e.type == EventType::kJoyRemoved) && (player < 0 || player >= 2)) return;
     switch(e.type) {
     case EventType::kFocusLost: clear(); break;
     case EventType::kKeyDown: _keys.insert(e.key); _mods=e.mods; break;
@@ -225,7 +228,7 @@ void Resolver::event(const Event &e) {
     case EventType::kMouseUp: _mouse&=~(1u<<static_cast<unsigned>(e.button)); break;
     case EventType::kMouseWheel: _wheel+=e.wheelY; break;
     case EventType::kMouseMove: _mouseX+=e.moveX; _mouseY+=e.moveY; break;
-    case EventType::kJoyAxis: _joyAxes[player][e.joyAxis]=std::clamp(e.joyValue/32767.0f,-1.0f,1.0f); break;
+    case EventType::kJoyAxis: if(e.joyAxis>=0&&e.joyAxis<32) _joyAxes[player][e.joyAxis]=std::clamp(e.joyValue/32767.0f,-1.0f,1.0f); break;
     case EventType::kJoyButtonDown: if(e.joyButton>=0&&e.joyButton<32) _joyButtons[player]|=1u<<e.joyButton; break;
     case EventType::kJoyButtonUp: if(e.joyButton>=0&&e.joyButton<32) _joyButtons[player]&=~(1u<<e.joyButton); break;
     case EventType::kJoyHat: _hat[player]=e.joyHat; break;
@@ -245,7 +248,7 @@ float Resolver::tokenValue(const std::string &s) const {
             const std::string button = base + "button" + suffix;
             if (s.starts_with(axis)) {
                 const int n = axisCode(s.substr(axis.size()), direction, 31);
-                return aux.connected && n >= 0 ? directional(aux.axes[n], direction) : 0;
+                return aux.connected && n >= 0 && n < aux.axisCount ? directional(aux.axes[n], direction) : 0;
             }
             if (s.starts_with(button)) {
                 const int n = integer(s.substr(button.size()), 31);

@@ -416,3 +416,8 @@ transitive closure, preserving opposite-direction and player isolation.
 Sith explicitly remapped virtual joystick outputs now share one runtime resolver
 and conflict scope. Player-qualified action IDs avoid collisions while original
 configuration keys remain unchanged. Native unmapped outputs remain independent.
+
+Auxiliary samples are cleared before each read, including unfocused reads.
+The resolver rejects auxiliary axes beyond the actual sampled axis count and
+ignores invalid joystick player and axis indices rather than routing malformed
+events to another player's controls. Regression cases cover these boundaries.

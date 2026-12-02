@@ -275,11 +275,12 @@ void SdlSystem::setAuxiliaryDevices(int player, std::string pedals, std::string 
     _auxiliaryDevice[player][0] = std::move(pedals);
     _auxiliaryDevice[player][1] = std::move(shifter);
     _pedalProfile[player] = calibration;
-    closeController();
-    closeSecond(); // Primary mappings depend on calibrated auxiliary overrides.
+    closeController(); // Also closes the second controller; mappings depend on auxiliary overrides.
 }
 
 bool SdlSystem::readAuxiliary(int player, GamepadState &out) {
+    out.pedals = {};
+    out.shifter = {};
     if (_focusPaused || (_window && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))) {
         settings::calibrateAuxiliaryPedals(out, _pedalProfile[player], _controllerProfile[player]);
         return false;

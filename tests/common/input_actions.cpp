@@ -79,6 +79,7 @@ void testResolver() {
     p2.shifter.connected = true;
     p2.shifter.buttons = 1u << 19;
     p1.pedals.connected = true;
+    p1.pedals.axisCount = 1;
     p1.pedals.axes[0] = -.8f;
     resolver.controller(0,&p1);
     resolver.controller(1,&p2);
@@ -86,6 +87,11 @@ void testResolver() {
     CHECK(resolver.value("gear")==1);
     CHECK(resolver.value("auxgear")==1);
     CHECK(near(resolver.value("auxpedal"), .8f));
+    p1.pedals.axisCount = 0;
+    resolver.controller(0,&p1);
+    CHECK(resolver.value("auxpedal") == 0);
+    p1.pedals.axisCount = 1;
+    resolver.controller(0,&p1);
     p2.shifter.connected = false;
     resolver.controller(1,&p2);
     CHECK(resolver.value("auxgear")==0 && resolver.value("gear")==1);
@@ -98,7 +104,13 @@ void testResolver() {
     CHECK(resolver.value("shift")==1);
     e.key='q'; resolver.event(e);
     CHECK(resolver.value("disabled")==0);
-    e.type=EventType::kJoyRemoved; e.joyPlayer=1;
+    e.type=EventType::kJoyRemoved; e.joyPlayer=7;
+    resolver.event(e);
+    CHECK(resolver.value("gear")==1);
+    e.joyPlayer=-1;
+    resolver.event(e);
+    CHECK(near(resolver.value("auxpedal"), .8f));
+    e.joyPlayer=1;
     resolver.event(e);
     CHECK(resolver.value("gear")==0);
     e.type=EventType::kFocusLost; resolver.event(e);
