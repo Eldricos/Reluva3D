@@ -2258,7 +2258,7 @@ void Launcher::drawAssignedInputMonitor() {
         keys[1].clear();
     ImGui::SetNextWindowSize(ImVec2(560, 650), ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Assigned controller monitor", &_assignedMonitorOpen)) {
-        ImGui::TextWrapped("Saved game settings. Automatic selections are estimates; gameplay arming and force effects are not applied.");
+        ImGui::TextWrapped("Saved game settings. Automatic selections are estimates. Reconnect readiness shows whether the current sample could arm; it is not live gameplay arming state. Force effects are not applied.");
         GamepadState samples[2];
         input::BindingAliases aliases;
         for (int player = 0; player < 2; ++player) {
@@ -2276,6 +2276,8 @@ void Launcher::drawAssignedInputMonitor() {
             };
             ImGui::TextWrapped("Primary: %s%s", label(keys[player]).c_str(), automatic[player] ? " (automatic preview)" : "");
             if (!primaryConnected) ImGui::TextDisabled("Primary input unavailable or disabled.");
+            else ImGui::TextDisabled("Reconnect readiness: %s", settings::controllerNeutralForArming(sample) ?
+                "Neutral; ready to arm" : "Release buttons and calibrated controls");
             const auto pedalKey = setting(settings::kPedalDevice[player]);
             settings::PedalProfile pedalProfile;
             for (int role = 0; role < 2; ++role) {
@@ -2298,6 +2300,10 @@ void Launcher::drawAssignedInputMonitor() {
                     for (int i = 0; i < aux.axisCount; ++i) aux.axes[i] = raw[i];
                     aux.buttons = buttons;
                     ImGui::Text("Physical buttons: 0x%08x", unsigned(buttons));
+                    ImGui::TextDisabled("Reconnect readiness: %s",
+                        settings::auxiliaryNeutralForArming(aux, role ? nullptr : &pedalProfile) ?
+                            "Neutral; ready to arm" : "Release buttons and calibrated pedals");
+                    if (role) ImGui::TextDisabled("Shifter readiness checks buttons only.");
                     if (role)
                         for (int i = 0; i < aux.axisCount; ++i)
                             ImGui::Text("Axis %d: %.3f", i, double(aux.axes[i]));

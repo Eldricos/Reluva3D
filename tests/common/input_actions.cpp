@@ -200,6 +200,34 @@ void testVirtualJoystickScopes() {
     CHECK(near(resolver.value(b.id), .6f));
 }
 
+void testArmingReadiness() {
+    GamepadState primary{};
+    CHECK(settings::controllerNeutralForArming(primary));
+    primary.axes[0] = .16f;
+    CHECK(!settings::controllerNeutralForArming(primary));
+    primary.axes[0] = 0;
+    primary.physicalButtons = 1;
+    CHECK(!settings::controllerNeutralForArming(primary));
+    CHECK(primary.physicalButtons == 1);
+    AuxiliaryInputState aux{};
+    settings::PedalProfile profile;
+    profile.axis[0] = 0;
+    profile.rest[0] = 1;
+    profile.full[0] = -1;
+    CHECK(!settings::auxiliaryNeutralForArming(aux, &profile));
+    aux.connected = true;
+    CHECK(!settings::auxiliaryNeutralForArming(aux, &profile));
+    aux.axisCount = 1;
+    aux.axes[0] = 1;
+    CHECK(settings::auxiliaryNeutralForArming(aux, &profile));
+    aux.axes[0] = -1;
+    CHECK(!settings::auxiliaryNeutralForArming(aux, &profile));
+    CHECK(settings::auxiliaryNeutralForArming(aux, nullptr));
+    CHECK(aux.connected && aux.axes[0] == -1);
+    aux.buttons = 1;
+    CHECK(!settings::auxiliaryNeutralForArming(aux, nullptr));
+}
+
 void testReconnectArming() {
     bool armed = false;
     GamepadState state;
@@ -370,6 +398,7 @@ static const reluva::test::Suite kSuite("common.unit.input_actions", {
     {"exclusive actions", [](const std::filesystem::path &) { testExclusiveActions(); }},
     {"runtime event alias join", [](const std::filesystem::path &) { testRuntimeEventAliasJoin(); }},
     {"reconnect arming", [](const std::filesystem::path &) { testReconnectArming(); }},
+    {"arming readiness", [](const std::filesystem::path &) { testArmingReadiness(); }},
     {"virtual joystick scopes", [](const std::filesystem::path &) { testVirtualJoystickScopes(); }},
     {"split input deduplication", [](const std::filesystem::path &) { testSplitInputDeduplication(); }},
     {"exclusive claim chain", [](const std::filesystem::path &) { testExclusiveClaimChain(); }},

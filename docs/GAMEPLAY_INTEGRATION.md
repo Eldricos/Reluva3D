@@ -510,3 +510,10 @@ axis layout changes, axis assignment changes and monitor closure. Expandable
 comparisons show standardized input before response calibration alongside final
 output (including auxiliary overrides in the assigned monitor). Raw physical
 axes remain separately visible in the device monitor. No haptic handles are opened.
+
+Assigned-device diagnostics now display reconnect readiness using the same
+non-mutating neutral predicates as gameplay arming. Readiness is a current
+sample assessment, not a live runtime latch; monitoring never suppresses inputs
+or changes gameplay state. Shifter readiness checks buttons only. Regression
+coverage checks held controls, missing axes, inverted pedal rest and unchanged
+samples.
