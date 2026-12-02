@@ -43,15 +43,26 @@ int16_t level(float v) {
     return int16_t(std::lround(std::clamp(v, -1.0f, 1.0f) * 32767));
 }
 
-// Makes the effect if it isn't yet (and runs it, for ever), else changes it.
-void apply(SDL_Haptic *haptic, int &id, const SDL_HapticEffect &e) {
-    if (id < 0) {
-        id = SDL_CreateHapticEffect(haptic, &e);
-        if (id >= 0)
-            SDL_RunHapticEffect(haptic, id, 1);
+// Release unused slots and discard failed effects rather than retaining stale force.
+void discard(SDL_Haptic *haptic, int &id) {
+    if (id < 0) return;
+    SDL_StopHapticEffect(haptic, id);
+    SDL_DestroyHapticEffect(haptic, id);
+    id = -1;
+}
+
+void apply(SDL_Haptic *haptic, int &id, const SDL_HapticEffect &e, bool active) {
+    if (!active) {
+        discard(haptic, id);
         return;
     }
-    SDL_UpdateHapticEffect(haptic, id, &e);
+    if (id >= 0) {
+        if (SDL_UpdateHapticEffect(haptic, id, &e)) return;
+        discard(haptic, id);
+    }
+    id = SDL_CreateHapticEffect(haptic, &e);
+    if (id >= 0 && !SDL_RunHapticEffect(haptic, id, 1))
+        discard(haptic, id);
 }
 
 // A pad's sticks, triggers, buttons and name, in GamepadState's layout.
@@ -785,7 +796,7 @@ void SdlSystem::openForces(Controller &c) {
 
 void SdlSystem::resendRumble(Controller &c) {
     // The rumble runs out unless sent again.
-    if (c.rumble && (c.rumbleLow || c.rumbleHigh) && SDL_GetTicks() - c.rumbleSentMs > 500) {
+    if (c.connected() && c.inputArmed && c.rumble && (c.rumbleLow || c.rumbleHigh) && SDL_GetTicks() - c.rumbleSentMs > 500) {
         SDL_RumbleGamepad(c.gamepad, c.rumbleLow, c.rumbleHigh, 1000);
         c.rumbleSentMs = SDL_GetTicks();
     }
@@ -826,6 +837,7 @@ void SdlSystem::closeDevices(Controller &c) {
 }
 
 void SdlSystem::applyForce(Controller &c, const GamepadForce &f) {
+    if (!c.connected()) return;
     if (c.haptic) {
         const int centre = f.autoCentre ? c.autoCentreGain : 0;
         if ((c.features & SDL_HAPTIC_AUTOCENTER) && centre != c.appliedAutoCentre)
@@ -835,7 +847,7 @@ void SdlSystem::applyForce(Controller &c, const GamepadForce &f) {
         if (c.features & SDL_HAPTIC_CONSTANT) {
             SDL_HapticEffect e = effectOf(SDL_HAPTIC_CONSTANT);
             e.constant.level = level(f.constant);
-            apply(c.haptic, c.constant, e);
+            apply(c.haptic, c.constant, e, e.constant.level != 0);
         }
         for (const bool isSpring : {true, false}) {
             const uint32_t type = isSpring ? SDL_HAPTIC_SPRING : SDL_HAPTIC_DAMPER;
@@ -849,20 +861,20 @@ void SdlSystem::applyForce(Controller &c, const GamepadForce &f) {
             e.condition.right_sat[0] = e.condition.left_sat[0] = saturation;
             if (isSpring)
                 e.condition.center[0] = level(f.springCentre);
-            apply(c.haptic, isSpring ? c.spring : c.damper, e);
+            apply(c.haptic, isSpring ? c.spring : c.damper, e, k != 0 && saturation != 0);
         }
         // A sine or square, made again when it changes from one to the other.
         const uint32_t wave = f.vibrationSquare ? SDL_HAPTIC_SQUARE : SDL_HAPTIC_SINE;
-        if (c.features & wave) {
-            if (c.periodic >= 0 && c.periodicSquare != f.vibrationSquare) {
-                SDL_DestroyHapticEffect(c.haptic, c.periodic);
-                c.periodic = -1;
-            }
+        if (!(c.features & wave) || f.vibration == 0)
+            discard(c.haptic, c.periodic);
+        else {
+            if (c.periodic >= 0 && c.periodicSquare != f.vibrationSquare)
+                discard(c.haptic, c.periodic);
             c.periodicSquare = f.vibrationSquare;
             SDL_HapticEffect e = effectOf(uint16_t(wave));
             e.periodic.magnitude = level(f.vibration);
             e.periodic.period = uint16_t(std::clamp<uint32_t>(f.vibrationPeriodMs, 1, 65535));
-            apply(c.haptic, c.periodic, e);
+            apply(c.haptic, c.periodic, e, e.periodic.magnitude != 0);
         }
         return;
     }

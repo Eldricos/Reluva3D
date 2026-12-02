@@ -387,6 +387,21 @@ void testCalibration() {
     GamepadForce force; force.constant=.8f; force.spring=1;
     force=settings::calibrateForce(force,p,true);
     CHECK(near(force.constant,.2f) && near(force.spring,.25f));
+    CHECK(near(force.springSaturation,.25f));
+    GamepadForce malformed;
+    malformed.constant = 10;
+    malformed.spring = -1;
+    malformed.damper = 10;
+    malformed.vibration = -1;
+    malformed.springCentre = 10;
+    malformed.autoCentre = true;
+    const auto safe = settings::calibrateForce(malformed,p,true);
+    CHECK(near(safe.constant,.25f) && near(safe.spring,0) && near(safe.damper,.25f));
+    CHECK(near(safe.vibration,0) && near(safe.springCentre,1));
+    auto disabled = p;
+    disabled.wheelForce = 0;
+    const auto silent = settings::calibrateForce(malformed,disabled,true);
+    CHECK(silent.constant == 0 && silent.damper == 0 && !silent.autoCentre);
     const auto invalid=settings::controllerProfile({{"steering_left","1"},{"steering_right","-1"},{"dead_zone","99"}});
     CHECK(near(invalid.steeringLeft,-1) && near(invalid.steeringRight,1) && near(invalid.deadZone,.45f));
 }

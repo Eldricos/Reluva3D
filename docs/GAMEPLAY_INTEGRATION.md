@@ -517,3 +517,9 @@ sample assessment, not a live runtime latch; monitoring never suppresses inputs
 or changes gameplay state. Shifter readiness checks buttons only. Regression
 coverage checks held controls, missing axes, inverted pedal rest and unchanged
 samples.
+
+Force commands are sanitized to their documented finite ranges before profile
+scaling. Wheel gain also limits spring saturation. Inactive effects release
+hardware slots, failed updates recreate effects, and failed starts are destroyed.
+Switching to an unsupported periodic waveform stops the previous effect rather
+than leaving it running. Disconnected or disarmed devices cannot refresh rumble.

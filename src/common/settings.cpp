@@ -207,19 +207,32 @@ void calibrateController(GamepadState &state, const ControllerProfile &p) {
 }
 
 GamepadForce calibrateForce(GamepadForce force, const ControllerProfile &p, bool wheel) {
+    auto bounded = [](float v, float low, float high) {
+        return std::isfinite(v) ? std::clamp(v, low, high) : 0.0f;
+    };
+    force.constant = bounded(force.constant, -1, 1);
+    force.spring = bounded(force.spring, 0, 1);
+    force.damper = bounded(force.damper, 0, 1);
+    force.vibration = bounded(force.vibration, 0, 1);
+    force.springCentre = bounded(force.springCentre, -1, 1);
+    force.springSaturation = bounded(force.springSaturation, 0, 1);
+    const float gain = bounded(wheel ? p.wheelForce : p.vibration, 0, 1);
     if (!wheel) {
-        force.constant *= p.vibration;
-        force.vibration *= p.vibration;
+        force.constant *= gain;
+        force.vibration *= gain;
+        force.spring = force.damper = 0;
+        force.autoCentre = false;
     } else {
-        force.constant *= p.wheelForce;
-        force.spring *= p.wheelForce;
-        force.damper *= p.wheelForce;
-        force.vibration *= p.wheelForce;
+        force.constant *= gain;
+        force.spring *= gain;
+        force.damper *= gain;
+        force.vibration *= gain;
+        force.springSaturation *= gain;
         if (p.invertSteering) {
             force.constant = -force.constant;
             force.springCentre = -force.springCentre;
         }
-        if (p.wheelForce == 0)
+        if (gain == 0)
             force.autoCentre = false;
     }
     return force;
