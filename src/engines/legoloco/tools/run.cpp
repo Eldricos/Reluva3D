@@ -72,7 +72,7 @@ constexpr int64_t kFixedDate = 1772366400;
 // player's input, or saving the screen.
 struct Step {
     uint32_t at = 0; // milliseconds
-    enum class Kind { kMove, kDown, kUp, kKey, kShot } kind = Kind::kMove;
+    enum class Kind { kMove, kDown, kUp, kKey, kShot, kClose } kind = Kind::kMove;
     int x = 0; // kMove: where; kDown, kUp: the button (0 left, 1 right)
     int y = 0;
     uint32_t key = 0; // kKey: a virtual-key code
@@ -148,6 +148,8 @@ struct Copy {
             key.key = uint32_t(std::strtoul(argv[i + 2], nullptr, 16));
             steps.push_back(key);
             i += 2;
+        } else if (!std::strcmp(a, "-close") && i + 1 < argc) {
+            steps.push_back(step(ms(argv[++i]), Step::Kind::kClose));
         } else if (!std::strcmp(a, "-shot") && i + 2 < argc && isNumber(argv[i + 1])) {
             Step s = step(ms(argv[i + 1]), Step::Kind::kShot);
             s.file = argv[i + 2];
@@ -302,6 +304,12 @@ struct Copy {
                 case Step::Kind::kShot:
                     saveShot(game.directX().frame(), game.process(), st.file);
                     break;
+                // As Windows does when its window's closed: the game
+                // leaves as it does then, its network game too.
+                case Step::Kind::kClose:
+                    if (const uint32_t main = p.mainWindow())
+                        p.postMessage(main, 0x0010, 0, 0); // WM_CLOSE
+                    break;
                 }
             }
         };
@@ -422,8 +430,8 @@ std::shared_ptr<x86::DirectPlay::Network> systemNetwork(const std::string &meeti
 // done to it: -click s x y and -rclick s x y click a button at (x, y),
 // -move s x y moves the pointer, -drag s x1 y1 x2 y2 drags with the left
 // button over half a second, -key s vk presses and releases a key (a
-// virtual-key code, in hex), and -shot s file.ppm saves the screen
-// (-shot file.ppm, at the end). -xp gives it Windows XP's colours, -arial
+// virtual-key code, in hex), -close s closes the game's window, and
+// -shot s file.ppm saves the screen (-shot file.ppm, at the end). -xp gives it Windows XP's colours, -arial
 // the player's own Arial where it's installed, -season word a season
 // whatever the date (Easter, Desert, Halloween, Winter, XMas).
 int cmdRun(int argc, char **argv) {
@@ -433,7 +441,7 @@ int cmdRun(int argc, char **argv) {
             "usage: reluva-tool legoloco run <game folder> -save <folder> [-log] [-xp] [-arial] [-season word] [-limit millions] "
             "[-seconds n] [-nomovies] [-deterministic n] [-udp] [-nobroadcast] [-original] [-meeting host] [-click|-rclick|-move s x y] "
             "[-drag s x1 y1 x2 y2] "
-            "[-key s vk] [-shot [s] file.ppm]...\n");
+            "[-key s vk] [-close s] [-shot [s] file.ppm]...\n");
         return 2;
     }
     Common common;
@@ -491,7 +499,7 @@ const Commands kCommands(
     {
         {"run",
          "<game folder> -save <folder> [-log] [-xp] [-arial] [-season word] [-limit millions] [-seconds n] [-nomovies] [-deterministic n] [-udp] [-nobroadcast] [-original] [-meeting host] "
-         "[-click|-rclick|-move s x y] [-drag s x1 y1 x2 y2] [-key s vk] [-shot [s] file.ppm]...",
+         "[-click|-rclick|-move s x y] [-drag s x1 y1 x2 y2] [-key s vk] [-close s] [-shot [s] file.ppm]...",
          "run the game's own loco.exe and report how far it gets", cmdRun},
         {"pair",
          "<game folder> [-limit millions] [-seconds n] [-nomovies] [-deterministic n] [-udp] [-nobroadcast] [-original] [-meeting host] -save <folder> "

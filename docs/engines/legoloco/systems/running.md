@@ -259,13 +259,13 @@ calls named were seen made, from the addresses given:
   | Type | Size | What it is |
   |---|---|---|
   | `0x3f1` | `0x228` | the host's arrangement of the nine places: a number, two bytes, then a record of `0x3c` bytes for each place (`0x440070`) |
-  | `0x3f0` | `0x1c` | a player's own details, from its profile (`0x40acee`) *(inferred)* |
+  | `0x3f0` | `0x1c` | a joining player's name and board size in squares, to the host, which alone acts on it (`0x40acee`, `0x43998d`) |
   | `0x3f9` | columns × rows + 25 | an area's squares: its columns at `+6`, rows at `+8`, then the grid ([sav.md](../formats/sav.md#the-squares)); `0xc19` for 64 by 48, the messages past the tick |
   | `0x3f2` | `0xb1c` | a train crossing a gate: the engine, its name, and up to three cars of `0x3a8` bytes each, with its kind and the card a mail wagon carries (`0x43af0e`) |
   | `0x3ed`, `0x3fc` | 6; pieces | a card's clip art asked for, and a card's file (below) |
   | `0x3fd` | 4 | sent as a copy leaves (`0x43ac42`) *(inferred)* |
-  | `0x3e8`, `0x3e9` | –, `0x18` | asked for and given: a player's number and four values of the game's (`0x439854`); nothing found builds `0x3e8` |
-  | `0x3ea` | – | the host's word to a player: its number, kept in its profile (`0x439a19`), after which it sends `0x3ec` *(inferred: the host's)* |
+  | `0x3e8`, `0x3e9` | –, `0x18` | asked for and given: the player's number and the program's version, its file version's four numbers, 1, 0, 18, 2 (`0x439854`, `0x4062e0`); nothing in this release sends `0x3e8` |
+  | `0x3ea` | – | a player's number, kept in its profile (`0x439a19`), after which it sends `0x3ec`; nothing in this release sends it |
   | `0x3ec` | `0x14` + `0x390` a card | the cards a train's cars carry; the receiver sends them on in a new train with mail wagons (`0x43cd33`, `0x43ce10`) |
   | `0x3f3` | 10 | where a train is: its id, its owner's place, the place it's in, and its heading (`0x43b60d`, `0x43b9c7`) |
   | `0x3f6` | from 17 | the trains for the map, 8 bytes each: id, two numbers, owner's place, place (`0x43bf65`, `0x43df5f`) *(inferred: the map's)* |
@@ -273,15 +273,23 @@ calls named were seen made, from the addresses given:
   | `0x3fa` | 4 | asks for an area's squares, answered with `0x3f9` (`0x43d520`) |
   | `0x3fb` | 8 | a card's attachment's number and its new one, from `LEGO.INI`'s `[POSTCARD]` `NextAttId`, to the card's addressee (`0x43b430`) |
 
-  Each place's record in `0x3f1` (`0x3c` bytes, `0x4427d0`) holds the
-  DirectPlay id of the player there (0 for none), two numbers given as
-  they took it, the player's name at `+0x0c`, the area layout's file at
-  `+0x19` (`Layouts\<name>`) and at `+0x39` whether its squares have
-  come *(from the code)*.
+  The arrangement (`0x3f1`) begins with the number of places and the
+  columns and rows of their grid (`0x440090`). Each place's record
+  (`0x3c` bytes, `0x4427d0`) holds the DirectPlay id of the player there
+  (0 for none), that player's board size in squares (by their screen),
+  the player's name at `+0x0c`, the area layout's file at `+0x19`
+  (`Layouts\<name>`) and at `+0x39` whether its squares have come;
+  `+0x08` and `+0x3a` are only ever cleared *(from the code)*.
 
 - **What crosses:** a train's message has no place for minifigures:
   trains cross with their cars and a mail wagon's card, minifigures
   don't *(from the code)*.
+- **A copy leaving:** closing the game's window in a network game asks
+  first, the station master beside an arrow and a cross; the arrow
+  closes its DirectPlay session (`Close`) and takes it back to the
+  front screen. The other plays on, on its own board, with nothing shown
+  *(seen, not traced)*: `pair` with `-close 70` and a click on the arrow
+  for the joiner.
 - **The `I.P.` field, hosting:** host and joiner build the same
   DirectPlay address: TCP/IP's provider, the field's text, and the port
   when one is set (`0x45f7f2`) *(from the code)*; a host needn't type
@@ -399,7 +407,8 @@ calls named were seen made, from the addresses given:
   clock times what's done to it, as a player would, in any number:
   `-click s x y` and `-rclick s x y` click at (x, y) once it has passed s
   seconds, `-move s x y` moves the pointer, `-drag s x1 y1 x2 y2` drags,
-  `-key s vk` presses a key (a virtual-key code in hex), and
+  `-key s vk` presses a key (a virtual-key code in hex), `-close s`
+  closes the game's window as Windows would (`WM_CLOSE`), and
   `-shot s file.ppm` saves the screen (`-shot file.ppm` at the end).
   `-nomovies` ends each movie as it starts. `-desktop 1024x768` gives
   the program a desktop of that size, as the engine does; the tool's
@@ -503,5 +512,5 @@ doings, and a network game between two computers.
 
 ## Open questions
 
-- What sends `0x3e8` and `0x3ea`, what `0x3e9`'s four values are, and
-  the place record's `+0x04`, `+0x08` and `+0x3a`.
+- What the messages `0x3f4`, `0x3f5` and `0x3f7` carry (built at
+  `0x440338`, `0x4403be`, `0x440454`).
