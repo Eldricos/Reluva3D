@@ -438,6 +438,60 @@ void testAuxiliaryPedalRemoval() {
     SDL_DetachVirtualJoystick(replacementId);
 }
 
+// Focus events suspend polling even before the engine enters a blocking pause.
+void testControllerFocusLoss() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    Rumble r;
+    SdlSystem sys;
+    DisplayOptions options;
+    options.pauseOnFocusLoss = false;
+    sys.setDisplayOptions(options);
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    desc.name = "Focus Test Pad";
+    desc.Rumble = rumble;
+    desc.userdata = &r;
+    const auto id = SDL_AttachVirtualJoystick(&desc);
+    CHECK(id != 0);
+    SDL_Joystick *joystick = SDL_OpenJoystick(id);
+    CHECK(joystick != nullptr);
+    GamepadState sample;
+    CHECK(sys.readGamepad(sample));
+    CHECK(sys.readGamepad(sample) && sample.inputReady);
+    GamepadForce force;
+    force.constant = .5f;
+    sys.setGamepadForce(force);
+    CHECK(r.low > 0);
+    SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, true);
+    SDL_UpdateJoysticks();
+    auto focus = [&](SDL_EventType type, EventType expected) {
+        SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+        SDL_Event ev{};
+        ev.type = type;
+        CHECK(SDL_PushEvent(&ev));
+        Event out{};
+        CHECK(sys.pollEvent(out) && out.type == expected);
+    };
+    focus(SDL_EVENT_WINDOW_FOCUS_LOST, EventType::kFocusLost);
+    CHECK(r.low == 0 && r.high == 0);
+    CHECK(!sys.readGamepad(sample) && sample.buttons == 0);
+    sys.setGamepadForce(force);
+    CHECK(r.low == 0 && r.high == 0);
+    focus(SDL_EVENT_WINDOW_FOCUS_GAINED, EventType::kFocusGained);
+    CHECK(sys.readGamepad(sample) && !sample.inputReady && sample.buttons == 0);
+    SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, false);
+    SDL_UpdateJoysticks();
+    CHECK(sys.readGamepad(sample) && !sample.inputReady);
+    SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, true);
+    SDL_UpdateJoysticks();
+    CHECK(sys.readGamepad(sample) && sample.inputReady && (sample.buttons & (1u << kPadSouth)));
+    SDL_CloseJoystick(joystick);
+    SDL_DetachVirtualJoystick(id);
+}
+
 // Duplicate roles must not publish the same physical input to either player.
 void testDuplicateAuxiliaryAssignment() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
@@ -504,6 +558,7 @@ static const reluva::test::Suite
                {"rumble recovery", [](const std::filesystem::path &) { testRumbleRecovery(); }},
                {"primary replacement", [](const std::filesystem::path &) { testPrimaryReplacement(); }},
                {"auxiliary pedal reconnection", [](const std::filesystem::path &) { testAuxiliaryPedalRemoval(); }},
+               {"controller focus loss", [](const std::filesystem::path &) { testControllerFocusLoss(); }},
                {"duplicate auxiliary assignment", [](const std::filesystem::path &) { testDuplicateAuxiliaryAssignment(); }},
                {"second's forces", [](const std::filesystem::path &) { testSecondForces(); }},
            });

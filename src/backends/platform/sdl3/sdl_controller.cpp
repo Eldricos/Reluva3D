@@ -303,9 +303,14 @@ void SdlSystem::closeRawJoystick() {
     _rawJoystickArmed = false;
 }
 
+bool SdlSystem::controllerInputAllowed() const {
+    return !_manualPaused && !_focusPaused && !_focusLostPending && !_controllerFocusLost &&
+        (!_window || (SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS));
+}
+
 void SdlSystem::armRawJoystick() {
     if (!_joystick || _rawJoystickArmed || !SDL_JoystickConnected(_joystick) ||
-        _focusPaused || (_window && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS)))
+        !controllerInputAllowed())
         return;
     // Raw axes may rest at either endpoint (pedals) or at a calibrated
     // offset. Do not assume zero is neutral on an arbitrary legacy device.
@@ -360,7 +365,7 @@ std::string SdlSystem::automaticDevicePreference(int player) const {
 }
 
 void SdlSystem::filterControllerSample(int player, GamepadState &out) {
-    const bool active = !_focusPaused && (!_window || (SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS));
+    const bool active = controllerInputAllowed();
     _analogueFilter[player].update(out, _controllerProfile[player].analogueSmoothing, SDL_GetTicks(), active);
 }
 
@@ -636,7 +641,7 @@ bool SdlSystem::readAuxiliary(int player, GamepadState &out) {
     // game's name. Include these even when only auxiliary devices are open.
     if (!_rawJoystickEvents && player < _joystickEventPlayers)
         input::addNormalizedEventAliases(out.bindingAliases, player);
-    if (_focusPaused || (_window && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))) {
+    if (!controllerInputAllowed()) {
         _auxiliaryArmed[player][0] = _auxiliaryArmed[player][1] = false;
         settings::calibrateAuxiliaryPedals(out, _pedalProfile[player], _controllerProfile[player]);
         return false;
@@ -802,7 +807,7 @@ void SdlSystem::setWheelPedals(int accelerator, int brake) {
 
 bool SdlSystem::readGamepad(GamepadState &out) {
     out = GamepadState{};
-    if (_focusPaused || (_window && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))) {
+    if (!controllerInputAllowed()) {
         suspendControllerInput();
         return false;
     }
@@ -918,7 +923,7 @@ bool SdlSystem::readGamepad(int index, GamepadState &out) {
     out = GamepadState{};
     if (index != 1)
         return false;
-    if (_focusPaused || (_window && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))) {
+    if (!controllerInputAllowed()) {
         suspendControllerInput();
         return false;
     }
@@ -988,14 +993,14 @@ bool SdlSystem::readGamepad(int index, GamepadState &out) {
 }
 
 void SdlSystem::setGamepadForce(const GamepadForce &f) {
-    if (_controller && _controller->inputArmed && !_focusPaused && (!_window || (SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS)))
+    if (_controller && _controller->inputArmed && controllerInputAllowed())
         applyForce(*_controller, settings::calibrateForce(f, _controllerProfile[0], _controller->isWheel));
 }
 
 void SdlSystem::setGamepadForce(int index, const GamepadForce &f) {
     if (index == 0)
         setGamepadForce(f);
-    else if (index == 1 && _second && _second->inputArmed && !_focusPaused && (!_window || (SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS)))
+    else if (index == 1 && _second && _second->inputArmed && controllerInputAllowed())
         applyForce(*_second, settings::calibrateForce(f, _controllerProfile[1], _second->isWheel));
 }
 
@@ -1052,6 +1057,11 @@ void SdlSystem::suspendControllerInput() {
     for (auto &roles : _auxiliaryArmed)
         for (auto &armed : roles) armed = false;
     _rawJoystickArmed = false;
+    _controllerEvents.clear();
+    for (int i = 0; i < 2; ++i) {
+        _eventPad[i] = {};
+        _eventPadConnected[i] = false;
+    }
     releaseControllerForces();
 }
 

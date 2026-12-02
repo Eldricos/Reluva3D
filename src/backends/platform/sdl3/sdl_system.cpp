@@ -229,6 +229,7 @@ void SdlSystem::resetForLauncher() {
     _focusPaused = false;
     _focusLostPending = false;
     _manualPaused = false;
+    _controllerFocusLost = false;
     _frameDeadline = 0;
     _confinementAllowed = true;
     SDL_SetWindowMouseGrab(_window, false);
@@ -545,6 +546,7 @@ bool SdlSystem::waitForFocus(Event &out) {
     _pauseStarted = 0;
     _focusPaused = false;
     _manualPaused = false;
+    _controllerFocusLost = _window && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS);
     _frameDeadline = 0;
     _fpsSampleStart = SDL_GetTicks();
     _fpsFrames = 0;
@@ -599,7 +601,7 @@ void SdlSystem::sampleControllerEvents() {
     auto &previousPad = _eventPad[player];
     auto &wasConnected = _eventPadConnected[player];
     GamepadState current;
-    const bool connected = (SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS) && readGamepad(player, current);
+    const bool connected = controllerInputAllowed() && readGamepad(player, current);
     if (!connected) {
         if (wasConnected) {
             Event e{};
@@ -679,7 +681,8 @@ bool SdlSystem::pollEvent(Event &out) {
     openRawJoystick();
     SDL_Event ev;
     while (SDL_PollEvent(&ev)) {
-        SDL_ConvertEventToRenderCoordinates(_renderer, &ev);
+        if (_renderer)
+            SDL_ConvertEventToRenderCoordinates(_renderer, &ev);
         out = Event{};
         switch (ev.type) {
         case SDL_EVENT_QUIT:
@@ -773,14 +776,14 @@ bool SdlSystem::pollEvent(Event &out) {
         case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
         case SDL_EVENT_JOYSTICK_BUTTON_UP:
             if (!_rawJoystickEvents) break;
-            if (!_rawJoystickArmed || !_joystick || ev.jbutton.which != _joystickId)
+            if (!controllerInputAllowed() || !_rawJoystickArmed || !_joystick || ev.jbutton.which != _joystickId)
                 break;
             out.type = ev.type == SDL_EVENT_JOYSTICK_BUTTON_DOWN ? EventType::kJoyButtonDown : EventType::kJoyButtonUp;
             out.joyButton = ev.jbutton.button;
             return true;
         case SDL_EVENT_JOYSTICK_AXIS_MOTION:
             if (!_rawJoystickEvents) break;
-            if (!_rawJoystickArmed || !_joystick || ev.jaxis.which != _joystickId)
+            if (!controllerInputAllowed() || !_rawJoystickArmed || !_joystick || ev.jaxis.which != _joystickId)
                 break;
             out.type = EventType::kJoyAxis;
             out.joyAxis = ev.jaxis.axis;
@@ -788,7 +791,7 @@ bool SdlSystem::pollEvent(Event &out) {
             return true;
         case SDL_EVENT_JOYSTICK_HAT_MOTION:
             if (!_rawJoystickEvents) break;
-            if (!_rawJoystickArmed || !_joystick || ev.jhat.which != _joystickId || ev.jhat.hat != 0)
+            if (!controllerInputAllowed() || !_rawJoystickArmed || !_joystick || ev.jhat.which != _joystickId || ev.jhat.hat != 0)
                 break;
             out.type = EventType::kJoyHat;
             out.joyHat = uint8_t((ev.jhat.value & SDL_HAT_UP ? joyhat::kUp : 0) |
@@ -803,15 +806,15 @@ bool SdlSystem::pollEvent(Event &out) {
             SDL_strlcpy(out.text, ev.text.text, sizeof out.text);
             return true;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
+            _controllerFocusLost = true;
             suspendControllerInput();
-            _controllerEvents.clear();
-            for (int i = 0; i < 2; ++i) { _eventPad[i] = {}; _eventPadConnected[i] = false; }
             SDL_SetWindowMouseGrab(_window, false);
             if (_display.pauseOnFocusLoss && _focusPauseAllowed)
                 _focusLostPending = true;
             out.type = EventType::kFocusLost;
             return true;
         case SDL_EVENT_WINDOW_FOCUS_GAINED:
+            _controllerFocusLost = false;
             refreshMouseConfinement();
             if (_relativeMouse) {
                 SDL_SetWindowRelativeMouseMode(_window, false);
@@ -847,6 +850,10 @@ bool SdlSystem::pollEvent(Event &out) {
     // Arm only after draining queued events, so held or stale events from
     // before the neutral sample cannot leak into the newly armed device.
     if (_rawJoystickEvents) armRawJoystick();
+    if (!controllerInputAllowed()) {
+        _controllerEvents.clear();
+        return false;
+    }
     if (_controllerEvents.empty())
         sampleControllerEvents();
     if (!_controllerEvents.empty()) {

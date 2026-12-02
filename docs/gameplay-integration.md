@@ -687,3 +687,8 @@ end reason and may fall back to gamepad rumble when sine startup fails (not
 for wheels). Historical warnings are not proof of a currently failing effect;
 retry timing is informational, not a live recovery counter. No effects start
 merely by displaying history. Clear diagnostic history discards retained reports.
+
+Controller polling, raw joystick events, filtering and force delivery share a
+focus/suspension gate, including the interval before the manual pause loop
+starts. Suspension clears queued normalized events and disarms all devices.
+A delivered focus-loss event remains effective until focus is restored.
