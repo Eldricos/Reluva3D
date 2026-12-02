@@ -135,6 +135,28 @@ void calibrateAuxiliaryPedals(GamepadState &state, const PedalProfile &p, const 
     }
 }
 
+void armReconnectedAuxiliary(AuxiliaryInputState &state, const PedalProfile *profile, bool &armed) {
+    if (!state.connected) {
+        armed = false;
+        state = {};
+        return;
+    }
+    if (armed) return;
+    bool neutral = state.buttons == 0;
+    if (profile)
+        for (int i = 0; i < 3; ++i) {
+            const int axis = profile->axis[i];
+            if (axis < 0) continue;
+            const float span = std::abs(profile->full[i] - profile->rest[i]);
+            neutral &= axis < state.axisCount && axis < 32 && span >= .05f &&
+                std::isfinite(state.axes[axis]) &&
+                std::abs(state.axes[axis] - profile->rest[i]) <= .15f * span;
+        }
+    armed = neutral;
+    // Suppress both raw and calibrated consumers for the entire arming sample.
+    state = {};
+}
+
 void armReconnectedController(GamepadState &state, bool &armed) {
     if (armed) return;
     bool neutral = state.buttons == 0 && state.physicalButtons == 0 && std::abs(state.clutch) <= .15f;

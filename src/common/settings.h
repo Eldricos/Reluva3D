@@ -47,6 +47,8 @@ ControllerProfile controllerProfile(const std::map<std::string, std::string> &va
 void calibrateController(GamepadState &state, const ControllerProfile &profile);
 /** Suppress primary input until calibrated controls are neutral; retain device metadata. */
 void armReconnectedController(GamepadState &state, bool &armed);
+/** Require released buttons and calibrated pedal rest before publishing auxiliary input. */
+void armReconnectedAuxiliary(AuxiliaryInputState &state, const PedalProfile *profile, bool &armed);
 /** Scale pad rumble or wheel forces by the selected profile. */
 GamepadForce calibrateForce(GamepadForce force, const ControllerProfile &profile, bool wheel);
 constexpr const char *kControllerProfile = "controller_profile";

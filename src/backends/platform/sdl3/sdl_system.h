@@ -145,6 +145,7 @@ private:
     std::string _auxiliaryDevice[2][2];
     settings::PedalProfile _pedalProfile[2];
     SDL_Joystick *_auxiliaryJoystick[2][2] = {};
+    bool _auxiliaryArmed[2][2] = {};
     bool readAuxiliary(int player, GamepadState &out);
     void closeAuxiliary();
     bool _confinementAllowed = true;

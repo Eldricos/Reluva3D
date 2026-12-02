@@ -251,6 +251,40 @@ void testExclusiveActions() {
     CHECK(resolver.value("menu")==1 && resolver.value("first")==0);
 }
 
+void testAuxiliaryRearming() {
+    settings::PedalProfile profile;
+    profile.axis[0] = 0;
+    profile.rest[0] = 1;
+    profile.full[0] = -1;
+    bool armed = false;
+    AuxiliaryInputState state;
+    auto sample = [&](float axis, uint32_t buttons) {
+        state.connected = true; state.axisCount = 1;
+        state.axes[0] = axis; state.buttons = buttons;
+        settings::armReconnectedAuxiliary(state, &profile, armed);
+    };
+    sample(-1, 0);
+    CHECK(!armed && !state.connected);
+    sample(1, 1);
+    CHECK(!armed && !state.connected);
+    sample(1, 0);
+    CHECK(armed && !state.connected);
+    sample(-1, 0);
+    CHECK(state.connected && near(state.axes[0], -1));
+    state = {};
+    settings::armReconnectedAuxiliary(state, &profile, armed);
+    CHECK(!armed);
+    state.connected = true;
+    settings::armReconnectedAuxiliary(state, &profile, armed);
+    CHECK(!armed);
+    state.connected = true; state.buttons = 4;
+    settings::armReconnectedAuxiliary(state, nullptr, armed);
+    CHECK(!armed && !state.connected);
+    state.connected = true;
+    settings::armReconnectedAuxiliary(state, nullptr, armed);
+    CHECK(armed && !state.connected);
+}
+
 void testAuxiliaryCalibration() {
     const auto p = settings::pedalProfile({
         {"accelerator_axis","0"},{"accelerator_rest","1"},{"accelerator_full","-1"},
@@ -318,4 +352,5 @@ static const reluva::test::Suite kSuite("common.unit.input_actions", {
     {"runtime conflict scopes", [](const std::filesystem::path &) { testConflictScopes(); }},
     {"calibration", [](const std::filesystem::path &) { testCalibration(); }},
     {"auxiliary calibration", [](const std::filesystem::path &) { testAuxiliaryCalibration(); }},
+    {"auxiliary rearming", [](const std::filesystem::path &) { testAuxiliaryRearming(); }},
 });

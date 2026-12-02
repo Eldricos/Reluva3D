@@ -434,3 +434,9 @@ axes and buttons; auxiliary devices retain independent sampling. The neutral
 threshold is 0.15 in calibrated units and physical buttons must be released.
 Unmapped raw axes are not used to decide neutrality because their rest positions
 are device-specific; auxiliary rearming and raw-event recovery remain separate.
+
+Auxiliary devices independently rearm after opening, disconnecting or losing
+focus. Calibrated pedals must return within 15% of their measured rest-to-full
+span, and physical buttons must be released. The arming sample is withheld
+from raw and calibrated consumers. Uncalibrated axes and axis-based shifters
+have no known neutral reference, so only buttons gate their rearming.

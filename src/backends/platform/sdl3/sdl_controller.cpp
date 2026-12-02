@@ -261,10 +261,12 @@ std::string SdlSystem::identifyController() {
 }
 
 void SdlSystem::closeAuxiliary() {
-    for (auto &player : _auxiliaryJoystick)
-        for (auto &joystick : player) {
+    for (int player = 0; player < 2; ++player)
+        for (int role = 0; role < 2; ++role) {
+            auto &joystick = _auxiliaryJoystick[player][role];
             if (joystick) SDL_CloseJoystick(joystick);
             joystick = nullptr;
+            _auxiliaryArmed[player][role] = false;
         }
 }
 
@@ -282,6 +284,7 @@ bool SdlSystem::readAuxiliary(int player, GamepadState &out) {
     out.pedals = {};
     out.shifter = {};
     if (_focusPaused || (_window && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))) {
+        _auxiliaryArmed[player][0] = _auxiliaryArmed[player][1] = false;
         settings::calibrateAuxiliaryPedals(out, _pedalProfile[player], _controllerProfile[player]);
         return false;
     }
@@ -289,6 +292,7 @@ bool SdlSystem::readAuxiliary(int player, GamepadState &out) {
     for (int role = 0; role < 2; ++role) {
         const auto &key = _auxiliaryDevice[player][role];
         auto &joystick = _auxiliaryJoystick[player][role];
+        auto &armed = _auxiliaryArmed[player][role];
         auto &state = role == 0 ? out.pedals : out.shifter;
         int assignments = 0;
         for (const auto &devicesForPlayer : _auxiliaryDevice)
@@ -297,6 +301,7 @@ bool SdlSystem::readAuxiliary(int player, GamepadState &out) {
         if (joystick && (!SDL_JoystickConnected(joystick) || assignments != 1)) {
             SDL_CloseJoystick(joystick);
             joystick = nullptr;
+            armed = false;
         }
         if (key.empty() || key == "disabled" || key == "auto" || assignments != 1) continue;
         if (!joystick)
@@ -305,7 +310,10 @@ bool SdlSystem::readAuxiliary(int player, GamepadState &out) {
                     joystick = SDL_OpenJoystick(device.id);
                     break;
                 }
-        if (!joystick || !SDL_JoystickConnected(joystick)) continue;
+        if (!joystick || !SDL_JoystickConnected(joystick)) {
+            armed = false;
+            continue;
+        }
         state.axisCount = std::clamp(SDL_GetNumJoystickAxes(joystick), 0, 32);
         for (int i = 0; i < state.axisCount; ++i)
             state.axes[i] = std::clamp(SDL_GetJoystickAxis(joystick, i) / 32767.0f, -1.0f, 1.0f);
@@ -313,6 +321,7 @@ bool SdlSystem::readAuxiliary(int player, GamepadState &out) {
             if (SDL_GetJoystickButton(joystick, i)) state.buttons |= 1u << i;
         state.connected = true;
         connected = true;
+        settings::armReconnectedAuxiliary(state, role == 0 ? &_pedalProfile[player] : nullptr, armed);
     }
     settings::calibrateAuxiliaryPedals(out, _pedalProfile[player], _controllerProfile[player]);
     if (out.pedals.connected) {
