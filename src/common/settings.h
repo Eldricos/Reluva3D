@@ -5,6 +5,7 @@
 
 #include "common/system.h"
 
+#include <array>
 #include <utility>
 #include <map>
 #include <string>
@@ -75,6 +76,18 @@ constexpr const char *kShifterDevice[2] = {"shifter_device", "shifter_device_2"}
 constexpr const char *kTransmissionMode[2] = {"transmission_mode", "transmission_mode_2"};
 constexpr const char *kClutchRequired[2] = {"clutch_required", "clutch_required_2"};
 constexpr const char *kClutchThreshold[2] = {"clutch_threshold", "clutch_threshold_2"};
+/** Eight consecutive calibration samples; reject excessive travel or invalid input. */
+class StablePosition {
+public:
+    void reset();
+    void sample(float x, float y);
+    bool average(float tolerance, float &x, float &y) const;
+private:
+    std::array<std::array<float, 2>, 8> _samples{};
+    unsigned _count = 0;
+    unsigned _next = 0;
+};
+
 enum class TransmissionMode { kNative, kSequential, kHPattern };
 struct TransmissionProfile {
     TransmissionMode mode = TransmissionMode::kNative;

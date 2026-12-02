@@ -13,6 +13,27 @@ using namespace reluva;
 
 bool near(float a, float b) { return std::abs(a-b) < .001f; }
 
+void testStablePosition() {
+    settings::StablePosition samples;
+    float x = 7, y = 7;
+    for (int i = 0; i < 7; ++i) samples.sample(.5f, -.5f);
+    CHECK(!samples.average(.05f, x, y) && x == 7 && y == 7);
+    samples.sample(.52f, -.48f);
+    CHECK(samples.average(.05f, x, y));
+    CHECK(near(x, .5025f) && near(y, -.4975f));
+    samples.sample(-.5f, -.5f);
+    CHECK(!samples.average(.05f, x, y));
+    for (int i = 0; i < 8; ++i) samples.sample(-.5f, -.5f);
+    CHECK(samples.average(.05f, x, y) && near(x, -.5f));
+    CHECK(!samples.average(0, x, y));
+    samples.sample(2, 0);
+    CHECK(!samples.average(.05f, x, y));
+    for (int i = 0; i < 8; ++i) samples.sample(0, 0);
+    CHECK(samples.average(.05f, x, y));
+    samples.reset();
+    CHECK(!samples.average(.05f, x, y));
+}
+
 void testGearSelection() {
     bool armed = false;
     CHECK(settings::captureGearButton(true, 4, armed) == -1 && !armed);
@@ -543,6 +564,7 @@ void testCalibration() {
 
 static const reluva::test::Suite kSuite("common.unit.input_actions", {
     {"binding conflicts", [](const std::filesystem::path &) { testBindings(); }},
+    {"stable position capture", [](const std::filesystem::path &) { testStablePosition(); }},
     {"direct gear selection", [](const std::filesystem::path &) { testGearSelection(); }},
     {"resolver state", [](const std::filesystem::path &) { testResolver(); }},
     {"exclusive actions", [](const std::filesystem::path &) { testExclusiveActions(); }},

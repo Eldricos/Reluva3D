@@ -625,3 +625,8 @@ binding resolver and launcher conflict checks while H-pattern is selected.
 Existing overrides are preserved for native mode. The launcher labels these
 outputs as reserved and explains guest binding requirements and the current
 player-one/engine limitations.
+
+Analogue shifter position capture averages eight consecutive launcher samples.
+Capture is enabled only when each axis spans at most half the configured
+position tolerance. Invalid samples, assignment or axis changes, and gaps in
+sampling discard the window. Runtime gear selection and hysteresis are unchanged.

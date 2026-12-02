@@ -3016,17 +3016,29 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
                         std::none_of(connected.begin(), connected.end(), [&](const auto &d) { return d.first == shifter; }) &&
                         SdlSystem::inspectController(shifter, axes, buttons) && x >= 0 && x < int(axes.size()) &&
                         y < int(axes.size()) && x != y && std::isfinite(axes[x]) && (y < 0 || std::isfinite(axes[y]));
-                    ImGui::TextWrapped("Hold each gear or neutral position, then capture its coordinates. Recalibrate all positions after changing axes.");
+                    const auto captureIdentity = section + "\n" + settings::shifterCalibrationIdentity(effective, player);
+                    const int frame = ImGui::GetFrameCount();
+                    auto &capture = _shifterCapture[player];
+                    if (!ready || _shifterCaptureIdentity[player] != captureIdentity ||
+                        _shifterCaptureFrame[player] != frame - 1)
+                        capture.reset();
+                    _shifterCaptureIdentity[player] = captureIdentity;
+                    _shifterCaptureFrame[player] = frame;
+                    if (ready) capture.sample(axes[x], y < 0 ? 0.0f : axes[y]);
+                    float captureX = 0, captureY = 0;
+                    const bool stable = ready && capture.average(current.tolerance * .5f, captureX, captureY);
+                    ImGui::TextWrapped("Hold each gear or neutral steady for eight samples before capturing. Recalibrate all positions after changing axes.");
+                    if (ready && !stable) ImGui::TextDisabled("Waiting for stable position...");
                     for (int selector = 0; selector < 10; ++selector) {
                         ImGui::PushID(selector);
                         const auto key = settings::shifterPositionKey(player, selector);
                         const auto label = selector == 9 ? std::string("Neutral") : selector == 0 ? std::string("Reverse") : "Gear " + std::to_string(selector);
                         ImGui::Text("%s: %s", label.c_str(), current.positionSet[selector] ? "Calibrated" : "Unassigned");
                         ImGui::SameLine();
-                        ImGui::BeginDisabled(!ready);
+                        ImGui::BeginDisabled(!stable);
                         if (ImGui::SmallButton("Capture position")) {
                             const auto before = _config;
-                            _config.set(section, key, std::to_string(axes[x]) + "," + std::to_string(y < 0 ? 0.0f : axes[y]));
+                            _config.set(section, key, std::to_string(captureX) + "," + std::to_string(captureY));
                             _config.set(section, settings::shifterCalibrationKey(player, selector),
                                 settings::shifterCalibrationIdentity(effective, player));
                             if (Error err = _config.save()) { _config = before; _status = err.message; }

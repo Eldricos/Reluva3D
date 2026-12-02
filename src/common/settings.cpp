@@ -308,6 +308,38 @@ std::string shifterCalibrationIdentity(const std::map<std::string, std::string> 
     return *device + "|" + *x + "|" + (y ? *y : "-1");
 }
 
+void StablePosition::reset() {
+    _count = _next = 0;
+}
+
+void StablePosition::sample(float x, float y) {
+    if (!std::isfinite(x) || !std::isfinite(y) || std::abs(x) > 1 || std::abs(y) > 1) {
+        reset();
+        return;
+    }
+    _samples[_next] = {x, y};
+    _next = (_next + 1) % _samples.size();
+    if (_count < _samples.size()) ++_count;
+}
+
+bool StablePosition::average(float tolerance, float &x, float &y) const {
+    if (_count != _samples.size() || !std::isfinite(tolerance) || tolerance <= 0) return false;
+    float mean[2] = {};
+    for (int axis = 0; axis < 2; ++axis) {
+        float low = _samples[0][axis], high = low;
+        for (const auto &sample : _samples) {
+            low = std::min(low, sample[axis]);
+            high = std::max(high, sample[axis]);
+            mean[axis] += sample[axis];
+        }
+        if (high - low > tolerance) return false;
+        mean[axis] /= static_cast<float>(_samples.size());
+    }
+    x = mean[0];
+    y = mean[1];
+    return true;
+}
+
 TransmissionProfile transmissionProfile(const std::map<std::string, std::string> &s, int player) {
     TransmissionProfile p;
     if (player < 0 || player > 1) return p;

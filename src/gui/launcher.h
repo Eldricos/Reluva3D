@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/config.h"
+#include "common/settings.h"
 #include "backends/platform/sdl3/sdl_system.h"
 #include <SDL3/SDL.h>
 #include "common/detection.h"
@@ -304,6 +305,9 @@ private:
     std::vector<float> _calibrationRest;
     std::map<std::string, std::string> _calibrationValues;
     std::string _calibrationError;
+    settings::StablePosition _shifterCapture[2];
+    std::string _shifterCaptureIdentity[2];
+    int _shifterCaptureFrame[2] = {-1, -1};
     char _newProfileName[80]{};
     bool _inputBindingsOpen = false;
     std::string _bindingsTarget;
