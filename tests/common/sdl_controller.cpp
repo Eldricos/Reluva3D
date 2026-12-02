@@ -414,6 +414,81 @@ void testAuxiliaryPedalRemoval() {
     SDL_UpdateJoysticks();
     CHECK(!sys.readGamepad(0, sample));
     CHECK(!sample.pedals.connected && sample.axes[5] == 0 && sample.axes[4] == 0 && sample.clutch == 0);
+
+    // Reconnect the same model while all three pedals are depressed.
+    const auto replacementId = SDL_AttachVirtualJoystick(&desc);
+    CHECK(replacementId != 0 && replacementId != id);
+    SDL_Joystick *replacement = SDL_OpenJoystick(replacementId);
+    CHECK(replacement != nullptr);
+    for (int i = 0; i < 3; ++i)
+        SDL_SetJoystickVirtualAxis(replacement, i, 32767);
+    SDL_UpdateJoysticks();
+    CHECK(sys.readGamepad(0, sample));
+    CHECK(!sample.pedals.inputReady && sample.axes[5] == 0 && sample.axes[4] == 0 && sample.clutch == 0);
+    for (int i = 0; i < 3; ++i)
+        SDL_SetJoystickVirtualAxis(replacement, i, -32768);
+    SDL_UpdateJoysticks();
+    CHECK(sys.readGamepad(0, sample) && !sample.pedals.inputReady);
+    SDL_SetJoystickVirtualAxis(replacement, 0, 32767);
+    SDL_UpdateJoysticks();
+    CHECK(sys.readGamepad(0, sample) && sample.pedals.inputReady);
+    CHECK(sample.pedals.deviceInstance == replacementId);
+    CHECK(near(sample.axes[5], 1) && sample.axes[4] == 0 && sample.clutch == 0);
+    SDL_CloseJoystick(replacement);
+    SDL_DetachVirtualJoystick(replacementId);
+}
+
+// Duplicate roles must not publish the same physical input to either player.
+void testDuplicateAuxiliaryAssignment() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_UNKNOWN;
+    desc.naxes = 1;
+    desc.nbuttons = 2;
+    desc.name = "Duplicate Assignment Test";
+    const auto id = SDL_AttachVirtualJoystick(&desc);
+    CHECK(id != 0);
+    SDL_Joystick *joystick = SDL_OpenJoystick(id);
+    CHECK(joystick != nullptr);
+    std::string key;
+    for (const auto &[candidate, name] : SdlSystem::controllerDevices(true))
+        if (name.starts_with("Duplicate Assignment Test"))
+            key = candidate;
+    CHECK(!key.empty());
+    sys.setControllerProfile(0, {}, "disabled");
+    sys.setControllerProfile(1, {}, "disabled");
+    settings::PedalProfile profile;
+    profile.axis[0] = 0;
+    profile.rest[0] = -1;
+    profile.full[0] = 1;
+    sys.setAuxiliaryDevices(0, key, key, profile);
+    SDL_SetJoystickVirtualAxis(joystick, 0, 32767);
+    SDL_SetJoystickVirtualButton(joystick, 0, true);
+    SDL_UpdateJoysticks();
+    GamepadState first;
+    GamepadState second;
+    CHECK(!sys.readGamepad(0, first));
+    CHECK(!first.pedals.connected && !first.shifter.connected && first.axes[5] == 0);
+    // Move the duplicate to the other player's shifter.
+    sys.setAuxiliaryDevices(0, key, "", profile);
+    sys.setAuxiliaryDevices(1, "", key);
+    CHECK(!sys.readGamepad(0, first) && !sys.readGamepad(1, second));
+    CHECK(!first.pedals.connected && first.axes[5] == 0 && !second.shifter.connected);
+    // Clearing the duplicate must not arm the pedal while it is held.
+    sys.setAuxiliaryDevices(1, "", "");
+    CHECK(sys.readGamepad(0, first) && !first.pedals.inputReady && first.axes[5] == 0);
+    SDL_SetJoystickVirtualAxis(joystick, 0, -32768);
+    SDL_SetJoystickVirtualButton(joystick, 0, false);
+    SDL_UpdateJoysticks();
+    CHECK(sys.readGamepad(0, first) && !first.pedals.inputReady);
+    SDL_SetJoystickVirtualAxis(joystick, 0, 32767);
+    SDL_UpdateJoysticks();
+    CHECK(sys.readGamepad(0, first) && first.pedals.inputReady && near(first.axes[5], 1));
+    CHECK(!sys.readGamepad(1, second));
+    SDL_CloseJoystick(joystick);
+    SDL_DetachVirtualJoystick(id);
 }
 
 } // namespace
@@ -428,6 +503,7 @@ static const reluva::test::Suite
                {"second", [](const std::filesystem::path &) { testSecond(); }},
                {"rumble recovery", [](const std::filesystem::path &) { testRumbleRecovery(); }},
                {"primary replacement", [](const std::filesystem::path &) { testPrimaryReplacement(); }},
-               {"auxiliary pedal removal", [](const std::filesystem::path &) { testAuxiliaryPedalRemoval(); }},
+               {"auxiliary pedal reconnection", [](const std::filesystem::path &) { testAuxiliaryPedalRemoval(); }},
+               {"duplicate auxiliary assignment", [](const std::filesystem::path &) { testDuplicateAuxiliaryAssignment(); }},
                {"second's forces", [](const std::filesystem::path &) { testSecondForces(); }},
            });
