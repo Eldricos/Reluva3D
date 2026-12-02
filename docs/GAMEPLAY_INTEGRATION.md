@@ -181,7 +181,17 @@ stops force feedback; controllers must return to rest before rearming.
 Software and GPU presentation both forward forces. DirectInput's existing
 dead zone remains in addition to shared calibration. Native menu
 synchronization and hardware testing are still outstanding.
-Other engines have not yet been adapted. None of these adapters has been compiled or exercised yet. Keep that capability false until its consumer and native
+AGE (Midtown Madness 2) exposes driving overrides for directional steering,
+accelerator, brake, handbrake, horn, reverse, sequential shifts, transmission,
+camera and HUD controls. Missing overrides retain native keys and controller
+defaults; explicit empty overrides disable those actions. Calibrated inputs
+from either assigned controller may be bound, subject to the native
+Keyboard Only option. Resolved values use the existing PadDrive, driving
+bits and shift fields so replay recording needs no format change. Shared
+actions are gated by driving context, focus, menus, chat and replay playback.
+The native control menu still edits options.txt, not launcher overrides.
+Direct H-pattern selection, neutral and analogue clutch require simulation
+and replay changes and are not advertised. Other engines have not yet been adapted. None of these adapters has been compiled or exercised yet. Keep that capability false until its consumer and native
 defaults have been verified. Hosted engines should adapt their emulated
 input interface, rather than injecting arbitrary key events globally.
 

@@ -27,6 +27,8 @@
 #include "engines/age/formats/lang.h"
 #include "engines/age/game/lesson.h"
 #include "engines/age/ui/pad_input.h"
+#include "common/input_actions.h"
+#include <set>"
 #include "engines/age/game/record.h"
 #include "engines/age/ui/view_controls.h"
 #include "engines/age/audio/engine_sound.h"
@@ -195,6 +197,10 @@ public:
     /** Finds the cities and cars; nothing's loaded until activate(). */
     explicit RaceScreen(ScreenContext &ctx);
     ~RaceScreen() override;
+    /** Driving actions exposed to the launcher; absent overrides retain native controls. */
+    static std::vector<input::Action> inputActions();
+    /** Configure per-target driving overrides before activating the race screen. */
+    void configureInput(const std::map<std::string, std::string> &settings);
     /** "Race". */
     const char *name() const override { return "Race"; }
     /** 1, or 0 if there's no city or no car to race with. */
@@ -331,6 +337,18 @@ private:
     CameraFollow _cameraPos{};
     CameraBlend _blend;      // a change of camera, blended
     ViewControls _view;      // the game's view controls (Thrill Cam, looking round...)
+    input::Resolver _driveInput;
+    std::set<Control> _driveOverrides;
+    std::set<Control> _driveHeld;
+    uint32_t _nativeDriveKeys = 0;
+    bool _driveConfigured = false;
+    bool _driveFocused = true;
+    bool _driveArmed = false;
+    bool _driveContext = false;
+    bool drivingInputActive() const;
+    void releaseDriveInput();
+    void updateDriveInput();
+    void pressDriveControl(Control control, bool down);
     PadDrive _pad;           // a game controller's sticks and triggers
     PadShaker _shaker;       // a knock felt through it
     CdPlayer _cd;            // the CD player

@@ -82,7 +82,9 @@ public:
         ScreenContext ctx{_sys, _screen, _files, _game, warnings, audioOut ? &mixer : nullptr, _target.savePath};
         ctx.openingPlayed = opening;
         std::vector<std::unique_ptr<Page>> pages;
-        pages.push_back(std::make_unique<RaceScreen>(ctx));
+        auto race = std::make_unique<RaceScreen>(ctx);
+        race->configureInput(_target.settings);
+        pages.push_back(std::move(race));
         return runPages(_sys, _screen, pages, false);
     }
 
@@ -102,6 +104,16 @@ public:
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         auto found = detectFromTable(id(), detectionTable(), dir);
         return found.empty() ? detectFromTable(id(), fallbackTable(), dir) : found;
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        caps.actionBindings = gameId == "mm2";
+        return caps;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameplayCapabilities(gameId).actionBindings ? RaceScreen::inputActions() : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
