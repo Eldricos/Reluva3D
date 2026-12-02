@@ -174,12 +174,13 @@ void addPedalAliases(BindingAliases &aliases, const std::string &standard, const
 }
 
 void Resolver::configure(const std::vector<Action> &actions,const std::map<std::string,std::string> &settings) {
-    clear(); _actions.clear();
+    clear(); _actions.clear(); _aliases.clear();
     for (const auto &a : actions) {
         const auto it=settings.find("binding."+a.context+"."+a.id);
         _actions.push_back({a,it==settings.end()?bindings(encodeBindings(a.defaultBindings)):bindings(it->second)});
     }
 }
+void Resolver::setBindingAliases(BindingAliases aliases) { _aliases = std::move(aliases); }
 void Resolver::setContext(std::string c) { if (_context!=c) { clear(); _context=std::move(c); } }
 void Resolver::beginFrame() { _wheel=_mouseX=_mouseY=0; }
 void Resolver::clear() {
@@ -279,6 +280,24 @@ float Resolver::value(const std::string &id) const {
         float result=0;
         for(const auto &token:entry.tokens) {
             const float v=tokenValue(token);
+            if (entry.action.exclusive && v != 0) {
+                bool claimed = false;
+                // Declaration order is stable, independent of the order callers query actions.
+                for (const auto &prior : _actions) {
+                    if (&prior == &entry) break;
+                    if (!prior.action.exclusive || prior.action.context != _context) continue;
+                    for (const auto &other : prior.tokens) {
+                        const float active = std::abs(tokenValue(other));
+                        if ((prior.action.analogue ? active > 0 : active >= .5f) &&
+                            bindingsConflict(token, other, _aliases)) {
+                            claimed = true;
+                            break;
+                        }
+                    }
+                    if (claimed) break;
+                }
+                if (claimed) continue;
+            }
             if(std::abs(v)>std::abs(result)) result=v;
         }
         return entry.action.analogue?result:std::abs(result)>=.5f?1.0f:0.0f;

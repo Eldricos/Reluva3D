@@ -372,3 +372,9 @@ joystick event aliases cover axes, buttons and D-pad hats per player; the
 editor reports these as possible overlaps rather than hard conflicts when
 the engine's event mode is unknown. Raw legacy joystick indices are not
 assumed equivalent. Resolver alternatives remain strongest-value, not additive.
+
+The shared resolver supports opt-in exclusive actions and confirmed binding
+aliases. Earlier exclusive declarations reserve overlapping active inputs
+within the current context; independent alternatives remain available.
+Nonexclusive actions keep their historical behavior. Engines must explicitly
+opt in and supply confirmed aliases; this is not yet enabled engine-wide.

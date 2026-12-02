@@ -16,6 +16,7 @@ struct Action {
     std::string id, label, context;
     std::vector<std::string> defaultBindings;
     bool analogue = false;
+    bool exclusive = false; ///< Opt in to deterministic cross-action conflict protection.
 };
 
 /** Decode alternatives separated by semicolons; an empty override is unbound. */
@@ -40,6 +41,8 @@ class Resolver {
 public:
     /** Load declarations and per-game overrides; missing keys use native defaults. */
     void configure(const std::vector<Action> &actions, const std::map<std::string, std::string> &settings);
+    /** Supply confirmed hardware/event aliases for exclusive action arbitration. */
+    void setBindingAliases(BindingAliases aliases);
     /** Switch context and discard held input to avoid carrying actions between menus and play. */
     void setContext(std::string context);
     /** Clear transient wheel and mouse motion before processing a new tick. */
@@ -56,6 +59,7 @@ private:
     float tokenValue(const std::string &token) const;
     struct Entry { Action action; std::vector<std::string> tokens; };
     std::vector<Entry> _actions;
+    BindingAliases _aliases;
     std::string _context;
     std::set<uint32_t> _keys;
     uint16_t _mods = 0;

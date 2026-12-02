@@ -104,6 +104,31 @@ void testResolver() {
     CHECK(resolver.value("scroll")==0);
 }
 
+void testExclusiveActions() {
+    input::Resolver resolver;
+    resolver.configure({
+        {"first","First","play",{"pad:GamepadFaceDown"},false,true},
+        {"second","Second","play",{"physical:7","key:q"},false,true},
+        {"shared","Shared","play",{"physical:7"},false},
+        {"menu","Menu","menu",{"physical:7"},false,true}
+    }, {});
+    resolver.setBindingAliases({{"pad:GamepadFaceDown","physical:7"}});
+    resolver.setContext("play");
+    GamepadState pad;
+    pad.buttons = 1u << kPadSouth;
+    pad.physicalButtons = 1u << 7;
+    resolver.controller(0,&pad);
+    CHECK(resolver.value("second")==0);
+    CHECK(resolver.value("first")==1 && resolver.value("shared")==1);
+    Event e{};
+    e.type=EventType::kKeyDown; e.key='q';
+    resolver.event(e);
+    CHECK(resolver.value("second")==1);
+    resolver.setContext("menu");
+    resolver.controller(0,&pad);
+    CHECK(resolver.value("menu")==1 && resolver.value("first")==0);
+}
+
 void testAuxiliaryCalibration() {
     const auto p = settings::pedalProfile({
         {"accelerator_axis","0"},{"accelerator_rest","1"},{"accelerator_full","-1"},
@@ -163,6 +188,7 @@ void testCalibration() {
 static const reluva::test::Suite kSuite("common.unit.input_actions", {
     {"binding conflicts", [](const std::filesystem::path &) { testBindings(); }},
     {"resolver state", [](const std::filesystem::path &) { testResolver(); }},
+    {"exclusive actions", [](const std::filesystem::path &) { testExclusiveActions(); }},
     {"calibration", [](const std::filesystem::path &) { testCalibration(); }},
     {"auxiliary calibration", [](const std::filesystem::path &) { testAuxiliaryCalibration(); }},
 });
