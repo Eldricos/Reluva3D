@@ -15,6 +15,11 @@ bool near(float a, float b) { return std::abs(a-b) < .001f; }
 
 void testBindings() {
     CHECK(input::validBinding("physicalaxis2:31-"));
+    CHECK(input::validBinding("pedalaxis2:31-"));
+    CHECK(!input::validBinding("pedalaxis2:32-"));
+    CHECK(input::validBinding("shifterbutton:31"));
+    CHECK(!input::bindingsConflict("physical:19", "shifterbutton:19"));
+    CHECK(input::bindingsConflict("pedalaxis:0", "pedalaxis:0-"));
     CHECK(!input::validBinding("physicalaxis2:32-"));
     CHECK(input::bindings("key:W;key:W;axis:0+;bad").size() == 2);
     CHECK(input::bindingsConflict("axis:0", "axis:0-"));
@@ -30,6 +35,8 @@ void testResolver() {
     resolver.configure({
         {"move","Move","play",{"key:W","axis:1-"},true},
         {"gear","Gear","play",{"physical2:19"},false},
+        {"auxgear","Aux gear","play",{"shifterbutton2:19"},false},
+        {"auxpedal","Aux pedal","play",{"pedalaxis:0-"},true},
         {"shift","Shift","play",{"key:LeftShift"},false},
         {"disabled","Disabled","play",{"key:Q"},false},
         {"scroll","Scroll","menu",{"wheel:up"},false}
@@ -38,10 +45,19 @@ void testResolver() {
     GamepadState p1, p2;
     p1.axes[1] = -.75f;
     p2.physicalButtons = 1u << 19;
+    p2.shifter.connected = true;
+    p2.shifter.buttons = 1u << 19;
+    p1.pedals.connected = true;
+    p1.pedals.axes[0] = -.8f;
     resolver.controller(0,&p1);
     resolver.controller(1,&p2);
     CHECK(near(resolver.value("move"),.75f));
     CHECK(resolver.value("gear")==1);
+    CHECK(resolver.value("auxgear")==1);
+    CHECK(near(resolver.value("auxpedal"), .8f));
+    p2.shifter.connected = false;
+    resolver.controller(1,&p2);
+    CHECK(resolver.value("auxgear")==0 && resolver.value("gear")==1);
     Event e{};
     e.type=EventType::kKeyDown; e.key='w';
     resolver.event(e);

@@ -42,6 +42,8 @@ constexpr const char *kControllerProfile = "controller_profile";
 constexpr const char *kSecondControllerProfile = "controller_profile_2";
 constexpr const char *kControllerDevice = "controller_device";
 constexpr const char *kSecondControllerDevice = "controller_device_2";
+constexpr const char *kPedalDevice[2] = {"pedal_device", "pedal_device_2"};
+constexpr const char *kShifterDevice[2] = {"shifter_device", "shifter_device_2"};
 
 // The settings every engine has, as kept in reluva.ini: for every game
 // ([reluva]), for an engine's games ([engine:<id>]) or for one game (its own

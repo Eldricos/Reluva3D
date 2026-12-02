@@ -325,3 +325,12 @@ Other joysticks are marked auxiliary and cannot start wheel calibration.
 Primary player selection, identification and automatic assignment still use
 only gamepads and wheels. Auxiliary runtime assignments and calibration are
 not yet available.
+
+Auxiliary assignment keys are `pedal_device`, `shifter_device` and their
+`_2` variants. Each role is disabled unless explicitly assigned a raw
+non-primary joystick. Duplicate role assignments are inactive. The shared
+controller sample keeps auxiliary axes and buttons separate; action tokens
+are `pedalaxis:0-`, `pedalbutton:0`, `shifteraxis:0+`, `shifterbutton:0`
+and corresponding `2:` prefixes for player two. Disconnected devices
+contribute zero. Raw auxiliary values are not calibrated yet; use manual
+binding tokens until auxiliary capture and pedal calibration are added.

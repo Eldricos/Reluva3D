@@ -77,7 +77,7 @@ void readPad(SDL_Gamepad *pad, GamepadState &out) {
 struct DeviceChoice {
     SDL_JoystickID id;
     std::string key, label;
-    bool pad;
+    bool pad, primary;
 };
 
 std::vector<DeviceChoice> devices(bool includeAuxiliary = false) {
@@ -115,7 +115,7 @@ std::vector<DeviceChoice> devices(bool includeAuxiliary = false) {
                 return d.key.starts_with(prefix);
             });
             result.push_back({ids[i], prefix + std::to_string(ordinal),
-                label + " (" + std::to_string(ordinal + 1) + ")" + (primary ? "" : " [auxiliary]"), pad});
+                label + " (" + std::to_string(ordinal + 1) + ")" + (primary ? "" : " [auxiliary]"), pad, primary});
         }
         SDL_free(ids);
     }
@@ -172,6 +172,54 @@ std::string SdlSystem::identifyController() {
         }
     }
     return found;
+}
+
+void SdlSystem::closeAuxiliary() {
+    for (auto &player : _auxiliaryJoystick)
+        for (auto &joystick : player) {
+            if (joystick) SDL_CloseJoystick(joystick);
+            joystick = nullptr;
+        }
+}
+
+void SdlSystem::setAuxiliaryDevices(int player, std::string pedals, std::string shifter) {
+    if (player < 0 || player > 1) return;
+    closeAuxiliary();
+    _auxiliaryDevice[player][0] = std::move(pedals);
+    _auxiliaryDevice[player][1] = std::move(shifter);
+}
+
+bool SdlSystem::readAuxiliary(int player, GamepadState &out) {
+    if (_focusPaused || (_window && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))) return false;
+    bool connected = false;
+    for (int role = 0; role < 2; ++role) {
+        const auto &key = _auxiliaryDevice[player][role];
+        auto &joystick = _auxiliaryJoystick[player][role];
+        auto &state = role == 0 ? out.pedals : out.shifter;
+        int assignments = 0;
+        for (const auto &devicesForPlayer : _auxiliaryDevice)
+            for (const auto &device : devicesForPlayer)
+                if (device == key) ++assignments;
+        if (joystick && (!SDL_JoystickConnected(joystick) || assignments != 1)) {
+            SDL_CloseJoystick(joystick);
+            joystick = nullptr;
+        }
+        if (key.empty() || key == "disabled" || key == "auto" || assignments != 1) continue;
+        if (!joystick)
+            for (const auto &device : devices(true))
+                if (!device.primary && device.key == key) {
+                    joystick = SDL_OpenJoystick(device.id);
+                    break;
+                }
+        if (!joystick || !SDL_JoystickConnected(joystick)) continue;
+        for (int i = 0; i < std::min(32, SDL_GetNumJoystickAxes(joystick)); ++i)
+            state.axes[i] = std::clamp(SDL_GetJoystickAxis(joystick, i) / 32767.0f, -1.0f, 1.0f);
+        for (int i = 0; i < std::min(32, SDL_GetNumJoystickButtons(joystick)); ++i)
+            if (SDL_GetJoystickButton(joystick, i)) state.buttons |= 1u << i;
+        state.connected = true;
+        connected = true;
+    }
+    return connected;
 }
 
 void SdlSystem::readState(Controller &c, GamepadState &out, const settings::ControllerProfile &p) {
@@ -303,7 +351,7 @@ bool SdlSystem::readGamepad(GamepadState &out) {
                 break;
         }
         if (!c.gamepad && !c.wheel)
-            return false;
+            return readAuxiliary(0, out);
         SDL_Joystick *j = c.joystick();
         c.isWheel = c.wheel || SDL_GetJoystickType(j) == SDL_JOYSTICK_TYPE_WHEEL;
         openForces(c);
@@ -316,6 +364,7 @@ bool SdlSystem::readGamepad(GamepadState &out) {
     resendRumble(c);
     readState(c, out, _controllerProfile[0]);
     settings::calibrateController(out, _controllerProfile[0]);
+    readAuxiliary(0, out);
     return true;
 }
 
@@ -377,7 +426,7 @@ bool SdlSystem::readGamepad(int index, GamepadState &out) {
                 break;
         }
         if (!second->gamepad && !second->wheel)
-            return false;
+            return readAuxiliary(1, out);
         second->isWheel = second->wheel || SDL_GetJoystickType(second->joystick()) == SDL_JOYSTICK_TYPE_WHEEL;
         second->accelerator = _secondAccelerator;
         second->brake = _secondBrake;
@@ -392,6 +441,7 @@ bool SdlSystem::readGamepad(int index, GamepadState &out) {
     resendRumble(*_second);
     readState(*_second, out, _controllerProfile[1]);
     settings::calibrateController(out, _controllerProfile[1]);
+    readAuxiliary(1, out);
     return true;
 }
 

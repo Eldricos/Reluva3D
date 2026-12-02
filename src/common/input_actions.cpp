@@ -81,6 +81,10 @@ std::string encodeBindings(const std::vector<std::string> &values) {
 bool validBinding(const std::string &s) {
     uint16_t mods=0; int direction=0;
     if (s=="clutch:1"||s=="clutch:2") return true;
+    for (const std::string prefix : {"pedalaxis:", "pedalaxis2:", "shifteraxis:", "shifteraxis2:"})
+        if (s.starts_with(prefix)) return axisCode(s.substr(prefix.size()),direction,31)>=0;
+    for (const std::string prefix : {"pedalbutton:", "pedalbutton2:", "shifterbutton:", "shifterbutton2:"})
+        if (s.starts_with(prefix)) return integer(s.substr(prefix.size()),31)>=0;
     if (s.starts_with("key:")) return parseKey(s.substr(4),mods)!=0;
     if (s.starts_with("pad:")) return padButton(s.substr(4))>=0;
     if (s.starts_with("pad2:")) return padButton(s.substr(5))>=0;
@@ -109,7 +113,7 @@ bool bindingsConflict(const std::string &a, const std::string &b) {
         const auto ak = parseKey(a.substr(4), am), bk = parseKey(b.substr(4), bm);
         return ak == bk && am == bm;
     }
-    for (const auto *prefix : {"axis:", "axis2:", "joyaxis:", "joyaxis2:", "physicalaxis:", "physicalaxis2:"}) {
+    for (const auto *prefix : {"axis:", "axis2:", "joyaxis:", "joyaxis2:", "physicalaxis:", "physicalaxis2:", "pedalaxis:", "pedalaxis2:", "shifteraxis:", "shifteraxis2:"}) {
         if (a.starts_with(prefix) && b.starts_with(prefix)) {
             int ad = 0, bd = 0;
             const auto ai = axisCode(a.substr(std::char_traits<char>::length(prefix)), ad, 31);
@@ -119,7 +123,7 @@ bool bindingsConflict(const std::string &a, const std::string &b) {
     }
     if (a.starts_with("motion:") && b.starts_with("motion:"))
         return a[7] == b[7] && (a.size() == 8 || b.size() == 8 || a.back() == b.back());
-    for (const auto *prefix : {"physical:", "physical2:", "joybutton:", "joybutton2:"})
+    for (const auto *prefix : {"physical:", "physical2:", "joybutton:", "joybutton2:", "pedalbutton:", "pedalbutton2:", "shifterbutton:", "shifterbutton2:"})
         if (a.starts_with(prefix) && b.starts_with(prefix))
             return integer(a.substr(std::char_traits<char>::length(prefix)),31) ==
                    integer(b.substr(std::char_traits<char>::length(prefix)),31);
@@ -164,6 +168,23 @@ void Resolver::event(const Event &e) {
 float Resolver::tokenValue(const std::string &s) const {
     uint16_t mods=0; int direction=0;
     if(s=="clutch:1"||s=="clutch:2") return _pads[s.back()=='2'].clutch;
+    for (int player = 0; player < 2; ++player) {
+        for (const bool pedal : {true, false}) {
+            const auto &aux = pedal ? _pads[player].pedals : _pads[player].shifter;
+            const std::string base = pedal ? "pedal" : "shifter";
+            const std::string suffix = player ? "2:" : ":";
+            const std::string axis = base + "axis" + suffix;
+            const std::string button = base + "button" + suffix;
+            if (s.starts_with(axis)) {
+                const int n = axisCode(s.substr(axis.size()), direction, 31);
+                return aux.connected && n >= 0 ? directional(aux.axes[n], direction) : 0;
+            }
+            if (s.starts_with(button)) {
+                const int n = integer(s.substr(button.size()), 31);
+                return aux.connected && n >= 0 && (aux.buttons & (1u << n)) ? 1 : 0;
+            }
+        }
+    }
     if(s.starts_with("key:")) { const auto k=parseKey(s.substr(4),mods); const uint16_t self = k==key::kLShift||k==key::kRShift ? keymod::kShift :
             k==key::kLCtrl||k==key::kRCtrl ? keymod::kCtrl :
             k==key::kLAlt||k==key::kRAlt ? keymod::kAlt : 0;

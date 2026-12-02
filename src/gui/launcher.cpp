@@ -2417,6 +2417,20 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
             [&](const auto &choice) { return choice.first == saved; }))
             device.choices.emplace_back(saved, saved + " (disconnected)");
         drawSetting(section, engineId, device);
+        for (const bool pedals : {true, false}) {
+            GameOption auxiliary{pedals ? settings::kPedalDevice[player] : settings::kShifterDevice[player],
+                "Player " + std::to_string(player + 1) + (pedals ? " pedals" : " shifter"),
+                "Explicit raw joystick assignment. Duplicate auxiliary assignments remain inactive.",
+                true, {{"disabled", "Disabled"}}};
+            for (const auto &choice : SdlSystem::controllerDevices(true))
+                if (std::none_of(connected.begin(), connected.end(), [&](const auto &primary) { return primary.first == choice.first; }))
+                    auxiliary.choices.push_back(choice);
+            const auto selected = _config.get(section, auxiliary.key);
+            if (!selected.empty() && std::none_of(auxiliary.choices.begin(), auxiliary.choices.end(),
+                [&](const auto &choice) { return choice.first == selected; }))
+                auxiliary.choices.emplace_back(selected, selected + " (unavailable)");
+            drawSetting(section, engineId, auxiliary);
+        }
         ImGui::PushID(player);
         if (ImGui::SmallButton("Identify controller...")) {
             _identifySection = section;

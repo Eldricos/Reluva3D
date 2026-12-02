@@ -177,6 +177,10 @@ int main(int argc, char **argv) {
                 profile->second == "default" ? settings::ControllerProfile{} : settings::controllerProfile(
                 config.values(Config::engineSection("controller-profile:" + profile->second))),
                 device == target->settings.end() ? "" : device->second);
+            const auto pedals = target->settings.find(settings::kPedalDevice[player]);
+            const auto shifter = target->settings.find(settings::kShifterDevice[player]);
+            system.setAuxiliaryDevices(player, pedals == target->settings.end() ? "" : pedals->second,
+                shifter == target->settings.end() ? "" : shifter->second);
         }
         const auto shot = target->settings.find(settings::kScreenshotKey);
         const std::string shotKey = shot == target->settings.end() ? "F12" : shot->second;
