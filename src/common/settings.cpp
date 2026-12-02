@@ -64,6 +64,11 @@ ControllerProfile controllerProfile(const std::map<std::string, std::string> &s)
     p.wheelRotationDegrees = static_cast<int>(number("wheel_rotation_degrees", 0, 0, 2160));
     if (p.wheelRotationDegrees < 90) p.wheelRotationDegrees = 0;
     p.wheelAutoCentre = number("wheel_auto_centre", 1, 0, 1);
+    p.wheelConstantGain = number("wheel_constant_gain", 1, 0, 1);
+    p.wheelSpringGain = number("wheel_spring_gain", 1, 0, 1);
+    p.wheelDamperGain = number("wheel_damper_gain", 1, 0, 1);
+    p.wheelVibrationGain = number("wheel_vibration_gain", 1, 0, 1);
+    p.invertForceFeedback = flag(s, "invert_force_feedback", false);
     p.acceleratorRest = number("accelerator_rest", 1, -1, 1);
     p.acceleratorFull = number("accelerator_full", -1, -1, 1);
     p.brakeRest = number("brake_rest", 1, -1, 1);
@@ -223,15 +228,20 @@ GamepadForce calibrateForce(GamepadForce force, const ControllerProfile &p, bool
         force.spring = force.damper = 0;
         force.autoCentre = false;
     } else {
-        force.constant *= gain;
-        force.spring *= gain;
-        force.damper *= gain;
-        force.vibration *= gain;
-        force.springSaturation *= gain;
+        force.constant *= gain * bounded(p.wheelConstantGain, 0, 1);
+        const float springGain = gain * bounded(p.wheelSpringGain, 0, 1);
+        force.spring *= springGain;
+        force.springSaturation *= springGain;
+        force.damper *= gain * bounded(p.wheelDamperGain, 0, 1);
+        force.vibration *= gain * bounded(p.wheelVibrationGain, 0, 1);
+        // Steering inversion transforms the coordinate system; independent
+        // force reversal changes push direction, not the spring target.
         if (p.invertSteering) {
             force.constant = -force.constant;
             force.springCentre = -force.springCentre;
         }
+        if (p.invertForceFeedback)
+            force.constant = -force.constant;
         if (gain == 0)
             force.autoCentre = false;
     }

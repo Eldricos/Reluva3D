@@ -388,6 +388,18 @@ void testCalibration() {
     force=settings::calibrateForce(force,p,true);
     CHECK(near(force.constant,.2f) && near(force.spring,.25f));
     CHECK(near(force.springSaturation,.25f));
+    const auto individual = settings::controllerProfile({
+        {"wheel_force","0.5"},{"wheel_constant_gain","0.4"},{"wheel_spring_gain","0.2"},
+        {"wheel_damper_gain","0"},{"wheel_vibration_gain","0.8"},{"invert_force_feedback","1"}
+    });
+    GamepadForce all;
+    all.constant = .5f; all.spring = all.damper = all.vibration = 1;
+    all.springCentre = .3f;
+    const auto scaled = settings::calibrateForce(all,individual,true);
+    CHECK(near(scaled.constant,-.1f) && near(scaled.spring,.1f) && near(scaled.springSaturation,.1f));
+    CHECK(near(scaled.damper,0) && near(scaled.vibration,.4f) && near(scaled.springCentre,.3f));
+    const auto padForce = settings::calibrateForce(all,individual,false);
+    CHECK(near(padForce.constant,.5f) && near(padForce.vibration,1));
     GamepadForce malformed;
     malformed.constant = 10;
     malformed.spring = -1;

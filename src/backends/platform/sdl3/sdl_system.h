@@ -69,6 +69,14 @@ public:
     };
     static bool previewController(const std::string &device, const settings::ControllerProfile &profile,
                                   GamepadState &out, ControllerPreview &history);
+    struct ForceCapabilities {
+        bool connected = false, rumble = false, haptic = false;
+        bool constant = false, spring = false, damper = false, sine = false, square = false;
+        bool autoCentre = false, gain = false;
+        int effectSlots = 0;
+    };
+    /** Query capabilities without creating or running effects. */
+    static ForceCapabilities inspectForceCapabilities(const std::string &device);
     /** Report a connected device with a pressed button, excluding ambiguous simultaneous presses. */
     static std::string identifyController();
     /** Inspect explicit primary hardware mappings without modifying player assignments. */

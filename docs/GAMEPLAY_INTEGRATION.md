@@ -523,3 +523,10 @@ scaling. Wheel gain also limits spring saturation. Inactive effects release
 hardware slots, failed updates recreate effects, and failed starts are destroyed.
 Switching to an unsupported periodic waveform stops the previous effect rather
 than leaving it running. Disconnected or disarmed devices cannot refresh rumble.
+
+Wheel profiles support independent constant, spring, damper and periodic gain
+multipliers, defaulting to 100%, plus optional constant-force direction reversal.
+Spring gain limits both coefficient and saturation. The launcher can explicitly
+inspect reported haptic/rumble capabilities and effect capacity without creating
+or running effects. Capability snapshots are not proof that a driver can start
+an effect successfully.

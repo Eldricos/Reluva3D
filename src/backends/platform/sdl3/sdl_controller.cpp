@@ -407,6 +407,40 @@ bool SdlSystem::previewController(const std::string &device, const settings::Con
     return false;
 }
 
+SdlSystem::ForceCapabilities SdlSystem::inspectForceCapabilities(const std::string &device) {
+    ForceCapabilities result;
+    for (const auto &d : devices()) {
+        if (d.key != device) continue;
+        SDL_Gamepad *pad = d.pad ? SDL_OpenGamepad(d.id) : nullptr;
+        SDL_Joystick *joystick = pad ? SDL_GetGamepadJoystick(pad) : SDL_OpenJoystick(d.id);
+        if (joystick && SDL_JoystickConnected(joystick)) {
+            result.connected = true;
+            result.rumble = pad && SDL_GetBooleanProperty(SDL_GetGamepadProperties(pad),
+                SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN, false);
+            if (SDL_IsJoystickHaptic(joystick) &&
+                (SDL_WasInit(SDL_INIT_HAPTIC) || SDL_InitSubSystem(SDL_INIT_HAPTIC))) {
+                if (auto *haptic = SDL_OpenHapticFromJoystick(joystick)) {
+                    result.haptic = true;
+                    const auto features = SDL_GetHapticFeatures(haptic);
+                    result.constant = (features & SDL_HAPTIC_CONSTANT) != 0;
+                    result.spring = (features & SDL_HAPTIC_SPRING) != 0;
+                    result.damper = (features & SDL_HAPTIC_DAMPER) != 0;
+                    result.sine = (features & SDL_HAPTIC_SINE) != 0;
+                    result.square = (features & SDL_HAPTIC_SQUARE) != 0;
+                    result.autoCentre = (features & SDL_HAPTIC_AUTOCENTER) != 0;
+                    result.gain = (features & SDL_HAPTIC_GAIN) != 0;
+                    result.effectSlots = std::max(0, SDL_GetMaxHapticEffects(haptic));
+                    SDL_CloseHaptic(haptic);
+                }
+            }
+        }
+        if (pad) SDL_CloseGamepad(pad);
+        else if (joystick) SDL_CloseJoystick(joystick);
+        return result;
+    }
+    return result;
+}
+
 std::string SdlSystem::identifyController() {
     std::string found;
     for (const auto &d : devices()) {

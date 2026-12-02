@@ -27,6 +27,8 @@ struct ControllerProfile {
     bool combinedPedals = false;
     int wheelRotationDegrees = 0; ///< Zero uses the driver's configured physical range.
     float wheelAutoCentre = 1; ///< Maximum hardware centring strength.
+    float wheelConstantGain = 1, wheelSpringGain = 1, wheelDamperGain = 1, wheelVibrationGain = 1;
+    bool invertForceFeedback = false; ///< Additional force-direction reversal, independent of steering input.
     float acceleratorRest = 1, acceleratorFull = -1;
     float brakeRest = 1, brakeFull = -1;
     float clutchRest = 1, clutchFull = -1;

@@ -1803,6 +1803,15 @@ void Launcher::drawControllerProfiles() {
             percent("Steering sensitivity", "wheel_sensitivity", p.wheelSensitivity, 25, 200);
             percent("Pedal dead zone", "pedal_dead_zone", p.pedalDeadZone, 0, 45);
             percent("Force feedback", "wheel_force", p.wheelForce, 0, 100);
+            if (ImGui::TreeNode("Individual force effects")) {
+                percent("Constant force", "wheel_constant_gain", p.wheelConstantGain, 0, 100);
+                percent("Spring", "wheel_spring_gain", p.wheelSpringGain, 0, 100);
+                percent("Damper", "wheel_damper_gain", p.wheelDamperGain, 0, 100);
+                percent("Periodic vibration", "wheel_vibration_gain", p.wheelVibrationGain, 0, 100);
+                toggle("Reverse constant force direction", "invert_force_feedback", p.invertForceFeedback);
+                ImGui::TextDisabled("Individual gains multiply the overall wheel strength.");
+                ImGui::TreePop();
+            }
             percent("Automatic centring strength", "wheel_auto_centre", p.wheelAutoCentre, 0, 100);
             ImGui::TextWrapped("Physical rotation range is configured in the wheel driver. The calibration wizard maps its measured endpoints to full steering.");
             percent("Steering response curve", "steering_curve", p.steeringCurve, 25, 400);
@@ -1922,6 +1931,34 @@ void Launcher::drawControllerProfiles() {
                     ImGui::TextDisabled(primary ? "Preview unavailable." : "No calibrated pedal axes available.");
                 }
                 ImGui::TextDisabled("Preview uses the edited profile; gameplay arming and assignments are not applied.");
+            }
+            if (connected && primary && ImGui::TreeNode("Force feedback capabilities")) {
+                // Explicit query only: do not repeatedly open haptic handles
+                // every frame while the input monitor is visible.
+                if (ImGui::Button("Inspect force feedback")) {
+                    const auto caps = SdlSystem::inspectForceCapabilities(_monitorDevice);
+                    // The result is displayed below via the persistent snapshot.
+                    _forceCapabilityDevice = _monitorDevice;
+                    _forceCapabilities = caps;
+                }
+                if (_forceCapabilityDevice == _monitorDevice) {
+                    const auto &caps = _forceCapabilities;
+                    auto report = [](const char *name, bool supported) {
+                        ImGui::Text("%s: %s", name, supported ? "Supported" : "Not reported");
+                    };
+                    report("Rumble", caps.rumble);
+                    report("Haptic device", caps.haptic);
+                    report("Constant force", caps.constant);
+                    report("Spring", caps.spring);
+                    report("Damper", caps.damper);
+                    report("Sine", caps.sine);
+                    report("Square", caps.square);
+                    report("Automatic centring", caps.autoCentre);
+                    report("Hardware gain", caps.gain);
+                    ImGui::Text("Effect slots: %d", caps.effectSlots);
+                    if (!caps.connected) ImGui::TextDisabled("Device unavailable during inspection.");
+                }
+                ImGui::TreePop();
             }
             if (connected && !primary)
                 ImGui::TextDisabled("Auxiliary device: use standalone pedal calibration for a pedal set.");
