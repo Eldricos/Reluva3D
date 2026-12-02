@@ -49,6 +49,8 @@ public:
     void resetForLauncher();
     /** Configure shared normalized gamepad calibration for this game session. */
     void setControllerProfile(int player, const settings::ControllerProfile &profile, std::string device);
+    void setAutomaticDevicePreference(int player, const std::string &key);
+    std::string automaticDevicePreference(int player) const;
     /** Configure explicit auxiliary devices for a player; empty disables a role. */
     void setAuxiliaryDevices(int player, std::string pedals, std::string shifter,
                              const settings::PedalProfile &calibration = {});

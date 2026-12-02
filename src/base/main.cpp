@@ -177,6 +177,8 @@ int main(int argc, char **argv) {
                 profile->second == "default" ? settings::ControllerProfile{} : settings::controllerProfile(
                 config.values(Config::engineSection("controller-profile:" + profile->second))),
                 device == target->settings.end() ? "" : device->second);
+            system.setAutomaticDevicePreference(player, config.get(target->target,
+                player == 0 ? "last_auto_controller" : "last_auto_controller_2", ""));
             const auto pedals = target->settings.find(settings::kPedalDevice[player]);
             const auto shifter = target->settings.find(settings::kShifterDevice[player]);
             const std::string pedalDevice = pedals == target->settings.end() ? "" : pedals->second;
@@ -241,6 +243,20 @@ int main(int argc, char **argv) {
             PresenceScope activity{presence};
             err = engine->run();
         }
+        // Remember successful automatic selections without turning them into
+        // explicit assignments. An absent device still permits fallback.
+        bool preferencesChanged = false;
+        for (int player = 0; player < 2; ++player) {
+            const auto key = player == 0 ? "last_auto_controller" : "last_auto_controller_2";
+            const auto preferred = system.automaticDevicePreference(player);
+            if (!preferred.empty() && preferred != config.get(target->target, key, "")) {
+                config.set(target->target, key, preferred);
+                preferencesChanged = true;
+            }
+        }
+        if (preferencesChanged && err)
+            if (Error saveError = config.save())
+                SDL_Log("%s", saveError.message.c_str());
         if (!err) {
             long long total = 0;
             try { total = std::max(0LL, std::stoll(config.get(target->target, "play_seconds", "0"))); }

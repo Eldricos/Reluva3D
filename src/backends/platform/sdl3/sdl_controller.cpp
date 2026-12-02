@@ -279,6 +279,10 @@ void SdlSystem::openRawJoystick() {
     const auto &assigned = _controllerDevice[0];
     const bool automatic = assigned.empty() || assigned == "auto";
     auto choices = devices(true);
+    if (automatic && !_lastAutomaticDevice[0].empty())
+        std::stable_partition(choices.begin(), choices.end(), [&](const auto &d) {
+            return d.key == _lastAutomaticDevice[0];
+        });
     // Respect the active primary device if polling has already selected it.
     if (automatic && _controller && _controller->connected()) {
         const auto id = SDL_GetJoystickID(_controller->joystick());
@@ -295,9 +299,22 @@ void SdlSystem::openRawJoystick() {
         if (auxiliary) continue;
         if ((_joystick = SDL_OpenJoystick(d.id))) {
             _joystickId = d.id;
+            if (automatic) _lastAutomaticDevice[0] = d.key;
             break;
         }
     }
+}
+
+void SdlSystem::setAutomaticDevicePreference(int player, const std::string &key) {
+    if (player < 0 || player > 1) return;
+    if (_controllerDevice[player].empty() || _controllerDevice[player] == "auto")
+        _lastAutomaticDevice[player] = key;
+}
+
+std::string SdlSystem::automaticDevicePreference(int player) const {
+    if (player < 0 || player > 1 ||
+        (!_controllerDevice[player].empty() && _controllerDevice[player] != "auto")) return {};
+    return _lastAutomaticDevice[player];
 }
 
 void SdlSystem::setControllerProfile(int player, const settings::ControllerProfile &profile, std::string device) {
@@ -548,6 +565,13 @@ bool SdlSystem::readGamepad(GamepadState &out) {
                 continue;
             if ((_controllerDevice[0].empty() || _controllerDevice[0] == "auto") &&
                 d.key == _controllerDevice[1])
+                continue;
+            if ((_controllerDevice[0].empty() || _controllerDevice[0] == "auto") &&
+                (_controllerDevice[1].empty() || _controllerDevice[1] == "auto") &&
+                d.key == _lastAutomaticDevice[1] && d.key != preferred &&
+                std::any_of(choices.begin(), choices.end(), [&](const auto &other) {
+                    return other.key != d.key && other.key != _controllerDevice[1];
+                }))
                 continue;
             if (d.pad)
                 c.gamepad = SDL_OpenGamepad(d.id);

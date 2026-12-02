@@ -461,3 +461,10 @@ and the pending SDL event queue is drained. Focus loss also disarms the source.
 Raw axis values are not used for arming because legacy devices may rest at
 nonzero positions; axis motion is suppressed while disarmed but can resume
 after digital controls are neutral. No synthetic axis events are generated.
+
+Automatic controller preferences are persisted per game target and player after
+play. They are hints, not explicit assignments: unavailable devices permit
+fallback. Legacy raw input also prefers and records its automatic selection.
+Player one avoids player two's remembered automatic device when another candidate
+exists, unless both preferences name the same device. Explicit assignments
+retain precedence. No device identity is inferred beyond SDL serial/path keys.
