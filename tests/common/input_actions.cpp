@@ -79,6 +79,38 @@ void testResolver() {
     CHECK(resolver.value("scroll")==0);
 }
 
+void testAuxiliaryCalibration() {
+    const auto p = settings::pedalProfile({
+        {"accelerator_axis","0"},{"accelerator_rest","1"},{"accelerator_full","-1"},
+        {"brake_axis","1"},{"brake_rest","-1"},{"brake_full","1"},
+        {"clutch_axis","2"},{"clutch_rest","0"},{"clutch_full","1"}
+    });
+    GamepadState state;
+    state.pedals.connected = true;
+    state.pedals.axisCount = 3;
+    state.pedals.axes[0] = 0;
+    state.pedals.axes[1] = -1;
+    state.pedals.axes[2] = 1;
+    settings::calibrateAuxiliaryPedals(state, p, {});
+    CHECK(near(state.axes[5], .5f) && near(state.axes[4], 0) && near(state.clutch, 1));
+    state.pedals.axisCount = 1;
+    settings::calibrateAuxiliaryPedals(state, p, {});
+    CHECK(near(state.clutch, 0));
+    state.pedals.connected = false;
+    settings::calibrateAuxiliaryPedals(state, p, {});
+    CHECK(near(state.axes[5], 0));
+    const auto combined = settings::pedalProfile({
+        {"accelerator_axis","0"},{"accelerator_rest","0"},{"accelerator_full","1"},
+        {"brake_axis","0"},{"brake_rest","0"},{"brake_full","-1"}
+    });
+    CHECK(combined.axis[0] == 0 && combined.axis[1] == 0);
+    const auto invalid = settings::pedalProfile({
+        {"accelerator_axis","0"},{"accelerator_rest","0"},{"accelerator_full","1"},
+        {"brake_axis","0"},{"brake_rest","0"},{"brake_full",".5"}
+    });
+    CHECK(invalid.axis[0] == -1 && invalid.axis[1] == -1);
+}
+
 void testCalibration() {
     const auto p = settings::controllerProfile({
         {"dead_zone","0.2"},{"sensitivity","1"},{"invert_left_y","1"},
@@ -107,4 +139,5 @@ static const reluva::test::Suite kSuite("common.unit.input_actions", {
     {"binding conflicts", [](const std::filesystem::path &) { testBindings(); }},
     {"resolver state", [](const std::filesystem::path &) { testResolver(); }},
     {"calibration", [](const std::filesystem::path &) { testCalibration(); }},
+    {"auxiliary calibration", [](const std::filesystem::path &) { testAuxiliaryCalibration(); }},
 });

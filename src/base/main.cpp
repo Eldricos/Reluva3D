@@ -179,8 +179,11 @@ int main(int argc, char **argv) {
                 device == target->settings.end() ? "" : device->second);
             const auto pedals = target->settings.find(settings::kPedalDevice[player]);
             const auto shifter = target->settings.find(settings::kShifterDevice[player]);
-            system.setAuxiliaryDevices(player, pedals == target->settings.end() ? "" : pedals->second,
-                shifter == target->settings.end() ? "" : shifter->second);
+            const std::string pedalDevice = pedals == target->settings.end() ? "" : pedals->second;
+            system.setAuxiliaryDevices(player, pedalDevice,
+                shifter == target->settings.end() ? "" : shifter->second,
+                pedalDevice.empty() || pedalDevice == "disabled" || pedalDevice == "auto" ? settings::PedalProfile{} :
+                    settings::pedalProfile(config.values(Config::engineSection("pedal-device:" + pedalDevice))));
         }
         const auto shot = target->settings.find(settings::kScreenshotKey);
         const std::string shotKey = shot == target->settings.end() ? "F12" : shot->second;

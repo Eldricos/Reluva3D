@@ -182,15 +182,20 @@ void SdlSystem::closeAuxiliary() {
         }
 }
 
-void SdlSystem::setAuxiliaryDevices(int player, std::string pedals, std::string shifter) {
+void SdlSystem::setAuxiliaryDevices(int player, std::string pedals, std::string shifter,
+                                    const settings::PedalProfile &calibration) {
     if (player < 0 || player > 1) return;
     closeAuxiliary();
     _auxiliaryDevice[player][0] = std::move(pedals);
     _auxiliaryDevice[player][1] = std::move(shifter);
+    _pedalProfile[player] = calibration;
 }
 
 bool SdlSystem::readAuxiliary(int player, GamepadState &out) {
-    if (_focusPaused || (_window && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))) return false;
+    if (_focusPaused || (_window && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))) {
+        settings::calibrateAuxiliaryPedals(out, _pedalProfile[player], _controllerProfile[player]);
+        return false;
+    }
     bool connected = false;
     for (int role = 0; role < 2; ++role) {
         const auto &key = _auxiliaryDevice[player][role];
@@ -212,13 +217,15 @@ bool SdlSystem::readAuxiliary(int player, GamepadState &out) {
                     break;
                 }
         if (!joystick || !SDL_JoystickConnected(joystick)) continue;
-        for (int i = 0; i < std::min(32, SDL_GetNumJoystickAxes(joystick)); ++i)
+        state.axisCount = std::clamp(SDL_GetNumJoystickAxes(joystick), 0, 32);
+        for (int i = 0; i < state.axisCount; ++i)
             state.axes[i] = std::clamp(SDL_GetJoystickAxis(joystick, i) / 32767.0f, -1.0f, 1.0f);
         for (int i = 0; i < std::min(32, SDL_GetNumJoystickButtons(joystick)); ++i)
             if (SDL_GetJoystickButton(joystick, i)) state.buttons |= 1u << i;
         state.connected = true;
         connected = true;
     }
+    settings::calibrateAuxiliaryPedals(out, _pedalProfile[player], _controllerProfile[player]);
     return connected;
 }
 

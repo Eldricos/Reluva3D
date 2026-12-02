@@ -341,3 +341,13 @@ rejects disabled, duplicate or unavailable auxiliary roles, and emits the
 role-specific tokens. The manual input menu also includes auxiliary tokens.
 Raw axis capture still requires an inactive-at-rest direction; standalone
 pedal calibration is a separate remaining task.
+
+Standalone pedal calibration is stored by device preference key in
+`[engine:pedal-device:<key>]`. The hardware monitor's standalone wizard
+captures rest, accelerator, brake, optional clutch and a final rest check.
+Axis zero is permitted; combined pedals need opposite travel from a shared
+rest, and the clutch must be independent. Calibrated axes replace the
+corresponding standard accelerator, brake and clutch outputs after primary
+calibration, using the player's pedal curve and dead zone. Assigned calibrated
+axes become neutral if the device is unavailable or the axis is missing.
+Raw auxiliary binding tokens remain available independently.

@@ -1864,7 +1864,110 @@ void Launcher::drawControllerProfiles() {
             const bool primary = std::any_of(primaryDevices.begin(), primaryDevices.end(),
                 [&](const auto &device) { return device.first == _monitorDevice; });
             if (connected && !primary)
-                ImGui::TextDisabled("Auxiliary device: raw monitoring only; wheel calibration is unavailable.");
+                ImGui::TextDisabled("Auxiliary device: use standalone pedal calibration for a pedal set.");
+            ImGui::BeginDisabled(!connected || raw.empty() || primary);
+            if (ImGui::Button("Calibrate standalone pedals...")) {
+                _calibrationStep = 0;
+                _calibrationDevice = _monitorDevice;
+                _calibrationValues.clear();
+                _calibrationRest.clear();
+                _calibrationError.clear();
+                ImGui::OpenPopup("Standalone pedal calibration");
+            }
+            ImGui::EndDisabled();
+            if (ImGui::BeginPopupModal("Standalone pedal calibration", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+                const char *steps[] = {"Release every pedal", "Press accelerator fully",
+                    "Release accelerator and press brake fully", "Release brake and press clutch fully (optional)",
+                    "Release every pedal again"};
+                std::vector<float> sample;
+                uint32_t held = 0;
+                const bool ready = SdlSystem::inspectController(_calibrationDevice, sample, held) && !sample.empty();
+                if (!ready || (_calibrationStep > 0 && sample.size() != _calibrationRest.size())) {
+                    _calibrationStep = 0;
+                    _calibrationRest.clear();
+                    _calibrationValues.clear();
+                    _calibrationError = "Device disconnected or axis layout changed. Restart with all pedals released.";
+                }
+                if (_calibrationStep < 5)
+                    ImGui::TextWrapped("Step %d of 5: %s", _calibrationStep + 1, steps[_calibrationStep]);
+                if (!_calibrationError.empty()) ImGui::TextWrapped("%s", _calibrationError.c_str());
+                ImGui::BeginDisabled(!ready || held != 0 || _calibrationStep >= 5);
+                if (ImGui::Button("Capture")) {
+                    _calibrationError.clear();
+                    if (_calibrationStep == 0) {
+                        _calibrationRest = sample;
+                        ++_calibrationStep;
+                    } else if (_calibrationStep == 4) {
+                        bool rested = true;
+                        for (size_t i = 0; i < sample.size(); ++i)
+                            rested &= std::abs(sample[i] - _calibrationRest[i]) < .10f;
+                        if (rested) ++_calibrationStep;
+                        else _calibrationError = "Release every pedal before finishing.";
+                    } else {
+                        int axis = -1, moved = 0;
+                        for (size_t i = 0; i < sample.size(); ++i)
+                            if (std::abs(sample[i] - _calibrationRest[i]) >= .20f) {
+                                axis = static_cast<int>(i);
+                                ++moved;
+                            }
+                        if (moved != 1)
+                            _calibrationError = "Move only the requested pedal through its full travel.";
+                        else {
+                            const std::string name = _calibrationStep == 1 ? "accelerator" :
+                                _calibrationStep == 2 ? "brake" : "clutch";
+                            auto candidate = _calibrationValues;
+                            candidate[name + "_axis"] = std::to_string(axis);
+                            candidate[name + "_rest"] = std::to_string(_calibrationRest[axis]);
+                            candidate[name + "_full"] = std::to_string(sample[axis]);
+                            const auto parsed = settings::pedalProfile(candidate);
+                            if (parsed.axis[_calibrationStep - 1] < 0 || parsed.axis[0] < 0 ||
+                                (_calibrationStep >= 2 && parsed.axis[1] < 0))
+                                _calibrationError = "Conflicting pedal axes. Combined pedals need opposite travel; clutch needs its own axis.";
+                            else {
+                                _calibrationValues = std::move(candidate);
+                                ++_calibrationStep;
+                            }
+                        }
+                    }
+                }
+                ImGui::EndDisabled();
+                if (_calibrationStep == 3 && ImGui::Button("Skip clutch")) {
+                    _calibrationValues["clutch_axis"] = "-1";
+                    ++_calibrationStep;
+                }
+                if (_calibrationStep == 5) {
+                    const auto parsed = settings::pedalProfile(_calibrationValues);
+                    ImGui::Text("Accelerator axis: %d; brake: %d; clutch: %d", parsed.axis[0], parsed.axis[1], parsed.axis[2]);
+                    ImGui::BeginDisabled(!ready || held != 0 || parsed.axis[0] < 0 || parsed.axis[1] < 0);
+                    if (ImGui::Button("Save pedal calibration")) {
+                        const auto before = _config;
+                        const auto destination = Config::engineSection("pedal-device:" + _calibrationDevice);
+                        _config.removeSection(destination);
+                        for (const auto &[key, value] : _calibrationValues)
+                            _config.set(destination, key, value);
+                        if (Error err = _config.save()) {
+                            _config = before;
+                            _calibrationError = err.message;
+                        } else {
+                            _calibrationStep = -1;
+                            ImGui::CloseCurrentPopup();
+                        }
+                    }
+                    ImGui::EndDisabled();
+                }
+                if (ImGui::Button("Restart")) {
+                    _calibrationStep = 0;
+                    _calibrationRest.clear();
+                    _calibrationValues.clear();
+                    _calibrationError.clear();
+                }
+                ImGui::SameLine();
+                if (ImGui::Button("Cancel")) {
+                    _calibrationStep = -1;
+                    ImGui::CloseCurrentPopup();
+                }
+                ImGui::EndPopup();
+            }
             ImGui::BeginDisabled(!connected || raw.empty() || !primary);
             if (ImGui::Button("Calibrate wheel...")) {
                 _calibrationStep = 0;

@@ -94,6 +94,47 @@ ControllerProfile controllerProfile(const std::map<std::string, std::string> &s)
     return p;
 }
 
+PedalProfile pedalProfile(const std::map<std::string, std::string> &s) {
+    PedalProfile p;
+    auto number = [&](const std::string &key, float &out) {
+        const auto *v = find(s, key.c_str());
+        if (!v) return false;
+        char *end = nullptr;
+        out = std::strtof(v->c_str(), &end);
+        return end != v->c_str() && !*end && std::isfinite(out);
+    };
+    const char *names[] = {"accelerator", "brake", "clutch"};
+    for (int i = 0; i < 3; ++i) {
+        const std::string name = names[i];
+        float axis = -1;
+        if (number(name + "_axis", axis) && axis >= 0 && axis < 32 && std::floor(axis) == axis &&
+            number(name + "_rest", p.rest[i]) && number(name + "_full", p.full[i]) &&
+            std::abs(p.rest[i]) <= 1 && std::abs(p.full[i]) <= 1 &&
+            std::abs(p.full[i] - p.rest[i]) >= .05f)
+            p.axis[i] = static_cast<int>(axis);
+    }
+    if (p.axis[2] >= 0 && (p.axis[2] == p.axis[0] || p.axis[2] == p.axis[1]))
+        p.axis[2] = -1;
+    if (p.axis[0] >= 0 && p.axis[0] == p.axis[1] &&
+        (std::abs(p.rest[0] - p.rest[1]) > .05f ||
+         (p.full[0] - p.rest[0]) * (p.full[1] - p.rest[1]) >= 0))
+        p.axis[0] = p.axis[1] = -1;
+    return p;
+}
+
+void calibrateAuxiliaryPedals(GamepadState &state, const PedalProfile &p, const ControllerProfile &response) {
+    float *outputs[] = {&state.axes[5], &state.axes[4], &state.clutch};
+    for (int i = 0; i < 3; ++i) {
+        if (p.axis[i] < 0) continue;
+        float value = 0;
+        if (state.pedals.connected && p.axis[i] < state.pedals.axisCount && p.axis[i] < 32 &&
+            std::abs(p.full[i] - p.rest[i]) >= .05f)
+            value = std::clamp((state.pedals.axes[p.axis[i]] - p.rest[i]) / (p.full[i] - p.rest[i]), 0.0f, 1.0f);
+        *outputs[i] = std::pow(std::clamp((value - response.pedalDeadZone) /
+            (1 - response.pedalDeadZone), 0.0f, 1.0f), response.pedalCurve);
+    }
+}
+
 void calibrateController(GamepadState &state, const ControllerProfile &p) {
     if (state.wheel) {
         const float raw = std::clamp(state.axes[0], -1.0f, 1.0f);

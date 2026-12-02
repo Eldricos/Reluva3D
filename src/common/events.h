@@ -128,6 +128,7 @@ struct AuxiliaryInputState {
     float axes[32] = {}; ///< Raw joystick axes, separate from primary axes.
     uint32_t buttons = 0; ///< Raw button indices.
     bool connected = false; ///< False when disabled or unavailable.
+    int axisCount = 0; ///< Number of sampled physical axes.
 };
 
 /** A player controller sample, including explicitly assigned auxiliary devices. */

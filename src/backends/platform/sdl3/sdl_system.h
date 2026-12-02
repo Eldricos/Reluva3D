@@ -50,7 +50,8 @@ public:
     /** Configure shared normalized gamepad calibration for this game session. */
     void setControllerProfile(int player, const settings::ControllerProfile &profile, std::string device);
     /** Configure explicit auxiliary devices for a player; empty disables a role. */
-    void setAuxiliaryDevices(int player, std::string pedals, std::string shifter);
+    void setAuxiliaryDevices(int player, std::string pedals, std::string shifter,
+                             const settings::PedalProfile &calibration = {});
     /** Connected gamepads and wheels, optionally including other raw joysticks for inspection. */
     static std::vector<std::pair<std::string, std::string>> controllerDevices(bool includeAuxiliary = false);
     /** Read physical axes/buttons without opening haptics or modifying player assignments. */
@@ -136,6 +137,7 @@ private:
     settings::ControllerProfile _controllerProfile[2];
     std::string _controllerDevice[2];
     std::string _auxiliaryDevice[2][2];
+    settings::PedalProfile _pedalProfile[2];
     SDL_Joystick *_auxiliaryJoystick[2][2] = {};
     bool readAuxiliary(int player, GamepadState &out);
     void closeAuxiliary();

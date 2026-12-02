@@ -32,6 +32,15 @@ struct ControllerProfile {
     float clutchRest = 1, clutchFull = -1;
     bool acceleratorCalibrated = false, brakeCalibrated = false, clutchCalibrated = false;
 };
+/** Calibration of an independent pedal device; disabled axes leave primary controls alone. */
+struct PedalProfile {
+    int axis[3] = {-1, -1, -1}; ///< Accelerator, brake, clutch.
+    float rest[3] = {}, full[3] = {};
+};
+/** Parse the device-specific calibration, rejecting invalid or conflicting axes. */
+PedalProfile pedalProfile(const std::map<std::string, std::string> &values);
+/** Override calibrated primary pedal values, neutralizing unavailable assigned axes. */
+void calibrateAuxiliaryPedals(GamepadState &state, const PedalProfile &pedals, const ControllerProfile &response);
 /** Read a named profile's settings, with bounded values and neutral defaults. */
 ControllerProfile controllerProfile(const std::map<std::string, std::string> &values);
 /** Transform normalized gamepad state; wheel calibration is separately configurable. */
