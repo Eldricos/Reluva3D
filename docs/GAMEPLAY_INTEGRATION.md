@@ -666,3 +666,9 @@ Split event/polling resolvers mask duplicate joystick events without erasing
 held event state. Recompute suppression each frame; a held event becomes
 available again when its polled owner releases, even without a new SDL event.
 Only bindings accepted by exclusive arbitration can suppress event input.
+
+SDL axis-to-axis hardware aliases distinguish positive and negative ranges,
+including inverted stick profiles and split trigger mappings. A full raw axis
+still overlaps either sign. Wheel steering with a shifted calibrated centre
+retains a conservative full-axis alias in the SDL gamepad layout. These aliases
+are shared by runtime arbitration and launcher conflict warnings.

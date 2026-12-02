@@ -187,6 +187,27 @@ void addNormalizedEventAliases(BindingAliases &aliases, int player) {
     }
 }
 
+void addAxisAliases(BindingAliases &aliases, const std::string &standard, const std::string &raw,
+                    float inputMin, float inputMax, float outputMin, float outputMax) {
+    if (!std::isfinite(inputMin) || !std::isfinite(inputMax) ||
+        !std::isfinite(outputMin) || !std::isfinite(outputMax) ||
+        inputMin == inputMax || outputMin == outputMax) return;
+    // Split the input interval at the point mapped to output zero. A
+    // half-axis mapping may never reach zero, in which case use its endpoint.
+    const float zero = std::clamp(-outputMin / (outputMax - outputMin), 0.0f, 1.0f);
+    const float middle = inputMin + zero * (inputMax - inputMin);
+    auto add = [&](const char *direction, float a, float b) {
+        const auto token = standard + direction;
+        if (!validBinding(token) || !validBinding(raw)) return;
+        if (std::max(a, b) > 0) aliases.emplace_back(token, raw + "+");
+        if (std::min(a, b) < 0) aliases.emplace_back(token, raw + "-");
+    };
+    if (outputMin > 0) add("+", inputMin, middle);
+    if (outputMin < 0) add("-", inputMin, middle);
+    if (outputMax > 0) add("+", middle, inputMax);
+    if (outputMax < 0) add("-", middle, inputMax);
+}
+
 void addPedalAliases(BindingAliases &aliases, const std::string &standard, const std::string &raw, float rest, float full) {
     if (!validBinding(standard) || !validBinding(raw) || !std::isfinite(rest) || !std::isfinite(full) ||
         std::abs(full - rest) < .05f) return;

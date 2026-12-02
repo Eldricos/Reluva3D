@@ -131,6 +131,33 @@ void testForceRetry() {
     CHECK(retry.ready(500, true));
 }
 
+void testDirectionalAxisAliases() {
+    input::BindingAliases aliases;
+    input::addAxisAliases(aliases, "axis:0", "physicalaxis:3", -1, 1, -1, 1);
+    CHECK(input::bindingsConflict("axis:0+", "physicalaxis:3+", aliases));
+    CHECK(!input::bindingsConflict("axis:0+", "physicalaxis:3-", aliases));
+    CHECK(input::bindingsConflict("axis:0-", "physicalaxis:3-", aliases));
+    aliases.clear();
+    input::addAxisAliases(aliases, "axis2:1", "physicalaxis2:4", -1, 1, 1, -1);
+    CHECK(input::bindingsConflict("axis2:1+", "physicalaxis2:4-", aliases));
+    CHECK(!input::bindingsConflict("axis2:1+", "physicalaxis2:4+", aliases));
+    CHECK(!input::bindingsConflict("axis:1+", "physicalaxis2:4-", aliases));
+    input::addNormalizedEventAliases(aliases, 1);
+    CHECK(input::bindingsConflict("joyaxis2:1+", "physicalaxis2:4-", aliases));
+    CHECK(!input::bindingsConflict("joyaxis2:1+", "physicalaxis2:4+", aliases));
+    aliases.clear();
+    input::addAxisAliases(aliases, "axis:4", "physicalaxis:2", 0, -1, 0, 1);
+    input::addAxisAliases(aliases, "axis:5", "physicalaxis:2", 0, 1, 0, 1);
+    CHECK(input::bindingsConflict("axis:4+", "physicalaxis:2-", aliases));
+    CHECK(!input::bindingsConflict("axis:4+", "physicalaxis:2+", aliases));
+    CHECK(input::bindingsConflict("axis:5+", "physicalaxis:2+", aliases));
+    CHECK(!input::bindingsConflict("axis:5+", "physicalaxis:2-", aliases));
+    aliases.clear();
+    input::addAxisAliases(aliases, "axis:5", "physicalaxis:2", -1, 1, 0, 1);
+    CHECK(input::bindingsConflict("axis:5+", "physicalaxis:2-", aliases));
+    CHECK(input::bindingsConflict("axis:5+", "physicalaxis:2+", aliases));
+}
+
 void testGearSelection() {
     bool armed = false;
     CHECK(settings::captureGearButton(true, 4, armed) == -1 && !armed);
@@ -719,6 +746,7 @@ static const reluva::test::Suite kSuite("common.unit.input_actions", {
     {"reconnect arming", [](const std::filesystem::path &) { testReconnectArming(); }},
     {"arming readiness", [](const std::filesystem::path &) { testArmingReadiness(); }},
     {"virtual joystick scopes", [](const std::filesystem::path &) { testVirtualJoystickScopes(); }},
+    {"directional axis aliases", [](const std::filesystem::path &) { testDirectionalAxisAliases(); }},
     {"split suppression arbitration", [](const std::filesystem::path &) { testSplitSuppressionArbitration(); }},
     {"split input deduplication", [](const std::filesystem::path &) { testSplitInputDeduplication(); }},
     {"exclusive claim chain", [](const std::filesystem::path &) { testExclusiveClaimChain(); }},

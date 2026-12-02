@@ -37,6 +37,9 @@ using BindingAliases = std::vector<std::pair<std::string, std::string>>;
 bool bindingsConflict(const std::string &a, const std::string &b, const BindingAliases &aliases);
 /** Add aliases for engines consuming normalized joystick events (not legacy raw SDL events). */
 void addNormalizedEventAliases(BindingAliases &aliases, int player);
+/** Map each standardized axis direction to the raw signs reached by a linear SDL binding. */
+void addAxisAliases(BindingAliases &aliases, const std::string &standard, const std::string &raw,
+                    float inputMin, float inputMax, float outputMin, float outputMax);
 /** Add raw directions reached during a calibrated pedal's active travel. */
 void addPedalAliases(BindingAliases &aliases, const std::string &standard, const std::string &raw, float rest, float full);
 
