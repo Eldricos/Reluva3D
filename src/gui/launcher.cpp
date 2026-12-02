@@ -2212,6 +2212,11 @@ void Launcher::drawInputBindings() {
                 input::addPedalAliases(aliases, standard[pedal], raw + std::to_string(profile.axis[pedal]),
                     profile.rest[pedal], profile.full[pedal]);
     }
+    // Normalized joystick events are aliases only for engines opting into that path.
+    // Until the engine declares its event mode, report these as possible overlaps.
+    input::BindingAliases eventAliases;
+    for (int player = 0; player < 2; ++player)
+        input::addNormalizedEventAliases(eventAliases, player);
     auto keyFor = [](const InputAction &action) { return "binding." + action.context + "." + action.id; };
     auto binding = [&](const InputAction &action) {
         const auto it = _pendingBindings.find(keyFor(action));
@@ -2451,6 +2456,12 @@ void Launcher::drawInputBindings() {
                     });
                 }))
                     ImGui::TextDisabled("Overlaps with %s", other.label.c_str());
+                else if (std::any_of(tokens.begin(), tokens.end(), [&](const auto &token) {
+                    return std::any_of(others.begin(), others.end(), [&](const auto &candidate) {
+                        return input::bindingsConflict(token, candidate, eventAliases);
+                    });
+                }))
+                    ImGui::TextDisabled("Possible overlap with %s (normalized joystick events)", other.label.c_str());
             }
             if (tokens.empty() && action.defaultBindings.empty() && !_pendingBindings.count(key))
                 ImGui::TextDisabled("Native game controls");

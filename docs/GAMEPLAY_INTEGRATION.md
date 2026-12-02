@@ -365,3 +365,10 @@ SDL button-to-button and axis-to-axis gamepad mappings, or raw-wheel button
 order and calibrated steering/pedal axes. Gamepad axis mappings are treated
 conservatively as full-axis overlaps. Automatic or unavailable devices and
 unresolved legacy event mappings remain unknown; no bindings are rewritten.
+
+Cross-type SDL mappings (physical axis to standard button and physical
+button to standard axis) participate in primary alias detection. Normalized
+joystick event aliases cover axes, buttons and D-pad hats per player; the
+editor reports these as possible overlaps rather than hard conflicts when
+the engine's event mode is unknown. Raw legacy joystick indices are not
+assumed equivalent. Resolver alternatives remain strongest-value, not additive.

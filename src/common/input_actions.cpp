@@ -144,6 +144,25 @@ bool bindingsConflict(const std::string &a, const std::string &b, const BindingA
     return false;
 }
 
+void addNormalizedEventAliases(BindingAliases &aliases, int player) {
+    if (player < 0 || player > 1) return;
+    const std::string suffix = player ? "2:" : ":";
+    const char *names[] = {"GamepadFaceDown","GamepadFaceRight","GamepadFaceLeft","GamepadFaceUp",
+        "GamepadBack","GamepadGuide","GamepadStart","GamepadL3","GamepadR3","GamepadL1","GamepadR1",
+        "GamepadDpadUp","GamepadDpadDown","GamepadDpadLeft","GamepadDpadRight"};
+    for (int i = 0; i < kPadButtons; ++i)
+        aliases.emplace_back("pad" + suffix + names[i], "joybutton" + suffix + std::to_string(i));
+    for (int i = 0; i < 6; ++i)
+        for (const char *direction : {"+", "-"})
+            aliases.emplace_back("axis" + suffix + std::to_string(i) + direction,
+                "joyaxis" + suffix + std::to_string(i) + direction);
+    const char *directions[] = {"up", "down", "left", "right"};
+    for (int i = 0; i < 4; ++i) {
+        aliases.emplace_back("pad" + suffix + names[kPadUp+i], "hat" + suffix + directions[i]);
+        aliases.emplace_back("joybutton" + suffix + std::to_string(kPadUp+i), "hat" + suffix + directions[i]);
+    }
+}
+
 void addPedalAliases(BindingAliases &aliases, const std::string &standard, const std::string &raw, float rest, float full) {
     if (!validBinding(standard) || !validBinding(raw) || !std::isfinite(rest) || !std::isfinite(full) ||
         std::abs(full - rest) < .05f) return;

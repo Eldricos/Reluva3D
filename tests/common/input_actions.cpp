@@ -43,12 +43,21 @@ void testBindings() {
     CHECK(input::bindingsConflict("physical:7", "pad:GamepadFaceDown", aliases));
     CHECK(!input::bindingsConflict("physical2:7", "pad:GamepadFaceDown", aliases));
     CHECK(input::bindingsConflict("axis2:0-", "physicalaxis2:3+", aliases));
+    input::BindingAliases events;
+    input::addNormalizedEventAliases(events, 0);
+    input::addNormalizedEventAliases(events, 1);
+    CHECK(input::bindingsConflict("pad:GamepadFaceDown", "joybutton:0", events));
+    CHECK(input::bindingsConflict("hat2:up", "joybutton2:11", events));
+    CHECK(input::bindingsConflict("axis2:0-", "joyaxis2:0-", events));
+    CHECK(!input::bindingsConflict("axis2:0-", "joyaxis2:0+", events));
+    CHECK(!input::bindingsConflict("pad:GamepadFaceDown", "joybutton2:0", events));
+    CHECK(!input::bindingsConflict("physical:0", "joybutton:0", events));
 }
 
 void testResolver() {
     input::Resolver resolver;
     resolver.configure({
-        {"move","Move","play",{"key:W","axis:1-"},true},
+        {"move","Move","play",{"key:W","axis:1-","physicalaxis:1-"},true},
         {"gear","Gear","play",{"physical2:19"},false},
         {"auxgear","Aux gear","play",{"shifterbutton2:19"},false},
         {"auxpedal","Aux pedal","play",{"pedalaxis:0-"},true},
@@ -59,6 +68,7 @@ void testResolver() {
     resolver.setContext("play");
     GamepadState p1, p2;
     p1.axes[1] = -.75f;
+    p1.physicalAxes[1] = -.75f; // Alternatives must not sum or double activation.
     p2.physicalButtons = 1u << 19;
     p2.shifter.connected = true;
     p2.shifter.buttons = 1u << 19;

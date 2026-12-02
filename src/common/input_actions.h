@@ -30,6 +30,8 @@ bool bindingsConflict(const std::string &a, const std::string &b);
 using BindingAliases = std::vector<std::pair<std::string, std::string>>;
 /** Check direct overlap and known hardware aliases without assuming unknown SDL mappings. */
 bool bindingsConflict(const std::string &a, const std::string &b, const BindingAliases &aliases);
+/** Add aliases for engines consuming normalized joystick events (not legacy raw SDL events). */
+void addNormalizedEventAliases(BindingAliases &aliases, int player);
 /** Add raw directions reached during a calibrated pedal's active travel. */
 void addPedalAliases(BindingAliases &aliases, const std::string &standard, const std::string &raw, float rest, float full);
 

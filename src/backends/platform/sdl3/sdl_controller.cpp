@@ -191,6 +191,17 @@ std::vector<std::pair<std::string, std::string>> SdlSystem::primaryBindingAliase
                         for (int n = 0; n < kPadButtons; ++n)
                             if (b.output.button == buttons[n] && b.input.button >= 0 && b.input.button < 32)
                                 aliases.emplace_back(pad + names[n], rawButton + std::to_string(b.input.button));
+                    } else if (b.output_type == SDL_GAMEPAD_BINDTYPE_BUTTON && b.input_type == SDL_GAMEPAD_BINDTYPE_AXIS) {
+                        for (int n = 0; n < kPadButtons; ++n)
+                            if (b.output.button == buttons[n] && b.input.axis.axis >= 0 && b.input.axis.axis < 32)
+                                input::addPedalAliases(aliases, pad + names[n],
+                                    rawAxis + std::to_string(b.input.axis.axis),
+                                    float(b.input.axis.axis_min) / 32768.0f, float(b.input.axis.axis_max) / 32768.0f);
+                    } else if (b.output_type == SDL_GAMEPAD_BINDTYPE_AXIS && b.input_type == SDL_GAMEPAD_BINDTYPE_BUTTON) {
+                        for (int n = 0; n < 6; ++n)
+                            if (b.output.axis.axis == axes[n] && b.input.button >= 0 && b.input.button < 32 &&
+                                !(n == 5 && auxiliary.axis[0] >= 0) && !(n == 4 && auxiliary.axis[1] >= 0))
+                                aliases.emplace_back(axis + std::to_string(n), rawButton + std::to_string(b.input.button));
                     } else if (b.output_type == SDL_GAMEPAD_BINDTYPE_AXIS && b.input_type == SDL_GAMEPAD_BINDTYPE_AXIS) {
                         for (int n = 0; n < 6; ++n) {
                             if (b.output.axis.axis != axes[n] || b.input.axis.axis < 0 || b.input.axis.axis >= 32 ||
