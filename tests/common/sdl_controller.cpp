@@ -26,11 +26,14 @@ struct Rumble {
     int calls = 0;
     uint16_t low = 0;
     uint16_t high = 0;
+    bool failActive = false;
 };
 
 bool SDLCALL rumble(void *userdata, Uint16 low, Uint16 high) {
     auto *r = static_cast<Rumble *>(userdata);
     ++r->calls;
+    if (r->failActive && (low || high))
+        return SDL_SetError("Injected virtual rumble failure");
     r->low = low;
     r->high = high;
     return true;
@@ -247,6 +250,69 @@ void testSecondForces() {
     SDL_DetachVirtualJoystick(firstId);
 }
 
+// Failed active commands are throttled; a zero command must not wait.
+void testRumbleRecovery() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    Rumble r;
+    SdlSystem sys;
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    desc.name = "Recovery Test Pad";
+    desc.Rumble = rumble;
+    desc.userdata = &r;
+    const auto id = SDL_AttachVirtualJoystick(&desc);
+    CHECK(id != 0);
+    std::string device;
+    for (const auto &[key, name] : SdlSystem::controllerDevices())
+        if (name.starts_with("Recovery Test Pad"))
+            device = key;
+    CHECK(!device.empty());
+    sys.setControllerProfile(0, {}, device);
+    GamepadState sample;
+    CHECK(sys.readGamepad(sample));
+    CHECK(sys.readGamepad(sample) && sample.inputReady && sample.forceFeedback);
+    GamepadForce force;
+    force.constant = .5f;
+    sys.setGamepadForce(force);
+    CHECK(r.low > 32000 && r.high == 0);
+
+    r.failActive = true;
+    force.constant = .8f;
+    const int beforeFailure = r.calls;
+    sys.setGamepadForce(force);
+    CHECK(r.calls == beforeFailure + 1);
+    CHECK(sys.forceReport(device).warnings & 16u);
+    const int failed = r.calls;
+    sys.setGamepadForce(force);
+    CHECK(r.calls == failed);
+
+    // The previous successful motor output must be stopped even during
+    // the failed active command's cooldown.
+    sys.setGamepadForce({});
+    CHECK(r.calls > failed && r.low == 0 && r.high == 0);
+
+    r.failActive = true;
+    sys.setGamepadForce(force);
+    const int retry = r.calls;
+    sys.setGamepadForce(force);
+    CHECK(r.calls == retry);
+    r.failActive = false;
+    SDL_Delay(120);
+    sys.setGamepadForce(force);
+    CHECK(r.calls > retry && r.low > 50000 && r.high == 0);
+    sys.setGamepadForce({});
+    CHECK(r.low == 0 && r.high == 0);
+    CHECK(sys.forceReport(device).warnings & 16u);
+    SDL_DetachVirtualJoystick(id);
+    CHECK(!sys.readGamepad(sample));
+    CHECK(sys.forceReport(device).warnings & 16u);
+    sys.clearForceReport(device);
+    CHECK(sys.forceReport(device).warnings == 0);
+}
+
 // Explicitly assigned player two remains armed when player one disappears.
 void testPrimaryReplacement() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
@@ -360,6 +426,7 @@ static const reluva::test::Suite
                {"wheel", [](const std::filesystem::path &) { testWheel(); }},
                {"pad rumble", [](const std::filesystem::path &) { testPadRumble(); }},
                {"second", [](const std::filesystem::path &) { testSecond(); }},
+               {"rumble recovery", [](const std::filesystem::path &) { testRumbleRecovery(); }},
                {"primary replacement", [](const std::filesystem::path &) { testPrimaryReplacement(); }},
                {"auxiliary pedal removal", [](const std::filesystem::path &) { testAuxiliaryPedalRemoval(); }},
                {"second's forces", [](const std::filesystem::path &) { testSecondForces(); }},
