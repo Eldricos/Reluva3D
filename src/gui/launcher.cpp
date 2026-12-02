@@ -1963,17 +1963,35 @@ void Launcher::drawControllerProfiles() {
                     report("Hardware gain", caps.gain);
                     ImGui::Text("Effect slots: %d", caps.effectSlots);
                     if (!caps.connected) ImGui::TextDisabled("Device unavailable during inspection.");
+                    if (!caps.inspectionError.empty()) ImGui::TextWrapped("Inspection error: %s", caps.inspectionError.c_str());
                     ImGui::TextWrapped("Diagnostic pulse: keep hands clear of moving wheel parts. Release controls before testing.");
                     ImGui::BeginDisabled(_sys.forceTestActive() || (!caps.sine && !caps.rumble));
                     if (ImGui::Button("Test vibration (250 ms, max 10%)")) {
                         _forceTestMessage = _sys.startForceTest(_monitorDevice,
                             settings::controllerProfile(_config.values(section)));
-                        if (_forceTestMessage.empty()) _forceTestMessage = "Diagnostic pulse started.";
+                        _forceTestMessageDevice = _monitorDevice;
                     }
                     ImGui::EndDisabled();
                     ImGui::SameLine();
                     if (ImGui::Button("Stop test")) _sys.stopForceTest();
-                    if (!_forceTestMessage.empty()) ImGui::TextWrapped("%s", _forceTestMessage.c_str());
+                    if (_forceTestMessageDevice == _monitorDevice && !_forceTestMessage.empty())
+                        ImGui::TextWrapped("%s", _forceTestMessage.c_str());
+                    const auto history = _sys.forceReport(_monitorDevice);
+                    if (!history.testStatus.empty()) ImGui::TextWrapped("%s", history.testStatus.c_str());
+                    ImGui::SeparatorText("Session force-feedback history");
+                    ImGui::TextWrapped("Historical driver failures, not current effect state. Active force retries use 100–1600 ms backoff; stop requests bypass it.");
+                    const char *warnings[] = {"Constant force", "Spring", "Damper", "Periodic vibration",
+                        "Rumble", "Automatic centring", "Haptic open", "Hardware gain",
+                        "Stop all haptics", "Stop automatic centring", "Stop rumble"};
+                    if (!history.warnings) ImGui::TextDisabled("No recorded driver warnings for this device.");
+                    for (unsigned i = 0; i < 11; ++i)
+                        if (history.warnings & (1u << i)) ImGui::TextWrapped("%s: failure reported", warnings[i]);
+                    ImGui::BeginDisabled(_sys.forceTestActive());
+                    if (ImGui::Button("Clear diagnostic history")) {
+                        _sys.clearForceReport(_monitorDevice);
+                        if (_forceTestMessageDevice == _monitorDevice) _forceTestMessage.clear();
+                    }
+                    ImGui::EndDisabled();
                 }
                 ImGui::TreePop();
             }

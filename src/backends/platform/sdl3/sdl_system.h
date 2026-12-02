@@ -75,6 +75,7 @@ public:
         bool constant = false, spring = false, damper = false, sine = false, square = false;
         bool autoCentre = false, gain = false;
         int effectSlots = 0;
+        std::string inspectionError;
     };
     /** Query capabilities without creating or running effects. */
     static ForceCapabilities inspectForceCapabilities(const std::string &device);
@@ -83,6 +84,13 @@ public:
     void stopForceTest();
     void updateForceTest();
     bool forceTestActive() const { return bool(_forceTest); }
+    struct ForceReport {
+        uint32_t warnings = 0;
+        std::string testStatus;
+    };
+    /** Historical warnings for this device in the current application session. */
+    ForceReport forceReport(const std::string &device) const;
+    void clearForceReport(const std::string &device);
     /** Report a connected device with a pressed button, excluding ambiguous simultaneous presses. */
     static std::string identifyController();
     /** Inspect explicit primary hardware mappings without modifying player assignments. */
@@ -190,6 +198,8 @@ private:
     std::unique_ptr<Controller> _controller;
     std::unique_ptr<Controller> _forceTest;
     uint64_t _forceTestDeadline = 0;
+    std::map<std::string, ForceReport> _forceReports;
+    void retainForceReport(const Controller &controller);
     void closeController();
     void closePrimary();
     void suspendControllerInput();

@@ -295,7 +295,7 @@ private:
     std::map<std::string, std::string> _assignedFilterSettings[2];
     int _assignedFilterFrame[2] = {-1, -1};
     SdlSystem::ForceCapabilities _forceCapabilities;
-    std::string _forceCapabilityDevice, _forceTestMessage;
+    std::string _forceCapabilityDevice, _forceTestMessage, _forceTestMessageDevice;
     std::string _assignedMonitorTarget;
     bool _assignedMonitorOpen = false;
     bool _identifyArmed = false;

@@ -475,9 +475,9 @@ SdlSystem::ForceCapabilities SdlSystem::inspectForceCapabilities(const std::stri
                     result.gain = (features & SDL_HAPTIC_GAIN) != 0;
                     result.effectSlots = std::max(0, SDL_GetMaxHapticEffects(haptic));
                     SDL_CloseHaptic(haptic);
-                }
-            }
-        }
+                } else result.inspectionError = SDL_GetError();
+            } else if (SDL_IsJoystickHaptic(joystick)) result.inspectionError = SDL_GetError();
+        } else result.inspectionError = SDL_GetError();
         if (pad) SDL_CloseGamepad(pad);
         else if (joystick) SDL_CloseJoystick(joystick);
         return result;
@@ -493,6 +493,7 @@ std::string SdlSystem::startForceTest(const std::string &device, const settings:
     for (const auto &d : devices()) {
         if (d.key != device) continue;
         auto test = std::make_unique<Controller>();
+        test->deviceKey = device;
         if (d.pad) test->gamepad = SDL_OpenGamepad(d.id);
         else test->wheel = SDL_OpenJoystick(d.id);
         if (!test->connected()) {
@@ -534,29 +535,64 @@ std::string SdlSystem::startForceTest(const std::string &device, const settings:
             const auto magnitude = uint16_t(std::lround(force.vibration * 65535));
             started = SDL_RumbleGamepad(test->gamepad, magnitude, magnitude, duration);
         }
+        if (!started && !test->isWheel && test->rumble) {
+            const auto magnitude = uint16_t(std::lround(force.vibration * 65535));
+            started = SDL_RumbleGamepad(test->gamepad, magnitude, magnitude, duration);
+        }
         if (!started) {
+            const std::string error = SDL_GetError();
             closeDevices(*test);
-            return "No supported diagnostic pulse could be started.";
+            retainForceReport(*test);
+            return "No supported diagnostic pulse could be started: " + error;
         }
         _forceTestDeadline = SDL_GetTicks() + duration;
         _forceTest = std::move(test);
+        _forceReports[device].testStatus = "Diagnostic pulse running.";
         return {};
     }
     return "Selected device is not connected.";
 }
 
+void SdlSystem::retainForceReport(const Controller &controller) {
+    if (!controller.deviceKey.empty())
+        _forceReports[controller.deviceKey].warnings |= controller.forceWarnings;
+}
+
+SdlSystem::ForceReport SdlSystem::forceReport(const std::string &device) const {
+    const auto it = _forceReports.find(device);
+    ForceReport report = it == _forceReports.end() ? ForceReport{} : it->second;
+    for (const auto *controller : {_controller.get(), _second.get(), _forceTest.get()})
+        if (controller && controller->deviceKey == device)
+            report.warnings |= controller->forceWarnings;
+    return report;
+}
+
+void SdlSystem::clearForceReport(const std::string &device) {
+    _forceReports.erase(device);
+}
+
 void SdlSystem::stopForceTest() {
     if (_forceTest) {
+        const auto key = _forceTest->deviceKey;
         closeDevices(*_forceTest);
+        retainForceReport(*_forceTest);
+        _forceReports[key].testStatus = "Diagnostic pulse stopped (stop command requested).";
         _forceTest.reset();
     }
     _forceTestDeadline = 0;
 }
 
 void SdlSystem::updateForceTest() {
-    if (_forceTest && (!_forceTest->connected() || SDL_GetTicks() >= _forceTestDeadline ||
-        !_window || !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS)))
+    if (!_forceTest) return;
+    const auto key = _forceTest->deviceKey;
+    const char *reason = !_forceTest->connected() ? "Diagnostic ended: device disconnected." :
+        !_window || !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS) ?
+            "Diagnostic ended: focus lost." :
+        SDL_GetTicks() >= _forceTestDeadline ? "Diagnostic pulse duration elapsed." : nullptr;
+    if (reason) {
         stopForceTest();
+        _forceReports[key].testStatus = reason;
+    }
 }
 
 std::string SdlSystem::identifyController() {
@@ -748,6 +784,7 @@ void SdlSystem::closePrimary() {
         return;
     Controller &c = *_controller;
     closeDevices(c);
+    retainForceReport(c);
     const int accelerator = c.accelerator;
     const int brake = c.brake;
     _controller = std::make_unique<Controller>();
@@ -855,6 +892,7 @@ void SdlSystem::closeSecond() {
     if (!_second)
         return;
     closeDevices(*_second);
+    retainForceReport(*_second);
     _second.reset();
 }
 

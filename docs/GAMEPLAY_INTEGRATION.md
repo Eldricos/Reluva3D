@@ -679,3 +679,11 @@ Live action previews consume the filtered sample. The monitor uses independent
 filter history per player and actual SDL device instances, resets on settings
 changes or interrupted sampling, and does not simulate gameplay neutral arming.
 No force feedback is applied by this preview.
+
+The launcher force capability inspector reports driver inspection errors and
+session-local historical force warnings by device, including warnings retained
+when gameplay handles close. The explicit bounded vibration test reports its
+end reason and may fall back to gamepad rumble when sine startup fails (not
+for wheels). Historical warnings are not proof of a currently failing effect;
+retry timing is informational, not a live recovery counter. No effects start
+merely by displaying history. Clear diagnostic history discards retained reports.
