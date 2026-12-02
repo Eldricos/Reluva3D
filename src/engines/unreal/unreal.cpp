@@ -138,6 +138,7 @@ public:
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.actionBindings = gameId == "ds9fallen";
+        if (caps.actionBindings) caps.joystickEventMode = JoystickEventMode::kRaw;
         return caps;
     }
 

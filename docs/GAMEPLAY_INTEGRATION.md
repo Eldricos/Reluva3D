@@ -479,5 +479,7 @@ validation remains conservative until engine declarations are available.
 Meta engines can declare raw or normalized joystick event mode and player count.
 Startup applies explicit declarations, and launcher conflict validation uses the
 same declaration. Normalized aliases are definitive only for declared players;
-unknown engines retain possible-overlap warnings. Clue and AWE retain the raw
-startup mode; other engines remain unspecified pending individual verification.
+unknown engines retain possible-overlap warnings. All eleven action-binding engines explicitly retain the existing raw startup
+mode for supported targets. Normalized mode remains available for future opt-in;
+these declarations do not change any later engine-controlled event-mode switch.
+Other targets retain the unspecified default.
