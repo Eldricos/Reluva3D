@@ -412,3 +412,7 @@ Hardware and normalized event aliases can now be joined through their shared
 standardized control for launcher warnings and split-resolver suppression.
 The join is restricted to hardware-to-event pairs rather than unrestricted
 transitive closure, preserving opposite-direction and player isolation.
+
+Sith explicitly remapped virtual joystick outputs now share one runtime resolver
+and conflict scope. Player-qualified action IDs avoid collisions while original
+configuration keys remain unchanged. Native unmapped outputs remain independent.

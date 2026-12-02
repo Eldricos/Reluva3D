@@ -50,38 +50,41 @@ std::vector<InputAction> joystickActions() {
             actions.push_back({"button" + std::to_string(i), names[i], context, {pad + names[i]}, false});
         }
     }
+    for (auto &action : actions) action.conflictContext = "virtual-joysticks";
     return actions;
 }
 
 class VirtualJoystickMapping {
 public:
     explicit VirtualJoystickMapping(const std::map<std::string, std::string> &settings) {
-        const auto declarations = joystickActions();
-        for (int player = 0; player < 2; ++player) {
-            const std::string context = player ? "joystick2" : "joystick1";
-            std::vector<InputAction> overrides;
-            for (const auto &action : declarations)
-                if (action.context == context && settings.count("binding." + context + "." + action.id)) {
-                    overrides.push_back(action);
-                    overrides.back().exclusive = true;
-                    _ids[player].push_back(action.id);
-                }
-            _resolver[player].configure(overrides, settings);
-            _resolver[player].setContext(context);
+        std::vector<InputAction> overrides;
+        std::map<std::string, std::string> values;
+        for (auto action : joystickActions()) {
+            const auto key = "binding." + action.context + "." + action.id;
+            const auto it = settings.find(key);
+            if (it == settings.end()) continue;
+            const int player = action.context == "joystick2" ? 1 : 0;
+            _ids[player].push_back(action.id);
+            action.id = action.context + "." + action.id;
+            action.context = "virtual-joysticks";
+            action.exclusive = true;
+            values["binding." + action.context + "." + action.id] = it->second;
+            overrides.push_back(std::move(action));
         }
+        _resolver.configure(overrides, values);
+        _resolver.setContext("virtual-joysticks");
     }
 
     void event(const Event &ev) {
         if (ev.type == EventType::kFocusLost) _focused = false;
         if (ev.type == EventType::kFocusGained) _focused = true;
-        for (auto &resolver : _resolver)
-            resolver.event(ev);
+        _resolver.event(ev);
     }
 
     void setGameplay(bool gameplay) {
         if (_gameplay != gameplay) {
             _gameplay = gameplay;
-            for (auto &resolver : _resolver) resolver.clear();
+            _resolver.clear();
         }
     }
 
@@ -90,10 +93,9 @@ public:
         std::array<bool, 2> connected{};
         for (int i = 0; i < 2; ++i)
             connected[i] = enabled && sys.readGamepad(i, pads[i]);
+        for (int j = 0; j < 2; ++j)
+            _resolver.controller(j, connected[j] ? &pads[j] : nullptr);
         for (int i = 0; i < 2; ++i) {
-            auto &resolver = _resolver[i];
-            for (int j = 0; j < 2; ++j)
-                resolver.controller(j, connected[j] ? &pads[j] : nullptr);
             GamepadState mapped = pads[i];
             // Keep the native device attached while unfocused, but neutral.
             // Without a physical device, keyboard-only virtual joysticks are
@@ -103,7 +105,7 @@ public:
                 for (float &axis : mapped.axes) axis = 0;
             } else if (_gameplay && connected[i]) {
                 for (const auto &id : _ids[i]) {
-                    const float value = resolver.value(id);
+                    const float value = _resolver.value(std::string(i ? "joystick2." : "joystick1.") + id);
                     if (id.starts_with("axis")) {
                         const int axis = id.back() - '0';
                         mapped.axes[axis] = std::clamp(value, axis >= 4 ? 0.0f : -1.0f, 1.0f);
@@ -115,11 +117,11 @@ public:
                 }
             }
             player.gamepad(i, connected[i] ? &mapped : nullptr);
-            resolver.beginFrame();
         }
+        _resolver.beginFrame();
     }
 private:
-    input::Resolver _resolver[2];
+    input::Resolver _resolver;
     std::vector<std::string> _ids[2];
     bool _focused = true, _gameplay = false;
 };

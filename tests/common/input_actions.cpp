@@ -172,6 +172,22 @@ void testSplitInputDeduplication() {
     CHECK(events.value("event") == 1);
 }
 
+void testVirtualJoystickScopes() {
+    input::Action a{"joystick1.axis0","First","virtual-joysticks",{"axis:0+"},true,true};
+    input::Action b{"joystick2.axis0","Second","virtual-joysticks",{"axis:0+","axis2:0+"},true,true};
+    input::Resolver resolver;
+    resolver.configure({a,b}, {});
+    resolver.setContext("virtual-joysticks");
+    GamepadState first, second;
+    first.axes[0] = .8f;
+    resolver.controller(0,&first);
+    CHECK(near(resolver.value(a.id), .8f));
+    CHECK(resolver.value(b.id) == 0);
+    second.axes[0] = .6f;
+    resolver.controller(1,&second);
+    CHECK(near(resolver.value(b.id), .6f));
+}
+
 void testExclusiveActions() {
     input::Resolver resolver;
     resolver.configure({
@@ -264,6 +280,7 @@ static const reluva::test::Suite kSuite("common.unit.input_actions", {
     {"binding conflicts", [](const std::filesystem::path &) { testBindings(); }},
     {"resolver state", [](const std::filesystem::path &) { testResolver(); }},
     {"exclusive actions", [](const std::filesystem::path &) { testExclusiveActions(); }},
+    {"virtual joystick scopes", [](const std::filesystem::path &) { testVirtualJoystickScopes(); }},
     {"split input deduplication", [](const std::filesystem::path &) { testSplitInputDeduplication(); }},
     {"exclusive claim chain", [](const std::filesystem::path &) { testExclusiveClaimChain(); }},
     {"runtime conflict scopes", [](const std::filesystem::path &) { testConflictScopes(); }},
