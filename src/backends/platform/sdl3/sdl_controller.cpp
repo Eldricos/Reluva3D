@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 
 namespace reluva {
 
@@ -83,13 +84,17 @@ struct DeviceChoice {
 
 std::vector<DeviceChoice> devices(bool includeAuxiliary = false) {
     std::vector<DeviceChoice> result;
+    // Preserve ordinals of still-connected instances, even when an earlier
+    // identical controller is unplugged. Keep reservations for the process
+    // lifetime: SDL instance IDs are unique until SDL shuts down.
+    static std::map<SDL_JoystickID, std::pair<std::string, size_t>> identities;
     int count = 0;
     if (auto *ids = SDL_GetJoysticks(&count)) {
         for (int i = 0; i < count; ++i) {
             const bool pad = SDL_IsGamepad(ids[i]);
             const bool primary = pad || SDL_GetJoystickTypeForID(ids[i]) == SDL_JOYSTICK_TYPE_WHEEL;
-            if (!primary && !includeAuxiliary)
-                continue;
+            // Enumerate all devices before filtering so the same instance has
+            // the same identity in the launcher, monitor and runtime.
             char guid[33]{};
             SDL_GUIDToString(SDL_GetJoystickGUIDForID(ids[i]), guid, sizeof(guid));
             const char *raw = SDL_GetJoystickNameForID(ids[i]);
@@ -112,14 +117,43 @@ std::vector<DeviceChoice> devices(bool includeAuxiliary = false) {
                 }
                 SDL_CloseJoystick(joystick);
             }
-            const auto ordinal = std::count_if(result.begin(), result.end(), [&](const auto &d) {
-                return d.key.starts_with(prefix);
-            });
+            auto known = identities.find(ids[i]);
+            if (known == identities.end() || known->second.first != prefix) {
+                // Reuse an absent ordinal only if no live instance owns it.
+                // This preserves stable serial/path keys on reconnect.
+                size_t ordinal = 0;
+                for (;; ++ordinal) {
+                    bool occupied = false;
+                    for (int k = 0; k < count; ++k) {
+                        if (ids[k] == ids[i]) continue;
+                        const auto live = identities.find(ids[k]);
+                        if (live != identities.end() && live->second.first == prefix &&
+                            live->second.second == ordinal) {
+                            occupied = true;
+                            break;
+                        }
+                    }
+                    if (!occupied) break;
+                }
+                identities[ids[i]] = {prefix, ordinal};
+                known = identities.find(ids[i]);
+            }
+            const auto ordinal = known->second.second;
             result.push_back({ids[i], prefix + std::to_string(ordinal),
                 label + " (" + std::to_string(ordinal + 1) + ")" + (primary ? "" : " [auxiliary]"), pad, primary});
         }
+        // Disconnected instance IDs are no longer needed.
+        for (auto it = identities.begin(); it != identities.end();) {
+            if (std::find(ids, ids + count, it->first) == ids + count)
+                it = identities.erase(it);
+            else ++it;
+        }
         SDL_free(ids);
     }
+    if (!includeAuxiliary)
+        result.erase(std::remove_if(result.begin(), result.end(), [](const auto &d) {
+            return !d.primary;
+        }), result.end());
     std::stable_sort(result.begin(), result.end(), [](const auto &a, const auto &b) {
         return a.pad && !b.pad;
     });
@@ -224,7 +258,8 @@ void SdlSystem::setControllerProfile(int player, const settings::ControllerProfi
     if (player < 0 || player > 1)
         return;
     closeController();
-    closeSecond();
+    if (_controllerDevice[player] != device)
+        _lastAutomaticDevice[player].clear();
     _controllerProfile[player] = profile;
     _controllerDevice[player] = std::move(device);
     setWheelPedals(player, profile.acceleratorAxis, profile.brakeAxis);
@@ -473,6 +508,7 @@ bool SdlSystem::readGamepad(GamepadState &out) {
             if (c.gamepad || c.wheel) {
                 if (_controllerDevice[0].empty() || _controllerDevice[0] == "auto")
                     _lastAutomaticDevice[0] = d.key;
+                c.deviceKey = d.key;
                 c.bindingAliases = primaryBindingAliases(d.key, 0, _controllerProfile[0], _pedalProfile[0]);
                 break;
             }
@@ -495,6 +531,18 @@ bool SdlSystem::readGamepad(GamepadState &out) {
     settings::armReconnectedController(out, c.inputArmed);
     readAuxiliary(0, out);
     return true;
+}
+
+void SdlSystem::refreshControllerMapping(SDL_JoystickID id) {
+    for (int player = 0; player < 2; ++player) {
+        auto *controller = player == 0 ? _controller.get() : _second.get();
+        if (!controller || !controller->connected() || SDL_GetJoystickID(controller->joystick()) != id)
+            continue;
+        controller->bindingAliases = primaryBindingAliases(controller->deviceKey, player,
+            _controllerProfile[player], _pedalProfile[player]);
+        stopForces(*controller);
+        controller->inputArmed = false;
+    }
 }
 
 void SdlSystem::closeSecond() {
@@ -558,6 +606,7 @@ bool SdlSystem::readGamepad(int index, GamepadState &out) {
             if (second->gamepad || second->wheel) {
                 if (_controllerDevice[1].empty() || _controllerDevice[1] == "auto")
                     _lastAutomaticDevice[1] = d.key;
+                second->deviceKey = d.key;
                 second->bindingAliases = primaryBindingAliases(d.key, 1, _controllerProfile[1], _pedalProfile[1]);
                 break;
             }

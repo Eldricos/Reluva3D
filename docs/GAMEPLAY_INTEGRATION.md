@@ -440,3 +440,11 @@ focus. Calibrated pedals must return within 15% of their measured rest-to-full
 span, and physical buttons must be released. The arming sample is withheld
 from raw and calibrated consumers. Uncalibrated axes and axis-based shifters
 have no known neutral reference, so only buttons gate their rearming.
+
+Device enumeration retains the ordinals of still-connected SDL instances and
+assigns new instances unused ordinals within their GUID/serial/path identity.
+Primary-only and auxiliary-inclusive enumeration use the same identity space.
+SDL gamepad remapping refreshes the affected open controller's hardware aliases,
+stops its force effects and requires neutral input before rearming. Other devices
+remain open. Devices lacking a distinguishing serial/path cannot be reliably
+identified across unplug/replug or process restart; ordinals are best effort.

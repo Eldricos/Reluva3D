@@ -181,6 +181,7 @@ private:
     static void stopForces(Controller &c);
     std::vector<Event> _controllerEvents;
     void sampleControllerEvents();
+    void refreshControllerMapping(SDL_JoystickID id);
     SDL_Joystick *_joystick = nullptr; // the first connected, whose events are passed on
     SDL_JoystickID _joystickId = 0;
     bool _relativeMouse = false; // held by setRelativeMouse, held again when the window changes

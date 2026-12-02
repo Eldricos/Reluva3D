@@ -12,6 +12,7 @@ struct SdlSystem::Controller {
     SDL_Gamepad *gamepad = nullptr;
     SDL_Joystick *wheel = nullptr; // a wheel with no gamepad layout
     bool isWheel = false;
+    std::string deviceKey; ///< Identity captured when this device was opened.
     bool inputArmed = false; ///< Require neutral calibrated controls after opening.
     std::vector<std::pair<std::string, std::string>> bindingAliases; ///< Cached mappings for this opened device.
     // A wheel's pedals by axis (-1: found as they rest), and the end each

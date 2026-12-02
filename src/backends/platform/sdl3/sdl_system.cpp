@@ -747,6 +747,9 @@ bool SdlSystem::pollEvent(Event &out) {
                 if ((_joystick = SDL_OpenJoystick(ev.jdevice.which)))
                     _joystickId = ev.jdevice.which;
             break;
+        case SDL_EVENT_GAMEPAD_REMAPPED:
+            refreshControllerMapping(ev.gdevice.which);
+            break;
         case SDL_EVENT_JOYSTICK_REMOVED:
             if (!_rawJoystickEvents) break;
             if (_joystick && ev.jdevice.which == _joystickId) {
