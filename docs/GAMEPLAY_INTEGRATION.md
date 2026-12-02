@@ -637,3 +637,12 @@ peak-to-peak spread. Each wizard step starts a fresh window. Held buttons,
 invalid samples, interrupted sampling, changed axis layouts and device loss
 prevent stale samples from being captured. Existing travel and axis-conflict
 checks use the averaged values; no runtime filtering is introduced.
+
+Optional runtime analogue smoothing is configured per controller profile with
+`analogue_smoothing` (0 by default, maximum 0.10 normalized units). The SDL
+polling and normalized event paths share a time-based 12 ms smoothing time
+constant for small increases in magnitude only. Releases, reversals, endpoints
+and changes outside the selected band pass immediately. Physical axes, buttons,
+raw auxiliary bindings and clutch thresholds are unchanged. Device readiness or
+identity changes, focus suspension, profile changes and gaps over 100 ms reset
+history. The calibration preview remains unfiltered.

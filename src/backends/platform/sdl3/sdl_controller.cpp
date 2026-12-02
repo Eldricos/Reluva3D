@@ -336,6 +336,11 @@ std::string SdlSystem::automaticDevicePreference(int player) const {
     return _lastAutomaticDevice[player];
 }
 
+void SdlSystem::filterControllerSample(int player, GamepadState &out) {
+    const bool active = !_focusPaused && (!_window || (SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS));
+    _analogueFilter[player].update(out, _controllerProfile[player].analogueSmoothing, SDL_GetTicks(), active);
+}
+
 void SdlSystem::setControllerProfile(int player, const settings::ControllerProfile &profile, std::string device) {
     if (player < 0 || player > 1)
         return;
@@ -343,6 +348,7 @@ void SdlSystem::setControllerProfile(int player, const settings::ControllerProfi
     closeRawJoystick();
     if (_controllerDevice[player] != device)
         _lastAutomaticDevice[player].clear();
+    _analogueFilter[player].reset();
     _controllerProfile[player] = profile;
     _controllerDevice[player] = std::move(device);
     setWheelPedals(player, profile.acceleratorAxis, profile.brakeAxis);
@@ -550,6 +556,7 @@ void SdlSystem::setAuxiliaryDevices(int player, std::string pedals, std::string 
     if (player < 0 || player > 1) return;
     closeAuxiliary();
     closeRawJoystick();
+    _analogueFilter[player].reset();
     _auxiliaryDevice[player][0] = std::move(pedals);
     _auxiliaryDevice[player][1] = std::move(shifter);
     _pedalProfile[player] = calibration;
@@ -701,6 +708,7 @@ void SdlSystem::readState(Controller &c, GamepadState &out, const settings::Cont
 }
 
 void SdlSystem::closeController() {
+    _analogueFilter[0].reset();
     closeSecond();
     if (!_controller)
         return;
@@ -767,8 +775,11 @@ bool SdlSystem::readGamepad(GamepadState &out) {
                 break;
             }
         }
-        if (!c.gamepad && !c.wheel)
-            return readAuxiliary(0, out);
+        if (!c.gamepad && !c.wheel) {
+            const bool connected = readAuxiliary(0, out);
+            filterControllerSample(0, out);
+            return connected;
+        }
         SDL_Joystick *j = c.joystick();
         c.isWheel = c.wheel || SDL_GetJoystickType(j) == SDL_JOYSTICK_TYPE_WHEEL;
         openForces(c);
@@ -786,6 +797,7 @@ bool SdlSystem::readGamepad(GamepadState &out) {
     settings::calibrateController(out, _controllerProfile[0]);
     settings::armReconnectedController(out, c.inputArmed);
     readAuxiliary(0, out);
+    filterControllerSample(0, out);
     return true;
 }
 
@@ -798,10 +810,12 @@ void SdlSystem::refreshControllerMapping(SDL_JoystickID id) {
             _controllerProfile[player], _pedalProfile[player]);
         stopForces(*controller);
         controller->inputArmed = false;
+        _analogueFilter[player].reset();
     }
 }
 
 void SdlSystem::closeSecond() {
+    _analogueFilter[1].reset();
     if (!_second)
         return;
     closeDevices(*_second);
@@ -867,8 +881,11 @@ bool SdlSystem::readGamepad(int index, GamepadState &out) {
                 break;
             }
         }
-        if (!second->gamepad && !second->wheel)
-            return readAuxiliary(1, out);
+        if (!second->gamepad && !second->wheel) {
+            const bool connected = readAuxiliary(1, out);
+            filterControllerSample(1, out);
+            return connected;
+        }
         second->isWheel = second->wheel || SDL_GetJoystickType(second->joystick()) == SDL_JOYSTICK_TYPE_WHEEL;
         second->accelerator = _secondAccelerator;
         second->brake = _secondBrake;
@@ -888,6 +905,7 @@ bool SdlSystem::readGamepad(int index, GamepadState &out) {
     settings::calibrateController(out, _controllerProfile[1]);
     settings::armReconnectedController(out, _second->inputArmed);
     readAuxiliary(1, out);
+    filterControllerSample(1, out);
     return true;
 }
 
@@ -943,6 +961,7 @@ void SdlSystem::stopForces(Controller &c) {
 }
 
 void SdlSystem::releaseControllerForces() {
+    for (auto &filter : _analogueFilter) filter.reset();
     if (_controller) stopForces(*_controller);
     if (_second) stopForces(*_second);
 }

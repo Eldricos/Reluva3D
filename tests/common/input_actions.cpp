@@ -56,6 +56,44 @@ void testStableAxes() {
     CHECK(!samples.average(.04f, result));
 }
 
+void testAnalogueFilter() {
+    settings::AnalogueFilter filter;
+    GamepadState pad;
+    pad.deviceInstance = 1;
+    pad.inputReady = true;
+    pad.axes[0] = .5f;
+    filter.update(pad, .05f, 100, true);
+    CHECK(near(pad.axes[0], .5f));
+    pad.axes[0] = .53f;
+    pad.physicalAxes[0] = .53f;
+    pad.clutch = .8f;
+    filter.update(pad, .05f, 106, true);
+    CHECK(pad.axes[0] > .5f && pad.axes[0] < .53f);
+    CHECK(near(pad.physicalAxes[0], .53f) && near(pad.clutch, .8f));
+    pad.axes[0] = .8f;
+    filter.update(pad, .05f, 107, true);
+    CHECK(near(pad.axes[0], .8f));
+    pad.axes[0] = .78f;
+    filter.update(pad, .05f, 108, true);
+    CHECK(near(pad.axes[0], .78f));
+    pad.axes[0] = 0;
+    filter.update(pad, .05f, 109, true);
+    CHECK(pad.axes[0] == 0);
+    pad.axes[0] = .02f;
+    pad.deviceInstance = 2;
+    filter.update(pad, .05f, 110, true);
+    CHECK(near(pad.axes[0], .02f));
+    pad.axes[0] = .04f;
+    filter.update(pad, .05f, 111, false);
+    CHECK(near(pad.axes[0], .04f));
+    pad.axes[0] = .06f;
+    filter.update(pad, .05f, 112, true);
+    CHECK(near(pad.axes[0], .06f));
+    pad.axes[0] = .08f;
+    filter.update(pad, 0, 113, true);
+    CHECK(near(pad.axes[0], .08f));
+}
+
 void testGearSelection() {
     bool armed = false;
     CHECK(settings::captureGearButton(true, 4, armed) == -1 && !armed);
@@ -586,6 +624,7 @@ void testCalibration() {
 
 static const reluva::test::Suite kSuite("common.unit.input_actions", {
     {"binding conflicts", [](const std::filesystem::path &) { testBindings(); }},
+    {"analogue filtering", [](const std::filesystem::path &) { testAnalogueFilter(); }},
     {"stable axis capture", [](const std::filesystem::path &) { testStableAxes(); }},
     {"stable position capture", [](const std::filesystem::path &) { testStablePosition(); }},
     {"direct gear selection", [](const std::filesystem::path &) { testGearSelection(); }},

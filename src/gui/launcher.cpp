@@ -1799,6 +1799,8 @@ void Launcher::drawControllerProfiles() {
             percent("Sensitivity", "sensitivity", p.sensitivity, 25, 200);
             percent("Stick response curve", "stick_curve", p.stickCurve, 25, 400);
             percent("Trigger dead zone", "trigger_dead_zone", p.triggerDeadZone, 0, 45);
+            percent("Analogue smoothing band", "analogue_smoothing", p.analogueSmoothing, 0, 10);
+            ImGui::TextWrapped("Optional small-change smoothing for normalized axes. Zero disables it; raw bindings and clutch are unchanged.");
             percent("Vibration", "vibration", p.vibration, 0, 100);
             toggle("Invert left Y", "invert_left_y", p.invertLeftY);
             toggle("Invert right Y", "invert_right_y", p.invertRightY);

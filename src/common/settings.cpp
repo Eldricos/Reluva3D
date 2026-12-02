@@ -39,6 +39,7 @@ ControllerProfile controllerProfile(const std::map<std::string, std::string> &s)
     p.deadZone = number("dead_zone", 0, 0, 0.45f);
     p.sensitivity = number("sensitivity", 1, 0.25f, 2);
     p.triggerDeadZone = number("trigger_dead_zone", 0, 0, 0.45f);
+    p.analogueSmoothing = number("analogue_smoothing", 0, 0, .10f);
     p.vibration = number("vibration", 1, 0, 1);
     p.invertLeftY = flag(s, "invert_left_y", false);
     p.invertRightY = flag(s, "invert_right_y", false);
@@ -181,6 +182,47 @@ void armReconnectedController(GamepadState &state, bool &armed) {
     for (float &value : state.physicalAxes) value = 0;
     state.buttons = state.physicalButtons = state.virtualButtons = 0;
     state.clutch = 0;
+}
+
+void AnalogueFilter::reset() {
+    _valid = false;
+}
+
+void AnalogueFilter::update(GamepadState &state, float band, uint64_t now, bool active) {
+    if (!active || !std::isfinite(band) || band <= 0) {
+        reset();
+        return;
+    }
+    const bool primaryReady = state.deviceInstance != 0 && state.inputReady;
+    const bool pedalsReady = state.pedals.connected && state.pedals.inputReady;
+    const uint64_t primary = primaryReady ? state.deviceInstance : 0;
+    const uint64_t pedals = pedalsReady ? state.pedals.deviceInstance : 0;
+    if (!primaryReady && !pedalsReady) {
+        reset();
+        return;
+    }
+    const bool fresh = !_valid || _primary != primary || _pedals != pedals ||
+        _primaryReady != primaryReady || _pedalsReady != pedalsReady ||
+        now < _time || now - _time > 100;
+    const float weight = fresh ? 1.0f : 1.0f - std::exp(-static_cast<float>(now - _time) / 12.0f);
+    for (int i = 0; i < 6; ++i) {
+        float &value = state.axes[i];
+        if (!std::isfinite(value)) value = 0;
+        // Never delay a release, an endpoint, a reversal, or deliberate movement.
+        if (fresh || value == 0 || std::abs(value) >= 1 ||
+            value * _values[i] < 0 || std::abs(value) < std::abs(_values[i]) ||
+            std::abs(value - _values[i]) > band)
+            _values[i] = value;
+        else
+            _values[i] += weight * (value - _values[i]);
+        value = _values[i];
+    }
+    _time = now;
+    _primary = primary;
+    _pedals = pedals;
+    _primaryReady = primaryReady;
+    _pedalsReady = pedalsReady;
+    _valid = true;
 }
 
 void calibrateController(GamepadState &state, const ControllerProfile &p) {

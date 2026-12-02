@@ -18,6 +18,7 @@ struct ControllerProfile {
     float deadZone = 0;
     float sensitivity = 1;
     float triggerDeadZone = 0;
+    float analogueSmoothing = 0; ///< Maximum normalized jitter band; zero disables filtering.
     float vibration = 1;
     bool invertLeftY = false;
     bool invertRightY = false;
@@ -37,6 +38,18 @@ struct ControllerProfile {
     float clutchRest = 1, clutchFull = -1;
     bool acceleratorCalibrated = false, brakeCalibrated = false, clutchCalibrated = false;
 };
+/** Time-based smoothing of small changes only; endpoints and large changes bypass it. */
+class AnalogueFilter {
+public:
+    void reset();
+    void update(GamepadState &state, float band, uint64_t now, bool active);
+private:
+    std::array<float, 6> _values{};
+    uint64_t _time = 0;
+    uint64_t _primary = 0, _pedals = 0;
+    bool _primaryReady = false, _pedalsReady = false, _valid = false;
+};
+
 /** Calibration of an independent pedal device; disabled axes leave primary controls alone. */
 struct PedalProfile {
     int axis[3] = {-1, -1, -1}; ///< Accelerator, brake, clutch.

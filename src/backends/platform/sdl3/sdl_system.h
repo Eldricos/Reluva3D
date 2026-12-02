@@ -166,6 +166,8 @@ private:
     void applyFullscreen(bool enabled, int width = 0, int height = 0);
     SDL_AudioDeviceID selectedAudioDevice() const;
     settings::ControllerProfile _controllerProfile[2];
+    settings::AnalogueFilter _analogueFilter[2];
+    void filterControllerSample(int player, GamepadState &out);
     std::string _controllerDevice[2];
     std::string _lastAutomaticDevice[2]; ///< Remember automatic assignments until configuration changes.
     std::string _auxiliaryDevice[2][2];
