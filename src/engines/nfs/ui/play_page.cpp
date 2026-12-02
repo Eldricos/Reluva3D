@@ -221,6 +221,12 @@ GamepadState PlayPage::mappedController(const GamepadState &primary, bool connec
     GamepadState state = primary;
     state.wheel = _primaryWheel;
     state.forceFeedback = connected && _primaryForceFeedback;
+    input::BindingAliases eventAliases;
+    if (_sys && _sys->normalizedJoystickEvents()) {
+        for (int player = 0; player < 2; ++player)
+            input::addNormalizedEventAliases(eventAliases, player);
+    }
+    _drivingInput.setBindingAliases(std::move(eventAliases));
     _drivingInput.controller(0, connected ? &primary : nullptr);
     GamepadState secondary;
     _drivingInput.controller(1, _sys && _sys->readGamepad(1, secondary) ? &secondary : nullptr);

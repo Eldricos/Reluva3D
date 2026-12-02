@@ -138,6 +138,39 @@ void testForceRetry() {
     CHECK(retry.ready(500, true));
 }
 
+// Engines using one resolver for both input sources must arbitrate aliases
+// in normalized mode, but must not assume a legacy raw mapping.
+void testCombinedEventArbitration() {
+    input::Resolver resolver;
+    resolver.configure({
+        {"polled", "Polled", "drive", {"pad:GamepadFaceDown"}, false, true},
+        {"event", "Event", "drive", {"joybutton:0"}, false, true},
+        {"second", "Second", "drive", {"joybutton2:0"}, false, true}
+    }, {});
+    resolver.setContext("drive");
+    GamepadState pad;
+    pad.buttons = 1u << kPadSouth;
+    resolver.controller(0, &pad);
+    Event event{};
+    event.type = EventType::kJoyButtonDown;
+    event.joyButton = 0;
+    resolver.event(event);
+    event.joyPlayer = 1;
+    resolver.event(event);
+    CHECK(resolver.value("polled") == 1 && resolver.value("event") == 1);
+    input::BindingAliases aliases;
+    input::addNormalizedEventAliases(aliases, 0);
+    input::addNormalizedEventAliases(aliases, 1);
+    resolver.setBindingAliases(aliases);
+    CHECK(resolver.value("polled") == 1 && resolver.value("event") == 0);
+    CHECK(resolver.value("second") == 1);
+    resolver.controller(0, nullptr);
+    CHECK(resolver.value("event") == 1);
+    resolver.controller(0, &pad);
+    resolver.setBindingAliases({});
+    CHECK(resolver.value("event") == 1);
+}
+
 void testDirectionalAxisAliases() {
     input::BindingAliases aliases;
     input::addAxisAliases(aliases, "axis:0", "physicalaxis:3", -1, 1, -1, 1);
@@ -748,6 +781,7 @@ static const reluva::test::Suite kSuite("common.unit.input_actions", {
     {"stable position capture", [](const std::filesystem::path &) { testStablePosition(); }},
     {"direct gear selection", [](const std::filesystem::path &) { testGearSelection(); }},
     {"resolver state", [](const std::filesystem::path &) { testResolver(); }},
+    {"combined event arbitration", [](const std::filesystem::path &) { testCombinedEventArbitration(); }},
     {"exclusive actions", [](const std::filesystem::path &) { testExclusiveActions(); }},
     {"runtime event alias join", [](const std::filesystem::path &) { testRuntimeEventAliasJoin(); }},
     {"reconnect arming", [](const std::filesystem::path &) { testReconnectArming(); }},

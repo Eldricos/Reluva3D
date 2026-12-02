@@ -730,3 +730,8 @@ of owned, connected force handles. Live diagnostics include haptic reopen and
 per-channel retry cooldowns, suspension of automatic reopening, and pending
 rumble stops. Viewing diagnostics neither opens nor drives hardware; when no
 force handle is active only session history is available.
+
+The NFS combined event/polling resolver supplies normalized joystick aliases
+only when the backend explicitly reports normalized events. Legacy raw event
+indices are not assumed to match standardized controls. The shared regression
+covers exclusive arbitration, held event restoration and player isolation.
