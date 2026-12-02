@@ -271,6 +271,8 @@ calls named were seen made, from the addresses given:
   | `0x3f6` | from 17 | the trains for the map, 8 bytes each: id, two numbers, owner's place, place (`0x43bf65`, `0x43df5f`) *(inferred: the map's)* |
   | `0x3f8` | 6 | calls a place's trains home: the map's button; its trains away come back, others' are let go (`0x43235e`, `0x43a6d0`) |
   | `0x3fa` | 4 | asks for an area's squares, answered with `0x3f9` (`0x43d520`) |
+  | `0x3f4`, `0x3f5` | 4 | "my map is open" and "closed", sent as a player opens and closes the map; the others send their trains for the map (`0x3f6`) only to players whose map is open (`0x440310`, `0x440390`, `0x43df32`) |
+  | `0x3f7` | 12 | a train gone from a board, not by a gate: its id, its owner's place and the place it was in, sent by that place's copy (`0x440410`, from the train's destructor `0x44c0d0`); the owner takes it off its trains away and turns it round (`0x43a4b0`) *(the coming back inferred)* |
   | `0x3fb` | 8 | a card's attachment's number and its new one, from `LEGO.INI`'s `[POSTCARD]` `NextAttId`, to the card's addressee (`0x43b430`) |
 
   The arrangement (`0x3f1`) begins with the number of places and the
@@ -278,7 +280,8 @@ calls named were seen made, from the addresses given:
   (`0x3c` bytes, `0x4427d0`) holds the DirectPlay id of the player there
   (0 for none), that player's board size in squares (by their screen),
   the player's name at `+0x0c`, the area layout's file at `+0x19`
-  (`Layouts\<name>`) and at `+0x39` whether its squares have come;
+  (`Layouts\<name>`) and at `+0x39` whether that player has the map
+  open;
   `+0x08` and `+0x3a` are only ever cleared *(from the code)*.
 
 - **What crosses:** a train's message has no place for minifigures:
@@ -512,5 +515,4 @@ doings, and a network game between two computers.
 
 ## Open questions
 
-- What the messages `0x3f4`, `0x3f5` and `0x3f7` carry (built at
-  `0x440338`, `0x4403be`, `0x440454`).
+None now.
