@@ -707,3 +707,11 @@ The virtual SDL manual-pause regression exercises the actual pause event loop,
 including the pending-pause interval, force shutdown, discarded gameplay key
 events and neutral rearming on resume. The pause loop tolerates a missing
 window or renderer for headless backend tests.
+
+Haptic initialization failures are retried independently of effect delivery,
+using the shared 100–1600 ms retry backoff. Polling retries only while the
+player is armed and input is permitted. A reopened handle must successfully
+stop effects and disable supported automatic centring before use. No cached
+haptic effects are replayed; subsequent game force requests create new effects.
+Devices not reported as haptic are not repeatedly probed. Recovery of an
+already-open but malfunctioning haptic handle remains separate from open retry.

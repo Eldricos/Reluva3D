@@ -221,6 +221,7 @@ private:
     // A controller's forces: its haptics or rumble opened, a force given,
     // the rumble sent again before it runs out; and its devices closed.
     static void openForces(Controller &c);
+    static void retryHapticOpen(Controller &c);
     static void applyForce(Controller &c, const GamepadForce &f);
     static void resendRumble(Controller &c);
     static void closeDevices(Controller &c);

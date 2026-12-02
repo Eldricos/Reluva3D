@@ -875,6 +875,8 @@ bool SdlSystem::readGamepad(GamepadState &out) {
         return connected;
     }
     Controller &c = *_controller;
+    if (c.inputArmed)
+        retryHapticOpen(c);
     out.bindingAliases = c.bindingAliases;
     out.wheel = c.isWheel;
     out.forceFeedback = (c.haptic && (c.features & (SDL_HAPTIC_CONSTANT | SDL_HAPTIC_SPRING | SDL_HAPTIC_DAMPER | SDL_HAPTIC_SINE | SDL_HAPTIC_SQUARE | SDL_HAPTIC_AUTOCENTER))) || (!c.isWheel && c.rumble);
@@ -987,6 +989,8 @@ bool SdlSystem::readGamepad(int index, GamepadState &out) {
             SDL_SetHapticAutocenter(second->haptic, 0);
         _second = std::move(second);
     }
+    if (_second->inputArmed)
+        retryHapticOpen(*_second);
     out.bindingAliases = _second->bindingAliases;
     out.wheel = _second->isWheel;
     out.forceFeedback = (_second->haptic && (_second->features & (SDL_HAPTIC_CONSTANT | SDL_HAPTIC_SPRING | SDL_HAPTIC_DAMPER | SDL_HAPTIC_SINE | SDL_HAPTIC_SQUARE | SDL_HAPTIC_AUTOCENTER))) || (!_second->isWheel && _second->rumble);
@@ -1014,18 +1018,52 @@ void SdlSystem::setGamepadForce(int index, const GamepadForce &f) {
 }
 
 void SdlSystem::openForces(Controller &c) {
-    SDL_Joystick *j = c.joystick();
-    if (SDL_IsJoystickHaptic(j) && (SDL_WasInit(SDL_INIT_HAPTIC) || SDL_InitSubSystem(SDL_INIT_HAPTIC)))
-        c.haptic = SDL_OpenHapticFromJoystick(j);
-    if (!c.haptic && SDL_IsJoystickHaptic(j))
-        forceWarning(c.forceWarnings, 64, c.deviceKey, "haptic open failed");
-    if (c.haptic) {
-        c.features = SDL_GetHapticFeatures(c.haptic);
-        if ((c.features & SDL_HAPTIC_GAIN) && !SDL_SetHapticGain(c.haptic, 100))
-            forceWarning(c.forceWarnings, 128, c.deviceKey, "hardware gain update failed");
-    }
     c.rumble = c.gamepad &&
                SDL_GetBooleanProperty(SDL_GetGamepadProperties(c.gamepad), SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN, false);
+    c.hapticOpenPending = c.connected() && SDL_IsJoystickHaptic(c.joystick());
+    retryHapticOpen(c);
+}
+
+void SdlSystem::retryHapticOpen(Controller &c) {
+    if (!c.hapticOpenPending || c.haptic || !c.connected())
+        return;
+    const auto now = SDL_GetTicks();
+    if (!c.hapticOpenRetry.ready(now, true))
+        return;
+    if (SDL_WasInit(SDL_INIT_HAPTIC) || SDL_InitSubSystem(SDL_INIT_HAPTIC))
+        c.haptic = SDL_OpenHapticFromJoystick(c.joystick());
+    if (!c.haptic) {
+        c.hapticOpenRetry.result(now, false);
+        forceWarning(c.forceWarnings, 64, c.deviceKey, "haptic open failed");
+        return;
+    }
+
+    c.features = SDL_GetHapticFeatures(c.haptic);
+    // Establish a neutral device before accepting any new force request.
+    bool neutral = SDL_StopHapticEffects(c.haptic);
+    if (!neutral)
+        forceWarning(c.forceWarnings, 256, c.deviceKey, "stop all haptics failed");
+    if (c.features & SDL_HAPTIC_AUTOCENTER) {
+        const bool centred = SDL_SetHapticAutocenter(c.haptic, 0);
+        if (!centred)
+            forceWarning(c.forceWarnings, 512, c.deviceKey, "stop automatic centring failed");
+        neutral &= centred;
+    }
+    if (!neutral) {
+        SDL_CloseHaptic(c.haptic);
+        c.haptic = nullptr;
+        c.features = 0;
+        c.hapticOpenRetry.result(now, false);
+        return;
+    }
+    c.appliedAutoCentre = 0;
+    c.autoCentre = false;
+    if ((c.features & SDL_HAPTIC_GAIN) && !SDL_SetHapticGain(c.haptic, 100))
+        forceWarning(c.forceWarnings, 128, c.deviceKey, "hardware gain update failed");
+    c.hapticOpenPending = false;
+    c.hapticOpenRetry.reset();
+    for (auto &retry : c.forceRetry)
+        retry.reset();
 }
 
 void SdlSystem::resendRumble(Controller &c) {

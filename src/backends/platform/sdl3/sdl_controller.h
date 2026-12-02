@@ -25,6 +25,8 @@ struct SdlSystem::Controller {
     // Forces: the haptic device and an effect for each kind it can do (-1
     // none yet), or else the pad's rumble, sent again before it runs out.
     SDL_Haptic *haptic = nullptr;
+    settings::ForceRetry hapticOpenRetry;
+    bool hapticOpenPending = false;
     uint32_t features = 0;
     int constant = -1;
     int spring = -1;
