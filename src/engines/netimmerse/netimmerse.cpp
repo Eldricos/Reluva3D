@@ -16,6 +16,11 @@
 #include "audio/mixer.h"
 #include "common/fs.h"
 #include "common/settings.h"
+#include "common/input_actions.h"
+#include <algorithm>
+#include <cmath>
+#include <map>
+#include <set>
 #include "video/movie.h"
 
 #include <cstdio>
@@ -51,6 +56,169 @@ const std::vector<GameVariant> kFallback = {
      "",
      "windows",
      {{"LEGOATeam.exe", "", -1}, {"Bhvr.pac", "", -1}}},
+};
+
+// Map to the host's documented input interface, rather than guessing
+// mission-specific commands or changing the original executable.
+std::vector<InputAction> pointerActions() {
+    return {
+        {"pointer_left", "Pointer left", "pointer", {"axis:0-"}, true},
+        {"pointer_right", "Pointer right", "pointer", {"axis:0+"}, true},
+        {"pointer_up", "Pointer up", "pointer", {"axis:1-"}, true},
+        {"pointer_down", "Pointer down", "pointer", {"axis:1+"}, true},
+        {"left_click", "Left mouse button / drag", "pointer", {"pad:GamepadFaceDown"}, false},
+        {"right_click", "Right mouse button", "pointer", {"pad:GamepadFaceRight"}, false},
+        {"middle_click", "Middle mouse button", "pointer", {}, false},
+        {"wheel_up", "Mouse wheel up", "pointer", {"pad:GamepadDpadUp"}, false},
+        {"wheel_down", "Mouse wheel down", "pointer", {"pad:GamepadDpadDown"}, false},
+        {"enter", "Enter", "pointer", {"pad:GamepadStart"}, false},
+        {"escape", "Escape", "pointer", {"pad:GamepadBack"}, false},
+        {"space", "Space", "pointer", {"pad:GamepadFaceLeft"}, false}
+    };
+}
+
+class PointerInput {
+public:
+    using Player = netimmerse::alphateam::Player;
+    explicit PointerInput(const std::map<std::string, std::string> &settings) {
+        _resolver.configure(pointerActions(), settings);
+        _resolver.setContext("pointer");
+    }
+
+    void event(Player &player, const Event &ev) {
+        if (ev.type == EventType::kFocusLost || ev.type == EventType::kFocusGained) {
+            release(player);
+            _focused = ev.type == EventType::kFocusGained;
+            return;
+        }
+        if (!_focused)
+            return;
+        _resolver.event(ev);
+        if (ev.type == EventType::kMouseDown || ev.type == EventType::kMouseUp) {
+            const int i = mouseIndex(ev.button);
+            if (i >= 0) {
+                _nativeMouse[i] = ev.type == EventType::kMouseDown;
+                sendMouse(player, i);
+                return;
+            }
+        }
+        if (ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp) {
+            const bool down = ev.type == EventType::kKeyDown;
+            if (down) _nativeKeys.insert(ev.key);
+            else _nativeKeys.erase(ev.key);
+            for (int i = 0; i < 3; ++i)
+                if (ev.key == keyFor(i)) {
+                    sendKey(player, i, ev.repeat);
+                    return;
+                }
+        }
+        player.input(ev);
+    }
+
+    void update(System &sys, Player &player, uint64_t now) {
+        const float dt = _last ? std::min(.05f, float(now - _last) / 1000.0f) : 0.0f;
+        _last = now;
+        if (!_focused)
+            return;
+        for (int i = 0; i < 2; ++i) {
+            GamepadState state;
+            _resolver.controller(i, sys.readGamepad(i, state) ? &state : nullptr);
+        }
+        bool neutral = true;
+        for (const auto &a : pointerActions())
+            neutral &= std::abs(_resolver.value(a.id)) < .05f;
+        if (!_armed)
+            _armed = neutral;
+        auto value = [&](const char *id) {
+            return _armed ? std::clamp(std::abs(_resolver.value(id)), 0.0f, 1.0f) : 0.0f;
+        };
+        // Relative movement is integrated in real seconds, independent of
+        // the interpreter's rendering rate. Native mouse movement is additive.
+        Event move;
+        move.type = EventType::kMouseMove;
+        move.moveX = 480 * dt * (value("pointer_right") - value("pointer_left"));
+        move.moveY = 480 * dt * (value("pointer_down") - value("pointer_up"));
+        if (move.moveX || move.moveY)
+            player.input(move);
+        const char *mouseIds[] = {"left_click", "right_click", "middle_click"};
+        const char *keyIds[] = {"enter", "escape", "space"};
+        for (int i = 0; i < 3; ++i) {
+            _mappedMouse[i] = value(mouseIds[i]) != 0;
+            sendMouse(player, i);
+            _mappedKeys[i] = value(keyIds[i]) != 0;
+            sendKey(player, i, false);
+        }
+        const bool up = value("wheel_up") != 0, down = value("wheel_down") != 0;
+        const int wheel = int(up && !_wheelUp) - int(down && !_wheelDown);
+        if (wheel) {
+            Event ev;
+            ev.type = EventType::kMouseWheel;
+            ev.wheelY = wheel;
+            player.input(ev);
+        }
+        _wheelUp = up;
+        _wheelDown = down;
+        _resolver.beginFrame();
+    }
+
+    void release(Player &player) {
+        _resolver.clear();
+        _armed = false;
+        _last = 0;
+        for (int i = 0; i < 3; ++i) {
+            _nativeMouse[i] = _mappedMouse[i] = false;
+            sendMouse(player, i);
+            _mappedKeys[i] = false;
+        }
+        for (uint32_t k : _nativeKeys) {
+            if (k == keyFor(0) || k == keyFor(1) || k == keyFor(2))
+                continue;
+            Event ev;
+            ev.type = EventType::kKeyUp;
+            ev.key = k;
+            player.input(ev);
+        }
+        _nativeKeys.clear();
+        for (int i = 0; i < 3; ++i)
+            sendKey(player, i, false);
+        _wheelUp = _wheelDown = false;
+    }
+
+private:
+    static int mouseIndex(MouseButton button) {
+        return button == MouseButton::kLeft ? 0 : button == MouseButton::kRight ? 1 :
+               button == MouseButton::kMiddle ? 2 : -1;
+    }
+    static uint32_t keyFor(int i) {
+        return i == 0 ? key::kReturn : i == 1 ? key::kEscape : key::kSpace;
+    }
+    void sendMouse(Player &player, int i) {
+        const bool down = _nativeMouse[i] || _mappedMouse[i];
+        if (down == _sentMouse[i])
+            return;
+        Event ev;
+        ev.type = down ? EventType::kMouseDown : EventType::kMouseUp;
+        ev.button = i == 0 ? MouseButton::kLeft : i == 1 ? MouseButton::kRight : MouseButton::kMiddle;
+        player.input(ev);
+        _sentMouse[i] = down;
+    }
+    void sendKey(Player &player, int i, bool repeat) {
+        const bool down = _nativeKeys.count(keyFor(i)) || _mappedKeys[i];
+        if (down == _sentKeys[i] && !(repeat && down))
+            return;
+        Event ev;
+        ev.type = down ? EventType::kKeyDown : EventType::kKeyUp;
+        ev.key = keyFor(i);
+        ev.repeat = repeat;
+        player.input(ev);
+        _sentKeys[i] = down;
+    }
+    input::Resolver _resolver;
+    std::set<uint32_t> _nativeKeys;
+    bool _nativeMouse[3] = {}, _mappedMouse[3] = {}, _sentMouse[3] = {};
+    bool _mappedKeys[3] = {}, _sentKeys[3] = {};
+    bool _focused = true, _armed = false, _wheelUp = false, _wheelDown = false;
+    uint64_t _last = 0;
 };
 
 class NetImmerseEngine : public Engine {
@@ -90,6 +258,7 @@ private:
     // the window (the game reads its movement and draws its own pointer).
     Error play() {
         netimmerse::alphateam::Player player(_target.path, _target.savePath, _audioOut ? _mixer.get() : nullptr);
+        PointerInput input(_target.settings);
         player.start();
         int width = 640;
         int height = 480;
@@ -121,13 +290,15 @@ private:
             }
             Event ev;
             while (_sys.pollEvent(ev)) {
-                if ((ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher) &&
-                    !confirmQuit(ev.type == EventType::kReturnToLauncher))
+                if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher) {
+                    input.release(player);
+                    if (confirmQuit(ev.type == EventType::kReturnToLauncher))
+                        return Error::success();
                     continue;
-                if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher)
-                    return Error::success();
-                player.input(ev);
+                }
+                input.event(player, ev);
             }
+            input.update(_sys, player, _sys.getMillis());
             int w = 0;
             int h = 0;
             if (player.frame(pixels, w, h)) {
@@ -181,6 +352,16 @@ public:
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         auto found = detectFromTable(id(), kVariants, dir);
         return found.empty() ? detectFromTable(id(), kFallback, dir) : found;
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        caps.actionBindings = gameId == "legoalphateam";
+        return caps;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameplayCapabilities(gameId).actionBindings ? pointerActions() : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

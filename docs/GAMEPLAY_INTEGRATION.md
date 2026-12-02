@@ -202,7 +202,19 @@ or letterboxed scenes. Numeric weapon keys and function-key bindings continue
 to use the game's existing configuration. Native mouse dragging and console
 input remain unchanged. The unidentified UE1 target and data viewer are not
 opted in. Native control-menu synchronization and broader scripted action
-coverage remain outstanding. Other engines have not yet been adapted. None of these adapters has been compiled or exercised yet. Keep that capability false until its consumer and native
+coverage remain outstanding. NetImmerse's LEGO Alpha Team exposes twelve pointer-interface actions:
+four proportional pointer directions, three mouse buttons, wheel up/down,
+Enter, Escape and Space. Default controller bindings provide pointer
+movement, clicking/dragging and basic keyboard navigation. Either assigned
+controller can supply custom alternatives. Physical mouse and keyboard
+input remain available; their held buttons are combined with the mapped
+outputs so releasing one source does not release another. Focus loss and
+quit confirmation release held inputs, and mapped inputs require neutral
+before rearming. Pointer movement uses elapsed time with a capped step.
+The mappings are active in menus and missions because the hosted game
+draws its own pointer in both. They are device-interface mappings, not
+mission-specific commands; native menu synchronization is not provided.
+Other engines have not yet been adapted. None of these adapters has been compiled or exercised yet. Keep that capability false until its consumer and native
 defaults have been verified. Hosted engines should adapt their emulated
 input interface, rather than injecting arbitrary key events globally.
 
