@@ -214,6 +214,8 @@ void SdlSystem::resetForLauncher() {
     _controllerProfile[1] = {};
     _controllerDevice[0].clear();
     _controllerDevice[1].clear();
+    _lastAutomaticDevice[0].clear();
+    _lastAutomaticDevice[1].clear();
     setWheelPedals(0, -1, -1);
     setWheelPedals(1, -1, -1);
     _screenshotDirectory.clear();

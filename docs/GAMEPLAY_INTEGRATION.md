@@ -421,3 +421,9 @@ Auxiliary samples are cleared before each read, including unfocused reads.
 The resolver rejects auxiliary axes beyond the actual sampled axis count and
 ignores invalid joystick player and axis indices rather than routing malformed
 events to another player's controls. Regression cases cover these boundaries.
+
+Primary controller recovery preserves a still-connected second controller,
+including its force-feedback state. Automatic assignments prefer their last
+opened device when available and skip the other player's active device.
+Automatic preference is session-local and cleared on returning to the launcher;
+if the previous device is absent, automatic selection may use another free device.

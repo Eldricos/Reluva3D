@@ -141,6 +141,7 @@ private:
     SDL_AudioDeviceID selectedAudioDevice() const;
     settings::ControllerProfile _controllerProfile[2];
     std::string _controllerDevice[2];
+    std::string _lastAutomaticDevice[2]; ///< Remember automatic assignments until configuration changes.
     std::string _auxiliaryDevice[2][2];
     settings::PedalProfile _pedalProfile[2];
     SDL_Joystick *_auxiliaryJoystick[2][2] = {};

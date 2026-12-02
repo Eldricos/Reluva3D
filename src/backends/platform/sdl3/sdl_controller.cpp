@@ -434,14 +434,23 @@ bool SdlSystem::readGamepad(GamepadState &out) {
     out = GamepadState{};
     if (!_controller)
         _controller = std::make_unique<Controller>();
-    if ((_controller->gamepad || _controller->wheel) && !_controller->connected())
+    if ((_controller->gamepad || _controller->wheel) && !_controller->connected()) {
+        // Losing player one's device must not tear down a healthy player two.
+        auto second = std::move(_second);
         closeController();
+        _second = std::move(second);
+    }
     Controller &c = *_controller;
     if (!c.gamepad && !c.wheel) {
-        const auto choices = devices();
+        auto choices = devices();
+        const auto &preferred = _lastAutomaticDevice[0];
+        if (!preferred.empty())
+            std::stable_partition(choices.begin(), choices.end(), [&](const auto &d) { return d.key == preferred; });
         for (const auto &d : choices) {
             if (_controllerDevice[0] == "disabled")
                 break;
+            if (_second && _second->connected() && SDL_GetJoystickID(_second->joystick()) == d.id)
+                continue;
             if (!_controllerDevice[0].empty() && _controllerDevice[0] != "auto" &&
                 d.key != _controllerDevice[0])
                 continue;
@@ -453,6 +462,8 @@ bool SdlSystem::readGamepad(GamepadState &out) {
             else
                 c.wheel = SDL_OpenJoystick(d.id);
             if (c.gamepad || c.wheel) {
+                if (_controllerDevice[0].empty() || _controllerDevice[0] == "auto")
+                    _lastAutomaticDevice[0] = d.key;
                 c.bindingAliases = primaryBindingAliases(d.key, 0, _controllerProfile[0], _pedalProfile[0]);
                 break;
             }
@@ -515,7 +526,11 @@ bool SdlSystem::readGamepad(int index, GamepadState &out) {
         closeSecond();
     if (!_second) {
         auto second = std::make_unique<Controller>();
-        for (const auto &d : devices()) {
+        auto choices = devices();
+        const auto &preferred = _lastAutomaticDevice[1];
+        if (!preferred.empty())
+            std::stable_partition(choices.begin(), choices.end(), [&](const auto &d) { return d.key == preferred; });
+        for (const auto &d : choices) {
             if (_controllerDevice[1] == "disabled")
                 break;
             if (d.id == firstId)
@@ -531,6 +546,8 @@ bool SdlSystem::readGamepad(int index, GamepadState &out) {
             else
                 second->wheel = SDL_OpenJoystick(d.id);
             if (second->gamepad || second->wheel) {
+                if (_controllerDevice[1].empty() || _controllerDevice[1] == "auto")
+                    _lastAutomaticDevice[1] = d.key;
                 second->bindingAliases = primaryBindingAliases(d.key, 1, _controllerProfile[1], _pedalProfile[1]);
                 break;
             }
