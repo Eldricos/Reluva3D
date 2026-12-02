@@ -648,6 +648,73 @@ void testControllerFocusLoss() {
     SDL_DetachVirtualJoystick(id);
 }
 
+// The manual pause request must block input even before the pause loop starts.
+void testManualPause() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    Rumble r;
+    SdlSystem sys;
+    DisplayOptions options;
+    options.manualPause = true;
+    options.pauseOnFocusLoss = false;
+    sys.setDisplayOptions(options);
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    desc.name = "Manual Pause Pad";
+    desc.Rumble = rumble;
+    desc.userdata = &r;
+    const auto id = SDL_AttachVirtualJoystick(&desc);
+    CHECK(id != 0);
+    SDL_Joystick *joystick = SDL_OpenJoystick(id);
+    CHECK(joystick != nullptr);
+    GamepadState sample;
+    CHECK(sys.readGamepad(sample));
+    CHECK(sys.readGamepad(sample) && sample.inputReady);
+    GamepadForce force;
+    force.constant = .5f;
+    sys.setGamepadForce(force);
+    CHECK(r.low > 0);
+    SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, true);
+    SDL_UpdateJoysticks();
+    SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+    auto pushPause = [] {
+        SDL_Event ev{};
+        ev.type = SDL_EVENT_KEY_DOWN;
+        ev.key.key = SDLK_PAUSE;
+        return SDL_PushEvent(&ev);
+    };
+    CHECK(pushPause());
+    Event out{};
+    CHECK(sys.pollEvent(out) && out.type == EventType::kFocusLost);
+    CHECK(r.low == 0 && r.high == 0);
+    CHECK(!sys.readGamepad(sample) && sample.buttons == 0);
+    sys.setGamepadForce(force);
+    CHECK(r.low == 0 && r.high == 0);
+
+    // Queue ordinary gameplay input before the resume hotkey; neither may
+    // be delivered as gameplay input from the blocking pause loop.
+    SDL_Event gameplay{};
+    gameplay.type = SDL_EVENT_KEY_DOWN;
+    gameplay.key.key = SDLK_SPACE;
+    CHECK(SDL_PushEvent(&gameplay));
+    if (pushPause()) {
+        CHECK(sys.pollEvent(out) && out.type == EventType::kFocusGained);
+        CHECK(sys.readGamepad(sample) && !sample.inputReady && sample.buttons == 0);
+        SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, false);
+        SDL_UpdateJoysticks();
+        CHECK(sys.readGamepad(sample) && !sample.inputReady);
+        SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, true);
+        SDL_UpdateJoysticks();
+        CHECK(sys.readGamepad(sample) && sample.inputReady && (sample.buttons & (1u << kPadSouth)));
+    } else {
+        CHECK(false); // Do not enter a blocking loop without a queued resume.
+    }
+    SDL_CloseJoystick(joystick);
+    SDL_DetachVirtualJoystick(id);
+}
+
 // Duplicate roles must not publish the same physical input to either player.
 void testDuplicateAuxiliaryAssignment() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
@@ -717,6 +784,7 @@ static const reluva::test::Suite
                {"independent player polling", [](const std::filesystem::path &) { testIndependentPolling(); }},
                {"primary replacement", [](const std::filesystem::path &) { testPrimaryReplacement(); }},
                {"auxiliary pedal reconnection", [](const std::filesystem::path &) { testAuxiliaryPedalRemoval(); }},
+               {"manual pause", [](const std::filesystem::path &) { testManualPause(); }},
                {"controller focus loss", [](const std::filesystem::path &) { testControllerFocusLoss(); }},
                {"duplicate auxiliary assignment", [](const std::filesystem::path &) { testDuplicateAuxiliaryAssignment(); }},
                {"second's forces", [](const std::filesystem::path &) { testSecondForces(); }},

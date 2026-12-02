@@ -324,8 +324,9 @@ void SdlSystem::setDisplayOptions(const DisplayOptions &options) {
     _display = options;
     _frameDeadline = 0;
     refreshMouseConfinement();
-    SDL_SetRenderVSync(_renderer, options.vsync ? 1 : 0);
-    if (options.fullscreen && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_FULLSCREEN)) {
+    if (_renderer)
+        SDL_SetRenderVSync(_renderer, options.vsync ? 1 : 0);
+    if (_window && options.fullscreen && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_FULLSCREEN)) {
         applyFullscreen(true);
         SDL_SyncWindow(_window);
     }
@@ -504,6 +505,7 @@ void SdlSystem::presentPausedFrame() {
         _renderer3d->presentLastFrame();
         return;
     }
+    if (!_renderer) return;
     SDL_SetRenderDrawColor(_renderer, 0, 0, 0, 255);
     SDL_RenderClear(_renderer);
     if (_gameTexture && _focusScreen != FocusPauseScreen::kBlack)
@@ -519,15 +521,15 @@ bool SdlSystem::waitForFocus(Event &out) {
     _focusPaused = true;
     if (_audioStream)
         SDL_PauseAudioStreamDevice(_audioStream);
-    SDL_SetWindowRelativeMouseMode(_window, false);
-    SDL_SetWindowMouseGrab(_window, false);
+    if (_window) {
+        SDL_SetWindowRelativeMouseMode(_window, false);
+        SDL_SetWindowMouseGrab(_window, false);
+    }
     suspendControllerInput();
-    _controllerEvents.clear();
-    for (int i = 0; i < 2; ++i) { _eventPad[i] = {}; _eventPadConnected[i] = false; }
     presentPausedFrame();
     bool quit = false;
     SDL_Event ev;
-    while (_manualPaused || (_display.pauseOnFocusLoss && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))) {
+    while (_manualPaused || (_window && _display.pauseOnFocusLoss && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))) {
         if (!SDL_WaitEventTimeout(&ev, 50))
             continue;
         if (ev.type == SDL_EVENT_QUIT || ev.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
@@ -554,7 +556,7 @@ bool SdlSystem::waitForFocus(Event &out) {
     updateGameWindowTitle();
     if (_audioStream)
         SDL_ResumeAudioStreamDevice(_audioStream);
-    if (_relativeMouse && !quit)
+    if (_window && _relativeMouse && !quit)
         SDL_SetWindowRelativeMouseMode(_window, true);
     if (!quit)
         refreshMouseConfinement();

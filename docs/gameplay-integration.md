@@ -702,3 +702,8 @@ SDL mapping endpoints use sign-specific normalization to preserve full-range
 symmetry and fractional endpoints. A failed rumble stop suppresses active
 refresh and subsequent active commands until a zero command succeeds; the
 polling path retries the stop and records a stop-specific driver warning.
+
+The virtual SDL manual-pause regression exercises the actual pause event loop,
+including the pending-pause interval, force shutdown, discarded gameplay key
+events and neutral rearming on resume. The pause loop tolerates a missing
+window or renderer for headless backend tests.
