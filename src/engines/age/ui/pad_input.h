@@ -65,6 +65,8 @@ public:
     void knock(System &sys, float strength, uint64_t nowMs);
     /** Stops the shake once its time is up; call every frame. */
     void update(System &sys, uint64_t nowMs);
+    /** Cancel an outstanding pulse and clear its deadline. */
+    void stop(System &sys);
 
 private:
     uint64_t _until = 0; // when the shake stops (0: none under way)

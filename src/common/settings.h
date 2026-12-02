@@ -59,6 +59,13 @@ void armReconnectedAuxiliary(AuxiliaryInputState &state, const PedalProfile *pro
 GamepadForce calibrateForce(GamepadForce force, const ControllerProfile &profile, bool wheel);
 /** Translate only undelivered constant/periodic channels to low/high pad motors. */
 std::pair<float, float> fallbackRumble(const GamepadForce &force, bool constantDelivered, bool periodicDelivered);
+/** Direct gear request from a set of mutually exclusive selectors. */
+struct GearSelection {
+    int gear = 0; ///< -1 reverse, 0 neutral, 1..8 forward.
+    bool valid = false; ///< False for conflicting or unsupported selections.
+};
+/** Bit zero is reverse; bits 1..8 are forward gears. No buttons means neutral. */
+GearSelection decodeGearSelection(uint32_t selected, int forwardGears);
 constexpr const char *kControllerProfile = "controller_profile";
 constexpr const char *kSecondControllerProfile = "controller_profile_2";
 constexpr const char *kControllerDevice = "controller_device";

@@ -13,6 +13,17 @@ using namespace reluva;
 
 bool near(float a, float b) { return std::abs(a-b) < .001f; }
 
+void testGearSelection() {
+    CHECK(settings::decodeGearSelection(0, 6).valid);
+    CHECK(settings::decodeGearSelection(0, 6).gear == 0);
+    CHECK(settings::decodeGearSelection(1, 6).gear == -1);
+    CHECK(settings::decodeGearSelection(1u << 6, 6).gear == 6);
+    CHECK(!settings::decodeGearSelection(1u << 7, 6).valid);
+    CHECK(!settings::decodeGearSelection(3, 6).valid);
+    CHECK(!settings::decodeGearSelection(1u << 31, 99).valid);
+    CHECK(!settings::decodeGearSelection(2, 0).valid);
+}
+
 void testBindings() {
     CHECK(input::validBinding("physicalaxis2:31-"));
     CHECK(input::validBinding("pedalaxis2:31-"));
@@ -436,6 +447,7 @@ void testCalibration() {
 
 static const reluva::test::Suite kSuite("common.unit.input_actions", {
     {"binding conflicts", [](const std::filesystem::path &) { testBindings(); }},
+    {"direct gear selection", [](const std::filesystem::path &) { testGearSelection(); }},
     {"resolver state", [](const std::filesystem::path &) { testResolver(); }},
     {"exclusive actions", [](const std::filesystem::path &) { testExclusiveActions(); }},
     {"runtime event alias join", [](const std::filesystem::path &) { testRuntimeEventAliasJoin(); }},

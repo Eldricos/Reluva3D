@@ -551,3 +551,11 @@ from transient driver failures. Backend samples expose connection identity and
 pre-sample neutral arming readiness; NFS resets its input and force cache on
 replacement, capability change or suppressed input, including a reconnect that
 occurs between polls. The guest's initial joystick layout remains unchanged.
+
+AGE collision pulses are cancelled when driving input is inactive, force feedback
+is disabled or keyboard-only control is selected. Cancelling clears the pulse
+deadline as well as the hardware command. Invalid impact and strength values
+are ignored. The shared direct-gear decoder is the first transmission primitive:
+no active selector means neutral, a single supported selector means that gear,
+and simultaneous or out-of-range selectors are invalid. Engine integration
+and selector configuration are separate subsequent steps.

@@ -257,6 +257,15 @@ std::pair<float, float> fallbackRumble(const GamepadForce &force, bool constantD
     return {std::min(1.0f, constant + (quick ? 0 : vibration)), quick ? vibration : 0};
 }
 
+GearSelection decodeGearSelection(uint32_t selected, int forwardGears) {
+    if (!selected) return {0, true};
+    if (selected & (selected - 1)) return {};
+    if (selected == 1) return {-1, true};
+    for (int gear = 1; gear <= std::clamp(forwardGears, 0, 8); ++gear)
+        if (selected == (1u << gear)) return {gear, true};
+    return {};
+}
+
 DisplayOptions display(const std::map<std::string, std::string> &s) {
     DisplayOptions d;
     d.fullscreen = flag(s, kFullscreen, d.fullscreen);

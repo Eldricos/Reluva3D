@@ -168,6 +168,7 @@ void RaceScreen::releaseDriveInput() {
         _shift = 0;
         _pad.steer = _pad.throttle = _pad.brake = 0;
     }
+    _shaker.stop(_ctx.sys);
     _ctx.sys.setGamepadForce({});
 }
 
@@ -764,7 +765,8 @@ void RaceScreen::stepRace(float dt) {
             _sounds.update(dt, sim, started && (_keys & kDriveHorn));
             _wear.update(dt, *r.car, _smoke.get());
             impact = sim.impact;
-            if (const float shake = padRumble(impact); shake > 0 && currentOptions().forceFeedback && !_replaying && _driveFocused)
+            if (const float shake = padRumble(impact); shake > 0 && currentOptions().forceFeedback &&
+                currentOptions().controller != GameOptions::kKeyboardOnly && drivingInputActive())
                 _shaker.knock(_ctx.sys, shake, _ctx.sys.getMillis()); // a knock shakes the game controller
             sim.impact = 0;
             if (sim.position[1] < _scene->psdl().min[1] - 50) { // fallen out: back to the last checkpoint
@@ -1787,7 +1789,10 @@ void RaceScreen::update(uint64_t nowMs) {
         }
         if (!_driveFocused && !_replaying)
             _pad.steer = _pad.throttle = _pad.brake = 0;
-        _shaker.update(_ctx.sys, nowMs);
+        if (!drivingInputActive() || !currentOptions().forceFeedback || currentOptions().controller == GameOptions::kKeyboardOnly)
+            _shaker.stop(_ctx.sys);
+        else
+            _shaker.update(_ctx.sys, nowMs);
     }
     if (_net)
         netUpdate(nowMs);

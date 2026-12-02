@@ -136,10 +136,11 @@ uint32_t padKey(int button, bool driving, const GameOptions &options) {
 
 float padRumble(float impact) {
     // A knock from 2 m/s up, full by 15.
-    return impact < 2 ? 0 : std::min(1.0f, (impact - 2) / 13);
+    return !std::isfinite(impact) || impact < 2 ? 0 : std::min(1.0f, (impact - 2) / 13);
 }
 
 void PadShaker::knock(System &sys, float strength, uint64_t nowMs) {
+    if (!std::isfinite(strength) || strength <= 0) return;
     GamepadForce force;
     force.vibration = std::clamp(strength, 0.0f, 1.0f);
     force.vibrationPeriodMs = kShakePeriodMs;
@@ -148,10 +149,13 @@ void PadShaker::knock(System &sys, float strength, uint64_t nowMs) {
 }
 
 void PadShaker::update(System &sys, uint64_t nowMs) {
-    if (_until && nowMs >= _until) {
-        sys.setGamepadForce({});
-        _until = 0;
-    }
+    if (_until && nowMs >= _until)
+        stop(sys);
+}
+
+void PadShaker::stop(System &sys) {
+    if (_until) sys.setGamepadForce({});
+    _until = 0;
 }
 
 } // namespace reluva::age
