@@ -619,3 +619,9 @@ can separately be mapped to an available rotation axis through action bindings.
 Native and sequential modes retain the existing guest button mappings; guest
 transmission options still need to be configured in-game. Direct gear support
 in individual NFS executables has not been verified.
+
+NFS reserved virtual gear/clutch actions are now excluded from the runtime
+binding resolver and launcher conflict checks while H-pattern is selected.
+Existing overrides are preserved for native mode. The launcher labels these
+outputs as reserved and explains guest binding requirements and the current
+player-one/engine limitations.

@@ -183,13 +183,16 @@ void PlayPage::configureInput(const std::map<std::string, std::string> &settings
     std::map<std::string, std::string> overrides;
     for (auto &a : declarations) {
         const auto key = "binding." + a.context + "." + a.id;
-        if (const auto it = settings.find(key); it != settings.end()) {
+        if (const auto it = settings.find(key); it != settings.end() && !settings::transmissionReservesButton(_transmission, a.id)) {
             _drivingOverrides.insert(a.id);
             overrides["binding.controller." + a.id] = it->second;
             a.exclusive = true;
         }
         a.context = "controller";
     }
+    declarations.erase(std::remove_if(declarations.begin(), declarations.end(), [&](const auto &a) {
+        return settings::transmissionReservesButton(_transmission, a.id);
+    }), declarations.end());
     _drivingInput.configure(declarations, overrides);
     _drivingInput.setContext("controller");
 }

@@ -436,6 +436,12 @@ uint32_t transmissionButtons(const TransmissionProfile &profile, GearSelection s
     return buttons;
 }
 
+bool transmissionReservesButton(const TransmissionProfile &profile, const std::string &action) {
+    if (profile.mode != TransmissionMode::kHPattern) return false;
+    return (action.size() == 7 && action.compare(0, 6, "button") == 0 &&
+            action[6] >= '0' && action[6] <= '8') || action == "button11";
+}
+
 void GearSelector::reset() {
     _instance = 0;
     _armed = false;

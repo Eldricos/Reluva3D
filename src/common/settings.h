@@ -104,6 +104,8 @@ GearSelection selectedGear(const TransmissionProfile &profile, const AuxiliaryIn
 /** Runtime selector history. Disconnection or replacement requires a new neutral sample. */
 /** NFS opt-in virtual button layout: reverse bit 0, gears 1–8, clutch bit 11. */
 uint32_t transmissionButtons(const TransmissionProfile &profile, GearSelection selection, float clutch);
+/** Whether a virtual guest button action is owned by the H-pattern profile. */
+bool transmissionReservesButton(const TransmissionProfile &profile, const std::string &action);
 class GearSelector {
 public:
     void reset();

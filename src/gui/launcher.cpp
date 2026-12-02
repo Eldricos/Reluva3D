@@ -2543,6 +2543,11 @@ void Launcher::drawInputBindings() {
     if (unknownEvents)
         for (int player = 0; player < 2; ++player)
             input::addNormalizedEventAliases(eventAliases, player);
+    const auto transmission = settings::transmissionProfile(effective, 0);
+    auto reserved = [&](const InputAction &action) {
+        return _config.get(_bindingsTarget, "engine") == "nfs" &&
+            settings::transmissionReservesButton(transmission, action.id);
+    };
     auto keyFor = [](const InputAction &action) { return "binding." + action.context + "." + action.id; };
     auto binding = [&](const InputAction &action) {
         const auto it = _pendingBindings.find(keyFor(action));
@@ -2556,13 +2561,18 @@ void Launcher::drawInputBindings() {
         });
         if (selected == actions.end())
             return;
+        if (reserved(*selected)) {
+            cancelCapture();
+            _bindingError = "This virtual button is reserved by H-pattern transmission mode.";
+            return;
+        }
         if (!input::validBinding(value)) {
             _bindingError = "Unsupported input.";
             return;
         }
         for (const auto &other : actions) {
             const auto tokens = input::bindings(binding(other));
-            if (keyFor(other) != _bindingCapture && input::actionsConflict(other, *selected) &&
+            if (!reserved(other) && keyFor(other) != _bindingCapture && input::actionsConflict(other, *selected) &&
                 std::any_of(tokens.begin(), tokens.end(), [&](const auto &token) { return input::bindingsConflict(token, value, aliases); })) {
                 _bindingError = "Already assigned to " + other.label + " in this context.";
                 return;
@@ -2772,9 +2782,15 @@ void Launcher::drawInputBindings() {
             const auto key = keyFor(action);
             ImGui::PushID(key.c_str());
             ImGui::Text("%s / %s", action.context.c_str(), action.label.c_str());
+            if (reserved(action)) {
+                ImGui::TextDisabled("Reserved by H-pattern; saved mappings retained but inactive.");
+                if (_bindingCapture == key) cancelCapture();
+                ImGui::PopID();
+                continue;
+            }
             auto tokens = input::bindings(binding(action));
             for (const auto &other : actions) {
-                if (keyFor(other) == key || !input::actionsConflict(other, action)) continue;
+                if (reserved(other) || keyFor(other) == key || !input::actionsConflict(other, action)) continue;
                 const auto others = input::bindings(binding(other));
                 if (std::any_of(tokens.begin(), tokens.end(), [&](const auto &token) {
                     return std::any_of(others.begin(), others.end(), [&](const auto &candidate) {
@@ -2949,11 +2965,18 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
         }
         ImGui::PushID(player);
         if (ImGui::TreeNode("Transmission setup")) {
+            if (player != 0 || (engineId != "age" && engineId != "nfs"))
+                ImGui::TextWrapped("Shared profile only: this player/engine does not yet consume transmission settings.");
             GameOption mode{settings::kTransmissionMode[player], "Transmission mode",
                 "Shared transmission configuration; engine support is being integrated.", true,
                 {{"native", "Game defaults"}, {"sequential", "Sequential"}, {"hpattern", "H-pattern"}}};
             drawSetting(section, engineId, mode);
             const auto transmission = settings::transmissionProfile(_config.settingsFor(section), player);
+            if (engineId == "nfs" && player == 0) {
+                ImGui::TextWrapped("The guest game must support and bind direct gear controls. Sequential/manual mode is selected in the game.");
+                if (transmission.mode == settings::TransmissionMode::kHPattern)
+                    ImGui::TextWrapped("H-pattern reserves virtual button 1 (reverse), 2–9 (gears 1–8), and 12 (clutch switch). Existing bindings are retained but inactive. Buttons 10–11 and POV remain available. No new guest clutch physics are provided.");
+            }
             if (transmission.mode == settings::TransmissionMode::kHPattern) {
                 GameOption clutch{settings::kClutchRequired[player], "Require clutch",
                     "Require calibrated clutch travel for a gear change in supporting engines.", true,

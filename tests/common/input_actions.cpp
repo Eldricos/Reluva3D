@@ -71,6 +71,13 @@ void testGearSelection() {
     },0);
     CHECK(!overlapping.valid);
     CHECK(settings::transmissionButtons(axis, {1,true}, 0) == 2);
+    for (int b = 0; b < 12; ++b) {
+        const auto action = "button" + std::to_string(b);
+        CHECK(settings::transmissionReservesButton(axis, action) == (b < 9 || b == 11));
+        CHECK(!settings::transmissionReservesButton(settings::TransmissionProfile{}, action));
+    }
+    CHECK(!settings::transmissionReservesButton(axis, "steering"));
+    CHECK(!settings::transmissionReservesButton(axis, "button01"));
     CHECK(settings::transmissionButtons(axis, {-1,true}, 1) == (1u | (1u << 11)));
     CHECK(settings::transmissionButtons(axis, {8,true}, 0) == (1u << 8));
     CHECK(settings::transmissionButtons(axis, {0,true}, 0) == 0);
