@@ -2214,7 +2214,7 @@ void Launcher::drawInputBindings() {
     }
     // Normalized joystick events are aliases only for engines opting into that path.
     // Until the engine declares its event mode, report these as possible overlaps.
-    input::BindingAliases eventAliases;
+    input::BindingAliases eventAliases = aliases;
     for (int player = 0; player < 2; ++player)
         input::addNormalizedEventAliases(eventAliases, player);
     auto keyFor = [](const InputAction &action) { return "binding." + action.context + "." + action.id; };

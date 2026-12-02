@@ -52,6 +52,12 @@ void testBindings() {
     CHECK(!input::bindingsConflict("axis2:0-", "joyaxis2:0+", events));
     CHECK(!input::bindingsConflict("pad:GamepadFaceDown", "joybutton2:0", events));
     CHECK(!input::bindingsConflict("physical:0", "joybutton:0", events));
+    events.insert(events.end(), aliases.begin(), aliases.end());
+    CHECK(input::bindingsConflict("physical:7", "joybutton:0", events));
+    CHECK(!input::bindingsConflict("physical:7", "joybutton2:0", events));
+    CHECK(input::bindingsConflict("pedalaxis:0-", "joyaxis:5+", events));
+    CHECK(!input::bindingsConflict("pedalaxis:0-", "joyaxis:5-", events));
+    CHECK(!input::bindingsConflict("axis2:0-", "axis2:0+", events));
 }
 
 void testResolver() {

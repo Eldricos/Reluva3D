@@ -147,6 +147,24 @@ bool bindingsConflict(const std::string &a, const std::string &b, const BindingA
         if ((bindingsConflict(a, standard) && bindingsConflict(b, raw)) ||
             (bindingsConflict(b, standard) && bindingsConflict(a, raw)))
             return true;
+    // Join hardware and event aliases through a shared normalized endpoint.
+    // Do not take an unrestricted transitive closure: a full axis can overlap
+    // both directions without making those directions equivalent.
+    auto eventToken = [](const std::string &t) {
+        return t.starts_with("joybutton:") || t.starts_with("joybutton2:") ||
+            t.starts_with("joyaxis:") || t.starts_with("joyaxis2:") ||
+            t.starts_with("hat:") || t.starts_with("hat2:");
+    };
+    for (const auto &[standard, event] : aliases) {
+        if (!eventToken(event) || eventToken(standard)) continue;
+        for (const auto &[mapped, physical] : aliases) {
+            if (eventToken(mapped) || eventToken(physical)) continue;
+            if (bindingsConflict(standard, mapped) &&
+                ((bindingsConflict(a, physical) && bindingsConflict(b, event)) ||
+                 (bindingsConflict(b, physical) && bindingsConflict(a, event))))
+                return true;
+        }
+    }
     return false;
 }
 
@@ -282,6 +300,9 @@ float Resolver::tokenValue(const std::string &s) const {
     return 0;
 }
 void Resolver::suppressPolledEvents(const Resolver &polled, const BindingAliases &aliases) {
+    BindingAliases combined = aliases;
+    for (const auto &pad : polled._pads)
+        combined.insert(combined.end(), pad.bindingAliases.begin(), pad.bindingAliases.end());
     // Only the event resolver's transient joystick state is changed. Keyboard,
     // mouse and independent raw joystick events retain their normal handling.
     for (int player = 0; player < 2; ++player) {
@@ -292,7 +313,7 @@ void Resolver::suppressPolledEvents(const Resolver &polled, const BindingAliases
                 for (const auto &other : entry.tokens) {
                     const float active = std::abs(polled.tokenValue(other));
                     if ((entry.action.analogue ? active > 0 : active >= .5f) &&
-                        bindingsConflict(token, other, aliases))
+                        bindingsConflict(token, other, combined))
                         return true;
                 }
             }

@@ -407,3 +407,8 @@ resolvers. A backend query identifies normalized joystick events at runtime;
 when a matching polled binding is active, the transient duplicate event is
 suppressed in favor of polling. Independent event bindings and legacy raw
 events remain available. Existing repeat and edge-trigger behavior is retained.
+
+Hardware and normalized event aliases can now be joined through their shared
+standardized control for launcher warnings and split-resolver suppression.
+The join is restricted to hardware-to-event pairs rather than unrestricted
+transitive closure, preserving opposite-direction and player isolation.
