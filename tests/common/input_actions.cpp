@@ -117,6 +117,9 @@ void testForceRetry() {
     CHECK(retry.ready(100, true));
     retry.result(100, false);
     CHECK(retry.consecutiveFailures() == 1);
+    CHECK(retry.remaining(100) == 100);
+    CHECK(retry.remaining(199) == 1);
+    CHECK(retry.remaining(200) == 0);
     CHECK(!retry.ready(199, true));
     CHECK(retry.ready(199, false));
     CHECK(retry.ready(200, true));
@@ -125,6 +128,7 @@ void testForceRetry() {
     CHECK(retry.ready(400, true));
     retry.result(400, true);
     CHECK(retry.consecutiveFailures() == 0);
+    CHECK(retry.remaining(400) == 0);
     CHECK(retry.ready(400, true));
     for (int i = 0; i < 10; ++i) retry.result(500, false);
     CHECK(retry.consecutiveFailures() == 5);

@@ -569,9 +569,28 @@ void SdlSystem::retainForceReport(const Controller &controller) {
 SdlSystem::ForceReport SdlSystem::forceReport(const std::string &device) const {
     const auto it = _forceReports.find(device);
     ForceReport report = it == _forceReports.end() ? ForceReport{} : it->second;
-    for (const auto *controller : {_controller.get(), _second.get(), _forceTest.get()})
-        if (controller && controller->deviceKey == device)
-            report.warnings |= controller->forceWarnings;
+    const auto now = SDL_GetTicks();
+    for (const auto *controller : {_controller.get(), _second.get(), _forceTest.get()}) {
+        if (!controller || controller->deviceKey != device)
+            continue;
+        report.warnings |= controller->forceWarnings;
+        if (!controller->connected())
+            continue;
+        report.liveHandle = true;
+        report.hapticOpen |= controller->haptic != nullptr;
+        report.rumbleStopPending |= controller->rumbleStopPending;
+        const bool diagnostic = controller == _forceTest.get();
+        report.diagnosticHandle |= diagnostic;
+        if (controller->hapticOpenPending) {
+            report.hapticPending = true;
+            report.retrySuspended |= diagnostic || !controller->inputArmed || !controllerInputAllowed();
+            const auto delay = controller->hapticReopenAfter > now ? controller->hapticReopenAfter - now : 0;
+            report.hapticRetryMs = std::max(report.hapticRetryMs,
+                std::max(delay, controller->hapticOpenRetry.remaining(now)));
+        }
+        for (int i = 0; i < 6; ++i)
+            report.channelRetryMs[i] = std::max(report.channelRetryMs[i], controller->forceRetry[i].remaining(now));
+    }
     return report;
 }
 

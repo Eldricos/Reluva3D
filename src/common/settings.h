@@ -101,6 +101,7 @@ public:
     void result(uint64_t now, bool success);
     void reset();
     unsigned consecutiveFailures() const { return _failures; }
+    uint64_t remaining(uint64_t now) const { return now < _retryAt ? _retryAt - now : 0; }
 private:
     uint64_t _retryAt = 0;
     unsigned _failures = 0;

@@ -1978,14 +1978,40 @@ void Launcher::drawControllerProfiles() {
                         ImGui::TextWrapped("%s", _forceTestMessage.c_str());
                     const auto history = _sys.forceReport(_monitorDevice);
                     if (!history.testStatus.empty()) ImGui::TextWrapped("%s", history.testStatus.c_str());
+                    ImGui::SeparatorText("Live force-feedback recovery");
+                    const char *channels[] = {"Constant force", "Spring", "Damper", "Periodic vibration",
+                        "Rumble", "Automatic centring"};
+                    if (!history.liveHandle) {
+                        ImGui::TextDisabled("No active force handle. Session warnings below are historical.");
+                    } else {
+                        ImGui::Text("Haptic handle: %s", history.hapticOpen ? "Open" :
+                            history.hapticPending ? "Recovery pending" : "Not open");
+                        if (history.hapticPending) {
+                            if (history.retrySuspended)
+                                ImGui::TextWrapped("Automatic reopening waits for armed gameplay input; diagnostic pulses do not reopen.");
+                            if (history.hapticRetryMs)
+                                ImGui::Text("Retry cooldown: %llu ms", static_cast<unsigned long long>(history.hapticRetryMs));
+                            else
+                                ImGui::TextDisabled("Cooldown elapsed; waiting for eligible gameplay polling.");
+                        }
+                        if (history.rumbleStopPending)
+                            ImGui::TextWrapped("Rumble stop pending; new active motor commands are blocked.");
+                        for (int i = 0; i < 6; ++i)
+                            if (history.channelRetryMs[i])
+                                ImGui::Text("%s retry cooldown: %llu ms", channels[i],
+                                    static_cast<unsigned long long>(history.channelRetryMs[i]));
+                        if (history.diagnosticHandle)
+                            ImGui::TextDisabled("Diagnostic handle: bounded pulse only.");
+                    }
                     ImGui::SeparatorText("Session force-feedback history");
                     ImGui::TextWrapped("Historical driver failures, not current effect state. Active force retries use 100–1600 ms backoff; stop requests bypass it.");
                     const char *warnings[] = {"Constant force", "Spring", "Damper", "Periodic vibration",
                         "Rumble", "Automatic centring", "Haptic open", "Hardware gain",
-                        "Stop all haptics", "Stop automatic centring", "Stop rumble"};
+                        "Stop all haptics", "Stop automatic centring", "Stop rumble", "Haptic handle recovery scheduled"};
                     if (!history.warnings) ImGui::TextDisabled("No recorded driver warnings for this device.");
-                    for (unsigned i = 0; i < 11; ++i)
-                        if (history.warnings & (1u << i)) ImGui::TextWrapped("%s: failure reported", warnings[i]);
+                    for (unsigned i = 0; i < 12; ++i)
+                        if (history.warnings & (1u << i))
+                            ImGui::TextWrapped("%s%s", warnings[i], i == 11 ? "" : ": failure reported");
                     ImGui::BeginDisabled(_sys.forceTestActive());
                     if (ImGui::Button("Clear diagnostic history")) {
                         _sys.clearForceReport(_monitorDevice);

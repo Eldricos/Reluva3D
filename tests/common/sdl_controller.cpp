@@ -402,6 +402,8 @@ void testRumbleStopRecovery() {
     r.failStop = true;
     sys.setGamepadForce({});
     CHECK(sys.forceReport(device).warnings & 1024u);
+    CHECK(sys.forceReport(device).liveHandle);
+    CHECK(sys.forceReport(device).rumbleStopPending);
     const int active = r.activeCalls;
     SDL_Delay(550);
     CHECK(sys.readGamepad(sample));
@@ -413,6 +415,8 @@ void testRumbleStopRecovery() {
     CHECK(r.low == 0 && r.high == 0);
     sys.setGamepadForce(force);
     CHECK(r.activeCalls > active && r.low > 0);
+    CHECK(!sys.forceReport(device).rumbleStopPending);
+    CHECK(sys.forceReport(device).warnings & 1024u);
     sys.setGamepadForce({});
     SDL_DetachVirtualJoystick(id);
 }

@@ -724,3 +724,9 @@ eligible after a 1600 ms minimum delay, followed by the existing initialization
 backoff and neutral checks. The failing command is not replayed. Historical
 warning bit 2048 records scheduled handle recovery. Hardware validation of
 this policy remains necessary.
+
+The launcher separates historical force warnings from a read-only live snapshot
+of owned, connected force handles. Live diagnostics include haptic reopen and
+per-channel retry cooldowns, suspension of automatic reopening, and pending
+rumble stops. Viewing diagnostics neither opens nor drives hardware; when no
+force handle is active only session history is available.

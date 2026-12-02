@@ -98,8 +98,16 @@ public:
     struct ForceReport {
         uint32_t warnings = 0;
         std::string testStatus;
+        bool liveHandle = false;
+        bool hapticOpen = false;
+        bool hapticPending = false;
+        bool retrySuspended = false;
+        bool diagnosticHandle = false;
+        bool rumbleStopPending = false;
+        uint64_t hapticRetryMs = 0;
+        uint64_t channelRetryMs[6] = {};
     };
-    /** Historical warnings for this device in the current application session. */
+    /** Session warning history plus a read-only snapshot of currently owned connected handles. */
     ForceReport forceReport(const std::string &device) const;
     void clearForceReport(const std::string &device);
     /** Report a connected device with a pressed button, excluding ambiguous simultaneous presses. */
