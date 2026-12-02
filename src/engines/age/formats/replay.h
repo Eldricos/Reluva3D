@@ -31,9 +31,12 @@ struct ReplayFrame {
     int8_t padSteer = 0;
     uint8_t padThrottle = 0;
     uint8_t padBrake = 0;
+    int8_t requestedGear = 0; ///< Direct selector request, including neutral.
+    float clutch = 0; ///< Exact calibrated pedal depression.
+    float clutchThreshold = 0; ///< Exact shift gate used by the simulation.
 };
 /** ReplayFrame::flags: the gears changed by hand. */
-enum : uint8_t { kReplayManual = 1 };
+enum : uint8_t { kReplayManual = 1, kReplayDirectGear = 2 };
 
 /** A race as it was driven, as a replay file holds it. */
 struct Replay {

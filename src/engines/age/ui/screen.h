@@ -427,6 +427,8 @@ private:
     float _tvSide = 1;
     std::string _replayNote;
     void recordFrame(float dt);
+    /** Effective transmission controls, shared by recording and live driving. */
+    void transmissionControls(CarControls &controls, bool &manual) const;
     void markRecording();
     void startReplay(Replay replay);
     void playFrame();

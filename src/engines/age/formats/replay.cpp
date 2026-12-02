@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <cmath>
 #include <fstream>
 #include <sstream>
 
@@ -17,7 +18,7 @@ namespace reluva::age {
 namespace {
 
 constexpr char kMagic[] = "RLVRPLY";
-constexpr uint8_t kVersion = 3; // 2: the conditions (1 had none); 3: a game controller's sticks
+constexpr uint8_t kVersion = 4; // 2: conditions; 3: controller axes; 4: direct gear and clutch
 
 class Out {
 public:
@@ -114,6 +115,9 @@ std::vector<uint8_t> encodeReplay(const Replay &r) {
         o.u8(uint8_t(f.padSteer));
         o.u8(f.padThrottle);
         o.u8(f.padBrake);
+        o.u8(uint8_t(f.requestedGear));
+        o.f32(f.clutch);
+        o.f32(f.clutchThreshold);
     }
     o.u32(uint32_t(r.marks.size()));
     for (const Vec3 &m : r.marks)
@@ -152,7 +156,8 @@ Error decodeReplay(const std::vector<uint8_t> &data, Replay &out) {
         r.peds = in.f32();
     }
     const uint32_t frames = in.u32();
-    if (!in.ok || size_t(frames) * 8 > data.size())
+    const size_t frameSize = version >= 4 ? 20 : version >= 3 ? 11 : 8;
+    if (!in.ok || frames > (data.size() - in.at) / frameSize)
         return Error::fail("a replay cut short");
     r.frames.resize(frames);
     for (ReplayFrame &f : r.frames) {
@@ -165,9 +170,19 @@ Error decodeReplay(const std::vector<uint8_t> &data, Replay &out) {
             f.padThrottle = in.u8();
             f.padBrake = in.u8();
         }
+        if (version >= 4) {
+            f.requestedGear = int8_t(in.u8());
+            f.clutch = in.f32();
+            f.clutchThreshold = in.f32();
+            if (f.requestedGear < -1 || f.requestedGear > 8 || !std::isfinite(f.clutch) ||
+                f.clutch < 0 || f.clutch > 1 || !std::isfinite(f.clutchThreshold) ||
+                f.clutchThreshold < 0 || f.clutchThreshold > 1)
+                return Error::fail("invalid replay transmission controls");
+        } else
+            f.flags &= ~kReplayDirectGear;
     }
     const uint32_t marks = in.u32();
-    if (!in.ok || size_t(marks) * 12 > data.size())
+    if (!in.ok || marks > (data.size() - in.at) / 12)
         return Error::fail("a replay cut short");
     r.marks.resize(marks);
     for (Vec3 &m : r.marks)

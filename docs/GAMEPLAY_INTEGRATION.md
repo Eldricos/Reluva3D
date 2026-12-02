@@ -594,3 +594,9 @@ selection require recapture. AGE uses a shared stateful selector: replacement,
 disconnection and suppressed input reset arming; neutral is required before
 engagement. An engaged analogue gear has a 25% wider exit tolerance, but a
 valid new selection takes priority. The monitor continues to show raw requests.
+
+AGE replay version 4 records effective manual mode, direct gear requests and
+full-precision clutch depression and threshold per frame. Playback uses saved
+transmission controls rather than the connected hardware or current profile.
+Versions 1–3 retain legacy transmission defaults. The decoder checks frame
+sizes and transmission ranges. Multiplayer remains on the legacy input path.

@@ -75,11 +75,12 @@ own files, not the original's
 **Where they're kept.** Saved replays go in the save folder's `replays/`,
 as `<name>.rpl`:
 
-- "RLVRPLY", a version byte (2);
+- "RLVRPLY", a version byte (4);
 - the start, as above, and (since version 2) the conditions it was run
   in when they were changed on the race menu (laps, opponents, time,
   weather, police, traffic, pedestrians: [drivers-and-records.md](drivers-and-records.md#changing-a-race));
-- the frames (each a float time step, the keys, a gear change, a flag);
+- the frames (time step, keys, gear change, flags, controller axes since version 3,
+  and direct gear request, clutch depression and clutch threshold since version 4);
 - the marks.
 
 ## Sources and checks

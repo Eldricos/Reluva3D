@@ -372,6 +372,10 @@ void testReplays(const std::filesystem::path &tmp) {
 
     r.frames[7].padSteer = -90; // a game controller's stick and trigger
     r.frames[7].padThrottle = 200;
+    r.frames[8].flags = kReplayManual | kReplayDirectGear;
+    r.frames[8].requestedGear = -1;
+    r.frames[8].clutch = .812345f;
+    r.frames[8].clutchThreshold = .75f;
     // Written and read back as it was.
     Replay back;
     CHECK(!decodeReplay(encodeReplay(r), back));
@@ -383,6 +387,9 @@ void testReplays(const std::filesystem::path &tmp) {
           back.frames[7].padThrottle == 200 && back.frames[7].padBrake == 0);
     CHECK(back.changed && back.laps == 7 && back.opponents == 2 && back.timeOfDay == 3 && back.weather == 2 &&
           back.cops == 4 && std::fabs(back.traffic - 0.6f) < 1e-6f && std::fabs(back.peds - 0.2f) < 1e-6f);
+    CHECK(back.frames[8].flags == (kReplayManual | kReplayDirectGear) && back.frames[8].requestedGear == -1 &&
+          back.frames[8].clutch == .812345f && back.frames[8].clutchThreshold == .75f);
+    // A third-version replay has no direct gear or clutch data.
     // A first-version replay (no conditions) still reads, unchanged.
     std::vector<uint8_t> v1 = encodeReplay(r);
     v1[7] = 1;
@@ -391,6 +398,17 @@ void testReplays(const std::filesystem::path &tmp) {
     // 14 bytes, which version 1 hadn't.
     const std::ptrdiff_t start =
         8 + std::ptrdiff_t(1 + r.name.size() + 1 + r.city.size() + 1 + 2 + 1 + 1 + r.car.size() + 1 + 1 + 4 + 4);
+    auto v3 = encodeReplay(r);
+    v3[7] = 3;
+    for (size_t i = 0; i < r.frames.size(); ++i) {
+        const auto at = start + 14 + 4 + std::ptrdiff_t(i * 11) + 11;
+        v3.erase(v3.begin() + at, v3.begin() + at + 9);
+    }
+    Replay old3;
+    CHECK(!decodeReplay(v3, old3) && old3.frames[8].clutch == 0 &&
+          !(old3.frames[8].flags & kReplayDirectGear) && old3.frames[7].padThrottle == 200);
+    v1 = v3;
+    v1[7] = 1;
     v1.erase(v1.begin() + start, v1.begin() + start + 14);
     // Nor each frame's game controller bytes (version 3): 8 bytes a frame
     // after the count.
@@ -401,6 +419,12 @@ void testReplays(const std::filesystem::path &tmp) {
     Replay old;
     CHECK(!decodeReplay(v1, old) && !old.changed && old.pedestrians == 0 && old.frames.size() == 130 &&
           old.frames[6].keys == 6 && old.marks.size() == 2);
+    r.frames[8].requestedGear = 9;
+    CHECK(decodeReplay(encodeReplay(r), back));
+    r.frames[8].requestedGear = -1;
+    r.frames[8].clutch = 2;
+    CHECK(decodeReplay(encodeReplay(r), back));
+    r.frames[8].clutch = .812345f;
     std::vector<uint8_t> cut = encodeReplay(r);
     cut.resize(cut.size() / 2);
     CHECK(decodeReplay(cut, back) && decodeReplay({1, 2, 3}, back));

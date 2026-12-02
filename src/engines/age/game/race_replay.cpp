@@ -46,6 +46,30 @@ std::string clockText(float seconds) {
 
 } // namespace
 
+void RaceScreen::transmissionControls(CarControls &c, bool &manual) const {
+    if (_replaying) {
+        if (_replayFrame < _playback.frames.size()) {
+            const auto &f = _playback.frames[_replayFrame];
+            manual = (f.flags & kReplayManual) != 0;
+            c.directGear = (f.flags & kReplayDirectGear) != 0;
+            c.requestedGear = f.requestedGear;
+            c.clutch = f.clutch;
+            c.clutchThreshold = f.clutchThreshold;
+        }
+        return;
+    }
+    if (_netGame || currentOptions().controller == GameOptions::kKeyboardOnly) return;
+    if (_transmission.mode == settings::TransmissionMode::kSequential)
+        manual = true;
+    else if (_transmission.mode == settings::TransmissionMode::kHPattern) {
+        manual = true;
+        c.directGear = true;
+        c.requestedGear = _gearRequest.valid && drivingInputActive() ? _gearRequest.gear : 0;
+        c.clutch = _clutch;
+        c.clutchThreshold = _transmission.clutchRequired ? _transmission.clutchThreshold : 0;
+    }
+}
+
 void RaceScreen::recordFrame(float dt) {
     if (_netGame)
         return;
@@ -53,7 +77,13 @@ void RaceScreen::recordFrame(float dt) {
     f.dt = dt;
     f.keys = uint16_t(_keys & 0xffff);
     f.shift = int8_t(_shift);
-    f.flags = _manual ? kReplayManual : 0;
+    bool manual = _manual;
+    CarControls transmission;
+    transmissionControls(transmission, manual);
+    f.flags = (manual ? kReplayManual : 0) | (transmission.directGear ? kReplayDirectGear : 0);
+    f.requestedGear = int8_t(transmission.requestedGear);
+    f.clutch = transmission.clutch;
+    f.clutchThreshold = transmission.clutchThreshold;
     f.padSteer = int8_t(std::lround(_pad.steer * 127));
     f.padThrottle = uint8_t(std::lround(_pad.throttle * 255));
     f.padBrake = uint8_t(std::lround(_pad.brake * 255));

@@ -744,17 +744,7 @@ void RaceScreen::stepRace(float dt) {
                 c.shift = _shift;
                 _shift = 0;
                 sim.manual = _manual;
-                if (!_replaying && !_netGame && currentOptions().controller != GameOptions::kKeyboardOnly) {
-                    if (_transmission.mode == settings::TransmissionMode::kSequential)
-                        sim.manual = true;
-                    else if (_transmission.mode == settings::TransmissionMode::kHPattern) {
-                        sim.manual = true;
-                        c.directGear = true;
-                        c.requestedGear = _gearRequest.valid && drivingInputActive() ? _gearRequest.gear : 0;
-                        c.clutch = _clutch;
-                        c.clutchThreshold = _transmission.clutchRequired ? _transmission.clutchThreshold : 0;
-                    }
-                }
+                transmissionControls(c, sim.manual);
                 if (_replaying) {
                     sim.autoReverse = _playback.autoReverse;
                     sim.steerRate = _playback.steerRate;
