@@ -2388,6 +2388,26 @@ void Launcher::drawAssignedInputMonitor() {
             meter("Brake / left trigger", sample.axes[4], false);
             meter("Accelerator / right trigger", sample.axes[5], false);
             meter("Clutch", sample.clutch, false);
+            const auto transmission = settings::transmissionProfile(effective, player);
+            if (transmission.mode == settings::TransmissionMode::kHPattern) {
+                const auto selection = settings::selectedGear(transmission, sample.shifter, 8);
+                ImGui::Text("Transmission: H-pattern");
+                if (!selection.valid)
+                    ImGui::TextDisabled("Gear request: invalid or unavailable");
+                else if (selection.gear == 0)
+                    ImGui::Text("Gear request: Neutral");
+                else if (selection.gear < 0)
+                    ImGui::Text("Gear request: Reverse");
+                else
+                    ImGui::Text("Gear request: %d", selection.gear);
+                if (transmission.clutchRequired)
+                    ImGui::Text("Clutch gate: %s (%.0f%% required)",
+                        sample.clutch >= transmission.clutchThreshold ? "Threshold met" : "Below threshold",
+                        double(transmission.clutchThreshold * 100));
+                ImGui::TextDisabled("Selector preview only; vehicle gear limits, speed and runtime arming are not simulated.");
+            } else
+                ImGui::Text("Transmission: %s", transmission.mode == settings::TransmissionMode::kSequential ?
+                    "Sequential" : "Game defaults");
             ImGui::Text("Standardized buttons: 0x%08x", unsigned(sample.buttons));
             if (primaryConnected && ImGui::TreeNode("Primary raw versus final output")) {
                 const auto &before = _assignedPreview[player].uncalibrated;
@@ -2951,6 +2971,61 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
                     for (int button = 0; button < 32; ++button)
                         gear.choices.emplace_back(std::to_string(button), "Button " + std::to_string(button));
                     drawSetting(section, engineId, gear);
+                    ImGui::PushID(selector);
+                    const auto effective = _config.settingsFor(section);
+                    const auto assigned = effective.find(settings::kShifterDevice[player]);
+                    const std::string shifter = assigned == effective.end() ? "" : assigned->second;
+                    int uses = 0;
+                    for (int other = 0; other < 2; ++other)
+                        for (const auto *role : {settings::kPedalDevice[other], settings::kShifterDevice[other]}) {
+                            const auto it = effective.find(role);
+                            if (it != effective.end() && it->second == shifter) ++uses;
+                        }
+                    const bool eligible = !shifter.empty() && shifter != "disabled" && shifter != "auto" &&
+                        uses == 1 && std::none_of(connected.begin(), connected.end(),
+                            [&](const auto &d) { return d.first == shifter; });
+                    ImGui::BeginDisabled(!eligible);
+                    if (ImGui::SmallButton("Capture gear button...")) {
+                        _gearCaptureSection = section;
+                        _gearCaptureDevice = shifter;
+                        _gearCaptureSelector = selector;
+                        _gearCaptureArmed = false;
+                        _gearCaptureMessage.clear();
+                        ImGui::OpenPopup("Capture gear");
+                    }
+                    ImGui::EndDisabled();
+                    if (ImGui::BeginPopupModal("Capture gear", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+                        ImGui::TextWrapped("Return the assigned shifter to neutral, then engage the desired gear.");
+                        std::vector<float> axes;
+                        uint32_t buttons = 0;
+                        const bool ready = eligible && _gearCaptureSection == section &&
+                            _gearCaptureDevice == shifter && _gearCaptureSelector == selector &&
+                            SdlSystem::inspectController(shifter, axes, buttons);
+                        const int captured = settings::captureGearButton(ready, buttons, _gearCaptureArmed);
+                        if (!ready) ImGui::TextDisabled("Assigned shifter unavailable or changed.");
+                        else if (!_gearCaptureArmed) ImGui::TextDisabled("Waiting for neutral.");
+                        else ImGui::TextDisabled("Ready; engage a single gear.");
+                        if (captured >= 0) {
+                            bool duplicate = false;
+                            for (int other = 0; other < 9; ++other)
+                                if (other != selector && transmission.gearButton[other] == captured) duplicate = true;
+                            if (duplicate)
+                                _gearCaptureMessage = "Button is assigned to another gear. Release and retry.";
+                            else {
+                                const auto before = _config;
+                                _config.set(section, key, std::to_string(captured));
+                                if (Error err = _config.save()) {
+                                    _config = before;
+                                    _gearCaptureMessage = err.message;
+                                } else ImGui::CloseCurrentPopup();
+                            }
+                        }
+                        if (!_gearCaptureMessage.empty())
+                            ImGui::TextWrapped("%s", _gearCaptureMessage.c_str());
+                        if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
+                        ImGui::EndPopup();
+                    }
+                    ImGui::PopID();
                 }
                 if (!transmission.valid) ImGui::TextWrapped("Duplicate gear buttons: selection disabled until corrected.");
                 ImGui::TextDisabled("Release all assigned gear selectors for neutral.");

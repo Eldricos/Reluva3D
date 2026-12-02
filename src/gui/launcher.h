@@ -295,6 +295,9 @@ private:
     std::string _assignedMonitorTarget;
     bool _assignedMonitorOpen = false;
     bool _identifyArmed = false;
+    bool _gearCaptureArmed = false;
+    int _gearCaptureSelector = -1;
+    std::string _gearCaptureDevice, _gearCaptureSection, _gearCaptureMessage;
     int _calibrationStep = -1;
     int _calibrationSteeringAxis = -1;
     std::string _calibrationDevice, _calibrationProfile;

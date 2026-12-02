@@ -14,6 +14,16 @@ using namespace reluva;
 bool near(float a, float b) { return std::abs(a-b) < .001f; }
 
 void testGearSelection() {
+    bool armed = false;
+    CHECK(settings::captureGearButton(true, 4, armed) == -1 && !armed);
+    CHECK(settings::captureGearButton(true, 0, armed) == -1 && armed);
+    CHECK(settings::captureGearButton(true, 3, armed) == -1 && !armed);
+    CHECK(settings::captureGearButton(true, 4, armed) == -1);
+    CHECK(settings::captureGearButton(true, 0, armed) == -1 && armed);
+    CHECK(settings::captureGearButton(false, 0, armed) == -1 && !armed);
+    CHECK(settings::captureGearButton(true, 0, armed) == -1 && armed);
+    CHECK(settings::captureGearButton(true, 1u << 31, armed) == 31 && !armed);
+    CHECK(settings::captureGearButton(true, 1u << 31, armed) == -1);
     const auto p = settings::transmissionProfile({
         {"transmission_mode","hpattern"},{"gear_button_0","7"},{"gear_button_1","3"},
         {"clutch_required","1"},{"clutch_threshold","0.5"}

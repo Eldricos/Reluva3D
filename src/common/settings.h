@@ -85,6 +85,8 @@ struct TransmissionProfile {
 };
 TransmissionProfile transmissionProfile(const std::map<std::string, std::string> &values, int player);
 std::string gearButtonKey(int player, int selector);
+/** Capture a single button only after a fully released sample; disconnect or ambiguity disarms. */
+int captureGearButton(bool connected, uint32_t buttons, bool &armed);
 /** Decode held selectors from the player's independent shifter; disconnected is invalid. */
 GearSelection selectedGear(const TransmissionProfile &profile, const AuxiliaryInputState &shifter, int forwardGears);
 

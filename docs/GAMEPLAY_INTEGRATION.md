@@ -573,3 +573,10 @@ scales drivetrain coupling and engine braking; disengaged engines free-rev.
 The shifter must pass through neutral after input release or disconnection.
 Sequential mode selects the existing manual shift path. Multiplayer and replay
 playback retain legacy controls pending recording and network compatibility.
+
+The launcher supports explicit gear button capture on an eligible assigned
+standalone shifter, requiring a released sample before a single button press.
+Ambiguous samples and disconnections disarm capture; duplicate gear mappings
+are rejected, and failed saves roll back. The assigned monitor displays both
+players' decoded gear requests and configured clutch threshold status. These
+are selector diagnostics, not actual vehicle gear or runtime arming state.

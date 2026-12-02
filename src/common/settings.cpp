@@ -266,6 +266,22 @@ GearSelection decodeGearSelection(uint32_t selected, int forwardGears) {
     return {};
 }
 
+int captureGearButton(bool connected, uint32_t buttons, bool &armed) {
+    if (!connected || (buttons && (buttons & (buttons - 1)))) {
+        armed = false;
+        return -1;
+    }
+    if (!buttons) {
+        armed = true;
+        return -1;
+    }
+    if (!armed) return -1;
+    armed = false;
+    for (int button = 0; button < 32; ++button)
+        if (buttons == (1u << button)) return button;
+    return -1;
+}
+
 std::string gearButtonKey(int player, int selector) {
     return "gear_button_" + std::to_string(selector) + (player == 1 ? "_p2" : "");
 }
