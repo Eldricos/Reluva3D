@@ -28,6 +28,7 @@
 #include "engines/age/game/lesson.h"
 #include "engines/age/ui/pad_input.h"
 #include "common/input_actions.h"
+#include "common/settings.h"
 #include <set>"
 #include "engines/age/game/record.h"
 #include "engines/age/ui/view_controls.h"
@@ -338,6 +339,10 @@ private:
     CameraBlend _blend;      // a change of camera, blended
     ViewControls _view;      // the game's view controls (Thrill Cam, looking round...)
     input::Resolver _driveInput;
+    settings::TransmissionProfile _transmission;
+    settings::GearSelection _gearRequest;
+    float _clutch = 0;
+    bool _shifterArmed = false;
     std::set<Control> _driveOverrides;
     std::set<Control> _driveHeld;
     uint32_t _nativeDriveKeys = 0;

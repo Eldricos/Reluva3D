@@ -565,3 +565,11 @@ sequential or H-pattern mode, clutch requirement and threshold, and standalone
 shifter buttons for reverse and gears 1–8. Duplicate mappings invalidate the
 selector profile; disconnected or wholly unassigned shifters report invalid,
 not neutral. These settings are preparatory until engine integration is complete.
+
+AGE offline driving now consumes player one's transmission profile. H-pattern
+requests select neutral or a supported gear, require the configured clutch
+threshold on engagement and reject direction changes above 1 m/s. Clutch travel
+scales drivetrain coupling and engine braking; disengaged engines free-rev.
+The shifter must pass through neutral after input release or disconnection.
+Sequential mode selects the existing manual shift path. Multiplayer and replay
+playback retain legacy controls pending recording and network compatibility.

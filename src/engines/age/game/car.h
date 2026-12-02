@@ -122,6 +122,10 @@ struct CarControls {
     bool handbrake = false;
     int shift = 0;        // manual gears: +1 up a gear, -1 down (from first, when stopped, to reverse)
     bool reverse = false; // pressed when stopped: into reverse, or out of it
+    bool directGear = false; ///< H-pattern request, including neutral.
+    int requestedGear = 0; ///< -1 reverse, 0 neutral, positive forward.
+    float clutch = 0; ///< Pedal depression, 0 engaged to 1 disengaged.
+    float clutchThreshold = 0; ///< Minimum depression for engagement; zero disables the gate.
 };
 
 /** Reluva's simulation of a car (see the top of this file). */
@@ -168,7 +172,7 @@ public:
     Vec3 velocity{};
     Vec3 angularVelocity{};
     float rpm = 0;
-    int gear = 1; // -1 reverse, 1.. forward
+    int gear = 1; // -1 reverse, 0 neutral, 1.. forward
     // Manual gears: the controls' shift changes gear, and the throttle
     // drives (backwards in reverse); else the gearbox changes by itself and
     // holding the brake when stopped backs up.

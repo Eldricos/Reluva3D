@@ -110,6 +110,32 @@ void testCarSim() {
         car.step(go, flat, 0.1f);
     CHECK(car.forwardSpeed() < -1);
 
+    // Direct selectors: neutral and disengaged clutch transmit no drive.
+    car.reset(setup, {0, 0, 0}, 0);
+    car.manual = true;
+    CarControls direct;
+    direct.directGear = true;
+    direct.throttle = 1;
+    for (int i = 0; i < 30; ++i) car.step(direct, flat, .1f);
+    CHECK(car.gear == 0 && std::fabs(car.forwardSpeed()) < .1f);
+    direct.requestedGear = 1;
+    direct.clutchThreshold = .75f;
+    car.step(direct, flat, .1f);
+    CHECK(car.gear == 0);
+    direct.clutch = 1;
+    for (int i = 0; i < 20; ++i) car.step(direct, flat, .1f);
+    CHECK(car.gear == 1 && std::fabs(car.forwardSpeed()) < .1f);
+    direct.clutch = 0;
+    for (int i = 0; i < 40; ++i) car.step(direct, flat, .1f);
+    CHECK(car.forwardSpeed() > 1);
+    direct.requestedGear = -1;
+    direct.clutch = 1;
+    car.step(direct, flat, .1f);
+    CHECK(car.gear == 0);
+    direct.requestedGear = setup.gears + 1;
+    car.step(direct, flat, .1f);
+    CHECK(car.gear == 0);
+
     // On its roof and stuck: set upright, the way it faced, after
     // stuckTime.
     car.reset(setup, {0, 2, 0}, 0.5f);

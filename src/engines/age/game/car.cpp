@@ -193,7 +193,25 @@ Vec3 CarSim::inverseInertiaTimes(const Vec3 &torque) const {
 
 void CarSim::step(const CarControls &controls, const CollisionWorld &world, float dt) {
     // A manual change, once.
-    if (manual && controls.shift > 0 && gear < _setup.gears) {
+    if (controls.directGear) {
+        _backingOut = false;
+        _blockedFor = 0;
+        const int requested = controls.requestedGear;
+        const float speed = forwardSpeed();
+        const bool directionSafe = requested == 0 || (requested < 0 ? speed < 1 : speed > -1);
+        const bool clutchReady = controls.clutchThreshold <= 0 || controls.clutch >= controls.clutchThreshold;
+        if (requested != gear) {
+            if (requested >= -1 && requested <= _setup.gears && directionSafe &&
+                (requested == 0 || clutchReady)) {
+                gear = requested;
+                _shiftTimer = gear == 0 ? 0 : _setup.gearChangeTime / 2;
+            } else {
+                // An unaccepted selector must not leave the old gear driving.
+                gear = 0;
+                _shiftTimer = 0;
+            }
+        }
+    } else if (manual && controls.shift > 0 && gear < _setup.gears) {
         gear = gear < 0 ? 1 : gear + 1;
         _shiftTimer = _setup.gearChangeTime / 2;
     } else if (manual && controls.shift < 0) {
@@ -250,19 +268,20 @@ void CarSim::substep(const CarControls &controls, const CollisionWorld &world, f
     const float wanted = -controls.steer * lock; // left positive
     _steerAngle += std::clamp(wanted - _steerAngle, -kSteerRate * steerRate * h, kSteerRate * steerRate * h);
 
+    const bool automatic = !manual && !controls.directGear;
     // The gearbox: holding the brake when stopped backs up, the throttle
     // then brakes; the throttle when stopped in reverse goes forward again.
-    if (!manual && gear > 0 && controls.brake > 0.1f && controls.throttle < 0.1f && speed < 0.5f)
+    if (automatic && gear > 0 && controls.brake > 0.1f && controls.throttle < 0.1f && speed < 0.5f)
         gear = -1;
-    else if (!manual && gear < 0 && !_backingOut && controls.throttle > 0.1f && controls.brake < 0.1f && speed > -0.5f)
+    else if (automatic && gear < 0 && !_backingOut && controls.throttle > 0.1f && controls.brake < 0.1f && speed > -0.5f)
         gear = 1;
-    else if (!manual && controls.reverse && !_reverseHeld && std::fabs(speed) < 0.5f)
+    else if (automatic && controls.reverse && !_reverseHeld && std::fabs(speed) < 0.5f)
         gear = gear < 0 ? 1 : -1;
     _reverseHeld = controls.reverse;
     // Auto reverse: the throttle held a second against something that
     // won't move backs the car away, for as long as it's held.
     _blockedFor = controls.throttle > 0.5f && gear > 0 && std::fabs(speed) < 0.3f ? _blockedFor + h : 0;
-    if (!manual && autoReverse && _blockedFor > 1) {
+    if (automatic && autoReverse && _blockedFor > 1) {
         _backingOut = true;
         gear = -1;
     }
@@ -270,16 +289,19 @@ void CarSim::substep(const CarControls &controls, const CollisionWorld &world, f
         _backingOut = false;
         gear = 1;
     }
-    const bool backwards = gear < 0 && !manual && !_backingOut; // the pedals swap
-    const float drive = _backingOut ? controls.throttle : backwards ? controls.brake : controls.throttle;
+    const bool backwards = gear < 0 && automatic && !_backingOut; // the pedals swap
+    const float coupling = controls.directGear && gear == 0 ? 0 :
+        1 - std::clamp(controls.clutch, 0.0f, 1.0f);
+    const float drive = coupling * (_backingOut ? controls.throttle : backwards ? controls.brake : controls.throttle);
     const float braking = backwards ? controls.throttle : controls.brake;
 
     // The engine turns with the wheels.
     const float wheelRpm = std::fabs(speed) / _setup.gearTopSpeed(gear) * _setup.maxRpm;
-    const float targetRpm = std::max(_setup.idleRpm, wheelRpm);
+    const float freeRpm = _setup.idleRpm + controls.throttle * (_setup.maxRpm - _setup.idleRpm);
+    const float targetRpm = coupling * std::max(_setup.idleRpm, wheelRpm) + (1 - coupling) * freeRpm;
     rpm += (targetRpm - rpm) * std::min(1.0f, 10 * h);
     _shiftTimer = std::max(0.0f, _shiftTimer - h);
-    if (!manual && gear > 0 && _shiftTimer <= 0) {
+    if (automatic && gear > 0 && _shiftTimer <= 0) {
         if (rpm > _setup.maxRpm * 0.93f && gear < _setup.gears) {
             ++gear;
             _shiftTimer = _setup.gearChangeTime / 2;
@@ -289,7 +311,7 @@ void CarSim::substep(const CarControls &controls, const CollisionWorld &world, f
         }
     }
     float driveForce = 0;
-    if (_shiftTimer <= 0 && rpm < _setup.maxRpm)
+    if (gear != 0 && _shiftTimer <= 0 && rpm < _setup.maxRpm)
         driveForce = drive * _setup.power(rpm) / std::max(std::fabs(speed), 3.0f) * (gear < 0 ? -1.0f : 1.0f);
 
     // Aero: drag against the motion, down force pressing it to the road.
@@ -347,14 +369,14 @@ void CarSim::substep(const CarControls &controls, const CollisionWorld &world, f
         float lateral = -across * share / h * 0.5f;
         // Rolling resistance (1.5% of the load, a road tyre's), and the
         // engine holding the car back off the throttle in gear.
-        const float rolling = axle.rolling + (drive == 0 && gear != 0 ? kEngineBraking : 0.0f);
+        const float rolling = axle.rolling + (drive == 0 && gear != 0 ? coupling * kEngineBraking : 0.0f);
         float longitudinal = -std::clamp(along, -1.0f, 1.0f) * rolling * load;
         const bool drives = _setup.drivetrain == 2 || (_setup.drivetrain == 1) == frontWheel;
         if (drives)
             longitudinal += driveForce / float(driven);
         float brake = braking * axle.brakeCoef;
         // Left alone and nearly stopped, a car stays put (as if in gear).
-        if (drive == 0 && braking == 0 && std::fabs(speed) < 0.5f)
+        if (drive == 0 && braking == 0 && coupling > 0 && std::fabs(speed) < 0.5f)
             brake = std::max(brake, 0.3f);
         if (controls.handbrake && !frontWheel) {
             brake += axle.handbrakeCoef;

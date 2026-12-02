@@ -138,6 +138,10 @@ std::vector<input::Action> RaceScreen::inputActions() {
 }
 
 void RaceScreen::configureInput(const std::map<std::string, std::string> &settings) {
+    _transmission = settings::transmissionProfile(settings, 0);
+    _gearRequest = {};
+    _clutch = 0;
+    _shifterArmed = false;
     _driveOverrides.clear();
     for (const auto &a : kDriveActions)
         if (settings.count(std::string("binding.driving.") + a.id))
@@ -161,6 +165,9 @@ void RaceScreen::releaseDriveInput() {
     _driveHeld.clear();
     _driveInput.clear();
     _driveArmed = false;
+    _gearRequest = {};
+    _clutch = 0;
+    _shifterArmed = false;
     _driveContext = false;
     _nativeDriveKeys = 0;
     if (!_replaying) {
@@ -182,7 +189,16 @@ void RaceScreen::updateDriveInput() {
     const bool controllers = currentOptions().controller != GameOptions::kKeyboardOnly;
     for (int player = 0; player < 2; ++player) {
         GamepadState pad;
-        _driveInput.controller(player, controllers && _ctx.sys.readGamepad(player, pad) ? &pad : nullptr);
+        const bool connected = controllers && _ctx.sys.readGamepad(player, pad);
+        _driveInput.controller(player, connected ? &pad : nullptr);
+        if (player == 0) {
+            _clutch = connected && std::isfinite(pad.clutch) ? std::clamp(pad.clutch, 0.0f, 1.0f) : 0;
+            const auto selection = settings::selectedGear(_transmission, pad.shifter, 8);
+            if (!connected || !pad.shifter.connected || !pad.inputReady) _shifterArmed = false;
+            if (!_shifterArmed && selection.valid && selection.gear == 0 && connected && pad.inputReady)
+                _shifterArmed = true;
+            _gearRequest = _shifterArmed ? selection : settings::GearSelection{};
+        }
     }
     bool neutral = true;
     for (const auto &a : kDriveActions)
@@ -728,6 +744,17 @@ void RaceScreen::stepRace(float dt) {
                 c.shift = _shift;
                 _shift = 0;
                 sim.manual = _manual;
+                if (!_replaying && !_netGame && currentOptions().controller != GameOptions::kKeyboardOnly) {
+                    if (_transmission.mode == settings::TransmissionMode::kSequential)
+                        sim.manual = true;
+                    else if (_transmission.mode == settings::TransmissionMode::kHPattern) {
+                        sim.manual = true;
+                        c.directGear = true;
+                        c.requestedGear = _gearRequest.valid && drivingInputActive() ? _gearRequest.gear : 0;
+                        c.clutch = _clutch;
+                        c.clutchThreshold = _transmission.clutchRequired ? _transmission.clutchThreshold : 0;
+                    }
+                }
                 if (_replaying) {
                     sim.autoReverse = _playback.autoReverse;
                     sim.steerRate = _playback.steerRate;
