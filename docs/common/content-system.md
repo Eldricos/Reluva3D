@@ -705,9 +705,19 @@ profiles and the registry use bounded strict UTF-8 INI loading and
 strict atomic serialization, rejecting duplicate sections/keys,
 malformed lines, invalid UTF-8, unsafe file entries and oversized
 management files (4 MiB limit, independent of game resources).
-Legacy configuration parsing is unchanged. Backup recovery, writer
-coordination, migration and save compatibility namespaces remain
-R1 work. Do not begin Phase 2
+Legacy configuration parsing is unchanged. Recoverable managed saves
+retain a previous validated INI generation, use an exclusive sibling
+lock directory and compare the last strict-load snapshot before
+replacement. Registry saves retain their original snapshot and reject
+stale writers. Dedicated profile writes coordinate the read-to-save
+window; a long-lived profile editor revision token is still needed.
+Explicit generic backup loading/restoration keeps the backup intact;
+profile and registry domain recovery interfaces remain R1 work.
+A crashed writer can leave a lock directory requiring explicit
+operator reconciliation. Locks coordinate participating writers only,
+not legacy callers or arbitrary external edits. Full power-loss
+durability and trusted directory containment are not claimed.
+Migration and save compatibility namespaces remain R1 work. Do not begin Phase 2
 until R8 and owner acceptance are complete.
 
 ### Phase 2: integrated manager

@@ -53,6 +53,21 @@ public:
     Error saveAtomic() const;
     /** Atomically save a managed INI that the strict reader can reload. */
     Error saveStrictAtomic() const;
+    /**
+     * Save against the last strict-load snapshot, with a cooperating
+     * writer lock and a previous-generation backup. On success refresh
+     * the snapshot. Caller must validate the loaded domain data first.
+     */
+    Error saveRecoverable();
+    /** Read the previous generation without changing the primary file. */
+    Error loadBackup(const std::filesystem::path &primary);
+    /**
+     * Explicitly restore a previously loaded and domain-validated backup.
+     * The backup must still match its loaded snapshot. Keep the backup.
+     */
+    Error restoreBackup(const std::filesystem::path &primary);
+    /** Whether the last strict load found a file. */
+    bool loadedFile() const { return _loadedFile; }
 
     /** A key's value, or `fallback` if the section or key isn't there. */
     std::string get(const std::string &section, const std::string &key, const std::string &fallback = {}) const;
@@ -82,6 +97,9 @@ private:
     Error saveAtomicImpl(bool strict) const;
     std::filesystem::path _path;
     std::map<std::string, std::map<std::string, std::string>> _sections;
+    std::map<std::string, std::map<std::string, std::string>> _loadedSections;
+    bool _strictLoaded = false;
+    bool _loadedFile = false;
 };
 
 } // namespace reluva

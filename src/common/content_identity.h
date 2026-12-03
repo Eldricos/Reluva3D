@@ -4,13 +4,12 @@
 #pragma once
 
 #include "common/types.h"
+#include "common/config.h"
 
 #include <filesystem>
 #include <string_view>
 
 namespace reluva {
-
-class Config;
 
 /** A random, opaque local identity, independent of names and paths. */
 Error newContentIdentity(std::string &out);
@@ -29,14 +28,15 @@ struct LocalModRecord {
 
 /**
  * External local registry. Missing folders retain their identity.
- * Callers supply a trusted management directory and coordinate writers.
+ * Callers supply a trusted management directory. Recoverable saves
+ * detect cooperating writers and stale snapshots.
  */
 class LocalModRegistry {
 public:
     /** Load a registry, or initialize an empty one if absent. */
     Error load(const std::filesystem::path &path);
     /** Save the registry by atomic replacement. */
-    Error save() const;
+    Error save();
     /** All records, including currently missing installations. */
     const std::vector<LocalModRecord> &records() const { return _records; }
     /** Register an existing folder or reuse its existing local ID. */
@@ -47,6 +47,7 @@ public:
 
 private:
     std::filesystem::path _path;
+    Config _snapshot;
     std::vector<LocalModRecord> _records;
 };
 

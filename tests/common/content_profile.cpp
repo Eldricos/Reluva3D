@@ -115,6 +115,41 @@ void testStrictConfig(const std::filesystem::path &tmp) {
     CHECK(config.get("profile", "name") == "valid");
 }
 
+void testRecovery(const std::filesystem::path &tmp) {
+    const auto path = tmp / "recoverable.ini";
+    Config first;
+    CHECK(!first.loadStrict(path, true));
+    first.set("profile", "name", "first");
+    CHECK(!first.saveRecoverable());
+    Config stale;
+    CHECK(!stale.loadStrict(path));
+    first.set("profile", "name", "second");
+    CHECK(!first.saveRecoverable());
+    stale.set("profile", "name", "stale");
+    CHECK(stale.saveRecoverable());
+    Config backup;
+    CHECK(!backup.loadBackup(path));
+    CHECK(backup.get("profile", "name") == "first");
+    const auto lock = tmp / "recoverable.ini.lock";
+    std::filesystem::create_directory(lock);
+    first.set("profile", "name", "third");
+    CHECK(first.saveRecoverable());
+    std::filesystem::remove(lock);
+    std::ofstream(path) << "damaged\n";
+    CHECK(first.saveRecoverable());
+    CHECK(!backup.restoreBackup(path));
+    Config restored;
+    CHECK(!restored.loadStrict(path));
+    CHECK(restored.get("profile", "name") == "first");
+    CHECK(!backup.loadBackup(path));
+    CHECK(backup.get("profile", "name") == "first");
+    std::filesystem::remove(path);
+    CHECK(!restored.loadStrict(path, true));
+    restored.set("profile", "name", "new");
+    CHECK(restored.saveRecoverable());
+    CHECK(!backup.restoreBackup(path));
+}
+
 void testStoredProfiles(const std::filesystem::path &tmp) {
     const auto root = std::filesystem::absolute(tmp);
     StoredContentProfile profile{"install-1", "profile-1", "Enhanced", {{"mod-1"}, {}, {}}};
@@ -268,5 +303,6 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"atomic profile persistence", testAtomic},
     {"dedicated profile persistence", testStoredProfiles},
     {"strict managed INI", testStrictConfig},
+    {"recoverable managed INI", testRecovery},
     {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},
 });
