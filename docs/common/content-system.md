@@ -145,6 +145,23 @@ function creates no directories and does not validate write containment.
 An integration test covers disabled content, official deletion, overlap
 order, failed mount preservation and restoration of the base release.
 
+ContentStack::fingerprint computes a versioned MD5 cache identity over
+ordered layers, normalized and original resource names, all resource
+bytes, sorted deletions and caller-supplied context (release and adapter
+version). Disabled layers are absent; hidden lower bytes are included
+conservatively. It is not an authenticity check or multiplayer security
+fingerprint. Archive reads allocate whole files; hashing can be costly
+and cannot guarantee a consistent snapshot during concurrent changes.
+
+prepareContentPaths checks an existing dedicated data root against
+caller-supplied protected roots, preflights directory components and
+creates profile storage without writing files. It rejects observed
+links, but is not race-proof and cannot protect against omitted roots,
+hard links or platform-specific reparse behavior. A failed operation
+may leave empty directories; output paths remain unchanged. Engines
+still must enforce containment at each write. Tests cover fingerprints,
+disabled content, changed bytes, missing resources and storage overlap.
+
 Start with an opt-in shared component; do not change engine behavior
 until an adapter is implemented. Reuse Archive and SearchSet where
 appropriate; physical path lookup needs a separate interface.
@@ -169,7 +186,8 @@ the decision and any follow-up work when reviewing each item.
 | Release compatibility | Exact lowercase release IDs; no version ranges | Review release-specific matching and unknown constraints |
 | Resource order | Last layer wins; exact-name whiteouts | Review directory deletion, file/directory collisions and archive aliases |
 | Physical paths | Directory reader rechecks links but has check/open race | Audit reparse points, links, race conditions and path containment |
-| Writable data | Encoded target/profile paths; caller supplies cache identity | Review save compatibility, cache fingerprint, safe creation and write containment |
+| Writable data | Encoded paths and checked directory creation; caller supplies protected roots | Review save compatibility, partial directory creation and write containment |
+| Cache identity | Versioned MD5 of all mounted resources and caller context | Review streaming, cost, concurrent changes and stronger digest for multiplayer |
 | Metadata exclusion | Root manifest excluded by loose mod reader | Verify every archive and guest adapter |
 | Generic mount | Loose folders only; native mods and enhancements require adapters | Review archive factories, mount authorization and plan mutability |
 | Conflicts | Exact-name overlaps, including intentional overrides | Review resource identity, byte comparisons and UI grouping |

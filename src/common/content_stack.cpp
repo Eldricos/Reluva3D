@@ -3,11 +3,30 @@
 
 #include "common/content_stack.h"
 
+#include "common/md5.h"
+
+#include <array>
 #include <map>
+#include <set>
 
 namespace reluva {
 
 namespace {
+
+void hashSize(Md5 &hash, uint64_t size) {
+    std::array<uint8_t, 8> bytes{};
+    for (auto &byte : bytes) {
+        byte = static_cast<uint8_t>(size);
+        size >>= 8;
+    }
+    hash.update(bytes.data(), bytes.size());
+}
+
+void hashText(Md5 &hash, std::string_view text) {
+    hashSize(hash, text.size());
+    if (!text.empty())
+        hash.update(text.data(), text.size());
+}
 
 bool validName(std::string_view name) {
     if (name.empty() || name.front() == '/' || name.front() == '\\' ||
@@ -107,6 +126,39 @@ std::vector<ContentConflict> ContentStack::conflicts() const {
         if (layers.size() > 1)
             out.push_back({name, std::move(layers)});
     return out;
+}
+
+Error ContentStack::fingerprint(std::string_view context, std::string &out) const {
+    Md5 hash;
+    hashText(hash, "reluva-content-cache-1");
+    hashText(hash, context);
+    hashSize(hash, _layers.size());
+    for (const auto &layer : _layers) {
+        hashText(hash, layer.id);
+        hashSize(hash, static_cast<uint64_t>(layer.kind));
+        const std::set<std::string> deletions(layer.deletions.begin(), layer.deletions.end());
+        hashSize(hash, deletions.size());
+        for (const auto &name : deletions)
+            hashText(hash, name);
+        std::map<std::string, std::string> names;
+        for (const auto &name : layer.archive->list()) {
+            if (!validName(name) || !names.emplace(normalizeArchiveName(name), name).second)
+                return Error::fail("Invalid resource during fingerprint: " + name);
+        }
+        hashSize(hash, names.size());
+        for (const auto &[key, name] : names) {
+            hashText(hash, key);
+            hashText(hash, name);
+            std::vector<uint8_t> bytes;
+            if (Error e = layer.archive->read(key, bytes))
+                return Error::fail(layer.id + ": " + e.message);
+            hashSize(hash, bytes.size());
+            if (!bytes.empty())
+                hash.update(bytes.data(), bytes.size());
+        }
+    }
+    out = hash.hexDigest();
+    return Error::success();
 }
 
 } // namespace reluva
