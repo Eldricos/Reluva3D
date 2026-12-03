@@ -117,25 +117,11 @@ Error ensureContentTargetIdentity(Config &config, const std::string &target, std
     return Error::success();
 }
 
-Error LocalModRegistry::load(const std::filesystem::path &path) {
-    std::error_code ec;
-    const auto absolute = std::filesystem::absolute(path, ec);
-    if (path.empty() || ec)
-        return Error::fail("Invalid local registry path");
-    Config config;
-    if (Error e = config.loadStrict(absolute, true))
-        return e;
-    const bool missing = !config.loadedFile();
-    if (missing) {
-        auto backup = absolute;
-        backup += ".previous";
-        const auto status = std::filesystem::symlink_status(backup, ec);
-        if ((ec && ec != std::errc::no_such_file_or_directory) || (!ec && std::filesystem::exists(status)))
-            return Error::fail("Local registry missing; explicit recovery required");
-    }
-    std::vector<LocalModRecord> records;
+namespace {
+
+Error decodeRegistry(const Config &config, std::vector<LocalModRecord> &records) {
     std::set<std::filesystem::path> folders;
-    if (!missing) {
+    if (config.loadedFile()) {
         if (config.get("registry", "schema") != "1")
             return Error::fail("Unsupported or damaged local mod registry");
         for (const auto &section : config.sections()) {
@@ -153,6 +139,49 @@ Error LocalModRegistry::load(const std::filesystem::path &path) {
             records.push_back(std::move(record));
         }
     }
+    return Error::success();
+}
+
+} // namespace
+
+Error LocalModRegistry::load(const std::filesystem::path &path) {
+    std::error_code ec;
+    const auto absolute = std::filesystem::absolute(path, ec);
+    if (path.empty() || ec)
+        return Error::fail("Invalid local registry path");
+    Config config;
+    if (Error e = config.loadStrict(absolute, true))
+        return e;
+    const bool missing = !config.loadedFile();
+    if (missing) {
+        auto backup = absolute;
+        backup += ".previous";
+        const auto status = std::filesystem::symlink_status(backup, ec);
+        if ((ec && ec != std::errc::no_such_file_or_directory) || (!ec && std::filesystem::exists(status)))
+            return Error::fail("Local registry missing; explicit recovery required");
+    }
+    std::vector<LocalModRecord> records;
+    if (Error e = decodeRegistry(config, records))
+        return e;
+    _path = absolute;
+    _snapshot = std::move(config);
+    _records = std::move(records);
+    return Error::success();
+}
+
+Error LocalModRegistry::recover(const std::filesystem::path &path) {
+    std::error_code ec;
+    const auto absolute = std::filesystem::absolute(path, ec);
+    if (path.empty() || ec)
+        return Error::fail("Invalid local registry path");
+    Config config;
+    if (Error e = config.loadBackup(absolute))
+        return e;
+    std::vector<LocalModRecord> records;
+    if (Error e = decodeRegistry(config, records))
+        return e;
+    if (Error e = config.restoreBackup(absolute))
+        return e;
     _path = absolute;
     _snapshot = std::move(config);
     _records = std::move(records);

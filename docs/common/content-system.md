@@ -710,9 +710,14 @@ retain a previous validated INI generation, use an exclusive sibling
 lock directory and compare the last strict-load snapshot before
 replacement. Registry saves retain their original snapshot and reject
 stale writers. Dedicated profile writes coordinate the read-to-save
-window; a long-lived profile editor revision token is still needed.
-Explicit generic backup loading/restoration keeps the backup intact;
-profile and registry domain recovery interfaces remain R1 work.
+window and now require a matching persisted opaque revision for
+long-lived profile edits. Every successful save assigns a new
+revision; old schema-1 profiles without revisions remain readable.
+Profile backup inspection and explicit profile/registry restoration
+validate domain data before replacing the primary and preserve the
+backup. Recovery can restore an earlier revision; replay of stale
+editors across recovery and unversioned initial profiles requires
+review.
 A crashed writer can leave a lock directory requiring explicit
 operator reconciliation. Locks coordinate participating writers only,
 not legacy callers or arbitrary external edits. Full power-loss
@@ -738,9 +743,9 @@ forward. This register does not supersede the accepted A-H decisions.
 | Profile selection | No reference is first-run vanilla; empty reference explicit vanilla; named missing/damaged profile error | Review partial target metadata and temporary vanilla state |
 | Storage containment | Trusted management directories supplied by caller; parent canonicalization permits platform aliases | Review directory preparation and protected roots; operation-level containment belongs to R5 |
 | Backup policy | One previous parsed generation, reserialized rather than byte-for-byte copy | Review failed-save rotation, preservation of comments, recovery evidence and domain validation |
-| Writer coordination | Exclusive sibling lock directory plus parsed snapshot comparison | Review crash-stale locks, alias paths, nonparticipating writers and long-lived editor revisions |
+| Writer coordination | Exclusive sibling lock directory, parsed snapshot comparison and opaque profile revisions | Review crash-stale locks, alias paths, nonparticipating writers, unversioned profiles and revision replay after recovery |
 | Durability | Atomic replacement and file flush; no complete power-loss guarantee | Review directory sync, Windows temporary handle safety, permissions and platform constraints |
-| Recovery | Generic explicit restore; backup retained; caller domain validation | Review dedicated profile/registry recovery and concurrent recovery behavior |
+| Recovery | Domain-validated explicit profile/registry restore; backup retained | Review restoration of earlier revisions, stale editor replay and recovery confirmation |
 | Save compatibility | Stable profile model exists; engine-defined namespace integration pending | Review namespace identity and migration without losing saves |
 | Import/export | Portable package references and explicit local-copy selection pending | Review data model and target compatibility; UI in Phase 2 |
 | Verification | Synthetic tests committed but not independently executed | Audit compile/test results and record platform limitations; standards cleanup R7 |

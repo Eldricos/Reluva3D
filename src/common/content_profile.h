@@ -38,6 +38,7 @@ struct StoredContentProfile {
     std::string profileId;
     std::string name;
     ContentProfile choices;
+    std::string revision; // empty only for new profiles or old schema-1 files
 };
 
 /** Derive the dedicated file path from stable, canonical ASCII IDs. */
@@ -50,9 +51,18 @@ Error readStoredContentProfile(const std::filesystem::path &root, std::string_vi
 
 /**
  * Save a dedicated profile atomically. The caller prepares a trusted
- * target directory and coordinates writers. Does not change reluva.ini.
+ * target directory. The loaded revision must match the saved file;
+ * success updates the caller's revision. Does not change reluva.ini.
  */
-Error writeStoredContentProfile(const std::filesystem::path &root, const StoredContentProfile &profile);
+Error writeStoredContentProfile(const std::filesystem::path &root, StoredContentProfile &profile);
+
+/** Inspect a previous generation without modifying the primary. */
+Error readStoredContentProfileBackup(const std::filesystem::path &root, std::string_view targetId,
+                                     std::string_view profileId, StoredContentProfile &out);
+
+/** Explicitly restore a domain-validated previous generation. */
+Error recoverStoredContentProfile(const std::filesystem::path &root, std::string_view targetId,
+                                  std::string_view profileId, StoredContentProfile &out);
 
 /**
  * Read a target's own RMS selection. No reference means first-run vanilla;
