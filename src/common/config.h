@@ -153,7 +153,7 @@ public:
     std::vector<std::string> sections() const;
     /** Replace the settings file only after a complete same-directory temporary write. */
     Error saveAtomic() const;
-    /** Atomically save a managed INI that the strict reader can reload. */
+    /** Create a new managed INI through recoverable publication; never replace existing generations. */
     Error saveStrictAtomic() const;
     /**
      * Save against the last strict-load snapshot, with a cooperating

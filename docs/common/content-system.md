@@ -1674,6 +1674,22 @@ connector access works, but no direct source checkout/materialization
 interface into the local compiler was available. Build/test and
 platform verification remain outstanding; no CI inspection.
 
+#### R1.1 source audit checkpoint: strict creation contract
+
+Strict atomic save is now a create-only compatibility entry point
+using a fresh snapshot and the same locked recoverable publication
+as ordinary managed saves. It refuses an existing primary even
+when the caller used legacy loading, and checks the original
+directory identity for strict-loaded absent snapshots. It does
+not refresh the const caller snapshot; reload is required.
+Existing legacy save APIs remain available for non-managed data.
+The older strict parser regression expected direct replacement of
+malformed input; it now asserts refusal and exercises successful
+strict creation on a separate destination. Added a legacy-loaded
+strict-write bypass regression. Local Git ls-remote again failed
+DNS resolution; no compilation or execution is claimed. No CI
+inspection was performed.
+
 #### R1 acceptance gate
 
 - All 48 owner decisions recorded and accepted: complete.
