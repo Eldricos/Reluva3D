@@ -42,6 +42,7 @@ struct OfficialContent {
     std::vector<std::string> required;
     std::vector<std::string> conflicts;
     std::unordered_set<std::string> deletions;
+    bool operator==(const OfficialContent &) const = default;
 };
 
 /** A resolved snapshot. Only the resolver can populate its content choices. */
@@ -53,6 +54,14 @@ public:
     const std::string &effectiveRelease() const { return _effectiveRelease; }
     /** Official layers in increasing priority. */
     const std::vector<OfficialContent> &officialContent() const { return _officialContent; }
+    /** All enabled community entries in original profile order. */
+    const std::vector<ModInfo> &enabledMods() const { return _enabledMods; }
+    /** Base release used to resolve the plan. */
+    const std::string &baseRelease() const { return _baseRelease; }
+    /** Engine and game identity used during resolution. */
+    const std::string &engine() const { return _engine; }
+    /** Game identity used during resolution. */
+    const std::string &game() const { return _game; }
     /** Native alternatives authorized by the profile, not all mounted. */
     const std::vector<ModInfo> &availableNativeMods() const { return _availableNativeMods; }
     /** Selected native mod and overlays in increasing priority. */
@@ -67,6 +76,10 @@ private:
                                 const std::vector<ModInfo> &, std::string_view, std::string_view,
                                 std::string_view, ContentLaunchPlan &);
 
+    std::string _baseRelease;
+    std::string _engine;
+    std::string _game;
+    std::vector<ModInfo> _enabledMods;
     std::string _effectiveRelease;
     std::vector<OfficialContent> _officialContent;
     std::vector<ModInfo> _availableNativeMods;

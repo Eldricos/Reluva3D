@@ -170,6 +170,9 @@ Error resolveContent(const ContentProfile &profile, const std::vector<OfficialCo
     if (baseRelease.empty())
         return Error::fail("Missing base release");
     ContentLaunchPlan plan;
+    plan._baseRelease = baseRelease;
+    plan._engine = engine;
+    plan._game = game;
     plan._effectiveRelease = baseRelease;
     if (Error e = resolveOfficial(profile, officialCatalog, plan._effectiveRelease, plan._officialContent))
         return e;
@@ -194,6 +197,7 @@ Error resolveContent(const ContentProfile &profile, const std::vector<OfficialCo
         if (!mod.releases.empty() &&
             std::find(mod.releases.begin(), mod.releases.end(), fs::toLower(plan._effectiveRelease)) == mod.releases.end())
             return Error::fail("Mod incompatible with effective release: " + id);
+        plan._enabledMods.push_back(mod);
         if (mod.kind == ContentKind::kNativeMod) {
             plan._availableNativeMods.push_back(mod);
             if (id != profile.nativeMod)
@@ -235,26 +239,10 @@ Error resolveNativeSelection(const ContentLaunchPlan &current, const ContentProf
     ContentLaunchPlan plan;
     if (Error e = resolveContent(next, officialCatalog, modCatalog, baseRelease, engine, game, plan))
         return e;
-    if (current.effectiveRelease() != plan.effectiveRelease() ||
-        current.officialContent().size() != plan.officialContent().size() ||
-        current.availableNativeMods().size() != plan.availableNativeMods().size())
+    if (current.baseRelease() != plan.baseRelease() || current.engine() != plan.engine() ||
+        current.game() != plan.game() || current.effectiveRelease() != plan.effectiveRelease() ||
+        current.officialContent() != plan.officialContent() || current.enabledMods() != plan.enabledMods())
         return Error::fail("Content configuration changed; a full launch is required");
-    for (size_t i = 0; i < current.officialContent().size(); ++i)
-        if (current.officialContent()[i].id != plan.officialContent()[i].id)
-            return Error::fail("Official content changed; a full launch is required");
-    for (size_t i = 0; i < current.availableNativeMods().size(); ++i)
-        if (current.availableNativeMods()[i].id != plan.availableNativeMods()[i].id)
-            return Error::fail("Native availability changed; a full launch is required");
-    std::vector<std::string> oldOverlays;
-    std::vector<std::string> newOverlays;
-    for (const auto &mod : current.mountedMods())
-        if (mod.kind != ContentKind::kNativeMod)
-            oldOverlays.push_back(mod.id);
-    for (const auto &mod : plan.mountedMods())
-        if (mod.kind != ContentKind::kNativeMod)
-            newOverlays.push_back(mod.id);
-    if (oldOverlays != newOverlays)
-        return Error::fail("Community overlays changed; a full launch is required");
     out = std::move(plan);
     return Error::success();
 }

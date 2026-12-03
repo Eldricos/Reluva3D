@@ -279,6 +279,19 @@ filesystem mutation. Windows directory preparation remains path-based.
 The existing directory-link test and a new hard-link replacement test
 exercise source read failures; Windows execution is not yet verified.
 
+Native restart validation now retains all enabled community catalog
+entries in original profile order, including inactive native mods,
+and compares their complete metadata records and the selected official
+records. Base release, engine and game identity are also compared.
+Changing the relative position of a native and overlay layer, changing
+a catalog folder or deletion marker, or changing game identity
+requires a full launch. Only the native selection may change during
+restart. Metadata equality is conservative (even display text changes
+require launch); file bytes and installation identity are not verified
+by this comparison. Adapters must bind the running plan to its target
+and enforce content integrity. Tests cover order, paths and deletion
+changes.
+
 Start with an opt-in shared component; do not change engine behavior
 until an adapter is implemented. Reuse Archive and SearchSet where
 appropriate; physical path lookup needs a separate interface.
@@ -326,7 +339,7 @@ the decision and any follow-up work when reviewing each item.
 | Manifest | Optional schema 1, 64 KiB limit, assets/native/patch types | Review size, UTF-8 validation (BOM accepted), unknown fields, types and authoring docs |
 | Dependency order | Required items must precede dependants; no automatic sorting | Review hints, optional dependencies and diagnostics |
 | Native alternatives | Enabled native mods are available, only selected one mounted | Review unavailable alternatives, activation failures and overlay dependencies |
-| Native enforcement | Shared restart resolver checks existing allowlist and content IDs; no engine bridge yet | Audit every activation path, catalog identity and full order in Phase 3 |
+| Native enforcement | Shared restart resolver checks allowlist, full order and selected catalog records; no engine bridge yet | Audit every activation path, target identity and resource integrity in Phase 3 |
 | Official layers | Trusted catalog only; explicit source/result release and order | Review cumulative branches, language, hashes and official importer in Phase 4 |
 | Release compatibility | Exact lowercase release IDs; no version ranges | Review release-specific matching and unknown constraints |
 | Resource order | Last layer wins; exact-name whiteouts | Review directory deletion and ISO aliases; file/directory collisions rejected unless explicitly removed |
