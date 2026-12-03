@@ -198,7 +198,10 @@ these phases start from, is in [formats/install.md](formats/install.md).
    and base taken one by one. Its first ten minutes were set beside
    the original's (the officers' limit and count, the map's freighters
    working, and a destroyed yard's queue fixed on the way); its whole
-   run in the original is left. Left: the other missions played
+   run in the original is left. The Enemy Within won in Reluva at 893
+   seconds: the starbase held untouched till the Avenger came (650
+   seconds after the opening, read off its rules), which took Martok
+   aboard and ran to the wormhole; its run in the original is left. Left: the other missions played
    to their ends and set beside the original's, each wanting a script;
    the saves' records of stations, shots and effects checked on a save
    later in a mission, which wants such a run in the original; the
