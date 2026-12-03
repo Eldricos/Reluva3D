@@ -1,0 +1,160 @@
+# Reluva: integrated mod and content system
+
+**Status:** Development plan; implementation is incremental.
+
+## What it is
+
+A shared content system for the launcher, native engines, hosted games
+and data viewers. One base installation can supply several official
+releases and mod configurations without overwriting game files.
+
+## What Reluva supports
+
+The existing archive search set, per-target configuration, engine
+factory, native id Tech 3 mod support and guest drive mapping provide
+the starting points. The features below are planned unless marked done.
+
+## How it works
+
+### Requirements and decisions
+
+- Base game files and installed mod sources are read-only to this
+  system. Writes go to isolated profile storage; generated files go
+  to a separate disposable cache.
+- Discover immediate subfolders of a per-game mod root. A custom root
+  is allowed. Use the folder name by default; optional metadata may
+  override it. Native descriptions can be displayed separately.
+- Separate stable game identity, installation identity, official
+  release identity and profile identity. Store enabled content and
+  order per target/profile, never as inherited engine-wide settings.
+- Community overlays load in user order, last applicable layer wins.
+  Official content follows validated release dependencies, not free
+  ordering. A virtual deletion hides lower-layer entries, including
+  in enumeration.
+- Reluva is the authority for availability. Native menus may activate
+  or deactivate only enabled native mods. They cannot change RMS
+  enablement, order or profiles. Filter both discovery and every
+  activation/mount path, including console, config and network paths.
+  Keep native primary mods distinct from stackable overlays.
+- Apply configuration changes at launch or a supported native restart,
+  not by arbitrary live mutation. Keep vanilla behavior unchanged.
+- Validate paths, reject traversal, absolute paths and unsafe links,
+  bound archive extraction, and require explicit permission for code.
+  Guest execution is not a security sandbox.
+
+### Content types and resolution
+
+Base, official patch, official expansion, official bonus content,
+community overlay, native mod, compatibility patch and optional Reluva
+enhancement share a resolution model. The official importer alone
+establishes trusted official identity. A manifest cannot grant it.
+
+Resolve official dependencies first and determine the effective release
+before checking community compatibility. Then select the native primary
+mod and apply compatible ordered overlays. Keep save/config namespaces
+separate from immutable resources; avoid stale generated files masking
+new content. Expose resource provenance and conflicts.
+
+A profile records enabled IDs, order, native selection, official
+configuration and isolated writable paths. Missing IDs are reported,
+not silently replaced. Multiple profiles may share base and mod data.
+
+### Metadata and storage
+
+Proposed optional file: reluva.mod.ini. Schema 1 contains a mod section
+with id, name, version, author, description and type; compatibility,
+dependencies, conflicts and load sections are extensions. Unknown
+schema versions must be reported. Folder-only mods require no metadata.
+Keep the format versioned and validate identifiers and duplicate IDs.
+
+Managed roots can live beside the library in mods, official, profiles,
+saves and cache directories. External installs need not be moved.
+Never expose metadata as game resources. Native discovery can include
+existing game folders without importing or rewriting them.
+
+### Phase 1: shared content foundation
+
+- [ ] Define content types, ordered immutable layer descriptions and
+  a validated launch plan.
+- [ ] Implement read-only resource lookup, provenance, merged listing
+  and virtual deletions with deterministic case handling.
+- [ ] Add safe folder discovery and optional manifest parsing.
+- [ ] Add dependency validation, profile persistence and target-level
+  configuration; separate official release and native selection.
+- [ ] Add synthetic tests for precedence, disabled content, deletions,
+  unsafe paths, duplicate IDs, dependency cycles and no source writes.
+- [ ] Run full build, tests, style and documentation checks.
+
+Start with an opt-in shared component; do not change engine behavior
+until an adapter is implemented. Reuse Archive and SearchSet where
+appropriate; physical path lookup needs a separate interface.
+
+### Phase 2: integrated manager
+
+Add a Mods button to the launcher, using the selected target. Provide
+folder import/open/refresh, enable/disable, reorder, metadata details,
+conflict provenance, profiles and a vanilla launch option. Separate
+official content, community mods and enhancements in the UI. Advertise
+engine capabilities rather than promising unsupported content.
+
+### Phase 3: native mod integration
+
+Start with Elite Force. Bridge the native mod catalog, fs_game and
+native restart paths to the authorized catalog. Preserve PK3 ordering,
+expansion filtering, isolated native saves and pure-server checks.
+Replace fixed priority ranges if necessary; session downloads must not
+grant access to disabled installed mods. Test in-game activation and
+deactivation without changing the profile's allowlist.
+
+### Phase 4: official releases
+
+Reuse import and patch extraction to store changes as immutable layers.
+Handle replacement files, verified binary differences, additions,
+deletions, renames, registry changes where relevant and executable
+selection. Validate cumulative and incremental patch graphs, language,
+hashes and effective release. Do not offer a downgrade if original
+bytes are missing. Existing patched imports remain supported. Never
+execute an untrusted installer on the host. Start with Elite Force;
+verify exact release and expansion dependencies from owned media.
+
+### Phase 5: engine adapters
+
+Start with Midtown Madness 2 (native archive search), then Need for
+Speed III (guest filesystem). Merge guest directory enumeration,
+attributes, file opens, CRT access, DLL lookup, memory maps, writes,
+renames and deletion consistently. Preserve CD and language semantics.
+Audit each engine's runtime and viewer paths separately before claiming
+support: Sith, BOTF, Unreal, NetImmerse, LEGO Island, Harbinger,
+Generations, AWE, Clue, New Worlds and Yahtzee.
+
+### Phase 6: advanced features
+
+Add archive-member replacement or generated cached containers where
+writers exist, verified binary patches, guest code patching with JIT
+invalidation, restricted scripting, package import, dependency sorting,
+per-resource conflict choices, viewer comparisons, safe mode, mod
+fingerprints for multiplayer, deduplication and optional distribution.
+Keep mandatory engine fixes separate from optional enhancements.
+
+### Acceptance and continuation
+
+Each phase is independently testable. A disabled system must preserve
+unmodified gameplay. Check base and mod hashes before and after runs,
+case-insensitive enumeration, profile/save isolation, native allowlist
+enforcement, official version switching and multiplayer restrictions.
+Use synthetic data in committed tests; real game assets stay local.
+Record completed tasks and remaining blockers here as work progresses.
+Do not mark a feature supported until its runtime adapter is tested.
+
+## Sources and checks
+
+Design requirements come from the project owner's mod-system discussion.
+Existing interfaces were reviewed in the repository: common archive,
+config and filesystem code, engine interfaces, id Tech 3 filesystem and
+Win32 drive stand-ins. This is a Reluva design, not a reconstruction of
+an original game format. No original-game behavior is asserted here.
+Full game compatibility and patch dependencies remain to be checked.
+
+## Used by
+
+Planned for all game engines. No engine adapter is enabled by Phase 1.
