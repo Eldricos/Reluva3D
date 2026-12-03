@@ -48,6 +48,7 @@ Error Config::load(const std::filesystem::path &path) {
     _recoveryPrimaryExists = false;
     _recoveryPrimaryBytes.clear();
     _loadedBytes.clear();
+    _generation.clear();
 
     std::ifstream in(path);
     if (!in)
@@ -171,6 +172,37 @@ bool validIniText(std::string_view text) {
 // literal values beginning with the escape prefix are escaped as well.
 constexpr std::string_view kEncodingHeader = "; reluva-managed-values=1";
 constexpr std::string_view kValuePrefix = "@hex:";
+constexpr std::string_view kGenerationPrefix = "; reluva-generation=";
+
+bool validGeneration(std::string_view value) {
+    if (value.size() != 32)
+        return false;
+    for (const char ch : value)
+        if (!((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f')))
+            return false;
+    return true;
+}
+
+Error freshGeneration(std::string_view previous, std::string_view backup, std::string &out) {
+    try {
+        constexpr char kHex[] = "0123456789abcdef";
+        for (unsigned attempt = 0; attempt < 16; ++attempt) {
+            const auto key = crypto::randomKey();
+            std::string next;
+            for (size_t i = 0; i < 16; ++i) {
+                next += kHex[key[i] >> 4];
+                next += kHex[key[i] & 15];
+            }
+            if (next != previous && next != backup) {
+                out = std::move(next);
+                return Error::success();
+            }
+        }
+    } catch (...) {
+        return Error::fail("Cannot allocate configuration generation");
+    }
+    return Error::fail("Configuration generation collision limit reached");
+}
 
 int hexDigit(char c) {
     if (c >= '0' && c <= '9')
@@ -653,6 +685,13 @@ Error Config::parseStrict(std::string_view bytes) {
         if (line.find('\r') != std::string::npos)
             return Error::fail("Unexpected carriage return in managed configuration");
         line = trim(line);
+        if (line.starts_with(kGenerationPrefix)) {
+            const auto value = std::string_view(line).substr(kGenerationPrefix.size());
+            if (!_generation.empty() || !section.empty() || !validGeneration(value))
+                return Error::fail("Invalid or duplicate configuration generation");
+            _generation = value;
+            continue;
+        }
         if (line.starts_with("; reluva-managed-values=")) {
             if (lineNumber != 1 || _encoding != IniValueEncoding::kManaged || line != kEncodingHeader)
                 return Error::fail("Unsupported managed INI value encoding");
@@ -718,13 +757,6 @@ ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault) {
     std::string serialized;
     if (Error e = serializeAtomic(true, serialized))
         return failed(std::move(e));
-    Config proposed;
-    proposed._iniLimit = _iniLimit;
-    proposed._encoding = _encoding;
-    if (Error e = proposed.parseStrict(serialized))
-        return failed(std::move(e));
-    if (proposed._sections != _sections)
-        return failed(Error::fail("Managed serialization changed configuration values"));
     ConfigWriterLock lock;
     if (Error e = lock.acquire(_path))
         return failed(std::move(e));
@@ -746,13 +778,27 @@ ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault) {
         return failed(Error::fail("Primary changed during save preparation"));
     if (!intent.oldPrimary && intent.oldBackup)
         return interrupted(ConfigSaveState::kRecoveryRequired, "Primary configuration missing; explicit recovery required");
+    std::string previousGeneration;
     if (intent.oldBackup) {
         Config previous;
         previous._iniLimit = _iniLimit;
         previous._encoding = _encoding;
         if (Error e = previous.parseStrict(*intent.oldBackup))
             return interrupted(ConfigSaveState::kRecoveryRequired, "Invalid previous generation; explicit reconciliation required: " + e.message);
+        previousGeneration = previous._generation;
     }
+    std::string generation;
+    if (Error e = freshGeneration(current._generation, previousGeneration, generation))
+        return failed(std::move(e));
+    if (Error e = serializeAtomic(true, serialized, generation))
+        return failed(std::move(e));
+    Config proposed;
+    proposed._iniLimit = _iniLimit;
+    proposed._encoding = _encoding;
+    if (Error e = proposed.parseStrict(serialized))
+        return failed(std::move(e));
+    if (proposed._sections != _sections || proposed._generation != generation)
+        return failed(Error::fail("Managed serialization changed configuration values"));
     intent.proposed = std::move(serialized);
     if (intent.oldPrimary != intent.proposed) {
         if (inject(ConfigSavePoint::kIntent))
@@ -795,6 +841,7 @@ ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault) {
     _loadedFile = true;
     _loadedSections = _sections;
     _loadedBytes = std::move(*intent.proposed);
+    _generation = std::move(generation);
     return {ConfigSaveState::kCommitted, Error::success()};
 }
 
@@ -832,7 +879,7 @@ ConfigReconcileResult Config::reconcileSaveTransactionDetailed(const std::filesy
     if (Error e = transactionBinding(absolute, limit, encoding, binding))
         return blocked(std::move(e));
     if (!decodeIntent(*journal, limit, binding, intent))
-        return Error::fail("Invalid configuration transaction; preserve for manual inspection");
+        return blocked(Error::fail("Invalid configuration transaction; preserve for manual inspection"));
     for (const auto *generation : {&intent.oldPrimary, &intent.oldBackup, &intent.proposed}) {
         if (!*generation)
             continue;
@@ -840,7 +887,7 @@ ConfigReconcileResult Config::reconcileSaveTransactionDetailed(const std::filesy
         parsed._iniLimit = limit;
         parsed._encoding = encoding;
         if (Error e = parsed.parseStrict(**generation))
-            return Error::fail("Invalid transaction generation; preserve for inspection: " + e.message);
+            return blocked(Error::fail("Invalid transaction generation; preserve for inspection: " + e.message));
     }
     Generation actualPrimary, actualBackup;
     if (Error e = readGeneration(absolute, limit, actualPrimary))
@@ -851,7 +898,7 @@ ConfigReconcileResult Config::reconcileSaveTransactionDetailed(const std::filesy
         return finalize(absolute, ConfigReconcileState::kAbandoned);
     if (actualPrimary != intent.proposed ||
         (actualBackup != intent.oldBackup && actualBackup != intent.oldPrimary))
-        return Error::fail("Unexpected configuration generations; preserve transaction for inspection");
+        return blocked(Error::fail("Unexpected configuration generations; preserve transaction for inspection"));
     if (intent.oldPrimary && actualBackup != intent.oldPrimary) {
         AtomicPublication publication;
         if (Error e = writeAtomicBytes(backupPath(absolute), *intent.oldPrimary, true, {}, &publication))
@@ -919,12 +966,22 @@ Error Config::restoreBackup(const std::filesystem::path &primary, const std::str
             return Error::fail("Invalid recovery revision");
         current.set(section, "revision", revision);
     }
+    Config observed;
+    observed._iniLimit = _iniLimit;
+    observed._encoding = _encoding;
+    const std::string primaryBytes(_recoveryPrimaryBytes.begin(), _recoveryPrimaryBytes.end());
+    if (observed.parseStrict(primaryBytes))
+        observed._generation.clear();
+    std::string generation;
+    if (Error e = freshGeneration(observed._generation, current._generation, generation))
+        return e;
     current._path = absolute;
-    if (Error e = current.serializeAtomic(true, current._loadedBytes))
+    if (Error e = current.serializeAtomic(true, current._loadedBytes, generation))
         return e;
     if (Error e = writeAtomicBytes(absolute, current._loadedBytes, true))
         return e;
     current._loadedSections = current._sections;
+    current._generation = std::move(generation);
     current._recoveryObserved = false;
     current._recoveryPrimaryExists = false;
     current._recoveryPrimaryBytes.clear();
@@ -932,7 +989,7 @@ Error Config::restoreBackup(const std::filesystem::path &primary, const std::str
     return Error::success();
 }
 
-Error Config::serializeAtomic(bool strict, std::string &out) const {
+Error Config::serializeAtomic(bool strict, std::string &out, std::string_view generation) const {
     std::ostringstream stream;
     uint64_t remaining = _iniLimit;
     const auto reserveBytes = [&remaining, strict](size_t size) {
@@ -948,6 +1005,12 @@ Error Config::serializeAtomic(bool strict, std::string &out) const {
         if (!reserveBytes(kEncodingHeader.size() + 1))
             return Error::fail("Managed configuration exceeds byte limit");
         stream << kEncodingHeader << '\n';
+    }
+    if (strict && !generation.empty()) {
+        if (!validGeneration(generation) ||
+            !reserveBytes(kGenerationPrefix.size() + generation.size() + 1))
+            return Error::fail("Invalid or oversized configuration generation");
+        stream << kGenerationPrefix << generation << '\n';
     }
     for (const auto &[name, values] : _sections) {
         if (!reserveBytes(name.size()) || !reserveBytes(4))

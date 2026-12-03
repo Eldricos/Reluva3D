@@ -276,25 +276,40 @@ Error readStoredContentProfileBackup(const std::filesystem::path &root, std::str
     return decodeStoredProfile(file, targetId, profileId, out);
 }
 
-Error recoverStoredContentProfile(const std::filesystem::path &root, std::string_view targetId,
-                                  std::string_view profileId, StoredContentProfile &out) {
-    std::filesystem::path path;
-    if (Error e = contentProfilePath(root, targetId, profileId, path))
+Error inspectContentProfileRecovery(const std::filesystem::path &root, std::string_view targetId,
+                                    std::string_view profileId, ContentProfileRecovery &out) {
+    ContentProfileRecovery next;
+    if (Error e = contentProfilePath(root, targetId, profileId, next._path))
         return e;
-    Config file;
-    if (Error e = file.loadBackup(path, kProfileIniLimit, IniValueEncoding::kManaged))
+    if (Error e = next._snapshot.loadBackup(next._path, kProfileIniLimit, IniValueEncoding::kManaged))
         return e;
-    StoredContentProfile next;
-    if (Error e = decodeStoredProfile(file, targetId, profileId, next))
+    if (Error e = decodeStoredProfile(next._snapshot, targetId, profileId, next._profile))
         return e;
+    out = std::move(next);
+    return Error::success();
+}
+
+Error confirmContentProfileRecovery(ContentProfileRecovery &inspection, StoredContentProfile &out) {
+    if (inspection._path.empty())
+        return Error::fail("Profile recovery requires a current inspection");
     std::string revision;
     if (Error e = newContentIdentity(revision))
         return e;
-    if (Error e = file.restoreBackup(path, "profile", revision))
+    if (Error e = inspection._snapshot.restoreBackup(inspection._path, "profile", revision))
         return e;
+    auto next = inspection._profile;
     next.revision = std::move(revision);
+    inspection = {};
     out = std::move(next);
     return Error::success();
+}
+
+Error recoverStoredContentProfile(const std::filesystem::path &root, std::string_view targetId,
+                                  std::string_view profileId, StoredContentProfile &out) {
+    ContentProfileRecovery inspection;
+    if (Error e = inspectContentProfileRecovery(root, targetId, profileId, inspection))
+        return e;
+    return confirmContentProfileRecovery(inspection, out);
 }
 
 Error readSelectedContentProfile(const Config &config, const std::string &target,

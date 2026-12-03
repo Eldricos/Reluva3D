@@ -178,26 +178,41 @@ Error LocalModRegistry::load(const std::filesystem::path &path) {
     return Error::success();
 }
 
-Error LocalModRegistry::recover(const std::filesystem::path &path) {
+Error LocalModRegistry::inspectRecovery(const std::filesystem::path &path, LocalModRecovery &out) {
     std::error_code ec;
     const auto absolute = std::filesystem::absolute(path, ec);
     if (path.empty() || ec)
         return Error::fail("Invalid local registry path");
-    Config config;
-    if (Error e = config.loadBackup(absolute, kRegistryIniLimit, IniValueEncoding::kManaged))
+    LocalModRecovery next;
+    next._path = absolute;
+    if (Error e = next._snapshot.loadBackup(absolute, kRegistryIniLimit, IniValueEncoding::kManaged))
         return e;
-    std::vector<LocalModRecord> records;
-    if (Error e = decodeRegistry(config, records))
+    if (Error e = decodeRegistry(next._snapshot, next._records))
         return e;
+    out = std::move(next);
+    return Error::success();
+}
+
+Error LocalModRegistry::confirmRecovery(LocalModRecovery &inspection) {
+    if (inspection._path.empty())
+        return Error::fail("Registry recovery requires a current inspection");
     std::string revision;
     if (Error e = newContentIdentity(revision))
         return e;
-    if (Error e = config.restoreBackup(absolute, "registry", revision))
+    if (Error e = inspection._snapshot.restoreBackup(inspection._path, "registry", revision))
         return e;
-    _path = absolute;
-    _snapshot = std::move(config);
-    _records = std::move(records);
+    _path = std::move(inspection._path);
+    _snapshot = std::move(inspection._snapshot);
+    _records = std::move(inspection._records);
+    inspection = {};
     return Error::success();
+}
+
+Error LocalModRegistry::recover(const std::filesystem::path &path) {
+    LocalModRecovery inspection;
+    if (Error e = inspectRecovery(path, inspection))
+        return e;
+    return confirmRecovery(inspection);
 }
 
 Error LocalModRegistry::save() {
