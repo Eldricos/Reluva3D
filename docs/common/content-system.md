@@ -1,6 +1,6 @@
 # Reluva: integrated mod and content system
 
-**Status:** Development plan; implementation is incremental.
+**Status:** Phase 1 foundation implementation checkpoint; owner review and verification pending.
 
 ## What it is
 
@@ -74,14 +74,14 @@ existing game folders without importing or rewriting them.
 
 ### Phase 1: shared content foundation
 
-- [ ] Define content types, ordered immutable layer descriptions and
+- [x] Define content types, ordered immutable layer descriptions and
   a validated launch plan.
-- [ ] Implement read-only resource lookup, provenance, merged listing
+- [x] Implement read-only resource lookup, provenance, merged listing
   and virtual deletions with deterministic case handling.
 - [x] Add folder discovery and optional manifest parsing (initial catalog).
-- [ ] Add dependency validation, profile persistence and target-level
+- [x] Add dependency validation, profile persistence and target-level
   configuration; separate official release and native selection.
-- [ ] Add synthetic tests for precedence, disabled content, deletions,
+- [x] Add synthetic tests for precedence, disabled content, deletions,
   unsafe paths, duplicate IDs, dependency cycles and no source writes.
 - [ ] Run full build, tests, style and documentation checks.
 
@@ -351,6 +351,23 @@ execution is not a security sandbox. The loose mount consumes its base
 archive even on failure; it does not replace the previous stack until
 success. The writable preparation API may leave empty directories
 after a failure but does not replace its output paths.
+
+### Phase 1 implementation checkpoint
+
+The planned shared foundation feature set is implemented. The final
+defect pass separates manifest section/key identity (dotted extension
+names must not alias one another) and rejects settings that cannot
+round-trip through the atomic INI serializer. Existing legacy Config
+methods remain unchanged. Additional regression assertions cover
+these cases and preservation of base and official source resources.
+
+Implementation completion is not phase acceptance. Review every
+provisional decision below with the owner, implement agreed changes,
+then correct the accumulated code and documentation checks and
+confirm the full build and test matrix. Do not start Phase 2 until
+those gates are satisfied. Further general-purpose filesystem or
+engine features should not be added merely to extend this checkpoint;
+their requirements are assigned in the integration boundary above.
 
 ### Phase 1 acceptance status
 

@@ -66,6 +66,13 @@ void testAtomic(const std::filesystem::path &tmp) {
     CHECK(!loadContentProfile(restored, "game", "default", loaded));
     CHECK(loaded.enabledMods == std::vector<std::string>{"b"});
 
+    config.set("game", "bad", "line\nother=value");
+    CHECK(saveContentProfile(config, "game", "default", {{"c"}, {}, {}}));
+    CHECK(!restored.loadChecked(path));
+    CHECK(!loadContentProfile(restored, "game", "default", loaded));
+    CHECK(loaded.enabledMods == std::vector<std::string>{"b"});
+    config.unset("game", "bad");
+
     // Block the destination; failure must preserve the in-memory profile.
     std::filesystem::rename(path, tmp / "previous.ini");
     std::filesystem::create_directory(path);

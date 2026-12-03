@@ -57,6 +57,12 @@ void testCatalog(const std::filesystem::path &tmp) {
     std::ofstream(root / "Patch" / "Reluva.Mod.INI", std::ios::binary) << std::string(65537, 'x');
     CHECK(discoverMods(root, mods));
     CHECK(mods.size() == 2 && mods.back().id == "patch");
+    // Dotted extension sections/keys cannot impersonate real schema fields.
+    std::ofstream(root / "Patch" / "Reluva.Mod.INI") << "[mod]\nschema=1\nid=patch\n"
+                                                       "[compatibility]\nengine=test\nengine.extra=one\n"
+                                                       "[compatibility.engine]\nextra=two\n";
+    CHECK(!discoverMods(root, mods));
+    CHECK(mods.back().engine == "test");
 }
 
 } // namespace
