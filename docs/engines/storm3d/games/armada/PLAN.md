@@ -208,7 +208,14 @@ these phases start from, is in [formats/install.md](formats/install.md).
    is left. Gray Eminence isn't won yet: from no base, a starbase,
    yard and mining station and 31 Birds of Prey took one Romulan base,
    but their Warbirds outfought the rest and took the mining station;
-   it wants research for heavier ships and the mining station guarded. Left: the other missions played
+   it wants research for heavier ships and the mining station guarded.
+   Cloak and Dagger won in Reluva at 2270 seconds: Oldan freed by the
+   spy on a cloaked Shrike and flown home disguised, then a shipyard
+   and five more warships, which took the prison's six facilities from
+   the west, out of the turrets' corridor; every player's own sight,
+   the perceived player's hostility, cloaks acting at once and map
+   ships' starting places no longer blocking sites were fixed on the
+   way; its run in the original is left. Left: the other missions played
    to their ends and set beside the original's, each wanting a script;
    the saves' records of stations, shots and effects checked on a save
    later in a mission, which wants such a run in the original; the
