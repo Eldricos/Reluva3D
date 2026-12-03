@@ -24,6 +24,7 @@ struct ModInfo {
     std::string game;
     std::vector<std::string> required;
     std::vector<std::string> conflicts;
+    std::vector<std::string> releases; // exact effective release IDs; empty means unrestricted
 };
 
 /** Discovers immediate folders; invalid folders fail the scan without replacing out. */

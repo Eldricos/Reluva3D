@@ -165,6 +165,7 @@ reluva_add_tests(common
         ${PROJECT_SOURCE_DIR}/tests/common/content_stack.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/content_profile.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/mod_catalog.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/mod_directory_archive.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/jit.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/windows.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/indeo.cpp
@@ -188,7 +189,7 @@ reluva_add_tests(common
         ${PROJECT_SOURCE_DIR}/tests/common/crypto.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/meeting.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/truetype.cpp
-    TOPICS unit.content_profile unit.mod_catalog unit.content_stack unit.hashes unit.files unit.archives unit.text unit.audio unit.image unit.video unit.net unit.x86
+    TOPICS unit.mod_directory_archive unit.content_profile unit.mod_catalog unit.content_stack unit.hashes unit.files unit.archives unit.text unit.audio unit.image unit.video unit.net unit.x86
         unit.jit unit.windows unit.indeo unit.mdec unit.x86_more unit.mmx unit.drives unit.mixer unit.ea_audio unit.prologic
         unit.glide unit.glide_more unit.glide_boards unit.glide_gpu unit.sockets unit.sdl_controller
         unit.tracker unit.windows_resources unit.directmusic unit.portmap unit.truetype unit.crypto unit.meeting)

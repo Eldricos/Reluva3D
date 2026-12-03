@@ -5,6 +5,9 @@
 
 #include "common/config.h"
 
+#include "common/fs.h"
+
+#include <algorithm>
 #include <map>
 #include <set>
 
@@ -173,6 +176,9 @@ Error resolveContent(const ContentProfile &profile, const std::vector<OfficialCo
             return Error::fail("Invalid community content kind: " + id);
         if ((!mod.engine.empty() && mod.engine != engine) || (!mod.game.empty() && mod.game != game))
             return Error::fail("Incompatible mod: " + id);
+        if (!mod.releases.empty() &&
+            std::find(mod.releases.begin(), mod.releases.end(), fs::toLower(plan.effectiveRelease)) == mod.releases.end())
+            return Error::fail("Mod incompatible with effective release: " + id);
         if (mod.kind == ContentKind::kNativeMod) {
             plan.availableNativeMods.push_back(mod);
             if (id != profile.nativeMod)
