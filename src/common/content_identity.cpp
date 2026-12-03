@@ -15,10 +15,6 @@ namespace reluva {
 
 namespace {
 
-bool stableId(std::string_view id) {
-    return id.size() == 32 && id.find_first_not_of("0123456789abcdef") == std::string_view::npos;
-}
-
 Error folderPath(const std::filesystem::path &folder, std::filesystem::path &out) {
     std::error_code ec;
     const auto status = std::filesystem::symlink_status(folder, ec);
@@ -37,7 +33,7 @@ std::string pathText(const std::filesystem::path &path) {
 }
 
 bool validRecord(const LocalModRecord &record) {
-    if (!stableId(record.id) || !validContentId(record.game) ||
+    if (!validLocalContentId(record.id) || !validContentId(record.game) ||
         (!record.packageId.empty() && !validContentId(record.packageId)) ||
         !record.folder.is_absolute() || record.folder == record.folder.root_path())
         return false;
@@ -102,7 +98,7 @@ Error ensureContentTargetIdentity(Config &config, const std::string &target, std
         if (!config.has(name, "content.target_id"))
             continue;
         const auto id = config.get(name, "content.target_id");
-        if (!stableId(id) || !used.insert(id).second)
+        if (!validLocalContentId(id) || !used.insert(id).second)
             return Error::fail("Invalid or duplicate target identity");
     }
     auto id = config.get(target, "content.target_id");
@@ -123,7 +119,7 @@ Error decodeRegistry(const Config &config, std::vector<LocalModRecord> &records)
     std::set<std::filesystem::path> folders;
     if (config.loadedFile()) {
         if (config.get("registry", "schema") != "1" ||
-            (config.has("registry", "revision") && !stableId(config.get("registry", "revision"))))
+            (config.has("registry", "revision") && !validLocalContentId(config.get("registry", "revision"))))
             return Error::fail("Unsupported or damaged local mod registry");
         for (const auto &section : config.sections()) {
             if (section == "registry")

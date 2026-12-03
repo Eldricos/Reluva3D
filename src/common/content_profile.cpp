@@ -171,8 +171,7 @@ Error saveContentProfile(Config &config, const std::string &target, const std::s
 
 Error contentProfilePath(const std::filesystem::path &root, std::string_view targetId,
                          std::string_view profileId, std::filesystem::path &out) {
-    if (!root.is_absolute() || !validContentId(targetId) || !validContentId(profileId) ||
-        targetId.size() > 100 || profileId.size() > 100)
+    if (!root.is_absolute() || !validLocalContentId(targetId) || !validLocalContentId(profileId))
         return Error::fail("Invalid profile root or identity");
     for (const auto &part : root.relative_path())
         if (part == "." || part == "..")
@@ -197,9 +196,7 @@ Error decodeStoredProfile(const Config &file, std::string_view targetId, std::st
     next.profileId = profileId;
     next.name = file.get("profile", "name");
     next.revision = file.get("profile", "revision");
-    if (file.has("profile", "revision") &&
-        (next.revision.size() != 32 ||
-         next.revision.find_first_not_of("0123456789abcdef") != std::string::npos))
+    if (!validLocalContentId(next.revision))
         return Error::fail("Invalid profile revision");
     if (Error e = parseList(file.get("content", "mods"), next.choices.enabledMods))
         return e;
@@ -208,6 +205,9 @@ Error decodeStoredProfile(const Config &file, std::string_view targetId, std::st
     next.choices.nativeMod = file.get("content", "native");
     if (Error e = validateProfile(next.choices))
         return e;
+    for (const auto &id : next.choices.enabledMods)
+        if (!validLocalContentId(id))
+            return Error::fail("Stored profile requires local mod identities");
     out = std::move(next);
     return Error::success();
 }
@@ -233,6 +233,9 @@ Error writeStoredContentProfile(const std::filesystem::path &root, StoredContent
         return Error::fail("Profile display name is required");
     if (Error e = validateProfile(profile.choices))
         return e;
+    for (const auto &id : profile.choices.enabledMods)
+        if (!validLocalContentId(id))
+            return Error::fail("Stored profile requires local mod identities");
     Config file;
     if (Error e = file.loadStrict(path, true))
         return e;
@@ -240,7 +243,7 @@ Error writeStoredContentProfile(const std::filesystem::path &root, StoredContent
         StoredContentProfile previous;
         if (Error e = decodeStoredProfile(file, profile.targetId, profile.profileId, previous))
             return e;
-        if (previous.revision != profile.revision)
+        if (profile.revision.empty() || previous.revision != profile.revision)
             return Error::fail("Profile changed since load; reload before saving");
     } else if (!profile.revision.empty()) {
         return Error::fail("Previously loaded profile is missing");
@@ -333,8 +336,7 @@ Error migrateContentProfile(Config &config, const std::string &target, const std
     // Legacy folder/package IDs are not installed-copy identities.
     for (auto &id : choices.enabledMods) {
         const auto it = localIds.find(id);
-        if (it == localIds.end() || it->second.size() != 32 ||
-            it->second.find_first_not_of("0123456789abcdef") != std::string::npos)
+        if (it == localIds.end() || !validLocalContentId(it->second))
             return Error::fail("Explicit local mod mapping required: " + id);
         id = it->second;
     }

@@ -16,6 +16,11 @@ inline bool validContentId(std::string_view id) {
            id.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789._-") == std::string_view::npos;
 }
 
+/** Opaque identity for a local target, profile, installed copy or revision. */
+inline bool validLocalContentId(std::string_view id) {
+    return id.size() == 32 && id.find_first_not_of("0123456789abcdef") == std::string_view::npos;
+}
+
 /** Relative resource name, with no empty, absolute or traversal components. */
 inline bool validContentName(std::string_view name) {
     if (name.empty() || name.find(':') != std::string_view::npos || name.find('\0') != std::string_view::npos)
