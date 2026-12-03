@@ -56,6 +56,7 @@ void testRegistry(const std::filesystem::path &tmp) {
     CHECK(restored.relocate(first, b));
     CHECK(!restored.relocate(first, renamed));
     CHECK(!restored.save());
+    CHECK(registry.save()); // stale registry must not overwrite relocation
     CHECK(!registry.load(path));
     CHECK(!registry.registerFolder("game", renamed, "package", again));
     CHECK(first == again);

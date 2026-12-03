@@ -35,6 +35,9 @@ static std::string trim(const std::string &s) {
 Error Config::load(const std::filesystem::path &path) {
     _path = path;
     _sections.clear();
+    _loadedSections.clear();
+    _strictLoaded = false;
+    _loadedFile = false;
 
     std::ifstream in(path);
     if (!in)
@@ -155,6 +158,38 @@ bool validIniText(std::string_view text) {
 
 constexpr uint64_t kManagedIniLimit = 4 * 1024 * 1024;
 
+std::filesystem::path backupPath(const std::filesystem::path &primary) {
+    auto path = primary;
+    path += ".previous";
+    return path;
+}
+
+// Directory creation is exclusive on supported local filesystems.
+// Do not remove another writer's lock or guess that a lock is stale.
+class ConfigWriterLock {
+public:
+    ~ConfigWriterLock() {
+        if (_held) {
+            std::error_code ec;
+            std::filesystem::remove(_path, ec);
+        }
+    }
+
+    Error acquire(const std::filesystem::path &primary) {
+        _path = primary;
+        _path += ".lock";
+        std::error_code ec;
+        _held = std::filesystem::create_directory(_path, ec);
+        if (!_held || ec)
+            return Error::fail("Configuration writer lock unavailable: " + _path.string());
+        return Error::success();
+    }
+
+private:
+    std::filesystem::path _path;
+    bool _held = false;
+};
+
 } // namespace
 
 Error Config::loadStrict(const std::filesystem::path &path, bool allowMissing) {
@@ -165,6 +200,7 @@ Error Config::loadStrict(const std::filesystem::path &path, bool allowMissing) {
     const auto status = std::filesystem::symlink_status(absolute, ec);
     Config next;
     next._path = absolute;
+    next._strictLoaded = true;
     if (ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(status))) {
         if (!allowMissing)
             return Error::fail("Missing managed configuration: " + absolute.string());
@@ -216,6 +252,8 @@ Error Config::loadStrict(const std::filesystem::path &path, bool allowMissing) {
     }
     if (in.bad() || !in.eof())
         return Error::fail("Incomplete managed configuration read");
+    next._loadedFile = true;
+    next._loadedSections = next._sections;
     *this = std::move(next);
     return Error::success();
 }
@@ -233,6 +271,64 @@ Error Config::saveAtomic() const {
 
 Error Config::saveStrictAtomic() const {
     return saveAtomicImpl(true);
+}
+
+Error Config::saveRecoverable() {
+    if (!_strictLoaded || _path.empty())
+        return Error::fail("Recoverable save requires a strict-load snapshot");
+    ConfigWriterLock lock;
+    if (Error e = lock.acquire(_path))
+        return e;
+    Config current;
+    if (Error e = current.loadStrict(_path, true))
+        return e;
+    if (current._loadedFile != _loadedFile || current._sections != _loadedSections)
+        return Error::fail("Configuration changed since load; reload before saving");
+    if (current._loadedFile) {
+        current._path = backupPath(_path);
+        if (Error e = current.saveStrictAtomic())
+            return e;
+    } else {
+        std::error_code ec;
+        const auto status = std::filesystem::symlink_status(backupPath(_path), ec);
+        if ((ec && ec != std::errc::no_such_file_or_directory) ||
+            (!ec && std::filesystem::exists(status)))
+            return Error::fail("Primary configuration missing; explicit recovery required");
+    }
+    if (Error e = saveStrictAtomic())
+        return e;
+    _loadedFile = true;
+    _loadedSections = _sections;
+    return Error::success();
+}
+
+Error Config::loadBackup(const std::filesystem::path &primary) {
+    if (primary.empty())
+        return Error::fail("Invalid backup destination");
+    return loadStrict(backupPath(primary));
+}
+
+Error Config::restoreBackup(const std::filesystem::path &primary) {
+    if (!_strictLoaded || !_loadedFile || _sections != _loadedSections || primary.empty())
+        return Error::fail("Recovery requires an unchanged validated backup");
+    std::error_code ec;
+    const auto absolute = std::filesystem::absolute(primary, ec);
+    if (ec || _path != backupPath(absolute))
+        return Error::fail("Backup does not belong to recovery destination");
+    ConfigWriterLock lock;
+    if (Error e = lock.acquire(absolute))
+        return e;
+    Config current;
+    if (Error e = current.loadBackup(absolute))
+        return e;
+    if (current._sections != _loadedSections)
+        return Error::fail("Backup changed since validation");
+    // Never rotate the damaged primary over its recovery generation.
+    current._path = absolute;
+    if (Error e = current.saveStrictAtomic())
+        return e;
+    *this = std::move(current);
+    return Error::success();
 }
 
 Error Config::saveAtomicImpl(bool strict) const {

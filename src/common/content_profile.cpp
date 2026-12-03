@@ -238,7 +238,7 @@ Error writeStoredContentProfile(const std::filesystem::path &root, const StoredC
     file.set("content", "mods", joinList(profile.choices.enabledMods));
     file.set("content", "official", joinList(profile.choices.officialContent));
     file.set("content", "native", profile.choices.nativeMod);
-    return file.saveStrictAtomic();
+    return file.saveRecoverable();
 }
 
 Error readSelectedContentProfile(const Config &config, const std::string &target,

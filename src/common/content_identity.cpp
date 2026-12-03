@@ -125,10 +125,14 @@ Error LocalModRegistry::load(const std::filesystem::path &path) {
     Config config;
     if (Error e = config.loadStrict(absolute, true))
         return e;
-    const auto status = std::filesystem::symlink_status(absolute, ec);
-    const bool missing = ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(status));
-    if (ec && !missing)
-        return Error::fail("Cannot inspect local registry");
+    const bool missing = !config.loadedFile();
+    if (missing) {
+        auto backup = absolute;
+        backup += ".previous";
+        const auto status = std::filesystem::symlink_status(backup, ec);
+        if ((ec && ec != std::errc::no_such_file_or_directory) || (!ec && std::filesystem::exists(status)))
+            return Error::fail("Local registry missing; explicit recovery required");
+    }
     std::vector<LocalModRecord> records;
     std::set<std::filesystem::path> folders;
     if (!missing) {
@@ -150,19 +154,15 @@ Error LocalModRegistry::load(const std::filesystem::path &path) {
         }
     }
     _path = absolute;
+    _snapshot = std::move(config);
     _records = std::move(records);
     return Error::success();
 }
 
-Error LocalModRegistry::save() const {
+Error LocalModRegistry::save() {
     if (_path.empty())
         return Error::fail("Local registry has no destination");
-    LocalModRegistry previous;
-    if (Error e = previous.load(_path))
-        return e;
-    Config config;
-    if (Error e = config.loadStrict(_path, true))
-        return e;
+    Config config = _snapshot;
     // Preserve no stale records: this registry owns its entire INI.
     for (const auto &section : config.sections())
         config.removeSection(section);
@@ -173,7 +173,10 @@ Error LocalModRegistry::save() const {
         config.set(section, "package", record.packageId);
         config.set(section, "folder", pathText(record.folder));
     }
-    return config.saveStrictAtomic();
+    if (Error e = config.saveRecoverable())
+        return e;
+    _snapshot = std::move(config);
+    return Error::success();
 }
 
 Error LocalModRegistry::registerFolder(std::string_view game, const std::filesystem::path &folder,
