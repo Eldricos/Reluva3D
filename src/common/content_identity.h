@@ -52,6 +52,8 @@ public:
     /** Detailed save outcome; snapshot changes only on committed publication. */
     ConfigSaveResult saveDetailed(ConfigSaveFault fault = {});
     /** Inspect an unusable registry generation for explicit quarantine. */
+    /** Reconcile only domain-valid registry generations. */
+    static ConfigReconcileResult reconcile(const std::filesystem::path &path);
     static Error inspectQuarantine(const std::filesystem::path &path, ConfigRecoveryFile which,
                                    ConfigQuarantine &out);
     /** Explicitly restore a validated previous registry generation. */

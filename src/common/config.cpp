@@ -574,7 +574,7 @@ Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text,
 
 // The intent is a bounded binary record, not a source of paths.
 // All destinations are derived from the caller's primary filename.
-constexpr std::string_view kTransactionMagic = "RLV-CONFIG-TXN-2\n";
+constexpr std::string_view kTransactionMagic = "RLV-CONFIG-TXN-3\n";
 constexpr uint64_t kTransactionBindingLimit = 64 * 1024;
 constexpr uint64_t kTransactionOverhead = kTransactionBindingLimit + 64;
 using Generation = std::optional<std::string>;
@@ -639,6 +639,40 @@ bool takeGeneration(std::string_view &input, uint64_t limit, Generation &out) {
 
 // Bind to the canonical parent, exact filename and parsing policy.
 // This detects misplaced journals, not malicious modification.
+// Physical directory identity survives ordinary directory metadata edits,
+// but not replacement by a different directory at the same spelling.
+Error transactionDirectoryIdentity(const std::filesystem::path &parent, std::string &out) {
+    std::ostringstream identity;
+#if defined(_WIN32)
+    const HANDLE directory = CreateFileW(parent.c_str(), FILE_READ_ATTRIBUTES,
+                                         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                         nullptr, OPEN_EXISTING,
+                                         FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (directory == INVALID_HANDLE_VALUE)
+        return Error::fail("Cannot open transaction directory identity");
+    BY_HANDLE_FILE_INFORMATION info{};
+    const bool ok = GetFileInformationByHandle(directory, &info) &&
+                    (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+                    !(info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT);
+    CloseHandle(directory);
+    if (!ok)
+        return Error::fail("Unsafe transaction directory identity");
+    identity << info.dwVolumeSerialNumber << ':' << info.nFileIndexHigh << ':' << info.nFileIndexLow;
+#else
+    const int fd = ::open(parent.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+    if (fd < 0)
+        return Error::fail("Cannot open transaction directory identity");
+    struct stat info{};
+    const bool ok = ::fstat(fd, &info) == 0 && S_ISDIR(info.st_mode);
+    ::close(fd);
+    if (!ok)
+        return Error::fail("Unsafe transaction directory identity");
+    identity << info.st_dev << ':' << info.st_ino;
+#endif
+    out = identity.str();
+    return Error::success();
+}
+
 Error transactionBinding(const std::filesystem::path &primary, uint64_t limit,
                          IniValueEncoding encoding, std::string &out) {
     std::error_code ec;
@@ -651,6 +685,11 @@ Error transactionBinding(const std::filesystem::path &primary, uint64_t limit,
         binding += '\0';
         binding += std::to_string(limit);
         binding += encoding == IniValueEncoding::kManaged ? ":managed" : ":plain";
+        std::string physical;
+        if (Error e = transactionDirectoryIdentity(parent, physical))
+            return e;
+        binding += '\0';
+        binding += physical;
         if (binding.size() > kTransactionBindingLimit)
             return Error::fail("Transaction destination binding exceeds limit");
         out = std::move(binding);
@@ -895,7 +934,7 @@ Error Config::saveRecoverable() {
     return saveRecoverableDetailed().error;
 }
 
-ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault) {
+ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault, ConfigDomainValidator validator) {
     const auto failed = [](Error error) {
         return ConfigSaveResult{ConfigSaveState::kFailed, std::move(error)};
     };
@@ -921,6 +960,9 @@ ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault) {
     if (current._loadedFile != _loadedFile || current._loadedBytes != _loadedBytes ||
         current._sections != _loadedSections)
         return failed(Error::fail("Configuration changed since load; reload before saving"));
+    if (validator && current._loadedFile)
+        if (Error e = validator(current))
+            return interrupted(ConfigSaveState::kRecoveryRequired, "Invalid primary domain: " + e.message);
     SaveIntent intent;
     if (Error e = readGeneration(_path, _iniLimit, intent.oldPrimary))
         return failed(std::move(e));
@@ -938,6 +980,10 @@ ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault) {
         previous._encoding = _encoding;
         if (Error e = previous.parseStrict(*intent.oldBackup))
             return interrupted(ConfigSaveState::kRecoveryRequired, "Invalid previous generation; explicit reconciliation required: " + e.message);
+        previous._loadedFile = true;
+        if (validator)
+            if (Error e = validator(previous))
+                return interrupted(ConfigSaveState::kRecoveryRequired, "Invalid backup domain: " + e.message);
         previousGeneration = previous._generation;
     }
     std::string generation;
@@ -952,6 +998,10 @@ ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault) {
         return failed(std::move(e));
     if (proposed._sections != _sections || proposed._generation != generation)
         return failed(Error::fail("Managed serialization changed configuration values"));
+    proposed._loadedFile = true;
+    if (validator)
+        if (Error e = validator(proposed))
+            return failed(std::move(e));
     intent.proposed = std::move(serialized);
     if (intent.oldPrimary != intent.proposed) {
         if (inject(ConfigSavePoint::kIntent))
@@ -1004,7 +1054,8 @@ Error Config::reconcileSaveTransaction(const std::filesystem::path &primary, uin
 }
 
 ConfigReconcileResult Config::reconcileSaveTransactionDetailed(const std::filesystem::path &primary,
-                                                                uint64_t limit, IniValueEncoding encoding) {
+                                                                uint64_t limit, IniValueEncoding encoding,
+                                                                ConfigDomainValidator validator) {
     const auto blocked = [](Error error) {
         return ConfigReconcileResult{ConfigReconcileState::kBlocked, std::move(error)};
     };
@@ -1041,6 +1092,10 @@ ConfigReconcileResult Config::reconcileSaveTransactionDetailed(const std::filesy
         parsed._encoding = encoding;
         if (Error e = parsed.parseStrict(**generation))
             return blocked(Error::fail("Invalid transaction generation; preserve for inspection: " + e.message));
+        parsed._loadedFile = true;
+        if (validator)
+            if (Error e = validator(parsed))
+                return blocked(Error::fail("Invalid transaction domain; preserve for inspection: " + e.message));
     }
     Generation actualPrimary, actualBackup;
     if (Error e = readGeneration(absolute, limit, actualPrimary))

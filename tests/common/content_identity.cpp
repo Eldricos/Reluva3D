@@ -38,7 +38,7 @@ void testRegistryDomainRecovery(const std::filesystem::path &tmp) {
     CHECK(registry.saveDetailed([](ConfigSavePoint point) {
         return point == ConfigSavePoint::kBackup;
     }).state == ConfigSaveState::kRecoveryRequired);
-    CHECK(!Config::reconcileSaveTransaction(path, kRegistryIniLimit, IniValueEncoding::kManaged));
+    CHECK(LocalModRegistry::reconcile(path).state == ConfigReconcileState::kCompleted);
     CHECK(!registry.load(path));
     ConfigQuarantine inspection;
     CHECK(LocalModRegistry::inspectQuarantine(path, ConfigRecoveryFile::kPrimary, inspection));

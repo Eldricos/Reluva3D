@@ -254,10 +254,21 @@ ConfigSaveResult LocalModRegistry::saveDetailed(ConfigSaveFault fault) {
         config.set(section, "package", record.packageId);
         config.set(section, "folder", pathText(record.folder));
     }
-    auto result = config.saveRecoverableDetailed(std::move(fault));
+    auto result = config.saveRecoverableDetailed(std::move(fault), [](const Config &generation) {
+        std::vector<LocalModRecord> ignored;
+        return decodeRegistry(generation, ignored);
+    });
     if (result.state == ConfigSaveState::kCommitted)
         _snapshot = std::move(config);
     return result;
+}
+
+ConfigReconcileResult LocalModRegistry::reconcile(const std::filesystem::path &path) {
+    return Config::reconcileSaveTransactionDetailed(path, kRegistryIniLimit, IniValueEncoding::kManaged,
+        [](const Config &file) {
+            std::vector<LocalModRecord> ignored;
+            return decodeRegistry(file, ignored);
+        });
 }
 
 Error LocalModRegistry::inspectQuarantine(const std::filesystem::path &path, ConfigRecoveryFile which,

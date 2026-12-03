@@ -187,85 +187,72 @@ void testManagedLimits(const std::filesystem::path &tmp) {
 
 void testSaveTransaction(const std::filesystem::path &tmp) {
     const auto path = tmp / "transaction.ini";
-    auto backup = path;
-    backup += ".previous";
     auto journal = path;
     journal += ".transaction";
-    const std::string older = "[test]\nvalue=older\n";
-    const std::string old = "[test]\nvalue=old\n";
-    const std::string next = "[test]\nvalue=new\n";
-    const auto write = [](const std::filesystem::path &file, const std::string &bytes) {
-        std::ofstream stream(file, std::ios::binary | std::ios::trunc);
-        stream << bytes;
-        CHECK(stream.good());
-    };
-    const auto name = (std::filesystem::canonical(path.parent_path()) / path.filename()).generic_u8string();
-    std::string binding(name.begin(), name.end());
-    binding += '\0';
-    binding += std::to_string(kMainIniLimit) + ":plain";
-    const auto stage = [&]() {
-        std::string intent = "RLV-CONFIG-TXN-2\n";
-        for (const auto &value : {binding, old, older, next}) {
-            const auto size = static_cast<uint64_t>(value.size());
-            for (unsigned i = 0; i < 8; ++i)
-                intent += static_cast<char>((size >> (8 * i)) & 0xff);
-            intent += value;
-        }
-        write(journal, intent);
-    };
-    write(path, old);
-    write(backup, older);
-    stage();
+    Config config;
+    CHECK(!config.loadStrict(path, true));
+    config.set("test", "value", "older");
+    CHECK(!config.saveRecoverable());
+    config.set("test", "value", "old");
+    CHECK(!config.saveRecoverable());
+    config.set("test", "value", "new");
+    CHECK(config.saveRecoverableDetailed([](ConfigSavePoint point) {
+        return point == ConfigSavePoint::kPrimary;
+    }).state == ConfigSaveState::kRecoveryRequired);
     const auto other = tmp / "other.ini";
     auto otherJournal = other;
     otherJournal += ".transaction";
-    auto otherBackup = other;
-    otherBackup += ".previous";
-    write(other, old);
-    write(otherBackup, older);
     std::filesystem::copy_file(journal, otherJournal);
     CHECK(Config::reconcileSaveTransaction(other));
     CHECK(std::filesystem::exists(otherJournal));
     CHECK(Config::reconcileSaveTransaction(path, kMainIniLimit, IniValueEncoding::kManaged));
     CHECK(std::filesystem::exists(journal));
+    Config read;
+    CHECK(read.loadStrict(path));
+    CHECK(read.loadBackup(path));
+    CHECK(Config::reconcileSaveTransactionDetailed(path).state == ConfigReconcileState::kAbandoned);
+    CHECK(!config.loadStrict(path));
+    CHECK(config.get("test", "value") == "old");
+    config.set("test", "value", "new");
+    CHECK(config.saveRecoverableDetailed([](ConfigSavePoint point) {
+        return point == ConfigSavePoint::kBackup;
+    }).state == ConfigSaveState::kRecoveryRequired);
+    CHECK(Config::reconcileSaveTransactionDetailed(path, kMainIniLimit, IniValueEncoding::kPlain,
+        [](const Config &generation) {
+            return generation.get("test", "value") == "old" ?
+                Error::fail("Invalid domain generation") : Error::success();
+        }).state == ConfigReconcileState::kBlocked);
+    CHECK(std::filesystem::exists(journal));
+    CHECK(Config::reconcileSaveTransactionDetailed(path).state == ConfigReconcileState::kCompleted);
+    CHECK(!read.loadStrict(path));
+    CHECK(read.get("test", "value") == "new");
+    CHECK(!read.loadBackup(path));
+    CHECK(read.get("test", "value") == "old");
+    std::ofstream(journal, std::ios::binary) << "damaged";
+    CHECK(Config::reconcileSaveTransaction(path));
+    CHECK(std::filesystem::exists(journal));
+}
+
+void testTransactionDirectoryReplacement(const std::filesystem::path &tmp) {
+    const auto directory = tmp / "managed";
+    const auto displaced = tmp / "displaced";
+    std::filesystem::create_directory(directory);
+    const auto path = directory / "profile.ini";
     Config config;
-    CHECK(config.loadStrict(path));
-    CHECK(config.loadBackup(path));
-    CHECK(!Config::reconcileSaveTransaction(path));
-    CHECK(!std::filesystem::exists(journal));
-    CHECK(!config.loadStrict(path));
-    CHECK(config.get("test", "value") == "old");
-    CHECK(!config.loadBackup(path));
-    CHECK(config.get("test", "value") == "older");
-    stage();
-    write(path, next);
-    CHECK(!Config::reconcileSaveTransaction(path));
-    CHECK(!config.loadStrict(path));
-    CHECK(config.get("test", "value") == "new");
-    CHECK(!config.loadBackup(path));
-    CHECK(config.get("test", "value") == "old");
-    write(backup, older);
-    stage();
-    write(path, "[test]\nvalue=external\n");
-    CHECK(Config::reconcileSaveTransaction(path));
-    CHECK(std::filesystem::exists(journal));
-    write(path, next);
-    CHECK(!Config::reconcileSaveTransaction(path));
-    CHECK(!Config::reconcileSaveTransaction(path));
-    // A syntactically invalid old generation must not become the backup.
-    std::string invalid = "RLV-CONFIG-TXN-2\n";
-    for (const auto &value : {binding, std::string("malformed"), old, next}) {
-        const auto size = static_cast<uint64_t>(value.size());
-        for (unsigned i = 0; i < 8; ++i)
-            invalid += static_cast<char>((size >> (8 * i)) & 0xff);
-        invalid += value;
-    }
-    write(journal, invalid);
-    CHECK(Config::reconcileSaveTransaction(path));
-    CHECK(std::filesystem::exists(journal));
-    write(journal, "damaged");
-    CHECK(Config::reconcileSaveTransaction(path));
-    CHECK(std::filesystem::exists(journal));
+    CHECK(!config.loadStrict(path, true));
+    config.set("test", "value", "old");
+    CHECK(!config.saveRecoverable());
+    config.set("test", "value", "new");
+    CHECK(config.saveRecoverableDetailed([](ConfigSavePoint point) {
+        return point == ConfigSavePoint::kBackup;
+    }).state == ConfigSaveState::kRecoveryRequired);
+    std::filesystem::rename(directory, displaced);
+    std::filesystem::copy(displaced, directory, std::filesystem::copy_options::recursive);
+    CHECK(Config::reconcileSaveTransactionDetailed(path).state == ConfigReconcileState::kBlocked);
+    CHECK(std::filesystem::exists(directory / "profile.ini.transaction"));
+    std::filesystem::remove_all(directory);
+    std::filesystem::rename(displaced, directory);
+    CHECK(Config::reconcileSaveTransactionDetailed(path).state == ConfigReconcileState::kCompleted);
 }
 
 void testExactSnapshot(const std::filesystem::path &tmp) {
@@ -510,7 +497,7 @@ void testProfileDomainRecovery(const std::filesystem::path &tmp) {
         [](ConfigSavePoint point) { return point == ConfigSavePoint::kBackup; });
     CHECK(result.state == ConfigSaveState::kRecoveryRequired);
     CHECK(profile.revision == revision);
-    CHECK(!Config::reconcileSaveTransaction(path, kProfileIniLimit, IniValueEncoding::kManaged));
+    CHECK(reconcileStoredProfile(root, profile.targetId, profile.profileId).state == ConfigReconcileState::kCompleted);
     CHECK(!readStoredContentProfile(root, profile.targetId, profile.profileId, profile));
     CHECK(profile.name == "Changed");
     ConfigQuarantine inspection;
@@ -814,6 +801,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"managed value encoding", testManagedEncoding},
     {"managed file limits", testManagedLimits},
     {"interrupted save transaction", testSaveTransaction},
+    {"transaction directory replacement", testTransactionDirectoryReplacement},
     {"exact configuration snapshot", testExactSnapshot},
     {"configuration save checkpoint failures", testSaveFaults},
     {"per-generation configuration failures", testGenerationFaults},

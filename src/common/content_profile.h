@@ -64,6 +64,9 @@ ConfigSaveResult writeStoredContentProfileDetailed(const std::filesystem::path &
                                                    StoredContentProfile &profile,
                                                    ConfigSaveFault fault = {});
 /** Inspect a damaged or domain-invalid profile generation for quarantine. */
+/** Reconcile only generations valid for this target and profile. */
+ConfigReconcileResult reconcileStoredProfile(const std::filesystem::path &root,
+                                              std::string_view targetId, std::string_view profileId);
 Error inspectStoredProfileQuarantine(const std::filesystem::path &root, std::string_view targetId,
                                      std::string_view profileId, ConfigRecoveryFile which,
                                      ConfigQuarantine &out);
