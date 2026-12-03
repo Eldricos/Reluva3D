@@ -847,6 +847,22 @@ to the primary per-game folder layout. Implementation follows the
 review; discovery and adapter integration remain in their assigned
 packages.
 
+#### R1 owner review: Group B (accepted)
+
+| ID | Disposition | Implementation direction |
+|---|---|---|
+| B1 | Accepted | Retain versioned, human-readable INI as the management format; separate supporting files where future complexity warrants. |
+| B2 | Accepted | Named, documented per-file limits: manifest 64 KiB, dedicated and portable profiles 4 MiB each, shared registry 32 MiB. Retain bounded reference counts; report excess without truncation. Engine resource limits remain engine-defined. |
+| B3 | Accepted | Accept ordinary unknown metadata and preserve it where applicable; reject unsupported required features, unsupported schemas, duplicate sections/keys, malformed syntax, invalid UTF-8 and missing required fields; document optional defaults. |
+| B4 | Accepted | Unicode metadata, canonical ASCII identifiers and lossless filesystem paths; field-specific validation and documented escaping/encoding where needed to avoid whitespace loss. |
+| B5 | Accepted | Distinguish first-run vanilla, explicit vanilla, named profile, temporary vanilla and unavailable/damaged profile. Temporary vanilla leaves saved choices intact. Vanilla excludes community mods and optional enhancements while retaining applicable legitimate official release configuration and mandatory engine requirements. |
+| B6 | Accepted | Main INI holds target identity, installation settings, active reference and target RMS settings; dedicated files hold authoritative profile choices and revision. Publish references only after profile persistence succeeds. |
+| B7 | Accepted | Explicit non-destructive, retry-safe embedded migration with completion tracking; explicit copy mapping, original records retained through verification, optional explicit archive/cleanup thereafter. |
+| B8 | Accepted | Distinguish valid inactive profiles from incomplete migration/import operations. Track incomplete operations and offer resume, retain or discard; never delete solely because a profile is not selected. |
+
+All eight Group B recommendations are accepted without modifications.
+Implementation corrections follow the review.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide
