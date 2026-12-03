@@ -507,6 +507,37 @@ The shared resolver already excludes disabled entries; actual native
 filesystem and menu enforcement is not implemented until the relevant
 engine adapter. Groups A through D are decided, not implemented.
 
+#### Group E: resource architecture (accepted with modifications)
+
+| ID | Accepted decision | Implementation follow-up |
+|---|---|---|
+| E1 | Deterministic last-applicable-layer wins | Later community mods in the configured list override earlier mods; keep official ordering, mandatory fixes and generated caches distinct |
+| E2 | Extended virtual deletions and replacements | Explicit file and directory whiteouts, virtual renames, restoration and boundary-safe matching; never delete source files |
+| E3 | Strict default namespace collision handling | Explicit file/directory replacements; verified engine-specific namespace exceptions |
+| E4 | Implement both virtual archive-member resolution and generated replacement archives | Common member-addressing model; each engine uses the supported approach, preferring virtual resolution; format-specific writers and runtime adapters in later phases |
+| E5 | Reuse shared archive architecture | Separate RMS policy from general resource access; reuse existing readers and consolidate interfaces without changing disabled-RMS behavior |
+| E6 | Familiar later-mod-wins ordering by default; optional advanced per-resource control | Report overlap, identical bytes, deletions and winning sources; optional explicit resource selection in Phase 6 must respect authorization, official integrity and network restrictions |
+| E7 | Verified resource transformations | Read-only inputs, verified binary patch source identity, validated outputs and isolated disposable cache; compatibility overrides do not bypass source verification |
+
+All seven recommendations were accepted, with the owner's explicit
+modifications to E4 and E6 above. Implement both archive-member
+approaches, not merely one chosen globally. Later entries in the
+community list win by default; advanced overrides are optional.
+
+The owner further clarified Group D: disabling a composite mod
+disables every component, not merely its native selection entry.
+For example, disabling Fixes and Textures means neither the fixes
+nor the textures are exposed. No resources, archive members, scripts,
+patches, derived/generated outputs, or other contributions from any
+disabled mod may appear in the effective game namespace. This applies
+to discovery, enumeration, direct reads, archives, executable loads,
+transformations and cached artifacts across native, rebuilt and guest
+engines. A resource independently supplied by the base or an enabled
+layer can remain visible. Stale generated artifacts must never expose
+disabled contributions. Treat this as a mandatory adapter acceptance
+test, not just a native-menu filter. Groups A through E are decided,
+not implemented.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide
