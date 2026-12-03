@@ -503,6 +503,7 @@ void testProfileDomainRecovery(const std::filesystem::path &tmp) {
         [](ConfigSavePoint point) { return point == ConfigSavePoint::kBackup; });
     CHECK(result.state == ConfigSaveState::kRecoveryRequired);
     CHECK(profile.revision == revision);
+    CHECK(writeStoredContentProfileDetailed(root, profile).state == ConfigSaveState::kRecoveryRequired);
     CHECK(reconcileStoredProfile(root, profile.targetId, profile.profileId).state == ConfigReconcileState::kCompleted);
     CHECK(!readStoredContentProfile(root, profile.targetId, profile.profileId, profile));
     CHECK(profile.name == "Changed");
@@ -936,6 +937,35 @@ void testOversizedPreviousGeneration(const std::filesystem::path &tmp) {
     CHECK(read.get("test", "value") == "new");
 }
 
+void testManagedWriteInterfaces(const std::filesystem::path &tmp) {
+    const auto path = tmp / "managed-interfaces.ini";
+    Config file;
+    CHECK(!file.loadStrict(path, true));
+    file.set("test", "value", "first");
+    CHECK(!file.saveRecoverable());
+    file.set("test", "value", "second");
+    CHECK(!file.saveRecoverable());
+    file.set("test", "value", "proposed");
+    CHECK(file.save());
+    CHECK(file.saveAtomic());
+    CHECK(file.saveStrictAtomic());
+    Config backup;
+    CHECK(!backup.loadBackup(path));
+    CHECK(backup.save());
+    CHECK(backup.saveAtomic());
+    CHECK(backup.saveStrictAtomic());
+    CHECK(file.saveRecoverableDetailed([](ConfigSavePoint point) {
+        return point == ConfigSavePoint::kPrimary;
+    }).state == ConfigSaveState::kRecoveryRequired);
+    CHECK(Config::checkNoPendingTransaction(path));
+    CHECK(file.saveStrictAtomic());
+    CHECK(!Config::reconcileSaveTransaction(path));
+    CHECK(!Config::checkNoPendingTransaction(path));
+    Config read;
+    CHECK(!read.loadStrict(path));
+    CHECK(read.get("test", "value") == "second");
+}
+
 void testRecovery(const std::filesystem::path &tmp) {
     const auto path = tmp / "recoverable.ini";
     Config first;
@@ -1239,6 +1269,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"unified domain revision", testUnifiedDomainRevision},
     {"recovery limits and late quarantine", testRecoveryLimitsAndLateQuarantine},
     {"oversized previous generation", testOversizedPreviousGeneration},
+    {"managed write interface isolation", testManagedWriteInterfaces},
     {"profile domain quarantine and outcomes", testProfileDomainRecovery},
     {"recoverable managed INI", testRecovery},
     {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},

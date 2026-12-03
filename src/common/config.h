@@ -147,6 +147,8 @@ public:
                      IniValueEncoding encoding = IniValueEncoding::kPlain);
     /** Reject unsupported required metadata features; ordinary unknown keys remain inert. */
     Error checkRequiredFeatures() const;
+    /** Inspect whether an intent blocks ordinary managed operations, without replaying it. */
+    static Error checkNoPendingTransaction(const std::filesystem::path &primary);
     /** All section names, including global and engine sections. */
     std::vector<std::string> sections() const;
     /** Replace the settings file only after a complete same-directory temporary write. */
