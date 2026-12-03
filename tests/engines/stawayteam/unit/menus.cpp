@@ -638,7 +638,7 @@ void testBriefing() {
         "\t\t\t\tText=01 Two\n\t\t\t\tWho is speaking=Data\n\t\t\t\tFrame to start=707\n\t\t\t}\n"
         "\t\t}\n\t}\n}\n");
     data.files["Levels/Mission 01/Mission 01.RDS"] =
-        bytesOf(":01 One\nThe first line of the briefing.\n:01 Two\nThe second.\n");
+        bytesOf(":01 One\r\nThe first line of the briefing.\r\n:01 Two\r\nThe second.\r\n");
     Mission mission;
     CHECK(!loadMission(data, 1, mission) && mission.showBriefing && mission.loopMovie);
     CHECK(mission.briefingMovie == "Generic/None.bik" && mission.briefingMusic == "Briefing.ogg");
@@ -674,6 +674,78 @@ void testBriefing() {
     end.key = 'e';
     end.mods = keymod::kAlt;
     CHECK(screen.handleEvent(end, 1030) == BriefingScreen::Choice::kEndBriefing);
+
+    // Fifteen lines (the test font's) in a window of 20 pixels: its scroll
+    // bar, by pixels (0x4e81c0): the text 6 a line less the spacing, 89, so
+    // 69 to scroll; between the arrows 20, the thumb the least, 4 long, as
+    // 400 / 89 is less (0x4e7c80).
+    std::string longText;
+    for (int i = 0; i < 10; ++i)
+        longText += i ? " AAA" : "AAA";
+    data.files["Levels/Mission 01/Mission 01.RDS"] = bytesOf(":01 One\r\nB\r\n:01 Two\r\n" + longText + "\r\n");
+    data.files["Cache/Fonts/Test.seq16"] = fontFile({solidFrame(3, 5, 0xffff), solidFrame(4, 5, 0xffe0)}, 65);
+    data.files["Cache/Interface/Screens/Briefing/Scroll Background.frm16"] = solidFrame(19, 40, 0x1111);
+    for (const char *name : {"Scroll Up Default", "Scroll Up Press", "Scroll Down Default", "Scroll Down Press"})
+        data.files["Cache/Interface/Screens/Briefing/" + std::string(name) + ".frm16"] = solidFrame(19, 10, 0x2222);
+    data.files["Cache/Interface/Screens/Briefing/Scroll Thumb.frm16"] = solidFrame(19, 4, 0x3333);
+    TextObject scrolling;
+    CHECK(!readTextObject("CRules\n{\n\tCustom Rules=CCustomRules\n\t{\n\t\tMenu=Array\n\t\t{\n"
+                          "\t\t\tItem Count=1\n\t\t\tMenu=CAnimatedMenuInfo\n\t\t\t{\n"
+                          "\t\t\t\tMenu Name=Briefing Screen\n\t\t\t\tMenu Definition=CStarTrekBriefingMenu\n"
+                          "\t\t\t\t{\n\t\t\t\t\tTextDisplay Text Speed=10\n"
+                          "\t\t\t\t\tBriefing Text Font=Test\n\t\t\t\t\tTextDisplay Window Pos=100,100\n"
+                          "\t\t\t\t\tTextDisplay Pos=0,0\n\t\t\t\t\tTextDisplay Size=12,20\n"
+                          "\t\t\t\t\tTextDisplay Text Spacing=1\n\t\t\t\t\tScroll Pos=12,0\n"
+                          "\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n",
+                          scrolling));
+    BriefingScreen tall(data, "", scrolling, mission, options, nullptr, 0);
+    // On to the second line, the long one, typed whole.
+    CHECK(tall.handleEvent(space, 0) == BriefingScreen::Choice::kNone);
+    tall.draw(surface, 1);
+    tall.draw(surface, 1);
+    CHECK(tall.handleEvent(space, 1) == BriefingScreen::Choice::kNone);
+    tall.draw(surface, 1);
+    CHECK(tall.line() == 1 && tall.typed() && tall.scrolled() == 0);
+    const auto click = [&](int x, int y) {
+        Event down;
+        down.type = EventType::kMouseDown;
+        down.button = MouseButton::kLeft;
+        down.mouseX = x;
+        down.mouseY = y;
+        tall.handleEvent(down, 2);
+        Event up = down;
+        up.type = EventType::kMouseUp;
+        tall.handleEvent(up, 2);
+        tall.draw(surface, 2);
+    };
+    // The down arrow a pixel; the wheel 12 a notch; below the thumb 10.
+    click(120, 135);
+    CHECK(tall.scrolled() == 1);
+    Event wheel;
+    wheel.type = EventType::kMouseWheel;
+    wheel.wheelY = -1;
+    tall.handleEvent(wheel, 2);
+    tall.draw(surface, 2);
+    CHECK(tall.scrolled() == 13);
+    click(120, 128);
+    CHECK(tall.scrolled() == 23);
+    // The thumb, at 110 + 23 x 16 / 69 = 115, dragged up 2 pixels: 2 x 69
+    // / 16 = 8 back, as near as whole pixels go.
+    Event grab;
+    grab.type = EventType::kMouseDown;
+    grab.button = MouseButton::kLeft;
+    grab.mouseX = 120;
+    grab.mouseY = 116;
+    tall.handleEvent(grab, 3);
+    Event move = grab;
+    move.type = EventType::kMouseMove;
+    move.mouseY = 114;
+    tall.handleEvent(move, 3);
+    CHECK(tall.scrolled() == 15);
+    // Over the top, held to none; the up arrow at none stays there.
+    move.mouseY = 50;
+    tall.handleEvent(move, 3);
+    CHECK(tall.scrolled() == 0);
 }
 void testDebriefing() {
     MemoryArchive data;
@@ -688,7 +760,8 @@ void testDebriefing() {
                 "\t\t\tArray Item=CBriefingScriptLine\n\t\t\t{\n\t\t\t\tScript=Mission 01/Mission 01\n"
                 "\t\t\t\tText=01 Debrief2\n\t\t\t\tWho is speaking=Data\n\t\t\t}\n"
                 "\t\t}\n\t}\n}\n");
-    data.files["Levels/Mission 01/Mission 01.RDS"] = bytesOf(":01 Debrief\nWell done.\n:01 Debrief2\nAgreed.\n");
+    data.files["Levels/Mission 01/Mission 01.RDS"] =
+        bytesOf(":01 Debrief\r\nWell done.\r\n:01 Debrief2\r\nAgreed.\r\n");
     Mission mission;
     CHECK(!loadMission(data, 1, mission) && mission.showDebriefing && mission.debriefingMusic == "Debriefing.ogg");
     CHECK(mission.debriefing.size() == 2 && mission.debriefing[1].speaker == "Data" && mission.briefing.empty());

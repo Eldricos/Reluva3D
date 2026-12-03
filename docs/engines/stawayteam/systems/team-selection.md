@@ -188,9 +188,11 @@ had by `resolveInventories` and `heldAs`. The figures' time is the
 screen's own, from 0 as it's first drawn, as the program's starts as
 the screen's made (`0x5e6c65`) and goes on with its updates
 (`0x5e6e70`). A place answers a click or the mouse where its officer's
-figure, body or head as drawn then, isn't see-through (`0x5e71b0`, the
-pictures' own test, slot `0xc8`, taken as their pixels'); an empty
-place doesn't. The
+figure, body or head as drawn then, meets it by the frame's own test
+(`0x5e71b0`, slot `0xc8`, a `CFrame`'s `0x4b4d00`): within its bounds
+about its origin, in a run of its pixels drawn whole or blended,
+whatever their alpha, or the column just past one, but the 64th after a
+run from the first (`0x4b7960`, `Frame::hits`); an empty place doesn't. The
 transporter's random numbers roll as the briefing's
 ([briefing.md](briefing.md#the-screen)).
 
@@ -217,5 +219,4 @@ transporter's random numbers roll as the briefing's
 
 ## Open questions
 
-- **A picture's own test:** whether slot `0xc8` takes a pixel as there
-  by its colour key, as Reluva takes it.
+None now.

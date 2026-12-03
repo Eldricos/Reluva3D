@@ -26,6 +26,11 @@ struct Frame {
     uint32_t flags = 0;           // 0x20 for raw pixels, 0x2024 for run-length coded ones; not otherwise known
     std::vector<uint16_t> pixels; // RGB 5:6:5, width x height, top row first
     std::vector<uint8_t> alpha;   // for each pixel: 0 not drawn, 255 opaque, between them blended
+    // For each pixel, whether a click there meets the frame, as the game's
+    // own test has it (0x4b4d00, 0x4b7960): in a run of pixels drawn whole
+    // or blended, whatever its alpha, or just past one, but for the 64th
+    // column after a run from the first. Empty for raw frames.
+    std::vector<bool> hits;
 };
 
 /**

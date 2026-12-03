@@ -47,6 +47,47 @@ constexpr std::array<ButtonSpec, 4> kButtons = {{{"ExitButton", "Exit"},
                                                  {"EndBriefingButton", "End Briefing"}}};
 enum ButtonIndex : int { kExit, kReplay, kContinue, kEndBriefing };
 
+// The scroll bar's steps, in pixels: an arrow's line, the track's page
+// (0x4e81c0's defaults, 1 and 10) and a wheel's notch (0x6197e0); and
+// its thumb's least length (0x4e7c80).
+constexpr int kLineStep = 1;
+constexpr int kPageStep = 10;
+constexpr int kWheelStep = 12;
+constexpr int kLeastThumb = 4;
+
+// `w` x `h` of an RGBA32 surface's pixels copied from one place to another,
+// each clipped to its surface.
+void copyRect(const Surface &from, int fx, int fy, Surface &to, int tx, int ty, int w, int h) {
+    for (int row = 0; row < h; ++row) {
+        const int sy = fy + row;
+        const int dy = ty + row;
+        if (sy < 0 || sy >= from.h || dy < 0 || dy >= to.h)
+            continue;
+        for (int col = 0; col < w; ++col) {
+            const int sx = fx + col;
+            const int dx = tx + col;
+            if (sx >= 0 && sx < from.w && dx >= 0 && dx < to.w)
+                std::copy_n(from.pixels.data() + size_t(sy) * size_t(from.pitch) + size_t(sx) * 4, 4,
+                            to.pixels.data() + size_t(dy) * size_t(to.pitch) + size_t(dx) * 4);
+        }
+    }
+}
+
+// `img` drawn stretched to `w` x `h`, nearest pixel, as the bar draws its
+// pictures into their places (0x4e82a0).
+image::Image stretched(const image::Image &img, int w, int h) {
+    image::Image out;
+    if (img.w <= 0 || img.h <= 0 || w <= 0 || h <= 0)
+        return out;
+    out.w = w;
+    out.h = h;
+    out.rgba.resize(size_t(w) * size_t(h) * 4);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x)
+            std::copy_n(img.pixel(x * img.w / w, y * img.h / h), 4, out.pixel(x, y));
+    return out;
+}
+
 std::string withoutExtension(std::string name) {
     const size_t dot = name.rfind('.');
     if (dot != std::string::npos && name.find('/', dot) == std::string::npos)
@@ -234,12 +275,20 @@ BriefingScreen::Choice BriefingScreen::handleEvent(const Event &ev, uint64_t now
         _advance = true;
         return Choice::kNone;
     }
+    // The wheel 12 pixels a notch (0x4e7100); the thumb dragged, the text
+    // following the mouse (0x4e6fe0).
     if (ev.type == EventType::kMouseWheel)
-        _scroll = std::max(0, _scroll - ev.wheelY);
+        _scroll = std::max(0, _scroll - kWheelStep * ev.wheelY);
     if (ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft && clickBar(ev.mouseX, ev.mouseY))
         return Choice::kNone;
-    if (ev.type == EventType::kMouseUp)
+    if (ev.type == EventType::kMouseMove && _bar.dragging && _bar.track > _bar.thumbLength)
+        _scroll =
+            std::clamp(_bar.dragFromScroll + (ev.mouseY - _bar.dragFromY) * _bar.most / (_bar.track - _bar.thumbLength),
+                       0, _bar.most);
+    if (ev.type == EventType::kMouseUp) {
         _bar.pressed = 0;
+        _bar.dragging = false;
+    }
     switch (_buttons.handleEvent(ev, _mixer)) {
     case kContinue:
         _advance = true;
@@ -286,60 +335,71 @@ void BriefingScreen::drawText(Surface &screen) {
         indent = _portraitBackground.w + 2;
         narrow = lineHeight > 0 ? _portraitBackground.h / lineHeight + 1 : 0;
     }
-    // What's been typed, broken into lines as it goes (0x568e60); with the
-    // scroll bar, short of it (inferred).
-    const int shown = lineHeight > 0 ? std::max(1, (th + spacing) / lineHeight) : 1;
+    // What's been typed, broken into lines as it goes (0x568e60) at the
+    // window's whole width, the bar over its right edge (0x473389). It
+    // scrolls by pixels: the text up by as many as the bar's at (0x4729fa).
     const std::string_view typed = std::string_view(_text).substr(0, size_t(_typed));
-    std::vector<std::string> lines = _textFont.wrap(typed, tw, indent, narrow);
-    if (int(lines.size()) > shown && _bar.background.w > 0)
-        lines = _textFont.wrap(typed, tw - _bar.background.w, indent, narrow);
-    _scroll = std::clamp(_scroll, 0, std::max(0, int(lines.size()) - shown));
-    for (int i = 0; i < shown && _scroll + i < int(lines.size()); ++i) {
-        const int n = _scroll + i;
-        _textFont.draw(screen, x + (n < narrow ? indent : 0), y + i * lineHeight, lines[size_t(n)]);
+    const std::vector<std::string> lines = _textFont.wrap(typed, tw, indent, narrow);
+    const int height = lines.empty() ? 0 : lineHeight * int(lines.size()) - spacing;
+    _scroll = std::clamp(_scroll, 0, std::max(0, height - th));
+    {
+        // Drawn into the window alone, so a line half scrolled out is cut.
+        Surface window;
+        window.create(std::max(1, tw), std::max(1, th), PixelFormat::kRGBA32);
+        copyRect(screen, x, y, window, 0, 0, tw, th);
+        for (size_t n = 0; n < lines.size(); ++n) {
+            const int ly = int(n) * lineHeight - _scroll;
+            if (ly + lineHeight > 0 && ly < th)
+                _textFont.draw(window, (int(n) < narrow ? indent : 0), ly, lines[n]);
+        }
+        copyRect(window, 0, 0, screen, x, y, tw, th);
     }
-    // The scroll bar, at Scroll Pos in the text window, only while there's
-    // more text than shows (0x47331c): its up arrow at its top, its down
-    // arrow at its bottom, the thumb between them by how far it's
-    // scrolled (inferred: its layout, 0x4e72a0, isn't traced through).
-    _bar.shown = int(lines.size()) > shown && _bar.background.h > 0;
-    if (!_bar.shown)
+    // The scroll bar, at Scroll Pos in the text window, only while the text's
+    // taller than it (0x47331c, 0x4727a0): its up arrow at its top left, its
+    // down arrow at its bottom right, the thumb stretched over the bar's
+    // width between them, its length and place by how far it scrolls
+    // (0x4e84b0, 0x4e7c80).
+    _bar.shown = height > th && _bar.background.h > 0;
+    if (!_bar.shown) {
+        _bar.dragging = false;
         return;
+    }
     int sx = 0;
     int sy = 0;
     readPoint(_def, "Scroll Pos", sx, sy);
     _bar.x = wx + sx;
     _bar.y = wy + sy;
-    _bar.most = int(lines.size()) - shown;
-    _bar.page = shown;
+    _bar.most = height - th;
+    _bar.track = std::max(0, _bar.background.h - _bar.upDefault.h - _bar.downDefault.h);
+    _bar.thumbLength = std::max(kLeastThumb, _bar.track * _bar.track / (_bar.track + _bar.most));
+    _bar.thumbTop = _bar.y + _bar.upDefault.h + _scroll * (_bar.track - _bar.thumbLength) / _bar.most;
     image::blit(screen, _bar.background, _bar.x, _bar.y);
     image::blit(screen, _bar.pressed < 0 ? _bar.upPress : _bar.upDefault, _bar.x, _bar.y);
     const image::Image &down = _bar.pressed > 0 ? _bar.downPress : _bar.downDefault;
-    image::blit(screen, down, _bar.x, _bar.y + _bar.background.h - down.h);
-    const int top = _bar.y + _bar.upDefault.h;
-    const int track = _bar.background.h - _bar.upDefault.h - _bar.downDefault.h - _bar.thumb.h;
-    image::blit(screen, _bar.thumb, _bar.x, top + (_bar.most > 0 ? track * _scroll / _bar.most : 0));
+    image::blit(screen, down, _bar.x + _bar.background.w - down.w, _bar.y + _bar.background.h - down.h);
+    image::blit(screen, stretched(_bar.thumb, _bar.background.w, _bar.thumbLength), _bar.x, _bar.thumbTop);
 }
 
 bool BriefingScreen::clickBar(int x, int y) {
-    // An arrow a line up or down; above or below the thumb, a window's
-    // worth (inferred).
+    // An arrow a pixel up or down; above or below the thumb, 10; on the
+    // thumb, a drag (0x4e6c10, 0x4e6ecc, 0x4e6f75).
     if (!_bar.shown || x < _bar.x || x >= _bar.x + _bar.background.w || y < _bar.y || y >= _bar.y + _bar.background.h)
         return false;
     const int bottom = _bar.y + _bar.background.h;
     if (y < _bar.y + _bar.upDefault.h) {
         _bar.pressed = -1;
-        _scroll = std::max(0, _scroll - 1);
+        _scroll = std::max(0, _scroll - kLineStep);
     } else if (y >= bottom - _bar.downDefault.h) {
         _bar.pressed = 1;
-        _scroll = std::min(_bar.most, _scroll + 1);
+        _scroll = std::min(_bar.most, _scroll + kLineStep);
+    } else if (y < _bar.thumbTop) {
+        _scroll = std::max(0, _scroll - kPageStep);
+    } else if (y >= _bar.thumbTop + _bar.thumbLength) {
+        _scroll = std::min(_bar.most, _scroll + kPageStep);
     } else {
-        const int track = _bar.background.h - _bar.upDefault.h - _bar.downDefault.h - _bar.thumb.h;
-        const int thumbY = _bar.y + _bar.upDefault.h + (_bar.most > 0 ? track * _scroll / _bar.most : 0);
-        if (y < thumbY)
-            _scroll = std::max(0, _scroll - _bar.page);
-        else if (y >= thumbY + _bar.thumb.h)
-            _scroll = std::min(_bar.most, _scroll + _bar.page);
+        _bar.dragging = true;
+        _bar.dragFromY = y;
+        _bar.dragFromScroll = _scroll;
     }
     return true;
 }

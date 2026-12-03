@@ -33,13 +33,25 @@ In `Star Trek.exe`: `0x4b3a30`, reading 28 bytes.
 | 4 | 2 | Origin y, signed |
 | 6 | 2 | Width |
 | 8 | 2 | Height |
-| 10 | 2 | Not read by the loader: the same within a folder (2,257 for every `War Room` texture), not the number of colours |
-| 12 | 4 | Flags: `0x20` raw, `0x2024` run-length coded; their bits' meanings aren't known |
+| 10 | 2 | Never written: the game's writer fills the rest of the header and leaves these two bytes as they were on its stack (`0x4b3d20`), so they're whatever the tool that saved the file had there, 36 values over the 672 files, the same within a folder (2,257 for every `War Room` texture); the loader doesn't read them (`0x4b3a30`) |
+| 12 | 4 | Flags (below): `0x20` raw, `0x2024` run-length coded |
 | 16 | 4 | Block 0's size: the pixels drawn whole |
 | 20 | 4 | Block 1's size: the blended pixels' alpha, or 0 |
 | 24 | 4 | Block 2's size: the blended pixels, or 0 |
 
 The game reads no block over 4 MB (`0x4b3ae3`).
+
+The flags (kept at the frame's `+0x28`):
+
+| Bits | Meaning |
+|---|---|
+| `0xf0` | The depth: `0x10` 8, `0x20` 16, `0x40` 24, `0x80` 32 bits a pixel (`0x4b48d0`, which the writer puts in byte 1) |
+| `0x07` | The coding: 0 raw; `0x4` run-length coded with blocks 1 and 2 (`0x4b5290`); `0x1` and `0x2` two others, in no file (`0x4b4d49`, `0x4b5151`). With one, block 0 begins with its own size (`0x4b3d58`) |
+| `0x2000` | Set with a coding by the game's own coder (`0x4b9c8e`) and kept when a frame's made again (`0x4b9cab`): a coded picture. Nothing found draws differently by it; 203 of the 500 `0x2024` frames have no blended pixels |
+| `0x4000` | The game's own while it runs, cleared on loading (`0x4b3ecc`, `0x4b40fb`, `0x4b5330`); in no file |
+
+`Levels/Mission 16/16 Borg Rescue.frm16` isn't a frame: it begins
+`FRAME\0` and has no `0x2e`, and the game refuses it.
 
 ### The blocks
 
@@ -124,6 +136,4 @@ are in `DATA.dat`.
 
 ## Open questions
 
-- **The header's bytes 10-11:** the loader doesn't read them.
-- **The flags' bits:** `0x20` and `0x2024` are the only values seen, and
-  the blocks themselves say how they're coded.
+None now.

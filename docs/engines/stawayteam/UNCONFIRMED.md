@@ -50,9 +50,6 @@ None now.
   program adds the Height to the aim only when the shooter's `+0x10` is
   0 (`0x5c9675`), a field not identified
   ([systems/maps.md](systems/maps.md#open-questions)).
-- **The team selection:** a figure's picture answering where it isn't
-  see-through
-  ([systems/team-selection.md](systems/team-selection.md#open-questions)).
 
 ## Guessed
 
@@ -81,3 +78,8 @@ it belongs to says so, an item can go. -->
   (`0x5b6c40`); a skip past a beam-in leaving the team hidden
   (`0x583984`); the paths' walk, and a patrol begun again as it's
   entered, a path at its nearest corner (`0x532e20`, `0x42942a`).
+- **December 2026, traced in the program:** a team-selection figure's
+  click by its frame's runs (`0x4b7960`); the briefing's scroll bar
+  (`0x4e81c0`); the `.rds` reader's lines (`0x4ae9c0`); frm16's flags and
+  bytes 10-11 (`0x4b3d20`); `BlackBias.pal` loaded and unused
+  (`0x44bbca`); the class table's five unnamed properties (`0x4c2c20`).

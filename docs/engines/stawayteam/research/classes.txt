@@ -1,5 +1,5 @@
 # Star Trek: Away Team: classes and their properties, read from Star Trek.exe by
-# tools/stawayteam-re/stat_classes.py: 553 classes, 2084 properties (710 copies of
+# tools/stawayteam-re/stat_classes.py: 553 classes, 2079 properties (715 copies of
 # registrations left out, 2 not placed). Inherited properties come first and
 # are not repeated. 67 inline objects' classes are from the text files in
 # DATA.dat, 13 from their owners' code. See
@@ -87,9 +87,8 @@ class CAmbientSoundAI version=616775.0 parent=CLayerPartAI own-data=- size=48 gl
   "Layer Sound Handle" int
 class CAmmunitionInventoryDetailRenderer version=52.0 parent=CInventoryDetailRenderer own-data=- size=4 global=0xb8b928
 class CAmmunitionInventoryItem version=379238.0 parent=CCountInventoryItem own-data=- size=28 global=0xb8b910
-class CAndAction version=5247.0 parent=CMultipleActionsAction own-data=- size=20 global=0x71edc0
+class CAndAction version=5200.0 parent=CMultipleActionsAction own-data=- size=20 global=0x71edc0
   "Early Exit" bool
-  "?" unknown
 class CAnimatedMenuInfo version=142.0 parent=- own-data=- size=20 global=0xb8a520
   "Menu Name" choice
   "Menu Font" choice
@@ -366,7 +365,7 @@ class CCheckTeamTouchingAction version=137701.0 parent=CStarTrekTargetedAction o
 class CCheckTouchingAction version=137748.0 parent=CStarTrekTargetedAction own-data=- size=16 global=0xb8a444
   "Target Polygon" name
 class CChildList version=48.0 parent=- own-data=- size=20 global=0x721154
-  "Child List" array element=unknown
+  "Child List" array element=object
 class CClearCategoryAction version=2747.0 parent=CStarTrekAction own-data=- size=16 global=0xb8a414
   "Who to Clear" name
   "Category to Clear" text
@@ -425,7 +424,7 @@ class CCurrentSelectList version=95.0 parent=- own-data=- size=24 global=0xb8a57
   "Player ID" int
 class CCustomRules version=1.0 parent=- own-data=- size=4 global=0x771338
 class CCustomRulesList version=48.0 parent=- own-data=- size=20 global=0x771334
-  "Custom Rules List" array element=unknown
+  "Custom Rules List" array element=object
 class CCylinderParticleStartPositionType version=12288.0 parent=CDiskParticleStartPositionType own-data=- size=108 global=0x72ec20
   "Height of Cylinder" inline class=CLengthEnvelope size=32
 class CDamageTypeDefinition version=48.0 parent=- own-data=- size=8 global=0x71df0c
@@ -1163,9 +1162,8 @@ class CMovieNernie version=2496.0 parent=CNernie own-data=- size=20 global=0x72e
   "Movie to Play" choice
 class CMultipleActionsAction version=101.0 parent=CAction own-data=- size=16 global=0x71edac
   "Action" array element=object
-class CMultipleDelayedActionsAction version=5246.0 parent=CMultipleActionsAction own-data=- size=20 global=0x71edb0
+class CMultipleDelayedActionsAction version=5199.0 parent=CMultipleActionsAction own-data=- size=20 global=0x71edb0
   "Delay Between Actions" float
-  "?" unknown
 class CNamedValue version=1.0 parent=- own-data=- size=4 global=0x72e5f8
 class CNeedItemMissionObjective version=863274.0 parent=CStandardMissionObjective own-data=- size=48 global=0x72e454
   "Item Needed" choice
@@ -1211,9 +1209,8 @@ class COnlyOnceEveryXSecondsAction version=241.0 parent=CAction own-data=- size=
   "Next Alowable Time" float
   "Fail Action" object
 class COpenDoorAction version=7498.0 parent=CXDoorAction own-data=- size=16 global=0x71edf4
-class COrAction version=5246.0 parent=CMultipleActionsAction own-data=- size=20 global=0x71edc8
+class COrAction version=5199.0 parent=CMultipleActionsAction own-data=- size=20 global=0x71edc8
   "Early Exit" bool
-  "?" unknown
 class COtherMapAction version=2747.0 parent=CStarTrekAction own-data=- size=16 global=0xb8a3e0
   "Action" object
   "Other Map Name" name
@@ -2158,10 +2155,9 @@ class CStarTrekInventoryItemDefinition version=105501.0 parent=CInventoryItemDef
 class CStarTrekInventoryItemHolder version=95.0 parent=- own-data=- size=12 global=0xb8b228
   "Inventory Definition" choice
   "Count" int
-class CStarTrekInvisBandInventoryItem version=19101532.0 parent=CStarTrekChargeInventoryItem own-data=- size=36 global=0xb8b020
+class CStarTrekInvisBandInventoryItem version=19101484.0 parent=CStarTrekChargeInventoryItem own-data=- size=36 global=0xb8b020
   "Debug/Target Opacity" float
   "Debug/Cur Opacity" float
-  "?" unknown
 class CStarTrekLayerSaveData version=193.0 parent=CLayerCustomSaveData own-data=- size=48 global=0xb8b03c
   "Minimap Image" choice
   "Map Song" choice
@@ -2635,9 +2631,8 @@ class CWhileAI version=616681.0 parent=CLayerPartAI own-data=- size=36 global=0x
 class CXDoorAction version=147.0 parent=CAction own-data=- size=16 global=0x71edf0
   "Door Name" name
   "Delay Between Doors" float
-class CXOrAction version=5247.0 parent=CMultipleActionsAction own-data=- size=20 global=0x71edc4
+class CXOrAction version=5200.0 parent=CMultipleActionsAction own-data=- size=20 global=0x71edc4
   "Early Exit" bool
-  "?" unknown
 class SyfaceTypeSoundItem version=96.0 parent=- own-data=- size=12 global=0x71ee1c
   "Surface Type" choice
   "Sound" choice

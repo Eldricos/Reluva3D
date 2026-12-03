@@ -18,7 +18,10 @@ RdsScript readRdsScript(std::string_view text) {
     // line, blank ones too, is added to the entry with a line break after
     // it, and the entry's text loses its trailing tabs, spaces and line
     // breaks as the next starts or the file ends (0x4e3450, 0x5dfce0).
-    // Lines before the first label are dropped (0x5dfc00).
+    // Lines before the first label are dropped (0x5dfc00). A line ends at
+    // a CR, an LF after it skipped; one with no CR in the 1023 bytes read
+    // for it ends the file, as a last line without one does (0x4ae9c0).
+    constexpr size_t kLineBuffer = 1023;
     RdsScript out;
     const auto finish = [&out] {
         if (out.entries.empty())
@@ -29,13 +32,13 @@ RdsScript readRdsScript(std::string_view text) {
             done.pop_back();
     };
     for (size_t at = 0; at < text.size();) {
-        size_t end = text.find('\n', at);
+        const size_t end = text.substr(at, kLineBuffer).find('\r');
         if (end == std::string_view::npos)
-            end = text.size();
-        std::string_view line = text.substr(at, end - at);
-        at = end + 1;
-        if (!line.empty() && line.back() == '\r')
-            line.remove_suffix(1);
+            break;
+        const std::string_view line = text.substr(at, end);
+        at += end + 1;
+        if (at < text.size() && text[at] == '\n')
+            ++at;
         if (line.substr(0, 2) == "//")
             continue;
         if (!line.empty() && line.front() == ':') {

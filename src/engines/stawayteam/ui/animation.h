@@ -22,6 +22,7 @@ struct Animation {
         image::Image image;
         int originX = 0;
         int originY = 0;
+        std::vector<bool> hits; // the frame's own (Frame::hits), image.w by image.h; empty for none
     };
     std::vector<Picture> frames; // a direction's after another's
     float fps = 0.0f;

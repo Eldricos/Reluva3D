@@ -278,8 +278,32 @@ class Extractor:
                     want = src
                     j -= 1
                     continue
+                kept = self.kept_at(j, src)
+                if kept is not None:
+                    # kept on the stack or in a global: what was stored there
+                    j, want = kept, 'eax'
+                    continue
                 return None
             j -= 1
+        return None
+
+    def kept_at(self, j, src):
+        """Where the value `src` (a stack slot or a global) read at
+        instruction `j` was stored from eax just after a call: a property
+        built first and kept, the class made after (0x4c2c47), or an array's
+        item kept in a global (0x4fbd61). None if not found."""
+        stack = re.fullmatch(r'DWORD PTR \[esp\+0x[0-9a-f]+\]', src)
+        glob = re.fullmatch(r'(?:DWORD PTR )?ds:(0x[0-9a-f]+)', src)
+        if not stack and not glob:
+            return None
+        for k in range(j - 1, max(j - 250, 0), -1):
+            a, mn, op = self.ins[k]
+            if mn != 'mov' or not op.endswith(',eax'):
+                continue
+            dst = op[:-len(',eax')]
+            if (stack and re.fullmatch(r'DWORD PTR \[esp\+0x[0-9a-f]+\]', dst)) or \
+               (glob and re.fullmatch(r'(?:DWORD PTR )?ds:' + glob.group(1), dst)):
+                return k
         return None
 
     def describe(self, built):
@@ -316,7 +340,12 @@ class Extractor:
         if prop['kind'] == 'array' and at is not None and len(pushes) > at:
             k, element = pushes[at]
             op = self.ins[k][2]
-            prop['element'] = self.describe(self.constructed(k, op)) if re.fullmatch(REG, op) else None
+            if re.fullmatch(REG, op):
+                prop['element'] = self.describe(self.constructed(k, op))
+            elif self.kept_at(k, op) is not None:
+                prop['element'] = self.describe(self.constructed(self.kept_at(k, op) + 1, 'eax'))
+            else:
+                prop['element'] = None
             names = pushes[at + 2][1] if len(pushes) > at + 2 else 0
             prop['named'] = names != 0  # unresolved counts as named, to be looked at
         return prop

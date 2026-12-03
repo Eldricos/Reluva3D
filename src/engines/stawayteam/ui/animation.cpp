@@ -55,7 +55,7 @@ Error Animation::loadFrom(const Archive &data, const std::string &path, const st
     // first direction's first (formats/binary-object.md).
     frames.clear();
     for (const auto &frame : seq->sequence->frames)
-        frames.push_back(frame ? Picture{frameImage(*frame), frame->originX, frame->originY} : Picture{});
+        frames.push_back(frame ? Picture{frameImage(*frame), frame->originX, frame->originY, frame->hits} : Picture{});
     moves = seq->sequence->frameExtra;
     // Its Trigger, an action for each of a direction's frames: the walks'
     // footsteps, a CAddFootstepNoiseAction in the footstep's action or

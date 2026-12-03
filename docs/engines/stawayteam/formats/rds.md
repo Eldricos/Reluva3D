@@ -1,6 +1,6 @@
 # Star Trek: Away Team: text scripts (`.RDS`)
 
-> **Status:** decoded · **Code:** `src/engines/stawayteam/formats/rds_script.cpp` · **Checked on:** the US English retail `DATA.dat`: all 48 scripts, 1,378 entries (November 2026) · **Confidence:** layout confirmed; how the game reads it inferred from the files, not traced in its code
+> **Status:** decoded · **Code:** `src/engines/stawayteam/formats/rds_script.cpp` · **Checked on:** the US English retail `DATA.dat`: all 48 scripts, 1,378 entries (November 2026) · **Confidence:** layout confirmed; how the game reads it from the code (December 2026)
 
 ## Overview
 
@@ -39,10 +39,20 @@ Text in Windows-1252 (`’` is `0x92`), lines ending CRLF.
   between them. Blank lines after an entry, before the next label or
   comment, aren't part of it. Two entries are empty.
 - **Before the first label** there are only comments and blank lines.
+- **Ends:** no line is over 728 bytes. 17 of the 48 scripts end without
+  their last CRLF, so their last line isn't read: in 16 a comment
+  (`//***Mission 18`), but in `Model Descriptions.RDS` the text of its
+  last entry, `:Federation Officer`'s "A Starfleet officer.", which the
+  game so has as empty.
 
 The game's reader (`0x413f40`, the scripts found as `Levels/*.RDS`,
-`0x4f9ea0`, the extension at `0x63eeec`): lines of up to 1024 bytes
-(`0x4adfa0`); a `//` line skipped, wherever it is; a `:` line starts an
+`0x4f9ea0`, the extension at `0x63eeec`): each line read into 1,024
+bytes, up to 1,023 of the file's and a 0 (`0x4adfa0`, `0x4ae9c0`); it
+ends at a CR, an LF after it skipped, and the next line read from just
+past them; with no CR in the bytes read the reader goes back and stops,
+and so does the script (`0x4aea12`, `0x413fb1`): a line of 1,023 bytes
+or more ends the file there, and so does a last line without its CRLF,
+and a file with LFs alone has no lines. A `//` line skipped, wherever it is; a `:` line starts an
 entry, its label the rest of the line as written; any other line, blank
 ones too, is added to the entry with a line break after it, and an
 entry's text loses its trailing tabs, spaces and line breaks as the
@@ -71,7 +81,9 @@ Filled in or chosen by the game as it shows the text *(inferred)*:
 
 - **Reading:** `readRdsScript` into an `RdsScript`: its entries, each a
   label and its text (lines joined with `\n`), found by label with
-  `find`. The markup is kept as it is, for the game to fill in.
+  `find`, read as the game reads them, its lines' ends and their
+  1,023 bytes as above. The markup is kept as it is, for the game to
+  fill in.
 - **Commands:** `reluva-tool stawayteam data-check` reads every script
   in `DATA.dat`; `reluva-tool stawayteam text-show` prints one's entries.
 
@@ -89,5 +101,4 @@ Filled in or chosen by the game as it shows the text *(inferred)*:
 
 ## Open questions
 
-- **A line over 1024 bytes:** whether the game's line reader cuts it or
-  carries the rest to the next line; no file has one.
+None now.

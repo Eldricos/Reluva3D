@@ -55,6 +55,8 @@ public:
     /** The line shown (its number in the mission's briefing), and how much of it is typed out. */
     size_t line() const { return _line; }
     bool typed() const;
+    /** How far the text's scrolled up, in pixels, as last drawn. */
+    int scrolled() const { return _scroll; }
 
 private:
     // Shows line `line` and starts its voice-over (0x472bc0).
@@ -93,7 +95,7 @@ private:
     std::string _text;   // the line's whole text
     float _typed = 0.0f; // characters typed out
     bool _advance = false;
-    int _scroll = 0; // lines scrolled past
+    int _scroll = 0; // pixels the text's scrolled up
     // The scroll bar, made only while the text's taller than its window
     // (0x47331c): its pictures, its place on the screen and how far it
     // scrolls, as last drawn.
@@ -107,9 +109,14 @@ private:
         bool shown = false;
         int x = 0;
         int y = 0;
-        int most = 0;    // lines it scrolls past at most
-        int page = 1;    // lines the window shows
+        int most = 0;     // pixels it scrolls at most
+        int thumbTop = 0; // the thumb's place on the screen and its length
+        int thumbLength = 0;
+        int track = 0;   // the pixels between the arrows
         int pressed = 0; // -1 its up arrow held, 1 its down arrow
+        bool dragging = false;
+        int dragFromY = 0;      // the mouse's y as the drag began
+        int dragFromScroll = 0; // and the scroll then
     };
     ScrollBar _bar;
     // What a click at (x, y) does to the scroll bar; true if it was on it.

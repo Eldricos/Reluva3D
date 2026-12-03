@@ -122,6 +122,17 @@ void testScript() {
     // one found.
     const RdsScript edges = readRdsScript("stray\r\n:A\r\n\r\nText  \t\r\n:A\r\nSecond\r\n");
     CHECK(edges.entries.size() == 2 && edges.find("A") && *edges.find("A") == "\nText");
+    // Lines end at a CR alone (0x4ae9c0): a last line without one is
+    // dropped, as Model Descriptions' "A Starfleet officer." is; an LF
+    // alone is no end; a line with no CR in its first 1023 bytes ends the
+    // file there.
+    const RdsScript unended = readRdsScript(":Officer\r\nA Starfleet officer.");
+    CHECK(unended.find("Officer") && unended.find("Officer")->empty());
+    CHECK(readRdsScript(":A\nB\nC\n").entries.empty());
+    const RdsScript cut = readRdsScript(":Long\r\n" + std::string(1023, 'x') + "\r\n:After\r\nText\r\n");
+    CHECK(cut.entries.size() == 1 && cut.find("Long")->empty());
+    const RdsScript fits = readRdsScript(":Long\r\n" + std::string(1022, 'x') + "\r\n:After\r\nText\r\n");
+    CHECK(fits.entries.size() == 2 && fits.find("Long")->size() == 1022);
 }
 
 void testFrame() {
@@ -149,6 +160,20 @@ void testFrame() {
     CHECK(f.originX == -3 && f.originY == 5);
     CHECK(f.pixels == std::vector<uint16_t>({5, 1, 2, 3, 4, 4, 4, 4}));
     CHECK(f.alpha == std::vector<uint8_t>({0x80, 255, 255, 255, 255, 255, 255, 255}));
+
+    // Where a click meets it (0x4b7960): a run's pixels and the one just
+    // past it, a blended pixel whatever its alpha, not a skip.
+    const auto runs =
+        frameFile(8, 1, 0, 0, 0x2024, {{{0x82, 0x01, 0x07, 0x00, 0x85}}, {{0x00}}, {{0x86, 0x01, 0x09, 0x00, 0x81}}});
+    CHECK(!readFrame(runs.data(), runs.size(), f));
+    CHECK(f.hits == std::vector<bool>({false, false, true, true, false, false, true, true}));
+    CHECK(f.alpha[6] == 0);
+    // A run of 63 from the first column: the 64th column isn't met.
+    const auto long63 = frameFile(70, 1, 0, 0, 0x2024, {{{0x3f, 0x01, 0x00, 0x87}}});
+    CHECK(!readFrame(long63.data(), long63.size(), f));
+    CHECK(f.hits[62] && !f.hits[63] && !f.hits[64]);
+    // Raw frames keep none.
+    CHECK(!readFrame(raw.data(), raw.size(), f) && f.hits.empty());
 
     // Damaged: cut short, a row longer than the frame, blended pixels
     // without their alpha, and something else altogether.

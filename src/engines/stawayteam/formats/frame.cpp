@@ -51,8 +51,8 @@ Error damaged(const std::string &what) {
 // colour each; else one colour follows, for (bits 0-5) pixels. `paint` is
 // called for each pixel drawn, with the index of the colour among the row's
 // colours (the alpha block keeps one byte for each).
-template<typename Paint>
-bool decodeRow(const uint8_t *p, const uint8_t *end, int width, Paint paint) {
+template<typename Paint, typename Run>
+bool decodeRow(const uint8_t *p, const uint8_t *end, int width, Paint paint, Run run) {
     int x = 0;
     int colour = 0;
     while (p < end) {
@@ -60,6 +60,8 @@ bool decodeRow(const uint8_t *p, const uint8_t *end, int width, Paint paint) {
         const int count = code & ((code & 0x80) ? 0x7f : 0x3f);
         if (x + count > width)
             return false;
+        if (!(code & 0x80))
+            run(x, count);
         if (code & 0x80) {
             x += count;
         } else if (code & 0x40) {
@@ -95,6 +97,7 @@ Error readFrame(const uint8_t *data, size_t size, Frame &out, size_t *used) {
     const size_t pixels = size_t(out.width) * size_t(out.height);
     out.pixels.assign(pixels, 0);
     out.alpha.assign(pixels, 0);
+    out.hits.clear();
 
     // Three blocks, each followed by its rows' starts: the pixels drawn
     // whole, the alpha of those blended, and those blended.
@@ -136,6 +139,16 @@ Error readFrame(const uint8_t *data, size_t size, Frame &out, size_t *used) {
         }
         return Error::success();
     }
+    // A run of n from s meets a click from s to s + n, both counted, but
+    // for the 64th column (0x3f) after a run from the first (0x4b7994).
+    out.hits.assign(pixels, false);
+    const auto hitRun = [&](size_t line) {
+        return [&out, line](int start, int count) {
+            for (int x = start; x <= start + count && x < out.width; ++x)
+                if (!(start == 0 && x == 0x3f))
+                    out.hits[line + size_t(x)] = true;
+        };
+    };
     for (int y = 0; y < out.height; ++y) {
         const uint8_t *begin = nullptr;
         const uint8_t *end = nullptr;
@@ -144,7 +157,7 @@ Error readFrame(const uint8_t *data, size_t size, Frame &out, size_t *used) {
             out.pixels[line + size_t(x)] = colour;
             out.alpha[line + size_t(x)] = 255;
         };
-        if (!whole.row(y, begin, end) || !decodeRow(begin, end, out.width, opaque))
+        if (!whole.row(y, begin, end) || !decodeRow(begin, end, out.width, opaque, hitRun(line)))
             return damaged("row " + std::to_string(y));
     }
 
@@ -174,7 +187,7 @@ Error readFrame(const uint8_t *data, size_t size, Frame &out, size_t *used) {
             out.pixels[line + size_t(x)] = colour;
             out.alpha[line + size_t(x)] = alphaBegin[index];
         };
-        if (!decodeRow(begin, end, out.width, blend) || !fits)
+        if (!decodeRow(begin, end, out.width, blend, hitRun(line)) || !fits)
             return damaged("row " + std::to_string(y) + " of its blended pixels");
     }
     return Error::success();

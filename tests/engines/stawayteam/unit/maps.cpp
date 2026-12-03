@@ -245,7 +245,8 @@ void testScripts() {
         "\t\t\tPosition Y=600\n\t\t}\n\t}\n}\n";
     MemoryArchive data;
     data.files["Levels/Test.zax"] = std::vector<uint8_t>(zax.begin(), zax.end());
-    data.files["Levels/Test.RDS"] = std::vector<uint8_t>({':', 'H', 'e', 'l', 'l', 'o', '\n', 'H', 'i', '\n'});
+    const std::string hello = ":Hello\r\nHi\r\n";
+    data.files["Levels/Test.RDS"] = std::vector<uint8_t>(hello.begin(), hello.end());
     GameMap map;
     CHECK(!loadMap(data, "Levels/Test.zax", map));
     CHECK(map.cameraScripts.size() == 2 && map.cameraScripts[0].where == "Pan Here");

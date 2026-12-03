@@ -80,7 +80,22 @@ At `Rules.txt`'s places:
   toolkit's vertical scroll bar (`0x4e81c0`), its arrows `Scroll Up` and
   `Scroll Down` (19x10, Default and Press, drawn stretched to their
   places, `0x4e82a0`) and `Scroll Thumb` (19x4). No retail line is long
-  enough to need it.
+  enough to need it. It fills its window, 19x188 (`0x4728ef`), at
+  `Scroll Pos` in the text's window (`0x5b9ff0`), over the text's last
+  pixels: the lines are wrapped at the display's whole width
+  (`0x473389`). Its up arrow is at its top left and its down arrow at
+  its bottom right, each its picture's size, the track between them,
+  168 (`0x4e84b0`). It scrolls by pixels, from 0 to the text's height,
+  each line's font height and spacing but the last's spacing, less the
+  window's 192 (`0x473389`-`0x473408`): the text drawn so many pixels up
+  (`0x4729fa`). The thumb's length is the track's times the track over
+  the track and that range, 4 at least; its top the track's, and the
+  scroll's share of the track less the thumb (`0x4e7c80`), drawn
+  stretched over the bar's width. An arrow scrolls a pixel, and shows
+  its Press picture while held; the track above or below the thumb 10
+  (the toolkit's line and page, `0x4e81c0`; `0x4e6c10`, `0x4e6ecc`);
+  the thumb dragged, by the mouse's move over the track less the thumb
+  (`0x4e6fe0`); the wheel 12 a notch (`0x4e7100`).
 
 ### Going through the lines
 
@@ -129,10 +144,9 @@ one line breaks it at each line break (`0x4b1670`, looking for it at
 one before (`0x4b16ce`). The items found since the last
 briefing ([objectives.md](objectives.md#the-score)) are lines after its
 own, each said by who found it, and are had from then; while they play
-the movie goes on *(inferred)*. The scroll bar's up arrow at its top,
-its down arrow at its bottom and the thumb between by how far the text's
-scrolled, an arrow a line and the rest of it a window's worth, the text
-wrapped short of it *(inferred)*; the mouse wheel scrolls too. The
+the movie goes on *(inferred)*. The scroll bar as above, the text drawn
+into its window so a line part scrolled out is cut there; an arrow held
+moves it once, a repeat while it's held not being found *(inferred)*. The
 random numbers are as above, and yes to EXIT fades the screen out over
 half a second, the screen's fade times the gamma going evenly from 1 to
 0 *(inferred)*. Not there yet: a movie's delay (the retail's is 0).
@@ -152,9 +166,11 @@ mission's Random Songs after it ([maps.md](maps.md#in-reluva)).
   BRIEFING going to the team selection and its BRIEFING back; mission
   1's second line coming with the movie moved on to its frame. Not yet
   against the original running. Unit tests (`stawayteam.unit.menus`)
-  read a mission's briefing and go through two lines; `Font::wrap`'s
-  breaks.
+  read a mission's briefing and go through two lines, then scroll a long
+  one by its bar: an arrow, the wheel, the track and the thumb dragged;
+  `Font::wrap`'s breaks.
 
 ## Open questions
 
-- **The scroll bar's layout** (`0x4e81c0`).
+- **The scroll bar:** whether an arrow held repeats, and whether the
+  wheel reaches the bar in the briefing at all.

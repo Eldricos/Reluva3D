@@ -306,14 +306,17 @@ int TeamSelectionScreen::placeAt(int x, int y, uint64_t now) {
     readPoint(_def, "TeamDisplay Pos", tx, ty);
     readPoint(_def, "TeamSelectionMemberOffset Pos", mx, my);
     // An officer on the team answers where their figure's body or head, as
-    // it's drawn now, shows (0x5e71b0: the pictures' own test, slot 0xc8,
-    // taken as not see-through); an empty place doesn't.
+    // it's drawn now, meets the point by the frame's own test (0x5e71b0,
+    // its slot 0xc8: 0x4b4d00, Frame::hits); an empty place doesn't.
     const auto shows = [&](const Animation::Picture *pic, int px, int py) {
         if (!pic)
             return false;
         const int u = x - (px - pic->originX);
         const int v = y - (py - pic->originY);
-        return u >= 0 && v >= 0 && u < pic->image.w && v < pic->image.h && pic->image.pixel(u, v)[3] != 0;
+        if (u < 0 || v < 0 || u >= pic->image.w || v >= pic->image.h)
+            return false;
+        const size_t at = size_t(v) * size_t(pic->image.w) + size_t(u);
+        return at < pic->hits.size() ? pic->hits[at] : pic->image.pixel(u, v)[3] != 0;
     };
     const int limit = std::min({_mission.maxMembers, int(_places.size()), int(_team.size())});
     for (int k = 0; k < limit; ++k) {
