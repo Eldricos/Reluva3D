@@ -4,6 +4,19 @@
 #include "common/config.h"
 
 #include <fstream>
+#include <sstream>
+
+#if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
+#include <cerrno>
+#include <cstdlib>
+#include <cstdio>
+#include <unistd.h>
+#endif
 
 namespace reluva {
 
@@ -54,6 +67,127 @@ Error Config::save() const {
         out << '\n';
     }
     return out ? Error::success() : Error::fail("Error writing " + _path.string());
+}
+
+Error Config::loadChecked(const std::filesystem::path &path) {
+    std::error_code ec;
+    const auto absolute = std::filesystem::absolute(path, ec);
+    if (path.empty() || ec)
+        return Error::fail("Invalid configuration path");
+    const auto status = std::filesystem::symlink_status(absolute, ec);
+    Config next;
+    next._path = absolute;
+    if (ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(status))) {
+        *this = std::move(next);
+        return Error::success();
+    }
+    if (ec || !std::filesystem::is_regular_file(status))
+        return Error::fail("Invalid configuration file: " + absolute.string());
+    std::ifstream in(absolute);
+    if (!in)
+        return Error::fail("Cannot read configuration: " + absolute.string());
+    std::string line;
+    std::string section;
+    while (std::getline(in, line)) {
+        line = trim(line);
+        if (line.empty() || line[0] == '#' || line[0] == ';')
+            continue;
+        if (line.front() == '[' && line.back() == ']') {
+            section = trim(line.substr(1, line.size() - 2));
+            next._sections[section];
+            continue;
+        }
+        const auto eq = line.find('=');
+        if (eq != std::string::npos && !section.empty())
+            next._sections[section][trim(line.substr(0, eq))] = trim(line.substr(eq + 1));
+    }
+    if (in.bad() || !in.eof())
+        return Error::fail("Incomplete configuration read: " + absolute.string());
+    *this = std::move(next);
+    return Error::success();
+}
+
+Error Config::saveAtomic() const {
+    std::error_code ec;
+    if (_path.empty())
+        return Error::fail("Configuration has no destination");
+    const auto destination = std::filesystem::absolute(_path, ec);
+    if (ec || destination.filename().empty())
+        return Error::fail("Invalid configuration destination");
+    const auto status = std::filesystem::symlink_status(destination, ec);
+    if (ec && ec != std::errc::no_such_file_or_directory)
+        return Error::fail("Cannot inspect configuration destination");
+    if (!ec && std::filesystem::exists(status) && !std::filesystem::is_regular_file(status))
+        return Error::fail("Configuration destination is not a regular file");
+
+    std::ostringstream stream;
+    for (const auto &[name, values] : _sections) {
+        stream << '[' << name << "]\n";
+        for (const auto &[key, value] : values)
+            stream << key << '=' << value << '\n';
+        stream << '\n';
+    }
+    if (!stream)
+        return Error::fail("Cannot serialize configuration");
+    const auto text = stream.str();
+#if defined(_WIN32)
+    // GetTempFileName creates the temporary file in the destination directory.
+    wchar_t temporary[MAX_PATH]{};
+    if (!GetTempFileNameW(destination.parent_path().c_str(), L"rlv", 0, temporary))
+        return Error::fail("Cannot create temporary configuration");
+    const HANDLE file = CreateFileW(temporary, GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
+                                    FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    bool ok = file != INVALID_HANDLE_VALUE;
+    size_t offset = 0;
+    while (ok && offset < text.size()) {
+        const auto remaining = text.size() - offset;
+        const DWORD chunk = static_cast<DWORD>(remaining > 65536 ? 65536 : remaining);
+        DWORD written = 0;
+        ok = WriteFile(file, text.data() + offset, chunk, &written, nullptr) && written == chunk;
+        offset += written;
+    }
+    if (file != INVALID_HANDLE_VALUE) {
+        if (ok)
+            ok = FlushFileBuffers(file) != 0;
+        if (!CloseHandle(file))
+            ok = false;
+    }
+    if (ok)
+        ok = MoveFileExW(temporary, destination.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+    if (!ok) {
+        DeleteFileW(temporary);
+        return Error::fail("Cannot replace configuration: " + destination.string());
+    }
+#else
+    auto pattern = (destination.parent_path() / ".reluva-config-XXXXXX").string();
+    const int fd = ::mkstemp(pattern.data());
+    if (fd < 0)
+        return Error::fail("Cannot create temporary configuration");
+    bool ok = true;
+    size_t offset = 0;
+    while (offset < text.size()) {
+        const auto remaining = text.size() - offset;
+        const auto count = ::write(fd, text.data() + offset, remaining > 65536 ? 65536 : remaining);
+        if (count < 0 && errno == EINTR)
+            continue;
+        if (count <= 0) {
+            ok = false;
+            break;
+        }
+        offset += static_cast<size_t>(count);
+    }
+    if (ok)
+        ok = ::fsync(fd) == 0;
+    if (::close(fd) != 0)
+        ok = false;
+    if (ok)
+        ok = ::rename(pattern.c_str(), destination.c_str()) == 0;
+    if (!ok) {
+        ::unlink(pattern.c_str());
+        return Error::fail("Cannot replace configuration: " + destination.string());
+    }
+#endif
+    return Error::success();
 }
 
 std::string Config::get(const std::string &section, const std::string &key, const std::string &fallback) const {

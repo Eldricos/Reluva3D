@@ -39,6 +39,11 @@ public:
      */
     Error save() const;
 
+    /** Checked load: missing file is a first run; other failures preserve this object. */
+    Error loadChecked(const std::filesystem::path &path);
+    /** Replace the settings file only after a complete same-directory temporary write. */
+    Error saveAtomic() const;
+
     /** A key's value, or `fallback` if the section or key isn't there. */
     std::string get(const std::string &section, const std::string &key, const std::string &fallback = {}) const;
     /** Sets a key, making the section if needed. */

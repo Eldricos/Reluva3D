@@ -28,6 +28,10 @@ Error loadContentProfile(const Config &config, const std::string &target, const 
 Error storeContentProfile(Config &config, const std::string &target, const std::string &profileId,
                           const ContentProfile &profile);
 
+/** Save a profile atomically, retaining the in-memory Config on failure. */
+Error saveContentProfile(Config &config, const std::string &target, const std::string &profileId,
+                         const ContentProfile &profile);
+
 /** A recognized official layer supplied by an engine's trusted catalog. */
 struct OfficialContent {
     std::string id;

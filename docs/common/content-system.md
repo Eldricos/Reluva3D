@@ -250,6 +250,24 @@ Atomic persistence and recovery require a separate Config audit
 before launcher integration. Regression tests cover partial profiles
 and protected-root preparation failures.
 
+Config now has opt-in loadChecked and saveAtomic methods. Checked
+loading distinguishes missing files from read failures and commits the
+parsed state only after a complete read. Atomic saving writes a
+same-directory temporary file, flushes it and replaces the destination
+only after a successful close. saveContentProfile stages a copy of
+Config and commits it in memory only after atomic saving succeeds.
+Existing load/save callers remain unchanged. Tests cover round trips,
+unrelated settings, failed loads and failed profile updates.
+
+The atomic API assumes a trusted configuration directory and a single
+writer. It does not lock concurrent writers, preserve prior generations,
+guarantee directory-entry durability on power loss, or provide
+hostile-parent-directory containment. Windows temporary paths have
+traditional path-length limits; file permissions/ACL replacement needs
+review. Checked loading retains the existing permissive INI grammar.
+Phase 2 must adopt the checked APIs consistently; mixing legacy saves
+can still truncate the settings file.
+
 Start with an opt-in shared component; do not change engine behavior
 until an adapter is implemented. Reuse Archive and SearchSet where
 appropriate; physical path lookup needs a separate interface.
@@ -265,7 +283,7 @@ close Phase 1 until verification and the owner's review are complete.
 | Resource precedence, enumeration and provenance | Implemented; frozen name indexes, exact deletions, namespace checks |
 | Discovery and optional metadata | Implemented; bounded reads and folder fallback |
 | Dependencies and release selection | Implemented; official transitions and native allowlist |
-| Profile persistence | Implemented in Config; incomplete schema rejected; atomic save and recovery open |
+| Profile persistence | Opt-in atomic save and checked load implemented; backup recovery and migration open |
 | Read-only source handling | Implemented for loose resources; POSIX descriptor reads; Windows containment open |
 | Writable storage | Path derivation and preparation implemented; per-write containment open |
 | Synthetic regression tests | Written; execution and portability unverified |
@@ -291,7 +309,7 @@ the decision and any follow-up work when reviewing each item.
 | Item | Current choice or limitation | Review |
 |---|---|---|
 | Profile storage | Namespaced keys in target Config section; missing profile is vanilla | Keep or move to separate files; distinguish missing named profile from intentional vanilla; partial schema rejected |
-| Persistence | Existing Config save is not atomic; schema 1 requires all choice keys | Decide whether atomic replacement and recovery are required |
+| Persistence | Opt-in atomic save and checked load; legacy save unchanged | Review caller migration, locking, backups, permissions and power-loss durability |
 | IDs | Lowercase ASCII; encoded folder IDs change on rename; reserved folder prefix | Review cross-root collisions, Unicode and migration |
 | Discovery | Hidden folders ignored; one invalid folder aborts scan | Prefer per-entry diagnostics and usable valid entries |
 | Manifest | Optional schema 1, 64 KiB limit, assets/native/patch types | Review size, UTF-8 validation (BOM accepted), unknown fields, types and authoring docs |
