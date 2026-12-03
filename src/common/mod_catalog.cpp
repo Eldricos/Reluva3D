@@ -5,10 +5,10 @@
 
 #include "common/content_names.h"
 #include "common/content_path_checks.h"
+#include "common/content_read.h"
 #include "common/fs.h"
 
 #include <algorithm>
-#include <fstream>
 #include <map>
 #include <set>
 #include <sstream>
@@ -59,17 +59,14 @@ Error parseIds(std::string_view text, std::vector<std::string> &out) {
 
 Error readManifest(const std::filesystem::path &path, ModInfo &mod) {
     constexpr size_t kManifestLimit = 65536;
-    std::ifstream file(path, std::ios::binary);
-    if (!file)
-        return Error::fail("Cannot open manifest");
-    std::string contents(kManifestLimit + 1, '\0');
-    file.read(contents.data(), static_cast<std::streamsize>(contents.size()));
-    if (file.bad() || (!file.eof() && file.fail()))
-        return Error::fail("Cannot read manifest");
-    const auto size = static_cast<size_t>(file.gcount());
-    if (size > kManifestLimit)
-        return Error::fail("Manifest exceeds 64 KiB");
-    contents.resize(size);
+    std::error_code ec;
+    const auto absolute = std::filesystem::absolute(path, ec);
+    if (ec)
+        return Error::fail("Cannot resolve manifest path");
+    std::vector<uint8_t> bytes;
+    if (Error e = readContentFile(absolute, kManifestLimit, bytes))
+        return e;
+    std::string contents(bytes.begin(), bytes.end());
     if (contents.starts_with("\xef\xbb\xbf"))
         contents.erase(0, 3);
     std::istringstream in(contents);

@@ -5,10 +5,8 @@
 
 #include "common/content_names.h"
 #include "common/content_path_checks.h"
+#include "common/content_read.h"
 
-#include <fstream>
-#include <limits>
-#include <new>
 #include <set>
 
 namespace reluva {
@@ -97,29 +95,7 @@ Error ModDirectoryArchive::read(std::string_view name, std::vector<uint8_t> &out
     const auto it = _files.find(normalizeArchiveName(name));
     if (it == _files.end())
         return Error::fail("Missing mod resource: " + std::string(name));
-    const auto path = _root / it->second;
-    // Recheck every component, including the root, before opening the file.
-    if (!plainPath(path, false))
-        return Error::fail("Unsafe or missing mod resource: " + path.string());
-    std::ifstream in(path, std::ios::binary | std::ios::ate);
-    if (!in)
-        return Error::fail("Cannot open mod resource: " + path.string());
-    const std::streamoff size = in.tellg();
-    if (size < 0 || static_cast<uintmax_t>(size) > _maxResourceBytes ||
-        static_cast<uintmax_t>(size) > std::vector<uint8_t>().max_size() ||
-        size > std::numeric_limits<std::streamsize>::max())
-        return Error::fail("Invalid mod resource size");
-    std::vector<uint8_t> bytes;
-    try {
-        bytes.resize(static_cast<size_t>(size));
-    } catch (const std::bad_alloc &) {
-        return Error::fail("Cannot allocate mod resource buffer");
-    }
-    in.seekg(0);
-    if (!in || (size && !in.read(reinterpret_cast<char *>(bytes.data()), static_cast<std::streamsize>(size))))
-        return Error::fail("Cannot read mod resource: " + path.string());
-    out = std::move(bytes);
-    return Error::success();
+    return readContentFile(_root / it->second, _maxResourceBytes, out);
 }
 
 } // namespace reluva
