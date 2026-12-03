@@ -828,6 +828,22 @@ audit notes. No R1 test execution or supported-platform verification
 has been confirmed. Owner review and disposition of the remaining
 items are required before R1 closure; R2 has not started.
 
+#### R1 owner review: Group A (partially accepted)
+
+| ID | Disposition | Implementation direction |
+|---|---|---|
+| A1 | Accepted | Retain opaque 128-bit hexadecimal local identities independent of names, package IDs and paths. |
+| A2 | Accepted | Consistent collision detection and bounded allocation retries; imported profiles receive fresh local IDs. |
+| A3 | Discussion open | Preserve mods/<gamename>/ as the primary folder layout. Owner asks how a second compatible game would discover a shared installed copy. Proposed registry-mediated explicit cross-game associations, without copying or filesystem links; independent profile enablement and whole-mod exclusion. Not yet approved. |
+| A4 | Accepted | Index reliable physical filesystem identities where supported; conservative fallback and per-entry diagnostics for missing/inaccessible records. |
+| A5 | Accepted | Retain missing records until explicit removal; distinguish availability states, warn about profile references and never silently substitute another copy. |
+| A6 | Accepted | Evidence-assisted explicit relocation; use available metadata and later R6 fingerprints, warn on differences, allow confirmed moved-and-updated copies without requiring identical bytes. |
+| A7 | Accepted | Controlled metadata reconciliation preserves local identity; ordinary name/version updates do not allocate new identities; package identity changes require explicit reconciliation. |
+| A8 | Accepted | Do not permanently support every provisional branch format; retain embedded migration and document conversion/recreation, with targeted conversion if real user data exists. |
+
+Seven decisions are accepted. A3 remains open pending owner clarification.
+No implementation changes are authorized by the A3 proposal alone.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide
