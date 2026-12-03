@@ -446,6 +446,57 @@ void testRecoveryPreservation(const std::filesystem::path &tmp) {
     CHECK(inspection.get("test", "value") == "first");
 }
 
+void testExceptionalRecovery(const std::filesystem::path &tmp) {
+    const auto path = tmp / "exceptional.ini";
+    auto previous = path;
+    previous += ".previous";
+    Config file;
+    CHECK(!file.prepareFreshConfiguration(path, 256));
+    file.set("test", "value", "first");
+    CHECK(!file.saveRecoverable());
+    file.set("test", "value", "second");
+    CHECK(!file.saveRecoverable());
+    ConfigQuarantine inspection;
+    CHECK(Config::inspectQuarantine(path, ConfigRecoveryFile::kPrimary, inspection, 256));
+    CHECK(Config::inspectQuarantine(path, ConfigRecoveryFile::kPrevious, inspection, 256));
+    CHECK(file.prepareFreshConfiguration(path, 256));
+    std::ofstream(path, std::ios::binary) << std::string(257, 'x');
+    CHECK(!Config::inspectQuarantine(path, ConfigRecoveryFile::kPrimary, inspection, 256));
+    CHECK(inspection.oversized() && inspection.size() == 257);
+    std::ofstream(path, std::ios::binary | std::ios::app) << 'y';
+    std::filesystem::path preserved;
+    CHECK(Config::confirmQuarantine(inspection, preserved));
+    CHECK(preserved.empty());
+    CHECK(std::filesystem::file_size(path) == 258);
+    CHECK(!Config::inspectQuarantine(path, ConfigRecoveryFile::kPrimary, inspection, 256));
+    CHECK(!Config::confirmQuarantine(inspection, preserved));
+    CHECK(!std::filesystem::exists(path));
+    CHECK(std::filesystem::file_size(preserved) == 258);
+    CHECK(Config::confirmQuarantine(inspection, preserved));
+    CHECK(file.prepareFreshConfiguration(path, 256)); // valid backup still exists
+    CHECK(!file.loadBackup(path, 256));
+    CHECK(!file.restoreBackup(path));
+    std::ofstream(path, std::ios::binary) << "invalid primary\n";
+    std::ofstream(previous, std::ios::binary) << "invalid previous\n";
+    CHECK(!Config::inspectQuarantine(path, ConfigRecoveryFile::kPrimary, inspection, 256));
+    CHECK(!inspection.oversized());
+    CHECK(!Config::confirmQuarantine(inspection, preserved));
+    CHECK(file.prepareFreshConfiguration(path, 256));
+    CHECK(!Config::inspectQuarantine(path, ConfigRecoveryFile::kPrevious, inspection, 256));
+    CHECK(!Config::confirmQuarantine(inspection, preserved));
+    CHECK(!file.prepareFreshConfiguration(path, 256));
+    file.set("test", "value", "fresh");
+    CHECK(!file.saveRecoverable());
+    CHECK(!std::filesystem::exists(previous));
+    CHECK(!file.loadStrict(path, false, 256));
+    CHECK(file.get("test", "value") == "fresh");
+    const auto unsafe = tmp / "unsafe.ini";
+    std::error_code ec;
+    std::filesystem::create_hard_link(path, unsafe, ec);
+    if (!ec)
+        CHECK(Config::inspectQuarantine(unsafe, ConfigRecoveryFile::kPrimary, inspection, 256));
+}
+
 void testRecovery(const std::filesystem::path &tmp) {
     const auto path = tmp / "recoverable.ini";
     Config first;
@@ -737,6 +788,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"per-generation configuration failures", testGenerationFaults},
     {"configuration generation identities", testGenerationIdentity},
     {"recovery primary preservation", testRecoveryPreservation},
+    {"exceptional configuration recovery", testExceptionalRecovery},
     {"recoverable managed INI", testRecovery},
     {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},
 });
