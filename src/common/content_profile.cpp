@@ -253,4 +253,18 @@ Error resolveNativeSelection(const ContentLaunchPlan &current, const ContentProf
     return Error::success();
 }
 
+Error selectNativeContent(const ContentLaunchPlan &current, std::string_view requested,
+                          ContentLaunchPlan &out) {
+    if (!current.allowsNative(requested))
+        return Error::fail("Native selection is not authorized by the running plan");
+    ContentProfile profile;
+    for (const auto &mod : current.enabledMods())
+        profile.enabledMods.push_back(mod.id);
+    for (const auto &item : current.officialContent())
+        profile.officialContent.push_back(item.id);
+    profile.nativeMod = requested;
+    return resolveContent(profile, current.officialContent(), current.enabledMods(),
+                          current.baseRelease(), current.engine(), current.game(), out);
+}
+
 } // namespace reluva

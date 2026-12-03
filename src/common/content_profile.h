@@ -107,4 +107,14 @@ Error resolveNativeSelection(const ContentLaunchPlan &current, const ContentProf
                              std::string_view engine, std::string_view game, std::string_view requested,
                              ContentLaunchPlan &out);
 
+/**
+ * Selects a native alternative from a running plan's own frozen catalog.
+ * Revalidates dependencies and conflicts without accepting new content
+ * choices or consulting a mutable profile. Empty selection means base.
+ * The adapter must bind the plan to its running installation and verify
+ * resource integrity before switching. On failure, out is unchanged.
+ */
+Error selectNativeContent(const ContentLaunchPlan &current, std::string_view requested,
+                          ContentLaunchPlan &out);
+
 } // namespace reluva

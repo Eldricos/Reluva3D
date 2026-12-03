@@ -323,6 +323,35 @@ Start with an opt-in shared component; do not change engine behavior
 until an adapter is implemented. Reuse Archive and SearchSet where
 appropriate; physical path lookup needs a separate interface.
 
+### Foundation integration boundary
+
+Native runtime adapters should prefer selectNativeContent for in-game
+selection. It reconstructs choices from the current resolved plan,
+without accepting a mutable external profile or replacement catalog.
+Dependencies and conflicts are revalidated; a failed selection leaves
+the current plan unchanged. The older resolveNativeSelection helper
+can additionally detect changes in external configuration records.
+Neither method proves that the files on disk are unchanged.
+
+The following are integration requirements, not extra generic
+foundation features:
+
+| Phase | Required enforcement |
+|---|---|
+| 2: Launcher | Own the target/profile identity, use checked load and atomic save, show catalog and resolution failures, apply changes only at launch |
+| 3: Native id Tech 3 | Filter native discovery and all activation paths, bind the plan to the installation, validate restart mounts and pure-server behavior |
+| 4: Official content | Verify imported releases and patch data; select compatible executables and behavior; never trust community metadata as official |
+| 5: Rebuilt/guest engines | Route reads, enumeration, writes, deletes, renames, mappings and executable loads consistently; enforce protected roots at actual write time |
+| 6: Advanced content | Bound extraction and generated archives, stream large resources, establish strong integrity identities and code authorization |
+
+No engine may claim RMS support merely because it can construct a
+ContentStack. Adapter acceptance requires disabled-content equivalence,
+source preservation, coherent enumeration and write isolation. Guest
+execution is not a security sandbox. The loose mount consumes its base
+archive even on failure; it does not replace the previous stack until
+success. The writable preparation API may leave empty directories
+after a failure but does not replace its output paths.
+
 ### Phase 1 acceptance status
 
 This is an implementation inventory, not a passing test report. Do not
