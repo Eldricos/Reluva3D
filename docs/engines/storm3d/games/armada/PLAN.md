@@ -192,7 +192,13 @@ these phases start from, is in [formats/install.md](formats/install.md).
    the Enterprise, the mining station guarded while 22 Defiants were
    built, then the Borg's base taken together (Goto to a missing path,
    enemies by one side's stance, and freighters sent by a right-click
-   fixed on the way); its run in the original is left too. Left: the other missions played
+   fixed on the way); its run in the original is left too. The
+   Klingons' first, To the Gates of Sto'Vo'Kor, won in Reluva at 6590
+   seconds: a shipyard and some 80 Birds of Prey, the Borg's outposts
+   and base taken one by one. Its first ten minutes were set beside
+   the original's (the officers' limit and count, the map's freighters
+   working, and a destroyed yard's queue fixed on the way); its whole
+   run in the original is left. Left: the other missions played
    to their ends and set beside the original's, each wanting a script;
    the saves' records of stations, shots and effects checked on a save
    later in a mission, which wants such a run in the original; the
