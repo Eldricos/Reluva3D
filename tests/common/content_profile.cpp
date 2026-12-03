@@ -420,8 +420,9 @@ void testGenerationFaults(const std::filesystem::path &tmp) {
                 });
             CHECK(result.error);
             const bool afterReplace = point == ConfigSavePoint::kSyncDirectory;
-            const bool pending = generation > 1 || afterReplace;
-            const bool published = generation == 3 || (generation == 2 && afterReplace);
+            const bool publicationPhase = afterReplace || point == ConfigSavePoint::kReplaceDestination;
+            const bool pending = publicationPhase && (generation > 1 || afterReplace);
+            const bool published = publicationPhase && (generation == 3 || (generation == 2 && afterReplace));
             CHECK(result.state == (afterReplace ? ConfigSaveState::kUncertain :
                                    pending ? ConfigSaveState::kRecoveryRequired : ConfigSaveState::kFailed));
             const auto reconciled = Config::reconcileSaveTransactionDetailed(path);
@@ -658,8 +659,8 @@ void testPartialWritesAndPreservation(const std::filesystem::path &tmp) {
         CHECK(!file.loadStrict(path));
         CHECK(file.get("test", "value") == large);
     }
-    // Fail permission application during the primary write, after the
-    // intent was published. On Windows only existing destinations merge ACLs.
+    // POSIX applies permissions during preparation; Windows merges
+    // security information at publication of an existing destination.
     file.set("test", "value", "changed");
     [[maybe_unused]] unsigned count = 0;
     const auto permissionFailure = file.saveRecoverableDetailed([&](ConfigSavePoint point) {
@@ -669,8 +670,13 @@ void testPartialWritesAndPreservation(const std::filesystem::path &tmp) {
         return point == ConfigSavePoint::kApplyPermissions && ++count == 2;
 #endif
     });
+#if defined(_WIN32)
     CHECK(permissionFailure.state == ConfigSaveState::kRecoveryRequired);
     CHECK(Config::reconcileSaveTransactionDetailed(path).state == ConfigReconcileState::kAbandoned);
+#else
+    CHECK(permissionFailure.state == ConfigSaveState::kFailed);
+    CHECK(Config::reconcileSaveTransactionDetailed(path).state == ConfigReconcileState::kNoTransaction);
+#endif
     CHECK(!file.loadStrict(path));
     CHECK(file.get("test", "value") == large);
 }

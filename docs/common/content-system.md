@@ -1804,6 +1804,26 @@ implementation priority is C2 two-generation preparation, not R1.2.
 R1.1 exit remains blocked by open functional requirements and
 verification; R1 acceptance remains a separate explicit owner gate.
 
+#### R1.1 C2 correction: separate preparation and publication
+
+The atomic writer now separates checked staging from publication.
+Recoverable saves prepare the intent, primary and previous-generation
+candidates, flush and read back each, synchronize the management
+directory, then publish the intent before either generation changes.
+Primary publication remains the commit point. The backup candidate
+is checked again before that point. Preparation failures leave both
+committed generations and the intent untouched. The failure matrix
+now distinguishes preparation checkpoints from publication checkpoints.
+
+In-process cleanup is restricted to staging files whose observed
+identity still matches. Ambiguous publication preserves surviving
+staging files; process termination before or after intent publication
+can also leave orphan stages. The journal remains the recovery source;
+reconciliation does not trust or replay orphan staging names. Durable
+ownership-aware orphan inspection and cleanup remain open, as do
+Windows security merge at publication, extended ACL policy and
+platform verification. No compilation or test execution is claimed.
+
 #### R1 acceptance gate
 
 - All 48 owner decisions recorded and accepted: complete.
