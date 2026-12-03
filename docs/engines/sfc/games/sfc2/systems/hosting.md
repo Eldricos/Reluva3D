@@ -522,7 +522,21 @@ they grow with the player's fleet. The frigate and the battleship were
 lost as they arrived, the heavy cruiser within a minute and a half after
 (the dreadnought at 0.92 of its health), the whole fleet lost ("Defeat",
 enemy losses 0). The delegates, Hydran, Romulan and the third, stayed
-neutral to the player throughout and didn't fight *(seen, not traced)*. The frigate's
+neutral to the player throughout and didn't fight *(seen, not traced)*.
+
+What destroys ships as the ISC arrive isn't the ISC. Surveyed every 25
+frames: the diplomat landed (8:39 of the mission's time), "Three new
+ships have arrived" (8:49) as the ISC appeared 50 to 70 from Organia
+and stayed there, the Organian's "Endless bickering and war..." (9:01),
+then at 9:03 every ship within about 20 of Organia was gone at once, the
+frigate (at 15, its health 0.98) and the battleship (at 17, whole), and
+Organia itself fell from 1.00 to 0.68 of its health; the heavy cruiser
+at 27 and the delegates at 30 weren't touched. The frigate's sudden 200
+damage in every earlier run was the same, wherever near the planet it
+was; moved off after the delivery it lived through it. A ship more than
+about 25 from Organia some 25 seconds after the diplomat lands is spared
+*(seen, not traced: what the blast is, and its reach, inferred from
+these runs)*. The frigate's
 sudden 200 damage at 8:50 is what they do on arrival close to the
 planet: moved away first (T twice to an ally, the keypad's * and two
 presses of S, stopped after 400 frames), it lived to 9:45, taking 79
