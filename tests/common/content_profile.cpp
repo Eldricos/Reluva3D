@@ -127,6 +127,39 @@ void testStrictConfig(const std::filesystem::path &tmp) {
     CHECK(config.get("profile", "name") == "valid");
 }
 
+void testManagedEncoding(const std::filesystem::path &tmp) {
+    const auto path = tmp / "encoded.ini";
+    Config file;
+    CHECK(!file.loadStrict(path, true, kProfileIniLimit, IniValueEncoding::kManaged));
+    const std::string padded = " Caf\xc3\xa9 \t";
+    const std::string literal = "@hex:6162";
+    const std::string multiline = "first\nsecond";
+    file.set("profile", "name", padded);
+    file.set("profile", "future", literal);
+    file.set("profile", "notes", multiline);
+    CHECK(!file.saveRecoverable());
+    Config read;
+    CHECK(read.loadStrict(path));
+    CHECK(!read.loadStrict(path, false, kProfileIniLimit, IniValueEncoding::kManaged));
+    CHECK(read.get("profile", "name") == padded);
+    CHECK(read.get("profile", "future") == literal);
+    CHECK(read.get("profile", "notes") == multiline);
+    read.set("profile", "name", "new");
+    CHECK(!read.saveRecoverable());
+    Config backup;
+    CHECK(!backup.loadBackup(path, kProfileIniLimit, IniValueEncoding::kManaged));
+    CHECK(backup.get("profile", "name") == padded);
+    CHECK(!backup.restoreBackup(path));
+    CHECK(!read.loadStrict(path, false, kProfileIniLimit, IniValueEncoding::kManaged));
+    CHECK(read.get("profile", "name") == padded);
+    std::ofstream(path) << "[profile]\nname=@hex:6162\n";
+    CHECK(!read.loadStrict(path, false, kProfileIniLimit, IniValueEncoding::kManaged));
+    CHECK(read.get("profile", "name") == literal);
+    std::ofstream(path) << "; reluva-managed-values=1\n[profile]\nname=@hex:zz\n";
+    CHECK(read.loadStrict(path, false, kProfileIniLimit, IniValueEncoding::kManaged));
+    CHECK(read.get("profile", "name") == literal);
+}
+
 void testManagedLimits(const std::filesystem::path &tmp) {
     const auto path = tmp / "bounded.ini";
     Config file;
@@ -427,6 +460,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"dedicated profile persistence", testStoredProfiles},
     {"explicit embedded profile migration", testMigration},
     {"strict managed INI", testStrictConfig},
+    {"managed value encoding", testManagedEncoding},
     {"managed file limits", testManagedLimits},
     {"recoverable managed INI", testRecovery},
     {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},
