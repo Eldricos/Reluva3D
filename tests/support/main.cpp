@@ -25,6 +25,11 @@ std::vector<SuiteInfo> &suites() {
     return all;
 }
 
+std::vector<Worker> &workers() {
+    static std::vector<Worker> all;
+    return all;
+}
+
 int &failures() {
     static int count = 0;
     return count;
@@ -57,6 +62,14 @@ bool option(const std::string &name) {
 
 int main(int argc, char **argv) {
     using namespace reluva::test;
+    // Workers operate only in the caller-provided synthetic working
+    // directory and must not run the suite's temporary-folder cleanup.
+    if (argc == 4 && std::strcmp(argv[1], "--test-worker") == 0) {
+        for (const auto &worker : workers())
+            if (worker.first == argv[2])
+                return worker.second(argv[3]);
+        return 2;
+    }
     std::vector<std::string> filters;
     bool list = false;
     bool coveredBy = false;

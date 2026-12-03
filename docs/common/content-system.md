@@ -1497,6 +1497,25 @@ paths and check original bytes remain logically unchanged.
 Actual process termination, platform permissions verification,
 and consolidated functional audit remain outstanding.
 
+#### R1.1 implementation checkpoint: process interruption regression
+
+The configuration suite now launches a synthetic child process
+that exits via std::_Exit at three actual publication checkpoints,
+without unwinding the writer lock: after intent, after primary and
+after backup publication. The parent checks the distinct exit code,
+pending intent and retained lock file, then reconciles and saves
+again using the same lock. Linux/macOS use fork/waitpid and Windows
+uses CreateProcessW with a named test-only worker dispatched before
+suite cleanup. A bounded wait prevents indefinite test hangs.
+Failure to launch or reach the checkpoint counts as a failure.
+
+This exercises process exit, not power loss or forced termination
+during a kernel write. The Windows worker runs in the synthetic case
+directory; the test runner's worker dispatch does not perform suite
+cleanup. POSIX fork assumes the test case is single-threaded at fork.
+Tests have not been compiled or executed; platform results and
+consolidated audit remain open.
+
 #### R1 acceptance gate
 
 - All 48 owner decisions recorded and accepted: complete.
