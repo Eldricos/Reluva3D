@@ -9,7 +9,9 @@ namespace reluva {
 
 /**
  * Builds a stack for loose-file games. The caller supplies the base archive;
- * only selected layers are opened. A failed mount leaves out unchanged.
+ * only selected layers are opened. A failed mount leaves out unchanged,
+ * but consumes the caller's base archive. The caller must supply a base
+ * archive for this plan's installation and release.
  * Engine-specific archive handling must use a separate adapter.
  */
 Error mountLooseContent(const ContentLaunchPlan &plan, std::unique_ptr<Archive> base, ContentStack &out);
@@ -32,7 +34,8 @@ Error contentPaths(const std::filesystem::path &dataRoot, std::string_view targe
 /**
  * Prepares profile directories beneath an existing, dedicated data root.
  * Refuses overlap with protected game/mod roots and existing symlink
- * components. Caller must include every protected root and guard writes
+ * components. Failure may leave empty directories, but out is unchanged.
+ * Caller must include every protected root and guard writes
  * against concurrent filesystem mutation.
  */
 Error prepareContentPaths(const std::filesystem::path &dataRoot, std::string_view target,

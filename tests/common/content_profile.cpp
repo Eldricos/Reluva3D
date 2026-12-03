@@ -141,6 +141,25 @@ void testResolution() {
     CHECK(restart.nativeMod() == "second");
     CHECK(!resolveNativeSelection(plan, profile, official, mods, "1.0", "test", "game", "", restart));
     CHECK(restart.nativeMod().empty() && restart.mountedMods().size() == 1);
+    ContentLaunchPlan frozenRestart;
+    CHECK(selectNativeContent(ContentLaunchPlan{}, "", frozenRestart));
+    CHECK(!frozenRestart.valid());
+    CHECK(!selectNativeContent(plan, "second", frozenRestart));
+    CHECK(frozenRestart.nativeMod() == "second");
+    CHECK(frozenRestart.enabledMods() == plan.enabledMods());
+    CHECK(frozenRestart.officialContent() == plan.officialContent());
+    CHECK(selectNativeContent(frozenRestart, "missing", frozenRestart));
+    CHECK(frozenRestart.nativeMod() == "second");
+    CHECK(!selectNativeContent(frozenRestart, "", frozenRestart));
+    CHECK(frozenRestart.nativeMod().empty());
+    CHECK(frozenRestart.mountedMods().size() == 1);
+    // An overlay requiring the selected native mod prevents deactivation.
+    auto dependent = mods;
+    dependent.back().required = {"first"};
+    ContentLaunchPlan dependentPlan;
+    CHECK(!resolveContent(profile, official, dependent, "1.0", "test", "game", dependentPlan));
+    CHECK(selectNativeContent(dependentPlan, "", dependentPlan));
+    CHECK(dependentPlan.nativeMod() == "first");
     const auto snapshot = plan;
     profile.nativeMod = "second";
     CHECK(!resolveContent(profile, official, mods, "1.0", "test", "game", plan));
