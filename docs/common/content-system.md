@@ -863,6 +863,22 @@ packages.
 All eight Group B recommendations are accepted without modifications.
 Implementation corrections follow the review.
 
+#### R1 owner review: Group C (accepted)
+
+| ID | Disposition | Implementation direction |
+|---|---|---|
+| C1 | Accepted | Retain one previous known-good generation per managed configuration; defer additional history and user snapshots. |
+| C2 | Accepted | Prepare, validate and flush both staged generations before recoverable publication. Failed saves preserve the last committed configuration and a valid recovery generation; do not report incomplete transactions as committed. |
+| C3 | Accepted | Use OS-managed writer locks (Windows file-region locks, Linux/macOS descriptor-based advisory locks); lock ownership ends on process exit. Persistent lock-file existence alone is not ownership. Fail safely or use a documented conservative fallback on unsupported filesystems. |
+| C4 | Accepted | Retain revisions and locking; every successful managed update or restoration establishes a fresh generation identity. Reject stale edits and require explicit reconciliation rather than automatically merging choices or ordering. |
+| C5 | Accepted | Two-stage recovery inspection and confirmation bound to the exact observed primary and backup; reinspection required after changes. Offer separate preservation of damaged primary before replacement. Manager UI belongs to Phase 2. |
+| C6 | Accepted | Standard recovery for missing or malformed readable primaries; explicit preservation/quarantine for oversized files; report permissions and unsafe links without bypassing checks. Reject damaged backups; if neither generation is usable, offer explicit fresh configuration creation. |
+| C7 | Accepted | Flush staged files, synchronize directory metadata where supported, check replacement results and preserve applicable permissions. Distinguish committed, incomplete and uncertain results; do not promise universal power-loss durability. |
+| C8 | Accepted | Lightweight durable transaction intent/tracking for multi-file operations, retry-safe recovery and no deletion of unrelated files. No general-purpose database or transactional filesystem required. |
+
+All eight Group C recommendations are accepted without modifications.
+Implementation corrections follow the review.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide
