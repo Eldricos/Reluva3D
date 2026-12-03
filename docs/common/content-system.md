@@ -1824,6 +1824,22 @@ ownership-aware orphan inspection and cleanup remain open, as do
 Windows security merge at publication, extended ACL policy and
 platform verification. No compilation or test execution is claimed.
 
+#### R1.1 C2 staging ownership audit
+
+Prepared files now record physical identity from the exclusive creation
+handle before any write or fault callback. Cleanup on preparation
+failure uses that identity and the observed directory, rather than
+unconditionally unlinking the temporary pathname. Sealed stages also
+require matching change metadata; substituted or changed stages are
+retained. All staged candidates are checked before publishing the
+intent. Cleanup is best-effort and does not throw during destruction.
+Added regressions for failure during the third preparation and
+replacement of a staging pathname during readback: committed bytes
+and unrelated substituted files must survive. Path-based identity
+checks are not atomic unlink/rename guards. Persistent orphan ownership
+and post-exit inspection remain open. No compilation or test execution
+is claimed.
+
 #### R1 acceptance gate
 
 - All 48 owner decisions recorded and accepted: complete.
