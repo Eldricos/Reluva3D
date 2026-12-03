@@ -884,6 +884,36 @@ void testUnifiedDomainRevision(const std::filesystem::path &tmp) {
     CHECK(backup.get("profile", "revision") == backup.generation());
 }
 
+void testRecoveryLimitsAndLateQuarantine(const std::filesystem::path &tmp) {
+    const auto path = tmp / "limited-recovery.ini";
+    Config file;
+    CHECK(!file.loadStrict(path, true, 128));
+    file.set("test", "value", "old");
+    CHECK(!file.saveRecoverable());
+    file.set("test", "value", "new");
+    CHECK(!file.saveRecoverable());
+    Config inspection;
+    CHECK(!inspection.loadBackup(path, 128));
+    std::ofstream(path, std::ios::binary | std::ios::trunc) << std::string(129, 'x');
+    CHECK(inspection.restoreBackupDetailed(path, {}, {}, true).error);
+    ConfigQuarantine quarantine;
+    CHECK(!Config::inspectQuarantine(path, ConfigRecoveryFile::kPrimary, quarantine, 128));
+    CHECK(quarantine.oversized());
+    const auto result = Config::confirmQuarantineDetailed(quarantine, [&](ConfigSavePoint point) {
+        if (point == ConfigSavePoint::kReplaceDestination)
+            std::ofstream(path, std::ios::binary | std::ios::app) << 'y';
+        return false;
+    });
+    CHECK(result.state == ConfigSaveState::kFailed);
+    CHECK(std::filesystem::file_size(path) == 130);
+    CHECK(!Config::inspectQuarantine(path, ConfigRecoveryFile::kPrimary, quarantine, 128));
+    const auto moved = Config::confirmQuarantineDetailed(quarantine);
+    CHECK(moved.state == ConfigSaveState::kCommitted);
+    CHECK(std::filesystem::file_size(moved.preservedPath) == 130);
+    CHECK(!inspection.loadBackup(path, 128));
+    CHECK(!inspection.restoreBackup(path));
+}
+
 void testRecovery(const std::filesystem::path &tmp) {
     const auto path = tmp / "recoverable.ini";
     Config first;
@@ -1185,6 +1215,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"late publication destination changes", testLatePublicationChanges},
     {"snapshot directory replacement", testSnapshotDirectoryReplacement},
     {"unified domain revision", testUnifiedDomainRevision},
+    {"recovery limits and late quarantine", testRecoveryLimitsAndLateQuarantine},
     {"profile domain quarantine and outcomes", testProfileDomainRecovery},
     {"recoverable managed INI", testRecovery},
     {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},
