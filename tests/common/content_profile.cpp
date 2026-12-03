@@ -356,10 +356,10 @@ void testGenerationFaults(const std::filesystem::path &tmp) {
             file.set("test", "value", "old");
             CHECK(!file.saveRecoverable());
             file.set("test", "value", "new");
-            unsigned calls = 0;
-            const auto result = file.saveRecoverableDetailed([&](ConfigSavePoint current) {
-                return current == point && ++calls == generation;
-            });
+            const auto result = file.saveRecoverableDetailed(
+                [point, generation, calls = 0u](ConfigSavePoint current) mutable {
+                    return current == point && ++calls == generation;
+                });
             CHECK(result.error);
             const bool afterReplace = point == ConfigSavePoint::kSyncDirectory;
             const bool pending = generation > 1 || afterReplace;
@@ -791,6 +791,7 @@ void testUnexpectedTransactionChanges(const std::filesystem::path &tmp) {
         std::ifstream stream(changed, std::ios::binary);
         const std::string actual((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
         CHECK(actual == external);
+        stream.close();
         CHECK(std::filesystem::exists(journal) == (point != ConfigSavePoint::kIntent));
         if (point != ConfigSavePoint::kIntent)
             CHECK(Config::reconcileSaveTransactionDetailed(path).state == ConfigReconcileState::kBlocked);
@@ -823,6 +824,7 @@ void testLatePublicationChanges(const std::filesystem::path &tmp) {
         std::ifstream stream(changed, std::ios::binary);
         const std::string actual((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
         CHECK(actual == external);
+        stream.close();
         CHECK(Config::reconcileSaveTransactionDetailed(path).state == ConfigReconcileState::kBlocked);
     }
 }
@@ -912,6 +914,26 @@ void testRecoveryLimitsAndLateQuarantine(const std::filesystem::path &tmp) {
     CHECK(std::filesystem::file_size(moved.preservedPath) == 130);
     CHECK(!inspection.loadBackup(path, 128));
     CHECK(!inspection.restoreBackup(path));
+}
+
+void testOversizedPreviousGeneration(const std::filesystem::path &tmp) {
+    const auto path = tmp / "oversized-previous.ini";
+    auto previous = path;
+    previous += ".previous";
+    Config file;
+    CHECK(!file.loadStrict(path, true, 128));
+    file.set("test", "value", "old");
+    CHECK(!file.saveRecoverable());
+    file.set("test", "value", "new");
+    CHECK(!file.saveRecoverable());
+    std::ofstream(previous, std::ios::binary | std::ios::trunc) << std::string(129, 'x');
+    file.set("test", "value", "proposed");
+    CHECK(file.saveRecoverableDetailed().state == ConfigSaveState::kRecoveryRequired);
+    CHECK(std::filesystem::file_size(previous) == 129);
+    CHECK(!std::filesystem::exists(tmp / "oversized-previous.ini.transaction"));
+    Config read;
+    CHECK(!read.loadStrict(path, false, 128));
+    CHECK(read.get("test", "value") == "new");
 }
 
 void testRecovery(const std::filesystem::path &tmp) {
@@ -1216,6 +1238,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"snapshot directory replacement", testSnapshotDirectoryReplacement},
     {"unified domain revision", testUnifiedDomainRevision},
     {"recovery limits and late quarantine", testRecoveryLimitsAndLateQuarantine},
+    {"oversized previous generation", testOversizedPreviousGeneration},
     {"profile domain quarantine and outcomes", testProfileDomainRecovery},
     {"recoverable managed INI", testRecovery},
     {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},

@@ -578,7 +578,7 @@ Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text,
             *publication = state;
     };
     mark(AtomicPublication::kNotReplaced);
-    const auto inject = [fault](ConfigSavePoint point) { return fault && fault(point); };
+    const auto inject = [&fault](ConfigSavePoint point) { return fault && fault(point); };
     std::error_code ec;
     if (path.empty())
         return Error::fail("Configuration has no destination");
@@ -1043,6 +1043,11 @@ Error Config::loadStrict(const std::filesystem::path &path, bool allowMissing, u
             return Error::fail("Missing managed configuration: " + absolute.string());
         if (Error e = requireNoTransaction(absolute))
             return e;
+        std::string directory;
+        if (Error e = managementDirectoryIdentity(absolute, directory))
+            return e;
+        if (directory != next._directoryIdentity)
+            return Error::fail("Management directory changed during load");
         *this = std::move(next);
         return Error::success();
     }
@@ -1062,6 +1067,11 @@ Error Config::loadStrict(const std::filesystem::path &path, bool allowMissing, u
     // Detect a cooperating writer that began publication during this read.
     if (Error e = requireNoTransaction(absolute))
         return e;
+    std::string directory;
+    if (Error e = managementDirectoryIdentity(absolute, directory))
+        return e;
+    if (directory != next._directoryIdentity)
+        return Error::fail("Management directory changed during load");
     next._loadedFile = true;
     next._loadedSections = next._sections;
     *this = std::move(next);
@@ -1153,7 +1163,7 @@ ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault, ConfigDo
     const auto interrupted = [](ConfigSaveState state, std::string message) {
         return ConfigSaveResult{state, Error::fail(std::move(message))};
     };
-    const auto inject = [fault](ConfigSavePoint point) { return fault && fault(point); };
+    const auto inject = [&fault](ConfigSavePoint point) { return fault && fault(point); };
     if (!_strictLoaded || _path.empty() || _recoveryObserved)
         return failed(Error::fail("Recoverable save requires a strict primary snapshot"));
     if (inject(ConfigSavePoint::kSerialize))
@@ -1180,7 +1190,7 @@ ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault, ConfigDo
     if (Error e = readGeneration(_path, _iniLimit, intent.oldPrimary))
         return failed(std::move(e));
     if (Error e = readGeneration(backupPath(_path), _iniLimit, intent.oldBackup))
-        return failed(std::move(e));
+        return interrupted(ConfigSaveState::kRecoveryRequired, "Cannot validate previous generation: " + e.message);
     if (intent.oldPrimary.has_value() != current._loadedFile ||
         (intent.oldPrimary && *intent.oldPrimary != current._loadedBytes))
         return failed(Error::fail("Primary changed during save preparation"));
@@ -1523,6 +1533,13 @@ Error Config::loadBackup(const std::filesystem::path &primary, uint64_t limit,
         return e;
     if (Error e = observePrimary(primary, limit, next._recoveryPrimaryExists, next._recoveryPrimaryBytes))
         return e;
+    if (Error e = requireNoTransaction(primary))
+        return e;
+    std::string directory;
+    if (Error e = managementDirectoryIdentity(next._path, directory))
+        return e;
+    if (directory != next._directoryIdentity)
+        return Error::fail("Recovery directory changed during inspection");
     next._recoveryObserved = true;
     *this = std::move(next);
     return Error::success();
