@@ -10,6 +10,7 @@ add_library(reluva_common STATIC
     config.cpp
     content_stack.cpp
     content_profile.cpp
+    content_identity.cpp
     content_mount.cpp
     content_read.cpp
     mod_catalog.cpp
