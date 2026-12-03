@@ -122,7 +122,8 @@ public:
             return;
         for (int y = 0; y < 13; ++y)
             for (int x = 0; x <= y / 2; ++x) {
-                const int px = int(_x) + x, py = int(_y) + y;
+                const int px = int(_x) + x;
+                const int py = int(_y) + y;
                 if (px < 0 || py < 0 || px >= frame.w || py >= frame.h)
                     continue;
                 const bool edge = x == 0 || x == y / 2 || y == 12;
@@ -227,7 +228,8 @@ private:
             }
         }
         if (_generations) {
-            const bool up = value("wheel_up") != 0, down = value("wheel_down") != 0;
+            const bool up = value("wheel_up") != 0;
+            const bool down = value("wheel_down") != 0;
             const int wheel = int(up && !_wheelUp) - int(down && !_wheelDown);
             if (wheel) {
                 Event e = pointer(EventType::kMouseWheel);

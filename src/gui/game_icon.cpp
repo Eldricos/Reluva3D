@@ -45,7 +45,9 @@ bool iconBitmap(const Bytes &b, image::Image &out) {
         return be(16) <= 256 && be(20) <= 256 && !image::decode(b, out);
     }
     const size_t header = u32(b, 0);
-    const unsigned w = u32(b, 4), doubled = u32(b, 8), depth = u16(b, 14);
+    const unsigned w = u32(b, 4);
+    const unsigned doubled = u32(b, 8);
+    const unsigned depth = u16(b, 14);
     if (header < 40 || !fits(b, 0, header) || !w || w > 256 || !doubled || doubled > 512 || doubled % 2 ||
         u16(b, 12) != 1 || u32(b, 16) != 0 || (depth != 1 && depth != 4 && depth != 8 && depth != 24 && depth != 32))
         return false;
@@ -54,7 +56,8 @@ bool iconBitmap(const Bytes &b, image::Image &out) {
     if (colors > 256)
         return false;
     const size_t pixels = header + colors * 4;
-    const size_t stride = ((w * depth + 31) / 32) * 4, maskStride = ((w + 31) / 32) * 4;
+    const size_t stride = ((w * depth + 31) / 32) * 4;
+    const size_t maskStride = ((w + 31) / 32) * 4;
     if (!fits(b, pixels, stride * h))
         return false;
     const size_t mask = pixels + stride * h;
@@ -109,7 +112,8 @@ bool peIcon(const Bytes &b, image::Image &out) {
     const size_t pe = u32(b, 60);
     if (!fits(b, pe, 24) || u32(b, pe) != 0x4550)
         return false;
-    const unsigned count = u16(b, pe + 6), optSize = u16(b, pe + 20);
+    const unsigned count = u16(b, pe + 6);
+    const unsigned optSize = u16(b, pe + 20);
     const size_t opt = pe + 24;
     if (!fits(b, opt, optSize))
         return false;
@@ -117,14 +121,17 @@ bool peIcon(const Bytes &b, image::Image &out) {
     const size_t dirs = magic == 0x10b ? 96 : magic == 0x20b ? 112 : 0;
     if (!dirs || optSize < dirs + 24 || u32(b, opt + dirs - 4) < 3)
         return false;
-    const uint32_t rootRva = u32(b, opt + dirs + 16), rootSize = u32(b, opt + dirs + 20);
+    const uint32_t rootRva = u32(b, opt + dirs + 16);
+    const uint32_t rootSize = u32(b, opt + dirs + 20);
     const size_t sections = opt + optSize;
     if (!rootRva || !rootSize || !fits(b, sections, size_t(count) * 40))
         return false;
     auto offset = [&](uint32_t rva, uint32_t size) -> std::optional<size_t> {
         for (unsigned i = 0; i < count; ++i) {
             const size_t s = sections + i * 40;
-            const uint32_t va = u32(b, s + 12), rawSize = u32(b, s + 16), raw = u32(b, s + 20);
+            const uint32_t va = u32(b, s + 12);
+            const uint32_t rawSize = u32(b, s + 16);
+            const uint32_t raw = u32(b, s + 20);
             if (rva >= va && rva - va <= rawSize && size <= rawSize - (rva - va)) {
                 const uint64_t p = uint64_t(raw) + rva - va;
                 if (p <= b.size() && fits(b, size_t(p), size))
@@ -197,7 +204,7 @@ bool peIcon(const Bytes &b, image::Image &out) {
 std::vector<std::string> gameIconCandidates(const std::string &engine, const std::string &game) {
     // Known executable names from the engines' detection tables. Engines
     // can override these through MetaEngine::iconCandidates.
-    static const std::map<std::pair<std::string, std::string>, std::vector<std::string>> paths = {
+    static const std::map<std::pair<std::string, std::string>, std::vector<std::string>> kPaths = {
         {{"age", "mm2"}, {"Midtown2.exe"}},
         {{"awe", "attwn"}, {"ac.exe"}},
         {{"awe", "motoe"}, {"motoe.exe", "ac.ico"}},
@@ -214,8 +221,8 @@ std::vector<std::string> gameIconCandidates(const std::string &engine, const std
         {{"stharbinger", "ds9harbinger"}, {"DEEP.EXE", "SSE/DEEP.EXE"}},
         {{"unreal", "ds9fallen"}, {"System/DS9.exe"}},
     };
-    auto it = paths.find({engine, game});
-    return it == paths.end() ? std::vector<std::string>{} : it->second;
+    auto it = kPaths.find({engine, game});
+    return it == kPaths.end() ? std::vector<std::string>{} : it->second;
 }
 
 bool decodeGameIcon(const std::filesystem::path &file, image::Image &out) {

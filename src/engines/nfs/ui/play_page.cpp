@@ -280,15 +280,15 @@ GamepadState PlayPage::mappedController(const GamepadState &primary, bool connec
     axis("rotation_y", 3, -1.0f);
     axis("brake", 4, 0.0f);
     axis("accelerator", 5, 0.0f);
-    static constexpr GamepadButton order[] = {kPadSouth,        kPadEast,          kPadWest, kPadNorth,
-                                              kPadLeftShoulder, kPadRightShoulder, kPadBack, kPadStart,
-                                              kPadLeftStick,    kPadRightStick,    kPadGuide};
+    static constexpr GamepadButton kOrder[] = {kPadSouth,        kPadEast,          kPadWest, kPadNorth,
+                                               kPadLeftShoulder, kPadRightShoulder, kPadBack, kPadStart,
+                                               kPadLeftStick,    kPadRightStick,    kPadGuide};
     for (int b = 0; b < 11; ++b) {
         const auto id = "button" + std::to_string(b);
         if (_drivingOverrides.count(id)) {
-            state.buttons &= ~(1u << order[b]);
+            state.buttons &= ~(1u << kOrder[b]);
             if (_drivingInput.value(id) != 0)
-                state.buttons |= 1u << order[b];
+                state.buttons |= 1u << kOrder[b];
         }
     }
     for (int d = 0; d < 4; ++d) {
@@ -315,9 +315,9 @@ GamepadState PlayPage::mappedController(const GamepadState &primary, bool connec
         }
         const uint32_t buttons = settings::transmissionButtons(_transmission, _acceptedGear, primary.clutch);
         for (int b = 0; b < 9; ++b) {
-            state.buttons &= ~(1u << order[b]);
+            state.buttons &= ~(1u << kOrder[b]);
             if (buttons & (1u << b))
-                state.buttons |= 1u << order[b];
+                state.buttons |= 1u << kOrder[b];
         }
         state.virtualButtons = buttons & (1u << 11);
     }

@@ -140,11 +140,13 @@ struct GamepadState {
     // Sticks -1..1 (left X, left Y, right X, right Y; +Y down), then the
     // triggers 0..1 (left, right).
     float axes[6] = {};
-    float physicalAxes[32] = {};         ///< Raw physical axes, separate from calibrated axes.
-    uint32_t virtualButtons = 0;         ///< Engine-local extended virtual joystick outputs, not physical input.
-    uint32_t physicalButtons = 0;        ///< Physical button indices, including shifters, up to 32.
-    AuxiliaryInputState pedals, shifter; ///< Independent auxiliary samples.
-    float clutch = 0;                    ///< Optional calibrated clutch pedal, zero when unavailable.
+    float physicalAxes[32] = {};  ///< Raw physical axes, separate from calibrated axes.
+    uint32_t virtualButtons = 0;  ///< Engine-local extended virtual joystick outputs, not physical input.
+    uint32_t physicalButtons = 0; ///< Physical button indices, including shifters, up to 32.
+    ///< Independent auxiliary samples.
+    AuxiliaryInputState pedals;
+    AuxiliaryInputState shifter;
+    float clutch = 0; ///< Optional calibrated clutch pedal, zero when unavailable.
     // A bit for each GamepadButton held.
     uint32_t buttons = 0;
     std::string name;

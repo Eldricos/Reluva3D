@@ -154,10 +154,10 @@ std::string playDuration(long long seconds) {
 
 // Each engine supplies one INI record per game, compiled into the launcher.
 const std::map<std::string, std::string> &metadataRecords() {
-    static const std::map<std::string, std::string> records = {
+    static const std::map<std::string, std::string> kRecords = {
 #include "game_metadata.inc"
     };
-    return records;
+    return kRecords;
 }
 
 std::map<std::string, std::string> gameDetails(const std::string &engine, const std::string &id) {
@@ -310,17 +310,17 @@ constexpr std::array<ColumnInfo, kColumnCount> kColumns = {{{"Name", "name", tru
                                                             {"Version", "version", false, 100}}};
 
 std::string languageName(const std::string &code) {
-    static const std::map<std::string, std::string> names = {
+    static const std::map<std::string, std::string> kNames = {
         {"en", "English"}, {"en-gb", "English (UK)"}, {"en-us", "English (US)"}, {"de", "German"},
         {"fr", "French"},  {"es", "Spanish"},         {"it", "Italian"},         {"ja", "Japanese"},
         {"ru", "Russian"}, {"pt", "Portuguese"},      {"nl", "Dutch"},           {"pl", "Polish"},
         {"ko", "Korean"},  {"zh", "Chinese"}};
-    const auto it = names.find(code);
-    return it == names.end() ? code : it->second;
+    const auto it = kNames.find(code);
+    return it == kNames.end() ? code : it->second;
 }
 
 std::string sizeLabel(uint64_t bytes) {
-    constexpr const char *units[] = {"B", "KiB", "MiB", "GiB", "TiB"};
+    constexpr const char *kUnits[] = {"B", "KiB", "MiB", "GiB", "TiB"};
     double value = static_cast<double>(bytes);
     int unit = 0;
     while (value >= 1024 && unit < 4) {
@@ -328,7 +328,7 @@ std::string sizeLabel(uint64_t bytes) {
         ++unit;
     }
     char buf[64];
-    SDL_snprintf(buf, sizeof(buf), unit == 0 ? "%.0f %s" : "%.1f %s", value, units[unit]);
+    SDL_snprintf(buf, sizeof(buf), unit == 0 ? "%.0f %s" : "%.1f %s", value, kUnits[unit]);
     return buf;
 }
 
@@ -697,13 +697,16 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
             int cmp = 0;
             if (_sortColumn == kLastPlayed || _sortColumn == kPlayTime) {
                 const char *key = _sortColumn == kLastPlayed ? "last_played" : "play_seconds";
-                const auto x = statValue(_config, a, key), y = statValue(_config, b, key);
+                const auto x = statValue(_config, a, key);
+                const auto y = statValue(_config, b, key);
                 cmp = (x > y) - (x < y);
             } else if (_sortColumn == kInstallSize && !av.empty()) {
-                const auto x = _installSizes.at(a), y = _installSizes.at(b);
+                const auto x = _installSizes.at(a);
+                const auto y = _installSizes.at(b);
                 cmp = (x > y) - (x < y);
             } else if (_sortColumn == kReleaseYear) {
-                const auto x = std::strtol(av.c_str(), nullptr, 10), y = std::strtol(bv.c_str(), nullptr, 10);
+                const auto x = std::strtol(av.c_str(), nullptr, 10);
+                const auto y = std::strtol(bv.c_str(), nullptr, 10);
                 cmp = (x > y) - (x < y);
             } else {
                 cmp = SDL_strcasecmp(av.c_str(), bv.c_str());
@@ -1274,8 +1277,8 @@ void Launcher::startLibraryScan(const std::filesystem::path &root) {
             std::error_code ec;
             check(root);
             std::filesystem::recursive_directory_iterator it(
-                root, std::filesystem::directory_options::skip_permission_denied, ec),
-                end;
+                root, std::filesystem::directory_options::skip_permission_denied, ec);
+            std::filesystem::recursive_directory_iterator end;
             for (; !ec && it != end && !_maintenanceCancel; it.increment(ec)) {
                 const auto st = it->symlink_status(ec);
                 if (ec)
@@ -1421,7 +1424,8 @@ void Launcher::handleMaintenancePick(const std::string &path) {
         err = maintenance::exportLibrary(_config, path);
         _maintenanceMessage = "Library exported to a new folder inside the selected directory.";
     } else if (_pickFor == Pick::kImportLibrary) {
-        size_t added = 0, skipped = 0;
+        size_t added = 0;
+        size_t skipped = 0;
         err = maintenance::importLibrary(_config, path, added, skipped);
         _maintenanceMessage = std::to_string(added) + " entries imported; " + std::to_string(skipped) +
                               " duplicates or invalid entries skipped. "
@@ -1637,10 +1641,10 @@ void Launcher::addGame(const DetectedGame &game, const std::string &path) {
 std::filesystem::path Launcher::iconCachePath(const std::string &name) const {
     // Hex-encode the target name: config sections cannot escape the cache directory.
     std::string safe;
-    static constexpr char hex[] = "0123456789abcdef";
+    static constexpr char kHex[] = "0123456789abcdef";
     for (unsigned char c : name) {
-        safe += hex[c >> 4];
-        safe += hex[c & 15];
+        safe += kHex[c >> 4];
+        safe += kHex[c & 15];
     }
     return _libraryDir.parent_path() / "icons" / (safe + ".png");
 }
@@ -2166,7 +2170,8 @@ void Launcher::drawControllerProfiles() {
                         else
                             _calibrationError = "Release every pedal before finishing.";
                     } else {
-                        int axis = -1, moved = 0;
+                        int axis = -1;
+                        int moved = 0;
                         for (size_t i = 0; i < sample.size(); ++i)
                             if (std::abs(sample[i] - _calibrationRest[i]) >= .20f) {
                                 axis = static_cast<int>(i);
@@ -2956,8 +2961,10 @@ void Launcher::drawInputBindings() {
             if (_bindingPhysicalArmed && connected) {
                 ImGui::TextDisabled("Armed: move one axis or press one button.");
                 const uint32_t pressed = buttons & ~_bindingBaselineButtons;
-                int button = -1, axis = -1;
-                int buttonCount = 0, axisCount = 0;
+                int button = -1;
+                int axis = -1;
+                int buttonCount = 0;
+                int axisCount = 0;
                 for (int i = 0; i < 32; ++i)
                     if (pressed & (1u << i)) {
                         button = i;
@@ -3323,7 +3330,8 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
                         }
                     std::vector<float> axes;
                     uint32_t buttons = 0;
-                    const int x = current.positionAxis[0], y = current.positionAxis[1];
+                    const int x = current.positionAxis[0];
+                    const int y = current.positionAxis[1];
                     const bool ready = !shifter.empty() && shifter != "disabled" && shifter != "auto" && uses == 1 &&
                                        std::none_of(connected.begin(), connected.end(),
                                                     [&](const auto &d) { return d.first == shifter; }) &&
@@ -3341,7 +3349,8 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
                     _shifterCaptureFrame[player] = frame;
                     if (ready)
                         capture.sample(axes[x], y < 0 ? 0.0f : axes[y]);
-                    float captureX = 0, captureY = 0;
+                    float captureX = 0;
+                    float captureY = 0;
                     const bool stable = ready && capture.average(current.tolerance * .5f, captureX, captureY);
                     ImGui::TextWrapped(
                         "Hold each gear or neutral steady for eight samples before capturing. Recalibrate all positions after changing axes.");
@@ -4063,7 +4072,8 @@ void Launcher::startSizeScan() {
                 break;
             std::error_code ec;
             uint64_t total = 0;
-            std::filesystem::recursive_directory_iterator it(path, ec), end;
+            std::filesystem::recursive_directory_iterator it(path, ec);
+            std::filesystem::recursive_directory_iterator end;
             for (; !ec && it != end && !_sizeCancel; it.increment(ec)) {
                 const auto status = it->symlink_status(ec);
                 if (ec)
@@ -4506,7 +4516,8 @@ void Launcher::drawScreenshotGallery() {
                             return (uint32_t(bytes[offset]) << 24) | (uint32_t(bytes[offset + 1]) << 16) |
                                    (uint32_t(bytes[offset + 2]) << 8) | bytes[offset + 3];
                         };
-                        const uint32_t w = be32(16), h = be32(20);
+                        const uint32_t w = be32(16);
+                        const uint32_t h = be32(20);
                         if (bytes[0] == 137 && bytes[1] == 80 && bytes[2] == 78 && bytes[3] == 71 && w && h &&
                             uint64_t(w) * h <= 32ULL * 1024 * 1024) {
                             image::Image decoded;
@@ -4525,7 +4536,8 @@ void Launcher::drawScreenshotGallery() {
             }
         }
         if (_screenshotPreview) {
-            float w = 0, h = 0;
+            float w = 0;
+            float h = 0;
             if (SDL_GetTextureSize(_screenshotPreview, &w, &h) && w > 0 && h > 0) {
                 const auto avail = ImGui::GetContentRegionAvail();
                 const float fit = std::max(0.01f, std::min(avail.x / w, avail.y / h));
@@ -4848,7 +4860,10 @@ void Launcher::rememberLauncherWindow() {
     _windowMaximized = (flags & SDL_WINDOW_MAXIMIZED) != 0;
     if (_windowMaximized)
         return;
-    int w = 0, h = 0, x = 0, y = 0;
+    int w = 0;
+    int h = 0;
+    int x = 0;
+    int y = 0;
     if (SDL_GetWindowSize(_sys.window(), &w, &h) && w > 0 && h > 0) {
         _windowW = w;
         _windowH = h;
@@ -4907,7 +4922,9 @@ bool Launcher::hideToTray() {
     SDL_Surface *icon = SDL_CreateSurface(24, 24, SDL_PIXELFORMAT_RGBA32);
     if (icon) {
         SDL_FillSurfaceRect(icon, nullptr, SDL_MapSurfaceRGBA(icon, 35, 79, 140, 255));
-        SDL_Rect stem{6, 5, 3, 14}, arm{9, 5, 8, 3}, leg{9, 11, 8, 3};
+        SDL_Rect stem{6, 5, 3, 14};
+        SDL_Rect arm{9, 5, 8, 3};
+        SDL_Rect leg{9, 11, 8, 3};
         const auto white = SDL_MapSurfaceRGBA(icon, 255, 255, 255, 255);
         SDL_FillSurfaceRect(icon, &stem, white);
         SDL_FillSurfaceRect(icon, &arm, white);

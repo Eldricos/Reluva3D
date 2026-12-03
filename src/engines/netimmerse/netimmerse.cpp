@@ -151,7 +151,8 @@ public:
             _mappedKeys[i] = value(keyIds[i]) != 0;
             sendKey(player, i, false);
         }
-        const bool up = value("wheel_up") != 0, down = value("wheel_down") != 0;
+        const bool up = value("wheel_up") != 0;
+        const bool down = value("wheel_down") != 0;
         const int wheel = int(up && !_wheelUp) - int(down && !_wheelDown);
         if (wheel) {
             Event ev;

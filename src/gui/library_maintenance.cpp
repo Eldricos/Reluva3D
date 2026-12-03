@@ -24,7 +24,8 @@ bool containsPath(const fs::path &parent, const fs::path &child) {
     const auto c = fs::weakly_canonical(child, ec);
     if (ec)
         return true;
-    auto i = p.begin(), j = c.begin();
+    auto i = p.begin();
+    auto j = c.begin();
     for (; i != p.end() && j != c.end() && *i == *j; ++i, ++j) {}
     return i == p.end();
 }
@@ -99,7 +100,8 @@ Error copyVerifiedInstall(const fs::path &source, const fs::path &destination, c
         removeStaging(destination);
         return err;
     };
-    std::array<char, 65536> left{}, right{};
+    std::array<char, 65536> left{};
+    std::array<char, 65536> right{};
     for (fs::recursive_directory_iterator it(source, ec), end; !ec && it != end; it.increment(ec)) {
         if (cancel)
             return fail(Error::fail("Move cancelled"));
@@ -116,7 +118,8 @@ Error copyVerifiedInstall(const fs::path &source, const fs::path &destination, c
             fs::copy_file(it->path(), dest, fs::copy_options::none, ec);
             if (ec)
                 break;
-            std::ifstream a(it->path(), std::ios::binary), b(dest, std::ios::binary);
+            std::ifstream a(it->path(), std::ios::binary);
+            std::ifstream b(dest, std::ios::binary);
             if (!a || !b)
                 return fail(Error::fail("Cannot verify copied file: " + dest.string()));
             do {
@@ -175,15 +178,15 @@ Error openFolder(const fs::path &path) {
     std::string url = "file://";
     if (!utf8.empty() && utf8.front() != '/')
         url += '/';
-    constexpr char hex[] = "0123456789ABCDEF";
+    constexpr char kHex[] = "0123456789ABCDEF";
     for (unsigned char c : utf8) {
         if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '/' || c == ':' ||
             c == '-' || c == '_' || c == '.' || c == '~')
             url += static_cast<char>(c);
         else {
             url += '%';
-            url += hex[c >> 4];
-            url += hex[c & 15];
+            url += kHex[c >> 4];
+            url += kHex[c & 15];
         }
     }
     return SDL_OpenURL(url.c_str()) ? Error::success() : Error::fail(SDL_GetError());

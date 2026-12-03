@@ -79,7 +79,10 @@ void Platform::updateScreen() {
     if (_virtualCursor) {
         _pointerFrame = _frame;
         // Pick the lightest and darkest palette entries for indexed frames.
-        int light = 255, dark = 0, high = -1, low = 766;
+        int light = 255;
+        int dark = 0;
+        int high = -1;
+        int low = 766;
         for (int i = 0; i < 256; ++i) {
             const uint8_t *rgb = _palette.data() + 3 * i;
             const int sum = int(rgb[0]) + rgb[1] + rgb[2];
