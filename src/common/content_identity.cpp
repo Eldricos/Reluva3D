@@ -133,6 +133,18 @@ Error decodeRegistry(const Config &config, std::vector<LocalModRecord> &records)
             record.folder = std::filesystem::u8path(config.get(section, "folder"));
             if (!validRecord(record) || !folders.insert(record.folder).second)
                 return Error::fail("Invalid or duplicate local registry record");
+            // Compare existing physical directories as well as their spelling.
+            // Missing records are retained; unsafe/inaccessible records remain
+            // diagnosable by discovery rather than invalidating unrelated ones.
+            std::error_code ec;
+            if (std::filesystem::is_directory(record.folder, ec) && !ec) {
+                for (const auto &previous : records) {
+                    ec.clear();
+                    if (std::filesystem::is_directory(previous.folder, ec) && !ec &&
+                        std::filesystem::equivalent(previous.folder, record.folder, ec) && !ec)
+                        return Error::fail("Duplicate physical mod folder in registry");
+                }
+            }
             records.push_back(std::move(record));
         }
     }

@@ -82,4 +82,28 @@ void testRegistry(const std::filesystem::path &tmp) {
 static const reluva::test::Suite kSuite("common.unit.content_identity", {
     {"stable target identity", testIdentity},
     {"local mod registry", testRegistry},
+    {"registry physical aliases", [](const std::filesystem::path &tmp) {
+        const auto folder = tmp / "mod";
+        std::filesystem::create_directory(folder);
+        const auto alias = tmp / "alias";
+        std::error_code ec;
+        std::filesystem::create_directory_symlink(folder, alias, ec);
+        if (ec)
+            return;
+        Config file;
+        const auto path = tmp / "aliases.ini";
+        CHECK(!file.loadStrict(path, true));
+        file.set("registry", "schema", "1");
+        const auto a = "mod:" + std::string(32, 'a');
+        const auto b = "mod:" + std::string(32, 'b');
+        for (const auto &section : {a, b}) {
+            file.set(section, "game", "game");
+            file.set(section, "package", "pack");
+        }
+        file.set(a, "folder", std::filesystem::canonical(folder).generic_string());
+        file.set(b, "folder", std::filesystem::absolute(alias).generic_string());
+        CHECK(!file.saveStrictAtomic());
+        LocalModRegistry registry;
+        CHECK(registry.load(path));
+    }},
 });

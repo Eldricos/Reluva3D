@@ -6,6 +6,7 @@
 #include "common/mod_directory_archive.h"
 
 #include "common/content_path_checks.h"
+#include "common/content_names.h"
 #include "common/fs.h"
 
 #include <utility>
@@ -178,27 +179,19 @@ Error contentPathsForSave(const std::filesystem::path &dataRoot, std::string_vie
 
 namespace {
 
-Error preparePaths(const std::filesystem::path &dataRoot, std::string_view target,
-                   std::string_view profile, std::string_view saveNamespace, std::string_view cacheKey,
-                   const std::vector<std::filesystem::path> &protectedRoots, ContentPaths &out) {
+Error checkedManagementRoot(const std::filesystem::path &dataRoot,
+                            const std::vector<std::filesystem::path> &protectedRoots,
+                            std::filesystem::path &out) {
     if (!dataRoot.is_absolute() || protectedRoots.empty())
         return Error::fail("Dedicated data root and protected roots are required");
     std::error_code ec;
     if (Error e = checkDirectory(dataRoot, false))
         return e;
-    const auto root = std::filesystem::canonical(dataRoot, ec);
+    auto root = std::filesystem::canonical(dataRoot, ec);
     if (ec || !std::filesystem::is_directory(root, ec) || ec)
         return Error::fail("Data root must be an existing directory");
     if (root == root.root_path())
         return Error::fail("Data root must not be a filesystem root");
-    ContentPaths paths;
-    if (Error e = contentPaths(root, target, profile, cacheKey, paths))
-        return e;
-    if (!saveNamespace.empty()) {
-        if (!validComponent(saveNamespace))
-            return Error::fail("Invalid save compatibility namespace");
-        paths.saves /= encodeComponent(saveNamespace);
-    }
     for (const auto &protectedRoot : protectedRoots) {
         const auto protectedPath = std::filesystem::canonical(protectedRoot, ec);
         if (ec || !std::filesystem::is_directory(protectedPath, ec) || ec)
@@ -208,6 +201,24 @@ Error preparePaths(const std::filesystem::path &dataRoot, std::string_view targe
             return e;
         if (overlap || containsPath(protectedPath, root) || containsPath(root, protectedPath))
             return Error::fail("Writable root overlaps protected content: " + protectedPath.string());
+    }
+    out = std::move(root);
+    return Error::success();
+}
+
+Error preparePaths(const std::filesystem::path &dataRoot, std::string_view target,
+                   std::string_view profile, std::string_view saveNamespace, std::string_view cacheKey,
+                   const std::vector<std::filesystem::path> &protectedRoots, ContentPaths &out) {
+    std::filesystem::path root;
+    if (Error e = checkedManagementRoot(dataRoot, protectedRoots, root))
+        return e;
+    ContentPaths paths;
+    if (Error e = contentPaths(root, target, profile, cacheKey, paths))
+        return e;
+    if (!saveNamespace.empty()) {
+        if (!validComponent(saveNamespace))
+            return Error::fail("Invalid save compatibility namespace");
+        paths.saves /= encodeComponent(saveNamespace);
     }
     for (const auto &path : {paths.saves, paths.settings, paths.cache})
         if (Error e = checkDirectory(path, false))
@@ -220,6 +231,23 @@ Error preparePaths(const std::filesystem::path &dataRoot, std::string_view targe
 }
 
 } // namespace
+
+Error prepareProfileDirectory(const std::filesystem::path &root, std::string_view targetId,
+                              const std::vector<std::filesystem::path> &protectedRoots,
+                              std::filesystem::path &out) {
+    if (!validLocalContentId(targetId))
+        return Error::fail("Invalid target identity");
+    std::filesystem::path checked;
+    if (Error e = checkedManagementRoot(root, protectedRoots, checked))
+        return e;
+    auto directory = checked / ("target-" + std::string(targetId));
+    if (Error e = checkDirectory(directory, false))
+        return e;
+    if (Error e = checkDirectory(directory, true))
+        return e;
+    out = std::move(directory);
+    return Error::success();
+}
 
 Error prepareContentPaths(const std::filesystem::path &dataRoot, std::string_view target,
                           std::string_view profile, std::string_view cacheKey,
