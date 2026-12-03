@@ -30,6 +30,27 @@ void testIdentity(const std::filesystem::path &) {
     CHECK(ensureContentTargetIdentity(config, "new name", second));
 }
 
+void testRegistryDomainRecovery(const std::filesystem::path &tmp) {
+    const auto path = tmp / "domain-registry.ini";
+    LocalModRegistry registry;
+    CHECK(!registry.load(path));
+    CHECK(!registry.save());
+    CHECK(registry.saveDetailed([](ConfigSavePoint point) {
+        return point == ConfigSavePoint::kBackup;
+    }).state == ConfigSaveState::kRecoveryRequired);
+    CHECK(!Config::reconcileSaveTransaction(path, kRegistryIniLimit, IniValueEncoding::kManaged));
+    CHECK(!registry.load(path));
+    ConfigQuarantine inspection;
+    CHECK(LocalModRegistry::inspectQuarantine(path, ConfigRecoveryFile::kPrimary, inspection));
+    std::ofstream(path) << "[registry]\nschema=2\n";
+    CHECK(!LocalModRegistry::inspectQuarantine(path, ConfigRecoveryFile::kPrimary, inspection));
+    std::filesystem::path preserved;
+    CHECK(!Config::confirmQuarantine(inspection, preserved));
+    CHECK(std::filesystem::exists(preserved));
+    CHECK(!registry.recover(path));
+    CHECK(registry.records().empty());
+}
+
 void testRegistry(const std::filesystem::path &tmp) {
     const auto a = tmp / "mod-a";
     const auto b = tmp / "mod-b";
@@ -82,6 +103,7 @@ void testRegistry(const std::filesystem::path &tmp) {
 static const reluva::test::Suite kSuite("common.unit.content_identity", {
     {"stable target identity", testIdentity},
     {"local mod registry", testRegistry},
+    {"registry domain quarantine and outcomes", testRegistryDomainRecovery},
     {"registry physical aliases", [](const std::filesystem::path &tmp) {
         const auto folder = tmp / "mod";
         std::filesystem::create_directory(folder);
