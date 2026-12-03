@@ -1,6 +1,6 @@
 # Reluva: integrated mod and content system
 
-**Status:** Phase 1 foundation implementation checkpoint; owner review and verification pending.
+**Status:** Phase 1 owner design review complete; revised implementation and verification pending.
 
 ## What it is
 
@@ -592,7 +592,102 @@ artifact may restore disabled content.
 The current ContentStack supplies the initial virtual read resolver;
 complete VFS enumeration, guest operations, streaming, archive-member
 integration and write isolation remain implementation work. Groups A
-through G are decided, not implemented; Group H remains open.
+through G are decided, not implemented; the final group is recorded next.
+
+#### Group H: project compliance and final acceptance (accepted)
+
+| ID | Accepted decision | Implementation follow-up |
+|---|---|---|
+| H1 | Dependency-ordered implementation | Use logical commits and regression coverage; follow the revised implementation sequence |
+| H2 | Shared foundation scope | Implement common contracts and infrastructure; retain engine-specific adapters, writers, importers and scripting in their assigned later phases |
+| H3 | Dedicated compliance pass | Correct format, static analysis, class organization, comments, headers, docs and commit checks after revised implementation; never weaken checks |
+| H4 | Permanent architectural regression tests | Synthetic data for shared tests; locally owned game data for adapter checks; whole-mod exclusion and source preservation mandatory |
+| H5 | Cross-platform verification | Build and test supported Windows, Linux and macOS configurations; explicitly report unsupported filesystem test cases |
+| H6 | Focused component documentation | Separate current architecture and component references from planning and decision records; preserve accepted decisions, follow templates and update index |
+| H7 | Compliant branch and commit management | Preserve published history; no rebase or force push; resolve initial missing sign-off with owner-approved compliant integration approach, preferably a separate integration branch if needed |
+| H8 | Formal Phase 1 acceptance gates | Complete revisions, tests, compliance, platform verification and owner acceptance before Phase 2 |
+
+All eight recommendations were accepted without further conditions.
+The owner review is concluded: 54 decisions across eight groups
+are accepted, including the recorded modifications and clarifications.
+They supersede conflicting provisional choices in the earlier
+implementation inventory. Acceptance of the design is not acceptance
+of the implementation.
+
+### Revised Phase 1 implementation plan
+
+The following work packages implement the accepted design in dependency
+order. Each package must include synthetic regression coverage and
+record unresolved limitations. The earlier implementation checkpoint
+is retained as historical evidence, not as the current acceptance state.
+
+| Package | Dependencies | Foundation deliverable | Completion evidence |
+|---|---|---|---|
+| R1: Persistence and identities (A1-A5, B1) | Existing Config | Dedicated versioned INI profiles; stable target/profile/local mod IDs, external registry, explicit vanilla/missing states, atomic saves, previous generation and recovery, writer coordination | Rename stability, import/export data model, missing/corrupt profile errors, failed saves preserve data, backup recovery, legacy migration tests |
+| R2: Discovery and metadata (B2-B6, G6) | R1 | Registered per-game roots, per-entry diagnostics, explicit duplicate-copy selection, UTF-8 manifests, required capabilities, native classification hooks and reserved management metadata | Invalid unrelated mods do not prevent valid launches; duplicate IDs require selection; Unicode, unsafe paths and unsupported capabilities tested |
+| R3: Resolution (C1-C6, D1-D4, D6) | R1, R2 | Package version constraints, dependency and conflict diagnostics, stable suggested ordering, trusted release graph, structured compatibility, scoped explicit overrides, immutable running authorization and independent native eligibility | Branching/cumulative release cases, ambiguous copies, dependency cycles, explicit warning overrides, failed resolution preservation, invisible disabled alternatives |
+| R4: Virtual resources (D5, E1-E6, G6) | R2, R3 | Shared VFS view over existing archives; deterministic later-mod-wins precedence, directory whiteouts, explicit replacement, archive-member addressing, provenance and overlap reporting | Lookup/list/attributes agree, composite disabled mod absent, source hashes unchanged, directory boundaries and collision cases, no routine copying |
+| R5: Writable access and budgets (A5, F1-F7) | R1, R4 | Engine-defined read budgets and streaming/random-access contracts, isolated writable categories, copy-on-write provenance and virtual mutations, operation-level containment primitives | Read/write/delete/rename/mapping contracts, disabled origin cannot resurface, source preservation, path/link checks, engine-specific limits |
+| R6: Integrity and capabilities (E4, E7, G1-G8, D7) | R3-R5 | SHA-256 identities, dependency-bound cache keys and atomic publication, transformation and authorization contracts, metadata isolation, mandatory/optional classifications, session policy | Changed input invalidates output, no disabled derived artifacts, verified transformation failures, permissions bound to executable identity, native checksums preserved |
+| R7: Compliance and documentation (H3, H6, H7) | R1-R6 | Focused component docs and indexed plan; format, tidy, split-members, comments, headers, docs and commit audit; approved integration strategy | Repository checks pass without weakening rules; mechanical changes separate; historical decision record preserved |
+| R8: Verification and acceptance (H4, H5, H8) | R1-R7 | Full supported platform build/test matrix, acceptance evidence and owner review | All required checks pass, limitations recorded, owner approves before Phase 2 |
+
+R1 through R6 are revised implementation work, not completed items.
+R7 is the previously deferred standards cleanup. R8 requires actual
+verification; neither a successful commit nor a source audit is
+a substitute for running the tests.
+
+#### Cross-cutting invariants
+
+- Disabled means zero contribution from every component: discovery,
+  files, archive members, code, transformations and cached or writable
+  derivatives. Independently supplied base/enabled resources remain.
+- Virtual access is preferred; no routine activation-time copying.
+  Materialize only for required physical representations, verified
+  transformations and copy-on-write. Build both archive-member
+  approaches through their later format integrations.
+- Never write original game, official or installed mod sources during
+  runtime. Enforce containment at each supported operation.
+- Later entries in the community list win by default. Suggested order
+  changes require confirmation; advanced per-resource control is
+  optional and deferred to Phase 6.
+- Version, patch and expansion requirements declared by community mods
+  may be explicitly overridden with a clear warning. Do not bypass
+  executable authorization, source verification, safety limits or
+  fabricate absent official data. Specify override persistence and
+  exact scope in R3 before enabling the interface.
+- Resource budgets are engine-defined; management metadata limits
+  remain separate. Use engine-supplied bounds rather than a universal
+  game resource cap.
+- Saved profiles, pending edits and active plans are distinct.
+  Native selections remain session-local unless RMS explicitly
+  remembers them. Network sessions cannot silently alter profiles.
+
+#### Scope and verification gates
+
+Phase 2 owns the launcher manager and profile import/export UI.
+Phase 3 owns Elite Force native discovery, archive ordering, restart
+and pure-server integration. Phase 4 owns verified game release
+catalogs and official importers. Phase 5 owns rebuilt and guest
+runtime adapters, including actual interpreter/JIT filesystem
+interception and writable mappings. Phase 6 owns format-specific
+advanced archive generation, binary and guest code patches, JIT
+invalidation, restricted scripting, per-resource overrides and
+optional distribution. Common interfaces are designed in Phase 1;
+no engine support is claimed until its adapter passes acceptance.
+
+For final acceptance run the supported CMake build and CTest matrix
+and the repository format, tidy, split-members, comments,
+check-headers, check-docs and check-commits tools. Report actual
+results and any skipped platform features. The owner previously
+reported code/documentation CI failures, not build failures; those
+results have not been independently inspected. The initial missing
+sign-off remains unresolved; preserve published history and obtain
+owner approval for the concrete integration approach. No check may
+be disabled to obtain a passing result.
+
+Next implementation work: R1. Do not begin Phase 2 until R8 and owner
+acceptance are complete.
 
 ### Phase 2: integrated manager
 
