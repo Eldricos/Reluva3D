@@ -1565,6 +1565,25 @@ previous before backup publication, and intent before finalization.
 They assert the external bytes remain intact and conflicting intents
 remain blocked. Compilation and execution remain unverified.
 
+#### R1.1 source audit checkpoint: final replacement safety
+
+New strict POSIX destinations use Linux renameat2 RENAME_NOREPLACE
+or macOS renamex_np RENAME_EXCL. Unsupported primitives/filesystems
+fail closed; no link/unlink emulation or overwriting fallback is
+used. Windows already uses non-replacing creation. Strict atomic
+writes now observe destination presence and exact bytes at entry
+and immediately before replacement, after fault checkpoints.
+The observation ceiling covers the largest managed intent. This
+adds bounded memory and I/O overhead and does not constitute a
+compare-and-swap guarantee for existing files. Unexpected actual
+replacement failures retain staged files for inspection rather than
+unconditionally deleting them. Such files are not automatically
+replayed or removed; retention/cleanup policy remains open.
+Tests inject late external edits to an existing primary and an
+initially absent intent; execution remains unverified. Retained
+directory handles, unsupported filesystem handling and full
+platform validation remain outstanding.
+
 #### R1 acceptance gate
 
 - All 48 owner decisions recorded and accepted: complete.

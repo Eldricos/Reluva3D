@@ -797,6 +797,36 @@ void testUnexpectedTransactionChanges(const std::filesystem::path &tmp) {
     }
 }
 
+void testLatePublicationChanges(const std::filesystem::path &tmp) {
+    for (const bool existing : {false, true}) {
+        const auto path = tmp / (existing ? "late-existing.ini" : "late-new.ini");
+        auto journal = path;
+        journal += ".transaction";
+        Config file;
+        CHECK(!file.loadStrict(path, true));
+        if (existing) {
+            file.set("test", "value", "old");
+            CHECK(!file.saveRecoverable());
+        }
+        file.set("test", "value", "proposed");
+        unsigned replacements = 0;
+        const auto changed = existing ? path : journal;
+        const std::string external = "[test]\nvalue=external\n";
+        const auto result = file.saveRecoverableDetailed([&](ConfigSavePoint point) {
+            if (point == ConfigSavePoint::kReplaceDestination &&
+                ++replacements == (existing ? 2u : 1u))
+                std::ofstream(changed, std::ios::binary | std::ios::trunc) << external;
+            return false;
+        });
+        CHECK(result.error);
+        CHECK(result.state == (existing ? ConfigSaveState::kRecoveryRequired : ConfigSaveState::kFailed));
+        std::ifstream stream(changed, std::ios::binary);
+        const std::string actual((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
+        CHECK(actual == external);
+        CHECK(Config::reconcileSaveTransactionDetailed(path).state == ConfigReconcileState::kBlocked);
+    }
+}
+
 void testRecovery(const std::filesystem::path &tmp) {
     const auto path = tmp / "recoverable.ini";
     Config first;
@@ -1095,6 +1125,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"process interruption and writer lock release", testProcessInterruption},
     {"persistence audit regressions", testPersistenceAudit},
     {"unexpected transaction changes", testUnexpectedTransactionChanges},
+    {"late publication destination changes", testLatePublicationChanges},
     {"profile domain quarantine and outcomes", testProfileDomainRecovery},
     {"recoverable managed INI", testRecovery},
     {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},
