@@ -205,7 +205,10 @@ these phases start from, is in [formats/install.md](formats/install.md).
    A Good Day to Die won in Reluva at 4137 seconds: Birds of Prey
    built in batches, Toral's stations taken and taken again as he
    rebuilt, his last two turrets gone round; its run in the original
-   is left. Left: the other missions played
+   is left. Gray Eminence isn't won yet: from no base, a starbase,
+   yard and mining station and 31 Birds of Prey took one Romulan base,
+   but their Warbirds outfought the rest and took the mining station;
+   it wants research for heavier ships and the mining station guarded. Left: the other missions played
    to their ends and set beside the original's, each wanting a script;
    the saves' records of stations, shots and effects checked on a save
    later in a mission, which wants such a run in the original; the
