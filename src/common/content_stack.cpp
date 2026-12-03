@@ -55,6 +55,22 @@ Error ContentStack::add(ContentLayer layer) {
         if (!names.emplace(key, name).second || deletions.count(key))
             return Error::fail("Ambiguous content name: " + name);
     }
+    // A visible file cannot also be an implicit directory. Exact whiteouts
+    // may remove the conflicting file(s) before a replacement is mounted.
+    std::set<std::string> visible;
+    for (const auto &name : list())
+        visible.insert(normalizeArchiveName(name));
+    for (const auto &name : deletions)
+        visible.erase(name);
+    for (const auto &[key, name] : names)
+        visible.insert(key);
+    for (const auto &name : visible) {
+        for (auto slash = name.find('/'); slash != std::string::npos; slash = name.find('/', slash + 1)) {
+            const auto parent = name.substr(0, slash);
+            if (visible.count(parent))
+                return Error::fail("File/directory content collision: " + parent + " and " + name);
+        }
+    }
     layer.deletions = std::move(deletions);
     _layers.push_back({std::move(layer), std::move(names)});
     return Error::success();

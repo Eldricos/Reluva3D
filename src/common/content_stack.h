@@ -49,7 +49,7 @@ struct ContentConflict {
 /** Ordered resource layers, independent of a game's runtime or writable data. */
 class ContentStack {
 public:
-    /** Adds a higher-priority layer; rejects duplicate IDs and invalid names. */
+    /** Adds a higher-priority layer; rejects duplicate IDs and ambiguous visible paths. */
     Error add(ContentLayer layer);
     /** The ID of the layer supplying a name, empty when absent or hidden. */
     std::string_view source(std::string_view name) const;

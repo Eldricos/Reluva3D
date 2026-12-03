@@ -92,9 +92,27 @@ void testSnapshot() {
     CHECK(stack.conflicts().size() == 1);
 }
 
+void testNamespace() {
+    ContentStack stack;
+    CHECK(!stack.add(layer("base", {{"data", "file"}, {"maps/one", "map"}})));
+    CHECK(stack.add(layer("bad", {{"data/asset", "asset"}})));
+    CHECK(stack.source("data") == "base");
+    CHECK(stack.source("data/asset").empty());
+    CHECK(stack.add(layer("bad", {{"maps", "file"}})));
+    CHECK(stack.add(layer("bad", {{"other", "file"}, {"other/child", "child"}})));
+    CHECK(!stack.add(layer("replace", {{"data/asset", "asset"}, {"maps", "file"}}, {"data", "maps/one"})));
+    CHECK(stack.source("data").empty());
+    CHECK(stack.source("data/asset") == "replace");
+    CHECK(stack.source("maps") == "replace");
+    CHECK(stack.source("maps/one").empty());
+    CHECK(stack.list().size() == 2);
+    CHECK(stack.add(layer("restore", {{"data", "file"}})));
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.content_stack", {
     {"ordered layers and deletions", [](const std::filesystem::path &) { testLayers(); }},
     {"stable indexed namespace", [](const std::filesystem::path &) { testSnapshot(); }},
+    {"file and directory collisions", [](const std::filesystem::path &) { testNamespace(); }},
 });

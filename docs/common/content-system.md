@@ -204,6 +204,14 @@ These checks do not remove check/open races, guarantee Unicode alias
 handling or enforce engine writes. Platform-specific execution remains
 unverified. Tests cover the new limit, hard links and unsafe names.
 
+The effective stack rejects file/directory collisions, including within
+one archive. Exact-name whiteouts may explicitly remove a conflicting
+file or every conflicting descendant before replacement. Ambiguous
+mounts fail without changing the previous stack. Directory whiteouts
+are still not supported; engine-specific virtual namespaces may need
+a different policy. Tests cover both collision directions and explicit
+file-to-directory and directory-to-file replacement.
+
 Start with an opt-in shared component; do not change engine behavior
 until an adapter is implemented. Reuse Archive and SearchSet where
 appropriate; physical path lookup needs a separate interface.
@@ -226,7 +234,7 @@ the decision and any follow-up work when reviewing each item.
 | Native enforcement | Resolver only; no native engine bridge yet | Audit every activation path in Phase 3 |
 | Official layers | Trusted catalog only; explicit source/result release and order | Review cumulative branches, language, hashes and official importer in Phase 4 |
 | Release compatibility | Exact lowercase release IDs; no version ranges | Review release-specific matching and unknown constraints |
-| Resource order | Last layer wins; exact-name whiteouts | Review directory deletion, file/directory collisions and ISO aliases; mounted name index frozen |
+| Resource order | Last layer wins; exact-name whiteouts | Review directory deletion and ISO aliases; file/directory collisions rejected unless explicitly removed |
 | Physical paths | Reject observed links and Windows reparse points; check/open race remains | Review legitimate deduplication, Unicode aliases and handle-based containment |
 | Resource limits | Loose reads default to 256 MiB; configurable per archive | Review large assets, total memory use and streaming |
 | Writable data | Encoded paths and checked directory creation; caller supplies protected roots | Review save compatibility, partial directory creation and write containment |
