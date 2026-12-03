@@ -27,13 +27,13 @@ Error validatePortable(const PortableContentProfile &profile) {
     for (const auto &mod : profile.mods)
         if (mod.name.empty() || (!mod.packageId.empty() && !validContentId(mod.packageId)))
             return Error::fail("Invalid portable mod reference");
+    std::set<std::string> knownSections{"portable"};
+    for (size_t i = 0; i < profile.mods.size(); ++i)
+        knownSections.insert("mod:" + std::to_string(i));
+    for (size_t i = 0; i < profile.officialContent.size(); ++i)
+        knownSections.insert("official:" + std::to_string(i));
     for (const auto &[section, values] : profile.metadata) {
-        bool known = section == "portable";
-        for (size_t i = 0; !known && i < profile.mods.size(); ++i)
-            known = section == "mod:" + std::to_string(i);
-        for (size_t i = 0; !known && i < profile.officialContent.size(); ++i)
-            known = section == "official:" + std::to_string(i);
-        if (!known)
+        if (!knownSections.contains(section))
             return Error::fail("Invalid portable metadata section");
         for (const auto &[key, value] : values) {
             (void)value;

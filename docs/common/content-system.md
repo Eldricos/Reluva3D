@@ -1532,6 +1532,20 @@ as authorization. Unknown sections, metadata indexing efficiency,
 and manifest integration remain open. Added portable round-trip and
 required-feature refusal assertions; tests are unverified.
 
+#### R1.1 source audit checkpoint: snapshot and metadata consistency
+
+Source review corrected stale managed encoding/limit state when a Config
+object is reused by the legacy loader, added the pending-intent check
+to the missing-primary strict-load branch, and made strict atomic
+serialization validate the same round-trip contract as recoverable
+publication. Empty preservation readback uses a nonzero read budget.
+Registry retained-record lookup and portable metadata section validation
+now use indexed sets instead of repeated scans. Physical registry alias
+indexing remains R1.2 work. Added regression assertions for legacy reuse
+and preservation of an empty existing primary. No build or test result
+is claimed. Further audit of transaction publication, permission handling,
+platform paths, domain revision semantics and test execution remains open.
+
 #### R1 acceptance gate
 
 - All 48 owner decisions recorded and accepted: complete.

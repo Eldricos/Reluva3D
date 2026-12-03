@@ -246,11 +246,11 @@ ConfigSaveResult LocalModRegistry::saveDetailed(ConfigSaveFault fault) {
     Config config = _snapshot;
     // Keep ordinary metadata on retained records. Remove only records
     // explicitly absent from the staged registry, not unknown keys.
+    std::set<std::string> retained;
+    for (const auto &record : _records)
+        retained.insert("mod:" + record.id);
     for (const auto &section : config.sections())
-        if (section.starts_with("mod:") &&
-            std::none_of(_records.begin(), _records.end(), [&section](const LocalModRecord &record) {
-                return section == "mod:" + record.id;
-            }))
+        if (section.starts_with("mod:") && !retained.contains(section))
             config.removeSection(section);
     config.set("registry", "schema", "1");
     std::string revision;

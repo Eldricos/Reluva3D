@@ -49,6 +49,8 @@ Error Config::load(const std::filesystem::path &path) {
     _recoveryPrimaryBytes.clear();
     _loadedBytes.clear();
     _generation.clear();
+    _iniLimit = kMainIniLimit;
+    _encoding = IniValueEncoding::kPlain;
 
     std::ifstream in(path);
     if (!in)
@@ -363,7 +365,7 @@ Error verifyStagedBytes(const std::filesystem::path &path, std::string_view expe
     if (ec)
         return Error::fail("Cannot resolve staged configuration directory");
     std::vector<uint8_t> bytes;
-    if (Error e = readContentFile(parent / path.filename(), expected.size(), bytes))
+    if (Error e = readContentFile(parent / path.filename(), expected.empty() ? 1 : expected.size(), bytes))
         return e;
     if (bytes.size() != expected.size() ||
         (!bytes.empty() && std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size()) != expected))
@@ -878,6 +880,8 @@ Error Config::loadStrict(const std::filesystem::path &path, bool allowMissing, u
     if (ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(status))) {
         if (!allowMissing)
             return Error::fail("Missing managed configuration: " + absolute.string());
+        if (Error e = requireNoTransaction(absolute))
+            return e;
         *this = std::move(next);
         return Error::success();
     }
@@ -1486,6 +1490,15 @@ Error Config::saveAtomicImpl(bool strict) const {
     std::string text;
     if (Error e = serializeAtomic(strict, text))
         return e;
+    if (strict) {
+        Config parsed;
+        parsed._iniLimit = _iniLimit;
+        parsed._encoding = _encoding;
+        if (Error e = parsed.parseStrict(text))
+            return e;
+        if (parsed._sections != _sections)
+            return Error::fail("Strict serialization changed configuration values");
+    }
     return writeAtomicBytes(_path, text, strict);
 }
 
