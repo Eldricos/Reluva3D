@@ -480,7 +480,8 @@ Error preserveRecoveryBytes(const std::filesystem::path &primary, std::string_vi
         const HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW,
                                         FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
         if (file == INVALID_HANDLE_VALUE) {
-            if (GetLastError() == ERROR_FILE_EXISTS || GetLastError() == ERROR_ALREADY_EXISTS)
+            const DWORD error = GetLastError();
+            if (error == ERROR_FILE_EXISTS || error == ERROR_ALREADY_EXISTS)
                 continue;
             return Error::fail("Cannot create recovery preservation file");
         }
@@ -639,7 +640,8 @@ Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text,
                            FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
         if (file != INVALID_HANDLE_VALUE)
             break;
-        if (GetLastError() != ERROR_FILE_EXISTS && GetLastError() != ERROR_ALREADY_EXISTS)
+        const DWORD error = GetLastError();
+        if (error != ERROR_FILE_EXISTS && error != ERROR_ALREADY_EXISTS)
             return Error::fail("Cannot create temporary configuration");
     }
     if (file == INVALID_HANDLE_VALUE)
@@ -707,11 +709,13 @@ Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text,
     mode_t permissions = 0600;
     uid_t owner = ::geteuid();
     gid_t group = ::getegid();
+    struct stat original{};
     if (strict && replacing) {
-        struct stat original{};
         if (::lstat(destination.c_str(), &original) != 0 ||
             !S_ISREG(original.st_mode) || original.st_nlink != 1)
             return Error::fail("Cannot inspect managed configuration permissions");
+        if (original.st_mode & (S_ISUID | S_ISGID | S_ISVTX))
+            return Error::fail("Unsupported special permissions on managed configuration");
         permissions = original.st_mode & 0777;
         owner = original.st_uid;
         group = original.st_gid;
@@ -721,14 +725,7 @@ Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text,
     if (fd < 0)
         return Error::fail("Cannot create temporary configuration");
     bool ok = !inject(ConfigSavePoint::kWriteTemporary);
-    if (ok && strict) {
-        struct stat staged{};
-        ok = !inject(ConfigSavePoint::kApplyPermissions) && ::fstat(fd, &staged) == 0;
-        if (ok && replacing && (staged.st_uid != owner || staged.st_gid != group))
-            ok = ::fchown(fd, owner, group) == 0;
-        if (ok)
-            ok = ::fchmod(fd, permissions) == 0;
-    }
+    // Keep mkstemp's private mode throughout the data write.
     size_t offset = 0;
     while (ok && offset < text.size()) {
         const auto remaining = text.size() - offset;
@@ -743,6 +740,18 @@ Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text,
         if (offset < text.size() && inject(ConfigSavePoint::kPartialTemporaryWrite))
             ok = false;
     }
+    if (ok && strict) {
+        struct stat staged{};
+        ok = !inject(ConfigSavePoint::kApplyPermissions) && ::fstat(fd, &staged) == 0;
+        if (ok && replacing && (staged.st_uid != owner || staged.st_gid != group))
+            ok = ::fchown(fd, owner, group) == 0;
+        if (ok)
+            ok = ::fchmod(fd, permissions) == 0;
+        if (ok)
+            ok = ::fstat(fd, &staged) == 0 &&
+                 (staged.st_mode & 07777) == permissions &&
+                 (!replacing || (staged.st_uid == owner && staged.st_gid == group));
+    }
     if (ok)
         ok = !inject(ConfigSavePoint::kSyncTemporary) && ::fsync(fd) == 0;
     if (::close(fd) != 0)
@@ -753,6 +762,13 @@ Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text,
         ok = false;
     if (ok && strict)
         ok = unchanged();
+    if (ok && strict && replacing) {
+        struct stat latest{};
+        ok = ::lstat(destination.c_str(), &latest) == 0 &&
+             latest.st_dev == original.st_dev && latest.st_ino == original.st_ino &&
+             latest.st_nlink == 1 && latest.st_mode == original.st_mode &&
+             latest.st_uid == owner && latest.st_gid == group;
+    }
     if (ok) {
         mark(AtomicPublication::kUnknown);
         if (strict && !replacing)
