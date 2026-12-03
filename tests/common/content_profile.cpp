@@ -104,6 +104,15 @@ void testResolution() {
     CHECK(!plan.valid());
     CHECK(!resolveContent(profile, official, mods, "1.0", "test", "game", plan));
     CHECK(plan.valid());
+    auto invalidOfficial = official;
+    invalidOfficial[0].deletions = {"../escape"};
+    CHECK(resolveContent(profile, invalidOfficial, mods, "1.0", "test", "game", plan));
+    invalidOfficial[0].deletions = {"DATA/A", "data/a"};
+    CHECK(resolveContent(profile, invalidOfficial, mods, "1.0", "test", "game", plan));
+    invalidOfficial = official;
+    invalidOfficial[0].conflicts = {"bad/id"};
+    CHECK(resolveContent(profile, invalidOfficial, mods, "1.0", "test", "game", plan));
+    CHECK(plan.nativeMod() == "first");
     CHECK(plan.effectiveRelease() == "exp" && plan.availableNativeMods().size() == 2);
     CHECK(plan.mountedMods().size() == 2 && plan.nativeMod() == "first");
     CHECK(plan.allowsNative("first"));

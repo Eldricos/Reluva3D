@@ -83,6 +83,12 @@ Error resolveOfficial(const ContentProfile &profile, const std::vector<OfficialC
     for (const auto &item : catalog) {
         if (!validContentId(item.id) || !officialKind(item.kind) || !byId.emplace(item.id, &item).second)
             return Error::fail("Invalid or duplicate official content: " + item.id);
+        if (!validContentIds(item.required) || !validContentIds(item.conflicts))
+            return Error::fail("Invalid official catalog references: " + item.id);
+        std::set<std::string> deletions;
+        for (const auto &name : item.deletions)
+            if (!validContentName(name) || !deletions.insert(normalizeArchiveName(name)).second)
+                return Error::fail("Invalid official deletion: " + item.id + ": " + name);
     }
     const std::set<std::string> selected(profile.officialContent.begin(), profile.officialContent.end());
     std::set<std::string> applied;

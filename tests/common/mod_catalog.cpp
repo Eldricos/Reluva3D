@@ -30,6 +30,17 @@ void testCatalog(const std::filesystem::path &tmp) {
     CHECK(validateMods(mods, {"patch", "folder.my_20mod"}, "test", "game"));
     CHECK(validateMods(mods, {"folder.my_20mod", "patch"}, "other", "game"));
     CHECK(!validateMods(mods, {}, "test", "game"));
+    auto invalid = mods;
+    invalid[0].id = "../bad";
+    CHECK(validateMods(invalid, {}, "test", "game"));
+    invalid = mods;
+    invalid[0].kind = ContentKind::kOfficialPatch;
+    CHECK(validateMods(invalid, {}, "test", "game"));
+    invalid = mods;
+    invalid[0].conflicts = {"bad/id"};
+    CHECK(validateMods(invalid, {}, "test", "game"));
+    invalid[0].conflicts = {"patch", "patch"};
+    CHECK(validateMods(invalid, {}, "test", "game"));
     mods[0].required = {"patch"};
     CHECK(validateMods(mods, {"folder.my_20mod", "patch"}, "test", "game"));
     std::ofstream(root / "Patch" / "Reluva.Mod.INI") << "[mod]\nschema=2\n";

@@ -311,6 +311,14 @@ containment under concurrent directory moves or arbitrary mount
 aliases. Per-write enforcement belongs to adapters; no adapter is
 enabled by Phase 1.
 
+The catalog validation audit checks canonical IDs, community kinds,
+and duplicate or malformed dependency, conflict and release references
+even for inactive catalog entries. Official deletion names and their
+normalized duplicates are rejected during resolution rather than at
+mount time. Unknown dependency targets remain permitted in catalogs
+until the corresponding content is selected. Regression tests exercise
+malformed public catalog records and transactional resolution.
+
 Start with an opt-in shared component; do not change engine behavior
 until an adapter is implemented. Reuse Archive and SearchSet where
 appropriate; physical path lookup needs a separate interface.
@@ -330,7 +338,7 @@ close Phase 1 until verification and the owner's review are complete.
 | Read-only source handling | Implemented for loose resources; POSIX descriptor reads and Windows retained handles; containment limits remain |
 | Writable storage | Path derivation and preparation implemented; per-write containment open |
 | Synthetic regression tests | Written; execution and portability unverified |
-| Build and repository checks | Awaiting CI results; no local full build |
+| Build and repository checks | Owner reports CI failures in code/documentation checks, not build; cleanup deferred until foundation implementation is finished; test results not independently confirmed |
 | Design review | Owner decisions pending; use review register below |
 
 Persistence audit: Config::load clears the previous state before opening
@@ -369,7 +377,7 @@ the decision and any follow-up work when reviewing each item.
 | Generic mount | Loose folders only; native mods and enhancements require adapters | Review archive factories, trusted catalog ownership and mount-time changes |
 | Conflicts | Exact-name overlaps, including intentional overrides | Review resource identity, byte comparisons and UI grouping |
 | Code permissions | No executable/script authorization implementation yet | Keep adapters opt-in until policy is enforced |
-| Verification | Local full build/style/test checks unavailable; CI pending | Review results and fix failures before Phase 2 |
+| Verification | Owner reports code/documentation CI failures, not build failures | Finish Phase 1 implementation, then correct standards checks and confirm test results before Phase 2 |
 | Commit history | First documentation commit lacks personal sign-off | Decide how to satisfy commit checks without rewriting shared history |
 
 ### Phase 2: integrated manager
