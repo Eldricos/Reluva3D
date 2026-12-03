@@ -1721,6 +1721,24 @@ corrections without claiming execution. Platform permission
 guarantees, compilation and test evidence remain unresolved.
 No CI inspection was performed.
 
+#### R1.1 source audit checkpoint: permission preservation
+
+POSIX staging retains mkstemp's private mode during content writes.
+Ownership and ordinary permission bits are applied and checked on the
+complete staged file before synchronization. Existing destinations
+with special mode bits are refused rather than silently losing them.
+Immediately before replacement the destination's physical file identity,
+owner, group, link count and mode must still match the original
+observation. This narrows, but does not eliminate, nonparticipating
+filesystem races. Windows creation error handling captures GetLastError
+once. Windows new-file ACL inheritance, POSIX extended ACLs/xattrs,
+and privacy of the management directory remain unresolved policy/
+platform verification items; no full security descriptor preservation
+is claimed. Added POSIX private creation, mode/ownership preservation
+and late chmod refusal regression assertions. Windows does not execute
+these POSIX-specific assertions. No compilation, execution or CI
+inspection was performed.
+
 #### R1 acceptance gate
 
 - All 48 owner decisions recorded and accepted: complete.

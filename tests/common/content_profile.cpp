@@ -22,6 +22,7 @@
 #else
 #include <fcntl.h>
 #include <sys/file.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <signal.h>
 #include <unistd.h>
@@ -1066,6 +1067,43 @@ void testRecoveryDomainValidation(const std::filesystem::path &tmp) {
     CHECK(backup.get("profile", "name") == "old");
 }
 
+void testManagedPermissions(const std::filesystem::path &tmp) {
+#if !defined(_WIN32)
+    const auto path = tmp / "permissions.ini";
+    Config file;
+    CHECK(!file.loadStrict(path, true));
+    file.set("test", "value", "old");
+    CHECK(!file.saveRecoverable());
+    struct stat before{};
+    CHECK(::stat(path.c_str(), &before) == 0);
+    CHECK((before.st_mode & 0777) == 0600);
+    CHECK(::chmod(path.c_str(), 0640) == 0);
+    CHECK(!file.loadStrict(path));
+    file.set("test", "value", "new");
+    CHECK(!file.saveRecoverable());
+    struct stat after{};
+    CHECK(::stat(path.c_str(), &after) == 0);
+    CHECK((after.st_mode & 0777) == 0640);
+    CHECK(after.st_uid == before.st_uid && after.st_gid == before.st_gid);
+    file.set("test", "value", "proposed");
+    unsigned replacements = 0;
+    const auto result = file.saveRecoverableDetailed([&](ConfigSavePoint point) {
+        if (point == ConfigSavePoint::kReplaceDestination && ++replacements == 2)
+            CHECK(::chmod(path.c_str(), 0600) == 0);
+        return false;
+    });
+    CHECK(result.state == ConfigSaveState::kRecoveryRequired);
+    CHECK(::stat(path.c_str(), &after) == 0);
+    CHECK((after.st_mode & 0777) == 0600);
+    CHECK(Config::reconcileSaveTransactionDetailed(path).state == ConfigReconcileState::kAbandoned);
+    CHECK(!file.loadStrict(path));
+    CHECK(file.get("test", "value") == "new");
+#else
+    // POSIX mode assertions do not establish Windows ACL behavior.
+    (void)tmp;
+#endif
+}
+
 void testRecovery(const std::filesystem::path &tmp) {
     const auto path = tmp / "recoverable.ini";
     Config first;
@@ -1372,6 +1410,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"oversized previous generation", testOversizedPreviousGeneration},
     {"managed write interface isolation", testManagedWriteInterfaces},
     {"recovery domain validation", testRecoveryDomainValidation},
+    {"managed POSIX permissions", testManagedPermissions},
     {"profile domain quarantine and outcomes", testProfileDomainRecovery},
     {"recoverable managed INI", testRecovery},
     {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},
