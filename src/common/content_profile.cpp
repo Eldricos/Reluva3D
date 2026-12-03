@@ -1,0 +1,196 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "common/content_profile.h"
+
+#include "common/config.h"
+
+#include <map>
+#include <set>
+
+namespace reluva {
+
+namespace {
+
+bool validId(std::string_view id) {
+    return !id.empty() && id != "." && id != ".." &&
+           id.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789._-") == std::string_view::npos;
+}
+
+Error validateIds(const std::vector<std::string> &ids) {
+    std::set<std::string> seen;
+    for (const auto &id : ids)
+        if (!validId(id) || !seen.insert(id).second)
+            return Error::fail("Invalid or repeated content ID: " + id);
+    return Error::success();
+}
+
+Error parseList(std::string_view text, std::vector<std::string> &out) {
+    if (text.empty())
+        return Error::success();
+    while (true) {
+        const auto comma = text.find(',');
+        out.emplace_back(text.substr(0, comma));
+        if (comma == std::string_view::npos)
+            break;
+        text.remove_prefix(comma + 1);
+    }
+    return validateIds(out);
+}
+
+std::string joinList(const std::vector<std::string> &ids) {
+    std::string text;
+    for (const auto &id : ids) {
+        if (!text.empty())
+            text += ',';
+        text += id;
+    }
+    return text;
+}
+
+Error validateProfile(const ContentProfile &profile) {
+    if (Error e = validateIds(profile.enabledMods))
+        return e;
+    if (Error e = validateIds(profile.officialContent))
+        return e;
+    if (!profile.nativeMod.empty()) {
+        bool found = false;
+        for (const auto &id : profile.enabledMods)
+            if (id == profile.nativeMod)
+                found = true;
+        if (!found)
+            return Error::fail("Native selection is not enabled: " + profile.nativeMod);
+    }
+    return Error::success();
+}
+
+bool validTarget(const Config &config, const std::string &target, const std::string &profileId) {
+    return !target.empty() && target != Config::kGlobalSection && !Config::isEngineSection(target) &&
+           config.hasSection(target) && validId(profileId);
+}
+
+std::string prefix(const std::string &profileId) {
+    return "content." + profileId + ".";
+}
+
+bool officialKind(ContentKind kind) {
+    return kind == ContentKind::kOfficialPatch || kind == ContentKind::kOfficialExpansion ||
+           kind == ContentKind::kOfficialBonus;
+}
+
+Error resolveOfficial(const ContentProfile &profile, const std::vector<OfficialContent> &catalog,
+                      ContentLaunchPlan &plan) {
+    std::map<std::string, const OfficialContent *> byId;
+    for (const auto &item : catalog) {
+        if (!validId(item.id) || !officialKind(item.kind) || !byId.emplace(item.id, &item).second)
+            return Error::fail("Invalid or duplicate official content: " + item.id);
+    }
+    const std::set<std::string> selected(profile.officialContent.begin(), profile.officialContent.end());
+    std::set<std::string> applied;
+    for (const auto &id : profile.officialContent) {
+        const auto it = byId.find(id);
+        if (it == byId.end())
+            return Error::fail("Missing official content: " + id);
+        const auto &item = *it->second;
+        for (const auto &required : item.required)
+            if (!applied.count(required))
+                return Error::fail(id + " requires earlier official content " + required);
+        for (const auto &conflict : item.conflicts)
+            if (selected.count(conflict))
+                return Error::fail(id + " conflicts with " + conflict);
+        if (!item.sourceRelease.empty() && item.sourceRelease != plan.effectiveRelease)
+            return Error::fail("Wrong source release for " + id);
+        if (!item.resultRelease.empty())
+            plan.effectiveRelease = item.resultRelease;
+        plan.officialContent.push_back(item);
+        applied.insert(id);
+    }
+    return Error::success();
+}
+
+} // namespace
+
+Error loadContentProfile(const Config &config, const std::string &target, const std::string &profileId,
+                         ContentProfile &out) {
+    if (!validTarget(config, target, profileId))
+        return Error::fail("Invalid content target or profile ID");
+    const auto key = prefix(profileId);
+    ContentProfile profile;
+    const auto schema = config.get(target, key + "schema");
+    if (!schema.empty() && schema != "1")
+        return Error::fail("Unsupported content profile schema");
+    if (Error e = parseList(config.get(target, key + "mods"), profile.enabledMods))
+        return e;
+    if (Error e = parseList(config.get(target, key + "official"), profile.officialContent))
+        return e;
+    profile.nativeMod = config.get(target, key + "native");
+    if (Error e = validateProfile(profile))
+        return e;
+    out = std::move(profile);
+    return Error::success();
+}
+
+Error storeContentProfile(Config &config, const std::string &target, const std::string &profileId,
+                          const ContentProfile &profile) {
+    if (!validTarget(config, target, profileId))
+        return Error::fail("Invalid content target or profile ID");
+    if (Error e = validateProfile(profile))
+        return e;
+    const auto key = prefix(profileId);
+    config.set(target, key + "schema", "1");
+    config.set(target, key + "mods", joinList(profile.enabledMods));
+    config.set(target, key + "official", joinList(profile.officialContent));
+    config.set(target, key + "native", profile.nativeMod);
+    return Error::success();
+}
+
+Error resolveContent(const ContentProfile &profile, const std::vector<OfficialContent> &officialCatalog,
+                     const std::vector<ModInfo> &modCatalog, std::string_view baseRelease,
+                     std::string_view engine, std::string_view game, ContentLaunchPlan &out) {
+    if (Error e = validateProfile(profile))
+        return e;
+    if (baseRelease.empty())
+        return Error::fail("Missing base release");
+    ContentLaunchPlan plan;
+    plan.effectiveRelease = baseRelease;
+    if (Error e = resolveOfficial(profile, officialCatalog, plan))
+        return e;
+
+    std::map<std::string, const ModInfo *> byId;
+    for (const auto &mod : modCatalog) {
+        if (!validId(mod.id) || !byId.emplace(mod.id, &mod).second)
+            return Error::fail("Invalid or duplicate mod ID: " + mod.id);
+    }
+    bool nativeSelected = profile.nativeMod.empty();
+    std::vector<std::string> mounted;
+    for (const auto &id : profile.enabledMods) {
+        const auto it = byId.find(id);
+        if (it == byId.end())
+            return Error::fail("Missing mod: " + id);
+        const auto &mod = *it->second;
+        if (mod.kind != ContentKind::kNativeMod && mod.kind != ContentKind::kCommunityOverlay &&
+            mod.kind != ContentKind::kCompatibilityPatch && mod.kind != ContentKind::kEnhancement)
+            return Error::fail("Invalid community content kind: " + id);
+        if ((!mod.engine.empty() && mod.engine != engine) || (!mod.game.empty() && mod.game != game))
+            return Error::fail("Incompatible mod: " + id);
+        if (mod.kind == ContentKind::kNativeMod) {
+            plan.availableNativeMods.push_back(mod);
+            if (id != profile.nativeMod)
+                continue;
+            nativeSelected = true;
+        }
+        mounted.push_back(id);
+        plan.mountedMods.push_back(mod);
+    }
+    if (!nativeSelected)
+        return Error::fail("Selection is not an enabled native mod");
+    // Dependencies and conflicts apply to mounted content, not alternative
+    // native campaigns that are merely available for selection.
+    if (Error e = validateMods(modCatalog, mounted, engine, game))
+        return e;
+    plan.nativeMod = profile.nativeMod;
+    out = std::move(plan);
+    return Error::success();
+}
+
+} // namespace reluva

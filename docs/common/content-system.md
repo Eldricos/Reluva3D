@@ -105,6 +105,20 @@ Discovery rejects symlinks and case collisions at scan time, but is not
 a secure mount: containment at read time and metadata exclusion remain
 required before connecting the catalog to an engine.
 
+ContentProfile stores ordered IDs and native selection in each target's
+own Config keys (content.PROFILE.schema, mods, official and native).
+Profiles are named by lowercase IDs; a missing profile is vanilla.
+ContentLaunchPlan resolves trusted official layers in dependency order,
+checks source/result release transitions and selects only an enabled
+native mod. Other enabled native mods remain available but unmounted;
+dependencies and conflicts are checked against mounted content. Every
+native switch must resolve again, and a failed resolution leaves the
+previous plan intact. This is not yet connected to engine launch or
+native menus. Official catalog construction, release-specific mod
+constraints, secure mounts and writable path isolation remain open.
+Profile persistence uses Config's existing save mechanism, not atomic
+replacement. Synthetic persistence and resolution tests are registered.
+
 Start with an opt-in shared component; do not change engine behavior
 until an adapter is implemented. Reuse Archive and SearchSet where
 appropriate; physical path lookup needs a separate interface.
