@@ -54,7 +54,17 @@ void testMount(const std::filesystem::path &tmp) {
         CHECK(conflicts[0].layers.back().id == "mod:folder.enabled");
         CHECK(conflicts[1].name == "obsolete" && conflicts[1].layers.back().deleted);
     }
+    std::string fingerprint;
+    std::string changed;
+    CHECK(!stack.fingerprint("release2/adapter1", fingerprint));
+    CHECK(!stack.fingerprint("release2/adapter1", changed) && changed == fingerprint);
+    CHECK(!stack.fingerprint("release2/adapter2", changed) && changed != fingerprint);
+    std::ofstream(mods / "disabled" / "asset") << "still disabled";
+    CHECK(!stack.fingerprint("release2/adapter1", changed) && changed == fingerprint);
+    std::ofstream(mods / "enabled" / "asset") << "changed";
+    CHECK(!stack.fingerprint("release2/adapter1", changed) && changed != fingerprint);
     std::filesystem::remove_all(mods / "enabled");
+    CHECK(stack.fingerprint("release2/adapter1", changed));
     CHECK(mountLooseContent(plan, openBase(base), stack));
     CHECK(stack.source("asset") == "mod:folder.enabled");
     CHECK(!resolveContent({}, {patch}, catalog, "1", "test", "game", plan));
@@ -79,9 +89,31 @@ void testPaths(const std::filesystem::path &tmp) {
     CHECK(contentPaths("relative", "game", "default", "release1", second));
 }
 
+void testPreparation(const std::filesystem::path &tmp) {
+    const auto data = tmp / "data";
+    const auto base = tmp / "base";
+    std::filesystem::create_directories(data);
+    std::filesystem::create_directories(base);
+    ContentPaths paths;
+    CHECK(prepareContentPaths(base, "game", "default", "cache", {base}, paths));
+    CHECK(prepareContentPaths(data, "game", "default", "cache", {}, paths));
+    CHECK(!prepareContentPaths(data, "game", "default", "cache", {base}, paths));
+    CHECK(std::filesystem::is_directory(paths.saves));
+    CHECK(std::filesystem::is_directory(paths.settings));
+    CHECK(std::filesystem::is_directory(paths.cache));
+    CHECK(!std::filesystem::exists(base / "content"));
+    const auto cache = paths.cache;
+    std::filesystem::remove(cache);
+    std::error_code ec;
+    std::filesystem::create_directory_symlink(base, cache, ec);
+    if (!ec)
+        CHECK(prepareContentPaths(data, "game", "default", "cache", {base}, paths));
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.content_mount", {
     {"resolved loose content", testMount},
     {"isolated path identities", testPaths},
+    {"writable directory preparation", testPreparation},
 });

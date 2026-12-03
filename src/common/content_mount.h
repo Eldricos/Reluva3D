@@ -29,4 +29,14 @@ struct ContentPaths {
 Error contentPaths(const std::filesystem::path &dataRoot, std::string_view target,
                    std::string_view profile, std::string_view cacheKey, ContentPaths &out);
 
+/**
+ * Prepares profile directories beneath an existing, dedicated data root.
+ * Refuses overlap with protected game/mod roots and existing symlink
+ * components. Caller must include every protected root and guard writes
+ * against concurrent filesystem mutation.
+ */
+Error prepareContentPaths(const std::filesystem::path &dataRoot, std::string_view target,
+                          std::string_view profile, std::string_view cacheKey,
+                          const std::vector<std::filesystem::path> &protectedRoots, ContentPaths &out);
+
 } // namespace reluva

@@ -58,6 +58,10 @@ public:
     std::vector<std::string> list() const;
     /** Names affected by two or more layers, including virtual deletions. */
     std::vector<ContentConflict> conflicts() const;
+    /** Cache identity of every ordered layer, resource byte and deletion.
+     * Not an authenticity or security check; context includes release and adapter version.
+     */
+    Error fingerprint(std::string_view context, std::string &out) const;
 
 private:
     const ContentLayer *find(std::string_view name) const;

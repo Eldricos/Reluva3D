@@ -5,6 +5,8 @@
 
 #include "common/mod_directory_archive.h"
 
+#include "common/fs.h"
+
 namespace reluva {
 
 namespace {
@@ -29,6 +31,37 @@ std::string encodeComponent(std::string_view value) {
 
 bool validComponent(std::string_view value) {
     return !value.empty() && value.size() <= 100 && value.find('\0') == std::string_view::npos;
+}
+
+bool containsPath(const std::filesystem::path &parent, const std::filesystem::path &child) {
+    auto it = child.begin();
+    for (const auto &part : parent) {
+        if (it == child.end() || fs::toLower(part.generic_string()) != fs::toLower(it->generic_string()))
+            return false;
+        ++it;
+    }
+    return true;
+}
+
+Error checkDirectory(const std::filesystem::path &path, bool create) {
+    std::error_code ec;
+    std::filesystem::path current = path.root_path();
+    for (const auto &part : path.relative_path()) {
+        current /= part;
+        auto status = std::filesystem::symlink_status(current, ec);
+        if (ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(status))) {
+            if (!create)
+                return Error::success();
+            ec.clear();
+            std::filesystem::create_directory(current, ec);
+            if (ec)
+                return Error::fail("Cannot create " + current.string() + ": " + ec.message());
+            status = std::filesystem::symlink_status(current, ec);
+        }
+        if (ec || !std::filesystem::is_directory(status) || std::filesystem::is_symlink(status))
+            return Error::fail("Unsafe storage directory: " + current.string());
+    }
+    return Error::success();
 }
 
 } // namespace
@@ -60,6 +93,39 @@ Error contentPaths(const std::filesystem::path &dataRoot, std::string_view targe
         return Error::fail("Invalid content storage root or identity");
     const auto root = dataRoot / "content" / encodeComponent(target) / encodeComponent(profile);
     out = {root / "saves", root / "settings", root / "cache" / encodeComponent(cacheKey)};
+    return Error::success();
+}
+
+Error prepareContentPaths(const std::filesystem::path &dataRoot, std::string_view target,
+                          std::string_view profile, std::string_view cacheKey,
+                          const std::vector<std::filesystem::path> &protectedRoots, ContentPaths &out) {
+    if (!dataRoot.is_absolute() || protectedRoots.empty())
+        return Error::fail("Dedicated data root and protected roots are required");
+    std::error_code ec;
+    const auto root = std::filesystem::canonical(dataRoot, ec);
+    if (ec || !std::filesystem::is_directory(root, ec) || ec)
+        return Error::fail("Data root must be an existing directory");
+    if (root == root.root_path())
+        return Error::fail("Data root must not be a filesystem root");
+    if (Error e = checkDirectory(dataRoot, false))
+        return e;
+    ContentPaths paths;
+    if (Error e = contentPaths(root, target, profile, cacheKey, paths))
+        return e;
+    for (const auto &protectedRoot : protectedRoots) {
+        const auto protectedPath = std::filesystem::canonical(protectedRoot, ec);
+        if (ec || !std::filesystem::is_directory(protectedPath, ec) || ec)
+            return Error::fail("Invalid protected root: " + protectedRoot.string());
+        if (containsPath(protectedPath, root) || containsPath(root, protectedPath))
+            return Error::fail("Writable root overlaps protected content: " + protectedPath.string());
+    }
+    for (const auto &path : {paths.saves, paths.settings, paths.cache})
+        if (Error e = checkDirectory(path, false))
+            return e;
+    for (const auto &path : {paths.saves, paths.settings, paths.cache})
+        if (Error e = checkDirectory(path, true))
+            return e;
+    out = std::move(paths);
     return Error::success();
 }
 
