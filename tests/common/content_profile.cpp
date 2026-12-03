@@ -309,11 +309,11 @@ void testSaveFaults(const std::filesystem::path &tmp) {
         {failSaveAt<ConfigSavePoint::kPrimary>, ConfigSaveState::kRecoveryRequired, false, true},
         {failSaveAt<ConfigSavePoint::kBackup>, ConfigSaveState::kRecoveryRequired, true, true},
         {failSaveAt<ConfigSavePoint::kFinalize>, ConfigSaveState::kRecoveryRequired, true, true},
-        {failSaveAt<ConfigSavePoint::kCreateTemporary>, ConfigSaveState::kUncertain, false, false},
-        {failSaveAt<ConfigSavePoint::kWriteTemporary>, ConfigSaveState::kUncertain, false, false},
-        {failSaveAt<ConfigSavePoint::kSyncTemporary>, ConfigSaveState::kUncertain, false, false},
-        {failSaveAt<ConfigSavePoint::kReadbackTemporary>, ConfigSaveState::kUncertain, false, false},
-        {failSaveAt<ConfigSavePoint::kReplaceDestination>, ConfigSaveState::kUncertain, false, false},
+        {failSaveAt<ConfigSavePoint::kCreateTemporary>, ConfigSaveState::kFailed, false, false},
+        {failSaveAt<ConfigSavePoint::kWriteTemporary>, ConfigSaveState::kFailed, false, false},
+        {failSaveAt<ConfigSavePoint::kSyncTemporary>, ConfigSaveState::kFailed, false, false},
+        {failSaveAt<ConfigSavePoint::kReadbackTemporary>, ConfigSaveState::kFailed, false, false},
+        {failSaveAt<ConfigSavePoint::kReplaceDestination>, ConfigSaveState::kFailed, false, false},
         {failSaveAt<ConfigSavePoint::kSyncDirectory>, ConfigSaveState::kUncertain, false, true},
     };
     unsigned index = 0;
@@ -340,6 +340,50 @@ void testSaveFaults(const std::filesystem::path &tmp) {
         CHECK(read.get("test", "value") == (item.published ? "new" : "old"));
         CHECK(!read.loadBackup(path));
         CHECK(read.get("test", "value") == (item.published ? "old" : "older"));
+    }
+}
+
+void testGenerationFaults(const std::filesystem::path &tmp) {
+    const ConfigSavePoint points[] = {
+        ConfigSavePoint::kCreateTemporary, ConfigSavePoint::kWriteTemporary,
+        ConfigSavePoint::kSyncTemporary, ConfigSavePoint::kReadbackTemporary,
+        ConfigSavePoint::kReplaceDestination, ConfigSavePoint::kSyncDirectory
+    };
+    unsigned index = 0;
+    // The first, second and third atomic writes target intent, primary
+    // and backup respectively. Each callback has independent state.
+    for (unsigned generation = 1; generation <= 3; ++generation) {
+        for (const auto point : points) {
+            const auto path = tmp / ("generation-fault-" + std::to_string(index++) + ".ini");
+            Config file;
+            CHECK(!file.loadStrict(path, true));
+            file.set("test", "value", "older");
+            CHECK(!file.saveRecoverable());
+            file.set("test", "value", "old");
+            CHECK(!file.saveRecoverable());
+            file.set("test", "value", "new");
+            unsigned calls = 0;
+            const auto result = file.saveRecoverableDetailed([&](ConfigSavePoint current) {
+                return current == point && ++calls == generation;
+            });
+            CHECK(result.error);
+            const bool afterReplace = point == ConfigSavePoint::kSyncDirectory;
+            const bool pending = generation > 1 || afterReplace;
+            const bool published = generation == 3 || (generation == 2 && afterReplace);
+            CHECK(result.state == (afterReplace ? ConfigSaveState::kUncertain :
+                                   pending ? ConfigSaveState::kRecoveryRequired : ConfigSaveState::kFailed));
+            const auto reconciled = Config::reconcileSaveTransactionDetailed(path);
+            CHECK(!reconciled.error);
+            CHECK(reconciled.state == (published ? ConfigReconcileState::kCompleted :
+                                       pending ? ConfigReconcileState::kAbandoned :
+                                                 ConfigReconcileState::kNoTransaction));
+            CHECK(Config::reconcileSaveTransactionDetailed(path).state == ConfigReconcileState::kNoTransaction);
+            Config read;
+            CHECK(!read.loadStrict(path));
+            CHECK(read.get("test", "value") == (published ? "new" : "old"));
+            CHECK(!read.loadBackup(path));
+            CHECK(read.get("test", "value") == (published ? "old" : "older"));
+        }
     }
 }
 
@@ -624,6 +668,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"interrupted save transaction", testSaveTransaction},
     {"exact configuration snapshot", testExactSnapshot},
     {"configuration save checkpoint failures", testSaveFaults},
+    {"per-generation configuration failures", testGenerationFaults},
     {"recoverable managed INI", testRecovery},
     {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},
 });

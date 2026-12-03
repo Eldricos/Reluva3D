@@ -7,6 +7,7 @@
 #include "common/content_limits.h"
 
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <string>
 #include <string_view>
@@ -55,7 +56,21 @@ enum class ConfigSavePoint {
 };
 
 /** Optional per-operation failure injection; null in ordinary callers. */
-using ConfigSaveFault = bool (*)(ConfigSavePoint);
+using ConfigSaveFault = std::function<bool(ConfigSavePoint)>;
+
+/** Result of inspecting and reconciling a pending publication. */
+enum class ConfigReconcileState {
+    kNoTransaction,
+    kAbandoned,
+    kCompleted,
+    kBlocked,
+    kUncertain
+};
+
+struct ConfigReconcileResult {
+    ConfigReconcileState state;
+    Error error;
+};
 
 class Config {
 public:
@@ -108,6 +123,10 @@ public:
     static Error reconcileSaveTransaction(const std::filesystem::path &primary,
                                           uint64_t limit = kMainIniLimit,
                                           IniValueEncoding encoding = IniValueEncoding::kPlain);
+    /** Detailed reconciliation result; reload the configuration afterward. */
+    static ConfigReconcileResult reconcileSaveTransactionDetailed(
+        const std::filesystem::path &primary, uint64_t limit = kMainIniLimit,
+        IniValueEncoding encoding = IniValueEncoding::kPlain);
     /** Check a strict snapshot before preparing a multi-file operation. */
     Error checkRecoverableSnapshot() const;
     /** Read the previous generation and observe primary bytes for recovery. */

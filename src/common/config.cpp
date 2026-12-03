@@ -312,7 +312,7 @@ Error syncConfigurationDirectory(const std::filesystem::path &path) {
     const int fd = ::open(path.parent_path().c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     if (fd < 0)
         return Error::fail("Cannot open configuration directory for synchronization");
-    const bool ok = !inject(ConfigSavePoint::kSyncTemporary) && ::fsync(fd) == 0;
+    const bool ok = ::fsync(fd) == 0;
     const bool closed = ::close(fd) == 0;
     if (!ok || !closed)
         return Error::fail("Configuration directory synchronization uncertain");
@@ -334,8 +334,15 @@ Error verifyStagedBytes(const std::filesystem::path &path, std::string_view expe
     return Error::success();
 }
 
+enum class AtomicPublication { kNotReplaced, kUnknown, kReplaced };
+
 Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text, bool strict,
-                       ConfigSaveFault fault = nullptr) {
+                       const ConfigSaveFault &fault = {}, AtomicPublication *publication = nullptr) {
+    const auto mark = [publication](AtomicPublication state) {
+        if (publication)
+            *publication = state;
+    };
+    mark(AtomicPublication::kNotReplaced);
     const auto inject = [fault](ConfigSavePoint point) { return fault && fault(point); };
     std::error_code ec;
     if (path.empty())
@@ -394,9 +401,15 @@ Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text,
     }
     if (ok && strict)
         ok = !inject(ConfigSavePoint::kReadbackTemporary) && !verifyStagedBytes(temporary, text);
-    if (ok)
-        ok = !inject(ConfigSavePoint::kReplaceDestination) &&
-             MoveFileExW(temporary.c_str(), destination.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+    if (ok && inject(ConfigSavePoint::kReplaceDestination))
+        ok = false;
+    if (ok) {
+        mark(AtomicPublication::kUnknown);
+        ok = MoveFileExW(temporary.c_str(), destination.c_str(),
+                         MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+        if (ok)
+            mark(AtomicPublication::kReplaced);
+    }
     if (!ok) {
         DeleteFileW(temporary.c_str());
         return Error::fail("Cannot replace configuration: " + destination.string());
@@ -428,13 +441,19 @@ Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text,
         offset += static_cast<size_t>(count);
     }
     if (ok)
-        ok = ::fsync(fd) == 0;
+        ok = !inject(ConfigSavePoint::kSyncTemporary) && ::fsync(fd) == 0;
     if (::close(fd) != 0)
         ok = false;
     if (ok && strict)
         ok = !inject(ConfigSavePoint::kReadbackTemporary) && !verifyStagedBytes(std::filesystem::path(pattern), text);
-    if (ok)
-        ok = !inject(ConfigSavePoint::kReplaceDestination) && ::rename(pattern.c_str(), destination.c_str()) == 0;
+    if (ok && inject(ConfigSavePoint::kReplaceDestination))
+        ok = false;
+    if (ok) {
+        mark(AtomicPublication::kUnknown);
+        ok = ::rename(pattern.c_str(), destination.c_str()) == 0;
+        if (ok)
+            mark(AtomicPublication::kReplaced);
+    }
     if (!ok) {
         ::unlink(pattern.c_str());
         return Error::fail("Cannot replace configuration: " + destination.string());
@@ -744,8 +763,10 @@ ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault) {
         if (Error e = transactionBinding(_path, _iniLimit, _encoding, binding))
             return failed(std::move(e));
         const auto journal = encodeIntent(intent, binding);
-        if (Error e = writeAtomicBytes(transactionPath(_path), journal, true, fault))
-            return interrupted(ConfigSaveState::kUncertain,
+        AtomicPublication publication;
+        if (Error e = writeAtomicBytes(transactionPath(_path), journal, true, fault, &publication))
+            return interrupted(publication == AtomicPublication::kNotReplaced ?
+                                   ConfigSaveState::kFailed : ConfigSaveState::kUncertain,
                                "Cannot prepare configuration transaction: " + e.message);
         Generation observed;
         if (Error e = readGeneration(transactionPath(_path), 3 * _iniLimit + kTransactionOverhead, observed))
@@ -754,14 +775,16 @@ ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault) {
             return interrupted(ConfigSaveState::kRecoveryRequired, "Transaction readback differs");
         if (inject(ConfigSavePoint::kPrimary))
             return interrupted(ConfigSaveState::kRecoveryRequired, "Injected primary publication failure");
-        if (Error e = writeAtomicBytes(_path, *intent.proposed, true, fault))
-            return interrupted(ConfigSaveState::kUncertain,
+        if (Error e = writeAtomicBytes(_path, *intent.proposed, true, fault, &publication))
+            return interrupted(publication == AtomicPublication::kNotReplaced ?
+                                   ConfigSaveState::kRecoveryRequired : ConfigSaveState::kUncertain,
                                "Primary publication incomplete; reconcile transaction: " + e.message);
         if (intent.oldPrimary) {
             if (inject(ConfigSavePoint::kBackup))
                 return interrupted(ConfigSaveState::kRecoveryRequired, "Injected backup publication failure");
-            if (Error e = writeAtomicBytes(backupPath(_path), *intent.oldPrimary, true, fault))
-                return interrupted(ConfigSaveState::kRecoveryRequired,
+            if (Error e = writeAtomicBytes(backupPath(_path), *intent.oldPrimary, true, fault, &publication))
+                return interrupted(publication == AtomicPublication::kNotReplaced ?
+                                       ConfigSaveState::kRecoveryRequired : ConfigSaveState::kUncertain,
                                    "Primary published; backup pending reconciliation: " + e.message);
         }
         if (inject(ConfigSavePoint::kFinalize))
@@ -777,24 +800,37 @@ ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault) {
 
 Error Config::reconcileSaveTransaction(const std::filesystem::path &primary, uint64_t limit,
                                        IniValueEncoding encoding) {
+    return reconcileSaveTransactionDetailed(primary, limit, encoding).error;
+}
+
+ConfigReconcileResult Config::reconcileSaveTransactionDetailed(const std::filesystem::path &primary,
+                                                                uint64_t limit, IniValueEncoding encoding) {
+    const auto blocked = [](Error error) {
+        return ConfigReconcileResult{ConfigReconcileState::kBlocked, std::move(error)};
+    };
+    const auto finalize = [](const std::filesystem::path &destination, ConfigReconcileState state) {
+        if (Error e = finishIntent(destination))
+            return ConfigReconcileResult{ConfigReconcileState::kUncertain, std::move(e)};
+        return ConfigReconcileResult{state, Error::success()};
+    };
     if (primary.empty() || limit == 0 || limit > kRegistryIniLimit)
-        return Error::fail("Invalid transaction reconciliation parameters");
+        return blocked(Error::fail("Invalid transaction reconciliation parameters"));
     std::error_code ec;
     const auto absolute = std::filesystem::absolute(primary, ec);
     if (ec || absolute.filename().empty())
-        return Error::fail("Invalid transaction destination");
+        return blocked(Error::fail("Invalid transaction destination"));
     ConfigWriterLock lock;
     if (Error e = lock.acquire(absolute))
-        return e;
+        return blocked(std::move(e));
     Generation journal;
     if (Error e = readGeneration(transactionPath(absolute), 3 * limit + kTransactionOverhead, journal))
-        return e;
+        return blocked(std::move(e));
     if (!journal)
-        return Error::success();
+        return {ConfigReconcileState::kNoTransaction, Error::success()};
     SaveIntent intent;
     std::string binding;
     if (Error e = transactionBinding(absolute, limit, encoding, binding))
-        return e;
+        return blocked(std::move(e));
     if (!decodeIntent(*journal, limit, binding, intent))
         return Error::fail("Invalid configuration transaction; preserve for manual inspection");
     for (const auto *generation : {&intent.oldPrimary, &intent.oldBackup, &intent.proposed}) {
@@ -808,18 +844,22 @@ Error Config::reconcileSaveTransaction(const std::filesystem::path &primary, uin
     }
     Generation actualPrimary, actualBackup;
     if (Error e = readGeneration(absolute, limit, actualPrimary))
-        return e;
+        return blocked(std::move(e));
     if (Error e = readGeneration(backupPath(absolute), limit, actualBackup))
-        return e;
+        return blocked(std::move(e));
     if (actualPrimary == intent.oldPrimary && actualBackup == intent.oldBackup)
-        return finishIntent(absolute); // primary was never published
+        return finalize(absolute, ConfigReconcileState::kAbandoned);
     if (actualPrimary != intent.proposed ||
         (actualBackup != intent.oldBackup && actualBackup != intent.oldPrimary))
         return Error::fail("Unexpected configuration generations; preserve transaction for inspection");
-    if (intent.oldPrimary && actualBackup != intent.oldPrimary)
-        if (Error e = writeAtomicBytes(backupPath(absolute), *intent.oldPrimary, true))
-            return Error::fail("Backup reconciliation failed: " + e.message);
-    return finishIntent(absolute);
+    if (intent.oldPrimary && actualBackup != intent.oldPrimary) {
+        AtomicPublication publication;
+        if (Error e = writeAtomicBytes(backupPath(absolute), *intent.oldPrimary, true, {}, &publication))
+            return {publication == AtomicPublication::kNotReplaced ?
+                        ConfigReconcileState::kBlocked : ConfigReconcileState::kUncertain,
+                    std::move(e)};
+    }
+    return finalize(absolute, ConfigReconcileState::kCompleted);
 }
 
 Error Config::checkRecoverableSnapshot() const {
