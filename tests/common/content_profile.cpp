@@ -9,6 +9,17 @@
 
 #include <fstream>
 
+#if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
+#include <fcntl.h>
+#include <sys/file.h>
+#include <unistd.h>
+#endif
+
 using namespace reluva;
 
 namespace {
@@ -161,10 +172,25 @@ void testRecovery(const std::filesystem::path &tmp) {
     CHECK(backup.get("profile", "name") == "first");
     first.set("profile", "name", "second");
     const auto lock = tmp / "recoverable.ini.lock";
-    std::filesystem::create_directory(lock);
+    CHECK(std::filesystem::is_regular_file(lock));
     first.set("profile", "name", "third");
+#if defined(_WIN32)
+    const HANDLE held = CreateFileW(lock.c_str(), GENERIC_READ | GENERIC_WRITE,
+                                    FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
+                                    FILE_ATTRIBUTE_NORMAL, nullptr);
+    CHECK(held != INVALID_HANDLE_VALUE);
+    OVERLAPPED range{};
+    CHECK(LockFileEx(held, LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY, 0, 1, 0, &range));
     CHECK(first.saveRecoverable());
-    std::filesystem::remove(lock);
+    CHECK(CloseHandle(held));
+#else
+    const int held = ::open(lock.c_str(), O_RDWR | O_CLOEXEC);
+    CHECK(held >= 0);
+    CHECK(::flock(held, LOCK_EX | LOCK_NB) == 0);
+    CHECK(first.saveRecoverable());
+    CHECK(::close(held) == 0);
+#endif
+    CHECK(!first.checkRecoverableSnapshot());
     std::ofstream(path) << "damaged\n";
     CHECK(first.saveRecoverable());
     CHECK(backup.restoreBackup(path));
