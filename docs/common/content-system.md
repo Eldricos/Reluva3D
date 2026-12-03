@@ -538,6 +538,29 @@ disabled contributions. Treat this as a mandatory adapter acceptance
 test, not just a native-menu filter. Groups A through E are decided,
 not implemented.
 
+#### Group F: filesystem protection (accepted with modification)
+
+| ID | Accepted decision | Implementation follow-up |
+|---|---|---|
+| F1 | Mandatory read-only source protection | Runtime must never modify original game or installed mod sources; use virtual replacements/deletions; explicit library management is separate |
+| F2 | Copy-on-write filesystem virtualization | Redirect modifications, creates, deletions, renames and writable mappings; merge enumeration and attributes; track provenance so disabled content cannot reappear through writable copies |
+| F3 | Separate writable storage categories | Distinguish saves, settings, redirected writes, generated caches, sessions and logs; use engine classification and compatibility namespaces |
+| F4 | Controlled filesystem link support | Retain conservative link restrictions initially, permit explicitly registered external roots and defer safe read-only deduplication until containment supports it |
+| F5 | Engine-defined resource limits and budgets | Each engine sets resource limits according to its own requirements and capabilities; shared bounded read, streaming and random-access interfaces enforce supplied limits rather than imposing one universal game-resource cap |
+| F6 | Unified guest filesystem policy | Interpreter and JIT must share authorization and virtualization for guest file, CRT, mapping, executable, DLL, enumeration, deletion, rename and applicable registry operations |
+| F7 | Operation-level filesystem containment | Check actual opens/writes and other relevant operations, reject escapes, use pinned handles or revalidation where appropriate, and fail safely; do not claim a comprehensive security sandbox |
+
+All seven Group F recommendations were accepted. The owner modified F5:
+resource budgets must be set by each engine based on its own limits.
+The existing 256 MiB whole-file default is provisional, not a universal
+engine limit. Shared APIs should accept engine-supplied limits and
+support streaming without arbitrary whole-resource caps. RMS metadata
+parser limits remain separate from engine resource limits. Engine
+policies must account for memory, format and platform constraints.
+No compatibility override may bypass source protection, containment
+or resource safety limits. Groups A through F are decided, not
+implemented; Groups G and H remain open.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide
