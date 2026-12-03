@@ -9,6 +9,7 @@ add_library(reluva_common STATIC
     archive.cpp
     config.cpp
     content_stack.cpp
+    content_profile.cpp
     mod_catalog.cpp
     cue.cpp
     iso9660.cpp
