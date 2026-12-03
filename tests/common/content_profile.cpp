@@ -158,11 +158,14 @@ void testRecovery(const std::filesystem::path &tmp) {
 
 void testStoredProfiles(const std::filesystem::path &tmp) {
     const auto root = std::filesystem::absolute(tmp);
-    StoredContentProfile profile{"install-1", "profile-1", "Enhanced", {{"mod-1"}, {}, {}}};
+    StoredContentProfile profile{"11111111111111111111111111111111", "33333333333333333333333333333333", "Enhanced", {{"44444444444444444444444444444444"}, {}, {}}};
     std::filesystem::path path;
     CHECK(!contentProfilePath(root, profile.targetId, profile.profileId, path));
     std::filesystem::create_directories(path.parent_path());
     CHECK(!writeStoredContentProfile(root, profile));
+    auto collision = profile;
+    collision.revision.clear();
+    CHECK(writeStoredContentProfile(root, collision));
     StoredContentProfile loaded;
     CHECK(!readStoredContentProfile(root, profile.targetId, profile.profileId, loaded));
     CHECK(loaded.name == "Enhanced" && loaded.choices.enabledMods == profile.choices.enabledMods);
@@ -170,23 +173,24 @@ void testStoredProfiles(const std::filesystem::path &tmp) {
     profile.name = "Enhanced Graphics";
     CHECK(!writeStoredContentProfile(root, profile));
     CHECK(!readStoredContentProfile(root, profile.targetId, profile.profileId, loaded));
-    CHECK(loaded.name == "Enhanced Graphics" && loaded.profileId == "profile-1");
+    CHECK(loaded.name == "Enhanced Graphics" && loaded.profileId == "33333333333333333333333333333333");
     CHECK(!loaded.revision.empty() && loaded.revision != stale.revision);
     stale.name = "Stale edit";
     CHECK(writeStoredContentProfile(root, stale));
-    CHECK(readStoredContentProfile(root, "install-2", "profile-1", loaded));
+    CHECK(readStoredContentProfile(root, "22222222222222222222222222222222", "33333333333333333333333333333333", loaded));
     CHECK(loaded.name == "Enhanced Graphics");
-    CHECK(contentProfilePath(root, "../bad", "profile-1", path));
+    CHECK(contentProfilePath(root, "human-readable", profile.profileId, path));
+    CHECK(contentProfilePath(root, "../bad", "33333333333333333333333333333333", path));
     Config config;
     config.set("game", "engine", "test");
     config.set(Config::kGlobalSection, "content.active_profile", "missing");
     CHECK(!readSelectedContentProfile(config, "game", root, loaded));
     CHECK(loaded.profileId.empty());
-    config.set("game", "content.target_id", "install-1");
-    config.set("game", "content.active_profile", "profile-1");
+    config.set("game", "content.target_id", "11111111111111111111111111111111");
+    config.set("game", "content.active_profile", "33333333333333333333333333333333");
     CHECK(!readSelectedContentProfile(config, "game", root, loaded));
     CHECK(loaded.name == "Enhanced Graphics");
-    config.set("other", "content.target_id", "install-1");
+    config.set("other", "content.target_id", "11111111111111111111111111111111");
     CHECK(readSelectedContentProfile(config, "game", root, loaded));
     config.removeSection("other");
     config.set("game", "content.active_profile", "missing");
@@ -198,14 +202,14 @@ void testStoredProfiles(const std::filesystem::path &tmp) {
     config.set("game", "content.old.schema", "1");
     CHECK(readSelectedContentProfile(config, "game", root, loaded));
     std::ofstream(path) << "[profile]\nschema=1\ntarget=wrong\nid=profile-1\n";
-    CHECK(readStoredContentProfile(root, "install-1", "profile-1", loaded));
+    CHECK(readStoredContentProfile(root, "11111111111111111111111111111111", "33333333333333333333333333333333", loaded));
     CHECK(writeStoredContentProfile(root, profile));
-    CHECK(!readStoredContentProfileBackup(root, "install-1", "profile-1", loaded));
+    CHECK(!readStoredContentProfileBackup(root, "11111111111111111111111111111111", "33333333333333333333333333333333", loaded));
     CHECK(loaded.name == "Enhanced");
-    CHECK(!recoverStoredContentProfile(root, "install-1", "profile-1", loaded));
+    CHECK(!recoverStoredContentProfile(root, "11111111111111111111111111111111", "33333333333333333333333333333333", loaded));
     CHECK(loaded.name == "Enhanced" && loaded.revision != stale.revision);
     CHECK(writeStoredContentProfile(root, stale));
-    CHECK(!readStoredContentProfile(root, "install-1", "profile-1", loaded));
+    CHECK(!readStoredContentProfile(root, "11111111111111111111111111111111", "33333333333333333333333333333333", loaded));
     CHECK(loaded.name == "Enhanced");
 }
 

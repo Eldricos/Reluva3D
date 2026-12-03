@@ -712,12 +712,13 @@ replacement. Registry saves retain their original snapshot and reject
 stale writers. Dedicated profile writes coordinate the read-to-save
 window and now require a matching persisted opaque revision for
 long-lived profile edits. Every successful save assigns a new
-revision; old schema-1 profiles without revisions remain readable.
+revision; unversioned provisional dedicated profiles require explicit
+migration rather than being silently overwritten.
 Profile backup inspection and explicit profile/registry restoration
 validate domain data before replacing the primary and preserve the
 backup. Recovery now assigns fresh profile and registry revisions rather than
-replaying prior revision IDs. Unversioned initial profiles require
-review.
+replaying prior revision IDs. Unversioned provisional profiles are rejected; explicit conversion
+of those files remains a review item.
 A crashed writer can leave a lock directory requiring explicit
 operator reconciliation. Locks coordinate participating writers only,
 not legacy callers or arbitrary external edits. Full power-loss
@@ -751,7 +752,7 @@ forward. This register does not supersede the accepted A-H decisions.
 | Item | Current choice or limitation | Review before R1 closure |
 |---|---|---|
 | Identity allocation | Random 128-bit lowercase hexadecimal IDs from existing random source; target IDs unique within Config | Check collision handling, imported identities and target rename workflow |
-| Identity storage | Target-owned content.target_id and content.active_profile references; prefixed dedicated INI filenames | Review canonical ID constraints, path length and profile allocation |
+| Identity storage | Target-owned references; prefixed INI filenames; canonical 32-hex local IDs across stored profiles, registry and transfer | Review conversion of provisional human-readable IDs, path length and allocation |
 | Registry | External schema-1 INI; local ID distinct from optional package ID; folder canonicalized | Review game scope, duplicate physical aliases, missing copies and R2 discovery contract |
 | Relocation | Explicit reconciliation only if old path missing; no byte identity verification | Review replacement identity evidence and user confirmation |
 | Managed INI | Strict UTF-8, optional BOM, duplicate rejection, 4 MiB metadata cap | Review cap, unknown fields, whitespace rules, encoding and round-trip tests; engine resources unaffected |
@@ -778,6 +779,19 @@ constraints (provisional human-readable IDs still accepted by profile
 paths), unversioned profile overwrite, directory preparation, explicit
 recovery confirmation and physical folder aliases. No tests have been
 executed in this pass.
+
+#### R1 consistency audit: second pass
+
+Use a single canonical local identity validator across persistent
+profiles, registry, migration and portable transfer. Stored profile
+mod selections must use installed-copy IDs, not author package IDs.
+Reject unversioned provisional dedicated files and new-profile
+attempts to overwrite existing profiles. The earlier embedded API
+remains unchanged. Explicit conversion of provisional dedicated
+files is not implemented; review whether it is needed before R1
+closure. This deliberately tightens the unreleased branch format,
+not existing released engine settings. Regression assertions cover
+invalid path identities and new-profile collisions.
 
 ### Phase 2: integrated manager
 

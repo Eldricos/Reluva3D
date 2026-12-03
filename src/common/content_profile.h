@@ -39,7 +39,7 @@ struct StoredContentProfile {
     std::string profileId;
     std::string name;
     ContentProfile choices;
-    std::string revision; // empty only for new profiles or old schema-1 files
+    std::string revision; // empty for new profiles only
 };
 
 /** Derive the dedicated file path from stable, canonical ASCII IDs. */
@@ -53,7 +53,9 @@ Error readStoredContentProfile(const std::filesystem::path &root, std::string_vi
 /**
  * Save a dedicated profile atomically. The caller prepares a trusted
  * target directory. The loaded revision must match the saved file;
- * success updates the caller's revision. Does not change reluva.ini.
+ * success updates the caller's revision. Unversioned provisional files
+ * require explicit migration; an empty revision cannot overwrite them.
+ * Does not change reluva.ini.
  */
 Error writeStoredContentProfile(const std::filesystem::path &root, StoredContentProfile &profile);
 

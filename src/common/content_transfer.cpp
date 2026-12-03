@@ -18,10 +18,6 @@ namespace {
 
 constexpr size_t kMaxPortableMods = 10000;
 
-bool localIdentity(std::string_view id) {
-    return id.size() == 32 && id.find_first_not_of("0123456789abcdef") == std::string_view::npos;
-}
-
 Error validatePortable(const PortableContentProfile &profile) {
     if (!validContentId(profile.engine) || !validContentId(profile.game) || profile.name.empty() ||
         profile.mods.size() > kMaxPortableMods || profile.officialContent.size() > kMaxPortableMods ||
@@ -37,7 +33,7 @@ Error validatePortable(const PortableContentProfile &profile) {
 Error indexCatalog(const std::vector<PortableModCandidate> &catalog,
                    std::map<std::string, const PortableModCandidate *> &out) {
     for (const auto &mod : catalog) {
-        if (!localIdentity(mod.localId) || !validContentId(mod.engine) || !validContentId(mod.game) ||
+        if (!validLocalContentId(mod.localId) || !validContentId(mod.engine) || !validContentId(mod.game) ||
             (!mod.packageId.empty() && !validContentId(mod.packageId)) || mod.name.empty() ||
             !out.emplace(mod.localId, &mod).second)
             return Error::fail("Invalid or duplicate installed-copy candidate");
@@ -114,7 +110,7 @@ Error importContentProfile(const PortableContentProfile &profile, std::string_vi
                            const std::vector<std::string> &selected, StoredContentProfile &out) {
     if (Error e = validatePortable(profile))
         return e;
-    if (profile.engine != engine || profile.game != game || !localIdentity(targetId))
+    if (profile.engine != engine || profile.game != game || !validLocalContentId(targetId))
         return Error::fail("Portable profile does not match target game");
     if (selected.size() != profile.mods.size() || !validContentIds(selected))
         return Error::fail("Explicit distinct installed-copy selections required");
