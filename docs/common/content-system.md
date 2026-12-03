@@ -186,6 +186,12 @@ of exposing a lower layer. Failed reads preserve the caller's buffer.
 Bytes themselves are not frozen, so concurrent changes still require
 an adapter-level policy. Regression tests exercise a changing archive.
 
+Manifest reading enforces its 64 KiB limit on bytes actually read,
+rather than relying on a prior file size check, and accepts an optional
+UTF-8 BOM. Profile loading distinguishes absent keys (vanilla) from
+present keys with missing, empty or unsupported schema (error).
+Tests cover oversized manifests and damaged profile schema fields.
+
 Start with an opt-in shared component; do not change engine behavior
 until an adapter is implemented. Reuse Archive and SearchSet where
 appropriate; physical path lookup needs a separate interface.
@@ -198,11 +204,11 @@ the decision and any follow-up work when reviewing each item.
 
 | Item | Current choice or limitation | Review |
 |---|---|---|
-| Profile storage | Namespaced keys in target Config section; missing profile is vanilla | Keep or move to separate files; distinguish missing named profile from intentional vanilla |
+| Profile storage | Namespaced keys in target Config section; missing profile is vanilla | Keep or move to separate files; distinguish missing named profile from intentional vanilla; partial schema rejected |
 | Persistence | Existing Config save is not atomic | Decide whether atomic replacement and recovery are required |
 | IDs | Lowercase ASCII; encoded folder IDs change on rename; reserved folder prefix | Review cross-root collisions, Unicode and migration |
 | Discovery | Hidden folders ignored; one invalid folder aborts scan | Prefer per-entry diagnostics and usable valid entries |
-| Manifest | Optional schema 1, 64 KiB limit, assets/native/patch types | Review size, UTF-8, unknown fields, type vocabulary and authoring docs |
+| Manifest | Optional schema 1, 64 KiB limit, assets/native/patch types | Review size, UTF-8 validation (BOM accepted), unknown fields, types and authoring docs |
 | Dependency order | Required items must precede dependants; no automatic sorting | Review hints, optional dependencies and diagnostics |
 | Native alternatives | Enabled native mods are available, only selected one mounted | Review unavailable alternatives, activation failures and overlay dependencies |
 | Native enforcement | Resolver only; no native engine bridge yet | Audit every activation path in Phase 3 |

@@ -116,8 +116,13 @@ Error loadContentProfile(const Config &config, const std::string &target, const 
     const auto key = prefix(profileId);
     ContentProfile profile;
     const auto schema = config.get(target, key + "schema");
-    if (!schema.empty() && schema != "1")
-        return Error::fail("Unsupported content profile schema");
+    if (schema != "1") {
+        if (config.has(target, key + "schema") || config.has(target, key + "mods") ||
+            config.has(target, key + "official") || config.has(target, key + "native"))
+            return Error::fail("Missing or unsupported content profile schema");
+        out = {};
+        return Error::success();
+    }
     if (Error e = parseList(config.get(target, key + "mods"), profile.enabledMods))
         return e;
     if (Error e = parseList(config.get(target, key + "official"), profile.officialContent))
