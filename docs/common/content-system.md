@@ -1546,6 +1546,25 @@ and preservation of an empty existing primary. No build or test result
 is claimed. Further audit of transaction publication, permission handling,
 platform paths, domain revision semantics and test execution remains open.
 
+#### R1.1 source audit checkpoint: transaction publication boundaries
+
+Save publication now rechecks the physical directory binding, exact
+intent bytes and expected primary/previous generations before intent,
+primary and backup publication and again before intent removal.
+Reconciliation rechecks the recorded state before backup publication
+and finalization. Unexpected changes block further publication or
+finalization rather than intentionally overwriting changed generations
+or removing an unrelated intent. Finalization errors remain uncertain.
+These are bounded observations under the cooperating writer lock,
+not atomic OS compare-and-swap or protection from hostile directory
+mutation between a check and replacement. POSIX absent-destination
+publication and retained directory handles require further review.
+
+New regression cases edit primary before intent or primary publication,
+previous before backup publication, and intent before finalization.
+They assert the external bytes remain intact and conflicting intents
+remain blocked. Compilation and execution remain unverified.
+
 #### R1 acceptance gate
 
 - All 48 owner decisions recorded and accepted: complete.
