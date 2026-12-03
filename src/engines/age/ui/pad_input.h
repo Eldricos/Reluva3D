@@ -37,6 +37,17 @@ struct PadDrive {
     void apply(CarControls &c) const;
     /** Whether the sticks and triggers are all at rest. */
     bool idle() const { return steer == 0 && throttle == 0 && brake == 0; }
+    /** Require held native controls to return to neutral after a context or focus change. */
+    void rearm() { _rearmPending = true; }
+    /** Suppress held buttons and driving axes until each returns to neutral. */
+    void gateContext(GamepadState &state, bool driving);
+
+private:
+    bool _contextKnown = false;
+    bool _driving = false;
+    bool _rearmPending = false;
+    uint32_t _blockedButtons = 0;
+    uint32_t _blockedAxes = 0;
 };
 
 /**

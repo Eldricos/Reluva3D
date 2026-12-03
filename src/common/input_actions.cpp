@@ -213,12 +213,14 @@ bool reservesNativeBinding(const std::vector<std::string> &bindings, const std::
 }
 
 void maskReservedController(GamepadState &state, const std::vector<std::string> &reserved,
-                            const BindingAliases &eventAliases) {
+                            const BindingAliases &eventAliases, uint32_t axisMask, uint32_t buttonMask) {
     if (reserved.empty())
         return;
     BindingAliases aliases = state.bindingAliases;
     aliases.insert(aliases.end(), eventAliases.begin(), eventAliases.end());
     for (int axis = 0; axis < 6; ++axis) {
+        if (!(axisMask & (1u << axis)))
+            continue;
         const auto token = "axis:" + std::to_string(axis) + (state.axes[axis] < 0 ? "-" : "+");
         if (reservesNativeBinding(reserved, token, aliases))
             state.axes[axis] = 0;
@@ -228,7 +230,8 @@ void maskReservedController(GamepadState &state, const std::vector<std::string> 
                            "GamepadR3",       "GamepadL1",        "GamepadR1",       "GamepadDpadUp",
                            "GamepadDpadDown", "GamepadDpadLeft",  "GamepadDpadRight"};
     for (int button = 0; button < kPadButtons; ++button)
-        if (reservesNativeBinding(reserved, std::string("pad:") + names[button], aliases))
+        if ((buttonMask & (1u << button)) &&
+            reservesNativeBinding(reserved, std::string("pad:") + names[button], aliases))
             state.buttons &= ~(1u << button);
 }
 

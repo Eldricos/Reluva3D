@@ -182,6 +182,7 @@ void RaceScreen::releaseDriveInput() {
     _clutch = 0;
     _gearSelector.reset();
     _driveContext = false;
+    _pad.rearm();
     _nativeDriveKeys = 0;
     if (!_replaying) {
         _keys = 0;

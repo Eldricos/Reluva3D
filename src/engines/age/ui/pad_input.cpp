@@ -56,24 +56,33 @@ void PadDrive::apply(CarControls &c) const {
 }
 
 void maskNativePad(GamepadState &state, const std::vector<std::string> &reserved, bool normalizedEvents) {
-    if (reserved.empty())
-        return;
-    auto aliases = state.bindingAliases;
+    input::BindingAliases aliases;
     if (normalizedEvents)
         input::addNormalizedEventAliases(aliases, 0);
-    auto claimed = [&](const std::string &token) { return input::reservesNativeBinding(reserved, token, aliases); };
-    for (int axis : {kAxisLeftX, kAxisLeftTrigger, kAxisRightTrigger}) {
-        const auto token = "axis:" + std::to_string(axis) + (state.axes[axis] < 0 ? "-" : "+");
-        if (claimed(token))
-            state.axes[axis] = 0;
+    input::maskReservedController(state, reserved, aliases, (1u << kAxisLeftX) | (1u << kAxisLeftTrigger) |
+                                                               (1u << kAxisRightTrigger),
+                                  ~(1u << kPadStart));
+}
+
+void PadDrive::gateContext(GamepadState &state, bool driving) {
+    if (_rearmPending || (_contextKnown && driving != _driving)) {
+        _blockedButtons = state.buttons;
+        _blockedAxes = driving ? (1u << kAxisLeftX) | (1u << kAxisLeftTrigger) | (1u << kAxisRightTrigger) : 0;
+        // The previous context owns its releases; do not synthesize new-context keys.
+        buttons = 0;
     }
-    const char *names[] = {"GamepadFaceDown", "GamepadFaceRight", "GamepadFaceLeft", "GamepadFaceUp",
-                           "GamepadBack",     "GamepadGuide",     "GamepadStart",    "GamepadL3",
-                           "GamepadR3",       "GamepadL1",        "GamepadR1",       "GamepadDpadUp",
-                           "GamepadDpadDown", "GamepadDpadLeft",  "GamepadDpadRight"};
-    for (int button = 0; button < kPadButtons; ++button)
-        if (button != kPadStart && claimed(std::string("pad:") + names[button]))
-            state.buttons &= ~(1u << button);
+    _contextKnown = true;
+    _driving = driving;
+    _rearmPending = false;
+    _blockedButtons &= state.buttons;
+    state.buttons &= ~_blockedButtons;
+    for (int a : {kAxisLeftX, kAxisLeftTrigger, kAxisRightTrigger}) {
+        const float zone = a == kAxisLeftX ? deadZone : kTriggerZone;
+        if (std::isfinite(state.axes[a]) && std::fabs(state.axes[a]) <= zone)
+            _blockedAxes &= ~(1u << a);
+        if (_blockedAxes & (1u << a))
+            state.axes[a] = 0;
+    }
 }
 
 bool pollPad(System &sys, PadDrive &pad, bool driving, bool axes, const GameOptions &options, std::vector<Event> &keys,
@@ -84,9 +93,10 @@ bool pollPad(System &sys, PadDrive &pad, bool driving, bool axes, const GameOpti
         state = {}; // the keyboard alone, or unplugged: everything let go
     if (sample)
         *sample = state;
+    pad.deadZone = options.deadZone * 0.5f;
+    pad.gateContext(state, driving);
     if (driving)
         maskNativePad(state, reserved, normalizedEvents);
-    pad.deadZone = options.deadZone * 0.5f;
     if (axes)
         for (int a : {kAxisLeftX, kAxisLeftTrigger, kAxisRightTrigger})
             pad.axis(a, state.axes[a]);

@@ -316,6 +316,9 @@ void testPadInput() {
     CHECK(keys.size() == 1 && keys[0].type == EventType::kKeyUp && polled.brake == 1);
     // The dead zone is Control Options' bar: a quarter of the way out
     // steers at the default (15%), not at the widest (half).
+    sys.pad.axes[0] = 0;
+    sys.pad.axes[4] = 0;
+    pollPad(sys, polled, true, true, o, keys);
     sys.pad.axes[0] = 0.25f;
     pollPad(sys, polled, true, true, o, keys);
     CHECK(polled.steer > 0.1f);
@@ -353,8 +356,33 @@ void testPadInput() {
     CHECK(!(reservedPad.buttons & (1u << kPadSouth)));
     CHECK(pollPad(sys, reservedPad, true, true, o, keys, &sample, {"joybutton:0"}, false));
     CHECK(reservedPad.buttons & (1u << kPadSouth));
+    keys.clear();
     CHECK(pollPad(sys, reservedPad, false, true, o, keys, &sample, {"pad:GamepadFaceDown"}));
-    CHECK(reservedPad.buttons & (1u << kPadSouth));
+    CHECK(reservedPad.buttons == 0 && keys.empty());
+    CHECK(sample.buttons & (1u << kPadSouth));
+    sys.pad.buttons = 0;
+    CHECK(pollPad(sys, reservedPad, false, true, o, keys));
+    sys.pad.buttons = 1u << kPadSouth;
+    CHECK(pollPad(sys, reservedPad, false, true, o, keys));
+    CHECK(keys.size() == 1 && keys[0].type == EventType::kKeyDown && keys[0].key == key::kReturn);
+    // A held menu button and throttle cannot become a new driving action.
+    keys.clear();
+    CHECK(pollPad(sys, reservedPad, true, true, o, keys, &sample));
+    CHECK(reservedPad.buttons == 0 && reservedPad.idle() && keys.empty());
+    CHECK(sample.axes[5] == 1);
+    sys.pad.buttons = 0;
+    sys.pad.axes[0] = 0;
+    sys.pad.axes[5] = 0;
+    CHECK(pollPad(sys, reservedPad, true, true, o, keys));
+    sys.pad.axes[5] = 1;
+    sys.pad.buttons = 1u << kPadStart;
+    CHECK(pollPad(sys, reservedPad, true, true, o, keys));
+    CHECK(reservedPad.throttle == 1 && keys.size() == 1 && keys[0].key == key::kEscape);
+    // Explicit rearming also works when focus returns to the same context.
+    reservedPad.rearm();
+    keys.clear();
+    CHECK(pollPad(sys, reservedPad, true, true, o, keys));
+    CHECK(reservedPad.idle() && reservedPad.buttons == 0 && keys.empty());
     // A knock shakes it for a fifth of a second.
     CHECK(padRumble(1) == 0 && padRumble(15) == 1 && padRumble(8) > 0);
     PadShaker shaker;
