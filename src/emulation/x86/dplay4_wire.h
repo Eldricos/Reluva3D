@@ -74,6 +74,7 @@ enum Command : uint16_t {
     kSuperEnumPlayersReply = 0x29,
     kAddForward = 0x2e,
     kAddForwardAck = 0x2f,
+    kIAmNameServer = 0x35,
     kCreatePlayerVerify = 0x38,
 };
 
@@ -146,6 +147,16 @@ std::vector<uint8_t> deletePlayer(uint16_t port, uint32_t id);
 bool readDeletePlayer(const std::vector<uint8_t> &m, uint32_t &id);
 std::vector<uint8_t> ping(uint16_t port, uint32_t from, uint32_t tick, bool reply);
 bool readPing(const std::vector<uint8_t> &m, uint32_t &from, uint32_t &tick);
+/**
+ * DPSP_MSG_IAMNAMESERVER: a machine telling another, `to` its system
+ * player, that it's taken over as the host; `host` its system player,
+ * whose id and addresses go.
+ */
+std::vector<uint8_t> iAmNameServer(uint16_t port, uint32_t to, const Player &host);
+/** Reads one: the new host's id, flags and, when given, addresses. */
+bool readIAmNameServer(const std::vector<uint8_t> &m, Player &host);
+/** DPSP_MSG_YOUAREDEAD: the host telling a machine it's no longer in the session. */
+std::vector<uint8_t> youAreDead(uint16_t port);
 /**
  * DPSP_MSG_SUPERENUMPLAYERSREPLY: the session, its players and groups,
  * for a machine joining it.

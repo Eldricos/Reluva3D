@@ -340,6 +340,7 @@ Endpoint::Status Endpoint::host(SessionInfo &info, uint16_t port) {
     _reserved.clear();
     _system = 0;
     _hostSystem = 0;
+    _electing = false;
     _uniqueness = uint16_t(randomNumber());
     _publishedMs = 0;
     char guid[48];
@@ -1591,9 +1592,9 @@ Endpoint::Peer &Endpoint::addPeer(const dp4::Player &system, uint32_t fromIp, ui
     return peer;
 }
 
-// A machine gone: its players with it. The host gone, the session is
-// lost: DirectPlay 4's way of another taking over isn't followed.
+// A machine gone: its players with it.
 void Endpoint::dropPeer(uint32_t system) {
+    const bool host = system == _hostSystem;
     std::vector<uint32_t> ids;
     for (const auto &[id, m] : _members)
         if (m.node == system)
@@ -1608,8 +1609,41 @@ void Endpoint::dropPeer(uint32_t system) {
     _arriving.erase(system);
     for (auto &[joining, arriving] : _arriving)
         arriving.awaiting.erase(system);
-    if (system == _hostSystem && _role != Role::kHost && _role != Role::kNone)
+    if (_role == Role::kJoined && (host || _electing))
+        originalHostGone();
+    else if (host && _role != Role::kHost && _role != Role::kNone)
         lost();
+}
+
+// The host gone, the session's lost unless it lets another take over.
+// Then the machine whose system player has the lowest id does, and says
+// so to the others; the rest wait to hear it, letting go of those that
+// fall silent meanwhile, and choosing again each time one does
+// ([MC-DPL4CS] 3.1.7.1).
+void Endpoint::originalHostGone() {
+    if (!(_session.flags & kMigrateHost)) {
+        lost();
+        return;
+    }
+    _hostSystem = 0;
+    uint32_t lowest = _system;
+    for (const auto &[system, peer] : _peers)
+        lowest = std::min(lowest, system);
+    _electing = lowest != _system;
+    if (_electing)
+        return;
+    _role = Role::kHost;
+    _hostSystem = _system;
+    _hostNode = _node;
+    // Its ids go on from a count of its own; their indexes keep them apart.
+    _uniqueness = uint16_t(randomNumber());
+    _reserved.clear();
+    for (auto &[system, peer] : _peers)
+        toPeer(peer, dp4::iAmNameServer(_originalPort, system, ourSystem(true)), true);
+    _enumTriedMs = 0;
+    Event e;
+    e.kind = Event::kHost;
+    _queue.push_back({0, 0, {}, e});
 }
 
 // Between joined machines, by the reliable protocol where the session
@@ -1807,6 +1841,8 @@ void Endpoint::originalMessage(const std::vector<uint8_t> &message, uint32_t fro
         _session.maxPlayers = session.maxPlayers;
         _session.name = session.name;
         _session.user = session.user;
+        // Kept should this one take over: the password it was let in by.
+        _session.password = _password;
         _members.clear();
         _peers.clear();
         for (const dp4::Player &p : players) {
@@ -1871,8 +1907,26 @@ void Endpoint::originalMessage(const std::vector<uint8_t> &message, uint32_t fro
             toPeer(*peer, dp4::ping(_originalPort, from, tick, true), false);
         return;
     }
+    case dp4::kIAmNameServer: {
+        // Whoever says it is the host, unless this one is: then it's the
+        // other that's out ([MC-DPL4CS] 3.1.5.32).
+        dp4::Player host;
+        if (!dp4::readIAmNameServer(message, host) || host.id == _system)
+            return;
+        if (_role == Role::kHost) {
+            reply(dp4::youAreDead(_originalPort));
+            return;
+        }
+        if (_role != Role::kJoined)
+            return;
+        if (!_peers.count(host.id))
+            addPeer(host, fromIp, 0);
+        _hostSystem = host.id;
+        _electing = false;
+        return;
+    }
     case dp4::kYouAreDead:
-        if (_role == Role::kJoined)
+        if (_role == Role::kJoined || (_role == Role::kHost && _original))
             lost();
         return;
     default:
@@ -1975,6 +2029,7 @@ void Endpoint::leaveOriginal() {
     _step = Step::kNone;
     _system = 0;
     _hostSystem = 0;
+    _electing = false;
     for (Stream &st : _streams)
         if (!st.closeWhenSent)
             _transport.tcp->close(st.socket);
@@ -2014,6 +2069,13 @@ void Endpoint::originalUpdate() {
     }
     for (uint32_t system : gone)
         dropPeer(system);
+    // A host without the original's search port, its old host's still
+    // holding it, tries again each second.
+    if (_role == Role::kHost && !_originalEnum && _transport.open && _socket && _socket->port() != dp4::kEnumPort &&
+        t - _enumTriedMs >= 1000) {
+        _enumTriedMs = t;
+        _originalEnum = _transport.open(dp4::kEnumPort);
+    }
 }
 
 void Endpoint::closeOriginal() {

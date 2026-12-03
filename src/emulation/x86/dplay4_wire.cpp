@@ -654,6 +654,42 @@ bool readPing(const std::vector<uint8_t> &m, uint32_t &from, uint32_t &tick) {
     return true;
 }
 
+// IDTo, IDHost, the flags and the Winsock provider's data: the TCP and
+// UDP addresses, 0.0.0.0 for the one it came from ([MC-DPL4CS] 2.2.33).
+std::vector<uint8_t> iAmNameServer(uint16_t port, uint32_t to, const Player &host) {
+    std::vector<uint8_t> v = header(kIAmNameServer, port);
+    put32(v, to);
+    put32(v, host.id);
+    put32(v, kSystemPlayer | kNameServer | kInGroup); // a system player is always "in a group"
+    put32(v, 32);
+    putAddress(v, {0, host.stream.port});
+    putAddress(v, {0, host.datagram.port});
+    finish(v);
+    return v;
+}
+
+bool readIAmNameServer(const std::vector<uint8_t> &m, Player &host) {
+    const size_t at = body(m, kIAmNameServer, 16);
+    if (at == kNone)
+        return false;
+    host = Player{};
+    host.id = get32(m, at + 4);
+    host.systemPlayer = host.id;
+    host.flags = get32(m, at + 8);
+    if (get32(m, at + 12) >= 32 && m.size() >= at + 16 + 32) {
+        host.addresses = true;
+        host.stream = getAddress(m, at + 16);
+        host.datagram = getAddress(m, at + 32);
+    }
+    return true;
+}
+
+std::vector<uint8_t> youAreDead(uint16_t port) {
+    std::vector<uint8_t> v = header(kYouAreDead, port);
+    finish(v);
+    return v;
+}
+
 // Its offsets, like the others', count from the signature: the session
 // right after the seven fields, its name and password, then the players.
 std::vector<uint8_t> superEnumPlayersReply(uint16_t port, const dplay::SessionInfo &session, uint32_t idSeed,

@@ -263,9 +263,24 @@ one protocol or the other, never both.
   they're whole.
 - **Keeping in touch:** a machine not heard from in 2 seconds is pinged
   (`DPSP_MSG_PING`, answered with `PINGREPLY`); one silent past the
-  transport's timeout is let go with its players. The host gone, the
-  session is lost: DirectPlay 4's way of another taking over
-  (`DPSP_MSG_IAMNAMESERVER`) isn't followed.
+  transport's timeout is let go with its players. A machine leaving
+  deletes its system player, which the others take as its going.
+- **The host gone** (by leaving or falling silent), a session without
+  `DPSESSION_MIGRATEHOST` is lost. With it, each machine looks among the
+  system players left for the lowest id; the machine that has it takes
+  over and tells each of the others (`DPSP_MSG_IAMNAMESERVER`: to whom,
+  its system player's id, flags and addresses), and they take the
+  sender as the host. The rest wait to hear, letting go of machines that
+  fall silent meanwhile and choosing again each time one does
+  ([MC-DPL4CS] 3.1.7.1). A host told by another that it's the host
+  answers it `DPSP_MSG_YOUAREDEAD`, and a machine told that leaves the
+  session (3.1.5.32). The new host makes ids as the old one did, with
+  the session's `Reserved1`, its count starting afresh, and answers
+  searches and joins; it tries for the search port each second, while
+  the old host's program may still hold it on the same machine. It
+  checks a joiner against the password it joined with itself: the
+  specification doesn't say where a new host gets the password from,
+  and this is Reluva's own choice.
 - **The messages:** a header of the size (20 bits) and token (`0xFAB`,
   12 bits), the sender's `SOCKADDR_IN` (its port and address in network
   order, the address 0 for the one the message came from), `play`, the
@@ -282,7 +297,11 @@ one protocol or the other, never both.
   encryption, logons), sessions through the host
   (`DPSESSION_MULTICASTSERVER`), client-server ones, groups, players'
   names and data changed, chat, voice, and the large messages of
-  `DPSP_MSG_PACKET` outside the reliable protocol.
+  `DPSP_MSG_PACKET` outside the reliable protocol. LEGO Loco needs none
+  of these: its sessions are `0xa040`, with `0x4` added for the host
+  migrating ([running.md](../../engines/legoloco/systems/running.md))
+  *(from the code)*, and it made no groups in any game played
+  *(seen, not traced)*.
 
 ## Sources and checks
 
@@ -294,7 +313,8 @@ one protocol or the other, never both.
   (4.1, 4.2), which settled that offsets count from the signature; how a
   machine joins, makes players and sends (3.1.4, 3.1.5, 3.2.5, 4.3); the
   reliable protocol from [MC-DPL4R] (v20240423), its frames (2.2) and
-  rules (3.1). Where
+  rules (3.1); a new host taking over (3.1.7.1), its message (2.2.33)
+  and the answer to a second one (3.1.5.32). Where
   a player message's header ends, and that the `SOCKADDR_IN`'s port and
   address are in network order, from Wireshark's DirectPlay dissector,
   read for those facts only. The interfaces' IIDs, the classes' and the address types' are
@@ -334,9 +354,19 @@ one protocol or the other, never both.
   Reluva's own protocol turned away, and the joiner leaving; by the
   reliable protocol and without it. `original-password` is turned down
   with the wrong password, then joins with the right one.
+  `original-new-host` has three speak it in a session that lets the
+  host migrate: the host leaves and its program closes, the one of the
+  two with the lowest system player takes over (told so, the other not,
+  neither losing the session), messages pass both ways, the other asks
+  the new host for a player's id, and a newcomer finds the session at
+  the new host by DirectPlay 4's search and joins it, the others told;
+  `original-host-gone`, the same without migration, has both lose the
+  session.
   `tests/common/dplay4.cpp` (`common.unit.dplay4`) builds the joining
   messages and reads them back, checking their offsets and the players'
-  records against the specification, and runs the reliable protocol's
+  records against the specification, `DPSP_MSG_IAMNAMESERVER` and
+  `DPSP_MSG_YOUAREDEAD` laid out as 2.2.33 and 2.2.55 have them, and
+  runs the reliable protocol's
   link on a network that loses, repeats and reorders frames: messages
   in order, whole and once, the 24-message window, the retry times, a
   `NACK` answered, and an unreliable message lost.

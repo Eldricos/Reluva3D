@@ -94,9 +94,9 @@ is in [the first survey](research/first-survey.md).
       games of the original on Windows" setting, `run -original`):
       joining, players and messages, and the reliable protocol LEGO
       Loco's sessions ask for, checked against the specification's
-      layouts and Reluva against itself. Left: a game against the
-      original on Windows, and a new host taking over when the host
-      leaves (`DPSP_MSG_IAMNAMESERVER`).
+      layouts and Reluva against itself, and a new host taking over
+      when the host leaves (`DPSP_MSG_IAMNAMESERVER`), checked among
+      three of Reluva's. Left: a game against the original on Windows.
 7. **Checking against the original:** recordings of the game running,
    [TESTING.md](TESTING.md)'s playthrough,
    [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md), and speed. Done so

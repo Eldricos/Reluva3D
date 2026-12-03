@@ -171,6 +171,20 @@ void testJoining() {
     CHECK(dp4::command(m) == dp4::kPing && dp4::readPing(dp4::bare(m), from, tick) && from == 99 && tick == 5000);
     CHECK(dp4::command(dp4::ping(2300, 1, 2, true)) == dp4::kPingReply);
 
+    // A new host's word, laid out as [MC-DPL4CS] 2.2.33 has it: IDTo,
+    // IDHost, the flags (system player, name server, in a group) and the
+    // Winsock provider's 32 bytes, the addresses 0.0.0.0.
+    m = dp4::iAmNameServer(2302, 0x77, system);
+    CHECK(m.size() == 28 + 16 + 32 && dp4::command(m) == dp4::kIAmNameServer && dp4::senderPort(m) == 2302);
+    CHECK(at32(m, 28) == 0x77 && at32(m, 32) == system.id && at32(m, 36) == 7 && at32(m, 40) == 32);
+    CHECK(m[46] == 2300 >> 8 && m[47] == (2300 & 0xff) && at32(m, 48) == 0); // TCP's port, in network order
+    CHECK(m[62] == 2350 >> 8 && m[63] == (2350 & 0xff) && at32(m, 64) == 0);
+    CHECK(dp4::readIAmNameServer(dp4::bare(m), back) && back.id == system.id && back.flags == 7 && back.addresses);
+    CHECK((back.stream == net::Address{0, 2300} && back.datagram == net::Address{0, 2350}));
+    CHECK(!dp4::readIAmNameServer(dp4::deletePlayer(2300, 1), back));
+    m = dp4::youAreDead(2300);
+    CHECK(m.size() == 28 && dp4::command(m) == dp4::kYouAreDead);
+
     // The session and its players for a machine joining: the session's
     // description at 36 from the signature, its name after it.
     dplay::SessionInfo session;

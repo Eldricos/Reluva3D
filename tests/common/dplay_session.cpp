@@ -8,7 +8,8 @@
 // refused, players and groups kept in step, messages long and short
 // arriving whole and in order, endpoints going quietly or not, another
 // taking over when the host goes; and DirectPlay 4's own messages, to find
-// the original program's games and answer its searches.
+// the original program's games, answer its searches, and play in its
+// sessions, a new host taking over in them too.
 //
 //   reluva-tests common.unit.dplay_session
 
@@ -749,6 +750,113 @@ void originalSession(uint32_t flags) {
     CHECK(host.members().size() == 1 && host.session());
 }
 
+// Three of Reluva's in a session of DirectPlay 4's own protocol, its host
+// leaving. With DPSESSION_MIGRATEHOST, the machine whose system player
+// has the lowest id takes over and says so (DPSP_MSG_IAMNAMESERVER), the
+// other carries on with it, and a newcomer finds and joins the session at
+// it ([MC-DPL4CS] 3.1.7.1); without, the session is lost.
+void originalNewHost(bool migrate) {
+    std::shared_ptr<net::LoopbackNetwork> network = net::LoopbackNetwork::create();
+    auto transport = [&](uint16_t port) {
+        Transport t;
+        t.open = [network](uint16_t p) { return network->open(p); };
+        t.port = port;
+        t.tcp = net::systemSockets();
+        t.broadcast = {0x7f000001u};
+        t.timeoutMs = 5000;
+        return t;
+    };
+    auto host = std::make_unique<Endpoint>(transport(47000));
+    Endpoint a(transport(47001));
+    Endpoint b(transport(47002));
+    SessionInfo info;
+    info.application = kApplication;
+    info.name = "Original";
+    info.flags = 0xa040 | (migrate ? kMigrate : 0);
+    info.maxPlayers = 4;
+    CHECK(host->host(info, 0) == Endpoint::Status::kOk);
+    uint32_t h = 0;
+    CHECK(host->create(player("H"), h) == Endpoint::Status::kOk);
+    const auto joinIt = [&](Endpoint &e) {
+        Endpoint::Status status = Endpoint::Status::kConnecting;
+        CHECK(waitFor([&] {
+            e.search(kAnyApplication, {});
+            return !e.found().empty();
+        }));
+        if (e.found().empty())
+            return false;
+        const std::string guid = e.found()[0].guid;
+        CHECK(waitFor([&] { return (status = e.join(guid, "")) != Endpoint::Status::kConnecting; }));
+        return status == Endpoint::Status::kOk;
+    };
+    CHECK(joinIt(a));
+    uint32_t pa = 0;
+    CHECK(a.create(player("A"), pa) == Endpoint::Status::kOk);
+    CHECK(joinIt(b));
+    uint32_t pb = 0;
+    CHECK(b.create(player("B"), pb) == Endpoint::Status::kOk);
+    CHECK(waitFor([&] { return a.members().size() == 3 && b.members().size() == 3 && host->members().size() == 3; }));
+    drain(a);
+    drain(b);
+
+    host->leave();
+    host.reset(); // its program closed, the search port free
+    std::vector<Received> atA;
+    std::vector<Received> atB;
+    const auto gather = [&] {
+        for (const Received &r : drain(a))
+            atA.push_back(r);
+        for (const Received &r : drain(b))
+            atB.push_back(r);
+    };
+    if (!migrate) {
+        CHECK(waitFor([&] {
+            gather();
+            return has(atA, Event::kSessionLost) && has(atB, Event::kSessionLost);
+        }));
+        CHECK(!a.hosting() && !b.hosting());
+        return;
+    }
+    CHECK(waitFor([&] {
+        gather();
+        return has(atA, Event::kDestroyed, h) && has(atB, Event::kDestroyed, h) && (a.hosting() || b.hosting());
+    }));
+    CHECK(a.hosting() != b.hosting());
+    Endpoint &next = a.hosting() ? a : b;
+    Endpoint &other = a.hosting() ? b : a;
+    const uint32_t pn = a.hosting() ? pa : pb;
+    const uint32_t po = a.hosting() ? pb : pa;
+    const std::vector<Received> &atNext = a.hosting() ? atA : atB;
+    const std::vector<Received> &atOther = a.hosting() ? atB : atA;
+    CHECK(has(atNext, Event::kHost) && !has(atOther, Event::kHost));
+    CHECK(!has(atA, Event::kSessionLost) && !has(atB, Event::kSessionLost));
+    CHECK(next.members().size() == 2 && other.members().size() == 2);
+
+    // Messages still cross, and the one left asks the new host for ids.
+    CHECK(other.send(po, 0, {7}, true) == Endpoint::Status::kOk);
+    CHECK(next.send(pn, po, {8}, true) == Endpoint::Status::kOk);
+    CHECK(waitFor([&] {
+        gather();
+        return hasData(atNext, po, {7}) && hasData(atOther, pn, {8});
+    }));
+    uint32_t more = 0;
+    CHECK(other.create(player("More"), more) == Endpoint::Status::kOk && more);
+    CHECK(waitFor([&] { return next.members().count(more) > 0; }));
+
+    // A newcomer finds the session at the new host, and both know of it.
+    Endpoint c(transport(47003));
+    CHECK(joinIt(c));
+    uint32_t pc = 0;
+    CHECK(c.create(player("C"), pc) == Endpoint::Status::kOk);
+    CHECK(c.members().size() == 4);
+    CHECK(waitFor([&] { return next.members().count(pc) > 0 && other.members().count(pc) > 0; }));
+    CHECK(c.send(pc, 0, {9}, true) == Endpoint::Status::kOk);
+    CHECK(waitFor([&] {
+        gather();
+        return hasData(atNext, pc, {9}) && hasData(atOther, pc, {9});
+    }));
+}
+
 // Asking with the wrong password, the original's way: turned down.
 void testOriginalPassword() {
     std::shared_ptr<net::LoopbackNetwork> network = net::LoopbackNetwork::create();
@@ -799,4 +907,6 @@ static const reluva::test::Suite
                {"original-reliable", [](const std::filesystem::path &) { originalSession(0xa040); }},
                {"original-plain", [](const std::filesystem::path &) { originalSession(0); }},
                {"original-password", [](const std::filesystem::path &) { testOriginalPassword(); }},
+               {"original-new-host", [](const std::filesystem::path &) { originalNewHost(true); }},
+               {"original-host-gone", [](const std::filesystem::path &) { originalNewHost(false); }},
            });

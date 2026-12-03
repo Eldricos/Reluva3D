@@ -19,9 +19,10 @@ the original's way. -->
   engine's "Find games of the original on Windows" setting (off unless
   set), the original's games are found and can be joined, and the
   original can find and join Reluva's, by DirectPlay's own published
-  protocol; a game holds copies of one kind or the other, not both, and
-  if the host leaves such a game it ends, no other taking over. Tried
-  only between copies of Reluva, not yet against Windows. IPX is offered as
+  protocol; a game holds copies of one kind or the other, not both. If
+  the host leaves such a game, another takes over where the game allows
+  it, as DirectPlay's protocol says. Tried only between copies of
+  Reluva, not yet against Windows. IPX is offered as
   the original offers it, and is the same network as TCP/IP. A
   meeting server (the `meeting_server` setting) and the router's port
   being opened while hosting are Reluva's

@@ -270,6 +270,7 @@ private:
     Peer *peerAt(const net::Address &datagram);
     Peer &addPeer(const dp4::Player &system, uint32_t fromIp, uint16_t streamPort);
     void dropPeer(uint32_t system);
+    void originalHostGone();
     void toPeer(Peer &peer, const std::vector<uint8_t> &message, bool guaranteed);
     void flushLink(Peer &peer);
     uint16_t indexOf(uint32_t id) const;
@@ -308,6 +309,9 @@ private:
     std::map<uint32_t, Peer> _peers;
     uint32_t _system = 0;
     uint32_t _hostSystem = 0;
+    // Its host gone, waiting for another to say it's taken over.
+    bool _electing = false;
+    uint64_t _enumTriedMs = 0; // a host's last try for the search port, while it hasn't got it
     std::unique_ptr<net::UdpSocket> _datagrams;
     Step _step = Step::kNone;
     uint64_t _stepMs = 0;
