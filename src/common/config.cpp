@@ -25,6 +25,9 @@
 #include <sys/file.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#if defined(__linux__)
+#include <sys/syscall.h>
+#endif
 #endif
 
 namespace reluva {
@@ -452,11 +455,33 @@ Error preserveRecoveryBytes(const std::filesystem::path &primary, std::string_vi
     return Error::fail("Recovery preservation name allocation exhausted");
 }
 
+// New managed files must never replace an unexpected destination.
+// Do not emulate exclusive rename with link/unlink: a process exit
+// between those calls would leave a managed file with two hard links.
+#if !defined(_WIN32)
+int renameNewManagedFile(const char *source, const char *destination) {
+#if defined(__linux__) && defined(SYS_renameat2)
+    constexpr unsigned kRenameNoReplace = 1;
+    return static_cast<int>(::syscall(SYS_renameat2, AT_FDCWD, source,
+                                      AT_FDCWD, destination, kRenameNoReplace));
+#elif defined(__APPLE__) && defined(RENAME_EXCL)
+    return ::renamex_np(source, destination, RENAME_EXCL);
+#else
+    (void)source;
+    (void)destination;
+    errno = ENOTSUP;
+    return -1;
+#endif
+}
+#endif
+
 enum class AtomicPublication { kNotReplaced, kUnknown, kReplaced };
 
 Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text, bool strict,
                        const ConfigSaveFault &fault = {}, AtomicPublication *publication = nullptr) {
-    const auto mark = [publication](AtomicPublication state) {
+    AtomicPublication observedPublication = AtomicPublication::kNotReplaced;
+    const auto mark = [&](AtomicPublication state) {
+        observedPublication = state;
         if (publication)
             *publication = state;
     };
@@ -477,6 +502,20 @@ Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text,
     if (strict && !ec && std::filesystem::exists(status) && !plainContentFile(destination, status))
         return Error::fail("Unsafe managed configuration destination");
     const bool replacing = !ec && std::filesystem::exists(status);
+    constexpr uint64_t kMaximumAtomicDestination = 3 * kRegistryIniLimit + 65536 + 64;
+    bool originalExists = false;
+    std::vector<uint8_t> originalBytes;
+    if (strict)
+        if (Error e = observePrimary(destination, kMaximumAtomicDestination, originalExists, originalBytes))
+            return e;
+    if (strict && originalExists != replacing)
+        return Error::fail("Configuration destination changed during preparation");
+    const auto unchanged = [&]() {
+        bool exists = false;
+        std::vector<uint8_t> bytes;
+        return !observePrimary(destination, kMaximumAtomicDestination, exists, bytes) &&
+               exists == originalExists && bytes == originalBytes;
+    };
     if (inject(ConfigSavePoint::kCreateTemporary))
         return Error::fail("Injected temporary creation failure");
 #if defined(_WIN32)
@@ -526,6 +565,8 @@ Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text,
         ok = false;
     if (ok && strict && replacing && inject(ConfigSavePoint::kApplyPermissions))
         ok = false;
+    if (ok && strict)
+        ok = unchanged();
     if (ok) {
         mark(AtomicPublication::kUnknown);
         // ReplaceFile merges destination security information and attributes.
@@ -540,7 +581,10 @@ Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text,
             mark(AtomicPublication::kReplaced);
     }
     if (!ok) {
-        DeleteFileW(temporary.c_str());
+        // ReplaceFileW can fail after changing filesystem names. Retain
+        // the staged file on an ambiguous result for explicit inspection.
+        if (!strict || observedPublication == AtomicPublication::kNotReplaced)
+            DeleteFileW(temporary.c_str());
         return Error::fail("Cannot replace configuration: " + destination.string());
     }
     if (strict && replacing) {
@@ -601,14 +645,23 @@ Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text,
         ok = !inject(ConfigSavePoint::kReadbackTemporary) && !verifyStagedBytes(std::filesystem::path(pattern), text);
     if (ok && inject(ConfigSavePoint::kReplaceDestination))
         ok = false;
+    if (ok && strict)
+        ok = unchanged();
     if (ok) {
         mark(AtomicPublication::kUnknown);
-        ok = ::rename(pattern.c_str(), destination.c_str()) == 0;
+        if (strict && !replacing)
+            ok = renameNewManagedFile(pattern.c_str(), destination.c_str()) == 0;
+        else
+            ok = ::rename(pattern.c_str(), destination.c_str()) == 0;
         if (ok)
             mark(AtomicPublication::kReplaced);
+        else if (strict && !replacing && (errno == EEXIST || errno == ENOSYS ||
+                                        errno == ENOTSUP || errno == EINVAL))
+            mark(AtomicPublication::kNotReplaced);
     }
     if (!ok) {
-        ::unlink(pattern.c_str());
+        if (!strict || observedPublication == AtomicPublication::kNotReplaced)
+            ::unlink(pattern.c_str());
         return Error::fail("Cannot replace configuration: " + destination.string());
     }
 #endif
