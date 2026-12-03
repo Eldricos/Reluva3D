@@ -27,13 +27,16 @@ None now.
 
 ## Guessed
 
-- **A board naming no backdrop has `backdrop.bmp`:** the viewer draws it
-  so ([systems/data-viewer.md](systems/data-viewer.md)).
+None now.
 
 ## Settled
 
 <!-- Items confirmed or corrected since: the date, and how. Once the page
 it belongs to says so, an item can go. -->
+- December 2026, by the game's code: a board naming no backdrop, or
+  one not found, gets `backdrop\backdrop` (resource 1024, `0x429ef0`,
+  `0x42a095`), as the viewer guessed; it now falls back so for a
+  missing one too ([systems/data-viewer.md](systems/data-viewer.md)).
 - November 2026, by three more published recordings of the original
   (1280 by 1024, a recent machine): the station master's face changes
   on nearly every frame of a 30-frame video, at least 28 times a

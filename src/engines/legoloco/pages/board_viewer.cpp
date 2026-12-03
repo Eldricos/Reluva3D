@@ -81,10 +81,13 @@ void BoardPage::load() {
     if (_error.empty())
         if (Error err = parseBoard(data, _board))
             _error = err.message;
-    // The backdrop is a picture on disk; a board naming none gets the
-    // default one, backdrop.bmp, by guess.
-    const std::string backdrop = _board.backdrop.empty() ? "backdrop" : _board.backdrop;
-    if (const auto path = _files.findFile("backdrop/" + backdrop + ".bmp"); path && readFile(*path, data)) {
+    // A backdrop named but not found, or none named (the area layouts,
+    // the screen savers), gets the default backdrop\backdrop, as the
+    // game's loader falls back to resource 1024 (0x42a095).
+    auto path = _board.backdrop.empty() ? std::nullopt : _files.findFile("backdrop/" + _board.backdrop + ".bmp");
+    if (!path)
+        path = _files.findFile("backdrop/backdrop.bmp");
+    if (path && readFile(*path, data)) {
         _backdrop = std::make_unique<image::Bitmap>();
         if (image::decodeBmp(data, *_backdrop))
             _backdrop.reset();

@@ -36,7 +36,25 @@ between them.
 | 6 | 2 | 0 in every file |
 | 8 | 4 | the number of pieces |
 | 12 | 2 | the number of trains |
-| 14 | 262 | the backdrop: a picture's name in `art-res\backdrop` (`WINTER`, `MOON`), or empty; ending in a zero, the rest zero |
+| 14 | 262 | the backdrop: a picture's name in `art-res\backdrop` (`WINTER`, `MOON`), or empty; ending in a zero, the rest zero; see [the backdrop](#the-backdrop) |
+
+### The backdrop
+
+Loading a board other than `~curr` (`0x41d6ec`) hands its backdrop name
+to the world (`0x429ef0`, from `0x41d70b`), which frees the backdrop
+shown and loads `backdrop\<name>` from the game's folder or the
+resource file. Where none comes, because the name is empty or names no
+picture, it loads resource 1024, `backdrop\backdrop`, instead
+(`0x42a095`); a picture not the board's size is copied onto one that
+is, filled first with colour 8 (`0x42a610`). `~curr` keeps the backdrop
+already shown *(from the code)*. Whether a smaller picture is tiled or
+placed once there wasn't traced.
+
+The CD's boards naming none are the 17 area layouts in the resource
+file, which a network game loads by name (`0x45e03d`), and the screen
+savers' `SS800.sav` and `SS1024.sav`; `FOREST.SAV` names `BACKDROP`
+outright. The rest name `GREEN`, `MOON`, `GREENMAR`, `WINTER` or
+`ARRID` *(seen, not traced)*.
 
 ### The squares
 
