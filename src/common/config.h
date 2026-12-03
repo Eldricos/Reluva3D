@@ -65,6 +65,13 @@ public:
      * the snapshot. Caller must validate the loaded domain data first.
      */
     Error saveRecoverable();
+    /**
+     * Reconcile an interrupted recoverable save under the writer lock.
+     * Compare exact recorded generations; refuse unexpected changes.
+     * No pending transaction is a successful no-op. Reload afterward.
+     */
+    static Error reconcileSaveTransaction(const std::filesystem::path &primary,
+                                          uint64_t limit = kMainIniLimit);
     /** Check a strict snapshot before preparing a multi-file operation. */
     Error checkRecoverableSnapshot() const;
     /** Read the previous generation and observe primary bytes for recovery. */
@@ -118,6 +125,7 @@ private:
     bool _recoveryObserved = false;
     bool _recoveryPrimaryExists = false;
     std::vector<uint8_t> _recoveryPrimaryBytes;
+    std::string _loadedBytes;
 };
 
 } // namespace reluva

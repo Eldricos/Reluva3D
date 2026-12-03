@@ -8,6 +8,8 @@
 
 #include <fstream>
 #include <sstream>
+#include <optional>
+#include <string_view>
 
 #if defined(_WIN32)
 #ifndef NOMINMAX
@@ -44,6 +46,7 @@ Error Config::load(const std::filesystem::path &path) {
     _recoveryObserved = false;
     _recoveryPrimaryExists = false;
     _recoveryPrimaryBytes.clear();
+    _loadedBytes.clear();
 
     std::ifstream in(path);
     if (!in)
@@ -298,6 +301,170 @@ private:
 #endif
 };
 
+Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text, bool strict) {
+    std::error_code ec;
+    if (path.empty())
+        return Error::fail("Configuration has no destination");
+    const auto destination = std::filesystem::absolute(path, ec);
+    if (ec || destination.filename().empty())
+        return Error::fail("Invalid configuration destination");
+    const auto status = std::filesystem::symlink_status(destination, ec);
+    if (ec && ec != std::errc::no_such_file_or_directory)
+        return Error::fail("Cannot inspect configuration destination");
+    if (!ec && std::filesystem::exists(status) && !std::filesystem::is_regular_file(status))
+        return Error::fail("Configuration destination is not a regular file");
+
+    if (strict && !ec && std::filesystem::exists(status) && !plainContentFile(destination, status))
+        return Error::fail("Unsafe managed configuration destination");
+#if defined(_WIN32)
+    // GetTempFileName creates the temporary file in the destination directory.
+    wchar_t temporary[MAX_PATH]{};
+    if (!GetTempFileNameW(destination.parent_path().c_str(), L"rlv", 0, temporary))
+        return Error::fail("Cannot create temporary configuration");
+    const HANDLE file = CreateFileW(temporary, GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
+                                    FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    bool ok = file != INVALID_HANDLE_VALUE;
+    size_t offset = 0;
+    while (ok && offset < text.size()) {
+        const auto remaining = text.size() - offset;
+        const DWORD chunk = static_cast<DWORD>(remaining > 65536 ? 65536 : remaining);
+        DWORD written = 0;
+        ok = WriteFile(file, text.data() + offset, chunk, &written, nullptr) && written == chunk;
+        offset += written;
+    }
+    if (file != INVALID_HANDLE_VALUE) {
+        if (ok)
+            ok = FlushFileBuffers(file) != 0;
+        if (!CloseHandle(file))
+            ok = false;
+    }
+    if (ok)
+        ok = MoveFileExW(temporary, destination.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+    if (!ok) {
+        DeleteFileW(temporary);
+        return Error::fail("Cannot replace configuration: " + destination.string());
+    }
+#else
+    auto pattern = (destination.parent_path() / ".reluva-config-XXXXXX").string();
+    const int fd = ::mkstemp(pattern.data());
+    if (fd < 0)
+        return Error::fail("Cannot create temporary configuration");
+    bool ok = true;
+    size_t offset = 0;
+    while (offset < text.size()) {
+        const auto remaining = text.size() - offset;
+        const auto count = ::write(fd, text.data() + offset, remaining > 65536 ? 65536 : remaining);
+        if (count < 0 && errno == EINTR)
+            continue;
+        if (count <= 0) {
+            ok = false;
+            break;
+        }
+        offset += static_cast<size_t>(count);
+    }
+    if (ok)
+        ok = ::fsync(fd) == 0;
+    if (::close(fd) != 0)
+        ok = false;
+    if (ok)
+        ok = ::rename(pattern.c_str(), destination.c_str()) == 0;
+    if (!ok) {
+        ::unlink(pattern.c_str());
+        return Error::fail("Cannot replace configuration: " + destination.string());
+    }
+#endif
+    return Error::success();
+}
+
+// The intent is a bounded binary record, not a source of paths.
+// All destinations are derived from the caller's primary filename.
+constexpr std::string_view kTransactionMagic = "RLV-CONFIG-TXN-1\n";
+using Generation = std::optional<std::string>;
+
+std::filesystem::path transactionPath(const std::filesystem::path &primary) {
+    auto path = primary;
+    path += ".transaction";
+    return path;
+}
+
+Error readGeneration(const std::filesystem::path &path, uint64_t limit, Generation &out) {
+    bool exists = false;
+    std::vector<uint8_t> bytes;
+    if (Error e = observePrimary(path, limit, exists, bytes))
+        return e;
+    if (exists)
+        out = std::string(bytes.begin(), bytes.end());
+    else
+        out.reset();
+    return Error::success();
+}
+
+Error requireNoTransaction(const std::filesystem::path &primary) {
+    std::error_code ec;
+    const auto status = std::filesystem::symlink_status(transactionPath(primary), ec);
+    if (ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(status)))
+        return Error::success();
+    return Error::fail("Configuration transaction pending or unsafe; explicit reconciliation required");
+}
+
+struct SaveIntent {
+    Generation oldPrimary;
+    Generation oldBackup;
+    Generation proposed;
+};
+
+void appendGeneration(std::string &out, const Generation &generation) {
+    const uint64_t size = generation ? generation->size() : UINT64_MAX;
+    for (unsigned i = 0; i < 8; ++i)
+        out += static_cast<char>((size >> (8 * i)) & 0xff);
+    if (generation)
+        out += *generation;
+}
+
+bool takeGeneration(std::string_view &input, uint64_t limit, Generation &out) {
+    if (input.size() < 8)
+        return false;
+    uint64_t size = 0;
+    for (unsigned i = 0; i < 8; ++i)
+        size |= static_cast<uint64_t>(static_cast<unsigned char>(input[i])) << (8 * i);
+    input.remove_prefix(8);
+    if (size == UINT64_MAX) {
+        out.reset();
+        return true;
+    }
+    if (size > limit || size > input.size())
+        return false;
+    out = std::string(input.substr(0, static_cast<size_t>(size)));
+    input.remove_prefix(static_cast<size_t>(size));
+    return true;
+}
+
+std::string encodeIntent(const SaveIntent &intent) {
+    std::string bytes(kTransactionMagic);
+    appendGeneration(bytes, intent.oldPrimary);
+    appendGeneration(bytes, intent.oldBackup);
+    appendGeneration(bytes, intent.proposed);
+    return bytes;
+}
+
+bool decodeIntent(std::string_view bytes, uint64_t limit, SaveIntent &intent) {
+    if (!bytes.starts_with(kTransactionMagic))
+        return false;
+    bytes.remove_prefix(kTransactionMagic.size());
+    return takeGeneration(bytes, limit, intent.oldPrimary) &&
+           takeGeneration(bytes, limit, intent.oldBackup) &&
+           takeGeneration(bytes, limit, intent.proposed) && bytes.empty() &&
+           intent.proposed && intent.oldPrimary != intent.proposed &&
+           (intent.oldPrimary || !intent.oldBackup);
+}
+
+Error finishIntent(const std::filesystem::path &primary) {
+    std::error_code ec;
+    if (!std::filesystem::remove(transactionPath(primary), ec) || ec)
+        return Error::fail("Configuration transaction finalization failed; reconcile before continuing");
+    return Error::success();
+}
+
 } // namespace
 
 Error Config::loadStrict(const std::filesystem::path &path, bool allowMissing, uint64_t limit,
@@ -308,6 +475,8 @@ Error Config::loadStrict(const std::filesystem::path &path, bool allowMissing, u
     const auto absolute = std::filesystem::absolute(path, ec);
     if (path.empty() || ec || absolute.filename().empty())
         return Error::fail("Invalid managed configuration path");
+    if (Error e = requireNoTransaction(absolute))
+        return e;
     const auto status = std::filesystem::symlink_status(absolute, ec);
     Config next;
     next._path = absolute;
@@ -331,6 +500,7 @@ Error Config::loadStrict(const std::filesystem::path &path, bool allowMissing, u
     if (Error e = readContentFile(parent / absolute.filename(), limit, bytes))
         return e;
     std::string contents(bytes.begin(), bytes.end());
+    next._loadedBytes = contents;
     if (contents.starts_with("\xef\xbb\xbf"))
         contents.erase(0, 3);
     if (!validIniText(contents))
@@ -410,22 +580,68 @@ Error Config::saveRecoverable() {
         return e;
     if (current._loadedFile != _loadedFile || current._sections != _loadedSections)
         return Error::fail("Configuration changed since load; reload before saving");
-    if (current._loadedFile) {
-        current._path = backupPath(_path);
-        if (Error e = current.saveStrictAtomic())
-            return e;
-    } else {
-        std::error_code ec;
-        const auto status = std::filesystem::symlink_status(backupPath(_path), ec);
-        if ((ec && ec != std::errc::no_such_file_or_directory) ||
-            (!ec && std::filesystem::exists(status)))
-            return Error::fail("Primary configuration missing; explicit recovery required");
-    }
-    if (Error e = saveStrictAtomic())
+    SaveIntent intent;
+    if (Error e = readGeneration(_path, _iniLimit, intent.oldPrimary))
         return e;
+    if (Error e = readGeneration(backupPath(_path), _iniLimit, intent.oldBackup))
+        return e;
+    if (intent.oldPrimary.has_value() != current._loadedFile ||
+        (intent.oldPrimary && *intent.oldPrimary != current._loadedBytes))
+        return Error::fail("Primary changed during save preparation");
+    if (!intent.oldPrimary && intent.oldBackup)
+        return Error::fail("Primary configuration missing; explicit recovery required");
+    intent.proposed = std::move(serialized);
+    if (intent.oldPrimary != intent.proposed) {
+        // The intent stages both generations and the former backup before
+        // either destination changes. Primary publication is the commit point.
+        if (Error e = writeAtomicBytes(transactionPath(_path), encodeIntent(intent), true))
+            return Error::fail("Cannot prepare configuration transaction: " + e.message);
+        if (Error e = writeAtomicBytes(_path, *intent.proposed, true))
+            return Error::fail("Primary publication incomplete; reconcile transaction: " + e.message);
+        if (intent.oldPrimary)
+            if (Error e = writeAtomicBytes(backupPath(_path), *intent.oldPrimary, true))
+                return Error::fail("Primary published; backup pending reconciliation: " + e.message);
+        if (Error e = finishIntent(_path))
+            return e;
+    }
     _loadedFile = true;
     _loadedSections = _sections;
+    _loadedBytes = std::move(*intent.proposed);
     return Error::success();
+}
+
+Error Config::reconcileSaveTransaction(const std::filesystem::path &primary, uint64_t limit) {
+    if (primary.empty() || limit == 0 || limit > kRegistryIniLimit)
+        return Error::fail("Invalid transaction reconciliation parameters");
+    std::error_code ec;
+    const auto absolute = std::filesystem::absolute(primary, ec);
+    if (ec || absolute.filename().empty())
+        return Error::fail("Invalid transaction destination");
+    ConfigWriterLock lock;
+    if (Error e = lock.acquire(absolute))
+        return e;
+    Generation journal;
+    if (Error e = readGeneration(transactionPath(absolute), 3 * limit + 64, journal))
+        return e;
+    if (!journal)
+        return Error::success();
+    SaveIntent intent;
+    if (!decodeIntent(*journal, limit, intent))
+        return Error::fail("Invalid configuration transaction; preserve for manual inspection");
+    Generation actualPrimary, actualBackup;
+    if (Error e = readGeneration(absolute, limit, actualPrimary))
+        return e;
+    if (Error e = readGeneration(backupPath(absolute), limit, actualBackup))
+        return e;
+    if (actualPrimary == intent.oldPrimary && actualBackup == intent.oldBackup)
+        return finishIntent(absolute); // primary was never published
+    if (actualPrimary != intent.proposed ||
+        (actualBackup != intent.oldBackup && actualBackup != intent.oldPrimary))
+        return Error::fail("Unexpected configuration generations; preserve transaction for inspection");
+    if (intent.oldPrimary && actualBackup != intent.oldPrimary)
+        if (Error e = writeAtomicBytes(backupPath(absolute), *intent.oldPrimary, true))
+            return Error::fail("Backup reconciliation failed: " + e.message);
+    return finishIntent(absolute);
 }
 
 Error Config::checkRecoverableSnapshot() const {
@@ -443,6 +659,8 @@ Error Config::loadBackup(const std::filesystem::path &primary, uint64_t limit,
                          IniValueEncoding encoding) {
     if (primary.empty())
         return Error::fail("Invalid backup destination");
+    if (Error e = requireNoTransaction(primary))
+        return e;
     Config next;
     if (Error e = next.loadStrict(backupPath(primary), false, limit, encoding))
         return e;
@@ -483,7 +701,9 @@ Error Config::restoreBackup(const std::filesystem::path &primary, const std::str
         current.set(section, "revision", revision);
     }
     current._path = absolute;
-    if (Error e = current.saveStrictAtomic())
+    if (Error e = current.serializeAtomic(true, current._loadedBytes))
+        return e;
+    if (Error e = writeAtomicBytes(absolute, current._loadedBytes, true))
         return e;
     current._loadedSections = current._sections;
     current._recoveryObserved = false;
@@ -554,81 +774,10 @@ Error Config::serializeAtomic(bool strict, std::string &out) const {
 }
 
 Error Config::saveAtomicImpl(bool strict) const {
-    std::error_code ec;
-    if (_path.empty())
-        return Error::fail("Configuration has no destination");
-    const auto destination = std::filesystem::absolute(_path, ec);
-    if (ec || destination.filename().empty())
-        return Error::fail("Invalid configuration destination");
-    const auto status = std::filesystem::symlink_status(destination, ec);
-    if (ec && ec != std::errc::no_such_file_or_directory)
-        return Error::fail("Cannot inspect configuration destination");
-    if (!ec && std::filesystem::exists(status) && !std::filesystem::is_regular_file(status))
-        return Error::fail("Configuration destination is not a regular file");
-
-    if (strict && !ec && std::filesystem::exists(status) && !plainContentFile(destination, status))
-        return Error::fail("Unsafe managed configuration destination");
     std::string text;
     if (Error e = serializeAtomic(strict, text))
         return e;
-#if defined(_WIN32)
-    // GetTempFileName creates the temporary file in the destination directory.
-    wchar_t temporary[MAX_PATH]{};
-    if (!GetTempFileNameW(destination.parent_path().c_str(), L"rlv", 0, temporary))
-        return Error::fail("Cannot create temporary configuration");
-    const HANDLE file = CreateFileW(temporary, GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
-                                    FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
-    bool ok = file != INVALID_HANDLE_VALUE;
-    size_t offset = 0;
-    while (ok && offset < text.size()) {
-        const auto remaining = text.size() - offset;
-        const DWORD chunk = static_cast<DWORD>(remaining > 65536 ? 65536 : remaining);
-        DWORD written = 0;
-        ok = WriteFile(file, text.data() + offset, chunk, &written, nullptr) && written == chunk;
-        offset += written;
-    }
-    if (file != INVALID_HANDLE_VALUE) {
-        if (ok)
-            ok = FlushFileBuffers(file) != 0;
-        if (!CloseHandle(file))
-            ok = false;
-    }
-    if (ok)
-        ok = MoveFileExW(temporary, destination.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
-    if (!ok) {
-        DeleteFileW(temporary);
-        return Error::fail("Cannot replace configuration: " + destination.string());
-    }
-#else
-    auto pattern = (destination.parent_path() / ".reluva-config-XXXXXX").string();
-    const int fd = ::mkstemp(pattern.data());
-    if (fd < 0)
-        return Error::fail("Cannot create temporary configuration");
-    bool ok = true;
-    size_t offset = 0;
-    while (offset < text.size()) {
-        const auto remaining = text.size() - offset;
-        const auto count = ::write(fd, text.data() + offset, remaining > 65536 ? 65536 : remaining);
-        if (count < 0 && errno == EINTR)
-            continue;
-        if (count <= 0) {
-            ok = false;
-            break;
-        }
-        offset += static_cast<size_t>(count);
-    }
-    if (ok)
-        ok = ::fsync(fd) == 0;
-    if (::close(fd) != 0)
-        ok = false;
-    if (ok)
-        ok = ::rename(pattern.c_str(), destination.c_str()) == 0;
-    if (!ok) {
-        ::unlink(pattern.c_str());
-        return Error::fail("Cannot replace configuration: " + destination.string());
-    }
-#endif
-    return Error::success();
+    return writeAtomicBytes(_path, text, strict);
 }
 
 std::string Config::get(const std::string &section, const std::string &key, const std::string &fallback) const {
