@@ -757,6 +757,46 @@ void testPersistenceAudit(const std::filesystem::path &tmp) {
     CHECK(std::filesystem::file_size(result.preservedPath) == 0);
 }
 
+void testUnexpectedTransactionChanges(const std::filesystem::path &tmp) {
+    const ConfigSavePoint points[] = {
+        ConfigSavePoint::kIntent, ConfigSavePoint::kPrimary,
+        ConfigSavePoint::kBackup, ConfigSavePoint::kFinalize
+    };
+    unsigned index = 0;
+    for (const auto point : points) {
+        const auto path = tmp / ("external-" + std::to_string(index++) + ".ini");
+        auto backup = path;
+        backup += ".previous";
+        auto journal = path;
+        journal += ".transaction";
+        Config file;
+        CHECK(!file.loadStrict(path, true));
+        file.set("test", "value", "older");
+        CHECK(!file.saveRecoverable());
+        file.set("test", "value", "old");
+        CHECK(!file.saveRecoverable());
+        file.set("test", "value", "new");
+        const auto changed = point == ConfigSavePoint::kIntent ? path :
+                             point == ConfigSavePoint::kPrimary ? path :
+                             point == ConfigSavePoint::kBackup ? backup : journal;
+        const std::string external = "[test]\nvalue=external\n";
+        const auto result = file.saveRecoverableDetailed([&](ConfigSavePoint current) {
+            if (current == point)
+                std::ofstream(changed, std::ios::binary | std::ios::trunc) << external;
+            return false;
+        });
+        CHECK(result.error);
+        CHECK(result.state == (point == ConfigSavePoint::kFinalize ?
+            ConfigSaveState::kUncertain : ConfigSaveState::kRecoveryRequired));
+        std::ifstream stream(changed, std::ios::binary);
+        const std::string actual((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
+        CHECK(actual == external);
+        CHECK(std::filesystem::exists(journal) == (point != ConfigSavePoint::kIntent));
+        if (point != ConfigSavePoint::kIntent)
+            CHECK(Config::reconcileSaveTransactionDetailed(path).state == ConfigReconcileState::kBlocked);
+    }
+}
+
 void testRecovery(const std::filesystem::path &tmp) {
     const auto path = tmp / "recoverable.ini";
     Config first;
@@ -1054,6 +1094,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"partial writes and preservation failures", testPartialWritesAndPreservation},
     {"process interruption and writer lock release", testProcessInterruption},
     {"persistence audit regressions", testPersistenceAudit},
+    {"unexpected transaction changes", testUnexpectedTransactionChanges},
     {"profile domain quarantine and outcomes", testProfileDomainRecovery},
     {"recoverable managed INI", testRecovery},
     {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},
