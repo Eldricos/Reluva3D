@@ -119,6 +119,17 @@ void testResolution() {
     auto changedProfile = profile;
     changedProfile.enabledMods.pop_back();
     CHECK(resolveNativeSelection(plan, changedProfile, official, mods, "1.0", "test", "game", "", restart));
+    changedProfile = profile;
+    changedProfile.enabledMods = {"first", "overlay", "second"};
+    CHECK(resolveNativeSelection(plan, changedProfile, official, mods, "1.0", "test", "game", "second", restart));
+    auto changedMods = mods;
+    changedMods[1].folder = "replacement";
+    CHECK(resolveNativeSelection(plan, profile, official, changedMods, "1.0", "test", "game", "second", restart));
+    auto changedOfficial = official;
+    changedOfficial[0].deletions.insert("obsolete");
+    CHECK(resolveNativeSelection(plan, profile, changedOfficial, mods, "1.0", "test", "game", "second", restart));
+    CHECK(resolveNativeSelection(plan, profile, official, mods, "1.0", "test", "other", "second", restart));
+    CHECK(restart.nativeMod() == "second");
     CHECK(!resolveNativeSelection(plan, profile, official, mods, "1.0", "test", "game", "", restart));
     CHECK(restart.nativeMod().empty() && restart.mountedMods().size() == 1);
     const auto snapshot = plan;

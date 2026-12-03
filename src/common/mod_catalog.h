@@ -25,6 +25,7 @@ struct ModInfo {
     std::vector<std::string> required;
     std::vector<std::string> conflicts;
     std::vector<std::string> releases; // exact effective release IDs; empty means unrestricted
+    bool operator==(const ModInfo &) const = default;
 };
 
 /** Discovers immediate folders; invalid folders fail the scan without replacing out. */
