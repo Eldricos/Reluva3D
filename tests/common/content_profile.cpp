@@ -4,6 +4,7 @@
 #include "common/content_profile.h"
 
 #include "common/config.h"
+#include "common/content_identity.h"
 #include "tests/support/test.h"
 
 #include <fstream>
@@ -199,6 +200,46 @@ void testStoredProfiles(const std::filesystem::path &tmp) {
     CHECK(loaded.name == "Enhanced");
 }
 
+void testMigration(const std::filesystem::path &tmp) {
+    const auto root = std::filesystem::canonical(tmp);
+    const auto main = root / "main.ini";
+    Config config;
+    CHECK(!config.loadStrict(main, true));
+    config.set("game", "engine", "test");
+    config.set("game", "unrelated", "preserve");
+    CHECK(!storeContentProfile(config, "game", "old", {{"folder.old"}, {"patch"}, "folder.old"}));
+    CHECK(!config.saveRecoverable());
+    StoredContentProfile migrated;
+    const std::string localId = "0123456789abcdef0123456789abcdef";
+    const std::map<std::string, std::string> mapping{{"folder.old", localId}};
+    CHECK(migrateContentProfile(config, "game", "old", root, "Migrated", mapping, migrated));
+    std::string targetId;
+    CHECK(!ensureContentTargetIdentity(config, "game", targetId));
+    std::filesystem::create_directory(root / ("target-" + targetId));
+    CHECK(migrateContentProfile(config, "game", "missing", root, "Missing", mapping, migrated));
+    CHECK(migrateContentProfile(config, "game", "old", root, "Migrated", {}, migrated));
+    CHECK(!config.has("game", "content.active_profile"));
+    CHECK(!migrateContentProfile(config, "game", "old", root, "Migrated", mapping, migrated));
+    CHECK(migrated.choices.enabledMods == std::vector<std::string>{localId});
+    CHECK(migrated.choices.nativeMod == localId);
+    CHECK(config.get("game", "unrelated") == "preserve");
+    CHECK(config.has("game", "content.old.schema"));
+    Config restored;
+    CHECK(!restored.loadStrict(main));
+    StoredContentProfile loaded;
+    CHECK(!readSelectedContentProfile(restored, "game", root, loaded));
+    CHECK(loaded.profileId == migrated.profileId);
+    CHECK(loaded.choices.officialContent == std::vector<std::string>{"patch"});
+    Config stale = restored;
+    restored.set("game", "unrelated", "newer");
+    CHECK(!restored.saveRecoverable());
+    const auto previousId = migrated.profileId;
+    CHECK(migrateContentProfile(stale, "game", "old", root, "Stale", mapping, migrated));
+    CHECK(migrated.profileId == previousId);
+    CHECK(!restored.loadStrict(main));
+    CHECK(restored.get("game", "unrelated") == "newer");
+}
+
 void testResolution() {
     OfficialContent patch;
     patch.id = "patch";
@@ -312,6 +353,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"profile persistence", testProfiles},
     {"atomic profile persistence", testAtomic},
     {"dedicated profile persistence", testStoredProfiles},
+    {"explicit embedded profile migration", testMigration},
     {"strict managed INI", testStrictConfig},
     {"recoverable managed INI", testRecovery},
     {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},

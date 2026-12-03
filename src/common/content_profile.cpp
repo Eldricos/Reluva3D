@@ -312,6 +312,55 @@ Error readSelectedContentProfile(const Config &config, const std::string &target
     return readStoredContentProfile(root, targetId, selected, out);
 }
 
+Error migrateContentProfile(Config &config, const std::string &target, const std::string &legacyId,
+                            const std::filesystem::path &root, const std::string &displayName,
+                            const std::map<std::string, std::string> &localIds, StoredContentProfile &out) {
+    if (!validTarget(config, target, legacyId) || config.get(target, prefix(legacyId) + "schema") != "1")
+        return Error::fail("Existing embedded profile required");
+    if (displayName.empty())
+        return Error::fail("Profile display name required");
+    ContentProfile choices;
+    if (Error e = loadContentProfile(config, target, legacyId, choices))
+        return e;
+    // Legacy folder/package IDs are not installed-copy identities.
+    for (auto &id : choices.enabledMods) {
+        const auto it = localIds.find(id);
+        if (it == localIds.end() || it->second.size() != 32 ||
+            it->second.find_first_not_of("0123456789abcdef") != std::string::npos)
+            return Error::fail("Explicit local mod mapping required: " + id);
+        id = it->second;
+    }
+    if (!choices.nativeMod.empty()) {
+        const auto it = localIds.find(choices.nativeMod);
+        if (it == localIds.end())
+            return Error::fail("Explicit native mod mapping required");
+        choices.nativeMod = it->second;
+    }
+    if (Error e = validateProfile(choices))
+        return e;
+    if (!config.has(target, "content.target_id"))
+        return Error::fail("Allocate target identity and prepare profile directory before migration");
+    Config next = config;
+    StoredContentProfile profile;
+    if (Error e = ensureContentTargetIdentity(next, target, profile.targetId))
+        return e;
+    if (Error e = newContentIdentity(profile.profileId))
+        return e;
+    profile.name = displayName;
+    profile.choices = std::move(choices);
+    // The directory is management storage, not a game/mod source.
+    // Do not create it through an unchecked path here.
+    if (Error e = writeStoredContentProfile(root, profile))
+        return e;
+    // Preserve the old embedded record for explicit rollback/migration audit.
+    next.set(target, "content.active_profile", profile.profileId);
+    if (Error e = next.saveRecoverable())
+        return e;
+    config = std::move(next);
+    out = std::move(profile);
+    return Error::success();
+}
+
 Error resolveContent(const ContentProfile &profile, const std::vector<OfficialContent> &officialCatalog,
                      const std::vector<ModInfo> &modCatalog, std::string_view baseRelease,
                      std::string_view engine, std::string_view game, ContentLaunchPlan &out) {

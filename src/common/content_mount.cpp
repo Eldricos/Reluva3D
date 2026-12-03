@@ -163,9 +163,24 @@ Error contentPaths(const std::filesystem::path &dataRoot, std::string_view targe
     return Error::success();
 }
 
-Error prepareContentPaths(const std::filesystem::path &dataRoot, std::string_view target,
-                          std::string_view profile, std::string_view cacheKey,
-                          const std::vector<std::filesystem::path> &protectedRoots, ContentPaths &out) {
+Error contentPathsForSave(const std::filesystem::path &dataRoot, std::string_view target,
+                          std::string_view profile, std::string_view saveNamespace,
+                          std::string_view cacheKey, ContentPaths &out) {
+    if (!validComponent(saveNamespace))
+        return Error::fail("Invalid save compatibility namespace");
+    ContentPaths paths;
+    if (Error e = contentPaths(dataRoot, target, profile, cacheKey, paths))
+        return e;
+    paths.saves /= encodeComponent(saveNamespace);
+    out = std::move(paths);
+    return Error::success();
+}
+
+namespace {
+
+Error preparePaths(const std::filesystem::path &dataRoot, std::string_view target,
+                   std::string_view profile, std::string_view saveNamespace, std::string_view cacheKey,
+                   const std::vector<std::filesystem::path> &protectedRoots, ContentPaths &out) {
     if (!dataRoot.is_absolute() || protectedRoots.empty())
         return Error::fail("Dedicated data root and protected roots are required");
     std::error_code ec;
@@ -179,6 +194,11 @@ Error prepareContentPaths(const std::filesystem::path &dataRoot, std::string_vie
     ContentPaths paths;
     if (Error e = contentPaths(root, target, profile, cacheKey, paths))
         return e;
+    if (!saveNamespace.empty()) {
+        if (!validComponent(saveNamespace))
+            return Error::fail("Invalid save compatibility namespace");
+        paths.saves /= encodeComponent(saveNamespace);
+    }
     for (const auto &protectedRoot : protectedRoots) {
         const auto protectedPath = std::filesystem::canonical(protectedRoot, ec);
         if (ec || !std::filesystem::is_directory(protectedPath, ec) || ec)
@@ -197,6 +217,23 @@ Error prepareContentPaths(const std::filesystem::path &dataRoot, std::string_vie
             return e;
     out = std::move(paths);
     return Error::success();
+}
+
+} // namespace
+
+Error prepareContentPaths(const std::filesystem::path &dataRoot, std::string_view target,
+                          std::string_view profile, std::string_view cacheKey,
+                          const std::vector<std::filesystem::path> &protectedRoots, ContentPaths &out) {
+    return preparePaths(dataRoot, target, profile, {}, cacheKey, protectedRoots, out);
+}
+
+Error prepareContentPathsForSave(const std::filesystem::path &dataRoot, std::string_view target,
+                                 std::string_view profile, std::string_view saveNamespace,
+                                 std::string_view cacheKey,
+                                 const std::vector<std::filesystem::path> &protectedRoots, ContentPaths &out) {
+    if (!validComponent(saveNamespace))
+        return Error::fail("Invalid save compatibility namespace");
+    return preparePaths(dataRoot, target, profile, saveNamespace, cacheKey, protectedRoots, out);
 }
 
 } // namespace reluva

@@ -6,6 +6,7 @@
 #include "common/mod_catalog.h"
 
 #include <filesystem>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -71,6 +72,17 @@ Error recoverStoredContentProfile(const std::filesystem::path &root, std::string
  */
 Error readSelectedContentProfile(const Config &config, const std::string &target,
                                  const std::filesystem::path &root, StoredContentProfile &out);
+
+/**
+ * Explicitly migrate one existing embedded profile. The main Config must
+ * be a strict-loaded snapshot with a stable target ID already assigned.
+ * The caller prepares the trusted target directory. Map every old mod ID to an explicitly chosen local ID.
+ * The new file is written first; on main-config failure it may remain
+ * as an unreferenced profile. Old keys and caller state remain intact.
+ */
+Error migrateContentProfile(Config &config, const std::string &target, const std::string &legacyId,
+                            const std::filesystem::path &root, const std::string &displayName,
+                            const std::map<std::string, std::string> &localIds, StoredContentProfile &out);
 
 /** A recognized official layer supplied by an engine's trusted catalog. */
 struct OfficialContent {
