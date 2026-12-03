@@ -160,10 +160,14 @@ void testStoredProfiles(const std::filesystem::path &tmp) {
     StoredContentProfile loaded;
     CHECK(!readStoredContentProfile(root, profile.targetId, profile.profileId, loaded));
     CHECK(loaded.name == "Enhanced" && loaded.choices.enabledMods == profile.choices.enabledMods);
+    auto stale = loaded;
     profile.name = "Enhanced Graphics";
     CHECK(!writeStoredContentProfile(root, profile));
     CHECK(!readStoredContentProfile(root, profile.targetId, profile.profileId, loaded));
     CHECK(loaded.name == "Enhanced Graphics" && loaded.profileId == "profile-1");
+    CHECK(!loaded.revision.empty() && loaded.revision != stale.revision);
+    stale.name = "Stale edit";
+    CHECK(writeStoredContentProfile(root, stale));
     CHECK(readStoredContentProfile(root, "install-2", "profile-1", loaded));
     CHECK(loaded.name == "Enhanced Graphics");
     CHECK(contentProfilePath(root, "../bad", "profile-1", path));
@@ -187,6 +191,12 @@ void testStoredProfiles(const std::filesystem::path &tmp) {
     std::ofstream(path) << "[profile]\nschema=1\ntarget=wrong\nid=profile-1\n";
     CHECK(readStoredContentProfile(root, "install-1", "profile-1", loaded));
     CHECK(writeStoredContentProfile(root, profile));
+    CHECK(!readStoredContentProfileBackup(root, "install-1", "profile-1", loaded));
+    CHECK(loaded.name == "Enhanced");
+    CHECK(!recoverStoredContentProfile(root, "install-1", "profile-1", loaded));
+    CHECK(loaded.name == "Enhanced");
+    CHECK(!readStoredContentProfile(root, "install-1", "profile-1", loaded));
+    CHECK(loaded.name == "Enhanced");
 }
 
 void testResolution() {

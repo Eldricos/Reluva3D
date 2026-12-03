@@ -37,6 +37,8 @@ public:
     Error load(const std::filesystem::path &path);
     /** Save the registry by atomic replacement. */
     Error save();
+    /** Explicitly restore a validated previous registry generation. */
+    Error recover(const std::filesystem::path &path);
     /** All records, including currently missing installations. */
     const std::vector<LocalModRecord> &records() const { return _records; }
     /** Register an existing folder or reuse its existing local ID. */

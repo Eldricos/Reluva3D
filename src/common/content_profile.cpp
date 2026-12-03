@@ -6,6 +6,7 @@
 #include "common/config.h"
 
 #include "common/content_names.h"
+#include "common/content_identity.h"
 #include "common/fs.h"
 
 #include <algorithm>
@@ -181,24 +182,25 @@ Error contentProfilePath(const std::filesystem::path &root, std::string_view tar
     return Error::success();
 }
 
-Error readStoredContentProfile(const std::filesystem::path &root, std::string_view targetId,
-                               std::string_view profileId, StoredContentProfile &out) {
-    std::filesystem::path path;
-    if (Error e = contentProfilePath(root, targetId, profileId, path))
-        return e;
-    Config file;
-    if (Error e = file.loadStrict(path))
-        return e;
+namespace {
+
+Error decodeStoredProfile(const Config &file, std::string_view targetId, std::string_view profileId,
+                          StoredContentProfile &out) {
     if (file.get("profile", "schema") != "1" ||
         file.get("profile", "target") != targetId ||
         file.get("profile", "id") != profileId ||
         file.get("profile", "name").empty() ||
         !file.has("content", "mods") || !file.has("content", "official") || !file.has("content", "native"))
-        return Error::fail("Missing, damaged or mismatched content profile: " + path.string());
+        return Error::fail("Missing, damaged or mismatched content profile");
     StoredContentProfile next;
     next.targetId = targetId;
     next.profileId = profileId;
     next.name = file.get("profile", "name");
+    next.revision = file.get("profile", "revision");
+    if (file.has("profile", "revision") &&
+        (next.revision.size() != 32 ||
+         next.revision.find_first_not_of("0123456789abcdef") != std::string::npos))
+        return Error::fail("Invalid profile revision");
     if (Error e = parseList(file.get("content", "mods"), next.choices.enabledMods))
         return e;
     if (Error e = parseList(file.get("content", "official"), next.choices.officialContent))
@@ -210,7 +212,20 @@ Error readStoredContentProfile(const std::filesystem::path &root, std::string_vi
     return Error::success();
 }
 
-Error writeStoredContentProfile(const std::filesystem::path &root, const StoredContentProfile &profile) {
+} // namespace
+
+Error readStoredContentProfile(const std::filesystem::path &root, std::string_view targetId,
+                               std::string_view profileId, StoredContentProfile &out) {
+    std::filesystem::path path;
+    if (Error e = contentProfilePath(root, targetId, profileId, path))
+        return e;
+    Config file;
+    if (Error e = file.loadStrict(path))
+        return e;
+    return decodeStoredProfile(file, targetId, profileId, out);
+}
+
+Error writeStoredContentProfile(const std::filesystem::path &root, StoredContentProfile &profile) {
     std::filesystem::path path;
     if (Error e = contentProfilePath(root, profile.targetId, profile.profileId, path))
         return e;
@@ -221,24 +236,58 @@ Error writeStoredContentProfile(const std::filesystem::path &root, const StoredC
     Config file;
     if (Error e = file.loadStrict(path, true))
         return e;
-    // Do not overwrite an unreadable or mismatched existing profile.
-    std::error_code ec;
-    const auto status = std::filesystem::symlink_status(path, ec);
-    if (ec && ec != std::errc::no_such_file_or_directory)
-        return Error::fail("Cannot inspect profile destination");
-    if (!ec && std::filesystem::exists(status)) {
+    if (file.loadedFile()) {
         StoredContentProfile previous;
-        if (Error e = readStoredContentProfile(root, profile.targetId, profile.profileId, previous))
+        if (Error e = decodeStoredProfile(file, profile.targetId, profile.profileId, previous))
             return e;
+        if (previous.revision != profile.revision)
+            return Error::fail("Profile changed since load; reload before saving");
+    } else if (!profile.revision.empty()) {
+        return Error::fail("Previously loaded profile is missing");
     }
+    std::string revision;
+    if (Error e = newContentIdentity(revision))
+        return e;
     file.set("profile", "schema", "1");
     file.set("profile", "target", profile.targetId);
     file.set("profile", "id", profile.profileId);
     file.set("profile", "name", profile.name);
+    file.set("profile", "revision", revision);
     file.set("content", "mods", joinList(profile.choices.enabledMods));
     file.set("content", "official", joinList(profile.choices.officialContent));
     file.set("content", "native", profile.choices.nativeMod);
-    return file.saveRecoverable();
+    if (Error e = file.saveRecoverable())
+        return e;
+    profile.revision = std::move(revision);
+    return Error::success();
+}
+
+Error readStoredContentProfileBackup(const std::filesystem::path &root, std::string_view targetId,
+                                     std::string_view profileId, StoredContentProfile &out) {
+    std::filesystem::path path;
+    if (Error e = contentProfilePath(root, targetId, profileId, path))
+        return e;
+    Config file;
+    if (Error e = file.loadBackup(path))
+        return e;
+    return decodeStoredProfile(file, targetId, profileId, out);
+}
+
+Error recoverStoredContentProfile(const std::filesystem::path &root, std::string_view targetId,
+                                  std::string_view profileId, StoredContentProfile &out) {
+    std::filesystem::path path;
+    if (Error e = contentProfilePath(root, targetId, profileId, path))
+        return e;
+    Config file;
+    if (Error e = file.loadBackup(path))
+        return e;
+    StoredContentProfile next;
+    if (Error e = decodeStoredProfile(file, targetId, profileId, next))
+        return e;
+    if (Error e = file.restoreBackup(path))
+        return e;
+    out = std::move(next);
+    return Error::success();
 }
 
 Error readSelectedContentProfile(const Config &config, const std::string &target,
