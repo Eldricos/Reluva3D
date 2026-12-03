@@ -31,6 +31,9 @@ public:
         return Error::success();
     }
 
+    void remove(std::string_view name) { _files.erase(std::string(name)); }
+    void insert(const std::string &name) { _files[name] = "new"; }
+
     std::string describe() const override { return "Synthetic content"; }
 
 private:
@@ -66,8 +69,29 @@ void testLayers() {
     CHECK(stack.add(layer("inconsistent", {{"UPPER", "x"}})));
 }
 
+void testSnapshot() {
+    ContentStack stack;
+    CHECK(!stack.add(layer("base", {{"asset", "base"}})));
+    auto archive = std::make_unique<MemoryArchive>(std::map<std::string, std::string>{{"asset", "mod"}});
+    auto *mutableArchive = archive.get();
+    CHECK(!stack.add({"mod", ContentKind::kCommunityOverlay, std::move(archive), {}}));
+    mutableArchive->remove("asset");
+    mutableArchive->insert("new");
+    CHECK(stack.source("asset") == "mod");
+    CHECK(stack.source("new").empty());
+    CHECK(stack.list() == std::vector<std::string>{"asset"});
+    std::vector<uint8_t> bytes{'x'};
+    CHECK(stack.read("asset", bytes));
+    CHECK(bytes == std::vector<uint8_t>{'x'});
+    std::string fingerprint = "unchanged";
+    CHECK(stack.fingerprint("test", fingerprint));
+    CHECK(fingerprint == "unchanged");
+    CHECK(stack.conflicts().size() == 1);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.content_stack", {
     {"ordered layers and deletions", [](const std::filesystem::path &) { testLayers(); }},
+    {"stable indexed namespace", [](const std::filesystem::path &) { testSnapshot(); }},
 });

@@ -5,6 +5,7 @@
 
 #include "common/archive.h"
 
+#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -64,8 +65,13 @@ public:
     Error fingerprint(std::string_view context, std::string &out) const;
 
 private:
-    const ContentLayer *find(std::string_view name) const;
-    std::vector<ContentLayer> _layers;
+    struct IndexedLayer {
+        ContentLayer content;
+        std::map<std::string, std::string> names;
+    };
+
+    const IndexedLayer *find(std::string_view name) const;
+    std::vector<IndexedLayer> _layers;
 };
 
 } // namespace reluva

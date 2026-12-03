@@ -179,6 +179,13 @@ unreadable resources. Existing DirectoryArchive ISO version aliases
 may require an engine-specific adapter; its behavior is unchanged.
 Tests cover malformed direct archive names and inconsistent listings.
 
+The stack freezes each archive's validated name index at mount time.
+Lookup, enumeration, conflicts and fingerprinting share that index.
+New names require remounting; a missing winning resource fails instead
+of exposing a lower layer. Failed reads preserve the caller's buffer.
+Bytes themselves are not frozen, so concurrent changes still require
+an adapter-level policy. Regression tests exercise a changing archive.
+
 Start with an opt-in shared component; do not change engine behavior
 until an adapter is implemented. Reuse Archive and SearchSet where
 appropriate; physical path lookup needs a separate interface.
@@ -201,7 +208,7 @@ the decision and any follow-up work when reviewing each item.
 | Native enforcement | Resolver only; no native engine bridge yet | Audit every activation path in Phase 3 |
 | Official layers | Trusted catalog only; explicit source/result release and order | Review cumulative branches, language, hashes and official importer in Phase 4 |
 | Release compatibility | Exact lowercase release IDs; no version ranges | Review release-specific matching and unknown constraints |
-| Resource order | Last layer wins; exact-name whiteouts | Review directory deletion, file/directory collisions and ISO aliases; inconsistent listings rejected |
+| Resource order | Last layer wins; exact-name whiteouts | Review directory deletion, file/directory collisions and ISO aliases; mounted name index frozen |
 | Physical paths | Directory reader rechecks links but has check/open race | Audit reparse points, links, race conditions and path containment |
 | Writable data | Encoded paths and checked directory creation; caller supplies protected roots | Review save compatibility, partial directory creation and write containment |
 | Cache identity | Versioned MD5 of all mounted resources and caller context | Review streaming, cost, concurrent changes and stronger digest for multiplayer |
