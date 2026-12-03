@@ -113,6 +113,7 @@ private:
     IniValueEncoding _encoding = IniValueEncoding::kPlain;
     bool _oversized = false;
     ConfigDomainValidator _validator;
+    std::string _directoryIdentity;
 };
 
 class Config {
@@ -277,6 +278,7 @@ private:
     std::vector<uint8_t> _recoveryPrimaryBytes;
     std::string _loadedBytes;
     std::string _generation;
+    std::string _directoryIdentity;
 };
 
 } // namespace reluva

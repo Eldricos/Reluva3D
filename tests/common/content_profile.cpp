@@ -827,6 +827,34 @@ void testLatePublicationChanges(const std::filesystem::path &tmp) {
     }
 }
 
+void testSnapshotDirectoryReplacement(const std::filesystem::path &tmp) {
+    const auto dir = tmp / "managed";
+    const auto original = tmp / "original";
+    std::filesystem::create_directory(dir);
+    const auto path = dir / "profile.ini";
+    Config file;
+    CHECK(!file.loadStrict(path, true));
+    file.set("test", "value", "old");
+    CHECK(!file.saveRecoverable());
+    file.set("test", "value", "new");
+    CHECK(!file.saveRecoverable());
+    Config backup;
+    CHECK(!backup.loadBackup(path));
+    std::filesystem::rename(dir, original);
+    std::filesystem::copy(original, dir, std::filesystem::copy_options::recursive);
+    CHECK(file.checkRecoverableSnapshot());
+    file.set("test", "value", "edited");
+    CHECK(file.saveRecoverable());
+    CHECK(backup.restoreBackup(path));
+    Config read;
+    CHECK(!read.loadStrict(path));
+    CHECK(read.get("test", "value") == "new");
+    std::filesystem::remove_all(dir);
+    std::filesystem::rename(original, dir);
+    CHECK(!file.checkRecoverableSnapshot());
+    CHECK(!backup.restoreBackup(path));
+}
+
 void testRecovery(const std::filesystem::path &tmp) {
     const auto path = tmp / "recoverable.ini";
     Config first;
@@ -1126,6 +1154,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"persistence audit regressions", testPersistenceAudit},
     {"unexpected transaction changes", testUnexpectedTransactionChanges},
     {"late publication destination changes", testLatePublicationChanges},
+    {"snapshot directory replacement", testSnapshotDirectoryReplacement},
     {"profile domain quarantine and outcomes", testProfileDomainRecovery},
     {"recoverable managed INI", testRecovery},
     {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},
