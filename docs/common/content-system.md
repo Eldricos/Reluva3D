@@ -292,6 +292,16 @@ by this comparison. Adapters must bind the running plan to its target
 and enforce content integrity. Tests cover order, paths and deletion
 changes.
 
+Final consistency audit: provenance returns an owned string rather
+than a view invalidated by stack growth. Duplicate normalized whiteouts
+are rejected. Discovery records canonical-root absolute folder paths
+and rejects case-colliding folder names even when manifests use
+different IDs. This stabilizes relative-root discovery against later
+working-directory changes; root identities are not pinned on disk.
+All five synthetic suites are registered in the root CMake test
+sources and topics, and their Suite/CHECK usage matches the harness.
+This is static inspection, not build or test execution.
+
 Start with an opt-in shared component; do not change engine behavior
 until an adapter is implemented. Reuse Archive and SearchSet where
 appropriate; physical path lookup needs a separate interface.
@@ -308,7 +318,7 @@ close Phase 1 until verification and the owner's review are complete.
 | Discovery and optional metadata | Implemented; bounded reads and folder fallback |
 | Dependencies and release selection | Implemented; official transitions and native allowlist |
 | Profile persistence | Opt-in atomic save and checked load implemented; backup recovery and migration open |
-| Read-only source handling | Implemented for loose resources; POSIX descriptor reads; Windows containment open |
+| Read-only source handling | Implemented for loose resources; POSIX descriptor reads and Windows retained handles; containment limits remain |
 | Writable storage | Path derivation and preparation implemented; per-write containment open |
 | Synthetic regression tests | Written; execution and portability unverified |
 | Build and repository checks | Awaiting CI results; no local full build |
@@ -318,9 +328,8 @@ Persistence audit: Config::load clears the previous state before opening
 and treats all open failures as first run. It does not check stream
 errors after parsing. Config::save truncates the destination directly
 and checks the stream before close. This can lose unrelated settings,
-not only profiles. Prefer an opt-in atomic save interface or a reviewed
-shared Config change rather than silently changing all existing engine
-settings. Test unreadable files, interrupted saves, replacement errors,
+not only profiles. The opt-in checked load and atomic save APIs now address these legacy
+failure modes for migrated callers. Existing callers remain unchanged. Test unreadable files, interrupted saves, replacement errors,
 empty values, preservation of previous configuration and platform
 behavior. A schema check alone does not recover a damaged INI.
 

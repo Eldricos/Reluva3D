@@ -49,7 +49,9 @@ ContentLayer layer(std::string id, std::map<std::string, std::string> files,
 void testLayers() {
     ContentStack stack;
     CHECK(!stack.add(layer("base", {{"data/a", "a"}, {"data/b", "b"}})));
+    const auto baseSource = stack.source("data/a");
     CHECK(!stack.add(layer("patch", {{"data/a", "p"}}, {"DATA/B"})));
+    CHECK(baseSource == "base");
     CHECK(stack.source("DATA\\A") == "patch");
     CHECK(stack.source("data/b").empty());
     CHECK(stack.list() == std::vector<std::string>{"data/a"});
@@ -61,6 +63,7 @@ void testLayers() {
     CHECK(stack.list().size() == 2);
     CHECK(stack.add(layer("mod", {})));
     CHECK(stack.add(layer("bad", {}, {"../data/a"})));
+    CHECK(stack.add(layer("bad", {}, {"DATA/A", "data/a"})));
     CHECK(stack.add(layer("bad", {{"data/a", "x"}}, {"DATA/A"})));
     CHECK(stack.source("../data/a").empty());
     CHECK(stack.source("/data/a").empty());

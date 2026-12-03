@@ -34,6 +34,9 @@ void testMount(const std::filesystem::path &tmp) {
     std::ofstream(mods / "disabled" / "asset") << "disabled";
     std::vector<ModInfo> catalog;
     CHECK(!discoverMods(mods, catalog));
+    CHECK(catalog.size() == 2);
+    for (const auto &mod : catalog)
+        CHECK(mod.folder.is_absolute());
     OfficialContent patch;
     patch.id = "patch";
     patch.folder = patchDir;

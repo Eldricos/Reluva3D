@@ -51,8 +51,8 @@ class ContentStack {
 public:
     /** Adds a higher-priority layer; rejects duplicate IDs and ambiguous visible paths. */
     Error add(ContentLayer layer);
-    /** The ID of the layer supplying a name, empty when absent or hidden. */
-    std::string_view source(std::string_view name) const;
+    /** An owned copy of the supplying layer ID, empty when absent or hidden. */
+    std::string source(std::string_view name) const;
     /** Reads from the winning layer, without falling back after a read error. */
     Error read(std::string_view name, std::vector<uint8_t> &out) const;
     /** Visible names once each, sorted by normalized name. */
