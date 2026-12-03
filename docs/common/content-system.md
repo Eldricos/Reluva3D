@@ -729,7 +729,16 @@ configuration through the recoverable snapshot API. Legacy keys remain
 for rollback; a failed main save can leave an unreferenced profile.
 Engine-defined save namespaces now have separate path calculation and
 preparation helpers; existing saves are not moved automatically.
-Portable import/export and launcher migration remain outstanding. Do not begin Phase 2
+Portable schema-1 INI transfer now preserves ordered package/version
+references, manifestless display hints, official choices and native
+selection by slot. Import requires explicit distinct local-copy
+selections and matching engine/game identity; it creates an unsaved
+profile with a fresh ID, not an active configuration. Exact package
+versions are required when present; compatibility overrides and full
+resolution belong to R3. No local paths, target IDs, permissions or
+saves are exported. Candidate discovery and validation are caller
+responsibilities until R2. The launcher remains unmigrated.
+Do not begin Phase 2
 until R8 and owner acceptance are complete.
 
 ### R1 review register
@@ -754,7 +763,7 @@ forward. This register does not supersede the accepted A-H decisions.
 | Durability | Atomic replacement and file flush; no complete power-loss guarantee | Review directory sync, Windows temporary handle safety, permissions and platform constraints |
 | Recovery | Domain-validated explicit profile/registry restore; backup retained | Review restoration of earlier revisions, stale editor replay and recovery confirmation |
 | Save compatibility | Engine-supplied namespace encoded beneath profile saves; legacy path API unchanged | Review namespace assignment, existing save migration and per-engine compatibility semantics |
-| Import/export | Portable package references and explicit local-copy selection pending | Review data model and target compatibility; UI in Phase 2 |
+| Import/export | Schema-1 portable INI; ordered slots, exact version references, explicit mapping even for unique matches; manifestless manual mapping | Review export of missing mods, version overrides in R3, candidate provenance, 10000-slot limit, fresh ID allocation and UI in Phase 2 |
 | Verification | Synthetic tests committed but not independently executed | Audit compile/test results and record platform limitations; standards cleanup R7 |
 
 ### Phase 2: integrated manager
