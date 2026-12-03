@@ -276,6 +276,9 @@ Error Config::saveStrictAtomic() const {
 Error Config::saveRecoverable() {
     if (!_strictLoaded || _path.empty())
         return Error::fail("Recoverable save requires a strict-load snapshot");
+    std::string serialized;
+    if (Error e = serializeAtomic(true, serialized))
+        return e;
     ConfigWriterLock lock;
     if (Error e = lock.acquire(_path))
         return e;
@@ -309,6 +312,11 @@ Error Config::loadBackup(const std::filesystem::path &primary) {
 }
 
 Error Config::restoreBackup(const std::filesystem::path &primary) {
+    return restoreBackup(primary, {}, {});
+}
+
+Error Config::restoreBackup(const std::filesystem::path &primary, const std::string &section,
+                            const std::string &revision) {
     if (!_strictLoaded || !_loadedFile || _sections != _loadedSections || primary.empty())
         return Error::fail("Recovery requires an unchanged validated backup");
     std::error_code ec;
@@ -324,28 +332,20 @@ Error Config::restoreBackup(const std::filesystem::path &primary) {
     if (current._sections != _loadedSections)
         return Error::fail("Backup changed since validation");
     // Never rotate the damaged primary over its recovery generation.
+    if (!section.empty()) {
+        if (revision.empty() || !current.hasSection(section))
+            return Error::fail("Invalid recovery revision");
+        current.set(section, "revision", revision);
+    }
     current._path = absolute;
     if (Error e = current.saveStrictAtomic())
         return e;
+    current._loadedSections = current._sections;
     *this = std::move(current);
     return Error::success();
 }
 
-Error Config::saveAtomicImpl(bool strict) const {
-    std::error_code ec;
-    if (_path.empty())
-        return Error::fail("Configuration has no destination");
-    const auto destination = std::filesystem::absolute(_path, ec);
-    if (ec || destination.filename().empty())
-        return Error::fail("Invalid configuration destination");
-    const auto status = std::filesystem::symlink_status(destination, ec);
-    if (ec && ec != std::errc::no_such_file_or_directory)
-        return Error::fail("Cannot inspect configuration destination");
-    if (!ec && std::filesystem::exists(status) && !std::filesystem::is_regular_file(status))
-        return Error::fail("Configuration destination is not a regular file");
-
-    if (strict && !ec && std::filesystem::exists(status) && !plainContentFile(destination, status))
-        return Error::fail("Unsafe managed configuration destination");
+Error Config::serializeAtomic(bool strict, std::string &out) const {
     std::ostringstream stream;
     for (const auto &[name, values] : _sections) {
         if (name.empty() || name != trim(name) || name.find_first_of("\r\n[]") != std::string::npos ||
@@ -365,9 +365,31 @@ Error Config::saveAtomicImpl(bool strict) const {
     }
     if (!stream)
         return Error::fail("Cannot serialize configuration");
-    const auto text = stream.str();
+    auto text = stream.str();
     if (strict && (text.size() > kManagedIniLimit || !validIniText(text)))
         return Error::fail("Managed configuration exceeds limit or contains invalid text");
+    out = std::move(text);
+    return Error::success();
+}
+
+Error Config::saveAtomicImpl(bool strict) const {
+    std::error_code ec;
+    if (_path.empty())
+        return Error::fail("Configuration has no destination");
+    const auto destination = std::filesystem::absolute(_path, ec);
+    if (ec || destination.filename().empty())
+        return Error::fail("Invalid configuration destination");
+    const auto status = std::filesystem::symlink_status(destination, ec);
+    if (ec && ec != std::errc::no_such_file_or_directory)
+        return Error::fail("Cannot inspect configuration destination");
+    if (!ec && std::filesystem::exists(status) && !std::filesystem::is_regular_file(status))
+        return Error::fail("Configuration destination is not a regular file");
+
+    if (strict && !ec && std::filesystem::exists(status) && !plainContentFile(destination, status))
+        return Error::fail("Unsafe managed configuration destination");
+    std::string text;
+    if (Error e = serializeAtomic(strict, text))
+        return e;
 #if defined(_WIN32)
     // GetTempFileName creates the temporary file in the destination directory.
     wchar_t temporary[MAX_PATH]{};

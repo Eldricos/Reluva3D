@@ -122,7 +122,8 @@ namespace {
 Error decodeRegistry(const Config &config, std::vector<LocalModRecord> &records) {
     std::set<std::filesystem::path> folders;
     if (config.loadedFile()) {
-        if (config.get("registry", "schema") != "1")
+        if (config.get("registry", "schema") != "1" ||
+            (config.has("registry", "revision") && !stableId(config.get("registry", "revision"))))
             return Error::fail("Unsupported or damaged local mod registry");
         for (const auto &section : config.sections()) {
             if (section == "registry")
@@ -180,7 +181,10 @@ Error LocalModRegistry::recover(const std::filesystem::path &path) {
     std::vector<LocalModRecord> records;
     if (Error e = decodeRegistry(config, records))
         return e;
-    if (Error e = config.restoreBackup(absolute))
+    std::string revision;
+    if (Error e = newContentIdentity(revision))
+        return e;
+    if (Error e = config.restoreBackup(absolute, "registry", revision))
         return e;
     _path = absolute;
     _snapshot = std::move(config);
@@ -196,6 +200,10 @@ Error LocalModRegistry::save() {
     for (const auto &section : config.sections())
         config.removeSection(section);
     config.set("registry", "schema", "1");
+    std::string revision;
+    if (Error e = newContentIdentity(revision))
+        return e;
+    config.set("registry", "revision", revision);
     for (const auto &record : _records) {
         const auto section = "mod:" + record.id;
         config.set(section, "game", record.game);

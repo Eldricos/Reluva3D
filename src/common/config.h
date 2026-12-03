@@ -66,6 +66,9 @@ public:
      * The backup must still match its loaded snapshot. Keep the backup.
      */
     Error restoreBackup(const std::filesystem::path &primary);
+    /** Restore validated backup data with a fresh domain revision. */
+    Error restoreBackup(const std::filesystem::path &primary, const std::string &section,
+                        const std::string &revision);
     /** Whether the last strict load found a file. */
     bool loadedFile() const { return _loadedFile; }
 
@@ -94,6 +97,7 @@ public:
     std::map<std::string, std::string> settingsFor(const std::string &target) const;
 
 private:
+    Error serializeAtomic(bool strict, std::string &out) const;
     Error saveAtomicImpl(bool strict) const;
     std::filesystem::path _path;
     std::map<std::string, std::map<std::string, std::string>> _sections;
