@@ -87,6 +87,8 @@ private:
     friend Error confirmContentProfileRecovery(ContentProfileRecovery &, StoredContentProfile &);
     friend Error confirmContentProfileRecovery(ContentProfileRecovery &, StoredContentProfile &,
                                                bool, std::filesystem::path &);
+    friend ConfigRecoveryResult confirmContentProfileRecoveryDetailed(ContentProfileRecovery &,
+        StoredContentProfile &, bool, ConfigSaveFault);
     std::filesystem::path _path;
     Config _snapshot;
     StoredContentProfile _profile;
@@ -100,6 +102,10 @@ Error confirmContentProfileRecovery(ContentProfileRecovery &inspection, StoredCo
 /** Optionally preserve observed primary bytes before restoration. */
 Error confirmContentProfileRecovery(ContentProfileRecovery &inspection, StoredContentProfile &out,
                                     bool preservePrimary, std::filesystem::path &preservedPath);
+
+/** Detailed recovery result; caller profile changes only on committed restoration. */
+ConfigRecoveryResult confirmContentProfileRecoveryDetailed(ContentProfileRecovery &inspection,
+    StoredContentProfile &out, bool preservePrimary, ConfigSaveFault fault = {});
 
 /** Explicit immediate restore; interactive callers use inspect/confirm. */
 Error recoverStoredContentProfile(const std::filesystem::path &root, std::string_view targetId,

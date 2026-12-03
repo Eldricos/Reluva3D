@@ -515,6 +515,49 @@ void testProfileDomainRecovery(const std::filesystem::path &tmp) {
     CHECK(profile.name == "Original");
 }
 
+void testDetailedRecovery(const std::filesystem::path &tmp) {
+    const auto path = tmp / "detailed-recovery.ini";
+    Config file;
+    CHECK(!file.loadStrict(path, true));
+    file.set("test", "value", "old");
+    CHECK(!file.saveRecoverable());
+    file.set("test", "value", "new");
+    CHECK(!file.saveRecoverable());
+    Config inspection;
+    CHECK(!inspection.loadBackup(path));
+    auto result = inspection.restoreBackupDetailed(path, {}, {}, true, [](ConfigSavePoint point) {
+        return point == ConfigSavePoint::kReplaceDestination;
+    });
+    CHECK(result.state == ConfigSaveState::kFailed);
+    CHECK(result.preservation == ConfigPreservationState::kVerified);
+    CHECK(std::filesystem::exists(result.preservedPath));
+    CHECK(!file.loadStrict(path));
+    CHECK(file.get("test", "value") == "new");
+    result = inspection.restoreBackupDetailed(path, {}, {}, true, [](ConfigSavePoint point) {
+        return point == ConfigSavePoint::kSyncDirectory;
+    });
+    CHECK(result.state == ConfigSaveState::kUncertain);
+    CHECK(result.preservation == ConfigPreservationState::kVerified);
+    CHECK(!file.loadStrict(path));
+    CHECK(file.get("test", "value") == "old");
+    CHECK(inspection.restoreBackupDetailed(path, {}, {}, false).error);
+    std::ofstream(path) << "malformed\n";
+    ConfigQuarantine quarantine;
+    CHECK(!Config::inspectQuarantine(path, ConfigRecoveryFile::kPrimary, quarantine));
+    result = Config::confirmQuarantineDetailed(quarantine, [](ConfigSavePoint point) {
+        return point == ConfigSavePoint::kReplaceDestination;
+    });
+    CHECK(result.state == ConfigSaveState::kFailed);
+    CHECK(std::filesystem::exists(path));
+    result = Config::confirmQuarantineDetailed(quarantine, [](ConfigSavePoint point) {
+        return point == ConfigSavePoint::kSyncDirectory;
+    });
+    CHECK(result.state == ConfigSaveState::kUncertain);
+    CHECK(result.preservation == ConfigPreservationState::kUncertain);
+    CHECK(std::filesystem::exists(result.preservedPath));
+    CHECK(!std::filesystem::exists(path));
+}
+
 void testRecovery(const std::filesystem::path &tmp) {
     const auto path = tmp / "recoverable.ini";
     Config first;
@@ -808,6 +851,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"configuration generation identities", testGenerationIdentity},
     {"recovery primary preservation", testRecoveryPreservation},
     {"exceptional configuration recovery", testExceptionalRecovery},
+    {"detailed recovery outcomes", testDetailedRecovery},
     {"profile domain quarantine and outcomes", testProfileDomainRecovery},
     {"recoverable managed INI", testRecovery},
     {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},

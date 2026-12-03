@@ -65,6 +65,9 @@ public:
     /** Optionally preserve observed primary bytes before restoration. */
     Error confirmRecovery(LocalModRecovery &inspection, bool preservePrimary,
                           std::filesystem::path &preservedPath);
+    /** Detailed recovery outcome; registry snapshot changes only on committed restore. */
+    ConfigRecoveryResult confirmRecoveryDetailed(LocalModRecovery &inspection, bool preservePrimary,
+                                                 ConfigSaveFault fault = {});
     /** All records, including currently missing installations. */
     const std::vector<LocalModRecord> &records() const { return _records; }
     /** Register an existing folder or reuse its existing local ID. */
