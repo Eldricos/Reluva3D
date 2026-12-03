@@ -3,8 +3,10 @@
 
 #pragma once
 
+#include <set>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace reluva {
 
@@ -43,6 +45,15 @@ inline bool validContentName(std::string_view name) {
         name.remove_prefix(end + 1);
     }
     return false;
+}
+
+/** Validates a list of canonical IDs, including duplicate detection. */
+inline bool validContentIds(const std::vector<std::string> &ids) {
+    std::set<std::string_view> seen;
+    for (const auto &id : ids)
+        if (!validContentId(id) || !seen.insert(id).second)
+            return false;
+    return true;
 }
 
 } // namespace reluva

@@ -205,9 +205,15 @@ Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out)
 Error validateMods(const std::vector<ModInfo> &catalog, const std::vector<std::string> &enabled,
                    std::string_view engine, std::string_view game) {
     std::map<std::string, const ModInfo *> byId;
-    for (const auto &mod : catalog)
-        if (!byId.emplace(mod.id, &mod).second)
-            return Error::fail("Duplicate mod ID: " + mod.id);
+    for (const auto &mod : catalog) {
+        if (!validContentId(mod.id) || !byId.emplace(mod.id, &mod).second)
+            return Error::fail("Invalid or duplicate mod ID: " + mod.id);
+        if (mod.kind != ContentKind::kCommunityOverlay && mod.kind != ContentKind::kNativeMod &&
+            mod.kind != ContentKind::kCompatibilityPatch && mod.kind != ContentKind::kEnhancement)
+            return Error::fail("Invalid community content kind: " + mod.id);
+        if (!validContentIds(mod.required) || !validContentIds(mod.conflicts) || !validContentIds(mod.releases))
+            return Error::fail("Invalid community catalog references: " + mod.id);
+    }
     std::set<std::string> active;
     for (const auto &id : enabled) {
         if (!byId.count(id))
