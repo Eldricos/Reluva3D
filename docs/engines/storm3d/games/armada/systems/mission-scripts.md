@@ -458,7 +458,9 @@ run: calls through the imports are named, the scripts' own functions
 followed four deep. A variable is named whether it's reached through an
 import or is the scripts' own, and a function whose address is put in
 a register and called through it again and again (Dark Omens' scripts
-do this) is named at each call. So a mission's triggers and what follows them are
+do this) is named at each call. A float pushed, between a half and 65,536, is
+shown as its value: a timer's seconds before its `timer_int::start`
+(The Enemy Within's Avenger comes 650 seconds after its opening). So a mission's triggers and what follows them are
 known before it's played. Vendetta's `first_wormhole`, once the opening
 is over and a distance holds, centres the camera on `W1` and gives
 three `Goto`s, Toral's ships sent through after Worf; its

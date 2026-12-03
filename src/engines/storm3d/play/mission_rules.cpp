@@ -11,6 +11,7 @@
 #include "emulation/x86/win32.h"
 #include "engines/storm3d/play/mission_scripts.h"
 
+#include <bit>
 #include <cctype>
 #include <cstdlib>
 #include <map>
@@ -129,6 +130,11 @@ std::vector<MissionScripts::RuleListing> MissionScripts::rules() const {
                         found.push_back("&" + exported.at(pushed));
                     } else if (!s.empty()) {
                         found.push_back("\"" + s + "\"");
+                    } else if (pushed >= 0x3f000000 && pushed < 0x47800000) {
+                        // A float, between a half and 65,536: a timer's
+                        // seconds, a distance. The scripts' addresses are
+                        // far from these.
+                        found.push_back(text::format("%g", double(std::bit_cast<float>(pushed))));
                     } else if (depth < kDepth && ours(pushed) && inCode(pushed) && !seen.count(pushed)) {
                         // A function of the scripts' given as a value: a
                         // script's step, gone into.
