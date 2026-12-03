@@ -111,6 +111,10 @@ void testPreparation(const std::filesystem::path &tmp) {
     CHECK(paths.saves == saved);
     CHECK(prepareContentPaths(tmp, "game", "default", "cache", {base}, paths));
     CHECK(paths.saves == saved);
+    const auto nested = base / "nested";
+    std::filesystem::create_directory(nested);
+    CHECK(prepareContentPaths(nested, "game", "default", "cache", {base}, paths));
+    CHECK(paths.saves == saved);
     CHECK(!prepareContentPaths(data, "game", "default", "cache", {base}, paths));
     const auto cache = paths.cache;
     std::filesystem::remove(cache);

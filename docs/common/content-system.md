@@ -302,6 +302,15 @@ All five synthetic suites are registered in the root CMake test
 sources and topics, and their Suite/CHECK usage matches the harness.
 This is static inspection, not build or test execution.
 
+The final containment pass checks filesystem identity along both
+protected-root ancestor chains, not only the two root identities.
+Mod folder names themselves now use portable name validation, as
+their contents already did. Windows handle ownership is allocated
+before acquiring the OS handle. These changes do not guarantee
+containment under concurrent directory moves or arbitrary mount
+aliases. Per-write enforcement belongs to adapters; no adapter is
+enabled by Phase 1.
+
 Start with an opt-in shared component; do not change engine behavior
 until an adapter is implemented. Reuse Archive and SearchSet where
 appropriate; physical path lookup needs a separate interface.
@@ -354,7 +363,7 @@ the decision and any follow-up work when reviewing each item.
 | Resource order | Last layer wins; exact-name whiteouts | Review directory deletion and ISO aliases; file/directory collisions rejected unless explicitly removed |
 | Physical paths | POSIX descriptor-relative reads; Windows retained ancestor/file handles; enumeration and writes still race-prone | Review legitimate deduplication, Unicode aliases and handle-based containment |
 | Resource limits | Loose reads default to 256 MiB; configurable per archive | Review large assets, total memory use and streaming |
-| Writable data | Encoded paths; POSIX descriptor-relative creation; caller supplies protected roots | Review save compatibility, partial directory creation and write containment |
+| Writable data | Encoded paths; POSIX descriptor-relative creation; caller supplies protected roots | Review save compatibility, ancestor identity checks, partial creation and per-write containment |
 | Cache identity | Versioned MD5 of all mounted resources and caller context | Review streaming, cost, concurrent changes and stronger digest for multiplayer |
 | Metadata exclusion | Root manifest excluded by loose mod reader | Verify every archive and guest adapter |
 | Generic mount | Loose folders only; native mods and enhancements require adapters | Review archive factories, trusted catalog ownership and mount-time changes |

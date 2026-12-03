@@ -8,6 +8,8 @@
 #include "common/content_path_checks.h"
 #include "common/fs.h"
 
+#include <utility>
+
 #if !defined(_WIN32)
 #include <cerrno>
 #include <fcntl.h>
@@ -39,6 +41,30 @@ std::string encodeComponent(std::string_view value) {
 
 bool validComponent(std::string_view value) {
     return !value.empty() && value.size() <= 100 && value.find('\0') == std::string_view::npos;
+}
+
+// Compare actual directory identities along the ancestor chain as well
+// as lexical paths. This catches aliases that canonical spelling misses.
+Error overlapsDirectory(const std::filesystem::path &first, const std::filesystem::path &second,
+                        bool &overlap) {
+    std::error_code ec;
+    for (const auto &pair : {std::pair{first, second}, std::pair{second, first}}) {
+        auto ancestor = pair.second;
+        while (!ancestor.empty()) {
+            if (std::filesystem::equivalent(pair.first, ancestor, ec)) {
+                overlap = true;
+                return Error::success();
+            }
+            if (ec)
+                return Error::fail("Cannot compare protected directory identity: " + ec.message());
+            const auto parent = ancestor.parent_path();
+            if (parent == ancestor)
+                break;
+            ancestor = parent;
+        }
+    }
+    overlap = false;
+    return Error::success();
 }
 
 bool containsPath(const std::filesystem::path &parent, const std::filesystem::path &child) {
@@ -157,10 +183,10 @@ Error prepareContentPaths(const std::filesystem::path &dataRoot, std::string_vie
         const auto protectedPath = std::filesystem::canonical(protectedRoot, ec);
         if (ec || !std::filesystem::is_directory(protectedPath, ec) || ec)
             return Error::fail("Invalid protected root: " + protectedRoot.string());
-        const bool same = std::filesystem::equivalent(protectedPath, root, ec);
-        if (ec)
-            return Error::fail("Cannot compare protected directory identity");
-        if (same || containsPath(protectedPath, root) || containsPath(root, protectedPath))
+        bool overlap = false;
+        if (Error e = overlapsDirectory(protectedPath, root, overlap))
+            return e;
+        if (overlap || containsPath(protectedPath, root) || containsPath(root, protectedPath))
             return Error::fail("Writable root overlaps protected content: " + protectedPath.string());
     }
     for (const auto &path : {paths.saves, paths.settings, paths.cache})
