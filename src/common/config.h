@@ -144,6 +144,8 @@ public:
     Error loadStrict(const std::filesystem::path &path, bool allowMissing = false,
                      uint64_t limit = kMainIniLimit,
                      IniValueEncoding encoding = IniValueEncoding::kPlain);
+    /** Reject unsupported required metadata features; ordinary unknown keys remain inert. */
+    Error checkRequiredFeatures() const;
     /** All section names, including global and engine sections. */
     std::vector<std::string> sections() const;
     /** Replace the settings file only after a complete same-directory temporary write. */

@@ -27,6 +27,20 @@ Error validatePortable(const PortableContentProfile &profile) {
     for (const auto &mod : profile.mods)
         if (mod.name.empty() || (!mod.packageId.empty() && !validContentId(mod.packageId)))
             return Error::fail("Invalid portable mod reference");
+    for (const auto &[section, values] : profile.metadata) {
+        bool known = section == "portable";
+        for (size_t i = 0; !known && i < profile.mods.size(); ++i)
+            known = section == "mod:" + std::to_string(i);
+        for (size_t i = 0; !known && i < profile.officialContent.size(); ++i)
+            known = section == "official:" + std::to_string(i);
+        if (!known)
+            return Error::fail("Invalid portable metadata section");
+        for (const auto &[key, value] : values) {
+            (void)value;
+            if (!key.starts_with("meta.") || key.size() == 5 || !validContentId(key))
+                return Error::fail("Invalid portable metadata key");
+        }
+    }
     return Error::success();
 }
 
@@ -142,6 +156,8 @@ Error readPortableContentProfile(const std::filesystem::path &path, PortableCont
     Config file;
     if (Error e = file.loadStrict(path, false, kPortableIniLimit, IniValueEncoding::kManaged))
         return e;
+    if (Error e = file.checkRequiredFeatures())
+        return e;
     if (file.get("portable", "schema") != "1" || !file.has("portable", "native"))
         return Error::fail("Unsupported or incomplete portable profile");
     size_t count = 0;
@@ -171,6 +187,10 @@ Error readPortableContentProfile(const std::filesystem::path &path, PortableCont
     }
     for (size_t i = 0; i < officialCount; ++i)
         next.officialContent.push_back(file.get("official:" + std::to_string(i), "id"));
+    for (const auto &section : file.sections())
+        for (const auto &[key, value] : file.values(section))
+            if (key.starts_with("meta."))
+                next.metadata[section][key] = value;
     if (Error e = validatePortable(next))
         return e;
     out = std::move(next);
@@ -203,6 +223,9 @@ Error writePortableContentProfile(const std::filesystem::path &path, const Porta
     }
     for (size_t i = 0; i < profile.officialContent.size(); ++i)
         file.set("official:" + std::to_string(i), "id", profile.officialContent[i]);
+    for (const auto &[section, values] : profile.metadata)
+        for (const auto &[key, value] : values)
+            file.set(section, key, value);
     return file.saveRecoverable();
 }
 

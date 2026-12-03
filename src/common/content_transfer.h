@@ -35,6 +35,8 @@ struct PortableContentProfile {
     std::vector<PortableModReference> mods;
     std::vector<std::string> officialContent;
     std::optional<size_t> nativeIndex;
+    // Inert portable metadata, scoped to the original section.
+    std::map<std::string, std::map<std::string, std::string>> metadata;
     bool operator==(const PortableContentProfile &) const = default;
 };
 

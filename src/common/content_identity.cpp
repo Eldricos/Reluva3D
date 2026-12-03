@@ -118,6 +118,8 @@ namespace {
 Error decodeRegistry(const Config &config, std::vector<LocalModRecord> &records) {
     std::set<std::filesystem::path> folders;
     if (config.loadedFile()) {
+        if (Error e = config.checkRequiredFeatures())
+            return e;
         if (config.get("registry", "schema") != "1" ||
             (config.has("registry", "revision") && !validLocalContentId(config.get("registry", "revision"))))
             return Error::fail("Unsupported or damaged local mod registry");
