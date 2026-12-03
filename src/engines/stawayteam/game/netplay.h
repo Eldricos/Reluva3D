@@ -79,7 +79,10 @@ public:
     /** Joining the game at `address`. */
     static std::unique_ptr<Session> join(std::unique_ptr<net::UdpSocket> socket, const net::Address &address,
                                          const std::string &playerName);
-    /** Looking for games: asks at each address (broadcasts) and lists those that answer in found(). */
+    /**
+     * Looking for games: asks at each address (broadcasts), and again every
+     * kAskAgainMs, and lists those that answer in found().
+     */
     static std::unique_ptr<Session> browse(std::unique_ptr<net::UdpSocket> socket, std::vector<net::Address> askAt);
 
     /**
@@ -180,6 +183,7 @@ public:
     static constexpr uint64_t kSendMs = 250;
     static constexpr uint64_t kJoinTimeoutMs = 5000;
     static constexpr uint64_t kWorldAgainMs = 1000;
+    static constexpr uint64_t kAskAgainMs = 2000; // browsing, after the first three asks
     ///@}
 
 private:

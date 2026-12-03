@@ -191,8 +191,12 @@ sends the next only once the other has the last, at most ten a second.
 `ChooseNetGameScreen` and `NetLobbyScreen` (`ui/net_menus.cpp`) are the
 two screens, over `netplay::Session` (`game/netplay.cpp`). The main menu
 opens Choose Netgame with its network: sockets from `System::openUdp`,
-and games looked for at the local network's broadcasts and this machine.
-TCP/IP is the one protocol chosen; IPX can't be. The name typed is kept
+and games looked for at the local network's broadcasts and this machine:
+asked three times half a second apart, then every 2 seconds, so a game
+made after the screen asked is listed within a couple of seconds, not
+at its next refresh; the list's refresh every 20 seconds and REFRESH
+LIST clear it and ask again, as the program's do. TCP/IP is the one
+protocol chosen; IPX can't be. The name typed is kept
 in the options' file. A chat line is at most 200 characters, Reluva's
 own limit, and while typed scrolls as the game's field does, its end
 showing, cut at SEND. As the countdown runs out, the main menu keeps the

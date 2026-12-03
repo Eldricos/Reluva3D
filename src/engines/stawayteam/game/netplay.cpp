@@ -685,11 +685,16 @@ void Session::update(uint64_t nowMs) {
         _state = State::kStarted;
     }
     if (_state == State::kBrowsing) {
-        if (_asksLeft > 0 && (_lastSent == 0 || _now - _lastSent >= 500)) {
+        // Three asks half a second apart, then one every kAskAgainMs, so a
+        // game made meanwhile is found without waiting for the screen's
+        // refresh; what's found is kept till it refreshes.
+        const uint64_t every = _asksLeft > 0 ? 500 : kAskAgainMs;
+        if (_lastSent == 0 || _now - _lastSent >= every) {
             for (const net::Address &at : _askAt)
                 _socket->send(at, Writer(kAsk).data());
             _lastSent = _now;
-            --_asksLeft;
+            if (_asksLeft > 0)
+                --_asksLeft;
         }
         return;
     }

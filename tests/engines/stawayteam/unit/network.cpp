@@ -161,6 +161,28 @@ void testSession(bool lossy) {
     CHECK(spock->state() == Session::State::kLost);
 }
 
+void testLateGame() {
+    // A game made after the browser's first asks is found by its asks
+    // after, without a refresh.
+    auto network = net::LoopbackNetwork::create();
+    auto browser = Session::browse(network->open(0), {net::Address::broadcast(kDefaultPort)});
+    uint64_t now = 1000;
+    std::vector<Session *> all{browser.get()};
+    const auto run = [&](uint64_t ms) {
+        for (uint64_t t = 0; t < ms; t += 20) {
+            now += 20;
+            for (Session *s : all)
+                s->update(now);
+        }
+    };
+    run(3000);
+    CHECK(browser->found().empty());
+    auto host = Session::host(network->open(kDefaultPort), "Kirk");
+    all.push_back(host.get());
+    run(Session::kAskAgainMs + 500);
+    CHECK(browser->found().size() == 1 && browser->found()[0].gameName == "Kirk's Game");
+}
+
 void testDelta() {
     // A world's changes: what's the same left out, a few unchanged bytes
     // kept among changed ones; longer and shorter than the base.
@@ -315,6 +337,7 @@ void testScreens() {
 static const reluva::test::Suite kSuite("stawayteam.unit.network",
                                         {
                                             {"delta", [](const std::filesystem::path &) { testDelta(); }},
+                                            {"a game made late", [](const std::filesystem::path &) { testLateGame(); }},
                                             {"sessions", [](const std::filesystem::path &) { testSessions(); }},
                                             {"countdown", [](const std::filesystem::path &) { testCountdownGoesOn(); }},
                                             {"screens", [](const std::filesystem::path &) { testScreens(); }},
