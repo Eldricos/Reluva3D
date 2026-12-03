@@ -4,6 +4,7 @@
 #include "common/content_transfer.h"
 
 #include "tests/support/test.h"
+#include "common/content_limits.h"
 
 #include <fstream>
 
@@ -33,6 +34,8 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK((candidates == std::vector<std::string>{a, b}));
     CHECK(!portableModCandidates(portable, 1, catalog, candidates));
     CHECK(candidates.empty());
+    portable.metadata["portable"]["meta.note"] = "  preserved text  ";
+    portable.metadata["mod:0"]["meta.hint"] = "example";
     const auto path = tmp / "portable.ini";
     CHECK(!writePortableContentProfile(path, portable));
     CHECK(writePortableContentProfile(path, portable));
@@ -51,6 +54,12 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(imported.profileId != source.profileId && imported.revision.empty());
     CHECK(importContentProfile(loaded, "engine", "game", target, {}, {b, d}, imported));
     CHECK(imported.choices.nativeMod == b);
+    Config edited;
+    CHECK(!edited.loadStrict(path, false, kPortableIniLimit, IniValueEncoding::kManaged));
+    edited.set("mod:0", "required_features", "future.feature");
+    CHECK(!edited.saveRecoverable());
+    CHECK(readPortableContentProfile(path, loaded));
+    CHECK(loaded == portable);
     std::ofstream(path) << "[portable]\nschema=2\n";
     CHECK(readPortableContentProfile(path, loaded));
     CHECK(loaded == portable);

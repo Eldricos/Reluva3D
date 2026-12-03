@@ -1516,6 +1516,22 @@ cleanup. POSIX fork assumes the test case is single-threaded at fork.
 Tests have not been compiled or executed; platform results and
 consolidated audit remain open.
 
+#### R1.1 implementation checkpoint: metadata compatibility
+
+Managed profile, registry and portable domain decoders now reject
+nonempty required_features declarations in any section. No optional
+feature is silently treated as implemented. This reserves a common
+fail-closed declaration; actual capability vocabulary is R2/R3 work.
+Portable profiles retain inert meta.* keys in existing schema
+sections across read/write, including managed value encoding.
+Arbitrary unknown portable keys are not yet retained: their potential
+local identifiers and permissions need the R1.5 portability policy.
+Local profile and registry ordinary keys remain retained in their
+existing snapshots. Portable metadata is not interpreted or imported
+as authorization. Unknown sections, metadata indexing efficiency,
+and manifest integration remain open. Added portable round-trip and
+required-feature refusal assertions; tests are unverified.
+
 #### R1 acceptance gate
 
 - All 48 owner decisions recorded and accepted: complete.

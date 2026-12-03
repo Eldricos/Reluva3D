@@ -1473,6 +1473,15 @@ Error Config::serializeAtomic(bool strict, std::string &out, std::string_view ge
     return Error::success();
 }
 
+Error Config::checkRequiredFeatures() const {
+    for (const auto &[section, values] : _sections) {
+        const auto required = values.find("required_features");
+        if (required != values.end() && !required->second.empty())
+            return Error::fail("Unsupported required metadata features in section: " + section);
+    }
+    return Error::success();
+}
+
 Error Config::saveAtomicImpl(bool strict) const {
     std::string text;
     if (Error e = serializeAtomic(strict, text))

@@ -185,6 +185,8 @@ namespace {
 
 Error decodeStoredProfile(const Config &file, std::string_view targetId, std::string_view profileId,
                           StoredContentProfile &out) {
+    if (Error e = file.checkRequiredFeatures())
+        return e;
     if (file.get("profile", "schema") != "1" ||
         file.get("profile", "target") != targetId ||
         file.get("profile", "id") != profileId ||
