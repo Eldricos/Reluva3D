@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <map>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace reluva {
@@ -71,7 +72,8 @@ public:
      * No pending transaction is a successful no-op. Reload afterward.
      */
     static Error reconcileSaveTransaction(const std::filesystem::path &primary,
-                                          uint64_t limit = kMainIniLimit);
+                                          uint64_t limit = kMainIniLimit,
+                                          IniValueEncoding encoding = IniValueEncoding::kPlain);
     /** Check a strict snapshot before preparing a multi-file operation. */
     Error checkRecoverableSnapshot() const;
     /** Read the previous generation and observe primary bytes for recovery. */
@@ -113,6 +115,7 @@ public:
     std::map<std::string, std::string> settingsFor(const std::string &target) const;
 
 private:
+    Error parseStrict(std::string_view bytes);
     Error serializeAtomic(bool strict, std::string &out) const;
     Error saveAtomicImpl(bool strict) const;
     std::filesystem::path _path;

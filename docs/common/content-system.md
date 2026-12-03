@@ -1132,7 +1132,7 @@ Phase 1 owner review.
 | C4 | R1.1 | Initial | Phase 2 reconciliation UI |
 | C5 | R1.1 | Initial | Phase 2 confirmation UI |
 | C6 | R1.1 | Initial | Phase 2 exceptional recovery UI |
-| C7 | R1.1 | Initial | Filesystem-specific limits documented |
+| C7 | R1.1 | POSIX sync/mode and Windows exclusive temporary creation partial; unverified | Filesystem-specific limits documented |
 | C8 | R1.1, R1.3 | Single-save intent initial; multi-file lifecycle open | Phase 2 recovery UI |
 | D1 | R1.4 | Initial | R5 writable categories, Phase 2 integration |
 | D2 | R1.4 | Initial | R2 source discovery, R5 operation containment |
@@ -1239,6 +1239,34 @@ race operations. Journal size is bounded by three file budgets plus
 framing, so memory use can exceed a single metadata budget. Tests
 construct interrupted states and check refusal on unexpected changes;
 no tests have been executed. C2 and C8 remain partial.
+
+#### R1.1 implementation checkpoint: validation and synchronization
+
+Strict parsing is reusable for in-memory generation validation.
+Proposed serialization must round-trip to the same settings before
+publication. Existing backup and all intent generations must parse
+under the caller's selected encoding and budget; malformed backup
+blocks ordinary saves. Snapshot checks and recovery confirmation
+now compare raw bytes as well as settings, including external comment
+edits. A misplaced encoding marker is rejected.
+
+Strict POSIX writes retain ordinary permission bits of existing
+destinations and synchronize parent directory metadata after rename
+and intent removal. Windows temporary creation uses bounded random
+names and CREATE_NEW, avoiding the previous create/reopen gap and
+fixed MAX_PATH buffer. Windows retains MoveFileEx WRITE_THROUGH;
+ACL/owner preservation and platform durability remain unverified.
+POSIX ownership, ACLs and extended attributes are not preserved
+by this checkpoint. Synchronization failure after replacement is
+uncertain publication, not a guaranteed rollback. Reconciliation
+synchronizes before removing the intent.
+
+Transaction validation is syntactic, not domain validation or
+authentication. Intent ownership binding, explicit outcome types,
+staged-file readback, failure injection, exceptional recovery and
+domain confirmation remain outstanding. Reconciliation callers must
+select the correct encoding and budget. Tests cover invalid intent
+generation, exact snapshots and POSIX permission bits; not executed.
 
 #### R1 acceptance gate
 
