@@ -37,6 +37,7 @@ struct OfficialContent {
     std::string resultRelease;
     std::vector<std::string> required;
     std::vector<std::string> conflicts;
+    std::unordered_set<std::string> deletions;
 };
 
 /** A resolved snapshot; no game files are opened or changed by resolution. */

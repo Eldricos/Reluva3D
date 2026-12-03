@@ -33,6 +33,18 @@ struct ContentLayer {
     std::unordered_set<std::string> deletions;
 };
 
+/** One layer's contribution to an overlapping resource. */
+struct ContentContribution {
+    std::string id;
+    bool deleted = false;
+};
+
+/** Contributions in increasing priority; the last one wins or hides the file. */
+struct ContentConflict {
+    std::string name;
+    std::vector<ContentContribution> layers;
+};
+
 /** Ordered resource layers, independent of a game's runtime or writable data. */
 class ContentStack {
 public:
@@ -44,6 +56,8 @@ public:
     Error read(std::string_view name, std::vector<uint8_t> &out) const;
     /** Visible names once each, sorted by normalized name. */
     std::vector<std::string> list() const;
+    /** Names affected by two or more layers, including virtual deletions. */
+    std::vector<ContentConflict> conflicts() const;
 
 private:
     const ContentLayer *find(std::string_view name) const;
