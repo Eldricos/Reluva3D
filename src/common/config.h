@@ -59,11 +59,13 @@ public:
      * the snapshot. Caller must validate the loaded domain data first.
      */
     Error saveRecoverable();
-    /** Read the previous generation without changing the primary file. */
+    /** Check a strict snapshot before preparing a multi-file operation. */
+    Error checkRecoverableSnapshot() const;
+    /** Read the previous generation and observe primary bytes for recovery. */
     Error loadBackup(const std::filesystem::path &primary);
     /**
      * Explicitly restore a previously loaded and domain-validated backup.
-     * The backup must still match its loaded snapshot. Keep the backup.
+     * Both the backup and observed primary must still match. Keep the backup.
      */
     Error restoreBackup(const std::filesystem::path &primary);
     /** Restore validated backup data with a fresh domain revision. */
@@ -104,6 +106,9 @@ private:
     std::map<std::string, std::map<std::string, std::string>> _loadedSections;
     bool _strictLoaded = false;
     bool _loadedFile = false;
+    bool _recoveryObserved = false;
+    bool _recoveryPrimaryExists = false;
+    std::vector<uint8_t> _recoveryPrimaryBytes;
 };
 
 } // namespace reluva

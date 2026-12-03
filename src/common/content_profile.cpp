@@ -350,6 +350,8 @@ Error migrateContentProfile(Config &config, const std::string &target, const std
         return e;
     if (!config.has(target, "content.target_id"))
         return Error::fail("Allocate target identity and prepare profile directory before migration");
+    if (Error e = config.checkRecoverableSnapshot())
+        return e;
     Config next = config;
     StoredContentProfile profile;
     if (Error e = ensureContentTargetIdentity(next, target, profile.targetId))
@@ -365,7 +367,7 @@ Error migrateContentProfile(Config &config, const std::string &target, const std
     // Preserve the old embedded record for explicit rollback/migration audit.
     next.set(target, "content.active_profile", profile.profileId);
     if (Error e = next.saveRecoverable())
-        return e;
+        return Error::fail(e.message + "; unreferenced migrated profile: " + profile.profileId);
     config = std::move(next);
     out = std::move(profile);
     return Error::success();
