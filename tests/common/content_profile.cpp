@@ -12,7 +12,7 @@ namespace {
 
 void testProfiles(const std::filesystem::path &tmp) {
     Config config;
-    CHECK(!config.load(tmp / "profiles.ini"));
+    CHECK(!config.loadChecked(tmp / "profiles.ini"));
     config.set("one", "engine", "test");
     config.set("two", "engine", "test");
     config.set(Config::kGlobalSection, "content.default.mods", "unwanted");
@@ -21,9 +21,9 @@ void testProfiles(const std::filesystem::path &tmp) {
     CHECK(!storeContentProfile(config, "one", "vanilla", {}));
     CHECK(storeContentProfile(config, "one", "../bad", profile));
     CHECK(storeContentProfile(config, "one", "bad", {{"a"}, {}, "b"}));
-    CHECK(!config.save());
+    CHECK(!config.saveAtomic());
     Config restored;
-    CHECK(!restored.load(tmp / "profiles.ini"));
+    CHECK(!restored.loadChecked(tmp / "profiles.ini"));
     ContentProfile loaded;
     CHECK(!loadContentProfile(restored, "one", "default", loaded));
     CHECK(loaded.enabledMods == profile.enabledMods && loaded.officialContent == profile.officialContent &&
@@ -40,6 +40,41 @@ void testProfiles(const std::filesystem::path &tmp) {
     CHECK(loaded.enabledMods.empty());
     restored.set("one", "content.broken.schema", "2");
     CHECK(loadContentProfile(restored, "one", "broken", loaded));
+}
+
+void testAtomic(const std::filesystem::path &tmp) {
+    const auto path = tmp / "atomic.ini";
+    Config config;
+    CHECK(!config.loadChecked(path));
+    config.set("game", "engine", "test");
+    config.set(Config::kGlobalSection, "unrelated", "keep");
+    CHECK(!saveContentProfile(config, "game", "default", {{"a"}, {}, {}}));
+    CHECK(!saveContentProfile(config, "game", "default", {{"b"}, {}, {}}));
+    Config restored;
+    CHECK(!restored.loadChecked(path));
+    ContentProfile loaded;
+    CHECK(!loadContentProfile(restored, "game", "default", loaded));
+    CHECK(loaded.enabledMods == std::vector<std::string>{"b"});
+    CHECK(restored.get(Config::kGlobalSection, "unrelated") == "keep");
+    CHECK(restored.loadChecked(tmp));
+    CHECK(!loadContentProfile(restored, "game", "default", loaded));
+    CHECK(loaded.enabledMods == std::vector<std::string>{"b"});
+
+    // An invalid profile must not replace the existing disk configuration.
+    CHECK(saveContentProfile(config, "game", "default", {{"a"}, {}, "missing"}));
+    CHECK(!restored.loadChecked(path));
+    CHECK(!loadContentProfile(restored, "game", "default", loaded));
+    CHECK(loaded.enabledMods == std::vector<std::string>{"b"});
+
+    // Block the destination; failure must preserve the in-memory profile.
+    std::filesystem::rename(path, tmp / "previous.ini");
+    std::filesystem::create_directory(path);
+    CHECK(saveContentProfile(config, "game", "default", {{"c"}, {}, {}}));
+    CHECK(!loadContentProfile(config, "game", "default", loaded));
+    CHECK(loaded.enabledMods == std::vector<std::string>{"b"});
+    CHECK(!restored.loadChecked(tmp / "previous.ini"));
+    CHECK(!loadContentProfile(restored, "game", "default", loaded));
+    CHECK(loaded.enabledMods == std::vector<std::string>{"b"});
 }
 
 void testResolution() {
@@ -114,5 +149,6 @@ void testResolution() {
 
 static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"profile persistence", testProfiles},
+    {"atomic profile persistence", testAtomic},
     {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},
 });

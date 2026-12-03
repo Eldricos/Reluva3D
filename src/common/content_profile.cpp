@@ -151,6 +151,17 @@ Error storeContentProfile(Config &config, const std::string &target, const std::
     return Error::success();
 }
 
+Error saveContentProfile(Config &config, const std::string &target, const std::string &profileId,
+                         const ContentProfile &profile) {
+    Config next = config;
+    if (Error e = storeContentProfile(next, target, profileId, profile))
+        return e;
+    if (Error e = next.saveAtomic())
+        return e;
+    config = std::move(next);
+    return Error::success();
+}
+
 Error resolveContent(const ContentProfile &profile, const std::vector<OfficialContent> &officialCatalog,
                      const std::vector<ModInfo> &modCatalog, std::string_view baseRelease,
                      std::string_view engine, std::string_view game, ContentLaunchPlan &out) {
