@@ -4007,6 +4007,28 @@ bool MissionView::revealed(size_t unit, int slot) const {
     return it != _revealedTo.end() && it->second.count(slot);
 }
 
+bool MissionView::seenBy(size_t unit, int slot) const {
+    // The original counts against each unit's mask of the players seeing it
+    // (0x435f60, its +0xb0), kept for every player; the player's own is
+    // its shroud, the others' worked out here as the player's sights are.
+    if (slot == _slot)
+        return _scene.shown(unit);
+    const std::vector<MapScene::Unit> &units = _scene.units();
+    if (unit >= units.size() || units[unit].slot == slot)
+        return true;
+    if (unit < _cloaked.size() && _cloaked[unit] && !revealed(unit, slot))
+        return false;
+    for (size_t m = 0; m < units.size() && m < _dead.size(); ++m)
+        if ((units[m].slot == slot || allied(slot, units[m].slot)) && !_dead[m] &&
+            std::hypot(units[m].at[0] - units[unit].at[0], units[m].at[2] - units[unit].at[2]) <= scanOf(m))
+            return true;
+    return std::any_of(_spies.begin(), _spies.end(), [&](const Spy &spy) {
+        return spy.slot == slot && spy.target < units.size() && !_dead[spy.target] &&
+               std::hypot(units[spy.target].at[0] - units[unit].at[0], units[spy.target].at[2] - units[unit].at[2]) <=
+                   400;
+    });
+}
+
 void MissionView::detectCloaked() {
     // Every unit with a detector of detectClass 3 its player has researched
     // shows the cloaked units within its sight to its player, always: no

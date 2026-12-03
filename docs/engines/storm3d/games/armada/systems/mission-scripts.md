@@ -330,8 +330,13 @@ for what they take from Armada.exe.
     (the one seeing first), `CountVisibleUnitsNearObject` (seen by the
     unit's own player), `IsVisibleToTeam`, and `GetNearestObjectNear
     Position` and `...NearMe`, across the plane, units and the map's
-    objects, a radius under 0 no limit. The computer players' sight isn't
-    kept, so they're taken to see everything, a choice of Reluva's own;
+    objects, a radius under 0 no limit. The original counts against each
+    unit's mask of the players seeing it (its +0xb0, 0x435f60) *(from the
+    code)*; Reluva works the mask out for each player as it does the
+    player's sight: within a sensor reach of its or its allies' units or
+    its spies, a cloaked unit only where detected *(inferred)*. Taken to
+    see everything, the Klingons of Cloak and Dagger "saw" the fleet at
+    0.02 s, 2,000 out, and the mission went to its failure path;
   - **the people aboard ships:** `CreateSpecialFlag` puts a named
     person on a unit and gives its id; `TransferFlag` moves one carried
     to another unit, whatever its restrictions; `RestrictSpecialFlag`

@@ -294,7 +294,7 @@ std::optional<uint32_t> MissionView::moreScriptCalls(const std::string &name, co
     };
     // A player's sight: the human's is the scene's; the computers' aren't
     // kept, so they see everything *(Reluva's own)*.
-    auto seenBy = [this](size_t unit, int slot) { return slot < 0 || slot != _slot || _scene.shown(unit); };
+    auto seenBy = [this](size_t unit, int slot) { return slot < 0 || MissionView::seenBy(unit, slot); };
     // CountUnits' tests (0x435f60): living, not derelict, of the player
     // (-1 any) and the definition (none any).
     auto counted = [this, &units](size_t i, int32_t player, const std::string &odf) {

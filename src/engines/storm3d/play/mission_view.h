@@ -912,6 +912,7 @@ private:
     void detectCloaked();            // who sees which cloaked units, this frame
     float scanOf(size_t unit) const; // how far it sees now
     bool revealed(size_t unit, int slot) const;
+    bool seenBy(size_t unit, int slot) const; // within a sight of the player or its allies
     bool attack(int target); // the selected units with weapons take it as their target: whether any did
     void pursue();
     void directFights();                 // with the Director's Cut: the centres, and each fighting ship's way
