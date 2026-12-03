@@ -1289,6 +1289,27 @@ bounded reader and assumes trusted directory ownership. It is not
 a defense against a hostile concurrent directory writer. Transaction
 destination binding and domain validation remain open.
 
+#### R1.1 implementation checkpoint: destination binding and I/O faults
+
+Version 2 transaction intents bind to the canonical parent and exact
+filename plus the configured byte limit and encoding. A misplaced
+record or mismatched parsing policy is rejected even when generation
+bytes happen to match. Binding is bounded to 64 KiB and is compared,
+never used as a destination. It is not authentication or a physical
+directory identity guarantee; trusted directory ownership remains a
+precondition. Provisional v1 pending records are refused and retained
+for manual inspection rather than automatically replayed.
+
+Per-call fault injection now covers temporary creation, writing,
+file synchronization, readback, replacement and directory
+synchronization. The latter simulates failure after replacement.
+Current tests interrupt the first low-level operation (intent write);
+per-generation targeting, short writes and process termination remain
+open. Conservative uncertain results are retained for atomic-writer
+failures until publication-aware low-level outcomes are introduced.
+Fixed three incompatible Error returns in the detailed save method
+identified by source inspection. Compilation remains unverified.
+
 #### R1 acceptance gate
 
 - All 48 owner decisions recorded and accepted: complete.
