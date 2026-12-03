@@ -692,6 +692,86 @@ Error finishIntent(const std::filesystem::path &primary) {
     return syncConfigurationDirectory(primary);
 }
 
+// Read physical file identity and change metadata from a checked
+// handle without allocating the file's contents. This is evidence for
+// an explicit quarantine, not a cryptographic content fingerprint.
+Error quarantineIdentity(const std::filesystem::path &path, uint64_t &size, std::string &identity) {
+    std::error_code ec;
+    const auto status = std::filesystem::symlink_status(path, ec);
+    if (ec || !plainContentFile(path, status))
+        return Error::fail("Quarantine requires an accessible, unlinked regular file");
+    std::ostringstream key;
+#if defined(_WIN32)
+    const HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ,
+                                    nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (file == INVALID_HANDLE_VALUE)
+        return Error::fail("Cannot open quarantine candidate");
+    BY_HANDLE_FILE_INFORMATION info{};
+    const bool ok = GetFileType(file) == FILE_TYPE_DISK &&
+                    GetFileInformationByHandle(file, &info) &&
+                    !(info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) &&
+                    info.nNumberOfLinks == 1;
+    CloseHandle(file);
+    if (!ok)
+        return Error::fail("Unsafe quarantine candidate handle");
+    size = (static_cast<uint64_t>(info.nFileSizeHigh) << 32) | info.nFileSizeLow;
+    key << info.dwVolumeSerialNumber << ':' << info.nFileIndexHigh << ':' << info.nFileIndexLow
+        << ':' << info.ftCreationTime.dwHighDateTime << ':' << info.ftCreationTime.dwLowDateTime
+        << ':' << info.ftLastWriteTime.dwHighDateTime << ':' << info.ftLastWriteTime.dwLowDateTime;
+#else
+    const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+    if (fd < 0)
+        return Error::fail("Cannot open quarantine candidate");
+    struct stat info{};
+    const bool ok = ::fstat(fd, &info) == 0 && S_ISREG(info.st_mode) &&
+                    info.st_nlink == 1 && info.st_size >= 0;
+    ::close(fd);
+    if (!ok)
+        return Error::fail("Unsafe quarantine candidate descriptor");
+    size = static_cast<uint64_t>(info.st_size);
+    key << info.st_dev << ':' << info.st_ino << ':';
+#if defined(__APPLE__)
+    key << info.st_mtimespec.tv_sec << ':' << info.st_mtimespec.tv_nsec << ':'
+        << info.st_ctimespec.tv_sec << ':' << info.st_ctimespec.tv_nsec;
+#else
+    key << info.st_mtim.tv_sec << ':' << info.st_mtim.tv_nsec << ':'
+        << info.st_ctim.tv_sec << ':' << info.st_ctim.tv_nsec;
+#endif
+#endif
+    key << ':' << size;
+    identity = key.str();
+    return Error::success();
+}
+
+// A newly allocated private directory reserves a unique destination
+// without replacing any other recovery file. The management parent
+// must be trusted, as for normal configuration publication.
+Error quarantineDirectory(const std::filesystem::path &primary, std::filesystem::path &out) {
+    for (unsigned attempt = 0; attempt < 16; ++attempt) {
+        std::string id;
+        if (Error e = freshGeneration({}, {}, id))
+            return e;
+        auto path = primary;
+        path += ".quarantine-" + id;
+#if defined(_WIN32)
+        if (CreateDirectoryW(path.c_str(), nullptr)) {
+            out = std::move(path);
+            return Error::success();
+        }
+        if (GetLastError() != ERROR_ALREADY_EXISTS)
+            return Error::fail("Cannot reserve quarantine directory");
+#else
+        if (::mkdir(path.c_str(), 0700) == 0) {
+            out = std::move(path);
+            return Error::success();
+        }
+        if (errno != EEXIST)
+            return Error::fail("Cannot reserve quarantine directory");
+#endif
+    }
+    return Error::fail("Quarantine directory allocation exhausted");
+}
+
 } // namespace
 
 Error Config::loadStrict(const std::filesystem::path &path, bool allowMissing, uint64_t limit,
@@ -991,6 +1071,99 @@ Error Config::checkRecoverableSnapshot() const {
     if (current._loadedFile != _loadedFile || current._loadedBytes != _loadedBytes ||
         current._sections != _loadedSections)
         return Error::fail("Configuration changed since load; reload before saving");
+    return Error::success();
+}
+
+Error Config::inspectQuarantine(const std::filesystem::path &primary, ConfigRecoveryFile which,
+                                ConfigQuarantine &out, uint64_t limit, IniValueEncoding encoding) {
+    if (primary.empty() || limit == 0 || limit > kRegistryIniLimit)
+        return Error::fail("Invalid quarantine parameters");
+    std::error_code ec;
+    const auto absolute = std::filesystem::absolute(primary, ec);
+    if (ec || absolute.filename().empty())
+        return Error::fail("Invalid quarantine destination");
+    ConfigQuarantine next;
+    next._primary = absolute;
+    next._file = which == ConfigRecoveryFile::kPrevious ? backupPath(absolute) : absolute;
+    next._limit = limit;
+    next._encoding = encoding;
+    if (Error e = requireNoTransaction(absolute))
+        return e;
+    if (Error e = quarantineIdentity(next._file, next._size, next._identity))
+        return e;
+    next._oversized = next._size > limit;
+    if (!next._oversized) {
+        Generation bytes;
+        if (Error e = readGeneration(next._file, limit, bytes))
+            return e;
+        if (!bytes)
+            return Error::fail("Quarantine candidate disappeared");
+        Config parsed;
+        parsed._iniLimit = limit;
+        parsed._encoding = encoding;
+        if (!parsed.parseStrict(*bytes))
+            return Error::fail("Valid configuration cannot be quarantined by exceptional recovery");
+        // Bind bounded malformed candidates to exact bytes too.
+        next._identity += '\0';
+        next._identity += *bytes;
+    }
+    if (Error e = requireNoTransaction(absolute))
+        return e;
+    out = std::move(next);
+    return Error::success();
+}
+
+Error Config::confirmQuarantine(ConfigQuarantine &inspection, std::filesystem::path &preservedPath) {
+    preservedPath.clear();
+    if (inspection._primary.empty())
+        return Error::fail("Quarantine requires a current inspection");
+    ConfigWriterLock lock;
+    if (Error e = lock.acquire(inspection._primary))
+        return e;
+    ConfigQuarantine current;
+    const auto which = inspection._file == inspection._primary ?
+                           ConfigRecoveryFile::kPrimary : ConfigRecoveryFile::kPrevious;
+    if (Error e = inspectQuarantine(inspection._primary, which, current,
+                                   inspection._limit, inspection._encoding))
+        return e;
+    if (current._identity != inspection._identity || current._size != inspection._size ||
+        current._oversized != inspection._oversized)
+        return Error::fail("Quarantine candidate changed; inspect again");
+    std::filesystem::path directory;
+    if (Error e = quarantineDirectory(current._primary, directory))
+        return e;
+    const auto destination = directory / current._file.filename();
+    if (Error e = syncConfigurationDirectory(directory))
+        return e;
+#if defined(_WIN32)
+    if (!MoveFileExW(current._file.c_str(), destination.c_str(), MOVEFILE_WRITE_THROUGH))
+        return Error::fail("Cannot move quarantine candidate; inspect original and reserved directory");
+#else
+    // The directory was exclusively reserved above; no other cooperating
+    // writer can place a file here. No copy/unlink fallback is permitted.
+    if (::rename(current._file.c_str(), destination.c_str()) != 0)
+        return Error::fail("Cannot move quarantine candidate; inspect original and reserved directory");
+#endif
+    preservedPath = destination;
+    inspection = {};
+    if (Error e = syncConfigurationDirectory(destination))
+        return e;
+    return syncConfigurationDirectory(current._file);
+}
+
+Error Config::prepareFreshConfiguration(const std::filesystem::path &primary, uint64_t limit,
+                                          IniValueEncoding encoding) {
+    Config next;
+    if (Error e = next.loadStrict(primary, true, limit, encoding))
+        return e;
+    if (next.loadedFile())
+        return Error::fail("Fresh configuration requires an absent primary");
+    std::error_code ec;
+    const auto status = std::filesystem::symlink_status(backupPath(next._path), ec);
+    if ((ec && ec != std::errc::no_such_file_or_directory) ||
+        (!ec && std::filesystem::exists(status)))
+        return Error::fail("Fresh configuration requires an absent previous generation");
+    *this = std::move(next);
     return Error::success();
 }
 

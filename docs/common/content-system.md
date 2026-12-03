@@ -1131,7 +1131,7 @@ Phase 1 owner review.
 | C3 | R1.1 | OS lock correction implemented; tests unverified | None |
 | C4 | R1.1 | Managed generation comment and exact snapshots; unverified | Phase 2 reconciliation UI |
 | C5 | R1.1 | Domain inspect/confirm implemented; preservation and verification open | Phase 2 confirmation UI |
-| C6 | R1.1 | Preservation and oversized refusal implemented; quarantine and fresh creation open | Phase 2 exceptional recovery UI |
+| C6 | R1.1 | Shared quarantine/fresh preparation added; domain-invalid cases and verification open | Phase 2 exceptional recovery UI |
 | C7 | R1.1 | POSIX sync/mode and Windows exclusive temporary creation partial; unverified | Filesystem-specific limits documented |
 | C8 | R1.1, R1.3 | Single-save intent initial; multi-file lifecycle open | Phase 2 recovery UI |
 | D1 | R1.4 | Initial | R5 writable categories, Phase 2 integration |
@@ -1379,6 +1379,35 @@ location/retention UI follows R1.4/Phase 2. Windows ACL inheritance
 and POSIX mode 0600 are used for new copies; stronger permission
 handling remains open. Tests cover exact damaged bytes, absent
 primary and oversized refusal; execution is unverified.
+
+#### R1.1 implementation checkpoint: exceptional quarantine
+
+Explicit Config quarantine inspection/confirmation handles readable
+regular oversized or syntactically invalid primary/previous files.
+It refuses valid strict INIs, pending intents, inaccessible entries
+and unsafe links. Bounded malformed files bind exact bytes; oversized
+files bind physical file identity, size and change timestamps without
+reading their contents. This metadata is not a cryptographic snapshot.
+Confirmation rechecks under the primary writer lock, reserves a
+new private sibling quarantine directory, moves without a copy/unlink
+fallback and synchronizes affected directories where supported.
+The management directory must be trusted. POSIX rename depends on
+exclusive directory reservation; no hostile-writer containment is
+claimed. Windows uses non-replacing MoveFileEx WRITE_THROUGH.
+A failed move may leave an empty reserved directory; synchronization
+failure after a move reports the preserved path and consumes inspection.
+Quarantine is persistent recovery data.
+
+Fresh preparation explicitly requires both primary and previous
+generation absent; ordinary recoverable save checks again before
+publication. It does not fabricate domain settings or automatically
+discard a valid backup. Domain-invalid but syntactically valid INIs
+require a separate domain-aware exceptional workflow, still open.
+Domain integration, structured quarantine outcomes, stronger physical
+directory containment and platform verification remain outstanding.
+Synthetic tests cover refusal, changed oversized candidates, moving
+oversized and malformed files, backup recovery and fresh creation;
+execution remains unverified.
 
 #### R1 acceptance gate
 

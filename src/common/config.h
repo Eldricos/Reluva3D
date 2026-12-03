@@ -72,6 +72,26 @@ struct ConfigReconcileResult {
     Error error;
 };
 
+/** Which managed generation an exceptional recovery operation targets. */
+enum class ConfigRecoveryFile { kPrimary, kPrevious };
+
+/** An inspected unusable file. No path or identity is supplied by file contents. */
+class ConfigQuarantine {
+public:
+    uint64_t size() const { return _size; }
+    bool oversized() const { return _oversized; }
+
+private:
+    friend class Config;
+    std::filesystem::path _primary;
+    std::filesystem::path _file;
+    std::string _identity;
+    uint64_t _size = 0;
+    uint64_t _limit = 0;
+    IniValueEncoding _encoding = IniValueEncoding::kPlain;
+    bool _oversized = false;
+};
+
 class Config {
 public:
     static constexpr const char *kGlobalSection = "reluva";
@@ -148,6 +168,30 @@ public:
     Error restoreBackup(const std::filesystem::path &primary, const std::string &section,
                         const std::string &revision, bool preservePrimary,
                         std::filesystem::path &preservedPath);
+    /**
+     * Inspect an oversized or syntactically invalid generation for
+     * explicit quarantine. Readable regular files only; valid INIs
+     * are not eligible. Oversized contents are not loaded.
+     */
+    static Error inspectQuarantine(const std::filesystem::path &primary,
+                                  ConfigRecoveryFile which, ConfigQuarantine &out,
+                                  uint64_t limit = kMainIniLimit,
+                                  IniValueEncoding encoding = IniValueEncoding::kPlain);
+    /**
+     * Move the inspected file into a new exclusive sibling directory.
+     * No replacement of an existing destination. If the move occurred,
+     * preservedPath identifies it even if synchronization fails.
+     */
+    static Error confirmQuarantine(ConfigQuarantine &inspection,
+                                   std::filesystem::path &preservedPath);
+    /**
+     * Prepare an empty strict snapshot only when both generations are
+     * absent. Caller supplies valid new domain settings and saves with
+     * saveRecoverable; no saved generation is deleted by this operation.
+     */
+    Error prepareFreshConfiguration(const std::filesystem::path &primary,
+                                    uint64_t limit = kMainIniLimit,
+                                    IniValueEncoding encoding = IniValueEncoding::kPlain);
     /** Whether recovery inspection observed a primary file. */
     bool recoveryPrimaryExists() const { return _recoveryObserved && _recoveryPrimaryExists; }
     /** Whether the last strict load found a file. */
