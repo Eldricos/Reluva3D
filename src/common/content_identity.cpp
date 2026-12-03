@@ -215,10 +215,7 @@ ConfigRecoveryResult LocalModRegistry::confirmRecoveryDetailed(LocalModRecovery 
     bool preservePrimary, ConfigSaveFault fault) {
     if (inspection._path.empty())
         return {ConfigSaveState::kFailed, Error::fail("Registry recovery requires a current inspection"), {}};
-    std::string revision;
-    if (Error e = newContentIdentity(revision))
-        return {ConfigSaveState::kFailed, std::move(e), {}};
-    auto result = inspection._snapshot.restoreBackupDetailed(inspection._path, "registry", revision,
+    auto result = inspection._snapshot.restoreBackupDetailed(inspection._path, "registry", {},
                                                             preservePrimary, std::move(fault));
     if (result.error)
         return result;
@@ -253,10 +250,6 @@ ConfigSaveResult LocalModRegistry::saveDetailed(ConfigSaveFault fault) {
         if (section.starts_with("mod:") && !retained.contains(section))
             config.removeSection(section);
     config.set("registry", "schema", "1");
-    std::string revision;
-    if (Error e = newContentIdentity(revision))
-        return {ConfigSaveState::kFailed, std::move(e)};
-    config.set("registry", "revision", revision);
     for (const auto &record : _records) {
         const auto section = "mod:" + record.id;
         config.set(section, "game", record.game);
@@ -266,7 +259,7 @@ ConfigSaveResult LocalModRegistry::saveDetailed(ConfigSaveFault fault) {
     auto result = config.saveRecoverableDetailed(std::move(fault), [](const Config &generation) {
         std::vector<LocalModRecord> ignored;
         return decodeRegistry(generation, ignored);
-    });
+    }, "registry");
     if (result.state == ConfigSaveState::kCommitted)
         _snapshot = std::move(config);
     return result;

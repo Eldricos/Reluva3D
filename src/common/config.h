@@ -160,7 +160,8 @@ public:
      */
     Error saveRecoverable();
     /** Detailed publication status; optional synthetic checkpoint failures. */
-    ConfigSaveResult saveRecoverableDetailed(ConfigSaveFault fault = {}, ConfigDomainValidator validator = {});
+    ConfigSaveResult saveRecoverableDetailed(ConfigSaveFault fault = {},
+        ConfigDomainValidator validator = {}, std::string_view revisionSection = {});
     /**
      * Reconcile an interrupted recoverable save under the writer lock.
      * Compare exact recorded generations; refuse unexpected changes.

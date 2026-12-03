@@ -855,6 +855,35 @@ void testSnapshotDirectoryReplacement(const std::filesystem::path &tmp) {
     CHECK(!backup.restoreBackup(path));
 }
 
+void testUnifiedDomainRevision(const std::filesystem::path &tmp) {
+    const auto path = tmp / "revision.ini";
+    Config file;
+    CHECK(!file.loadStrict(path, true));
+    file.set("profile", "value", "first");
+    CHECK(file.saveRecoverableDetailed({}, {}, "profile").state == ConfigSaveState::kCommitted);
+    const auto first = file.generation();
+    CHECK(file.get("profile", "revision") == first);
+    file.set("profile", "value", "second");
+    CHECK(file.saveRecoverableDetailed({}, {}, "profile").state == ConfigSaveState::kCommitted);
+    const auto second = file.generation();
+    CHECK(second != first);
+    CHECK(file.get("profile", "revision") == second);
+    const auto failure = file.saveRecoverableDetailed([](ConfigSavePoint point) {
+        return point == ConfigSavePoint::kPrimary;
+    }, {}, "profile");
+    CHECK(failure.state == ConfigSaveState::kRecoveryRequired);
+    CHECK(file.get("profile", "revision") == second);
+    CHECK(file.generation() == second);
+    CHECK(!Config::reconcileSaveTransaction(path));
+    Config backup;
+    CHECK(!backup.loadBackup(path));
+    CHECK(backup.restoreBackupDetailed(path, "profile", first, false).error);
+    CHECK(backup.restoreBackupDetailed(path, "profile", second, false).error);
+    CHECK(backup.restoreBackupDetailed(path, "profile", {}, false).state == ConfigSaveState::kCommitted);
+    CHECK(backup.generation() != first && backup.generation() != second);
+    CHECK(backup.get("profile", "revision") == backup.generation());
+}
+
 void testRecovery(const std::filesystem::path &tmp) {
     const auto path = tmp / "recoverable.ini";
     Config first;
@@ -1155,6 +1184,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"unexpected transaction changes", testUnexpectedTransactionChanges},
     {"late publication destination changes", testLatePublicationChanges},
     {"snapshot directory replacement", testSnapshotDirectoryReplacement},
+    {"unified domain revision", testUnifiedDomainRevision},
     {"profile domain quarantine and outcomes", testProfileDomainRecovery},
     {"recoverable managed INI", testRecovery},
     {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},

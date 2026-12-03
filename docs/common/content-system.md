@@ -1602,6 +1602,25 @@ and recovery regression assertions. No compilation or execution
 is claimed. Domain revision audit and platform verification remain
 open.
 
+#### R1.1 source audit checkpoint: domain revision continuity
+
+New profile and registry publications use the shared configuration
+generation as their domain revision. Older independent revision
+fields remain readable; successful new saves and restores converge
+to the unified identity. Allocation rejects both currently observed
+generation identities and readable primary/previous domain revisions,
+with bounded retries. The staged revision is not written back to
+the caller until publication commits. Explicit legacy recovery
+revision arguments must be canonical and differ from the observed
+domain revisions. A malformed primary may not expose a usable
+revision; historical/unreadable identities cannot be exhaustively
+checked. This is not a global identity registry (R1.2).
+
+Added regression assertions for unified revision, failure retention,
+rejection of reused recovery revisions and fresh restoration.
+Further resource-limit and platform audit, including test execution,
+remains outstanding. No build result is claimed.
+
 #### R1 acceptance gate
 
 - All 48 owner decisions recorded and accepted: complete.

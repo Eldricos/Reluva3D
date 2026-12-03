@@ -258,23 +258,19 @@ ConfigSaveResult writeStoredContentProfileDetailed(const std::filesystem::path &
     } else if (!profile.revision.empty()) {
         return failed(Error::fail("Previously loaded profile is missing"));
     }
-    std::string revision;
-    if (Error e = newContentIdentity(revision))
-        return failed(std::move(e));
     file.set("profile", "schema", "1");
     file.set("profile", "target", profile.targetId);
     file.set("profile", "id", profile.profileId);
     file.set("profile", "name", profile.name);
-    file.set("profile", "revision", revision);
     file.set("content", "mods", joinList(profile.choices.enabledMods));
     file.set("content", "official", joinList(profile.choices.officialContent));
     file.set("content", "native", profile.choices.nativeMod);
     auto result = file.saveRecoverableDetailed(std::move(fault), [&](const Config &generation) {
         StoredContentProfile ignored;
         return decodeStoredProfile(generation, profile.targetId, profile.profileId, ignored);
-    });
+    }, "profile");
     if (result.state == ConfigSaveState::kCommitted)
-        profile.revision = std::move(revision);
+        profile.revision = file.generation();
     return result;
 }
 
@@ -343,15 +339,12 @@ ConfigRecoveryResult confirmContentProfileRecoveryDetailed(ContentProfileRecover
     StoredContentProfile &out, bool preservePrimary, ConfigSaveFault fault) {
     if (inspection._path.empty())
         return {ConfigSaveState::kFailed, Error::fail("Profile recovery requires a current inspection"), {}};
-    std::string revision;
-    if (Error e = newContentIdentity(revision))
-        return {ConfigSaveState::kFailed, std::move(e), {}};
-    auto result = inspection._snapshot.restoreBackupDetailed(inspection._path, "profile", revision,
+    auto result = inspection._snapshot.restoreBackupDetailed(inspection._path, "profile", {},
                                                             preservePrimary, std::move(fault));
     if (result.error)
         return result;
     auto next = inspection._profile;
-    next.revision = std::move(revision);
+    next.revision = inspection._snapshot.generation();
     inspection = {};
     out = std::move(next);
     return result;
