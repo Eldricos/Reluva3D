@@ -100,7 +100,7 @@ requires schema=1; supported types are assets, native and patch.
 Required IDs must precede their dependants in the enabled list; missing
 IDs, cycles, conflicts and engine/game mismatches are rejected. Official
 identity cannot be declared in a community manifest. Unknown fields
-are not interpreted yet, including release constraints and load hints.
+are not interpreted yet, including load hints.
 Discovery rejects symlinks and case collisions at scan time, but is not
 a secure mount: containment at read time and metadata exclusion remain
 required before connecting the catalog to an engine.
@@ -118,6 +118,16 @@ native menus. Official catalog construction, release-specific mod
 constraints, secure mounts and writable path isolation remain open.
 Profile persistence uses Config's existing save mechanism, not atomic
 replacement. Synthetic persistence and resolution tests are registered.
+
+ModDirectoryArchive indexes loose resources without writing them, excludes
+root metadata and rejects links, special entries and case collisions.
+Reads recheck each path component; this is not race-proof confinement.
+The optional compatibility.game_versions list matches exact lowercase
+effective release IDs. Incompatible enabled native alternatives also
+fail resolution for now. Synthetic tests cover metadata exclusion,
+read-only reads, link replacement (where supported) and release checks.
+Archive adapters, physical path APIs and concurrent hostile mutation
+protection remain outstanding.
 
 Start with an opt-in shared component; do not change engine behavior
 until an adapter is implemented. Reuse Archive and SearchSet where
@@ -140,11 +150,11 @@ the decision and any follow-up work when reviewing each item.
 | Native alternatives | Enabled native mods are available, only selected one mounted | Review unavailable alternatives, activation failures and overlay dependencies |
 | Native enforcement | Resolver only; no native engine bridge yet | Audit every activation path in Phase 3 |
 | Official layers | Trusted catalog only; explicit source/result release and order | Review cumulative branches, language, hashes and official importer in Phase 4 |
-| Release compatibility | Exact release IDs planned; no version ranges | Review release-specific matching and unknown constraints |
+| Release compatibility | Exact lowercase release IDs; no version ranges | Review release-specific matching and unknown constraints |
 | Resource order | Last layer wins; exact-name whiteouts | Review directory deletion, file/directory collisions and archive aliases |
-| Physical paths | Discovery-time link rejection is not secure mounting | Audit reparse points, links, race conditions and path containment |
+| Physical paths | Directory reader rechecks links but has check/open race | Audit reparse points, links, race conditions and path containment |
 | Writable data | Profile-specific storage not implemented | Define safe namespaces, generated data invalidation and save migration |
-| Metadata exclusion | Must not appear in game resource listings | Verify every archive and guest adapter |
+| Metadata exclusion | Root manifest excluded by loose mod reader | Verify every archive and guest adapter |
 | Code permissions | No executable/script authorization implementation yet | Keep adapters opt-in until policy is enforced |
 | Verification | Local full build/style/test checks unavailable; CI pending | Review results and fix failures before Phase 2 |
 | Commit history | First documentation commit lacks personal sign-off | Decide how to satisfy commit checks without rewriting shared history |

@@ -71,6 +71,11 @@ void testResolution() {
     profile.officialContent.clear();
     CHECK(!resolveContent(profile, official, mods, "1.0", "test", "game", plan));
     CHECK(plan.effectiveRelease == "1.0" && plan.mountedMods.size() == 1);
+    auto restricted = mods;
+    restricted.back().releases = {"exp"};
+    CHECK(resolveContent(profile, official, restricted, "1.0", "test", "game", plan));
+    profile.officialContent = {"patch", "expansion"};
+    CHECK(!resolveContent(profile, official, restricted, "1.0", "test", "game", plan));
     profile.enabledMods = {"overlay"};
     profile.nativeMod = "first";
     CHECK(resolveContent(profile, official, mods, "1.0", "test", "game", plan));

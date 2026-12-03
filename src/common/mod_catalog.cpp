@@ -114,7 +114,9 @@ Error readManifest(const std::filesystem::path &path, ModInfo &mod) {
         return Error::fail("Unsupported community mod type: " + type);
     if (Error e = parseIds(fields["dependencies.required"], mod.required))
         return e;
-    return parseIds(fields["conflicts.mods"], mod.conflicts);
+    if (Error e = parseIds(fields["conflicts.mods"], mod.conflicts))
+        return e;
+    return parseIds(fields["compatibility.game_versions"], mod.releases);
 }
 
 Error inspectFolder(ModInfo &mod) {
