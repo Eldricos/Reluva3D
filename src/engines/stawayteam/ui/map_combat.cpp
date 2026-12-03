@@ -117,13 +117,16 @@ void MapScreen::setupCombat() {
     for (size_t i = 0; i < _map.parts.size(); ++i)
         if (_map.parts[i].polygon.size() >= 3 && _map.parts[i].collideable)
             _bouncers.push_back(i);
-    // The characters' health is their model's Hit Points; an enemy's
-    // weapon is in the inventory the map gives it, or else its model's.
+    // The characters' health: the map's Cur Damage, which despite its name
+    // is their hit points, the model's Hit Points by another name
+    // (0x4943b0: one field, +0x88); none set, the model's. An enemy's weapon
+    // is in the inventory the map gives it, or else its model's.
     for (Enemy &e : _enemies) {
         const MapPart &p = _map.parts[e.part];
         const ModelInfo &info = modelInfo(p.model);
-        e.maxHealth = info.hitPoints > 0 ? float(info.hitPoints) : kDefaultHealth;
-        e.health = e.maxHealth;
+        e.maxHealth = info.hitPoints > 0 ? float(info.hitPoints) : p.hitPoints > 0.0f ? p.hitPoints : kDefaultHealth;
+        e.health = p.hitPoints > 0.0f ? p.hitPoints : e.maxHealth;
+        e.maxHealth = std::max(e.maxHealth, e.health);
         e.weapon = weaponOf(p.inventory.empty() ? info.inventory : p.inventory);
         // The map can set its weapon to stun (the Borg's guns).
         e.stuns = p.stuns || (e.weapon && e.weapon->stuns);

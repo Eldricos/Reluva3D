@@ -623,8 +623,14 @@ Game/Background`:
 Saving (`0x5c7ac0`) writes, in `Save Games`, through the game's text
 object writer ([text-object.md](../formats/text-object.md)):
 
-- **`<name>.sav`**, three objects one after another (the game's slot
-  `0xdc`, `0x5c7a50`; `0x4f76f0`, `0x5b6f90`):
+- **`<name>.sav`**: the number 1001, the text's size, then the text as a
+  zlib stream (`0x5c7cf1`, compressed by `0x6018b0`); the reader inflates
+  it after a 1001 and otherwise takes the file as the text itself
+  (`0x5c7fb4`, `0x601910`). The text is three objects one after another
+  (the game's slot `0xdc`, `0x5c7a50`; `0x4f76f0`, `0x5b6f90`), then
+  `Referenced Objects`, a count and the `Object ID` of each object
+  something refers to, the `CLayerHolder`'s `Referenced Object List
+  Location` its place in the text:
   - a `CLayerHolder`: `Current Active Layer=` the number of the map
     shown, then a `Layer` field each map the mission has opened, its
     `CLayerSaveData` as a map's `.zax` holds it but as it stands
@@ -633,14 +639,26 @@ object writer ([text-object.md](../formats/text-object.md)):
     team on a map are its `CEntityStarTrekTeamMember` parts, by their
     `Team Member Info`.
   - a `CPlayerListHolder`: its `Player` array, of references.
-  - the game's `CStarTrekSaveData` (`0x5b4300` on registers it): the
-    current team (references), the `Roster` (a `CTeamMemberInfo` each,
-    with its inventory as it stands), `Mission Time`, `Current Mission`
-    and `Next Mission` ("Mission 03/Mission 03"), `Current Objectives`
-    (the mission's objective manager as it stands), `Discovered Items`
-    (true or false for each item, by its place in the items' table),
-    `Initial Team` and a second `Current Team` (the officers by their
-    places in the roster *(inferred)*), `Score`, the noises, the move list and more.
+  - the game's `CStarTrekSaveData` (`0x5b4300` on registers it):
+    `Current Team`, references to the officers' parts ("0x0C700FD8
+    (CEntityStarTrekTeamMember)"); the `Roster` (a `CTeamMemberInfo`
+    each, its `Inventory` of `CStarTrekInventoryItemHolder`s, an item's
+    `Count` -1 for none); `Mission Time`, `Current Mission` and `Next
+    Mission` ("Mission 03/Mission 03"); `Current Objectives` (the
+    mission's objective manager as it stands); `Discovered Items`, an `Is
+    Discovered` for each item definition, in the order of their names
+    with their folders under `Item Definitions` ("Enemy Weapons/Borg
+    Gun"), a name that begins another first: a new game's 60 are each
+    definition's `Starts Discovered`; `Initial Team` and `Current Team
+    Member`, the officers by their places in the roster; `Net Player
+    Info`, each player's chosen officers; `Simulation Time`, `Score`,
+    the noises, the move list and more.
+  - a map's characters as they stand: `Cur Damage`, their hit points
+    (the model's `Hit Points` by another name, one field, `+0x88`,
+    `0x4943b0`), their facing, their `Inventory` of items with their
+    counts (`Rounds`), charge (`Current Energy`) and `Weapon Setting`, a
+    team member's `Team Member Move State`, an enemy's `CBorgAI` and its
+    `Current State`.
 - **`<name>.DSC`**, a `CSaveGameDescription` (`0x553cf0`, written by
   `0x40d7b0`): `Version`, `Mission Time`, `Total Time`, `Mission`,
   `Mission Name`, `Mission Desc`, `Is In Game`, `Is Quick Save`.
@@ -751,17 +769,20 @@ ID`, `0x40d8f7`).
   and Reluva never writes them. Loading one reads its `.sav`: the
   mission, score and items found from its `CStarTrekSaveData`, the time
   of the missions done as `Total Time` less `Mission Time` *(inferred)*,
-  and the team, the second `Current Team`'s places in the saved
-  `Roster`, each matched by name to the game's roster, with their saved
-  items. Each saved map opens from its `CLayerSaveData` in place of its
+  and the team, `Current Team Member`'s places in the saved `Roster`,
+  each matched by name to the game's roster, with their saved items. The
+  items found go by the program's order of the definitions (`itemOrder`). Each saved map opens from its `CLayerSaveData` in place of its
   `.zax` (`readMap`, `game/map.cpp`), without its spawn actions or
   camera scripts, the team where their parts stand
   (`MapScreen::restoreTeam`), the one shown the `Current Active Layer`;
   the objectives as `Current Objectives` has them, and the mission's
-  time. What Reluva reads from a map's parts comes back as saved
-  (where they are, whether they're there); what it doesn't, the
-  enemies' and actions' states under way, the noises, the officers'
-  health and orders, starts afresh.
+  time. What Reluva reads from a map's parts comes back as saved: where
+  they are and whether they're there, the characters' hit points, the
+  enemies' states, and each officer's facing, move and items with their
+  counts, charge and setting (`MapScreen::restoreOfficer`); a move state
+  of 0 taken as crouching, 1 walking and 2 running *(inferred)*. What it
+  doesn't starts afresh: the actions' delays and the states' progress
+  under way, the noises, the officers' orders, and who's chosen.
 
 ## Sources and checks
 
@@ -786,5 +807,7 @@ ID`, `0x40d8f7`).
 
 ## Open questions
 
-- **The original's saves:** no save the original wrote has been looked
-  at; Reluva reads them as the program's writer says they are.
+- **The original's saves:** the time of the missions done, taken as
+  `Total Time` less `Mission Time`: a Mission 1 save has 0.017 between
+  them, so something else may be in `Total Time`; and what the move
+  states' numbers mean.

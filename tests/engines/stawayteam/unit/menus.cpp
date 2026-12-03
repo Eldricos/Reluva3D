@@ -799,9 +799,9 @@ void testDebriefing() {
     CHECK(screen.handleEvent(space, 3500) == DebriefingScreen::Choice::kContinue);
 }
 void testOriginalSaves(const std::filesystem::path &tmp) {
-    // The original's saves, as its text writer writes them: a description,
-    // and the maps' holder, the team's list and the game's data one after
-    // another (0x5c7ac0, 0x4f76f0).
+    // The original's saves, as its writer writes them: a description, and
+    // the maps' holder, the team's list and the game's data one after
+    // another (0x5c7ac0, 0x4f76f0), compressed.
     const std::filesystem::path folder = tmp / "Save Games";
     std::filesystem::create_directories(folder);
     const auto write = [](const std::filesystem::path &path, const std::string &text) {
@@ -811,20 +811,55 @@ void testOriginalSaves(const std::filesystem::path &tmp) {
                                   "\tTotal Time=600\r\n\tMission=Mission 03/Mission 03\r\n"
                                   "\tMission Name=Outpost\r\n\tMission Desc=\r\n\tIs In Game=1\r\n"
                                   "\tIs Quick Save=0\r\n}\r\n");
-    write(folder / "Outpost.sav",
-          "CLayerHolder\r\n{\r\n\tCurrent Active Layer=1\r\n\tLayer=\r\n\tLayer=CLayerSaveData\r\n\t{\r\n"
-          "\t\tWidth=2000\r\n\t\tPartial File Name=Mission 03/03 Outpost\r\n\t}\r\n}\r\n"
-          "CPlayerListHolder\r\n{\r\n\tPlayer=Array\r\n\t{\r\n\t\tItem Count=0\r\n\t}\r\n}\r\n"
-          "CStarTrekSaveData\r\n{\r\n\tCurrent Team=Array\r\n\t{\r\n\t\tItem Count=1\r\n\t\tCurrent Team=0x00AB1234\r\n"
-          "\t}\r\n\tRoster=Array\r\n\t{\r\n\t\tItem Count=2\r\n\t\tRoster=CTeamMemberInfo\r\n\t\t{\r\n"
-          "\t\t\tFirst Name=Chad\r\n\t\t\tLast Name=Verax\r\n\t\t}\r\n\t\tRoster=CTeamMemberInfo\r\n\t\t{\r\n"
-          "\t\t\tFirst Name=Slovaak\r\n\t\t\tInventory=Array\r\n\t\t\t{\r\n\t\t\t\tItem Count=1\r\n"
-          "\t\t\t\tInventory=CStarTrekInventoryItem\r\n\t\t\t\t{\r\n\t\t\t\t\tInventory Definition=Hypospray\r\n"
-          "\t\t\t\t\tCount=2\r\n\t\t\t\t}\r\n\t\t\t}\r\n\t\t}\r\n\t}\r\n\tMission Time=90.5\r\n"
-          "\tCurrent Mission=Mission 03/Mission 03\r\n\tDiscovered Items=Array\r\n\t{\r\n\t\tItem Count=3\r\n"
-          "\t\tDiscovered Items=0\r\n\t\tDiscovered Items=1\r\n\t\tDiscovered Items=1\r\n\t}\r\n"
-          "\tCurrent Team=Array\r\n\t{\r\n\t\tItem Count=1\r\n\t\tCurrent Team Member=1\r\n\t}\r\n"
-          "\tScore=450\r\n}\r\n");
+    // The game's data as a real one has it: Current Team the officers' parts,
+    // Current Team Member their places in the roster, Discovered Items a flag
+    // for each item in the program's order.
+    const std::string text =
+        "CLayerHolder\r\n{\r\n\tReferenced Object List Location=0x00000000\r\n\tCurrent Active Layer=1\r\n"
+        "\tLayer=\r\n\tLayer=CLayerSaveData\r\n\t{\r\n\t\tWidth=2000\r\n"
+        "\t\tPartial File Name=Mission 03/03 Outpost\r\n\t}\r\n}\r\n"
+        "CPlayerListHolder\r\n{\r\n\tPlayer=Array\r\n\t{\r\n\t\tItem Count=0\r\n\t}\r\n}\r\n"
+        "CStarTrekSaveData\r\n{\r\n\tCurrent Team=Array\r\n\t{\r\n\t\tItem Count=1\r\n"
+        "\t\tTeam Member=0x00AB1234 (CEntityStarTrekTeamMember)\r\n\t}\r\n\tRoster=Array\r\n\t{\r\n"
+        "\t\tItem Count=2\r\n\t\tRoster=CTeamMemberInfo\r\n\t\t{\r\n\t\t\tFirst Name=Chad\r\n"
+        "\t\t\tLast Name=Verax\r\n\t\t}\r\n\t\tRoster=CTeamMemberInfo\r\n\t\t{\r\n"
+        "\t\t\tFirst Name=Slovaak\r\n\t\t\tInventory=Array\r\n\t\t\t{\r\n\t\t\t\tItem Count=1\r\n"
+        "\t\t\t\tInventory Item=CStarTrekInventoryItemHolder\r\n\t\t\t\t{\r\n"
+        "\t\t\t\t\tInventory Definition=Hypospray\r\n\t\t\t\t\tCount=2\r\n\t\t\t\t}\r\n\t\t\t}\r\n"
+        "\t\t}\r\n\t}\r\n\tMission Time=90.5\r\n\tCurrent Mission=Mission 03/Mission 03\r\n"
+        "\tDiscovered Items=Array\r\n\t{\r\n\t\tItem Count=3\r\n\t\tIs Discovered=0\r\n"
+        "\t\tIs Discovered=1\r\n\t\tIs Discovered=1\r\n\t}\r\n"
+        "\tCurrent Team Member=Array\r\n\t{\r\n\t\tItem Count=1\r\n\t\tCurrent Team Member=1\r\n\t}\r\n"
+        "\tScore=450\r\n}\r\nReferenced Objects\r\n{\r\n\t1\r\n\t0x00AB1234\r\n}\r\n";
+    // Saved as the program writes it: 1001, the text's size, the text as a
+    // zlib stream (0x5c7cf1), here of stored blocks.
+    std::string sav;
+    const auto put32 = [&](uint32_t v) {
+        for (int i = 0; i < 4; ++i)
+            sav += char(v >> (8 * i));
+    };
+    put32(1001);
+    put32(uint32_t(text.size()));
+    sav += "\x78\x01";
+    for (size_t at = 0; at < text.size(); at += 65535) {
+        const size_t n = std::min<size_t>(65535, text.size() - at);
+        sav += char(at + n == text.size() ? 1 : 0);
+        sav += char(n & 0xff);
+        sav += char(n >> 8);
+        sav += char(~n & 0xff);
+        sav += char((~n >> 8) & 0xff);
+        sav += text.substr(at, n);
+    }
+    uint32_t a = 1;
+    uint32_t b = 0;
+    for (const unsigned char c : text) {
+        a = (a + c) % 65521;
+        b = (b + a) % 65521;
+    }
+    const uint32_t adler = b << 16 | a;
+    for (int i = 3; i >= 0; --i)
+        sav += char(adler >> (8 * i));
+    write(folder / "Outpost.sav", sav);
     write(folder / "broken.DSC", "CSomethingElse\r\n{\r\n}\r\n");
     const auto saves = listOriginalSaves(folder);
     CHECK(saves.size() == 1);
@@ -850,6 +885,10 @@ void testOriginalSaves(const std::filesystem::path &tmp) {
     const std::vector<TeamMember> team = originalTeam(game, roster);
     CHECK(team.size() == 1 && team[0].id == "Slovaak" && team[0].portrait == "Vulcan" &&
           team[0].inventory.size() == 1 && team[0].inventory[0].name == "Hypospray" && team[0].inventory[0].count == 2);
+    // Saved as text alone, as the program's reader takes too (0x5c7fb4).
+    write(folder / "Outpost.sav", text);
+    OriginalGame plain;
+    CHECK(!readOriginalGame(save.original, plain) && plain.maps.size() == 1 && originalTeam(plain, roster).size() == 1);
     CHECK(originalMission("Mission 12/Mission 12") == 12 && originalMission("") == 0);
 }
 

@@ -993,6 +993,52 @@ void testPatrolPath() {
     CHECK(runUntil([&] { return near(100.0f, 100.0f); }, now + 4000));
 }
 
+void testSavedParts() {
+    // A map as a saved game has it: its characters' Cur Damage their hit
+    // points (0x4943b0), 0 their model's; a team member's part giving the
+    // officer back their hit points, facing, move and items.
+    const std::string zax =
+        "CLayerSaveData\n{\n\tWidth=2000\n\tHeight=2000\n\tView Position=500.000000,500.000000\n"
+        "\tTree List=CSortList2D\n\t{\n"
+        "\t\tLevel Part=CEntityStarTrekTeamMember\n\t\t{\n\t\t\tName=Ann\n\t\t\tModel=Bodies/Body\n"
+        "\t\t\tPosition X=600\n\t\t\tPosition Y=640\n\t\t\tCur Damage=40\n\t\t\tFacing Angle=3.14159\n"
+        "\t\t\tTeam Member Info=Ann\n\t\t\tTeam Member Move State=2\n"
+        "\t\t\tInventory=CInventory\n\t\t\t{\n\t\t\t\tInventory List=Array\n\t\t\t\t{\n\t\t\t\t\tItem Count=2\n"
+        "\t\t\t\t\tInventory Item=CStarTrekEnergyWeaponInventoryItem\n\t\t\t\t\t{\n"
+        "\t\t\t\t\t\tDefinition Index=Phaser\n\t\t\t\t\t\tWeapon Setting=Stun\n\t\t\t\t\t\tCurrent Energy=60\n"
+        "\t\t\t\t\t}\n\t\t\t\t\tInventory Item=CStarTrekCountInventoryItem\n\t\t\t\t\t{\n"
+        "\t\t\t\t\t\tDefinition Index=Hypospray\n\t\t\t\t\t\tRounds=2\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t}\n"
+        "\t\tLevel Part=CEntityWalking\n\t\t{\n\t\t\tName=Hurt\n\t\t\tModel=Bodies/Body\n\t\t\tPosition X=900\n"
+        "\t\t\tPosition Y=900\n\t\t\tCur Damage=30\n\t\t\tActivity=Array\n\t\t\t{\n\t\t\t\tItem Count=1\n"
+        "\t\t\t\tActivity=CBorgAI\n\t\t\t\t{\n\t\t\t\t\tCurrent State=Patrol\n\t\t\t\t}\n\t\t\t}\n\t\t}\n"
+        "\t\tLevel Part=CEntityWalking\n\t\t{\n\t\t\tName=Whole\n\t\t\tModel=Bodies/Body\n\t\t\tPosition X=950\n"
+        "\t\t\tPosition Y=900\n\t\t\tCur Damage=0\n\t\t\tActivity=Array\n\t\t\t{\n\t\t\t\tItem Count=1\n"
+        "\t\t\t\tActivity=CBorgAI\n\t\t\t\t{\n\t\t\t\t\tCurrent State=Patrol\n\t\t\t\t}\n\t\t\t}\n\t\t}\n"
+        "\t}\n}\n";
+    MemoryArchive data;
+    data.files["Levels/Test.zax"] = std::vector<uint8_t>(zax.begin(), zax.end());
+    data.files["Cache/Models/Bodies/Body.mdl16"] = modelFile("Body", 1, 1, 95.0f);
+    TextObject rules;
+    CHECK(!readTextObject("CRules\n{\n\tCustom Rules=CCustomRules\n\t{\n\t\tScreen Pos=0,0\n"
+                          "\t\tScreen Size=200,200\n\t}\n}\n",
+                          rules));
+    GameOptions options;
+    TeamMember ann;
+    ann.id = "Ann";
+    ann.firstName = "Ann";
+    ann.bodyModel = "Bodies/Body";
+    ann.inventory = {{"Tricorder", -1}};
+    GameMap map;
+    CHECK(!loadMap(data, "Levels/Test.zax", map));
+    MapScreen screen(data, rules, map, options, 0, {ann}, {}, nullptr, true);
+    screen.restoreTeam();
+    const MapScreen::Officer &o = screen.officers()[0];
+    CHECK(o.present && o.x == 600.0f && o.y == 640.0f && o.health == 40.0f && o.maxHealth == 95.0f);
+    CHECK(o.move == 1 && o.items.size() == 2 && o.items[0].name == "Phaser" && o.items[0].stun &&
+          o.items[0].energy == 60.0f && o.items[1].name == "Hypospray" && o.items[1].count == 2);
+    CHECK(screen.enemies().size() == 2 && screen.enemies()[0].health == 30.0f && screen.enemies()[1].health == 95.0f);
+}
+
 void testSpawnPoints() {
     // Ann, a scientist, at "science 1" before the away team's points,
     // which doesn't turn her (Set Facing Angle 0); Bob at Away Team Spawn
@@ -4355,4 +4401,5 @@ static const reluva::test::Suite
                {"fractal", [](const std::filesystem::path &) { testFractal(); }},
                {"script on another map", [](const std::filesystem::path &) { testScriptOnAnotherMap(); }},
                {"patrol path", [](const std::filesystem::path &) { testPatrolPath(); }},
+               {"saved parts", [](const std::filesystem::path &) { testSavedParts(); }},
            });

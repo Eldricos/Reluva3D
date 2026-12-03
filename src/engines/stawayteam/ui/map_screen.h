@@ -1013,6 +1013,9 @@ private:
     // team holds has failed.
     void checkNeedItems();
     void runSpawnActions();
+    // Officer `o` as a saved game's part `p` of the map had them
+    // (restoreTeam).
+    void restoreOfficer(Officer &o, const MapPart &p);
     void endMission(bool completed, const std::string &script, const std::string &line);
     // The team's noises: ageing, and their rings shown (map_noise.cpp).
     void updateNoises(float seconds);

@@ -538,10 +538,7 @@ void MainMenu::loadOriginal(const SaveGame &save) {
         log::warning("%s", err.message.c_str());
         return;
     }
-    std::vector<std::string> items;
-    for (const auto &[name, item] : loadItems(_data))
-        items.push_back(name);
-    _campaign = originalCampaign(game, save, items);
+    _campaign = originalCampaign(game, save, itemOrder(_data));
     if (Error err = loadMission(_data, _campaign.mission, _mission)) {
         log::warning("%s: mission %d: %s", save.name.c_str(), _campaign.mission, err.message.c_str());
         return;

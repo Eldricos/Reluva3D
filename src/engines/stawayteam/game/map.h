@@ -48,6 +48,9 @@ struct MapPart {
     bool halfHeight = false;                      // its Half Height: cutting an enemy's drawn sight too
     int settled = 0;                              // updates since it was put there (Updates Since Relocate)
     std::vector<std::string> inventory;           // its items' definitions (Inventory's Definition Index)
+    const TextObject *inventoryList = nullptr;    // those items as the map has them (a saved game's, with their state)
+    float hitPoints = 0.0f;                       // its hit points (Cur Damage, 0x4943b0); 0 or less: its model's
+    int moveState = -1;                           // a team member's Team Member Move State; -1 for none
     bool stuns = false;                           // an item of its set to stun (its Weapon Setting)
     const TextObject *destroyedAction = nullptr;  // run as it's killed
     std::string category;                         // its Category: "Enemy", "Decoy,Player"...

@@ -21,10 +21,9 @@ None now.
 
 ## Inferred
 
-- **The original's saves:** read as the program writes them, none of
-  its own having been looked at; the items found by their places in the
-  definitions' order, and the missions' time as the total less the
-  mission's ([systems/menus.md](systems/menus.md#the-originals-saves)).
+- **The original's saves:** the missions' time as the total less the
+  mission's, and a team member's move state's numbers
+  ([systems/menus.md](systems/menus.md#the-originals-saves)).
 - **Skipping a camera script:** the info line cleared, as Reluva reads
   `0x5c9d80`'s empty message
   ([systems/maps.md](systems/maps.md#in-reluva)).
@@ -83,3 +82,8 @@ it belongs to says so, an item can go. -->
   (`0x4e81c0`); the `.rds` reader's lines (`0x4ae9c0`); frm16's flags and
   bytes 10-11 (`0x4b3d20`); `BlackBias.pal` loaded and unused
   (`0x44bbca`); the class table's five unnamed properties (`0x4c2c20`).
+- **December 2026, from two saves the original wrote** (a new game's and
+  Mission 1's at three minutes): the `.sav` compressed (`0x5c7cf1`);
+  the team in `Current Team Member`; `Discovered Items` by the
+  definitions' names in order; a character's `Cur Damage` its hit
+  points (`0x4943b0`).

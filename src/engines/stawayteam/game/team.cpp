@@ -130,6 +130,23 @@ bool setToStun(const TextObject &item) {
     return text(item, "Weapon Setting") == "Stun" || item.integer("Weapon Kills").value_or(1) == 0;
 }
 
+std::vector<std::string> itemOrder(const Archive &data) {
+    // A name that begins another comes first ("Extractor" before
+    // "Extractor Healing and Paralysis"), as a new game's save shows.
+    const std::string folder = "Inventory/Item Definitions";
+    std::vector<std::pair<std::string, std::string>> named;
+    for (const std::string &path : filesIn(data, folder, ".txt", true)) {
+        std::string key = normalizeArchiveName(path).substr(folder.size() + 1);
+        key.resize(key.size() - 4);
+        named.emplace_back(std::move(key), stem(path));
+    }
+    std::sort(named.begin(), named.end());
+    std::vector<std::string> out;
+    for (auto &[key, name] : named)
+        out.push_back(std::move(name));
+    return out;
+}
+
 std::map<std::string, ItemDefinition> loadItems(const Archive &data) {
     std::map<std::string, ItemDefinition> out;
     // The enemies' are in folders of it, and named with them ("Enemy

@@ -222,6 +222,15 @@ struct ItemDefinition {
 std::map<std::string, ItemDefinition> loadItems(const Archive &data);
 
 /**
+ * The item definitions' names (as loadItems keys them) in the program's
+ * order, its saves' Discovered Items going by it: by their names with their
+ * folders under `Item Definitions` ("Enemy Weapons/Borg Gun"), without
+ * their `.txt`, regardless of case
+ * (docs/engines/stawayteam/systems/menus.md#the-originals-saves).
+ */
+std::vector<std::string> itemOrder(const Archive &data);
+
+/**
  * Whether an inventory item stuns rather than kills (0x5cf4d0): its Weapon
  * Setting is Stun, or, for the hand weapons, which have Weapon Kills in its
  * place, that is 0.

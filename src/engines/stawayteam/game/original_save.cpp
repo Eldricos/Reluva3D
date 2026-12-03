@@ -3,6 +3,7 @@
 
 #include "engines/stawayteam/game/original_save.h"
 
+#include "common/zip.h"
 #include "engines/stawayteam/formats/frame.h"
 
 #include <algorithm>
@@ -21,6 +22,16 @@ Error readFile(const std::filesystem::path &path, std::string &out) {
         return Error::fail(path.string() + ": can't be opened");
     out.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
     return Error::success();
+}
+
+// A saved game's first four bytes when its text is compressed (0x5c7cf1),
+// and the most text Reluva takes from one (the retail's are under 3 MB).
+constexpr uint32_t kCompressedSave = 1001;
+constexpr uint32_t kMostSaveText = 256u << 20;
+
+uint32_t le32(const char *p) {
+    return uint32_t(uint8_t(p[0])) | uint32_t(uint8_t(p[1])) << 8 | uint32_t(uint8_t(p[2])) << 16 |
+           uint32_t(uint8_t(p[3])) << 24;
 }
 
 std::string text(const TextObject &o, std::string_view key) {
@@ -124,6 +135,18 @@ Error readOriginalGame(const std::filesystem::path &dsc, OriginalGame &out) {
     std::string bytes;
     if (Error err = readFile(sav, bytes))
         return err;
+    // Compressed as the program writes it: 1001, the text's size, then the
+    // text as a zlib stream (0x5c7cf1); without the 1001, the text itself,
+    // as its reader takes it too (0x5c7fb4).
+    if (bytes.size() >= 8 && le32(bytes.data()) == kCompressedSave) {
+        const uint32_t size = le32(bytes.data() + 4);
+        if (size > kMostSaveText)
+            return Error::fail(sav.string() + ": its text's said to be " + std::to_string(size) + " bytes");
+        std::vector<uint8_t> text;
+        if (Error err = inflateZlib(reinterpret_cast<const uint8_t *>(bytes.data()) + 8, bytes.size() - 8, size, text))
+            return Error::fail(sav.string() + ": " + err.message);
+        bytes.assign(text.begin(), text.end());
+    }
     // The maps' holder, the team's list, then the game's data, one after
     // another (0x4f76f0, 0x5b6f90).
     std::vector<TextObject> objects;
@@ -162,8 +185,9 @@ Campaign originalCampaign(const OriginalGame &game, const SaveGame &save, const 
     if (const int mission = originalMission(text(data, "Current Mission")))
         c.mission = mission;
     c.score = int(data.integer("Score").value_or(0));
-    // An item found is true at its place in the items' table *(inferred:
-    // the table's order taken for the definitions' files')*.
+    // An item found is true at its place in the items' order (itemOrder),
+    // as a new game's save, its flags each definition's Starts Discovered,
+    // shows.
     const std::vector<long> found = numbers(data.object("Discovered Items"));
     c.discovered.clear();
     for (size_t i = 0; i < found.size() && i < items.size(); ++i)
@@ -182,14 +206,10 @@ std::vector<TeamMember> originalTeam(const OriginalGame &game, const std::vector
     for (const TextField *item : saved->items())
         if (item->object)
             officers.push_back(item->object.get());
-    // The second Current Team: the officers on it by their places in the
-    // roster (0x5b43ef; the first, of references, isn't read back here).
-    const TextObject *current = nullptr;
-    for (const TextField &f : data.fields)
-        if (f.key == "Current Team" && f.object && !f.object->items().empty() &&
-            !f.object->items().front()->value.starts_with("0x"))
-            current = f.object.get();
-    for (const long index : numbers(current)) {
+    // The officers on it by their places in the roster, Current Team Member
+    // (0x5b43ef); Current Team holds the same as references to their parts
+    // on the maps, not read back here.
+    for (const long index : numbers(data.object("Current Team Member"))) {
         if (index < 0 || size_t(index) >= officers.size())
             continue;
         TeamMember m = readTeamMember(*officers[size_t(index)]);

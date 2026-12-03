@@ -1094,7 +1094,11 @@ They tell one another, by actions:
   items' `Definition Index` (30 of Mission 01's 32 enemies have a
   weapon); a model's `Default Entity` has one too; the officers have the
   roster's.
-- **Health:** a model's `Hit Points` (the Romulan's 100); the team
+- **Health:** a model's `Hit Points` (the Romulan's 100), the same field
+  as a part's `Cur Damage`, which despite its name is its hit points
+  (`+0x88`, `0x4943b0`): a map sets some of its own (60 characters: 20
+  Romulans at 50, the Klingon scientists at 20), and a saved game's are
+  as they stood; the team
   bar's `Health Bar Background` and `Foreground` at Rules.txt's `Team
   Health Offset` (54, 7) in each officer's slot. The characters'
   models have `Shoot1`, `Death`, `Dead` and `Throw` sequences.
@@ -1667,8 +1671,10 @@ and the other parts of its categories, in its oval, a part its own
 Fighting (`ui/map_combat.cpp`): sight is blocked by the outlines (`Bounds
 Poly`) of the parts shown that collide and stand full height, about
 where they stand, a line crossing one's edge *(inferred)*; the enemies
-themselves don't block it. Each character has their model's Hit Points,
-or 100 without *(inferred)*, and the first weapon of theirs whose
+themselves don't block it. Each character has their map part's `Cur
+Damage` as their hit points, or with none set (0, as 590 of the maps'
+characters have, or below) their model's Hit Points, or 100 without
+*(inferred)*, and the first weapon of theirs whose
 Inventory Type is Primary, as an enemy attacking takes (`0x42945a`,
 `0x418d70`); without one, the first that shoots, or else one that strikes
 *(inferred)*, which for all 600 of the maps' enemies is the same. An enemy attacking shoots its

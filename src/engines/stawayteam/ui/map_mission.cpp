@@ -51,6 +51,42 @@ void MapScreen::arrive(size_t officer, const Officer &state, float x, float y) {
     }
 }
 
+void MapScreen::restoreOfficer(Officer &o, const MapPart &p) {
+    // As the saved game had them: their hit points (Cur Damage), their
+    // facing, and their items with their counts, charge and setting; their
+    // move the button's, Team Member Move State 0 crouching, 1 walking, 2
+    // running (inferred: the button's order, 0x51a600).
+    if (p.hitPoints > 0.0f)
+        o.health = std::min(o.maxHealth, p.hitPoints);
+    o.direction = animation(p.model, "Idle").direction(p.angle);
+    if (p.moveState >= 0 && p.moveState <= 2)
+        o.move = p.moveState == 0 ? 2 : p.moveState - 1;
+    if (!p.inventoryList)
+        return;
+    std::vector<Officer::Held> items;
+    std::vector<std::string> names;
+    for (const TextField *field : p.inventoryList->items()) {
+        if (!field->object)
+            continue;
+        const TextObject &saved = *field->object;
+        Officer::Held held;
+        held.name = readText(&saved, "Definition Index");
+        if (held.name.empty())
+            continue;
+        held.count = int(saved.integer("Rounds").value_or(-1));
+        held.energy = float(saved.number("Current Energy").value_or(100.0));
+        held.stun = setToStun(saved);
+        names.push_back(held.name);
+        items.push_back(std::move(held));
+    }
+    o.items = std::move(items);
+    o.weapon = weaponOf(names);
+    o.item = -1;
+    for (size_t k = 0; k < o.items.size(); ++k)
+        if (o.weapon && o.items[k].name == o.weapon->name && o.item < 0)
+            o.item = int(k);
+}
+
 void MapScreen::restoreTeam() {
     _scripts.clear();
     _teamShown = true;
@@ -64,6 +100,7 @@ void MapScreen::restoreTeam() {
             placeOf(part, o.x, o.y);
             o.present = true;
             _partStates[part].deleted = true;
+            restoreOfficer(o, p);
             break;
         }
     }
@@ -337,13 +374,17 @@ bool MapScreen::runTeamAction(const TextObject *action, int instigator, int trig
             placeOf(part, x, y);
             _partStates[part].deleted = true;
             const size_t officer = addMember(member, true, x, y);
-            // The hurt it's taken kept (its +0x88), and its facing.
+            // Its hit points kept (its +0x88), and its facing.
             Officer &joined = _officers[officer];
             float angle = p.angle;
             if (const auto e = _enemyOfPart.find(part); e != _enemyOfPart.end()) {
                 const Enemy &was = _enemies[e->second];
                 angle = was.angle;
-                joined.health = std::max(0.0f, joined.maxHealth - std::max(0.0f, was.maxHealth - was.health));
+                joined.health = was.health;
+                joined.maxHealth = std::max(joined.maxHealth, was.health);
+            } else if (p.hitPoints > 0.0f) {
+                joined.health = p.hitPoints;
+                joined.maxHealth = std::max(joined.maxHealth, p.hitPoints);
             }
             joined.direction = animation(p.model, "Idle").direction(angle);
             // Whose rescue or protection names them is theirs now.

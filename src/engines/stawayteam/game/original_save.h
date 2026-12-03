@@ -42,7 +42,8 @@ Error readOriginalGame(const std::filesystem::path &dsc, OriginalGame &out);
 
 /**
  * The campaign as saved: the mission, the score, and the items found,
- * `items` being the item definitions' names in the program's order;
+ * `items` being the item definitions' names in the program's order
+ * (itemOrder);
  * `save` gives the times.
  */
 Campaign originalCampaign(const OriginalGame &game, const SaveGame &save, const std::vector<std::string> &items);

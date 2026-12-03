@@ -173,13 +173,16 @@ MapPart readPart(const std::string &className, const TextObject &o) {
     part.fullHeight = o.integer("Full Height").value_or(1) != 0;
     part.halfHeight = o.integer("Half Height").value_or(0) != 0;
     part.settled = int(o.integer("Updates Since Relocate").value_or(0));
-    if (const TextObject *inventory = o.object("Inventory"))
-        if (const TextObject *list = inventory->object("Inventory List"))
-            for (const TextField *item : list->items())
-                if (item->object) {
-                    part.inventory.push_back(text(*item->object, "Definition Index"));
-                    part.stuns = part.stuns || setToStun(*item->object);
-                }
+    part.hitPoints = float(o.number("Cur Damage").value_or(0.0));
+    part.moveState = int(o.integer("Team Member Move State").value_or(-1));
+    const TextObject *inventory = o.object("Inventory");
+    part.inventoryList = inventory ? inventory->object("Inventory List") : nullptr;
+    if (part.inventoryList)
+        for (const TextField *item : part.inventoryList->items())
+            if (item->object) {
+                part.inventory.push_back(text(*item->object, "Definition Index"));
+                part.stuns = part.stuns || setToStun(*item->object);
+            }
     part.polygon = readPolygon(text(o, "Polygon"));
     part.angle = float(o.number("Facing Angle").value_or(0.0));
     part.overlay = text(o, "Overlay Model");
