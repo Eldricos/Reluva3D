@@ -38,6 +38,9 @@ Error Config::load(const std::filesystem::path &path) {
     _loadedSections.clear();
     _strictLoaded = false;
     _loadedFile = false;
+    _recoveryObserved = false;
+    _recoveryPrimaryExists = false;
+    _recoveryPrimaryBytes.clear();
 
     std::ifstream in(path);
     if (!in)
@@ -158,6 +161,30 @@ bool validIniText(std::string_view text) {
 
 constexpr uint64_t kManagedIniLimit = 4 * 1024 * 1024;
 
+// Observe raw bytes, not parsed settings: a corrupt primary must be
+// recoverable, but a subsequent repair must not be silently replaced.
+Error observePrimary(const std::filesystem::path &path, bool &exists, std::vector<uint8_t> &bytes) {
+    std::error_code ec;
+    const auto absolute = std::filesystem::absolute(path, ec);
+    if (path.empty() || ec)
+        return Error::fail("Invalid recovery path");
+    const auto status = std::filesystem::symlink_status(absolute, ec);
+    if (ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(status))) {
+        exists = false;
+        bytes.clear();
+        return Error::success();
+    }
+    if (ec || !plainContentFile(absolute, status))
+        return Error::fail("Unsafe recovery primary");
+    const auto parent = std::filesystem::canonical(absolute.parent_path(), ec);
+    if (ec)
+        return Error::fail("Cannot resolve recovery directory");
+    if (Error e = readContentFile(parent / absolute.filename(), kManagedIniLimit, bytes))
+        return e;
+    exists = true;
+    return Error::success();
+}
+
 std::filesystem::path backupPath(const std::filesystem::path &primary) {
     auto path = primary;
     path += ".previous";
@@ -274,8 +301,8 @@ Error Config::saveStrictAtomic() const {
 }
 
 Error Config::saveRecoverable() {
-    if (!_strictLoaded || _path.empty())
-        return Error::fail("Recoverable save requires a strict-load snapshot");
+    if (!_strictLoaded || _path.empty() || _recoveryObserved)
+        return Error::fail("Recoverable save requires a strict primary snapshot");
     std::string serialized;
     if (Error e = serializeAtomic(true, serialized))
         return e;
@@ -305,10 +332,28 @@ Error Config::saveRecoverable() {
     return Error::success();
 }
 
+Error Config::checkRecoverableSnapshot() const {
+    if (!_strictLoaded || _path.empty() || _recoveryObserved)
+        return Error::fail("Strict primary snapshot required");
+    Config current;
+    if (Error e = current.loadStrict(_path, true))
+        return e;
+    if (current._loadedFile != _loadedFile || current._sections != _loadedSections)
+        return Error::fail("Configuration changed since load; reload before saving");
+    return Error::success();
+}
+
 Error Config::loadBackup(const std::filesystem::path &primary) {
     if (primary.empty())
         return Error::fail("Invalid backup destination");
-    return loadStrict(backupPath(primary));
+    Config next;
+    if (Error e = next.loadStrict(backupPath(primary)))
+        return e;
+    if (Error e = observePrimary(primary, next._recoveryPrimaryExists, next._recoveryPrimaryBytes))
+        return e;
+    next._recoveryObserved = true;
+    *this = std::move(next);
+    return Error::success();
 }
 
 Error Config::restoreBackup(const std::filesystem::path &primary) {
@@ -317,7 +362,7 @@ Error Config::restoreBackup(const std::filesystem::path &primary) {
 
 Error Config::restoreBackup(const std::filesystem::path &primary, const std::string &section,
                             const std::string &revision) {
-    if (!_strictLoaded || !_loadedFile || _sections != _loadedSections || primary.empty())
+    if (!_strictLoaded || !_loadedFile || !_recoveryObserved || _sections != _loadedSections || primary.empty())
         return Error::fail("Recovery requires an unchanged validated backup");
     std::error_code ec;
     const auto absolute = std::filesystem::absolute(primary, ec);
@@ -331,6 +376,9 @@ Error Config::restoreBackup(const std::filesystem::path &primary, const std::str
         return e;
     if (current._sections != _loadedSections)
         return Error::fail("Backup changed since validation");
+    if (current._recoveryPrimaryExists != _recoveryPrimaryExists ||
+        current._recoveryPrimaryBytes != _recoveryPrimaryBytes)
+        return Error::fail("Primary changed since recovery inspection; inspect again");
     // Never rotate the damaged primary over its recovery generation.
     if (!section.empty()) {
         if (revision.empty() || !current.hasSection(section))
@@ -341,6 +389,9 @@ Error Config::restoreBackup(const std::filesystem::path &primary, const std::str
     if (Error e = current.saveStrictAtomic())
         return e;
     current._loadedSections = current._sections;
+    current._recoveryObserved = false;
+    current._recoveryPrimaryExists = false;
+    current._recoveryPrimaryBytes.clear();
     *this = std::move(current);
     return Error::success();
 }

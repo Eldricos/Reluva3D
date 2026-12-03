@@ -762,7 +762,7 @@ forward. This register does not supersede the accepted A-H decisions.
 | Backup policy | One previous parsed generation, reserialized; new serialization validated before backup rotation | Review I/O failure after backup rotation, comment preservation and recovery evidence |
 | Writer coordination | Exclusive sibling lock directory, parsed snapshot comparison and opaque profile revisions | Review crash-stale locks, alias paths, nonparticipating writers, unversioned profiles and revision replay after recovery |
 | Durability | Atomic replacement and file flush; no complete power-loss guarantee | Review directory sync, Windows temporary handle safety, permissions and platform constraints |
-| Recovery | Domain-validated explicit profile/registry restore with fresh revisions; backup retained | Review recovery confirmation, external changes and unversioned legacy files |
+| Recovery | Fresh revisions; compare observed primary bytes and parsed backup under lock; preserve backup | Review UI confirmation snapshot, oversized/unreadable primary recovery, external edits and unversioned files |
 | Save compatibility | Engine-supplied namespace encoded beneath profile saves; legacy path API unchanged | Review namespace assignment, existing save migration and per-engine compatibility semantics |
 | Import/export | Schema-1 portable INI; ordered slots, exact version references, explicit mapping even for unique matches; manifestless manual mapping | Review export of missing mods, version overrides in R3, candidate provenance, 10000-slot limit, fresh ID allocation and UI in Phase 2 |
 | Verification | Synthetic tests committed but not independently executed | Audit compile/test results and record platform limitations; standards cleanup R7 |
@@ -803,14 +803,30 @@ rejects currently observable duplicate physical directories; missing
 or inaccessible entries remain for discovery diagnostics. The alias
 check is pairwise and can be expensive for very large registries.
 
-Recovery still validates the backup under the writer lock, but does
-not bind user confirmation to an observed primary generation. A
-concurrent repair or save before lock acquisition can therefore be
-overwritten by explicit recovery. This needs a confirmation snapshot
-contract before the manager uses it. Migration preserves legacy keys
-and publishes the new profile first; failed selection may leave an
-orphan, and retries can create additional profiles. Cleanup and
-multi-file transaction policy remain review items.
+Recovery now captures bounded raw primary bytes (or absence) during
+backup loading and rechecks them under the writer lock before restore.
+A changed primary or backup requires fresh inspection. A loaded
+backup cannot be saved through the ordinary recoverable-save API.
+Domain convenience functions inspect and restore in one call; the
+manager still needs to bind user confirmation to that inspection.
+Oversized or unreadable primaries cannot use this automatic restore
+path; manual preservation/reconciliation is required.
+
+Migration preflights the strict main snapshot before creating a
+dedicated profile. A later race or I/O failure can still leave an
+unreferenced file; the error includes its identity. Original keys
+remain intact. Multi-file transaction cleanup and confirmation
+policy remain review items.
+
+#### R1 audit checkpoint
+
+The planned source consistency audit has covered identity validation,
+overwrite protection, backup/revision replay, management directory
+preparation, registry aliases, recovery concurrency and migration
+preflight. Remaining design choices are in the review register and
+audit notes. No R1 test execution or supported-platform verification
+has been confirmed. Owner review and disposition of the remaining
+items are required before R1 closure; R2 has not started.
 
 ### Phase 2: integrated manager
 

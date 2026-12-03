@@ -143,6 +143,9 @@ void testRecovery(const std::filesystem::path &tmp) {
     std::filesystem::remove(lock);
     std::ofstream(path) << "damaged\n";
     CHECK(first.saveRecoverable());
+    CHECK(backup.restoreBackup(path));
+    CHECK(!backup.loadBackup(path));
+    CHECK(backup.saveRecoverable());
     CHECK(!backup.restoreBackup(path));
     Config restored;
     CHECK(!restored.loadStrict(path));
@@ -153,6 +156,8 @@ void testRecovery(const std::filesystem::path &tmp) {
     CHECK(!restored.loadStrict(path, true));
     restored.set("profile", "name", "new");
     CHECK(restored.saveRecoverable());
+    CHECK(backup.restoreBackup(path));
+    CHECK(!backup.loadBackup(path));
     CHECK(!backup.restoreBackup(path));
 }
 
@@ -247,8 +252,12 @@ void testMigration(const std::filesystem::path &tmp) {
     restored.set("game", "unrelated", "newer");
     CHECK(!restored.saveRecoverable());
     const auto previousId = migrated.profileId;
+    const auto count = std::distance(std::filesystem::directory_iterator(root / ("target-" + targetId)),
+                                     std::filesystem::directory_iterator());
     CHECK(migrateContentProfile(stale, "game", "old", root, "Stale", mapping, migrated));
     CHECK(migrated.profileId == previousId);
+    CHECK(count == std::distance(std::filesystem::directory_iterator(root / ("target-" + targetId)),
+                                 std::filesystem::directory_iterator()));
     CHECK(!restored.loadStrict(main));
     CHECK(restored.get("game", "unrelated") == "newer");
 }
