@@ -302,7 +302,11 @@ std::optional<uint32_t> MissionView::moreScriptCalls(const std::string &name, co
                (odf.empty() || text::equalsIgnoreCase(units[i].odf, odf));
     };
     auto across = [](const gfx::Vec3 &a, const gfx::Vec3 &b) { return std::hypot(a[0] - b[0], a[2] - b[2]); };
+    // A unit a script takes away gives its officers back as a destroyed
+    // one does: the original's Sto'Vo'Kor read 64 used where Reluva, not
+    // giving them back for its opening's nine, read 83.
     auto remove = [this](size_t unit) {
+        releaseOfficers(unit);
         _dead[unit] = true;
         _scene.hideUnit(unit);
         forget(unit);

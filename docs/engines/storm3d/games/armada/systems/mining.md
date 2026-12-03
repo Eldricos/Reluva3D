@@ -52,11 +52,16 @@ moon at a time, another waiting 30 further out, and one unloads at a
 station at a time, another waiting 70 off *(inferred: not in line
 behind the dock node, which isn't read)*. Stopped short of its spot,
 where the way ends (Dark Omens' moon has its side in cells a ship
-can't enter), it mines from there. A freighter that came with the map,
-or one sent anew, works for the player's mining station it's
-right-clicked onto; without a crew it waits (Dark Omens' freighters are
-wrecks till crewed) *(inferred: the original's freighter takes its
-cargo to the station it was sent to, 0x4d9b20)*. Not made: the moon's being
+can't enter), it mines from there; kept from the station's middle the
+same way (a Klingon station's cells), it circles it at 80, so five
+seconds within 100 of it count as docked, against the two a way in
+takes *(inferred)*. A freighter that came with the map works from the
+start for its player's nearest mining station: the original's
+Sto'Vo'Kor player's dilithium rose in its first minutes with no order
+given *(confirmed)*. One sent anew works for the player's mining
+station it's right-clicked onto; without a crew it waits (Dark Omens'
+freighters are wrecks till crewed) *(inferred: the original's
+freighter takes its cargo to the station it was sent to, 0x4d9b20)*. Not made: the moon's being
 seen, and the computer's freighters passing moons with three ships
 near. Its beam isn't drawn
 yet.

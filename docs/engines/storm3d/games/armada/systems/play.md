@@ -64,7 +64,12 @@ The counters in a skirmish start at the Game Setup screen's amounts:
 units' `officerCost` added up, out of the setting plus their
 `officerGain`. Two construction ships (2 each) and a starbase (which
 adds 20) on 100 make the "4/120" of the original's frame. Its crew had
-grown to 3569 by then.
+grown to 3569 by then. A campaign's limit is the map's alone, its own
+units' `officerGain` in it already: the original's Sto'Vo'Kor read 400,
+the map's, with its starbase there. A unit a script removes gives its
+officers back as a destroyed one does *(inferred)*: that mission's
+opening takes away nine, and the original read 64 used, near what its
+living units cost, where Reluva, keeping them, read 83.
 
 The minimap shows the map's picture (`gminimap`) where the player's
 units have seen, and the shroud's (`gshroud`) where they haven't, a

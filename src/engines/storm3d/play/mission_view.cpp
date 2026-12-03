@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <limits>
 #include <map>
 #include <set>
 
@@ -616,6 +617,7 @@ void MissionView::work(Freighter &freighter, Movement::Ship &ship, const gfx::Ve
         freighter.cargo = std::min(kHold, freighter.cargo + kShot * float(shots));
         if (freighter.cargo >= kHold) {
             freighter.state = State::kToStation;
+            freighter.timer = 0;
             ship.goal = gfx::Vec3{station[0], ship.at[1], station[2]};
         }
         break;
@@ -631,6 +633,13 @@ void MissionView::work(Freighter &freighter, Movement::Ship &ship, const gfx::Ve
         } else if (!ship.goal) {
             freighter.state = State::kUnloading;
         } else if (dockTaken && std::hypot(ship.at[0] - station[0], ship.at[2] - station[2]) < 80) {
+            ship.goal.reset();
+        } else if (std::hypot(ship.at[0] - station[0], ship.at[2] - station[2]) < 100 &&
+                   (freighter.timer += seconds) > 5) {
+            // Kept from the middle by its station's own cells (a Klingon
+            // station's), it circles it at 80 for good, as Sto'Vo'Kor's did:
+            // five seconds that near, against the two a way in takes, and
+            // it's docked *(inferred)*.
             ship.goal.reset();
         }
         break;
@@ -2131,13 +2140,17 @@ void MissionView::destroy(size_t unit, int by, float selfDestruct) {
     _scene.hideUnit(unit);
     // Its officers go back to the count: the original's 4 of 120 became 2
     // as its construction ship went.
+    releaseOfficers(unit);
+    forget(unit);
+}
+
+void MissionView::releaseOfficers(size_t unit) {
     const MapScene::Unit &u = _scene.units()[unit];
     if (Hud::Resources *bank = bankOf(u.slot)) {
         Odf def;
         if (!def.load(u.odf + ".odf", loaderOf(_files.files())))
             bank->officers = std::max(0, bank->officers - int(def.number("officerCost")));
     }
-    forget(unit);
 }
 
 void MissionView::decommission(size_t unit) {
@@ -2559,6 +2572,30 @@ Error MissionView::start(gfx::Renderer3D *renderer, const std::string &map, int 
     }
     if (Error err = play(renderer, parsed, units, cover, start, millis, parsed.techTree))
         return err;
+    // The map's limit holds its own units' officerGain already: the
+    // original's Sto'Vo'Kor showed 400, the map's, with its starbase there.
+    if (_resources)
+        _resources->maxOfficers = start.maxOfficers;
+    // The map's freighters work from the start, each for its player's
+    // nearest mining station: the original's Sto'Vo'Kor player's dilithium
+    // rose from its first minutes with no order given (its freighter took
+    // what it carried to its side's nearest station, 0x4d9b20). One
+    // without crew waits till it has some.
+    const std::vector<MapScene::Unit> &placed = _scene.units();
+    for (size_t i = 0; i < placed.size() && i < _classes.size(); ++i) {
+        if (_classes[i] != "freighter")
+            continue;
+        std::optional<size_t> station;
+        float nearest = std::numeric_limits<float>::max();
+        for (size_t j = 0; j < placed.size() && j < _classes.size(); ++j)
+            if (_classes[j] == "mining" && placed[j].slot == placed[i].slot) {
+                const float d = std::hypot(placed[j].at[0] - placed[i].at[0], placed[j].at[2] - placed[i].at[2]);
+                if (d < nearest)
+                    nearest = d, station = j;
+            }
+        if (station)
+            _freighters.push_back({i, *station});
+    }
     // A campaign's every other player, 2 to 8, is the computer's, not
     // thinking till a script turns it on, with no personality but every
     // priority 0 and no build list; its counters the map's (0x430360,

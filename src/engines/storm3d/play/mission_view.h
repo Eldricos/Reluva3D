@@ -266,7 +266,7 @@ public:
         size_t station = 0;
         State state = State::kToMoon;
         float cargo = 0;  // dilithium aboard
-        double timer = 0; // seconds into its mining, for its shots; -1 on its way to the moon
+        double timer = 0; // its mining's seconds, or near its station's; -1 on its way to the moon
         double carry = 0; // dilithium unloaded, not yet a whole one
     };
     /**
@@ -724,6 +724,7 @@ private:
     // neutral, 2 ally; enemies where none's been set.
     std::map<std::pair<int, int>, int> _relations;
     int stanceOf(int slot, int other) const; // 0 enemy, 1 neutral, 2 ally
+    void releaseOfficers(size_t unit);       // its officerCost back to its player's count
     bool hostile(int slot, int other) const; // its stance to the other is enemy
     bool allied(int slot, int other) const;  // both stances ally: their sight shared (0x4462e0)
     // A campaign's sides' colours, by their records: on their ships, and on

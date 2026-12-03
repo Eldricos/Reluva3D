@@ -265,7 +265,8 @@ std::optional<uint32_t> MissionView::scriptCall(const std::string &name, const M
         return unit ? uint32_t(*unit + 1) : 0u;
     }
     if (name == "RemoveObject") {
-        if (auto unit = unitOfHandle(args.integer(0))) {
+        if (auto unit = unitOfHandle(args.integer(0)); unit && !_dead[*unit]) {
+            releaseOfficers(*unit); // as a destroyed unit's
             _dead[*unit] = true;
             _scene.hideUnit(*unit);
             forget(*unit);
