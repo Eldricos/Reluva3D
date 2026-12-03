@@ -152,14 +152,17 @@ bool bindingsConflict(const std::string &a, const std::string &b) {
     if (a == b)
         return true;
     if (a.starts_with("key:") && b.starts_with("key:")) {
-        uint16_t am = 0, bm = 0;
-        const auto ak = parseKey(a.substr(4), am), bk = parseKey(b.substr(4), bm);
+        uint16_t am = 0;
+        uint16_t bm = 0;
+        const auto ak = parseKey(a.substr(4), am);
+        const auto bk = parseKey(b.substr(4), bm);
         return ak == bk && (am & ~modifierFor(ak)) == (bm & ~modifierFor(bk));
     }
     for (const auto *prefix : {"axis:", "axis2:", "joyaxis:", "joyaxis2:", "physicalaxis:", "physicalaxis2:",
                                "pedalaxis:", "pedalaxis2:", "shifteraxis:", "shifteraxis2:"}) {
         if (a.starts_with(prefix) && b.starts_with(prefix)) {
-            int ad = 0, bd = 0;
+            int ad = 0;
+            int bd = 0;
             const auto ai = axisCode(a.substr(std::char_traits<char>::length(prefix)), ad, 31);
             const auto bi = axisCode(b.substr(std::char_traits<char>::length(prefix)), bd, 31);
             return ai == bi && (ad == 0 || bd == 0 || ad == bd);

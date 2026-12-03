@@ -101,8 +101,10 @@ void readPad(SDL_Gamepad *pad, GamepadState &out) {
 // for identical models; do not silently assign the same device to two players.
 struct DeviceChoice {
     SDL_JoystickID id;
-    std::string key, label;
-    bool pad, primary;
+    std::string key;
+    std::string label;
+    bool pad;
+    bool primary;
 };
 
 std::vector<DeviceChoice> devices(bool includeAuxiliary = false) {
@@ -130,11 +132,11 @@ std::vector<DeviceChoice> devices(bool includeAuxiliary = false) {
                 if (!serial)
                     identity = SDL_GetJoystickPath(joystick);
                 if (identity && *identity) {
-                    static constexpr char hex[] = "0123456789abcdef";
+                    static constexpr char kHex[] = "0123456789abcdef";
                     prefix += serial ? "serial-" : "path-";
                     for (const unsigned char c : std::string(identity)) {
-                        prefix += hex[c >> 4];
-                        prefix += hex[c & 15];
+                        prefix += kHex[c >> 4];
+                        prefix += kHex[c & 15];
                     }
                     prefix += ":";
                 }
@@ -200,8 +202,10 @@ SdlSystem::primaryBindingAliases(const std::string &device, int player, const se
     if (player < 0 || player > 1 || device.empty() || device == "auto" || device == "disabled")
         return aliases;
     const std::string suffix = player ? "2:" : ":";
-    const std::string axis = "axis" + suffix, rawAxis = "physicalaxis" + suffix;
-    const std::string pad = "pad" + suffix, rawButton = "physical" + suffix;
+    const std::string axis = "axis" + suffix;
+    const std::string rawAxis = "physicalaxis" + suffix;
+    const std::string pad = "pad" + suffix;
+    const std::string rawButton = "physical" + suffix;
     const std::string names[kPadButtons] = {"GamepadFaceDown", "GamepadFaceRight", "GamepadFaceLeft", "GamepadFaceUp",
                                             "GamepadBack",     "GamepadGuide",     "GamepadStart",    "GamepadL3",
                                             "GamepadR3",       "GamepadL1",        "GamepadR1",       "GamepadDpadUp",
@@ -567,7 +571,7 @@ std::string SdlSystem::startForceTest(const std::string &device, const settings:
             closeDevices(*test);
             return "Release buttons and return controls to neutral before testing.";
         }
-        constexpr uint32_t duration = 250;
+        constexpr uint32_t kDuration = 250;
         GamepadForce request;
         request.vibration = .10f;
         request.vibrationPeriodMs = 40;
@@ -580,7 +584,7 @@ std::string SdlSystem::startForceTest(const std::string &device, const settings:
         bool started = false;
         if (test->haptic && (test->features & SDL_HAPTIC_SINE)) {
             SDL_HapticEffect effect = effectOf(SDL_HAPTIC_SINE);
-            effect.periodic.length = duration;
+            effect.periodic.length = kDuration;
             effect.periodic.period = 40;
             effect.periodic.magnitude = level(force.vibration);
             test->periodic = SDL_CreateHapticEffect(test->haptic, &effect);
@@ -588,11 +592,11 @@ std::string SdlSystem::startForceTest(const std::string &device, const settings:
                 started = SDL_RunHapticEffect(test->haptic, test->periodic, 1);
         } else if (!test->isWheel && test->rumble) {
             const auto magnitude = uint16_t(std::lround(force.vibration * 65535));
-            started = SDL_RumbleGamepad(test->gamepad, magnitude, magnitude, duration);
+            started = SDL_RumbleGamepad(test->gamepad, magnitude, magnitude, kDuration);
         }
         if (!started && !test->isWheel && test->rumble) {
             const auto magnitude = uint16_t(std::lround(force.vibration * 65535));
-            started = SDL_RumbleGamepad(test->gamepad, magnitude, magnitude, duration);
+            started = SDL_RumbleGamepad(test->gamepad, magnitude, magnitude, kDuration);
         }
         if (!started) {
             const std::string error = SDL_GetError();
@@ -600,7 +604,7 @@ std::string SdlSystem::startForceTest(const std::string &device, const settings:
             retainForceReport(*test);
             return "No supported diagnostic pulse could be started: " + error;
         }
-        _forceTestDeadline = SDL_GetTicks() + duration;
+        _forceTestDeadline = SDL_GetTicks() + kDuration;
         _forceTest = std::move(test);
         _forceReports[device].testStatus = "Diagnostic pulse running.";
         return {};
@@ -1263,7 +1267,8 @@ void SdlSystem::applyForce(Controller &c, const GamepadForce &f) {
         observe(channel, active);
         return ok;
     };
-    bool constantDelivered = false, periodicDelivered = false;
+    bool constantDelivered = false;
+    bool periodicDelivered = false;
     if (c.haptic) {
         const int centre = f.autoCentre ? c.autoCentreGain : 0;
         if ((c.features & SDL_HAPTIC_AUTOCENTER) && centre != c.appliedAutoCentre &&

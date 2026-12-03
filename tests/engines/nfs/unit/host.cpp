@@ -515,8 +515,8 @@ void testGuestTransmission(const stdfs::path &tmp) {
     CHECK(cpu.read32(caps + 16) == 12);
     CHECK(cpu.read32(caps + 20) == 1);
     const uint32_t state = process.memory().alloc(84);
-    constexpr GamepadButton order[] = {kPadSouth,         kPadEast, kPadWest,  kPadNorth,    kPadLeftShoulder,
-                                       kPadRightShoulder, kPadBack, kPadStart, kPadLeftStick};
+    constexpr GamepadButton kOrder[] = {kPadSouth,         kPadEast, kPadWest,  kPadNorth,    kPadLeftShoulder,
+                                        kPadRightShoulder, kPadBack, kPadStart, kPadLeftStick};
     auto read = [&](const GamepadState &pad) {
         host.setJoystick(pad);
         cpu.write32(state + 80, 0x12345678);
@@ -525,7 +525,7 @@ void testGuestTransmission(const stdfs::path &tmp) {
     };
     for (int gear = 0; gear < 9; ++gear) {
         GamepadState pad;
-        pad.buttons = (1u << order[gear]) | (1u << kPadRightStick) | (1u << kPadGuide) | (1u << kPadUp);
+        pad.buttons = (1u << kOrder[gear]) | (1u << kPadRightStick) | (1u << kPadGuide) | (1u << kPadUp);
         pad.virtualButtons = 1u << 11;
         read(pad);
         for (int b = 0; b < 12; ++b)

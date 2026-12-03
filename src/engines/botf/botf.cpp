@@ -170,7 +170,8 @@ public:
     void drawPointer(Surface &screen) const {
         for (int y = 0; y < 15; ++y)
             for (int x = 0; x <= y / 2; ++x) {
-                const int px = int(_x) + x, py = int(_y) + y;
+                const int px = int(_x) + x;
+                const int py = int(_y) + y;
                 if (px >= screen.w || py >= screen.h)
                     continue;
                 uint8_t *p = screen.row(py) + 4 * px;

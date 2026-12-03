@@ -151,7 +151,8 @@ int main(int argc, char **argv) {
                 return 0;
             }
         };
-        const int width = geometry("game_window_w"), height = geometry("game_window_h");
+        const int width = geometry("game_window_w");
+        const int height = geometry("game_window_h");
         const bool haveGeometry = rememberWindow && width > 0 && height > 0;
         if (haveGeometry) {
             SDL_RestoreWindow(system.window());
@@ -161,7 +162,8 @@ int main(int argc, char **argv) {
             if (!monitor)
                 monitor = SDL_GetPrimaryDisplay();
             if (SDL_GetDisplayUsableBounds(monitor, &bounds)) {
-                const int w = std::clamp(width, 1, bounds.w), h = std::clamp(height, 1, bounds.h);
+                const int w = std::clamp(width, 1, bounds.w);
+                const int h = std::clamp(height, 1, bounds.h);
                 SDL_SetWindowSize(system.window(), w, h);
                 SDL_SetWindowPosition(system.window(),
                                       std::clamp(geometry("game_window_x"), bounds.x, bounds.x + bounds.w - w),
@@ -299,7 +301,10 @@ int main(int argc, char **argv) {
             if (!(flags & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MINIMIZED))) {
                 const bool maximized = (flags & SDL_WINDOW_MAXIMIZED) != 0;
                 config.set(target->target, "game_window_maximized", maximized ? "1" : "0");
-                int w = 0, h = 0, x = 0, y = 0;
+                int w = 0;
+                int h = 0;
+                int x = 0;
+                int y = 0;
                 if (!maximized && SDL_GetWindowSize(system.window(), &w, &h) &&
                     SDL_GetWindowPosition(system.window(), &x, &y) && w > 0 && h > 0) {
                     config.set(target->target, "game_window_w", std::to_string(w));
