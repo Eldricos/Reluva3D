@@ -1755,29 +1755,20 @@ Error Config::saveAtomicImpl(bool strict) const {
     if (_strictLoaded && !strict)
         return Error::fail("Managed snapshot requires a managed save");
     if (strict) {
-        if (Error e = requireNoTransaction(_path))
-            return e;
-        std::error_code ec;
-        const auto status = std::filesystem::symlink_status(backupPath(_path), ec);
-        if ((ec && ec != std::errc::no_such_file_or_directory) ||
-            (!ec && std::filesystem::exists(status)))
-            return Error::fail("Previous generation exists; use recoverable save");
         if (_strictLoaded && _loadedFile)
             return Error::fail("Existing managed snapshot requires recoverable save");
+        Config staged;
+        if (Error e = staged.prepareFreshConfiguration(_path, _iniLimit, _encoding))
+            return e;
+        if (_strictLoaded && staged._directoryIdentity != _directoryIdentity)
+            return Error::fail("Management directory changed since load");
+        staged._sections = _sections;
+        return staged.saveRecoverable();
     }
     std::string text;
-    if (Error e = serializeAtomic(strict, text))
+    if (Error e = serializeAtomic(false, text))
         return e;
-    if (strict) {
-        Config parsed;
-        parsed._iniLimit = _iniLimit;
-        parsed._encoding = _encoding;
-        if (Error e = parsed.parseStrict(text))
-            return e;
-        if (parsed._sections != _sections)
-            return Error::fail("Strict serialization changed configuration values");
-    }
-    return writeAtomicBytes(_path, text, strict, {}, nullptr, _iniLimit);
+    return writeAtomicBytes(_path, text, false, {}, nullptr, _iniLimit);
 }
 
 std::string Config::get(const std::string &section, const std::string &key, const std::string &fallback) const {

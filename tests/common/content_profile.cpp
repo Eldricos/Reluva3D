@@ -124,10 +124,19 @@ void testStrictConfig(const std::filesystem::path &tmp) {
         CHECK(config.get("profile", "name") == "Caf\xc3\xa9");
     }
     config.set("profile", "name", "\xff");
+    CHECK(config.saveRecoverable());
+    // Invalid existing data must not be overwritten by either managed API.
+    config.set("profile", "name", "valid");
     CHECK(config.saveStrictAtomic());
+    CHECK(config.saveRecoverable());
+    const auto fresh = tmp / "strict-fresh.ini";
+    CHECK(!config.loadStrict(fresh, true));
+    config.set("profile", "name", "\xff");
+    CHECK(config.saveStrictAtomic());
+    CHECK(!std::filesystem::exists(fresh));
     config.set("profile", "name", "valid");
     CHECK(!config.saveStrictAtomic());
-    CHECK(!config.loadStrict(path));
+    CHECK(!config.loadStrict(fresh));
     CHECK(config.get("profile", "name") == "valid");
     std::ofstream(path, std::ios::binary) << std::string(4 * 1024 * 1024 + 1, 'a');
     CHECK(config.loadStrict(path));
@@ -949,6 +958,10 @@ void testManagedWriteInterfaces(const std::filesystem::path &tmp) {
     CHECK(file.save());
     CHECK(file.saveAtomic());
     CHECK(file.saveStrictAtomic());
+    Config legacy;
+    CHECK(!legacy.load(path));
+    legacy.set("test", "value", "legacy bypass");
+    CHECK(legacy.saveStrictAtomic());
     Config backup;
     CHECK(!backup.loadBackup(path));
     CHECK(backup.save());
