@@ -85,6 +85,12 @@ existing game folders without importing or rewriting them.
   unsafe paths, duplicate IDs, dependency cycles and no source writes.
 - [ ] Run full build, tests, style and documentation checks.
 
+Initial implementation: ContentStack provides ordered archive layers,
+resource provenance, merged listing and exact-name virtual deletions.
+It rejects duplicate layer IDs and unsafe logical names. It does not
+secure physical archive paths or validate official dependencies yet.
+Synthetic tests are registered; build and execution remain unverified.
+
 Start with an opt-in shared component; do not change engine behavior
 until an adapter is implemented. Reuse Archive and SearchSet where
 appropriate; physical path lookup needs a separate interface.

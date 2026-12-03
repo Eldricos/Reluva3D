@@ -8,6 +8,7 @@
 add_library(reluva_common STATIC
     archive.cpp
     config.cpp
+    content_stack.cpp
     cue.cpp
     iso9660.cpp
     dcl.cpp

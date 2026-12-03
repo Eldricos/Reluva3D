@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "common/content_stack.h"
+#include "tests/support/test.h"
+
+#include <map>
+
+using namespace reluva;
+
+namespace {
+
+class MemoryArchive : public Archive {
+public:
+    explicit MemoryArchive(std::map<std::string, std::string> files) : _files(std::move(files)) {}
+
+    std::vector<std::string> list() const override {
+        std::vector<std::string> names;
+        for (const auto &[name, value] : _files)
+            names.push_back(name);
+        return names;
+    }
+
+    bool has(std::string_view name) const override { return _files.count(normalizeArchiveName(name)) != 0; }
+
+    Error read(std::string_view name, std::vector<uint8_t> &out) const override {
+        auto it = _files.find(normalizeArchiveName(name));
+        if (it == _files.end())
+            return Error::fail("Missing test resource");
+        out.assign(it->second.begin(), it->second.end());
+        return Error::success();
+    }
+
+    std::string describe() const override { return "Synthetic content"; }
+
+private:
+    std::map<std::string, std::string> _files;
+};
+
+ContentLayer layer(std::string id, std::map<std::string, std::string> files,
+                   std::unordered_set<std::string> deletions = {}) {
+    return {std::move(id), ContentKind::kCommunityOverlay, std::make_unique<MemoryArchive>(std::move(files)),
+            std::move(deletions)};
+}
+
+void testLayers() {
+    ContentStack stack;
+    CHECK(!stack.add(layer("base", {{"data/a", "a"}, {"data/b", "b"}})));
+    CHECK(!stack.add(layer("patch", {{"data/a", "p"}}, {"DATA/B"})));
+    CHECK(stack.source("DATA\\A") == "patch");
+    CHECK(stack.source("data/b").empty());
+    CHECK(stack.list() == std::vector<std::string>{"data/a"});
+    std::vector<uint8_t> bytes;
+    CHECK(!stack.read("data/a", bytes) && bytes == std::vector<uint8_t>{'p'});
+    CHECK(stack.read("data/b", bytes));
+    CHECK(!stack.add(layer("mod", {{"data/b", "m"}})));
+    CHECK(stack.source("data/b") == "mod");
+    CHECK(stack.list().size() == 2);
+    CHECK(stack.add(layer("mod", {})));
+    CHECK(stack.add(layer("bad", {}, {"../data/a"})));
+    CHECK(stack.add(layer("bad", {{"data/a", "x"}}, {"DATA/A"})));
+    CHECK(stack.source("../data/a").empty());
+    CHECK(stack.source("/data/a").empty());
+}
+
+} // namespace
+
+static const reluva::test::Suite kSuite("common.unit.content_stack", {
+    {"ordered layers and deletions", [](const std::filesystem::path &) { testLayers(); }},
+});
