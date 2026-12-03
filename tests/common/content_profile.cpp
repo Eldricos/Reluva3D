@@ -728,6 +728,35 @@ void testProcessInterruption(const std::filesystem::path &tmp) {
     }
 }
 
+void testPersistenceAudit(const std::filesystem::path &tmp) {
+    const auto path = tmp / "audit.ini";
+    Config file;
+    CHECK(!file.loadStrict(path, true, 96, IniValueEncoding::kManaged));
+    file.set("test", "value", "small");
+    CHECK(!file.saveRecoverable());
+    const auto legacy = tmp / "legacy.ini";
+    CHECK(!file.load(legacy));
+    file.set("test", "value", std::string(256, 'x'));
+    CHECK(!file.saveStrictAtomic());
+    Config read;
+    CHECK(!read.loadStrict(legacy));
+    CHECK(read.get("test", "value").size() == 256);
+    // A zero-byte damaged primary is still an existing file and must
+    // be preserved as such, not treated as an absent generation.
+    const auto recovery = tmp / "empty-primary.ini";
+    CHECK(!file.loadStrict(recovery, true));
+    file.set("test", "value", "old");
+    CHECK(!file.saveRecoverable());
+    file.set("test", "value", "new");
+    CHECK(!file.saveRecoverable());
+    std::ofstream(recovery, std::ios::trunc).close();
+    CHECK(!read.loadBackup(recovery));
+    const auto result = read.restoreBackupDetailed(recovery, {}, {}, true);
+    CHECK(result.state == ConfigSaveState::kCommitted);
+    CHECK(result.preservation == ConfigPreservationState::kVerified);
+    CHECK(std::filesystem::file_size(result.preservedPath) == 0);
+}
+
 void testRecovery(const std::filesystem::path &tmp) {
     const auto path = tmp / "recoverable.ini";
     Config first;
@@ -1024,6 +1053,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"detailed recovery outcomes", testDetailedRecovery},
     {"partial writes and preservation failures", testPartialWritesAndPreservation},
     {"process interruption and writer lock release", testProcessInterruption},
+    {"persistence audit regressions", testPersistenceAudit},
     {"profile domain quarantine and outcomes", testProfileDomainRecovery},
     {"recoverable managed INI", testRecovery},
     {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},
