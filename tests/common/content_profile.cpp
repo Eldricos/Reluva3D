@@ -116,6 +116,30 @@ void testStrictConfig(const std::filesystem::path &tmp) {
     CHECK(config.get("profile", "name") == "valid");
 }
 
+void testManagedLimits(const std::filesystem::path &tmp) {
+    const auto path = tmp / "bounded.ini";
+    Config file;
+    CHECK(!file.loadStrict(path, true, 64));
+    file.set("test", "value", std::string(100, 'x'));
+    CHECK(file.saveRecoverable());
+    CHECK(!std::filesystem::exists(path));
+    file.set("test", "value", "small");
+    CHECK(!file.saveRecoverable());
+    file.set("test", "value", "second");
+    CHECK(!file.saveRecoverable());
+    Config backup;
+    CHECK(!backup.loadBackup(path, 64));
+    CHECK(backup.get("test", "value") == "small");
+    CHECK(!backup.restoreBackup(path));
+    backup.set("test", "value", std::string(100, 'x'));
+    CHECK(backup.saveRecoverable());
+    Config limited;
+    CHECK(limited.loadStrict(path, false, 8));
+    CHECK(!limited.loadStrict(path, false, 64));
+    CHECK(limited.get("test", "value") == "small");
+    CHECK(limited.loadStrict(path, false, kRegistryIniLimit + 1));
+}
+
 void testRecovery(const std::filesystem::path &tmp) {
     const auto path = tmp / "recoverable.ini";
     Config first;
@@ -377,6 +401,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"dedicated profile persistence", testStoredProfiles},
     {"explicit embedded profile migration", testMigration},
     {"strict managed INI", testStrictConfig},
+    {"managed file limits", testManagedLimits},
     {"recoverable managed INI", testRecovery},
     {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},
 });

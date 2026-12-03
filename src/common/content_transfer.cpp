@@ -140,7 +140,7 @@ Error importContentProfile(const PortableContentProfile &profile, std::string_vi
 
 Error readPortableContentProfile(const std::filesystem::path &path, PortableContentProfile &out) {
     Config file;
-    if (Error e = file.loadStrict(path))
+    if (Error e = file.loadStrict(path, false, kPortableIniLimit))
         return e;
     if (file.get("portable", "schema") != "1" || !file.has("portable", "native"))
         return Error::fail("Unsupported or incomplete portable profile");
@@ -183,7 +183,7 @@ Error writePortableContentProfile(const std::filesystem::path &path, const Porta
     if (profile.officialContent.size() > kMaxPortableMods)
         return Error::fail("Too many official content references");
     Config file;
-    if (Error e = file.loadStrict(path, true))
+    if (Error e = file.loadStrict(path, true, kPortableIniLimit))
         return e;
     if (file.loadedFile())
         return Error::fail("Portable profile destination already exists");

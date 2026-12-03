@@ -159,11 +159,10 @@ bool validIniText(std::string_view text) {
     return true;
 }
 
-constexpr uint64_t kManagedIniLimit = 4 * 1024 * 1024;
-
 // Observe raw bytes, not parsed settings: a corrupt primary must be
 // recoverable, but a subsequent repair must not be silently replaced.
-Error observePrimary(const std::filesystem::path &path, bool &exists, std::vector<uint8_t> &bytes) {
+Error observePrimary(const std::filesystem::path &path, uint64_t limit, bool &exists,
+                     std::vector<uint8_t> &bytes) {
     std::error_code ec;
     const auto absolute = std::filesystem::absolute(path, ec);
     if (path.empty() || ec)
@@ -179,7 +178,7 @@ Error observePrimary(const std::filesystem::path &path, bool &exists, std::vecto
     const auto parent = std::filesystem::canonical(absolute.parent_path(), ec);
     if (ec)
         return Error::fail("Cannot resolve recovery directory");
-    if (Error e = readContentFile(parent / absolute.filename(), kManagedIniLimit, bytes))
+    if (Error e = readContentFile(parent / absolute.filename(), limit, bytes))
         return e;
     exists = true;
     return Error::success();
@@ -219,7 +218,9 @@ private:
 
 } // namespace
 
-Error Config::loadStrict(const std::filesystem::path &path, bool allowMissing) {
+Error Config::loadStrict(const std::filesystem::path &path, bool allowMissing, uint64_t limit) {
+    if (limit == 0 || limit > kRegistryIniLimit)
+        return Error::fail("Invalid managed configuration byte limit");
     std::error_code ec;
     const auto absolute = std::filesystem::absolute(path, ec);
     if (path.empty() || ec || absolute.filename().empty())
@@ -228,6 +229,7 @@ Error Config::loadStrict(const std::filesystem::path &path, bool allowMissing) {
     Config next;
     next._path = absolute;
     next._strictLoaded = true;
+    next._iniLimit = limit;
     if (ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(status))) {
         if (!allowMissing)
             return Error::fail("Missing managed configuration: " + absolute.string());
@@ -242,7 +244,7 @@ Error Config::loadStrict(const std::filesystem::path &path, bool allowMissing) {
     if (ec)
         return Error::fail("Cannot resolve managed configuration directory");
     std::vector<uint8_t> bytes;
-    if (Error e = readContentFile(parent / absolute.filename(), kManagedIniLimit, bytes))
+    if (Error e = readContentFile(parent / absolute.filename(), limit, bytes))
         return e;
     std::string contents(bytes.begin(), bytes.end());
     if (contents.starts_with("\xef\xbb\xbf"))
@@ -310,7 +312,7 @@ Error Config::saveRecoverable() {
     if (Error e = lock.acquire(_path))
         return e;
     Config current;
-    if (Error e = current.loadStrict(_path, true))
+    if (Error e = current.loadStrict(_path, true, _iniLimit))
         return e;
     if (current._loadedFile != _loadedFile || current._sections != _loadedSections)
         return Error::fail("Configuration changed since load; reload before saving");
@@ -336,20 +338,20 @@ Error Config::checkRecoverableSnapshot() const {
     if (!_strictLoaded || _path.empty() || _recoveryObserved)
         return Error::fail("Strict primary snapshot required");
     Config current;
-    if (Error e = current.loadStrict(_path, true))
+    if (Error e = current.loadStrict(_path, true, _iniLimit))
         return e;
     if (current._loadedFile != _loadedFile || current._sections != _loadedSections)
         return Error::fail("Configuration changed since load; reload before saving");
     return Error::success();
 }
 
-Error Config::loadBackup(const std::filesystem::path &primary) {
+Error Config::loadBackup(const std::filesystem::path &primary, uint64_t limit) {
     if (primary.empty())
         return Error::fail("Invalid backup destination");
     Config next;
-    if (Error e = next.loadStrict(backupPath(primary)))
+    if (Error e = next.loadStrict(backupPath(primary), false, limit))
         return e;
-    if (Error e = observePrimary(primary, next._recoveryPrimaryExists, next._recoveryPrimaryBytes))
+    if (Error e = observePrimary(primary, limit, next._recoveryPrimaryExists, next._recoveryPrimaryBytes))
         return e;
     next._recoveryObserved = true;
     *this = std::move(next);
@@ -372,7 +374,7 @@ Error Config::restoreBackup(const std::filesystem::path &primary, const std::str
     if (Error e = lock.acquire(absolute))
         return e;
     Config current;
-    if (Error e = current.loadBackup(absolute))
+    if (Error e = current.loadBackup(absolute, _iniLimit))
         return e;
     if (current._sections != _loadedSections)
         return Error::fail("Backup changed since validation");
@@ -398,7 +400,18 @@ Error Config::restoreBackup(const std::filesystem::path &primary, const std::str
 
 Error Config::serializeAtomic(bool strict, std::string &out) const {
     std::ostringstream stream;
+    uint64_t remaining = _iniLimit;
+    const auto reserveBytes = [&remaining, strict](size_t size) {
+        if (!strict)
+            return true;
+        if (size > remaining)
+            return false;
+        remaining -= size;
+        return true;
+    };
     for (const auto &[name, values] : _sections) {
+        if (!reserveBytes(name.size()) || !reserveBytes(4))
+            return Error::fail("Managed configuration exceeds byte limit");
         if (name.empty() || name != trim(name) || name.find_first_of("\r\n[]") != std::string::npos ||
             name.find('\0') != std::string::npos)
             return Error::fail("Configuration section cannot be serialized");
@@ -410,6 +423,8 @@ Error Config::serializeAtomic(bool strict, std::string &out) const {
                 value.find('\0') != std::string::npos ||
                 (key.front() == '[' && (strict || (!value.empty() && value.back() == ']'))))
                 return Error::fail("Configuration setting cannot be serialized: " + key);
+            if (!reserveBytes(key.size()) || !reserveBytes(value.size()) || !reserveBytes(2))
+                return Error::fail("Managed configuration exceeds byte limit");
             stream << key << '=' << value << '\n';
         }
         stream << '\n';
@@ -417,7 +432,7 @@ Error Config::serializeAtomic(bool strict, std::string &out) const {
     if (!stream)
         return Error::fail("Cannot serialize configuration");
     auto text = stream.str();
-    if (strict && (text.size() > kManagedIniLimit || !validIniText(text)))
+    if (strict && (text.size() > _iniLimit || !validIniText(text)))
         return Error::fail("Managed configuration exceeds limit or contains invalid text");
     out = std::move(text);
     return Error::success();
