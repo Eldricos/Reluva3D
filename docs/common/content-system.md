@@ -1131,7 +1131,7 @@ Phase 1 owner review.
 | C3 | R1.1 | OS lock correction implemented; tests unverified | None |
 | C4 | R1.1 | Managed generation comment and exact snapshots; unverified | Phase 2 reconciliation UI |
 | C5 | R1.1 | Domain inspect/confirm implemented; preservation and verification open | Phase 2 confirmation UI |
-| C6 | R1.1 | Initial | Phase 2 exceptional recovery UI |
+| C6 | R1.1 | Preservation and oversized refusal implemented; quarantine and fresh creation open | Phase 2 exceptional recovery UI |
 | C7 | R1.1 | POSIX sync/mode and Windows exclusive temporary creation partial; unverified | Filesystem-specific limits documented |
 | C8 | R1.1, R1.3 | Single-save intent initial; multi-file lifecycle open | Phase 2 recovery UI |
 | D1 | R1.4 | Initial | R5 writable categories, Phase 2 integration |
@@ -1356,6 +1356,29 @@ domain confirmation tests. Fixed three incompatible Error returns
 in detailed reconciliation found during source inspection.
 Compilation and tests remain unverified. Stronger generation identity
 across nonparticipating legacy writes is not guaranteed.
+
+#### R1.1 implementation checkpoint: preservation before recovery
+
+Explicit profile and registry recovery confirmation can optionally
+preserve the exact observed primary bytes before replacing it.
+The shared Config overload creates a new sibling .recovery-<id>
+file exclusively, flushes and reads it back, and synchronizes its
+directory where supported. Existing preservation files are never
+overwritten. Missing primaries need no copy. Failure after creation
+returns the preservation path (possibly incomplete) for inspection;
+the primary is not replaced until preservation succeeds. A subsequent
+restore failure may leave a valid preservation copy. The backup
+remains untouched. Restored serialization is round-trip validated.
+
+Oversized recovery files now produce an explicit quarantine-required
+diagnostic; inaccessible and unsafe files fail without bypass.
+Actual oversized quarantine and explicit fresh creation after both
+generations are unavailable remain outstanding. Preservation files
+are persistent user recovery data, not cache; final management
+location/retention UI follows R1.4/Phase 2. Windows ACL inheritance
+and POSIX mode 0600 are used for new copies; stronger permission
+handling remains open. Tests cover exact damaged bytes, absent
+primary and oversized refusal; execution is unverified.
 
 #### R1 acceptance gate
 

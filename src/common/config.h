@@ -140,6 +140,16 @@ public:
     /** Restore validated backup data with a fresh domain revision. */
     Error restoreBackup(const std::filesystem::path &primary, const std::string &section,
                         const std::string &revision);
+    /**
+     * Restore the inspected backup, optionally preserving the exact
+     * observed primary in a new sibling file. On preservation success,
+     * preservedPath identifies the copy even if later restoration fails.
+     */
+    Error restoreBackup(const std::filesystem::path &primary, const std::string &section,
+                        const std::string &revision, bool preservePrimary,
+                        std::filesystem::path &preservedPath);
+    /** Whether recovery inspection observed a primary file. */
+    bool recoveryPrimaryExists() const { return _recoveryObserved && _recoveryPrimaryExists; }
     /** Whether the last strict load found a file. */
     bool loadedFile() const { return _loadedFile; }
     /** Generation of the strict snapshot, empty for older unmarked files. */

@@ -8,6 +8,7 @@
 #include "tests/support/test.h"
 
 #include <fstream>
+#include <iterator>
 
 #if defined(_WIN32)
 #ifndef NOMINMAX
@@ -413,6 +414,38 @@ void testGenerationIdentity(const std::filesystem::path &tmp) {
     CHECK(legacy.get("test", "value") == "same");
 }
 
+void testRecoveryPreservation(const std::filesystem::path &tmp) {
+    const auto path = tmp / "preserve.ini";
+    Config file;
+    CHECK(!file.loadStrict(path, true, 256));
+    file.set("test", "value", "first");
+    CHECK(!file.saveRecoverable());
+    file.set("test", "value", "second");
+    CHECK(!file.saveRecoverable());
+    const std::string damaged("bad\0bytes\n", 10);
+    std::ofstream(path, std::ios::binary) << damaged;
+    Config inspection;
+    CHECK(!inspection.loadBackup(path, 256));
+    CHECK(inspection.recoveryPrimaryExists());
+    std::filesystem::path preserved;
+    CHECK(!inspection.restoreBackup(path, {}, {}, true, preserved));
+    CHECK(!preserved.empty());
+    CHECK(preserved.parent_path() == std::filesystem::absolute(path).parent_path());
+    std::ifstream copy(preserved, std::ios::binary);
+    const std::string bytes((std::istreambuf_iterator<char>(copy)), std::istreambuf_iterator<char>());
+    CHECK(bytes == damaged);
+    CHECK(inspection.get("test", "value") == "first");
+    std::ofstream(path, std::ios::binary) << std::string(257, 'x');
+    CHECK(inspection.loadBackup(path, 256));
+    CHECK(std::filesystem::file_size(path) == 257);
+    std::filesystem::remove(path);
+    CHECK(!inspection.loadBackup(path, 256));
+    CHECK(!inspection.recoveryPrimaryExists());
+    CHECK(!inspection.restoreBackup(path, {}, {}, true, preserved));
+    CHECK(preserved.empty());
+    CHECK(inspection.get("test", "value") == "first");
+}
+
 void testRecovery(const std::filesystem::path &tmp) {
     const auto path = tmp / "recoverable.ini";
     Config first;
@@ -703,6 +736,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"configuration save checkpoint failures", testSaveFaults},
     {"per-generation configuration failures", testGenerationFaults},
     {"configuration generation identities", testGenerationIdentity},
+    {"recovery primary preservation", testRecoveryPreservation},
     {"recoverable managed INI", testRecovery},
     {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},
 });

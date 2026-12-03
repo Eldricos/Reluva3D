@@ -290,12 +290,20 @@ Error inspectContentProfileRecovery(const std::filesystem::path &root, std::stri
 }
 
 Error confirmContentProfileRecovery(ContentProfileRecovery &inspection, StoredContentProfile &out) {
+    std::filesystem::path preserved;
+    return confirmContentProfileRecovery(inspection, out, false, preserved);
+}
+
+Error confirmContentProfileRecovery(ContentProfileRecovery &inspection, StoredContentProfile &out,
+                                    bool preservePrimary, std::filesystem::path &preservedPath) {
+    preservedPath.clear();
     if (inspection._path.empty())
         return Error::fail("Profile recovery requires a current inspection");
     std::string revision;
     if (Error e = newContentIdentity(revision))
         return e;
-    if (Error e = inspection._snapshot.restoreBackup(inspection._path, "profile", revision))
+    if (Error e = inspection._snapshot.restoreBackup(inspection._path, "profile", revision,
+                                                    preservePrimary, preservedPath))
         return e;
     auto next = inspection._profile;
     next.revision = std::move(revision);

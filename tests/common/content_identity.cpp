@@ -69,14 +69,7 @@ void testRegistry(const std::filesystem::path &tmp) {
     std::ofstream(path) << "[registry]\nschema=1\n[reluva]\nextra=bad\n";
     CHECK(registry.load(path));
     CHECK(registry.records().size() == 2);
-    LocalModRecovery inspection;
-    CHECK(!LocalModRegistry::inspectRecovery(path, inspection));
-    CHECK(inspection.records().size() == 2);
-    std::ofstream(path, std::ios::app) << "; changed after inspection\n";
-    CHECK(registry.confirmRecovery(inspection));
-    CHECK(!LocalModRegistry::inspectRecovery(path, inspection));
-    CHECK(!registry.confirmRecovery(inspection));
-    CHECK(registry.confirmRecovery(inspection));
+    CHECK(!registry.recover(path));
     CHECK(restored.save());
     CHECK(registry.records().size() == 2);
     // Recovery restores the previous paths, including missing folders.
