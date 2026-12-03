@@ -82,7 +82,7 @@ bool officialKind(ContentKind kind) {
 }
 
 Error resolveOfficial(const ContentProfile &profile, const std::vector<OfficialContent> &catalog,
-                      ContentLaunchPlan &plan) {
+                      std::string &release, std::vector<OfficialContent> &layers) {
     std::map<std::string, const OfficialContent *> byId;
     for (const auto &item : catalog) {
         if (!validId(item.id) || !officialKind(item.kind) || !byId.emplace(item.id, &item).second)
@@ -101,11 +101,11 @@ Error resolveOfficial(const ContentProfile &profile, const std::vector<OfficialC
         for (const auto &conflict : item.conflicts)
             if (selected.count(conflict))
                 return Error::fail(id + " conflicts with " + conflict);
-        if (!item.sourceRelease.empty() && item.sourceRelease != plan.effectiveRelease)
+        if (!item.sourceRelease.empty() && item.sourceRelease != release)
             return Error::fail("Wrong source release for " + id);
         if (!item.resultRelease.empty())
-            plan.effectiveRelease = item.resultRelease;
-        plan.officialContent.push_back(item);
+            release = item.resultRelease;
+        layers.push_back(item);
         applied.insert(id);
     }
     return Error::success();
@@ -155,8 +155,8 @@ Error resolveContent(const ContentProfile &profile, const std::vector<OfficialCo
     if (baseRelease.empty())
         return Error::fail("Missing base release");
     ContentLaunchPlan plan;
-    plan.effectiveRelease = baseRelease;
-    if (Error e = resolveOfficial(profile, officialCatalog, plan))
+    plan._effectiveRelease = baseRelease;
+    if (Error e = resolveOfficial(profile, officialCatalog, plan._effectiveRelease, plan._officialContent))
         return e;
 
     std::map<std::string, const ModInfo *> byId;
@@ -177,16 +177,16 @@ Error resolveContent(const ContentProfile &profile, const std::vector<OfficialCo
         if ((!mod.engine.empty() && mod.engine != engine) || (!mod.game.empty() && mod.game != game))
             return Error::fail("Incompatible mod: " + id);
         if (!mod.releases.empty() &&
-            std::find(mod.releases.begin(), mod.releases.end(), fs::toLower(plan.effectiveRelease)) == mod.releases.end())
+            std::find(mod.releases.begin(), mod.releases.end(), fs::toLower(plan._effectiveRelease)) == mod.releases.end())
             return Error::fail("Mod incompatible with effective release: " + id);
         if (mod.kind == ContentKind::kNativeMod) {
-            plan.availableNativeMods.push_back(mod);
+            plan._availableNativeMods.push_back(mod);
             if (id != profile.nativeMod)
                 continue;
             nativeSelected = true;
         }
         mounted.push_back(id);
-        plan.mountedMods.push_back(mod);
+        plan._mountedMods.push_back(mod);
     }
     if (!nativeSelected)
         return Error::fail("Selection is not an enabled native mod");
@@ -194,7 +194,7 @@ Error resolveContent(const ContentProfile &profile, const std::vector<OfficialCo
     // native campaigns that are merely available for selection.
     if (Error e = validateMods(modCatalog, mounted, engine, game))
         return e;
-    plan.nativeMod = profile.nativeMod;
+    plan._nativeMod = profile.nativeMod;
     out = std::move(plan);
     return Error::success();
 }

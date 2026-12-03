@@ -40,13 +40,32 @@ struct OfficialContent {
     std::unordered_set<std::string> deletions;
 };
 
-/** A resolved snapshot; no game files are opened or changed by resolution. */
-struct ContentLaunchPlan {
-    std::string effectiveRelease;
-    std::vector<OfficialContent> officialContent;
-    std::vector<ModInfo> availableNativeMods;
-    std::vector<ModInfo> mountedMods; // native selection and overlays in profile order
-    std::string nativeMod;
+/** A resolved snapshot. Only the resolver can populate its content choices. */
+class ContentLaunchPlan {
+public:
+    /** Whether resolution has succeeded for this snapshot. */
+    bool valid() const { return !_effectiveRelease.empty(); }
+    /** The release after applying the selected official layers. */
+    const std::string &effectiveRelease() const { return _effectiveRelease; }
+    /** Official layers in increasing priority. */
+    const std::vector<OfficialContent> &officialContent() const { return _officialContent; }
+    /** Native alternatives authorized by the profile, not all mounted. */
+    const std::vector<ModInfo> &availableNativeMods() const { return _availableNativeMods; }
+    /** Selected native mod and overlays in increasing priority. */
+    const std::vector<ModInfo> &mountedMods() const { return _mountedMods; }
+    /** Selected native mod ID, empty for the base game. */
+    const std::string &nativeMod() const { return _nativeMod; }
+
+private:
+    friend Error resolveContent(const ContentProfile &, const std::vector<OfficialContent> &,
+                                const std::vector<ModInfo> &, std::string_view, std::string_view,
+                                std::string_view, ContentLaunchPlan &);
+
+    std::string _effectiveRelease;
+    std::vector<OfficialContent> _officialContent;
+    std::vector<ModInfo> _availableNativeMods;
+    std::vector<ModInfo> _mountedMods;
+    std::string _nativeMod;
 };
 
 /**

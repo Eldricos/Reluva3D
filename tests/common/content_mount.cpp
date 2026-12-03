@@ -44,6 +44,7 @@ void testMount(const std::filesystem::path &tmp) {
     ContentLaunchPlan plan;
     CHECK(!resolveContent(profile, {patch}, catalog, "1", "test", "game", plan));
     ContentStack stack;
+    CHECK(mountLooseContent(ContentLaunchPlan{}, openBase(base), stack));
     CHECK(!mountLooseContent(plan, openBase(base), stack));
     CHECK(stack.source("asset") == "mod:folder.enabled");
     CHECK(stack.source("obsolete").empty());

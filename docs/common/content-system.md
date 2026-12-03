@@ -162,6 +162,14 @@ may leave empty directories; output paths remain unchanged. Engines
 still must enforce containment at each write. Tests cover fingerprints,
 disabled content, changed bytes, missing resources and storage overlap.
 
+ContentLaunchPlan has private content fields and const accessors. Only
+resolveContent fills them; an unresolved default plan cannot be mounted.
+Copies preserve a resolved snapshot and failure leaves the old snapshot
+untouched. This protects against accidental caller mutation, not against
+an untrusted caller supplying a forged catalog or editing files on disk.
+Engine adapters must own the trusted catalogs and resolve again when
+native selection changes.
+
 Start with an opt-in shared component; do not change engine behavior
 until an adapter is implemented. Reuse Archive and SearchSet where
 appropriate; physical path lookup needs a separate interface.
@@ -189,7 +197,7 @@ the decision and any follow-up work when reviewing each item.
 | Writable data | Encoded paths and checked directory creation; caller supplies protected roots | Review save compatibility, partial directory creation and write containment |
 | Cache identity | Versioned MD5 of all mounted resources and caller context | Review streaming, cost, concurrent changes and stronger digest for multiplayer |
 | Metadata exclusion | Root manifest excluded by loose mod reader | Verify every archive and guest adapter |
-| Generic mount | Loose folders only; native mods and enhancements require adapters | Review archive factories, mount authorization and plan mutability |
+| Generic mount | Loose folders only; native mods and enhancements require adapters | Review archive factories, trusted catalog ownership and mount-time changes |
 | Conflicts | Exact-name overlaps, including intentional overrides | Review resource identity, byte comparisons and UI grouping |
 | Code permissions | No executable/script authorization implementation yet | Keep adapters opt-in until policy is enforced |
 | Verification | Local full build/style/test checks unavailable; CI pending | Review results and fix failures before Phase 2 |

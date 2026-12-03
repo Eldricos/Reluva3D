@@ -67,14 +67,16 @@ Error checkDirectory(const std::filesystem::path &path, bool create) {
 } // namespace
 
 Error mountLooseContent(const ContentLaunchPlan &plan, std::unique_ptr<Archive> base, ContentStack &out) {
+    if (!plan.valid())
+        return Error::fail("Content plan has not been resolved");
     ContentStack stack;
     if (Error e = stack.add({"base", ContentKind::kBase, std::move(base), {}}))
         return e;
-    for (const auto &item : plan.officialContent) {
+    for (const auto &item : plan.officialContent()) {
         if (Error e = mountFolder(stack, "official:" + item.id, item.kind, item.folder, item.deletions))
             return e;
     }
-    for (const auto &mod : plan.mountedMods) {
+    for (const auto &mod : plan.mountedMods()) {
         if (mod.kind == ContentKind::kNativeMod)
             return Error::fail("Native mods require an engine-specific mount adapter");
         if (mod.kind != ContentKind::kCommunityOverlay && mod.kind != ContentKind::kCompatibilityPatch)
