@@ -215,13 +215,20 @@ ConfigRecoveryResult LocalModRegistry::confirmRecoveryDetailed(LocalModRecovery 
     bool preservePrimary, ConfigSaveFault fault) {
     if (inspection._path.empty())
         return {ConfigSaveState::kFailed, Error::fail("Registry recovery requires a current inspection"), {}};
+    std::vector<LocalModRecord> validated;
     auto result = inspection._snapshot.restoreBackupDetailed(inspection._path, "registry", {},
-                                                            preservePrimary, std::move(fault));
+        preservePrimary, std::move(fault), [&](const Config &file) {
+            std::vector<LocalModRecord> records;
+            if (Error e = decodeRegistry(file, records))
+                return e;
+            validated = std::move(records);
+            return Error::success();
+        });
     if (result.error)
         return result;
     _path = std::move(inspection._path);
     _snapshot = std::move(inspection._snapshot);
-    _records = std::move(inspection._records);
+    _records = std::move(validated);
     inspection = {};
     return result;
 }
