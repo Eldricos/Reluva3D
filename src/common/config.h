@@ -140,7 +140,7 @@ public:
      */
     Error saveRecoverable();
     /** Detailed publication status; optional synthetic checkpoint failures. */
-    ConfigSaveResult saveRecoverableDetailed(ConfigSaveFault fault = nullptr);
+    ConfigSaveResult saveRecoverableDetailed(ConfigSaveFault fault = {}, ConfigDomainValidator validator = {});
     /**
      * Reconcile an interrupted recoverable save under the writer lock.
      * Compare exact recorded generations; refuse unexpected changes.
@@ -152,7 +152,8 @@ public:
     /** Detailed reconciliation result; reload the configuration afterward. */
     static ConfigReconcileResult reconcileSaveTransactionDetailed(
         const std::filesystem::path &primary, uint64_t limit = kMainIniLimit,
-        IniValueEncoding encoding = IniValueEncoding::kPlain);
+        IniValueEncoding encoding = IniValueEncoding::kPlain,
+        ConfigDomainValidator validator = {});
     /** Check a strict snapshot before preparing a multi-file operation. */
     Error checkRecoverableSnapshot() const;
     /** Read the previous generation and observe primary bytes for recovery. */

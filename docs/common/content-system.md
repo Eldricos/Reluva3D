@@ -1428,6 +1428,29 @@ Synthetic tests cover domain-invalid quarantine, valid refusal, pending
 backup publication and post-reconciliation reload. Execution remains
 unverified.
 
+#### R1.1 implementation checkpoint: physical and domain transaction checks
+
+Version 3 intents add the physical management directory identity
+(POSIX device/inode, Windows volume serial/file index) to the
+canonical path and parsing-policy binding. Replacing a directory at
+the same path blocks replay of its old intent. Provisional v1/v2
+records remain preserved and unsupported. The directory identity
+is observed, not held throughout publication; trusted management
+parents and cooperating writers remain required. Filesystem identity
+reuse and hostile changes are not excluded by this mechanism.
+
+Profile and registry saves validate present primary, previous and
+proposed generations through their domain decoders. Domain-specific
+reconciliation wrappers validate every recorded generation before
+finalizing or publishing a backup. Generic Config callers can still
+request syntax-only reconciliation; integration must use domain
+wrappers for RMS files. Domain validators may conservatively block
+recovery after filesystem changes; they do not authorize bypassing
+a required feature or unsupported schema. Regression fixtures now
+use actual interrupted saves instead of constructing a versioned
+intent by hand. Added physical-directory replacement and domain
+rejection cases; execution remains unverified.
+
 #### R1 acceptance gate
 
 - All 48 owner decisions recorded and accepted: complete.

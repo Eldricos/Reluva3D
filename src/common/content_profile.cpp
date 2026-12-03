@@ -267,10 +267,25 @@ ConfigSaveResult writeStoredContentProfileDetailed(const std::filesystem::path &
     file.set("content", "mods", joinList(profile.choices.enabledMods));
     file.set("content", "official", joinList(profile.choices.officialContent));
     file.set("content", "native", profile.choices.nativeMod);
-    auto result = file.saveRecoverableDetailed(std::move(fault));
+    auto result = file.saveRecoverableDetailed(std::move(fault), [&](const Config &generation) {
+        StoredContentProfile ignored;
+        return decodeStoredProfile(generation, profile.targetId, profile.profileId, ignored);
+    });
     if (result.state == ConfigSaveState::kCommitted)
         profile.revision = std::move(revision);
     return result;
+}
+
+ConfigReconcileResult reconcileStoredProfile(const std::filesystem::path &root,
+                                              std::string_view targetId, std::string_view profileId) {
+    std::filesystem::path path;
+    if (Error e = contentProfilePath(root, targetId, profileId, path))
+        return {ConfigReconcileState::kBlocked, std::move(e)};
+    return Config::reconcileSaveTransactionDetailed(path, kProfileIniLimit, IniValueEncoding::kManaged,
+        [&](const Config &file) {
+            StoredContentProfile ignored;
+            return decodeStoredProfile(file, targetId, profileId, ignored);
+        });
 }
 
 Error inspectStoredProfileQuarantine(const std::filesystem::path &root, std::string_view targetId,
