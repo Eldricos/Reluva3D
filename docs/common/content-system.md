@@ -1621,6 +1621,25 @@ rejection of reused recovery revisions and fresh restoration.
 Further resource-limit and platform audit, including test execution,
 remains outstanding. No build result is claimed.
 
+#### R1.1 source audit checkpoint: recovery resource bounds
+
+Atomic publication now uses the caller's specific generation limit,
+or the derived intent limit for journal publication, rather than
+reading every destination under the maximum registry-intent ceiling.
+The intent limit calculation is shared by readback and publication.
+Quarantine rechecks candidate identity and bounded contents immediately
+before moving, after the synthetic replacement checkpoint; POSIX
+moves use the exclusive rename primitive. Oversized candidates remain
+metadata-bound rather than fully read. Ambiguous atomic replacement
+diagnostics include the staging basename for manual inspection;
+automatic staging-file cleanup or replay is not introduced.
+
+Added assertions for over-limit restoration refusal, late oversized
+quarantine changes and explicit preservation followed by recovery.
+Bounds are per file, not a process-wide memory budget; simultaneous
+generation copies remain a bounded but potentially substantial cost.
+Platform support, full regression review and execution remain open.
+
 #### R1 acceptance gate
 
 - All 48 owner decisions recorded and accepted: complete.
