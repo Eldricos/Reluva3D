@@ -198,9 +198,13 @@ void testSaveTransaction(const std::filesystem::path &tmp) {
         stream << bytes;
         CHECK(stream.good());
     };
+    const auto name = (std::filesystem::canonical(path.parent_path()) / path.filename()).generic_u8string();
+    std::string binding(name.begin(), name.end());
+    binding += '\0';
+    binding += std::to_string(kMainIniLimit) + ":plain";
     const auto stage = [&]() {
-        std::string intent = "RLV-CONFIG-TXN-1\n";
-        for (const auto &value : {old, older, next}) {
+        std::string intent = "RLV-CONFIG-TXN-2\n";
+        for (const auto &value : {binding, old, older, next}) {
             const auto size = static_cast<uint64_t>(value.size());
             for (unsigned i = 0; i < 8; ++i)
                 intent += static_cast<char>((size >> (8 * i)) & 0xff);
@@ -211,6 +215,18 @@ void testSaveTransaction(const std::filesystem::path &tmp) {
     write(path, old);
     write(backup, older);
     stage();
+    const auto other = tmp / "other.ini";
+    auto otherJournal = other;
+    otherJournal += ".transaction";
+    auto otherBackup = other;
+    otherBackup += ".previous";
+    write(other, old);
+    write(otherBackup, older);
+    std::filesystem::copy_file(journal, otherJournal);
+    CHECK(Config::reconcileSaveTransaction(other));
+    CHECK(std::filesystem::exists(otherJournal));
+    CHECK(Config::reconcileSaveTransaction(path, kMainIniLimit, IniValueEncoding::kManaged));
+    CHECK(std::filesystem::exists(journal));
     Config config;
     CHECK(config.loadStrict(path));
     CHECK(config.loadBackup(path));
@@ -236,8 +252,8 @@ void testSaveTransaction(const std::filesystem::path &tmp) {
     CHECK(!Config::reconcileSaveTransaction(path));
     CHECK(!Config::reconcileSaveTransaction(path));
     // A syntactically invalid old generation must not become the backup.
-    std::string invalid = "RLV-CONFIG-TXN-1\n";
-    for (const auto &value : {std::string("malformed"), old, next}) {
+    std::string invalid = "RLV-CONFIG-TXN-2\n";
+    for (const auto &value : {binding, std::string("malformed"), old, next}) {
         const auto size = static_cast<uint64_t>(value.size());
         for (unsigned i = 0; i < 8; ++i)
             invalid += static_cast<char>((size >> (8 * i)) & 0xff);
@@ -293,6 +309,12 @@ void testSaveFaults(const std::filesystem::path &tmp) {
         {failSaveAt<ConfigSavePoint::kPrimary>, ConfigSaveState::kRecoveryRequired, false, true},
         {failSaveAt<ConfigSavePoint::kBackup>, ConfigSaveState::kRecoveryRequired, true, true},
         {failSaveAt<ConfigSavePoint::kFinalize>, ConfigSaveState::kRecoveryRequired, true, true},
+        {failSaveAt<ConfigSavePoint::kCreateTemporary>, ConfigSaveState::kUncertain, false, false},
+        {failSaveAt<ConfigSavePoint::kWriteTemporary>, ConfigSaveState::kUncertain, false, false},
+        {failSaveAt<ConfigSavePoint::kSyncTemporary>, ConfigSaveState::kUncertain, false, false},
+        {failSaveAt<ConfigSavePoint::kReadbackTemporary>, ConfigSaveState::kUncertain, false, false},
+        {failSaveAt<ConfigSavePoint::kReplaceDestination>, ConfigSaveState::kUncertain, false, false},
+        {failSaveAt<ConfigSavePoint::kSyncDirectory>, ConfigSaveState::kUncertain, false, true},
     };
     unsigned index = 0;
     for (const auto &item : cases) {

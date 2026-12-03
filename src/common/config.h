@@ -45,7 +45,13 @@ enum class ConfigSavePoint {
     kIntent,
     kPrimary,
     kBackup,
-    kFinalize
+    kFinalize,
+    kCreateTemporary,
+    kWriteTemporary,
+    kSyncTemporary,
+    kReadbackTemporary,
+    kReplaceDestination,
+    kSyncDirectory
 };
 
 /** Optional per-operation failure injection; null in ordinary callers. */
