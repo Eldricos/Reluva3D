@@ -912,6 +912,268 @@ All eight Group E recommendations are accepted without modifications.
 Implementation corrections follow the review; R3 and R6 retain their
 compatibility and integrity responsibilities.
 
+#### R1 owner review: Group F (accepted)
+
+| ID | Disposition | Implementation direction |
+|---|---|---|
+| F1 | Accepted | Implement six dependency-ordered R1 correction batches with focused commits and regression tests rather than a single rewrite. |
+| F2 | Accepted | Maintain decision-level traceability to implementation, verification and explicit later-package responsibilities. |
+| F3 | Accepted | Deterministic synthetic failure injection at temporary creation, serialization, write, synchronization, backup preparation, primary publication, backup publication and finalization; report committed, failed or recovery-required states accurately. |
+| F4 | Accepted | Permanent regression coverage for identities, registry, configuration, persistence, recovery, storage, migration and portable transfer, including unresolved import launch rejection. |
+| F5 | Accepted | Verify compilation and shared functional tests on Windows, Linux and macOS, including locking, replacement, aliases, Unicode and recovery. Explicitly report capability skips, not as passes. |
+| F6 | Accepted | Correct build, functional, data-loss and contract defects before R1 closure. Retain dedicated R7 mechanical code/documentation/commit compliance cleanup without weakening checks. |
+| F7 | Accepted | Implement R1 shared contracts now; keep discovery in R2, resolution in R3, virtual resources in R4, operation-level writes in R5, integrity/capabilities in R6, compliance in R7 and final Phase 1 acceptance in R8. |
+| F8 | Accepted | Close R1 only after all decisions are recorded, agreed corrections are implemented, later obligations are documented, audit and required functional/platform verification are complete, residual limitations are accepted and the owner explicitly approves closure. |
+
+All eight Group F recommendations are accepted without modifications.
+The R1 owner design review is concluded: 48 of 48 decisions accepted
+across Groups A-F (A3 with the recorded cross-game clarification).
+The design review is not implementation acceptance. No correction
+batch is claimed complete and no functional test result is confirmed.
+
+### R1 correction implementation plan
+
+This plan implements the accepted R1 review decisions. R1.1-R1.6 are
+correction batches within R1, not replacements for R2-R8. Each batch
+uses focused commits, synthetic regressions and traceability updates.
+Do not proceed to R2 before the R1 acceptance gate. Do not begin
+Phase 2 before R8 and the existing Phase 1 acceptance gate.
+
+#### R1.1: persistence infrastructure
+
+Dependencies: none. Decisions B1-B4, C1-C8, F3-F4.
+
+1. Parameterize strict INI load, save and recovery limits by file type:
+   64 KiB manifests, 4 MiB dedicated/portable profiles, 32 MiB registry.
+   Keep existing legacy APIs compatible; define and document the main
+   configuration policy separately. Preserve bounded reference counts.
+2. Establish lossless field encoding for paths and metadata, with
+   canonical ASCII IDs, strict UTF-8 and ordinary unknown metadata
+   preservation. Unsupported required features fail closed.
+3. Replace exclusive directory locks with stable sibling lock files:
+   Windows LockFileEx; POSIX descriptor advisory locks on Linux/macOS.
+   Keep lock files in place to avoid split ownership. Validate entries,
+   release handles via RAII, and fail safely on unsupported storage.
+4. Stage and validate new primary and previous-generation data before
+   publication. Define a durable intent record and a commit point,
+   recovery-required/uncertain results and retry-safe reconciliation.
+   Validate transaction ownership and destinations, never act on
+   arbitrary paths from an intent record. Preserve committed primary
+   and a valid recovery generation on every supported failure path.
+5. Flush files and supported directory metadata, preserve applicable
+   permissions and harden temporary file handling. Document filesystem
+   limits; no universal crash or power-loss guarantee.
+6. Fresh generation identities for managed updates and recovery;
+   keep stale-editor and snapshot checks. Provide two-stage recovery
+   objects binding confirmation to inspected primary and backup.
+   Preserve damaged bytes optionally; define explicit oversized
+   quarantine, missing-file and permission/link error handling.
+7. Introduce deterministic failure-injection seams and regressions
+   alongside each persistence change; test process exit releases locks,
+   conflicts, interruption/retry, corrupted inputs and backup integrity.
+
+Exit: bounded lossless round trips, lock/revision and recovery
+contracts, transaction failure matrix, and recorded platform results.
+Do not claim a transaction safe solely because its normal path passes.
+
+#### R1.2: identity and registry
+
+Dependencies: R1.1. Decisions A1-A8, B3-B4, E2, E5.
+
+1. Consolidate bounded collision retries for target, profile, installed
+   copy and revision allocation; reject existing identities safely.
+2. Evolve registry schema for one physical installed copy with explicit
+   per-game associations, preserving standard per-game folders. Keep
+   associations separate from compatibility evidence and enablement.
+   No copying, filesystem links or automatic cross-game scanning.
+3. Index physical directory identity using reliable platform evidence,
+   with conservative fallback and individual diagnostics when unknown.
+4. Persist missing/inaccessible entries and last-known package, version,
+   display/folder and native metadata where available. Support explicit
+   reference-aware removal, metadata changes and relocation with
+   evidence/confirmation; never silently substitute another copy.
+5. Define migration of existing registry records; preserve unknown
+   ordinary fields and document provisional branch format conversion.
+   R2 supplies discovery/classification and R6 stronger fingerprints.
+
+Exit: stable IDs, independent cross-game associations, alias rejection,
+missing-copy retention and metadata/relocation tests. Compatibility
+assessment is not authorization.
+
+#### R1.3: profile lifecycle
+
+Dependencies: R1.1, R1.2. Decisions B5-B8, A2, D5, D8, E8.
+
+1. Expose distinct first-run, explicit vanilla, selected, temporary
+   vanilla and unavailable/damaged launch states. Temporary vanilla
+   is session-only and retains applicable official configuration and
+   mandatory requirements. Never silently choose another profile.
+2. Establish checked target-owned active references, profile listing,
+   creation, rename, duplication and explicit lifecycle operations,
+   with stable IDs and revision checks. Separate persistent save
+   retention decisions from configuration deletion.
+3. Make embedded migration retry-safe with persistent operation
+   identity, explicit copy mapping and completion tracking. Persist
+   profile before main reference; verify before legacy archive/cleanup.
+4. Distinguish intentionally inactive profiles from incomplete
+   operations. Provide inspect/resume/retain/discard contracts without
+   automatic deletion of unrelated or intentionally inactive profiles.
+5. Test target rename, selection, failed publication, interruption,
+   retries, existing references and temporary vanilla nonmutation.
+
+Exit: lifecycle and migration contracts are recoverable and do not
+silently change saved choices. Manager controls follow in Phase 2.
+
+#### R1.4: storage architecture
+
+Dependencies: R1.1-R1.3. Decisions D1-D8.
+
+1. Define centralized platform-rooted logical layout and typed paths
+   for management, profiles, transactions, recovery, saves, settings,
+   redirected writes, cache, sessions and logs. Keep existing unrelated
+   conventions; do not move data implicitly.
+2. Define shared protected-source inventory covering all registered
+   immutable sources, including inactive mod copies and external
+   libraries. Validate root disjointness, physical aliases and safe
+   preparation; distinguish allowed registered roots from traversal.
+3. Retain engine-defined save compatibility namespaces and stable
+   target/profile association; define explicit copy/retention/deletion
+   contracts with no silent sharing of writable save directories.
+4. Define non-destructive engine-assisted save import/migration
+   contract and storage lifetime/cleanup rules. Separate temporary
+   vanilla writable state where necessary and prohibit disabled
+   content resurrection. Game-format migration follows engine
+   adapters; runtime containment and COW provenance remain R5.
+5. Test protected overlaps, aliases, namespace stability, profile
+   isolation, cleanup boundaries and preservation of existing saves.
+
+Exit: shared storage contracts and safe preparation, not a claim of
+engine runtime containment or completed game-specific save migration.
+
+#### R1.5: portable transfer
+
+Dependencies: R1.1-R1.4. Decisions E1-E8, B8.
+
+1. Extend portable INI data model and ordinary metadata preservation;
+   retain ordered references, official choices and native selection.
+   Add later-feature fields when their semantics are implemented.
+   Never serialize local paths, local IDs, saves or permissions.
+2. Export missing/inaccessible copies using last-known metadata;
+   preserve explicit uncertainty and every ordered reference.
+3. Propose unique exact matches; report ambiguous/missing candidates.
+   Provide manifestless evidence hints and explicit confirmation.
+   Version override semantics and effective release evaluation stay
+   in R3; stronger content matching stays in R6.
+4. Persist unresolved drafts separately from active plans, retaining
+   all reference slots and intended order. Require resolution and
+   validation before launch. Do not silently drop references.
+5. Allocate fresh IDs for imports/duplicates; explicit revision-checked
+   update of an existing profile is a distinct operation. Keep
+   import, resolution, authorization, persistence and activation
+   separate; no automatic synchronization.
+6. Test round trips, missing references, candidate ambiguity,
+   confirmation, revisions, unsupported features and launch rejection.
+
+Exit: portable choices and unresolved drafts persist safely without
+automatic activation or inherited authorization.
+
+#### R1.6: integration and verification
+
+Dependencies: R1.1-R1.5. Decisions F1-F8 and all batch exit criteria.
+
+1. Audit the complete R1 interfaces and call sites, including compatibility
+   between registry IDs, stored profiles, draft references and resolver
+   input. Correct functional defects and update synthetic fixtures.
+2. Execute permanent unit and failure-injection tests and supported
+   Windows/Linux/macOS build/test matrix. Record exact commit, platform,
+   commands, outcomes, skips and blockers; a skip is not a pass.
+3. Update every traceability row with implementation commit(s), test
+   evidence or explicit later-package scope. Record remaining limits
+   and review dispositions. Do not weaken checks to obtain a pass.
+4. Present owner acceptance report. Mechanical formatting, documentation
+   restructuring and commit-history compliance remain R7; functional
+   failures must be corrected before R1 closure.
+
+Exit: all accepted R1 obligations implemented and verified at their
+assigned scope, later obligations explicitly assigned, residual
+limitations reviewed, and explicit owner approval before starting R2.
+
+#### R1 decision traceability baseline
+
+Status: initial = an earlier implementation exists but correction or
+verification is still required; pending = accepted work not yet
+implemented; process = governs execution/acceptance. None of these
+statuses denotes verified completion. All rows currently lack
+confirmed test execution. Update with commit and test evidence as
+work proceeds. IDs below refer to the R1 review, not the earlier
+Phase 1 owner review.
+
+| Decision | Correction batch | Baseline | Later responsibility |
+|---|---|---|---|
+| A1 | R1.2 | Initial | None |
+| A2 | R1.2, R1.3, R1.5 | Initial | None |
+| A3 | R1.2 | Pending | R2 discovery, R3 eligibility, R4 authorized resource access |
+| A4 | R1.2 | Initial | R2 discovery diagnostics |
+| A5 | R1.2 | Initial | Phase 2 management UI |
+| A6 | R1.2 | Initial | R2 metadata evidence, R6 fingerprints |
+| A7 | R1.2 | Pending | R2 metadata integration |
+| A8 | R1.2, R1.3 | Initial | Targeted conversion only if needed |
+| B1 | R1.1 | Initial | None |
+| B2 | R1.1 | Initial | R2 manifest integration, R5 engine resource limits |
+| B3 | R1.1-R1.5 | Initial | R2/R3 required capability semantics |
+| B4 | R1.1-R1.2 | Initial | R2 engine name matching |
+| B5 | R1.3 | Initial | R3 effective release, Phase 2 UI |
+| B6 | R1.3 | Initial | Phase 2 launcher integration |
+| B7 | R1.3 | Initial | Phase 2 migration workflow |
+| B8 | R1.3, R1.5 | Pending | Phase 2 operation UI |
+| C1 | R1.1 | Initial | None |
+| C2 | R1.1 | Initial | None |
+| C3 | R1.1 | Pending | None |
+| C4 | R1.1 | Initial | Phase 2 reconciliation UI |
+| C5 | R1.1 | Initial | Phase 2 confirmation UI |
+| C6 | R1.1 | Initial | Phase 2 exceptional recovery UI |
+| C7 | R1.1 | Initial | Filesystem-specific limits documented |
+| C8 | R1.1, R1.3 | Pending | Phase 2 recovery UI |
+| D1 | R1.4 | Initial | R5 writable categories, Phase 2 integration |
+| D2 | R1.4 | Initial | R2 source discovery, R5 operation containment |
+| D3 | R1.4 | Initial | R2 registered roots, R5 containment |
+| D4 | R1.4 | Initial | Engine adapters assign namespaces |
+| D5 | R1.3-R1.4 | Initial | Phase 2 lifecycle UI |
+| D6 | R1.4 | Pending | Engine-specific save migration |
+| D7 | R1.4 | Initial | R5 runtime writes, R6 cache lifecycle |
+| D8 | R1.3-R1.4 | Pending | R3 launch plan, R4 exclusion, R5 write provenance |
+| E1 | R1.5 | Initial | R3 release/compatibility, R6 capabilities |
+| E2 | R1.2, R1.5 | Pending | R2 metadata refresh |
+| E3 | R1.5 | Initial | R3 version overrides |
+| E4 | R1.5 | Initial | Phase 2 confirmation UI |
+| E5 | R1.2, R1.5 | Initial | R2 native hints, R6 fingerprints |
+| E6 | R1.5 | Pending | R3 resolution, Phase 2 draft UI |
+| E7 | R1.5 | Initial | R3 validation, R6 authorization, Phase 2 activation |
+| E8 | R1.3, R1.5 | Initial | Phase 2 profile operations |
+| F1 | R1.1-R1.6 | Process | None |
+| F2 | R1.1-R1.6 | Process | Carry traceability into later packages |
+| F3 | R1.1, R1.6 | Pending | None |
+| F4 | R1.1-R1.6 | Initial | Permanent regressions maintained |
+| F5 | R1.6 | Pending | R8 full Phase 1 matrix |
+| F6 | R1.6 | Process | R7 mechanical compliance |
+| F7 | R1.1-R1.6 | Process | R2-R8 and engine phases |
+| F8 | R1.6 | Process | Explicit owner acceptance before R2 |
+
+#### R1 acceptance gate
+
+- All 48 owner decisions recorded and accepted: complete.
+- All agreed R1 correction batches: pending.
+- Later-package responsibilities assigned: baseline recorded; verify
+  handoff completeness during R1.6.
+- Post-correction consistency audit: pending.
+- Required functional regression and failure-injection tests: pending.
+- Supported Windows/Linux/macOS verification: pending.
+- Residual limitations and skips reviewed by owner: pending.
+- Explicit owner approval to close R1: pending.
+
+Current next implementation batch: R1.1. Existing source audit is an
+initial checkpoint, not verification of the corrected implementation.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide
