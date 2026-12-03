@@ -8,6 +8,13 @@
 #include "common/content_path_checks.h"
 #include "common/fs.h"
 
+#if !defined(_WIN32)
+#include <cerrno>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
+
 namespace reluva {
 
 namespace {
@@ -45,6 +52,36 @@ bool containsPath(const std::filesystem::path &parent, const std::filesystem::pa
 }
 
 Error checkDirectory(const std::filesystem::path &path, bool create) {
+    if (!path.is_absolute())
+        return Error::fail("Storage path must be absolute");
+    for (const auto &part : path.relative_path())
+        if (part == "." || part == "..")
+            return Error::fail("Storage path contains traversal components");
+#if !defined(_WIN32)
+    // Hold each parent descriptor while opening or creating its child.
+    struct Directory {
+        int fd;
+        ~Directory() { if (fd >= 0) ::close(fd); }
+    } directory{::open(path.root_path().c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW)};
+    if (directory.fd < 0)
+        return Error::fail("Cannot open storage filesystem root");
+    for (const auto &part : path.relative_path()) {
+        if (part.empty())
+            continue;
+        int next = ::openat(directory.fd, part.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+        if (next < 0 && errno == ENOENT) {
+            if (!create)
+                return Error::success();
+            if (::mkdirat(directory.fd, part.c_str(), 0700) != 0 && errno != EEXIST)
+                return Error::fail("Cannot create storage directory: " + part.string());
+            next = ::openat(directory.fd, part.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+        }
+        if (next < 0)
+            return Error::fail("Unsafe storage directory: " + part.string());
+        ::close(directory.fd);
+        directory.fd = next;
+    }
+#else
     std::error_code ec;
     std::filesystem::path current = path.root_path();
     for (const auto &part : path.relative_path()) {
@@ -62,6 +99,7 @@ Error checkDirectory(const std::filesystem::path &path, bool create) {
         if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(current, status))
             return Error::fail("Unsafe storage directory: " + current.string());
     }
+#endif
     return Error::success();
 }
 
@@ -105,13 +143,13 @@ Error prepareContentPaths(const std::filesystem::path &dataRoot, std::string_vie
     if (!dataRoot.is_absolute() || protectedRoots.empty())
         return Error::fail("Dedicated data root and protected roots are required");
     std::error_code ec;
+    if (Error e = checkDirectory(dataRoot, false))
+        return e;
     const auto root = std::filesystem::canonical(dataRoot, ec);
     if (ec || !std::filesystem::is_directory(root, ec) || ec)
         return Error::fail("Data root must be an existing directory");
     if (root == root.root_path())
         return Error::fail("Data root must not be a filesystem root");
-    if (Error e = checkDirectory(dataRoot, false))
-        return e;
     ContentPaths paths;
     if (Error e = contentPaths(root, target, profile, cacheKey, paths))
         return e;
@@ -119,7 +157,10 @@ Error prepareContentPaths(const std::filesystem::path &dataRoot, std::string_vie
         const auto protectedPath = std::filesystem::canonical(protectedRoot, ec);
         if (ec || !std::filesystem::is_directory(protectedPath, ec) || ec)
             return Error::fail("Invalid protected root: " + protectedRoot.string());
-        if (containsPath(protectedPath, root) || containsPath(root, protectedPath))
+        const bool same = std::filesystem::equivalent(protectedPath, root, ec);
+        if (ec)
+            return Error::fail("Cannot compare protected directory identity");
+        if (same || containsPath(protectedPath, root) || containsPath(root, protectedPath))
             return Error::fail("Writable root overlaps protected content: " + protectedPath.string());
     }
     for (const auto &path : {paths.saves, paths.settings, paths.cache})
