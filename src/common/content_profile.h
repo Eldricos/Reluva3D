@@ -32,6 +32,36 @@ Error storeContentProfile(Config &config, const std::string &target, const std::
 Error saveContentProfile(Config &config, const std::string &target, const std::string &profileId,
                          const ContentProfile &profile);
 
+/** A persisted profile has stable identity independent of its display name. */
+struct StoredContentProfile {
+    std::string targetId;
+    std::string profileId;
+    std::string name;
+    ContentProfile choices;
+};
+
+/** Derive the dedicated file path from stable, canonical ASCII IDs. */
+Error contentProfilePath(const std::filesystem::path &root, std::string_view targetId,
+                         std::string_view profileId, std::filesystem::path &out);
+
+/** Load a named profile; missing or invalid files are errors, not vanilla. */
+Error readStoredContentProfile(const std::filesystem::path &root, std::string_view targetId,
+                               std::string_view profileId, StoredContentProfile &out);
+
+/**
+ * Save a dedicated profile atomically. The caller prepares a trusted
+ * target directory and coordinates writers. Does not change reluva.ini.
+ */
+Error writeStoredContentProfile(const std::filesystem::path &root, const StoredContentProfile &profile);
+
+/**
+ * Read a target's own RMS selection. No reference means first-run vanilla;
+ * an explicitly empty reference means intentional vanilla. A named
+ * reference must resolve to an existing valid profile. No inheritance.
+ */
+Error readSelectedContentProfile(const Config &config, const std::string &target,
+                                 const std::filesystem::path &root, StoredContentProfile &out);
+
 /** A recognized official layer supplied by an engine's trusted catalog. */
 struct OfficialContent {
     std::string id;

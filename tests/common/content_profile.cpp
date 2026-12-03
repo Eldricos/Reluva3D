@@ -6,6 +6,8 @@
 #include "common/config.h"
 #include "tests/support/test.h"
 
+#include <fstream>
+
 using namespace reluva;
 
 namespace {
@@ -82,6 +84,45 @@ void testAtomic(const std::filesystem::path &tmp) {
     CHECK(!restored.loadChecked(tmp / "previous.ini"));
     CHECK(!loadContentProfile(restored, "game", "default", loaded));
     CHECK(loaded.enabledMods == std::vector<std::string>{"b"});
+}
+
+void testStoredProfiles(const std::filesystem::path &tmp) {
+    const auto root = std::filesystem::absolute(tmp);
+    StoredContentProfile profile{"install-1", "profile-1", "Enhanced", {{"mod-1"}, {}, {}}};
+    std::filesystem::path path;
+    CHECK(!contentProfilePath(root, profile.targetId, profile.profileId, path));
+    std::filesystem::create_directories(path.parent_path());
+    CHECK(!writeStoredContentProfile(root, profile));
+    StoredContentProfile loaded;
+    CHECK(!readStoredContentProfile(root, profile.targetId, profile.profileId, loaded));
+    CHECK(loaded.name == "Enhanced" && loaded.choices.enabledMods == profile.choices.enabledMods);
+    profile.name = "Enhanced Graphics";
+    CHECK(!writeStoredContentProfile(root, profile));
+    CHECK(!readStoredContentProfile(root, profile.targetId, profile.profileId, loaded));
+    CHECK(loaded.name == "Enhanced Graphics" && loaded.profileId == "profile-1");
+    CHECK(readStoredContentProfile(root, "install-2", "profile-1", loaded));
+    CHECK(loaded.name == "Enhanced Graphics");
+    CHECK(contentProfilePath(root, "../bad", "profile-1", path));
+    Config config;
+    config.set("game", "engine", "test");
+    config.set(Config::kGlobalSection, "content.active_profile", "missing");
+    CHECK(!readSelectedContentProfile(config, "game", root, loaded));
+    CHECK(loaded.profileId.empty());
+    config.set("game", "content.target_id", "install-1");
+    config.set("game", "content.active_profile", "profile-1");
+    CHECK(!readSelectedContentProfile(config, "game", root, loaded));
+    CHECK(loaded.name == "Enhanced Graphics");
+    config.set("game", "content.active_profile", "missing");
+    CHECK(readSelectedContentProfile(config, "game", root, loaded));
+    CHECK(loaded.name == "Enhanced Graphics");
+    config.set("game", "content.active_profile", "");
+    CHECK(!readSelectedContentProfile(config, "game", root, loaded) && loaded.profileId.empty());
+    config.unset("game", "content.active_profile");
+    config.set("game", "content.old.schema", "1");
+    CHECK(readSelectedContentProfile(config, "game", root, loaded));
+    std::ofstream(path) << "[profile]\nschema=1\ntarget=wrong\nid=profile-1\n";
+    CHECK(readStoredContentProfile(root, "install-1", "profile-1", loaded));
+    CHECK(writeStoredContentProfile(root, profile));
 }
 
 void testResolution() {
@@ -196,5 +237,6 @@ void testResolution() {
 static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"profile persistence", testProfiles},
     {"atomic profile persistence", testAtomic},
+    {"dedicated profile persistence", testStoredProfiles},
     {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},
 });

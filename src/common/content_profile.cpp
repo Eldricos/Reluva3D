@@ -168,6 +168,99 @@ Error saveContentProfile(Config &config, const std::string &target, const std::s
     return Error::success();
 }
 
+Error contentProfilePath(const std::filesystem::path &root, std::string_view targetId,
+                         std::string_view profileId, std::filesystem::path &out) {
+    if (!root.is_absolute() || !validContentId(targetId) || !validContentId(profileId) ||
+        targetId.size() > 100 || profileId.size() > 100)
+        return Error::fail("Invalid profile root or identity");
+    for (const auto &part : root.relative_path())
+        if (part == "." || part == "..")
+            return Error::fail("Invalid profile root component");
+    // Prefix components so reserved device names cannot become filenames.
+    out = root / ("target-" + std::string(targetId)) / ("profile-" + std::string(profileId) + ".ini");
+    return Error::success();
+}
+
+Error readStoredContentProfile(const std::filesystem::path &root, std::string_view targetId,
+                               std::string_view profileId, StoredContentProfile &out) {
+    std::filesystem::path path;
+    if (Error e = contentProfilePath(root, targetId, profileId, path))
+        return e;
+    Config file;
+    if (Error e = file.loadChecked(path))
+        return e;
+    if (file.get("profile", "schema") != "1" ||
+        file.get("profile", "target") != targetId ||
+        file.get("profile", "id") != profileId ||
+        file.get("profile", "name").empty() ||
+        !file.has("content", "mods") || !file.has("content", "official") || !file.has("content", "native"))
+        return Error::fail("Missing, damaged or mismatched content profile: " + path.string());
+    StoredContentProfile next;
+    next.targetId = targetId;
+    next.profileId = profileId;
+    next.name = file.get("profile", "name");
+    if (Error e = parseList(file.get("content", "mods"), next.choices.enabledMods))
+        return e;
+    if (Error e = parseList(file.get("content", "official"), next.choices.officialContent))
+        return e;
+    next.choices.nativeMod = file.get("content", "native");
+    if (Error e = validateProfile(next.choices))
+        return e;
+    out = std::move(next);
+    return Error::success();
+}
+
+Error writeStoredContentProfile(const std::filesystem::path &root, const StoredContentProfile &profile) {
+    std::filesystem::path path;
+    if (Error e = contentProfilePath(root, profile.targetId, profile.profileId, path))
+        return e;
+    if (profile.name.empty())
+        return Error::fail("Profile display name is required");
+    if (Error e = validateProfile(profile.choices))
+        return e;
+    Config file;
+    if (Error e = file.loadChecked(path))
+        return e;
+    // Do not overwrite an unreadable or mismatched existing profile.
+    std::error_code ec;
+    const auto status = std::filesystem::symlink_status(path, ec);
+    if (ec && ec != std::errc::no_such_file_or_directory)
+        return Error::fail("Cannot inspect profile destination");
+    if (!ec && std::filesystem::exists(status)) {
+        StoredContentProfile previous;
+        if (Error e = readStoredContentProfile(root, profile.targetId, profile.profileId, previous))
+            return e;
+    }
+    file.set("profile", "schema", "1");
+    file.set("profile", "target", profile.targetId);
+    file.set("profile", "id", profile.profileId);
+    file.set("profile", "name", profile.name);
+    file.set("content", "mods", joinList(profile.choices.enabledMods));
+    file.set("content", "official", joinList(profile.choices.officialContent));
+    file.set("content", "native", profile.choices.nativeMod);
+    return file.saveAtomic();
+}
+
+Error readSelectedContentProfile(const Config &config, const std::string &target,
+                                 const std::filesystem::path &root, StoredContentProfile &out) {
+    if (target.empty() || target == Config::kGlobalSection || Config::isEngineSection(target) ||
+        !config.hasSection(target))
+        return Error::fail("Invalid content target");
+    const auto selected = config.get(target, "content.active_profile");
+    if (selected.empty()) {
+        // Embedded profiles are not silently treated as vanilla during migration.
+        if (!config.has(target, "content.active_profile")) {
+            for (const auto &[key, value] : config.values(target))
+                if (key.starts_with("content.") && key.ends_with(".schema"))
+                    return Error::fail("Embedded content profile requires migration");
+        }
+        out = {};
+        return Error::success();
+    }
+    const auto targetId = config.get(target, "content.target_id");
+    return readStoredContentProfile(root, targetId, selected, out);
+}
+
 Error resolveContent(const ContentProfile &profile, const std::vector<OfficialContent> &officialCatalog,
                      const std::vector<ModInfo> &modCatalog, std::string_view baseRelease,
                      std::string_view engine, std::string_view game, ContentLaunchPlan &out) {
