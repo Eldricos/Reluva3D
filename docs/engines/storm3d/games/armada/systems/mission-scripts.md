@@ -224,8 +224,14 @@ for what they take from Armada.exe.
     radius across the plane; `GetDistance` to a path's point, or
     between two placed objects (0x4363e0: far if either is dying; the
     second form, which Vendetta's rules watch Worf by), and
-    `GetNearestEnemy` (in a square of the range) are across the plane
-    too; `InAttackMode` is having a target; `InQueue` being in a
+    `GetNearestEnemy` (in a square of the range, of the units its
+    player sees and takes for enemies by the player they look like,
+    0x436a4b) *(from the code)* are across the plane too: Cloak and
+    Dagger's patrols, asking it, went for a cloaked Shrike when Reluva
+    didn't ask the sight; `GetNearestStarbase` measures from any
+    object, a map object's too (0x435770 asks only the flag 4 every
+    placed object has, *(inferred)*), as Cloak and Dagger's getaway
+    finds our base from a dilithium moon; `InAttackMode` is having a target; `InQueue` being in a
     wormhole's queue, going in or coming out; `LinkWormHoles` pairs two
     wormholes; `IsCompromised` gone, derelict or another's;
   - **the end:** `SucceedMission` and `FailMission` end the mission when

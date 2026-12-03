@@ -383,7 +383,9 @@ std::optional<uint32_t> MissionView::scriptCall(const std::string &name, const M
     }
     if (name == "GetNearestEnemy") {
         // In the square of the range about it, the nearest unit of another
-        // player's, across the plane (0x4368e0).
+        // player's its player sees, across the plane (0x4368e0, the sight
+        // mask at 0x436a4b): a cloaked Shrike slipped past Cloak and
+        // Dagger's patrols.
         auto unit = unitOfHandle(args.integer(0));
         if (!unit)
             return 0u;
@@ -393,8 +395,8 @@ std::optional<uint32_t> MissionView::scriptCall(const std::string &name, const M
         float bestDistance = 0;
         for (size_t i = 0; i < units.size(); ++i) {
             const gfx::Vec3 &b = _ships[i].at;
-            if (_dead[i] || !hostile(units[*unit].slot, units[i].slot) || units[i].slot < 1 ||
-                std::abs(b[0] - a[0]) > range || std::abs(b[2] - a[2]) > range)
+            if (_dead[i] || !hostileTo(*unit, i) || units[i].slot < 1 || std::abs(b[0] - a[0]) > range ||
+                std::abs(b[2] - a[2]) > range || !seenBy(i, units[*unit].slot))
                 continue;
             const float d = std::hypot(b[0] - a[0], b[2] - a[2]);
             if (best < 0 || d < bestDistance)
@@ -403,15 +405,18 @@ std::optional<uint32_t> MissionView::scriptCall(const std::string &name, const M
         return best < 0 ? 0u : uint32_t(best + 1);
     }
     if (name == "GetNearestStarbase") {
-        auto unit = unitOfHandle(args.integer(0));
-        if (!unit)
+        // From any object, a map object's too (0x435770 asks only its flag
+        // 4, which its unit tests need 8 on): Cloak and Dagger's getaway
+        // finds the base nearest a dilithium moon.
+        const std::optional<gfx::Vec3> from = placeOfHandle(args.integer(0));
+        if (!from)
             return 0u;
         int best = -1;
         float bestDistance = 0;
         for (size_t i = 0; i < units.size(); ++i) {
             if (_dead[i] || _classes[i] != "starbase" || (args.integer(1) >= 0 && units[i].slot != args.integer(1)))
                 continue;
-            const gfx::Vec3 &a = _ships[*unit].at;
+            const gfx::Vec3 &a = *from;
             const gfx::Vec3 &b = _ships[i].at;
             const float d = std::hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
             if (best < 0 || d < bestDistance)

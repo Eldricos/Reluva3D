@@ -1110,7 +1110,7 @@ float MissionView::specialScore(size_t unit, const Combat::Special &special, int
     for (size_t j = 0; j < units.size() && j < _dead.size(); ++j) {
         if (commanded || _dead[j] || j == unit || _classes[j] == "wormhole_obj" || far(j) > scan)
             continue;
-        if (hostile(units[unit].slot, units[j].slot)) {
+        if (hostileTo(unit, j)) {
             ++enemies;
             enemyShields += _vitals[j].shields;
             enemyAttack += power(j);
@@ -1184,7 +1184,7 @@ float MissionView::specialScore(size_t unit, const Combat::Special &special, int
     int counted = 0;
     for (size_t j = 0; j < units.size() && j < _dead.size(); ++j)
         if (!commanded && !_dead[j] && j != unit && _classes[j] != "wormhole_obj" && far(j) <= scan &&
-            hostile(units[unit].slot, units[j].slot)) {
+            hostileTo(unit, j)) {
             if (strongest < 0 || _vitals[j].shields > _vitals[size_t(strongest)].shields)
                 strongest = int(j);
             for (size_t a = 0; a < 3; ++a)
@@ -1325,7 +1325,7 @@ float MissionView::specialScore(size_t unit, const Combat::Special &special, int
         if (any)
             candidates = {danger, most, nearest};
     }
-    if (!special.needTarget) {
+    if (!special.wantsTarget()) {
         // Fired with no target: scored as at the first candidate, if any.
         return candidates.empty() ? 0.0f : scoreOf(candidates.front());
     }
@@ -1492,8 +1492,8 @@ void MissionView::engage() {
             // wormhole_obj isn't a craft or a building)*. Nor a derelict,
             // but by a player whose flag 0x434b70 sets, taken for the
             // computer's (0x42e127).
-            if (_dead[j] || !hostile(units[i].slot, units[j].slot) || (_cloaked[j] && !revealed(j, units[i].slot)) ||
-                !notVeiled(i, j) || _classes[j] == "wormhole_obj" || (alert == kYellowAlert && _targets[j] != int(i)) ||
+            if (_dead[j] || !hostileTo(i, j) || (_cloaked[j] && !revealed(j, units[i].slot)) || !notVeiled(i, j) ||
+                _classes[j] == "wormhole_obj" || (alert == kYellowAlert && _targets[j] != int(i)) ||
                 (!computer && disabled(j)))
                 continue;
             const gfx::Vec3 to = units[j].middle();
@@ -4098,7 +4098,7 @@ void MissionView::useSpecial(const std::string &button, int target) {
                 continue;
             // One that wants a target waits for the next click on a unit;
             // a transwarp, for a click on the map.
-            if ((sp.needTarget && target < 0) || wantsPoint(sp)) {
+            if ((sp.wantsTarget() && target < 0) || wantsPoint(sp)) {
                 _arming = button;
                 _targeting = true;
                 continue;

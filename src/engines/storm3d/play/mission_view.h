@@ -723,10 +723,12 @@ private:
     // A player's stance towards another, by SetRelation: 0 enemy, 1
     // neutral, 2 ally; enemies where none's been set.
     std::map<std::pair<int, int>, int> _relations;
-    int stanceOf(int slot, int other) const; // 0 enemy, 1 neutral, 2 ally
-    void releaseOfficers(size_t unit);       // its officerCost back to its player's count
-    bool hostile(int slot, int other) const; // its stance to the other is enemy
-    bool allied(int slot, int other) const;  // both stances ally: their sight shared (0x4462e0)
+    int stanceOf(int slot, int other) const;         // 0 enemy, 1 neutral, 2 ally
+    void releaseOfficers(size_t unit);               // its officerCost back to its player's count
+    bool hostile(int slot, int other) const;         // its stance to the other is enemy
+    int looksLike(size_t unit) const;                // the player it seems to be of: SetPerceivedTeam's, or its own
+    bool hostileTo(size_t unit, size_t other) const; // its player's stance to the one the other looks like is enemy
+    bool allied(int slot, int other) const;          // both stances ally: their sight shared (0x4462e0)
     // A campaign's sides' colours, by their records: on their ships, and on
     // the minimap.
     std::map<int, gfx::Vec3> _teamColours;

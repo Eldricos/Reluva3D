@@ -155,19 +155,31 @@ public:
         float damage = 0;
         float variance = 0;
         float speed = 0;
-        float accel = 0;  // shotAccel: how fast it gets up to its speed, units a second each second
-        float detect = 0; // a mine's detectRadius: how far it sees a ship to go for
-        double life = 0;  // its shot's lifeSpan, seconds
-        bool needTarget = false;
-        float radius = 0;   // the weapon's: how far a self-destruct reaches
-        double timer = 0;   // the weapon's timer (a self-destruct's countdown), or detectTimer
-        float modifier = 0; // regenModifier, or its ordnance's specialValue
-        int maxTargets = 0; // an area missile's, within its range
-        CrewCost crew{};    // what its hits take of the crew
-        double ready = 0;   // seconds until it can fire again
+        float accel = 0;         // shotAccel: how fast it gets up to its speed, units a second each second
+        float detect = 0;        // a mine's detectRadius: how far it sees a ship to go for
+        double life = 0;         // its shot's lifeSpan, seconds
+        bool needTarget = false; // as its definition says; wantsTarget() decides
+        float radius = 0;        // the weapon's: how far a self-destruct reaches
+        double timer = 0;        // the weapon's timer (a self-destruct's countdown), or detectTimer
+        float modifier = 0;      // regenModifier, or its ordnance's specialValue
+        int maxTargets = 0;      // an area missile's, within its range
+        CrewCost crew{};         // what its hits take of the crew
+        double ready = 0;        // seconds until it can fire again
         // The rest of its weapon's and ordnance's numbers that its kind
         // reads (chainRadius, repulsionForce, hitCondition...), by key.
         std::map<std::string, float> values;
+
+        /**
+         * Whether it fires only at a unit chosen for it. Only the toggled
+         * weapons read needTarget (0x4fdcab); those that act on their own
+         * ship never want one, and their definitions don't say *(inferred:
+         * Reluva taking an unsaid needTarget as 1 left Cloak and Dagger's
+         * Shrike waiting for a target when it cloaked)*.
+         */
+        bool wantsTarget() const {
+            return needTarget && kind != "cloakingdevice" && kind != "phasecloakdevice" && kind != "regeneration" &&
+                   kind != "reflectweapon" && kind != "detectcloak";
+        }
         float value(const std::string &key, float fallback) const {
             auto it = values.find(key);
             return it == values.end() ? fallback : it->second;

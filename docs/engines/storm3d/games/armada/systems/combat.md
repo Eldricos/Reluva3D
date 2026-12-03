@@ -84,6 +84,12 @@ From the code *(from the code)*:
   wrecks (Pooj, Baal) on none of either, with no target, so a party
   can board them, which wants shields under a hundredth (0x463803)
   *(confirmed)*. Nor does it take a target or chase one *(inferred)*.
+  A unit takes another for an enemy by its own player's stance to the
+  player the other *looks* like, `SetPerceivedTeam`'s (0x46a2d0 ends at
+  0x46a34a with the target's +0x19c) *(from the code)*: Cloak and
+  Dagger's getaway, ours but made to look Klingon, flies out past the
+  prison's guns, where Reluva, taking the player it was of, had them
+  destroy it in seconds.
   A craft's test of a unit as its target passes over a derelict, but
   for a player whose flag 0x434b70 sets (0x42e127), taken for the
   computer's *(inferred)*: Worf's guns, picking their own target,
@@ -399,7 +405,12 @@ From the same run's frames and draws:
     once the shields are full. Under a cloak no special energy comes
     back, the unit doesn't fire, and it shows itself when hit (0x4f5d30,
     0x4f5e90); a phase cloak drains its `energyDrainRate` (15) a second
-    besides, and shows the unit when it can't (0x4f6260);
+    besides, and shows the unit when it can't (0x4f6260). Pressed, they
+    act at once, on their own ship: only the beams read `needTarget`
+    (0x4fdcab), and the cloaks', regeneration's, the reflector's and the
+    detectors' definitions don't give it *(inferred: Reluva taking an
+    unsaid one as 1 left Cloak and Dagger's Shrike waiting for a
+    target)*;
   - **beams** (`toggleweapon`): on for their cost once, off pressed
     again; they reach by the gap between the two units, their centres'
     distance less both their sizes. The holding beam pays its cost a

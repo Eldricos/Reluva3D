@@ -43,6 +43,21 @@ bool MissionView::hostile(int slot, int other) const {
     return slot != other && stanceOf(slot, other) == 0;
 }
 
+int MissionView::looksLike(size_t unit) const {
+    auto it = _perceived.find(unit);
+    return it != _perceived.end() ? it->second : unit < _scene.units().size() ? _scene.units()[unit].slot : -1;
+}
+
+bool MissionView::hostileTo(size_t unit, size_t other) const {
+    // Against the player the other seems to be of (0x46a34a, its +0x19c):
+    // Cloak and Dagger's getaway, ours made to look Klingon, flies past the
+    // prison's guns.
+    const std::vector<MapScene::Unit> &units = _scene.units();
+    if (unit >= units.size() || other >= units.size() || units[unit].slot == units[other].slot)
+        return false;
+    return hostile(units[unit].slot, looksLike(other));
+}
+
 void MissionView::noteAttack(size_t attacker, size_t target) {
     // An attack order on one of a player's units by a player it doesn't
     // take for an enemy, at most once a second on ships and each 0.05 on
@@ -187,7 +202,7 @@ void MissionView::runScriptOrders() {
             const float scan = unit < _scans.size() ? _scans[unit] : 500;
             int found = -1;
             for (size_t i = 0; i < units.size(); ++i)
-                if (!_dead[i] && _classes[i] != "wormhole_obj" && hostile(units[unit].slot, units[i].slot) &&
+                if (!_dead[i] && _classes[i] != "wormhole_obj" && hostileTo(unit, i) &&
                     std::abs(units[i].at[0] - ship.at[0]) <= scan && std::abs(units[i].at[2] - ship.at[2]) <= scan) {
                     found = int(i);
                     break;
@@ -288,10 +303,7 @@ std::optional<uint32_t> MissionView::moreScriptCalls(const std::string &name, co
             return std::nullopt;
         return unit;
     };
-    auto perceived = [this, &units](size_t unit) {
-        auto it = _perceived.find(unit);
-        return it == _perceived.end() ? units[unit].slot : it->second;
-    };
+    auto perceived = [this](size_t unit) { return looksLike(unit); };
     // A player's sight: the human's is the scene's; the computers' aren't
     // kept, so they see everything *(Reluva's own)*.
     auto seenBy = [this](size_t unit, int slot) { return slot < 0 || MissionView::seenBy(unit, slot); };
@@ -652,7 +664,7 @@ std::optional<uint32_t> MissionView::moreScriptCalls(const std::string &name, co
         if (args.kinds.size() == 3 && args.kinds[1] == 'i')
             if (auto t = unitOfHandle(args.integer(1)))
                 target = int(*t);
-        if (!chosen->needTarget || target >= 0)
+        if (!chosen->wantsTarget() || target >= 0)
             fireSpecial(*unit, *chosen, target);
         return 0u;
     }
