@@ -163,8 +163,8 @@ void testManagedEncoding(const std::filesystem::path &tmp) {
 void testManagedLimits(const std::filesystem::path &tmp) {
     const auto path = tmp / "bounded.ini";
     Config file;
-    CHECK(!file.loadStrict(path, true, 64));
-    file.set("test", "value", std::string(100, 'x'));
+    CHECK(!file.loadStrict(path, true, 96));
+    file.set("test", "value", std::string(128, 'x'));
     CHECK(file.saveRecoverable());
     CHECK(!std::filesystem::exists(path));
     file.set("test", "value", "small");
@@ -172,14 +172,14 @@ void testManagedLimits(const std::filesystem::path &tmp) {
     file.set("test", "value", "second");
     CHECK(!file.saveRecoverable());
     Config backup;
-    CHECK(!backup.loadBackup(path, 64));
+    CHECK(!backup.loadBackup(path, 96));
     CHECK(backup.get("test", "value") == "small");
     CHECK(!backup.restoreBackup(path));
-    backup.set("test", "value", std::string(100, 'x'));
+    backup.set("test", "value", std::string(128, 'x'));
     CHECK(backup.saveRecoverable());
     Config limited;
     CHECK(limited.loadStrict(path, false, 8));
-    CHECK(!limited.loadStrict(path, false, 64));
+    CHECK(!limited.loadStrict(path, false, 96));
     CHECK(limited.get("test", "value") == "small");
     CHECK(limited.loadStrict(path, false, kRegistryIniLimit + 1));
 }
@@ -387,6 +387,32 @@ void testGenerationFaults(const std::filesystem::path &tmp) {
     }
 }
 
+void testGenerationIdentity(const std::filesystem::path &tmp) {
+    const auto path = tmp / "generation.ini";
+    Config file;
+    CHECK(!file.loadStrict(path, true));
+    file.set("test", "value", "same");
+    CHECK(!file.saveRecoverable());
+    const auto first = file.generation();
+    CHECK(first.size() == 32);
+    Config stale;
+    CHECK(!stale.loadStrict(path));
+    CHECK(!file.saveRecoverable());
+    CHECK(file.generation() != first);
+    CHECK(stale.saveRecoverable());
+    Config backup;
+    CHECK(!backup.loadBackup(path));
+    CHECK(backup.generation() == first);
+    const auto second = file.generation();
+    CHECK(!backup.restoreBackup(path));
+    CHECK(backup.generation() != first);
+    CHECK(backup.generation() != second);
+    CHECK(stale.saveRecoverable());
+    Config legacy;
+    CHECK(!legacy.load(path));
+    CHECK(legacy.get("test", "value") == "same");
+}
+
 void testRecovery(const std::filesystem::path &tmp) {
     const auto path = tmp / "recoverable.ini";
     Config first;
@@ -497,7 +523,14 @@ void testStoredProfiles(const std::filesystem::path &tmp) {
     CHECK(writeStoredContentProfile(root, profile));
     CHECK(!readStoredContentProfileBackup(root, "11111111111111111111111111111111", "33333333333333333333333333333333", loaded));
     CHECK(loaded.name == "Enhanced");
-    CHECK(!recoverStoredContentProfile(root, "11111111111111111111111111111111", "33333333333333333333333333333333", loaded));
+    ContentProfileRecovery inspection;
+    CHECK(!inspectContentProfileRecovery(root, profile.targetId, profile.profileId, inspection));
+    CHECK(inspection.profile().name == "Enhanced");
+    std::ofstream(path, std::ios::app) << "; changed after inspection\n";
+    CHECK(confirmContentProfileRecovery(inspection, loaded));
+    CHECK(!inspectContentProfileRecovery(root, profile.targetId, profile.profileId, inspection));
+    CHECK(!confirmContentProfileRecovery(inspection, loaded));
+    CHECK(confirmContentProfileRecovery(inspection, loaded));
     CHECK(loaded.name == "Enhanced" && loaded.revision != stale.revision);
     CHECK(writeStoredContentProfile(root, stale));
     CHECK(!readStoredContentProfile(root, "11111111111111111111111111111111", "33333333333333333333333333333333", loaded));
@@ -669,6 +702,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"exact configuration snapshot", testExactSnapshot},
     {"configuration save checkpoint failures", testSaveFaults},
     {"per-generation configuration failures", testGenerationFaults},
+    {"configuration generation identities", testGenerationIdentity},
     {"recoverable managed INI", testRecovery},
     {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},
 });

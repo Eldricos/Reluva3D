@@ -26,6 +26,18 @@ struct LocalModRecord {
     bool operator==(const LocalModRecord &) const = default;
 };
 
+/** A validated registry backup and its exact recovery observation. */
+class LocalModRecovery {
+public:
+    const std::vector<LocalModRecord> &records() const { return _records; }
+
+private:
+    friend class LocalModRegistry;
+    std::filesystem::path _path;
+    Config _snapshot;
+    std::vector<LocalModRecord> _records;
+};
+
 /**
  * External local registry. Missing folders retain their identity.
  * Callers supply a trusted management directory. Recoverable saves
@@ -39,6 +51,10 @@ public:
     Error save();
     /** Explicitly restore a validated previous registry generation. */
     Error recover(const std::filesystem::path &path);
+    /** Inspect without changing the registry or its saved primary. */
+    static Error inspectRecovery(const std::filesystem::path &path, LocalModRecovery &out);
+    /** Restore only the inspected generation; success consumes the observation. */
+    Error confirmRecovery(LocalModRecovery &inspection);
     /** All records, including currently missing installations. */
     const std::vector<LocalModRecord> &records() const { return _records; }
     /** Register an existing folder or reuse its existing local ID. */

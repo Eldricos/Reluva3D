@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/mod_catalog.h"
+#include "common/config.h"
 
 #include <filesystem>
 #include <map>
@@ -63,7 +64,28 @@ Error writeStoredContentProfile(const std::filesystem::path &root, StoredContent
 Error readStoredContentProfileBackup(const std::filesystem::path &root, std::string_view targetId,
                                      std::string_view profileId, StoredContentProfile &out);
 
-/** Explicitly restore a domain-validated previous generation. */
+/** A validated profile backup and its exact recovery observation. */
+class ContentProfileRecovery {
+public:
+    /** Inspect the choices that would be restored. */
+    const StoredContentProfile &profile() const { return _profile; }
+
+private:
+    friend Error inspectContentProfileRecovery(const std::filesystem::path &, std::string_view,
+                                               std::string_view, ContentProfileRecovery &);
+    friend Error confirmContentProfileRecovery(ContentProfileRecovery &, StoredContentProfile &);
+    std::filesystem::path _path;
+    Config _snapshot;
+    StoredContentProfile _profile;
+};
+
+/** Inspect a backup without changing the primary. */
+Error inspectContentProfileRecovery(const std::filesystem::path &root, std::string_view targetId,
+                                    std::string_view profileId, ContentProfileRecovery &out);
+/** Restore only the inspected generation; success consumes the observation. */
+Error confirmContentProfileRecovery(ContentProfileRecovery &inspection, StoredContentProfile &out);
+
+/** Explicit immediate restore; interactive callers use inspect/confirm. */
 Error recoverStoredContentProfile(const std::filesystem::path &root, std::string_view targetId,
                                   std::string_view profileId, StoredContentProfile &out);
 

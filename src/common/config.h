@@ -142,6 +142,8 @@ public:
                         const std::string &revision);
     /** Whether the last strict load found a file. */
     bool loadedFile() const { return _loadedFile; }
+    /** Generation of the strict snapshot, empty for older unmarked files. */
+    const std::string &generation() const { return _generation; }
 
     /** A key's value, or `fallback` if the section or key isn't there. */
     std::string get(const std::string &section, const std::string &key, const std::string &fallback = {}) const;
@@ -169,7 +171,7 @@ public:
 
 private:
     Error parseStrict(std::string_view bytes);
-    Error serializeAtomic(bool strict, std::string &out) const;
+    Error serializeAtomic(bool strict, std::string &out, std::string_view generation = {}) const;
     Error saveAtomicImpl(bool strict) const;
     std::filesystem::path _path;
     std::map<std::string, std::map<std::string, std::string>> _sections;
@@ -182,6 +184,7 @@ private:
     bool _recoveryPrimaryExists = false;
     std::vector<uint8_t> _recoveryPrimaryBytes;
     std::string _loadedBytes;
+    std::string _generation;
 };
 
 } // namespace reluva

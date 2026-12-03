@@ -1129,8 +1129,8 @@ Phase 1 owner review.
 | C1 | R1.1 | Initial | None |
 | C2 | R1.1 | Initial intent publication; durability and tests open | None |
 | C3 | R1.1 | OS lock correction implemented; tests unverified | None |
-| C4 | R1.1 | Initial | Phase 2 reconciliation UI |
-| C5 | R1.1 | Initial | Phase 2 confirmation UI |
+| C4 | R1.1 | Managed generation comment and exact snapshots; unverified | Phase 2 reconciliation UI |
+| C5 | R1.1 | Domain inspect/confirm implemented; preservation and verification open | Phase 2 confirmation UI |
 | C6 | R1.1 | Initial | Phase 2 exceptional recovery UI |
 | C7 | R1.1 | POSIX sync/mode and Windows exclusive temporary creation partial; unverified | Filesystem-specific limits documented |
 | C8 | R1.1, R1.3 | Single-save intent initial; multi-file lifecycle open | Phase 2 recovery UI |
@@ -1330,6 +1330,32 @@ sync helper, applying it to the temporary file flush instead.
 No compilation or regression execution is claimed. Real short writes,
 process termination, domain propagation, physical ownership binding,
 generation IDs and exceptional recovery remain outstanding.
+
+#### R1.1 implementation checkpoint: generation and recovery observations
+
+Every recoverable save and successful backup restoration now writes
+a fresh 128-bit hexadecimal generation in a reserved INI comment.
+The identifier differs from the observed primary and backup where
+available; allocation retries are bounded. Identical logical saves
+create new generations, so the former byte-identical no-op behavior
+is superseded. Legacy readers ignore the comment; their writes can
+discard it and still do not participate in the managed protocol.
+Unmarked strict files remain readable. File budgets include the
+generation comment. Domain revisions remain separate.
+
+Profile and registry recovery expose inspect/confirm objects holding
+the validated domain preview and exact Config observation. Confirmation
+rejects changed primary or backup bytes; successful confirmation
+consumes the object. Existing immediate recovery wrappers remain
+for explicitly requested noninteractive recovery. UI integration
+is assigned to Phase 2. Optional damaged-file preservation and
+oversized/unsafe recovery handling remain open.
+
+Added synthetic repeated-save, restoration generation and stale
+domain confirmation tests. Fixed three incompatible Error returns
+in detailed reconciliation found during source inspection.
+Compilation and tests remain unverified. Stronger generation identity
+across nonparticipating legacy writes is not guaranteed.
 
 #### R1 acceptance gate
 
