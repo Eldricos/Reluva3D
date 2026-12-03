@@ -187,6 +187,8 @@ public:
      * the last from (10, 10), green, the oldest at the top.
      */
     void drawMessages(Surface &screen, const std::deque<std::string> &lines);
+    /** The chat line being typed: the player's name, ": " and the text (0x4a63d0). */
+    void drawChat(Surface &screen, const std::string &line);
     /**
      * The bridge (0x48f9b0), its race's by `prefix` ("f_", "k_", "r_", "b_",
      * "d_"): the picture over the screen, its view screen clear, and its

@@ -420,6 +420,35 @@ before and after each ([camera.md](camera.md#the-overview)):
   times the camera's distance behind the target a second is 930
   *(inferred)*.
 
+### Chat and the cheats
+
+Enter (`Input.map`'s `chat`, the pressed actions' table at 0x63fa80,
+`chat` its 25th at 0x63fa98) opens a line of text at any time in play
+(0x46ec9e, 0x4a63d0), headed by the player's name and ": " *(from the
+code)*. It holds 279 characters (0x4fabbd). Enter sends it and puts it
+away; Esc only empties it, the line staying open (0x4fae20's keys: 13
+to 0x4faf42, 27 to 0x4faf0f); Backspace takes a character off.
+
+What's sent goes first to the cheats (0x4a62b0), in a game on one
+machine, a check of the session's object (0x65d5a0) said so *(inferred:
+which check isn't worked out)*. Each is the whole line, as written,
+lower case: the comparison takes its closing zero too (0x4a3710)
+*(from the code)*:
+
+- `kobayashimaru`: the game won at once, the program's state set to 1
+  (0x4a372a, 0x43d370), as a script's `SucceedMission` comes to.
+- `showmethemoney`: 2000 dilithium to the player (0x4a374c, 0x446990).
+- `avoidance` toggles 0x5ec040; `phonehome` and
+  `screwyouguysimgoinghome` call 0x4a42e0 on 0x648d28 and 0x648e48;
+  `canofwhoopass` toggles 0x648ee4. What each does isn't worked out.
+- A second list (0x4a3810), in a network game:
+  `imouttastepwithreality` calls 0x4fa4c0; `youstopmecold` writes to
+  address 0, ending the program.
+
+A cheat taken isn't said; a line none takes goes on as a message
+(0x4a6316) *(inferred)*. `avoidance` and `screwyouguysimgoinghome`
+return 0, so they go on as well.
+
 ## In Reluva
 
 - **The map** is drawn by `MapScene` (`scene/map_scene.h`): its
@@ -528,6 +557,14 @@ before and after each ([camera.md](camera.md#the-overview)):
   (0x51a6e8), which the Game Setup screen here doesn't offer. The scene
   draws each player's units in their own colour.
 
+- **Chat:** Enter opens the line in `MissionView`; what's typed comes
+  as the system's text (`System::setTextInput`, turned on while the line
+  is open), Esc empties it, Enter sends it. `kobayashimaru` wins and
+  `showmethemoney` adds 2000 dilithium; the other cheats aren't
+  followed. A line sent goes to the messages at the top left. In
+  `engine-shot`'s scripts `key enter` presses Enter, and a letter typed
+  while text is taken is typed into it too.
+
 ## Sources and checks
 
 - **Where the facts come from:** the original's frames every 2 seconds
@@ -556,6 +593,12 @@ before and after each ([camera.md](camera.md#the-overview)):
   where the original's are.
 
 ## Open questions
+
+- Where the chat line stands and in what colour: the entry's
+  definition (0x4a64d0) gives 10, 300, 620 and 0x14a, which aren't
+  read; Reluva draws it at the messages' left, 300 down, in their
+  green. A campaign player's name, which heads it, isn't known to
+  Reluva: the line starts at ": ".
 
 - The objectives box's OK under the pointer: the original's lights up,
   (214, 146, 74) for (156, 150, 90), seen in a scripted run; Reluva's

@@ -97,6 +97,7 @@ public:
         // from a campaign's menu to save or load; a saved game being loaded.
         SavedGamesScreen saved;
         bool savedOn = false;
+        bool typing = false; // the mission's chat line takes text
         std::optional<SavedGame> toLoad;
         std::optional<ProgramSave> toLoadProgram; // a game the program saved
         std::string programMap;
@@ -439,15 +440,20 @@ public:
                         }
                     }
                 } else if (missionOn && ev.type == EventType::kKeyDown && ev.key == key::kEscape &&
-                           !mission.players().empty()) {
+                           !mission.players().empty() && !mission.chatting()) {
                     // The game's menu, as its MENU button opens it.
                     if (Error err = gameMenu.load(_files, mission.menu())) {
                         stopAll();
                         return err;
                     }
                     gameMenuOn = true;
-                } else if (missionOn && !(ev.type == EventType::kKeyDown && ev.key == key::kEscape)) {
+                } else if (missionOn &&
+                           (!(ev.type == EventType::kKeyDown && ev.key == key::kEscape) || mission.chatting())) {
                     mission.handleEvent(ev);
+                    if (mission.chatting() != typing) {
+                        typing = mission.chatting();
+                        _sys.setTextInput(typing);
+                    }
                 } else if (loadingOn || missionOn) {
                     // Esc gives up on a campaign mission: its own menu comes
                     // later.

@@ -58,6 +58,7 @@ public:
         _in3D = true;
         return Error::success();
     }
+    void setTextInput(bool on) override { _textInput = on; }
     void updateScreen(const Surface &s) override {
         HeadlessSystem::updateScreen(s);
         _last = s;
@@ -84,8 +85,17 @@ public:
                 screen.h = now.h;
                 screen.rgba = now.pixels;
             }
-            for (const tools::InputScript::Action &a : script->step(getMillis(), screen.w ? &screen : nullptr))
+            for (const tools::InputScript::Action &a : script->step(getMillis(), screen.w ? &screen : nullptr)) {
                 _queued.push_back(eventOf(a));
+                // A letter or digit also types itself while text is taken,
+                // as a desktop's keyboard does.
+                if (_textInput && a.kind == tools::InputScript::Action::Kind::kKey && a.key.size() == 1) {
+                    Event typed;
+                    typed.type = EventType::kTextInput;
+                    typed.text[0] = a.key[0];
+                    _queued.push_back(typed);
+                }
+            }
             for (const std::string &line : script->takeLog())
                 std::fprintf(stderr, "script: %s\n", line.c_str());
             if (!script->failure().empty()) {
@@ -131,7 +141,11 @@ private:
         case Kind::kKey:
         case Kind::kKeyUp:
             ev.type = a.kind == Kind::kKey ? EventType::kKeyDown : EventType::kKeyUp;
-            ev.key = a.key == "escape" ? key::kEscape : a.key == "space" ? key::kSpace : uint32_t(a.key[0]);
+            ev.key = a.key == "escape"      ? key::kEscape
+                     : a.key == "space"     ? key::kSpace
+                     : a.key == "enter"     ? key::kReturn
+                     : a.key == "backspace" ? key::kBackspace
+                                            : uint32_t(a.key[0]);
             break;
         }
         return ev;
@@ -142,6 +156,7 @@ private:
     size_t _next = 0;
     bool _quit = false;
     bool _in3D = false;
+    bool _textInput = false;
     Surface _last;
     std::unique_ptr<tools::SoftRenderer3D> _renderer;
 };

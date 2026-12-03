@@ -217,6 +217,13 @@ void Hud::drawMessages(Surface &screen, const std::deque<std::string> &lines) {
     }
 }
 
+void Hud::drawChat(Surface &screen, const std::string &line) {
+    // Where the original's entry line stands isn't worked out: under the
+    // messages, at their left.
+    constexpr int kTop = 300;
+    _font.draw(screen, 10, kTop, line + "_", {0, 255, 0}, true);
+}
+
 void Hud::drawOverlayText(Surface &screen, const std::array<int, 4> &area, const std::string &text,
                           const std::array<float, 3> &colour, float fade, bool title) {
     // Lines at \n, other characters under a space left out; the block

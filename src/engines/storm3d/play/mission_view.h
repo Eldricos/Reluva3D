@@ -336,6 +336,8 @@ public:
     void setAlliedVictory(bool on) { _alliedVictory = on; }
     /** The player gives up. */
     void surrender() { _surrendered = true; }
+    /** Whether the chat line is open, taking what's typed (Esc included). */
+    bool chatting() const { return _chatting; }
     /** Whether the MENU button was clicked since this was last asked (it's then forgotten). */
     bool takeMenuRequest() { return std::exchange(_menuWanted, false); }
     const Overview &overview() const { return _overview; }
@@ -906,6 +908,13 @@ private:
     std::deque<std::string> _messages;
     int _scrollFrames = 0;
     void pushMessage(const std::string &line);
+    // The chat line Enter opens (Input.map's chat, 0x4a63d0), and what's
+    // typed on it.
+    bool _chatting = false;
+    std::string _chat;
+    bool _cheatWon = false; // kobayashimaru typed (0x4a372a)
+    void sendChat();
+    std::string playerName() const;
     // The places SaveLocation events kept, newest first, and the next Space
     // jumps to.
     std::array<gfx::Vec3, 3> _places{};

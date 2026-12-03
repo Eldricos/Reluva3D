@@ -2016,6 +2016,31 @@ void MissionView::pushMessage(const std::string &line) {
     _messages.push_back(line);
 }
 
+void MissionView::sendChat() {
+    _chatting = false;
+    const std::string text = std::exchange(_chat, {});
+    // The cheats, the whole line as written, in a game on one machine; one
+    // taken isn't said (0x4a62d0, 0x4a3710). Reluva plays on one machine.
+    if (text == "kobayashimaru") {
+        _cheatWon = true; // the game won at once (0x43d370)
+        return;
+    }
+    if (text == "showmethemoney") {
+        if (_resources)
+            _resources->dilithium += 2000; // 0x4a375c
+        return;
+    }
+    if (!text.empty())
+        pushMessage(playerName() + ": " + text);
+}
+
+std::string MissionView::playerName() const {
+    for (const Player &p : _players)
+        if (p.slot == _slot)
+            return p.name;
+    return {};
+}
+
 const MissionView::BlackHole *MissionView::blackHoleNear(const gfx::Vec3 &at, float reach) const {
     const BlackHole *found = nullptr;
     for (const BlackHole &h : _blackHoles)
@@ -3429,6 +3454,9 @@ void MissionView::stop() {
     _placeCount = _placeCursor = 0;
     _saidAt.clear();
     _messages.clear();
+    _chatting = false;
+    _chat.clear();
+    _cheatWon = false;
     _voiceSaid = kVoices;
     _voiceAt = 0;
     _fightCentres.clear();
@@ -3515,6 +3543,27 @@ void MissionView::handleEvent(const Event &ev) {
         _hud.objectivesCover(ev.mouseX, ev.mouseY)) {
         if (_hud.objectivesOkAt(ev.mouseX, ev.mouseY))
             _objectivesShown = false;
+        return;
+    }
+    // The chat line takes the keyboard: Enter sends it, Esc only empties
+    // it (0x4fae20); Enter opens it (Input.map's chat, 0x46ec9e).
+    const bool keyDown = ev.type == EventType::kKeyDown;
+    if (_chatting) {
+        // The entry holds 279 characters (0x4fabbd).
+        constexpr size_t kLongest = 279;
+        if (ev.type == EventType::kTextInput)
+            _chat = (_chat + ev.text).substr(0, kLongest);
+        else if (keyDown && ev.key == key::kBackspace && !_chat.empty())
+            _chat.pop_back();
+        else if (keyDown && ev.key == key::kEscape)
+            _chat.clear();
+        else if (keyDown && ev.key == key::kReturn)
+            sendChat();
+        if (ev.type == EventType::kTextInput || keyDown || ev.type == EventType::kKeyUp)
+            return;
+    } else if (keyDown && ev.key == key::kReturn && ev.mods == 0 && !_cine.on()) {
+        _chatting = true;
+        _chat.clear();
         return;
     }
     // A cut scene takes the input: Space votes to skip it (Input.map's
@@ -4306,6 +4355,8 @@ bool MissionView::settled(const std::vector<Player> &players, const std::set<int
 MissionView::Ending MissionView::ending() const {
     if (_players.empty())
         return Ending::kNone;
+    if (_cheatWon)
+        return Ending::kWon;
     // A campaign mission ends when its script says, at the game time it
     // gives (0x401c00).
     if (_missionScripts) {
@@ -4723,6 +4774,9 @@ void MissionView::draw(uint64_t millis) {
         _scrollFrames = 300;
     }
     _hud.drawMessages(_overlay, _messages);
+    if (_chatting) {
+        _hud.drawChat(_overlay, playerName() + ": " + _chat);
+    }
     if (_objectivesShown)
         _hud.drawObjectives(_overlay, _objectives);
     _hud.drawCursor(_overlay, _mouseX, _mouseY, double(millis) / 1000, cursor);

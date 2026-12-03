@@ -215,7 +215,12 @@ these phases start from, is in [formats/install.md](formats/install.md).
    the west, out of the turrets' corridor; every player's own sight,
    the perceived player's hostility, cloaks acting at once and map
    ships' starting places no longer blocking sites were fixed on the
-   way; its run in the original is left. Left: the other missions played
+   way; its run in the original is left. Call to Power can't be won,
+   in the original as in Reluva: its script never builds the
+   containment vessel its goal waits on (`BUILD` left at 1, read in
+   the original's memory); it ends, as players end it, with the
+   `kobayashimaru` cheat typed on the chat line, which Reluva now
+   takes. Left: the other missions played
    to their ends and set beside the original's, each wanting a script;
    the saves' records of stations, shots and effects checked on a save
    later in a mission, which wants such a run in the original; the
