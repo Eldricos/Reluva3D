@@ -35,7 +35,7 @@ Error ContentStack::add(ContentLayer layer) {
     if (layer.id.empty() || !layer.archive)
         return Error::fail("Content layer needs an ID and an archive");
     for (const auto &existing : _layers)
-        if (existing.id == layer.id)
+        if (existing.content.id == layer.id)
             return Error::fail("Duplicate content layer: " + layer.id);
 
     std::unordered_set<std::string> deletions;
@@ -45,29 +45,29 @@ Error ContentStack::add(ContentLayer layer) {
         deletions.insert(normalizeArchiveName(name));
     }
 
-    std::unordered_set<std::string> names;
+    std::map<std::string, std::string> names;
     for (const auto &name : layer.archive->list()) {
         if (!validContentName(name))
             return Error::fail("Invalid content name: " + name);
         const auto key = normalizeArchiveName(name);
         if (!layer.archive->has(key))
             return Error::fail("Archive lists an inaccessible resource: " + name);
-        if (!names.insert(key).second || deletions.count(key))
+        if (!names.emplace(key, name).second || deletions.count(key))
             return Error::fail("Ambiguous content name: " + name);
     }
     layer.deletions = std::move(deletions);
-    _layers.push_back(std::move(layer));
+    _layers.push_back({std::move(layer), std::move(names)});
     return Error::success();
 }
 
-const ContentLayer *ContentStack::find(std::string_view name) const {
+const ContentStack::IndexedLayer *ContentStack::find(std::string_view name) const {
     if (!validContentName(name))
         return nullptr;
     const auto key = normalizeArchiveName(name);
     for (auto it = _layers.rbegin(); it != _layers.rend(); ++it) {
-        if (it->deletions.count(key))
+        if (it->content.deletions.count(key))
             return nullptr;
-        if (it->archive->has(key))
+        if (it->names.count(key))
             return &*it;
     }
     return nullptr;
@@ -75,23 +75,28 @@ const ContentLayer *ContentStack::find(std::string_view name) const {
 
 std::string_view ContentStack::source(std::string_view name) const {
     if (const auto *layer = find(name))
-        return layer->id;
+        return layer->content.id;
     return {};
 }
 
 Error ContentStack::read(std::string_view name, std::vector<uint8_t> &out) const {
-    if (const auto *layer = find(name))
-        return layer->archive->read(normalizeArchiveName(name), out);
+    if (const auto *layer = find(name)) {
+        std::vector<uint8_t> bytes;
+        if (Error e = layer->content.archive->read(normalizeArchiveName(name), bytes))
+            return e;
+        out = std::move(bytes);
+        return Error::success();
+    }
     return Error::fail(std::string(name) + " not found");
 }
 
 std::vector<std::string> ContentStack::list() const {
     std::map<std::string, std::string> names;
     for (const auto &layer : _layers) {
-        for (const auto &name : layer.deletions)
+        for (const auto &name : layer.content.deletions)
             names.erase(name);
-        for (auto &name : layer.archive->list())
-            names[normalizeArchiveName(name)] = std::move(name);
+        for (const auto &[key, name] : layer.names)
+            names[key] = name;
     }
     std::vector<std::string> out;
     out.reserve(names.size());
@@ -103,10 +108,10 @@ std::vector<std::string> ContentStack::list() const {
 std::vector<ContentConflict> ContentStack::conflicts() const {
     std::map<std::string, std::vector<ContentContribution>> entries;
     for (const auto &layer : _layers) {
-        for (const auto &name : layer.archive->list())
-            entries[normalizeArchiveName(name)].push_back({layer.id, false});
-        for (const auto &name : layer.deletions)
-            entries[name].push_back({layer.id, true});
+        for (const auto &[key, name] : layer.names)
+            entries[key].push_back({layer.content.id, false});
+        for (const auto &name : layer.content.deletions)
+            entries[name].push_back({layer.content.id, true});
     }
     std::vector<ContentConflict> out;
     for (auto &[name, layers] : entries)
@@ -121,24 +126,19 @@ Error ContentStack::fingerprint(std::string_view context, std::string &out) cons
     hashText(hash, context);
     hashSize(hash, _layers.size());
     for (const auto &layer : _layers) {
-        hashText(hash, layer.id);
-        hashSize(hash, static_cast<uint64_t>(layer.kind));
-        const std::set<std::string> deletions(layer.deletions.begin(), layer.deletions.end());
+        hashText(hash, layer.content.id);
+        hashSize(hash, static_cast<uint64_t>(layer.content.kind));
+        const std::set<std::string> deletions(layer.content.deletions.begin(), layer.content.deletions.end());
         hashSize(hash, deletions.size());
         for (const auto &name : deletions)
             hashText(hash, name);
-        std::map<std::string, std::string> names;
-        for (const auto &name : layer.archive->list()) {
-            if (!validContentName(name) || !names.emplace(normalizeArchiveName(name), name).second)
-                return Error::fail("Invalid resource during fingerprint: " + name);
-        }
-        hashSize(hash, names.size());
-        for (const auto &[key, name] : names) {
+        hashSize(hash, layer.names.size());
+        for (const auto &[key, name] : layer.names) {
             hashText(hash, key);
             hashText(hash, name);
             std::vector<uint8_t> bytes;
-            if (Error e = layer.archive->read(key, bytes))
-                return Error::fail(layer.id + ": " + e.message);
+            if (Error e = layer.content.archive->read(key, bytes))
+                return Error::fail(layer.content.id + ": " + e.message);
             hashSize(hash, bytes.size());
             if (!bytes.empty())
                 hash.update(bytes.data(), bytes.size());
