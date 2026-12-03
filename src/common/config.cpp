@@ -571,16 +571,47 @@ constexpr uint64_t transactionByteLimit(uint64_t limit) {
 
 enum class AtomicPublication { kNotReplaced, kUnknown, kReplaced };
 
-Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text, bool strict,
-                       const ConfigSaveFault &fault = {}, AtomicPublication *publication = nullptr,
-                       uint64_t limit = kMainIniLimit) {
-    AtomicPublication observedPublication = AtomicPublication::kNotReplaced;
-    const auto mark = [&](AtomicPublication state) {
-        observedPublication = state;
-        if (publication)
-            *publication = state;
-    };
-    mark(AtomicPublication::kNotReplaced);
+// Forward declaration: use the same checked file/change identity as recovery.
+Error quarantineIdentity(const std::filesystem::path &path, uint64_t &size, std::string &identity);
+
+struct PreparedAtomicFile {
+    std::filesystem::path destination;
+    std::filesystem::path temporary;
+    std::string directoryIdentity;
+    std::string stagingIdentity;
+    std::vector<uint8_t> originalBytes;
+    std::string_view bytes;
+    uint64_t limit = 0;
+    bool strict = false;
+    bool replacing = false;
+    bool owned = false;
+#if !defined(_WIN32)
+    struct stat original{};
+#endif
+
+    PreparedAtomicFile() = default;
+    PreparedAtomicFile(const PreparedAtomicFile &) = delete;
+    PreparedAtomicFile &operator=(const PreparedAtomicFile &) = delete;
+
+    bool stagingMatches() const {
+        uint64_t size = 0;
+        std::string identity, directory;
+        return !managementDirectoryIdentity(temporary, directory) &&
+               directory == directoryIdentity &&
+               !quarantineIdentity(temporary, size, identity) &&
+               identity == stagingIdentity && size == bytes.size();
+    }
+
+    ~PreparedAtomicFile() {
+        if (owned && stagingMatches()) {
+            std::error_code ec;
+            std::filesystem::remove(temporary, ec);
+        }
+    }
+};
+
+Error prepareAtomicBytes(const std::filesystem::path &path, std::string_view text, bool strict,
+                         const ConfigSaveFault &fault, uint64_t limit, PreparedAtomicFile &prepared) {
     const auto inject = [&fault](ConfigSavePoint point) { return fault && fault(point); };
     std::error_code ec;
     if (path.empty())
@@ -610,15 +641,11 @@ Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text,
             return e;
     if (strict && originalExists != replacing)
         return Error::fail("Configuration destination changed during preparation");
-    const auto unchanged = [&]() {
-        bool exists = false;
-        std::vector<uint8_t> bytes;
-        std::string currentDirectory;
-        return !managementDirectoryIdentity(destination, currentDirectory) &&
-               currentDirectory == directoryIdentity &&
-               !observePrimary(destination, limit, exists, bytes) &&
-               exists == originalExists && bytes == originalBytes;
-    };
+    if (!strict) {
+        // Legacy publication still uses private temporary creation.
+        if (Error e = managementDirectoryIdentity(destination, directoryIdentity))
+            return e;
+    }
     if (inject(ConfigSavePoint::kCreateTemporary))
         return Error::fail("Injected temporary creation failure");
 #if defined(_WIN32)
@@ -665,45 +692,9 @@ Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text,
     }
     if (ok && strict)
         ok = !inject(ConfigSavePoint::kReadbackTemporary) && !verifyStagedBytes(temporary, text);
-    if (ok && inject(ConfigSavePoint::kReplaceDestination))
-        ok = false;
-    if (ok && strict && replacing && inject(ConfigSavePoint::kApplyPermissions))
-        ok = false;
-    if (ok && strict)
-        ok = unchanged();
-    if (ok) {
-        mark(AtomicPublication::kUnknown);
-        // ReplaceFile merges destination security information and attributes.
-        // Do not ignore ACL or merge errors. New managed files must not
-        // replace a file that appeared after the destination check.
-        if (strict && replacing)
-            ok = ReplaceFileW(destination.c_str(), temporary.c_str(), nullptr, 0, nullptr, nullptr) != 0;
-        else
-            ok = MoveFileExW(temporary.c_str(), destination.c_str(),
-                             MOVEFILE_WRITE_THROUGH | (strict ? 0 : MOVEFILE_REPLACE_EXISTING)) != 0;
-        if (ok)
-            mark(AtomicPublication::kReplaced);
-    }
     if (!ok) {
-        // ReplaceFileW can fail after changing filesystem names. Retain
-        // the staged file on an ambiguous result for explicit inspection.
-        if (!strict || observedPublication == AtomicPublication::kNotReplaced) {
-            DeleteFileW(temporary.c_str());
-            return Error::fail("Cannot replace configuration: " + destination.string());
-        }
-        const auto name = temporary.filename().u8string();
-        return Error::fail("Configuration replacement uncertain; inspect staging name: " +
-                           std::string(name.begin(), name.end()));
-    }
-    if (strict && replacing) {
-        const HANDLE published = CreateFileW(destination.c_str(), GENERIC_WRITE, FILE_SHARE_READ,
-                                             nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
-        if (published == INVALID_HANDLE_VALUE)
-            return Error::fail("Cannot reopen replaced configuration for synchronization");
-        const bool flushed = FlushFileBuffers(published) != 0;
-        const bool closed = CloseHandle(published) != 0;
-        if (!flushed || !closed)
-            return Error::fail("Replaced configuration synchronization uncertain");
+        DeleteFileW(temporary.c_str());
+        return Error::fail("Cannot prepare configuration staging file");
     }
 #else
     mode_t permissions = 0600;
@@ -758,36 +749,116 @@ Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text,
         ok = false;
     if (ok && strict)
         ok = !inject(ConfigSavePoint::kReadbackTemporary) && !verifyStagedBytes(std::filesystem::path(pattern), text);
-    if (ok && inject(ConfigSavePoint::kReplaceDestination))
-        ok = false;
-    if (ok && strict)
-        ok = unchanged();
-    if (ok && strict && replacing) {
-        struct stat latest{};
-        ok = ::lstat(destination.c_str(), &latest) == 0 &&
-             latest.st_dev == original.st_dev && latest.st_ino == original.st_ino &&
-             latest.st_nlink == 1 && latest.st_mode == original.st_mode &&
-             latest.st_uid == owner && latest.st_gid == group;
-    }
-    if (ok) {
-        mark(AtomicPublication::kUnknown);
-        if (strict && !replacing)
-            ok = renameNewManagedFile(pattern.c_str(), destination.c_str()) == 0;
-        else
-            ok = ::rename(pattern.c_str(), destination.c_str()) == 0;
-        if (ok)
-            mark(AtomicPublication::kReplaced);
-        else if (strict && !replacing && (errno == EEXIST || errno == ENOSYS ||
-                                        errno == ENOTSUP || errno == EINVAL))
-            mark(AtomicPublication::kNotReplaced);
-    }
     if (!ok) {
-        if (!strict || observedPublication == AtomicPublication::kNotReplaced) {
-            ::unlink(pattern.c_str());
-            return Error::fail("Cannot replace configuration: " + destination.string());
+        ::unlink(pattern.c_str());
+        return Error::fail("Cannot prepare configuration staging file");
+    }
+    const std::filesystem::path temporary(pattern);
+    prepared.original = original;
+#endif
+    prepared.destination = destination;
+    prepared.temporary = temporary;
+    prepared.directoryIdentity = directoryIdentity;
+    prepared.originalBytes = std::move(originalBytes);
+    prepared.bytes = text;
+    prepared.limit = limit;
+    prepared.strict = strict;
+    prepared.replacing = replacing;
+    uint64_t size = 0;
+    if (Error e = quarantineIdentity(temporary, size, prepared.stagingIdentity))
+        return e;
+    prepared.owned = true;
+    if (size != text.size() || !prepared.stagingMatches())
+        return Error::fail("Prepared configuration identity changed");
+    return Error::success();
+}
+
+Error publishAtomicBytes(PreparedAtomicFile &prepared, const ConfigSaveFault &fault,
+                         AtomicPublication *publication = nullptr) {
+    const auto mark = [publication](AtomicPublication state) {
+        if (publication)
+            *publication = state;
+    };
+    mark(AtomicPublication::kNotReplaced);
+    const auto inject = [&fault](ConfigSavePoint point) { return fault && fault(point); };
+    const auto &destination = prepared.destination;
+    const auto &temporary = prepared.temporary;
+    const bool strict = prepared.strict;
+    const bool replacing = prepared.replacing;
+    if (!prepared.owned || inject(ConfigSavePoint::kReplaceDestination))
+        return Error::fail("Configuration publication not attempted");
+#if defined(_WIN32)
+    if (strict && replacing && inject(ConfigSavePoint::kApplyPermissions))
+        return Error::fail("Injected permission application failure");
+#endif
+    if (!prepared.stagingMatches())
+        return Error::fail("Prepared configuration file changed");
+    if (strict) {
+        if (Error e = verifyStagedBytes(temporary, prepared.bytes))
+            return e;
+        bool exists = false;
+        std::vector<uint8_t> bytes;
+        if (Error e = observePrimary(destination, prepared.limit, exists, bytes))
+            return e;
+        if (exists != replacing || bytes != prepared.originalBytes)
+            return Error::fail("Configuration destination changed during preparation");
+#if !defined(_WIN32)
+        if (replacing) {
+            struct stat latest{};
+            const auto &original = prepared.original;
+            if (::lstat(destination.c_str(), &latest) != 0 ||
+                latest.st_dev != original.st_dev || latest.st_ino != original.st_ino ||
+                latest.st_nlink != 1 || latest.st_mode != original.st_mode ||
+                latest.st_uid != original.st_uid || latest.st_gid != original.st_gid)
+                return Error::fail("Configuration destination metadata changed");
         }
-        return Error::fail("Configuration replacement uncertain; inspect staging name: " +
-                           std::filesystem::path(pattern).filename().string());
+#endif
+    }
+    if (!prepared.stagingMatches())
+        return Error::fail("Prepared configuration identity changed before publication");
+    mark(AtomicPublication::kUnknown);
+    // Once a replacement is attempted, do not clean up an ambiguous name.
+    prepared.owned = false;
+#if defined(_WIN32)
+    const bool ok = strict && replacing ?
+        ReplaceFileW(destination.c_str(), temporary.c_str(), nullptr, 0, nullptr, nullptr) != 0 :
+        MoveFileExW(temporary.c_str(), destination.c_str(),
+                    MOVEFILE_WRITE_THROUGH | (strict ? 0 : MOVEFILE_REPLACE_EXISTING)) != 0;
+    if (!ok) {
+        const DWORD error = GetLastError();
+        if (strict && !replacing && (error == ERROR_FILE_EXISTS || error == ERROR_ALREADY_EXISTS)) {
+            mark(AtomicPublication::kNotReplaced);
+            prepared.owned = true;
+        }
+    }
+#else
+    const bool ok = (strict && !replacing ?
+        renameNewManagedFile(temporary.c_str(), destination.c_str()) :
+        ::rename(temporary.c_str(), destination.c_str())) == 0;
+    if (!ok && strict && !replacing && (errno == EEXIST || errno == ENOSYS ||
+                                       errno == ENOTSUP || errno == EINVAL)) {
+        mark(AtomicPublication::kNotReplaced);
+        prepared.owned = true;
+    }
+#endif
+    if (!ok) {
+        if (!strict)
+            prepared.owned = true;
+        const auto name = temporary.filename().u8string();
+        return Error::fail("Cannot publish configuration; inspect staging name: " +
+                           std::string(name.begin(), name.end()));
+    }
+    mark(AtomicPublication::kReplaced);
+#if defined(_WIN32)
+    if (strict && replacing) {
+        const HANDLE published = CreateFileW(destination.c_str(), GENERIC_WRITE, FILE_SHARE_READ,
+                                             nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        if (published == INVALID_HANDLE_VALUE)
+            return Error::fail("Cannot reopen replaced configuration for synchronization");
+        const bool flushed = FlushFileBuffers(published) != 0;
+        const bool closed = CloseHandle(published) != 0;
+        if (!flushed || !closed)
+            return Error::fail("Replaced configuration synchronization uncertain");
     }
 #endif
     if (strict) {
@@ -796,6 +867,17 @@ Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text,
         return syncConfigurationDirectory(destination);
     }
     return Error::success();
+}
+
+Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text, bool strict,
+                       const ConfigSaveFault &fault = {}, AtomicPublication *publication = nullptr,
+                       uint64_t limit = kMainIniLimit) {
+    if (publication)
+        *publication = AtomicPublication::kNotReplaced;
+    PreparedAtomicFile prepared;
+    if (Error e = prepareAtomicBytes(path, text, strict, fault, limit, prepared))
+        return e;
+    return publishAtomicBytes(prepared, fault, publication);
 }
 
 // The intent is a bounded binary record, not a source of paths.
@@ -1267,7 +1349,7 @@ ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault, ConfigDo
     if (intent.oldPrimary != intent.proposed) {
         if (inject(ConfigSavePoint::kIntent))
             return failed(Error::fail("Injected transaction intent preparation failure"));
-        // The intent stages both generations and the former backup before
+        // Prepare both publication candidates and the durable intent before
         // either destination changes. Primary publication is the commit point.
         if (Error e = lock.check(_path))
             return failed(std::move(e));
@@ -1278,9 +1360,24 @@ ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault, ConfigDo
         if (Error e = checkTransactionState(_path, _iniLimit, _encoding, binding, {},
                                             intent.oldPrimary, intent.oldBackup))
             return {ConfigSaveState::kRecoveryRequired, std::move(e)};
+        PreparedAtomicFile preparedIntent, preparedPrimary, preparedBackup;
+        if (Error e = prepareAtomicBytes(transactionPath(_path), *journal, true, fault,
+                                         transactionByteLimit(_iniLimit), preparedIntent))
+            return failed(std::move(e));
+        if (Error e = prepareAtomicBytes(_path, *intent.proposed, true, fault,
+                                         _iniLimit, preparedPrimary))
+            return failed(std::move(e));
+        if (intent.oldPrimary)
+            if (Error e = prepareAtomicBytes(backupPath(_path), *intent.oldPrimary, true, fault,
+                                             _iniLimit, preparedBackup))
+                return failed(std::move(e));
+        if (Error e = syncConfigurationDirectory(_path))
+            return failed(std::move(e));
+        if (Error e = checkTransactionState(_path, _iniLimit, _encoding, binding, {},
+                                            intent.oldPrimary, intent.oldBackup))
+            return {ConfigSaveState::kRecoveryRequired, std::move(e)};
         AtomicPublication publication;
-        if (Error e = writeAtomicBytes(transactionPath(_path), *journal, true, fault, &publication,
-                                       transactionByteLimit(_iniLimit)))
+        if (Error e = publishAtomicBytes(preparedIntent, fault, &publication))
             return interrupted(publication == AtomicPublication::kNotReplaced ?
                                    ConfigSaveState::kFailed : ConfigSaveState::kUncertain,
                                "Cannot prepare configuration transaction: " + e.message);
@@ -1289,7 +1386,13 @@ ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault, ConfigDo
         if (Error e = checkTransactionState(_path, _iniLimit, _encoding, binding, journal,
                                             intent.oldPrimary, intent.oldBackup))
             return {ConfigSaveState::kRecoveryRequired, std::move(e)};
-        if (Error e = writeAtomicBytes(_path, *intent.proposed, true, fault, &publication, _iniLimit))
+        if (!preparedPrimary.stagingMatches() ||
+            (intent.oldPrimary && !preparedBackup.stagingMatches()))
+            return interrupted(ConfigSaveState::kRecoveryRequired, "Prepared generations changed before commit");
+        if (intent.oldPrimary)
+            if (Error e = verifyStagedBytes(preparedBackup.temporary, *intent.oldPrimary))
+                return {ConfigSaveState::kRecoveryRequired, std::move(e)};
+        if (Error e = publishAtomicBytes(preparedPrimary, fault, &publication))
             return interrupted(publication == AtomicPublication::kNotReplaced ?
                                    ConfigSaveState::kRecoveryRequired : ConfigSaveState::kUncertain,
                                "Primary publication incomplete; reconcile transaction: " + e.message);
@@ -1299,7 +1402,7 @@ ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault, ConfigDo
             if (Error e = checkTransactionState(_path, _iniLimit, _encoding, binding, journal,
                                                 intent.proposed, intent.oldBackup))
                 return {ConfigSaveState::kRecoveryRequired, std::move(e)};
-            if (Error e = writeAtomicBytes(backupPath(_path), *intent.oldPrimary, true, fault, &publication, _iniLimit))
+            if (Error e = publishAtomicBytes(preparedBackup, fault, &publication))
                 return interrupted(publication == AtomicPublication::kNotReplaced ?
                                        ConfigSaveState::kRecoveryRequired : ConfigSaveState::kUncertain,
                                    "Primary published; backup pending reconciliation: " + e.message);
