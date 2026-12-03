@@ -1,0 +1,235 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "common/content_identity.h"
+
+#include "common/config.h"
+#include "common/content_names.h"
+#include "common/content_path_checks.h"
+#include "common/crypto.h"
+
+#include <algorithm>
+#include <set>
+
+namespace reluva {
+
+namespace {
+
+bool stableId(std::string_view id) {
+    return id.size() == 32 && id.find_first_not_of("0123456789abcdef") == std::string_view::npos;
+}
+
+Error folderPath(const std::filesystem::path &folder, std::filesystem::path &out) {
+    std::error_code ec;
+    const auto status = std::filesystem::symlink_status(folder, ec);
+    if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(folder, status))
+        return Error::fail("Invalid local mod folder");
+    auto path = std::filesystem::canonical(folder, ec);
+    if (ec || path == path.root_path())
+        return Error::fail("Cannot resolve local mod folder");
+    out = std::move(path);
+    return Error::success();
+}
+
+std::string pathText(const std::filesystem::path &path) {
+    const auto text = path.generic_u8string();
+    return std::string(text.begin(), text.end());
+}
+
+bool validRecord(const LocalModRecord &record) {
+    if (!stableId(record.id) || !validContentId(record.game) ||
+        (!record.packageId.empty() && !validContentId(record.packageId)) ||
+        !record.folder.is_absolute() || record.folder == record.folder.root_path())
+        return false;
+    for (const auto &part : record.folder.relative_path())
+        if (part == "." || part == "..")
+            return false;
+    const auto text = pathText(record.folder);
+    return text.find_first_of("\r\n") == std::string::npos && text.find('\0') == std::string::npos;
+}
+
+Error occupied(const std::vector<LocalModRecord> &records, const std::filesystem::path &folder,
+               std::string_view except, const LocalModRecord *&out) {
+    out = nullptr;
+    for (const auto &record : records) {
+        if (record.id == except)
+            continue;
+        bool match = record.folder == folder;
+        if (!match) {
+            std::error_code ec;
+            const auto status = std::filesystem::symlink_status(record.folder, ec);
+            if (ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(status)))
+                continue;
+            if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(record.folder, status))
+                return Error::fail("Cannot verify registered mod folder");
+            match = std::filesystem::equivalent(record.folder, folder, ec);
+            if (ec)
+                return Error::fail("Cannot compare registered mod folders");
+        }
+        if (match) {
+            if (out)
+                return Error::fail("Ambiguous registered mod folder");
+            out = &record;
+        }
+    }
+    return Error::success();
+}
+
+} // namespace
+
+Error newContentIdentity(std::string &out) {
+    constexpr char kHex[] = "0123456789abcdef";
+    try {
+        const auto bytes = crypto::randomKey();
+        std::string id;
+        for (size_t i = 0; i < 16; ++i) {
+            id += kHex[bytes[i] >> 4];
+            id += kHex[bytes[i] & 15];
+        }
+        out = std::move(id);
+    } catch (const std::exception &) {
+        return Error::fail("Cannot allocate random content identity");
+    }
+    return Error::success();
+}
+
+Error ensureContentTargetIdentity(Config &config, const std::string &target, std::string &out) {
+    if (target.empty() || target == Config::kGlobalSection || Config::isEngineSection(target) ||
+        !config.hasSection(target))
+        return Error::fail("Invalid content target");
+    std::set<std::string> used;
+    for (const auto &name : config.targets()) {
+        if (!config.has(name, "content.target_id"))
+            continue;
+        const auto id = config.get(name, "content.target_id");
+        if (!stableId(id) || !used.insert(id).second)
+            return Error::fail("Invalid or duplicate target identity");
+    }
+    auto id = config.get(target, "content.target_id");
+    if (id.empty()) {
+        do {
+            if (Error e = newContentIdentity(id))
+                return e;
+        } while (used.count(id));
+        config.set(target, "content.target_id", id);
+    }
+    out = std::move(id);
+    return Error::success();
+}
+
+Error LocalModRegistry::load(const std::filesystem::path &path) {
+    std::error_code ec;
+    const auto absolute = std::filesystem::absolute(path, ec);
+    if (path.empty() || ec)
+        return Error::fail("Invalid local registry path");
+    Config config;
+    if (Error e = config.loadChecked(absolute))
+        return e;
+    const auto status = std::filesystem::symlink_status(absolute, ec);
+    const bool missing = ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(status));
+    if (ec && !missing)
+        return Error::fail("Cannot inspect local registry");
+    std::vector<LocalModRecord> records;
+    std::set<std::filesystem::path> folders;
+    if (!missing) {
+        if (config.get("registry", "schema") != "1")
+            return Error::fail("Unsupported or damaged local mod registry");
+        for (const auto &section : config.targets()) {
+            if (section == "registry")
+                continue;
+            if (!section.starts_with("mod:") || !config.has(section, "package"))
+                return Error::fail("Invalid local registry section");
+            LocalModRecord record;
+            record.id = section.substr(4);
+            record.game = config.get(section, "game");
+            record.packageId = config.get(section, "package");
+            record.folder = std::filesystem::u8path(config.get(section, "folder"));
+            if (!validRecord(record) || !folders.insert(record.folder).second)
+                return Error::fail("Invalid or duplicate local registry record");
+            records.push_back(std::move(record));
+        }
+    }
+    _path = absolute;
+    _records = std::move(records);
+    return Error::success();
+}
+
+Error LocalModRegistry::save() const {
+    if (_path.empty())
+        return Error::fail("Local registry has no destination");
+    Config config;
+    if (Error e = config.loadChecked(_path))
+        return e;
+    // Preserve no stale records: this registry owns its entire INI.
+    for (const auto &section : config.targets())
+        config.removeSection(section);
+    config.set("registry", "schema", "1");
+    for (const auto &record : _records) {
+        const auto section = "mod:" + record.id;
+        config.set(section, "game", record.game);
+        config.set(section, "package", record.packageId);
+        config.set(section, "folder", pathText(record.folder));
+    }
+    return config.saveAtomic();
+}
+
+Error LocalModRegistry::registerFolder(std::string_view game, const std::filesystem::path &folder,
+                                       std::string_view packageId, std::string &out) {
+    if (_path.empty() || !validContentId(game) || (!packageId.empty() && !validContentId(packageId)))
+        return Error::fail("Invalid registry or mod identity");
+    std::filesystem::path path;
+    if (Error e = folderPath(folder, path))
+        return e;
+    const LocalModRecord *existing = nullptr;
+    if (Error e = occupied(_records, path, {}, existing))
+        return e;
+    if (existing) {
+        if (existing->game != game || existing->packageId != packageId)
+            return Error::fail("Registered folder identity changed; reconciliation required");
+        out = existing->id;
+        return Error::success();
+    }
+    LocalModRecord record;
+    record.game = game;
+    record.packageId = packageId;
+    record.folder = std::move(path);
+    do {
+        if (Error e = newContentIdentity(record.id))
+            return e;
+    } while (std::any_of(_records.begin(), _records.end(), [&record](const LocalModRecord &other) {
+        return other.id == record.id;
+    }));
+    if (!validRecord(record))
+        return Error::fail("Invalid local registry record");
+    out = record.id;
+    _records.push_back(std::move(record));
+    return Error::success();
+}
+
+Error LocalModRegistry::relocate(std::string_view id, const std::filesystem::path &folder) {
+    auto it = std::find_if(_records.begin(), _records.end(), [id](const LocalModRecord &record) {
+        return record.id == id;
+    });
+    if (it == _records.end())
+        return Error::fail("Unknown local mod identity");
+    std::error_code ec;
+    const auto status = std::filesystem::symlink_status(it->folder, ec);
+    if (!(ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(status))))
+        return Error::fail("Original mod folder is not missing");
+    std::filesystem::path path;
+    if (Error e = folderPath(folder, path))
+        return e;
+    const LocalModRecord *existing = nullptr;
+    if (Error e = occupied(_records, path, id, existing))
+        return e;
+    if (existing)
+        return Error::fail("Replacement folder already registered");
+    auto next = *it;
+    next.folder = std::move(path);
+    if (!validRecord(next))
+        return Error::fail("Invalid replacement mod folder");
+    *it = std::move(next);
+    return Error::success();
+}
+
+} // namespace reluva

@@ -694,9 +694,15 @@ An explicit empty reference selects vanilla. File writes use atomic
 replacement and reject damaged existing profile files. The caller
 currently supplies stable IDs and prepares trusted directories.
 The legacy embedded API remains available for migration; no launcher
-caller has been switched. Identity allocation, registry persistence,
-strict parsing, backup recovery, writer coordination, migration and
-save compatibility namespaces remain R1 work. Do not begin Phase 2
+caller has been switched. Random 128-bit local identities and target identity assignment are
+implemented using the existing random source. The external INI registry
+records local IDs, game, optional package ID and canonical folder;
+multiple copies of a package are distinct. Missing records persist and
+explicit relocation preserves identity only when the old folder is
+missing. Registry writes use atomic replacement; the caller still
+coordinates writers. Discovery integration belongs to R2. Strict
+parsing, backup recovery, writer coordination, migration and save
+compatibility namespaces remain R1 work. Do not begin Phase 2
 until R8 and owner acceptance are complete.
 
 ### Phase 2: integrated manager

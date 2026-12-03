@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/types.h"
+
+#include <filesystem>
+#include <string_view>
+
+namespace reluva {
+
+class Config;
+
+/** A random, opaque local identity, independent of names and paths. */
+Error newContentIdentity(std::string &out);
+
+/** Assign a target identity in memory if missing; reject ambiguous existing IDs. */
+Error ensureContentTargetIdentity(Config &config, const std::string &target, std::string &out);
+
+/** One installed copy, not an author package identity. */
+struct LocalModRecord {
+    std::string id;
+    std::string game;
+    std::string packageId; // optional, not unique
+    std::filesystem::path folder;
+    bool operator==(const LocalModRecord &) const = default;
+};
+
+/**
+ * External local registry. Missing folders retain their identity.
+ * Callers supply a trusted management directory and coordinate writers.
+ */
+class LocalModRegistry {
+public:
+    /** Load a registry, or initialize an empty one if absent. */
+    Error load(const std::filesystem::path &path);
+    /** Save the registry by atomic replacement. */
+    Error save() const;
+    /** All records, including currently missing installations. */
+    const std::vector<LocalModRecord> &records() const { return _records; }
+    /** Register an existing folder or reuse its existing local ID. */
+    Error registerFolder(std::string_view game, const std::filesystem::path &folder,
+                         std::string_view packageId, std::string &out);
+    /** Explicitly reconcile a missing folder with a new existing folder. */
+    Error relocate(std::string_view id, const std::filesystem::path &folder);
+
+private:
+    std::filesystem::path _path;
+    std::vector<LocalModRecord> _records;
+};
+
+} // namespace reluva
