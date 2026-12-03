@@ -1132,7 +1132,8 @@ Error Config::saveRecoverable() {
     return saveRecoverableDetailed().error;
 }
 
-ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault, ConfigDomainValidator validator) {
+ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault, ConfigDomainValidator validator,
+                                                    std::string_view revisionSection) {
     const auto failed = [](Error error) {
         return ConfigSaveResult{ConfigSaveState::kFailed, std::move(error)};
     };
@@ -1173,6 +1174,7 @@ ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault, ConfigDo
     if (!intent.oldPrimary && intent.oldBackup)
         return interrupted(ConfigSaveState::kRecoveryRequired, "Primary configuration missing; explicit recovery required");
     std::string previousGeneration;
+    std::string previousRevision;
     if (intent.oldBackup) {
         Config previous;
         previous._iniLimit = _iniLimit;
@@ -1184,18 +1186,37 @@ ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault, ConfigDo
             if (Error e = validator(previous))
                 return interrupted(ConfigSaveState::kRecoveryRequired, "Invalid backup domain: " + e.message);
         previousGeneration = previous._generation;
+        if (!revisionSection.empty())
+            previousRevision = previous.get(std::string(revisionSection), "revision");
     }
     std::string generation;
-    if (Error e = freshGeneration(current._generation, previousGeneration, generation))
-        return failed(std::move(e));
-    if (Error e = serializeAtomic(true, serialized, generation))
+    const std::string section(revisionSection);
+    const auto oldRevision = section.empty() ? std::string{} : current.get(section, "revision");
+    if (!section.empty() && !hasSection(section))
+        return failed(Error::fail("Missing managed revision section"));
+    bool allocated = false;
+    for (unsigned attempt = 0; attempt < 16; ++attempt) {
+        if (Error e = freshGeneration(current._generation, previousGeneration, generation))
+            return failed(std::move(e));
+        if (generation != oldRevision && generation != previousRevision) {
+            allocated = true;
+            break;
+        }
+    }
+    if (!allocated)
+        return failed(Error::fail("Managed revision allocation exhausted"));
+    // Keep caller state unchanged until all publication steps succeed.
+    Config staged = *this;
+    if (!section.empty())
+        staged.set(section, "revision", generation);
+    if (Error e = staged.serializeAtomic(true, serialized, generation))
         return failed(std::move(e));
     Config proposed;
     proposed._iniLimit = _iniLimit;
     proposed._encoding = _encoding;
     if (Error e = proposed.parseStrict(serialized))
         return failed(std::move(e));
-    if (proposed._sections != _sections || proposed._generation != generation)
+    if (proposed._sections != staged._sections || proposed._generation != generation)
         return failed(Error::fail("Managed serialization changed configuration values"));
     proposed._loadedFile = true;
     if (validator)
@@ -1247,6 +1268,7 @@ ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault, ConfigDo
                                    intent.proposed, intent.oldPrimary))
             return {ConfigSaveState::kUncertain, std::move(e)};
     }
+    _sections = std::move(staged._sections);
     _loadedFile = true;
     _loadedSections = _sections;
     _loadedBytes = std::move(*intent.proposed);
@@ -1528,20 +1550,37 @@ ConfigRecoveryResult Config::restoreBackupDetailed(const std::filesystem::path &
         current._recoveryPrimaryBytes != _recoveryPrimaryBytes)
         return failed(Error::fail("Primary changed since recovery inspection; inspect again"));
     // Never rotate the damaged primary over its recovery generation.
-    if (!section.empty()) {
-        if (revision.empty() || !current.hasSection(section))
-            return failed(Error::fail("Invalid recovery revision"));
-        current.set(section, "revision", revision);
-    }
+    if ((!section.empty() && !current.hasSection(section)) ||
+        (section.empty() && !revision.empty()))
+        return failed(Error::fail("Invalid recovery revision section"));
     Config observed;
     observed._iniLimit = _iniLimit;
     observed._encoding = _encoding;
     const std::string primaryBytes(_recoveryPrimaryBytes.begin(), _recoveryPrimaryBytes.end());
-    if (observed.parseStrict(primaryBytes))
+    const bool readablePrimary = !observed.parseStrict(primaryBytes);
+    if (!readablePrimary)
         observed._generation.clear();
+    const auto primaryRevision = readablePrimary && !section.empty() ?
+                                 observed.get(section, "revision") : std::string{};
+    const auto backupRevision = section.empty() ? std::string{} : current.get(section, "revision");
     std::string generation;
-    if (Error e = freshGeneration(observed._generation, current._generation, generation))
-        return failed(std::move(e));
+    bool allocated = false;
+    for (unsigned attempt = 0; attempt < 16; ++attempt) {
+        if (Error e = freshGeneration(observed._generation, current._generation, generation))
+            return failed(std::move(e));
+        if (generation != primaryRevision && generation != backupRevision) {
+            allocated = true;
+            break;
+        }
+    }
+    if (!allocated)
+        return failed(Error::fail("Recovery revision allocation exhausted"));
+    if (!section.empty()) {
+        const auto &chosen = revision.empty() ? generation : revision;
+        if (!validGeneration(chosen) || chosen == primaryRevision || chosen == backupRevision)
+            return failed(Error::fail("Recovery revision must be fresh"));
+        current.set(section, "revision", chosen);
+    }
     current._path = absolute;
     if (Error e = current.serializeAtomic(true, current._loadedBytes, generation))
         return failed(std::move(e));
