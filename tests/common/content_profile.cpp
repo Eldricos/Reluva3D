@@ -979,6 +979,45 @@ void testManagedWriteInterfaces(const std::filesystem::path &tmp) {
     CHECK(read.get("test", "value") == "second");
 }
 
+void testRecoveryDomainValidation(const std::filesystem::path &tmp) {
+    const auto path = tmp / "domain-validation.ini";
+    Config file;
+    CHECK(!file.loadStrict(path, true));
+    file.set("profile", "name", "old");
+    CHECK(file.saveRecoverableDetailed({}, {}, "profile").state == ConfigSaveState::kCommitted);
+    file.set("profile", "name", "new");
+    CHECK(file.saveRecoverableDetailed({}, {}, "profile").state == ConfigSaveState::kCommitted);
+    Config backup;
+    CHECK(!backup.loadBackup(path));
+    const auto originalRevision = backup.get("profile", "revision");
+    // Reject only the newly generated candidate, not the inspected backup.
+    const auto rejected = backup.restoreBackupDetailed(path, "profile", {}, true, {},
+        [&](const Config &candidate) {
+            return candidate.get("profile", "revision") == originalRevision ?
+                Error::success() : Error::fail("Synthetic domain refusal");
+        });
+    CHECK(rejected.state == ConfigSaveState::kFailed);
+    CHECK(rejected.preservedPath.empty());
+    Config read;
+    CHECK(!read.loadStrict(path));
+    CHECK(read.get("profile", "name") == "new");
+    bool permitted = true;
+    const auto late = backup.restoreBackupDetailed(path, "profile", {}, true,
+        [&](ConfigSavePoint point) {
+            if (point == ConfigSavePoint::kPreserveDirectorySync)
+                permitted = false;
+            return false;
+        }, [&](const Config &) {
+            return permitted ? Error::success() : Error::fail("Synthetic domain change");
+        });
+    CHECK(late.state == ConfigSaveState::kFailed);
+    CHECK(late.preservation == ConfigPreservationState::kVerified);
+    CHECK(!read.loadStrict(path));
+    CHECK(read.get("profile", "name") == "new");
+    CHECK(!backup.restoreBackup(path, "profile", {}));
+    CHECK(backup.get("profile", "name") == "old");
+}
+
 void testRecovery(const std::filesystem::path &tmp) {
     const auto path = tmp / "recoverable.ini";
     Config first;
@@ -1283,6 +1322,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"recovery limits and late quarantine", testRecoveryLimitsAndLateQuarantine},
     {"oversized previous generation", testOversizedPreviousGeneration},
     {"managed write interface isolation", testManagedWriteInterfaces},
+    {"recovery domain validation", testRecoveryDomainValidation},
     {"profile domain quarantine and outcomes", testProfileDomainRecovery},
     {"recoverable managed INI", testRecovery},
     {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},

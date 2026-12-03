@@ -201,7 +201,7 @@ public:
     /** Detailed restoration outcome, including any preserved original. */
     ConfigRecoveryResult restoreBackupDetailed(const std::filesystem::path &primary,
         const std::string &section, const std::string &revision, bool preservePrimary,
-        ConfigSaveFault fault = {});
+        ConfigSaveFault fault = {}, ConfigDomainValidator validator = {});
     /**
      * Inspect an oversized or syntactically invalid generation for
      * explicit quarantine. Readable regular files only; valid INIs

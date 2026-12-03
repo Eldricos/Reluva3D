@@ -343,7 +343,11 @@ ConfigRecoveryResult confirmContentProfileRecoveryDetailed(ContentProfileRecover
     if (inspection._path.empty())
         return {ConfigSaveState::kFailed, Error::fail("Profile recovery requires a current inspection"), {}};
     auto result = inspection._snapshot.restoreBackupDetailed(inspection._path, "profile", {},
-                                                            preservePrimary, std::move(fault));
+        preservePrimary, std::move(fault), [&](const Config &file) {
+            StoredContentProfile ignored;
+            return decodeStoredProfile(file, inspection._profile.targetId,
+                                       inspection._profile.profileId, ignored);
+        });
     if (result.error)
         return result;
     auto next = inspection._profile;

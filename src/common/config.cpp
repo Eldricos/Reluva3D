@@ -1572,7 +1572,8 @@ Error Config::restoreBackup(const std::filesystem::path &primary, const std::str
 }
 
 ConfigRecoveryResult Config::restoreBackupDetailed(const std::filesystem::path &primary,
-    const std::string &section, const std::string &revision, bool preservePrimary, ConfigSaveFault fault) {
+    const std::string &section, const std::string &revision, bool preservePrimary,
+    ConfigSaveFault fault, ConfigDomainValidator validator) {
     ConfigRecoveryResult result{ConfigSaveState::kFailed, Error::success(), {}};
     const auto failed = [&result](Error error) {
         result.error = std::move(error);
@@ -1596,6 +1597,9 @@ ConfigRecoveryResult Config::restoreBackupDetailed(const std::filesystem::path &
     if (current._recoveryPrimaryExists != _recoveryPrimaryExists ||
         current._recoveryPrimaryBytes != _recoveryPrimaryBytes)
         return failed(Error::fail("Primary changed since recovery inspection; inspect again"));
+    if (validator)
+        if (Error e = validator(current))
+            return failed(std::move(e));
     // Never rotate the damaged primary over its recovery generation.
     if ((!section.empty() && !current.hasSection(section)) ||
         (section.empty() && !revision.empty()))
@@ -1638,6 +1642,10 @@ ConfigRecoveryResult Config::restoreBackupDetailed(const std::filesystem::path &
         return failed(std::move(e));
     if (verified._sections != current._sections || verified._generation != generation)
         return failed(Error::fail("Recovery serialization changed configuration values"));
+    verified._loadedFile = true;
+    if (validator)
+        if (Error e = validator(verified))
+            return failed(std::move(e));
     if (preservePrimary && _recoveryPrimaryExists) {
         if (Error e = preserveRecoveryBytes(absolute, primaryBytes, result.preservedPath, fault)) {
             if (!result.preservedPath.empty())
@@ -1658,6 +1666,12 @@ ConfigRecoveryResult Config::restoreBackupDetailed(const std::filesystem::path &
         rechecked._recoveryPrimaryExists != _recoveryPrimaryExists ||
         rechecked._recoveryPrimaryBytes != _recoveryPrimaryBytes)
         return failed(Error::fail("Recovery observation changed before publication"));
+    if (validator) {
+        if (Error e = validator(rechecked))
+            return failed(std::move(e));
+        if (Error e = validator(verified))
+            return failed(std::move(e));
+    }
     AtomicPublication publication;
     if (Error e = writeAtomicBytes(absolute, current._loadedBytes, true, fault, &publication, _iniLimit)) {
         if (publication != AtomicPublication::kNotReplaced)

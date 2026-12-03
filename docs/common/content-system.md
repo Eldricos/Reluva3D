@@ -1690,6 +1690,20 @@ strict-write bypass regression. Local Git ls-remote again failed
 DNS resolution; no compilation or execution is claimed. No CI
 inspection was performed.
 
+#### R1.1 source audit checkpoint: domain recovery validation
+
+Restore now accepts a trusted domain validator and checks the unchanged
+backup under the writer lock, the serialized candidate with its fresh
+revision, and both again after optional preservation. Dedicated profile
+and registry recovery supply their own decoders. Registry recovery
+publishes the last validated record set rather than the inspection's
+potentially outdated filesystem-dependent observation. Domain refusal
+before publication leaves the primary unchanged and retains any verified
+preservation copy. Domain state may still change after the last check;
+this is not a filesystem isolation guarantee. Added synthetic candidate
+and late domain refusal regressions. Compilation and execution remain
+unverified; no CI inspection or R1.2 work was performed.
+
 #### R1 acceptance gate
 
 - All 48 owner decisions recorded and accepted: complete.
