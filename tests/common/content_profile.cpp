@@ -131,6 +131,11 @@ void testRecovery(const std::filesystem::path &tmp) {
     Config backup;
     CHECK(!backup.loadBackup(path));
     CHECK(backup.get("profile", "name") == "first");
+    first.set("profile", "name", "bad\nvalue");
+    CHECK(first.saveRecoverable());
+    CHECK(!backup.loadBackup(path));
+    CHECK(backup.get("profile", "name") == "first");
+    first.set("profile", "name", "second");
     const auto lock = tmp / "recoverable.ini.lock";
     std::filesystem::create_directory(lock);
     first.set("profile", "name", "third");
@@ -181,6 +186,9 @@ void testStoredProfiles(const std::filesystem::path &tmp) {
     config.set("game", "content.active_profile", "profile-1");
     CHECK(!readSelectedContentProfile(config, "game", root, loaded));
     CHECK(loaded.name == "Enhanced Graphics");
+    config.set("other", "content.target_id", "install-1");
+    CHECK(readSelectedContentProfile(config, "game", root, loaded));
+    config.removeSection("other");
     config.set("game", "content.active_profile", "missing");
     CHECK(readSelectedContentProfile(config, "game", root, loaded));
     CHECK(loaded.name == "Enhanced Graphics");
@@ -195,7 +203,8 @@ void testStoredProfiles(const std::filesystem::path &tmp) {
     CHECK(!readStoredContentProfileBackup(root, "install-1", "profile-1", loaded));
     CHECK(loaded.name == "Enhanced");
     CHECK(!recoverStoredContentProfile(root, "install-1", "profile-1", loaded));
-    CHECK(loaded.name == "Enhanced");
+    CHECK(loaded.name == "Enhanced" && loaded.revision != stale.revision);
+    CHECK(writeStoredContentProfile(root, stale));
     CHECK(!readStoredContentProfile(root, "install-1", "profile-1", loaded));
     CHECK(loaded.name == "Enhanced");
 }

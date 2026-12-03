@@ -284,8 +284,12 @@ Error recoverStoredContentProfile(const std::filesystem::path &root, std::string
     StoredContentProfile next;
     if (Error e = decodeStoredProfile(file, targetId, profileId, next))
         return e;
-    if (Error e = file.restoreBackup(path))
+    std::string revision;
+    if (Error e = newContentIdentity(revision))
         return e;
+    if (Error e = file.restoreBackup(path, "profile", revision))
+        return e;
+    next.revision = std::move(revision);
     out = std::move(next);
     return Error::success();
 }
@@ -309,6 +313,10 @@ Error readSelectedContentProfile(const Config &config, const std::string &target
         return Error::success();
     }
     const auto targetId = config.get(target, "content.target_id");
+    for (const auto &other : config.targets())
+        if (other != target && config.has(other, "content.target_id") &&
+            config.get(other, "content.target_id") == targetId)
+            return Error::fail("Duplicate content target identity");
     return readStoredContentProfile(root, targetId, selected, out);
 }
 

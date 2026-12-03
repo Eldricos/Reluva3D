@@ -24,7 +24,8 @@ bool localIdentity(std::string_view id) {
 
 Error validatePortable(const PortableContentProfile &profile) {
     if (!validContentId(profile.engine) || !validContentId(profile.game) || profile.name.empty() ||
-        profile.mods.size() > kMaxPortableMods || !validContentIds(profile.officialContent) ||
+        profile.mods.size() > kMaxPortableMods || profile.officialContent.size() > kMaxPortableMods ||
+        !validContentIds(profile.officialContent) ||
         (profile.nativeIndex && *profile.nativeIndex >= profile.mods.size()))
         return Error::fail("Invalid portable profile");
     for (const auto &mod : profile.mods)

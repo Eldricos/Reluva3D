@@ -70,6 +70,7 @@ void testRegistry(const std::filesystem::path &tmp) {
     CHECK(registry.load(path));
     CHECK(registry.records().size() == 2);
     CHECK(!registry.recover(path));
+    CHECK(restored.save());
     CHECK(registry.records().size() == 2);
     // Recovery restores the previous paths, including missing folders.
     CHECK(!registry.load(path));

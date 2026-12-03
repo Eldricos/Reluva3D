@@ -715,8 +715,8 @@ long-lived profile edits. Every successful save assigns a new
 revision; old schema-1 profiles without revisions remain readable.
 Profile backup inspection and explicit profile/registry restoration
 validate domain data before replacing the primary and preserve the
-backup. Recovery can restore an earlier revision; replay of stale
-editors across recovery and unversioned initial profiles requires
+backup. Recovery now assigns fresh profile and registry revisions rather than
+replaying prior revision IDs. Unversioned initial profiles require
 review.
 A crashed writer can leave a lock directory requiring explicit
 operator reconciliation. Locks coordinate participating writers only,
@@ -758,13 +758,26 @@ forward. This register does not supersede the accepted A-H decisions.
 | Legacy configuration | Explicit migration requires strict main snapshot, preassigned target ID, explicit local mappings; retains embedded keys | Review orphan profile cleanup, legacy rollback, target directory preparation and nonparticipating writers |
 | Profile selection | No reference is first-run vanilla; empty reference explicit vanilla; named missing/damaged profile error | Review partial target metadata and temporary vanilla state |
 | Storage containment | Trusted management directories supplied by caller; parent canonicalization permits platform aliases | Review directory preparation and protected roots; operation-level containment belongs to R5 |
-| Backup policy | One previous parsed generation, reserialized rather than byte-for-byte copy | Review failed-save rotation, preservation of comments, recovery evidence and domain validation |
+| Backup policy | One previous parsed generation, reserialized; new serialization validated before backup rotation | Review I/O failure after backup rotation, comment preservation and recovery evidence |
 | Writer coordination | Exclusive sibling lock directory, parsed snapshot comparison and opaque profile revisions | Review crash-stale locks, alias paths, nonparticipating writers, unversioned profiles and revision replay after recovery |
 | Durability | Atomic replacement and file flush; no complete power-loss guarantee | Review directory sync, Windows temporary handle safety, permissions and platform constraints |
-| Recovery | Domain-validated explicit profile/registry restore; backup retained | Review restoration of earlier revisions, stale editor replay and recovery confirmation |
+| Recovery | Domain-validated explicit profile/registry restore with fresh revisions; backup retained | Review recovery confirmation, external changes and unversioned legacy files |
 | Save compatibility | Engine-supplied namespace encoded beneath profile saves; legacy path API unchanged | Review namespace assignment, existing save migration and per-engine compatibility semantics |
 | Import/export | Schema-1 portable INI; ordered slots, exact version references, explicit mapping even for unique matches; manifestless manual mapping | Review export of missing mods, version overrides in R3, candidate provenance, 10000-slot limit, fresh ID allocation and UI in Phase 2 |
 | Verification | Synthetic tests committed but not independently executed | Audit compile/test results and record platform limitations; standards cleanup R7 |
+
+#### R1 consistency audit: first pass
+
+Fresh revisions on profile and registry recovery prevent replay of
+old cooperating editor snapshots. Validate new serialized data before
+rotating the backup; a later I/O failure can still replace the backup
+with the current valid primary. Reject duplicate target references
+when selecting a named profile. Apply portable official reference
+limits consistently. Remaining audit items include canonical identity
+constraints (provisional human-readable IDs still accepted by profile
+paths), unversioned profile overwrite, directory preparation, explicit
+recovery confirmation and physical folder aliases. No tests have been
+executed in this pass.
 
 ### Phase 2: integrated manager
 
