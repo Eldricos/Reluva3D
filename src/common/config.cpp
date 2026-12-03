@@ -1333,6 +1333,7 @@ ConfigReconcileResult Config::reconcileSaveTransactionDetailed(const std::filesy
         return blocked(std::move(e));
     if (!decodeIntent(*journal, limit, binding, intent))
         return blocked(Error::fail("Invalid configuration transaction; preserve for manual inspection"));
+    std::string primaryGeneration, backupGeneration;
     for (const auto *generation : {&intent.oldPrimary, &intent.oldBackup, &intent.proposed}) {
         if (!*generation)
             continue;
@@ -1342,6 +1343,13 @@ ConfigReconcileResult Config::reconcileSaveTransactionDetailed(const std::filesy
         if (Error e = parsed.parseStrict(**generation))
             return blocked(Error::fail("Invalid transaction generation; preserve for inspection: " + e.message));
         parsed._loadedFile = true;
+        if (generation == &intent.oldPrimary)
+            primaryGeneration = parsed._generation;
+        else if (generation == &intent.oldBackup)
+            backupGeneration = parsed._generation;
+        else if (parsed._generation.empty() || parsed._generation == primaryGeneration ||
+                 parsed._generation == backupGeneration)
+            return blocked(Error::fail("Invalid proposed transaction generation identity; preserve for inspection"));
         if (validator)
             if (Error e = validator(parsed))
                 return blocked(Error::fail("Invalid transaction domain; preserve for inspection: " + e.message));

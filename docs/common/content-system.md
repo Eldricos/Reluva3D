@@ -1126,11 +1126,11 @@ Phase 1 owner review.
 | B6 | R1.3 | Initial | Phase 2 launcher integration |
 | B7 | R1.3 | Initial | Phase 2 migration workflow |
 | B8 | R1.3, R1.5 | Pending | Phase 2 operation UI |
-| C1 | R1.1 | Initial | None |
+| C1 | R1.1 | Previous generation retained; restore keeps backup; tests unverified | None |
 | C2 | R1.1 | Initial intent publication; durability and tests open | None |
 | C3 | R1.1 | OS lock correction implemented; tests unverified | None |
-| C4 | R1.1 | Managed generation comment and exact snapshots; unverified | Phase 2 reconciliation UI |
-| C5 | R1.1 | Domain inspect/confirm implemented; preservation and verification open | Phase 2 confirmation UI |
+| C4 | R1.1 | Unified domain revision, exact snapshots and intent identity checks; unverified | Phase 2 reconciliation UI |
+| C5 | R1.1 | Domain inspect/confirm, exact observations and optional preservation implemented; unverified | Phase 2 confirmation UI |
 | C6 | R1.1 | Shared/domain quarantine and fresh preparation added; verification open | Phase 2 exceptional recovery UI |
 | C7 | R1.1 | POSIX sync/mode and Windows exclusive temporary creation partial; unverified | Filesystem-specific limits documented |
 | C8 | R1.1, R1.3 | Single-save intent initial; multi-file lifecycle open | Phase 2 recovery UI |
@@ -1152,7 +1152,7 @@ Phase 1 owner review.
 | E8 | R1.3, R1.5 | Initial | Phase 2 profile operations |
 | F1 | R1.1-R1.6 | Process | None |
 | F2 | R1.1-R1.6 | Process | Carry traceability into later packages |
-| F3 | R1.1, R1.6 | Per-generation checkpoint matrix added; execution and process faults open | None |
+| F3 | R1.1, R1.6 | Per-generation checkpoint matrix and process-exit cases added; execution open | None |
 | F4 | R1.1-R1.6 | Initial | Permanent regressions maintained |
 | F5 | R1.6 | Pending | R8 full Phase 1 matrix |
 | F6 | R1.6 | Process | R7 mechanical compliance |
@@ -1703,6 +1703,23 @@ preservation copy. Domain state may still change after the last check;
 this is not a filesystem isolation guarantee. Added synthetic candidate
 and late domain refusal regressions. Compilation and execution remain
 unverified; no CI inspection or R1.2 work was performed.
+
+#### R1.1 source audit checkpoint: malformed transaction generations
+
+Reconciliation rejects a proposed generation without a fresh
+configuration generation marker, or one reusing either recorded
+generation marker. Earlier unmarked primary/backup generations
+remain readable. Added malformed intent regressions derived from
+an actual interrupted save: repeated proposed identity, invalid
+identity syntax, trailing bytes and truncation. Each case asserts
+exact retention of all observed files and successful reconciliation
+only after the original intent is reinstated. This checks structural
+consistency, not authentication against malicious journal editing.
+
+Updated C1, C4, C5 and F3 traceability to reflect implemented
+corrections without claiming execution. Platform permission
+guarantees, compilation and test evidence remain unresolved.
+No CI inspection was performed.
 
 #### R1 acceptance gate
 
