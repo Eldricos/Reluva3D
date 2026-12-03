@@ -86,4 +86,6 @@ it belongs to says so, an item can go. -->
   Mission 1's at three minutes): the `.sav` compressed (`0x5c7cf1`);
   the team in `Current Team Member`; `Discovered Items` by the
   definitions' names in order; a character's `Cur Damage` its hit
-  points (`0x4943b0`).
+  points (`0x4943b0`); the saves' folder `Save Game`, and the save made
+  as each mission begins, the first an installation makes having no
+  `.DSC` (`0x5c3057`, `0x40d7b0`).

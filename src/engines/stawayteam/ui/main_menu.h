@@ -128,8 +128,9 @@ private:
     // it has.
     void startGame();
     // Mission `number`, from its briefing, its team selection or its map,
-    // the first of those it has.
-    void beginMission(int number);
+    // the first of those it has; saved as it begins unless it's `loaded`
+    // from a save.
+    void beginMission(int number, bool loaded = false);
     void showTeamSelection();
     // The mission's first map, `team` on it.
     void startMission(std::vector<TeamMember> team);

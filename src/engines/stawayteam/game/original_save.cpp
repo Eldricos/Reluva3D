@@ -87,8 +87,11 @@ Error readOriginalSave(const std::filesystem::path &dsc, SaveGame &out) {
         return Error::fail(dsc.string() + ": " + err.message);
     if (description.className != "CSaveGameDescription")
         return Error::fail(dsc.string() + ": a " + description.className + ", not a saved game's description");
-    // The name typed is the files' (0x5c7aea).
-    out.name = dsc.stem().string();
+    // The name typed is its Mission Desc, the files' own SaveGameNN
+    // (0x5c7aea, 0x555575); without one, the files'.
+    out.name = text(description, "Mission Desc");
+    if (out.name.empty())
+        out.name = dsc.stem().string();
     out.missionTime = float(description.number("Mission Time").value_or(0.0));
     out.missionName = text(description, "Mission Name");
     out.campaign.mission = originalMission(text(description, "Mission"));

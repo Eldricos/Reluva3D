@@ -496,9 +496,10 @@ void MainMenu::openSaveScreen(SaveGameScreen::Mode mode) {
         }
     }
     _saveScreen = std::make_unique<SaveGameScreen>(_data, _rules, mode, _saves, std::move(save));
-    // The game's own saves, in Save Games in its folder (0x501a4a), to load too.
+    // The game's own saves, in Save Game in its folder (0x640008; "Save
+    // Games" is only the list's name, 0x501a49), to load too.
     if (mode == SaveGameScreen::Mode::kLoad && !_install.empty())
-        _saveScreen->addOriginals(_install / "Save Games");
+        _saveScreen->addOriginals(_install / "Save Game");
     _sys.setTextInput(mode == SaveGameScreen::Mode::kSave);
 }
 
@@ -529,7 +530,7 @@ void MainMenu::loadGame(const SaveGame &save) {
         endMaps();
         _campaign = save.campaign;
     }
-    beginMission(_campaign.mission);
+    beginMission(_campaign.mission, true);
 }
 
 void MainMenu::loadOriginal(const SaveGame &save) {
@@ -561,7 +562,7 @@ void MainMenu::loadOriginal(const SaveGame &save) {
     }
     if (!shown) {
         log::warning("%s: none of its maps opened; its mission starts again", save.name.c_str());
-        beginMission(_campaign.mission);
+        beginMission(_campaign.mission, true);
         return;
     }
     // The objectives as they stood, the mission's time, and what's found.
@@ -664,7 +665,7 @@ void MainMenu::startGame() {
     beginMission(_firstMission);
 }
 
-void MainMenu::beginMission(int number) {
+void MainMenu::beginMission(int number, bool loaded) {
     if (Error err = loadMission(_data, number, _mission)) {
         log::warning("Mission %d: %s", number, err.message.c_str());
         return;
@@ -672,8 +673,9 @@ void MainMenu::beginMission(int number) {
     _campaign.mission = number;
     _missionStart = _campaign;
     // Saved as it begins, as the program does (0x5c3057), so it can be
-    // loaded to start again.
-    if (!_saves.empty())
+    // loaded to start again; not as a save's loaded, nor in a network game
+    // (0x5c7ee5, 0x515f8e: states 9 and 8, 0x5c2f3d).
+    if (!_saves.empty() && !loaded && !_net)
         if (Error err = writeStartSave(_saves, number, _mission.name, _missionStart))
             log::warning("The mission's start won't save: %s", err.message.c_str());
     // After its lines, the briefing describes the items found since the

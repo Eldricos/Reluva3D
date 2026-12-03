@@ -861,7 +861,18 @@ void testOriginalSaves(const std::filesystem::path &tmp) {
         sav += char(adler >> (8 * i));
     write(folder / "Outpost.sav", sav);
     write(folder / "broken.DSC", "CSomethingElse\r\n{\r\n}\r\n");
-    const auto saves = listOriginalSaves(folder);
+    // Named by the program SaveGameNN, its name typed its Mission Desc.
+    write(folder / "SaveGame01.DSC", "CSaveGameDescription\r\n{\r\n\tVersion=2\r\n\tMission Time=1\r\n"
+                                     "\tTotal Time=1\r\n\tMission=Mission 01/Mission 01\r\n"
+                                     "\tMission Desc=Start -- Mission 01: Klingon Base on Rigel 4\r\n}\r\n");
+    const auto all = listOriginalSaves(folder);
+    CHECK(all.size() == 2);
+    std::vector<std::pair<std::filesystem::path, SaveGame>> saves;
+    for (const auto &each : all)
+        if (each.first.filename() == "SaveGame01.DSC")
+            CHECK(each.second.name == "Start -- Mission 01: Klingon Base on Rigel 4");
+        else
+            saves.push_back(each);
     CHECK(saves.size() == 1);
     const SaveGame &save = saves[0].second;
     CHECK(save.name == "Outpost" && save.original == folder / "Outpost.DSC" && save.campaign.mission == 3 &&

@@ -587,8 +587,8 @@ Game/Background`:
   `Image Width` (129); loading, `GameInfo Pos`.
 - **The picture:** the save screen takes a copy of the map's view as it
   opens, shrunk to `Image Width` across and as many down as keep the
-  view's shape (`0x5550ef`, `0x5551ab`); saving writes a `<name>.DSC`
-  and the picture under the same name beside it (`0x5c7ac0`,
+  view's shape (`0x5550ef`, `0x5551ab`); saving writes a `.DSC` and the
+  picture under the save's file name beside it (`0x5c7ac0`,
   `0x5c7c25`, `0x5c7c97`). The load screen reads the chosen save's (`0x502626` to
   `0x502675`), and both draw it at `Image Pos` (464, 76; `0x5021f3` to
   `0x50220d`).
@@ -615,12 +615,37 @@ Game/Background`:
   `0x50288a`), the words looked up in the game's strings (`0x503400`).
 - **Their words:** "NO SAVE GAMES" with none (`0x5017a1`), and "Are you
   sure you want to delete this game?" (`0x5017b5`).
-- **The files:** `Save Games` (`0x501a4a`), each save three files of
-  the name typed: below.
+- **The files:** in `Save Game` in the game's folder (`0x640008`; `Save
+  Games`, `0x640014`, is only the name the list's registered under,
+  `0x501a49`, `0x5cbd81`). Each save is three files named `SaveGameNN`,
+  the name typed its description's `Mission Desc` (`0x555575`): a new
+  name takes the first number not used, one typed over a save's takes
+  its files (`0x5556c1`). The list is the folder's `.DSC`s (`0x5cbd70`,
+  `0x5cbde2`), so a save without one isn't listed. DELETE GAME deletes a
+  save's three files together (`0x5c83a0`). The quick save is the files
+  `QuickSave`, described "Quick -- Mission 01: <the mission's name>"
+  (`0x5c8e9d`, `0x5c8c7a`).
+- **The start save:** as each mission begins, before its briefing and
+  with no map loaded, the game saves (`0x5c2a70`'s states 0 and 11, at
+  `0x5c3057`): described "Start -- Mission 01: Klingon Base on Rigel 4"
+  (`%s -- %s %02d: %s`, `0x649ba0`, "Start" and "Mission" looked up in
+  the game's strings), with no picture, and over the save of the same
+  description if there is one, else as a new `SaveGameNN` (`0x5c27b0`):
+  one each mission, the last start's. Not in a network game, whose
+  lobby begins its mission by state 8, which passes it over
+  (`0x515f8e`, `0x5c2f3d`), nor as a save's loaded (state 9,
+  `0x5c7ee5`). Nothing loads it but the load screen. The first save of
+  an installation is so a start save, and has no `.DSC`: its writer
+  (`0x40d7b0`) asks first that its folder be there (`0x4ad370`,
+  `0x4af9e0`), and the folder's only made as the `.sav` is opened after
+  it, with its folders made (`0x5c7cae`, flags `0x123`; `0x4afb30`); so
+  it isn't listed. A save made from the save screen then takes
+  `SaveGame01`.
 
 ### The original's saves
 
-Saving (`0x5c7ac0`) writes, in `Save Games`, through the game's text
+Saving (`0x5c7ac0`, its file name, its description, whether it's the
+quick save, and its picture) writes, in `Save Game`, through the game's text
 object writer ([text-object.md](../formats/text-object.md)):
 
 - **`<name>.sav`**: the number 1001, the text's size, then the text as a
@@ -763,9 +788,17 @@ ID`, `0x40d8f7`).
   their spawn actions, and reads it back over them: the voices playing
   and the windows open aren't kept. A save without it (or one that won't
   read) begins its mission again from its briefing.
+- **The start save:** as a mission begins (`MainMenu::beginMission`),
+  Reluva saves it as the program does, "Start -- Mission 01: <the
+  mission's name>", over its save of that name or as a new one, with the
+  campaign as the mission began and no state, so loading it begins the
+  mission again from its briefing (`writeStartSave`); not as a save's
+  loaded, nor in a network game. A start save of the original's has no
+  maps, so loads the same way.
 - **The original's saves** (`game/original_save.cpp`): the load screen
-  lists those in `Save Games` in the game's folder after Reluva's, their
-  name, mission time and picture as above; DELETE GAME is off for them,
+  lists those in `Save Game` in the game's folder after Reluva's, by
+  their `.DSC`s, their name its `Mission Desc`, mission time and picture
+  as above; DELETE GAME is off for them,
   and Reluva never writes them. Loading one reads its `.sav`: the
   mission, score and items found from its `CStarTrekSaveData`, the time
   of the missions done as `Total Time` less `Mission Time` *(inferred)*,
