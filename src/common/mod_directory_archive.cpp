@@ -4,9 +4,11 @@
 #include "common/mod_directory_archive.h"
 
 #include "common/content_names.h"
+#include "common/content_path_checks.h"
 
 #include <fstream>
 #include <limits>
+#include <new>
 #include <set>
 
 namespace reluva {
@@ -24,10 +26,10 @@ bool plainPath(const std::filesystem::path &path, bool directory) {
     for (const auto &part : path.relative_path()) {
         current /= part;
         const auto status = std::filesystem::symlink_status(current, ec);
-        if (ec || std::filesystem::is_symlink(status))
+        if (ec || !plainContentEntry(current, status))
             return false;
         if (current == path && !directory) {
-            if (!std::filesystem::is_regular_file(status))
+            if (!plainContentFile(current, status))
                 return false;
         } else if (!std::filesystem::is_directory(status)) {
             return false;
@@ -38,10 +40,10 @@ bool plainPath(const std::filesystem::path &path, bool directory) {
 
 } // namespace
 
-Error ModDirectoryArchive::open(const std::filesystem::path &root) {
+Error ModDirectoryArchive::open(const std::filesystem::path &root, uint64_t maxResourceBytes) {
     std::error_code ec;
     const auto status = std::filesystem::symlink_status(root, ec);
-    if (ec || !std::filesystem::is_directory(status) || std::filesystem::is_symlink(status))
+    if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(root, status))
         return Error::fail("Invalid mod directory: " + root.string());
     // Canonicalize the user-selected root, not individual resource paths.
     const auto absolute = std::filesystem::canonical(root, ec);
@@ -54,9 +56,11 @@ Error ModDirectoryArchive::open(const std::filesystem::path &root) {
         if (ec)
             break;
         const auto relative = it->path().lexically_relative(absolute);
-        if (!safeRelative(relative) || std::filesystem::is_symlink(entry) ||
+        if (!safeRelative(relative) || !plainContentEntry(it->path(), entry) ||
             (!std::filesystem::is_regular_file(entry) && !std::filesystem::is_directory(entry)))
             return Error::fail("Unsafe mod entry: " + it->path().string());
+        if (std::filesystem::is_regular_file(entry) && !plainContentFile(it->path(), entry))
+            return Error::fail("Unsafe linked mod file: " + it->path().string());
         const auto key = normalizeArchiveName(relative.generic_string());
         if (!names.insert(key).second)
             return Error::fail("Ambiguous mod entry: " + key);
@@ -71,6 +75,7 @@ Error ModDirectoryArchive::open(const std::filesystem::path &root) {
     if (ec)
         return Error::fail("Cannot index mod directory: " + ec.message());
     _root = absolute;
+    _maxResourceBytes = maxResourceBytes;
     _files = std::move(files);
     return Error::success();
 }
@@ -100,10 +105,16 @@ Error ModDirectoryArchive::read(std::string_view name, std::vector<uint8_t> &out
     if (!in)
         return Error::fail("Cannot open mod resource: " + path.string());
     const std::streamoff size = in.tellg();
-    if (size < 0 || static_cast<uintmax_t>(size) > std::vector<uint8_t>().max_size() ||
+    if (size < 0 || static_cast<uintmax_t>(size) > _maxResourceBytes ||
+        static_cast<uintmax_t>(size) > std::vector<uint8_t>().max_size() ||
         size > std::numeric_limits<std::streamsize>::max())
         return Error::fail("Invalid mod resource size");
-    std::vector<uint8_t> bytes(static_cast<size_t>(size));
+    std::vector<uint8_t> bytes;
+    try {
+        bytes.resize(static_cast<size_t>(size));
+    } catch (const std::bad_alloc &) {
+        return Error::fail("Cannot allocate mod resource buffer");
+    }
     in.seekg(0);
     if (!in || (size && !in.read(reinterpret_cast<char *>(bytes.data()), static_cast<std::streamsize>(size))))
         return Error::fail("Cannot read mod resource: " + path.string());

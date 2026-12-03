@@ -5,6 +5,7 @@
 
 #include "common/mod_directory_archive.h"
 
+#include "common/content_path_checks.h"
 #include "common/fs.h"
 
 namespace reluva {
@@ -58,7 +59,7 @@ Error checkDirectory(const std::filesystem::path &path, bool create) {
                 return Error::fail("Cannot create " + current.string() + ": " + ec.message());
             status = std::filesystem::symlink_status(current, ec);
         }
-        if (ec || !std::filesystem::is_directory(status) || std::filesystem::is_symlink(status))
+        if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(current, status))
             return Error::fail("Unsafe storage directory: " + current.string());
     }
     return Error::success();

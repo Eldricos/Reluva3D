@@ -4,6 +4,7 @@
 #include "common/mod_catalog.h"
 
 #include "common/content_names.h"
+#include "common/content_path_checks.h"
 #include "common/fs.h"
 
 #include <algorithm>
@@ -132,9 +133,11 @@ Error inspectFolder(ModInfo &mod) {
         const auto status = it->symlink_status(ec);
         if (ec)
             break;
-        if (std::filesystem::is_symlink(status) ||
+        if (!plainContentEntry(it->path(), status) ||
             (!std::filesystem::is_directory(status) && !std::filesystem::is_regular_file(status)))
             return Error::fail("Unsupported entry: " + it->path().string());
+        if (std::filesystem::is_regular_file(status) && !plainContentFile(it->path(), status))
+            return Error::fail("Unsafe linked mod file: " + it->path().string());
         const auto relative = it->path().lexically_relative(mod.folder).generic_string();
         if (!validContentName(relative) || relative.find('\\') != std::string::npos)
             return Error::fail("Unsafe mod entry: " + relative);
@@ -163,7 +166,7 @@ Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out)
         out.clear();
         return Error::success();
     }
-    if (ec || !std::filesystem::is_directory(status))
+    if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(root, status))
         return Error::fail("Invalid mod root: " + root.string());
     std::vector<ModInfo> mods;
     std::set<std::string> ids;
@@ -171,7 +174,7 @@ Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out)
         const auto entry = it->symlink_status(ec);
         if (ec)
             break;
-        if (std::filesystem::is_symlink(entry))
+        if (!plainContentEntry(it->path(), entry))
             return Error::fail("Symlink in mod root: " + it->path().string());
         if (!std::filesystem::is_directory(entry))
             continue;

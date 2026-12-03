@@ -192,6 +192,18 @@ UTF-8 BOM. Profile loading distinguishes absent keys (vanilla) from
 present keys with missing, empty or unsupported schema (error).
 Tests cover oversized manifests and damaged profile schema fields.
 
+Loose content discovery and reads reject observed hard-linked files,
+symlinks and Windows reparse points. Writable directory preparation
+also checks reparse attributes on Windows. This is deliberately
+conservative: legitimate hard-linked deduplicated content is excluded.
+Logical names reject trailing dots/spaces, ASCII controls, Windows
+wildcards and common DOS device names. Loose resource reads default to
+a configurable 256 MiB per-file allocation limit and report allocation
+failure. Large archive adapters will need streaming or explicit limits.
+These checks do not remove check/open races, guarantee Unicode alias
+handling or enforce engine writes. Platform-specific execution remains
+unverified. Tests cover the new limit, hard links and unsafe names.
+
 Start with an opt-in shared component; do not change engine behavior
 until an adapter is implemented. Reuse Archive and SearchSet where
 appropriate; physical path lookup needs a separate interface.
@@ -215,7 +227,8 @@ the decision and any follow-up work when reviewing each item.
 | Official layers | Trusted catalog only; explicit source/result release and order | Review cumulative branches, language, hashes and official importer in Phase 4 |
 | Release compatibility | Exact lowercase release IDs; no version ranges | Review release-specific matching and unknown constraints |
 | Resource order | Last layer wins; exact-name whiteouts | Review directory deletion, file/directory collisions and ISO aliases; mounted name index frozen |
-| Physical paths | Directory reader rechecks links but has check/open race | Audit reparse points, links, race conditions and path containment |
+| Physical paths | Reject observed links and Windows reparse points; check/open race remains | Review legitimate deduplication, Unicode aliases and handle-based containment |
+| Resource limits | Loose reads default to 256 MiB; configurable per archive | Review large assets, total memory use and streaming |
 | Writable data | Encoded paths and checked directory creation; caller supplies protected roots | Review save compatibility, partial directory creation and write containment |
 | Cache identity | Versioned MD5 of all mounted resources and caller context | Review streaming, cost, concurrent changes and stronger digest for multiplayer |
 | Metadata exclusion | Root manifest excluded by loose mod reader | Verify every archive and guest adapter |
