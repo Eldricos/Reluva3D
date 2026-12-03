@@ -122,9 +122,19 @@ Error Config::saveAtomic() const {
 
     std::ostringstream stream;
     for (const auto &[name, values] : _sections) {
+        if (name.empty() || name != trim(name) || name.find_first_of("\r\n[]") != std::string::npos ||
+            name.find('\0') != std::string::npos)
+            return Error::fail("Configuration section cannot be serialized");
         stream << '[' << name << "]\n";
-        for (const auto &[key, value] : values)
+        for (const auto &[key, value] : values) {
+            if (key.empty() || key != trim(key) || key.front() == '#' || key.front() == ';' ||
+                key.find_first_of("\r\n=") != std::string::npos || key.find('\0') != std::string::npos ||
+                value != trim(value) || value.find_first_of("\r\n") != std::string::npos ||
+                value.find('\0') != std::string::npos ||
+                (key.front() == '[' && !value.empty() && value.back() == ']'))
+                return Error::fail("Configuration setting cannot be serialized: " + key);
             stream << key << '=' << value << '\n';
+        }
         stream << '\n';
     }
     if (!stream)

@@ -12,6 +12,7 @@
 #include <map>
 #include <set>
 #include <sstream>
+#include <utility>
 
 namespace reluva {
 
@@ -70,7 +71,7 @@ Error readManifest(const std::filesystem::path &path, ModInfo &mod) {
     if (contents.starts_with("\xef\xbb\xbf"))
         contents.erase(0, 3);
     std::istringstream in(contents);
-    std::map<std::string, std::string> fields;
+    std::map<std::pair<std::string, std::string>, std::string> fields;
     std::string section;
     std::string line;
     while (std::getline(in, line)) {
@@ -89,37 +90,37 @@ Error readManifest(const std::filesystem::path &path, ModInfo &mod) {
         if (eq == std::string::npos || section.empty())
             return Error::fail("Invalid manifest line");
         const auto key = fs::toLower(trim(std::string_view(line).substr(0, eq)));
-        if (key.empty() || !fields.emplace(section + "." + key, trim(std::string_view(line).substr(eq + 1))).second)
+        if (key.empty() || !fields.emplace(std::make_pair(section, key), trim(std::string_view(line).substr(eq + 1))).second)
             return Error::fail("Empty or duplicate manifest key");
     }
     if (!in.eof() || in.bad())
         return Error::fail("Cannot read manifest");
-    if (fields["mod.schema"] != "1")
+    if (fields[{"mod", "schema"}] != "1")
         return Error::fail("Unsupported manifest schema");
-    if (fields.count("mod.id")) {
-        mod.id = fs::toLower(fields["mod.id"]);
+    if (fields.count({"mod", "id"})) {
+        mod.id = fs::toLower(fields[{"mod", "id"}]);
         if (!validContentId(mod.id) || mod.id.starts_with("folder."))
             return Error::fail("Invalid or reserved mod ID");
     }
-    if (!fields["mod.name"].empty())
-        mod.name = fields["mod.name"];
-    mod.version = fields["mod.version"];
-    mod.author = fields["mod.author"];
-    mod.description = fields["mod.description"];
-    mod.engine = fields["compatibility.engine"];
-    mod.game = fields["compatibility.game"];
-    const auto type = fields["mod.type"];
+    if (!fields[{"mod", "name"}].empty())
+        mod.name = fields[{"mod", "name"}];
+    mod.version = fields[{"mod", "version"}];
+    mod.author = fields[{"mod", "author"}];
+    mod.description = fields[{"mod", "description"}];
+    mod.engine = fields[{"compatibility", "engine"}];
+    mod.game = fields[{"compatibility", "game"}];
+    const auto type = fields[{"mod", "type"}];
     if (type == "native")
         mod.kind = ContentKind::kNativeMod;
     else if (type == "patch")
         mod.kind = ContentKind::kCompatibilityPatch;
     else if (!type.empty() && type != "assets")
         return Error::fail("Unsupported community mod type: " + type);
-    if (Error e = parseIds(fields["dependencies.required"], mod.required))
+    if (Error e = parseIds(fields[{"dependencies", "required"}], mod.required))
         return e;
-    if (Error e = parseIds(fields["conflicts.mods"], mod.conflicts))
+    if (Error e = parseIds(fields[{"conflicts", "mods"}], mod.conflicts))
         return e;
-    return parseIds(fields["compatibility.game_versions"], mod.releases);
+    return parseIds(fields[{"compatibility", "game_versions"}], mod.releases);
 }
 
 Error inspectFolder(ModInfo &mod) {

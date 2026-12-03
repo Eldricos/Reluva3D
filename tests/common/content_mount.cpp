@@ -77,6 +77,9 @@ void testMount(const std::filesystem::path &tmp) {
     CHECK(!stack.read("asset", bytes) && std::string(bytes.begin(), bytes.end()) == "base");
     CHECK(stack.source("obsolete") == "base");
     CHECK(stack.conflicts().empty());
+    CHECK(!stack.read("obsolete", bytes) && std::string(bytes.begin(), bytes.end()) == "old");
+    CHECK(std::filesystem::is_regular_file(base / "asset"));
+    CHECK(std::filesystem::is_regular_file(patchDir / "asset"));
 }
 
 void testPaths(const std::filesystem::path &tmp) {
