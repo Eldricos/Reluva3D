@@ -201,7 +201,11 @@ these phases start from, is in [formats/install.md](formats/install.md).
    run in the original is left. The Enemy Within won in Reluva at 893
    seconds: the starbase held untouched till the Avenger came (650
    seconds after the opening, read off its rules), which took Martok
-   aboard and ran to the wormhole; its run in the original is left. Left: the other missions played
+   aboard and ran to the wormhole; its run in the original is left.
+   A Good Day to Die won in Reluva at 4137 seconds: Birds of Prey
+   built in batches, Toral's stations taken and taken again as he
+   rebuilt, his last two turrets gone round; its run in the original
+   is left. Left: the other missions played
    to their ends and set beside the original's, each wanting a script;
    the saves' records of stations, shots and effects checked on a save
    later in a mission, which wants such a run in the original; the
