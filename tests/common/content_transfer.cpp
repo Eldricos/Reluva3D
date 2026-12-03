@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "common/content_transfer.h"
+
+#include "tests/support/test.h"
+
+#include <fstream>
+
+using namespace reluva;
+
+namespace {
+
+void testTransfer(const std::filesystem::path &tmp) {
+    const std::string a(32, 'a');
+    const std::string b(32, 'b');
+    const std::string c(32, 'c');
+    const std::string d(32, 'd');
+    const std::string target(32, 'e');
+    const std::vector<PortableModCandidate> catalog{
+        {a, "pack", "1", "Pack", "engine", "game"},
+        {b, "pack", "1", "Another copy", "engine", "game"},
+        {c, "pack", "2", "Newer copy", "engine", "game"},
+        {d, "", "", "Legacy", "engine", "game"},
+    };
+    StoredContentProfile source{target, a, "Example", {{a, d}, {"patch"}, a}, b};
+    PortableContentProfile portable;
+    CHECK(!exportContentProfile(source, "engine", "game", catalog, portable));
+    CHECK(portable.nativeIndex && *portable.nativeIndex == 0);
+    CHECK(portable.mods.size() == 2 && portable.mods[1].packageId.empty());
+    std::vector<std::string> candidates;
+    CHECK(!portableModCandidates(portable, 0, catalog, candidates));
+    CHECK((candidates == std::vector<std::string>{a, b}));
+    CHECK(!portableModCandidates(portable, 1, catalog, candidates));
+    CHECK(candidates.empty());
+    const auto path = tmp / "portable.ini";
+    CHECK(!writePortableContentProfile(path, portable));
+    CHECK(writePortableContentProfile(path, portable));
+    PortableContentProfile loaded;
+    CHECK(!readPortableContentProfile(path, loaded));
+    CHECK(loaded == portable);
+    StoredContentProfile imported;
+    CHECK(importContentProfile(loaded, "engine", "other", target, catalog, {b, d}, imported));
+    CHECK(importContentProfile(loaded, "engine", "game", target, catalog, {}, imported));
+    CHECK(importContentProfile(loaded, "engine", "game", target, catalog, {c, d}, imported));
+    CHECK(importContentProfile(loaded, "engine", "game", target, catalog, {b, b}, imported));
+    CHECK(!importContentProfile(loaded, "engine", "game", target, catalog, {b, d}, imported));
+    CHECK((imported.choices.enabledMods == std::vector<std::string>{b, d}));
+    CHECK(imported.choices.nativeMod == b);
+    CHECK(imported.choices.officialContent == source.choices.officialContent);
+    CHECK(imported.profileId != source.profileId && imported.revision.empty());
+    CHECK(importContentProfile(loaded, "engine", "game", target, {}, {b, d}, imported));
+    CHECK(imported.choices.nativeMod == b);
+    std::ofstream(path) << "[portable]\nschema=2\n";
+    CHECK(readPortableContentProfile(path, loaded));
+    CHECK(loaded == portable);
+}
+
+} // namespace
+
+static const reluva::test::Suite kSuite("common.unit.content_transfer", {
+    {"portable profile transfer", testTransfer},
+});
