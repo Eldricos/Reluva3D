@@ -1,0 +1,57 @@
+name: Stage 3 style preparation
+on:
+  push:
+    branches:
+      - launcher/style-stage3
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  style:
+    if: github.ref == 'refs/heads/launcher/style-stage3'
+    runs-on: ubuntu-24.04
+    env:
+      BASE: 97c147a696f3a73157465e556afb71b80bf9d463
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Install repository style tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build clang-format-18 clang-tidy-18 python3-clang-18
+      - name: Apply targeted clang-tidy fixes
+        shell: bash
+        run: |
+          # tidy.py returns 1 when findings were fixed; verify separately below.
+          rc=0
+          python3 tools/tidy.py --changed "$BASE" --fix --checks=-*,readability-isolate-declaration,readability-identifier-naming --cmake -G Ninja -DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_X11=OFF -DSDL_WAYLAND=OFF || rc=$?
+          if [ "$rc" -gt 1 ]; then exit "$rc"; fi
+      - name: Split member declarations and format
+        run: |
+          python3 tools/split_members.py --changed "$BASE" --fix
+          python3 tools/format.py
+      - name: Verify all three style checks
+        run: |
+          python3 tools/format.py --check
+          python3 tools/tidy.py --changed "$BASE" --cmake -G Ninja -DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_X11=OFF -DSDL_WAYLAND=OFF
+          python3 tools/split_members.py --changed "$BASE"
+          git diff --check
+          git diff --stat
+      - name: Preserve review patch
+        if: always()
+        run: git diff --binary > /tmp/stage3-style.patch
+      - name: Upload review patch
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: stage3-style-patch
+          path: /tmp/stage3-style.patch
+      - name: Commit verified fixes on preparation branch only
+        run: |
+          git add -- src tests
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "style: resolve remaining clang-tidy and member declaration findings"
+          git push origin HEAD:refs/heads/launcher/style-stage3
