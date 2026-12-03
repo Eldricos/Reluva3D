@@ -30,6 +30,11 @@ public:
     ContentHandle(const ContentHandle &) = delete;
     ContentHandle &operator=(const ContentHandle &) = delete;
     HANDLE get() const { return _handle; }
+    void reset(HANDLE handle) {
+        if (_handle != INVALID_HANDLE_VALUE)
+            CloseHandle(_handle);
+        _handle = handle;
+    }
 
 private:
     HANDLE _handle;
@@ -85,9 +90,11 @@ Error readContentFile(const std::filesystem::path &absolutePath, uint64_t limit,
     auto current = absolutePath.root_path();
     const auto parent = absolutePath.parent_path();
     const auto openDirectory = [&ancestors](const std::filesystem::path &path) {
-        auto handle = std::make_unique<ContentHandle>(
-            CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE,
-                        nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+        // Allocate the owner before acquiring the OS handle.
+        auto handle = std::make_unique<ContentHandle>(INVALID_HANDLE_VALUE);
+        handle->reset(CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                 nullptr, OPEN_EXISTING,
+                                 FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
         BY_HANDLE_FILE_INFORMATION info{};
         if (handle->get() == INVALID_HANDLE_VALUE ||
             !GetFileInformationByHandle(handle->get(), &info) ||
