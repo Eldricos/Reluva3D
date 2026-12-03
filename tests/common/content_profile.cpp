@@ -235,9 +235,44 @@ void testSaveTransaction(const std::filesystem::path &tmp) {
     write(path, next);
     CHECK(!Config::reconcileSaveTransaction(path));
     CHECK(!Config::reconcileSaveTransaction(path));
+    // A syntactically invalid old generation must not become the backup.
+    std::string invalid = "RLV-CONFIG-TXN-1\n";
+    for (const auto &value : {std::string("malformed"), old, next}) {
+        const auto size = static_cast<uint64_t>(value.size());
+        for (unsigned i = 0; i < 8; ++i)
+            invalid += static_cast<char>((size >> (8 * i)) & 0xff);
+        invalid += value;
+    }
+    write(journal, invalid);
+    CHECK(Config::reconcileSaveTransaction(path));
+    CHECK(std::filesystem::exists(journal));
     write(journal, "damaged");
     CHECK(Config::reconcileSaveTransaction(path));
     CHECK(std::filesystem::exists(journal));
+}
+
+void testExactSnapshot(const std::filesystem::path &tmp) {
+    const auto path = tmp / "exact.ini";
+    Config config;
+    CHECK(!config.loadStrict(path, true));
+    config.set("test", "value", "original");
+    CHECK(!config.saveRecoverable());
+    std::ofstream(path, std::ios::app) << "; external comment\n";
+    CHECK(config.checkRecoverableSnapshot());
+    config.set("test", "value", "changed");
+    CHECK(config.saveRecoverable());
+    CHECK(!config.loadStrict(path));
+    CHECK(config.get("test", "value") == "original");
+#if !defined(_WIN32)
+    std::filesystem::permissions(path, std::filesystem::perms::owner_read |
+                                      std::filesystem::perms::owner_write |
+                                      std::filesystem::perms::group_read);
+    config.set("test", "value", "updated");
+    CHECK(!config.saveRecoverable());
+    CHECK((std::filesystem::status(path).permissions() & std::filesystem::perms::mask) ==
+          (std::filesystem::perms::owner_read | std::filesystem::perms::owner_write |
+           std::filesystem::perms::group_read));
+#endif
 }
 
 void testRecovery(const std::filesystem::path &tmp) {
@@ -519,6 +554,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"managed value encoding", testManagedEncoding},
     {"managed file limits", testManagedLimits},
     {"interrupted save transaction", testSaveTransaction},
+    {"exact configuration snapshot", testExactSnapshot},
     {"recoverable managed INI", testRecovery},
     {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},
 });

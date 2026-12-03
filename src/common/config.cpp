@@ -5,6 +5,7 @@
 
 #include "common/content_read.h"
 #include "common/content_path_checks.h"
+#include "common/crypto.h"
 
 #include <fstream>
 #include <sstream>
@@ -301,6 +302,24 @@ private:
 #endif
 };
 
+// POSIX directory metadata must be synchronized after name changes.
+Error syncConfigurationDirectory(const std::filesystem::path &path) {
+#if defined(_WIN32)
+    // MoveFileExW uses WRITE_THROUGH; no portable Windows directory
+    // fsync equivalent is claimed.
+    (void)path;
+#else
+    const int fd = ::open(path.parent_path().c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (fd < 0)
+        return Error::fail("Cannot open configuration directory for synchronization");
+    const bool ok = ::fsync(fd) == 0;
+    const bool closed = ::close(fd) == 0;
+    if (!ok || !closed)
+        return Error::fail("Configuration directory synchronization uncertain");
+#endif
+    return Error::success();
+}
+
 Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text, bool strict) {
     std::error_code ec;
     if (path.empty())
@@ -317,12 +336,29 @@ Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text,
     if (strict && !ec && std::filesystem::exists(status) && !plainContentFile(destination, status))
         return Error::fail("Unsafe managed configuration destination");
 #if defined(_WIN32)
-    // GetTempFileName creates the temporary file in the destination directory.
-    wchar_t temporary[MAX_PATH]{};
-    if (!GetTempFileNameW(destination.parent_path().c_str(), L"rlv", 0, temporary))
-        return Error::fail("Cannot create temporary configuration");
-    const HANDLE file = CreateFileW(temporary, GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
-                                    FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    std::filesystem::path temporary;
+    HANDLE file = INVALID_HANDLE_VALUE;
+    for (unsigned attempt = 0; attempt < 16; ++attempt) {
+        std::string name = ".reluva-config-";
+        try {
+            constexpr char kHex[] = "0123456789abcdef";
+            for (const auto byte : crypto::randomKey()) {
+                name += kHex[byte >> 4];
+                name += kHex[byte & 15];
+            }
+        } catch (...) {
+            return Error::fail("Cannot allocate temporary configuration name");
+        }
+        temporary = destination.parent_path() / name;
+        file = CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW,
+                           FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        if (file != INVALID_HANDLE_VALUE)
+            break;
+        if (GetLastError() != ERROR_FILE_EXISTS && GetLastError() != ERROR_ALREADY_EXISTS)
+            return Error::fail("Cannot create temporary configuration");
+    }
+    if (file == INVALID_HANDLE_VALUE)
+        return Error::fail("Cannot allocate unique temporary configuration");
     bool ok = file != INVALID_HANDLE_VALUE;
     size_t offset = 0;
     while (ok && offset < text.size()) {
@@ -339,19 +375,27 @@ Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text,
             ok = false;
     }
     if (ok)
-        ok = MoveFileExW(temporary, destination.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+        ok = MoveFileExW(temporary.c_str(), destination.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
     if (!ok) {
-        DeleteFileW(temporary);
+        DeleteFileW(temporary.c_str());
         return Error::fail("Cannot replace configuration: " + destination.string());
     }
 #else
+    mode_t permissions = 0600;
+    if (strict && !ec && std::filesystem::exists(status)) {
+        struct stat original{};
+        if (::lstat(destination.c_str(), &original) != 0 ||
+            !S_ISREG(original.st_mode) || original.st_nlink != 1)
+            return Error::fail("Cannot inspect managed configuration permissions");
+        permissions = original.st_mode & 0777;
+    }
     auto pattern = (destination.parent_path() / ".reluva-config-XXXXXX").string();
     const int fd = ::mkstemp(pattern.data());
     if (fd < 0)
         return Error::fail("Cannot create temporary configuration");
-    bool ok = true;
+    bool ok = !strict || ::fchmod(fd, permissions) == 0;
     size_t offset = 0;
-    while (offset < text.size()) {
+    while (ok && offset < text.size()) {
         const auto remaining = text.size() - offset;
         const auto count = ::write(fd, text.data() + offset, remaining > 65536 ? 65536 : remaining);
         if (count < 0 && errno == EINTR)
@@ -373,6 +417,8 @@ Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text,
         return Error::fail("Cannot replace configuration: " + destination.string());
     }
 #endif
+    if (strict)
+        return syncConfigurationDirectory(destination);
     return Error::success();
 }
 
@@ -459,10 +505,12 @@ bool decodeIntent(std::string_view bytes, uint64_t limit, SaveIntent &intent) {
 }
 
 Error finishIntent(const std::filesystem::path &primary) {
+    if (Error e = syncConfigurationDirectory(primary))
+        return e;
     std::error_code ec;
     if (!std::filesystem::remove(transactionPath(primary), ec) || ec)
         return Error::fail("Configuration transaction finalization failed; reconcile before continuing");
-    return Error::success();
+    return syncConfigurationDirectory(primary);
 }
 
 } // namespace
@@ -499,8 +547,22 @@ Error Config::loadStrict(const std::filesystem::path &path, bool allowMissing, u
     std::vector<uint8_t> bytes;
     if (Error e = readContentFile(parent / absolute.filename(), limit, bytes))
         return e;
-    std::string contents(bytes.begin(), bytes.end());
-    next._loadedBytes = contents;
+    next._loadedBytes.assign(bytes.begin(), bytes.end());
+    if (Error e = next.parseStrict(next._loadedBytes))
+        return e;
+    // Detect a cooperating writer that began publication during this read.
+    if (Error e = requireNoTransaction(absolute))
+        return e;
+    next._loadedFile = true;
+    next._loadedSections = next._sections;
+    *this = std::move(next);
+    return Error::success();
+}
+
+Error Config::parseStrict(std::string_view bytes) {
+    if (bytes.size() > _iniLimit)
+        return Error::fail("Managed configuration exceeds byte limit");
+    std::string contents(bytes);
     if (contents.starts_with("\xef\xbb\xbf"))
         contents.erase(0, 3);
     if (!validIniText(contents))
@@ -517,8 +579,8 @@ Error Config::loadStrict(const std::filesystem::path &path, bool allowMissing, u
         if (line.find('\r') != std::string::npos)
             return Error::fail("Unexpected carriage return in managed configuration");
         line = trim(line);
-        if (lineNumber == 1 && line.starts_with("; reluva-managed-values=")) {
-            if (encoding != IniValueEncoding::kManaged || line != kEncodingHeader)
+        if (line.starts_with("; reluva-managed-values=")) {
+            if (lineNumber != 1 || _encoding != IniValueEncoding::kManaged || line != kEncodingHeader)
                 return Error::fail("Unsupported managed INI value encoding");
             encoded = true;
             continue;
@@ -528,7 +590,7 @@ Error Config::loadStrict(const std::filesystem::path &path, bool allowMissing, u
         if (line.front() == '[' && line.back() == ']') {
             section = trim(line.substr(1, line.size() - 2));
             if (section.empty() || section.find_first_of("[]") != std::string::npos ||
-                !next._sections.try_emplace(section).second)
+                !_sections.try_emplace(section).second)
                 return Error::fail("Invalid or duplicate section at line " + std::to_string(lineNumber));
             continue;
         }
@@ -540,14 +602,11 @@ Error Config::loadStrict(const std::filesystem::path &path, bool allowMissing, u
         if (encoded && !decodeValue(value))
             return Error::fail("Invalid encoded value at line " + std::to_string(lineNumber));
         if (key.empty() || key.front() == '[' ||
-            !next._sections.at(section).emplace(key, std::move(value)).second)
+            !_sections.at(section).emplace(key, std::move(value)).second)
             return Error::fail("Invalid or duplicate key at line " + std::to_string(lineNumber));
     }
     if (in.bad() || !in.eof())
         return Error::fail("Incomplete managed configuration read");
-    next._loadedFile = true;
-    next._loadedSections = next._sections;
-    *this = std::move(next);
     return Error::success();
 }
 
@@ -572,13 +631,21 @@ Error Config::saveRecoverable() {
     std::string serialized;
     if (Error e = serializeAtomic(true, serialized))
         return e;
+    Config proposed;
+    proposed._iniLimit = _iniLimit;
+    proposed._encoding = _encoding;
+    if (Error e = proposed.parseStrict(serialized))
+        return e;
+    if (proposed._sections != _sections)
+        return Error::fail("Managed serialization changed configuration values");
     ConfigWriterLock lock;
     if (Error e = lock.acquire(_path))
         return e;
     Config current;
     if (Error e = current.loadStrict(_path, true, _iniLimit, _encoding))
         return e;
-    if (current._loadedFile != _loadedFile || current._sections != _loadedSections)
+    if (current._loadedFile != _loadedFile || current._loadedBytes != _loadedBytes ||
+        current._sections != _loadedSections)
         return Error::fail("Configuration changed since load; reload before saving");
     SaveIntent intent;
     if (Error e = readGeneration(_path, _iniLimit, intent.oldPrimary))
@@ -590,6 +657,13 @@ Error Config::saveRecoverable() {
         return Error::fail("Primary changed during save preparation");
     if (!intent.oldPrimary && intent.oldBackup)
         return Error::fail("Primary configuration missing; explicit recovery required");
+    if (intent.oldBackup) {
+        Config previous;
+        previous._iniLimit = _iniLimit;
+        previous._encoding = _encoding;
+        if (Error e = previous.parseStrict(*intent.oldBackup))
+            return Error::fail("Invalid previous generation; explicit reconciliation required: " + e.message);
+    }
     intent.proposed = std::move(serialized);
     if (intent.oldPrimary != intent.proposed) {
         // The intent stages both generations and the former backup before
@@ -610,7 +684,8 @@ Error Config::saveRecoverable() {
     return Error::success();
 }
 
-Error Config::reconcileSaveTransaction(const std::filesystem::path &primary, uint64_t limit) {
+Error Config::reconcileSaveTransaction(const std::filesystem::path &primary, uint64_t limit,
+                                       IniValueEncoding encoding) {
     if (primary.empty() || limit == 0 || limit > kRegistryIniLimit)
         return Error::fail("Invalid transaction reconciliation parameters");
     std::error_code ec;
@@ -628,6 +703,15 @@ Error Config::reconcileSaveTransaction(const std::filesystem::path &primary, uin
     SaveIntent intent;
     if (!decodeIntent(*journal, limit, intent))
         return Error::fail("Invalid configuration transaction; preserve for manual inspection");
+    for (const auto *generation : {&intent.oldPrimary, &intent.oldBackup, &intent.proposed}) {
+        if (!*generation)
+            continue;
+        Config parsed;
+        parsed._iniLimit = limit;
+        parsed._encoding = encoding;
+        if (Error e = parsed.parseStrict(**generation))
+            return Error::fail("Invalid transaction generation; preserve for inspection: " + e.message);
+    }
     Generation actualPrimary, actualBackup;
     if (Error e = readGeneration(absolute, limit, actualPrimary))
         return e;
@@ -650,7 +734,8 @@ Error Config::checkRecoverableSnapshot() const {
     Config current;
     if (Error e = current.loadStrict(_path, true, _iniLimit, _encoding))
         return e;
-    if (current._loadedFile != _loadedFile || current._sections != _loadedSections)
+    if (current._loadedFile != _loadedFile || current._loadedBytes != _loadedBytes ||
+        current._sections != _loadedSections)
         return Error::fail("Configuration changed since load; reload before saving");
     return Error::success();
 }
@@ -689,7 +774,7 @@ Error Config::restoreBackup(const std::filesystem::path &primary, const std::str
     Config current;
     if (Error e = current.loadBackup(absolute, _iniLimit, _encoding))
         return e;
-    if (current._sections != _loadedSections)
+    if (current._sections != _loadedSections || current._loadedBytes != _loadedBytes)
         return Error::fail("Backup changed since validation");
     if (current._recoveryPrimaryExists != _recoveryPrimaryExists ||
         current._recoveryPrimaryBytes != _recoveryPrimaryBytes)
