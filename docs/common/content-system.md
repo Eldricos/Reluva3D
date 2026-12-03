@@ -212,6 +212,17 @@ are still not supported; engine-specific virtual namespaces may need
 a different policy. Tests cover both collision directions and explicit
 file-to-directory and directory-to-file replacement.
 
+Bounded source reads now share readContentFile. POSIX opens every
+absolute path component with descriptor-relative openat and no-follow
+flags, checks the opened file type and link count with fstat, and
+reads that descriptor. Windows retains checked path traversal and
+bounded stream reads; it does not yet offer the same race resistance.
+This prevents POSIX symlink substitution during opens but does not
+pin the selected root identity across mounts, prevent ordinary file
+replacement, ensure immutable bytes, or secure directory enumeration
+and writes. Tests exercise replacement of an intermediate directory
+with a link. Manifest reads use the same bounded file reader.
+
 Start with an opt-in shared component; do not change engine behavior
 until an adapter is implemented. Reuse Archive and SearchSet where
 appropriate; physical path lookup needs a separate interface.
@@ -235,7 +246,7 @@ the decision and any follow-up work when reviewing each item.
 | Official layers | Trusted catalog only; explicit source/result release and order | Review cumulative branches, language, hashes and official importer in Phase 4 |
 | Release compatibility | Exact lowercase release IDs; no version ranges | Review release-specific matching and unknown constraints |
 | Resource order | Last layer wins; exact-name whiteouts | Review directory deletion and ISO aliases; file/directory collisions rejected unless explicitly removed |
-| Physical paths | Reject observed links and Windows reparse points; check/open race remains | Review legitimate deduplication, Unicode aliases and handle-based containment |
+| Physical paths | POSIX descriptor-relative source reads; Windows checked paths; enumeration and writes still race-prone | Review legitimate deduplication, Unicode aliases and handle-based containment |
 | Resource limits | Loose reads default to 256 MiB; configurable per archive | Review large assets, total memory use and streaming |
 | Writable data | Encoded paths and checked directory creation; caller supplies protected roots | Review save compatibility, partial directory creation and write containment |
 | Cache identity | Versioned MD5 of all mounted resources and caller context | Review streaming, cost, concurrent changes and stronger digest for multiplayer |

@@ -50,6 +50,16 @@ void testDirectory(const std::filesystem::path &tmp) {
         CHECK(rejected.open(root));
         std::filesystem::remove(root / "linked");
     }
+    const auto moved = root / "Moved";
+    std::filesystem::rename(root / "Data", moved);
+    std::error_code dirError;
+    std::filesystem::create_directory_symlink(moved, root / "Data", dirError);
+    if (!dirError) {
+        CHECK(stack.read("data/asset", bytes));
+        std::filesystem::remove(root / "Data");
+    }
+    std::filesystem::rename(moved, root / "Data");
+    CHECK(!stack.read("data/asset", bytes));
     std::filesystem::remove(root / "Data" / "Asset");
     std::error_code ec;
     std::filesystem::create_symlink(tmp / "outside", root / "Data" / "Asset", ec);
