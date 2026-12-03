@@ -159,7 +159,7 @@ Error LocalModRegistry::load(const std::filesystem::path &path) {
     if (path.empty() || ec)
         return Error::fail("Invalid local registry path");
     Config config;
-    if (Error e = config.loadStrict(absolute, true))
+    if (Error e = config.loadStrict(absolute, true, kRegistryIniLimit))
         return e;
     const bool missing = !config.loadedFile();
     if (missing) {
@@ -184,7 +184,7 @@ Error LocalModRegistry::recover(const std::filesystem::path &path) {
     if (path.empty() || ec)
         return Error::fail("Invalid local registry path");
     Config config;
-    if (Error e = config.loadBackup(absolute))
+    if (Error e = config.loadBackup(absolute, kRegistryIniLimit))
         return e;
     std::vector<LocalModRecord> records;
     if (Error e = decodeRegistry(config, records))

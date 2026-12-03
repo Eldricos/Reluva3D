@@ -1119,7 +1119,7 @@ Phase 1 owner review.
 | A7 | R1.2 | Pending | R2 metadata integration |
 | A8 | R1.2, R1.3 | Initial | Targeted conversion only if needed |
 | B1 | R1.1 | Initial | None |
-| B2 | R1.1 | Initial | R2 manifest integration, R5 engine resource limits |
+| B2 | R1.1 | Limit correction implemented; tests unverified | R2 manifest integration, R5 engine resource limits |
 | B3 | R1.1-R1.5 | Initial | R2/R3 required capability semantics |
 | B4 | R1.1-R1.2 | Initial | R2 engine name matching |
 | B5 | R1.3 | Initial | R3 effective release, Phase 2 UI |
@@ -1158,6 +1158,23 @@ Phase 1 owner review.
 | F6 | R1.6 | Process | R7 mechanical compliance |
 | F7 | R1.1-R1.6 | Process | R2-R8 and engine phases |
 | F8 | R1.6 | Process | Explicit owner acceptance before R2 |
+
+#### R1.1 implementation checkpoint: bounded metadata
+
+Named limits are shared by manifest loading and strict INI persistence:
+64 KiB manifest, 4 MiB dedicated profile, 4 MiB portable profile,
+32 MiB registry. The main strict INI retains its existing 4 MiB
+default pending review of integration with legacy writers.
+The strict-load snapshot carries its selected limit through save,
+stale-snapshot checks, backup inspection and restoration. Serialization
+checks its byte budget incrementally. Existing unbounded legacy
+configuration interfaces remain unchanged.
+
+B2 has initial correction code and a synthetic bounded-save/recovery
+regression; execution remains unverified. Lossless field encoding,
+unknown metadata preservation, OS locks, transaction publication,
+durability, recovery confirmation and failure injection remain open.
+This checkpoint is not R1.1 completion.
 
 #### R1 acceptance gate
 

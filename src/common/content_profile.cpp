@@ -220,7 +220,7 @@ Error readStoredContentProfile(const std::filesystem::path &root, std::string_vi
     if (Error e = contentProfilePath(root, targetId, profileId, path))
         return e;
     Config file;
-    if (Error e = file.loadStrict(path))
+    if (Error e = file.loadStrict(path, false, kProfileIniLimit))
         return e;
     return decodeStoredProfile(file, targetId, profileId, out);
 }
@@ -237,7 +237,7 @@ Error writeStoredContentProfile(const std::filesystem::path &root, StoredContent
         if (!validLocalContentId(id))
             return Error::fail("Stored profile requires local mod identities");
     Config file;
-    if (Error e = file.loadStrict(path, true))
+    if (Error e = file.loadStrict(path, true, kProfileIniLimit))
         return e;
     if (file.loadedFile()) {
         StoredContentProfile previous;
@@ -271,7 +271,7 @@ Error readStoredContentProfileBackup(const std::filesystem::path &root, std::str
     if (Error e = contentProfilePath(root, targetId, profileId, path))
         return e;
     Config file;
-    if (Error e = file.loadBackup(path))
+    if (Error e = file.loadBackup(path, kProfileIniLimit))
         return e;
     return decodeStoredProfile(file, targetId, profileId, out);
 }
@@ -282,7 +282,7 @@ Error recoverStoredContentProfile(const std::filesystem::path &root, std::string
     if (Error e = contentProfilePath(root, targetId, profileId, path))
         return e;
     Config file;
-    if (Error e = file.loadBackup(path))
+    if (Error e = file.loadBackup(path, kProfileIniLimit))
         return e;
     StoredContentProfile next;
     if (Error e = decodeStoredProfile(file, targetId, profileId, next))

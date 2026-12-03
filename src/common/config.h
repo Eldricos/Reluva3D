@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/types.h"
+#include "common/content_limits.h"
 
 #include <filesystem>
 #include <map>
@@ -46,7 +47,8 @@ public:
      * lines, duplicate sections/keys and invalid UTF-8. Missing files
      * are allowed only when requested. Failure preserves this object.
      */
-    Error loadStrict(const std::filesystem::path &path, bool allowMissing = false);
+    Error loadStrict(const std::filesystem::path &path, bool allowMissing = false,
+                     uint64_t limit = kMainIniLimit);
     /** All section names, including global and engine sections. */
     std::vector<std::string> sections() const;
     /** Replace the settings file only after a complete same-directory temporary write. */
@@ -62,7 +64,7 @@ public:
     /** Check a strict snapshot before preparing a multi-file operation. */
     Error checkRecoverableSnapshot() const;
     /** Read the previous generation and observe primary bytes for recovery. */
-    Error loadBackup(const std::filesystem::path &primary);
+    Error loadBackup(const std::filesystem::path &primary, uint64_t limit = kMainIniLimit);
     /**
      * Explicitly restore a previously loaded and domain-validated backup.
      * Both the backup and observed primary must still match. Keep the backup.
@@ -104,6 +106,7 @@ private:
     std::filesystem::path _path;
     std::map<std::string, std::map<std::string, std::string>> _sections;
     std::map<std::string, std::map<std::string, std::string>> _loadedSections;
+    uint64_t _iniLimit = kMainIniLimit;
     bool _strictLoaded = false;
     bool _loadedFile = false;
     bool _recoveryObserved = false;

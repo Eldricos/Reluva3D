@@ -6,6 +6,7 @@
 #include "common/content_names.h"
 #include "common/content_path_checks.h"
 #include "common/content_read.h"
+#include "common/content_limits.h"
 #include "common/fs.h"
 
 #include <algorithm>
@@ -59,13 +60,12 @@ Error parseIds(std::string_view text, std::vector<std::string> &out) {
 }
 
 Error readManifest(const std::filesystem::path &path, ModInfo &mod) {
-    constexpr size_t kManifestLimit = 65536;
     std::error_code ec;
     const auto absolute = std::filesystem::absolute(path, ec);
     if (ec)
         return Error::fail("Cannot resolve manifest path");
     std::vector<uint8_t> bytes;
-    if (Error e = readContentFile(absolute, kManifestLimit, bytes))
+    if (Error e = readContentFile(absolute, kManifestIniLimit, bytes))
         return e;
     std::string contents(bytes.begin(), bytes.end());
     if (contents.starts_with("\xef\xbb\xbf"))
