@@ -42,7 +42,8 @@ Error ContentStack::add(ContentLayer layer) {
     for (const auto &name : layer.deletions) {
         if (!validContentName(name))
             return Error::fail("Invalid deletion name: " + name);
-        deletions.insert(normalizeArchiveName(name));
+        if (!deletions.insert(normalizeArchiveName(name)).second)
+            return Error::fail("Duplicate normalized deletion: " + name);
     }
 
     std::map<std::string, std::string> names;
@@ -89,7 +90,7 @@ const ContentStack::IndexedLayer *ContentStack::find(std::string_view name) cons
     return nullptr;
 }
 
-std::string_view ContentStack::source(std::string_view name) const {
+std::string ContentStack::source(std::string_view name) const {
     if (const auto *layer = find(name))
         return layer->content.id;
     return {};

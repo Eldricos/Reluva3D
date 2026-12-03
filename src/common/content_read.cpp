@@ -126,7 +126,7 @@ Error readContentFile(const std::filesystem::path &absolutePath, uint64_t limit,
             return Error::fail("Cannot read complete content file");
         offset += count;
     }
-    uint8_t extra;
+    uint8_t extra = 0;
     DWORD count = 0;
     if (!ReadFile(file.get(), &extra, 1, &count, nullptr) || count != 0)
         return Error::fail("Content file changed during read");

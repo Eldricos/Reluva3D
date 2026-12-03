@@ -165,9 +165,13 @@ Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out)
     }
     if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(root, status))
         return Error::fail("Invalid mod root: " + root.string());
+    const auto absolute = std::filesystem::canonical(root, ec);
+    if (ec)
+        return Error::fail("Cannot resolve mod root: " + root.string());
     std::vector<ModInfo> mods;
     std::set<std::string> ids;
-    for (std::filesystem::directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec)) {
+    std::set<std::string> folders;
+    for (std::filesystem::directory_iterator it(absolute, ec), end; !ec && it != end; it.increment(ec)) {
         const auto entry = it->symlink_status(ec);
         if (ec)
             break;
@@ -180,6 +184,8 @@ Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out)
         mod.name = mod.folder.filename().string();
         if (mod.name.starts_with("."))
             continue;
+        if (!folders.insert(fs::toLower(mod.name)).second)
+            return Error::fail("Case collision in mod folders: " + mod.name);
         mod.id = folderId(mod.name);
         if (Error e = inspectFolder(mod))
             return Error::fail(mod.folder.string() + ": " + e.message);
