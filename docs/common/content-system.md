@@ -458,8 +458,29 @@ record.
 | B6 | Unicode metadata and safe host names, canonical ASCII identifiers and engine-specific resource matching | Use UTF-8 metadata and portable path handling; detect ambiguous case/Unicode aliases; report incompatible names without changing original engine matching |
 
 All six Group B recommendations were accepted with no additional
-conditions. Groups A and B are decided, not implemented. Groups C
-through H remain open.
+conditions. Groups A and B are decided, not implemented. Subsequent groups are recorded below.
+
+#### Group C: content resolution and official releases (accepted with modifications)
+
+| ID | Accepted decision | Implementation follow-up |
+|---|---|---|
+| C1 | Dependency-aware user-controlled ordering | Required/optional dependencies, before/after constraints, hard/soft conflicts, stable suggested ordering and explicit confirmation; no silent enablement or reordering |
+| C2 | Package version constraints with explicit user override | Exact and comparable version constraints, legacy labels, explicit installed-copy selection; permit overriding version requirements with a clear warning that the configuration may not work |
+| C3 | Trusted official release graph | Model incremental, cumulative and branching releases, editions, languages and expansions; populate verified game-specific graphs in Phase 4 |
+| C4 | Release-oriented official selection | Resolve official dependency order automatically; advertise only verified reconstructable official configurations; no fabricated downgrade data |
+| C5 | Structured effective game compatibility with explicit user override | Evaluate release, edition, language, official components and capabilities; allow overriding mod version, patch and expansion requirements after a clear warning that the configuration may not work |
+| C6 | Transactional configuration activation | Separate pending, saved and active states; preserve previous valid configuration on failure; restrict live changes to supported controlled operations |
+
+The owner explicitly modified C2 and C5 to allow overriding version,
+patch and expansion requirements with a clear warning that the
+configuration may not work. The other four recommendations were
+accepted unchanged. Overrides concern community compatibility
+requirements; they do not create missing resources, establish an
+official release without verified data, or grant code permissions.
+The exact override persistence, warning scope and behavior of truly
+missing required resources must be specified during implementation;
+do not silently enable or substitute content. Groups A through C
+are decided, not implemented; subsequent groups remain open.
 
 ### Phase 2: integrated manager
 
