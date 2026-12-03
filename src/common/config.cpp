@@ -52,6 +52,7 @@ Error Config::load(const std::filesystem::path &path) {
     _recoveryPrimaryBytes.clear();
     _loadedBytes.clear();
     _generation.clear();
+    _directoryIdentity.clear();
     _iniLimit = kMainIniLimit;
     _encoding = IniValueEncoding::kPlain;
 
@@ -281,6 +282,46 @@ std::filesystem::path backupPath(const std::filesystem::path &primary) {
 
 // A stable lock file is never removed: unlinking a held lock would
 // allow another process to acquire a different physical file.
+Error transactionDirectoryIdentity(const std::filesystem::path &parent, std::string &out) {
+    std::ostringstream identity;
+#if defined(_WIN32)
+    const HANDLE directory = CreateFileW(parent.c_str(), FILE_READ_ATTRIBUTES,
+                                         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                         nullptr, OPEN_EXISTING,
+                                         FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (directory == INVALID_HANDLE_VALUE)
+        return Error::fail("Cannot open transaction directory identity");
+    BY_HANDLE_FILE_INFORMATION info{};
+    const bool ok = GetFileInformationByHandle(directory, &info) &&
+                    (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+                    !(info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT);
+    CloseHandle(directory);
+    if (!ok)
+        return Error::fail("Unsafe transaction directory identity");
+    identity << info.dwVolumeSerialNumber << ':' << info.nFileIndexHigh << ':' << info.nFileIndexLow;
+#else
+    const int fd = ::open(parent.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+    if (fd < 0)
+        return Error::fail("Cannot open transaction directory identity");
+    struct stat info{};
+    const bool ok = ::fstat(fd, &info) == 0 && S_ISDIR(info.st_mode);
+    ::close(fd);
+    if (!ok)
+        return Error::fail("Unsafe transaction directory identity");
+    identity << info.st_dev << ':' << info.st_ino;
+#endif
+    out = identity.str();
+    return Error::success();
+}
+
+Error managementDirectoryIdentity(const std::filesystem::path &file, std::string &out) {
+    std::error_code ec;
+    const auto parent = std::filesystem::canonical(file.parent_path(), ec);
+    if (ec)
+        return Error::fail("Cannot resolve management directory");
+    return transactionDirectoryIdentity(parent, out);
+}
+
 class ConfigWriterLock {
 public:
     ConfigWriterLock() = default;
@@ -290,13 +331,43 @@ public:
 #if defined(_WIN32)
         if (_file != INVALID_HANDLE_VALUE)
             CloseHandle(_file);
+        if (_directory != INVALID_HANDLE_VALUE)
+            CloseHandle(_directory);
 #else
         if (_fd >= 0)
             ::close(_fd);
+        if (_directory >= 0)
+            ::close(_directory);
 #endif
     }
 
     Error acquire(const std::filesystem::path &primary) {
+        std::error_code parentError;
+        const auto parent = std::filesystem::canonical(primary.parent_path(), parentError);
+        if (parentError)
+            return Error::fail("Cannot resolve writer lock directory");
+        std::ostringstream identity;
+#if defined(_WIN32)
+        // No delete sharing: prevent ordinary rename/removal while held.
+        _directory = CreateFileW(parent.c_str(), FILE_READ_ATTRIBUTES,
+                                 FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
+                                 FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        BY_HANDLE_FILE_INFORMATION directoryInfo{};
+        if (_directory == INVALID_HANDLE_VALUE ||
+            !GetFileInformationByHandle(_directory, &directoryInfo) ||
+            !(directoryInfo.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ||
+            (directoryInfo.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))
+            return Error::fail("Cannot retain safe writer lock directory");
+        identity << directoryInfo.dwVolumeSerialNumber << ':' << directoryInfo.nFileIndexHigh
+                 << ':' << directoryInfo.nFileIndexLow;
+#else
+        _directory = ::open(parent.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+        struct stat directoryInfo{};
+        if (_directory < 0 || ::fstat(_directory, &directoryInfo) != 0 || !S_ISDIR(directoryInfo.st_mode))
+            return Error::fail("Cannot retain safe writer lock directory");
+        identity << directoryInfo.st_dev << ':' << directoryInfo.st_ino;
+#endif
+        _identity = identity.str();
         auto path = primary;
         path += ".lock";
         // Reject directories and other legacy/unsafe lock entries before
@@ -324,7 +395,8 @@ public:
                         0, 1, 0, &range))
             return Error::fail("Configuration writer lock unavailable");
 #else
-        _fd = ::open(path.c_str(), O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK, 0600);
+        _fd = ::openat(_directory, path.filename().c_str(),
+                       O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK, 0600);
         if (_fd < 0)
             return Error::fail("Cannot open configuration writer lock");
         struct stat info{};
@@ -333,14 +405,26 @@ public:
         if (::flock(_fd, LOCK_EX | LOCK_NB) != 0)
             return Error::fail("Configuration writer lock unavailable");
 #endif
+        return check(primary);
+    }
+
+    Error check(const std::filesystem::path &primary) const {
+        std::string current;
+        if (Error e = managementDirectoryIdentity(primary, current))
+            return e;
+        if (current != _identity)
+            return Error::fail("Writer lock directory changed");
         return Error::success();
     }
 
 private:
+    std::string _identity;
 #if defined(_WIN32)
     HANDLE _file = INVALID_HANDLE_VALUE;
+    HANDLE _directory = INVALID_HANDLE_VALUE;
 #else
     int _fd = -1;
+    int _directory = -1;
 #endif
 };
 
@@ -504,6 +588,10 @@ Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text,
     const bool replacing = !ec && std::filesystem::exists(status);
     constexpr uint64_t kMaximumAtomicDestination = 3 * kRegistryIniLimit + 65536 + 64;
     bool originalExists = false;
+    std::string directoryIdentity;
+    if (strict)
+        if (Error e = managementDirectoryIdentity(destination, directoryIdentity))
+            return e;
     std::vector<uint8_t> originalBytes;
     if (strict)
         if (Error e = observePrimary(destination, kMaximumAtomicDestination, originalExists, originalBytes))
@@ -513,7 +601,10 @@ Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text,
     const auto unchanged = [&]() {
         bool exists = false;
         std::vector<uint8_t> bytes;
-        return !observePrimary(destination, kMaximumAtomicDestination, exists, bytes) &&
+        std::string currentDirectory;
+        return !managementDirectoryIdentity(destination, currentDirectory) &&
+               currentDirectory == directoryIdentity &&
+               !observePrimary(destination, kMaximumAtomicDestination, exists, bytes) &&
                exists == originalExists && bytes == originalBytes;
     };
     if (inject(ConfigSavePoint::kCreateTemporary))
@@ -742,38 +833,6 @@ bool takeGeneration(std::string_view &input, uint64_t limit, Generation &out) {
 // This detects misplaced journals, not malicious modification.
 // Physical directory identity survives ordinary directory metadata edits,
 // but not replacement by a different directory at the same spelling.
-Error transactionDirectoryIdentity(const std::filesystem::path &parent, std::string &out) {
-    std::ostringstream identity;
-#if defined(_WIN32)
-    const HANDLE directory = CreateFileW(parent.c_str(), FILE_READ_ATTRIBUTES,
-                                         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                                         nullptr, OPEN_EXISTING,
-                                         FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
-    if (directory == INVALID_HANDLE_VALUE)
-        return Error::fail("Cannot open transaction directory identity");
-    BY_HANDLE_FILE_INFORMATION info{};
-    const bool ok = GetFileInformationByHandle(directory, &info) &&
-                    (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
-                    !(info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT);
-    CloseHandle(directory);
-    if (!ok)
-        return Error::fail("Unsafe transaction directory identity");
-    identity << info.dwVolumeSerialNumber << ':' << info.nFileIndexHigh << ':' << info.nFileIndexLow;
-#else
-    const int fd = ::open(parent.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
-    if (fd < 0)
-        return Error::fail("Cannot open transaction directory identity");
-    struct stat info{};
-    const bool ok = ::fstat(fd, &info) == 0 && S_ISDIR(info.st_mode);
-    ::close(fd);
-    if (!ok)
-        return Error::fail("Unsafe transaction directory identity");
-    identity << info.st_dev << ':' << info.st_ino;
-#endif
-    out = identity.str();
-    return Error::success();
-}
-
 Error transactionBinding(const std::filesystem::path &primary, uint64_t limit,
                          IniValueEncoding encoding, std::string &out) {
     std::error_code ec;
@@ -964,6 +1023,8 @@ Error Config::loadStrict(const std::filesystem::path &path, bool allowMissing, u
     next._strictLoaded = true;
     next._iniLimit = limit;
     next._encoding = encoding;
+    if (Error e = managementDirectoryIdentity(absolute, next._directoryIdentity))
+        return e;
     if (ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(status))) {
         if (!allowMissing)
             return Error::fail("Missing managed configuration: " + absolute.string());
@@ -1094,7 +1155,8 @@ ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault, ConfigDo
     Config current;
     if (Error e = current.loadStrict(_path, true, _iniLimit, _encoding))
         return failed(std::move(e));
-    if (current._loadedFile != _loadedFile || current._loadedBytes != _loadedBytes ||
+    if (current._directoryIdentity != _directoryIdentity ||
+        current._loadedFile != _loadedFile || current._loadedBytes != _loadedBytes ||
         current._sections != _loadedSections)
         return failed(Error::fail("Configuration changed since load; reload before saving"));
     if (validator && current._loadedFile)
@@ -1145,6 +1207,8 @@ ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault, ConfigDo
             return failed(Error::fail("Injected transaction intent preparation failure"));
         // The intent stages both generations and the former backup before
         // either destination changes. Primary publication is the commit point.
+        if (Error e = lock.check(_path))
+            return failed(std::move(e));
         std::string binding;
         if (Error e = transactionBinding(_path, _iniLimit, _encoding, binding))
             return failed(std::move(e));
@@ -1269,7 +1333,8 @@ Error Config::checkRecoverableSnapshot() const {
     Config current;
     if (Error e = current.loadStrict(_path, true, _iniLimit, _encoding))
         return e;
-    if (current._loadedFile != _loadedFile || current._loadedBytes != _loadedBytes ||
+    if (current._directoryIdentity != _directoryIdentity ||
+        current._loadedFile != _loadedFile || current._loadedBytes != _loadedBytes ||
         current._sections != _loadedSections)
         return Error::fail("Configuration changed since load; reload before saving");
     return Error::success();
@@ -1295,6 +1360,8 @@ Error Config::inspectDomainQuarantine(const std::filesystem::path &primary, Conf
     next._limit = limit;
     next._encoding = encoding;
     next._validator = std::move(validator);
+    if (Error e = managementDirectoryIdentity(absolute, next._directoryIdentity))
+        return e;
     if (Error e = requireNoTransaction(absolute))
         return e;
     if (Error e = quarantineIdentity(next._file, next._size, next._identity))
@@ -1345,7 +1412,8 @@ ConfigRecoveryResult Config::confirmQuarantineDetailed(ConfigQuarantine &inspect
     if (Error e = inspectDomainQuarantine(inspection._primary, which, current,
                                          inspection._limit, inspection._encoding, inspection._validator))
         return failed(std::move(e));
-    if (current._identity != inspection._identity || current._size != inspection._size ||
+    if (current._directoryIdentity != inspection._directoryIdentity ||
+        current._identity != inspection._identity || current._size != inspection._size ||
         current._oversized != inspection._oversized)
         return failed(Error::fail("Quarantine candidate changed; inspect again"));
     std::filesystem::path directory;
@@ -1453,7 +1521,8 @@ ConfigRecoveryResult Config::restoreBackupDetailed(const std::filesystem::path &
     Config current;
     if (Error e = current.loadBackup(absolute, _iniLimit, _encoding))
         return failed(std::move(e));
-    if (current._sections != _loadedSections || current._loadedBytes != _loadedBytes)
+    if (current._directoryIdentity != _directoryIdentity ||
+        current._sections != _loadedSections || current._loadedBytes != _loadedBytes)
         return failed(Error::fail("Backup changed since validation"));
     if (current._recoveryPrimaryExists != _recoveryPrimaryExists ||
         current._recoveryPrimaryBytes != _recoveryPrimaryBytes)
@@ -1491,6 +1560,18 @@ ConfigRecoveryResult Config::restoreBackupDetailed(const std::filesystem::path &
         }
         result.preservation = ConfigPreservationState::kVerified;
     }
+    if (Error e = lock.check(absolute))
+        return failed(std::move(e));
+    // Preservation can take time: do not restore over a changed primary
+    // or a backup which ceased to match the inspected recovery source.
+    Config rechecked;
+    if (Error e = rechecked.loadBackup(absolute, _iniLimit, _encoding))
+        return failed(std::move(e));
+    if (rechecked._directoryIdentity != _directoryIdentity ||
+        rechecked._loadedBytes != _loadedBytes ||
+        rechecked._recoveryPrimaryExists != _recoveryPrimaryExists ||
+        rechecked._recoveryPrimaryBytes != _recoveryPrimaryBytes)
+        return failed(Error::fail("Recovery observation changed before publication"));
     AtomicPublication publication;
     if (Error e = writeAtomicBytes(absolute, current._loadedBytes, true, fault, &publication)) {
         if (publication != AtomicPublication::kNotReplaced)

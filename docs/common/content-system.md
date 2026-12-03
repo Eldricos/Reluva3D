@@ -1584,6 +1584,24 @@ initially absent intent; execution remains unverified. Retained
 directory handles, unsupported filesystem handling and full
 platform validation remain outstanding.
 
+#### R1.1 source audit checkpoint: directory continuity
+
+Strict snapshots and quarantine inspections retain the physical
+management directory identity and reject copied generations at a
+replacement directory. Writer locks retain a canonical directory
+handle during their lifetime, with POSIX openat for the lock file
+and Windows no-delete-sharing on the directory. Atomic publication
+rechecks directory identity immediately before replacement. Backup
+restoration rechecks inspected generations after optional preservation.
+These changes do not make all name operations descriptor-relative;
+POSIX directory rename remains possible, and nonparticipating
+concurrent changes are not fully excluded. Strict snapshots now
+require an existing resolvable parent directory, consistent with
+caller-prepared management roots. Added copied-directory snapshot
+and recovery regression assertions. No compilation or execution
+is claimed. Domain revision audit and platform verification remain
+open.
+
 #### R1 acceptance gate
 
 - All 48 owner decisions recorded and accepted: complete.
