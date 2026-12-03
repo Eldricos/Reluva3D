@@ -753,12 +753,12 @@ forward. This register does not supersede the accepted A-H decisions.
 |---|---|---|
 | Identity allocation | Random 128-bit lowercase hexadecimal IDs from existing random source; target IDs unique within Config | Check collision handling, imported identities and target rename workflow |
 | Identity storage | Target-owned references; prefixed INI filenames; canonical 32-hex local IDs across stored profiles, registry and transfer | Review conversion of provisional human-readable IDs, path length and allocation |
-| Registry | External schema-1 INI; local ID distinct from optional package ID; folder canonicalized | Review game scope, duplicate physical aliases, missing copies and R2 discovery contract |
+| Registry | External schema-1 INI; canonical folder and observable physical alias rejection on load | Review game scope, pairwise comparison cost, missing/inaccessible copies and R2 discovery contract |
 | Relocation | Explicit reconciliation only if old path missing; no byte identity verification | Review replacement identity evidence and user confirmation |
 | Managed INI | Strict UTF-8, optional BOM, duplicate rejection, 4 MiB metadata cap | Review cap, unknown fields, whitespace rules, encoding and round-trip tests; engine resources unaffected |
 | Legacy configuration | Explicit migration requires strict main snapshot, preassigned target ID, explicit local mappings; retains embedded keys | Review orphan profile cleanup, legacy rollback, target directory preparation and nonparticipating writers |
 | Profile selection | No reference is first-run vanilla; empty reference explicit vanilla; named missing/damaged profile error | Review partial target metadata and temporary vanilla state |
-| Storage containment | Trusted management directories supplied by caller; parent canonicalization permits platform aliases | Review directory preparation and protected roots; operation-level containment belongs to R5 |
+| Storage containment | Shared checked profile-directory preparation; trusted root and complete protected-root list required | Review integration, alias policy and subsequent operation containment in R5 |
 | Backup policy | One previous parsed generation, reserialized; new serialization validated before backup rotation | Review I/O failure after backup rotation, comment preservation and recovery evidence |
 | Writer coordination | Exclusive sibling lock directory, parsed snapshot comparison and opaque profile revisions | Review crash-stale locks, alias paths, nonparticipating writers, unversioned profiles and revision replay after recovery |
 | Durability | Atomic replacement and file flush; no complete power-loss guarantee | Review directory sync, Windows temporary handle safety, permissions and platform constraints |
@@ -792,6 +792,25 @@ files is not implemented; review whether it is needed before R1
 closure. This deliberately tightens the unreleased branch format,
 not existing released engine settings. Regression assertions cover
 invalid path identities and new-profile collisions.
+
+#### R1 consistency audit: third pass
+
+Shared management-directory preparation now uses the same protected
+root and link-component checks as save/cache preparation. The caller
+must still supply every protected root, use a dedicated existing
+management root, and protect subsequent operations. Registry decoding
+rejects currently observable duplicate physical directories; missing
+or inaccessible entries remain for discovery diagnostics. The alias
+check is pairwise and can be expensive for very large registries.
+
+Recovery still validates the backup under the writer lock, but does
+not bind user confirmation to an observed primary generation. A
+concurrent repair or save before lock acquisition can therefore be
+overwritten by explicit recovery. This needs a confirmation snapshot
+contract before the manager uses it. Migration preserves legacy keys
+and publishes the new profile first; failed selection may leave an
+orphan, and retries can create additional profiles. Cleanup and
+multi-file transaction policy remain review items.
 
 ### Phase 2: integrated manager
 

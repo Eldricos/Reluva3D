@@ -16,6 +16,15 @@ namespace reluva {
  */
 Error mountLooseContent(const ContentLaunchPlan &plan, std::unique_ptr<Archive> base, ContentStack &out);
 
+/**
+ * Prepare a target's dedicated profile directory under an existing
+ * management root, disjoint from every supplied protected source.
+ * The caller must supply all protected roots and guard later writes.
+ */
+Error prepareProfileDirectory(const std::filesystem::path &root, std::string_view targetId,
+                              const std::vector<std::filesystem::path> &protectedRoots,
+                              std::filesystem::path &out);
+
 /** Separate writable locations, under a caller-owned application data root. */
 struct ContentPaths {
     std::filesystem::path saves;

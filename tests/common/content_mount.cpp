@@ -119,6 +119,15 @@ void testPreparation(const std::filesystem::path &tmp) {
     CHECK(!prepareContentPathsForSave(data, "game", "default", "compat-v1", "cache", {base}, namespaced));
     CHECK(std::filesystem::is_directory(namespaced.saves));
     CHECK(namespaced.saves.parent_path() == paths.saves);
+    const std::string targetId(32, 'a');
+    std::filesystem::path management;
+    CHECK(!prepareProfileDirectory(data, targetId, {base}, management));
+    CHECK(std::filesystem::is_directory(management));
+    const auto prepared = management;
+    CHECK(prepareProfileDirectory(base, targetId, {base}, management));
+    CHECK(management == prepared);
+    CHECK(prepareProfileDirectory(data, "../bad", {base}, management));
+    CHECK(management == prepared);
     const auto saved = paths.saves;
     CHECK(prepareContentPaths(data / ".." / "data", "game", "default", "cache", {base}, paths));
     CHECK(paths.saves == saved);
