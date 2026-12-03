@@ -184,6 +184,62 @@ void testManagedLimits(const std::filesystem::path &tmp) {
     CHECK(limited.loadStrict(path, false, kRegistryIniLimit + 1));
 }
 
+void testSaveTransaction(const std::filesystem::path &tmp) {
+    const auto path = tmp / "transaction.ini";
+    auto backup = path;
+    backup += ".previous";
+    auto journal = path;
+    journal += ".transaction";
+    const std::string older = "[test]\nvalue=older\n";
+    const std::string old = "[test]\nvalue=old\n";
+    const std::string next = "[test]\nvalue=new\n";
+    const auto write = [](const std::filesystem::path &file, const std::string &bytes) {
+        std::ofstream stream(file, std::ios::binary | std::ios::trunc);
+        stream << bytes;
+        CHECK(stream.good());
+    };
+    const auto stage = [&]() {
+        std::string intent = "RLV-CONFIG-TXN-1\n";
+        for (const auto &value : {old, older, next}) {
+            const auto size = static_cast<uint64_t>(value.size());
+            for (unsigned i = 0; i < 8; ++i)
+                intent += static_cast<char>((size >> (8 * i)) & 0xff);
+            intent += value;
+        }
+        write(journal, intent);
+    };
+    write(path, old);
+    write(backup, older);
+    stage();
+    Config config;
+    CHECK(config.loadStrict(path));
+    CHECK(config.loadBackup(path));
+    CHECK(!Config::reconcileSaveTransaction(path));
+    CHECK(!std::filesystem::exists(journal));
+    CHECK(!config.loadStrict(path));
+    CHECK(config.get("test", "value") == "old");
+    CHECK(!config.loadBackup(path));
+    CHECK(config.get("test", "value") == "older");
+    stage();
+    write(path, next);
+    CHECK(!Config::reconcileSaveTransaction(path));
+    CHECK(!config.loadStrict(path));
+    CHECK(config.get("test", "value") == "new");
+    CHECK(!config.loadBackup(path));
+    CHECK(config.get("test", "value") == "old");
+    write(backup, older);
+    stage();
+    write(path, "[test]\nvalue=external\n");
+    CHECK(Config::reconcileSaveTransaction(path));
+    CHECK(std::filesystem::exists(journal));
+    write(path, next);
+    CHECK(!Config::reconcileSaveTransaction(path));
+    CHECK(!Config::reconcileSaveTransaction(path));
+    write(journal, "damaged");
+    CHECK(Config::reconcileSaveTransaction(path));
+    CHECK(std::filesystem::exists(journal));
+}
+
 void testRecovery(const std::filesystem::path &tmp) {
     const auto path = tmp / "recoverable.ini";
     Config first;
@@ -462,6 +518,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"strict managed INI", testStrictConfig},
     {"managed value encoding", testManagedEncoding},
     {"managed file limits", testManagedLimits},
+    {"interrupted save transaction", testSaveTransaction},
     {"recoverable managed INI", testRecovery},
     {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},
 });

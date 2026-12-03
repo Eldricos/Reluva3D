@@ -1127,13 +1127,13 @@ Phase 1 owner review.
 | B7 | R1.3 | Initial | Phase 2 migration workflow |
 | B8 | R1.3, R1.5 | Pending | Phase 2 operation UI |
 | C1 | R1.1 | Initial | None |
-| C2 | R1.1 | Initial | None |
+| C2 | R1.1 | Initial intent publication; durability and tests open | None |
 | C3 | R1.1 | OS lock correction implemented; tests unverified | None |
 | C4 | R1.1 | Initial | Phase 2 reconciliation UI |
 | C5 | R1.1 | Initial | Phase 2 confirmation UI |
 | C6 | R1.1 | Initial | Phase 2 exceptional recovery UI |
 | C7 | R1.1 | Initial | Filesystem-specific limits documented |
-| C8 | R1.1, R1.3 | Pending | Phase 2 recovery UI |
+| C8 | R1.1, R1.3 | Single-save intent initial; multi-file lifecycle open | Phase 2 recovery UI |
 | D1 | R1.4 | Initial | R5 writable categories, Phase 2 integration |
 | D2 | R1.4 | Initial | R2 source discovery, R5 operation containment |
 | D3 | R1.4 | Initial | R2 registered roots, R5 containment |
@@ -1213,6 +1213,32 @@ Invalid UTF-8 and NUL remain rejected. Non-UTF-8 host filenames
 require explicit diagnostics rather than lossy conversion. The
 encoding convention is an implementation choice for owner review.
 Tests are added but not executed.
+
+#### R1.1 implementation checkpoint: publication intent
+
+A bounded sibling .transaction record stores exact old primary,
+old backup and proposed generation bytes, with a versioned binary
+header and length framing. No paths are read from the intent.
+Normal managed loads and backup inspection refuse pending intents.
+The primary replacement is the publication point; backup replacement
+follows using original primary bytes. The existing backup is untouched
+until primary publication. Explicit reconcileSaveTransaction obtains
+the writer lock and compares actual generations: abandon an unpublished
+intent, finish a published backup, or refuse unexpected changes.
+Identical proposed bytes do not rotate the backup.
+
+This is an initial transaction implementation, not yet a verified
+durability protocol. The record is not authenticated; it assumes a
+trusted management directory. Domain validation of intent contents,
+file identity/ownership binding, separate staged-file validation,
+directory synchronization, permissions, structured publication results
+and failure-injection seams remain open. The existing atomic byte writer
+is reused, including its Windows temporary-file limitations. Intent
+reconciliation handles cooperating writers; external changes can still
+race operations. Journal size is bounded by three file budgets plus
+framing, so memory use can exceed a single metadata budget. Tests
+construct interrupted states and check refusal on unexpected changes;
+no tests have been executed. C2 and C8 remain partial.
 
 #### R1 acceptance gate
 
