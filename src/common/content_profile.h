@@ -53,6 +53,8 @@ public:
     const std::vector<ModInfo> &availableNativeMods() const { return _availableNativeMods; }
     /** Selected native mod and overlays in increasing priority. */
     const std::vector<ModInfo> &mountedMods() const { return _mountedMods; }
+    /** Whether a native selection is authorized, including empty (base). */
+    bool allowsNative(std::string_view id) const;
     /** Selected native mod ID, empty for the base game. */
     const std::string &nativeMod() const { return _nativeMod; }
 
@@ -76,5 +78,16 @@ private:
 Error resolveContent(const ContentProfile &profile, const std::vector<OfficialContent> &officialCatalog,
                      const std::vector<ModInfo> &modCatalog, std::string_view baseRelease,
                      std::string_view engine, std::string_view game, ContentLaunchPlan &out);
+
+/**
+ * Resolves a native restart against the unchanged profile and trusted
+ * catalogs. Does not persist changes or grant new mod availability.
+ * The previous plan must belong to the same running target/profile.
+ */
+Error resolveNativeSelection(const ContentLaunchPlan &current, const ContentProfile &profile,
+                             const std::vector<OfficialContent> &officialCatalog,
+                             const std::vector<ModInfo> &modCatalog, std::string_view baseRelease,
+                             std::string_view engine, std::string_view game, std::string_view requested,
+                             ContentLaunchPlan &out);
 
 } // namespace reluva
