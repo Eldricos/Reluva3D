@@ -1473,6 +1473,30 @@ Quarantine verified means successful move and supported synchronization,
 not full-content verification of oversized files. Platform and
 functional verification remain outstanding.
 
+#### R1.1 implementation checkpoint: permissions and partial writes
+
+Existing strict Windows destinations use ReplaceFileW without
+ignore-merge or ignore-ACL flags, followed by a reopened file flush.
+New strict Windows destinations use non-replacing MoveFileExW.
+ReplaceFileW merges supported security information and attributes;
+its write-through flag is unsupported. Full owner/SACL preservation,
+filesystem-specific behavior and Windows execution remain unverified.
+POSIX strict replacement retains existing uid/gid and ordinary mode
+bits, failing before publication if required ownership or mode changes
+cannot be applied. New files retain their inherited group. Extended
+ACLs, xattrs and special mode bits are not preserved; platform
+capability policy still needs review. Legacy writes remain separate.
+
+Added per-operation fault points for partial temporary writes, mode/
+security preparation, and recovery-copy creation, partial writing,
+flush, readback and directory synchronization. A partial-write fault
+occurs after a real prefix write and before completion. Failed
+preservation prevents restoration and retains a reported incomplete
+copy where one was created. New synthetic tests exercise these
+paths and check original bytes remain logically unchanged.
+Actual process termination, platform permissions verification,
+and consolidated functional audit remain outstanding.
+
 #### R1 acceptance gate
 
 - All 48 owner decisions recorded and accepted: complete.

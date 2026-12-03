@@ -558,6 +558,58 @@ void testDetailedRecovery(const std::filesystem::path &tmp) {
     CHECK(!std::filesystem::exists(path));
 }
 
+void testPartialWritesAndPreservation(const std::filesystem::path &tmp) {
+    const auto path = tmp / "partial.ini";
+    Config file;
+    CHECK(!file.loadStrict(path, true));
+    file.set("test", "value", "old");
+    CHECK(!file.saveRecoverable());
+    const std::string large(150000, 'x');
+    file.set("test", "value", large);
+    CHECK(file.saveRecoverableDetailed([](ConfigSavePoint point) {
+        return point == ConfigSavePoint::kPartialTemporaryWrite;
+    }).state == ConfigSaveState::kFailed);
+    CHECK(!file.loadStrict(path));
+    CHECK(file.get("test", "value") == "old");
+    file.set("test", "value", large);
+    CHECK(!file.saveRecoverable());
+    Config inspection;
+    CHECK(!inspection.loadBackup(path));
+    const ConfigSavePoint points[] = {
+        ConfigSavePoint::kPreserveCreate, ConfigSavePoint::kPreservePartialWrite,
+        ConfigSavePoint::kPreserveSync, ConfigSavePoint::kPreserveReadback,
+        ConfigSavePoint::kPreserveDirectorySync
+    };
+    for (const auto point : points) {
+        const auto result = inspection.restoreBackupDetailed(path, {}, {}, true,
+            [point](ConfigSavePoint current) { return current == point; });
+        CHECK(result.state == ConfigSaveState::kFailed);
+        CHECK(result.preservation == (point == ConfigSavePoint::kPreserveCreate ?
+            ConfigPreservationState::kNone : ConfigPreservationState::kIncomplete));
+        if (point == ConfigSavePoint::kPreservePartialWrite) {
+            CHECK(std::filesystem::file_size(result.preservedPath) > 0);
+            CHECK(std::filesystem::file_size(result.preservedPath) < std::filesystem::file_size(path));
+        }
+        CHECK(!file.loadStrict(path));
+        CHECK(file.get("test", "value") == large);
+    }
+    // Fail permission application during the primary write, after the
+    // intent was published. On Windows only existing destinations merge ACLs.
+    file.set("test", "value", "changed");
+    [[maybe_unused]] unsigned count = 0;
+    const auto permissionFailure = file.saveRecoverableDetailed([&](ConfigSavePoint point) {
+#if defined(_WIN32)
+        return point == ConfigSavePoint::kApplyPermissions;
+#else
+        return point == ConfigSavePoint::kApplyPermissions && ++count == 2;
+#endif
+    });
+    CHECK(permissionFailure.state == ConfigSaveState::kRecoveryRequired);
+    CHECK(Config::reconcileSaveTransactionDetailed(path).state == ConfigReconcileState::kAbandoned);
+    CHECK(!file.loadStrict(path));
+    CHECK(file.get("test", "value") == large);
+}
+
 void testRecovery(const std::filesystem::path &tmp) {
     const auto path = tmp / "recoverable.ini";
     Config first;
@@ -852,6 +904,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"recovery primary preservation", testRecoveryPreservation},
     {"exceptional configuration recovery", testExceptionalRecovery},
     {"detailed recovery outcomes", testDetailedRecovery},
+    {"partial writes and preservation failures", testPartialWritesAndPreservation},
     {"profile domain quarantine and outcomes", testProfileDomainRecovery},
     {"recoverable managed INI", testRecovery},
     {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},

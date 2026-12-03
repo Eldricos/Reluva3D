@@ -375,7 +375,10 @@ Error verifyStagedBytes(const std::filesystem::path &path, std::string_view expe
 // The path is assigned immediately after exclusive creation so that
 // a partial copy is visible to the caller on subsequent failure.
 Error preserveRecoveryBytes(const std::filesystem::path &primary, std::string_view bytes,
-                            std::filesystem::path &out) {
+                            std::filesystem::path &out, const ConfigSaveFault &fault) {
+    const auto inject = [&fault](ConfigSavePoint point) { return fault && fault(point); };
+    if (inject(ConfigSavePoint::kPreserveCreate))
+        return Error::fail("Injected preservation creation failure");
     for (unsigned attempt = 0; attempt < 16; ++attempt) {
         std::string id;
         if (Error e = freshGeneration({}, {}, id))
@@ -399,9 +402,11 @@ Error preserveRecoveryBytes(const std::filesystem::path &primary, std::string_vi
             DWORD written = 0;
             ok = WriteFile(file, bytes.data() + offset, chunk, &written, nullptr) && written == chunk;
             offset += written;
+            if (ok && offset < bytes.size() && inject(ConfigSavePoint::kPreservePartialWrite))
+                ok = false;
         }
         if (ok)
-            ok = FlushFileBuffers(file) != 0;
+            ok = !inject(ConfigSavePoint::kPreserveSync) && FlushFileBuffers(file) != 0;
         if (!CloseHandle(file))
             ok = false;
 #else
@@ -424,16 +429,22 @@ Error preserveRecoveryBytes(const std::filesystem::path &primary, std::string_vi
                 break;
             }
             offset += static_cast<size_t>(count);
+            if (offset < bytes.size() && inject(ConfigSavePoint::kPreservePartialWrite))
+                ok = false;
         }
         if (ok)
-            ok = ::fsync(fd) == 0;
+            ok = !inject(ConfigSavePoint::kPreserveSync) && ::fsync(fd) == 0;
         if (::close(fd) != 0)
             ok = false;
 #endif
         if (!ok)
             return Error::fail("Recovery preservation incomplete; primary not replaced");
+        if (inject(ConfigSavePoint::kPreserveReadback))
+            return Error::fail("Injected preservation readback failure");
         if (Error e = verifyStagedBytes(path, bytes))
             return e;
+        if (inject(ConfigSavePoint::kPreserveDirectorySync))
+            return Error::fail("Injected preservation directory synchronization failure");
         return syncConfigurationDirectory(path);
     }
     return Error::fail("Recovery preservation name allocation exhausted");
@@ -463,6 +474,7 @@ Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text,
 
     if (strict && !ec && std::filesystem::exists(status) && !plainContentFile(destination, status))
         return Error::fail("Unsafe managed configuration destination");
+    const bool replacing = !ec && std::filesystem::exists(status);
     if (inject(ConfigSavePoint::kCreateTemporary))
         return Error::fail("Injected temporary creation failure");
 #if defined(_WIN32)
@@ -497,6 +509,8 @@ Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text,
         DWORD written = 0;
         ok = WriteFile(file, text.data() + offset, chunk, &written, nullptr) && written == chunk;
         offset += written;
+        if (ok && offset < text.size() && inject(ConfigSavePoint::kPartialTemporaryWrite))
+            ok = false;
     }
     if (file != INVALID_HANDLE_VALUE) {
         if (ok)
@@ -508,10 +522,18 @@ Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text,
         ok = !inject(ConfigSavePoint::kReadbackTemporary) && !verifyStagedBytes(temporary, text);
     if (ok && inject(ConfigSavePoint::kReplaceDestination))
         ok = false;
+    if (ok && strict && replacing && inject(ConfigSavePoint::kApplyPermissions))
+        ok = false;
     if (ok) {
         mark(AtomicPublication::kUnknown);
-        ok = MoveFileExW(temporary.c_str(), destination.c_str(),
-                         MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+        // ReplaceFile merges destination security information and attributes.
+        // Do not ignore ACL or merge errors. New managed files must not
+        // replace a file that appeared after the destination check.
+        if (strict && replacing)
+            ok = ReplaceFileW(destination.c_str(), temporary.c_str(), nullptr, 0, nullptr, nullptr) != 0;
+        else
+            ok = MoveFileExW(temporary.c_str(), destination.c_str(),
+                             MOVEFILE_WRITE_THROUGH | (strict ? 0 : MOVEFILE_REPLACE_EXISTING)) != 0;
         if (ok)
             mark(AtomicPublication::kReplaced);
     }
@@ -519,20 +541,42 @@ Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text,
         DeleteFileW(temporary.c_str());
         return Error::fail("Cannot replace configuration: " + destination.string());
     }
+    if (strict && replacing) {
+        const HANDLE published = CreateFileW(destination.c_str(), GENERIC_WRITE, FILE_SHARE_READ,
+                                             nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        if (published == INVALID_HANDLE_VALUE)
+            return Error::fail("Cannot reopen replaced configuration for synchronization");
+        const bool flushed = FlushFileBuffers(published) != 0;
+        const bool closed = CloseHandle(published) != 0;
+        if (!flushed || !closed)
+            return Error::fail("Replaced configuration synchronization uncertain");
+    }
 #else
     mode_t permissions = 0600;
-    if (strict && !ec && std::filesystem::exists(status)) {
+    uid_t owner = ::geteuid();
+    gid_t group = ::getegid();
+    if (strict && replacing) {
         struct stat original{};
         if (::lstat(destination.c_str(), &original) != 0 ||
             !S_ISREG(original.st_mode) || original.st_nlink != 1)
             return Error::fail("Cannot inspect managed configuration permissions");
         permissions = original.st_mode & 0777;
+        owner = original.st_uid;
+        group = original.st_gid;
     }
     auto pattern = (destination.parent_path() / ".reluva-config-XXXXXX").string();
     const int fd = ::mkstemp(pattern.data());
     if (fd < 0)
         return Error::fail("Cannot create temporary configuration");
-    bool ok = !inject(ConfigSavePoint::kWriteTemporary) && (!strict || ::fchmod(fd, permissions) == 0);
+    bool ok = !inject(ConfigSavePoint::kWriteTemporary);
+    if (ok && strict) {
+        struct stat staged{};
+        ok = !inject(ConfigSavePoint::kApplyPermissions) && ::fstat(fd, &staged) == 0;
+        if (ok && replacing && (staged.st_uid != owner || staged.st_gid != group))
+            ok = ::fchown(fd, owner, group) == 0;
+        if (ok)
+            ok = ::fchmod(fd, permissions) == 0;
+    }
     size_t offset = 0;
     while (ok && offset < text.size()) {
         const auto remaining = text.size() - offset;
@@ -544,6 +588,8 @@ Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text,
             break;
         }
         offset += static_cast<size_t>(count);
+        if (offset < text.size() && inject(ConfigSavePoint::kPartialTemporaryWrite))
+            ok = false;
     }
     if (ok)
         ok = !inject(ConfigSavePoint::kSyncTemporary) && ::fsync(fd) == 0;
@@ -1338,7 +1384,7 @@ ConfigRecoveryResult Config::restoreBackupDetailed(const std::filesystem::path &
     if (verified._sections != current._sections || verified._generation != generation)
         return failed(Error::fail("Recovery serialization changed configuration values"));
     if (preservePrimary && _recoveryPrimaryExists) {
-        if (Error e = preserveRecoveryBytes(absolute, primaryBytes, result.preservedPath)) {
+        if (Error e = preserveRecoveryBytes(absolute, primaryBytes, result.preservedPath, fault)) {
             if (!result.preservedPath.empty())
                 result.preservation = ConfigPreservationState::kIncomplete;
             return failed(std::move(e));
