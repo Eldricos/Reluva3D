@@ -1131,7 +1131,7 @@ Phase 1 owner review.
 | C3 | R1.1 | OS lock correction implemented; tests unverified | None |
 | C4 | R1.1 | Managed generation comment and exact snapshots; unverified | Phase 2 reconciliation UI |
 | C5 | R1.1 | Domain inspect/confirm implemented; preservation and verification open | Phase 2 confirmation UI |
-| C6 | R1.1 | Shared quarantine/fresh preparation added; domain-invalid cases and verification open | Phase 2 exceptional recovery UI |
+| C6 | R1.1 | Shared/domain quarantine and fresh preparation added; verification open | Phase 2 exceptional recovery UI |
 | C7 | R1.1 | POSIX sync/mode and Windows exclusive temporary creation partial; unverified | Filesystem-specific limits documented |
 | C8 | R1.1, R1.3 | Single-save intent initial; multi-file lifecycle open | Phase 2 recovery UI |
 | D1 | R1.4 | Initial | R5 writable categories, Phase 2 integration |
@@ -1408,6 +1408,25 @@ directory containment and platform verification remain outstanding.
 Synthetic tests cover refusal, changed oversized candidates, moving
 oversized and malformed files, backup recovery and fresh creation;
 execution remains unverified.
+
+#### R1.1 implementation checkpoint: domain quarantine and save outcomes
+
+Profile and registry quarantine inspection use the existing domain
+decoders in addition to strict syntax validation. A trusted validator
+is retained in the inspection and rerun under the writer lock.
+Valid domain generations remain ineligible. Domain-invalid but
+syntactically valid files can be explicitly preserved, including
+unsupported schemas; this is not a migration or deletion operation.
+Registry path decoding now reports filesystem conversion failures.
+
+Detailed profile and registry save methods propagate shared publication
+outcomes and only update caller revision/snapshot on committed saves.
+Existing Error wrappers remain. Preflight failures in domain methods
+still have generic failure classification; recovery/quarantine detailed
+outcomes and domain-aware intent reconciliation remain outstanding.
+Synthetic tests cover domain-invalid quarantine, valid refusal, pending
+backup publication and post-reconciliation reload. Execution remains
+unverified.
 
 #### R1 acceptance gate
 

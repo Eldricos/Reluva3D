@@ -49,6 +49,11 @@ public:
     Error load(const std::filesystem::path &path);
     /** Save the registry by atomic replacement. */
     Error save();
+    /** Detailed save outcome; snapshot changes only on committed publication. */
+    ConfigSaveResult saveDetailed(ConfigSaveFault fault = {});
+    /** Inspect an unusable registry generation for explicit quarantine. */
+    static Error inspectQuarantine(const std::filesystem::path &path, ConfigRecoveryFile which,
+                                   ConfigQuarantine &out);
     /** Explicitly restore a validated previous registry generation. */
     Error recover(const std::filesystem::path &path);
     /** Inspect without changing the registry or its saved primary. */

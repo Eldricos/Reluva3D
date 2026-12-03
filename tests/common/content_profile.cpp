@@ -497,6 +497,37 @@ void testExceptionalRecovery(const std::filesystem::path &tmp) {
         CHECK(Config::inspectQuarantine(unsafe, ConfigRecoveryFile::kPrimary, inspection, 256));
 }
 
+void testProfileDomainRecovery(const std::filesystem::path &tmp) {
+    const auto root = std::filesystem::absolute(tmp);
+    StoredContentProfile profile{std::string(32, 'a'), std::string(32, 'b'), "Original", {}};
+    std::filesystem::path path;
+    CHECK(!contentProfilePath(root, profile.targetId, profile.profileId, path));
+    std::filesystem::create_directories(path.parent_path());
+    CHECK(!writeStoredContentProfile(root, profile));
+    const auto revision = profile.revision;
+    profile.name = "Changed";
+    const auto result = writeStoredContentProfileDetailed(root, profile,
+        [](ConfigSavePoint point) { return point == ConfigSavePoint::kBackup; });
+    CHECK(result.state == ConfigSaveState::kRecoveryRequired);
+    CHECK(profile.revision == revision);
+    CHECK(!Config::reconcileSaveTransaction(path, kProfileIniLimit, IniValueEncoding::kManaged));
+    CHECK(!readStoredContentProfile(root, profile.targetId, profile.profileId, profile));
+    CHECK(profile.name == "Changed");
+    ConfigQuarantine inspection;
+    CHECK(inspectStoredProfileQuarantine(root, profile.targetId, profile.profileId,
+                                        ConfigRecoveryFile::kPrimary, inspection));
+    std::ofstream(path) << "[profile]\nschema=2\n";
+    CHECK(Config::inspectQuarantine(path, ConfigRecoveryFile::kPrimary, inspection,
+                                   kProfileIniLimit, IniValueEncoding::kManaged));
+    CHECK(!inspectStoredProfileQuarantine(root, profile.targetId, profile.profileId,
+                                         ConfigRecoveryFile::kPrimary, inspection));
+    std::filesystem::path preserved;
+    CHECK(!Config::confirmQuarantine(inspection, preserved));
+    CHECK(std::filesystem::exists(preserved));
+    CHECK(!recoverStoredContentProfile(root, profile.targetId, profile.profileId, profile));
+    CHECK(profile.name == "Original");
+}
+
 void testRecovery(const std::filesystem::path &tmp) {
     const auto path = tmp / "recoverable.ini";
     Config first;
@@ -789,6 +820,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"configuration generation identities", testGenerationIdentity},
     {"recovery primary preservation", testRecoveryPreservation},
     {"exceptional configuration recovery", testExceptionalRecovery},
+    {"profile domain quarantine and outcomes", testProfileDomainRecovery},
     {"recoverable managed INI", testRecovery},
     {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},
 });

@@ -75,6 +75,11 @@ struct ConfigReconcileResult {
 /** Which managed generation an exceptional recovery operation targets. */
 enum class ConfigRecoveryFile { kPrimary, kPrevious };
 
+class Config;
+
+/** Domain validation for recovery. An error means the generation is unusable. */
+using ConfigDomainValidator = std::function<Error(const Config &)>;
+
 /** An inspected unusable file. No path or identity is supplied by file contents. */
 class ConfigQuarantine {
 public:
@@ -90,6 +95,7 @@ private:
     uint64_t _limit = 0;
     IniValueEncoding _encoding = IniValueEncoding::kPlain;
     bool _oversized = false;
+    ConfigDomainValidator _validator;
 };
 
 class Config {
@@ -177,6 +183,11 @@ public:
                                   ConfigRecoveryFile which, ConfigQuarantine &out,
                                   uint64_t limit = kMainIniLimit,
                                   IniValueEncoding encoding = IniValueEncoding::kPlain);
+    /** Inspect with a trusted domain validator, retained through confirmation. */
+    static Error inspectDomainQuarantine(const std::filesystem::path &primary,
+                                        ConfigRecoveryFile which, ConfigQuarantine &out,
+                                        uint64_t limit, IniValueEncoding encoding,
+                                        ConfigDomainValidator validator);
     /**
      * Move the inspected file into a new exclusive sibling directory.
      * No replacement of an existing destination. If the move occurred,

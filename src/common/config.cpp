@@ -1076,6 +1076,12 @@ Error Config::checkRecoverableSnapshot() const {
 
 Error Config::inspectQuarantine(const std::filesystem::path &primary, ConfigRecoveryFile which,
                                 ConfigQuarantine &out, uint64_t limit, IniValueEncoding encoding) {
+    return inspectDomainQuarantine(primary, which, out, limit, encoding, {});
+}
+
+Error Config::inspectDomainQuarantine(const std::filesystem::path &primary, ConfigRecoveryFile which,
+                                      ConfigQuarantine &out, uint64_t limit, IniValueEncoding encoding,
+                                      ConfigDomainValidator validator) {
     if (primary.empty() || limit == 0 || limit > kRegistryIniLimit)
         return Error::fail("Invalid quarantine parameters");
     std::error_code ec;
@@ -1087,6 +1093,7 @@ Error Config::inspectQuarantine(const std::filesystem::path &primary, ConfigReco
     next._file = which == ConfigRecoveryFile::kPrevious ? backupPath(absolute) : absolute;
     next._limit = limit;
     next._encoding = encoding;
+    next._validator = std::move(validator);
     if (Error e = requireNoTransaction(absolute))
         return e;
     if (Error e = quarantineIdentity(next._file, next._size, next._identity))
@@ -1101,8 +1108,11 @@ Error Config::inspectQuarantine(const std::filesystem::path &primary, ConfigReco
         Config parsed;
         parsed._iniLimit = limit;
         parsed._encoding = encoding;
-        if (!parsed.parseStrict(*bytes))
-            return Error::fail("Valid configuration cannot be quarantined by exceptional recovery");
+        if (!parsed.parseStrict(*bytes)) {
+            parsed._loadedFile = true;
+            if (!next._validator || !next._validator(parsed))
+                return Error::fail("Valid configuration cannot be quarantined by exceptional recovery");
+        }
         // Bind bounded malformed candidates to exact bytes too.
         next._identity += '\0';
         next._identity += *bytes;
@@ -1123,8 +1133,8 @@ Error Config::confirmQuarantine(ConfigQuarantine &inspection, std::filesystem::p
     ConfigQuarantine current;
     const auto which = inspection._file == inspection._primary ?
                            ConfigRecoveryFile::kPrimary : ConfigRecoveryFile::kPrevious;
-    if (Error e = inspectQuarantine(inspection._primary, which, current,
-                                   inspection._limit, inspection._encoding))
+    if (Error e = inspectDomainQuarantine(inspection._primary, which, current,
+                                         inspection._limit, inspection._encoding, inspection._validator))
         return e;
     if (current._identity != inspection._identity || current._size != inspection._size ||
         current._oversized != inspection._oversized)

@@ -130,7 +130,11 @@ Error decodeRegistry(const Config &config, std::vector<LocalModRecord> &records)
             record.id = section.substr(4);
             record.game = config.get(section, "game");
             record.packageId = config.get(section, "package");
-            record.folder = std::filesystem::u8path(config.get(section, "folder"));
+            try {
+                record.folder = std::filesystem::u8path(config.get(section, "folder"));
+            } catch (const std::filesystem::filesystem_error &) {
+                return Error::fail("Invalid local registry folder encoding");
+            }
             if (!validRecord(record) || !folders.insert(record.folder).second)
                 return Error::fail("Invalid or duplicate local registry record");
             // Compare existing physical directories as well as their spelling.
@@ -224,8 +228,12 @@ Error LocalModRegistry::recover(const std::filesystem::path &path) {
 }
 
 Error LocalModRegistry::save() {
+    return saveDetailed().error;
+}
+
+ConfigSaveResult LocalModRegistry::saveDetailed(ConfigSaveFault fault) {
     if (_path.empty())
-        return Error::fail("Local registry has no destination");
+        return {ConfigSaveState::kFailed, Error::fail("Local registry has no destination")};
     Config config = _snapshot;
     // Keep ordinary metadata on retained records. Remove only records
     // explicitly absent from the staged registry, not unknown keys.
@@ -238,7 +246,7 @@ Error LocalModRegistry::save() {
     config.set("registry", "schema", "1");
     std::string revision;
     if (Error e = newContentIdentity(revision))
-        return e;
+        return {ConfigSaveState::kFailed, std::move(e)};
     config.set("registry", "revision", revision);
     for (const auto &record : _records) {
         const auto section = "mod:" + record.id;
@@ -246,10 +254,19 @@ Error LocalModRegistry::save() {
         config.set(section, "package", record.packageId);
         config.set(section, "folder", pathText(record.folder));
     }
-    if (Error e = config.saveRecoverable())
-        return e;
-    _snapshot = std::move(config);
-    return Error::success();
+    auto result = config.saveRecoverableDetailed(std::move(fault));
+    if (result.state == ConfigSaveState::kCommitted)
+        _snapshot = std::move(config);
+    return result;
+}
+
+Error LocalModRegistry::inspectQuarantine(const std::filesystem::path &path, ConfigRecoveryFile which,
+                                         ConfigQuarantine &out) {
+    return Config::inspectDomainQuarantine(path, which, out, kRegistryIniLimit, IniValueEncoding::kManaged,
+        [](const Config &file) {
+            std::vector<LocalModRecord> ignored;
+            return decodeRegistry(file, ignored);
+        });
 }
 
 Error LocalModRegistry::registerFolder(std::string_view game, const std::filesystem::path &folder,

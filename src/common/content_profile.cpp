@@ -226,31 +226,39 @@ Error readStoredContentProfile(const std::filesystem::path &root, std::string_vi
 }
 
 Error writeStoredContentProfile(const std::filesystem::path &root, StoredContentProfile &profile) {
+    return writeStoredContentProfileDetailed(root, profile).error;
+}
+
+ConfigSaveResult writeStoredContentProfileDetailed(const std::filesystem::path &root,
+                                                   StoredContentProfile &profile, ConfigSaveFault fault) {
+    const auto failed = [](Error error) {
+        return ConfigSaveResult{ConfigSaveState::kFailed, std::move(error)};
+    };
     std::filesystem::path path;
     if (Error e = contentProfilePath(root, profile.targetId, profile.profileId, path))
-        return e;
+        return failed(std::move(e));
     if (profile.name.empty())
-        return Error::fail("Profile display name is required");
+        return failed(Error::fail("Profile display name is required"));
     if (Error e = validateProfile(profile.choices))
-        return e;
+        return failed(std::move(e));
     for (const auto &id : profile.choices.enabledMods)
         if (!validLocalContentId(id))
-            return Error::fail("Stored profile requires local mod identities");
+            return failed(Error::fail("Stored profile requires local mod identities"));
     Config file;
     if (Error e = file.loadStrict(path, true, kProfileIniLimit, IniValueEncoding::kManaged))
-        return e;
+        return failed(std::move(e));
     if (file.loadedFile()) {
         StoredContentProfile previous;
         if (Error e = decodeStoredProfile(file, profile.targetId, profile.profileId, previous))
-            return e;
+            return failed(std::move(e));
         if (profile.revision.empty() || previous.revision != profile.revision)
-            return Error::fail("Profile changed since load; reload before saving");
+            return failed(Error::fail("Profile changed since load; reload before saving"));
     } else if (!profile.revision.empty()) {
-        return Error::fail("Previously loaded profile is missing");
+        return failed(Error::fail("Previously loaded profile is missing"));
     }
     std::string revision;
     if (Error e = newContentIdentity(revision))
-        return e;
+        return failed(std::move(e));
     file.set("profile", "schema", "1");
     file.set("profile", "target", profile.targetId);
     file.set("profile", "id", profile.profileId);
@@ -259,10 +267,23 @@ Error writeStoredContentProfile(const std::filesystem::path &root, StoredContent
     file.set("content", "mods", joinList(profile.choices.enabledMods));
     file.set("content", "official", joinList(profile.choices.officialContent));
     file.set("content", "native", profile.choices.nativeMod);
-    if (Error e = file.saveRecoverable())
+    auto result = file.saveRecoverableDetailed(std::move(fault));
+    if (result.state == ConfigSaveState::kCommitted)
+        profile.revision = std::move(revision);
+    return result;
+}
+
+Error inspectStoredProfileQuarantine(const std::filesystem::path &root, std::string_view targetId,
+                                     std::string_view profileId, ConfigRecoveryFile which,
+                                     ConfigQuarantine &out) {
+    std::filesystem::path path;
+    if (Error e = contentProfilePath(root, targetId, profileId, path))
         return e;
-    profile.revision = std::move(revision);
-    return Error::success();
+    return Config::inspectDomainQuarantine(path, which, out, kProfileIniLimit, IniValueEncoding::kManaged,
+        [target = std::string(targetId), id = std::string(profileId)](const Config &file) {
+            StoredContentProfile ignored;
+            return decodeStoredProfile(file, target, id, ignored);
+        });
 }
 
 Error readStoredContentProfileBackup(const std::filesystem::path &root, std::string_view targetId,

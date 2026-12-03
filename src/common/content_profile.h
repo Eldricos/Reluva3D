@@ -59,6 +59,14 @@ Error readStoredContentProfile(const std::filesystem::path &root, std::string_vi
  * Does not change reluva.ini.
  */
 Error writeStoredContentProfile(const std::filesystem::path &root, StoredContentProfile &profile);
+/** Detailed save outcome; caller revision changes only on committed publication. */
+ConfigSaveResult writeStoredContentProfileDetailed(const std::filesystem::path &root,
+                                                   StoredContentProfile &profile,
+                                                   ConfigSaveFault fault = {});
+/** Inspect a damaged or domain-invalid profile generation for quarantine. */
+Error inspectStoredProfileQuarantine(const std::filesystem::path &root, std::string_view targetId,
+                                     std::string_view profileId, ConfigRecoveryFile which,
+                                     ConfigQuarantine &out);
 
 /** Inspect a previous generation without modifying the primary. */
 Error readStoredContentProfileBackup(const std::filesystem::path &root, std::string_view targetId,
