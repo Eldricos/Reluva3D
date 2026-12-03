@@ -254,6 +254,34 @@ Start with an opt-in shared component; do not change engine behavior
 until an adapter is implemented. Reuse Archive and SearchSet where
 appropriate; physical path lookup needs a separate interface.
 
+### Phase 1 acceptance status
+
+This is an implementation inventory, not a passing test report. Do not
+close Phase 1 until verification and the owner's review are complete.
+
+| Acceptance item | Evidence or remaining work |
+|---|---|
+| Shared content types and resolved plans | Implemented; private plan fields, resolver and restart helper |
+| Resource precedence, enumeration and provenance | Implemented; frozen name indexes, exact deletions, namespace checks |
+| Discovery and optional metadata | Implemented; bounded reads and folder fallback |
+| Dependencies and release selection | Implemented; official transitions and native allowlist |
+| Profile persistence | Implemented in Config; incomplete schema rejected; atomic save and recovery open |
+| Read-only source handling | Implemented for loose resources; POSIX descriptor reads; Windows containment open |
+| Writable storage | Path derivation and preparation implemented; per-write containment open |
+| Synthetic regression tests | Written; execution and portability unverified |
+| Build and repository checks | Awaiting CI results; no local full build |
+| Design review | Owner decisions pending; use review register below |
+
+Persistence audit: Config::load clears the previous state before opening
+and treats all open failures as first run. It does not check stream
+errors after parsing. Config::save truncates the destination directly
+and checks the stream before close. This can lose unrelated settings,
+not only profiles. Prefer an opt-in atomic save interface or a reviewed
+shared Config change rather than silently changing all existing engine
+settings. Test unreadable files, interrupted saves, replacement errors,
+empty values, preservation of previous configuration and platform
+behavior. A schema check alone does not recover a damaged INI.
+
 ### Phase 1 review register
 
 Review every item here before declaring Phase 1 complete. These are
