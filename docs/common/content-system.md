@@ -1128,7 +1128,7 @@ Phase 1 owner review.
 | B8 | R1.3, R1.5 | Pending | Phase 2 operation UI |
 | C1 | R1.1 | Initial | None |
 | C2 | R1.1 | Initial | None |
-| C3 | R1.1 | Pending | None |
+| C3 | R1.1 | OS lock correction implemented; tests unverified | None |
 | C4 | R1.1 | Initial | Phase 2 reconciliation UI |
 | C5 | R1.1 | Initial | Phase 2 confirmation UI |
 | C6 | R1.1 | Initial | Phase 2 exceptional recovery UI |
@@ -1175,6 +1175,23 @@ regression; execution remains unverified. Lossless field encoding,
 unknown metadata preservation, OS locks, transaction publication,
 durability, recovery confirmation and failure injection remain open.
 This checkpoint is not R1.1 completion.
+
+#### R1.1 implementation checkpoint: writer locks
+
+The cooperating writer lock is a stable sibling regular file rather
+than a directory. Windows uses an exclusive LockFileEx byte range;
+Linux/macOS use nonblocking flock on an open descriptor. Handle
+validation rejects nonregular files, hard links and reparse points.
+Closing the handle releases ownership; the file remains in place.
+A legacy lock directory is rejected, not silently removed. Never
+unlink a lock file while another process may use it.
+
+The management directory must remain trusted. Advisory locks do not
+coordinate legacy/nonparticipating writers, and remote filesystem
+semantics require verification. No fallback bypasses a failed lock.
+The regression now holds a real OS lock and checks save rejection,
+then releases it. Process-crash and supported-platform verification
+remain pending. C3 has correction code, not verified completion.
 
 #### R1 acceptance gate
 

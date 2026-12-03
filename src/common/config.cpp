@@ -18,6 +18,9 @@
 #include <cerrno>
 #include <cstdlib>
 #include <cstdio>
+#include <fcntl.h>
+#include <sys/file.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #endif
 
@@ -190,30 +193,69 @@ std::filesystem::path backupPath(const std::filesystem::path &primary) {
     return path;
 }
 
-// Directory creation is exclusive on supported local filesystems.
-// Do not remove another writer's lock or guess that a lock is stale.
+// A stable lock file is never removed: unlinking a held lock would
+// allow another process to acquire a different physical file.
 class ConfigWriterLock {
 public:
+    ConfigWriterLock() = default;
+    ConfigWriterLock(const ConfigWriterLock &) = delete;
+    ConfigWriterLock &operator=(const ConfigWriterLock &) = delete;
     ~ConfigWriterLock() {
-        if (_held) {
-            std::error_code ec;
-            std::filesystem::remove(_path, ec);
-        }
+#if defined(_WIN32)
+        if (_file != INVALID_HANDLE_VALUE)
+            CloseHandle(_file);
+#else
+        if (_fd >= 0)
+            ::close(_fd);
+#endif
     }
 
     Error acquire(const std::filesystem::path &primary) {
-        _path = primary;
-        _path += ".lock";
+        auto path = primary;
+        path += ".lock";
+        // Reject directories and other legacy/unsafe lock entries before
+        // attempting to open; the opened handle is also checked below.
         std::error_code ec;
-        _held = std::filesystem::create_directory(_path, ec);
-        if (!_held || ec)
-            return Error::fail("Configuration writer lock unavailable: " + _path.string());
+        const auto status = std::filesystem::symlink_status(path, ec);
+        if (ec && ec != std::errc::no_such_file_or_directory)
+            return Error::fail("Cannot inspect configuration writer lock");
+        if (!ec && std::filesystem::exists(status) && !plainContentFile(path, status))
+            return Error::fail("Unsafe configuration writer lock");
+#if defined(_WIN32)
+        _file = CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE,
+                            FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS,
+                            FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        if (_file == INVALID_HANDLE_VALUE)
+            return Error::fail("Cannot open configuration writer lock");
+        BY_HANDLE_FILE_INFORMATION info{};
+        if (GetFileType(_file) != FILE_TYPE_DISK ||
+            !GetFileInformationByHandle(_file, &info) ||
+            (info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) ||
+            info.nNumberOfLinks != 1)
+            return Error::fail("Unsafe configuration writer lock handle");
+        OVERLAPPED range{};
+        if (!LockFileEx(_file, LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY,
+                        0, 1, 0, &range))
+            return Error::fail("Configuration writer lock unavailable");
+#else
+        _fd = ::open(path.c_str(), O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK, 0600);
+        if (_fd < 0)
+            return Error::fail("Cannot open configuration writer lock");
+        struct stat info{};
+        if (::fstat(_fd, &info) != 0 || !S_ISREG(info.st_mode) || info.st_nlink != 1)
+            return Error::fail("Unsafe configuration writer lock handle");
+        if (::flock(_fd, LOCK_EX | LOCK_NB) != 0)
+            return Error::fail("Configuration writer lock unavailable");
+#endif
         return Error::success();
     }
 
 private:
-    std::filesystem::path _path;
-    bool _held = false;
+#if defined(_WIN32)
+    HANDLE _file = INVALID_HANDLE_VALUE;
+#else
+    int _fd = -1;
+#endif
 };
 
 } // namespace
