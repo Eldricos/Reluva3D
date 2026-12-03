@@ -700,9 +700,14 @@ records local IDs, game, optional package ID and canonical folder;
 multiple copies of a package are distinct. Missing records persist and
 explicit relocation preserves identity only when the old folder is
 missing. Registry writes use atomic replacement; the caller still
-coordinates writers. Discovery integration belongs to R2. Strict
-parsing, backup recovery, writer coordination, migration and save
-compatibility namespaces remain R1 work. Do not begin Phase 2
+coordinates writers. Discovery integration belongs to R2. Dedicated
+profiles and the registry use bounded strict UTF-8 INI loading and
+strict atomic serialization, rejecting duplicate sections/keys,
+malformed lines, invalid UTF-8, unsafe file entries and oversized
+management files (4 MiB limit, independent of game resources).
+Legacy configuration parsing is unchanged. Backup recovery, writer
+coordination, migration and save compatibility namespaces remain
+R1 work. Do not begin Phase 2
 until R8 and owner acceptance are complete.
 
 ### Phase 2: integrated manager

@@ -123,7 +123,7 @@ Error LocalModRegistry::load(const std::filesystem::path &path) {
     if (path.empty() || ec)
         return Error::fail("Invalid local registry path");
     Config config;
-    if (Error e = config.loadChecked(absolute))
+    if (Error e = config.loadStrict(absolute, true))
         return e;
     const auto status = std::filesystem::symlink_status(absolute, ec);
     const bool missing = ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(status));
@@ -134,7 +134,7 @@ Error LocalModRegistry::load(const std::filesystem::path &path) {
     if (!missing) {
         if (config.get("registry", "schema") != "1")
             return Error::fail("Unsupported or damaged local mod registry");
-        for (const auto &section : config.targets()) {
+        for (const auto &section : config.sections()) {
             if (section == "registry")
                 continue;
             if (!section.starts_with("mod:") || !config.has(section, "package"))
@@ -157,11 +157,14 @@ Error LocalModRegistry::load(const std::filesystem::path &path) {
 Error LocalModRegistry::save() const {
     if (_path.empty())
         return Error::fail("Local registry has no destination");
+    LocalModRegistry previous;
+    if (Error e = previous.load(_path))
+        return e;
     Config config;
-    if (Error e = config.loadChecked(_path))
+    if (Error e = config.loadStrict(_path, true))
         return e;
     // Preserve no stale records: this registry owns its entire INI.
-    for (const auto &section : config.targets())
+    for (const auto &section : config.sections())
         config.removeSection(section);
     config.set("registry", "schema", "1");
     for (const auto &record : _records) {
@@ -170,7 +173,7 @@ Error LocalModRegistry::save() const {
         config.set(section, "package", record.packageId);
         config.set(section, "folder", pathText(record.folder));
     }
-    return config.saveAtomic();
+    return config.saveStrictAtomic();
 }
 
 Error LocalModRegistry::registerFolder(std::string_view game, const std::filesystem::path &folder,

@@ -3,6 +3,9 @@
 
 #include "common/config.h"
 
+#include "common/content_read.h"
+#include "common/content_path_checks.h"
+
 #include <fstream>
 #include <sstream>
 
@@ -107,7 +110,132 @@ Error Config::loadChecked(const std::filesystem::path &path) {
     return Error::success();
 }
 
+namespace {
+
+// Managed INI files are UTF-8, not the legacy game's code page.
+bool validIniText(std::string_view text) {
+    for (size_t i = 0; i < text.size();) {
+        const auto first = static_cast<unsigned char>(text[i++]);
+        if (first < 0x80) {
+            if ((first < 32 && first != '\t' && first != '\r' && first != '\n') || first == 127)
+                return false;
+            continue;
+        }
+        unsigned count = 0;
+        uint32_t cp = 0;
+        uint32_t minimum = 0;
+        if (first >= 0xc2 && first <= 0xdf) {
+            count = 1;
+            cp = first & 0x1f;
+            minimum = 0x80;
+        } else if (first >= 0xe0 && first <= 0xef) {
+            count = 2;
+            cp = first & 0x0f;
+            minimum = 0x800;
+        } else if (first >= 0xf0 && first <= 0xf4) {
+            count = 3;
+            cp = first & 0x07;
+            minimum = 0x10000;
+        } else {
+            return false;
+        }
+        if (count > text.size() - i)
+            return false;
+        while (count--) {
+            const auto next = static_cast<unsigned char>(text[i++]);
+            if ((next & 0xc0) != 0x80)
+                return false;
+            cp = (cp << 6) | (next & 0x3f);
+        }
+        if (cp < minimum || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff))
+            return false;
+    }
+    return true;
+}
+
+constexpr uint64_t kManagedIniLimit = 4 * 1024 * 1024;
+
+} // namespace
+
+Error Config::loadStrict(const std::filesystem::path &path, bool allowMissing) {
+    std::error_code ec;
+    const auto absolute = std::filesystem::absolute(path, ec);
+    if (path.empty() || ec || absolute.filename().empty())
+        return Error::fail("Invalid managed configuration path");
+    const auto status = std::filesystem::symlink_status(absolute, ec);
+    Config next;
+    next._path = absolute;
+    if (ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(status))) {
+        if (!allowMissing)
+            return Error::fail("Missing managed configuration: " + absolute.string());
+        *this = std::move(next);
+        return Error::success();
+    }
+    if (ec || !plainContentFile(absolute, status))
+        return Error::fail("Unsafe managed configuration: " + absolute.string());
+    // The caller owns the management directory. Canonicalize the parent
+    // to support platform aliases such as macOS /var; never follow the file.
+    const auto parent = std::filesystem::canonical(absolute.parent_path(), ec);
+    if (ec)
+        return Error::fail("Cannot resolve managed configuration directory");
+    std::vector<uint8_t> bytes;
+    if (Error e = readContentFile(parent / absolute.filename(), kManagedIniLimit, bytes))
+        return e;
+    std::string contents(bytes.begin(), bytes.end());
+    if (contents.starts_with("\xef\xbb\xbf"))
+        contents.erase(0, 3);
+    if (!validIniText(contents))
+        return Error::fail("Invalid UTF-8 or control character in managed configuration");
+    std::istringstream in(contents);
+    std::string line;
+    std::string section;
+    size_t lineNumber = 0;
+    while (std::getline(in, line)) {
+        ++lineNumber;
+        if (!line.empty() && line.back() == '\r')
+            line.pop_back();
+        if (line.find('\r') != std::string::npos)
+            return Error::fail("Unexpected carriage return in managed configuration");
+        line = trim(line);
+        if (line.empty() || line.front() == '#' || line.front() == ';')
+            continue;
+        if (line.front() == '[' && line.back() == ']') {
+            section = trim(line.substr(1, line.size() - 2));
+            if (section.empty() || section.find_first_of("[]") != std::string::npos ||
+                !next._sections.try_emplace(section).second)
+                return Error::fail("Invalid or duplicate section at line " + std::to_string(lineNumber));
+            continue;
+        }
+        const auto eq = line.find('=');
+        if (eq == std::string::npos || section.empty())
+            return Error::fail("Invalid setting at line " + std::to_string(lineNumber));
+        const auto key = trim(line.substr(0, eq));
+        if (key.empty() || key.front() == '[' ||
+            !next._sections.at(section).emplace(key, trim(line.substr(eq + 1))).second)
+            return Error::fail("Invalid or duplicate key at line " + std::to_string(lineNumber));
+    }
+    if (in.bad() || !in.eof())
+        return Error::fail("Incomplete managed configuration read");
+    *this = std::move(next);
+    return Error::success();
+}
+
+std::vector<std::string> Config::sections() const {
+    std::vector<std::string> out;
+    for (const auto &[name, values] : _sections)
+        out.push_back(name);
+    return out;
+}
+
 Error Config::saveAtomic() const {
+    return saveAtomicImpl(false);
+}
+
+Error Config::saveStrictAtomic() const {
+    return saveAtomicImpl(true);
+}
+
+Error Config::saveAtomicImpl(bool strict) const {
     std::error_code ec;
     if (_path.empty())
         return Error::fail("Configuration has no destination");
@@ -120,6 +248,8 @@ Error Config::saveAtomic() const {
     if (!ec && std::filesystem::exists(status) && !std::filesystem::is_regular_file(status))
         return Error::fail("Configuration destination is not a regular file");
 
+    if (strict && !ec && std::filesystem::exists(status) && !plainContentFile(destination, status))
+        return Error::fail("Unsafe managed configuration destination");
     std::ostringstream stream;
     for (const auto &[name, values] : _sections) {
         if (name.empty() || name != trim(name) || name.find_first_of("\r\n[]") != std::string::npos ||
@@ -131,7 +261,7 @@ Error Config::saveAtomic() const {
                 key.find_first_of("\r\n=") != std::string::npos || key.find('\0') != std::string::npos ||
                 value != trim(value) || value.find_first_of("\r\n") != std::string::npos ||
                 value.find('\0') != std::string::npos ||
-                (key.front() == '[' && !value.empty() && value.back() == ']'))
+                (key.front() == '[' && (strict || (!value.empty() && value.back() == ']'))))
                 return Error::fail("Configuration setting cannot be serialized: " + key);
             stream << key << '=' << value << '\n';
         }
@@ -140,6 +270,8 @@ Error Config::saveAtomic() const {
     if (!stream)
         return Error::fail("Cannot serialize configuration");
     const auto text = stream.str();
+    if (strict && (text.size() > kManagedIniLimit || !validIniText(text)))
+        return Error::fail("Managed configuration exceeds limit or contains invalid text");
 #if defined(_WIN32)
     // GetTempFileName creates the temporary file in the destination directory.
     wchar_t temporary[MAX_PATH]{};

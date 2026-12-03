@@ -86,6 +86,35 @@ void testAtomic(const std::filesystem::path &tmp) {
     CHECK(loaded.enabledMods == std::vector<std::string>{"b"});
 }
 
+void testStrictConfig(const std::filesystem::path &tmp) {
+    const auto path = tmp / "strict.ini";
+    Config config;
+    config.set("keep", "value", "original");
+    CHECK(config.loadStrict(path));
+    CHECK(config.get("keep", "value") == "original");
+    CHECK(!config.loadStrict(path, true));
+    std::ofstream(path, std::ios::binary) << "\xef\xbb\xbf[profile]\r\nname=Caf\xc3\xa9\r\n";
+    CHECK(!config.loadStrict(path));
+    CHECK(config.get("profile", "name") == "Caf\xc3\xa9");
+    for (const auto *invalid : {"[profile]\nname=a\nname=b\n",
+                                "[profile]\n[profile]\n", "name=a\n",
+                                "[profile]\nbroken\n", "[profile]\nname=\xc0\xaf\n",
+                                "[profile]\nname=\xed\xa0\x80\n"}) {
+        std::ofstream(path, std::ios::binary) << invalid;
+        CHECK(config.loadStrict(path));
+        CHECK(config.get("profile", "name") == "Caf\xc3\xa9");
+    }
+    config.set("profile", "name", "\xff");
+    CHECK(config.saveStrictAtomic());
+    config.set("profile", "name", "valid");
+    CHECK(!config.saveStrictAtomic());
+    CHECK(!config.loadStrict(path));
+    CHECK(config.get("profile", "name") == "valid");
+    std::ofstream(path, std::ios::binary) << std::string(4 * 1024 * 1024 + 1, 'a');
+    CHECK(config.loadStrict(path));
+    CHECK(config.get("profile", "name") == "valid");
+}
+
 void testStoredProfiles(const std::filesystem::path &tmp) {
     const auto root = std::filesystem::absolute(tmp);
     StoredContentProfile profile{"install-1", "profile-1", "Enhanced", {{"mod-1"}, {}, {}}};
@@ -238,5 +267,6 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"profile persistence", testProfiles},
     {"atomic profile persistence", testAtomic},
     {"dedicated profile persistence", testStoredProfiles},
+    {"strict managed INI", testStrictConfig},
     {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},
 });
