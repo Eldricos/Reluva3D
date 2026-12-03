@@ -426,6 +426,27 @@ the decision and any follow-up work when reviewing each item.
 | Verification | Owner reports code/documentation CI failures, not build failures | Finish Phase 1 implementation, then correct standards checks and confirm test results before Phase 2 |
 | Commit history | First documentation commit lacks personal sign-off | Decide how to satisfy commit checks without rewriting shared history |
 
+### Phase 1 owner review decisions
+
+Decisions in this section are accepted design requirements. The
+implementation checkpoint predates them; code changes are queued
+until the complete review is finished.
+
+#### Group A: profiles and persistence (accepted)
+
+| ID | Accepted decision | Implementation follow-up |
+|---|---|---|
+| A1 | Dedicated INI profile files, with active profile reference and target RMS settings in reluva.ini | Replace embedded profile storage; define target-scoped paths and import/export |
+| A2 | Stable internal profile identifiers separate from editable display names | Keep identity and save paths stable on rename; support compatible import into another target |
+| A3 | Explicit vanilla operation; missing or damaged selected profiles are errors | Distinguish first run, intentional empty profiles, missing references and explicit temporary safe launch |
+| A4 | Atomic saving and transactional loading, one previous known-good generation, explicit recovery | Coordinate or detect concurrent writers; migrate legacy configuration callers after compatibility tests; defer multiple backup generations |
+| A5 | Target/profile save isolation with engine-defined compatibility namespaces | Preserve saves across rename and ordinary resource changes; use content fingerprints for generated cache, not save identity |
+
+All five recommendations were accepted by the owner with no additional
+conditions. Group A is decided, not implemented. Groups B through H
+remain open. No runtime behavior changes are included in this decision
+record.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide
