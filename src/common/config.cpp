@@ -162,6 +162,46 @@ bool validIniText(std::string_view text) {
     return true;
 }
 
+// An explicit first-line marker distinguishes encoded files from
+// provisional plain INIs. Only values requiring escaping are encoded;
+// literal values beginning with the escape prefix are escaped as well.
+constexpr std::string_view kEncodingHeader = "; reluva-managed-values=1";
+constexpr std::string_view kValuePrefix = "@hex:";
+
+int hexDigit(char c) {
+    if (c >= '0' && c <= '9')
+        return c - '0';
+    if (c >= 'a' && c <= 'f')
+        return c - 'a' + 10;
+    return -1;
+}
+
+bool decodeValue(std::string &value) {
+    if (!value.starts_with(kValuePrefix))
+        return true;
+    const auto hex = std::string_view(value).substr(kValuePrefix.size());
+    if (hex.size() % 2 != 0)
+        return false;
+    std::string decoded;
+    decoded.reserve(hex.size() / 2);
+    for (size_t i = 0; i < hex.size(); i += 2) {
+        const int high = hexDigit(hex[i]);
+        const int low = hexDigit(hex[i + 1]);
+        if (high < 0 || low < 0)
+            return false;
+        decoded += static_cast<char>(high * 16 + low);
+    }
+    if (!validIniText(decoded) || decoded.find('\0') != std::string::npos)
+        return false;
+    value = std::move(decoded);
+    return true;
+}
+
+bool needsValueEncoding(const std::string &value) {
+    return value != trim(value) || value.starts_with(kValuePrefix) ||
+           value.find_first_of("\r\n") != std::string::npos;
+}
+
 // Observe raw bytes, not parsed settings: a corrupt primary must be
 // recoverable, but a subsequent repair must not be silently replaced.
 Error observePrimary(const std::filesystem::path &path, uint64_t limit, bool &exists,
@@ -260,7 +300,8 @@ private:
 
 } // namespace
 
-Error Config::loadStrict(const std::filesystem::path &path, bool allowMissing, uint64_t limit) {
+Error Config::loadStrict(const std::filesystem::path &path, bool allowMissing, uint64_t limit,
+                         IniValueEncoding encoding) {
     if (limit == 0 || limit > kRegistryIniLimit)
         return Error::fail("Invalid managed configuration byte limit");
     std::error_code ec;
@@ -272,6 +313,7 @@ Error Config::loadStrict(const std::filesystem::path &path, bool allowMissing, u
     next._path = absolute;
     next._strictLoaded = true;
     next._iniLimit = limit;
+    next._encoding = encoding;
     if (ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(status))) {
         if (!allowMissing)
             return Error::fail("Missing managed configuration: " + absolute.string());
@@ -294,6 +336,7 @@ Error Config::loadStrict(const std::filesystem::path &path, bool allowMissing, u
     if (!validIniText(contents))
         return Error::fail("Invalid UTF-8 or control character in managed configuration");
     std::istringstream in(contents);
+    bool encoded = false;
     std::string line;
     std::string section;
     size_t lineNumber = 0;
@@ -304,6 +347,12 @@ Error Config::loadStrict(const std::filesystem::path &path, bool allowMissing, u
         if (line.find('\r') != std::string::npos)
             return Error::fail("Unexpected carriage return in managed configuration");
         line = trim(line);
+        if (lineNumber == 1 && line.starts_with("; reluva-managed-values=")) {
+            if (encoding != IniValueEncoding::kManaged || line != kEncodingHeader)
+                return Error::fail("Unsupported managed INI value encoding");
+            encoded = true;
+            continue;
+        }
         if (line.empty() || line.front() == '#' || line.front() == ';')
             continue;
         if (line.front() == '[' && line.back() == ']') {
@@ -317,8 +366,11 @@ Error Config::loadStrict(const std::filesystem::path &path, bool allowMissing, u
         if (eq == std::string::npos || section.empty())
             return Error::fail("Invalid setting at line " + std::to_string(lineNumber));
         const auto key = trim(line.substr(0, eq));
+        auto value = trim(line.substr(eq + 1));
+        if (encoded && !decodeValue(value))
+            return Error::fail("Invalid encoded value at line " + std::to_string(lineNumber));
         if (key.empty() || key.front() == '[' ||
-            !next._sections.at(section).emplace(key, trim(line.substr(eq + 1))).second)
+            !next._sections.at(section).emplace(key, std::move(value)).second)
             return Error::fail("Invalid or duplicate key at line " + std::to_string(lineNumber));
     }
     if (in.bad() || !in.eof())
@@ -354,7 +406,7 @@ Error Config::saveRecoverable() {
     if (Error e = lock.acquire(_path))
         return e;
     Config current;
-    if (Error e = current.loadStrict(_path, true, _iniLimit))
+    if (Error e = current.loadStrict(_path, true, _iniLimit, _encoding))
         return e;
     if (current._loadedFile != _loadedFile || current._sections != _loadedSections)
         return Error::fail("Configuration changed since load; reload before saving");
@@ -380,18 +432,19 @@ Error Config::checkRecoverableSnapshot() const {
     if (!_strictLoaded || _path.empty() || _recoveryObserved)
         return Error::fail("Strict primary snapshot required");
     Config current;
-    if (Error e = current.loadStrict(_path, true, _iniLimit))
+    if (Error e = current.loadStrict(_path, true, _iniLimit, _encoding))
         return e;
     if (current._loadedFile != _loadedFile || current._sections != _loadedSections)
         return Error::fail("Configuration changed since load; reload before saving");
     return Error::success();
 }
 
-Error Config::loadBackup(const std::filesystem::path &primary, uint64_t limit) {
+Error Config::loadBackup(const std::filesystem::path &primary, uint64_t limit,
+                         IniValueEncoding encoding) {
     if (primary.empty())
         return Error::fail("Invalid backup destination");
     Config next;
-    if (Error e = next.loadStrict(backupPath(primary), false, limit))
+    if (Error e = next.loadStrict(backupPath(primary), false, limit, encoding))
         return e;
     if (Error e = observePrimary(primary, limit, next._recoveryPrimaryExists, next._recoveryPrimaryBytes))
         return e;
@@ -416,7 +469,7 @@ Error Config::restoreBackup(const std::filesystem::path &primary, const std::str
     if (Error e = lock.acquire(absolute))
         return e;
     Config current;
-    if (Error e = current.loadBackup(absolute, _iniLimit))
+    if (Error e = current.loadBackup(absolute, _iniLimit, _encoding))
         return e;
     if (current._sections != _loadedSections)
         return Error::fail("Backup changed since validation");
@@ -451,6 +504,12 @@ Error Config::serializeAtomic(bool strict, std::string &out) const {
         remaining -= size;
         return true;
     };
+    const bool managed = strict && _encoding == IniValueEncoding::kManaged;
+    if (managed) {
+        if (!reserveBytes(kEncodingHeader.size() + 1))
+            return Error::fail("Managed configuration exceeds byte limit");
+        stream << kEncodingHeader << '\n';
+    }
     for (const auto &[name, values] : _sections) {
         if (!reserveBytes(name.size()) || !reserveBytes(4))
             return Error::fail("Managed configuration exceeds byte limit");
@@ -461,13 +520,27 @@ Error Config::serializeAtomic(bool strict, std::string &out) const {
         for (const auto &[key, value] : values) {
             if (key.empty() || key != trim(key) || key.front() == '#' || key.front() == ';' ||
                 key.find_first_of("\r\n=") != std::string::npos || key.find('\0') != std::string::npos ||
-                value != trim(value) || value.find_first_of("\r\n") != std::string::npos ||
-                value.find('\0') != std::string::npos ||
+                (!managed && (value != trim(value) || value.find_first_of("\r\n") != std::string::npos)) ||
+                value.find('\0') != std::string::npos || (managed && !validIniText(value)) ||
                 (key.front() == '[' && (strict || (!value.empty() && value.back() == ']'))))
                 return Error::fail("Configuration setting cannot be serialized: " + key);
-            if (!reserveBytes(key.size()) || !reserveBytes(value.size()) || !reserveBytes(2))
+            if (!reserveBytes(key.size()) || !reserveBytes(2))
                 return Error::fail("Managed configuration exceeds byte limit");
-            stream << key << '=' << value << '\n';
+            stream << key << '=';
+            if (managed && needsValueEncoding(value)) {
+                if (!reserveBytes(kValuePrefix.size()) || value.size() > remaining / 2 ||
+                    !reserveBytes(value.size() * 2))
+                    return Error::fail("Managed configuration exceeds encoded byte limit");
+                constexpr char kHex[] = "0123456789abcdef";
+                stream << kValuePrefix;
+                for (unsigned char byte : value)
+                    stream << kHex[byte >> 4] << kHex[byte & 15];
+            } else {
+                if (!reserveBytes(value.size()))
+                    return Error::fail("Managed configuration exceeds byte limit");
+                stream << value;
+            }
+            stream << '\n';
         }
         stream << '\n';
     }

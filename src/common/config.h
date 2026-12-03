@@ -21,6 +21,9 @@ namespace reluva {
  * game's settings are all three merged, the most specific one set winning
  * (settingsFor).
  */
+/** Managed value encoding; legacy main INI remains plain. */
+enum class IniValueEncoding { kPlain, kManaged };
+
 class Config {
 public:
     static constexpr const char *kGlobalSection = "reluva";
@@ -48,7 +51,8 @@ public:
      * are allowed only when requested. Failure preserves this object.
      */
     Error loadStrict(const std::filesystem::path &path, bool allowMissing = false,
-                     uint64_t limit = kMainIniLimit);
+                     uint64_t limit = kMainIniLimit,
+                     IniValueEncoding encoding = IniValueEncoding::kPlain);
     /** All section names, including global and engine sections. */
     std::vector<std::string> sections() const;
     /** Replace the settings file only after a complete same-directory temporary write. */
@@ -64,7 +68,8 @@ public:
     /** Check a strict snapshot before preparing a multi-file operation. */
     Error checkRecoverableSnapshot() const;
     /** Read the previous generation and observe primary bytes for recovery. */
-    Error loadBackup(const std::filesystem::path &primary, uint64_t limit = kMainIniLimit);
+    Error loadBackup(const std::filesystem::path &primary, uint64_t limit = kMainIniLimit,
+                     IniValueEncoding encoding = IniValueEncoding::kPlain);
     /**
      * Explicitly restore a previously loaded and domain-validated backup.
      * Both the backup and observed primary must still match. Keep the backup.
@@ -107,6 +112,7 @@ private:
     std::map<std::string, std::map<std::string, std::string>> _sections;
     std::map<std::string, std::map<std::string, std::string>> _loadedSections;
     uint64_t _iniLimit = kMainIniLimit;
+    IniValueEncoding _encoding = IniValueEncoding::kPlain;
     bool _strictLoaded = false;
     bool _loadedFile = false;
     bool _recoveryObserved = false;

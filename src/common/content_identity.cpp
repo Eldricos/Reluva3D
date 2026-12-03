@@ -159,7 +159,7 @@ Error LocalModRegistry::load(const std::filesystem::path &path) {
     if (path.empty() || ec)
         return Error::fail("Invalid local registry path");
     Config config;
-    if (Error e = config.loadStrict(absolute, true, kRegistryIniLimit))
+    if (Error e = config.loadStrict(absolute, true, kRegistryIniLimit, IniValueEncoding::kManaged))
         return e;
     const bool missing = !config.loadedFile();
     if (missing) {
@@ -184,7 +184,7 @@ Error LocalModRegistry::recover(const std::filesystem::path &path) {
     if (path.empty() || ec)
         return Error::fail("Invalid local registry path");
     Config config;
-    if (Error e = config.loadBackup(absolute, kRegistryIniLimit))
+    if (Error e = config.loadBackup(absolute, kRegistryIniLimit, IniValueEncoding::kManaged))
         return e;
     std::vector<LocalModRecord> records;
     if (Error e = decodeRegistry(config, records))
@@ -204,9 +204,14 @@ Error LocalModRegistry::save() {
     if (_path.empty())
         return Error::fail("Local registry has no destination");
     Config config = _snapshot;
-    // Preserve no stale records: this registry owns its entire INI.
+    // Keep ordinary metadata on retained records. Remove only records
+    // explicitly absent from the staged registry, not unknown keys.
     for (const auto &section : config.sections())
-        config.removeSection(section);
+        if (section.starts_with("mod:") &&
+            std::none_of(_records.begin(), _records.end(), [&section](const LocalModRecord &record) {
+                return section == "mod:" + record.id;
+            }))
+            config.removeSection(section);
     config.set("registry", "schema", "1");
     std::string revision;
     if (Error e = newContentIdentity(revision))

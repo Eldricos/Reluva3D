@@ -1120,8 +1120,8 @@ Phase 1 owner review.
 | A8 | R1.2, R1.3 | Initial | Targeted conversion only if needed |
 | B1 | R1.1 | Initial | None |
 | B2 | R1.1 | Limit correction implemented; tests unverified | R2 manifest integration, R5 engine resource limits |
-| B3 | R1.1-R1.5 | Initial | R2/R3 required capability semantics |
-| B4 | R1.1-R1.2 | Initial | R2 engine name matching |
+| B3 | R1.1-R1.5 | Retained registry/profile keys; remaining policy open | R2/R3 required capability semantics |
+| B4 | R1.1-R1.2 | Managed encoding correction; tests unverified | R2 engine name matching |
 | B5 | R1.3 | Initial | R3 effective release, Phase 2 UI |
 | B6 | R1.3 | Initial | Phase 2 launcher integration |
 | B7 | R1.3 | Initial | Phase 2 migration workflow |
@@ -1192,6 +1192,27 @@ semantics require verification. No fallback bypasses a failed lock.
 The regression now holds a real OS lock and checks save rejection,
 then releases it. Process-crash and supported-platform verification
 remain pending. C3 has correction code, not verified completion.
+
+#### R1.1 implementation checkpoint: lossless managed values
+
+Dedicated profile, registry and portable INI writers opt into a
+first-line encoding marker (; reluva-managed-values=1). Ordinary
+values remain readable; values with significant edge whitespace,
+line breaks or literal @hex: prefixes use lowercase hexadecimal
+UTF-8 bytes following @hex:. Strict readers reject invalid escapes
+and unsupported marker versions. Unmarked provisional files retain
+plain syntax, including literal prefixes. Encoded bytes count toward
+the file budget. Main INI remains plain for existing legacy readers;
+unrepresentable main values fail rather than silently truncate.
+
+Registry updates preserve ordinary unknown keys on retained records;
+profile updates already preserve the loaded configuration. Portable
+data-model extension and unknown-section policy remain open for
+R1.5/R1.2; do not treat unknown metadata as capability authorization.
+Invalid UTF-8 and NUL remain rejected. Non-UTF-8 host filenames
+require explicit diagnostics rather than lossy conversion. The
+encoding convention is an implementation choice for owner review.
+Tests are added but not executed.
 
 #### R1 acceptance gate
 
