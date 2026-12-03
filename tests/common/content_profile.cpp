@@ -35,6 +35,9 @@ void testProfiles(const std::filesystem::path &tmp) {
     CHECK(loaded.enabledMods.empty());
     restored.set("one", "content.broken.schema", "");
     CHECK(loadContentProfile(restored, "one", "broken", loaded));
+    restored.set("one", "content.broken.schema", "1");
+    CHECK(loadContentProfile(restored, "one", "broken", loaded));
+    CHECK(loaded.enabledMods.empty());
     restored.set("one", "content.broken.schema", "2");
     CHECK(loadContentProfile(restored, "one", "broken", loaded));
 }

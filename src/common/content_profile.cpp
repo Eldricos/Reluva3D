@@ -123,6 +123,9 @@ Error loadContentProfile(const Config &config, const std::string &target, const 
         out = {};
         return Error::success();
     }
+    if (!config.has(target, key + "mods") || !config.has(target, key + "official") ||
+        !config.has(target, key + "native"))
+        return Error::fail("Incomplete content profile");
     if (Error e = parseList(config.get(target, key + "mods"), profile.enabledMods))
         return e;
     if (Error e = parseList(config.get(target, key + "official"), profile.officialContent))

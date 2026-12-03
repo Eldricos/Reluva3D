@@ -233,6 +233,23 @@ bytes, catalog paths or cross-category ordering. A full launch is
 required when those change. Engine-specific restart paths remain
 unconnected and must enforce this entry point in Phase 3.
 
+POSIX writable directory preparation now uses openat and mkdirat with
+no-follow directory descriptors and private permissions for new
+directories. Windows retains checked path creation. Root identity
+comparison supplements lexical overlap checks; traversal components
+are rejected before canonicalization. This is preparation only:
+returned paths do not pin directory handles and engines must enforce
+containment when opening writable files. Concurrent directory moves,
+mount aliases and omitted protected roots remain limitations.
+
+Schema 1 profiles now require all three choice keys even if empty.
+A truncated profile with a valid schema but missing fields is rejected.
+Config still writes its entire INI non-atomically; missing files and
+unreadable files are currently treated alike by Config::load.
+Atomic persistence and recovery require a separate Config audit
+before launcher integration. Regression tests cover partial profiles
+and protected-root preparation failures.
+
 Start with an opt-in shared component; do not change engine behavior
 until an adapter is implemented. Reuse Archive and SearchSet where
 appropriate; physical path lookup needs a separate interface.
@@ -246,7 +263,7 @@ the decision and any follow-up work when reviewing each item.
 | Item | Current choice or limitation | Review |
 |---|---|---|
 | Profile storage | Namespaced keys in target Config section; missing profile is vanilla | Keep or move to separate files; distinguish missing named profile from intentional vanilla; partial schema rejected |
-| Persistence | Existing Config save is not atomic | Decide whether atomic replacement and recovery are required |
+| Persistence | Existing Config save is not atomic; schema 1 requires all choice keys | Decide whether atomic replacement and recovery are required |
 | IDs | Lowercase ASCII; encoded folder IDs change on rename; reserved folder prefix | Review cross-root collisions, Unicode and migration |
 | Discovery | Hidden folders ignored; one invalid folder aborts scan | Prefer per-entry diagnostics and usable valid entries |
 | Manifest | Optional schema 1, 64 KiB limit, assets/native/patch types | Review size, UTF-8 validation (BOM accepted), unknown fields, types and authoring docs |
@@ -258,7 +275,7 @@ the decision and any follow-up work when reviewing each item.
 | Resource order | Last layer wins; exact-name whiteouts | Review directory deletion and ISO aliases; file/directory collisions rejected unless explicitly removed |
 | Physical paths | POSIX descriptor-relative source reads; Windows checked paths; enumeration and writes still race-prone | Review legitimate deduplication, Unicode aliases and handle-based containment |
 | Resource limits | Loose reads default to 256 MiB; configurable per archive | Review large assets, total memory use and streaming |
-| Writable data | Encoded paths and checked directory creation; caller supplies protected roots | Review save compatibility, partial directory creation and write containment |
+| Writable data | Encoded paths; POSIX descriptor-relative creation; caller supplies protected roots | Review save compatibility, partial directory creation and write containment |
 | Cache identity | Versioned MD5 of all mounted resources and caller context | Review streaming, cost, concurrent changes and stronger digest for multiplayer |
 | Metadata exclusion | Root manifest excluded by loose mod reader | Verify every archive and guest adapter |
 | Generic mount | Loose folders only; native mods and enhancements require adapters | Review archive factories, trusted catalog ownership and mount-time changes |

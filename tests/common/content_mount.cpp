@@ -103,12 +103,21 @@ void testPreparation(const std::filesystem::path &tmp) {
     CHECK(std::filesystem::is_directory(paths.settings));
     CHECK(std::filesystem::is_directory(paths.cache));
     CHECK(!std::filesystem::exists(base / "content"));
+    const auto saved = paths.saves;
+    CHECK(prepareContentPaths(data / ".." / "data", "game", "default", "cache", {base}, paths));
+    CHECK(paths.saves == saved);
+    CHECK(prepareContentPaths(tmp, "game", "default", "cache", {base}, paths));
+    CHECK(paths.saves == saved);
+    CHECK(!prepareContentPaths(data, "game", "default", "cache", {base}, paths));
     const auto cache = paths.cache;
     std::filesystem::remove(cache);
     std::error_code ec;
     std::filesystem::create_directory_symlink(base, cache, ec);
-    if (!ec)
+    if (!ec) {
         CHECK(prepareContentPaths(data, "game", "default", "cache", {base}, paths));
+        CHECK(paths.saves == saved);
+        CHECK(!std::filesystem::exists(base / "content"));
+    }
 }
 
 } // namespace
