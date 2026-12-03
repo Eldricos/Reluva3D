@@ -1110,6 +1110,57 @@ void testManagedPermissions(const std::filesystem::path &tmp) {
 #endif
 }
 
+void testPreparationOwnership(const std::filesystem::path &tmp) {
+    const auto path = tmp / "ownership.ini";
+    Config file;
+    CHECK(!file.loadStrict(path, true));
+    file.set("test", "value", "older");
+    CHECK(!file.saveRecoverable());
+    file.set("test", "value", "old");
+    CHECK(!file.saveRecoverable());
+    const auto stages = [&]() {
+        std::vector<std::filesystem::path> found;
+        for (const auto &entry : std::filesystem::directory_iterator(tmp))
+            if (entry.path().filename().string().starts_with(".reluva-config-"))
+                found.push_back(entry.path());
+        return found;
+    };
+    CHECK(stages().empty());
+    file.set("test", "value", "proposed");
+    unsigned readbacks = 0;
+    const auto failed = file.saveRecoverableDetailed([&](ConfigSavePoint point) {
+        return point == ConfigSavePoint::kReadbackTemporary && ++readbacks == 3;
+    });
+    CHECK(failed.state == ConfigSaveState::kFailed);
+    CHECK(stages().empty());
+    CHECK(!std::filesystem::exists(tmp / "ownership.ini.transaction"));
+    std::filesystem::path substituted;
+    const auto rejected = file.saveRecoverableDetailed([&](ConfigSavePoint point) {
+        if (point != ConfigSavePoint::kReadbackTemporary || !substituted.empty())
+            return false;
+        const auto found = stages();
+        CHECK(found.size() == 1);
+        if (found.size() != 1)
+            return true;
+        substituted = found.front();
+        // Preserve the original object so its physical ID cannot be reused.
+        std::filesystem::rename(substituted, tmp / "displaced-stage");
+        std::ofstream(substituted, std::ios::binary) << "unrelated";
+        return true;
+    });
+    CHECK(rejected.state == ConfigSaveState::kFailed);
+    CHECK(!substituted.empty());
+    std::ifstream in(substituted, std::ios::binary);
+    const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    CHECK(bytes == "unrelated");
+    CHECK(!std::filesystem::exists(tmp / "ownership.ini.transaction"));
+    Config read;
+    CHECK(!read.loadStrict(path));
+    CHECK(read.get("test", "value") == "old");
+    CHECK(!read.loadBackup(path));
+    CHECK(read.get("test", "value") == "older");
+}
+
 void testRecovery(const std::filesystem::path &tmp) {
     const auto path = tmp / "recoverable.ini";
     Config first;
@@ -1417,6 +1468,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"managed write interface isolation", testManagedWriteInterfaces},
     {"recovery domain validation", testRecoveryDomainValidation},
     {"managed POSIX permissions", testManagedPermissions},
+    {"prepared file ownership", testPreparationOwnership},
     {"profile domain quarantine and outcomes", testProfileDomainRecovery},
     {"recoverable managed INI", testRecovery},
     {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},

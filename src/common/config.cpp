@@ -574,11 +574,54 @@ enum class AtomicPublication { kNotReplaced, kUnknown, kReplaced };
 // Forward declaration: use the same checked file/change identity as recovery.
 Error quarantineIdentity(const std::filesystem::path &path, uint64_t &size, std::string &identity);
 
+// Physical identity deliberately excludes mutable timestamps and size.
+// The creation handle supplies the expected identity, not a later path lookup.
+#if defined(_WIN32)
+bool stagingObjectIdentity(HANDLE file, std::string &out) {
+    BY_HANDLE_FILE_INFORMATION info{};
+    if (GetFileType(file) != FILE_TYPE_DISK ||
+        !GetFileInformationByHandle(file, &info) || info.nNumberOfLinks != 1 ||
+        (info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)))
+        return false;
+    out = std::to_string(info.dwVolumeSerialNumber) + ":" +
+          std::to_string(info.nFileIndexHigh) + ":" + std::to_string(info.nFileIndexLow);
+    return true;
+}
+#else
+bool stagingObjectIdentity(int fd, std::string &out) {
+    struct stat info{};
+    if (::fstat(fd, &info) != 0 || !S_ISREG(info.st_mode) || info.st_nlink != 1)
+        return false;
+    out = std::to_string(info.st_dev) + ":" + std::to_string(info.st_ino);
+    return true;
+}
+#endif
+
+bool stagingPathIdentity(const std::filesystem::path &path, std::string &out) {
+#if defined(_WIN32)
+    const HANDLE file = CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES,
+                                    FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                    nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (file == INVALID_HANDLE_VALUE)
+        return false;
+    const bool ok = stagingObjectIdentity(file, out);
+    CloseHandle(file);
+#else
+    const int fd = ::open(path.c_str(), O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0)
+        return false;
+    const bool ok = stagingObjectIdentity(fd, out);
+    ::close(fd);
+#endif
+    return ok;
+}
+
 struct PreparedAtomicFile {
     std::filesystem::path destination;
     std::filesystem::path temporary;
     std::string directoryIdentity;
     std::string stagingIdentity;
+    std::string objectIdentity;
     std::vector<uint8_t> originalBytes;
     std::string_view bytes;
     uint64_t limit = 0;
@@ -593,19 +636,32 @@ struct PreparedAtomicFile {
     PreparedAtomicFile(const PreparedAtomicFile &) = delete;
     PreparedAtomicFile &operator=(const PreparedAtomicFile &) = delete;
 
+    bool ownsPath() const {
+        std::string identity, directory;
+        return !objectIdentity.empty() &&
+               !managementDirectoryIdentity(temporary, directory) &&
+               directory == directoryIdentity &&
+               stagingPathIdentity(temporary, identity) && identity == objectIdentity;
+    }
+
     bool stagingMatches() const {
         uint64_t size = 0;
-        std::string identity, directory;
-        return !managementDirectoryIdentity(temporary, directory) &&
-               directory == directoryIdentity &&
+        std::string identity;
+        return ownsPath() &&
                !quarantineIdentity(temporary, size, identity) &&
                identity == stagingIdentity && size == bytes.size();
     }
 
     ~PreparedAtomicFile() {
-        if (owned && stagingMatches()) {
-            std::error_code ec;
-            std::filesystem::remove(temporary, ec);
+        // A partially written stage has no final observation yet. Once
+        // sealed, retain any changed stage rather than deleting it.
+        try {
+            if (owned && (stagingIdentity.empty() ? ownsPath() : stagingMatches())) {
+                std::error_code ec;
+                std::filesystem::remove(temporary, ec);
+            }
+        } catch (...) {
+            // Cleanup is best-effort and must not terminate unwinding.
         }
     }
 };
@@ -673,7 +729,10 @@ Error prepareAtomicBytes(const std::filesystem::path &path, std::string_view tex
     }
     if (file == INVALID_HANDLE_VALUE)
         return Error::fail("Cannot allocate unique temporary configuration");
-    bool ok = !inject(ConfigSavePoint::kWriteTemporary);
+    prepared.temporary = temporary;
+    prepared.directoryIdentity = directoryIdentity;
+    prepared.owned = stagingObjectIdentity(file, prepared.objectIdentity);
+    bool ok = prepared.owned && !inject(ConfigSavePoint::kWriteTemporary);
     size_t offset = 0;
     while (ok && offset < text.size()) {
         const auto remaining = text.size() - offset;
@@ -692,10 +751,8 @@ Error prepareAtomicBytes(const std::filesystem::path &path, std::string_view tex
     }
     if (ok && strict)
         ok = !inject(ConfigSavePoint::kReadbackTemporary) && !verifyStagedBytes(temporary, text);
-    if (!ok) {
-        DeleteFileW(temporary.c_str());
+    if (!ok)
         return Error::fail("Cannot prepare configuration staging file");
-    }
 #else
     mode_t permissions = 0600;
     uid_t owner = ::geteuid();
@@ -715,7 +772,10 @@ Error prepareAtomicBytes(const std::filesystem::path &path, std::string_view tex
     const int fd = ::mkstemp(pattern.data());
     if (fd < 0)
         return Error::fail("Cannot create temporary configuration");
-    bool ok = !inject(ConfigSavePoint::kWriteTemporary);
+    prepared.temporary = std::filesystem::path(pattern);
+    prepared.directoryIdentity = directoryIdentity;
+    prepared.owned = stagingObjectIdentity(fd, prepared.objectIdentity);
+    bool ok = prepared.owned && !inject(ConfigSavePoint::kWriteTemporary);
     // Keep mkstemp's private mode throughout the data write.
     size_t offset = 0;
     while (ok && offset < text.size()) {
@@ -749,10 +809,8 @@ Error prepareAtomicBytes(const std::filesystem::path &path, std::string_view tex
         ok = false;
     if (ok && strict)
         ok = !inject(ConfigSavePoint::kReadbackTemporary) && !verifyStagedBytes(std::filesystem::path(pattern), text);
-    if (!ok) {
-        ::unlink(pattern.c_str());
+    if (!ok)
         return Error::fail("Cannot prepare configuration staging file");
-    }
     const std::filesystem::path temporary(pattern);
     prepared.original = original;
 #endif
@@ -764,10 +822,11 @@ Error prepareAtomicBytes(const std::filesystem::path &path, std::string_view tex
     prepared.limit = limit;
     prepared.strict = strict;
     prepared.replacing = replacing;
+    if (!prepared.ownsPath())
+        return Error::fail("Prepared configuration no longer names the created file");
     uint64_t size = 0;
     if (Error e = quarantineIdentity(temporary, size, prepared.stagingIdentity))
         return e;
-    prepared.owned = true;
     if (size != text.size() || !prepared.stagingMatches())
         return Error::fail("Prepared configuration identity changed");
     return Error::success();
@@ -1371,6 +1430,9 @@ ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault, ConfigDo
             if (Error e = prepareAtomicBytes(backupPath(_path), *intent.oldPrimary, true, fault,
                                              _iniLimit, preparedBackup))
                 return failed(std::move(e));
+        if (!preparedIntent.stagingMatches() || !preparedPrimary.stagingMatches() ||
+            (intent.oldPrimary && !preparedBackup.stagingMatches()))
+            return failed(Error::fail("Prepared transaction files changed before intent publication"));
         if (Error e = syncConfigurationDirectory(_path))
             return failed(std::move(e));
         if (Error e = checkTransactionState(_path, _iniLimit, _encoding, binding, {},
