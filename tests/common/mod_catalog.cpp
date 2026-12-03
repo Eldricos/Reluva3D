@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "common/mod_catalog.h"
+#include "tests/support/test.h"
+
+#include <fstream>
+
+using namespace reluva;
+
+namespace {
+
+void testCatalog(const std::filesystem::path &tmp) {
+    const auto root = tmp / "mods";
+    std::vector<ModInfo> mods;
+    CHECK(!discoverMods(root, mods) && mods.empty());
+    std::filesystem::create_directories(root / "My Mod");
+    std::filesystem::create_directories(root / "Patch");
+    std::ofstream(root / "Patch" / "Reluva.Mod.INI")
+        << "[mod]\nschema=1\nid=patch\nname=Better Patch\ntype=patch\n"
+           "[dependencies]\nrequired=folder.my_20mod\n[compatibility]\nengine=test\n";
+    CHECK(!discoverMods(root, mods));
+    CHECK(mods.size() == 2);
+    if (mods.size() != 2)
+        return;
+    CHECK(mods[0].name == "My Mod" && mods[0].id == "folder.my_20mod");
+    CHECK(mods[1].name == "Better Patch" && mods[1].kind == ContentKind::kCompatibilityPatch);
+    CHECK(!validateMods(mods, {"folder.my_20mod", "patch"}, "test", "game"));
+    CHECK(validateMods(mods, {"patch"}, "test", "game"));
+    CHECK(validateMods(mods, {"patch", "folder.my_20mod"}, "test", "game"));
+    CHECK(validateMods(mods, {"folder.my_20mod", "patch"}, "other", "game"));
+    CHECK(!validateMods(mods, {}, "test", "game"));
+    mods[0].required = {"patch"};
+    CHECK(validateMods(mods, {"folder.my_20mod", "patch"}, "test", "game"));
+    std::ofstream(root / "Patch" / "Reluva.Mod.INI") << "[mod]\nschema=2\n";
+    CHECK(discoverMods(root, mods));
+    CHECK(mods.size() == 2);
+    std::ofstream(root / "Patch" / "Reluva.Mod.INI") << "[mod]\nschema=1\ntype=official_patch\n";
+    CHECK(discoverMods(root, mods));
+    std::ofstream(root / "Patch" / "Reluva.Mod.INI") << "[mod]\nschema=1\nid=same\n";
+    std::ofstream(root / "My Mod" / "reluva.mod.ini") << "[mod]\nschema=1\nid=SAME\n";
+    CHECK(discoverMods(root, mods));
+}
+
+} // namespace
+
+static const reluva::test::Suite kSuite("common.unit.mod_catalog", {
+    {"discovery and dependencies", testCatalog},
+});

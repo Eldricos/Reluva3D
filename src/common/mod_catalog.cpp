@@ -1,0 +1,219 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "common/mod_catalog.h"
+
+#include "common/fs.h"
+
+#include <algorithm>
+#include <fstream>
+#include <map>
+#include <set>
+
+namespace reluva {
+
+namespace {
+
+std::string trim(std::string_view value) {
+    const auto first = value.find_first_not_of(" \t\r");
+    if (first == std::string_view::npos)
+        return {};
+    return std::string(value.substr(first, value.find_last_not_of(" \t\r") - first + 1));
+}
+
+bool validId(std::string_view id) {
+    return !id.empty() && id != "." && id != ".." &&
+           id.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789._-") == std::string_view::npos;
+}
+
+std::string folderId(std::string_view name) {
+    // Encode bytes rather than collapsing different folder names to one ID.
+    const std::string lower = fs::toLower(name);
+    std::string id = "folder.";
+    for (unsigned char c : lower) {
+        if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '.')
+            id += static_cast<char>(c);
+        else {
+            constexpr char kHex[] = "0123456789abcdef";
+            id += '_';
+            id += kHex[c >> 4];
+            id += kHex[c & 15];
+        }
+    }
+    return id;
+}
+
+Error parseIds(std::string_view text, std::vector<std::string> &out) {
+    if (text.empty())
+        return Error::success();
+    std::set<std::string> seen;
+    while (true) {
+        const auto comma = text.find(',');
+        auto id = fs::toLower(trim(text.substr(0, comma)));
+        if (!validId(id) || !seen.insert(id).second)
+            return Error::fail("Invalid or duplicate dependency ID: " + id);
+        out.push_back(std::move(id));
+        if (comma == std::string_view::npos)
+            return Error::success();
+        text.remove_prefix(comma + 1);
+    }
+}
+
+Error readManifest(const std::filesystem::path &path, ModInfo &mod) {
+    std::error_code ec;
+    const auto size = std::filesystem::file_size(path, ec);
+    if (ec || size > 65536)
+        return Error::fail("Cannot read manifest or manifest exceeds 64 KiB");
+    std::ifstream in(path, std::ios::binary);
+    if (!in)
+        return Error::fail("Cannot open manifest");
+    std::map<std::string, std::string> fields;
+    std::string section;
+    std::string line;
+    while (std::getline(in, line)) {
+        if (line.find('\0') != std::string::npos)
+            return Error::fail("NUL in manifest");
+        line = trim(line);
+        if (line.empty() || line.front() == '#' || line.front() == ';')
+            continue;
+        if (line.front() == '[' && line.back() == ']') {
+            section = fs::toLower(trim(std::string_view(line).substr(1, line.size() - 2)));
+            if (section.empty())
+                return Error::fail("Empty manifest section");
+            continue;
+        }
+        const auto eq = line.find('=');
+        if (eq == std::string::npos || section.empty())
+            return Error::fail("Invalid manifest line");
+        const auto key = fs::toLower(trim(std::string_view(line).substr(0, eq)));
+        if (key.empty() || !fields.emplace(section + "." + key, trim(std::string_view(line).substr(eq + 1))).second)
+            return Error::fail("Empty or duplicate manifest key");
+    }
+    if (!in.eof() || in.bad())
+        return Error::fail("Cannot read manifest");
+    if (fields["mod.schema"] != "1")
+        return Error::fail("Unsupported manifest schema");
+    if (fields.count("mod.id")) {
+        mod.id = fs::toLower(fields["mod.id"]);
+        if (!validId(mod.id) || mod.id.starts_with("folder."))
+            return Error::fail("Invalid or reserved mod ID");
+    }
+    if (!fields["mod.name"].empty())
+        mod.name = fields["mod.name"];
+    mod.version = fields["mod.version"];
+    mod.author = fields["mod.author"];
+    mod.description = fields["mod.description"];
+    mod.engine = fields["compatibility.engine"];
+    mod.game = fields["compatibility.game"];
+    const auto type = fields["mod.type"];
+    if (type == "native")
+        mod.kind = ContentKind::kNativeMod;
+    else if (type == "patch")
+        mod.kind = ContentKind::kCompatibilityPatch;
+    else if (!type.empty() && type != "assets")
+        return Error::fail("Unsupported community mod type: " + type);
+    if (Error e = parseIds(fields["dependencies.required"], mod.required))
+        return e;
+    return parseIds(fields["conflicts.mods"], mod.conflicts);
+}
+
+Error inspectFolder(ModInfo &mod) {
+    std::error_code ec;
+    std::filesystem::path manifest;
+    std::set<std::string> names;
+    for (std::filesystem::recursive_directory_iterator it(mod.folder, ec), end; !ec && it != end; it.increment(ec)) {
+        const auto status = it->symlink_status(ec);
+        if (ec)
+            break;
+        if (std::filesystem::is_symlink(status) ||
+            (!std::filesystem::is_directory(status) && !std::filesystem::is_regular_file(status)))
+            return Error::fail("Unsupported entry: " + it->path().string());
+        const auto name = normalizeArchiveName(it->path().lexically_relative(mod.folder).generic_string());
+        if (!names.insert(name).second)
+            return Error::fail("Case collision: " + name);
+        if (name == "reluva.mod.ini") {
+            if (!std::filesystem::is_regular_file(status))
+                return Error::fail("Manifest is not a file");
+            manifest = it->path();
+        }
+    }
+    if (ec)
+        return Error::fail("Cannot inspect mod: " + ec.message());
+    if (!manifest.empty())
+        return readManifest(manifest, mod);
+    return Error::success();
+}
+
+} // namespace
+
+Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out) {
+    std::error_code ec;
+    const auto status = std::filesystem::symlink_status(root, ec);
+    if (ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(status))) {
+        out.clear();
+        return Error::success();
+    }
+    if (ec || !std::filesystem::is_directory(status))
+        return Error::fail("Invalid mod root: " + root.string());
+    std::vector<ModInfo> mods;
+    std::set<std::string> ids;
+    for (std::filesystem::directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec)) {
+        const auto entry = it->symlink_status(ec);
+        if (ec)
+            break;
+        if (std::filesystem::is_symlink(entry))
+            return Error::fail("Symlink in mod root: " + it->path().string());
+        if (!std::filesystem::is_directory(entry))
+            continue;
+        ModInfo mod;
+        mod.folder = it->path();
+        mod.name = mod.folder.filename().string();
+        if (mod.name.starts_with("."))
+            continue;
+        mod.id = folderId(mod.name);
+        if (Error e = inspectFolder(mod))
+            return Error::fail(mod.folder.string() + ": " + e.message);
+        if (!ids.insert(mod.id).second)
+            return Error::fail("Duplicate mod ID: " + mod.id);
+        mods.push_back(std::move(mod));
+    }
+    if (ec)
+        return Error::fail("Cannot list mods: " + ec.message());
+    std::sort(mods.begin(), mods.end(), [](const ModInfo &a, const ModInfo &b) { return a.id < b.id; });
+    out = std::move(mods);
+    return Error::success();
+}
+
+Error validateMods(const std::vector<ModInfo> &catalog, const std::vector<std::string> &enabled,
+                   std::string_view engine, std::string_view game) {
+    std::map<std::string, const ModInfo *> byId;
+    for (const auto &mod : catalog)
+        if (!byId.emplace(mod.id, &mod).second)
+            return Error::fail("Duplicate mod ID: " + mod.id);
+    std::set<std::string> active;
+    for (const auto &id : enabled) {
+        if (!byId.count(id))
+            return Error::fail("Missing mod: " + id);
+        if (!active.insert(id).second)
+            return Error::fail("Repeated enabled mod: " + id);
+    }
+    std::set<std::string> loaded;
+    for (const auto &id : enabled) {
+        const auto &mod = *byId.at(id);
+        if ((!mod.engine.empty() && mod.engine != engine) || (!mod.game.empty() && mod.game != game))
+            return Error::fail("Incompatible mod: " + id);
+        for (const auto &conflict : mod.conflicts)
+            if (active.count(conflict))
+                return Error::fail(id + " conflicts with " + conflict);
+        for (const auto &required : mod.required) {
+            if (!active.count(required))
+                return Error::fail(id + " requires enabled mod " + required);
+            if (!loaded.count(required))
+                return Error::fail(id + " requires " + required + " earlier (order or dependency cycle)");
+        }
+        loaded.insert(id);
+    }
+    return Error::success();
+}
+
+} // namespace reluva

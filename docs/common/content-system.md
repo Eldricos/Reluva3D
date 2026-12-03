@@ -78,7 +78,7 @@ existing game folders without importing or rewriting them.
   a validated launch plan.
 - [ ] Implement read-only resource lookup, provenance, merged listing
   and virtual deletions with deterministic case handling.
-- [ ] Add safe folder discovery and optional manifest parsing.
+- [x] Add folder discovery and optional manifest parsing (initial catalog).
 - [ ] Add dependency validation, profile persistence and target-level
   configuration; separate official release and native selection.
 - [ ] Add synthetic tests for precedence, disabled content, deletions,
@@ -90,6 +90,20 @@ resource provenance, merged listing and exact-name virtual deletions.
 It rejects duplicate layer IDs and unsafe logical names. It does not
 secure physical archive paths or validate official dependencies yet.
 Synthetic tests are registered; build and execution remain unverified.
+
+ModCatalog discovery is implemented by discoverMods. Missing roots are
+empty catalogs; invalid folders fail the scan without replacing the
+previous catalog. Folder IDs use a reserved folder. prefix and encoded
+lowercase bytes. Manifest IDs are lowercase ASCII letters, digits, dots,
+underscores and hyphens; the folder. prefix is reserved. A manifest
+requires schema=1; supported types are assets, native and patch.
+Required IDs must precede their dependants in the enabled list; missing
+IDs, cycles, conflicts and engine/game mismatches are rejected. Official
+identity cannot be declared in a community manifest. Unknown fields
+are not interpreted yet, including release constraints and load hints.
+Discovery rejects symlinks and case collisions at scan time, but is not
+a secure mount: containment at read time and metadata exclusion remain
+required before connecting the catalog to an engine.
 
 Start with an opt-in shared component; do not change engine behavior
 until an adapter is implemented. Reuse Archive and SearchSet where
