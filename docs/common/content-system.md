@@ -722,7 +722,14 @@ A crashed writer can leave a lock directory requiring explicit
 operator reconciliation. Locks coordinate participating writers only,
 not legacy callers or arbitrary external edits. Full power-loss
 durability and trusted directory containment are not claimed.
-Migration and save compatibility namespaces remain R1 work. Do not begin Phase 2
+Explicit embedded profile migration now requires a stable target ID,
+a prepared management directory and explicit legacy-to-local mod ID
+mappings. It writes the dedicated profile before saving the main
+configuration through the recoverable snapshot API. Legacy keys remain
+for rollback; a failed main save can leave an unreferenced profile.
+Engine-defined save namespaces now have separate path calculation and
+preparation helpers; existing saves are not moved automatically.
+Portable import/export and launcher migration remain outstanding. Do not begin Phase 2
 until R8 and owner acceptance are complete.
 
 ### R1 review register
@@ -739,14 +746,14 @@ forward. This register does not supersede the accepted A-H decisions.
 | Registry | External schema-1 INI; local ID distinct from optional package ID; folder canonicalized | Review game scope, duplicate physical aliases, missing copies and R2 discovery contract |
 | Relocation | Explicit reconciliation only if old path missing; no byte identity verification | Review replacement identity evidence and user confirmation |
 | Managed INI | Strict UTF-8, optional BOM, duplicate rejection, 4 MiB metadata cap | Review cap, unknown fields, whitespace rules, encoding and round-trip tests; engine resources unaffected |
-| Legacy configuration | Existing permissive APIs retained; no launcher migration yet | Review explicit migration, target selection persistence and concurrent legacy callers |
+| Legacy configuration | Explicit migration requires strict main snapshot, preassigned target ID, explicit local mappings; retains embedded keys | Review orphan profile cleanup, legacy rollback, target directory preparation and nonparticipating writers |
 | Profile selection | No reference is first-run vanilla; empty reference explicit vanilla; named missing/damaged profile error | Review partial target metadata and temporary vanilla state |
 | Storage containment | Trusted management directories supplied by caller; parent canonicalization permits platform aliases | Review directory preparation and protected roots; operation-level containment belongs to R5 |
 | Backup policy | One previous parsed generation, reserialized rather than byte-for-byte copy | Review failed-save rotation, preservation of comments, recovery evidence and domain validation |
 | Writer coordination | Exclusive sibling lock directory, parsed snapshot comparison and opaque profile revisions | Review crash-stale locks, alias paths, nonparticipating writers, unversioned profiles and revision replay after recovery |
 | Durability | Atomic replacement and file flush; no complete power-loss guarantee | Review directory sync, Windows temporary handle safety, permissions and platform constraints |
 | Recovery | Domain-validated explicit profile/registry restore; backup retained | Review restoration of earlier revisions, stale editor replay and recovery confirmation |
-| Save compatibility | Stable profile model exists; engine-defined namespace integration pending | Review namespace identity and migration without losing saves |
+| Save compatibility | Engine-supplied namespace encoded beneath profile saves; legacy path API unchanged | Review namespace assignment, existing save migration and per-engine compatibility semantics |
 | Import/export | Portable package references and explicit local-copy selection pending | Review data model and target compatibility; UI in Phase 2 |
 | Verification | Synthetic tests committed but not independently executed | Audit compile/test results and record platform limitations; standards cleanup R7 |
 

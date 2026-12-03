@@ -94,6 +94,12 @@ void testPaths(const std::filesystem::path &tmp) {
     CHECK(second.saves.lexically_relative(tmp).generic_string().find("..") == std::string::npos);
     CHECK(!std::filesystem::exists(first.saves));
     CHECK(contentPaths("relative", "game", "default", "release1", second));
+    CHECK(!contentPathsForSave(tmp, "target", "profile", "compatible-v1", "cache1", first));
+    CHECK(!contentPathsForSave(tmp, "target", "profile", "compatible-v1", "cache2", second));
+    CHECK(first.saves == second.saves && first.cache != second.cache);
+    CHECK(!contentPathsForSave(tmp, "target", "profile", "compatible-v2", "cache1", second));
+    CHECK(first.saves != second.saves && first.settings == second.settings);
+    CHECK(contentPathsForSave(tmp, "target", "profile", "", "cache1", second));
 }
 
 void testPreparation(const std::filesystem::path &tmp) {
@@ -109,6 +115,10 @@ void testPreparation(const std::filesystem::path &tmp) {
     CHECK(std::filesystem::is_directory(paths.settings));
     CHECK(std::filesystem::is_directory(paths.cache));
     CHECK(!std::filesystem::exists(base / "content"));
+    ContentPaths namespaced;
+    CHECK(!prepareContentPathsForSave(data, "game", "default", "compat-v1", "cache", {base}, namespaced));
+    CHECK(std::filesystem::is_directory(namespaced.saves));
+    CHECK(namespaced.saves.parent_path() == paths.saves);
     const auto saved = paths.saves;
     CHECK(prepareContentPaths(data / ".." / "data", "game", "default", "cache", {base}, paths));
     CHECK(paths.saves == saved);

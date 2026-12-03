@@ -32,6 +32,24 @@ Error contentPaths(const std::filesystem::path &dataRoot, std::string_view targe
                    std::string_view profile, std::string_view cacheKey, ContentPaths &out);
 
 /**
+ * Compute paths with an engine-defined save compatibility namespace.
+ * Settings and cache retain their existing profile/configuration scope.
+ * The namespace must be stable across compatible content changes.
+ */
+Error contentPathsForSave(const std::filesystem::path &dataRoot, std::string_view target,
+                          std::string_view profile, std::string_view saveNamespace,
+                          std::string_view cacheKey, ContentPaths &out);
+
+/**
+ * Prepare namespaced paths with the same protected-root checks as the
+ * legacy path helper. Existing saves are not automatically moved.
+ */
+Error prepareContentPathsForSave(const std::filesystem::path &dataRoot, std::string_view target,
+                                 std::string_view profile, std::string_view saveNamespace,
+                                 std::string_view cacheKey,
+                                 const std::vector<std::filesystem::path> &protectedRoots, ContentPaths &out);
+
+/**
  * Prepares profile directories beneath an existing, dedicated data root.
  * Refuses overlap with protected game/mod roots and existing symlink
  * components. Failure may leave empty directories, but out is unchanged.
