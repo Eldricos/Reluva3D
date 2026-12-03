@@ -1640,6 +1640,23 @@ Bounds are per file, not a process-wide memory budget; simultaneous
 generation copies remain a bounded but potentially substantial cost.
 Platform support, full regression review and execution remain open.
 
+#### R1.1 source audit checkpoint: regression callback and inspection consistency
+
+Fault callbacks are referenced rather than copied across individual
+publication phases, preserving mutable callback state for a complete
+save. The per-generation failure fixture now uses a mutable value
+capture to exercise that contract. Backup inspection rechecks the
+primary intent and directory identity after observation; strict
+loading rechecks directory identity after reading or observing an
+absent file. An unreadable or oversized previous generation reports
+recovery required rather than ordinary save failure. Added a specific
+oversized-previous regression and closed test input streams before
+reconciliation. Direct local Git access failed with DNS resolution
+of github.com; no checkout, compilation or test execution is claimed.
+The connector remains available for source corrections. No CI
+inspection was performed. Further functional and platform verification
+remains open.
+
 #### R1 acceptance gate
 
 - All 48 owner decisions recorded and accepted: complete.
