@@ -247,8 +247,11 @@ ConfigSaveResult writeStoredContentProfileDetailed(const std::filesystem::path &
         if (!validLocalContentId(id))
             return failed(Error::fail("Stored profile requires local mod identities"));
     Config file;
-    if (Error e = file.loadStrict(path, true, kProfileIniLimit, IniValueEncoding::kManaged))
+    if (Error e = file.loadStrict(path, true, kProfileIniLimit, IniValueEncoding::kManaged)) {
+        if (Error pending = Config::checkNoPendingTransaction(path))
+            return {ConfigSaveState::kRecoveryRequired, std::move(pending)};
         return failed(std::move(e));
+    }
     if (file.loadedFile()) {
         StoredContentProfile previous;
         if (Error e = decodeStoredProfile(file, profile.targetId, profile.profileId, previous))

@@ -1657,6 +1657,23 @@ The connector remains available for source corrections. No CI
 inspection was performed. Further functional and platform verification
 remains open.
 
+#### R1.1 source audit checkpoint: managed write interface isolation
+
+Legacy save and legacy atomic save reject strict-loaded snapshots.
+Strict atomic save refuses recovery observations, existing strict
+snapshots, pending intents and destinations with previous generations.
+Recoverable save remains the intended managed update path. The
+legacy loaders/writers remain available for existing non-managed
+callers; this is an API misuse guard, not protection against an
+unrelated application or a caller intentionally using legacy loading.
+Profile save preflight now reports recovery required when blocked by
+a pending/unsafe intent instead of a generic failed save. Added
+regressions for direct-write refusal and pending profile retry.
+Direct Git access was retried and failed DNS resolution; repository
+connector access works, but no direct source checkout/materialization
+interface into the local compiler was available. Build/test and
+platform verification remain outstanding; no CI inspection.
+
 #### R1 acceptance gate
 
 - All 48 owner decisions recorded and accepted: complete.

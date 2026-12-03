@@ -80,6 +80,8 @@ Error Config::load(const std::filesystem::path &path) {
 }
 
 Error Config::save() const {
+    if (_strictLoaded || _recoveryObserved)
+        return Error::fail("Managed snapshot requires a managed save");
     std::ofstream out(_path, std::ios::trunc);
     if (!out)
         return Error::fail("Cannot write " + _path.string());
@@ -1373,6 +1375,12 @@ ConfigReconcileResult Config::reconcileSaveTransactionDetailed(const std::filesy
     return finalize(ConfigReconcileState::kCompleted, intent.proposed, intent.oldPrimary);
 }
 
+Error Config::checkNoPendingTransaction(const std::filesystem::path &primary) {
+    if (primary.empty() || primary.filename().empty())
+        return Error::fail("Invalid transaction destination");
+    return requireNoTransaction(primary);
+}
+
 Error Config::checkRecoverableSnapshot() const {
     if (!_strictLoaded || _path.empty() || _recoveryObserved)
         return Error::fail("Strict primary snapshot required");
@@ -1742,6 +1750,21 @@ Error Config::checkRequiredFeatures() const {
 }
 
 Error Config::saveAtomicImpl(bool strict) const {
+    if (_recoveryObserved)
+        return Error::fail("Backup inspection cannot be saved directly");
+    if (_strictLoaded && !strict)
+        return Error::fail("Managed snapshot requires a managed save");
+    if (strict) {
+        if (Error e = requireNoTransaction(_path))
+            return e;
+        std::error_code ec;
+        const auto status = std::filesystem::symlink_status(backupPath(_path), ec);
+        if ((ec && ec != std::errc::no_such_file_or_directory) ||
+            (!ec && std::filesystem::exists(status)))
+            return Error::fail("Previous generation exists; use recoverable save");
+        if (_strictLoaded && _loadedFile)
+            return Error::fail("Existing managed snapshot requires recoverable save");
+    }
     std::string text;
     if (Error e = serializeAtomic(strict, text))
         return e;
