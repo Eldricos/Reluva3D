@@ -70,6 +70,16 @@ Error writeSaveGame(const std::filesystem::path &path, const SaveGame &save);
 Error readSaveGame(const std::filesystem::path &path, SaveGame &out, bool withState = false);
 /** Deletes a save and what's beside it. */
 void removeSaveGame(const std::filesystem::path &path);
+/** A new save's file in `folder`: the first `saveNNN.sav` that isn't there, from 1. */
+std::filesystem::path freeSavePath(const std::filesystem::path &folder);
+/**
+ * Writes the save made as a mission begins, as the program's own is
+ * (0x5c2e40): named "Start -- Mission NN: <mission's name>", saved over
+ * the one of that name in `folder` if there is one, its campaign
+ * `campaign` and no state, so it loads to the mission's start.
+ */
+Error writeStartSave(const std::filesystem::path &folder, int mission, const std::string &missionName,
+                     const Campaign &campaign);
 /** The saves in `folder` (its `*.sav`), newest first, without their states. */
 std::vector<std::pair<std::filesystem::path, SaveGame>> listSaveGames(const std::filesystem::path &folder);
 

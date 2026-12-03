@@ -186,15 +186,10 @@ SaveGameScreen::Choice SaveGameScreen::handleEvent(const Event &ev, audio::Mixer
     save.name = _name;
     save.savedAt = int64_t(std::time(nullptr));
     std::filesystem::path path;
-    if (_selected >= 0 && _saves[size_t(_selected)].second.name == _name) {
+    if (_selected >= 0 && _saves[size_t(_selected)].second.name == _name)
         path = _saves[size_t(_selected)].first;
-    } else {
-        for (int n = 1; path.empty() || std::filesystem::exists(path); ++n) {
-            char file[32];
-            std::snprintf(file, sizeof file, "save%03d.sav", n);
-            path = _folder / file;
-        }
-    }
+    else
+        path = freeSavePath(_folder);
     if (writeSaveGame(path, save))
         return Choice::kNone;
     _chosen = save;

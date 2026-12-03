@@ -982,6 +982,31 @@ void testCampaign(const std::filesystem::path &tmp) {
     removeSaveGame(folder / "c.sav");
     CHECK(!std::filesystem::exists(folder / "c.sav") && !std::filesystem::exists(folder / "c.state") &&
           !std::filesystem::exists(folder / "c.png"));
+
+    // A mission's start saved as it begins (0x5c3057): one a mission, the
+    // last start's over the one before, with no state, so it loads to the
+    // start.
+    const std::filesystem::path starts = tmp / "Starts";
+    Campaign first;
+    first.mission = 1;
+    first.score = 10;
+    CHECK(!writeStartSave(starts, 1, "Klingon Base on Rigel 4", first));
+    first.score = 20;
+    CHECK(!writeStartSave(starts, 1, "Klingon Base on Rigel 4", first));
+    Campaign second;
+    second.mission = 2;
+    CHECK(!writeStartSave(starts, 2, "Leyte Gulf", second));
+    const auto listed = listSaveGames(starts);
+    CHECK(listed.size() == 2);
+    for (const auto &[path, saved] : listed) {
+        if (saved.campaign.mission == 1)
+            CHECK(saved.name == "Start -- Mission 01: Klingon Base on Rigel 4" && saved.campaign.score == 20 &&
+                  path.filename() == "save001.sav");
+        else
+            CHECK(saved.name == "Start -- Mission 02: Leyte Gulf" && path.filename() == "save002.sav");
+        SaveGame whole;
+        CHECK(!readSaveGame(path, whole, true) && whole.state.empty());
+    }
 }
 
 void testSaveScreen(const std::filesystem::path &tmp) {

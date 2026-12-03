@@ -671,6 +671,11 @@ void MainMenu::beginMission(int number) {
     }
     _campaign.mission = number;
     _missionStart = _campaign;
+    // Saved as it begins, as the program does (0x5c3057), so it can be
+    // loaded to start again.
+    if (!_saves.empty())
+        if (Error err = writeStartSave(_saves, number, _mission.name, _missionStart))
+            log::warning("The mission's start won't save: %s", err.message.c_str());
     // After its lines, the briefing describes the items found since the
     // last, each by who found it (0x474639), and they're then had
     // (0x474b2d; inferred: here as the mission begins).

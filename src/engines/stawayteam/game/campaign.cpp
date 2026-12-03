@@ -4,7 +4,9 @@
 #include "engines/stawayteam/game/campaign.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <cstdlib>
+#include <ctime>
 #include <fstream>
 #include <iterator>
 #include <sstream>
@@ -39,6 +41,38 @@ std::vector<std::string> foundByScore(const std::map<std::string, ItemDefinition
             found.push_back(name);
     }
     return found;
+}
+
+std::filesystem::path freeSavePath(const std::filesystem::path &folder) {
+    std::filesystem::path path;
+    std::error_code ec;
+    for (int n = 1; path.empty() || std::filesystem::exists(path, ec); ++n) {
+        char file[32];
+        std::snprintf(file, sizeof file, "save%03d.sav", n);
+        path = folder / file;
+    }
+    return path;
+}
+
+Error writeStartSave(const std::filesystem::path &folder, int mission, const std::string &missionName,
+                     const Campaign &campaign) {
+    // Its description as the program builds it: "Start -- Mission 01:
+    // Klingon Base on Rigel 4" (0x649ba0, 0x5c300b); one save each
+    // mission, the last start's (0x5c27b0).
+    char name[200];
+    std::snprintf(name, sizeof name, "Start -- Mission %02d: %s", mission, missionName.c_str());
+    SaveGame save;
+    save.name = name;
+    save.missionName = missionName;
+    save.campaign = campaign;
+    save.savedAt = int64_t(std::time(nullptr));
+    std::filesystem::path path;
+    for (const auto &[file, saved] : listSaveGames(folder))
+        if (saved.name == save.name)
+            path = file;
+    std::error_code ec;
+    std::filesystem::create_directories(folder, ec);
+    return writeSaveGame(path.empty() ? freeSavePath(folder) : path, save);
 }
 
 Error writeSaveGame(const std::filesystem::path &path, const SaveGame &save) {
