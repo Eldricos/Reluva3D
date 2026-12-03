@@ -480,7 +480,32 @@ official release without verified data, or grant code permissions.
 The exact override persistence, warning scope and behavior of truly
 missing required resources must be specified during implementation;
 do not silently enable or substitute content. Groups A through C
-are decided, not implemented; subsequent groups remain open.
+are decided, not implemented; subsequent groups are recorded below.
+
+#### Group D: native mod integration (accepted with visibility clarification)
+
+| ID | Accepted decision | Implementation follow-up |
+|---|---|---|
+| D1 | RMS sole authority over native availability; disabled content is invisible | Filter native discovery, menus, filesystem enumeration, archive discovery and resource access before exposure; native activation checks are defense in depth |
+| D2 | Distinct installed, enabled, eligible, active and mounted states | Engine-specific limits on simultaneous native selections; ordinary overlays remain distinct from selectable native campaigns |
+| D3 | Independent compatibility of inactive native alternatives | Ineligible alternatives do not block valid launches; honor explicit RMS compatibility overrides from Group C, never native bypasses |
+| D4 | Transactional native restarts | Prepare before switching; preserve previous plan, restore runtime where possible or return safely to launcher; session selection by default with explicit RMS remember option |
+| D5 | Preserve native resource semantics | Respect original archive ordering within authorized content and RMS inter-layer order; report unsupported ordering |
+| D6 | Unified authorization of all native activation paths | Menus, console, config, command line, restarts, saved native settings and network requests must not bypass the frozen authorized plan |
+| D7 | Multiplayer and network content isolation | Preserve pure-server checks, use controlled session storage, require authorization for session changes, never enable disabled local mods or persist network changes without RMS action |
+
+The owner accepted all seven recommendations and explicitly clarified
+that disabled mods must be invisible, not merely visible but blocked
+from activation. For example, when RMS enables TexturePack and NewLevel
+but disables OtherLevel, native discovery and resource access must
+expose only the enabled content. OtherLevel must appear nonexistent
+through native mod and filesystem interfaces. Explicit guessed requests
+must also be rejected. Enabled overlays need not appear in a native
+campaign menu if the original engine would not list them there.
+Enabled but ineligible alternatives are distinct from disabled mods.
+The shared resolver already excludes disabled entries; actual native
+filesystem and menu enforcement is not implemented until the relevant
+engine adapter. Groups A through D are decided, not implemented.
 
 ### Phase 2: integrated manager
 
