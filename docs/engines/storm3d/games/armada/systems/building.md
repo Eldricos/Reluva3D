@@ -115,7 +115,9 @@ first dilithium moon:
   green. The original refused a Mining Station by Federation 1's moon,
   its frame 250 across beside the moon's cells, which Reluva had taken
   when it checked only the drawn square and gave the moon its box and
-  10.
+  10. A map's ship or station counts where it is now, not where the map
+  put it: Reluva had kept the starting places of Cloak and Dagger's
+  fleet as blockers, refusing a shipyard in the open south of the base.
 
 ### From the code
 

@@ -2817,7 +2817,13 @@ Error MissionView::play(gfx::Renderer3D *renderer, const BznMap &parsed, const s
     _saidAt.clear();
     if (std::vector<uint8_t> text; !_files.read("events.odf", text))
         (void)_events.parse(std::string_view(reinterpret_cast<const char *>(text.data()), text.size()));
-    for (const BznMap::Object &o : parsed.objects) {
+    // The map's objects that became units are tested where they are now.
+    std::set<size_t> unitObjects;
+    for (const MapScene::Unit &u : _scene.units())
+        if (u.object)
+            unitObjects.insert(*u.object);
+    for (size_t index = 0; index < parsed.objects.size(); ++index) {
+        const BznMap::Object &o = parsed.objects[index];
         Odf def;
         if (def.load(o.odf + ".odf", loader))
             continue;
@@ -2848,7 +2854,7 @@ Error MissionView::play(gfx::Renderer3D *renderer, const BznMap &parsed, const s
                     if (std::hypot(dx, dz) <= field)
                         mark(o.position[0] + dx, o.position[2] + dz, kRock);
         }
-        if (kind != "planet_obj" && kind != "background_obj" && radius > 0)
+        if (kind != "planet_obj" && kind != "background_obj" && radius > 0 && !unitObjects.count(index))
             _siteBlockers.push_back({o.position[0], o.position[2], radius});
         // The dilithium moons are the map's scrap (mdmoon's classLabel).
         // Each holds its maxHealth of dilithium *(inferred: mdmoon's 20,000)*.
