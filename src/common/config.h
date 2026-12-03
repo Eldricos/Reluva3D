@@ -75,6 +75,16 @@ struct ConfigReconcileResult {
 /** Which managed generation an exceptional recovery operation targets. */
 enum class ConfigRecoveryFile { kPrimary, kPrevious };
 
+/** Preservation is independent of the outcome of the primary operation. */
+enum class ConfigPreservationState { kNone, kIncomplete, kVerified, kUncertain };
+
+struct ConfigRecoveryResult {
+    ConfigSaveState state;
+    Error error;
+    std::filesystem::path preservedPath;
+    ConfigPreservationState preservation = ConfigPreservationState::kNone;
+};
+
 class Config;
 
 /** Domain validation for recovery. An error means the generation is unusable. */
@@ -175,6 +185,10 @@ public:
     Error restoreBackup(const std::filesystem::path &primary, const std::string &section,
                         const std::string &revision, bool preservePrimary,
                         std::filesystem::path &preservedPath);
+    /** Detailed restoration outcome, including any preserved original. */
+    ConfigRecoveryResult restoreBackupDetailed(const std::filesystem::path &primary,
+        const std::string &section, const std::string &revision, bool preservePrimary,
+        ConfigSaveFault fault = {});
     /**
      * Inspect an oversized or syntactically invalid generation for
      * explicit quarantine. Readable regular files only; valid INIs
@@ -196,6 +210,9 @@ public:
      */
     static Error confirmQuarantine(ConfigQuarantine &inspection,
                                    std::filesystem::path &preservedPath);
+    /** Detailed quarantine outcome, including a candidate path on uncertain move. */
+    static ConfigRecoveryResult confirmQuarantineDetailed(ConfigQuarantine &inspection,
+                                                          ConfigSaveFault fault = {});
     /**
      * Prepare an empty strict snapshot only when both generations are
      * absent. Caller supplies valid new domain settings and saves with

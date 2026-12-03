@@ -204,20 +204,27 @@ Error LocalModRegistry::confirmRecovery(LocalModRecovery &inspection) {
 
 Error LocalModRegistry::confirmRecovery(LocalModRecovery &inspection, bool preservePrimary,
                                         std::filesystem::path &preservedPath) {
-    preservedPath.clear();
+    auto result = confirmRecoveryDetailed(inspection, preservePrimary);
+    preservedPath = std::move(result.preservedPath);
+    return result.error;
+}
+
+ConfigRecoveryResult LocalModRegistry::confirmRecoveryDetailed(LocalModRecovery &inspection,
+    bool preservePrimary, ConfigSaveFault fault) {
     if (inspection._path.empty())
-        return Error::fail("Registry recovery requires a current inspection");
+        return {ConfigSaveState::kFailed, Error::fail("Registry recovery requires a current inspection"), {}};
     std::string revision;
     if (Error e = newContentIdentity(revision))
-        return e;
-    if (Error e = inspection._snapshot.restoreBackup(inspection._path, "registry", revision,
-                                                    preservePrimary, preservedPath))
-        return e;
+        return {ConfigSaveState::kFailed, std::move(e), {}};
+    auto result = inspection._snapshot.restoreBackupDetailed(inspection._path, "registry", revision,
+                                                            preservePrimary, std::move(fault));
+    if (result.error)
+        return result;
     _path = std::move(inspection._path);
     _snapshot = std::move(inspection._snapshot);
     _records = std::move(inspection._records);
     inspection = {};
-    return Error::success();
+    return result;
 }
 
 Error LocalModRegistry::recover(const std::filesystem::path &path) {

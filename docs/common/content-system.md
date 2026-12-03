@@ -1451,6 +1451,28 @@ use actual interrupted saves instead of constructing a versioned
 intent by hand. Added physical-directory replacement and domain
 rejection cases; execution remains unverified.
 
+#### R1.1 implementation checkpoint: detailed exceptional recovery results
+
+Shared restoration and quarantine now return ConfigRecoveryResult:
+publication state, diagnostic, preservation path and independent
+preservation status (none, incomplete, verified, uncertain).
+Profile and registry confirmation wrappers propagate detailed restore
+results; caller snapshots update only on committed restoration.
+Existing Error wrappers retain the reported path. Failed preservation
+blocks restoration; a verified copy can remain after a failed or
+uncertain restore. A failed actual quarantine move conservatively
+reports a candidate destination, not a verified copy. Quarantine
+consumes its observation after a successful move even if later
+synchronization fails. Restore retains its observation on error;
+reinspection is required after changed primary bytes.
+
+Synthetic tests target replacement and post-replacement sync faults
+in restore and quarantine, and verify independent preservation
+status. Preservation write failures are not yet individually injected.
+Quarantine verified means successful move and supported synchronization,
+not full-content verification of oversized files. Platform and
+functional verification remain outstanding.
+
 #### R1 acceptance gate
 
 - All 48 owner decisions recorded and accepted: complete.

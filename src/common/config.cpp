@@ -1179,41 +1179,63 @@ Error Config::inspectDomainQuarantine(const std::filesystem::path &primary, Conf
 }
 
 Error Config::confirmQuarantine(ConfigQuarantine &inspection, std::filesystem::path &preservedPath) {
-    preservedPath.clear();
+    auto result = confirmQuarantineDetailed(inspection);
+    preservedPath = std::move(result.preservedPath);
+    return result.error;
+}
+
+ConfigRecoveryResult Config::confirmQuarantineDetailed(ConfigQuarantine &inspection, ConfigSaveFault fault) {
+    const auto failed = [](Error error) {
+        return ConfigRecoveryResult{ConfigSaveState::kFailed, std::move(error), {}};
+    };
     if (inspection._primary.empty())
-        return Error::fail("Quarantine requires a current inspection");
+        return failed(Error::fail("Quarantine requires a current inspection"));
     ConfigWriterLock lock;
     if (Error e = lock.acquire(inspection._primary))
-        return e;
+        return failed(std::move(e));
     ConfigQuarantine current;
     const auto which = inspection._file == inspection._primary ?
                            ConfigRecoveryFile::kPrimary : ConfigRecoveryFile::kPrevious;
     if (Error e = inspectDomainQuarantine(inspection._primary, which, current,
                                          inspection._limit, inspection._encoding, inspection._validator))
-        return e;
+        return failed(std::move(e));
     if (current._identity != inspection._identity || current._size != inspection._size ||
         current._oversized != inspection._oversized)
-        return Error::fail("Quarantine candidate changed; inspect again");
+        return failed(Error::fail("Quarantine candidate changed; inspect again"));
     std::filesystem::path directory;
     if (Error e = quarantineDirectory(current._primary, directory))
-        return e;
+        return failed(std::move(e));
     const auto destination = directory / current._file.filename();
     if (Error e = syncConfigurationDirectory(directory))
-        return e;
+        return failed(std::move(e));
+    if (fault && fault(ConfigSavePoint::kReplaceDestination))
+        return failed(Error::fail("Injected quarantine move failure"));
 #if defined(_WIN32)
     if (!MoveFileExW(current._file.c_str(), destination.c_str(), MOVEFILE_WRITE_THROUGH))
-        return Error::fail("Cannot move quarantine candidate; inspect original and reserved directory");
+        return {ConfigSaveState::kUncertain,
+                Error::fail("Cannot move quarantine candidate; inspect original and reserved directory"),
+                destination, ConfigPreservationState::kUncertain};
 #else
     // The directory was exclusively reserved above; no other cooperating
     // writer can place a file here. No copy/unlink fallback is permitted.
     if (::rename(current._file.c_str(), destination.c_str()) != 0)
-        return Error::fail("Cannot move quarantine candidate; inspect original and reserved directory");
+        return {ConfigSaveState::kUncertain,
+                Error::fail("Cannot move quarantine candidate; inspect original and reserved directory"),
+                destination, ConfigPreservationState::kUncertain};
 #endif
-    preservedPath = destination;
     inspection = {};
+    const auto uncertain = [&destination](Error error) {
+        return ConfigRecoveryResult{ConfigSaveState::kUncertain, std::move(error),
+                                    destination, ConfigPreservationState::kUncertain};
+    };
+    if (fault && fault(ConfigSavePoint::kSyncDirectory))
+        return uncertain(Error::fail("Injected quarantine synchronization failure"));
     if (Error e = syncConfigurationDirectory(destination))
-        return e;
-    return syncConfigurationDirectory(current._file);
+        return uncertain(std::move(e));
+    if (Error e = syncConfigurationDirectory(current._file))
+        return uncertain(std::move(e));
+    return {ConfigSaveState::kCommitted, Error::success(), destination,
+            ConfigPreservationState::kVerified};
 }
 
 Error Config::prepareFreshConfiguration(const std::filesystem::path &primary, uint64_t limit,
@@ -1261,28 +1283,39 @@ Error Config::restoreBackup(const std::filesystem::path &primary, const std::str
 Error Config::restoreBackup(const std::filesystem::path &primary, const std::string &section,
                             const std::string &revision, bool preservePrimary,
                             std::filesystem::path &preservedPath) {
-    preservedPath.clear();
+    auto result = restoreBackupDetailed(primary, section, revision, preservePrimary);
+    preservedPath = std::move(result.preservedPath);
+    return result.error;
+}
+
+ConfigRecoveryResult Config::restoreBackupDetailed(const std::filesystem::path &primary,
+    const std::string &section, const std::string &revision, bool preservePrimary, ConfigSaveFault fault) {
+    ConfigRecoveryResult result{ConfigSaveState::kFailed, Error::success(), {}};
+    const auto failed = [&result](Error error) {
+        result.error = std::move(error);
+        return result;
+    };
     if (!_strictLoaded || !_loadedFile || !_recoveryObserved || _sections != _loadedSections || primary.empty())
-        return Error::fail("Recovery requires an unchanged validated backup");
+        return failed(Error::fail("Recovery requires an unchanged validated backup"));
     std::error_code ec;
     const auto absolute = std::filesystem::absolute(primary, ec);
     if (ec || _path != backupPath(absolute))
-        return Error::fail("Backup does not belong to recovery destination");
+        return failed(Error::fail("Backup does not belong to recovery destination"));
     ConfigWriterLock lock;
     if (Error e = lock.acquire(absolute))
-        return e;
+        return failed(std::move(e));
     Config current;
     if (Error e = current.loadBackup(absolute, _iniLimit, _encoding))
-        return e;
+        return failed(std::move(e));
     if (current._sections != _loadedSections || current._loadedBytes != _loadedBytes)
-        return Error::fail("Backup changed since validation");
+        return failed(Error::fail("Backup changed since validation"));
     if (current._recoveryPrimaryExists != _recoveryPrimaryExists ||
         current._recoveryPrimaryBytes != _recoveryPrimaryBytes)
-        return Error::fail("Primary changed since recovery inspection; inspect again");
+        return failed(Error::fail("Primary changed since recovery inspection; inspect again"));
     // Never rotate the damaged primary over its recovery generation.
     if (!section.empty()) {
         if (revision.empty() || !current.hasSection(section))
-            return Error::fail("Invalid recovery revision");
+            return failed(Error::fail("Invalid recovery revision"));
         current.set(section, "revision", revision);
     }
     Config observed;
@@ -1293,29 +1326,39 @@ Error Config::restoreBackup(const std::filesystem::path &primary, const std::str
         observed._generation.clear();
     std::string generation;
     if (Error e = freshGeneration(observed._generation, current._generation, generation))
-        return e;
+        return failed(std::move(e));
     current._path = absolute;
     if (Error e = current.serializeAtomic(true, current._loadedBytes, generation))
-        return e;
+        return failed(std::move(e));
     Config verified;
     verified._iniLimit = _iniLimit;
     verified._encoding = _encoding;
     if (Error e = verified.parseStrict(current._loadedBytes))
-        return e;
+        return failed(std::move(e));
     if (verified._sections != current._sections || verified._generation != generation)
-        return Error::fail("Recovery serialization changed configuration values");
-    if (preservePrimary && _recoveryPrimaryExists)
-        if (Error e = preserveRecoveryBytes(absolute, primaryBytes, preservedPath))
-            return e;
-    if (Error e = writeAtomicBytes(absolute, current._loadedBytes, true))
-        return e;
+        return failed(Error::fail("Recovery serialization changed configuration values"));
+    if (preservePrimary && _recoveryPrimaryExists) {
+        if (Error e = preserveRecoveryBytes(absolute, primaryBytes, result.preservedPath)) {
+            if (!result.preservedPath.empty())
+                result.preservation = ConfigPreservationState::kIncomplete;
+            return failed(std::move(e));
+        }
+        result.preservation = ConfigPreservationState::kVerified;
+    }
+    AtomicPublication publication;
+    if (Error e = writeAtomicBytes(absolute, current._loadedBytes, true, fault, &publication)) {
+        if (publication != AtomicPublication::kNotReplaced)
+            result.state = ConfigSaveState::kUncertain;
+        return failed(std::move(e));
+    }
     current._loadedSections = current._sections;
     current._generation = std::move(generation);
     current._recoveryObserved = false;
     current._recoveryPrimaryExists = false;
     current._recoveryPrimaryBytes.clear();
     *this = std::move(current);
-    return Error::success();
+    result.state = ConfigSaveState::kCommitted;
+    return result;
 }
 
 Error Config::serializeAtomic(bool strict, std::string &out, std::string_view generation) const {
