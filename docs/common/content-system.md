@@ -1152,7 +1152,7 @@ Phase 1 owner review.
 | E8 | R1.3, R1.5 | Initial | Phase 2 profile operations |
 | F1 | R1.1-R1.6 | Process | None |
 | F2 | R1.1-R1.6 | Process | Carry traceability into later packages |
-| F3 | R1.1, R1.6 | Initial save checkpoints and tests; low-level faults open | None |
+| F3 | R1.1, R1.6 | Per-generation checkpoint matrix added; execution and process faults open | None |
 | F4 | R1.1-R1.6 | Initial | Permanent regressions maintained |
 | F5 | R1.6 | Pending | R8 full Phase 1 matrix |
 | F6 | R1.6 | Process | R7 mechanical compliance |
@@ -1309,6 +1309,27 @@ open. Conservative uncertain results are retained for atomic-writer
 failures until publication-aware low-level outcomes are introduced.
 Fixed three incompatible Error returns in the detailed save method
 identified by source inspection. Compilation remains unverified.
+
+#### R1.1 implementation checkpoint: publication-aware results
+
+The internal atomic writer reports not replaced, replaced, or unknown
+publication state. Deterministic failures before replacement of the
+intent now report failed rather than uncertain; failures before
+primary or backup replacement after intent publication require
+recovery. Actual replacement errors remain conservatively uncertain.
+The detailed reconciliation API distinguishes no transaction,
+abandoned unpublished intent, completed publication, blocked recovery
+and uncertain finalization. Existing Error wrappers remain available.
+
+Failure callbacks can capture operation-local state. The regression
+matrix targets each of six file-operation checkpoints independently
+for intent, primary and backup (18 cases), and checks the resulting
+reconciliation classification and retained generations. Source review
+also corrected a misplaced POSIX fault callback in the directory
+sync helper, applying it to the temporary file flush instead.
+No compilation or regression execution is claimed. Real short writes,
+process termination, domain propagation, physical ownership binding,
+generation IDs and exceptional recovery remain outstanding.
 
 #### R1 acceptance gate
 
