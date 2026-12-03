@@ -9,6 +9,10 @@
 
 #include <fstream>
 #include <iterator>
+#include <chrono>
+#include <thread>
+#include <cstdlib>
+#include <cerrno>
 
 #if defined(_WIN32)
 #ifndef NOMINMAX
@@ -18,6 +22,8 @@
 #else
 #include <fcntl.h>
 #include <sys/file.h>
+#include <sys/wait.h>
+#include <signal.h>
 #include <unistd.h>
 #endif
 
@@ -610,6 +616,118 @@ void testPartialWritesAndPreservation(const std::filesystem::path &tmp) {
     CHECK(file.get("test", "value") == large);
 }
 
+// Exit without unwinding while the actual save path holds its lock.
+// A distinctive exit status proves the requested checkpoint was reached.
+constexpr int kInterruptedExit = 73;
+
+int interruptConfigWorker(const std::string &stage) {
+    Config config;
+    const auto path = std::filesystem::current_path() / "process.ini";
+    if (config.loadStrict(path))
+        return 2;
+    config.set("test", "value", "new");
+    const auto point = stage == "intent" ? ConfigSavePoint::kPrimary :
+                       stage == "primary" ? ConfigSavePoint::kBackup :
+                       ConfigSavePoint::kFinalize;
+    config.saveRecoverableDetailed([point](ConfigSavePoint current) {
+        if (current == point)
+            std::_Exit(kInterruptedExit);
+        return false;
+    });
+    return 3;
+}
+
+static const reluva::test::WorkerRegistration kConfigWorker("config-interrupt", interruptConfigWorker);
+
+bool runInterruptedWorker(const std::filesystem::path &directory, const std::string &stage) {
+#if defined(_WIN32)
+    std::wstring executable(32768, L'\0');
+    const DWORD length = GetModuleFileNameW(nullptr, executable.data(), static_cast<DWORD>(executable.size()));
+    if (length == 0 || length >= executable.size())
+        return false;
+    executable.resize(length);
+    std::wstring command = L"\"" + executable + L"\" --test-worker config-interrupt " +
+                           std::wstring(stage.begin(), stage.end());
+    STARTUPINFOW startup{};
+    startup.cb = sizeof(startup);
+    PROCESS_INFORMATION process{};
+    if (!CreateProcessW(executable.c_str(), command.data(), nullptr, nullptr, FALSE, 0,
+                        nullptr, directory.c_str(), &startup, &process))
+        return false;
+    CloseHandle(process.hThread);
+    const DWORD waited = WaitForSingleObject(process.hProcess, 15000);
+    DWORD exitCode = 0;
+    const bool ok = waited == WAIT_OBJECT_0 && GetExitCodeProcess(process.hProcess, &exitCode) &&
+                    exitCode == kInterruptedExit;
+    if (waited != WAIT_OBJECT_0) {
+        TerminateProcess(process.hProcess, 4);
+        WaitForSingleObject(process.hProcess, 5000);
+    }
+    CloseHandle(process.hProcess);
+    return ok;
+#else
+    const pid_t child = ::fork();
+    if (child < 0)
+        return false;
+    if (child == 0) {
+        std::error_code ec;
+        std::filesystem::current_path(directory, ec);
+        if (ec)
+            std::_Exit(2);
+        std::_Exit(interruptConfigWorker(stage));
+    }
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(15);
+    while (std::chrono::steady_clock::now() < deadline) {
+        int status = 0;
+        const auto waited = ::waitpid(child, &status, WNOHANG);
+        if (waited == child)
+            return WIFEXITED(status) && WEXITSTATUS(status) == kInterruptedExit;
+        if (waited < 0 && errno != EINTR)
+            return false;
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    ::kill(child, SIGKILL);
+    int status = 0;
+    while (::waitpid(child, &status, 0) < 0 && errno == EINTR) {}
+    return false;
+#endif
+}
+
+void testProcessInterruption(const std::filesystem::path &tmp) {
+    for (const std::string stage : {"intent", "primary", "backup"}) {
+        const auto directory = tmp / stage;
+        std::filesystem::create_directory(directory);
+        const auto path = directory / "process.ini";
+        Config config;
+        CHECK(!config.loadStrict(path, true));
+        config.set("test", "value", "older");
+        CHECK(!config.saveRecoverable());
+        config.set("test", "value", "old");
+        CHECK(!config.saveRecoverable());
+        const bool interrupted = runInterruptedWorker(directory, stage);
+        CHECK(interrupted);
+        if (!interrupted)
+            continue;
+        CHECK(std::filesystem::exists(directory / "process.ini.lock"));
+        CHECK(std::filesystem::exists(directory / "process.ini.transaction"));
+        Config read;
+        CHECK(read.loadStrict(path));
+        // Reconciliation acquires the same OS lock without deleting it.
+        const auto result = Config::reconcileSaveTransactionDetailed(path);
+        CHECK(!result.error);
+        const bool published = stage != "intent";
+        CHECK(result.state == (published ? ConfigReconcileState::kCompleted :
+                                           ConfigReconcileState::kAbandoned));
+        CHECK(!read.loadStrict(path));
+        CHECK(read.get("test", "value") == (published ? "new" : "old"));
+        CHECK(!read.loadBackup(path));
+        CHECK(read.get("test", "value") == (published ? "old" : "older"));
+        CHECK(!read.loadStrict(path));
+        read.set("test", "value", "after interruption");
+        CHECK(!read.saveRecoverable());
+    }
+}
+
 void testRecovery(const std::filesystem::path &tmp) {
     const auto path = tmp / "recoverable.ini";
     Config first;
@@ -905,6 +1023,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"exceptional configuration recovery", testExceptionalRecovery},
     {"detailed recovery outcomes", testDetailedRecovery},
     {"partial writes and preservation failures", testPartialWritesAndPreservation},
+    {"process interruption and writer lock release", testProcessInterruption},
     {"profile domain quarantine and outcomes", testProfileDomainRecovery},
     {"recoverable managed INI", testRecovery},
     {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},

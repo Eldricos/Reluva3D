@@ -52,6 +52,17 @@ struct Suite {
     Suite(std::string name, std::vector<Case> cases) { suites().push_back({std::move(name), std::move(cases)}); }
 };
 
+/** A synthetic subprocess entry point, dispatched before suite cleanup. */
+using Worker = std::pair<std::string, std::function<int(const std::string &)>>;
+std::vector<Worker> &workers();
+
+/** Register a named test-only subprocess entry point. */
+struct WorkerRegistration {
+    WorkerRegistration(std::string name, std::function<int(const std::string &)> run) {
+        workers().emplace_back(std::move(name), std::move(run));
+    }
+};
+
 /** Failures counted so far by CHECK and fail(), over every suite run. */
 int &failures();
 /** Counts a failure, printing its own message. */
