@@ -255,19 +255,28 @@ int cmdNetPlay(int argc, char **argv) {
         passed = !hostMap->scripted() && moved && same && otherChose && hostChose;
     }
     {
-        // The other's RESTART MISSION, asked and said yes to, goes to the
-        // host, whose mission begins again for both (its camera's scripts
-        // playing again); then the other's END GAME, and the host plays on.
+        // The host's mission failed: its End Game Menu has RESTART first, no
+        // LOAD GAME in a network game (0x50d137), and its restart begins the
+        // mission again for both (its camera's scripts playing again); then
+        // the other's END GAME, and the host plays on.
         Copy host;
         Copy other;
         TextObject rules;
+        TextObject failed;
+        (void)readTextObject("CDisplayMissionFailedScreenAction\n{\n\tScript=Mission Ending Messages\n}\n", failed);
+        bool restarted = false;
+        bool otherBack = false;
         (void)playNetGame(game, host, other, rules, [&] {
-            other.sys.key(key::kEscape, 0x29);
+            host.sys.call([&] {
+                if (MapScreen *map = host.menu->shownMap())
+                    map->runAction(&failed);
+            });
+            wait(3000);
+            host.sys.key(key::kReturn, 0x28);
+            wait(6000);
+            host.sys.call([&] { restarted = host.menu->shownMap() && host.menu->shownMap()->scripted(); });
+            other.sys.call([&] { otherBack = other.menu->shownMap() != nullptr; });
             wait(500);
-            other.sys.key('m', 0x10, keymod::kAlt);
-            wait(500);
-            other.sys.key('y', 0x1c, keymod::kAlt);
-            wait(4000);
             other.sys.key(key::kEscape, 0x29);
             wait(500);
             other.sys.key('n', 0x11, keymod::kAlt);
@@ -276,11 +285,10 @@ int cmdNetPlay(int argc, char **argv) {
             wait(3000);
         });
         const MapScreen *hostMap = host.menu->shownMap();
-        const bool restarted = hostMap && hostMap->scripted();
         const bool playsOn = hostMap != nullptr && other.menu->shownMap() == nullptr;
-        std::printf("the other's restart carried out by the host: %s\n", restarted ? "yes" : "no");
+        std::printf("the host's restart for both: %s\n", restarted && otherBack ? "yes" : "no");
         std::printf("the other gone, the host playing on: %s\n", playsOn ? "yes" : "no");
-        passed = passed && restarted && playsOn;
+        passed = passed && restarted && otherBack && playsOn;
     }
     {
         // The host wins the mission: both copies' debriefings, then the

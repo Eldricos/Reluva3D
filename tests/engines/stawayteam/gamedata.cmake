@@ -14,8 +14,9 @@
 #   release  what the game is (detect)
 #   netplay  a network game: two copies of the main menu over UDP on this
 #            machine, the joined player's order carried out by the host and
-#            both copies' officers in the same places, then its restart
-#            carried out by the host, which plays on once it's left; then
+#            both copies' officers in the same places, then the host's
+#            mission failed and restarted for both, the host playing on
+#            once the other's left; then
 #            the mission won, the next begun for both, and the host
 #            leaving it (net-play; about 150 seconds)
 # A command that fails fails the step. What each prints is checksummed, with

@@ -322,9 +322,6 @@ bool MainMenu::run() {
                 moveOfficers();
                 if (choice == MapScreen::Choice::kRestart) {
                     restartMission();
-                } else if ((choice == MapScreen::Choice::kSaveGame || choice == MapScreen::Choice::kLoadGame) && _net) {
-                    // A network game isn't saved or loaded (Reluva's).
-                    log::warning("A network game can't be saved or loaded");
                 } else if (choice == MapScreen::Choice::kSaveGame) {
                     openSaveScreen(SaveGameScreen::Mode::kSave);
                 } else if (choice == MapScreen::Choice::kLoadGame) {
@@ -1125,12 +1122,10 @@ void MainMenu::nextMission(int number) {
 }
 
 void MainMenu::restartMission() {
-    // The other's RESTART asks the host, whose restart is both's (0x50d8f6,
-    // 0x50cd80).
-    if (_net && !_net->isHost()) {
-        _net->askRestart();
+    // In a network game only the host's End Game Menu has RESTART, and its
+    // restart is both's (0x50d11f, 0x50d8f6, 0x50cd80).
+    if (_net && !_net->isHost())
         return;
-    }
     if (_net) {
         _net->beginRound(_mission.number);
         netStart(_missionTeam);
@@ -1153,9 +1148,6 @@ void MainMenu::updateNetGame(uint64_t now) {
         _notice = std::make_unique<ConfirmDialog>(_data, _rules, kHostGone, _screen.w, _screen.h, true);
         return;
     }
-    // The other's RESTART, the host's to carry out for both.
-    if (_net->isHost() && _net->takeRestart() && !_maps.empty())
-        restartMission();
     // The other follows the host's rounds: the mission begun again or the
     // next one, as soon as it's done with its debriefing.
     if (!_net->isHost() && _net->round() != _netRound && !_debriefing) {

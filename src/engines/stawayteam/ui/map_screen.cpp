@@ -1355,7 +1355,7 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
     if (hud.vision)
         issue(Command::plain(Command::Kind::kPressVision));
     if (hud.options) {
-        _escape = std::make_unique<EscapeWindow>(_data, _rules, 640, 480);
+        _escape = std::make_unique<EscapeWindow>(_data, _rules, 640, 480, _views.size() > 1);
         return Choice::kNone;
     }
     if (hud.objectives)
@@ -1429,7 +1429,7 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
             ev.type == EventType::kKeyDown || ev.type == EventType::kJoyButtonDown || ev.type == EventType::kMouseDown;
         // Esc as the escape button (inferred).
         if (down && !joystick && !middle && ev.key == key::kEscape) {
-            _escape = std::make_unique<EscapeWindow>(_data, _rules, 640, 480);
+            _escape = std::make_unique<EscapeWindow>(_data, _rules, 640, 480, _views.size() > 1);
             return Choice::kNone;
         }
         // The keys bound to each action (the keyboard's settings), or the
@@ -2166,7 +2166,8 @@ void MapScreen::draw(Surface &screen, uint64_t now) {
     // The mission ended on another of its maps: its end shown here too.
     if (_progress->over && !_endGame) {
         _objectivesWindow.reset();
-        _endGame = std::make_unique<EndGameWindow>(_data, _rules, _progress->completed, _progress->overText, 640, 480);
+        _endGame = std::make_unique<EndGameWindow>(_data, _rules, _progress->completed, _progress->overText, 640, 480,
+                                                   _views.size() > 1, _following);
     }
     if (_objectivesWindow)
         _objectivesWindow->draw(screen, objectiveLines());

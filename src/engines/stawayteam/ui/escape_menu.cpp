@@ -29,15 +29,20 @@ const char *const kRestartQuestion = "Are you sure you want to restart this game
 
 } // namespace
 
-EscapeWindow::EscapeWindow(const Archive &data, const TextObject &rules, int screenW, int screenH)
+EscapeWindow::EscapeWindow(const Archive &data, const TextObject &rules, int screenW, int screenH, bool networked)
     : _data(data), _rules(rules), _background(screenPicture(data, "Escape Menu/Escape Menu Background")),
-      _x((screenW - _background.w) / 2), _y((screenH - _background.h) / 2), _focus(kResume) {
+      _x((screenW - _background.w) / 2), _y((screenH - _background.h) / 2) {
     (void)_font.load(data, "Placar Condensed");
     const image::Image picture = screenPicture(data, "Escape Menu/Button Background");
+    // A network game's has no SAVE GAME, LOAD GAME or RESTART MISSION, for
+    // either player: END GAME comes under CONFIGURE (0x5bab3e).
     int y = kFirstY;
     for (size_t i = 0; i < kLabels.size(); ++i) {
+        if (networked && (i == kSave || i == kLoad || i == kRestart))
+            continue;
         PictureButton button(picture, kLabels[i], &_font);
         if (i == kResume) {
+            _resume = _buttons.size();
             button.setPosition(kButtonX, _background.h - button.height() - kResumeAbove);
         } else {
             button.setPosition(kButtonX, y);
@@ -45,7 +50,9 @@ EscapeWindow::EscapeWindow(const Archive &data, const TextObject &rules, int scr
         }
         button.setSound(gameSound(data, "UI/Button Action.wav"));
         _buttons.push_back(std::move(button));
+        _kinds.push_back(int(i));
     }
+    _focus = _resume;
 }
 
 EscapeWindow::~EscapeWindow() = default;
@@ -61,7 +68,7 @@ EscapeWindow::Choice EscapeWindow::handleEvent(const Event &ev, audio::Mixer *mi
     // RESUME, made last, is the window's default and cancel button, and
     // has the focus to start with (0x5bae25); the keys move it round the
     // buttons, and Enter presses the one with it.
-    if (isEscape(ev) && _buttons[kResume].press(mixer))
+    if (isEscape(ev) && _buttons[_resume].press(mixer))
         return Choice::kResume;
     _focus =
         size_t(moveFocus(ev, int(_focus), int(_buttons.size()), [&](int i) { return _buttons[size_t(i)].enabled(); }));
@@ -74,7 +81,7 @@ EscapeWindow::Choice EscapeWindow::handleEvent(const Event &ev, audio::Mixer *mi
         const bool entered = i == _focus && isEnter(ev) && _buttons[i].press(mixer);
         if (!entered && !_buttons[i].handleEvent(ev, _x, _y, mixer))
             continue;
-        switch (i) {
+        switch (_kinds[i]) {
         case kConfigure:
             return Choice::kConfigure;
         case kSave:

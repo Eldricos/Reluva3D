@@ -356,9 +356,12 @@ by it times the frame's time. Rules.txt's `Camera Bound Width` and
 The options button opens the "Esc Menu" (`0x5ba9bf`), on `Escape
 Menu/Escape Menu Background`, its buttons of `Button Background` in
 `Placar Condensed`, a column 69 in, the first 26 down and each 8 under
-the last: CONFIGURE, SAVE GAME, LOAD GAME, RESTART MISSION, END GAME
-(saving and loading left out in a network game), and RESUME 27 above
-its bottom. RESTART MISSION asks "Are you sure you want to restart this
+the last: CONFIGURE, SAVE GAME, LOAD GAME, RESTART MISSION, END GAME,
+and RESUME 27 above its bottom. In a network game, for either player,
+SAVE GAME, LOAD GAME and RESTART MISSION aren't made, END GAME coming
+under CONFIGURE (`0x5bab3e`: the game's network object, `+0x2b0` of the
+maps' holder, its byte `+0xc` set as a game's made or joined,
+`0x512900`, `0x512a90`). RESTART MISSION asks "Are you sure you want to restart this
 game?", END GAME "Are you sure you want to quit the game and exit to
 the main menu?" (`0x5bb190`).
 

@@ -150,6 +150,62 @@ alert shown, and the vision cone and its state. The team is the two
 players' together; each chooses and orders officers of it. Items are
 found in a network game by `Points to Discover in Netgame`.
 
+**Players coming and going.** DirectPlay's own messages, those whose
+sender is 0, are taken by `0x513c20` from the receive loop (`0x513ab0`);
+three kinds are answered and the rest left alone, `DPSYS_HOST` among
+them, so a game never moves to a new host. The players are a table of
+two at `0x72e738`, `0x2c` bytes each: in use, ready (the player's done
+with the screen shown), their DirectPlay id and their name of up to 16.
+
+| DirectPlay's message | Who | What the game does |
+|---|---|---|
+| A player made (3) | The host, for a player (`0x513dab`) | The first free place theirs (`0x513ddd`), their name and id kept (`0x513df7`), the game told they've joined, and every player sent the players' list (`0x513e70`) |
+| A player gone (5) | The host (`0x513cb3`) | Its own: the game's over, as below. Another: their place freed, the game told they've left, the list sent again (`0x513f20`) |
+| A player gone (5) | The one who joined (`0x513d94`) | Only the host's, place 0: the game's gone |
+| The session lost (`0x31`) | Either (`0x513c43`) | Its own player destroyed and the session closed, the table cleared, so it's alone as player 0, and the game's gone |
+
+The players' list (`0x72e608`, read by `0x512630`, which fills the
+table from it): a count, then for each place in use its number, ready,
+the id, and the name's length and its bytes. A player's own messages
+set ready: `0x71db84`, set, and `0x71e044`, a bool (`0x482481`,
+`0x489473`); the briefing, the countdown and a window not identified
+(`0x48a960`) clear it as they start (`0x473dce`, `0x5159ca`).
+
+**What the host shows a joined player.** Their copy runs no world: the
+host sends each player a view as they ask for one, never unasked. The
+joined copy asks (`0x721118`, no data, `0x4fa790`) as it takes in a
+view, as its map changes and after a map's event (`0x4f4b12`,
+`0x4f7ad3`, `0x4f8751`, `0x4f807a`), so one goes each round trip. Each
+frame the host sends each player who's asked a view (`0x4f49a0`) and
+forgets the asking. A view (`0x720768`, written by `0x4f3160`, read by
+`0x4eba30`): its size, the player's view's rectangle as four 16-bit
+numbers rounded out to the map's grid (`0x4ee46e`), then, with a flag
+set (`0x720794`), a count and each part in the rectangle that's Visible
+and Active, writing itself through its own slot `0x58` and counted only
+if that writes something (`0x4ee566`); the map's fixed parts and
+polygons (`CEntityBase`, `CFreeRangePoly`, `CRenderablePolygon`,
+`CWayPointsPolygon`) aren't sent, the joined copy having them from its
+own files (`0x4ee51c`). So each part in the player's view goes whole as
+it stands, and nothing outside it. Kind `0x72111c` (a whole number,
+`0x4fa660`) is the map the player's on, sent as it changes.
+
+**Each kind's data.** A kind reads and writes bytes, 16- and 32-bit
+numbers, bools and strings, the strings a 16-bit length then their
+bytes (`0x516c20`-`0x516d00`; `0x516e20`-`0x5170e0`). By the static
+objects their code uses:
+
+| Kinds | Data, in order |
+|---|---|
+| The lobby's (`0x72e720`, `0x72e734` the mission) | A whole number |
+| The lobby's (`0x72e72c`, `0x72e730`) | Two |
+| The team selection (`0xb8b244`; `0xb8b238`, `0xb8b240`) | A count, then a byte for each officer; a whole number |
+| The mouse's buttons (`0x71db90`) | The button, x and y: a byte and two 16-bit numbers |
+| Other commands (`0x482e8b`'s 27) | Two 16-bit numbers; a byte and a whole number; two whole numbers; a string; a bool; a byte (12 kinds); nothing (5) |
+| The maps (`0x721134`, `0x721138`, `0x72112c`) | A string or two and three or four whole numbers: a map and a place on it |
+| The interface's (`0x55ee27`'s 31) | Bytes, 16- and 32-bit numbers, bools and strings: the cursor, the tricorder's words (`0x771568`, a string), the info line |
+| Items (`0x5cd86b`'s 12) | Three to seven whole numbers and a bool or two |
+| The end of the game (`0x72e460`), the briefing (`0x71d270`), the credits (`0xb8a584`) | Nothing |
+
 ### Reluva's protocol
 
 DirectPlay's sessions can't be reached from Reluva, so Reluva's copies
@@ -164,7 +220,7 @@ their bytes:
 | 3 Join | One joining | A number of its own, its name |
 | 4 Welcome, 5 Refuse | The host | The join's number |
 | 6 State | The host | The players' names, the mission, whether it's started, the countdown's ms left, how many of the other's lines it has, the chat's last 16 lines (the first's number, then each one's speaker and text); then the team selection: the team (a count, each officer's roster id), whether the host has begun the mission, and how many of the other's requests it has; then how many of its commands it has, and the round, the missions begun since the lobby's |
-| 7 Chat | The other | The number of its first line not yet had, and up to 8 lines; then the number of its first team request not yet had, and up to 8 (whether to add, and the officer's roster id); then the number of its first command not yet had, and up to 16 (the map's name, the command's kind and player, two whole numbers, four floats, its text); then the number of the world it has whole, of the one coming in, and up to 32 of that one's chunks it lacks; then how many restarts it's asked for, all told |
+| 7 Chat | The other | The number of its first line not yet had, and up to 8 lines; then the number of its first team request not yet had, and up to 8 (whether to add, and the officer's roster id); then the number of its first command not yet had, and up to 16 (the map's name, the command's kind and player, two whole numbers, four floats, its text); then the number of the world it has whole, of the one coming in, and up to 32 of that one's chunks it lacks |
 | 8 Bye | Either | Nothing: gone |
 | 9 World | The host | A chunk of the world: its number, the number of the one it's the change from, the change's size, how many of the other's commands it had carried out as it wrote it, the chunk's number, and up to 1,000 bytes of it |
 
@@ -272,18 +328,21 @@ mission, the joined copy shows it and sends its commands.
    goes by rounds: the host begins the mission again, or the next one, as
    a new round, its team to choose again, and the State carries the
    round's number; the other follows it, once it's through its
-   debriefing, waiting after it till the host's round comes. The other's
-   RESTART (the End Game Menu's or the escape menu's) asks the host, its
-   requests counted in its Chat, and the host's restart is both's, as the
-   program's RESTART is every player's (`0x50d8f6`, `0x50cd80`). A
-   player who leaves (END GAME, or gone 10 seconds) leaves the game: the
-   host plays on with the whole team; the other, its host gone, goes to
-   the main menu and is told so. A network game isn't saved or loaded.
+   debriefing, waiting after it till the host's round comes. As in the
+   program, only the host's End Game Menu has RESTART, and its restart
+   is both's (`0x50d11f`, `0x50d8f6`, `0x50cd80`); the escape menus have
+   none, nor SAVE GAME or LOAD GAME, and no End Game Menu has LOAD GAME
+   ([maps.md](maps.md#the-interface),
+   [objectives.md](objectives.md#the-end-game-menu)): a network game is
+   never saved or loaded, there or in the program. A player who leaves
+   (END GAME, or gone 10 seconds) leaves the game: the host plays on with
+   the whole team; the other, its host gone, goes to the main menu and is
+   told so.
 
 Each step is tested over the in-memory network, two copies of the
 engine in one process, as the lobby's are. On the game's own files, the
 game-files test's `netplay` step plays a network game with two copies
-of the main menu over UDP on one machine: its start, a restart, each
+of the main menu over UDP on one machine: its start, the host's restart, each
 player leaving, and a mission won and the next begun for both
 ([TESTING.md](../TESTING.md#the-game-files-test)).
 
@@ -300,8 +359,10 @@ player leaving, and a mission won and the next begun for both
 
 ## Open questions
 
-- The program's own messages as a player comes or goes aren't traced.
-- Each message kind's data: they're grouped above by where their code
-  is, not read one by one.
-- How the host's messages show the world in a joined copy that runs
-  none: which parts' changes go, and how often.
+- Each message kind's number: its place in the registered list, which
+  needs the order the registering functions run in; and what most kinds
+  mean past their group. Five kinds are registered through a register
+  (`0x4913b8`, `0x49a4dd`, `0x49e255`, `0x54eab1`, `0x56393e`) and
+  aren't read.
+- Each class's own data in a view (its slot `0x58`), and what sets the
+  view's flags (`0x720794`, `0x720785`).

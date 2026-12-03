@@ -1032,6 +1032,19 @@ void testEndGameWindow() {
     key.mods = keymod::kAlt;
     CHECK(window.handleEvent(key, nullptr) == EndGameWindow::Choice::kNone);
     CHECK(window.handleEvent(key, nullptr) == EndGameWindow::Choice::kEndGame);
+    // Enter presses the first: alone LOAD GAME; in a network game, no LOAD
+    // GAME, so the host's RESTART; the player who joined has END GAME alone
+    // (0x50d11f, 0x50d137).
+    Event enter;
+    enter.type = EventType::kKeyDown;
+    enter.key = key::kReturn;
+    EndGameWindow alone(data, rules, false, "Failed.", 640, 480);
+    EndGameWindow host(data, rules, false, "Failed.", 640, 480, true, false);
+    EndGameWindow joined(data, rules, false, "Failed.", 640, 480, true, true);
+    CHECK(alone.handleEvent(enter, nullptr) == EndGameWindow::Choice::kLoadGame);
+    CHECK(host.handleEvent(enter, nullptr) == EndGameWindow::Choice::kRestart);
+    CHECK(joined.handleEvent(enter, nullptr) == EndGameWindow::Choice::kNone);
+    CHECK(joined.handleEvent(enter, nullptr) == EndGameWindow::Choice::kEndGame);
 }
 
 void testNotice() {
@@ -1098,6 +1111,10 @@ void testEscapeMenu() {
     const auto &buttons = window.buttons();
     CHECK(buttons.size() == 6 && buttons[0].label() == "CONFIGURE" && buttons[5].label() == "RESUME");
     CHECK(buttons[0].enabled() && buttons[1].enabled() && buttons[2].enabled() && buttons[3].enabled());
+    // A network game's: CONFIGURE, END GAME and RESUME (0x5bab3e).
+    EscapeWindow networked(data, rules, 640, 480, true);
+    CHECK(networked.buttons().size() == 3 && networked.buttons()[1].label() == "END GAME" &&
+          networked.buttons()[2].label() == "RESUME");
     // RESTART MISSION asks first: no keeps the window, yes restarts.
     Event key;
     key.type = EventType::kKeyDown;

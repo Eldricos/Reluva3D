@@ -22,7 +22,8 @@ class ConfirmDialog;
 /**
  * The window the escape button and Esc open on a map (the "Esc Menu",
  * 0x5ba9bf): CONFIGURE for the settings, SAVE GAME, LOAD GAME, RESTART
- * MISSION and END GAME, each of the last two asked first, and RESUME
+ * MISSION and END GAME, each of the last two asked first, and RESUME; in a
+ * network game only CONFIGURE, END GAME and RESUME (0x5bab3e)
  * (docs/engines/stawayteam/systems/maps.md#the-interface).
  */
 class EscapeWindow {
@@ -31,13 +32,13 @@ public:
     enum class Choice { kNone, kConfigure, kSaveGame, kLoadGame, kRestart, kEndGame, kResume };
 
     /** On a screen `screenW` x `screenH`; `data` and `rules` must outlive it. */
-    EscapeWindow(const Archive &data, const TextObject &rules, int screenW, int screenH);
+    EscapeWindow(const Archive &data, const TextObject &rules, int screenW, int screenH, bool networked = false);
     ~EscapeWindow();
 
     Choice handleEvent(const Event &ev, audio::Mixer *mixer);
     void draw(Surface &screen, uint64_t now);
 
-    /** Its buttons, in order: CONFIGURE, SAVE GAME, LOAD GAME, RESTART MISSION, END GAME, RESUME. */
+    /** Its buttons, in order: CONFIGURE, SAVE GAME, LOAD GAME, RESTART MISSION, END GAME, RESUME, those it has. */
     const std::vector<PictureButton> &buttons() const { return _buttons; }
 
 private:
@@ -46,6 +47,8 @@ private:
     image::Image _background;
     Font _font;
     std::vector<PictureButton> _buttons;
+    std::vector<int> _kinds; // each button's, of the Button enum (escape_menu.cpp)
+    size_t _resume = 0;      // RESUME's place among them
     std::unique_ptr<ConfirmDialog> _confirm;
     Choice _asking = Choice::kNone; // what the dialog's asking about
     int _x;

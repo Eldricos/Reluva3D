@@ -127,7 +127,11 @@ mission's message in its `End Game Display Font` (`Trek Small`) wrapped
 and centred across the top of `EndGameDisplay Pos` and `Size` (60, 26;
 292 wide), the objectives' list 5 pixels under it (`0x50cef0`), and its
 buttons, of `End Game Menu/Button`: completed, CONTINUE alone; failed,
-LOAD GAME, RESTART and END GAME (`0x50d08d`).
+LOAD GAME, RESTART and END GAME (`0x50d08d`). In a network game there's
+no LOAD GAME (`0x50d137`), and the player who joined has END GAME alone,
+the host's RESTART being both's (`0x50d11f`: the network object's byte
+`+0x15`, set alone or for the host, `0x512911`, cleared for the one who
+joins, `0x512aa2`).
 
 It takes the map's input (`0x5ca130`: the count at the game's `+0x60c`
 that the map's keys and mouse look at, `0x5c8820`) but, unlike the

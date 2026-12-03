@@ -297,20 +297,6 @@ void Session::beginRound(int mission) {
     _changed = true;
 }
 
-void Session::askRestart() {
-    if (_host)
-        return;
-    ++_restartsAsked;
-    _lastSent = 0;
-}
-
-bool Session::takeRestart() {
-    if (_restartsTaken >= _peerRestarts)
-        return false;
-    _restartsTaken = _peerRestarts;
-    return true;
-}
-
 void Session::askTeam(TeamRequest request) {
     if (_host || request.officer.empty())
         return;
@@ -574,11 +560,6 @@ void Session::received(const net::Address &from, const std::vector<uint8_t> &dat
             std::vector<uint32_t> lacking(r.u8());
             for (uint32_t &index : lacking)
                 index = r.u32();
-            const uint32_t restarts = r.u32();
-            if (r.ok() && restarts > _peerRestarts) {
-                _peerRestarts = restarts;
-                _changed = true;
-            }
             if (r.ok() && _worldSeq != 0) {
                 if (have == _worldSeq) {
                     _worldBase = std::move(_worldNext);
@@ -766,8 +747,6 @@ void Session::update(uint64_t nowMs) {
         w.u8(uint32_t(lacking.size()));
         for (uint32_t index : lacking)
             w.u32(index);
-        // How many restarts it's asked for, all told.
-        w.u32(_restartsAsked);
         _socket->send(_peer, w.data());
     }
 }

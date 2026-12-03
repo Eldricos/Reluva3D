@@ -109,7 +109,7 @@ constexpr int kHintAbove = 54;
 } // namespace
 
 EndGameWindow::EndGameWindow(const Archive &data, const TextObject &rules, bool completed, std::string message,
-                             int screenW, int screenH)
+                             int screenW, int screenH, bool networked, bool joined)
     : _background(screenPicture(data, "End Game Menu/Background")), _list(data), _message(std::move(message)),
       _completed(completed), _x((screenW - _background.w) / 2), _y((screenH - _background.h) / 2) {
     (void)_hintFont.load(data, "Trek Small");
@@ -121,15 +121,22 @@ EndGameWindow::EndGameWindow(const Archive &data, const TextObject &rules, bool 
     _spacing = def ? int(def->integer("Objective Display Spacing").value_or(0)) : 0;
     (void)_font.load(data, readText(def, "End Game Display Font"));
     // Completed, CONTINUE alone; failed, LOAD GAME, RESTART and END GAME
-    // (0x50d08d).
+    // (0x50d08d): LOAD GAME only out of a network game, RESTART only for
+    // the host or alone (0x50d11f, 0x50d137).
     struct Kind {
         const char *key;
         Choice choice;
     };
-    const std::vector<Kind> kinds = completed ? std::vector<Kind>{{"ContinueButton", Choice::kContinue}}
-                                              : std::vector<Kind>{{"LoadSaveGameButton", Choice::kLoadGame},
-                                                                  {"RestartMissionButton", Choice::kRestart},
-                                                                  {"EndGameButton", Choice::kEndGame}};
+    std::vector<Kind> kinds;
+    if (completed) {
+        kinds.push_back({"ContinueButton", Choice::kContinue});
+    } else {
+        if (!networked)
+            kinds.push_back({"LoadSaveGameButton", Choice::kLoadGame});
+        if (!joined)
+            kinds.push_back({"RestartMissionButton", Choice::kRestart});
+        kinds.push_back({"EndGameButton", Choice::kEndGame});
+    }
     for (const Kind &k : kinds) {
         const std::string key = k.key;
         const std::string fontName = readText(def, key + " Font");

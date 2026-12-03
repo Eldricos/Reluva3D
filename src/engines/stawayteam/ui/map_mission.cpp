@@ -423,7 +423,8 @@ void MapScreen::endMission(bool completed, const std::string &script, const std:
             _progress->overText = *text;
     }
     _objectivesWindow.reset();
-    _endGame = std::make_unique<EndGameWindow>(_data, _rules, completed, _progress->overText, kScreenW, kScreenH);
+    _endGame = std::make_unique<EndGameWindow>(_data, _rules, completed, _progress->overText, kScreenW, kScreenH,
+                                               _views.size() > 1, _following);
 }
 
 bool MapScreen::runMissionAction(const TextObject *action, int instigator) {

@@ -138,10 +138,6 @@ public:
     void beginRound(int mission);
     /** The rounds begun since the lobby's countdown: the other's copy follows the host's. */
     uint32_t round() const { return _round; }
-    /** The player who joined asks the host to restart the mission, as its RESTART does (0x50d8f6). */
-    void askRestart();
-    /** The host: whether the other's asked to restart since last asked here. */
-    bool takeRestart();
     /** The player who joined asks for an officer on the team or off it. */
     void askTeam(TeamRequest request);
     /** The host: the next request of the player who joined; false when there's none. */
@@ -232,9 +228,6 @@ private:
     uint32_t _peerRequests = 0;
     std::deque<TeamRequest> _requests;
     uint32_t _round = 0;
-    uint32_t _restartsAsked = 0; // the other's, all told, sent each time
-    uint32_t _restartsTaken = 0; // the host's of them
-    uint32_t _peerRestarts = 0;
 
     // The other's commands: its own not yet taken in, the first numbered
     // _commandsTaken + 1; the host's count of those it has, and its inbox.

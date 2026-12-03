@@ -76,16 +76,21 @@ private:
 /**
  * The window a mission ends with (Rules.txt's `End Game Menu`, 0x50cfd0):
  * its message and the objectives; CONTINUE when it's completed, LOAD GAME,
- * RESTART and END GAME when it's failed.
+ * RESTART and END GAME when it's failed: in a network game no LOAD GAME,
+ * and for the player who joined no RESTART either (0x50d11f, 0x50d137).
  */
 class EndGameWindow {
 public:
     /** What the player chose. */
     enum class Choice { kNone, kContinue, kLoadGame, kRestart, kEndGame };
 
-    /** For a mission `completed` or failed, saying `message`; `data` must outlive it. */
+    /**
+     * For a mission `completed` or failed, saying `message`, in a network
+     * game or alone, at the host or the player who joined; `data` must
+     * outlive it.
+     */
     EndGameWindow(const Archive &data, const TextObject &rules, bool completed, std::string message, int screenW,
-                  int screenH);
+                  int screenH, bool networked = false, bool joined = false);
 
     Choice handleEvent(const Event &ev, audio::Mixer *mixer);
     void draw(Surface &screen, const std::vector<ObjectiveLine> &lines) const;
