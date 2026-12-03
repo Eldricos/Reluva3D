@@ -12,7 +12,8 @@ namespace reluva {
 /**
  * Reads a bounded regular file without following links. On POSIX systems
  * each path component is opened relative to a directory descriptor.
- * Windows currently uses checked paths, not handle-relative traversal.
+ * Windows holds checked ancestor handles without delete sharing and
+ * reads a validated file handle; it does not use NT-relative traversal.
  * On failure the destination is unchanged.
  */
 Error readContentFile(const std::filesystem::path &absolutePath, uint64_t limit,

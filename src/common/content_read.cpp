@@ -5,12 +5,10 @@
 
 #include "common/content_path_checks.h"
 
-#include <limits>
+#include <memory>
 #include <new>
 
-#if defined(_WIN32)
-#include <fstream>
-#else
+#if !defined(_WIN32)
 #include <cerrno>
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -21,7 +19,22 @@ namespace reluva {
 
 namespace {
 
-#if !defined(_WIN32)
+#if defined(_WIN32)
+class ContentHandle {
+public:
+    explicit ContentHandle(HANDLE handle) : _handle(handle) {}
+    ~ContentHandle() {
+        if (_handle != INVALID_HANDLE_VALUE)
+            CloseHandle(_handle);
+    }
+    ContentHandle(const ContentHandle &) = delete;
+    ContentHandle &operator=(const ContentHandle &) = delete;
+    HANDLE get() const { return _handle; }
+
+private:
+    HANDLE _handle;
+};
+#else
 class Descriptor {
 public:
     explicit Descriptor(int fd) : _fd(fd) {}
@@ -65,29 +78,57 @@ Error readContentFile(const std::filesystem::path &absolutePath, uint64_t limit,
             return Error::fail("Invalid content path component");
     std::vector<uint8_t> bytes;
 #if defined(_WIN32)
-    std::error_code ec;
+    // Keep every opened ancestor alive without delete sharing. This
+    // blocks ordinary rename/replacement of those directories while
+    // opening the file by its full path. It is not NT-relative traversal.
+    std::vector<std::unique_ptr<ContentHandle>> ancestors;
     auto current = absolutePath.root_path();
-    for (const auto &part : absolutePath.relative_path()) {
+    const auto parent = absolutePath.parent_path();
+    const auto openDirectory = [&ancestors](const std::filesystem::path &path) {
+        auto handle = std::make_unique<ContentHandle>(
+            CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                        nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+        BY_HANDLE_FILE_INFORMATION info{};
+        if (handle->get() == INVALID_HANDLE_VALUE ||
+            !GetFileInformationByHandle(handle->get(), &info) ||
+            !(info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ||
+            (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))
+            return false;
+        ancestors.push_back(std::move(handle));
+        return true;
+    };
+    if (!openDirectory(current))
+        return Error::fail("Cannot open content filesystem root");
+    for (const auto &part : parent.relative_path()) {
+        if (part.empty())
+            continue;
         current /= part;
-        const auto status = std::filesystem::symlink_status(current, ec);
-        if (ec || !plainContentEntry(current, status))
-            return Error::fail("Unsafe content path: " + current.string());
-        if (current == absolutePath ? !plainContentFile(current, status) :
-                                      !std::filesystem::is_directory(status))
-            return Error::fail("Invalid content path: " + current.string());
+        if (!openDirectory(current))
+            return Error::fail("Unsafe content directory: " + current.string());
     }
-    std::ifstream in(absolutePath, std::ios::binary | std::ios::ate);
-    if (!in)
-        return Error::fail("Cannot open content file");
-    const std::streamoff size = in.tellg();
-    if (size < 0 || size > std::numeric_limits<std::streamsize>::max())
-        return Error::fail("Invalid content file size");
-    if (Error e = allocateBytes(static_cast<uint64_t>(size), limit, bytes))
+    ContentHandle file(CreateFileW(absolutePath.c_str(), GENERIC_READ, FILE_SHARE_READ,
+                                   nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+    BY_HANDLE_FILE_INFORMATION info{};
+    if (file.get() == INVALID_HANDLE_VALUE || GetFileType(file.get()) != FILE_TYPE_DISK ||
+        !GetFileInformationByHandle(file.get(), &info) ||
+        (info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) ||
+        info.nNumberOfLinks != 1)
+        return Error::fail("Unsafe or missing content file: " + absolutePath.string());
+    const uint64_t size = (static_cast<uint64_t>(info.nFileSizeHigh) << 32) | info.nFileSizeLow;
+    if (Error e = allocateBytes(size, limit, bytes))
         return e;
-    in.seekg(0);
-    if (!in || (size && !in.read(reinterpret_cast<char *>(bytes.data()), static_cast<std::streamsize>(size))))
-        return Error::fail("Cannot read content file");
-    if (in.peek() != std::char_traits<char>::eof() || in.bad())
+    size_t offset = 0;
+    while (offset < bytes.size()) {
+        const size_t remaining = bytes.size() - offset;
+        const DWORD chunk = static_cast<DWORD>(remaining > 65536 ? 65536 : remaining);
+        DWORD count = 0;
+        if (!ReadFile(file.get(), bytes.data() + offset, chunk, &count, nullptr) || count == 0)
+            return Error::fail("Cannot read complete content file");
+        offset += count;
+    }
+    uint8_t extra;
+    DWORD count = 0;
+    if (!ReadFile(file.get(), &extra, 1, &count, nullptr) || count != 0)
         return Error::fail("Content file changed during read");
 #else
     Descriptor directory(::open(absolutePath.root_path().c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW));

@@ -61,6 +61,13 @@ void testDirectory(const std::filesystem::path &tmp) {
     std::filesystem::rename(moved, root / "Data");
     CHECK(!stack.read("data/asset", bytes));
     std::filesystem::remove(root / "Data" / "Asset");
+    std::error_code replacementError;
+    std::filesystem::create_hard_link(tmp / "outside", root / "Data" / "Asset", replacementError);
+    if (!replacementError) {
+        CHECK(stack.read("data/asset", bytes));
+        CHECK(std::string(bytes.begin(), bytes.end()) == "mod");
+        std::filesystem::remove(root / "Data" / "Asset");
+    }
     std::error_code ec;
     std::filesystem::create_symlink(tmp / "outside", root / "Data" / "Asset", ec);
     if (!ec) {
