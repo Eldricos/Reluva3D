@@ -320,6 +320,20 @@ Error syncConfigurationDirectory(const std::filesystem::path &path) {
     return Error::success();
 }
 
+Error verifyStagedBytes(const std::filesystem::path &path, std::string_view expected) {
+    std::error_code ec;
+    const auto parent = std::filesystem::canonical(path.parent_path(), ec);
+    if (ec)
+        return Error::fail("Cannot resolve staged configuration directory");
+    std::vector<uint8_t> bytes;
+    if (Error e = readContentFile(parent / path.filename(), expected.size(), bytes))
+        return e;
+    if (bytes.size() != expected.size() ||
+        (!bytes.empty() && std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size()) != expected))
+        return Error::fail("Staged configuration readback differs");
+    return Error::success();
+}
+
 Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text, bool strict) {
     std::error_code ec;
     if (path.empty())
@@ -374,6 +388,8 @@ Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text,
         if (!CloseHandle(file))
             ok = false;
     }
+    if (ok && strict)
+        ok = !verifyStagedBytes(temporary, text);
     if (ok)
         ok = MoveFileExW(temporary.c_str(), destination.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
     if (!ok) {
@@ -410,6 +426,8 @@ Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text,
         ok = ::fsync(fd) == 0;
     if (::close(fd) != 0)
         ok = false;
+    if (ok && strict)
+        ok = !verifyStagedBytes(std::filesystem::path(pattern), text);
     if (ok)
         ok = ::rename(pattern.c_str(), destination.c_str()) == 0;
     if (!ok) {
@@ -626,35 +644,50 @@ Error Config::saveStrictAtomic() const {
 }
 
 Error Config::saveRecoverable() {
+    return saveRecoverableDetailed().error;
+}
+
+ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault) {
+    const auto failed = [](Error error) {
+        return ConfigSaveResult{ConfigSaveState::kFailed, std::move(error)};
+    };
+    const auto interrupted = [](ConfigSaveState state, std::string message) {
+        return ConfigSaveResult{state, Error::fail(std::move(message))};
+    };
+    const auto inject = [fault](ConfigSavePoint point) { return fault && fault(point); };
     if (!_strictLoaded || _path.empty() || _recoveryObserved)
-        return Error::fail("Recoverable save requires a strict primary snapshot");
+        return failed(Error::fail("Recoverable save requires a strict primary snapshot"));
+    if (inject(ConfigSavePoint::kSerialize))
+        return failed(Error::fail("Injected configuration serialization failure"));
     std::string serialized;
     if (Error e = serializeAtomic(true, serialized))
-        return e;
+        return failed(std::move(e));
     Config proposed;
     proposed._iniLimit = _iniLimit;
     proposed._encoding = _encoding;
     if (Error e = proposed.parseStrict(serialized))
-        return e;
+        return failed(std::move(e));
     if (proposed._sections != _sections)
-        return Error::fail("Managed serialization changed configuration values");
+        return failed(Error::fail("Managed serialization changed configuration values"));
     ConfigWriterLock lock;
     if (Error e = lock.acquire(_path))
-        return e;
+        return failed(std::move(e));
+    if (Error e = requireNoTransaction(_path))
+        return {ConfigSaveState::kRecoveryRequired, std::move(e)};
     Config current;
     if (Error e = current.loadStrict(_path, true, _iniLimit, _encoding))
-        return e;
+        return failed(std::move(e));
     if (current._loadedFile != _loadedFile || current._loadedBytes != _loadedBytes ||
         current._sections != _loadedSections)
         return Error::fail("Configuration changed since load; reload before saving");
     SaveIntent intent;
     if (Error e = readGeneration(_path, _iniLimit, intent.oldPrimary))
-        return e;
+        return failed(std::move(e));
     if (Error e = readGeneration(backupPath(_path), _iniLimit, intent.oldBackup))
-        return e;
+        return failed(std::move(e));
     if (intent.oldPrimary.has_value() != current._loadedFile ||
         (intent.oldPrimary && *intent.oldPrimary != current._loadedBytes))
-        return Error::fail("Primary changed during save preparation");
+        return failed(Error::fail("Primary changed during save preparation"));
     if (!intent.oldPrimary && intent.oldBackup)
         return Error::fail("Primary configuration missing; explicit recovery required");
     if (intent.oldBackup) {
@@ -666,22 +699,40 @@ Error Config::saveRecoverable() {
     }
     intent.proposed = std::move(serialized);
     if (intent.oldPrimary != intent.proposed) {
+        if (inject(ConfigSavePoint::kIntent))
+            return failed(Error::fail("Injected transaction intent preparation failure"));
         // The intent stages both generations and the former backup before
         // either destination changes. Primary publication is the commit point.
-        if (Error e = writeAtomicBytes(transactionPath(_path), encodeIntent(intent), true))
-            return Error::fail("Cannot prepare configuration transaction: " + e.message);
+        const auto journal = encodeIntent(intent);
+        if (Error e = writeAtomicBytes(transactionPath(_path), journal, true))
+            return interrupted(ConfigSaveState::kUncertain,
+                               "Cannot prepare configuration transaction: " + e.message);
+        Generation observed;
+        if (Error e = readGeneration(transactionPath(_path), 3 * _iniLimit + 64, observed))
+            return interrupted(ConfigSaveState::kRecoveryRequired, e.message);
+        if (!observed || *observed != journal)
+            return interrupted(ConfigSaveState::kRecoveryRequired, "Transaction readback differs");
+        if (inject(ConfigSavePoint::kPrimary))
+            return interrupted(ConfigSaveState::kRecoveryRequired, "Injected primary publication failure");
         if (Error e = writeAtomicBytes(_path, *intent.proposed, true))
-            return Error::fail("Primary publication incomplete; reconcile transaction: " + e.message);
-        if (intent.oldPrimary)
+            return interrupted(ConfigSaveState::kUncertain,
+                               "Primary publication incomplete; reconcile transaction: " + e.message);
+        if (intent.oldPrimary) {
+            if (inject(ConfigSavePoint::kBackup))
+                return interrupted(ConfigSaveState::kRecoveryRequired, "Injected backup publication failure");
             if (Error e = writeAtomicBytes(backupPath(_path), *intent.oldPrimary, true))
-                return Error::fail("Primary published; backup pending reconciliation: " + e.message);
+                return interrupted(ConfigSaveState::kRecoveryRequired,
+                                   "Primary published; backup pending reconciliation: " + e.message);
+        }
+        if (inject(ConfigSavePoint::kFinalize))
+            return interrupted(ConfigSaveState::kRecoveryRequired, "Injected transaction finalization failure");
         if (Error e = finishIntent(_path))
-            return e;
+            return {ConfigSaveState::kUncertain, std::move(e)};
     }
     _loadedFile = true;
     _loadedSections = _sections;
     _loadedBytes = std::move(*intent.proposed);
-    return Error::success();
+    return {ConfigSaveState::kCommitted, Error::success()};
 }
 
 Error Config::reconcileSaveTransaction(const std::filesystem::path &primary, uint64_t limit,

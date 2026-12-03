@@ -275,6 +275,52 @@ void testExactSnapshot(const std::filesystem::path &tmp) {
 #endif
 }
 
+template <ConfigSavePoint Point>
+bool failSaveAt(ConfigSavePoint point) {
+    return point == Point;
+}
+
+void testSaveFaults(const std::filesystem::path &tmp) {
+    struct Case {
+        ConfigSaveFault fault;
+        ConfigSaveState state;
+        bool published;
+        bool pending;
+    };
+    const Case cases[] = {
+        {failSaveAt<ConfigSavePoint::kSerialize>, ConfigSaveState::kFailed, false, false},
+        {failSaveAt<ConfigSavePoint::kIntent>, ConfigSaveState::kFailed, false, false},
+        {failSaveAt<ConfigSavePoint::kPrimary>, ConfigSaveState::kRecoveryRequired, false, true},
+        {failSaveAt<ConfigSavePoint::kBackup>, ConfigSaveState::kRecoveryRequired, true, true},
+        {failSaveAt<ConfigSavePoint::kFinalize>, ConfigSaveState::kRecoveryRequired, true, true},
+    };
+    unsigned index = 0;
+    for (const auto &item : cases) {
+        const auto path = tmp / ("fault-" + std::to_string(index++) + ".ini");
+        Config file;
+        CHECK(!file.loadStrict(path, true));
+        file.set("test", "value", "older");
+        CHECK(!file.saveRecoverable());
+        file.set("test", "value", "old");
+        CHECK(!file.saveRecoverable());
+        file.set("test", "value", "new");
+        const auto result = file.saveRecoverableDetailed(item.fault);
+        CHECK(result.error);
+        CHECK(result.state == item.state);
+        Config read;
+        if (item.pending) {
+            CHECK(read.loadStrict(path));
+            CHECK(file.saveRecoverableDetailed().state == ConfigSaveState::kRecoveryRequired);
+        }
+        CHECK(!Config::reconcileSaveTransaction(path));
+        CHECK(!Config::reconcileSaveTransaction(path));
+        CHECK(!read.loadStrict(path));
+        CHECK(read.get("test", "value") == (item.published ? "new" : "old"));
+        CHECK(!read.loadBackup(path));
+        CHECK(read.get("test", "value") == (item.published ? "old" : "older"));
+    }
+}
+
 void testRecovery(const std::filesystem::path &tmp) {
     const auto path = tmp / "recoverable.ini";
     Config first;
@@ -555,6 +601,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"managed file limits", testManagedLimits},
     {"interrupted save transaction", testSaveTransaction},
     {"exact configuration snapshot", testExactSnapshot},
+    {"configuration save checkpoint failures", testSaveFaults},
     {"recoverable managed INI", testRecovery},
     {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},
 });
