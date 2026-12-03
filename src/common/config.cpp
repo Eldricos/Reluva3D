@@ -253,7 +253,12 @@ Error observePrimary(const std::filesystem::path &path, uint64_t limit, bool &ex
         return Error::success();
     }
     if (ec || !plainContentFile(absolute, status))
-        return Error::fail("Unsafe recovery primary");
+        return Error::fail("Inaccessible or unsafe recovery file; no automatic replacement");
+    const auto size = std::filesystem::file_size(absolute, ec);
+    if (ec)
+        return Error::fail("Cannot inspect recovery file size");
+    if (size > limit)
+        return Error::fail("Recovery file exceeds byte limit; explicit quarantine required");
     const auto parent = std::filesystem::canonical(absolute.parent_path(), ec);
     if (ec)
         return Error::fail("Cannot resolve recovery directory");
@@ -364,6 +369,74 @@ Error verifyStagedBytes(const std::filesystem::path &path, std::string_view expe
         (!bytes.empty() && std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size()) != expected))
         return Error::fail("Staged configuration readback differs");
     return Error::success();
+}
+
+// Preserve the observed bytes without replacing any existing file.
+// The path is assigned immediately after exclusive creation so that
+// a partial copy is visible to the caller on subsequent failure.
+Error preserveRecoveryBytes(const std::filesystem::path &primary, std::string_view bytes,
+                            std::filesystem::path &out) {
+    for (unsigned attempt = 0; attempt < 16; ++attempt) {
+        std::string id;
+        if (Error e = freshGeneration({}, {}, id))
+            return e;
+        auto path = primary;
+        path += ".recovery-" + id;
+#if defined(_WIN32)
+        const HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW,
+                                        FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        if (file == INVALID_HANDLE_VALUE) {
+            if (GetLastError() == ERROR_FILE_EXISTS || GetLastError() == ERROR_ALREADY_EXISTS)
+                continue;
+            return Error::fail("Cannot create recovery preservation file");
+        }
+        out = path;
+        size_t offset = 0;
+        bool ok = true;
+        while (ok && offset < bytes.size()) {
+            const auto remaining = bytes.size() - offset;
+            const DWORD chunk = static_cast<DWORD>(remaining > 65536 ? 65536 : remaining);
+            DWORD written = 0;
+            ok = WriteFile(file, bytes.data() + offset, chunk, &written, nullptr) && written == chunk;
+            offset += written;
+        }
+        if (ok)
+            ok = FlushFileBuffers(file) != 0;
+        if (!CloseHandle(file))
+            ok = false;
+#else
+        const int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600);
+        if (fd < 0) {
+            if (errno == EEXIST)
+                continue;
+            return Error::fail("Cannot create recovery preservation file");
+        }
+        out = path;
+        size_t offset = 0;
+        bool ok = true;
+        while (ok && offset < bytes.size()) {
+            const auto remaining = bytes.size() - offset;
+            const auto count = ::write(fd, bytes.data() + offset, remaining > 65536 ? 65536 : remaining);
+            if (count < 0 && errno == EINTR)
+                continue;
+            if (count <= 0) {
+                ok = false;
+                break;
+            }
+            offset += static_cast<size_t>(count);
+        }
+        if (ok)
+            ok = ::fsync(fd) == 0;
+        if (::close(fd) != 0)
+            ok = false;
+#endif
+        if (!ok)
+            return Error::fail("Recovery preservation incomplete; primary not replaced");
+        if (Error e = verifyStagedBytes(path, bytes))
+            return e;
+        return syncConfigurationDirectory(path);
+    }
+    return Error::fail("Recovery preservation name allocation exhausted");
 }
 
 enum class AtomicPublication { kNotReplaced, kUnknown, kReplaced };
@@ -943,6 +1016,14 @@ Error Config::restoreBackup(const std::filesystem::path &primary) {
 
 Error Config::restoreBackup(const std::filesystem::path &primary, const std::string &section,
                             const std::string &revision) {
+    std::filesystem::path preserved;
+    return restoreBackup(primary, section, revision, false, preserved);
+}
+
+Error Config::restoreBackup(const std::filesystem::path &primary, const std::string &section,
+                            const std::string &revision, bool preservePrimary,
+                            std::filesystem::path &preservedPath) {
+    preservedPath.clear();
     if (!_strictLoaded || !_loadedFile || !_recoveryObserved || _sections != _loadedSections || primary.empty())
         return Error::fail("Recovery requires an unchanged validated backup");
     std::error_code ec;
@@ -978,6 +1059,16 @@ Error Config::restoreBackup(const std::filesystem::path &primary, const std::str
     current._path = absolute;
     if (Error e = current.serializeAtomic(true, current._loadedBytes, generation))
         return e;
+    Config verified;
+    verified._iniLimit = _iniLimit;
+    verified._encoding = _encoding;
+    if (Error e = verified.parseStrict(current._loadedBytes))
+        return e;
+    if (verified._sections != current._sections || verified._generation != generation)
+        return Error::fail("Recovery serialization changed configuration values");
+    if (preservePrimary && _recoveryPrimaryExists)
+        if (Error e = preserveRecoveryBytes(absolute, primaryBytes, preservedPath))
+            return e;
     if (Error e = writeAtomicBytes(absolute, current._loadedBytes, true))
         return e;
     current._loadedSections = current._sections;

@@ -55,6 +55,9 @@ public:
     static Error inspectRecovery(const std::filesystem::path &path, LocalModRecovery &out);
     /** Restore only the inspected generation; success consumes the observation. */
     Error confirmRecovery(LocalModRecovery &inspection);
+    /** Optionally preserve observed primary bytes before restoration. */
+    Error confirmRecovery(LocalModRecovery &inspection, bool preservePrimary,
+                          std::filesystem::path &preservedPath);
     /** All records, including currently missing installations. */
     const std::vector<LocalModRecord> &records() const { return _records; }
     /** Register an existing folder or reuse its existing local ID. */
