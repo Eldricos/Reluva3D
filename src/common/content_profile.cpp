@@ -5,6 +5,7 @@
 
 #include "common/config.h"
 
+#include "common/content_names.h"
 #include "common/fs.h"
 
 #include <algorithm>
@@ -15,15 +16,10 @@ namespace reluva {
 
 namespace {
 
-bool validId(std::string_view id) {
-    return !id.empty() && id != "." && id != ".." &&
-           id.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789._-") == std::string_view::npos;
-}
-
 Error validateIds(const std::vector<std::string> &ids) {
     std::set<std::string> seen;
     for (const auto &id : ids)
-        if (!validId(id) || !seen.insert(id).second)
+        if (!validContentId(id) || !seen.insert(id).second)
             return Error::fail("Invalid or repeated content ID: " + id);
     return Error::success();
 }
@@ -69,7 +65,7 @@ Error validateProfile(const ContentProfile &profile) {
 
 bool validTarget(const Config &config, const std::string &target, const std::string &profileId) {
     return !target.empty() && target != Config::kGlobalSection && !Config::isEngineSection(target) &&
-           config.hasSection(target) && validId(profileId);
+           config.hasSection(target) && validContentId(profileId);
 }
 
 std::string prefix(const std::string &profileId) {
@@ -85,7 +81,7 @@ Error resolveOfficial(const ContentProfile &profile, const std::vector<OfficialC
                       std::string &release, std::vector<OfficialContent> &layers) {
     std::map<std::string, const OfficialContent *> byId;
     for (const auto &item : catalog) {
-        if (!validId(item.id) || !officialKind(item.kind) || !byId.emplace(item.id, &item).second)
+        if (!validContentId(item.id) || !officialKind(item.kind) || !byId.emplace(item.id, &item).second)
             return Error::fail("Invalid or duplicate official content: " + item.id);
     }
     const std::set<std::string> selected(profile.officialContent.begin(), profile.officialContent.end());
@@ -161,7 +157,7 @@ Error resolveContent(const ContentProfile &profile, const std::vector<OfficialCo
 
     std::map<std::string, const ModInfo *> byId;
     for (const auto &mod : modCatalog) {
-        if (!validId(mod.id) || !byId.emplace(mod.id, &mod).second)
+        if (!validContentId(mod.id) || !byId.emplace(mod.id, &mod).second)
             return Error::fail("Invalid or duplicate mod ID: " + mod.id);
     }
     bool nativeSelected = profile.nativeMod.empty();

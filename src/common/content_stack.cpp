@@ -3,6 +3,7 @@
 
 #include "common/content_stack.h"
 
+#include "common/content_names.h"
 #include "common/md5.h"
 
 #include <array>
@@ -28,22 +29,6 @@ void hashText(Md5 &hash, std::string_view text) {
         hash.update(text.data(), text.size());
 }
 
-bool validName(std::string_view name) {
-    if (name.empty() || name.front() == '/' || name.front() == '\\' ||
-        name.find(':') != std::string_view::npos || name.find('\0') != std::string_view::npos)
-        return false;
-    while (!name.empty()) {
-        const size_t end = name.find_first_of("/\\");
-        const auto part = name.substr(0, end);
-        if (part.empty() || part == "." || part == "..")
-            return false;
-        if (end == std::string_view::npos)
-            return true;
-        name.remove_prefix(end + 1);
-    }
-    return false;
-}
-
 } // namespace
 
 Error ContentStack::add(ContentLayer layer) {
@@ -55,16 +40,18 @@ Error ContentStack::add(ContentLayer layer) {
 
     std::unordered_set<std::string> deletions;
     for (const auto &name : layer.deletions) {
-        if (!validName(name))
+        if (!validContentName(name))
             return Error::fail("Invalid deletion name: " + name);
         deletions.insert(normalizeArchiveName(name));
     }
 
     std::unordered_set<std::string> names;
     for (const auto &name : layer.archive->list()) {
-        if (!validName(name))
+        if (!validContentName(name))
             return Error::fail("Invalid content name: " + name);
         const auto key = normalizeArchiveName(name);
+        if (!layer.archive->has(key))
+            return Error::fail("Archive lists an inaccessible resource: " + name);
         if (!names.insert(key).second || deletions.count(key))
             return Error::fail("Ambiguous content name: " + name);
     }
@@ -74,7 +61,7 @@ Error ContentStack::add(ContentLayer layer) {
 }
 
 const ContentLayer *ContentStack::find(std::string_view name) const {
-    if (!validName(name))
+    if (!validContentName(name))
         return nullptr;
     const auto key = normalizeArchiveName(name);
     for (auto it = _layers.rbegin(); it != _layers.rend(); ++it) {
@@ -142,7 +129,7 @@ Error ContentStack::fingerprint(std::string_view context, std::string &out) cons
             hashText(hash, name);
         std::map<std::string, std::string> names;
         for (const auto &name : layer.archive->list()) {
-            if (!validName(name) || !names.emplace(normalizeArchiveName(name), name).second)
+            if (!validContentName(name) || !names.emplace(normalizeArchiveName(name), name).second)
                 return Error::fail("Invalid resource during fingerprint: " + name);
         }
         hashSize(hash, names.size());

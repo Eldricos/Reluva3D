@@ -3,6 +3,7 @@
 
 #include "common/mod_catalog.h"
 
+#include "common/content_names.h"
 #include "common/fs.h"
 
 #include <algorithm>
@@ -19,11 +20,6 @@ std::string trim(std::string_view value) {
     if (first == std::string_view::npos)
         return {};
     return std::string(value.substr(first, value.find_last_not_of(" \t\r") - first + 1));
-}
-
-bool validId(std::string_view id) {
-    return !id.empty() && id != "." && id != ".." &&
-           id.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789._-") == std::string_view::npos;
 }
 
 std::string folderId(std::string_view name) {
@@ -50,7 +46,7 @@ Error parseIds(std::string_view text, std::vector<std::string> &out) {
     while (true) {
         const auto comma = text.find(',');
         auto id = fs::toLower(trim(text.substr(0, comma)));
-        if (!validId(id) || !seen.insert(id).second)
+        if (!validContentId(id) || !seen.insert(id).second)
             return Error::fail("Invalid or duplicate dependency ID: " + id);
         out.push_back(std::move(id));
         if (comma == std::string_view::npos)
@@ -95,7 +91,7 @@ Error readManifest(const std::filesystem::path &path, ModInfo &mod) {
         return Error::fail("Unsupported manifest schema");
     if (fields.count("mod.id")) {
         mod.id = fs::toLower(fields["mod.id"]);
-        if (!validId(mod.id) || mod.id.starts_with("folder."))
+        if (!validContentId(mod.id) || mod.id.starts_with("folder."))
             return Error::fail("Invalid or reserved mod ID");
     }
     if (!fields["mod.name"].empty())
@@ -130,7 +126,10 @@ Error inspectFolder(ModInfo &mod) {
         if (std::filesystem::is_symlink(status) ||
             (!std::filesystem::is_directory(status) && !std::filesystem::is_regular_file(status)))
             return Error::fail("Unsupported entry: " + it->path().string());
-        const auto name = normalizeArchiveName(it->path().lexically_relative(mod.folder).generic_string());
+        const auto relative = it->path().lexically_relative(mod.folder).generic_string();
+        if (!validContentName(relative) || relative.find('\\') != std::string::npos)
+            return Error::fail("Unsafe mod entry: " + relative);
+        const auto name = normalizeArchiveName(relative);
         if (!names.insert(name).second)
             return Error::fail("Case collision: " + name);
         if (name == "reluva.mod.ini") {

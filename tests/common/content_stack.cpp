@@ -61,6 +61,9 @@ void testLayers() {
     CHECK(stack.add(layer("bad", {{"data/a", "x"}}, {"DATA/A"})));
     CHECK(stack.source("../data/a").empty());
     CHECK(stack.source("/data/a").empty());
+    CHECK(stack.source("data//a").empty());
+    CHECK(stack.source("data/a/").empty());
+    CHECK(stack.add(layer("inconsistent", {{"UPPER", "x"}})));
 }
 
 } // namespace

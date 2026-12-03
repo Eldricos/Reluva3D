@@ -21,7 +21,11 @@ void testDirectory(const std::filesystem::path &tmp) {
     CHECK(!archive->open(root));
     CHECK(archive->list() == std::vector<std::string>{"Data/Asset"});
     CHECK(!archive->has("reluva.mod.ini"));
+    CHECK(!archive->has("/data/asset"));
+    CHECK(!archive->has("data//asset"));
     std::vector<uint8_t> bytes;
+    CHECK(archive->read("/data/asset", bytes));
+    CHECK(archive->read("data//asset", bytes));
     CHECK(!archive->read("data/asset", bytes));
     CHECK(std::string(bytes.begin(), bytes.end()) == "mod");
     ContentStack stack;

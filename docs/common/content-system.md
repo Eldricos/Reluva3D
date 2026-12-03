@@ -170,6 +170,15 @@ an untrusted caller supplying a forged catalog or editing files on disk.
 Engine adapters must own the trusted catalogs and resolve again when
 native selection changes.
 
+Shared content name and ID validation is in content_names.h. Discovery,
+profile resolution, stack lookup and loose archive access use the same
+logical name rules. Loose physical names cannot contain literal
+backslashes. ContentStack rejects archives whose listed names cannot
+be found through normalized lookup rather than silently listing
+unreadable resources. Existing DirectoryArchive ISO version aliases
+may require an engine-specific adapter; its behavior is unchanged.
+Tests cover malformed direct archive names and inconsistent listings.
+
 Start with an opt-in shared component; do not change engine behavior
 until an adapter is implemented. Reuse Archive and SearchSet where
 appropriate; physical path lookup needs a separate interface.
@@ -192,7 +201,7 @@ the decision and any follow-up work when reviewing each item.
 | Native enforcement | Resolver only; no native engine bridge yet | Audit every activation path in Phase 3 |
 | Official layers | Trusted catalog only; explicit source/result release and order | Review cumulative branches, language, hashes and official importer in Phase 4 |
 | Release compatibility | Exact lowercase release IDs; no version ranges | Review release-specific matching and unknown constraints |
-| Resource order | Last layer wins; exact-name whiteouts | Review directory deletion, file/directory collisions and archive aliases |
+| Resource order | Last layer wins; exact-name whiteouts | Review directory deletion, file/directory collisions and ISO aliases; inconsistent listings rejected |
 | Physical paths | Directory reader rechecks links but has check/open race | Audit reparse points, links, race conditions and path containment |
 | Writable data | Encoded paths and checked directory creation; caller supplies protected roots | Review save compatibility, partial directory creation and write containment |
 | Cache identity | Versioned MD5 of all mounted resources and caller context | Review streaming, cost, concurrent changes and stronger digest for multiplayer |
