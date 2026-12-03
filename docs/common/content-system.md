@@ -895,6 +895,23 @@ Implementation corrections follow the review.
 All eight Group D recommendations are accepted without modifications.
 Implementation corrections follow the review.
 
+#### R1 owner review: Group E (accepted)
+
+| ID | Disposition | Implementation direction |
+|---|---|---|
+| E1 | Accepted | Retain versioned portable INI for engine/game, display name, desired release, official content, ordered community references, native selection, optional enhancements and compatibility requirements as corresponding features arrive. Exclude local paths/identities, saves and executable authorization. |
+| E2 | Accepted | Export missing or inaccessible mods using retained last-known package metadata; preserve order and explicitly represent unknown identity/version information. Never invent metadata or silently omit references. |
+| E3 | Accepted | Prefer exact package/version matches; evaluate differing or unknown versions with warnings and explicit compatibility overrides under R3. Never bypass verified binary source requirements, official integrity, code authorization or filesystem safety. Different packages are not automatic matches. |
+| E4 | Accepted | Propose unique exact installed-copy matches automatically; require explicit resolution of ambiguous/incompatible references and confirmation of the complete resolved configuration before saving. No automatic activation. |
+| E5 | Accepted | Manifestless matching uses display/folder hints, native metadata, known versions and later R6 fingerprints; names are not unique identities. Require explicit confirmation rather than silently inferring identity. |
+| E6 | Accepted | Persist explicitly unresolved imported configurations, preserving intended order and missing references. Block launch until required references resolve and validate; keep drafts separate from active launch plans, with no silent disabling, removal or substitution. |
+| E7 | Accepted | Separate import, reference resolution, compatibility validation, local authorization, persistence and activation. Imported profiles never inherit executable/network permissions or trusted-content status; apply the same validation as local profiles. |
+| E8 | Accepted | Explicit configuration transfer, not automatic synchronization. Rename/edit preserve identity; duplication/import allocate new IDs; export leaves identity unchanged. Updating an existing profile from import requires explicit confirmation and revision checks. Never overwrite by display name. |
+
+All eight Group E recommendations are accepted without modifications.
+Implementation corrections follow the review; R3 and R6 retain their
+compatibility and integrity responsibilities.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide
