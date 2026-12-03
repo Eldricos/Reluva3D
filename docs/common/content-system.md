@@ -720,6 +720,31 @@ durability and trusted directory containment are not claimed.
 Migration and save compatibility namespaces remain R1 work. Do not begin Phase 2
 until R8 and owner acceptance are complete.
 
+### R1 review register
+
+The owner requested an explicit record of provisional R1 choices and
+limits for review at the end of this package. Review every row before
+closing R1, record the disposition and carry later-package obligations
+forward. This register does not supersede the accepted A-H decisions.
+
+| Item | Current choice or limitation | Review before R1 closure |
+|---|---|---|
+| Identity allocation | Random 128-bit lowercase hexadecimal IDs from existing random source; target IDs unique within Config | Check collision handling, imported identities and target rename workflow |
+| Identity storage | Target-owned content.target_id and content.active_profile references; prefixed dedicated INI filenames | Review canonical ID constraints, path length and profile allocation |
+| Registry | External schema-1 INI; local ID distinct from optional package ID; folder canonicalized | Review game scope, duplicate physical aliases, missing copies and R2 discovery contract |
+| Relocation | Explicit reconciliation only if old path missing; no byte identity verification | Review replacement identity evidence and user confirmation |
+| Managed INI | Strict UTF-8, optional BOM, duplicate rejection, 4 MiB metadata cap | Review cap, unknown fields, whitespace rules, encoding and round-trip tests; engine resources unaffected |
+| Legacy configuration | Existing permissive APIs retained; no launcher migration yet | Review explicit migration, target selection persistence and concurrent legacy callers |
+| Profile selection | No reference is first-run vanilla; empty reference explicit vanilla; named missing/damaged profile error | Review partial target metadata and temporary vanilla state |
+| Storage containment | Trusted management directories supplied by caller; parent canonicalization permits platform aliases | Review directory preparation and protected roots; operation-level containment belongs to R5 |
+| Backup policy | One previous parsed generation, reserialized rather than byte-for-byte copy | Review failed-save rotation, preservation of comments, recovery evidence and domain validation |
+| Writer coordination | Exclusive sibling lock directory plus parsed snapshot comparison | Review crash-stale locks, alias paths, nonparticipating writers and long-lived editor revisions |
+| Durability | Atomic replacement and file flush; no complete power-loss guarantee | Review directory sync, Windows temporary handle safety, permissions and platform constraints |
+| Recovery | Generic explicit restore; backup retained; caller domain validation | Review dedicated profile/registry recovery and concurrent recovery behavior |
+| Save compatibility | Stable profile model exists; engine-defined namespace integration pending | Review namespace identity and migration without losing saves |
+| Import/export | Portable package references and explicit local-copy selection pending | Review data model and target compatibility; UI in Phase 2 |
+| Verification | Synthetic tests committed but not independently executed | Audit compile/test results and record platform limitations; standards cleanup R7 |
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide
