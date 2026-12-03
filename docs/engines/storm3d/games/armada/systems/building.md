@@ -141,6 +141,9 @@ first dilithium moon:
   and the start put off. Items aren't dark for want of dilithium or
   crew. A station queues 5 at most, the one building too; a
   construction ship's items are dark while it has a station to build.
+  Destroyed, a station's queue goes with it *(inferred)*: Reluva's
+  went on, and a Borg yard in Sto'Vo'Kor set its cruiser out from far
+  under the map, where it lived on and kept the mission from ending.
 - **Cancel** (0x458e20) takes off the one being built, paid back whole
   however far it got, `ConstructionCancelled` spoken, and the next
   starts; the others can be taken off one by one, costing nothing

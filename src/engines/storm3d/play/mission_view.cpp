@@ -2232,6 +2232,11 @@ void MissionView::runDecommissions(double seconds) {
 }
 
 void MissionView::forget(size_t unit) {
+    // What it was building goes with it: Sto'Vo'Kor's Borg yard, destroyed,
+    // finished its cruiser and set it out from where its gone box lies,
+    // far under the map, where nothing could reach it and the Borg were
+    // never all gone.
+    _queues.erase(unit);
     std::erase(_selection, int(unit));
     for (int &t : _targets)
         if (t == int(unit))
@@ -2373,7 +2378,7 @@ void MissionView::build(double seconds) {
 }
 
 void MissionView::launch(size_t builder, const std::string &item) {
-    if (builder >= _scene.units().size())
+    if (builder >= _scene.units().size() || (builder < _dead.size() && _dead[builder]))
         return;
     const MapScene::Unit from = _scene.units()[builder];
     // A research station's pod isn't a ship: built, its special weapon is
