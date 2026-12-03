@@ -30,6 +30,13 @@ void testProfiles(const std::filesystem::path &tmp) {
           loaded.nativeMod == "b");
     CHECK(!loadContentProfile(restored, "two", "default", loaded) && loaded.enabledMods.empty());
     CHECK(!loadContentProfile(restored, "one", "vanilla", loaded) && loaded.officialContent.empty());
+    restored.set("one", "content.broken.mods", "a");
+    CHECK(loadContentProfile(restored, "one", "broken", loaded));
+    CHECK(loaded.enabledMods.empty());
+    restored.set("one", "content.broken.schema", "");
+    CHECK(loadContentProfile(restored, "one", "broken", loaded));
+    restored.set("one", "content.broken.schema", "2");
+    CHECK(loadContentProfile(restored, "one", "broken", loaded));
 }
 
 void testResolution() {

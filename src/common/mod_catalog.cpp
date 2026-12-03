@@ -10,6 +10,7 @@
 #include <fstream>
 #include <map>
 #include <set>
+#include <sstream>
 
 namespace reluva {
 
@@ -56,13 +57,21 @@ Error parseIds(std::string_view text, std::vector<std::string> &out) {
 }
 
 Error readManifest(const std::filesystem::path &path, ModInfo &mod) {
-    std::error_code ec;
-    const auto size = std::filesystem::file_size(path, ec);
-    if (ec || size > 65536)
-        return Error::fail("Cannot read manifest or manifest exceeds 64 KiB");
-    std::ifstream in(path, std::ios::binary);
-    if (!in)
+    constexpr size_t kManifestLimit = 65536;
+    std::ifstream file(path, std::ios::binary);
+    if (!file)
         return Error::fail("Cannot open manifest");
+    std::string contents(kManifestLimit + 1, '\0');
+    file.read(contents.data(), static_cast<std::streamsize>(contents.size()));
+    if (file.bad() || (!file.eof() && file.fail()))
+        return Error::fail("Cannot read manifest");
+    const auto size = static_cast<size_t>(file.gcount());
+    if (size > kManifestLimit)
+        return Error::fail("Manifest exceeds 64 KiB");
+    contents.resize(size);
+    if (contents.starts_with("\xef\xbb\xbf"))
+        contents.erase(0, 3);
+    std::istringstream in(contents);
     std::map<std::string, std::string> fields;
     std::string section;
     std::string line;

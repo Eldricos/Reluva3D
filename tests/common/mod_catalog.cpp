@@ -40,6 +40,12 @@ void testCatalog(const std::filesystem::path &tmp) {
     std::ofstream(root / "Patch" / "Reluva.Mod.INI") << "[mod]\nschema=1\nid=same\n";
     std::ofstream(root / "My Mod" / "reluva.mod.ini") << "[mod]\nschema=1\nid=SAME\n";
     CHECK(discoverMods(root, mods));
+    std::filesystem::remove(root / "My Mod" / "reluva.mod.ini");
+    std::ofstream(root / "Patch" / "Reluva.Mod.INI", std::ios::binary) << "\xef\xbb\xbf[mod]\nschema=1\nid=patch\n";
+    CHECK(!discoverMods(root, mods));
+    std::ofstream(root / "Patch" / "Reluva.Mod.INI", std::ios::binary) << std::string(65537, 'x');
+    CHECK(discoverMods(root, mods));
+    CHECK(mods.size() == 2 && mods.back().id == "patch");
 }
 
 } // namespace
