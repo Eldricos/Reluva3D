@@ -52,7 +52,14 @@ enum class ConfigSavePoint {
     kSyncTemporary,
     kReadbackTemporary,
     kReplaceDestination,
-    kSyncDirectory
+    kSyncDirectory,
+    kPartialTemporaryWrite,
+    kPreserveCreate,
+    kPreservePartialWrite,
+    kPreserveSync,
+    kPreserveReadback,
+    kPreserveDirectorySync,
+    kApplyPermissions
 };
 
 /** Optional per-operation failure injection; null in ordinary callers. */
