@@ -129,6 +129,22 @@ read-only reads, link replacement (where supported) and release checks.
 Archive adapters, physical path APIs and concurrent hostile mutation
 protection remain outstanding.
 
+ContentStack reports overlapping names with ordered layer contributions,
+including deletion markers. The last contribution is authoritative;
+overlap does not imply a semantic incompatibility. mountLooseContent
+constructs a temporary stack from a resolved plan: base, official
+folders, then community overlays. Official catalogs supply exact-name
+deletions. Failed mounts preserve the previous stack; native mods and
+engine enhancements are rejected by this generic adapter. Layer IDs
+are qualified as official:ID or mod:ID, with base reserved.
+
+contentPaths derives separate save, settings and cache locations from
+a caller-owned absolute data root and encoded target/profile identities.
+Cache identity is supplied by the caller, not calculated here. The
+function creates no directories and does not validate write containment.
+An integration test covers disabled content, official deletion, overlap
+order, failed mount preservation and restoration of the base release.
+
 Start with an opt-in shared component; do not change engine behavior
 until an adapter is implemented. Reuse Archive and SearchSet where
 appropriate; physical path lookup needs a separate interface.
@@ -153,8 +169,10 @@ the decision and any follow-up work when reviewing each item.
 | Release compatibility | Exact lowercase release IDs; no version ranges | Review release-specific matching and unknown constraints |
 | Resource order | Last layer wins; exact-name whiteouts | Review directory deletion, file/directory collisions and archive aliases |
 | Physical paths | Directory reader rechecks links but has check/open race | Audit reparse points, links, race conditions and path containment |
-| Writable data | Profile-specific storage not implemented | Define safe namespaces, generated data invalidation and save migration |
+| Writable data | Encoded target/profile paths; caller supplies cache identity | Review save compatibility, cache fingerprint, safe creation and write containment |
 | Metadata exclusion | Root manifest excluded by loose mod reader | Verify every archive and guest adapter |
+| Generic mount | Loose folders only; native mods and enhancements require adapters | Review archive factories, mount authorization and plan mutability |
+| Conflicts | Exact-name overlaps, including intentional overrides | Review resource identity, byte comparisons and UI grouping |
 | Code permissions | No executable/script authorization implementation yet | Keep adapters opt-in until policy is enforced |
 | Verification | Local full build/style/test checks unavailable; CI pending | Review results and fix failures before Phase 2 |
 | Commit history | First documentation commit lacks personal sign-off | Decide how to satisfy commit checks without rewriting shared history |

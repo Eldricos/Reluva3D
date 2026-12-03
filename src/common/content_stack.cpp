@@ -94,4 +94,19 @@ std::vector<std::string> ContentStack::list() const {
     return out;
 }
 
+std::vector<ContentConflict> ContentStack::conflicts() const {
+    std::map<std::string, std::vector<ContentContribution>> entries;
+    for (const auto &layer : _layers) {
+        for (const auto &name : layer.archive->list())
+            entries[normalizeArchiveName(name)].push_back({layer.id, false});
+        for (const auto &name : layer.deletions)
+            entries[name].push_back({layer.id, true});
+    }
+    std::vector<ContentConflict> out;
+    for (auto &[name, layers] : entries)
+        if (layers.size() > 1)
+            out.push_back({name, std::move(layers)});
+    return out;
+}
+
 } // namespace reluva
