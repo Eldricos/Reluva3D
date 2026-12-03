@@ -879,6 +879,22 @@ Implementation corrections follow the review.
 All eight Group C recommendations are accepted without modifications.
 Implementation corrections follow the review.
 
+#### R1 owner review: Group D (accepted)
+
+| ID | Disposition | Implementation direction |
+|---|---|---|
+| D1 | Accepted | Consistent logical layout under platform-appropriate Reluva data storage: reluva.ini, per-game mods, rms management registry/profiles/transactions/recovery, target/profile runtime saves/settings/writes/cache, sessions and logs. Preserve existing unrelated storage conventions; physical roots may differ. |
+| D2 | Accepted | Shared protected-source inventory for preparation: original installations and imported source media, managed/external mods, official source data and other immutable content. Do not rely on independently assembled incomplete engine lists. Operation-level containment belongs to R5. |
+| D3 | Accepted | Allow explicitly registered external roots and validated legitimate platform aliases across drives; reject unsafe traversal, ambiguous or unauthorized redirection. |
+| D4 | Accepted | Engines determine stable save compatibility namespaces from relevant format/release/campaign/gameplay factors; do not use the full content fingerprint or generated-cache identity as the save namespace. |
+| D5 | Accepted | Preserve saves on profile rename, compatible edits and target relocation preserving identity. Separate storage for duplicate/imported profiles; optional explicit compatible save copy. Offer explicit save retention or deletion on profile removal; never silently share writable save directories. |
+| D6 | Accepted | Shared non-destructive save migration contract; engine-assisted identification and verification, explicit import/copy preserving originals, no silent overwrites or incompatible imports. Game-specific recognition and migration follow engine integration. |
+| D7 | Accepted | Separate persistent saves/settings/configuration/recovery, engine-defined redirected writes, reconstructable unused cache, session-scoped temporary content, unresolved transaction records and retention-managed logs. Cache cleanup must never remove persistent data; redirected writes are not disposable by default. |
+| D8 | Accepted | Temporary vanilla uses engine-defined compatibility and isolated writable state where necessary; compatible save namespace reuse permitted. Never overwrite saved mod choices, native selection or incompatible settings; stale redirected content must not expose disabled mods. |
+
+All eight Group D recommendations are accepted without modifications.
+Implementation corrections follow the review.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide
