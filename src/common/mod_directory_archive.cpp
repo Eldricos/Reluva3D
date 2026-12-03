@@ -3,6 +3,8 @@
 
 #include "common/mod_directory_archive.h"
 
+#include "common/content_names.h"
+
 #include <fstream>
 #include <limits>
 #include <set>
@@ -12,15 +14,8 @@ namespace reluva {
 namespace {
 
 bool safeRelative(const std::filesystem::path &path) {
-    if (path.empty() || path.has_root_path())
-        return false;
-    for (const auto &part : path) {
-        const auto name = part.generic_string();
-        if (name.empty() || name == "." || name == ".." ||
-            name.find_first_of("\\:") != std::string::npos)
-            return false;
-    }
-    return true;
+    const auto name = path.generic_string();
+    return !path.has_root_path() && validContentName(name) && name.find('\\') == std::string::npos;
 }
 
 bool plainPath(const std::filesystem::path &path, bool directory) {
@@ -88,10 +83,12 @@ std::vector<std::string> ModDirectoryArchive::list() const {
 }
 
 bool ModDirectoryArchive::has(std::string_view name) const {
-    return _files.count(normalizeArchiveName(name)) != 0;
+    return validContentName(name) && _files.count(normalizeArchiveName(name)) != 0;
 }
 
 Error ModDirectoryArchive::read(std::string_view name, std::vector<uint8_t> &out) const {
+    if (!validContentName(name))
+        return Error::fail("Invalid mod resource name");
     const auto it = _files.find(normalizeArchiveName(name));
     if (it == _files.end())
         return Error::fail("Missing mod resource: " + std::string(name));

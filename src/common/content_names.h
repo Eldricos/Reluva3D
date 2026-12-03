@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include <string_view>
+
+namespace reluva {
+
+/** Canonical lowercase identifier used by content catalogs and profiles. */
+inline bool validContentId(std::string_view id) {
+    return !id.empty() && id != "." && id != ".." &&
+           id.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789._-") == std::string_view::npos;
+}
+
+/** Relative resource name, with no empty, absolute or traversal components. */
+inline bool validContentName(std::string_view name) {
+    if (name.empty() || name.find(':') != std::string_view::npos || name.find('\0') != std::string_view::npos)
+        return false;
+    while (!name.empty()) {
+        const auto end = name.find_first_of("/\\");
+        const auto part = name.substr(0, end);
+        if (part.empty() || part == "." || part == "..")
+            return false;
+        if (end == std::string_view::npos)
+            return true;
+        name.remove_prefix(end + 1);
+    }
+    return false;
+}
+
+} // namespace reluva
