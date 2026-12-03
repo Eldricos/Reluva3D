@@ -223,6 +223,16 @@ replacement, ensure immutable bytes, or secure directory enumeration
 and writes. Tests exercise replacement of an intermediate directory
 with a link. Manifest reads use the same bounded file reader.
 
+Native restart authorization now has a shared resolveNativeSelection
+entry point. It checks the current plan's native allowlist, resolves
+dependencies again and rejects changes to official IDs, effective
+release, available native IDs or non-native overlay IDs/order.
+The input profile is never changed. The caller must supply the same
+trusted catalog and target/profile; the helper does not compare file
+bytes, catalog paths or cross-category ordering. A full launch is
+required when those change. Engine-specific restart paths remain
+unconnected and must enforce this entry point in Phase 3.
+
 Start with an opt-in shared component; do not change engine behavior
 until an adapter is implemented. Reuse Archive and SearchSet where
 appropriate; physical path lookup needs a separate interface.
@@ -242,7 +252,7 @@ the decision and any follow-up work when reviewing each item.
 | Manifest | Optional schema 1, 64 KiB limit, assets/native/patch types | Review size, UTF-8 validation (BOM accepted), unknown fields, types and authoring docs |
 | Dependency order | Required items must precede dependants; no automatic sorting | Review hints, optional dependencies and diagnostics |
 | Native alternatives | Enabled native mods are available, only selected one mounted | Review unavailable alternatives, activation failures and overlay dependencies |
-| Native enforcement | Resolver only; no native engine bridge yet | Audit every activation path in Phase 3 |
+| Native enforcement | Shared restart resolver checks existing allowlist and content IDs; no engine bridge yet | Audit every activation path, catalog identity and full order in Phase 3 |
 | Official layers | Trusted catalog only; explicit source/result release and order | Review cumulative branches, language, hashes and official importer in Phase 4 |
 | Release compatibility | Exact lowercase release IDs; no version ranges | Review release-specific matching and unknown constraints |
 | Resource order | Last layer wins; exact-name whiteouts | Review directory deletion and ISO aliases; file/directory collisions rejected unless explicitly removed |

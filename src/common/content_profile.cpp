@@ -200,4 +200,49 @@ Error resolveContent(const ContentProfile &profile, const std::vector<OfficialCo
     return Error::success();
 }
 
+bool ContentLaunchPlan::allowsNative(std::string_view id) const {
+    if (!valid())
+        return false;
+    if (id.empty())
+        return true;
+    return std::any_of(_availableNativeMods.begin(), _availableNativeMods.end(),
+                       [id](const ModInfo &mod) { return mod.id == id; });
+}
+
+Error resolveNativeSelection(const ContentLaunchPlan &current, const ContentProfile &profile,
+                             const std::vector<OfficialContent> &officialCatalog,
+                             const std::vector<ModInfo> &modCatalog, std::string_view baseRelease,
+                             std::string_view engine, std::string_view game, std::string_view requested,
+                             ContentLaunchPlan &out) {
+    if (!current.allowsNative(requested))
+        return Error::fail("Native selection is not authorized by the running plan");
+    ContentProfile next = profile;
+    next.nativeMod = requested;
+    ContentLaunchPlan plan;
+    if (Error e = resolveContent(next, officialCatalog, modCatalog, baseRelease, engine, game, plan))
+        return e;
+    if (current.effectiveRelease() != plan.effectiveRelease() ||
+        current.officialContent().size() != plan.officialContent().size() ||
+        current.availableNativeMods().size() != plan.availableNativeMods().size())
+        return Error::fail("Content configuration changed; a full launch is required");
+    for (size_t i = 0; i < current.officialContent().size(); ++i)
+        if (current.officialContent()[i].id != plan.officialContent()[i].id)
+            return Error::fail("Official content changed; a full launch is required");
+    for (size_t i = 0; i < current.availableNativeMods().size(); ++i)
+        if (current.availableNativeMods()[i].id != plan.availableNativeMods()[i].id)
+            return Error::fail("Native availability changed; a full launch is required");
+    std::vector<std::string> oldOverlays;
+    std::vector<std::string> newOverlays;
+    for (const auto &mod : current.mountedMods())
+        if (mod.kind != ContentKind::kNativeMod)
+            oldOverlays.push_back(mod.id);
+    for (const auto &mod : plan.mountedMods())
+        if (mod.kind != ContentKind::kNativeMod)
+            newOverlays.push_back(mod.id);
+    if (oldOverlays != newOverlays)
+        return Error::fail("Community overlays changed; a full launch is required");
+    out = std::move(plan);
+    return Error::success();
+}
+
 } // namespace reluva
