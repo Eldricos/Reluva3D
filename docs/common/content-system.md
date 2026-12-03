@@ -1152,7 +1152,7 @@ Phase 1 owner review.
 | E8 | R1.3, R1.5 | Initial | Phase 2 profile operations |
 | F1 | R1.1-R1.6 | Process | None |
 | F2 | R1.1-R1.6 | Process | Carry traceability into later packages |
-| F3 | R1.1, R1.6 | Pending | None |
+| F3 | R1.1, R1.6 | Initial save checkpoints and tests; low-level faults open | None |
 | F4 | R1.1-R1.6 | Initial | Permanent regressions maintained |
 | F5 | R1.6 | Pending | R8 full Phase 1 matrix |
 | F6 | R1.6 | Process | R7 mechanical compliance |
@@ -1267,6 +1267,27 @@ staged-file readback, failure injection, exceptional recovery and
 domain confirmation remain outstanding. Reconciliation callers must
 select the correct encoding and budget. Tests cover invalid intent
 generation, exact snapshots and POSIX permission bits; not executed.
+
+#### R1.1 implementation checkpoint: save outcomes and fault checkpoints
+
+ConfigSaveResult exposes committed, failed, recovery-required and
+uncertain states through saveRecoverableDetailed. Existing callers
+retain the Error-returning wrapper; domain-level propagation remains
+open. Errors before intent publication are failed; primary publication
+I/O errors and finalization errors conservatively report uncertainty.
+A pending intent blocks a repeat save and reports recovery required.
+Strict temporary writes are read back byte-for-byte before replacement;
+the published intent is also read back before primary publication.
+
+Optional per-call fault callbacks exercise serialization, intent
+preparation, primary publication, backup publication and finalization.
+Tests invoke the actual save path, then reconcile twice and verify
+primary and backup contents. Fine-grained create/write/fsync faults,
+real process termination, structured reconciliation results and
+cross-platform execution are still open. Readback uses the existing
+bounded reader and assumes trusted directory ownership. It is not
+a defense against a hostile concurrent directory writer. Transaction
+destination binding and domain validation remain open.
 
 #### R1 acceptance gate
 

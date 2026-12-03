@@ -25,6 +25,32 @@ namespace reluva {
 /** Managed value encoding; legacy main INI remains plain. */
 enum class IniValueEncoding { kPlain, kManaged };
 
+/** Publication status; an incomplete operation must be reconciled before retry. */
+enum class ConfigSaveState {
+    kCommitted,
+    kFailed,
+    kRecoveryRequired,
+    kUncertain
+};
+
+/** Recoverable save outcome, including whether publication is known. */
+struct ConfigSaveResult {
+    ConfigSaveState state;
+    Error error;
+};
+
+/** Deterministic operation checkpoints for synthetic persistence tests. */
+enum class ConfigSavePoint {
+    kSerialize,
+    kIntent,
+    kPrimary,
+    kBackup,
+    kFinalize
+};
+
+/** Optional per-operation failure injection; null in ordinary callers. */
+using ConfigSaveFault = bool (*)(ConfigSavePoint);
+
 class Config {
 public:
     static constexpr const char *kGlobalSection = "reluva";
@@ -66,6 +92,8 @@ public:
      * the snapshot. Caller must validate the loaded domain data first.
      */
     Error saveRecoverable();
+    /** Detailed publication status; optional synthetic checkpoint failures. */
+    ConfigSaveResult saveRecoverableDetailed(ConfigSaveFault fault = nullptr);
     /**
      * Reconcile an interrupted recoverable save under the writer lock.
      * Compare exact recorded generations; refuse unexpected changes.
