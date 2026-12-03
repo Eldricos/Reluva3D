@@ -62,6 +62,14 @@ Battle::Object Battle::object(int id) const {
     o.z = readFloat(a + 0x3c);
     o.ship = o.kind == kShipKind;
     if (o.ship) {
+        for (uint32_t i = 0; i < 32; ++i) {
+            const char ch = char(_cpu.read8(a + 0x13c + i));
+            if (!ch)
+                break;
+            o.name += ch;
+        }
+        while (!o.name.empty() && o.name.back() == ' ')
+            o.name.pop_back();
         o.target = static_cast<int>(_cpu.read32(a + 0x28));
         o.slot = static_cast<int>(_cpu.read32(a + 0x60));
         o.relation = relation(o.slot);

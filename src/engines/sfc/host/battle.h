@@ -6,6 +6,7 @@
 #include "emulation/x86/cpu.h"
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace reluva::sfc {
@@ -32,6 +33,7 @@ public:
         int target = -1;   ///< +0x28: the number of the object it has targeted
         int slot = -1;     ///< +0x60: its place among the mission's teams
         bool ship = false; ///< of the ships' class (0x71bd3c)
+        std::string name;  ///< +0x13c, a ship's: "USS Berlin", "Organia"
         /**
          * Its systems' state, from the object at +0xac8 (the fields as the
          * game's own serializer names them, 0x443bec): how whole it is,

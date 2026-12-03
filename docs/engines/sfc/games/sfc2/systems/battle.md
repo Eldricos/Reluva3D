@@ -117,6 +117,10 @@ changed is saved by hand (SAVED GAMES, SAVE).
   objects at a frame: number, address, class, flags, place, slot,
   relation, and each one's first 3 KB as words, and a ship's systems'
   first 4 KB, to tell fields apart.
+- `-target <frame> <name>` presses T from that frame until the player's
+  target is the object of that name ("Organia"): with a fleet, the order
+  T goes through the targets in changes, so a count of presses doesn't
+  reach the same one.
 - `-pilot <frame>` lets the pilot fly from that frame on, logging what
   it sees ("pilot: ship 1024 health 0.98 phasers 3/4, target 1025 health
   0.80 at range 8 bearing 30, 2 hostile").

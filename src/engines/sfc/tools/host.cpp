@@ -124,7 +124,7 @@ int cmdHost(int argc, char **argv) {
             "[-frame out.png] [-quiet] [-save folder] [-calls address] [-watch address]... "
             "[-type frame text] [-click frame x y] [-shot frame out.png]... [-sound folder] [-writes address]... "
             "[-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] [-key frame name[+name]]... [-down frame name] [-up frame name] "
-            "[-net] [-netlog] [-survey frame]... [-pilot frame]\n");
+            "[-net] [-netlog] [-survey frame]... [-pilot frame] [-target frame name]\n");
         return 2;
     }
     uint64_t limit = 2000000000ull;
@@ -136,6 +136,8 @@ int cmdHost(int argc, char **argv) {
     std::vector<uint32_t> watch;   // addresses at which to show the registers and the stack
     std::vector<uint64_t> surveys; // -survey: frames at which to list the battle's objects
     uint64_t pilotFrom = 0;        // -pilot: the frame from which the pilot flies in battles
+    uint64_t targetFrom = 0;       // -target: from this frame, T is pressed until the player targets targetName
+    std::string targetName;
     std::vector<Step> steps;
     std::vector<std::pair<uint32_t, uint32_t>> writes; // addresses whose changes are shown, and their last value
     // With -newcode, the program's code first run between two frames: a
@@ -169,7 +171,11 @@ int cmdHost(int argc, char **argv) {
             saveFolder = argv[++a];
         else if (arg == "-calls" && a + 1 < argc)
             callsFrom = uint32_t(std::strtoul(argv[++a], nullptr, 0));
-        else if (arg == "-pilot" && a + 1 < argc)
+        else if (arg == "-target" && a + 2 < argc) {
+            targetFrom = std::strtoull(argv[a + 1], nullptr, 0);
+            targetName = argv[a + 2];
+            a += 2;
+        } else if (arg == "-pilot" && a + 1 < argc)
             pilotFrom = std::strtoull(argv[++a], nullptr, 0);
         else if (arg == "-survey" && a + 1 < argc)
             surveys.push_back(std::strtoull(argv[++a], nullptr, 0));
@@ -385,6 +391,23 @@ int cmdHost(int argc, char **argv) {
                 writeFrame(f, s.path);
                 std::printf("frame %llu written to %s\n", static_cast<unsigned long long>(frames), s.path.c_str());
                 break;
+            }
+        }
+        if (targetFrom && frames >= targetFrom && frames % 8 == 0) {
+            // The order T cycles the targets in isn't fixed (a fleet's ships
+            // come round in it): pressed until the target is the one named.
+            const sfc::Battle battle(cpu);
+            const sfc::Battle::Object me = battle.object(battle.playerId());
+            if (me.address && battle.object(me.target).name == targetName) {
+                std::printf("frame %llu: targeting %s\n", static_cast<unsigned long long>(frames), targetName.c_str());
+                targetFrom = 0;
+            } else if (me.address) {
+                uint32_t vk = 0;
+                uint32_t scan = 0;
+                if (x86::windowsKey('t', vk, scan)) {
+                    process.key(vk, scan, true);
+                    process.key(vk, scan, false);
+                }
             }
         }
         if (pilotFrom && frames >= pilotFrom) {
@@ -742,7 +765,7 @@ const Commands
                    "[-watch address]... [-type frame text] [-click frame x y] [-shot frame out.png]... [-sound folder] "
                    "[-writes address]... [-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] "
                    "[-key frame name]... "
-                   "[-net] [-netlog] [-survey frame]... [-pilot frame]",
+                   "[-net] [-netlog] [-survey frame]... [-pilot frame] [-target frame name]",
                    "run StarFleet2.exe in the x86 emulator, headless, and say how far it gets; keys and clicks "
                    "given at frames it shows",
                    cmdHost},

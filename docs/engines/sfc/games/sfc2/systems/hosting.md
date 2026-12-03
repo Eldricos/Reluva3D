@@ -513,7 +513,16 @@ text, 58 to 63 by the level the game hands it (0 Astounding Victory
 to 4 Devastating Defeat, -1 forfeit): the level is the game's, by its
 `Score.gf` `[VictoryLevels]` (1.0, 0.8, 0.5, 0.2, 0.0) *(from the
 code)*. So it's won by beating the three ISC ships. A light cruiser bought before it lived through their arrival and lost
-at 5:23 ([battle.md](battle.md#a-stronger-ship-before-the-story)). The frigate's
+at 5:23 ([battle.md](battle.md#a-stronger-ship-before-the-story)).
+With a battleship and a heavy cruiser bought as well (the save's
+prestige raised to 20,000 for the test), the ISC who came were a
+dreadnought (DN-3 Doomgiver, I-DN) and a heavy cruiser (CA-10 Defender,
+I-CA), where against the frigate they were smaller ships (I-DDL, I-CL):
+they grow with the player's fleet. The frigate and the battleship were
+lost as they arrived, the heavy cruiser within a minute and a half after
+(the dreadnought at 0.92 of its health), the whole fleet lost ("Defeat",
+enemy losses 0). The delegates, Hydran, Romulan and the third, stayed
+neutral to the player throughout and didn't fight *(seen, not traced)*. The frigate's
 sudden 200 damage at 8:50 is what they do on arrival close to the
 planet: moved away first (T twice to an ally, the keypad's * and two
 presses of S, stopped after 400 frames), it lived to 9:45, taking 79
