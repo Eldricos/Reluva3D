@@ -268,6 +268,17 @@ review. Checked loading retains the existing permissive INI grammar.
 Phase 2 must adopt the checked APIs consistently; mixing legacy saves
 can still truncate the settings file.
 
+Windows source reads now retain checked ancestor directory handles
+without delete sharing, then open the resource with no reparse-point
+following and validate the actual file handle, type, link count and
+size. Reads use ReadFile, with bounded allocation and output rollback.
+This blocks ordinary ancestor rename substitution on filesystems
+honoring Windows sharing semantics, but does not use NT-relative opens
+or prevent all reparse metadata changes, volume aliases or concurrent
+filesystem mutation. Windows directory preparation remains path-based.
+The existing directory-link test and a new hard-link replacement test
+exercise source read failures; Windows execution is not yet verified.
+
 Start with an opt-in shared component; do not change engine behavior
 until an adapter is implemented. Reuse Archive and SearchSet where
 appropriate; physical path lookup needs a separate interface.
@@ -319,7 +330,7 @@ the decision and any follow-up work when reviewing each item.
 | Official layers | Trusted catalog only; explicit source/result release and order | Review cumulative branches, language, hashes and official importer in Phase 4 |
 | Release compatibility | Exact lowercase release IDs; no version ranges | Review release-specific matching and unknown constraints |
 | Resource order | Last layer wins; exact-name whiteouts | Review directory deletion and ISO aliases; file/directory collisions rejected unless explicitly removed |
-| Physical paths | POSIX descriptor-relative source reads; Windows checked paths; enumeration and writes still race-prone | Review legitimate deduplication, Unicode aliases and handle-based containment |
+| Physical paths | POSIX descriptor-relative reads; Windows retained ancestor/file handles; enumeration and writes still race-prone | Review legitimate deduplication, Unicode aliases and handle-based containment |
 | Resource limits | Loose reads default to 256 MiB; configurable per archive | Review large assets, total memory use and streaming |
 | Writable data | Encoded paths; POSIX descriptor-relative creation; caller supplies protected roots | Review save compatibility, partial directory creation and write containment |
 | Cache identity | Versioned MD5 of all mounted resources and caller context | Review streaming, cost, concurrent changes and stronger digest for multiplayer |
