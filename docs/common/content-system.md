@@ -1739,6 +1739,71 @@ and late chmod refusal regression assertions. Windows does not execute
 these POSIX-specific assertions. No compilation, execution or CI
 inspection was performed.
 
+#### R1.1 consolidated acceptance review
+
+Source baseline: 079ec7d7fc2298ee534cb27e3c99397605d48b60.
+This review records evidence and remaining deficiencies; it is not
+an acceptance of R1.1 or a substitute for build and test results.
+
+| Work package | Source evidence (commit prefixes) | Outstanding acceptance evidence |
+|---|---|---|
+| 1. Bounded INI limits | 48f402cc, 699138c | Boundary execution; manifest integration R2 |
+| 2. Lossless metadata | e4e152ff, cb2d5c11, 7f9d55f | Round trips; unknown portable keys R1.5; path conversion R1.2 |
+| 3. Writer lock | dee4b696, bfd958d7, 65737c9 | Platform lock behavior; alias and replacement cases |
+| 4. Recoverable publication | 2bbd6568, 6674dc8b, 7a1d270d, a47e1ba, ad00695, 4979f83 | Separate backup staging before commit; conflict and interruption execution |
+| 5. Permissions and synchronization | 6674dc8b, bb898809, 079ec7d | Windows ACL policy; POSIX ACL/xattr policy; platform sync results |
+| 6. Revisions and recovery | 5162f2b6, 5725530a, 14157543, c3a8fcc, 911b927 | Execute stale, preservation, quarantine and domain validation cases |
+| 7. Failure injection | 194d5884, 7a1d270d, bfd958d7, a113393, 4979f83 | Execute checkpoint and subprocess matrices on supported platforms |
+
+**Open functional requirements within R1.1**
+
+- C2: the durable journal contains validated proposed and former
+  generations, but the separate backup destination is not staged
+  and flushed until after primary publication. This is not yet the
+  literal two-generation preparation contract. Review and implement
+  preparation of both publication candidates before the commit point,
+  with explicit ownership and retry behavior; do not claim C2 closed.
+- C7: ordinary POSIX mode/owner/group preservation is implemented.
+  Extended ACL/xattr behavior and Windows inherited security on new
+  journal/recovery/staging files remain unresolved. Establish a
+  conservative supported policy or explicit refusal, then verify.
+- C3/C7: retained directory handles and boundary identity checks
+  narrow races, but not all operations are descriptor-relative.
+  The cooperating-writer contract is not a hostile filesystem
+  containment guarantee. Review residual lock-entry replacement and
+  path races; R1.4/R5 own protected-root/runtime containment.
+- C5/C6: oversized quarantine uses physical/change metadata rather
+  than an exact content digest. Unsupported filesystems fail closed.
+  Ambiguous staging files are retained, not automatically replayed
+  or deleted; ownership-aware inspection/retention remains open.
+- B3/B4: portable annotation preservation is limited to supported
+  meta.* keys. Registry record/schema evolution and lossless path
+  semantics require R1.2; complete portable metadata policy R1.5.
+- C8: single-file intent exists; multi-file migration operation
+  tracking belongs to R1.3, not this batch.
+
+**Verification gate**
+
+Run from a source checkout pinned to the corrected commit. Record
+the commit, platform, compiler, filesystem, commands, exit status,
+and test output. At minimum use the repository's prescribed CMake
+build and CTest workflow; exercise common.unit.content_profile,
+common.unit.content_identity and common.unit.content_transfer,
+then all shared regression tests. Verify Windows, Linux and macOS.
+Capability skips must be recorded as unverified, not as passes.
+Test full generation failure matrix, process exits, recovery and
+quarantine, malformed/framing conflicts, permissions and exact
+retention. Process exit tests do not simulate power loss.
+Mechanical code/doc compliance remains R7 per owner direction.
+
+No build/test result is available at this checkpoint. Previous local
+Git retrieval attempts failed DNS; the repository connector supports
+source inspection and commits but has not furnished a complete local
+checkout. No CI inspection is authorized in this pass. The next
+implementation priority is C2 two-generation preparation, not R1.2.
+R1.1 exit remains blocked by open functional requirements and
+verification; R1 acceptance remains a separate explicit owner gate.
+
 #### R1 acceptance gate
 
 - All 48 owner decisions recorded and accepted: complete.
@@ -1751,8 +1816,8 @@ inspection was performed.
 - Residual limitations and skips reviewed by owner: pending.
 - Explicit owner approval to close R1: pending.
 
-Current next implementation batch: R1.1. Existing source audit is an
-initial checkpoint, not verification of the corrected implementation.
+Current next implementation batch: R1.1, C2 preparation correction.
+The consolidated review above is source evidence, not verification.
 
 ### Phase 2: integrated manager
 
