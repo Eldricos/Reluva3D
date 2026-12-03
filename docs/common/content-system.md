@@ -559,7 +559,40 @@ parser limits remain separate from engine resource limits. Engine
 policies must account for memory, format and platform constraints.
 No compatibility override may bypass source protection, containment
 or resource safety limits. Groups A through F are decided, not
-implemented; Groups G and H remain open.
+implemented; subsequent groups are recorded below.
+
+#### Group G: integrity and extensibility (accepted with VFS clarification)
+
+| ID | Accepted decision | Implementation follow-up |
+|---|---|---|
+| G1 | Purpose-specific content identities and SHA-256 for new RMS integrity mechanisms | Separate installation, package, configuration, generated resource, multiplayer and save identities; preserve native checksums and existing detection algorithms |
+| G2 | Dependency-based cache invalidation | Track contributing inputs and generator versions, validate outputs and publish atomically; exclude stale and disabled contributions; avoid unnecessary regeneration |
+| G3 | Explicit executable modification authorization | Bind permissions to the selected installed version and executable bytes; distinguish guest and host-native execution; manifests cannot grant permission |
+| G4 | Verified guest code transformations and JIT invalidation | Preserve source executable, verify inputs, validate guest memory and invalidate affected translations; interpreter/JIT equivalence; implementation in Phase 6 |
+| G5 | Restricted capability-based scripting | Prefer declarative transformations first; defer scripting to Phase 6; restrict resources, writes, network, host processes and memory capabilities |
+| G6 | RMS metadata isolation | Reserve an explicit management namespace; exclude recognized RMS metadata from all game resource views while preserving ordinary and native metadata |
+| G7 | Separate mandatory fixes and optional enhancements | Mandatory engine correctness is not a toggleable mod; optional enhancements are user-configurable and distinct from official and community content |
+| G8 | Local-first package management | Local and offline management remains primary; prepare for package import/export, optional distribution, updates and deduplication without a central repository dependency |
+
+The owner accepted all eight recommendations and asked to confirm
+virtual filesystem access rather than copying active mods into cache.
+The agreed architecture is VFS-first: resolve authorized loose files,
+archives and virtual archive members directly from their read-only
+source layers. Do not stage or duplicate enabled mods or installations
+as a routine activation step. Materialize only where an engine needs
+a physical representation, a transformation requires generated output,
+or copy-on-write is needed for a game write. Prefer virtual archive
+members to generated archives where the engine supports them, but
+implement both approaches as accepted in E4. Persistent saves,
+settings and redirected writes are distinct from disposable cache.
+Every generated or redirected resource must remain subject to
+whole-mod exclusion, input provenance and authorization. No stale
+artifact may restore disabled content.
+
+The current ContentStack supplies the initial virtual read resolver;
+complete VFS enumeration, guest operations, streaming, archive-member
+integration and write isolation remain implementation work. Groups A
+through G are decided, not implemented; Group H remains open.
 
 ### Phase 2: integrated manager
 
