@@ -16,7 +16,7 @@ namespace reluva {
 class ModDirectoryArchive : public Archive {
 public:
     /** Indexes a directory, excluding its root Reluva manifest. */
-    Error open(const std::filesystem::path &root);
+    Error open(const std::filesystem::path &root, uint64_t maxResourceBytes = 256ull * 1024 * 1024);
 
     std::vector<std::string> list() const override;
     bool has(std::string_view name) const override;
@@ -25,6 +25,7 @@ public:
 
 private:
     std::filesystem::path _root;
+    uint64_t _maxResourceBytes = 0;
     std::map<std::string, std::filesystem::path> _files;
 };
 

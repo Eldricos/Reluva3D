@@ -66,6 +66,9 @@ void testLayers() {
     CHECK(stack.source("/data/a").empty());
     CHECK(stack.source("data//a").empty());
     CHECK(stack.source("data/a/").empty());
+    CHECK(stack.add(layer("device", {{"con.txt", "x"}})));
+    CHECK(stack.add(layer("trailing", {{"asset. ", "x"}})));
+    CHECK(stack.add(layer("wildcard", {{"asset?", "x"}})));
     CHECK(stack.add(layer("inconsistent", {{"UPPER", "x"}})));
 }
 

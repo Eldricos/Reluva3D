@@ -28,6 +28,10 @@ void testDirectory(const std::filesystem::path &tmp) {
     CHECK(archive->read("data//asset", bytes));
     CHECK(!archive->read("data/asset", bytes));
     CHECK(std::string(bytes.begin(), bytes.end()) == "mod");
+    ModDirectoryArchive limited;
+    CHECK(!limited.open(root, 2));
+    CHECK(limited.read("data/asset", bytes));
+    CHECK(std::string(bytes.begin(), bytes.end()) == "mod");
     ContentStack stack;
     CHECK(!stack.add({"mod", ContentKind::kCommunityOverlay, std::move(archive), {}}));
     CHECK(!stack.read("DATA\\ASSET", bytes));
@@ -39,6 +43,13 @@ void testDirectory(const std::filesystem::path &tmp) {
     original.close();
 
     std::ofstream(tmp / "outside") << "outside";
+    std::error_code linkError;
+    std::filesystem::create_hard_link(tmp / "outside", root / "linked", linkError);
+    if (!linkError) {
+        ModDirectoryArchive rejected;
+        CHECK(rejected.open(root));
+        std::filesystem::remove(root / "linked");
+    }
     std::filesystem::remove(root / "Data" / "Asset");
     std::error_code ec;
     std::filesystem::create_symlink(tmp / "outside", root / "Data" / "Asset", ec);

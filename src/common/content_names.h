@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <string>
 #include <string_view>
 
 namespace reluva {
@@ -20,7 +21,22 @@ inline bool validContentName(std::string_view name) {
     while (!name.empty()) {
         const auto end = name.find_first_of("/\\");
         const auto part = name.substr(0, end);
-        if (part.empty() || part == "." || part == "..")
+        if (part.empty() || part == "." || part == ".." || part.back() == '.' || part.back() == ' ' ||
+            part.find_first_of("<>\"|?*") != std::string_view::npos)
+            return false;
+        for (unsigned char c : part)
+            if (c < 32 || c == 127)
+                return false;
+        // DOS device names are reserved even with an extension.
+        const auto stem = part.substr(0, part.find('.'));
+        std::string device;
+        for (char c : stem)
+            device += c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
+        while (!device.empty() && device.back() == ' ')
+            device.pop_back();
+        if (device == "CON" || device == "PRN" || device == "AUX" || device == "NUL" ||
+            (device.size() == 4 && (device.starts_with("COM") || device.starts_with("LPT")) &&
+             device[3] >= '1' && device[3] <= '9'))
             return false;
         if (end == std::string_view::npos)
             return true;
