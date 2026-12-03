@@ -64,6 +64,10 @@ void testRegistry(const std::filesystem::path &tmp) {
     std::ofstream(path) << "[registry]\nschema=2\n";
     CHECK(registry.load(path));
     CHECK(registry.records().size() == 2);
+    CHECK(registry.save());
+    std::ofstream(path) << "[registry]\nschema=1\n[reluva]\nextra=bad\n";
+    CHECK(registry.load(path));
+    CHECK(registry.records().size() == 2);
 }
 
 } // namespace

@@ -187,7 +187,7 @@ Error readStoredContentProfile(const std::filesystem::path &root, std::string_vi
     if (Error e = contentProfilePath(root, targetId, profileId, path))
         return e;
     Config file;
-    if (Error e = file.loadChecked(path))
+    if (Error e = file.loadStrict(path))
         return e;
     if (file.get("profile", "schema") != "1" ||
         file.get("profile", "target") != targetId ||
@@ -219,7 +219,7 @@ Error writeStoredContentProfile(const std::filesystem::path &root, const StoredC
     if (Error e = validateProfile(profile.choices))
         return e;
     Config file;
-    if (Error e = file.loadChecked(path))
+    if (Error e = file.loadStrict(path, true))
         return e;
     // Do not overwrite an unreadable or mismatched existing profile.
     std::error_code ec;
@@ -238,7 +238,7 @@ Error writeStoredContentProfile(const std::filesystem::path &root, const StoredC
     file.set("content", "mods", joinList(profile.choices.enabledMods));
     file.set("content", "official", joinList(profile.choices.officialContent));
     file.set("content", "native", profile.choices.nativeMod);
-    return file.saveAtomic();
+    return file.saveStrictAtomic();
 }
 
 Error readSelectedContentProfile(const Config &config, const std::string &target,
@@ -251,7 +251,9 @@ Error readSelectedContentProfile(const Config &config, const std::string &target
         // Embedded profiles are not silently treated as vanilla during migration.
         if (!config.has(target, "content.active_profile")) {
             for (const auto &[key, value] : config.values(target))
-                if (key.starts_with("content.") && key.ends_with(".schema"))
+                if (key.starts_with("content.") &&
+                    (key.ends_with(".schema") || key.ends_with(".mods") ||
+                     key.ends_with(".official") || key.ends_with(".native")))
                     return Error::fail("Embedded content profile requires migration");
         }
         out = {};

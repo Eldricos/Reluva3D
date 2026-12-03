@@ -41,8 +41,18 @@ public:
 
     /** Checked load: missing file is a first run; other failures preserve this object. */
     Error loadChecked(const std::filesystem::path &path);
+    /**
+     * Strict bounded UTF-8 INI load for managed files. Reject malformed
+     * lines, duplicate sections/keys and invalid UTF-8. Missing files
+     * are allowed only when requested. Failure preserves this object.
+     */
+    Error loadStrict(const std::filesystem::path &path, bool allowMissing = false);
+    /** All section names, including global and engine sections. */
+    std::vector<std::string> sections() const;
     /** Replace the settings file only after a complete same-directory temporary write. */
     Error saveAtomic() const;
+    /** Atomically save a managed INI that the strict reader can reload. */
+    Error saveStrictAtomic() const;
 
     /** A key's value, or `fallback` if the section or key isn't there. */
     std::string get(const std::string &section, const std::string &key, const std::string &fallback = {}) const;
@@ -69,6 +79,7 @@ public:
     std::map<std::string, std::string> settingsFor(const std::string &target) const;
 
 private:
+    Error saveAtomicImpl(bool strict) const;
     std::filesystem::path _path;
     std::map<std::string, std::map<std::string, std::string>> _sections;
 };
