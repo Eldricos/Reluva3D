@@ -686,8 +686,18 @@ sign-off remains unresolved; preserve published history and obtain
 owner approval for the concrete integration approach. No check may
 be disabled to obtain a passing result.
 
-Next implementation work: R1. Do not begin Phase 2 until R8 and owner
-acceptance are complete.
+R1 implementation is in progress. Dedicated schema-1 INI profile
+files now separate stable target/profile IDs from the display name.
+The selected-profile reader uses only target-owned references, rejects
+missing named profiles and flags embedded profiles requiring migration.
+An explicit empty reference selects vanilla. File writes use atomic
+replacement and reject damaged existing profile files. The caller
+currently supplies stable IDs and prepares trusted directories.
+The legacy embedded API remains available for migration; no launcher
+caller has been switched. Identity allocation, registry persistence,
+strict parsing, backup recovery, writer coordination, migration and
+save compatibility namespaces remain R1 work. Do not begin Phase 2
+until R8 and owner acceptance are complete.
 
 ### Phase 2: integrated manager
 
