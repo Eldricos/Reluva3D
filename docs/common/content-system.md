@@ -443,9 +443,23 @@ until the complete review is finished.
 | A5 | Target/profile save isolation with engine-defined compatibility namespaces | Preserve saves across rename and ordinary resource changes; use content fingerprints for generated cache, not save identity |
 
 All five recommendations were accepted by the owner with no additional
-conditions. Group A is decided, not implemented. Groups B through H
-remain open. No runtime behavior changes are included in this decision
+conditions. Group A is decided, not implemented. Subsequent groups are recorded below as accepted. No runtime behavior changes are included in this decision
 record.
+
+#### Group B: discovery and metadata (accepted)
+
+| ID | Accepted decision | Implementation follow-up |
+|---|---|---|
+| B1 | Separate stable local installation ID, optional author package ID, display name and physical folder | Maintain an external local registry; reconcile external renames explicitly; use package IDs for portable dependencies and local IDs for installed-copy selection |
+| B2 | Shared per-game mod libraries with managed, external and engine-discovered native roots | Support registered multiple roots, distinguish copies and versions, require explicit resolution of ambiguous packages, never modify source folders |
+| B3 | Per-mod discovery diagnostics with strict transactional activation | Keep valid entries usable; report malformed, unsafe, missing or ambiguous entries and root failures; block invalid selected content without invalidating unrelated mods |
+| B4 | Optional reluva.mod.ini, versioned INI, valid UTF-8 and optional BOM, initial 64 KiB limit | Reject duplicate keys and unsupported schemas; ignore unknown ordinary metadata, reject unsupported required capabilities; preserve folder fallback |
+| B5 | Primary content classifications plus extensible required capabilities and engine-assisted manifestless classification | Recognize native layouts through adapters; support composite requirements without granting executable permissions, enablement or official identity through metadata |
+| B6 | Unicode metadata and safe host names, canonical ASCII identifiers and engine-specific resource matching | Use UTF-8 metadata and portable path handling; detect ambiguous case/Unicode aliases; report incompatible names without changing original engine matching |
+
+All six Group B recommendations were accepted with no additional
+conditions. Groups A and B are decided, not implemented. Groups C
+through H remain open.
 
 ### Phase 2: integrated manager
 
