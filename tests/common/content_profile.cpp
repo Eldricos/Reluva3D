@@ -248,6 +248,54 @@ void testSaveTransaction(const std::filesystem::path &tmp) {
     CHECK(std::filesystem::exists(journal));
 }
 
+void testMalformedTransactionGenerations(const std::filesystem::path &tmp) {
+    const auto path = tmp / "malformed-generation.ini";
+    auto journal = path;
+    journal += ".transaction";
+    auto previous = path;
+    previous += ".previous";
+    Config file;
+    CHECK(!file.loadStrict(path, true));
+    file.set("test", "value", "older");
+    CHECK(!file.saveRecoverable());
+    file.set("test", "value", "old");
+    CHECK(!file.saveRecoverable());
+    const auto oldGeneration = file.generation();
+    file.set("test", "value", "new");
+    CHECK(file.saveRecoverableDetailed([](ConfigSavePoint point) {
+        return point == ConfigSavePoint::kPrimary;
+    }).state == ConfigSaveState::kRecoveryRequired);
+    const auto readBytes = [](const std::filesystem::path &name) {
+        std::ifstream in(name, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    };
+    const auto originalJournal = readBytes(journal);
+    const auto originalPrimary = readBytes(path);
+    const auto originalBackup = readBytes(previous);
+    const auto marker = originalJournal.rfind("; reluva-generation=");
+    CHECK(marker != std::string::npos);
+    if (marker == std::string::npos)
+        return;
+    const auto offset = marker + std::string_view("; reluva-generation=").size();
+    auto repeated = originalJournal;
+    repeated.replace(offset, oldGeneration.size(), oldGeneration);
+    auto invalid = originalJournal;
+    invalid[offset] = 'z';
+    auto trailing = originalJournal + "extra";
+    auto truncated = originalJournal.substr(0, originalJournal.size() - 1);
+    for (const auto &damaged : {repeated, invalid, trailing, truncated}) {
+        std::ofstream(journal, std::ios::binary | std::ios::trunc) << damaged;
+        CHECK(Config::reconcileSaveTransactionDetailed(path).state == ConfigReconcileState::kBlocked);
+        CHECK(readBytes(path) == originalPrimary);
+        CHECK(readBytes(previous) == originalBackup);
+        CHECK(readBytes(journal) == damaged);
+    }
+    std::ofstream(journal, std::ios::binary | std::ios::trunc) << originalJournal;
+    CHECK(Config::reconcileSaveTransactionDetailed(path).state == ConfigReconcileState::kAbandoned);
+    CHECK(readBytes(path) == originalPrimary);
+    CHECK(readBytes(previous) == originalBackup);
+}
+
 void testTransactionDirectoryReplacement(const std::filesystem::path &tmp) {
     const auto directory = tmp / "managed";
     const auto displaced = tmp / "displaced";
@@ -1304,6 +1352,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"managed value encoding", testManagedEncoding},
     {"managed file limits", testManagedLimits},
     {"interrupted save transaction", testSaveTransaction},
+    {"malformed transaction generations", testMalformedTransactionGenerations},
     {"transaction directory replacement", testTransactionDirectoryReplacement},
     {"exact configuration snapshot", testExactSnapshot},
     {"configuration save checkpoint failures", testSaveFaults},
