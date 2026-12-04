@@ -59,8 +59,11 @@ After the header, each block that isn't empty, in order: its bytes,
 then `height` 32-bit numbers, where each row starts in it. A row ends
 where the next starts; the last at the block's end.
 
-- **Raw** (block 0 of the textures): the first row starts at 0; the
-  block is `width` x `height` pixels, 2 bytes each.
+- **Raw** (block 0 of the textures): the block is `width` x `height`
+  pixels, 2 bytes each, and its rows' starts count pixels, not bytes:
+  0, `width`, twice `width`, in all 171. A saved game whose picture
+  counted them in bytes crashed the program as it was chosen in the
+  load screen, so the program reads them *(inferred)*.
 - **Run-length coded:** the block's first 4 bytes are its own size, so
   the first row starts at 4.
 

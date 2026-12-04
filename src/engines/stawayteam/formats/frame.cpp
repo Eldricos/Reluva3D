@@ -246,8 +246,10 @@ std::vector<uint8_t> writeRawFrame(const image::Image &picture) {
             const uint8_t *p = picture.pixel(int(x), int(y));
             put16(uint32_t(p[0] >> 3) << 11 | uint32_t(p[1] >> 2) << 5 | uint32_t(p[2] >> 3));
         }
+    // A raw block's rows start in pixels, not bytes, as in all 169 raw
+    // textures; the program crashes showing a picture whose rows say bytes.
     for (uint32_t y = 0; y < h; ++y)
-        put32(y * w * 2);
+        put32(y * w);
     return out;
 }
 

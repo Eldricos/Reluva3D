@@ -195,6 +195,17 @@ void testFrame() {
     // Raw frames keep none.
     CHECK(!readFrame(raw.data(), raw.size(), f) && f.hits.empty());
 
+    // Written raw as a saved game's picture: read back, its rows starting a
+    // row's pixels apart, as the program takes them.
+    image::Image picture;
+    picture.w = 3;
+    picture.h = 2;
+    picture.rgba.assign(3 * 2 * 4, 255);
+    const std::vector<uint8_t> written = writeRawFrame(picture);
+    CHECK(written.size() == 28 + 3 * 2 * 2 + 2 * 4);
+    CHECK(!readFrame(written.data(), written.size(), f) && f.width == 3 && f.height == 2 && f.pixels[5] == 0xffff);
+    CHECK(written[28 + 12] == 0 && written[28 + 16] == 3);
+
     // Damaged: cut short, a row longer than the frame, blended pixels
     // without their alpha, and something else altogether.
     std::vector<uint8_t> cut(coded.begin(), coded.end() - 10);

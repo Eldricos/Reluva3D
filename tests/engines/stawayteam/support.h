@@ -26,7 +26,8 @@ inline void put32(std::vector<uint8_t> &v, uint32_t x) {
 
 // A frame as the game stores it: the header, then each block that has
 // rows, then where each row starts in it. A run-length coded block begins
-// with its own size, so its rows start at 4; a raw one's at 0.
+// with its own size, so its rows start at 4; a raw one's at 0, counted in
+// pixels.
 inline std::vector<uint8_t> frameFile(int w, int h, int originX, int originY, uint32_t flags,
                                       const std::vector<std::vector<std::vector<uint8_t>>> &blocks, bool raw = false) {
     std::vector<uint8_t> out = {0x2e, 16};
@@ -45,7 +46,7 @@ inline std::vector<uint8_t> frameFile(int w, int h, int originX, int originY, ui
             if (!raw)
                 put32(block, 0);
             for (const auto &row : blocks[b]) {
-                rows.push_back(uint32_t(block.size()));
+                rows.push_back(uint32_t(raw ? block.size() / 2 : block.size()));
                 block.insert(block.end(), row.begin(), row.end());
             }
             if (!raw) {
