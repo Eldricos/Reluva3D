@@ -162,8 +162,8 @@ void ScenePage::activate() {
 void ScenePage::deactivate() {
     _adventureEvents.clear();
     _adventurePads.clear();
-    _adventureHeld.clear();
-    _adventurePadsArmed = false;
+    _adventurePadEdges.clear();
+    _adventureEventEdges.disarm();
     if (!_systemCursor)
         _ctx.sys.setMouseCursorVisible(_systemCursor = true);
     releaseGpu();
@@ -204,8 +204,8 @@ void ScenePage::releaseGpu() {
 void ScenePage::load() {
     _adventureEvents.clear();
     _adventurePads.clear();
-    _adventureHeld.clear();
-    _adventurePadsArmed = false;
+    _adventurePadEdges.clear();
+    _adventureEventEdges.disarm();
     _frame++;
     sceneLoading();
     _error.clear();
@@ -3747,11 +3747,9 @@ void ScenePage::configureInput(const std::map<std::string, std::string> &setting
     _adventurePads.configure(actions, settings);
     _adventureHeldEvents.configure(actions, settings);
     _adventureHeldEvents.setContext("adventure");
-    _adventureEventHeld.clear();
-    _adventureEventsArmed = false;
-    _adventureHeld.clear();
+    _adventureEventEdges.clear();
+    _adventurePadEdges.clear();
     _adventureConfigured = true;
-    _adventurePadsArmed = false;
 }
 
 bool ScenePage::adventureInputActive() const {
@@ -3790,29 +3788,23 @@ bool ScenePage::handleAdventureInput(const Event &ev) {
         _adventureFocused = ev.type == EventType::kFocusGained;
         _adventureEvents.clear();
         _adventureHeldEvents.clear();
-        _adventureEventHeld.clear();
-        _adventureEventsArmed = false;
+        _adventureEventEdges.clear();
         _adventurePads.clear();
-        _adventureHeld.clear();
-        _adventurePadsArmed = false;
+        _adventurePadEdges.clear();
         return false;
     }
     const bool joystickEvent = ev.type == EventType::kJoyButtonDown || ev.type == EventType::kJoyButtonUp ||
                                ev.type == EventType::kJoyAxis || ev.type == EventType::kJoyHat ||
                                ev.type == EventType::kJoyRemoved;
-    std::set<std::string> previous;
+    std::set<std::string> pressed;
     if (joystickEvent && _adventureFocused) {
-        previous = _adventureEventHeld;
         _adventureHeldEvents.event(ev);
-        _adventureEventHeld.clear();
-        for (const auto &action : inputActions())
-            if (_adventureHeldEvents.value(action.id) != 0)
-                _adventureEventHeld.insert(action.id);
+        pressed = _adventureEventEdges.observe(_adventureHeldEvents, inputActions());
     }
     if (!adventureInputActive()) {
-        _adventureEventsArmed = false;
+        _adventureEventEdges.disarm();
         _adventureEvents.clear();
-        _adventurePadsArmed = false;
+        _adventurePadEdges.disarm();
         return false;
     }
     // Escape remains the native menu/cancel key. Remapping does not alter
@@ -3839,11 +3831,11 @@ bool ScenePage::handleAdventureInput(const Event &ev) {
         for (const auto &action : inputActions()) {
             if (_adventureEvents.value(action.id) != 0) {
                 _adventureEvents.clear();
-                if (!ev.repeat && (!joystickEvent || (_adventureEventsArmed && !previous.count(action.id)))) {
+                if (!ev.repeat && (!joystickEvent || pressed.count(action.id))) {
                     dispatchAdventureAction(action.id);
                     if (!adventureInputActive()) {
-                        _adventureEventsArmed = false;
-                        _adventurePadsArmed = false;
+                        _adventureEventEdges.disarm();
+                        _adventurePadEdges.disarm();
                     }
                 }
                 return true;
@@ -3871,34 +3863,28 @@ bool ScenePage::handleAdventureInput(const Event &ev) {
 
 void ScenePage::updateAdventureInput() {
     if (!adventureInputActive()) {
-        _adventureEventsArmed = false;
+        _adventureEventEdges.disarm();
         _adventurePads.clear();
-        _adventureHeld.clear();
-        _adventurePadsArmed = false;
+        _adventurePadEdges.clear();
         return;
     }
-    if (!_adventureEventsArmed)
-        _adventureEventsArmed = _adventureEventHeld.empty();
+    _adventureEventEdges.rearmIfNeutral();
     _adventurePads.setContext("adventure");
     for (int player = 0; player < 2; ++player) {
         GamepadState pad;
         _adventurePads.controller(player, _ctx.sys.readGamepad(player, pad) ? &pad : nullptr);
     }
-    std::set<std::string> held;
+    const auto pressed = _adventurePadEdges.observe(_adventurePads, inputActions());
+    _adventurePadEdges.rearmIfNeutral();
     for (const auto &action : inputActions())
-        if (_adventurePads.value(action.id) != 0)
-            held.insert(action.id);
-    // A held control must return to rest after a context transition.
-    if (!_adventurePadsArmed) {
-        _adventurePadsArmed = held.empty();
-    } else {
-        for (const auto &action : inputActions())
-            if (held.count(action.id) && !_adventureHeld.count(action.id)) {
-                dispatchAdventureAction(action.id);
-                break;
+        if (pressed.count(action.id)) {
+            dispatchAdventureAction(action.id);
+            if (!adventureInputActive()) {
+                _adventureEventEdges.disarm();
+                _adventurePadEdges.disarm();
             }
-    }
-    _adventureHeld = std::move(held);
+            break;
+        }
 }
 
 void ScenePage::handleEvent(const Event &event) {

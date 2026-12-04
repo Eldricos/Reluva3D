@@ -109,4 +109,26 @@ private:
     float _mouseX = 0;
     float _mouseY = 0;
 };
+/** Digital action edges with neutral rearming after context changes. */
+class ActionEdges {
+public:
+    void disarm() { _armed = false; }
+    void clear() { _held.clear(); disarm(); }
+    void rearmIfNeutral() { if (_held.empty()) _armed = true; }
+    std::set<std::string> observe(const Resolver &resolver, const std::vector<Action> &actions) {
+        std::set<std::string> held, pressed;
+        for (const auto &action : actions) {
+            if (resolver.value(action.id) == 0)
+                continue;
+            held.insert(action.id);
+            if (_armed && !_held.count(action.id))
+                pressed.insert(action.id);
+        }
+        _held = std::move(held);
+        return pressed;
+    }
+private:
+    bool _armed = false;
+    std::set<std::string> _held;
+};
 } // namespace reluva::input

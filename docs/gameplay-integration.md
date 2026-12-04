@@ -870,3 +870,8 @@ The cancelled-dialog recovery routine is shared with a headless SDL regression.
 The test checks input flushing, focus boundary ordering, blocked controller
 sampling before recovery, held-pad neutral rearming and fresh keyboard input.
 The OS message box itself still requires interactive platform testing.
+
+AWE uses shared ActionEdges tracking for raw and polled shortcuts. Regression
+coverage checks held-axis suppression, neutral rearming, repeat suppression
+and device removal. Polled actions leaving the adventure context disarm both
+sources immediately.

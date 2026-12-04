@@ -500,12 +500,10 @@ private:
     bool handleAdventureInput(const Event &ev);
     void updateAdventureInput();
     input::Resolver _adventureEvents, _adventurePads, _adventureHeldEvents;
-    bool _adventureEventsArmed = false;
-    std::set<std::string> _adventureEventHeld;
+    input::ActionEdges _adventureEventEdges;
     bool _adventureConfigured = false;
     bool _adventureFocused = true;
-    bool _adventurePadsArmed = false;
-    std::set<std::string> _adventureHeld;
+    input::ActionEdges _adventurePadEdges;
     bool quickSave();
     void saveLast();
     // The screen's message (0x4168c0): "Save Game" on the placard for 1.5

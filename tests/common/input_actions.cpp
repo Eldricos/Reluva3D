@@ -15,6 +15,41 @@ bool near(float a, float b) {
     return std::abs(a - b) < .001f;
 }
 
+void testAdventureActionEdges() {
+    const std::vector<input::Action> actions = {
+        {"load", "Load", "adventure", {"axis:0+"}, false}};
+    input::Resolver resolver;
+    resolver.configure(actions, {});
+    resolver.setContext("adventure");
+    input::ActionEdges edges;
+    Event axis{};
+    axis.type = EventType::kJoyAxis;
+    axis.joyAxis = 0;
+    axis.joyValue = 25000;
+    resolver.event(axis);
+    CHECK(edges.observe(resolver, actions).empty());
+    edges.rearmIfNeutral();
+    CHECK(edges.observe(resolver, actions).empty());
+    axis.joyValue = 0;
+    resolver.event(axis);
+    CHECK(edges.observe(resolver, actions).empty());
+    edges.rearmIfNeutral();
+    axis.joyValue = 25000;
+    resolver.event(axis);
+    CHECK(edges.observe(resolver, actions).count("load") == 1);
+    CHECK(edges.observe(resolver, actions).empty());
+    edges.disarm();
+    edges.rearmIfNeutral();
+    CHECK(edges.observe(resolver, actions).empty());
+    axis.type = EventType::kJoyRemoved;
+    resolver.event(axis);
+    CHECK(edges.observe(resolver, actions).empty());
+    edges.rearmIfNeutral();
+    axis.type = EventType::kJoyAxis;
+    resolver.event(axis);
+    CHECK(edges.observe(resolver, actions).count("load") == 1);
+}
+
 void testStablePosition() {
     settings::StablePosition samples;
     float x = 7;
@@ -901,6 +936,7 @@ void testCalibration() {
 static const reluva::test::Suite kSuite(
     "common.unit.input_actions",
     {
+        {"adventure action edges", [](const std::filesystem::path &) { testAdventureActionEdges(); }},
         {"binding conflicts", [](const std::filesystem::path &) { testBindings(); }},
         {"force retry cooldown", [](const std::filesystem::path &) { testForceRetry(); }},
         {"controller source changes", [](const std::filesystem::path &) { testControllerSourceChange(); }},
