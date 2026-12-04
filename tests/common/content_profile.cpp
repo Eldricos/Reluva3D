@@ -123,10 +123,9 @@ void testStrictConfig(const std::filesystem::path &tmp) {
     std::ofstream(path, std::ios::binary) << "\xef\xbb\xbf[profile]\r\nname=Caf\xc3\xa9\r\n";
     CHECK(!config.loadStrict(path));
     CHECK(config.get("profile", "name") == "Caf\xc3\xa9");
-    for (const auto *invalid : {"[profile]\nname=a\nname=b\n",
-                                "[profile]\n[profile]\n", "name=a\n",
-                                "[profile]\nbroken\n", "[profile]\nname=\xc0\xaf\n",
-                                "[profile]\nname=\xed\xa0\x80\n"}) {
+    for (const auto *invalid :
+         {"[profile]\nname=a\nname=b\n", "[profile]\n[profile]\n", "name=a\n", "[profile]\nbroken\n",
+          "[profile]\nname=\xc0\xaf\n", "[profile]\nname=\xed\xa0\x80\n"}) {
         std::ofstream(path, std::ios::binary) << invalid;
         CHECK(config.loadStrict(path));
         CHECK(config.get("profile", "name") == "Caf\xc3\xa9");
@@ -219,9 +218,8 @@ void testSaveTransaction(const std::filesystem::path &tmp) {
     config.set("test", "value", "old");
     CHECK(!config.saveRecoverable());
     config.set("test", "value", "new");
-    CHECK(config.saveRecoverableDetailed([](ConfigSavePoint point) {
-        return point == ConfigSavePoint::kPrimary;
-    }).state == ConfigSaveState::kRecoveryRequired);
+    CHECK(config.saveRecoverableDetailed([](ConfigSavePoint point) { return point == ConfigSavePoint::kPrimary; })
+              .state == ConfigSaveState::kRecoveryRequired);
     const auto other = tmp / "other.ini";
     auto otherJournal = other;
     otherJournal += ".transaction";
@@ -237,14 +235,16 @@ void testSaveTransaction(const std::filesystem::path &tmp) {
     CHECK(!config.loadStrict(path));
     CHECK(config.get("test", "value") == "old");
     config.set("test", "value", "new");
-    CHECK(config.saveRecoverableDetailed([](ConfigSavePoint point) {
-        return point == ConfigSavePoint::kBackup;
-    }).state == ConfigSaveState::kRecoveryRequired);
+    CHECK(
+        config.saveRecoverableDetailed([](ConfigSavePoint point) { return point == ConfigSavePoint::kBackup; }).state ==
+        ConfigSaveState::kRecoveryRequired);
     CHECK(Config::reconcileSaveTransactionDetailed(path, kMainIniLimit, IniValueEncoding::kPlain,
-        [](const Config &generation) {
-            return generation.get("test", "value") == "old" ?
-                Error::fail("Invalid domain generation") : Error::success();
-        }).state == ConfigReconcileState::kBlocked);
+                                                   [](const Config &generation) {
+                                                       return generation.get("test", "value") == "old"
+                                                                  ? Error::fail("Invalid domain generation")
+                                                                  : Error::success();
+                                                   })
+              .state == ConfigReconcileState::kBlocked);
     CHECK(std::filesystem::exists(journal));
     CHECK(Config::reconcileSaveTransactionDetailed(path).state == ConfigReconcileState::kCompleted);
     CHECK(!read.loadStrict(path));
@@ -270,9 +270,9 @@ void testMalformedTransactionGenerations(const std::filesystem::path &tmp) {
     CHECK(!file.saveRecoverable());
     const auto oldGeneration = file.generation();
     file.set("test", "value", "new");
-    CHECK(file.saveRecoverableDetailed([](ConfigSavePoint point) {
-        return point == ConfigSavePoint::kPrimary;
-    }).state == ConfigSaveState::kRecoveryRequired);
+    CHECK(
+        file.saveRecoverableDetailed([](ConfigSavePoint point) { return point == ConfigSavePoint::kPrimary; }).state ==
+        ConfigSaveState::kRecoveryRequired);
     const auto readBytes = [](const std::filesystem::path &name) {
         std::ifstream in(name, std::ios::binary);
         return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
@@ -314,9 +314,9 @@ void testTransactionDirectoryReplacement(const std::filesystem::path &tmp) {
     config.set("test", "value", "old");
     CHECK(!config.saveRecoverable());
     config.set("test", "value", "new");
-    CHECK(config.saveRecoverableDetailed([](ConfigSavePoint point) {
-        return point == ConfigSavePoint::kBackup;
-    }).state == ConfigSaveState::kRecoveryRequired);
+    CHECK(
+        config.saveRecoverableDetailed([](ConfigSavePoint point) { return point == ConfigSavePoint::kBackup; }).state ==
+        ConfigSaveState::kRecoveryRequired);
     std::filesystem::rename(directory, displaced);
     std::filesystem::copy(displaced, directory, std::filesystem::copy_options::recursive);
     CHECK(Config::reconcileSaveTransactionDetailed(path).state == ConfigReconcileState::kBlocked);
@@ -339,9 +339,8 @@ void testExactSnapshot(const std::filesystem::path &tmp) {
     CHECK(!config.loadStrict(path));
     CHECK(config.get("test", "value") == "original");
 #if !defined(_WIN32)
-    std::filesystem::permissions(path, std::filesystem::perms::owner_read |
-                                      std::filesystem::perms::owner_write |
-                                      std::filesystem::perms::group_read);
+    std::filesystem::permissions(path, std::filesystem::perms::owner_read | std::filesystem::perms::owner_write |
+                                           std::filesystem::perms::group_read);
     config.set("test", "value", "updated");
     CHECK(!config.saveRecoverable());
     CHECK((std::filesystem::status(path).permissions() & std::filesystem::perms::mask) ==
@@ -350,7 +349,7 @@ void testExactSnapshot(const std::filesystem::path &tmp) {
 #endif
 }
 
-template <ConfigSavePoint Point>
+template<ConfigSavePoint Point>
 bool failSaveAt(ConfigSavePoint point) {
     return point == Point;
 }
@@ -403,11 +402,9 @@ void testSaveFaults(const std::filesystem::path &tmp) {
 }
 
 void testGenerationFaults(const std::filesystem::path &tmp) {
-    const ConfigSavePoint points[] = {
-        ConfigSavePoint::kCreateTemporary, ConfigSavePoint::kWriteTemporary,
-        ConfigSavePoint::kSyncTemporary, ConfigSavePoint::kReadbackTemporary,
-        ConfigSavePoint::kReplaceDestination, ConfigSavePoint::kSyncDirectory
-    };
+    const ConfigSavePoint points[] = {ConfigSavePoint::kCreateTemporary,    ConfigSavePoint::kWriteTemporary,
+                                      ConfigSavePoint::kSyncTemporary,      ConfigSavePoint::kReadbackTemporary,
+                                      ConfigSavePoint::kReplaceDestination, ConfigSavePoint::kSyncDirectory};
     unsigned index = 0;
     // The first, second and third atomic writes target intent, primary
     // and backup respectively. Each callback has independent state.
@@ -421,8 +418,8 @@ void testGenerationFaults(const std::filesystem::path &tmp) {
             file.set("test", "value", "old");
             CHECK(!file.saveRecoverable());
             file.set("test", "value", "new");
-            const auto result = file.saveRecoverableDetailed(
-                [point, generation, calls = 0u](ConfigSavePoint current) mutable {
+            const auto result =
+                file.saveRecoverableDetailed([point, generation, calls = 0u](ConfigSavePoint current) mutable {
                     return current == point && ++calls == generation;
                 });
             CHECK(result.error);
@@ -430,13 +427,14 @@ void testGenerationFaults(const std::filesystem::path &tmp) {
             const bool publicationPhase = afterReplace || point == ConfigSavePoint::kReplaceDestination;
             const bool pending = publicationPhase && (generation > 1 || afterReplace);
             const bool published = publicationPhase && (generation == 3 || (generation == 2 && afterReplace));
-            CHECK(result.state == (afterReplace ? ConfigSaveState::kUncertain :
-                                   pending ? ConfigSaveState::kRecoveryRequired : ConfigSaveState::kFailed));
+            CHECK(result.state == (afterReplace ? ConfigSaveState::kUncertain
+                                   : pending    ? ConfigSaveState::kRecoveryRequired
+                                                : ConfigSaveState::kFailed));
             const auto reconciled = Config::reconcileSaveTransactionDetailed(path);
             CHECK(!reconciled.error);
-            CHECK(reconciled.state == (published ? ConfigReconcileState::kCompleted :
-                                       pending ? ConfigReconcileState::kAbandoned :
-                                                 ConfigReconcileState::kNoTransaction));
+            CHECK(reconciled.state == (published ? ConfigReconcileState::kCompleted
+                                       : pending ? ConfigReconcileState::kAbandoned
+                                                 : ConfigReconcileState::kNoTransaction));
             CHECK(Config::reconcileSaveTransactionDetailed(path).state == ConfigReconcileState::kNoTransaction);
             Config read;
             CHECK(!read.loadStrict(path));
@@ -565,8 +563,8 @@ void testProfileDomainRecovery(const std::filesystem::path &tmp) {
     CHECK(!writeStoredContentProfile(root, profile));
     const auto revision = profile.revision;
     profile.name = "Changed";
-    const auto result = writeStoredContentProfileDetailed(root, profile,
-        [](ConfigSavePoint point) { return point == ConfigSavePoint::kBackup; });
+    const auto result = writeStoredContentProfileDetailed(
+        root, profile, [](ConfigSavePoint point) { return point == ConfigSavePoint::kBackup; });
     CHECK(result.state == ConfigSaveState::kRecoveryRequired);
     CHECK(profile.revision == revision);
     CHECK(writeStoredContentProfileDetailed(root, profile).state == ConfigSaveState::kRecoveryRequired);
@@ -574,13 +572,13 @@ void testProfileDomainRecovery(const std::filesystem::path &tmp) {
     CHECK(!readStoredContentProfile(root, profile.targetId, profile.profileId, profile));
     CHECK(profile.name == "Changed");
     ConfigQuarantine inspection;
-    CHECK(inspectStoredProfileQuarantine(root, profile.targetId, profile.profileId,
-                                        ConfigRecoveryFile::kPrimary, inspection));
+    CHECK(inspectStoredProfileQuarantine(root, profile.targetId, profile.profileId, ConfigRecoveryFile::kPrimary,
+                                         inspection));
     std::ofstream(path) << "[profile]\nschema=2\n";
-    CHECK(Config::inspectQuarantine(path, ConfigRecoveryFile::kPrimary, inspection,
-                                   kProfileIniLimit, IniValueEncoding::kManaged));
-    CHECK(!inspectStoredProfileQuarantine(root, profile.targetId, profile.profileId,
-                                         ConfigRecoveryFile::kPrimary, inspection));
+    CHECK(Config::inspectQuarantine(path, ConfigRecoveryFile::kPrimary, inspection, kProfileIniLimit,
+                                    IniValueEncoding::kManaged));
+    CHECK(!inspectStoredProfileQuarantine(root, profile.targetId, profile.profileId, ConfigRecoveryFile::kPrimary,
+                                          inspection));
     std::filesystem::path preserved;
     const auto quarantine = Config::confirmQuarantineDetailed(inspection);
     if (quarantine.error)
@@ -609,17 +607,15 @@ void testDetailedRecovery(const std::filesystem::path &tmp) {
     CHECK(!file.saveRecoverable());
     Config inspection;
     CHECK(!inspection.loadBackup(path));
-    auto result = inspection.restoreBackupDetailed(path, {}, {}, true, [](ConfigSavePoint point) {
-        return point == ConfigSavePoint::kReplaceDestination;
-    });
+    auto result = inspection.restoreBackupDetailed(
+        path, {}, {}, true, [](ConfigSavePoint point) { return point == ConfigSavePoint::kReplaceDestination; });
     CHECK(result.state == ConfigSaveState::kFailed);
     CHECK(result.preservation == ConfigPreservationState::kVerified);
     CHECK(std::filesystem::exists(result.preservedPath));
     CHECK(!file.loadStrict(path));
     CHECK(file.get("test", "value") == "new");
-    result = inspection.restoreBackupDetailed(path, {}, {}, true, [](ConfigSavePoint point) {
-        return point == ConfigSavePoint::kSyncDirectory;
-    });
+    result = inspection.restoreBackupDetailed(
+        path, {}, {}, true, [](ConfigSavePoint point) { return point == ConfigSavePoint::kSyncDirectory; });
     CHECK(result.state == ConfigSaveState::kUncertain);
     CHECK(result.preservation == ConfigPreservationState::kVerified);
     CHECK(!file.loadStrict(path));
@@ -628,14 +624,12 @@ void testDetailedRecovery(const std::filesystem::path &tmp) {
     std::ofstream(path) << "malformed\n";
     ConfigQuarantine quarantine;
     CHECK(!Config::inspectQuarantine(path, ConfigRecoveryFile::kPrimary, quarantine));
-    result = Config::confirmQuarantineDetailed(quarantine, [](ConfigSavePoint point) {
-        return point == ConfigSavePoint::kReplaceDestination;
-    });
+    result = Config::confirmQuarantineDetailed(
+        quarantine, [](ConfigSavePoint point) { return point == ConfigSavePoint::kReplaceDestination; });
     CHECK(result.state == ConfigSaveState::kFailed);
     CHECK(std::filesystem::exists(path));
-    result = Config::confirmQuarantineDetailed(quarantine, [](ConfigSavePoint point) {
-        return point == ConfigSavePoint::kSyncDirectory;
-    });
+    result = Config::confirmQuarantineDetailed(
+        quarantine, [](ConfigSavePoint point) { return point == ConfigSavePoint::kSyncDirectory; });
     CHECK(result.state == ConfigSaveState::kUncertain);
     CHECK(result.preservation == ConfigPreservationState::kUncertain);
     CHECK(std::filesystem::exists(result.preservedPath));
@@ -650,26 +644,25 @@ void testPartialWritesAndPreservation(const std::filesystem::path &tmp) {
     CHECK(!file.saveRecoverable());
     const std::string large(150000, 'x');
     file.set("test", "value", large);
-    CHECK(file.saveRecoverableDetailed([](ConfigSavePoint point) {
-        return point == ConfigSavePoint::kPartialTemporaryWrite;
-    }).state == ConfigSaveState::kFailed);
+    CHECK(file.saveRecoverableDetailed(
+                  [](ConfigSavePoint point) { return point == ConfigSavePoint::kPartialTemporaryWrite; })
+              .state == ConfigSaveState::kFailed);
     CHECK(!file.loadStrict(path));
     CHECK(file.get("test", "value") == "old");
     file.set("test", "value", large);
     CHECK(!file.saveRecoverable());
     Config inspection;
     CHECK(!inspection.loadBackup(path));
-    const ConfigSavePoint points[] = {
-        ConfigSavePoint::kPreserveCreate, ConfigSavePoint::kPreservePartialWrite,
-        ConfigSavePoint::kPreserveSync, ConfigSavePoint::kPreserveReadback,
-        ConfigSavePoint::kPreserveDirectorySync
-    };
+    const ConfigSavePoint points[] = {ConfigSavePoint::kPreserveCreate, ConfigSavePoint::kPreservePartialWrite,
+                                      ConfigSavePoint::kPreserveSync, ConfigSavePoint::kPreserveReadback,
+                                      ConfigSavePoint::kPreserveDirectorySync};
     for (const auto point : points) {
-        const auto result = inspection.restoreBackupDetailed(path, {}, {}, true,
-            [point](ConfigSavePoint current) { return current == point; });
+        const auto result = inspection.restoreBackupDetailed(
+            path, {}, {}, true, [point](ConfigSavePoint current) { return current == point; });
         CHECK(result.state == ConfigSaveState::kFailed);
-        CHECK(result.preservation == (point == ConfigSavePoint::kPreserveCreate ?
-            ConfigPreservationState::kNone : ConfigPreservationState::kIncomplete));
+        CHECK(result.preservation == (point == ConfigSavePoint::kPreserveCreate
+                                          ? ConfigPreservationState::kNone
+                                          : ConfigPreservationState::kIncomplete));
         if (point == ConfigSavePoint::kPreservePartialWrite) {
             CHECK(std::filesystem::file_size(result.preservedPath) > 0);
             CHECK(std::filesystem::file_size(result.preservedPath) < std::filesystem::file_size(path));
@@ -718,8 +711,8 @@ int interruptConfigWorker(const std::string &stage) {
             ConfigStageRecovery inspection;
             if (Config::inspectStageRecovery(path, item.path, inspection))
                 return 2;
-            const auto point = stage == "preserve-before" ? ConfigSavePoint::kReplaceDestination :
-                                                           ConfigSavePoint::kSyncDirectory;
+            const auto point =
+                stage == "preserve-before" ? ConfigSavePoint::kReplaceDestination : ConfigSavePoint::kSyncDirectory;
             Config::confirmStageRecovery(inspection, [point](ConfigSavePoint current) {
                 if (current == point)
                     std::_Exit(kInterruptedExit);
@@ -730,10 +723,10 @@ int interruptConfigWorker(const std::string &stage) {
         return 2;
     }
     config.set("test", "value", "new");
-    const auto point = stage == "prepare" ? ConfigSavePoint::kCreateTemporary :
-                       stage == "intent" ? ConfigSavePoint::kPrimary :
-                       stage == "primary" ? ConfigSavePoint::kBackup :
-                       ConfigSavePoint::kFinalize;
+    const auto point = stage == "prepare"   ? ConfigSavePoint::kCreateTemporary
+                       : stage == "intent"  ? ConfigSavePoint::kPrimary
+                       : stage == "primary" ? ConfigSavePoint::kBackup
+                                            : ConfigSavePoint::kFinalize;
     config.saveRecoverableDetailed([point, stage, count = 0u](ConfigSavePoint current) mutable {
         if (current == point && (stage != "prepare" || ++count == 2))
             std::_Exit(kInterruptedExit);
@@ -751,19 +744,19 @@ bool runInterruptedWorker(const std::filesystem::path &directory, const std::str
     if (length == 0 || length >= executable.size())
         return false;
     executable.resize(length);
-    std::wstring command = L"\"" + executable + L"\" --test-worker config-interrupt " +
-                           std::wstring(stage.begin(), stage.end());
+    std::wstring command =
+        L"\"" + executable + L"\" --test-worker config-interrupt " + std::wstring(stage.begin(), stage.end());
     STARTUPINFOW startup{};
     startup.cb = sizeof(startup);
     PROCESS_INFORMATION process{};
-    if (!CreateProcessW(executable.c_str(), command.data(), nullptr, nullptr, FALSE, 0,
-                        nullptr, directory.c_str(), &startup, &process))
+    if (!CreateProcessW(executable.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, directory.c_str(),
+                        &startup, &process))
         return false;
     CloseHandle(process.hThread);
     const DWORD waited = WaitForSingleObject(process.hProcess, 15000);
     DWORD exitCode = 0;
-    const bool ok = waited == WAIT_OBJECT_0 && GetExitCodeProcess(process.hProcess, &exitCode) &&
-                    exitCode == kInterruptedExit;
+    const bool ok =
+        waited == WAIT_OBJECT_0 && GetExitCodeProcess(process.hProcess, &exitCode) && exitCode == kInterruptedExit;
     if (waited != WAIT_OBJECT_0) {
         TerminateProcess(process.hProcess, 4);
         WaitForSingleObject(process.hProcess, 5000);
@@ -821,8 +814,7 @@ void testProcessInterruption(const std::filesystem::path &tmp) {
         const auto result = Config::reconcileSaveTransactionDetailed(path);
         CHECK(!result.error);
         const bool published = stage != "intent";
-        CHECK(result.state == (published ? ConfigReconcileState::kCompleted :
-                                           ConfigReconcileState::kAbandoned));
+        CHECK(result.state == (published ? ConfigReconcileState::kCompleted : ConfigReconcileState::kAbandoned));
         CHECK(!read.loadStrict(path));
         CHECK(read.get("test", "value") == (published ? "new" : "old"));
         CHECK(!read.loadBackup(path));
@@ -870,8 +862,7 @@ void testStageRecovery(const std::filesystem::path &tmp) {
     std::filesystem::remove(pending);
     // Substituting a receipt with identical bytes still invalidates confirmation.
     std::ifstream receiptInput(receipt, std::ios::binary);
-    const std::string receiptBytes((std::istreambuf_iterator<char>(receiptInput)),
-                                   std::istreambuf_iterator<char>());
+    const std::string receiptBytes((std::istreambuf_iterator<char>(receiptInput)), std::istreambuf_iterator<char>());
     receiptInput.close();
     const auto displacedReceipt = tmp / "displaced-receipt";
     std::filesystem::rename(receipt, displacedReceipt);
@@ -887,8 +878,7 @@ void testStageRecovery(const std::filesystem::path &tmp) {
         if (point != ConfigSavePoint::kReplaceDestination)
             return false;
         for (const auto &entry : std::filesystem::directory_iterator(tmp)) {
-            if (entry.is_directory() &&
-                entry.path().filename().string().starts_with("process.ini.quarantine-")) {
+            if (entry.is_directory() && entry.path().filename().string().starts_with("process.ini.quarantine-")) {
                 reserved = entry.path();
                 break;
             }
@@ -946,8 +936,7 @@ void testStageRecoveryFailures(const std::filesystem::path &tmp) {
         CHECK(!Config::inspectStageRecovery(path, stage, inspection));
         std::ifstream input(stage, std::ios::binary);
         CHECK(input.is_open());
-        const std::string bytes((std::istreambuf_iterator<char>(input)),
-                                std::istreambuf_iterator<char>());
+        const std::string bytes((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
         input.close();
         std::filesystem::path modified;
         const auto result = Config::confirmStageRecovery(inspection, [&](ConfigSavePoint point) {
@@ -973,8 +962,7 @@ void testStageRecoveryFailures(const std::filesystem::path &tmp) {
             std::fprintf(stderr, "Stage recovery (%s): %s\n", mode.c_str(), result.error.message.c_str());
         const bool beforeMove = mode == "pre-change";
         CHECK(result.error);
-        CHECK(result.state == (beforeMove ? ConfigSaveState::kFailed :
-                                           ConfigSaveState::kUncertain));
+        CHECK(result.state == (beforeMove ? ConfigSaveState::kFailed : ConfigSaveState::kUncertain));
         if (!beforeMove)
             CHECK(result.preservation == ConfigPreservationState::kUncertain);
         const auto retained = beforeMove ? stage : result.preservedPath;
@@ -985,8 +973,7 @@ void testStageRecoveryFailures(const std::filesystem::path &tmp) {
             CHECK(modified == retained);
         std::ifstream preserved(retained, std::ios::binary);
         CHECK(preserved.is_open());
-        const std::string actual((std::istreambuf_iterator<char>(preserved)),
-                                 std::istreambuf_iterator<char>());
+        const std::string actual((std::istreambuf_iterator<char>(preserved)), std::istreambuf_iterator<char>());
         CHECK(actual == (mode == "post-sync" ? bytes : bytes + "changed"));
         CHECK(Config::confirmStageRecovery(inspection).state == ConfigSaveState::kFailed);
         CHECK(!file.loadStrict(path));
@@ -1027,8 +1014,7 @@ void testStageRecoveryInterruption(const std::filesystem::path &tmp) {
         receipt += ".receipt";
         std::ifstream input(stage, std::ios::binary);
         CHECK(input.is_open());
-        const std::string bytes((std::istreambuf_iterator<char>(input)),
-                                std::istreambuf_iterator<char>());
+        const std::string bytes((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
         input.close();
         const auto unrelated = directory / "unrelated.txt";
         std::ofstream(unrelated) << "retain";
@@ -1069,8 +1055,7 @@ void testStageRecoveryInterruption(const std::filesystem::path &tmp) {
         CHECK(!preserved.empty());
         std::ifstream recovered(preserved, std::ios::binary);
         CHECK(recovered.is_open());
-        const std::string actual((std::istreambuf_iterator<char>(recovered)),
-                                 std::istreambuf_iterator<char>());
+        const std::string actual((std::istreambuf_iterator<char>(recovered)), std::istreambuf_iterator<char>());
         CHECK(actual == bytes);
         CHECK(!std::filesystem::exists(stage));
         CHECK(std::filesystem::exists(receipt));
@@ -1117,7 +1102,7 @@ void testReceiptPermissionMutation(const std::filesystem::path &tmp) {
     });
     CHECK(!changed.empty());
     CHECK(std::filesystem::exists(changed));
-    struct stat info{};
+    struct stat info {};
     CHECK(::lstat(changed.c_str(), &info) == 0);
     CHECK((info.st_mode & 0777) == 0644);
     // A changed receipt is evidence, not an owned cleanup target.
@@ -1152,8 +1137,7 @@ void testReceiptOnlyEvidence(const std::filesystem::path &tmp) {
     receipt += ".receipt";
     std::ifstream receiptInput(receipt, std::ios::binary);
     CHECK(receiptInput.is_open());
-    const std::string receiptBytes((std::istreambuf_iterator<char>(receiptInput)),
-                                    std::istreambuf_iterator<char>());
+    const std::string receiptBytes((std::istreambuf_iterator<char>(receiptInput)), std::istreambuf_iterator<char>());
     receiptInput.close();
     ConfigStageRecovery inspection;
     CHECK(!Config::inspectStageRecovery(path, stage, inspection));
@@ -1185,8 +1169,7 @@ void testReceiptOnlyEvidence(const std::filesystem::path &tmp) {
         CHECK(std::filesystem::exists(result.preservedPath));
         std::ifstream retainedInput(receipt, std::ios::binary);
         CHECK(retainedInput.is_open());
-        const std::string actual((std::istreambuf_iterator<char>(retainedInput)),
-                                 std::istreambuf_iterator<char>());
+        const std::string actual((std::istreambuf_iterator<char>(retainedInput)), std::istreambuf_iterator<char>());
         CHECK(actual == receiptBytes);
         std::ifstream unrelatedInput(unrelatedReceipt, std::ios::binary);
         CHECK(unrelatedInput.is_open());
@@ -1275,14 +1258,13 @@ void testLockEntryReplacement(const std::filesystem::path &tmp) {
             }
             return false;
         });
-        CHECK(result.state == (boundary == 1 ? ConfigSaveState::kFailed :
-                                              ConfigSaveState::kRecoveryRequired));
+        CHECK(result.state == (boundary == 1 ? ConfigSaveState::kFailed : ConfigSaveState::kRecoveryRequired));
         CHECK(std::filesystem::exists(displaced));
         CHECK(std::filesystem::file_size(lock) == 11);
         if (boundary != 1) {
             const auto reconciled = Config::reconcileSaveTransactionDetailed(path);
-            CHECK(reconciled.state == (boundary == 2 ? ConfigReconcileState::kAbandoned :
-                                                      ConfigReconcileState::kCompleted));
+            CHECK(reconciled.state ==
+                  (boundary == 2 ? ConfigReconcileState::kAbandoned : ConfigReconcileState::kCompleted));
         }
         CHECK(!file.loadStrict(path));
         CHECK(file.get("test", "value") == (boundary == 3 ? "new" : "old"));
@@ -1394,8 +1376,7 @@ void testPublishedSecurityBoundary(const std::filesystem::path &tmp) {
         if (point == ConfigSavePoint::kSyncDirectory && !changed) {
             // Mutate only the newly published primary, not the intent.
             std::ifstream input(path);
-            const std::string bytes((std::istreambuf_iterator<char>(input)),
-                                    std::istreambuf_iterator<char>());
+            const std::string bytes((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
             if (bytes.find("value=new") != std::string::npos)
                 changed = ::chmod(path.c_str(), 0644) == 0;
         }
@@ -1403,7 +1384,7 @@ void testPublishedSecurityBoundary(const std::filesystem::path &tmp) {
     });
     CHECK(changed);
     CHECK(result.state == ConfigSaveState::kUncertain);
-    struct stat info{};
+    struct stat info {};
     CHECK(::stat(path.c_str(), &info) == 0);
     CHECK((info.st_mode & 0777) == 0644);
     CHECK(std::filesystem::exists(tmp / "published.ini.transaction"));
@@ -1434,8 +1415,7 @@ void testCrossGenerationPublication(const std::filesystem::path &tmp) {
                 std::ofstream(changed, std::ios::binary | std::ios::trunc) << external;
             return false;
         });
-        CHECK(result.state == (boundary == 1 ? ConfigSaveState::kFailed :
-                                              ConfigSaveState::kRecoveryRequired));
+        CHECK(result.state == (boundary == 1 ? ConfigSaveState::kFailed : ConfigSaveState::kRecoveryRequired));
         CHECK(std::filesystem::exists(journal) == (boundary != 1));
         std::ifstream changedInput(changed, std::ios::binary);
         const std::string changedBytes((std::istreambuf_iterator<char>(changedInput)),
@@ -1449,7 +1429,7 @@ void testCrossGenerationPublication(const std::filesystem::path &tmp) {
         if (boundary != 1) {
             std::ifstream backupInput(backup, std::ios::binary);
             const std::string backupBytes((std::istreambuf_iterator<char>(backupInput)),
-                                           std::istreambuf_iterator<char>());
+                                          std::istreambuf_iterator<char>());
             CHECK(backupBytes.find("value=older\n") != std::string::npos);
             CHECK(Config::reconcileSaveTransactionDetailed(path).state == ConfigReconcileState::kBlocked);
         }
@@ -1545,18 +1525,17 @@ void testExtendedMetadataRefusal(const std::filesystem::path &tmp) {
 
 void testWindowsManagedAccessSecurity(const std::filesystem::path &tmp) {
 #if defined(_WIN32)
-    const auto snapshot = [](const std::filesystem::path &path, std::wstring &out,
-                             bool &protectedDacl) {
-        const HANDLE handle = CreateFileW(path.c_str(), READ_CONTROL,
-                                          FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                                          nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    const auto snapshot = [](const std::filesystem::path &path, std::wstring &out, bool &protectedDacl) {
+        const HANDLE handle =
+            CreateFileW(path.c_str(), READ_CONTROL, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                        OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
         if (handle == INVALID_HANDLE_VALUE)
             return false;
         PSECURITY_DESCRIPTOR descriptor = nullptr;
         constexpr SECURITY_INFORMATION information =
             OWNER_SECURITY_INFORMATION | GROUP_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION;
-        const DWORD status = GetSecurityInfo(handle, SE_FILE_OBJECT, information,
-                                             nullptr, nullptr, nullptr, nullptr, &descriptor);
+        const DWORD status =
+            GetSecurityInfo(handle, SE_FILE_OBJECT, information, nullptr, nullptr, nullptr, nullptr, &descriptor);
         CloseHandle(handle);
         if (status != ERROR_SUCCESS)
             return false;
@@ -1564,8 +1543,8 @@ void testWindowsManagedAccessSecurity(const std::filesystem::path &tmp) {
         DWORD revision = 0;
         LPWSTR text = nullptr;
         const bool ok = GetSecurityDescriptorControl(descriptor, &control, &revision) &&
-                        ConvertSecurityDescriptorToStringSecurityDescriptorW(
-                            descriptor, SDDL_REVISION_1, information, &text, nullptr);
+                        ConvertSecurityDescriptorToStringSecurityDescriptorW(descriptor, SDDL_REVISION_1, information,
+                                                                             &text, nullptr);
         if (ok) {
             out = text;
             protectedDacl = (control & SE_DACL_PROTECTED) != 0;
@@ -1592,15 +1571,13 @@ void testWindowsManagedAccessSecurity(const std::filesystem::path &tmp) {
         // relying on OWNER RIGHTS to grant all necessary permissions.
         PSECURITY_DESCRIPTOR existing = nullptr;
         PACL oldAcl = nullptr;
-        DWORD status = GetNamedSecurityInfoW(path.c_str(), SE_FILE_OBJECT,
-                                            DACL_SECURITY_INFORMATION, nullptr, nullptr,
-                                            &oldAcl, nullptr, &existing);
+        DWORD status = GetNamedSecurityInfoW(path.c_str(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr,
+                                             &oldAcl, nullptr, &existing);
         PACL merged = nullptr;
         BYTE sidBuffer[SECURITY_MAX_SID_SIZE]{};
         DWORD sidSize = sizeof(sidBuffer);
         if (status == ERROR_SUCCESS && oldAcl &&
-            CreateWellKnownSid(WinBuiltinAdministratorsSid, nullptr,
-                                                 sidBuffer, &sidSize)) {
+            CreateWellKnownSid(WinBuiltinAdministratorsSid, nullptr, sidBuffer, &sidSize)) {
             EXPLICIT_ACCESS_W entry{};
             entry.grfAccessPermissions = FILE_GENERIC_READ;
             entry.grfAccessMode = GRANT_ACCESS;
@@ -1609,8 +1586,8 @@ void testWindowsManagedAccessSecurity(const std::filesystem::path &tmp) {
             status = SetEntriesInAclW(1, &entry, oldAcl, &merged);
             if (status == ERROR_SUCCESS)
                 status = SetNamedSecurityInfoW(const_cast<wchar_t *>(path.c_str()), SE_FILE_OBJECT,
-                                               DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
-                                               nullptr, nullptr, merged, nullptr);
+                                               DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION, nullptr,
+                                               nullptr, merged, nullptr);
         } else {
             status = ERROR_INVALID_DATA;
         }
@@ -1717,10 +1694,8 @@ void testPersistenceAudit(const std::filesystem::path &tmp) {
 }
 
 void testUnexpectedTransactionChanges(const std::filesystem::path &tmp) {
-    const ConfigSavePoint points[] = {
-        ConfigSavePoint::kIntent, ConfigSavePoint::kPrimary,
-        ConfigSavePoint::kBackup, ConfigSavePoint::kFinalize
-    };
+    const ConfigSavePoint points[] = {ConfigSavePoint::kIntent, ConfigSavePoint::kPrimary, ConfigSavePoint::kBackup,
+                                      ConfigSavePoint::kFinalize};
     unsigned index = 0;
     for (const auto point : points) {
         const auto path = tmp / ("external-" + std::to_string(index++) + ".ini");
@@ -1735,9 +1710,10 @@ void testUnexpectedTransactionChanges(const std::filesystem::path &tmp) {
         file.set("test", "value", "old");
         CHECK(!file.saveRecoverable());
         file.set("test", "value", "new");
-        const auto changed = point == ConfigSavePoint::kIntent ? path :
-                             point == ConfigSavePoint::kPrimary ? path :
-                             point == ConfigSavePoint::kBackup ? backup : journal;
+        const auto changed = point == ConfigSavePoint::kIntent    ? path
+                             : point == ConfigSavePoint::kPrimary ? path
+                             : point == ConfigSavePoint::kBackup  ? backup
+                                                                  : journal;
         const std::string external = "[test]\nvalue=external\n";
         const auto result = file.saveRecoverableDetailed([&](ConfigSavePoint current) {
             if (current == point)
@@ -1745,8 +1721,8 @@ void testUnexpectedTransactionChanges(const std::filesystem::path &tmp) {
             return false;
         });
         CHECK(result.error);
-        CHECK(result.state == (point == ConfigSavePoint::kFinalize ?
-            ConfigSaveState::kUncertain : ConfigSaveState::kRecoveryRequired));
+        CHECK(result.state ==
+              (point == ConfigSavePoint::kFinalize ? ConfigSaveState::kUncertain : ConfigSaveState::kRecoveryRequired));
         std::ifstream stream(changed, std::ios::binary);
         const std::string actual((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
         CHECK(actual == external);
@@ -1773,8 +1749,7 @@ void testLatePublicationChanges(const std::filesystem::path &tmp) {
         const auto changed = existing ? path : journal;
         const std::string external = "[test]\nvalue=external\n";
         const auto result = file.saveRecoverableDetailed([&](ConfigSavePoint point) {
-            if (point == ConfigSavePoint::kReplaceDestination &&
-                ++replacements == (existing ? 2u : 1u))
+            if (point == ConfigSavePoint::kReplaceDestination && ++replacements == (existing ? 2u : 1u))
                 std::ofstream(changed, std::ios::binary | std::ios::trunc) << external;
             return false;
         });
@@ -1829,9 +1804,8 @@ void testUnifiedDomainRevision(const std::filesystem::path &tmp) {
     const auto second = file.generation();
     CHECK(second != first);
     CHECK(file.get("profile", "revision") == second);
-    const auto failure = file.saveRecoverableDetailed([](ConfigSavePoint point) {
-        return point == ConfigSavePoint::kPrimary;
-    }, {}, "profile");
+    const auto failure = file.saveRecoverableDetailed(
+        [](ConfigSavePoint point) { return point == ConfigSavePoint::kPrimary; }, {}, "profile");
     CHECK(failure.state == ConfigSaveState::kRecoveryRequired);
     CHECK(file.get("profile", "revision") == second);
     CHECK(file.generation() == second);
@@ -1916,9 +1890,9 @@ void testManagedWriteInterfaces(const std::filesystem::path &tmp) {
     CHECK(backup.save());
     CHECK(backup.saveAtomic());
     CHECK(backup.saveStrictAtomic());
-    CHECK(file.saveRecoverableDetailed([](ConfigSavePoint point) {
-        return point == ConfigSavePoint::kPrimary;
-    }).state == ConfigSaveState::kRecoveryRequired);
+    CHECK(
+        file.saveRecoverableDetailed([](ConfigSavePoint point) { return point == ConfigSavePoint::kPrimary; }).state ==
+        ConfigSaveState::kRecoveryRequired);
     CHECK(Config::checkNoPendingTransaction(path));
     CHECK(file.saveStrictAtomic());
     CHECK(!Config::reconcileSaveTransaction(path));
@@ -1940,25 +1914,24 @@ void testRecoveryDomainValidation(const std::filesystem::path &tmp) {
     CHECK(!backup.loadBackup(path));
     const auto originalRevision = backup.get("profile", "revision");
     // Reject only the newly generated candidate, not the inspected backup.
-    const auto rejected = backup.restoreBackupDetailed(path, "profile", {}, true, {},
-        [&](const Config &candidate) {
-            return candidate.get("profile", "revision") == originalRevision ?
-                Error::success() : Error::fail("Synthetic domain refusal");
-        });
+    const auto rejected = backup.restoreBackupDetailed(path, "profile", {}, true, {}, [&](const Config &candidate) {
+        return candidate.get("profile", "revision") == originalRevision ? Error::success()
+                                                                        : Error::fail("Synthetic domain refusal");
+    });
     CHECK(rejected.state == ConfigSaveState::kFailed);
     CHECK(rejected.preservedPath.empty());
     Config read;
     CHECK(!read.loadStrict(path));
     CHECK(read.get("profile", "name") == "new");
     bool permitted = true;
-    const auto late = backup.restoreBackupDetailed(path, "profile", {}, true,
+    const auto late = backup.restoreBackupDetailed(
+        path, "profile", {}, true,
         [&](ConfigSavePoint point) {
             if (point == ConfigSavePoint::kPreserveDirectorySync)
                 permitted = false;
             return false;
-        }, [&](const Config &) {
-            return permitted ? Error::success() : Error::fail("Synthetic domain change");
-        });
+        },
+        [&](const Config &) { return permitted ? Error::success() : Error::fail("Synthetic domain change"); });
     CHECK(late.state == ConfigSaveState::kFailed);
     CHECK(late.preservation == ConfigPreservationState::kVerified);
     CHECK(!read.loadStrict(path));
@@ -1974,14 +1947,14 @@ void testManagedPermissions(const std::filesystem::path &tmp) {
     CHECK(!file.loadStrict(path, true));
     file.set("test", "value", "old");
     CHECK(!file.saveRecoverable());
-    struct stat before{};
+    struct stat before {};
     CHECK(::stat(path.c_str(), &before) == 0);
     CHECK((before.st_mode & 0777) == 0600);
     CHECK(::chmod(path.c_str(), 0640) == 0);
     CHECK(!file.loadStrict(path));
     file.set("test", "value", "new");
     CHECK(!file.saveRecoverable());
-    struct stat after{};
+    struct stat after {};
     CHECK(::stat(path.c_str(), &after) == 0);
     CHECK((after.st_mode & 0777) == 0640);
     CHECK(after.st_uid == before.st_uid && after.st_gid == before.st_gid);
@@ -2023,9 +1996,8 @@ void testPreparationOwnership(const std::filesystem::path &tmp) {
     CHECK(stages().empty());
     file.set("test", "value", "proposed");
     unsigned readbacks = 0;
-    const auto failed = file.saveRecoverableDetailed([&](ConfigSavePoint point) {
-        return point == ConfigSavePoint::kReadbackTemporary && ++readbacks == 3;
-    });
+    const auto failed = file.saveRecoverableDetailed(
+        [&](ConfigSavePoint point) { return point == ConfigSavePoint::kReadbackTemporary && ++readbacks == 3; });
     CHECK(failed.state == ConfigSaveState::kFailed);
     CHECK(stages().empty());
     CHECK(!std::filesystem::exists(tmp / "ownership.ini.transaction"));
@@ -2119,9 +2091,8 @@ void testRecovery(const std::filesystem::path &tmp) {
     CHECK(std::filesystem::is_regular_file(lock));
     first.set("profile", "name", "third");
 #if defined(_WIN32)
-    const HANDLE held = CreateFileW(lock.c_str(), GENERIC_READ | GENERIC_WRITE,
-                                    FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
-                                    FILE_ATTRIBUTE_NORMAL, nullptr);
+    const HANDLE held = CreateFileW(lock.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                    nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     CHECK(held != INVALID_HANDLE_VALUE);
     OVERLAPPED range{};
     CHECK(LockFileEx(held, LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY, 0, 1, 0, &range));
@@ -2185,9 +2156,8 @@ void testStorageBoundary(const std::filesystem::path &tmp) {
     const auto source = root / "source";
     const auto other = root / "writable";
     std::filesystem::create_directory(source);
-    const std::vector<ProtectedContentRoot> sources{
-        {source, ProtectedContentKind::kBaseGame},
-        {root / "missing-mod", ProtectedContentKind::kRegisteredMod}};
+    const std::vector<ProtectedContentRoot> sources{{source, ProtectedContentKind::kBaseGame},
+                                                    {root / "missing-mod", ProtectedContentKind::kRegisteredMod}};
     CHECK(!validateContentWriteBoundary(other / "new", sources));
     CHECK(validateContentWriteBoundary(source, sources));
     CHECK(validateContentWriteBoundary(source / "new", sources));
@@ -2243,8 +2213,8 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     const auto root = std::filesystem::canonical(tmp);
     ContentStorageRoots roots{root / "data", root / "config", root / "cache", root / "state"};
     ContentWritablePaths paths;
-    CHECK(!contentWritablePaths(roots, std::string(32, 'a'), std::string(32, 'b'),
-                                "release", std::string(32, 'c'), false, paths));
+    CHECK(!contentWritablePaths(roots, std::string(32, 'a'), std::string(32, 'b'), "release", std::string(32, 'c'),
+                                false, paths));
     CHECK(!prepareContentWritablePaths(paths, false, {}));
     std::ofstream(paths.saves / "save.dat") << "preserve";
     std::filesystem::path cleanup;
@@ -2267,7 +2237,7 @@ void testStorageRetention(const std::filesystem::path &tmp) {
 #if defined(_WIN32) || defined(__APPLE__)
     CHECK(contentStorageDetail::prefix("Nested", "nested/save.dat"));
     CHECK(validateContentWriteBoundary(root / "Missing" / "save",
-        {{root / "missing", ProtectedContentKind::kRegisteredMod}}));
+                                       {{root / "missing", ProtectedContentKind::kRegisteredMod}}));
 #endif
     CHECK(!validContentSaveRelativePath("../save.dat"));
     CHECK(!validContentSaveRelativePath("nested/CON.dat"));
@@ -2292,63 +2262,65 @@ void testStorageRetention(const std::filesystem::path &tmp) {
 #endif
     std::ofstream(paths.saves / "empty.dat");
     std::vector<ContentSaveCopyEntry> exactBudget;
-    CHECK(!inspectContentSaveCopy(paths.saves, root / "copy", {},
-        {"save.dat", "empty.dat"}, 8, exactBudget));
+    CHECK(!inspectContentSaveCopy(paths.saves, root / "copy", {}, {"save.dat", "empty.dat"}, 8, exactBudget));
     CHECK(exactBudget.size() == 2);
-    const auto emptyOutput = publishContentSaveMigration(paths.saves, root / "empty-output", {},
-        exactBudget, exactBudget, 8);
+    const auto emptyOutput =
+        publishContentSaveMigration(paths.saves, root / "empty-output", {}, exactBudget, exactBudget, 8);
     CHECK(emptyOutput.state == ContentSavePublicationState::kPublished);
     CHECK(std::filesystem::file_size(root / "empty-output" / "empty.dat") == 0);
     CHECK(!recheckContentSaveCopy(paths.saves, root / "copy", {}, observation, 64));
     std::vector<ContentSaveCopyEntry> prepared;
-    CHECK(!prepareContentSaveMigration(paths.saves, root / "copy", {}, observation, 64,
+    CHECK(!prepareContentSaveMigration(
+        paths.saves, root / "copy", {}, observation, 64,
         [](const auto &input, auto &output) {
             output = input;
             output[0].relative = "converted.dat";
             return Error::success();
-        }, prepared));
+        },
+        prepared));
     CHECK(prepared.size() == 1 && prepared[0].relative == "converted.dat");
-    CHECK(prepareContentSaveMigration(paths.saves, root / "copy", {}, observation, 64,
+    CHECK(prepareContentSaveMigration(
+        paths.saves, root / "copy", {}, observation, 64,
         [](const auto &input, auto &output) {
             output = input;
             output[0].relative = "../escape.dat";
             return Error::success();
-        }, prepared));
+        },
+        prepared));
     CHECK(prepared.size() == 1 && prepared[0].relative == "converted.dat");
-    CHECK(prepareContentSaveMigration(paths.saves, root / "copy", {}, observation, 64,
+    CHECK(prepareContentSaveMigration(
+        paths.saves, root / "copy", {}, observation, 64,
         [](const auto &input, auto &output) {
             output = input;
             output[0].bytes.resize(65);
             return Error::success();
-        }, prepared));
+        },
+        prepared));
     CHECK(!std::filesystem::exists(root / "copy"));
     auto colliding = prepared;
     colliding.push_back({"CONVERTED.dat", {1}});
-    CHECK(publishContentSaveMigration(paths.saves, root / "case-collision", {},
-        observation, colliding, 64).state == ContentSavePublicationState::kRefused);
+    CHECK(publishContentSaveMigration(paths.saves, root / "case-collision", {}, observation, colliding, 64).state ==
+          ContentSavePublicationState::kRefused);
     CHECK(!std::filesystem::exists(root / "case-collision"));
-    CHECK(inspectContentSaveCopy(paths.saves, root / "copy", {},
-        {"save.dat", "SAVE.dat"}, 64, observation));
+    CHECK(inspectContentSaveCopy(paths.saves, root / "copy", {}, {"save.dat", "SAVE.dat"}, 64, observation));
     CHECK(observation.size() == 1 && observation[0].bytes.size() == 8);
-    const auto published = publishContentSaveMigration(paths.saves, root / "published", {},
-        observation, prepared, 64);
+    const auto published = publishContentSaveMigration(paths.saves, root / "published", {}, observation, prepared, 64);
     CHECK(published.state == ContentSavePublicationState::kPublished);
     CHECK(std::filesystem::exists(root / "published" / "converted.dat"));
 #if !defined(_WIN32)
     const auto privateMask = std::filesystem::perms::group_all | std::filesystem::perms::others_all;
-    CHECK((std::filesystem::status(root / "published").permissions() & privateMask) ==
-        std::filesystem::perms::none);
+    CHECK((std::filesystem::status(root / "published").permissions() & privateMask) == std::filesystem::perms::none);
     CHECK((std::filesystem::status(root / "published" / "converted.dat").permissions() & privateMask) ==
-        std::filesystem::perms::none);
+          std::filesystem::perms::none);
     auto nestedOutput = prepared;
     nestedOutput[0].relative = "nested/deeper/converted.dat";
-    const auto privateNested = publishContentSaveMigration(paths.saves, root / "private-nested", {},
-        observation, nestedOutput, 64);
+    const auto privateNested =
+        publishContentSaveMigration(paths.saves, root / "private-nested", {}, observation, nestedOutput, 64);
     CHECK(privateNested.state == ContentSavePublicationState::kPublished);
     CHECK((std::filesystem::status(root / "private-nested" / "nested").permissions() & privateMask) ==
-        std::filesystem::perms::none);
+          std::filesystem::perms::none);
     CHECK((std::filesystem::status(root / "private-nested" / "nested" / "deeper").permissions() & privateMask) ==
-        std::filesystem::perms::none);
+          std::filesystem::perms::none);
     CHECK(!inspectPublishedSaveMigration(root / "private-nested", {}, nestedOutput, 64));
 #endif
     CHECK(!inspectPublishedSaveMigration(root / "published", {}, prepared, 64));
@@ -2376,18 +2348,16 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     CHECK(evidence.changed.size() == 1);
     CHECK(inspectSaveMigrationEvidence(root / "published", {}, prepared, 1, evidence));
     CHECK(evidence.state == ContentSaveInspectionState::kDivergent);
-    const auto interrupted = publishContentSaveMigration(paths.saves, root / "interrupted", {},
-        observation, prepared, 64, [](ContentSavePublicationPoint point) {
-            return point == ContentSavePublicationPoint::kAfterFile;
-        });
+    const auto interrupted = publishContentSaveMigration(
+        paths.saves, root / "interrupted", {}, observation, prepared, 64,
+        [](ContentSavePublicationPoint point) { return point == ContentSavePublicationPoint::kAfterFile; });
     CHECK(interrupted.state == ContentSavePublicationState::kIncomplete);
     CHECK(std::filesystem::exists(root / "interrupted" / "converted.dat"));
-    CHECK(publishContentSaveMigration(paths.saves, root / "interrupted", {},
-        observation, prepared, 64).state == ContentSavePublicationState::kRefused);
-    const auto reservedOnly = publishContentSaveMigration(paths.saves, root / "reserved", {},
-        observation, prepared, 64, [](ContentSavePublicationPoint point) {
-            return point == ContentSavePublicationPoint::kReserved;
-        });
+    CHECK(publishContentSaveMigration(paths.saves, root / "interrupted", {}, observation, prepared, 64).state ==
+          ContentSavePublicationState::kRefused);
+    const auto reservedOnly = publishContentSaveMigration(
+        paths.saves, root / "reserved", {}, observation, prepared, 64,
+        [](ContentSavePublicationPoint point) { return point == ContentSavePublicationPoint::kReserved; });
     CHECK(reservedOnly.state == ContentSavePublicationState::kIncomplete);
     CHECK(std::filesystem::is_empty(root / "reserved"));
     CHECK(inspectPublishedSaveMigration(root / "reserved", {}, prepared, 64));
@@ -2396,8 +2366,9 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     CHECK(evidence.missing.size() == 1 && evidence.matching.empty());
     auto lostOutput = prepared;
     lostOutput[0].relative = "nested/converted.dat";
-    const auto lostReservation = publishContentSaveMigration(paths.saves, root / "lost-reservation", {},
-        observation, lostOutput, 64, [&](ContentSavePublicationPoint point) {
+    const auto lostReservation = publishContentSaveMigration(
+        paths.saves, root / "lost-reservation", {}, observation, lostOutput, 64,
+        [&](ContentSavePublicationPoint point) {
             if (point == ContentSavePublicationPoint::kReserved)
                 std::filesystem::rename(root / "lost-reservation", root / "retained-reservation");
             return false;
@@ -2405,8 +2376,8 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     CHECK(lostReservation.state == ContentSavePublicationState::kIncomplete);
     CHECK(!std::filesystem::exists(root / "lost-reservation"));
     CHECK(std::filesystem::is_empty(root / "retained-reservation"));
-    const auto substituted = publishContentSaveMigration(paths.saves, root / "substituted", {},
-        observation, lostOutput, 64, [&](ContentSavePublicationPoint point) {
+    const auto substituted = publishContentSaveMigration(
+        paths.saves, root / "substituted", {}, observation, lostOutput, 64, [&](ContentSavePublicationPoint point) {
             if (point == ContentSavePublicationPoint::kReserved) {
                 std::filesystem::rename(root / "substituted", root / "original-reservation");
                 std::filesystem::create_directory(root / "substituted");
@@ -2416,8 +2387,8 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     CHECK(substituted.state == ContentSavePublicationState::kIncomplete);
     CHECK(std::filesystem::is_empty(root / "substituted"));
     CHECK(std::filesystem::is_empty(root / "original-reservation"));
-    const auto lateSubstitution = publishContentSaveMigration(paths.saves, root / "late-substitution", {},
-        observation, prepared, 64, [&](ContentSavePublicationPoint point) {
+    const auto lateSubstitution = publishContentSaveMigration(
+        paths.saves, root / "late-substitution", {}, observation, prepared, 64, [&](ContentSavePublicationPoint point) {
             if (point == ContentSavePublicationPoint::kBeforeCompletion) {
                 std::filesystem::rename(root / "late-substitution", root / "original-output");
                 std::filesystem::copy(root / "original-output", root / "late-substitution",
@@ -2430,20 +2401,21 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     CHECK(!inspectPublishedSaveMigration(root / "late-substitution", {}, prepared, 64));
     auto sharedParentOutput = lostOutput;
     sharedParentOutput.push_back({"nested/second.dat", {1, 2}});
-    const auto sharedParent = publishContentSaveMigration(paths.saves, root / "shared-parent", {},
-        observation, sharedParentOutput, 64);
+    const auto sharedParent =
+        publishContentSaveMigration(paths.saves, root / "shared-parent", {}, observation, sharedParentOutput, 64);
     CHECK(sharedParent.state == ContentSavePublicationState::kPublished);
     CHECK(!inspectPublishedSaveMigration(root / "shared-parent", {}, sharedParentOutput, 64));
-    const auto foreignParent = publishContentSaveMigration(paths.saves, root / "foreign-parent", {},
-        observation, lostOutput, 64, [&](ContentSavePublicationPoint point) {
+    const auto foreignParent = publishContentSaveMigration(
+        paths.saves, root / "foreign-parent", {}, observation, lostOutput, 64, [&](ContentSavePublicationPoint point) {
             if (point == ContentSavePublicationPoint::kReserved)
                 std::filesystem::create_directory(root / "foreign-parent" / "nested");
             return false;
         });
     CHECK(foreignParent.state == ContentSavePublicationState::kIncomplete);
     CHECK(std::filesystem::is_empty(root / "foreign-parent" / "nested"));
-    const auto changedParent = publishContentSaveMigration(paths.saves, root / "changed-parent", {},
-        observation, sharedParentOutput, 64, [&](ContentSavePublicationPoint point) {
+    const auto changedParent = publishContentSaveMigration(
+        paths.saves, root / "changed-parent", {}, observation, sharedParentOutput, 64,
+        [&](ContentSavePublicationPoint point) {
             if (point == ContentSavePublicationPoint::kAfterFile &&
                 !std::filesystem::exists(root / "retained-parent")) {
                 std::filesystem::rename(root / "changed-parent" / "nested", root / "retained-parent");
@@ -2455,36 +2427,34 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     CHECK(std::filesystem::is_empty(root / "changed-parent" / "nested"));
     CHECK(std::filesystem::exists(root / "retained-parent" / "converted.dat"));
     std::filesystem::create_directory(root / "receipts");
-    const ContentSaveReceipt receipt{root / "receipts" / (std::string(32, 'd') + ".ini"),
-                                    std::string(32, 'd')};
-    const auto recorded = publishContentSaveMigration(paths.saves, root / "recorded", {},
-        observation, prepared, 64, {}, &receipt);
+    const ContentSaveReceipt receipt{root / "receipts" / (std::string(32, 'd') + ".ini"), std::string(32, 'd')};
+    const auto recorded =
+        publishContentSaveMigration(paths.saves, root / "recorded", {}, observation, prepared, 64, {}, &receipt);
     CHECK(recorded.state == ContentSavePublicationState::kPublished);
     CHECK(!inspectSaveCompletionReceipt(receipt, paths.saves, root / "recorded", {}, prepared, 64));
     CHECK(inspectSaveCompletionReceipt(receipt, paths.saves, root / "published", {}, prepared, 64));
     auto differentEvidence = prepared;
     differentEvidence[0].bytes[0] ^= 1;
     CHECK(inspectSaveCompletionReceipt(receipt, paths.saves, root / "recorded", {}, differentEvidence, 64));
-    CHECK(publishContentSaveMigration(paths.saves, root / "receipt-reuse", {},
-        observation, prepared, 64, {}, &receipt).state == ContentSavePublicationState::kRefused);
+    CHECK(publishContentSaveMigration(paths.saves, root / "receipt-reuse", {}, observation, prepared, 64, {}, &receipt)
+              .state == ContentSavePublicationState::kRefused);
     CHECK(!std::filesystem::exists(root / "receipt-reuse"));
     const ContentSaveReceipt interruptedReceipt{root / "receipts" / (std::string(32, 'e') + ".ini"),
-                                               std::string(32, 'e')};
-    const auto unrecorded = publishContentSaveMigration(paths.saves, root / "unrecorded", {},
-        observation, prepared, 64, [](ContentSavePublicationPoint point) {
-            return point == ContentSavePublicationPoint::kBeforeCompletion;
-        }, &interruptedReceipt);
+                                                std::string(32, 'e')};
+    const auto unrecorded = publishContentSaveMigration(
+        paths.saves, root / "unrecorded", {}, observation, prepared, 64,
+        [](ContentSavePublicationPoint point) { return point == ContentSavePublicationPoint::kBeforeCompletion; },
+        &interruptedReceipt);
     CHECK(unrecorded.state == ContentSavePublicationState::kIncomplete);
     CHECK(!std::filesystem::exists(interruptedReceipt.path));
     CHECK(inspectSaveCompletionReceipt(interruptedReceipt, paths.saves, root / "unrecorded", {}, prepared, 64));
-    const auto beforeCompletion = publishContentSaveMigration(paths.saves, root / "before-completion", {},
-        observation, prepared, 64, [](ContentSavePublicationPoint point) {
-            return point == ContentSavePublicationPoint::kBeforeCompletion;
-        });
+    const auto beforeCompletion = publishContentSaveMigration(
+        paths.saves, root / "before-completion", {}, observation, prepared, 64,
+        [](ContentSavePublicationPoint point) { return point == ContentSavePublicationPoint::kBeforeCompletion; });
     CHECK(beforeCompletion.state == ContentSavePublicationState::kIncomplete);
     CHECK(std::filesystem::exists(root / "before-completion" / "converted.dat"));
-    const auto lateMutation = publishContentSaveMigration(paths.saves, root / "late-mutation", {},
-        observation, prepared, 64, [&](ContentSavePublicationPoint point) {
+    const auto lateMutation = publishContentSaveMigration(
+        paths.saves, root / "late-mutation", {}, observation, prepared, 64, [&](ContentSavePublicationPoint point) {
             if (point == ContentSavePublicationPoint::kBeforeCompletion)
                 std::ofstream(root / "late-mutation" / "unexpected.dat") << "late";
             return false;
@@ -2492,16 +2462,16 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     CHECK(lateMutation.state == ContentSavePublicationState::kIncomplete);
     CHECK(std::filesystem::exists(root / "late-mutation" / "unexpected.dat"));
     CHECK(std::filesystem::exists(paths.saves / "save.dat"));
-    CHECK(publishContentSaveMigration(paths.saves, root / "before-completion", {},
-        observation, prepared, 64).state == ContentSavePublicationState::kRefused);
-    CHECK(publishContentSaveMigration(paths.saves, root / "published", {},
-        observation, prepared, 64).state == ContentSavePublicationState::kRefused);
+    CHECK(publishContentSaveMigration(paths.saves, root / "before-completion", {}, observation, prepared, 64).state ==
+          ContentSavePublicationState::kRefused);
+    CHECK(publishContentSaveMigration(paths.saves, root / "published", {}, observation, prepared, 64).state ==
+          ContentSavePublicationState::kRefused);
     CHECK(inspectContentSaveCopy(paths.saves, root / "copy", {}, {"save.dat"}, 4, observation));
     CHECK(observation.size() == 1 && observation[0].bytes.size() == 8);
     CHECK(inspectContentSaveCopy(paths.saves, root / "copy", {}, {"../save.dat"}, 64, observation));
     CHECK(inspectContentSaveCopy(paths.saves, root / "copy", {}, {"save.dat", "save.dat"}, 64, observation));
-    const auto changedSource = publishContentSaveMigration(paths.saves, root / "changed-source", {},
-        observation, prepared, 64, [&](ContentSavePublicationPoint point) {
+    const auto changedSource = publishContentSaveMigration(
+        paths.saves, root / "changed-source", {}, observation, prepared, 64, [&](ContentSavePublicationPoint point) {
             if (point == ContentSavePublicationPoint::kBeforeCompletion)
                 std::ofstream(paths.saves / "save.dat") << "modified";
             return false;
@@ -2579,7 +2549,10 @@ void testProfileLifecycle(const std::filesystem::path &tmp) {
 
 void testStoredProfiles(const std::filesystem::path &tmp) {
     const auto root = std::filesystem::absolute(tmp);
-    StoredContentProfile profile{"11111111111111111111111111111111", "33333333333333333333333333333333", "Enhanced", {{"44444444444444444444444444444444"}, {}, {}}};
+    StoredContentProfile profile{"11111111111111111111111111111111",
+                                 "33333333333333333333333333333333",
+                                 "Enhanced",
+                                 {{"44444444444444444444444444444444"}, {}, {}}};
     std::filesystem::path path;
     CHECK(!contentProfilePath(root, profile.targetId, profile.profileId, path));
     std::filesystem::create_directories(path.parent_path());
@@ -2598,7 +2571,8 @@ void testStoredProfiles(const std::filesystem::path &tmp) {
     CHECK(!loaded.revision.empty() && loaded.revision != stale.revision);
     stale.name = "Stale edit";
     CHECK(writeStoredContentProfile(root, stale));
-    CHECK(readStoredContentProfile(root, "22222222222222222222222222222222", "33333333333333333333333333333333", loaded));
+    CHECK(
+        readStoredContentProfile(root, "22222222222222222222222222222222", "33333333333333333333333333333333", loaded));
     CHECK(loaded.name == "Enhanced Graphics");
     CHECK(contentProfilePath(root, "human-readable", profile.profileId, path));
     CHECK(contentProfilePath(root, "../bad", "33333333333333333333333333333333", path));
@@ -2623,9 +2597,11 @@ void testStoredProfiles(const std::filesystem::path &tmp) {
     config.set("game", "content.old.schema", "1");
     CHECK(readSelectedContentProfile(config, "game", root, loaded));
     std::ofstream(path) << "[profile]\nschema=1\ntarget=wrong\nid=profile-1\n";
-    CHECK(readStoredContentProfile(root, "11111111111111111111111111111111", "33333333333333333333333333333333", loaded));
+    CHECK(
+        readStoredContentProfile(root, "11111111111111111111111111111111", "33333333333333333333333333333333", loaded));
     CHECK(writeStoredContentProfile(root, profile));
-    CHECK(!readStoredContentProfileBackup(root, "11111111111111111111111111111111", "33333333333333333333333333333333", loaded));
+    CHECK(!readStoredContentProfileBackup(root, "11111111111111111111111111111111", "33333333333333333333333333333333",
+                                          loaded));
     CHECK(loaded.name == "Enhanced");
     ContentProfileRecovery inspection;
     CHECK(!inspectContentProfileRecovery(root, profile.targetId, profile.profileId, inspection));
@@ -2637,7 +2613,8 @@ void testStoredProfiles(const std::filesystem::path &tmp) {
     CHECK(confirmContentProfileRecovery(inspection, loaded));
     CHECK(loaded.name == "Enhanced" && loaded.revision != stale.revision);
     CHECK(writeStoredContentProfile(root, stale));
-    CHECK(!readStoredContentProfile(root, "11111111111111111111111111111111", "33333333333333333333333333333333", loaded));
+    CHECK(!readStoredContentProfile(root, "11111111111111111111111111111111", "33333333333333333333333333333333",
+                                    loaded));
     CHECK(loaded.name == "Enhanced");
 }
 
@@ -2661,7 +2638,7 @@ void testMigration(const std::filesystem::path &tmp) {
     CHECK(migrateContentProfile(config, "game", "old", root, "Migrated", {}, migrated));
     CHECK(!config.has("game", "content.active_profile"));
     CHECK(migrateContentProfile(config, "game", "old", root, "Migrated", mapping, migrated,
-        [](ConfigSavePoint point) { return point == ConfigSavePoint::kSerialize; }));
+                                [](ConfigSavePoint point) { return point == ConfigSavePoint::kSerialize; }));
     Config retry;
     CHECK(!retry.loadStrict(main));
     const auto reserved = retry.get("game", "content.migration.old.id");
@@ -2822,57 +2799,59 @@ void testResolution() {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("common.unit.content_profile", {
-    {"profile persistence", testProfiles},
-    {"atomic profile persistence", testAtomic},
-    {"dedicated profile persistence", testStoredProfiles},
-    {"profile lifecycle", testProfileLifecycle},
-    {"content storage layout", testStorageLayout},
-    {"content storage boundary", testStorageBoundary},
-    {"content storage preparation", testStoragePreparation},
-    {"content storage retention", testStorageRetention},
-    {"checked profile activation", testCheckedProfileActivation},
-    {"explicit embedded profile migration", testMigration},
-    {"strict managed INI", testStrictConfig},
-    {"managed value encoding", testManagedEncoding},
-    {"managed file limits", testManagedLimits},
-    {"interrupted save transaction", testSaveTransaction},
-    {"malformed transaction generations", testMalformedTransactionGenerations},
-    {"transaction directory replacement", testTransactionDirectoryReplacement},
-    {"exact configuration snapshot", testExactSnapshot},
-    {"configuration save checkpoint failures", testSaveFaults},
-    {"per-generation configuration failures", testGenerationFaults},
-    {"configuration generation identities", testGenerationIdentity},
-    {"recovery primary preservation", testRecoveryPreservation},
-    {"exceptional configuration recovery", testExceptionalRecovery},
-    {"detailed recovery outcomes", testDetailedRecovery},
-    {"partial writes and preservation failures", testPartialWritesAndPreservation},
-    {"process interruption and writer lock release", testProcessInterruption},
-    {"explicit orphan stage preservation", testStageRecovery},
-    {"stage preserve faults", testStageRecoveryFailures},
-    {"stage preserve exit", testStageRecoveryInterruption},
-    {"receipt-only evidence remains non-destructive", testReceiptOnlyEvidence},
-    {"changed receipt permissions retain evidence", testReceiptPermissionMutation},
-    {"bounded recovery directory inventory", testRecoveryDirectoryInventory},
-    {"writer lock entry replacement", testLockEntryReplacement},
-    {"quarantine destination verification", testQuarantineDestinationVerification},
-    {"cross-generation publication recheck", testCrossGenerationPublication},
-    {"recovery security boundaries", testRecoverySecurityBoundaries},
-    {"published security boundary", testPublishedSecurityBoundary},
-    {"extended metadata refusal", testExtendedMetadataRefusal},
-    {"Windows managed access security", testWindowsManagedAccessSecurity},
-    {"persistence audit regressions", testPersistenceAudit},
-    {"unexpected transaction changes", testUnexpectedTransactionChanges},
-    {"late publication destination changes", testLatePublicationChanges},
-    {"snapshot directory replacement", testSnapshotDirectoryReplacement},
-    {"unified domain revision", testUnifiedDomainRevision},
-    {"recovery limits and late quarantine", testRecoveryLimitsAndLateQuarantine},
-    {"oversized previous generation", testOversizedPreviousGeneration},
-    {"managed write interface isolation", testManagedWriteInterfaces},
-    {"recovery domain validation", testRecoveryDomainValidation},
-    {"managed POSIX permissions", testManagedPermissions},
-    {"prepared file ownership", testPreparationOwnership},
-    {"profile domain quarantine and outcomes", testProfileDomainRecovery},
-    {"recoverable managed INI", testRecovery},
-    {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},
-});
+static const reluva::test::Suite
+    kSuite("common.unit.content_profile",
+           {
+               {"profile persistence", testProfiles},
+               {"atomic profile persistence", testAtomic},
+               {"dedicated profile persistence", testStoredProfiles},
+               {"profile lifecycle", testProfileLifecycle},
+               {"content storage layout", testStorageLayout},
+               {"content storage boundary", testStorageBoundary},
+               {"content storage preparation", testStoragePreparation},
+               {"content storage retention", testStorageRetention},
+               {"checked profile activation", testCheckedProfileActivation},
+               {"explicit embedded profile migration", testMigration},
+               {"strict managed INI", testStrictConfig},
+               {"managed value encoding", testManagedEncoding},
+               {"managed file limits", testManagedLimits},
+               {"interrupted save transaction", testSaveTransaction},
+               {"malformed transaction generations", testMalformedTransactionGenerations},
+               {"transaction directory replacement", testTransactionDirectoryReplacement},
+               {"exact configuration snapshot", testExactSnapshot},
+               {"configuration save checkpoint failures", testSaveFaults},
+               {"per-generation configuration failures", testGenerationFaults},
+               {"configuration generation identities", testGenerationIdentity},
+               {"recovery primary preservation", testRecoveryPreservation},
+               {"exceptional configuration recovery", testExceptionalRecovery},
+               {"detailed recovery outcomes", testDetailedRecovery},
+               {"partial writes and preservation failures", testPartialWritesAndPreservation},
+               {"process interruption and writer lock release", testProcessInterruption},
+               {"explicit orphan stage preservation", testStageRecovery},
+               {"stage preserve faults", testStageRecoveryFailures},
+               {"stage preserve exit", testStageRecoveryInterruption},
+               {"receipt-only evidence remains non-destructive", testReceiptOnlyEvidence},
+               {"changed receipt permissions retain evidence", testReceiptPermissionMutation},
+               {"bounded recovery directory inventory", testRecoveryDirectoryInventory},
+               {"writer lock entry replacement", testLockEntryReplacement},
+               {"quarantine destination verification", testQuarantineDestinationVerification},
+               {"cross-generation publication recheck", testCrossGenerationPublication},
+               {"recovery security boundaries", testRecoverySecurityBoundaries},
+               {"published security boundary", testPublishedSecurityBoundary},
+               {"extended metadata refusal", testExtendedMetadataRefusal},
+               {"Windows managed access security", testWindowsManagedAccessSecurity},
+               {"persistence audit regressions", testPersistenceAudit},
+               {"unexpected transaction changes", testUnexpectedTransactionChanges},
+               {"late publication destination changes", testLatePublicationChanges},
+               {"snapshot directory replacement", testSnapshotDirectoryReplacement},
+               {"unified domain revision", testUnifiedDomainRevision},
+               {"recovery limits and late quarantine", testRecoveryLimitsAndLateQuarantine},
+               {"oversized previous generation", testOversizedPreviousGeneration},
+               {"managed write interface isolation", testManagedWriteInterfaces},
+               {"recovery domain validation", testRecoveryDomainValidation},
+               {"managed POSIX permissions", testManagedPermissions},
+               {"prepared file ownership", testPreparationOwnership},
+               {"profile domain quarantine and outcomes", testProfileDomainRecovery},
+               {"recoverable managed INI", testRecovery},
+               {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},
+           });

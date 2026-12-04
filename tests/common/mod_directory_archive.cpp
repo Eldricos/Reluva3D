@@ -79,6 +79,7 @@ void testDirectory(const std::filesystem::path &tmp) {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("common.unit.mod_directory_archive", {
-    {"read-only resources and metadata", testDirectory},
-});
+static const reluva::test::Suite kSuite("common.unit.mod_directory_archive",
+                                        {
+                                            {"read-only resources and metadata", testDirectory},
+                                        });

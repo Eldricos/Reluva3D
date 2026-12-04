@@ -41,14 +41,13 @@ std::string pathText(const std::filesystem::path &path) {
 constexpr size_t kMaxAssociatedGames = 256;
 
 bool validRecord(const LocalModRecord &record) {
-    if (record.associatedGames.size() > kMaxAssociatedGames ||
-        !validContentIds(record.associatedGames) ||
+    if (record.associatedGames.size() > kMaxAssociatedGames || !validContentIds(record.associatedGames) ||
         std::find(record.associatedGames.begin(), record.associatedGames.end(), record.game) !=
             record.associatedGames.end())
         return false;
     if (!validLocalContentId(record.id) || !validContentId(record.game) ||
-        (!record.packageId.empty() && !validContentId(record.packageId)) ||
-        !record.folder.is_absolute() || record.folder == record.folder.root_path())
+        (!record.packageId.empty() && !validContentId(record.packageId)) || !record.folder.is_absolute() ||
+        record.folder == record.folder.root_path())
         return false;
     for (const auto &part : record.folder.relative_path())
         if (part == "." || part == "..")
@@ -69,11 +68,9 @@ LocalModFolderState observeFolder(const std::filesystem::path &path, PhysicalFol
     if (!std::filesystem::is_directory(status) || !plainContentEntry(path, status))
         return LocalModFolderState::kUnsafe;
 #if defined(_WIN32)
-    const HANDLE handle = CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES,
-                                      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                                      nullptr, OPEN_EXISTING,
-                                      FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
-                                      nullptr);
+    const HANDLE handle =
+        CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                    OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
     if (handle == INVALID_HANDLE_VALUE)
         return LocalModFolderState::kUnknown;
     BY_HANDLE_FILE_INFORMATION info{};
@@ -81,15 +78,14 @@ LocalModFolderState observeFolder(const std::filesystem::path &path, PhysicalFol
     CloseHandle(handle);
     if (!ok)
         return LocalModFolderState::kUnknown;
-    if (!(info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ||
-        (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))
+    if (!(info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))
         return LocalModFolderState::kUnsafe;
     const uint64_t index = (static_cast<uint64_t>(info.nFileIndexHigh) << 32) | info.nFileIndexLow;
     if (index == 0)
         return LocalModFolderState::kUnknown;
     key = {info.dwVolumeSerialNumber, index};
 #else
-    struct stat info{};
+    struct stat info {};
     if (::lstat(path.c_str(), &info) != 0)
         return LocalModFolderState::kUnknown;
     if (!S_ISDIR(info.st_mode))
@@ -101,8 +97,8 @@ LocalModFolderState observeFolder(const std::filesystem::path &path, PhysicalFol
     return LocalModFolderState::kAvailable;
 }
 
-Error occupied(const std::vector<LocalModRecord> &records, const std::filesystem::path &folder,
-               std::string_view except, const LocalModRecord *&out) {
+Error occupied(const std::vector<LocalModRecord> &records, const std::filesystem::path &folder, std::string_view except,
+               const LocalModRecord *&out) {
     out = nullptr;
     for (const auto &record : records) {
         if (record.id == except)
@@ -131,8 +127,7 @@ Error occupied(const std::vector<LocalModRecord> &records, const std::filesystem
 } // namespace
 
 bool LocalModRecord::associatedWith(std::string_view gameId) const {
-    return game == gameId ||
-           std::find(associatedGames.begin(), associatedGames.end(), gameId) != associatedGames.end();
+    return game == gameId || std::find(associatedGames.begin(), associatedGames.end(), gameId) != associatedGames.end();
 }
 
 Error newContentIdentity(std::string &out) {
@@ -151,8 +146,7 @@ Error newContentIdentity(std::string &out) {
     return Error::success();
 }
 
-Error allocateContentIdentity(std::string &out,
-                              const std::function<Error(std::string_view, bool &)> &occupied,
+Error allocateContentIdentity(std::string &out, const std::function<Error(std::string_view, bool &)> &occupied,
                               const std::function<Error(std::string &)> &generate) {
     for (unsigned attempt = 0; attempt < 16; ++attempt) {
         std::string candidate;
@@ -326,19 +320,19 @@ Error LocalModRegistry::confirmRecovery(LocalModRecovery &inspection, bool prese
     return result.error;
 }
 
-ConfigRecoveryResult LocalModRegistry::confirmRecoveryDetailed(LocalModRecovery &inspection,
-    bool preservePrimary, ConfigSaveFault fault) {
+ConfigRecoveryResult LocalModRegistry::confirmRecoveryDetailed(LocalModRecovery &inspection, bool preservePrimary,
+                                                               ConfigSaveFault fault) {
     if (inspection._path.empty())
         return {ConfigSaveState::kFailed, Error::fail("Registry recovery requires a current inspection"), {}};
     std::vector<LocalModRecord> validated;
-    auto result = inspection._snapshot.restoreBackupDetailed(inspection._path, "registry", {},
-        preservePrimary, std::move(fault), [&](const Config &file) {
-            std::vector<LocalModRecord> records;
-            if (Error e = decodeRegistry(file, records))
-                return e;
-            validated = std::move(records);
-            return Error::success();
-        });
+    auto result = inspection._snapshot.restoreBackupDetailed(inspection._path, "registry", {}, preservePrimary,
+                                                             std::move(fault), [&](const Config &file) {
+                                                                 std::vector<LocalModRecord> records;
+                                                                 if (Error e = decodeRegistry(file, records))
+                                                                     return e;
+                                                                 validated = std::move(records);
+                                                                 return Error::success();
+                                                             });
     if (result.error)
         return result;
     _path = std::move(inspection._path);
@@ -375,8 +369,8 @@ ConfigSaveResult LocalModRegistry::saveDetailed(ConfigSaveFault fault) {
     // Refuse that migration rather than silently discard its value.
     if (config.get("registry", "schema") == "1") {
         for (const auto &record : _records)
-            for (const auto *key : {"associated_games", "last_display_name", "last_version",
-                                    "last_folder_name", "last_native_name"})
+            for (const auto *key :
+                 {"associated_games", "last_display_name", "last_version", "last_folder_name", "last_native_name"})
                 if (config.has("mod:" + record.id, key))
                     return {ConfigSaveState::kFailed, Error::fail("Registry field conflicts with migration")};
     }
@@ -402,10 +396,13 @@ ConfigSaveResult LocalModRegistry::saveDetailed(ConfigSaveFault fault) {
         writeMetadata("last_folder_name", record.metadata.folderName);
         writeMetadata("last_native_name", record.metadata.nativeName);
     }
-    auto result = config.saveRecoverableDetailed(std::move(fault), [](const Config &generation) {
-        std::vector<LocalModRecord> ignored;
-        return decodeRegistry(generation, ignored);
-    }, "registry");
+    auto result = config.saveRecoverableDetailed(
+        std::move(fault),
+        [](const Config &generation) {
+            std::vector<LocalModRecord> ignored;
+            return decodeRegistry(generation, ignored);
+        },
+        "registry");
     if (result.state == ConfigSaveState::kCommitted)
         _snapshot = std::move(config);
     return result;
@@ -413,19 +410,19 @@ ConfigSaveResult LocalModRegistry::saveDetailed(ConfigSaveFault fault) {
 
 ConfigReconcileResult LocalModRegistry::reconcile(const std::filesystem::path &path) {
     return Config::reconcileSaveTransactionDetailed(path, kRegistryIniLimit, IniValueEncoding::kManaged,
-        [](const Config &file) {
-            std::vector<LocalModRecord> ignored;
-            return decodeRegistry(file, ignored);
-        });
+                                                    [](const Config &file) {
+                                                        std::vector<LocalModRecord> ignored;
+                                                        return decodeRegistry(file, ignored);
+                                                    });
 }
 
 Error LocalModRegistry::inspectQuarantine(const std::filesystem::path &path, ConfigRecoveryFile which,
-                                         ConfigQuarantine &out) {
+                                          ConfigQuarantine &out) {
     return Config::inspectDomainQuarantine(path, which, out, kRegistryIniLimit, IniValueEncoding::kManaged,
-        [](const Config &file) {
-            std::vector<LocalModRecord> ignored;
-            return decodeRegistry(file, ignored);
-        });
+                                           [](const Config &file) {
+                                               std::vector<LocalModRecord> ignored;
+                                               return decodeRegistry(file, ignored);
+                                           });
 }
 
 std::vector<LocalModFolderDiagnostic> LocalModRegistry::folderDiagnostics() const {
@@ -474,9 +471,8 @@ Error LocalModRegistry::registerFolder(std::string_view game, const std::filesys
     record.packageId = packageId;
     record.folder = std::move(path);
     if (Error e = allocateContentIdentity(record.id, [&](std::string_view candidate, bool &exists) {
-            exists = std::any_of(_records.begin(), _records.end(), [&](const LocalModRecord &other) {
-                return other.id == candidate;
-            });
+            exists = std::any_of(_records.begin(), _records.end(),
+                                 [&](const LocalModRecord &other) { return other.id == candidate; });
             return Error::success();
         }))
         return e;
@@ -490,9 +486,8 @@ Error LocalModRegistry::registerFolder(std::string_view game, const std::filesys
 Error LocalModRegistry::associateGame(std::string_view id, std::string_view game) {
     if (_path.empty() || !validContentId(game))
         return Error::fail("Invalid registry or game identity");
-    const auto it = std::find_if(_records.begin(), _records.end(), [id](const LocalModRecord &record) {
-        return record.id == id;
-    });
+    const auto it =
+        std::find_if(_records.begin(), _records.end(), [id](const LocalModRecord &record) { return record.id == id; });
     if (it == _records.end())
         return Error::fail("Unknown local mod identity");
     if (it->associatedWith(game))
@@ -507,15 +502,13 @@ Error LocalModRegistry::reconcileMetadata(const LocalModRecord &expected, std::s
                                           const LocalModMetadata &metadata, bool confirmPackageChange) {
     if (_path.empty() || (!packageId.empty() && !validContentId(packageId)))
         return Error::fail("Invalid registry or package identity");
-    const auto it = std::find_if(_records.begin(), _records.end(), [&](const LocalModRecord &record) {
-        return record.id == expected.id;
-    });
+    const auto it = std::find_if(_records.begin(), _records.end(),
+                                 [&](const LocalModRecord &record) { return record.id == expected.id; });
     if (it == _records.end() || *it != expected)
         return Error::fail("Registry record changed since inspection");
     if (it->packageId != packageId && !confirmPackageChange)
         return Error::fail("Package identity change requires confirmation");
-    for (const auto *value : {&metadata.displayName, &metadata.version, &metadata.folderName,
-                              &metadata.nativeName})
+    for (const auto *value : {&metadata.displayName, &metadata.version, &metadata.folderName, &metadata.nativeName})
         if (value->find('\0') != std::string::npos || value->size() > 65536)
             return Error::fail("Invalid registry metadata");
     auto next = *it;
@@ -526,12 +519,11 @@ Error LocalModRegistry::reconcileMetadata(const LocalModRecord &expected, std::s
 }
 
 Error LocalModRegistry::removeRecord(const LocalModRecord &expected,
-                                    const std::function<Error(std::string_view, bool &)> &checkReferences) {
+                                     const std::function<Error(std::string_view, bool &)> &checkReferences) {
     if (_path.empty() || !checkReferences)
         return Error::fail("Registry removal requires a reference check");
-    const auto it = std::find_if(_records.begin(), _records.end(), [&](const LocalModRecord &record) {
-        return record.id == expected.id;
-    });
+    const auto it = std::find_if(_records.begin(), _records.end(),
+                                 [&](const LocalModRecord &record) { return record.id == expected.id; });
     if (it == _records.end() || *it != expected)
         return Error::fail("Registry record changed since inspection");
     bool referenced = true;
@@ -544,13 +536,12 @@ Error LocalModRegistry::removeRecord(const LocalModRecord &expected,
 }
 
 Error LocalModRegistry::inspectRelocation(std::string_view id, const std::filesystem::path &folder,
-                                         std::string_view packageId, const LocalModMetadata &metadata,
-                                         LocalModRelocation &out) const {
+                                          std::string_view packageId, const LocalModMetadata &metadata,
+                                          LocalModRelocation &out) const {
     if (_path.empty() || (!packageId.empty() && !validContentId(packageId)))
         return Error::fail("Invalid registry or package identity");
-    const auto it = std::find_if(_records.begin(), _records.end(), [id](const LocalModRecord &record) {
-        return record.id == id;
-    });
+    const auto it =
+        std::find_if(_records.begin(), _records.end(), [id](const LocalModRecord &record) { return record.id == id; });
     if (it == _records.end())
         return Error::fail("Unknown local mod identity");
     PhysicalFolderKey key{};
@@ -566,8 +557,7 @@ Error LocalModRegistry::inspectRelocation(std::string_view id, const std::filesy
         return Error::fail("Replacement folder already registered");
     if (observeFolder(next._destination, key) != LocalModFolderState::kAvailable)
         return Error::fail("Cannot establish replacement directory identity");
-    for (const auto *value : {&metadata.displayName, &metadata.version, &metadata.folderName,
-                              &metadata.nativeName})
+    for (const auto *value : {&metadata.displayName, &metadata.version, &metadata.folderName, &metadata.nativeName})
         if (value->find('\0') != std::string::npos || value->size() > 65536)
             return Error::fail("Invalid registry metadata");
     next._registry = _path;
@@ -585,17 +575,16 @@ Error LocalModRegistry::confirmRelocation(LocalModRelocation &inspection, bool c
     if (_path.empty() || inspection._registry != _path)
         return Error::fail("Relocation requires a current inspection");
     LocalModRelocation current;
-    if (Error e = inspectRelocation(inspection._original.id, inspection._destination,
-                                    inspection._package, inspection._metadata, current))
+    if (Error e = inspectRelocation(inspection._original.id, inspection._destination, inspection._package,
+                                    inspection._metadata, current))
         return e;
     if (current._original != inspection._original || current._destination != inspection._destination ||
         current._volume != inspection._volume || current._object != inspection._object)
         return Error::fail("Relocation observation changed");
     if (current._metadataDiffers && !confirmDifferences)
         return Error::fail("Relocation metadata differs; confirmation required");
-    const auto it = std::find_if(_records.begin(), _records.end(), [&](const LocalModRecord &record) {
-        return record.id == current._original.id;
-    });
+    const auto it = std::find_if(_records.begin(), _records.end(),
+                                 [&](const LocalModRecord &record) { return record.id == current._original.id; });
     auto next = *it;
     next.folder = current._destination;
     next.packageId = current._package;
@@ -608,9 +597,8 @@ Error LocalModRegistry::confirmRelocation(LocalModRelocation &inspection, bool c
 }
 
 Error LocalModRegistry::relocate(std::string_view id, const std::filesystem::path &folder) {
-    auto it = std::find_if(_records.begin(), _records.end(), [id](const LocalModRecord &record) {
-        return record.id == id;
-    });
+    auto it =
+        std::find_if(_records.begin(), _records.end(), [id](const LocalModRecord &record) { return record.id == id; });
     if (it == _records.end())
         return Error::fail("Unknown local mod identity");
     std::error_code ec;

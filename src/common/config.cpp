@@ -237,14 +237,12 @@ bool decodeValue(std::string &value) {
 }
 
 bool needsValueEncoding(const std::string &value) {
-    return value != trim(value) || value.starts_with(kValuePrefix) ||
-           value.find_first_of("\r\n") != std::string::npos;
+    return value != trim(value) || value.starts_with(kValuePrefix) || value.find_first_of("\r\n") != std::string::npos;
 }
 
 // Observe raw bytes, not parsed settings: a corrupt primary must be
 // recoverable, but a subsequent repair must not be silently replaced.
-Error observePrimary(const std::filesystem::path &path, uint64_t limit, bool &exists,
-                     std::vector<uint8_t> &bytes) {
+Error observePrimary(const std::filesystem::path &path, uint64_t limit, bool &exists, std::vector<uint8_t> &bytes) {
     std::error_code ec;
     const auto absolute = std::filesystem::absolute(path, ec);
     if (path.empty() || ec)
@@ -283,8 +281,7 @@ Error transactionDirectoryIdentity(const std::filesystem::path &parent, std::str
     std::ostringstream identity;
 #if defined(_WIN32)
     const HANDLE directory = CreateFileW(contentWindowsPath(parent).c_str(), FILE_READ_ATTRIBUTES,
-                                         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                                         nullptr, OPEN_EXISTING,
+                                         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
                                          FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
     if (directory == INVALID_HANDLE_VALUE)
         return Error::fail("Cannot open transaction directory identity");
@@ -300,7 +297,7 @@ Error transactionDirectoryIdentity(const std::filesystem::path &parent, std::str
     const int fd = ::open(parent.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
     if (fd < 0)
         return Error::fail("Cannot open transaction directory identity");
-    struct stat info{};
+    struct stat info {};
     const bool ok = ::fstat(fd, &info) == 0 && S_ISDIR(info.st_mode);
     ::close(fd);
     if (!ok)
@@ -361,8 +358,7 @@ public:
         LocalFree(sid);
         if (!IsWellKnownSid(user->User.Sid, WinLocalSystemSid))
             sddl += L"(A;;FA;;;SY)";
-        if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
-                sddl.c_str(), SDDL_REVISION_1, &_descriptor, nullptr))
+        if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1, &_descriptor, nullptr))
             return false;
         _attributes.nLength = sizeof(_attributes);
         _attributes.lpSecurityDescriptor = _descriptor;
@@ -380,27 +376,24 @@ public:
         PACL expected = nullptr;
         BOOL present = FALSE;
         BOOL defaulted = FALSE;
-        if (!GetSecurityDescriptorDacl(_descriptor, &present, &expected, &defaulted) ||
-            !present || !expected)
+        if (!GetSecurityDescriptorDacl(_descriptor, &present, &expected, &defaulted) || !present || !expected)
             return false;
         PSECURITY_DESCRIPTOR actual = nullptr;
         PACL acl = nullptr;
-        if (GetSecurityInfo(handle, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION,
-                            nullptr, nullptr, &acl, nullptr, &actual) != ERROR_SUCCESS)
+        if (GetSecurityInfo(handle, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, &acl, nullptr,
+                            &actual) != ERROR_SUCCESS)
             return false;
         SECURITY_DESCRIPTOR_CONTROL control = 0;
         DWORD revision = 0;
-        bool ok = GetSecurityDescriptorControl(actual, &control, &revision) &&
-                  (control & SE_DACL_PROTECTED) && acl && IsValidAcl(acl) &&
-                  acl->AceCount == expected->AceCount;
+        bool ok = GetSecurityDescriptorControl(actual, &control, &revision) && (control & SE_DACL_PROTECTED) && acl &&
+                  IsValidAcl(acl) && acl->AceCount == expected->AceCount;
         for (DWORD i = 0; ok && i < expected->AceCount; ++i) {
             void *left = nullptr;
             void *right = nullptr;
             ok = GetAce(expected, i, &left) && GetAce(acl, i, &right);
             if (ok) {
                 const auto size = static_cast<const ACE_HEADER *>(left)->AceSize;
-                ok = size == static_cast<const ACE_HEADER *>(right)->AceSize &&
-                     std::memcmp(left, right, size) == 0;
+                ok = size == static_cast<const ACE_HEADER *>(right)->AceSize && std::memcmp(left, right, size) == 0;
             }
         }
         LocalFree(actual);
@@ -412,16 +405,15 @@ private:
     SECURITY_ATTRIBUTES _attributes{};
 };
 
-HANDLE createPrivateConfigFile(const std::filesystem::path &path, DWORD access,
-                               DWORD share, DWORD disposition) {
+HANDLE createPrivateConfigFile(const std::filesystem::path &path, DWORD access, DWORD share, DWORD disposition) {
     PrivateConfigSecurity security;
     if (!security.initialize()) {
         SetLastError(ERROR_ACCESS_DENIED);
         return INVALID_HANDLE_VALUE;
     }
-    const HANDLE file = CreateFileW(path.c_str(), access | READ_CONTROL | FILE_READ_ATTRIBUTES, share,
-                                    security.attributes(), disposition,
-                                    FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    const HANDLE file =
+        CreateFileW(path.c_str(), access | READ_CONTROL | FILE_READ_ATTRIBUTES, share, security.attributes(),
+                    disposition, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
     const DWORD result = GetLastError();
     if (file == INVALID_HANDLE_VALUE)
         return file;
@@ -440,8 +432,8 @@ bool privateConfigFileMatches(const std::filesystem::path &path) {
     if (!security.initialize())
         return false;
     const HANDLE file = CreateFileW(path.c_str(), READ_CONTROL | FILE_READ_ATTRIBUTES,
-                                    FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                                    nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+                                    FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+                                    FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
     if (file == INVALID_HANDLE_VALUE)
         return false;
     BY_HANDLE_FILE_INFORMATION info{};
@@ -457,8 +449,8 @@ bool privateConfigFileMatches(const std::filesystem::path &path) {
 Error observeConfigAccessSecurity(const std::filesystem::path &path, std::string &out) {
     const auto native = contentWindowsPath(path);
     const HANDLE file = CreateFileW(native.c_str(), READ_CONTROL | FILE_READ_ATTRIBUTES,
-                                    FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                                    nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+                                    FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+                                    FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
     if (file == INVALID_HANDLE_VALUE)
         return Error::fail("Cannot inspect configuration access security");
     BY_HANDLE_FILE_INFORMATION info{};
@@ -472,18 +464,17 @@ Error observeConfigAccessSecurity(const std::filesystem::path &path, std::string
     PACL acl = nullptr;
     PSID owner = nullptr;
     PSID group = nullptr;
-    const bool read = safe && GetSecurityInfo(file, SE_FILE_OBJECT,
-                                              DACL_SECURITY_INFORMATION | OWNER_SECURITY_INFORMATION |
-                                                  GROUP_SECURITY_INFORMATION,
-                                              &owner, &group, &acl, nullptr, &descriptor) == ERROR_SUCCESS;
+    const bool read =
+        safe && GetSecurityInfo(file, SE_FILE_OBJECT,
+                                DACL_SECURITY_INFORMATION | OWNER_SECURITY_INFORMATION | GROUP_SECURITY_INFORMATION,
+                                &owner, &group, &acl, nullptr, &descriptor) == ERROR_SUCCESS;
     CloseHandle(file);
     if (!read)
         return Error::fail("Cannot read configuration access security");
     SECURITY_DESCRIPTOR_CONTROL control = 0;
     DWORD revision = 0;
-    bool ok = GetSecurityDescriptorControl(descriptor, &control, &revision) &&
-              (control & SE_DACL_PRESENT) && acl && IsValidAcl(acl) &&
-              owner && IsValidSid(owner) && group && IsValidSid(group);
+    bool ok = GetSecurityDescriptorControl(descriptor, &control, &revision) && (control & SE_DACL_PRESENT) && acl &&
+              IsValidAcl(acl) && owner && IsValidSid(owner) && group && IsValidSid(group);
     std::string next;
     if (ok) {
         // Ignore allocator slack and defaulted/auto-inherited bookkeeping;
@@ -511,9 +502,9 @@ Error checkPrivateRecoveryDirectory(const std::filesystem::path &path) {
     if (!security.initialize())
         return Error::fail("Cannot prepare recovery directory security");
     const auto native = contentWindowsPath(path);
-    const HANDLE directory = CreateFileW(native.c_str(), READ_CONTROL | FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE,
-                                         nullptr, OPEN_EXISTING,
-                                         FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    const HANDLE directory =
+        CreateFileW(native.c_str(), READ_CONTROL | FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                    OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
     if (directory == INVALID_HANDLE_VALUE)
         return Error::fail("Cannot verify recovery directory security");
     BY_HANDLE_FILE_INFORMATION info{};
@@ -568,20 +559,18 @@ public:
         std::ostringstream identity;
 #if defined(_WIN32)
         // No delete sharing: prevent ordinary rename/removal while held.
-        _directory = CreateFileW(parent.c_str(), FILE_READ_ATTRIBUTES,
-                                 FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
-                                 FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        _directory = CreateFileW(parent.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                                 OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
         BY_HANDLE_FILE_INFORMATION directoryInfo{};
-        if (_directory == INVALID_HANDLE_VALUE ||
-            !GetFileInformationByHandle(_directory, &directoryInfo) ||
+        if (_directory == INVALID_HANDLE_VALUE || !GetFileInformationByHandle(_directory, &directoryInfo) ||
             !(directoryInfo.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ||
             (directoryInfo.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))
             return Error::fail("Cannot retain safe writer lock directory");
-        identity << directoryInfo.dwVolumeSerialNumber << ':' << directoryInfo.nFileIndexHigh
-                 << ':' << directoryInfo.nFileIndexLow;
+        identity << directoryInfo.dwVolumeSerialNumber << ':' << directoryInfo.nFileIndexHigh << ':'
+                 << directoryInfo.nFileIndexLow;
 #else
         _directory = ::open(parent.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
-        struct stat directoryInfo{};
+        struct stat directoryInfo {};
         if (_directory < 0 || ::fstat(_directory, &directoryInfo) != 0 || !S_ISDIR(directoryInfo.st_mode))
             return Error::fail("Cannot retain safe writer lock directory");
         identity << directoryInfo.st_dev << ':' << directoryInfo.st_ino;
@@ -598,26 +587,24 @@ public:
         if (!ec && std::filesystem::exists(status) && !plainContentFile(path, status))
             return Error::fail("Unsafe configuration writer lock");
 #if defined(_WIN32)
-        _file = createPrivateConfigFile(path, GENERIC_READ | GENERIC_WRITE,
-                                        FILE_SHARE_READ | FILE_SHARE_WRITE, OPEN_ALWAYS);
+        _file = createPrivateConfigFile(path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                        OPEN_ALWAYS);
         if (_file == INVALID_HANDLE_VALUE)
             return Error::fail("Cannot open configuration writer lock");
         BY_HANDLE_FILE_INFORMATION info{};
-        if (GetFileType(_file) != FILE_TYPE_DISK ||
-            !GetFileInformationByHandle(_file, &info) ||
+        if (GetFileType(_file) != FILE_TYPE_DISK || !GetFileInformationByHandle(_file, &info) ||
             (info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) ||
             info.nNumberOfLinks != 1)
             return Error::fail("Unsafe configuration writer lock handle");
         OVERLAPPED range{};
-        if (!LockFileEx(_file, LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY,
-                        0, 1, 0, &range))
+        if (!LockFileEx(_file, LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY, 0, 1, 0, &range))
             return Error::fail("Configuration writer lock unavailable");
 #else
-        _fd = ::openat(_directory, path.filename().c_str(),
-                       O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK, 0600);
+        _fd =
+            ::openat(_directory, path.filename().c_str(), O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK, 0600);
         if (_fd < 0)
             return Error::fail("Cannot open configuration writer lock");
-        struct stat info{};
+        struct stat info {};
         if (::fstat(_fd, &info) != 0 || !S_ISREG(info.st_mode) || info.st_nlink != 1)
             return Error::fail("Unsafe configuration writer lock handle");
         if (::flock(_fd, LOCK_EX | LOCK_NB) != 0)
@@ -635,15 +622,13 @@ public:
         auto path = primary;
         path += ".lock";
 #if defined(_WIN32)
-        const HANDLE named = CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES,
-                                         FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
-                                         FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        const HANDLE named = CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                         nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
         if (named == INVALID_HANDLE_VALUE)
             return Error::fail("Cannot recheck writer lock entry");
         BY_HANDLE_FILE_INFORMATION held{};
         BY_HANDLE_FILE_INFORMATION observed{};
-        const bool matches = GetFileInformationByHandle(_file, &held) &&
-                             GetFileInformationByHandle(named, &observed) &&
+        const bool matches = GetFileInformationByHandle(_file, &held) && GetFileInformationByHandle(named, &observed) &&
                              observed.nNumberOfLinks == 1 &&
                              !(observed.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) &&
                              held.dwVolumeSerialNumber == observed.dwVolumeSerialNumber &&
@@ -651,8 +636,8 @@ public:
                              held.nFileIndexLow == observed.nFileIndexLow;
         CloseHandle(named);
 #else
-        struct stat held{};
-        struct stat observed{};
+        struct stat held {};
+        struct stat observed {};
         const bool matches = ::fstat(_fd, &held) == 0 &&
                              ::fstatat(_directory, path.filename().c_str(), &observed, AT_SYMLINK_NOFOLLOW) == 0 &&
                              S_ISREG(observed.st_mode) && held.st_nlink == 1 && observed.st_nlink == 1 &&
@@ -711,15 +696,14 @@ Error verifyStagedBytes(const std::filesystem::path &path, std::string_view expe
 // Refuse unknown or unsupported metadata rather than silently dropping it.
 bool noExtendedMetadata(int fd) {
 #if defined(__APPLE__)
-    struct stat info{};
+    struct stat info {};
     if (::fstat(fd, &info) != 0 || info.st_flags != 0 || ::flistxattr(fd, nullptr, 0, 0) != 0)
         return false;
     acl_t acl = ::acl_get_fd_np(fd, ACL_TYPE_EXTENDED);
     if (!acl)
         return errno == ENOENT; // Darwin reports an absent extended ACL this way.
     acl_entry_t entry = nullptr;
-    const bool empty = ::acl_valid(acl) == 0 &&
-                       ::acl_get_entry(acl, ACL_FIRST_ENTRY, &entry) == -1 && errno == EINVAL;
+    const bool empty = ::acl_valid(acl) == 0 && ::acl_get_entry(acl, ACL_FIRST_ENTRY, &entry) == -1 && errno == EINVAL;
     ::acl_free(acl);
     return empty;
 #else
@@ -750,9 +734,8 @@ Error checkRecoveryDirectorySecurity(const std::filesystem::path &path) {
     const int fd = ::open(path.c_str(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
     if (fd < 0)
         return Error::fail("Cannot inspect recovery directory security");
-    struct stat info{};
-    bool safe = ::fstat(fd, &info) == 0 && info.st_uid == ::geteuid() &&
-                (info.st_mode & 07777) == 0700;
+    struct stat info {};
+    bool safe = ::fstat(fd, &info) == 0 && info.st_uid == ::geteuid() && (info.st_mode & 07777) == 0700;
 #if defined(__linux__) || defined(__APPLE__)
     safe = safe && noExtendedMetadata(fd);
 #endif
@@ -764,8 +747,8 @@ Error checkRecoveryDirectorySecurity(const std::filesystem::path &path) {
 // Preserve the observed bytes without replacing any existing file.
 // The path is assigned immediately after exclusive creation so that
 // a partial copy is visible to the caller on subsequent failure.
-Error preserveRecoveryBytes(const std::filesystem::path &primary, std::string_view bytes,
-                            std::filesystem::path &out, const ConfigSaveFault &fault) {
+Error preserveRecoveryBytes(const std::filesystem::path &primary, std::string_view bytes, std::filesystem::path &out,
+                            const ConfigSaveFault &fault) {
     const auto inject = [&fault](ConfigSavePoint point) { return fault && fault(point); };
     if (inject(ConfigSavePoint::kPreserveCreate))
         return Error::fail("Injected preservation creation failure");
@@ -859,8 +842,7 @@ Error preserveRecoveryBytes(const std::filesystem::path &primary, std::string_vi
 int renameNewManagedFile(const char *source, const char *destination) {
 #if defined(__linux__) && defined(SYS_renameat2)
     constexpr unsigned kRenameNoReplace = 1;
-    return static_cast<int>(::syscall(SYS_renameat2, AT_FDCWD, source,
-                                      AT_FDCWD, destination, kRenameNoReplace));
+    return static_cast<int>(::syscall(SYS_renameat2, AT_FDCWD, source, AT_FDCWD, destination, kRenameNoReplace));
 #elif defined(__APPLE__) && defined(RENAME_EXCL)
     return ::renamex_np(source, destination, RENAME_EXCL);
 #else
@@ -889,17 +871,16 @@ Error quarantineIdentity(const std::filesystem::path &path, uint64_t &size, std:
 #if defined(_WIN32)
 bool stagingObjectIdentity(HANDLE file, std::string &out) {
     BY_HANDLE_FILE_INFORMATION info{};
-    if (GetFileType(file) != FILE_TYPE_DISK ||
-        !GetFileInformationByHandle(file, &info) || info.nNumberOfLinks != 1 ||
+    if (GetFileType(file) != FILE_TYPE_DISK || !GetFileInformationByHandle(file, &info) || info.nNumberOfLinks != 1 ||
         (info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)))
         return false;
-    out = std::to_string(info.dwVolumeSerialNumber) + ":" +
-          std::to_string(info.nFileIndexHigh) + ":" + std::to_string(info.nFileIndexLow);
+    out = std::to_string(info.dwVolumeSerialNumber) + ":" + std::to_string(info.nFileIndexHigh) + ":" +
+          std::to_string(info.nFileIndexLow);
     return true;
 }
 #else
 bool stagingObjectIdentity(int fd, std::string &out) {
-    struct stat info{};
+    struct stat info {};
     if (::fstat(fd, &info) != 0 || !S_ISREG(info.st_mode) || info.st_nlink != 1)
         return false;
     out = std::to_string(info.st_dev) + ":" + std::to_string(info.st_ino);
@@ -910,8 +891,8 @@ bool stagingObjectIdentity(int fd, std::string &out) {
 bool stagingPathIdentity(const std::filesystem::path &path, std::string &out) {
 #if defined(_WIN32)
     const HANDLE file = CreateFileW(contentWindowsPath(path).c_str(), FILE_READ_ATTRIBUTES,
-                                    FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                                    nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+                                    FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+                                    FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
     if (file == INVALID_HANDLE_VALUE)
         return false;
     const bool ok = stagingObjectIdentity(file, out);
@@ -931,9 +912,8 @@ bool stagingPathIdentity(const std::filesystem::path &path, std::string &out) {
 constexpr std::string_view kStageReceiptMagic = "reluva-stage-2\n";
 constexpr uint64_t kStageReceiptLimit = 64 * 1024;
 
-std::string encodeStageReceipt(const std::filesystem::path &destination,
-                               const std::string &directory, const std::string &object,
-                               const std::string &observation, uint64_t size) {
+std::string encodeStageReceipt(const std::filesystem::path &destination, const std::string &directory,
+                               const std::string &object, const std::string &observation, uint64_t size) {
     // Hex encoding makes arbitrary filename bytes unambiguous.
     const auto name = destination.filename().u8string();
     constexpr char kHex[] = "0123456789abcdef";
@@ -943,8 +923,8 @@ std::string encodeStageReceipt(const std::filesystem::path &destination,
         encoded += kHex[value >> 4];
         encoded += kHex[value & 15];
     }
-    return std::string(kStageReceiptMagic) + encoded + "\n" + directory + "\n" +
-           object + "\n" + observation + "\n" + std::to_string(size) + "\n";
+    return std::string(kStageReceiptMagic) + encoded + "\n" + directory + "\n" + object + "\n" + observation + "\n" +
+           std::to_string(size) + "\n";
 }
 
 std::filesystem::path stageReceiptPath(const std::filesystem::path &stage) {
@@ -957,10 +937,9 @@ bool privateStageReceiptMatches(const std::filesystem::path &path) {
 #if defined(_WIN32)
     return privateConfigFileMatches(path);
 #else
-    struct stat info{};
-    if (::lstat(path.c_str(), &info) != 0 || !S_ISREG(info.st_mode) ||
-        info.st_nlink != 1 || info.st_uid != ::geteuid() ||
-        (info.st_mode & 07777) != 0600)
+    struct stat info {};
+    if (::lstat(path.c_str(), &info) != 0 || !S_ISREG(info.st_mode) || info.st_nlink != 1 ||
+        info.st_uid != ::geteuid() || (info.st_mode & 07777) != 0600)
         return false;
 #if defined(__linux__) || defined(__APPLE__)
     return noExtendedMetadata(path);
@@ -970,8 +949,7 @@ bool privateStageReceiptMatches(const std::filesystem::path &path) {
 #endif
 }
 
-Error writeStageReceipt(const std::filesystem::path &path, std::string_view bytes,
-                        std::string &identity) {
+Error writeStageReceipt(const std::filesystem::path &path, std::string_view bytes, std::string &identity) {
     if (bytes.size() > kStageReceiptLimit)
         return Error::fail("Stage receipt exceeds limit");
 #if defined(_WIN32)
@@ -1015,8 +993,7 @@ Error writeStageReceipt(const std::filesystem::path &path, std::string_view byte
         return Error::fail("Stage receipt identity changed during readback");
     if (Error e = syncConfigurationDirectory(path))
         return e;
-    if (!privateStageReceiptMatches(path) ||
-        !stagingPathIdentity(path, observed) || observed != identity)
+    if (!privateStageReceiptMatches(path) || !stagingPathIdentity(path, observed) || observed != identity)
         return Error::fail("Stage receipt security or identity changed");
     return verifyStagedBytes(path, bytes);
 }
@@ -1038,7 +1015,7 @@ struct PreparedAtomicFile {
 #if defined(_WIN32)
     std::string originalAccessSecurity;
 #else
-    struct stat original{};
+    struct stat original {};
 #endif
 
     PreparedAtomicFile() = default;
@@ -1047,18 +1024,15 @@ struct PreparedAtomicFile {
 
     bool ownsPath() const {
         std::string identity, directory;
-        return !objectIdentity.empty() &&
-               !managementDirectoryIdentity(temporary, directory) &&
-               directory == directoryIdentity &&
-               stagingPathIdentity(temporary, identity) && identity == objectIdentity;
+        return !objectIdentity.empty() && !managementDirectoryIdentity(temporary, directory) &&
+               directory == directoryIdentity && stagingPathIdentity(temporary, identity) && identity == objectIdentity;
     }
 
     bool stagingMatches() const {
         uint64_t size = 0;
         std::string identity;
-        return ownsPath() &&
-               !quarantineIdentity(temporary, size, identity) &&
-               identity == stagingIdentity && size == bytes.size();
+        return ownsPath() && !quarantineIdentity(temporary, size, identity) && identity == stagingIdentity &&
+               size == bytes.size();
     }
 
     bool cleanupMetadataMatches(const std::filesystem::path &path) const {
@@ -1198,10 +1172,9 @@ Error prepareAtomicBytes(const std::filesystem::path &path, std::string_view tex
     mode_t permissions = 0600;
     uid_t owner = ::geteuid();
     gid_t group = ::getegid();
-    struct stat original{};
+    struct stat original {};
     if (strict && replacing) {
-        if (::lstat(destination.c_str(), &original) != 0 ||
-            !S_ISREG(original.st_mode) || original.st_nlink != 1)
+        if (::lstat(destination.c_str(), &original) != 0 || !S_ISREG(original.st_mode) || original.st_nlink != 1)
             return Error::fail("Cannot inspect managed configuration permissions");
         if (original.st_mode & (S_ISUID | S_ISGID | S_ISVTX))
             return Error::fail("Unsupported special permissions on managed configuration");
@@ -1241,15 +1214,14 @@ Error prepareAtomicBytes(const std::filesystem::path &path, std::string_view tex
             ok = false;
     }
     if (ok && strict) {
-        struct stat staged{};
+        struct stat staged {};
         ok = !inject(ConfigSavePoint::kApplyPermissions) && ::fstat(fd, &staged) == 0;
         if (ok && replacing && (staged.st_uid != owner || staged.st_gid != group))
             ok = ::fchown(fd, owner, group) == 0;
         if (ok)
             ok = ::fchmod(fd, permissions) == 0;
         if (ok)
-            ok = ::fstat(fd, &staged) == 0 &&
-                 (staged.st_mode & 07777) == permissions &&
+            ok = ::fstat(fd, &staged) == 0 && (staged.st_mode & 07777) == permissions &&
                  (!replacing || (staged.st_uid == owner && staged.st_gid == group));
     }
     if (ok)
@@ -1283,8 +1255,8 @@ Error prepareAtomicBytes(const std::filesystem::path &path, std::string_view tex
     if (size != text.size() || !prepared.stagingMatches())
         return Error::fail("Prepared configuration identity changed");
     if (strict) {
-        prepared.receiptBytes = encodeStageReceipt(destination, directoryIdentity, prepared.objectIdentity,
-                                                  prepared.stagingIdentity, size);
+        prepared.receiptBytes =
+            encodeStageReceipt(destination, directoryIdentity, prepared.objectIdentity, prepared.stagingIdentity, size);
         const auto receipt = stageReceiptPath(temporary);
         if (Error e = writeStageReceipt(receipt, prepared.receiptBytes, prepared.receiptIdentity))
             return e;
@@ -1293,10 +1265,8 @@ Error prepareAtomicBytes(const std::filesystem::path &path, std::string_view tex
 }
 
 Error publishAtomicBytes(PreparedAtomicFile &prepared, const ConfigSaveFault &fault,
-                         AtomicPublication *publication = nullptr,
-                         const ConfigWriterLock *lock = nullptr,
-                         const std::filesystem::path &primary = {},
-                         const std::function<Error()> &beforeReplace = {}) {
+                         AtomicPublication *publication = nullptr, const ConfigWriterLock *lock = nullptr,
+                         const std::filesystem::path &primary = {}, const std::function<Error()> &beforeReplace = {}) {
     const auto mark = [publication](AtomicPublication state) {
         if (publication)
             *publication = state;
@@ -1339,11 +1309,10 @@ Error publishAtomicBytes(PreparedAtomicFile &prepared, const ConfigSaveFault &fa
         }
 #else
         if (replacing) {
-            struct stat latest{};
+            struct stat latest {};
             const auto &original = prepared.original;
-            if (::lstat(destination.c_str(), &latest) != 0 ||
-                latest.st_dev != original.st_dev || latest.st_ino != original.st_ino ||
-                latest.st_nlink != 1 || latest.st_mode != original.st_mode ||
+            if (::lstat(destination.c_str(), &latest) != 0 || latest.st_dev != original.st_dev ||
+                latest.st_ino != original.st_ino || latest.st_nlink != 1 || latest.st_mode != original.st_mode ||
                 latest.st_uid != original.st_uid || latest.st_gid != original.st_gid)
                 return Error::fail("Configuration destination metadata changed");
         }
@@ -1362,10 +1331,10 @@ Error publishAtomicBytes(PreparedAtomicFile &prepared, const ConfigSaveFault &fa
     // Once a replacement is attempted, do not clean up an ambiguous name.
     prepared.owned = false;
 #if defined(_WIN32)
-    const bool ok = strict && replacing ?
-        ReplaceFileW(destination.c_str(), temporary.c_str(), nullptr, 0, nullptr, nullptr) != 0 :
-        MoveFileExW(temporary.c_str(), destination.c_str(),
-                    MOVEFILE_WRITE_THROUGH | (strict ? 0 : MOVEFILE_REPLACE_EXISTING)) != 0;
+    const bool ok = strict && replacing
+                        ? ReplaceFileW(destination.c_str(), temporary.c_str(), nullptr, 0, nullptr, nullptr) != 0
+                        : MoveFileExW(temporary.c_str(), destination.c_str(),
+                                      MOVEFILE_WRITE_THROUGH | (strict ? 0 : MOVEFILE_REPLACE_EXISTING)) != 0;
     if (!ok) {
         const DWORD error = GetLastError();
         if (strict && !replacing && (error == ERROR_FILE_EXISTS || error == ERROR_ALREADY_EXISTS)) {
@@ -1374,11 +1343,9 @@ Error publishAtomicBytes(PreparedAtomicFile &prepared, const ConfigSaveFault &fa
         }
     }
 #else
-    const bool ok = (strict && !replacing ?
-        renameNewManagedFile(temporary.c_str(), destination.c_str()) :
-        ::rename(temporary.c_str(), destination.c_str())) == 0;
-    if (!ok && strict && !replacing && (errno == EEXIST || errno == ENOSYS ||
-                                       errno == ENOTSUP || errno == EINVAL)) {
+    const bool ok = (strict && !replacing ? renameNewManagedFile(temporary.c_str(), destination.c_str())
+                                          : ::rename(temporary.c_str(), destination.c_str())) == 0;
+    if (!ok && strict && !replacing && (errno == EEXIST || errno == ENOSYS || errno == ENOTSUP || errno == EINVAL)) {
         mark(AtomicPublication::kNotReplaced);
         prepared.owned = true;
     }
@@ -1398,8 +1365,8 @@ Error publishAtomicBytes(PreparedAtomicFile &prepared, const ConfigSaveFault &fa
             return e;
         if (current != prepared.originalAccessSecurity)
             return Error::fail("Published configuration access security differs; recovery required");
-        const HANDLE published = CreateFileW(destination.c_str(), GENERIC_WRITE, FILE_SHARE_READ,
-                                             nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        const HANDLE published = CreateFileW(destination.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr,
+                                             OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
         if (published == INVALID_HANDLE_VALUE)
             return Error::fail("Cannot reopen replaced configuration for synchronization");
         const bool flushed = FlushFileBuffers(published) != 0;
@@ -1422,8 +1389,8 @@ Error publishAtomicBytes(PreparedAtomicFile &prepared, const ConfigSaveFault &fa
         std::string object;
         if (Error e = managementDirectoryIdentity(destination, directory))
             return e;
-        if (directory != prepared.directoryIdentity ||
-            !stagingPathIdentity(destination, object) || object != prepared.objectIdentity)
+        if (directory != prepared.directoryIdentity || !stagingPathIdentity(destination, object) ||
+            object != prepared.objectIdentity)
             return Error::fail("Published configuration identity changed; recovery required");
         if (Error e = verifyStagedBytes(destination, prepared.bytes))
             return e;
@@ -1438,9 +1405,8 @@ Error publishAtomicBytes(PreparedAtomicFile &prepared, const ConfigSaveFault &fa
             return Error::fail("New configuration access security changed during synchronization");
         }
 #else
-        struct stat current{};
-        if (::lstat(destination.c_str(), &current) != 0 || !S_ISREG(current.st_mode) ||
-            current.st_nlink != 1 ||
+        struct stat current {};
+        if (::lstat(destination.c_str(), &current) != 0 || !S_ISREG(current.st_mode) || current.st_nlink != 1 ||
             (current.st_mode & 07777) != (replacing ? (prepared.original.st_mode & 0777) : 0600) ||
             current.st_uid != (replacing ? prepared.original.st_uid : ::geteuid()) ||
             (replacing && current.st_gid != prepared.original.st_gid))
@@ -1460,8 +1426,7 @@ Error publishAtomicBytes(PreparedAtomicFile &prepared, const ConfigSaveFault &fa
 Error writeAtomicBytes(const std::filesystem::path &path, std::string_view text, bool strict,
                        const ConfigSaveFault &fault = {}, AtomicPublication *publication = nullptr,
                        uint64_t limit = kMainIniLimit, const ConfigWriterLock *lock = nullptr,
-                       const std::filesystem::path &primary = {},
-                       const std::function<Error()> &beforeReplace = {}) {
+                       const std::filesystem::path &primary = {}, const std::function<Error()> &beforeReplace = {}) {
     if (publication)
         *publication = AtomicPublication::kNotReplaced;
     PreparedAtomicFile prepared;
@@ -1536,8 +1501,8 @@ bool takeGeneration(std::string_view &input, uint64_t limit, Generation &out) {
 // This detects misplaced journals, not malicious modification.
 // Physical directory identity survives ordinary directory metadata edits,
 // but not replacement by a different directory at the same spelling.
-Error transactionBinding(const std::filesystem::path &primary, uint64_t limit,
-                         IniValueEncoding encoding, std::string &out) {
+Error transactionBinding(const std::filesystem::path &primary, uint64_t limit, IniValueEncoding encoding,
+                         std::string &out) {
     std::error_code ec;
     const auto parent = std::filesystem::canonical(primary.parent_path(), ec);
     if (ec)
@@ -1576,21 +1541,18 @@ bool decodeIntent(std::string_view bytes, uint64_t limit, const std::string &bin
         return false;
     bytes.remove_prefix(kTransactionMagic.size());
     Generation recordedBinding;
-    return takeGeneration(bytes, kTransactionBindingLimit, recordedBinding) &&
-           recordedBinding && *recordedBinding == binding &&
-           takeGeneration(bytes, limit, intent.oldPrimary) &&
-           takeGeneration(bytes, limit, intent.oldBackup) &&
-           takeGeneration(bytes, limit, intent.proposed) && bytes.empty() &&
-           intent.proposed && intent.oldPrimary != intent.proposed &&
+    return takeGeneration(bytes, kTransactionBindingLimit, recordedBinding) && recordedBinding &&
+           *recordedBinding == binding && takeGeneration(bytes, limit, intent.oldPrimary) &&
+           takeGeneration(bytes, limit, intent.oldBackup) && takeGeneration(bytes, limit, intent.proposed) &&
+           bytes.empty() && intent.proposed && intent.oldPrimary != intent.proposed &&
            (intent.oldPrimary || !intent.oldBackup);
 }
 
 // Compare all recorded destinations at publication boundaries. These
 // checks detect nonparticipating edits at the observed boundaries;
 // they do not turn path-based replacement into an OS compare-and-swap.
-Error checkTransactionState(const std::filesystem::path &primary, uint64_t limit,
-                            IniValueEncoding encoding, const std::string &binding,
-                            const Generation &journal, const Generation &expectedPrimary,
+Error checkTransactionState(const std::filesystem::path &primary, uint64_t limit, IniValueEncoding encoding,
+                            const std::string &binding, const Generation &journal, const Generation &expectedPrimary,
                             const Generation &expectedBackup) {
     std::string actualBinding;
     if (Error e = transactionBinding(primary, limit, encoding, actualBinding))
@@ -1613,14 +1575,12 @@ Error checkTransactionState(const std::filesystem::path &primary, uint64_t limit
     return Error::success();
 }
 
-Error finishIntent(const std::filesystem::path &primary, uint64_t limit,
-                   IniValueEncoding encoding, const std::string &binding,
-                   const Generation &journal, const Generation &expectedPrimary,
+Error finishIntent(const std::filesystem::path &primary, uint64_t limit, IniValueEncoding encoding,
+                   const std::string &binding, const Generation &journal, const Generation &expectedPrimary,
                    const Generation &expectedBackup, const ConfigWriterLock &lock) {
     if (Error e = syncConfigurationDirectory(primary))
         return e;
-    if (Error e = checkTransactionState(primary, limit, encoding, binding, journal,
-                                        expectedPrimary, expectedBackup))
+    if (Error e = checkTransactionState(primary, limit, encoding, binding, journal, expectedPrimary, expectedBackup))
         return e;
     if (Error e = lock.check(primary))
         return e;
@@ -1647,40 +1607,38 @@ Error quarantineIdentity(const std::filesystem::path &path, uint64_t &size, std:
     // link count without a second pathname lookup through the Windows CRT.
     std::ostringstream key;
 #if defined(_WIN32)
-    const HANDLE file = CreateFileW(contentWindowsPath(path).c_str(), GENERIC_READ, FILE_SHARE_READ,
-                                    nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    const HANDLE file = CreateFileW(contentWindowsPath(path).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                                    OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
     if (file == INVALID_HANDLE_VALUE)
         return Error::fail("Cannot open quarantine candidate");
     BY_HANDLE_FILE_INFORMATION info{};
-    const bool ok = GetFileType(file) == FILE_TYPE_DISK &&
-                    GetFileInformationByHandle(file, &info) &&
+    const bool ok = GetFileType(file) == FILE_TYPE_DISK && GetFileInformationByHandle(file, &info) &&
                     !(info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) &&
                     info.nNumberOfLinks == 1;
     CloseHandle(file);
     if (!ok)
         return Error::fail("Unsafe quarantine candidate handle");
     size = (static_cast<uint64_t>(info.nFileSizeHigh) << 32) | info.nFileSizeLow;
-    key << info.dwVolumeSerialNumber << ':' << info.nFileIndexHigh << ':' << info.nFileIndexLow
-        << ':' << info.ftCreationTime.dwHighDateTime << ':' << info.ftCreationTime.dwLowDateTime
-        << ':' << info.ftLastWriteTime.dwHighDateTime << ':' << info.ftLastWriteTime.dwLowDateTime;
+    key << info.dwVolumeSerialNumber << ':' << info.nFileIndexHigh << ':' << info.nFileIndexLow << ':'
+        << info.ftCreationTime.dwHighDateTime << ':' << info.ftCreationTime.dwLowDateTime << ':'
+        << info.ftLastWriteTime.dwHighDateTime << ':' << info.ftLastWriteTime.dwLowDateTime;
 #else
     const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
     if (fd < 0)
         return Error::fail("Cannot open quarantine candidate");
-    struct stat info{};
-    const bool ok = ::fstat(fd, &info) == 0 && S_ISREG(info.st_mode) &&
-                    info.st_nlink == 1 && info.st_size >= 0;
+    struct stat info {};
+    const bool ok = ::fstat(fd, &info) == 0 && S_ISREG(info.st_mode) && info.st_nlink == 1 && info.st_size >= 0;
     ::close(fd);
     if (!ok)
         return Error::fail("Unsafe quarantine candidate descriptor");
     size = static_cast<uint64_t>(info.st_size);
     key << info.st_dev << ':' << info.st_ino << ':';
 #if defined(__APPLE__)
-    key << info.st_mtimespec.tv_sec << ':' << info.st_mtimespec.tv_nsec << ':'
-        << info.st_ctimespec.tv_sec << ':' << info.st_ctimespec.tv_nsec;
+    key << info.st_mtimespec.tv_sec << ':' << info.st_mtimespec.tv_nsec << ':' << info.st_ctimespec.tv_sec << ':'
+        << info.st_ctimespec.tv_nsec;
 #else
-    key << info.st_mtim.tv_sec << ':' << info.st_mtim.tv_nsec << ':'
-        << info.st_ctim.tv_sec << ':' << info.st_ctim.tv_nsec;
+    key << info.st_mtim.tv_sec << ':' << info.st_mtim.tv_nsec << ':' << info.st_ctim.tv_sec << ':'
+        << info.st_ctim.tv_nsec;
 #endif
 #endif
     key << ':' << size;
@@ -1837,8 +1795,7 @@ Error Config::parseStrict(std::string_view bytes) {
         auto value = trim(line.substr(eq + 1));
         if (encoded && !decodeValue(value))
             return Error::fail("Invalid encoded value at line " + std::to_string(lineNumber));
-        if (key.empty() || key.front() == '[' ||
-            !_sections.at(section).emplace(key, std::move(value)).second)
+        if (key.empty() || key.front() == '[' || !_sections.at(section).emplace(key, std::move(value)).second)
             return Error::fail("Invalid or duplicate key at line " + std::to_string(lineNumber));
     }
     if (in.bad() || !in.eof())
@@ -1866,10 +1823,8 @@ Error Config::saveRecoverable() {
 }
 
 ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault, ConfigDomainValidator validator,
-                                                    std::string_view revisionSection) {
-    const auto failed = [](Error error) {
-        return ConfigSaveResult{ConfigSaveState::kFailed, std::move(error)};
-    };
+                                                 std::string_view revisionSection) {
+    const auto failed = [](Error error) { return ConfigSaveResult{ConfigSaveState::kFailed, std::move(error)}; };
     const auto interrupted = [](ConfigSaveState state, std::string message) {
         return ConfigSaveResult{state, Error::fail(std::move(message))};
     };
@@ -1889,9 +1844,8 @@ ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault, ConfigDo
     Config current;
     if (Error e = current.loadStrict(_path, true, _iniLimit, _encoding))
         return failed(std::move(e));
-    if (current._directoryIdentity != _directoryIdentity ||
-        current._loadedFile != _loadedFile || current._loadedBytes != _loadedBytes ||
-        current._sections != _loadedSections)
+    if (current._directoryIdentity != _directoryIdentity || current._loadedFile != _loadedFile ||
+        current._loadedBytes != _loadedBytes || current._sections != _loadedSections)
         return failed(Error::fail("Configuration changed since load; reload before saving"));
     if (validator && current._loadedFile)
         if (Error e = validator(current))
@@ -1905,7 +1859,8 @@ ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault, ConfigDo
         (intent.oldPrimary && *intent.oldPrimary != current._loadedBytes))
         return failed(Error::fail("Primary changed during save preparation"));
     if (!intent.oldPrimary && intent.oldBackup)
-        return interrupted(ConfigSaveState::kRecoveryRequired, "Primary configuration missing; explicit recovery required");
+        return interrupted(ConfigSaveState::kRecoveryRequired,
+                           "Primary configuration missing; explicit recovery required");
     std::string previousGeneration;
     std::string previousRevision;
     if (intent.oldBackup) {
@@ -1913,7 +1868,8 @@ ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault, ConfigDo
         previous._iniLimit = _iniLimit;
         previous._encoding = _encoding;
         if (Error e = previous.parseStrict(*intent.oldBackup))
-            return interrupted(ConfigSaveState::kRecoveryRequired, "Invalid previous generation; explicit reconciliation required: " + e.message);
+            return interrupted(ConfigSaveState::kRecoveryRequired,
+                               "Invalid previous generation; explicit reconciliation required: " + e.message);
         previous._loadedFile = true;
         if (validator)
             if (Error e = validator(previous))
@@ -1967,31 +1923,29 @@ ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault, ConfigDo
         if (Error e = transactionBinding(_path, _iniLimit, _encoding, binding))
             return failed(std::move(e));
         const Generation journal = encodeIntent(intent, binding);
-        if (Error e = checkTransactionState(_path, _iniLimit, _encoding, binding, {},
-                                            intent.oldPrimary, intent.oldBackup))
+        if (Error e =
+                checkTransactionState(_path, _iniLimit, _encoding, binding, {}, intent.oldPrimary, intent.oldBackup))
             return {ConfigSaveState::kRecoveryRequired, std::move(e)};
         PreparedAtomicFile preparedIntent, preparedPrimary, preparedBackup;
-        if (Error e = prepareAtomicBytes(transactionPath(_path), *journal, true, fault,
-                                         transactionByteLimit(_iniLimit), preparedIntent))
+        if (Error e = prepareAtomicBytes(transactionPath(_path), *journal, true, fault, transactionByteLimit(_iniLimit),
+                                         preparedIntent))
             return failed(std::move(e));
-        if (Error e = prepareAtomicBytes(_path, *intent.proposed, true, fault,
-                                         _iniLimit, preparedPrimary))
+        if (Error e = prepareAtomicBytes(_path, *intent.proposed, true, fault, _iniLimit, preparedPrimary))
             return failed(std::move(e));
         if (intent.oldPrimary)
-            if (Error e = prepareAtomicBytes(backupPath(_path), *intent.oldPrimary, true, fault,
-                                             _iniLimit, preparedBackup))
+            if (Error e =
+                    prepareAtomicBytes(backupPath(_path), *intent.oldPrimary, true, fault, _iniLimit, preparedBackup))
                 return failed(std::move(e));
         if (!preparedIntent.stagingMatches() || !preparedPrimary.stagingMatches() ||
             (intent.oldPrimary && !preparedBackup.stagingMatches()))
             return failed(Error::fail("Prepared transaction files changed before intent publication"));
         if (Error e = syncConfigurationDirectory(_path))
             return failed(std::move(e));
-        if (Error e = checkTransactionState(_path, _iniLimit, _encoding, binding, {},
-                                            intent.oldPrimary, intent.oldBackup))
+        if (Error e =
+                checkTransactionState(_path, _iniLimit, _encoding, binding, {}, intent.oldPrimary, intent.oldBackup))
             return {ConfigSaveState::kRecoveryRequired, std::move(e)};
         const auto checkPreparedGenerations = [&]() -> Error {
-            if (!preparedPrimary.stagingMatches() ||
-                (intent.oldPrimary && !preparedBackup.stagingMatches()))
+            if (!preparedPrimary.stagingMatches() || (intent.oldPrimary && !preparedBackup.stagingMatches()))
                 return Error::fail("Prepared generations changed before commit");
             if (Error e = verifyStagedBytes(preparedPrimary.temporary, *intent.proposed))
                 return e;
@@ -2002,21 +1956,19 @@ ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault, ConfigDo
         const auto beforeIntent = [&]() -> Error {
             if (Error e = checkPreparedGenerations())
                 return e;
-            return checkTransactionState(_path, _iniLimit, _encoding, binding, {},
-                                         intent.oldPrimary, intent.oldBackup);
+            return checkTransactionState(_path, _iniLimit, _encoding, binding, {}, intent.oldPrimary, intent.oldBackup);
         };
         AtomicPublication publication;
         if (Error e = publishAtomicBytes(preparedIntent, fault, &publication, &lock, _path, beforeIntent))
-            return interrupted(publication == AtomicPublication::kNotReplaced ?
-                                   ConfigSaveState::kFailed : ConfigSaveState::kUncertain,
+            return interrupted(publication == AtomicPublication::kNotReplaced ? ConfigSaveState::kFailed
+                                                                              : ConfigSaveState::kUncertain,
                                "Cannot prepare configuration transaction: " + e.message);
         if (inject(ConfigSavePoint::kPrimary))
             return interrupted(ConfigSaveState::kRecoveryRequired, "Injected primary publication failure");
-        if (Error e = checkTransactionState(_path, _iniLimit, _encoding, binding, journal,
-                                            intent.oldPrimary, intent.oldBackup))
+        if (Error e = checkTransactionState(_path, _iniLimit, _encoding, binding, journal, intent.oldPrimary,
+                                            intent.oldBackup))
             return {ConfigSaveState::kRecoveryRequired, std::move(e)};
-        if (!preparedPrimary.stagingMatches() ||
-            (intent.oldPrimary && !preparedBackup.stagingMatches()))
+        if (!preparedPrimary.stagingMatches() || (intent.oldPrimary && !preparedBackup.stagingMatches()))
             return interrupted(ConfigSaveState::kRecoveryRequired, "Prepared generations changed before commit");
         if (intent.oldPrimary)
             if (Error e = verifyStagedBytes(preparedBackup.temporary, *intent.oldPrimary))
@@ -2024,34 +1976,34 @@ ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault, ConfigDo
         const auto beforePrimary = [&]() -> Error {
             if (Error e = checkPreparedGenerations())
                 return e;
-            return checkTransactionState(_path, _iniLimit, _encoding, binding, journal,
-                                         intent.oldPrimary, intent.oldBackup);
+            return checkTransactionState(_path, _iniLimit, _encoding, binding, journal, intent.oldPrimary,
+                                         intent.oldBackup);
         };
         if (Error e = publishAtomicBytes(preparedPrimary, fault, &publication, &lock, _path, beforePrimary))
-            return interrupted(publication == AtomicPublication::kNotReplaced ?
-                                   ConfigSaveState::kRecoveryRequired : ConfigSaveState::kUncertain,
+            return interrupted(publication == AtomicPublication::kNotReplaced ? ConfigSaveState::kRecoveryRequired
+                                                                              : ConfigSaveState::kUncertain,
                                "Primary publication incomplete; reconcile transaction: " + e.message);
         if (intent.oldPrimary) {
             if (inject(ConfigSavePoint::kBackup))
                 return interrupted(ConfigSaveState::kRecoveryRequired, "Injected backup publication failure");
-            if (Error e = checkTransactionState(_path, _iniLimit, _encoding, binding, journal,
-                                                intent.proposed, intent.oldBackup))
+            if (Error e = checkTransactionState(_path, _iniLimit, _encoding, binding, journal, intent.proposed,
+                                                intent.oldBackup))
                 return {ConfigSaveState::kRecoveryRequired, std::move(e)};
             const auto beforeBackup = [&]() -> Error {
-                return checkTransactionState(_path, _iniLimit, _encoding, binding, journal,
-                                             intent.proposed, intent.oldBackup);
+                return checkTransactionState(_path, _iniLimit, _encoding, binding, journal, intent.proposed,
+                                             intent.oldBackup);
             };
             if (Error e = publishAtomicBytes(preparedBackup, fault, &publication, &lock, _path, beforeBackup))
-                return interrupted(publication == AtomicPublication::kNotReplaced ?
-                                       ConfigSaveState::kRecoveryRequired : ConfigSaveState::kUncertain,
+                return interrupted(publication == AtomicPublication::kNotReplaced ? ConfigSaveState::kRecoveryRequired
+                                                                                  : ConfigSaveState::kUncertain,
                                    "Primary published; backup pending reconciliation: " + e.message);
         }
         if (inject(ConfigSavePoint::kFinalize))
             return interrupted(ConfigSaveState::kRecoveryRequired, "Injected transaction finalization failure");
         if (Error e = lock.check(_path))
             return {ConfigSaveState::kUncertain, std::move(e)};
-        if (Error e = finishIntent(_path, _iniLimit, _encoding, binding, journal,
-                                   intent.proposed, intent.oldPrimary, lock))
+        if (Error e =
+                finishIntent(_path, _iniLimit, _encoding, binding, journal, intent.proposed, intent.oldPrimary, lock))
             return {ConfigSaveState::kUncertain, std::move(e)};
     }
     _sections = std::move(staged._sections);
@@ -2067,9 +2019,9 @@ Error Config::reconcileSaveTransaction(const std::filesystem::path &primary, uin
     return reconcileSaveTransactionDetailed(primary, limit, encoding).error;
 }
 
-ConfigReconcileResult Config::reconcileSaveTransactionDetailed(const std::filesystem::path &primary,
-                                                                uint64_t limit, IniValueEncoding encoding,
-                                                                ConfigDomainValidator validator) {
+ConfigReconcileResult Config::reconcileSaveTransactionDetailed(const std::filesystem::path &primary, uint64_t limit,
+                                                               IniValueEncoding encoding,
+                                                               ConfigDomainValidator validator) {
     const auto blocked = [](Error error) {
         return ConfigReconcileResult{ConfigReconcileState::kBlocked, std::move(error)};
     };
@@ -2129,24 +2081,22 @@ ConfigReconcileResult Config::reconcileSaveTransactionDetailed(const std::filesy
     };
     if (actualPrimary == intent.oldPrimary && actualBackup == intent.oldBackup)
         return finalize(ConfigReconcileState::kAbandoned, intent.oldPrimary, intent.oldBackup);
-    if (actualPrimary != intent.proposed ||
-        (actualBackup != intent.oldBackup && actualBackup != intent.oldPrimary))
+    if (actualPrimary != intent.proposed || (actualBackup != intent.oldBackup && actualBackup != intent.oldPrimary))
         return blocked(Error::fail("Unexpected configuration generations; preserve transaction for inspection"));
     if (intent.oldPrimary && actualBackup != intent.oldPrimary) {
-        if (Error e = checkTransactionState(absolute, limit, encoding, binding, journal,
-                                            actualPrimary, actualBackup))
+        if (Error e = checkTransactionState(absolute, limit, encoding, binding, journal, actualPrimary, actualBackup))
             return blocked(std::move(e));
         AtomicPublication publication;
-        if (Error e = writeAtomicBytes(backupPath(absolute), *intent.oldPrimary, true, {}, &publication, limit, &lock, absolute))
-            return {publication == AtomicPublication::kNotReplaced ?
-                        ConfigReconcileState::kBlocked : ConfigReconcileState::kUncertain,
+        if (Error e = writeAtomicBytes(backupPath(absolute), *intent.oldPrimary, true, {}, &publication, limit, &lock,
+                                       absolute))
+            return {publication == AtomicPublication::kNotReplaced ? ConfigReconcileState::kBlocked
+                                                                   : ConfigReconcileState::kUncertain,
                     std::move(e)};
     }
     return finalize(ConfigReconcileState::kCompleted, intent.proposed, intent.oldPrimary);
 }
 
-Error Config::inspectStages(const std::filesystem::path &primary,
-                            std::vector<ConfigStageObservation> &out) {
+Error Config::inspectStages(const std::filesystem::path &primary, std::vector<ConfigStageObservation> &out) {
     std::error_code ec;
     const auto absolute = std::filesystem::absolute(primary, ec);
     if (primary.empty() || ec || absolute.filename().empty())
@@ -2172,8 +2122,7 @@ Error Config::inspectStages(const std::filesystem::path &primary,
             auto stage = it->path();
             stage.replace_extension();
             const auto status = std::filesystem::symlink_status(stage, ec);
-            if (ec == std::errc::no_such_file_or_directory ||
-                (!ec && !std::filesystem::exists(status))) {
+            if (ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(status))) {
                 ec.clear();
                 next.push_back({it->path(), ConfigStageState::kReceiptOnly});
             }
@@ -2191,11 +2140,11 @@ Error Config::inspectStages(const std::filesystem::path &primary,
             break;
         if (receiptExists) {
             item.state = ConfigStageState::kChanged;
-            if (stagingPathIdentity(item.path, object) &&
-                !quarantineIdentity(item.path, size, observation) &&
+            if (stagingPathIdentity(item.path, object) && !quarantineIdentity(item.path, size, observation) &&
                 size <= transactionByteLimit(kRegistryIniLimit)) {
                 for (const auto &destination : {absolute, backupPath(absolute), transactionPath(absolute)}) {
-                    if (!verifyStagedBytes(receipt, encodeStageReceipt(destination, directory, object, observation, size))) {
+                    if (!verifyStagedBytes(receipt,
+                                           encodeStageReceipt(destination, directory, object, observation, size))) {
                         item.state = ConfigStageState::kMatchingReceipt;
                         break;
                     }
@@ -2272,8 +2221,7 @@ Error Config::inspectRecoveryDirectories(const std::filesystem::path &primary,
     return Error::success();
 }
 
-Error Config::inspectStageRecovery(const std::filesystem::path &primary,
-                                   const std::filesystem::path &stage,
+Error Config::inspectStageRecovery(const std::filesystem::path &primary, const std::filesystem::path &stage,
                                    ConfigStageRecovery &out) {
     std::error_code ec;
     const auto absolute = std::filesystem::absolute(primary, ec);
@@ -2284,9 +2232,8 @@ Error Config::inspectStageRecovery(const std::filesystem::path &primary,
         return Error::fail("Stage must be a sibling of its primary");
     const auto name = candidate.filename().u8string();
     const std::string narrow(name.begin(), name.end());
-    if (!narrow.starts_with(".reluva-config-") || narrow.ends_with(".receipt") ||
-        candidate == absolute || candidate == backupPath(absolute) ||
-        candidate == transactionPath(absolute))
+    if (!narrow.starts_with(".reluva-config-") || narrow.ends_with(".receipt") || candidate == absolute ||
+        candidate == backupPath(absolute) || candidate == transactionPath(absolute))
         return Error::fail("Invalid staging recovery candidate");
     if (Error e = requireNoTransaction(absolute))
         return e;
@@ -2310,8 +2257,7 @@ Error Config::inspectStageRecovery(const std::filesystem::path &primary,
     if (receiptSize > kStageReceiptLimit)
         return Error::fail("Stage receipt exceeds recovery limit");
     for (const auto &destination : {absolute, backupPath(absolute), transactionPath(absolute)}) {
-        auto expected = encodeStageReceipt(destination, next._directory, object,
-                                           next._stageIdentity, size);
+        auto expected = encodeStageReceipt(destination, next._directory, object, next._stageIdentity, size);
         if (!verifyStagedBytes(receipt, expected)) {
             next._receiptBytes = std::move(expected);
             break;
@@ -2357,11 +2303,9 @@ ConfigRecoveryResult Config::confirmStageRecovery(ConfigStageRecovery &inspectio
         ConfigStageRecovery current;
         if (Error e = inspectStageRecovery(inspection._primary, inspection._stage, current))
             return e;
-        if (current._directory != inspection._directory ||
-            current._stageIdentity != inspection._stageIdentity ||
+        if (current._directory != inspection._directory || current._stageIdentity != inspection._stageIdentity ||
             current._receiptIdentity != inspection._receiptIdentity ||
-            current._receiptBytes != inspection._receiptBytes ||
-            current._bytes != inspection._bytes)
+            current._receiptBytes != inspection._receiptBytes || current._bytes != inspection._bytes)
             return Error::fail("Stage recovery observation changed; inspect again");
         return lock.check(inspection._primary);
     };
@@ -2392,15 +2336,15 @@ ConfigRecoveryResult Config::confirmStageRecovery(ConfigStageRecovery &inspectio
     if (!stagingPathIdentity(source, sourceObject))
         return failed(Error::fail("Cannot identify stage before move"));
     const auto uncertain = [&destination](Error error) {
-        return ConfigRecoveryResult{ConfigSaveState::kUncertain, std::move(error),
-                                    destination, ConfigPreservationState::kUncertain};
+        return ConfigRecoveryResult{ConfigSaveState::kUncertain, std::move(error), destination,
+                                    ConfigPreservationState::kUncertain};
     };
 #if defined(_WIN32)
     if (!MoveFileExW(contentWindowsPath(source).c_str(), contentWindowsPath(destination).c_str(),
                      MOVEFILE_WRITE_THROUGH)) {
         const DWORD error = GetLastError();
-        return uncertain(Error::fail("Stage move uncertain (Win32 " + std::to_string(error) +
-                                     "); inspect source and destination"));
+        return uncertain(
+            Error::fail("Stage move uncertain (Win32 " + std::to_string(error) + "); inspect source and destination"));
     }
 #else
     if (renameNewManagedFile(source.c_str(), destination.c_str()) != 0)
@@ -2424,14 +2368,13 @@ ConfigRecoveryResult Config::confirmStageRecovery(ConfigStageRecovery &inspectio
     if (Error e = checkRecoveryDirectorySecurity(directory))
         return uncertain(std::move(e));
     std::string preservedObject;
-    if (currentIdentity != reservedIdentity ||
-        !stagingPathIdentity(destination, preservedObject) || preservedObject != sourceObject)
+    if (currentIdentity != reservedIdentity || !stagingPathIdentity(destination, preservedObject) ||
+        preservedObject != sourceObject)
         return uncertain(Error::fail("Preserved stage identity changed"));
     const std::string expected(expectedBytes.begin(), expectedBytes.end());
     if (Error e = verifyStagedBytes(destination, expected))
         return uncertain(std::move(e));
-    return {ConfigSaveState::kCommitted, Error::success(), destination,
-            ConfigPreservationState::kVerified};
+    return {ConfigSaveState::kCommitted, Error::success(), destination, ConfigPreservationState::kVerified};
 }
 
 Error Config::checkNoPendingTransaction(const std::filesystem::path &primary) {
@@ -2446,15 +2389,14 @@ Error Config::checkRecoverableSnapshot() const {
     Config current;
     if (Error e = current.loadStrict(_path, true, _iniLimit, _encoding))
         return e;
-    if (current._directoryIdentity != _directoryIdentity ||
-        current._loadedFile != _loadedFile || current._loadedBytes != _loadedBytes ||
-        current._sections != _loadedSections)
+    if (current._directoryIdentity != _directoryIdentity || current._loadedFile != _loadedFile ||
+        current._loadedBytes != _loadedBytes || current._sections != _loadedSections)
         return Error::fail("Configuration changed since load; reload before saving");
     return Error::success();
 }
 
-Error Config::inspectQuarantine(const std::filesystem::path &primary, ConfigRecoveryFile which,
-                                ConfigQuarantine &out, uint64_t limit, IniValueEncoding encoding) {
+Error Config::inspectQuarantine(const std::filesystem::path &primary, ConfigRecoveryFile which, ConfigQuarantine &out,
+                                uint64_t limit, IniValueEncoding encoding) {
     return inspectDomainQuarantine(primary, which, out, limit, encoding, {});
 }
 
@@ -2520,14 +2462,13 @@ ConfigRecoveryResult Config::confirmQuarantineDetailed(ConfigQuarantine &inspect
     if (Error e = lock.acquire(inspection._primary))
         return failed(std::move(e));
     ConfigQuarantine current;
-    const auto which = inspection._file == inspection._primary ?
-                           ConfigRecoveryFile::kPrimary : ConfigRecoveryFile::kPrevious;
-    if (Error e = inspectDomainQuarantine(inspection._primary, which, current,
-                                         inspection._limit, inspection._encoding, inspection._validator))
+    const auto which =
+        inspection._file == inspection._primary ? ConfigRecoveryFile::kPrimary : ConfigRecoveryFile::kPrevious;
+    if (Error e = inspectDomainQuarantine(inspection._primary, which, current, inspection._limit, inspection._encoding,
+                                          inspection._validator))
         return failed(std::move(e));
-    if (current._directoryIdentity != inspection._directoryIdentity ||
-        current._identity != inspection._identity || current._size != inspection._size ||
-        current._oversized != inspection._oversized)
+    if (current._directoryIdentity != inspection._directoryIdentity || current._identity != inspection._identity ||
+        current._size != inspection._size || current._oversized != inspection._oversized)
         return failed(Error::fail("Quarantine candidate changed; inspect again"));
     std::filesystem::path directory;
     if (Error e = quarantineDirectory(current._primary, directory))
@@ -2541,12 +2482,11 @@ ConfigRecoveryResult Config::confirmQuarantineDetailed(ConfigQuarantine &inspect
     if (fault && fault(ConfigSavePoint::kReplaceDestination))
         return failed(Error::fail("Injected quarantine move failure"));
     ConfigQuarantine rechecked;
-    if (Error e = inspectDomainQuarantine(current._primary, which, rechecked,
-                                         current._limit, current._encoding, current._validator))
+    if (Error e = inspectDomainQuarantine(current._primary, which, rechecked, current._limit, current._encoding,
+                                          current._validator))
         return failed(std::move(e));
-    if (rechecked._directoryIdentity != current._directoryIdentity ||
-        rechecked._identity != current._identity || rechecked._size != current._size ||
-        rechecked._oversized != current._oversized)
+    if (rechecked._directoryIdentity != current._directoryIdentity || rechecked._identity != current._identity ||
+        rechecked._size != current._size || rechecked._oversized != current._oversized)
         return failed(Error::fail("Quarantine candidate changed before move"));
     if (Error e = lock.check(current._primary))
         return failed(std::move(e));
@@ -2572,13 +2512,13 @@ ConfigRecoveryResult Config::confirmQuarantineDetailed(ConfigQuarantine &inspect
     // writer can place a file here. No copy/unlink fallback is permitted.
     if (renameNewManagedFile(current._file.c_str(), destination.c_str()) != 0)
         return {ConfigSaveState::kUncertain,
-                Error::fail("Cannot move quarantine candidate; inspect original and reserved directory"),
-                destination, ConfigPreservationState::kUncertain};
+                Error::fail("Cannot move quarantine candidate; inspect original and reserved directory"), destination,
+                ConfigPreservationState::kUncertain};
 #endif
     inspection = {};
     const auto uncertain = [&destination](Error error) {
-        return ConfigRecoveryResult{ConfigSaveState::kUncertain, std::move(error),
-                                    destination, ConfigPreservationState::kUncertain};
+        return ConfigRecoveryResult{ConfigSaveState::kUncertain, std::move(error), destination,
+                                    ConfigPreservationState::kUncertain};
     };
     if (fault && fault(ConfigSavePoint::kSyncDirectory))
         return uncertain(Error::fail("Injected quarantine synchronization failure"));
@@ -2595,8 +2535,8 @@ ConfigRecoveryResult Config::confirmQuarantineDetailed(ConfigQuarantine &inspect
     std::string preservedObject;
     std::string observation;
     uint64_t size = 0;
-    if (directoryIdentity != reservedIdentity ||
-        !stagingPathIdentity(destination, preservedObject) || preservedObject != sourceObject)
+    if (directoryIdentity != reservedIdentity || !stagingPathIdentity(destination, preservedObject) ||
+        preservedObject != sourceObject)
         return uncertain(Error::fail("Quarantine destination identity changed"));
     if (Error e = quarantineIdentity(destination, size, observation))
         return uncertain(std::move(e));
@@ -2609,12 +2549,11 @@ ConfigRecoveryResult Config::confirmQuarantineDetailed(ConfigQuarantine &inspect
         if (Error e = verifyStagedBytes(destination, std::string_view(current._identity).substr(separator + 1)))
             return uncertain(std::move(e));
     }
-    return {ConfigSaveState::kCommitted, Error::success(), destination,
-            ConfigPreservationState::kVerified};
+    return {ConfigSaveState::kCommitted, Error::success(), destination, ConfigPreservationState::kVerified};
 }
 
 Error Config::prepareFreshConfiguration(const std::filesystem::path &primary, uint64_t limit,
-                                          IniValueEncoding encoding) {
+                                        IniValueEncoding encoding) {
     Config next;
     if (Error e = next.loadStrict(primary, true, limit, encoding))
         return e;
@@ -2622,15 +2561,13 @@ Error Config::prepareFreshConfiguration(const std::filesystem::path &primary, ui
         return Error::fail("Fresh configuration requires an absent primary");
     std::error_code ec;
     const auto status = std::filesystem::symlink_status(backupPath(next._path), ec);
-    if ((ec && ec != std::errc::no_such_file_or_directory) ||
-        (!ec && std::filesystem::exists(status)))
+    if ((ec && ec != std::errc::no_such_file_or_directory) || (!ec && std::filesystem::exists(status)))
         return Error::fail("Fresh configuration requires an absent previous generation");
     *this = std::move(next);
     return Error::success();
 }
 
-Error Config::loadBackup(const std::filesystem::path &primary, uint64_t limit,
-                         IniValueEncoding encoding) {
+Error Config::loadBackup(const std::filesystem::path &primary, uint64_t limit, IniValueEncoding encoding) {
     if (primary.empty())
         return Error::fail("Invalid backup destination");
     if (Error e = requireNoTransaction(primary))
@@ -2663,16 +2600,15 @@ Error Config::restoreBackup(const std::filesystem::path &primary, const std::str
 }
 
 Error Config::restoreBackup(const std::filesystem::path &primary, const std::string &section,
-                            const std::string &revision, bool preservePrimary,
-                            std::filesystem::path &preservedPath) {
+                            const std::string &revision, bool preservePrimary, std::filesystem::path &preservedPath) {
     auto result = restoreBackupDetailed(primary, section, revision, preservePrimary);
     preservedPath = std::move(result.preservedPath);
     return result.error;
 }
 
-ConfigRecoveryResult Config::restoreBackupDetailed(const std::filesystem::path &primary,
-    const std::string &section, const std::string &revision, bool preservePrimary,
-    ConfigSaveFault fault, ConfigDomainValidator validator) {
+ConfigRecoveryResult Config::restoreBackupDetailed(const std::filesystem::path &primary, const std::string &section,
+                                                   const std::string &revision, bool preservePrimary,
+                                                   ConfigSaveFault fault, ConfigDomainValidator validator) {
     ConfigRecoveryResult result{ConfigSaveState::kFailed, Error::success(), {}};
     const auto failed = [&result](Error error) {
         result.error = std::move(error);
@@ -2690,8 +2626,8 @@ ConfigRecoveryResult Config::restoreBackupDetailed(const std::filesystem::path &
     Config current;
     if (Error e = current.loadBackup(absolute, _iniLimit, _encoding))
         return failed(std::move(e));
-    if (current._directoryIdentity != _directoryIdentity ||
-        current._sections != _loadedSections || current._loadedBytes != _loadedBytes)
+    if (current._directoryIdentity != _directoryIdentity || current._sections != _loadedSections ||
+        current._loadedBytes != _loadedBytes)
         return failed(Error::fail("Backup changed since validation"));
     if (current._recoveryPrimaryExists != _recoveryPrimaryExists ||
         current._recoveryPrimaryBytes != _recoveryPrimaryBytes)
@@ -2700,8 +2636,7 @@ ConfigRecoveryResult Config::restoreBackupDetailed(const std::filesystem::path &
         if (Error e = validator(current))
             return failed(std::move(e));
     // Never rotate the damaged primary over its recovery generation.
-    if ((!section.empty() && !current.hasSection(section)) ||
-        (section.empty() && !revision.empty()))
+    if ((!section.empty() && !current.hasSection(section)) || (section.empty() && !revision.empty()))
         return failed(Error::fail("Invalid recovery revision section"));
     Config observed;
     observed._iniLimit = _iniLimit;
@@ -2710,8 +2645,8 @@ ConfigRecoveryResult Config::restoreBackupDetailed(const std::filesystem::path &
     const bool readablePrimary = !observed.parseStrict(primaryBytes);
     if (!readablePrimary)
         observed._generation.clear();
-    const auto primaryRevision = readablePrimary && !section.empty() ?
-                                 observed.get(section, "revision") : std::string{};
+    const auto primaryRevision =
+        readablePrimary && !section.empty() ? observed.get(section, "revision") : std::string{};
     const auto backupRevision = section.empty() ? std::string{} : current.get(section, "revision");
     std::string generation;
     bool allocated = false;
@@ -2760,8 +2695,7 @@ ConfigRecoveryResult Config::restoreBackupDetailed(const std::filesystem::path &
     Config rechecked;
     if (Error e = rechecked.loadBackup(absolute, _iniLimit, _encoding))
         return failed(std::move(e));
-    if (rechecked._directoryIdentity != _directoryIdentity ||
-        rechecked._loadedBytes != _loadedBytes ||
+    if (rechecked._directoryIdentity != _directoryIdentity || rechecked._loadedBytes != _loadedBytes ||
         rechecked._recoveryPrimaryExists != _recoveryPrimaryExists ||
         rechecked._recoveryPrimaryBytes != _recoveryPrimaryBytes)
         return failed(Error::fail("Recovery observation changed before publication"));
@@ -2775,16 +2709,15 @@ ConfigRecoveryResult Config::restoreBackupDetailed(const std::filesystem::path &
         Config observedBackup;
         if (Error e = observedBackup.loadBackup(absolute, _iniLimit, _encoding))
             return e;
-        if (observedBackup._directoryIdentity != _directoryIdentity ||
-            observedBackup._loadedBytes != _loadedBytes ||
+        if (observedBackup._directoryIdentity != _directoryIdentity || observedBackup._loadedBytes != _loadedBytes ||
             observedBackup._recoveryPrimaryExists != _recoveryPrimaryExists ||
             observedBackup._recoveryPrimaryBytes != _recoveryPrimaryBytes)
             return Error::fail("Recovery observation changed at publication");
         return Error::success();
     };
     AtomicPublication publication;
-    if (Error e = writeAtomicBytes(absolute, current._loadedBytes, true, fault, &publication,
-                                   _iniLimit, &lock, absolute, beforeRestore)) {
+    if (Error e = writeAtomicBytes(absolute, current._loadedBytes, true, fault, &publication, _iniLimit, &lock,
+                                   absolute, beforeRestore)) {
         if (publication != AtomicPublication::kNotReplaced)
             result.state = ConfigSaveState::kUncertain;
         return failed(std::move(e));
@@ -2817,8 +2750,7 @@ Error Config::serializeAtomic(bool strict, std::string &out, std::string_view ge
         stream << kEncodingHeader << '\n';
     }
     if (strict && !generation.empty()) {
-        if (!validGeneration(generation) ||
-            !reserveBytes(kGenerationPrefix.size() + generation.size() + 1))
+        if (!validGeneration(generation) || !reserveBytes(kGenerationPrefix.size() + generation.size() + 1))
             return Error::fail("Invalid or oversized configuration generation");
         stream << kGenerationPrefix << generation << '\n';
     }

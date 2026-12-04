@@ -22,8 +22,7 @@ Error mountLooseContent(const ContentLaunchPlan &plan, std::unique_ptr<Archive> 
  * The caller must supply all protected roots and guard later writes.
  */
 Error prepareProfileDirectory(const std::filesystem::path &root, std::string_view targetId,
-                              const std::vector<std::filesystem::path> &protectedRoots,
-                              std::filesystem::path &out);
+                              const std::vector<std::filesystem::path> &protectedRoots, std::filesystem::path &out);
 
 /** Separate writable locations, under a caller-owned application data root. */
 struct ContentPaths {
@@ -37,25 +36,23 @@ struct ContentPaths {
  * encoded as single path components; cacheKey identifies the resolved data.
  * The caller must verify the data root and enforce safe writes.
  */
-Error contentPaths(const std::filesystem::path &dataRoot, std::string_view target,
-                   std::string_view profile, std::string_view cacheKey, ContentPaths &out);
+Error contentPaths(const std::filesystem::path &dataRoot, std::string_view target, std::string_view profile,
+                   std::string_view cacheKey, ContentPaths &out);
 
 /**
  * Compute paths with an engine-defined save compatibility namespace.
  * Settings and cache retain their existing profile/configuration scope.
  * The namespace must be stable across compatible content changes.
  */
-Error contentPathsForSave(const std::filesystem::path &dataRoot, std::string_view target,
-                          std::string_view profile, std::string_view saveNamespace,
-                          std::string_view cacheKey, ContentPaths &out);
+Error contentPathsForSave(const std::filesystem::path &dataRoot, std::string_view target, std::string_view profile,
+                          std::string_view saveNamespace, std::string_view cacheKey, ContentPaths &out);
 
 /**
  * Prepare namespaced paths with the same protected-root checks as the
  * legacy path helper. Existing saves are not automatically moved.
  */
 Error prepareContentPathsForSave(const std::filesystem::path &dataRoot, std::string_view target,
-                                 std::string_view profile, std::string_view saveNamespace,
-                                 std::string_view cacheKey,
+                                 std::string_view profile, std::string_view saveNamespace, std::string_view cacheKey,
                                  const std::vector<std::filesystem::path> &protectedRoots, ContentPaths &out);
 
 /**
@@ -65,8 +62,8 @@ Error prepareContentPathsForSave(const std::filesystem::path &dataRoot, std::str
  * Caller must include every protected root and guard writes
  * against concurrent filesystem mutation.
  */
-Error prepareContentPaths(const std::filesystem::path &dataRoot, std::string_view target,
-                          std::string_view profile, std::string_view cacheKey,
-                          const std::vector<std::filesystem::path> &protectedRoots, ContentPaths &out);
+Error prepareContentPaths(const std::filesystem::path &dataRoot, std::string_view target, std::string_view profile,
+                          std::string_view cacheKey, const std::vector<std::filesystem::path> &protectedRoots,
+                          ContentPaths &out);
 
 } // namespace reluva

@@ -27,12 +27,7 @@ namespace reluva {
 enum class IniValueEncoding { kPlain, kManaged };
 
 /** Publication status; an incomplete operation must be reconciled before retry. */
-enum class ConfigSaveState {
-    kCommitted,
-    kFailed,
-    kRecoveryRequired,
-    kUncertain
-};
+enum class ConfigSaveState { kCommitted, kFailed, kRecoveryRequired, kUncertain };
 
 /** Recoverable save outcome, including whether publication is known. */
 struct ConfigSaveResult {
@@ -66,13 +61,7 @@ enum class ConfigSavePoint {
 using ConfigSaveFault = std::function<bool(ConfigSavePoint)>;
 
 /** Result of inspecting and reconciling a pending publication. */
-enum class ConfigReconcileState {
-    kNoTransaction,
-    kAbandoned,
-    kCompleted,
-    kBlocked,
-    kUncertain
-};
+enum class ConfigReconcileState { kNoTransaction, kAbandoned, kCompleted, kBlocked, kUncertain };
 
 struct ConfigReconcileResult {
     ConfigReconcileState state;
@@ -173,8 +162,7 @@ public:
      * lines, duplicate sections/keys and invalid UTF-8. Missing files
      * are allowed only when requested. Failure preserves this object.
      */
-    Error loadStrict(const std::filesystem::path &path, bool allowMissing = false,
-                     uint64_t limit = kMainIniLimit,
+    Error loadStrict(const std::filesystem::path &path, bool allowMissing = false, uint64_t limit = kMainIniLimit,
                      IniValueEncoding encoding = IniValueEncoding::kPlain);
     /** Reject unsupported required metadata features; ordinary unknown keys remain inert. */
     Error checkRequiredFeatures() const;
@@ -185,8 +173,7 @@ public:
      * Other entries may belong to other configurations or unrelated applications.
      * A matching receipt is not authentication or permission to remove a file.
      */
-    static Error inspectStages(const std::filesystem::path &primary,
-                               std::vector<ConfigStageObservation> &out);
+    static Error inspectStages(const std::filesystem::path &primary, std::vector<ConfigStageObservation> &out);
     /** Inventory direct entries of named quarantine directories without reading their contents.
      * Unsafe directory candidates are reported but not traversed.
      * Results never authorize recovery or cleanup.
@@ -194,14 +181,12 @@ public:
     static Error inspectRecoveryDirectories(const std::filesystem::path &primary,
                                             std::vector<ConfigRecoveryDirectoryObservation> &out);
     /** Inspect a matching sealed stage for explicit preservation, not publication. */
-    static Error inspectStageRecovery(const std::filesystem::path &primary,
-                                      const std::filesystem::path &stage,
+    static Error inspectStageRecovery(const std::filesystem::path &primary, const std::filesystem::path &stage,
                                       ConfigStageRecovery &out);
     /** Move the exact inspected stage into a reserved recovery directory.
      * The receipt remains at its original pathname as evidence.
      */
-    static ConfigRecoveryResult confirmStageRecovery(ConfigStageRecovery &inspection,
-                                                      ConfigSaveFault fault = {});
+    static ConfigRecoveryResult confirmStageRecovery(ConfigStageRecovery &inspection, ConfigSaveFault fault = {});
     /** All section names, including global and engine sections. */
     std::vector<std::string> sections() const;
     /** Replace the settings file only after a complete same-directory temporary write. */
@@ -215,21 +200,20 @@ public:
      */
     Error saveRecoverable();
     /** Detailed publication status; optional synthetic checkpoint failures. */
-    ConfigSaveResult saveRecoverableDetailed(ConfigSaveFault fault = {},
-        ConfigDomainValidator validator = {}, std::string_view revisionSection = {});
+    ConfigSaveResult saveRecoverableDetailed(ConfigSaveFault fault = {}, ConfigDomainValidator validator = {},
+                                             std::string_view revisionSection = {});
     /**
      * Reconcile an interrupted recoverable save under the writer lock.
      * Compare exact recorded generations; refuse unexpected changes.
      * No pending transaction is a successful no-op. Reload afterward.
      */
-    static Error reconcileSaveTransaction(const std::filesystem::path &primary,
-                                          uint64_t limit = kMainIniLimit,
+    static Error reconcileSaveTransaction(const std::filesystem::path &primary, uint64_t limit = kMainIniLimit,
                                           IniValueEncoding encoding = IniValueEncoding::kPlain);
     /** Detailed reconciliation result; reload the configuration afterward. */
-    static ConfigReconcileResult reconcileSaveTransactionDetailed(
-        const std::filesystem::path &primary, uint64_t limit = kMainIniLimit,
-        IniValueEncoding encoding = IniValueEncoding::kPlain,
-        ConfigDomainValidator validator = {});
+    static ConfigReconcileResult reconcileSaveTransactionDetailed(const std::filesystem::path &primary,
+                                                                  uint64_t limit = kMainIniLimit,
+                                                                  IniValueEncoding encoding = IniValueEncoding::kPlain,
+                                                                  ConfigDomainValidator validator = {});
     /** Check a strict snapshot before preparing a multi-file operation. */
     Error checkRecoverableSnapshot() const;
     /** Read the previous generation and observe primary bytes for recovery. */
@@ -241,51 +225,44 @@ public:
      */
     Error restoreBackup(const std::filesystem::path &primary);
     /** Restore validated backup data with a fresh domain revision. */
-    Error restoreBackup(const std::filesystem::path &primary, const std::string &section,
-                        const std::string &revision);
+    Error restoreBackup(const std::filesystem::path &primary, const std::string &section, const std::string &revision);
     /**
      * Restore the inspected backup, optionally preserving the exact
      * observed primary in a new sibling file. On preservation success,
      * preservedPath identifies the copy even if later restoration fails.
      */
-    Error restoreBackup(const std::filesystem::path &primary, const std::string &section,
-                        const std::string &revision, bool preservePrimary,
-                        std::filesystem::path &preservedPath);
+    Error restoreBackup(const std::filesystem::path &primary, const std::string &section, const std::string &revision,
+                        bool preservePrimary, std::filesystem::path &preservedPath);
     /** Detailed restoration outcome, including any preserved original. */
-    ConfigRecoveryResult restoreBackupDetailed(const std::filesystem::path &primary,
-        const std::string &section, const std::string &revision, bool preservePrimary,
-        ConfigSaveFault fault = {}, ConfigDomainValidator validator = {});
+    ConfigRecoveryResult restoreBackupDetailed(const std::filesystem::path &primary, const std::string &section,
+                                               const std::string &revision, bool preservePrimary,
+                                               ConfigSaveFault fault = {}, ConfigDomainValidator validator = {});
     /**
      * Inspect an oversized or syntactically invalid generation for
      * explicit quarantine. Readable regular files only; valid INIs
      * are not eligible. Oversized contents are not loaded.
      */
-    static Error inspectQuarantine(const std::filesystem::path &primary,
-                                  ConfigRecoveryFile which, ConfigQuarantine &out,
-                                  uint64_t limit = kMainIniLimit,
-                                  IniValueEncoding encoding = IniValueEncoding::kPlain);
+    static Error inspectQuarantine(const std::filesystem::path &primary, ConfigRecoveryFile which,
+                                   ConfigQuarantine &out, uint64_t limit = kMainIniLimit,
+                                   IniValueEncoding encoding = IniValueEncoding::kPlain);
     /** Inspect with a trusted domain validator, retained through confirmation. */
-    static Error inspectDomainQuarantine(const std::filesystem::path &primary,
-                                        ConfigRecoveryFile which, ConfigQuarantine &out,
-                                        uint64_t limit, IniValueEncoding encoding,
-                                        ConfigDomainValidator validator);
+    static Error inspectDomainQuarantine(const std::filesystem::path &primary, ConfigRecoveryFile which,
+                                         ConfigQuarantine &out, uint64_t limit, IniValueEncoding encoding,
+                                         ConfigDomainValidator validator);
     /**
      * Move the inspected file into a new exclusive sibling directory.
      * No replacement of an existing destination. If the move occurred,
      * preservedPath identifies it even if synchronization fails.
      */
-    static Error confirmQuarantine(ConfigQuarantine &inspection,
-                                   std::filesystem::path &preservedPath);
+    static Error confirmQuarantine(ConfigQuarantine &inspection, std::filesystem::path &preservedPath);
     /** Detailed quarantine outcome, including a candidate path on uncertain move. */
-    static ConfigRecoveryResult confirmQuarantineDetailed(ConfigQuarantine &inspection,
-                                                          ConfigSaveFault fault = {});
+    static ConfigRecoveryResult confirmQuarantineDetailed(ConfigQuarantine &inspection, ConfigSaveFault fault = {});
     /**
      * Prepare an empty strict snapshot only when both generations are
      * absent. Caller supplies valid new domain settings and saves with
      * saveRecoverable; no saved generation is deleted by this operation.
      */
-    Error prepareFreshConfiguration(const std::filesystem::path &primary,
-                                    uint64_t limit = kMainIniLimit,
+    Error prepareFreshConfiguration(const std::filesystem::path &primary, uint64_t limit = kMainIniLimit,
                                     IniValueEncoding encoding = IniValueEncoding::kPlain);
     /** Whether recovery inspection observed a primary file. */
     bool recoveryPrimaryExists() const { return _recoveryObserved && _recoveryPrimaryExists; }

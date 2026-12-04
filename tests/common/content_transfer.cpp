@@ -86,14 +86,12 @@ void testTransfer(const std::filesystem::path &tmp) {
     auto stale = reopened;
     reopened.selected[1] = d;
     const auto beforeFailure = reopened.revision;
-    const auto failed = writeContentImportDraftDetailed(root, reopened, [](ConfigSavePoint point) {
-        return point == ConfigSavePoint::kSerialize;
-    });
+    const auto failed = writeContentImportDraftDetailed(
+        root, reopened, [](ConfigSavePoint point) { return point == ConfigSavePoint::kSerialize; });
     CHECK(failed.state == ConfigSaveState::kFailed);
     CHECK(reopened.revision == beforeFailure);
-    const auto interrupted = writeContentImportDraftDetailed(root, reopened, [](ConfigSavePoint point) {
-        return point == ConfigSavePoint::kFinalize;
-    });
+    const auto interrupted = writeContentImportDraftDetailed(
+        root, reopened, [](ConfigSavePoint point) { return point == ConfigSavePoint::kFinalize; });
     CHECK(interrupted.state == ConfigSaveState::kRecoveryRequired);
     CHECK(reopened.revision == beforeFailure);
     ContentImportDraft blockedRead = reopened;
@@ -114,7 +112,7 @@ void testTransfer(const std::filesystem::path &tmp) {
     // Interrupt after the reservation has been published but before its
     // transaction is finalized. No profile may be created on this call.
     CHECK(materializeContentImportDraft(root, reopened, "engine", "game", catalog, imported,
-        [](ConfigSavePoint point) { return point == ConfigSavePoint::kFinalize; }));
+                                        [](ConfigSavePoint point) { return point == ConfigSavePoint::kFinalize; }));
     CHECK(reconcileContentImportDraft(root, target, a).state == ConfigReconcileState::kCompleted);
     CHECK(!readContentImportDraft(root, target, a, reopened));
     CHECK(!reopened.reservedProfileId.empty());
@@ -122,7 +120,7 @@ void testTransfer(const std::filesystem::path &tmp) {
     // Interrupt publication of the reserved profile itself, then reconcile
     // using the profile recovery API and retry the original draft.
     CHECK(materializeContentImportDraft(root, reopened, "engine", "game", catalog, imported, {},
-        [](ConfigSavePoint point) { return point == ConfigSavePoint::kFinalize; }));
+                                        [](ConfigSavePoint point) { return point == ConfigSavePoint::kFinalize; }));
     CHECK(reconcileStoredProfile(root, target, reservedAfterFailure).state == ConfigReconcileState::kCompleted);
     CHECK(!materializeContentImportDraft(root, reopened, "engine", "game", catalog, imported));
     CHECK(imported.profileId == reservedAfterFailure);
@@ -161,5 +159,5 @@ void testTransfer(const std::filesystem::path &tmp) {
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.content_transfer", {
-    {"portable profile transfer", testTransfer},
-});
+                                                                            {"portable profile transfer", testTransfer},
+                                                                        });

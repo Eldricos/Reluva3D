@@ -90,7 +90,8 @@ Error readManifest(const std::filesystem::path &path, ModInfo &mod) {
         if (eq == std::string::npos || section.empty())
             return Error::fail("Invalid manifest line");
         const auto key = fs::toLower(trim(std::string_view(line).substr(0, eq)));
-        if (key.empty() || !fields.emplace(std::make_pair(section, key), trim(std::string_view(line).substr(eq + 1))).second)
+        if (key.empty() ||
+            !fields.emplace(std::make_pair(section, key), trim(std::string_view(line).substr(eq + 1))).second)
             return Error::fail("Empty or duplicate manifest key");
     }
     if (!in.eof() || in.bad())

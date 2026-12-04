@@ -42,8 +42,8 @@ inline bool validContentName(std::string_view name) {
         while (!device.empty() && device.back() == ' ')
             device.pop_back();
         if (device == "CON" || device == "PRN" || device == "AUX" || device == "NUL" ||
-            (device.size() == 4 && (device.starts_with("COM") || device.starts_with("LPT")) &&
-             device[3] >= '1' && device[3] <= '9'))
+            (device.size() == 4 && (device.starts_with("COM") || device.starts_with("LPT")) && device[3] >= '1' &&
+             device[3] <= '9'))
             return false;
         if (end == std::string_view::npos)
             return true;
