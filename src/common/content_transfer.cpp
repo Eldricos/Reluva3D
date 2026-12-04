@@ -6,6 +6,7 @@
 #include "common/config.h"
 #include "common/content_identity.h"
 #include "common/content_names.h"
+#include "common/content_path_checks.h"
 
 #include <algorithm>
 #include <charconv>
@@ -411,6 +412,105 @@ Error materializeContentImportDraft(const std::filesystem::path &root, const Con
                                       catalog, current.selected, candidate))
         return e;
     return createStoredContentProfile(root, current.targetId, candidate.name, candidate.choices, out);
+}
+
+Error inspectDraftModReferences(const std::filesystem::path &root, std::string_view localId,
+                                std::vector<DraftModReference> &out) {
+    if (!validLocalContentId(localId) || !root.is_absolute())
+        return Error::fail("Invalid draft reference inventory request");
+    for (const auto &part : root.relative_path())
+        if (part == "." || part == "..")
+            return Error::fail("Invalid draft inventory root");
+    std::vector<DraftModReference> references;
+    std::error_code ec;
+    std::filesystem::directory_iterator targets(root, ec), end;
+    if (ec)
+        return Error::fail("Cannot enumerate draft inventory");
+    for (; targets != end; targets.increment(ec)) {
+        if (ec)
+            return Error::fail("Cannot enumerate draft inventory");
+        const auto raw = targets->path().filename().u8string();
+        const std::string name(raw.begin(), raw.end());
+        if (!name.starts_with("target-"))
+            continue;
+        const auto targetId = name.substr(7);
+        const auto status = targets->symlink_status(ec);
+        if (ec || !validLocalContentId(targetId) || !std::filesystem::is_directory(status) ||
+            !plainContentEntry(targets->path(), status))
+            return Error::fail("Unsafe target directory in draft inventory");
+        std::set<std::string> ids;
+        std::filesystem::directory_iterator files(targets->path(), ec);
+        if (ec)
+            return Error::fail("Cannot enumerate target drafts");
+        for (; files != end; files.increment(ec)) {
+            if (ec)
+                return Error::fail("Cannot enumerate target drafts");
+            const auto rawFile = files->path().filename().u8string();
+            const std::string filename(rawFile.begin(), rawFile.end());
+            if (!filename.starts_with("draft-"))
+                continue;
+            if (filename.ends_with(".ini.transaction") || filename.find(".quarantine-") != std::string::npos)
+                return Error::fail("Draft recovery evidence blocks reference inventory");
+            if (!filename.ends_with(".ini") && !filename.ends_with(".ini.previous"))
+                continue;
+            const auto id = filename.substr(6, 32);
+            if (!validLocalContentId(id) ||
+                (filename != "draft-" + id + ".ini" && filename != "draft-" + id + ".ini.previous"))
+                return Error::fail("Invalid draft inventory filename");
+            ids.insert(id);
+        }
+        if (ec)
+            return Error::fail("Cannot enumerate target drafts");
+        for (const auto &id : ids) {
+            std::filesystem::path path;
+            if (Error e = draftPath(root, targetId, id, path))
+                return e;
+            if (Error e = Config::checkNoPendingTransaction(path))
+                return e;
+            for (const bool previous : {false, true}) {
+                auto generation = path;
+                if (previous)
+                    generation += ".previous";
+                const auto entry = std::filesystem::symlink_status(generation, ec);
+                if (ec == std::errc::no_such_file_or_directory)
+                    continue;
+                if (ec)
+                    return Error::fail("Cannot inspect draft generation");
+                if (!std::filesystem::exists(entry))
+                    continue;
+                if (!plainContentFile(generation, entry))
+                    return Error::fail("Unsafe draft generation");
+                Config file;
+                if (previous) {
+                    if (Error e = file.loadBackup(path, kPortableIniLimit, IniValueEncoding::kManaged))
+                        return e;
+                } else if (Error e = file.loadStrict(path, false, kPortableIniLimit, IniValueEncoding::kManaged)) {
+                    return e;
+                }
+                ContentImportDraft draft;
+                if (Error e = decodeDraft(file, targetId, id, draft))
+                    return e;
+                if (std::find(draft.selected.begin(), draft.selected.end(), localId) != draft.selected.end())
+                    references.push_back({targetId, id, previous});
+            }
+        }
+    }
+    if (ec)
+        return Error::fail("Cannot enumerate draft inventory");
+    out = std::move(references);
+    return Error::success();
+}
+
+Error inspectProfileAndDraftReferences(const std::filesystem::path &root, std::string_view localId,
+                                      bool &referenced) {
+    std::vector<StoredModReference> profiles;
+    if (Error e = inspectStoredModReferences(root, localId, profiles))
+        return e;
+    std::vector<DraftModReference> drafts;
+    if (Error e = inspectDraftModReferences(root, localId, drafts))
+        return e;
+    referenced = !profiles.empty() || !drafts.empty();
+    return Error::success();
 }
 
 } // namespace reluva
