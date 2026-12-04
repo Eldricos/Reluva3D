@@ -29,6 +29,11 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
   bar's places and not others, not by whether the officer has more of the
   type; what decides it would come from tracing its picture's readers
   ([systems/maps.md](systems/maps.md#the-interface)).
+- **The debriefing's see-through fade:** a recording shows the panels
+  fading in see-through; the toolkit's level they're drawn at is traced
+  (`0x48977c`), how the picture drawers take it isn't. Reluva takes it as
+  the pictures' and words' opacity
+  ([systems/objectives.md](systems/objectives.md#the-debriefing)).
 
 ## Inferred
 

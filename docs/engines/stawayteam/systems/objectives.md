@@ -209,8 +209,12 @@ Rules.txt's `Debriefing Screen` (`CStarTrekDebriefingMenu`, made at
 - **Three panels** fading in over 0.75 seconds each, from 0.75, 1.25 and
   1.75 seconds (`0x48a898`), `Interface/Mission Debrief Fade.ogg` as each
   starts (`0x4895ae`), and out again on leaving: each panel and what's on
-  it drawn through the toolkit's brightness, in its six steps, from
-  dark (`0x48977c`), not see-through.
+  it drawn at the toolkit's level for it (`0x48977c`), 0 to 255
+  (`0x44c4f0`). A recording shows the panels and their words faded in
+  see-through, from nothing over the stars, the title's pixels only ever
+  brighter than what's under them, as the level taken as an alpha would
+  draw them (the credits' lines under headings take it so,
+  `0x4876f8`); how the drawers take it isn't traced *(inferred)*.
 - **The mission's**, `Mission Background` at `Success Pos` (22, 50)
   (`0x48a600`): "MISSION SUCCESSFUL" in `Placar Condensed`, "PRIMARY
   OBJECTIVES COMPLETE" and "TIME TAKEN: " in `Placar Blue`, each centred
@@ -279,7 +283,8 @@ under the buttons as above. LOAD GAME opens the Load Game screen
 ([menus.md](menus.md#saved-games)).
 
 The debriefing (`ui/debriefing.cpp`) comes between a mission completed
-and the next, as above; its first line, with its voice-over, is set as
+and the next, as above, its panels and their words faded in and out
+see-through by the toolkit's level; its first line, with its voice-over, is set as
 the text's panel ends its fading in, and nothing goes on before, as the
 program's, and they go on by themselves half a second after their
 voice-over, or at once without one; CONTINUE or Space shows a line

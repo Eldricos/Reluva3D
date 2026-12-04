@@ -36,9 +36,9 @@ public:
     /** `data` must outlive it. */
     explicit ObjectiveList(const Archive &data);
 
-    /** Draws `lines` from (x, y), `width` across, `spacing` between them, at `brightness` (0-1). */
+    /** Draws `lines` from (x, y), `width` across, `spacing` between them, `opacity` (0-255) see-through. */
     void draw(Surface &screen, int x, int y, int width, int spacing, const std::vector<ObjectiveLine> &lines,
-              float brightness = 1.0f) const;
+              int opacity = 255) const;
 
 private:
     Font _heading;

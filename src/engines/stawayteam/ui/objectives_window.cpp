@@ -39,14 +39,14 @@ ObjectiveList::ObjectiveList(const Archive &data) {
 }
 
 void ObjectiveList::draw(Surface &screen, int x, int y, int width, int spacing, const std::vector<ObjectiveLine> &lines,
-                         float brightness) const {
+                         int opacity) const {
     for (const bool primary : {true, false}) {
         bool headed = false;
         for (const ObjectiveLine &line : lines) {
             if (line.primary != primary)
                 continue;
             if (!headed && _heading.loaded()) {
-                _heading.draw(screen, x, y, primary ? "Primary Objectives" : "Secondary Objectives", 255, brightness);
+                _heading.draw(screen, x, y, primary ? "Primary Objectives" : "Secondary Objectives", opacity);
                 y += _heading.height() + kIconGap;
             }
             headed = true;
@@ -56,11 +56,11 @@ void ObjectiveList::draw(Surface &screen, int x, int y, int width, int spacing, 
             const int textW = width - icon.w - kIconGap;
             const auto wrapped = _text.loaded() ? _text.wrap(line.text, textW) : std::vector<std::string>{};
             const int textH = int(wrapped.size()) * _text.height();
-            const float lit = brightness * (line.status == ObjectiveStatus::kDisabled ? kDisabledBrightness : 1.0f);
-            blit16(screen, brightness < 1.0f ? dimmed(icon, brightness) : icon, x, y + (textH - icon.h) / 2);
+            const float lit = line.status == ObjectiveStatus::kDisabled ? kDisabledBrightness : 1.0f;
+            blit16(screen, icon, x, y + (textH - icon.h) / 2, opacity);
             int ly = y;
             for (const std::string &l : wrapped) {
-                _text.draw(screen, x + icon.w + kIconGap, ly, l, 255, lit);
+                _text.draw(screen, x + icon.w + kIconGap, ly, l, opacity, lit);
                 ly += _text.height();
             }
             y += std::max(textH, icon.h) + spacing;
