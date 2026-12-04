@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/stawayteam/ui/objectives_window.h"
+#include "engines/stawayteam/ui/blend.h"
 
 #include "engines/stawayteam/ui/layout.h"
 #include "engines/stawayteam/ui/widgets.h"
@@ -56,7 +57,7 @@ void ObjectiveList::draw(Surface &screen, int x, int y, int width, int spacing, 
             const auto wrapped = _text.loaded() ? _text.wrap(line.text, textW) : std::vector<std::string>{};
             const int textH = int(wrapped.size()) * _text.height();
             const float lit = brightness * (line.status == ObjectiveStatus::kDisabled ? kDisabledBrightness : 1.0f);
-            image::blit(screen, brightness < 1.0f ? dimmed(icon, brightness) : icon, x, y + (textH - icon.h) / 2);
+            blit16(screen, brightness < 1.0f ? dimmed(icon, brightness) : icon, x, y + (textH - icon.h) / 2);
             int ly = y;
             for (const std::string &l : wrapped) {
                 _text.draw(screen, x + icon.w + kIconGap, ly, l, 255, lit);
@@ -93,7 +94,7 @@ bool ObjectivesWindow::handleEvent(const Event &ev, audio::Mixer *mixer) {
 }
 
 void ObjectivesWindow::draw(Surface &screen, const std::vector<ObjectiveLine> &lines) const {
-    image::blit(screen, _background, _x, _y);
+    blit16(screen, _background, _x, _y);
     _list.draw(screen, _x + _listX, _y + _listY, _listW, _spacing, lines);
     _buttons.draw(screen);
 }
@@ -177,7 +178,7 @@ EndGameWindow::Choice EndGameWindow::handleEvent(const Event &ev, audio::Mixer *
 void EndGameWindow::draw(Surface &screen, const std::vector<ObjectiveLine> &lines) const {
     // The message wrapped and centred across the top of its place, the
     // objectives under it (0x50cef0).
-    image::blit(screen, _background, _x, _y);
+    blit16(screen, _background, _x, _y);
     int below = 0;
     if (_font.loaded()) {
         _font.drawWrapped(screen, _x + _textX + _textW / 2, _y + _textY, _textW, _message, Font::Align::kCenter);

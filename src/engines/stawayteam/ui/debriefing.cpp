@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/stawayteam/ui/debriefing.h"
+#include "engines/stawayteam/ui/blend.h"
 
 #include "audio/decode.h"
 #include "engines/stawayteam/formats/frame.h"
@@ -188,12 +189,12 @@ DebriefingScreen::Choice DebriefingScreen::handleEvent(const Event &ev, uint64_t
 
 void DebriefingScreen::draw(Surface &screen, uint64_t now) {
     update(now);
-    image::blit(screen, _background, 0, 0);
+    blit16(screen, _background, 0, 0);
     // Each panel faded in and out through the toolkit's brightness, in its
     // six steps (0x48977c).
     const auto bright = [&](size_t panel) { return toolkitScale(shown(panel)); };
     const auto blitPanel = [&](const image::Image &picture, int x, int y, size_t panel) {
-        image::blit(screen, bright(panel) < 1.0f ? dimmed(picture, bright(panel)) : picture, x, y);
+        blit16(screen, bright(panel) < 1.0f ? dimmed(picture, bright(panel)) : picture, x, y);
     };
     // The mission's panel: its success, its primary objectives complete, and
     // the time taken, each centred about its middle at its row (0x48a600).

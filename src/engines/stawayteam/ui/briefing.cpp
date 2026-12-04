@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/stawayteam/ui/briefing.h"
+#include "engines/stawayteam/ui/blend.h"
 
 #include "audio/decode.h"
 #include "engines/stawayteam/formats/frame.h"
@@ -329,9 +330,9 @@ void BriefingScreen::drawText(Surface &screen) {
     int indent = 0;
     int narrow = 0;
     if (_portrait.w) {
-        image::blit(screen, _portraitBackground, x, y);
-        image::blit(screen, _portrait, x + (_portraitBackground.w - _portrait.w) / 2,
-                    y + (_portraitBackground.h - _portrait.h) / 2);
+        blit16(screen, _portraitBackground, x, y);
+        blit16(screen, _portrait, x + (_portraitBackground.w - _portrait.w) / 2,
+               y + (_portraitBackground.h - _portrait.h) / 2);
         indent = _portraitBackground.w + 2;
         narrow = lineHeight > 0 ? _portraitBackground.h / lineHeight + 1 : 0;
     }
@@ -373,11 +374,11 @@ void BriefingScreen::drawText(Surface &screen) {
     _bar.track = std::max(0, _bar.background.h - _bar.upDefault.h - _bar.downDefault.h);
     _bar.thumbLength = std::max(kLeastThumb, _bar.track * _bar.track / (_bar.track + _bar.most));
     _bar.thumbTop = _bar.y + _bar.upDefault.h + _scroll * (_bar.track - _bar.thumbLength) / _bar.most;
-    image::blit(screen, _bar.background, _bar.x, _bar.y);
-    image::blit(screen, _bar.pressed < 0 ? _bar.upPress : _bar.upDefault, _bar.x, _bar.y);
+    blit16(screen, _bar.background, _bar.x, _bar.y);
+    blit16(screen, _bar.pressed < 0 ? _bar.upPress : _bar.upDefault, _bar.x, _bar.y);
     const image::Image &down = _bar.pressed > 0 ? _bar.downPress : _bar.downDefault;
-    image::blit(screen, down, _bar.x + _bar.background.w - down.w, _bar.y + _bar.background.h - down.h);
-    image::blit(screen, stretched(_bar.thumb, _bar.background.w, _bar.thumbLength), _bar.x, _bar.thumbTop);
+    blit16(screen, down, _bar.x + _bar.background.w - down.w, _bar.y + _bar.background.h - down.h);
+    blit16(screen, stretched(_bar.thumb, _bar.background.w, _bar.thumbLength), _bar.x, _bar.thumbTop);
 }
 
 bool BriefingScreen::clickBar(int x, int y) {
@@ -406,7 +407,7 @@ bool BriefingScreen::clickBar(int x, int y) {
 
 void BriefingScreen::draw(Surface &screen, uint64_t now) {
     update(now);
-    image::blit(screen, _background, 0, 0);
+    blit16(screen, _background, 0, 0);
     for (const StaticText &t : _texts)
         t.draw(screen, 0, 0);
     for (const RandomNumbers &n : _numbers)
@@ -416,7 +417,7 @@ void BriefingScreen::draw(Surface &screen, uint64_t now) {
         int mx = 0;
         int my = 0;
         readPoint(_def, "MovieDisplay Pos", mx, my);
-        image::blit(screen, _movie->frame(), mx, my);
+        blit16(screen, _movie->frame(), mx, my);
     }
     drawText(screen);
     // The title and the prompt, each centred on its place (0x474780).

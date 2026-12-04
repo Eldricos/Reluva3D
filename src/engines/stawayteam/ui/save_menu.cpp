@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/stawayteam/ui/save_menu.h"
+#include "engines/stawayteam/ui/blend.h"
 
 #include "engines/stawayteam/ui/layout.h"
 #include "engines/stawayteam/ui/main_menu.h"
@@ -199,7 +200,7 @@ SaveGameScreen::Choice SaveGameScreen::handleEvent(const Event &ev, audio::Mixer
 void SaveGameScreen::draw(Surface &screen, uint64_t now) {
     const float dt = _last ? float(now - std::min(now, _last)) / 1000.0f : 0.0f;
     _last = now;
-    image::blit(screen, _background, 0, 0);
+    blit16(screen, _background, 0, 0);
     for (const StaticText &t : _texts)
         t.draw(screen, 0, 0);
     for (RandomNumbers &n : _numbers) {
@@ -262,7 +263,7 @@ void SaveGameScreen::draw(Surface &screen, uint64_t now) {
         int ix = 0;
         int iy = 0;
         readPoint(_def, "Image Pos", ix, iy);
-        image::blit(screen, shown->picture, ix, iy);
+        blit16(screen, shown->picture, ix, iy);
     }
     if (shown) {
         // At Time Pos its mission time, hours, minutes and seconds: the

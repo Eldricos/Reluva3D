@@ -35,6 +35,7 @@ reluva_add_engine(stawayteam
         ui/sound_options.cpp
         ui/static_text.cpp
         ui/animation.cpp
+        ui/blend.cpp
         ui/briefing.cpp
         ui/debriefing.cpp
         ui/escape_menu.cpp

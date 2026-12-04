@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/stawayteam/ui/widgets.h"
+#include "engines/stawayteam/ui/blend.h"
 
 #include <algorithm>
 #include <cctype>
@@ -174,7 +175,7 @@ void PictureButton::draw(Surface &screen, int originX, int originY, uint64_t now
     const int x = originX + _x;
     const int y = originY + _y;
     // Through the toolkit's brightness, in its six steps (0x5ba92e).
-    image::blit(screen, dimmed(_picture, toolkitScale(_brightness)), x, y);
+    blit16(screen, dimmed(_picture, toolkitScale(_brightness)), x, y);
     const int in = _pressed && _hover ? 1 : 0;
     // A disabled one's label at the picture's dimness (inferred).
     if (_font && _font->loaded())
@@ -222,7 +223,7 @@ void Toggle::draw(Surface &screen, int originX, int originY) const {
     const int x = originX + _x;
     const int y = originY + _y;
     // Held down on, or checked: its Press picture (0x4e63c1, 0x4e63db).
-    image::blit(screen, (_pressed && _hover) || _checked ? _press : _normal, x, y);
+    blit16(screen, (_pressed && _hover) || _checked ? _press : _normal, x, y);
     const int box = std::max(_normal.w, _press.w);
     // The box taken as square.
     if (_checked && !(_pressed && _hover))

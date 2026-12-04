@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/stawayteam/ui/net_menus.h"
+#include "engines/stawayteam/ui/blend.h"
 
 #include "engines/stawayteam/formats/rds_script.h"
 #include "engines/stawayteam/game/team.h"
@@ -239,7 +240,7 @@ ChooseNetGameScreen::Choice ChooseNetGameScreen::update(uint64_t now) {
 }
 
 void ChooseNetGameScreen::draw(Surface &screen, uint64_t now) const {
-    image::blit(screen, _background, _x, _y);
+    blit16(screen, _background, _x, _y);
     for (const StaticText &t : _texts)
         t.draw(screen, _x, _y);
     _buttons.draw(screen);
@@ -404,7 +405,7 @@ NetLobbyScreen::Choice NetLobbyScreen::update(uint64_t now) {
 }
 
 void NetLobbyScreen::draw(Surface &screen, uint64_t now) const {
-    image::blit(screen, _background, 0, 0);
+    blit16(screen, _background, 0, 0);
     const Point chat = point(_def, "Chat Pos");
     const Point margin = point(_def, "ChatMargin Size");
     const Point players = point(_def, "PlayerList Pos");
@@ -415,11 +416,11 @@ void NetLobbyScreen::draw(Surface &screen, uint64_t now) const {
     const Point input = point(_def, "ChatInput Pos");
     const Point field = point(_def, "ChatFieldInput Pos");
     const Point countdown = point(_def, "Countdown Pos");
-    image::blit(screen, _chatWindow, chat.x, chat.y);
-    image::blit(screen, _playerList, players.x, players.y);
-    image::blit(screen, _missionList, missions.x, missions.y);
-    image::blit(screen, _missionDescription, description.x, description.y);
-    image::blit(screen, _chatInput, input.x, input.y);
+    blit16(screen, _chatWindow, chat.x, chat.y);
+    blit16(screen, _playerList, players.x, players.y);
+    blit16(screen, _missionList, missions.x, missions.y);
+    blit16(screen, _missionDescription, description.x, description.y);
+    blit16(screen, _chatInput, input.x, input.y);
     for (const StaticText &t : _texts)
         t.draw(screen, 0, 0);
     _buttons.draw(screen);

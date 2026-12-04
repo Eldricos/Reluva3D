@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/stawayteam/ui/team_selection.h"
+#include "engines/stawayteam/ui/blend.h"
 
 #include "engines/stawayteam/formats/binary_object.h"
 #include "engines/stawayteam/formats/rds_script.h"
@@ -590,7 +591,7 @@ void TeamSelectionScreen::drawInventory(Surface &screen) {
     readPoint(_def, "Inventory Pos", px, py);
     readPoint(_def, "Inventory Strip Pos", sx, sy);
     readPoint(_def, "Inventory Icon Size", iw, ih);
-    image::blit(screen, _inventoryBackground, px, py);
+    blit16(screen, _inventoryBackground, px, py);
     const int gap = _def ? int(_def->integer("Inventory Icon Spacing").value_or(0)) : 0;
     const auto columns = inventoryColumns();
     // A column a type, its items from the strip upward (0x423040): each
@@ -621,9 +622,9 @@ void TeamSelectionScreen::drawInventory(Surface &screen) {
             const ItemDefinition *item = columns[c][r];
             const int cy = py + sy - int(r) * (ih + gap);
             fill(cx, cy, kBehindItem, 255);
-            image::blit(screen, _itemFrame, cx + (iw - _itemFrame.w) / 2, cy + (ih - _itemFrame.h) / 2);
+            blit16(screen, _itemFrame, cx + (iw - _itemFrame.w) / 2, cy + (ih - _itemFrame.h) / 2);
             const image::Image &icon = itemIcon(item->iconImage);
-            image::blit(screen, icon, cx + (iw - icon.w) / 2, cy + (ih - icon.h) / 2);
+            blit16(screen, icon, cx + (iw - icon.w) / 2, cy + (ih - icon.h) / 2);
         }
     }
     // The item under the mouse, centred under the strip (0x5eb345).
@@ -644,7 +645,7 @@ void TeamSelectionScreen::drawDescription(Surface &screen, uint64_t now) {
     // background, the words typed out beside and under it (0x5e8ec0).
     const int wx = (_background.w - _descriptionBackground.w) / 2;
     const int wy = (_background.h - _descriptionBackground.h) / 2;
-    image::blit(screen, _descriptionBackground, wx, wy);
+    blit16(screen, _descriptionBackground, wx, wy);
     int dx = 0;
     int dy = 0;
     int mx = 0;
@@ -660,10 +661,10 @@ void TeamSelectionScreen::drawDescription(Surface &screen, uint64_t now) {
         int indent = 0;
         int narrow = 0;
         if (_descriptionIconBackground.w) {
-            image::blit(screen, _descriptionIconBackground, left, y);
+            blit16(screen, _descriptionIconBackground, left, y);
             const image::Image &icon = itemIcon(_descriptionIcon);
-            image::blit(screen, icon, left + (_descriptionIconBackground.w - icon.w) / 2,
-                        y + (_descriptionIconBackground.h - icon.h) / 2);
+            blit16(screen, icon, left + (_descriptionIconBackground.w - icon.w) / 2,
+                   y + (_descriptionIconBackground.h - icon.h) / 2);
             indent = _descriptionIconBackground.w + 4;
             narrow = _descriptionIconBackground.h / std::max(1, _font.height()) + 1;
         }
@@ -685,9 +686,9 @@ void TeamSelectionScreen::drawCharacter(Surface &screen, size_t member) {
     int px = 0;
     int py = 0;
     readPoint(_def, "PortraitDisplay Pos", px, py);
-    image::blit(screen, _portraitBackground, cx + px, cy + py);
-    image::blit(screen, p.portrait, cx + px + (_portraitBackground.w - p.portrait.w) / 2,
-                cy + py + (_portraitBackground.h - p.portrait.h) / 2);
+    blit16(screen, _portraitBackground, cx + px, cy + py);
+    blit16(screen, p.portrait, cx + px + (_portraitBackground.w - p.portrait.w) / 2,
+           cy + py + (_portraitBackground.h - p.portrait.h) / 2);
     if (!_font.loaded())
         return;
     // A line each, its value after its label (0x5e8756).
@@ -718,7 +719,7 @@ void TeamSelectionScreen::drawCharacter(Surface &screen, size_t member) {
         cut.rgba.resize(size_t(shown) * size_t(bar.h) * 4);
         for (int r = 0; r < bar.h; ++r)
             std::copy_n(bar.pixel(0, r), size_t(shown) * 4, cut.pixel(0, r));
-        image::blit(screen, cut, cx + ax, y);
+        blit16(screen, cut, cx + ax, y);
         _font.draw(screen, cx + ax + 2, y, a.name);
         const std::string value = std::to_string(a.value);
         _font.draw(screen, cx + ax + width - _font.width(value), y, value);
@@ -744,7 +745,7 @@ void TeamSelectionScreen::drawRoster(Surface &screen) {
     int rx = 0;
     int ry = 0;
     readPoint(_def, "RosterDisplay Pos", rx, ry);
-    image::blit(screen, _rosterBackground, rx, ry);
+    blit16(screen, _rosterBackground, rx, ry);
     _fieldButtons.draw(screen);
     int ix = 0;
     int iy = 0;
@@ -772,9 +773,9 @@ void TeamSelectionScreen::drawRoster(Surface &screen) {
         const int cx = ix + ox + int(i) % perRow * step;
         const int cy = iy + oy + int(i) / perRow * step;
         const image::Image &bg = int(shown[i]) == _rosterChosen ? _iconSelected : _iconBackground;
-        image::blit(screen, bg, cx, cy);
+        blit16(screen, bg, cx, cy);
         const image::Image &icon = pictures(shown[i]).icon;
-        image::blit(screen, icon, cx + (bg.w - icon.w) / 2, cy + (bg.h - icon.h) / 2);
+        blit16(screen, icon, cx + (bg.w - icon.w) / 2, cy + (bg.h - icon.h) / 2);
     }
     // The field's name, at the end of the third column and second row
     // (0x5e61e9).
@@ -910,7 +911,7 @@ void TeamSelectionScreen::drawMission(Surface &screen, uint64_t now) {
 }
 
 void TeamSelectionScreen::draw(Surface &screen, uint64_t now) {
-    image::blit(screen, _background, 0, 0);
+    blit16(screen, _background, 0, 0);
     for (const StaticText &t : _texts)
         t.draw(screen, 0, 0);
     int cx = 0;
@@ -919,7 +920,7 @@ void TeamSelectionScreen::draw(Surface &screen, uint64_t now) {
         drawInventory(screen);
     } else {
         readPoint(_def, "CharacterDisplay Pos", cx, cy);
-        image::blit(screen, _characterBackground, cx, cy);
+        blit16(screen, _characterBackground, cx, cy);
         const int shown = shownMember();
         if (shown >= 0)
             drawCharacter(screen, size_t(shown));

@@ -56,12 +56,6 @@ None yet.
   field left without its `{`, could be read differently
   ([formats/text-object.md](formats/text-object.md#in-reluva)).
 
-- **Blended pixels** of the game's pictures are mixed with what's behind
-  them in 8 bits a channel by their alpha, where the original mixes in
-  its 16-bit colours, by steps of a 64th or a 32nd rounded down, 255
-  falling just short of opaque: a step of colour at most
-  ([formats/frm16.md](formats/frm16.md#blended-pixels)).
-
 ## Additions outside the game
 
 <!-- What Reluva adds around the game: viewers, tools, settings. -->

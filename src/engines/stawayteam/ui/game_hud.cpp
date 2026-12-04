@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/stawayteam/ui/game_hud.h"
+#include "engines/stawayteam/ui/blend.h"
 
 #include "engines/stawayteam/ui/animation.h"
 #include "engines/stawayteam/ui/button.h"
@@ -298,23 +299,23 @@ void GameHud::draw(Surface &screen, uint64_t now, int selected, float cameraX, f
     int iy = 0;
     readPoint(_custom, "Info Pos", ix, iy);
     const int infoY = infoTop(now);
-    image::blit(screen, picture("Info Bar/Background"), ix, infoY);
+    blit16(screen, picture("Info Bar/Background"), ix, infoY);
     int ox = 0;
     int oy = 0;
     readPoint(_custom, "Info Open Pos", ox, oy);
-    image::blit(screen, picture(_pinned ? "Info Bar/Open Button Press" : "Info Bar/Open Button Default"), ix + ox,
-                infoY + oy);
+    blit16(screen, picture(_pinned ? "Info Bar/Open Button Press" : "Info Bar/Open Button Default"), ix + ox,
+           infoY + oy);
     int mx = 0;
     int my = 0;
     int cx = 0;
     int cy = 0;
     readPoint(_custom, "Info MiniMap Pos", mx, my);
     readPoint(_custom, "Info MiniMap Map Center Pos", cx, cy);
-    image::blit(screen, picture("Info Bar/MiniMap Background"), ix + mx, infoY + my);
+    blit16(screen, picture("Info Bar/MiniMap Background"), ix + mx, infoY + my);
     if (_minimap.w && _mapW > 0 && _mapH > 0) {
         const int left = ix + mx + cx - _minimap.w / 2;
         const int top = infoY + my + cy - _minimap.h / 2;
-        image::blit(screen, _minimap, left, top);
+        blit16(screen, _minimap, left, top);
         // The view's place on it, outlined (inferred).
         const float sx = float(_minimap.w) / float(_mapW);
         const float sy = float(_minimap.h) / float(_mapH);
@@ -353,7 +354,7 @@ void GameHud::draw(Surface &screen, uint64_t now, int selected, float cameraX, f
     int tx = 0;
     int ty = 0;
     readPoint(_custom, "Team Pos", tx, ty);
-    image::blit(screen, picture("Team Bar/Background"), tx, ty);
+    blit16(screen, picture("Team Bar/Background"), tx, ty);
     int iconX = 0;
     int iconY = 0;
     int offX = 0;
@@ -378,14 +379,14 @@ void GameHud::draw(Surface &screen, uint64_t now, int selected, float cameraX, f
             continue;
         const int x = tx + iconX;
         const int y = ty + iconY + slot++ * spacing;
-        image::blit(screen, picture("Team Bar/Member Background"), x - iconX, y - iconY);
+        blit16(screen, picture("Team Bar/Member Background"), x - iconX, y - iconY);
         if (int(i) == selected || (i < _chosen.size() && _chosen[i])) {
             // The chosen officer's slot lit (inferred).
             const image::Image &lit = picture("Team Bar/Hover Background");
-            image::blit(screen, lit, x + hoverX - lit.w / 2, y + hoverY - lit.h / 2);
+            blit16(screen, lit, x + hoverX - lit.w / 2, y + hoverY - lit.h / 2);
         }
         const image::Image &head = _heads[i];
-        image::blit(screen, head, x + offX - head.w / 2, y + offY - head.h / 2);
+        blit16(screen, head, x + offX - head.w / 2, y + offY - head.h / 2);
         // With no health left, the Static Overlay over their head, centred
         // on it, a frame of it at random each time its frames per second
         // move it on (0x5e3080, 0x5e3590).
@@ -396,7 +397,7 @@ void GameHud::draw(Surface &screen, uint64_t now, int selected, float cameraX, f
                 uint32_t r = uint32_t(tick * 2654435761u) ^ uint32_t(i * 40503u);
                 r = r * 1103515245u + 12345u;
                 const image::Image &frame = noise.frames[(r >> 16) % noise.frames.size()].image;
-                image::blit(screen, frame, x + offX - frame.w / 2, y + offY - frame.h / 2);
+                blit16(screen, frame, x + offX - frame.w / 2, y + offY - frame.h / 2);
             }
         }
         const auto font = _fieldFonts.find(_team[i].field);
@@ -406,7 +407,7 @@ void GameHud::draw(Surface &screen, uint64_t now, int selected, float cameraX, f
         // bottom rows, as many as the background's height times how whole
         // they are, the fraction dropped (0x5e2f50, 0x5e2ff6).
         const image::Image &back = picture("Team Bar/Health Bar Background");
-        image::blit(screen, back, x + healthX, y + healthY);
+        blit16(screen, back, x + healthX, y + healthY);
         const image::Image &bar = picture("Team Bar/Health Bar Foreground");
         const float whole = i < _health.size() ? std::clamp(_health[i], 0.0f, 1.0f) : 1.0f;
         const int shown = std::min(bar.h, int(float(back.h) * whole));
@@ -415,7 +416,7 @@ void GameHud::draw(Surface &screen, uint64_t now, int selected, float cameraX, f
             part.w = bar.w;
             part.h = shown;
             part.rgba.assign(bar.rgba.end() - ptrdiff_t(size_t(shown) * size_t(bar.w) * 4), bar.rgba.end());
-            image::blit(screen, part, x + healthX, y + healthY + bar.h - shown);
+            blit16(screen, part, x + healthX, y + healthY + bar.h - shown);
         }
     }
 
@@ -424,7 +425,7 @@ void GameHud::draw(Surface &screen, uint64_t now, int selected, float cameraX, f
     int bx = 0;
     int by = 0;
     readPoint(_custom, "Button Box Pos", bx, by);
-    image::blit(screen, picture("Button Box/Background"), bx, by);
+    blit16(screen, picture("Button Box/Background"), bx, by);
     for (const BoxButton &b : kBoxButtons) {
         int x = 0;
         int y = 0;
@@ -439,7 +440,7 @@ void GameHud::draw(Surface &screen, uint64_t now, int selected, float cameraX, f
             name = "Sound Press";
         if (&b == &kBoxButtons[1])
             name = _vision == 1 ? "Vision Select" : _vision == 2 ? "Vision Press" : "Vision Default";
-        image::blit(screen, picture("Button Box/" + name), bx + x, by + y);
+        blit16(screen, picture("Button Box/" + name), bx + x, by + y);
     }
     int cancelX = 0;
     int cancelY = 0;
@@ -472,9 +473,9 @@ void GameHud::draw(Surface &screen, uint64_t now, int selected, float cameraX, f
     readPoint(_custom, "Inventory Icon Size", iw, ih);
     const int gap = number(_custom, "Inventory Icon Spacing", 2);
     const image::Image &inv = picture("Inventory/Background");
-    image::blit(screen, inv, vx, vy);
-    image::blit(screen, picture("Inventory/Previous Inventory Item Default"), vx + px, vy + py);
-    image::blit(screen, picture("Inventory/Next Inventory Item Default"), vx + nx, vy + ny);
+    blit16(screen, inv, vx, vy);
+    blit16(screen, picture("Inventory/Previous Inventory Item Default"), vx + px, vy + py);
+    blit16(screen, picture("Inventory/Next Inventory Item Default"), vx + nx, vy + ny);
     // A place for each item type (0x423f70): an empty one darkened (10,
     // 10, 40, half see-through), else its item in its frame, the chosen
     // one on its Selected Icon Background (0x41ae4b), its uses left in its
@@ -491,7 +492,7 @@ void GameHud::draw(Surface &screen, uint64_t now, int selected, float cameraX, f
         // as the icon is (0x422e09, 0x422e48); the full inventory's items
         // likewise, each over black (0x423188, 0x423358).
         const auto centred = [&](const image::Image &pic) {
-            image::blit(screen, pic, x + (iw - pic.w) / 2, y + (ih - pic.h) / 2);
+            blit16(screen, pic, x + (iw - pic.w) / 2, y + (ih - pic.h) / 2);
         };
         centred(picture("Inventory/Item Frame"));
         if (item == _heldChosen)
@@ -504,7 +505,7 @@ void GameHud::draw(Surface &screen, uint64_t now, int selected, float cameraX, f
                                      cachePicture(_data, "Inventory/Icon Frames/" + def->second.iconImage))
                             .first;
             const image::Image &icon = found->second;
-            image::blit(screen, icon, x + (iw - icon.w) / 2, y + (ih - icon.h) / 2);
+            blit16(screen, icon, x + (iw - icon.w) / 2, y + (ih - icon.h) / 2);
         }
         // Its uses left by its Count Format String, or its Empty String with
         // none, at the place's bottom left, 2 in and 3 up (0x422fa2); none
@@ -585,11 +586,11 @@ void GameHud::draw(Surface &screen, uint64_t now, int selected, float cameraX, f
     const image::Image &pauseDefault = picture("Pause Time Button/Pause Time Default");
     const bool overPause = _mouseX >= pauseX && _mouseY >= pauseY && _mouseX < pauseX + pauseDefault.w &&
                            _mouseY < pauseY + pauseDefault.h;
-    image::blit(screen,
-                picture(_paused     ? "Pause Time Button/Pause Time Press"
-                        : overPause ? "Pause Time Button/Pause Time Hover"
-                                    : "Pause Time Button/Pause Time Default"),
-                pauseX, pauseY);
+    blit16(screen,
+           picture(_paused     ? "Pause Time Button/Pause Time Press"
+                   : overPause ? "Pause Time Button/Pause Time Hover"
+                               : "Pause Time Button/Pause Time Default"),
+           pauseX, pauseY);
 }
 
 void GameHud::drawMarks(Surface &screen, int left, int top, uint64_t now) {
@@ -744,7 +745,7 @@ void GameHud::drawItemPanel(Surface &screen, int x, int y, uint64_t now) {
         const auto toggle = [&](const char *pos, const char *textPos, bool on, const char *onText, const char *onFont,
                                 const char *offText, const char *offFont) {
             at(pos, px, py);
-            image::blit(screen, picture(on ? "Inventory/Toggle Press" : "Inventory/Toggle Default"), px, py);
+            blit16(screen, picture(on ? "Inventory/Toggle Press" : "Inventory/Toggle Default"), px, py);
             int tx = 0;
             int ty = 0;
             readPoint(panel, textPos, tx, ty);
@@ -762,7 +763,7 @@ void GameHud::drawItemPanel(Surface &screen, int x, int y, uint64_t now) {
         // Its button, its words on it; and how many mines are left, beside
         // its Count Text (inferred for the count's place after it).
         at("Detonate Button Pos", px, py);
-        image::blit(screen, picture("Info Bar/Remote Mine/Detonate Default"), px, py);
+        blit16(screen, picture("Info Bar/Remote Mine/Detonate Default"), px, py);
         int tx = 0;
         int ty = 0;
         readPoint(panel, "Detonate Button Text Pos", tx, ty);
@@ -805,7 +806,7 @@ void GameHud::drawItemPanel(Surface &screen, int x, int y, uint64_t now) {
             font.draw(screen, px, py, std::to_string(int(std::lround(std::clamp(_energy, 0.0f, 100.0f)))) + "%");
         if (panel->integer("Show Activate Button").value_or(0)) {
             at("Button Pos", px, py);
-            image::blit(screen, picture(readText(panel, _chargeOn ? "Button On Frame" : "Button Off Frame")), px, py);
+            blit16(screen, picture(readText(panel, _chargeOn ? "Button On Frame" : "Button Off Frame")), px, py);
             int tx = 0;
             int ty = 0;
             readPoint(panel, "Button Text Pos", tx, ty);
@@ -834,7 +835,7 @@ void GameHud::drawItemPanel(Surface &screen, int x, int y, uint64_t now) {
                 if (!panel->value(key + " Pos"))
                     continue;
                 at((key + " Pos").c_str(), px, py);
-                image::blit(screen, button, px, py);
+                blit16(screen, button, px, py);
                 int tx = 0;
                 int ty = 0;
                 readPoint(panel, key + " Text Pos", tx, ty);

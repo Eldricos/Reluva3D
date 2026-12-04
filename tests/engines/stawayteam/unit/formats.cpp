@@ -6,6 +6,7 @@
 
 #include "engines/stawayteam/formats/binary_object.h"
 #include "engines/stawayteam/formats/frame.h"
+#include "engines/stawayteam/ui/blend.h"
 #include "engines/stawayteam/formats/object_schema.h"
 #include "engines/stawayteam/formats/rds_script.h"
 #include "engines/stawayteam/formats/text_object.h"
@@ -160,6 +161,25 @@ void testFrame() {
     CHECK(f.originX == -3 && f.originY == 5);
     CHECK(f.pixels == std::vector<uint16_t>({5, 1, 2, 3, 4, 4, 4, 4}));
     CHECK(f.alpha == std::vector<uint8_t>({0x80, 255, 255, 255, 255, 255, 255, 255}));
+
+    // A blended pixel's 255 is kept short of whole, as the program's blend
+    // takes it (0x45e140).
+    const auto full = frameFile(4, 2, 0, 0, 0x2024,
+                                {{{0x81, 0x42, 0x01, 0x00, 0x02, 0x00, 0x01, 0x03, 0x00}, {0x04, 0x04, 0x00}},
+                                 {{0xff}, {}},
+                                 {{0x01, 0x05, 0x00, 0x83}, {0x84}}});
+    CHECK(!readFrame(full.data(), full.size(), f) && f.alpha[0] == 254);
+
+    // Drawn over white, red at 128 moves green 32 64ths of the way and
+    // blue 16 32nds, each rounded down; red stays: in 16 bits, not 8.
+    Surface white;
+    white.create(1, 1, PixelFormat::kRGBA32);
+    std::fill(white.pixels.begin(), white.pixels.end(), uint8_t(255));
+    image::Image red;
+    red.w = red.h = 1;
+    red.rgba = {255, 0, 0, 128};
+    blit16(white, red, 0, 0);
+    CHECK(white.row(0)[0] == 255 && white.row(0)[1] == 125 && white.row(0)[2] == 123 && white.row(0)[3] == 255);
 
     // Where a click meets it (0x4b7960): a run's pixels and the one just
     // past it, a blended pixel whatever its alpha, not a skip.

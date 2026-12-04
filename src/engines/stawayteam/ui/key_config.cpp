@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/stawayteam/ui/key_config.h"
+#include "engines/stawayteam/ui/blend.h"
 
 #include "engines/stawayteam/ui/layout.h"
 #include "engines/stawayteam/ui/main_menu.h"
@@ -265,7 +266,7 @@ bool KeyConfigScreen::handleEvent(const Event &ev, audio::Mixer *mixer, uint64_t
 }
 
 void KeyConfigScreen::draw(Surface &screen, uint64_t now) {
-    image::blit(screen, _background, 0, 0);
+    blit16(screen, _background, 0, 0);
     for (const StaticText &t : _texts)
         t.draw(screen, 0, 0);
     for (TextButton &tab : _tabs)
@@ -311,7 +312,7 @@ void KeyConfigScreen::draw(Surface &screen, uint64_t now) {
     if (_panelFont.loaded())
         _panelFont.draw(screen, _mouseX + px, _mouseY + py + 1, "MOUSE CONFIG");
     readPoint(def, "MouseImage Pos", px, py);
-    image::blit(screen, _mouse, _mouseX + px, _mouseY + py);
+    blit16(screen, _mouse, _mouseX + px, _mouseY + py);
     const bool reversed = _options.controls.scheme == 1;
     const auto &actions = gameActions();
     bool wheel = true;

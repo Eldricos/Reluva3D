@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/stawayteam/ui/sound_options.h"
+#include "engines/stawayteam/ui/blend.h"
 
 #include "engines/stawayteam/formats/frame.h"
 
@@ -234,7 +235,7 @@ bool SoundOptionsWindow::handleEvent(const Event &ev, audio::Mixer *mixer) {
 }
 
 void SoundOptionsWindow::draw(Surface &screen, uint64_t now) {
-    image::blit(screen, _background, _x, _y);
+    blit16(screen, _background, _x, _y);
     const int border = _font.loaded() ? kBorderFifths * (_font.baseline() / 5) : 0;
     const int labelH = (_font.loaded() ? _font.baseline() : 0) + 2 * border + 2;
     for (size_t i = 0; i < _labels.size(); ++i)

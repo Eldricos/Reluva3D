@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/stawayteam/ui/credits.h"
+#include "engines/stawayteam/ui/blend.h"
 
 #include "engines/stawayteam/ui/animation.h"
 #include "engines/stawayteam/ui/layout.h"
@@ -178,7 +179,7 @@ bool CreditsWindow::handleEvent(const Event &ev, audio::Mixer *mixer) {
 }
 
 void CreditsWindow::draw(Surface &screen, uint64_t now) {
-    image::blit(screen, _background, _x, _y);
+    blit16(screen, _background, _x, _y);
     _roll.draw(screen, _x + _rollX, _y + _rollY, _rollW, _rollH, now);
     _resume.draw(screen, _x, _y, now);
 }

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/stawayteam/ui/escape_menu.h"
+#include "engines/stawayteam/ui/blend.h"
 
 #include "engines/stawayteam/ui/button.h"
 #include "engines/stawayteam/ui/main_menu.h"
@@ -106,7 +107,7 @@ EscapeWindow::Choice EscapeWindow::handleEvent(const Event &ev, audio::Mixer *mi
 }
 
 void EscapeWindow::draw(Surface &screen, uint64_t now) {
-    image::blit(screen, _background, _x, _y);
+    blit16(screen, _background, _x, _y);
     for (PictureButton &b : _buttons)
         b.draw(screen, _x, _y, now);
     if (_confirm)

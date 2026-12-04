@@ -112,8 +112,13 @@ are in `DATA.dat`.
 ## In Reluva
 
 - **Reading:** `readFrame` into a `Frame`: its size, origin and flags,
-  and every pixel's colour and alpha, the blocks merged; `frameImage`
-  makes it an RGBA picture.
+  and every pixel's colour and alpha, the blocks merged, a blended
+  pixel's 255 kept at 254 as the blend takes it; `frameImage` makes it
+  an RGBA picture.
+- **Drawing:** `blit16` (`ui/blend.cpp`) blends each pixel as the
+  program does, in 16 bits by its alpha's 64ths and 32nds rounded down
+  (`blend16`); a picture faded as a whole is blended in 8 bits a
+  channel, as how the program fades one isn't traced.
 - **The data viewer:** its Pictures page shows every frame
   ([README.md](../README.md#using-it) has the keys).
 - **Commands:** `reluva-tool stawayteam frame-check` decodes every
@@ -136,4 +141,6 @@ are in `DATA.dat`.
 
 ## Open questions
 
-None now.
+- **A picture faded as a whole** (a window's fade, a figure's dissolve):
+  whether the program blends it in 16 bits as it does a blended pixel;
+  Reluva blends it in 8 bits a channel.

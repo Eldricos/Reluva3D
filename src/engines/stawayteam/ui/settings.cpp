@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/stawayteam/ui/settings.h"
+#include "engines/stawayteam/ui/blend.h"
 
 #include "engines/stawayteam/formats/frame.h"
 #include "engines/stawayteam/ui/button.h"
@@ -190,7 +191,7 @@ SettingsWindow::Choice SettingsWindow::handleEvent(const Event &ev, audio::Mixer
 }
 
 void SettingsWindow::draw(Surface &screen, uint64_t now) {
-    image::blit(screen, _background, _x, _y);
+    blit16(screen, _background, _x, _y);
     _keyboard.draw(screen, _x, _y, now);
     _sound.draw(screen, _x, _y, now);
     for (size_t i = 0; i < _labels.size(); ++i) {

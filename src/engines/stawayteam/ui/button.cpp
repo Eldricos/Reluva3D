@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/stawayteam/ui/button.h"
+#include "engines/stawayteam/ui/blend.h"
 
 #include "audio/decode.h"
 #include "engines/stawayteam/formats/frame.h"
@@ -136,10 +137,10 @@ void Button::draw(Surface &screen, int originX, int originY, bool hover, bool pr
     const int x = originX + _x;
     const int y = originY + _y;
     if (_pictureFade < 1.0f && _previous >= 0) {
-        image::blit(screen, dimmed(picture(_previous), toolkitScale(1.0f - _pictureFade)), x, y);
-        image::blit(screen, dimmed(picture(_state), toolkitScale(_pictureFade)), x, y);
+        blit16(screen, dimmed(picture(_previous), toolkitScale(1.0f - _pictureFade)), x, y);
+        blit16(screen, dimmed(picture(_state), toolkitScale(_pictureFade)), x, y);
     } else {
-        image::blit(screen, picture(_state), x, y);
+        blit16(screen, picture(_state), x, y);
     }
     if (!_font || !_font->loaded())
         return;

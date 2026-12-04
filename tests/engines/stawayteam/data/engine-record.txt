@@ -5,23 +5,23 @@ detect.games: 1
 detect.description: Star Trek: Away Team (unknown release)
 play.result: ok
 play.frames: 17
-play.screen 0: 5c0bb1d676c68736
-play.screen 1: 407cbdbde5d18e0c
-play.screen 2: 5c0bb1d676c68736
-play.screen 3: 94be808fafca1db7
-play.screen 4: 5fd06ca83d1627e5
-play.screen 5: 627b0342f587eb12
-play.screen 6: 5fd06ca83d1627e5
-play.screen 7: 7832927ef41b7a3b
-play.screen 8: 5fd06ca83d1627e5
-play.screen 9: 36628fd51c44b6bd
-play.screen 10: 5fd06ca83d1627e5
-play.screen 11: 5c0bb1d676c68736
-play.screen 12: 584042bf02e38ec6
-play.screen 13: 5c0bb1d676c68736
-play.screen 14: 37048efe71516c42
-play.screen 15: 5c0bb1d676c68736
-play.screen 16: 37048efe71516c42
+play.screen 0: 0e7aacfe56bcdc95
+play.screen 1: 75c9a89d68946bbf
+play.screen 2: 0e7aacfe56bcdc95
+play.screen 3: fe59dbbafebf4614
+play.screen 4: 34e3208dfedb05e6
+play.screen 5: 2c7a7365d164b9f1
+play.screen 6: 34e3208dfedb05e6
+play.screen 7: 24fbae902000aec8
+play.screen 8: 34e3208dfedb05e6
+play.screen 9: 30863ee42e5f7b0e
+play.screen 10: 34e3208dfedb05e6
+play.screen 11: 0e7aacfe56bcdc95
+play.screen 12: 0d5e6b2cf13d5105
+play.screen 13: 0e7aacfe56bcdc95
+play.screen 14: 50db4d4bf51cf0c1
+play.screen 15: 0e7aacfe56bcdc95
+play.screen 16: 50db4d4bf51cf0c1
 viewer.result: ok
 viewer.screen 0: d8b7fb0c01c13755
 viewer.screen 1: 24895c0f651fd9fb

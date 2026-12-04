@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/stawayteam/ui/main_menu.h"
+#include "engines/stawayteam/ui/blend.h"
 
 #include "audio/decode.h"
 #include "common/log.h"
@@ -112,7 +113,7 @@ std::optional<bool> ConfirmDialog::handleEvent(const Event &ev, audio::Mixer *mi
 
 void ConfirmDialog::draw(Surface &screen) const {
     // The question across the middle of the dialog, inside its frame (0x487304).
-    image::blit(screen, _background, _x, _y);
+    blit16(screen, _background, _x, _y);
     if (_questionFont.loaded())
         _questionFont.drawWrapped(screen, _x + _background.w / 2, _y + _questionY, _background.w - 128, _question,
                                   Font::Align::kCenter, 2);
@@ -1041,9 +1042,9 @@ void MainMenu::draw() {
             }
             part->movie->update(now);
             if (part->movie->frame().w > 0)
-                image::blit(_screen, part->movie->frame(), part->x, part->y);
+                blit16(_screen, part->movie->frame(), part->x, part->y);
         } else {
-            image::blit(_screen, part->picture, part->x, part->y);
+            blit16(_screen, part->picture, part->x, part->y);
         }
     }
     _buttons.draw(_screen, now);

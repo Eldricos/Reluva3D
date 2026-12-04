@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/stawayteam/ui/map_screen.h"
+#include "engines/stawayteam/ui/blend.h"
 
 #include "common/text.h"
 #include "engines/stawayteam/formats/rds_script.h"
@@ -1754,8 +1755,8 @@ void MapScreen::drawDialog(Surface &screen) {
     readPoint(custom, "Dialog Icon Pos", ix, iy);
     readPoint(custom, "Dialog Text Pos", tx, ty);
     const int width = custom ? int(custom->integer("Dialog Text Width").value_or(0)) : 0;
-    image::blit(screen, _dialogBackground, x, y);
-    image::blit(screen, _dialogIcon, x + ix, y + iy);
+    blit16(screen, _dialogBackground, x, y);
+    blit16(screen, _dialogIcon, x + ix, y + iy);
     if (_dialogFont.loaded())
         _dialogFont.drawWrapped(screen, x + tx, y + ty, width, _dialogText, Font::Align::kLeft);
 }
@@ -1774,7 +1775,7 @@ void MapScreen::draw(Surface &screen, uint64_t now) {
     view.create(viewW, viewH, PixelFormat::kRGBA32);
     for (int cy = std::max(0, top / kCell); cy <= (top + viewH) / kCell; ++cy)
         for (int cx = std::max(0, left / kCell); cx <= (left + viewW) / kCell; ++cx)
-            image::blit(view, groundCell(cx, cy), cx * kCell - left, cy * kCell - top);
+            blit16(view, groundCell(cx, cy), cx * kCell - left, cy * kCell - top);
     // The water and the guides laid on the ground, the Trans polygons,
     // while they're active.
     for (size_t i : _warped)

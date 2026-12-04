@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/stawayteam/ui/difficulty.h"
+#include "engines/stawayteam/ui/blend.h"
 
 #include "engines/stawayteam/ui/button.h"
 
@@ -124,7 +125,7 @@ std::optional<std::optional<Difficulty>> DifficultyWindow::handleEvent(const Eve
 }
 
 void DifficultyWindow::draw(Surface &screen, uint64_t now) {
-    image::blit(screen, _background, _x, _y);
+    blit16(screen, _background, _x, _y);
     if (_font.loaded())
         _font.draw(screen, _x + _background.w / 2 - _font.width(kHeading) / 2, _y + kHeadingY, kHeading);
     for (const Toggle &toggle : _toggles)

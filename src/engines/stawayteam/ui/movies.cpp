@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/stawayteam/ui/movies.h"
+#include "engines/stawayteam/ui/blend.h"
 
 #include "common/fs.h"
 #include "video/movie_player.h"
@@ -47,7 +48,7 @@ bool playMovie(System &sys, Surface &screen, audio::Mixer *mixer, const std::fil
         if (player.update(now)) {
             const image::Image &frame = player.frame();
             clearScreen(screen);
-            image::blit(screen, frame, (screen.w - frame.w) / 2, (screen.h - frame.h) / 2);
+            blit16(screen, frame, (screen.w - frame.w) / 2, (screen.h - frame.h) / 2);
         }
         if (player.done(now))
             return true;

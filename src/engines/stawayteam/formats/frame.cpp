@@ -185,7 +185,9 @@ Error readFrame(const uint8_t *data, size_t size, Frame &out, size_t *used) {
                 return;
             }
             out.pixels[line + size_t(x)] = colour;
-            out.alpha[line + size_t(x)] = alphaBegin[index];
+            // Never whole: the program's blend takes a 255 as 63 64ths
+            // (0x45e140), as it does a 254.
+            out.alpha[line + size_t(x)] = std::min<uint8_t>(alphaBegin[index], 254);
         };
         if (!decodeRow(begin, end, out.width, blend, hitRun(line)) || !fits)
             return damaged("row " + std::to_string(y) + " of its blended pixels");

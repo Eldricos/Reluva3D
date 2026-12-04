@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/stawayteam/ui/font.h"
+#include "engines/stawayteam/ui/blend.h"
 
 #include "engines/stawayteam/formats/binary_object.h"
 #include "engines/stawayteam/ui/widgets.h"
@@ -67,9 +68,9 @@ void Font::draw(Surface &screen, int x, int y, std::string_view text, int opacit
         if (!g)
             continue;
         if (brightness < 1.0f)
-            image::blit(screen, dimmed(*g, brightness), x, y, opacity);
+            blit16(screen, dimmed(*g, brightness), x, y, opacity);
         else
-            image::blit(screen, *g, x, y, opacity);
+            blit16(screen, *g, x, y, opacity);
         x += g->w;
     }
 }
