@@ -2206,6 +2206,26 @@ void testStoragePreparation(const std::filesystem::path &tmp) {
     CHECK(contentStorageLifetime(ContentStoragePurpose::kSaves, true) == ContentStorageLifetime::kSession);
 }
 
+void testStorageRetention(const std::filesystem::path &tmp) {
+    const auto root = std::filesystem::canonical(tmp);
+    ContentStorageRoots roots{root / "data", root / "config", root / "cache", root / "state"};
+    ContentWritablePaths paths;
+    CHECK(!contentWritablePaths(roots, std::string(32, 'a'), std::string(32, 'b'),
+                                "release", std::string(32, 'c'), false, paths));
+    CHECK(!prepareContentWritablePaths(paths, false, {}));
+    std::ofstream(paths.saves / "save.dat") << "preserve";
+    std::filesystem::path cleanup;
+    CHECK(validateContentCleanup(paths, ContentStoragePurpose::kSaves, false, true, {}, cleanup));
+    CHECK(validateContentCleanup(paths, ContentStoragePurpose::kCache, false, false, {}, cleanup));
+    CHECK(!validateContentCleanup(paths, ContentStoragePurpose::kCache, false, true, {}, cleanup));
+    CHECK(cleanup == paths.cache);
+    CHECK(!validateContentSaveCopy(paths.saves, root / "copy", {}));
+    CHECK(validateContentSaveCopy(paths.saves, paths.saves / "copy", {}));
+    CHECK(validateContentSaveCopy(paths.saves, paths.settings, {}));
+    CHECK(!std::filesystem::exists(root / "copy"));
+    CHECK(std::filesystem::exists(paths.saves / "save.dat"));
+}
+
 void testStorageLayout(const std::filesystem::path &tmp) {
     ContentStorageRoots roots{tmp / "data", tmp / "config", tmp / "cache", tmp / "state"};
     ContentManagementPaths management;
@@ -2524,6 +2544,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"content storage layout", testStorageLayout},
     {"content storage boundary", testStorageBoundary},
     {"content storage preparation", testStoragePreparation},
+    {"content storage retention", testStorageRetention},
     {"checked profile activation", testCheckedProfileActivation},
     {"explicit embedded profile migration", testMigration},
     {"strict managed INI", testStrictConfig},
