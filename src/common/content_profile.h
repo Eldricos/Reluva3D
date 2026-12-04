@@ -76,6 +76,7 @@ enum class ContentMigrationState {
     kProfileReady,
     kComplete,
     kRetained,
+    kAbandoned,
     kBlocked
 };
 
@@ -96,6 +97,16 @@ ContentMigrationObservation inspectContentMigration(const Config &config, const 
 
 /** Retain an incomplete operation and its files without activation or deletion. */
 Error retainContentMigration(Config &config, const std::string &target,
+    const std::filesystem::path &root, const ContentMigrationObservation &expected);
+
+/** Explicitly reopen a retained operation; does not create or activate a profile. */
+Error reopenContentMigration(Config &config, const std::string &target,
+    const std::filesystem::path &root, const ContentMigrationObservation &expected);
+
+/** Abandon an empty reservation, preserving its identity and all legacy data.
+ * Existing profiles must be retained, not deleted through this operation.
+ */
+Error abandonEmptyContentMigration(Config &config, const std::string &target,
     const std::filesystem::path &root, const ContentMigrationObservation &expected);
 
 /** Enumerate saved primary profiles; errors leave output unchanged. */
