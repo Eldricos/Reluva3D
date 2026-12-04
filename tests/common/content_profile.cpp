@@ -587,7 +587,14 @@ void testProfileDomainRecovery(const std::filesystem::path &tmp) {
         std::cerr << "Profile quarantine: " << quarantine.error.message << "\n";
     CHECK(quarantine.state == ConfigSaveState::kCommitted);
     preserved = quarantine.preservedPath;
+#if defined(_WIN32)
+    const auto attributes = GetFileAttributesW(contentWindowsPath(preserved).c_str());
+    CHECK(attributes != INVALID_FILE_ATTRIBUTES);
+    CHECK(attributes != INVALID_FILE_ATTRIBUTES &&
+          !(attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)));
+#else
     CHECK(std::filesystem::exists(preserved));
+#endif
     CHECK(!recoverStoredContentProfile(root, profile.targetId, profile.profileId, profile));
     CHECK(profile.name == "Original");
 }
@@ -1562,6 +1569,17 @@ void testWindowsManagedAccessSecurity(const std::filesystem::path &tmp) {
         if (ok) {
             out = text;
             protectedDacl = (control & SE_DACL_PROTECTED) != 0;
+            // ReplaceFileW can change automatic inheritance bookkeeping
+            // without changing owner, group, protection or ordered ACEs.
+            const auto dacl = out.find(L"D:");
+            if (dacl != std::wstring::npos) {
+                for (const auto *flag : {L"AI", L"AR"}) {
+                    const auto position = out.find(flag, dacl + 2);
+                    const auto firstAce = out.find(L'(', dacl + 2);
+                    if (position != std::wstring::npos && position < firstAce)
+                        out.erase(position, 2);
+                }
+            }
         }
         if (text)
             LocalFree(text);
