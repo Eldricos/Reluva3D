@@ -1936,6 +1936,59 @@ policy remains unchanged. Recovery-directory inventory and any separate
 receipt disposition policy remain open. Compilation and execution
 remain unverified.
 
+#### R1.1 consolidated recovery and lock correction checkpoint
+
+The uploaded source archive is pinned to 55d28cb. A bounded inventory
+lists direct entries of exact primary-name quarantine directories with
+32-digit hexadecimal suffixes. Unsafe candidates are reported without
+traversal. The inventory is non-recursive, reads no file contents and
+returns no partial result on an enumeration error. It is evidence only,
+not authorization to replay, adopt or delete any file. Repeated
+inspection, entry-limit refusal, unrelated names and POSIX symlinks
+are covered by synthetic tests.
+
+C3: recheck the writer-lock pathname against the held handle or
+retained-directory descriptor before and after publication and before
+intent finalization. Recheck the complete transaction state and staged
+generations after late publication callbacks; a backup restoration
+also rechecks its original observed backup and primary at publication.
+Tests cover lock-file replacement at each of the three publication
+boundaries and late edits to another transaction generation. A
+cooperating-writer contract remains required; these are not atomic
+compare-and-replace primitives against hostile filesystem activity.
+
+C5/C6: both quarantine paths observe the reserved directory directly,
+without canonicalizing a potentially substituted final component.
+Exceptional quarantine checks the relocated object and size, and
+exact contents for bounded observations, before reporting verified
+preservation. Oversized observations remain based on physical and
+change metadata, not an exact digest. No automatic evidence removal
+or replay is introduced.
+
+C7: on Linux, managed replacement refuses observable extended
+attributes (including extended POSIX ACLs) or an unsuccessful attribute
+query. New managed staging, receipts and recovery copies also refuse
+observable inherited extended metadata. The supported replacement
+policy remains ordinary mode/owner/group; do not silently strip unknown
+metadata or assume an unsupported filesystem is safe. Linux user
+attribute retention and late mutation are exercised. The policy is
+conservative: labelled files or filesystems that cannot report metadata
+may refuse writes. Windows ACL inheritance and macOS ACL/xattr policy
+are still open, and platform-specific tests are required. The trusted
+management-directory precondition remains in effect.
+
+Local verification used the existing common-library CMake target and
+registered test runner in a separate harness, GCC 14.2, C++20, Linux
+on overlayfs. It exposed a missing closing parenthesis in mod discovery
+and a managed-INI fixture that did not allow for its encoding and
+revision headers. Corrected both without changing production byte
+limits. All seven content/mod suites (55 cases, including 42 in
+content_profile) passed; the Linux user-xattr fixture did not skip.
+The full CMake configure with RELUVA_USE_SYSTEM_SDL=ON is blocked by
+missing SDL3, and GitHub DNS is unavailable in the local container.
+Full shared/engine suites, Windows/macOS, style-tool and power-loss
+verification are not established by this harness.
+
 #### R1 acceptance gate
 
 - All 48 owner decisions recorded and accepted: complete.
@@ -1948,8 +2001,9 @@ remain unverified.
 - Residual limitations and skips reviewed by owner: pending.
 - Explicit owner approval to close R1: pending.
 
-Current next implementation batch: R1.1, C2 preparation correction.
-The consolidated review above is source evidence, not verification.
+Current next implementation batch: R1.1 remaining C7 platform security
+policy and cross-platform verification. C2 and C5/C6 have local
+regression evidence; R1.1 and the overall acceptance gate remain open.
 
 ### Phase 2: integrated manager
 
@@ -2009,6 +2063,9 @@ Record completed tasks and remaining blockers here as work progresses.
 Do not mark a feature supported until its runtime adapter is tested.
 
 ## Sources and checks
+
+- **Confidence:** from the code for implemented behaviour; confirmed
+  only on the local test platform and scope recorded above.
 
 Design requirements come from the project owner's mod-system discussion.
 Existing interfaces were reviewed in the repository: common archive,

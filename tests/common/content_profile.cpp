@@ -24,6 +24,9 @@
 #include <sys/file.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#if defined(__linux__)
+#include <sys/xattr.h>
+#endif
 #include <signal.h>
 #include <unistd.h>
 #endif
@@ -1145,10 +1148,248 @@ void testReceiptOnlyEvidence(const std::filesystem::path &tmp) {
     CHECK(file.get("test", "value") == "older");
 }
 
+void testRecoveryDirectoryInventory(const std::filesystem::path &tmp) {
+    const auto path = tmp / "process.ini";
+    const auto empty = tmp / ("process.ini.quarantine-" + std::string(32, 'a'));
+    const auto populated = tmp / ("process.ini.quarantine-" + std::string(32, 'b'));
+    const auto unsafe = tmp / ("process.ini.quarantine-" + std::string(32, 'c'));
+    const auto other = tmp / ("other.ini.quarantine-" + std::string(32, 'd'));
+    std::filesystem::create_directory(empty);
+    std::filesystem::create_directory(populated);
+    std::filesystem::create_directory(other);
+    std::filesystem::create_directory(populated / "nested");
+    std::ofstream(populated / "nested" / "not-enumerated") << "retain";
+    std::ofstream(populated / "evidence") << "retain";
+    std::ofstream(unsafe) << "not a directory";
+    std::filesystem::create_directory(tmp / "process.ini.quarantine-invalid");
+#if !defined(_WIN32)
+    const auto linked = tmp / ("process.ini.quarantine-" + std::string(32, 'e'));
+    std::filesystem::create_directory_symlink(populated, linked);
+    constexpr size_t expected = 4;
+#else
+    constexpr size_t expected = 3;
+#endif
+    std::vector<ConfigRecoveryDirectoryObservation> observations;
+    for (unsigned pass = 0; pass < 2; ++pass) {
+        CHECK(!Config::inspectRecoveryDirectories(path, observations));
+        CHECK(observations.size() == expected);
+        if (observations.size() != expected)
+            continue;
+        CHECK(observations[0].path == empty);
+        CHECK(observations[0].safeDirectory && observations[0].entries.empty());
+        CHECK(observations[1].path == populated);
+        CHECK(observations[1].safeDirectory);
+        CHECK(observations[1].entries.size() == 2);
+        CHECK(observations[2].path == unsafe);
+        CHECK(!observations[2].safeDirectory && observations[2].entries.empty());
+#if !defined(_WIN32)
+        CHECK(observations[3].path == linked);
+        CHECK(!observations[3].safeDirectory && observations[3].entries.empty());
+#endif
+    }
+    CHECK(std::filesystem::exists(populated / "nested" / "not-enumerated"));
+    CHECK(std::filesystem::exists(populated / "evidence"));
+    CHECK(std::filesystem::exists(unsafe));
+    CHECK(std::filesystem::exists(other));
+    // Failure must not return a misleading partial inventory.
+    const auto crowded = tmp / ("process.ini.quarantine-" + std::string(32, 'f'));
+    std::filesystem::create_directory(crowded);
+    for (unsigned i = 0; i < 4097; ++i)
+        std::ofstream(crowded / std::to_string(i)).close();
+    CHECK(Config::inspectRecoveryDirectories(path, observations));
+    CHECK(observations.size() == expected);
+}
+
+void testLockEntryReplacement(const std::filesystem::path &tmp) {
+#if !defined(_WIN32)
+    for (unsigned boundary = 1; boundary <= 3; ++boundary) {
+        const auto directory = tmp / std::to_string(boundary);
+        std::filesystem::create_directory(directory);
+        const auto path = directory / "process.ini";
+        const auto lock = directory / "process.ini.lock";
+        const auto displaced = directory / "displaced-lock";
+        Config file;
+        CHECK(!file.loadStrict(path, true));
+        file.set("test", "value", "older");
+        CHECK(!file.saveRecoverable());
+        file.set("test", "value", "old");
+        CHECK(!file.saveRecoverable());
+        file.set("test", "value", "new");
+        unsigned count = 0;
+        const auto result = file.saveRecoverableDetailed([&](ConfigSavePoint point) {
+            if (point == ConfigSavePoint::kReplaceDestination && ++count == boundary) {
+                std::filesystem::rename(lock, displaced);
+                std::ofstream(lock) << "replacement";
+            }
+            return false;
+        });
+        CHECK(result.state == (boundary == 1 ? ConfigSaveState::kFailed :
+                                              ConfigSaveState::kRecoveryRequired));
+        CHECK(std::filesystem::exists(displaced));
+        CHECK(std::filesystem::file_size(lock) == 11);
+        if (boundary != 1) {
+            const auto reconciled = Config::reconcileSaveTransactionDetailed(path);
+            CHECK(reconciled.state == (boundary == 2 ? ConfigReconcileState::kAbandoned :
+                                                      ConfigReconcileState::kCompleted));
+        }
+        CHECK(!file.loadStrict(path));
+        CHECK(file.get("test", "value") == (boundary == 3 ? "new" : "old"));
+        CHECK(!file.loadBackup(path));
+        CHECK(file.get("test", "value") == (boundary == 3 ? "old" : "older"));
+    }
+#else
+    // Windows denies ordinary replacement of an open lock without delete sharing.
+    (void)tmp;
+#endif
+}
+
+void testQuarantineDestinationVerification(const std::filesystem::path &tmp) {
+    const auto path = tmp / "process.ini";
+    std::ofstream(path, std::ios::binary) << "invalid";
+    ConfigQuarantine inspection;
+    CHECK(!Config::inspectQuarantine(path, ConfigRecoveryFile::kPrimary, inspection));
+    std::filesystem::path changed;
+    const auto result = Config::confirmQuarantineDetailed(inspection, [&](ConfigSavePoint point) {
+        if (point == ConfigSavePoint::kSyncDirectory) {
+            for (const auto &entry : std::filesystem::directory_iterator(tmp)) {
+                const auto candidate = entry.path() / path.filename();
+                if (entry.is_directory() && std::filesystem::exists(candidate)) {
+                    changed = candidate;
+                    std::ofstream(candidate, std::ios::binary | std::ios::trunc) << "altered";
+                    break;
+                }
+            }
+        }
+        return false;
+    });
+    CHECK(result.state == ConfigSaveState::kUncertain);
+    CHECK(result.preservation == ConfigPreservationState::kUncertain);
+    CHECK(!changed.empty() && changed == result.preservedPath);
+    CHECK(!std::filesystem::exists(path));
+    std::ifstream input(changed, std::ios::binary);
+    const std::string bytes((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
+    CHECK(bytes == "altered");
+    CHECK(Config::confirmQuarantineDetailed(inspection).state == ConfigSaveState::kFailed);
+}
+
+void testCrossGenerationPublication(const std::filesystem::path &tmp) {
+    for (unsigned boundary = 1; boundary <= 3; ++boundary) {
+        const auto directory = tmp / std::to_string(boundary);
+        std::filesystem::create_directory(directory);
+        const auto path = directory / "process.ini";
+        const auto backup = directory / "process.ini.previous";
+        const auto journal = directory / "process.ini.transaction";
+        Config file;
+        CHECK(!file.loadStrict(path, true));
+        file.set("test", "value", "older");
+        CHECK(!file.saveRecoverable());
+        file.set("test", "value", "old");
+        CHECK(!file.saveRecoverable());
+        file.set("test", "value", "new");
+        const auto changed = boundary == 1 ? backup : journal;
+        const std::string external = "[test]\nvalue=external\n";
+        unsigned count = 0;
+        const auto result = file.saveRecoverableDetailed([&](ConfigSavePoint point) {
+            if (point == ConfigSavePoint::kReplaceDestination && ++count == boundary)
+                std::ofstream(changed, std::ios::binary | std::ios::trunc) << external;
+            return false;
+        });
+        CHECK(result.state == (boundary == 1 ? ConfigSaveState::kFailed :
+                                              ConfigSaveState::kRecoveryRequired));
+        CHECK(std::filesystem::exists(journal) == (boundary != 1));
+        std::ifstream changedInput(changed, std::ios::binary);
+        const std::string changedBytes((std::istreambuf_iterator<char>(changedInput)),
+                                       std::istreambuf_iterator<char>());
+        CHECK(changedBytes == external);
+        // Inspect raw committed files because an unresolved intent blocks ordinary loads.
+        std::ifstream primaryInput(path, std::ios::binary);
+        const std::string primaryBytes((std::istreambuf_iterator<char>(primaryInput)),
+                                       std::istreambuf_iterator<char>());
+        CHECK(primaryBytes.find(boundary == 3 ? "value=new\n" : "value=old\n") != std::string::npos);
+        if (boundary != 1) {
+            std::ifstream backupInput(backup, std::ios::binary);
+            const std::string backupBytes((std::istreambuf_iterator<char>(backupInput)),
+                                           std::istreambuf_iterator<char>());
+            CHECK(backupBytes.find("value=older\n") != std::string::npos);
+            CHECK(Config::reconcileSaveTransactionDetailed(path).state == ConfigReconcileState::kBlocked);
+        }
+    }
+    const auto path = tmp / "restore.ini";
+    auto backup = path;
+    backup += ".previous";
+    Config file;
+    CHECK(!file.loadStrict(path, true));
+    file.set("test", "value", "old");
+    CHECK(!file.saveRecoverable());
+    file.set("test", "value", "new");
+    CHECK(!file.saveRecoverable());
+    CHECK(!file.loadBackup(path));
+    const auto result = file.restoreBackupDetailed(path, {}, {}, true, [&](ConfigSavePoint point) {
+        if (point == ConfigSavePoint::kReplaceDestination)
+            std::ofstream(backup, std::ios::binary | std::ios::trunc) << "[test]\nvalue=external\n";
+        return false;
+    });
+    CHECK(result.state == ConfigSaveState::kFailed);
+    CHECK(result.preservation == ConfigPreservationState::kVerified);
+    CHECK(std::filesystem::exists(result.preservedPath));
+    CHECK(!file.loadStrict(path));
+    CHECK(file.get("test", "value") == "new");
+    CHECK(!file.loadBackup(path));
+    CHECK(file.get("test", "value") == "external");
+}
+
+void testExtendedMetadataRefusal(const std::filesystem::path &tmp) {
+#if defined(__linux__)
+    const auto path = tmp / "metadata.ini";
+    Config file;
+    CHECK(!file.loadStrict(path, true));
+    file.set("test", "value", "old");
+    CHECK(!file.saveRecoverable());
+    constexpr char attribute[] = "user.reluva-test";
+    if (::setxattr(path.c_str(), attribute, "retain", 6, 0) != 0) {
+        if (errno == ENOTSUP || errno == EOPNOTSUPP) {
+            std::fprintf(stderr, "SKIP extended metadata: filesystem lacks xattrs\n");
+            return;
+        }
+        CHECK(false);
+        return;
+    }
+    file.set("test", "value", "new");
+    CHECK(file.saveRecoverableDetailed().state == ConfigSaveState::kFailed);
+    char value[6]{};
+    CHECK(::getxattr(path.c_str(), attribute, value, sizeof(value)) == 6);
+    CHECK(std::string(value, sizeof(value)) == "retain");
+    CHECK(!file.loadStrict(path));
+    CHECK(file.get("test", "value") == "old");
+    CHECK(::removexattr(path.c_str(), attribute) == 0);
+    file.set("test", "value", "new");
+    CHECK(!file.saveRecoverable());
+    file.set("test", "value", "proposed");
+    unsigned replacements = 0;
+    const auto result = file.saveRecoverableDetailed([&](ConfigSavePoint point) {
+        if (point == ConfigSavePoint::kReplaceDestination && ++replacements == 2)
+            CHECK(::setxattr(path.c_str(), attribute, "retain", 6, 0) == 0);
+        return false;
+    });
+    CHECK(result.state == ConfigSaveState::kRecoveryRequired);
+    CHECK(::getxattr(path.c_str(), attribute, value, sizeof(value)) == 6);
+    CHECK(std::string(value, sizeof(value)) == "retain");
+    CHECK(Config::reconcileSaveTransactionDetailed(path).state == ConfigReconcileState::kAbandoned);
+    CHECK(!file.loadStrict(path));
+    CHECK(file.get("test", "value") == "new");
+#else
+    (void)tmp;
+#endif
+}
+
 void testPersistenceAudit(const std::filesystem::path &tmp) {
     const auto path = tmp / "audit.ini";
     Config file;
     CHECK(!file.loadStrict(path, true, 96, IniValueEncoding::kManaged));
+    file.set("test", "value", "small");
+    CHECK(file.saveRecoverable());
+    CHECK(!std::filesystem::exists(path));
+    CHECK(!file.loadStrict(path, true, 128, IniValueEncoding::kManaged));
     file.set("test", "value", "small");
     CHECK(!file.saveRecoverable());
     const auto legacy = tmp / "legacy.ini";
@@ -1854,6 +2095,11 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"orphan stage preservation failure injection", testStageRecoveryFailures},
     {"orphan stage preservation process interruption", testStageRecoveryInterruption},
     {"receipt-only evidence remains non-destructive", testReceiptOnlyEvidence},
+    {"bounded recovery directory inventory", testRecoveryDirectoryInventory},
+    {"writer lock entry replacement", testLockEntryReplacement},
+    {"quarantine destination verification", testQuarantineDestinationVerification},
+    {"cross-generation publication recheck", testCrossGenerationPublication},
+    {"extended metadata refusal", testExtendedMetadataRefusal},
     {"persistence audit regressions", testPersistenceAudit},
     {"unexpected transaction changes", testUnexpectedTransactionChanges},
     {"late publication destination changes", testLatePublicationChanges},

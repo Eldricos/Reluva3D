@@ -187,7 +187,7 @@ Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out)
             continue;
         if (!validContentName(mod.name) || mod.name.find('\\') != std::string::npos)
             return Error::fail("Unsafe mod folder name: " + mod.name);
-        if (!folders.insert(fs::toLower(mod.name)).second
+        if (!folders.insert(fs::toLower(mod.name)).second)
             return Error::fail("Case collision in mod folders: " + mod.name);
         mod.id = folderId(mod.name);
         if (Error e = inspectFolder(mod))
