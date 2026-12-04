@@ -117,12 +117,17 @@ changed is saved by hand (SAVED GAMES, SAVE).
 
 - `reluva-tool sfc host <game> ... -survey <frame>` lists the world's
   objects at a frame: number, address, class, flags, place, slot,
-  relation, and each one's first 3 KB as words, and a ship's systems'
+  relation, name, and each one's first 3 KB as words, and a ship's systems'
   first 4 KB, to tell fields apart.
 - `-target <frame> <name>` presses T from that frame until the player's
   target is the object of that name ("Organia"): with a fleet, the order
   T goes through the targets in changes, so a count of presses doesn't
-  reach the same one.
+  reach the same one. Given more than once, each waits for the one
+  before. `-follow <frame> <name>` does the same and then presses the
+  keypad's * (the helm's follow): pressed before anything is targeted,
+  the follow steers at whatever the game has chosen, a planet in the
+  way as like as not. T reaches only what's near: Organia at range 88,
+  not freighters 130 away.
 - `-pilot <frame>` lets the pilot fly from that frame on, logging what
   it sees ("pilot: ship 1024 health 0.98 phasers 3/4, target 1025 health
   0.80 at range 8 bearing 30, 2 hostile").

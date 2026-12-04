@@ -576,6 +576,42 @@ slowed the light cruiser enough for the blast to take it; flown off
 the map, the heavy cruiser left the mission as a "Defeat" ("Mission
 incomplete").
 
+The next two story missions, played from the auto-saves before them
+far enough to see their goals reached, not to be won. Their scripts'
+lines (each script carries every empire's) give the orders:
+
+- **Promises to Keep** (`Uni_2Promises`): the ISC have mined the
+  colony's system with micro-mines, and the player's ship is safe from
+  them only within 150,000 km (range 15) of a Large Freighter; it is to
+  get to the colony, deliver medicine and leave with the freighter.
+  Lagging behind it is what lost the campaign's run: the helm's follow
+  (the keypad's *) keeps the bearing, not the speed, and at speed 1
+  behind the freighter's 12 the ship drifted out ("Warning: approaching
+  the edge of the freighter's protective screen") and was destroyed at
+  1:17. With the speed raised to the freighter's (S sixteen times), it
+  went through the field with the freighter, which then circles the
+  colony about 33 from its middle, out of the transporters' reach
+  (range 13.6 in orbit). Run in at the colony (target it, follow it) and
+  beamed from the second BEAM OUT icon, the medicine went: "Medical
+  Supplies have been transferred to the [colony]". In each of three
+  runs the ship was then more than 15 from the freighter, which had gone
+  on round, before it turned back, and the mines took it; the
+  debriefing still said "The medicine never reached the planet", as if
+  the delivery counts only when the ship lives *(seen, not traced)*.
+- **Nor Iron Bars A Cage** (`Uni_3IronCage`): two ISC freighters
+  (FSPh-115, FSPh-116) with two police ships (POL-3, POL-12) make for
+  the planet; one holds the prisoners. Its lines say the prison
+  freighter is taken by holding it with the tractor beam and boarding
+  it, then escorted out of the system; its secondaries capture the
+  other freighter, with ISC technology, and destroy the cruisers
+  *(seen, not traced)*. The frigate starts among asteroids by a ringed
+  planet with a dust cloud: the helm's follow before anything is
+  targeted steered it into the planet, turned about (the keypad's +) it
+  met an asteroid, and left to fly on it went off the map. T didn't
+  reach the freighters from the start, more than 130 away. Fixed
+  inputs don't get it to the freighters; that needs steering that sees
+  what's ahead.
+
 The enemies grow with the player's fleet: the mission matcher scores a
 mission by its enemies' BPV against the player's
 (`MissionMatching.gf`'s `[FleetScoring]`). Convoy Escort, won every

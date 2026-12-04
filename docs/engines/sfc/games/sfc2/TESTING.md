@@ -128,8 +128,14 @@ note the release, the screen or mission, and what each does.
    A ship lost, the next mission starts in a new frigate. The story
    missions came in their order whatever the outcome; winning them needs
    their own orders followed (Peace In Our Times: target the planet
-   with T, approach it slowly, beam the diplomat down from the
-   transporters (N); then resist the three ships that come).
+   with T, beam the diplomat down from the transporters (N) at range
+   5, turn about at once (the keypad's +) and speed away from the
+   blast that follows; then fight the ISC ships that come). Replayed
+   from the save before it, with the prestige raised to 20,000 to buy
+   an F-NCL and an F-CAR, Peace In Our Times was won ("Victory", 4:41,
+   225 prestige, no ship lost); an F-DD+ alone lived through the blast
+   and lost the fight
+   ([hosting.md](systems/hosting.md#its-missions)).
 4. **Saving and loading:** the auto-save after each mission, listed by
    the Campaign Selector and loaded with LOAD GAME, the campaign going on
    from it; SAVED GAMES on the map, a save by name made and deleted.
@@ -171,6 +177,8 @@ speed, and every 60 frames the backquote, the keypad's * and Z; DONE
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 4 December 2026 | English retail 1.0 | Linux | The next two story missions from the campaign's auto-saves, headless with `-fixed-clock`: Promises to Keep, the minefield crossed beside the freighter at its speed and the medicine beamed to the colony ("Medical Supplies have been transferred"), the ship lost to the mines on the way back each time; Nor Iron Bars A Cage, the frigate lost among the asteroids and the planet at its start before it reached the freighters. `-target` given more than once, `-follow`, names in `-survey` |
+| 4 December 2026 | English retail 1.0 | Linux | Peace In Our Times won, headless with `-fixed-clock`: the save before it, its prestige raised to 20,000, an F-NCL and an F-CAR bought and the frigate traded in; Organia followed, the diplomat beamed at range 5, the keypad's + at once, the pilot after: the blast missed, the ISC destroyed with a delegate's help, "Victory" (4:41, enemy losses 465, none of the player's). An F-DD+ the same way: through the blast, lost at 3:47 |
 | 29 November 2026 | English retail 1.0 | Linux | Typing with Shift held, headless: the CD key dialog's made-up key typed in capitals ("AAAA-BBBB-CCCC-DDDD"; before, "aaaa-bbbb-cccc-dddd" reached it, and the game-files test's record had it so, now re-recorded) and a saved game named "PeaceInOurTimes" as typed. A save made by name loaded into an empty save folder; a renamed save's folder failing to load; the story's first mission not offered at 219 prestige |
 | 28 November 2026 | English retail 1.0 | Linux | The pilot (`-pilot`), headless with `-fixed-clock`: a ship's health, speed and phasers' charge read; Convoy Escort with the frigate alone lost at 18:19 (605 damage done, the convoy unharmed), the fixed inputs winning it; the campaign replayed to buy a light cruiser before the story, Peace In Our Times lost with it at 5:23 |
 | 28 November 2026 | English retail 1.0 | Linux | A campaign played on through eight more missions, headless with `-fixed-clock`, each run from the last's auto-save, from the first win's: Convoy Escort won twice (950 prestige), then the first story mission, Peace In Our Times (the diplomat beamed down to Organia, then "Defeat"), Convoy Escort won, Promises to Keep and Nor Iron Bars A Cage lost, Convoy Escort drawn and won (1,550). The game-files test, all six steps the same |
