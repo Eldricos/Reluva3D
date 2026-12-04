@@ -2239,6 +2239,18 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     CHECK(validateContentSaveCopy(paths.saves, paths.settings, {}));
     CHECK(!std::filesystem::exists(root / "copy"));
     CHECK(std::filesystem::exists(paths.saves / "save.dat"));
+    std::vector<ContentSaveCopyEntry> observation;
+    CHECK(!inspectContentSaveCopy(paths.saves, root / "copy", {}, {"save.dat"}, 64, observation));
+    CHECK(observation.size() == 1);
+    CHECK(observation[0].bytes.size() == 8);
+    CHECK(!recheckContentSaveCopy(paths.saves, root / "copy", {}, observation, 64));
+    CHECK(inspectContentSaveCopy(paths.saves, root / "copy", {}, {"save.dat"}, 4, observation));
+    CHECK(observation.size() == 1 && observation[0].bytes.size() == 8);
+    CHECK(inspectContentSaveCopy(paths.saves, root / "copy", {}, {"../save.dat"}, 64, observation));
+    CHECK(inspectContentSaveCopy(paths.saves, root / "copy", {}, {"save.dat", "save.dat"}, 64, observation));
+    std::ofstream(paths.saves / "save.dat") << "modified";
+    CHECK(recheckContentSaveCopy(paths.saves, root / "copy", {}, observation, 64));
+    CHECK(!std::filesystem::exists(root / "copy"));
 }
 
 void testStorageLayout(const std::filesystem::path &tmp) {
