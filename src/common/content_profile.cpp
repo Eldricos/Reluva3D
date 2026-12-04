@@ -630,6 +630,13 @@ Error inspectStoredModReferences(const std::filesystem::path &root, std::string_
             return Error::fail("Invalid profile inventory root");
     std::vector<StoredModReference> references;
     std::error_code ec;
+    auto ancestor = root.root_path();
+    for (const auto &part : root.relative_path()) {
+        ancestor /= part;
+        const auto status = std::filesystem::symlink_status(ancestor, ec);
+        if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(ancestor, status))
+            return Error::fail("Unsafe profile inventory root ancestor");
+    }
     std::filesystem::directory_iterator targets(root, ec), end;
     if (ec)
         return Error::fail("Cannot enumerate profile inventory");

@@ -370,6 +370,8 @@ inline Error inspectContentSaveCopy(const std::filesystem::path &source,
     std::vector<ContentSaveCopyEntry> next;
     uint64_t remaining = byteLimit;
     for (const auto &relative : files) {
+        if (remaining == 0)
+            return Error::fail("Save migration byte budget exhausted");
         if (relative.empty() || relative.has_root_path())
             return Error::fail("Invalid relative save path");
         for (const auto &part : relative) {
@@ -415,6 +417,53 @@ inline Error recheckContentSaveCopy(const std::filesystem::path &source,
     for (size_t i = 0; i < current.size(); ++i)
         if (current[i].bytes != expected[i].bytes)
             return Error::fail("Save migration source changed; inspect again");
+    return Error::success();
+}
+
+/** Explicit engine review of an observed save set. The transformed bytes
+ * are staged in memory only; no filesystem publication is implied.
+ */
+using ContentSaveMigrationAdapter = std::function<Error(
+    const std::vector<ContentSaveCopyEntry> &, std::vector<ContentSaveCopyEntry> &)>;
+
+/** Validate an engine migration result against destination path and byte
+ * constraints. The adapter cannot select a different destination root.
+ */
+inline Error prepareContentSaveMigration(const std::filesystem::path &source,
+    const std::filesystem::path &destination, const std::vector<ProtectedContentRoot> &sources,
+    const std::vector<ContentSaveCopyEntry> &observed, uint64_t byteLimit,
+    const ContentSaveMigrationAdapter &adapter, std::vector<ContentSaveCopyEntry> &out) {
+    if (!adapter || !byteLimit)
+        return Error::fail("Explicit save migration adapter and byte limit required");
+    if (Error e = recheckContentSaveCopy(source, destination, sources, observed, byteLimit))
+        return e;
+    std::vector<ContentSaveCopyEntry> next;
+    if (Error e = adapter(observed, next))
+        return e;
+    if (next.empty() || next.size() > 10000)
+        return Error::fail("Invalid engine migration result count");
+    uint64_t remaining = byteLimit;
+    for (size_t i = 0; i < next.size(); ++i) {
+        const auto &entry = next[i];
+        if (entry.relative.empty() || entry.relative.has_root_path())
+            return Error::fail("Invalid engine migration output path");
+        for (const auto &part : entry.relative) {
+            const auto raw = part.u8string();
+            const std::string name(raw.begin(), raw.end());
+            if (name == "." || name == ".." || !validContentName(name))
+                return Error::fail("Invalid engine migration output component");
+        }
+        for (size_t j = 0; j < i; ++j)
+            if (contentStorageDetail::prefix(next[j].relative, entry.relative) ||
+                contentStorageDetail::prefix(entry.relative, next[j].relative))
+                return Error::fail("Overlapping engine migration output paths");
+        if (entry.bytes.size() > remaining)
+            return Error::fail("Engine migration exceeds byte budget");
+        remaining -= entry.bytes.size();
+    }
+    if (Error e = recheckContentSaveCopy(source, destination, sources, observed, byteLimit))
+        return e;
+    out = std::move(next);
     return Error::success();
 }
 
