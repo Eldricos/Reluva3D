@@ -8,6 +8,7 @@
 
 #include "backends/platform/sdl3/sdl_system.h"
 #include "common/adventure_pointer.h"
+#include "engines/botf/interface_input.h"
 #include "engines/sith/virtual_joystick_mapping.h"
 #include "engines/netimmerse/pointer_input.h"
 #include "common/input_actions.h"
@@ -1156,6 +1157,60 @@ void testSithVirtualJoystickMapping() {
     SDL_DetachVirtualJoystick(id);
 }
 
+void testBotfInterfaceInput() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    botf::InterfaceInput input({{"binding.interface.accept", "key:A"},
+                                {"binding.interface.select", "key:B"}});
+    std::deque<Event> events;
+    auto sample = [&](bool dialog = true, bool fields = false, bool native = false) {
+        input.sample(sys, events, dialog, fields, native);
+    };
+    auto keyEvent = [&](EventType type, uint32_t code, bool text = false) {
+        Event ev{};
+        ev.type = type;
+        ev.key = code;
+        input.event(ev, text);
+        return input.reserves(ev, text);
+    };
+    sample();
+    CHECK(keyEvent(EventType::kKeyDown, 'a'));
+    sample(false);
+    CHECK(events.empty());
+    input.reset(true);
+    sample();
+    CHECK(events.empty());
+    CHECK(!keyEvent(EventType::kKeyUp, 'a', true));
+    sample();
+    CHECK(events.empty());
+    CHECK(!keyEvent(EventType::kKeyDown, 'a', true));
+    sample();
+    CHECK(events.empty());
+    keyEvent(EventType::kKeyUp, 'a', true);
+    CHECK(keyEvent(EventType::kKeyDown, 'a'));
+    sample();
+    CHECK(events.size() == 1);
+    if (events.size() == 1)
+        CHECK(events.front().type == EventType::kKeyDown && events.front().key == key::kReturn);
+    events.clear();
+    sample();
+    CHECK(events.empty());
+    keyEvent(EventType::kKeyUp, 'a');
+    CHECK(keyEvent(EventType::kKeyDown, 'b'));
+    sample(true, false, true);
+    CHECK(events.empty() && !input.heldSelect());
+    sample();
+    CHECK(events.size() == 1 && input.heldSelect());
+    if (events.size() == 1)
+        CHECK(events.front().type == EventType::kMouseDown);
+    events.clear();
+    keyEvent(EventType::kKeyUp, 'b');
+    sample();
+    CHECK(events.size() == 1 && !input.heldSelect());
+    if (events.size() == 1)
+        CHECK(events.front().type == EventType::kMouseUp);
+}
+
 void testModalInputRecovery() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
     SdlSystem sys;
@@ -1526,6 +1581,7 @@ static const reluva::test::Suite kSuite(
         {"adventure pointer ownership", [](const std::filesystem::path &) { testAdventurePointerOwnership(); }},
         {"NetImmerse pointer ownership", [](const std::filesystem::path &) { testNetImmersePointerOwnership(); }},
         {"Sith virtual joystick mapping", [](const std::filesystem::path &) { testSithVirtualJoystickMapping(); }},
+        {"BOTF interface input", [](const std::filesystem::path &) { testBotfInterfaceInput(); }},
         {"modal input recovery", [](const std::filesystem::path &) { testModalInputRecovery(); }},
         {"adventure pointer focus order", [](const std::filesystem::path &) { testAdventurePointerFocusOrder(); }},
         {"delivered modifiers", [](const std::filesystem::path &) { testDeliveredModifiers(); }},

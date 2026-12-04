@@ -895,3 +895,9 @@ Unreal's explicit gameplay overrides are now independently testable through
 GameplayInput, including neutral arming, continuous analogue values, unbound
 native suppression, and one-shot Jump/Fire edges. Normalized event aliases
 are supplied when the backend publishes normalized joystick events.
+
+BOTF's production interface adapter is independently testable. Screen
+transitions preserve held resolver state while disarming output, and text
+entry still feeds key releases to clear earlier mapped presses. Regression
+coverage includes text isolation, dialog gating, held shortcuts and native
+pointer ownership. Strategy gameplay is not implemented.
