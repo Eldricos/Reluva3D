@@ -985,3 +985,10 @@ state and forces before enabling the replacement mode. Changing the number
 of normalized event players preserves player one's state and pending events,
 retiring only player two. Repeated requests for the same count are no-ops.
 Virtual-controller coverage checks held input across mode and count changes.
+
+Auxiliary role edits preserve unaffected shifter handles and primary force
+feedback while refreshing calibration aliases in place. Duplicate assignment
+changes retire only affected auxiliary roles. Poll-detected auxiliary loss
+invalidates the affected normalized event batch and analogue filter. A
+virtual shifter regression covers independent pedal edits and duplicate
+assignment recovery with held controls.

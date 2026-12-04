@@ -869,6 +869,42 @@ void testIndependentPolling() {
 }
 
 // Explicitly assigned player two remains armed when player one disappears.
+void testAuxiliaryRoleIsolation() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_UNKNOWN;
+    desc.naxes = 1;
+    desc.nbuttons = 2;
+    desc.name = "Isolated Shifter";
+    const auto id = SDL_AttachVirtualJoystick(&desc);
+    CHECK(id);
+    auto *joystick = SDL_OpenJoystick(id);
+    CHECK(joystick != nullptr);
+    std::string device;
+    for (const auto &[key, name] : SdlSystem::controllerDevices(true))
+        if (name.starts_with("Isolated Shifter"))
+            device = key;
+    CHECK(!device.empty());
+    sys.setControllerProfile(0, {}, "disabled");
+    sys.setAuxiliaryDevices(0, "", device, {});
+    GamepadState pad{};
+    CHECK(sys.readGamepad(0, pad));
+    CHECK(sys.readGamepad(0, pad) && pad.shifter.inputReady);
+    SDL_SetJoystickVirtualButton(joystick, 0, true);
+    SDL_UpdateJoysticks();
+    CHECK(sys.readGamepad(0, pad) && (pad.shifter.buttons & 1u));
+    sys.setAuxiliaryDevices(0, "disabled", device, {});
+    CHECK(sys.readGamepad(0, pad) && pad.shifter.inputReady && (pad.shifter.buttons & 1u));
+    sys.setAuxiliaryDevices(1, "", device, {});
+    CHECK(!sys.readGamepad(0, pad));
+    sys.setAuxiliaryDevices(1, "", "", {});
+    CHECK(sys.readGamepad(0, pad) && !pad.shifter.inputReady && pad.shifter.buttons == 0);
+    SDL_CloseJoystick(joystick);
+    SDL_DetachVirtualJoystick(id);
+}
+
 void testLivePedalAssignmentRecovery() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
     SdlSystem sys;
@@ -1874,6 +1910,7 @@ static const reluva::test::Suite kSuite(
         {"rumble stop recovery", [](const std::filesystem::path &) { testRumbleStopRecovery(); }},
         {"rumble recovery", [](const std::filesystem::path &) { testRumbleRecovery(); }},
         {"independent player polling", [](const std::filesystem::path &) { testIndependentPolling(); }},
+        {"auxiliary role isolation", [](const std::filesystem::path &) { testAuxiliaryRoleIsolation(); }},
         {"live pedal assignment recovery", [](const std::filesystem::path &) { testLivePedalAssignmentRecovery(); }},
         {"primary auxiliary conflict", [](const std::filesystem::path &) { testPrimaryAuxiliaryConflict(); }},
         {"automatic preference recovery", [](const std::filesystem::path &) { testAutomaticPreferenceRecovery(); }},

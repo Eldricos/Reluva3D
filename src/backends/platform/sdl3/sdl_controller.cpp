@@ -831,13 +831,18 @@ void SdlSystem::setAuxiliaryDevices(int player, std::string pedals, std::string 
     const auto assigned = [](const std::string &key) {
         return !key.empty() && key != "auto" && key != "disabled";
     };
+    const bool pedalsChanged = pedals != _auxiliaryDevice[player][0];
+    const bool shifterChanged = shifter != _auxiliaryDevice[player][1];
     const auto overlaps = [&](const std::string &key) {
-        return assigned(key) && (key == pedals || key == shifter ||
-                                 key == _auxiliaryDevice[player][0] || key == _auxiliaryDevice[player][1]);
+        return assigned(key) &&
+            ((pedalsChanged && (key == pedals || key == _auxiliaryDevice[player][0])) ||
+             (shifterChanged && (key == shifter || key == _auxiliaryDevice[player][1])));
     };
     // A newly introduced or removed duplicate affects the other player's
     // eligibility too, even if its auxiliary handle is currently closed.
     const bool affectsOther = overlaps(_auxiliaryDevice[other][0]) || overlaps(_auxiliaryDevice[other][1]);
+    auto *ownPrimary = player == 0 ? _controller.get() : _second.get();
+    const bool affectsOwnPrimary = ownPrimary && ownPrimary->connected() && overlaps(ownPrimary->deviceKey);
     const auto *otherPrimary = other == 0 ? _controller.get() : _second.get();
     const bool affectsOtherPrimary = otherPrimary && otherPrimary->connected() &&
                                      overlaps(otherPrimary->deviceKey);
@@ -857,6 +862,12 @@ void SdlSystem::setAuxiliaryDevices(int player, std::string pedals, std::string 
             continue;
         invalidateNormalizedEvents(index);
         for (int role = 0; role < 2; ++role) {
+            // Pedal calibration is reapplied to the owning pedal role;
+            // an unaffected shifter must retain its physical held state.
+            if (!(index == player && role == 0) &&
+                !(index == player && role == 1 && shifterChanged) &&
+                !overlaps(_auxiliaryDevice[index][role]))
+                continue;
             auto &joystick = _auxiliaryJoystick[index][role];
             if (joystick)
                 SDL_CloseJoystick(joystick);
@@ -868,12 +879,17 @@ void SdlSystem::setAuxiliaryDevices(int player, std::string pedals, std::string 
     _auxiliaryDevice[player][0] = std::move(pedals);
     _auxiliaryDevice[player][1] = std::move(shifter);
     _pedalProfile[player] = calibration;
-    // Rebuild aliases for the changed calibration. Retire the other
-    // primary only when its own physical device changes role.
-    if (player == 0)
-        closePrimary();
-    else
-        closeSecond();
+    // Refresh calibration aliases without interrupting a healthy
+    // primary's held controls or force feedback.
+    if (affectsOwnPrimary) {
+        if (player == 0)
+            closePrimary();
+        else
+            closeSecond();
+    } else if (ownPrimary && ownPrimary->connected()) {
+        ownPrimary->bindingAliases =
+            primaryBindingAliases(ownPrimary->deviceKey, player, _controllerProfile[player], _pedalProfile[player]);
+    }
     if (affectsOtherPrimary) {
         invalidateNormalizedEvents(other);
         if (other == 0)
@@ -908,6 +924,8 @@ bool SdlSystem::readAuxiliary(int player, GamepadState &out) {
                     ++assignments;
         const bool primaryClaim = key == _controllerDevice[0] || key == _controllerDevice[1];
         if (joystick && (!SDL_JoystickConnected(joystick) || assignments != 1 || primaryClaim)) {
+            invalidateNormalizedEvents(player);
+            _analogueFilter[player].reset();
             SDL_CloseJoystick(joystick);
             joystick = nullptr;
             armed = false;
