@@ -267,6 +267,14 @@ player in the level, which plays through to its end (`sp-run -tour`,
 below). Games save and load as [sp-saves.md](sp-saves.md) says. The
 page has the console as [console.md](console.md) says.
 
+The held commands other than attack and alt attack are numbered
+differently from multiplayer's: jk2sp.exe's table of them (0x80d3d8 on,
+0x18 bytes each) runs attack 0, `force_lightning` 1, `useforce` 2,
+`block` 3, `walk` 4, `use` 5, `force_grip` 6, `altattack` 7, each the
+user command's button `1 << n`. With multiplayer's numbers, `+use`
+held nothing the game knew, so the opening cutscene wouldn't skip, and
+neither the active force power nor lightning ran.
+
 ## Sources and checks
 
 - **Where the facts come from:** `jk2sp.exe` 1.02a: the table's fill

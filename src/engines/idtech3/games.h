@@ -69,6 +69,8 @@ struct GameInfo {
     // Its other held commands (+use, +force_grip...): the name without the
     // '+', and the button number it holds (its bit, 1 << n).
     std::map<std::string, int> namedButtons;
+    // The same for its single-player engine.
+    std::map<std::string, int> spNamedButtons;
     // What its multiplayer is called, on the Start page.
     std::string multiplayerName = "Multiplayer";
     // The console's version line, for a game whose console Reluva draws

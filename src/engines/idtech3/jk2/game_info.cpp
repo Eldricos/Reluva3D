@@ -41,6 +41,11 @@ GameInfo gameInfo() {
     g.buttonAltAttack = 1 << 7;
     g.namedButtons = {{"use", 5},          {"force_grip", 6}, {"useforce", 9}, {"force_lightning", 10},
                       {"force_drain", 11}, {"taunt", 3}};
+    // jk2sp.exe's, in the order of its held commands' table (0x80d3d8 on):
+    // attack 0, lightning 1, the active force power 2, block 3, walk 4,
+    // use 5, force grip 6, alt attack 7.
+    g.spNamedButtons = {{"force_lightning", 1}, {"useforce", 2}, {"block", 3}, {"walk", 4}, {"use", 5},
+                        {"force_grip", 6}};
     g.refEntity = kRefEntityLayout;
     // The CD holds the game as an install has it, in GAMEDATA/GameData;
     // an install puts it in GameData under the folder it was given.
