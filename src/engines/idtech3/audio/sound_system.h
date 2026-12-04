@@ -30,7 +30,13 @@ namespace reluva::idtech3 {
 // re-adds each frame; the music.
 class SoundSystem {
 public:
-    SoundSystem(audio::Mixer &mixer, SoundLibrary &sounds) : _mixer(mixer), _sounds(sounds) {}
+    SoundSystem(audio::Mixer &mixer, SoundLibrary &sounds) : _mixer(mixer), _sounds(sounds) {
+        // The dynamic music's s_debugdynamic lines go where the rest do.
+        _dynamic.print = [this](const std::string &text) {
+            if (print)
+                print(text);
+        };
+    }
     ~SoundSystem() { stopAll(); }
     SoundSystem(const SoundSystem &) = delete;
     SoundSystem &operator=(const SoundSystem &) = delete;
