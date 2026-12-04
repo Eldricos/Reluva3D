@@ -339,6 +339,14 @@ poison the shared iterator error state and incorrectly block an ordinary
 first-generation inventory. Added a first-generation unreferenced draft
 assertion. Identified through source inspection; execution pending.
 
+### Finalization observation consistency
+
+Both explicit existing-profile update and new-profile materialization
+now compare the observed reservation identity as well as revision,
+portable choices and selected slots. A caller with a changed reservation
+observation must reload rather than finalize. Added a regression for
+a tampered reservation observation. Execution pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

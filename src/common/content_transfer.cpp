@@ -428,7 +428,7 @@ Error materializeContentImportDraft(const std::filesystem::path &root, const Con
     if (Error e = readContentImportDraft(root, draft.targetId, draft.draftId, current))
         return e;
     if (current.revision != draft.revision || current.portable != draft.portable ||
-        current.selected != draft.selected)
+        current.selected != draft.selected || current.reservedProfileId != draft.reservedProfileId)
         return Error::fail("Draft changed since inspection");
     StoredContentProfile candidate;
     if (Error e = importContentProfile(current.portable, engine, game, current.targetId,
@@ -496,7 +496,7 @@ Error updateProfileFromImportDraft(const std::filesystem::path &root, const Cont
     if (Error e = readContentImportDraft(root, draft.targetId, draft.draftId, current))
         return e;
     if (current.revision != draft.revision || current.portable != draft.portable ||
-        current.selected != draft.selected)
+        current.selected != draft.selected || current.reservedProfileId != draft.reservedProfileId)
         return Error::fail("Draft changed since inspection");
     StoredContentProfile candidate;
     if (Error e = importContentProfile(current.portable, engine, game, current.targetId,
