@@ -787,20 +787,50 @@ void SdlSystem::setAuxiliaryDevices(int player, std::string pedals, std::string 
                                     const settings::PedalProfile &calibration) {
     if (player < 0 || player > 1)
         return;
-    invalidateNormalizedEvents(0);
-    invalidateNormalizedEvents(1);
-    closeAuxiliary();
-    if (_joystick) {
+    const int other = 1 - player;
+    const auto assigned = [](const std::string &key) {
+        return !key.empty() && key != "auto" && key != "disabled";
+    };
+    const auto overlaps = [&](const std::string &key) {
+        return assigned(key) && (key == pedals || key == shifter ||
+                                 key == _auxiliaryDevice[player][0] || key == _auxiliaryDevice[player][1]);
+    };
+    // A newly introduced or removed duplicate affects the other player's
+    // eligibility too, even if its auxiliary handle is currently closed.
+    const bool affectsOther = overlaps(_auxiliaryDevice[other][0]) || overlaps(_auxiliaryDevice[other][1]);
+    bool affectsRaw = false;
+    if (_joystick)
+        for (const auto &choice : devices(true))
+            if (choice.id == _joystickId && overlaps(choice.key))
+                affectsRaw = true;
+    if (affectsRaw) {
         Event release{};
         release.type = EventType::kJoyRemoved;
         _controllerEvents.push_back(release);
+        closeRawJoystick();
     }
-    closeRawJoystick();
-    _analogueFilter[player].reset();
+    for (int index = 0; index < 2; ++index) {
+        if (index != player && !affectsOther)
+            continue;
+        invalidateNormalizedEvents(index);
+        for (int role = 0; role < 2; ++role) {
+            auto &joystick = _auxiliaryJoystick[index][role];
+            if (joystick)
+                SDL_CloseJoystick(joystick);
+            joystick = nullptr;
+            _auxiliaryArmed[index][role] = false;
+        }
+        _analogueFilter[index].reset();
+    }
     _auxiliaryDevice[player][0] = std::move(pedals);
     _auxiliaryDevice[player][1] = std::move(shifter);
     _pedalProfile[player] = calibration;
-    closeController(); // Also closes the second controller; mappings depend on auxiliary overrides.
+    // Rebuild aliases for the changed calibration without reopening the
+    // other player's primary or interrupting its force feedback.
+    if (player == 0)
+        closePrimary();
+    else
+        closeSecond();
 }
 
 bool SdlSystem::readAuxiliary(int player, GamepadState &out) {
