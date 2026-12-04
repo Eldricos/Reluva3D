@@ -426,26 +426,28 @@ Error WorldRenderer::load(const Bsp &bsp, const ShaderLibrary &library) {
                     for (int k = 0; k < 3; ++k)
                         out.push_back(base + uint32_t(bsp.indices[size_t(s.firstIndex + i + k)]));
             }
+            // Taken now: making the sprites' materials can move this one.
+            const float sort = mat.sort;
+            const bool deformed = mat.deforms[0].type != gfx::Deform::Type::kNone;
             if (mi == 0 && !sky && out.size() > offset)
                 if (const ShaderDef *def = library.find(bsp.shaders[size_t(s.shader)].name)) {
-                    std::vector<SpriteStage> stages = spriteStages(*def, mat.sort);
+                    std::vector<SpriteStage> stages = spriteStages(*def, sort);
                     if (!stages.empty() && s.type == SurfaceType::kPatch) {
                         SpriteCurve curve;
                         curve.surface = si;
                         curve.fog = s.fog;
-                        curve.sort = mat.sort;
+                        curve.sort = sort;
                         curve.stages = std::move(stages);
                         curve.vertices.assign(vertices.begin() + base, vertices.end());
                         curve.grid = grids[size_t(si)];
                         curve.grid.points.clear();
                         _spriteCurves.push_back(std::move(curve));
                     } else if (!stages.empty()) {
-                        addSurfaceSprites(si, stages, s.fog, mat.sort, vertices, &out[offset], out.size() - offset);
+                        addSurfaceSprites(si, stages, s.fog, sort, vertices, &out[offset], out.size() - offset);
                     }
                 }
             // Solid, unmoving surfaces take dynamic lights (the world's:
             // brush entities move).
-            const bool deformed = mat.deforms[0].type != gfx::Deform::Type::kNone;
             if (mi == 0 && out.size() > offset) {
                 Placed p{key, offset, uint32_t(out.size()) - offset, {1e9f, 1e9f, 1e9f}, {-1e9f, -1e9f, -1e9f}};
                 for (size_t vi = base; vi < vertices.size(); ++vi)
@@ -455,7 +457,7 @@ Error WorldRenderer::load(const Bsp &bsp, const ShaderLibrary &library) {
                     }
                 placed[size_t(si)] = p;
             }
-            if (mi == 0 && !sky && mat.sort <= kLastOpaqueSort && !deformed && out.size() > offset) {
+            if (mi == 0 && !sky && sort <= kLastOpaqueSort && !deformed && out.size() > offset) {
                 Pending p{key, offset, uint32_t(out.size()) - offset, {1e9f, 1e9f, 1e9f}, {-1e9f, -1e9f, -1e9f}, si};
                 for (size_t vi = base; vi < vertices.size(); ++vi)
                     for (size_t k = 0; k < 3; ++k) {
