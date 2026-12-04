@@ -247,6 +247,19 @@ these phases start from, is in [formats/install.md](formats/install.md).
    time, as a chase at its own speed never closes. A derelict
    shipyard building ships was fixed on the way; its run in the
    original is left.
+   Extermination (borg4.bzn, the Borg menu's third) won in Reluva at
+   about 3800 seconds: a starbase, one mining station, a shipyard and
+   some fifteen Interceptors (`bdestroy`) took the four Mother Entities
+   one by one, the entities they rebuilt to twenty with them, then the
+   last of those; the win also wants a Transwarp Gate of the player's
+   (CountUnits of `bsuperbl`), so research, an advanced yard and
+   research, and the gate's 5000 dilithium and 375 seconds came
+   after. Two things were fixed on the way: the entities, whose only
+   weapon is the Psychonic Blast, never fired it, Reluva leaving out
+   `alwaysUseSpecialWeapons` and `AllowMultipleSpecialWeaponFire`;
+   and a Mother Entity could never die, as a downed system took its
+   hit share back as soon as its repair began, not once whole. Its
+   run in the original is left.
    Left: the other missions played
    to their ends and set beside the original's, each wanting a script;
    the saves' records of stations, shots and effects checked on a save
