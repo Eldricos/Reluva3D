@@ -21,11 +21,19 @@ What Reluva does that hasn't been checked against the running original.
 - The network protocol's level changes, downloads and long matches, and
   a Reluva server's heartbeats to a real master, haven't been tried
   against the retail game ([systems/network.md](systems/network.md)).
-- The weather (rain, snow, winds, misty fog) is drawn as `jk2sp.exe`'s
-  and `jk2mp.exe`'s code says, but hasn't been compared with either
-  running: no shipped multiplayer level has the "outside" brushes `r_we`
-  needs, and no release has the fog's picture
-  ([systems/weather.md](systems/weather.md)).
+- The weather (snow, misty fog, and multiplayer's) is drawn as
+  `jk2sp.exe`'s and `jk2mp.exe`'s code says, but hasn't been compared
+  with either running: no shipped multiplayer level has the "outside"
+  brushes `r_we` needs, and no release has the fog's picture
+  ([systems/weather.md](systems/weather.md)). Single player's rain was
+  compared with a recording of yavin_swamp (December 2026, from
+  -4378 -3610 1884, facing 122): drops fall in both, and lean in a wind
+  that changes direction now and then. In the recording the lean swings
+  between about 40 to 60 degrees either way and upright over 10 to 20
+  seconds; Reluva's held one lean for 20 seconds and then turned. Gusts
+  come every 200 to 449 frames, so the two games' frame rates alone make
+  them differ, and Reluva's view there looked slightly further up; not
+  settled whether anything else does.
 
 ## Seen running, not traced in the code
 
