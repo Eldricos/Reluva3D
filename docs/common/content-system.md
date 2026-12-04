@@ -1989,6 +1989,34 @@ missing SDL3, and GitHub DNS is unavailable in the local container.
 Full shared/engine suites, Windows/macOS, style-tool and power-loss
 verification are not established by this harness.
 
+#### R1.1 platform security and recovery boundary checkpoint
+
+New Windows staging, receipts, lock creation, recovery copies and
+quarantine directories use explicit protected DACLs. Existing destination
+DACLs are observed before replacement and checked afterward. Intent
+cleanup refuses a DACL that no longer matches the private creation
+policy. Windows owner, SACL and other security attributes are not yet
+verified. On macOS, extended ACLs, xattrs and nonzero filesystem flags
+are conservatively refused for managed replacement and cleanup. Native
+Windows/macOS compilation and execution remain outstanding.
+
+Quarantine and orphan relocation now recheck reserved-directory security
+before moving and after synchronization; a post-move failure reports
+uncertainty and retains evidence. Preservation copies are read back again
+after directory synchronization and checked for unsupported metadata.
+A regression mutates reserved directory permissions before and after
+quarantine and mutates a preservation copy during its directory-sync
+callback. The source remains intact on a pre-move failure, and the
+relocated evidence remains intact on a post-move failure.
+
+The standard Linux build, using the supplied SDL3 3.4.14 (headless)
+and ImGui 1.92.9b sources, rebuilt successfully with GCC 14.2.
+`ctest --test-dir /mnt/data/r11-full-build -R unit --output-on-failure -j 4`
+passed all 121 registered unit suites, including the new regression.
+This is not native desktop, Windows/macOS or power-loss verification.
+No automatic evidence removal or replay is introduced. Path-based
+checks still require a trusted management directory.
+
 #### R1 acceptance gate
 
 - All 48 owner decisions recorded and accepted: complete.
