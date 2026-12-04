@@ -387,8 +387,10 @@ With Pause Game When Hit on, an officer hit in a single-player game
 stops time if they're out of the view or on a map not shown
 (`0x5ca290`). The first time, while the options' `Show Pause When Hit
 Help` (on to start) is, it's turned off for good, Rules.txt's `First
-Hit Action` runs (a camera script: Data's word, after 14 seconds, on
-pausing), and time stops. Reluva does both (`MapScreen::officerHit`).
+Hit Action` runs (a camera script whose one step pauses the game and
+shows Data's word at once, then waits its 14 seconds, the voice-over's
+length, with the characters held), and time stops, in view or not, as a
+recording shows. Reluva does both (`MapScreen::officerHit`).
 
 DIFFICULTY SETTING opens the difficulty
 window with CONTINUE in place of START GAME (`0x486dff`). CONTINUE
@@ -782,7 +784,8 @@ ID`, `0x40d8f7`).
   them, worked out by hand for each window. A picture button's click plays
   `Button Action`; a toggle's and a tab's change, `Button Switch`. Picture
   buttons and text buttons fade through the toolkit's brightness, in its
-  six steps (`0x5ba92e`, `0x5f0135`), as the debriefing's panels do
+  six steps (`0x5ba92e`, `0x5f0135`); the debriefing's panels fade
+  see-through instead, as a recording shows them
   ([objectives.md](objectives.md#in-reluva)).
 
 - **Saved games:** `SaveGameScreen` (`ui/save_menu.cpp`), the screens as

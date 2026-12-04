@@ -88,12 +88,15 @@ measurement could be off, and why.
 
 - A dialog line stays about 0.45–0.5 s after its voice-over ends (four
   lines in Mission 01). *uncertain*: the recording's sound may not be
-  in step with its picture.
+  in step with its picture. The program's quarter of a second
+  (`0x5c9eb9`) and the voice files' own silent ends, 0.05 to 0.15
+  seconds in Mission 01's, account for most of it.
 - Sight cones are filled with see-through blue, with no outline; noise
   arcs are thin blue arcs, two to a side. *seen*
 - An enemy's beam starts at its gun; the phaser's is orange, a Romulan's
   blue. *seen*
 - The debriefing's panels fade in see-through, the stars showing through,
   0.5 s apart and about 0.72 s each; the words come as the third's done.
-  *seen*
+  Coming in, the title's pixels in Mission 04 (1493.15–1493.65) only
+  ever get brighter than the stars under them, never darker. *seen*
 - The briefing's text types at about 26 characters a second. *seen*

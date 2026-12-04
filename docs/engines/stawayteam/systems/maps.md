@@ -1317,7 +1317,9 @@ The info dialog (`0x435db6`) is `Dialog Window/Background` at Rules.txt's
 script in `Dialog Font` at `Dialog Text Pos`, wrapped to `Dialog Text
 Width`. Its voice-over plays with the options' voice-overs on; it's shown
 while that plays, or, with them off, for the voice-over's length
-(`0x4362f1`), and a quarter of a second more (`0x5c9eb9`); a line of
+(`0x4362f1`), and a quarter of a second more (`0x5c9eb9`; a recording
+shows about half a second after the voice is heard to end, the
+voice-overs' own silent ends being 0.05 to 0.15 seconds); a line of
 plain text, such as "You need a%s %s Officer to do use that.", has 2.5
 seconds added to what's left (`0x5c9e37`). The time doesn't run while
 the voice-over plays or the game's paused, and at none the dialog's put
