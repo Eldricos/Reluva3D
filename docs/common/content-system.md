@@ -2039,6 +2039,15 @@ access-security diagnostics to reflect the owner/group checks. This
 fixture has not yet been compiled or executed on Windows. It does not
 establish custom DACL, SACL or privileged metadata preservation.
 
+#### R1.1 custom Windows access security regression checkpoint
+
+Extended the Windows fixture to add an explicit Administrators read ACE
+while retaining existing access. Verify replacement retains the custom
+access descriptor and that a late DACL mutation prevents publication
+without discarding the changed security. Native Windows execution is
+pending; these expectations are not yet demonstrated. Privileged SACL
+inspection remains an explicit limitation, not a claim of preservation.
+
 #### R1 acceptance gate
 
 - All 48 owner decisions recorded and accepted: complete.

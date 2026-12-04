@@ -1494,6 +1494,40 @@ void testWindowsManagedAccessSecurity(const std::filesystem::path &tmp) {
         LocalFree(descriptor);
         return ok;
     };
+    // Change the DACL without denying the current owner access.
+    const auto customize = [](const std::filesystem::path &path) {
+        // Preserve the existing explicit current-user ACEs instead of
+        // relying on OWNER RIGHTS to grant all necessary permissions.
+        PSECURITY_DESCRIPTOR existing = nullptr;
+        PACL oldAcl = nullptr;
+        DWORD status = GetNamedSecurityInfoW(path.c_str(), SE_FILE_OBJECT,
+                                            DACL_SECURITY_INFORMATION, nullptr, nullptr,
+                                            &oldAcl, nullptr, &existing);
+        PACL merged = nullptr;
+        BYTE sidBuffer[SECURITY_MAX_SID_SIZE]{};
+        DWORD sidSize = sizeof(sidBuffer);
+        if (status == ERROR_SUCCESS && oldAcl &&
+            CreateWellKnownSid(WinBuiltinAdministratorsSid, nullptr,
+                                                 sidBuffer, &sidSize)) {
+            EXPLICIT_ACCESS_W entry{};
+            entry.grfAccessPermissions = FILE_GENERIC_READ;
+            entry.grfAccessMode = GRANT_ACCESS;
+            entry.grfInheritance = NO_INHERITANCE;
+            BuildTrusteeWithSidW(&entry.Trustee, sidBuffer);
+            status = SetEntriesInAclW(1, &entry, oldAcl, &merged);
+            if (status == ERROR_SUCCESS)
+                status = SetNamedSecurityInfoW(const_cast<wchar_t *>(path.c_str()), SE_FILE_OBJECT,
+                                               DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
+                                               nullptr, nullptr, merged, nullptr);
+        } else {
+            status = ERROR_INVALID_DATA;
+        }
+        if (merged)
+            LocalFree(merged);
+        if (existing)
+            LocalFree(existing);
+        return status == ERROR_SUCCESS;
+    };
     const auto path = tmp / "security.ini";
     const auto backup = tmp / "security.ini.previous";
     Config file;
@@ -1515,6 +1549,38 @@ void testWindowsManagedAccessSecurity(const std::filesystem::path &tmp) {
     CHECK(!file.loadStrict(path));
     CHECK(file.get("test", "value") == "new");
     CHECK(!file.loadBackup(path));
+    CHECK(file.get("test", "value") == "old");
+    CHECK(customize(path));
+    std::wstring custom;
+    CHECK(snapshot(path, custom, protectedDacl));
+    CHECK(protectedDacl);
+    CHECK(custom != original);
+    CHECK(!file.loadStrict(path));
+    file.set("test", "value", "custom");
+    CHECK(!file.saveRecoverable());
+    CHECK(snapshot(path, current, protectedDacl));
+    CHECK(current == custom);
+
+    // A late permission mutation must not be silently overwritten.
+    const auto late = tmp / "late-security.ini";
+    CHECK(!file.loadStrict(late, true));
+    file.set("test", "value", "old");
+    CHECK(!file.saveRecoverable());
+    CHECK(snapshot(late, original, protectedDacl));
+    file.set("test", "value", "new");
+    unsigned publications = 0;
+    bool changed = false;
+    const auto result = file.saveRecoverableDetailed([&](ConfigSavePoint point) {
+        if (point == ConfigSavePoint::kReplaceDestination && ++publications == 2)
+            changed = customize(late);
+        return false;
+    });
+    CHECK(changed);
+    CHECK(result.state == ConfigSaveState::kRecoveryRequired);
+    CHECK(snapshot(late, current, protectedDacl));
+    CHECK(current != original);
+    CHECK(Config::reconcileSaveTransactionDetailed(late).state == ConfigReconcileState::kAbandoned);
+    CHECK(!file.loadStrict(late));
     CHECK(file.get("test", "value") == "old");
 #else
     (void)tmp;
