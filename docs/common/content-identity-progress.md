@@ -691,6 +691,21 @@ fixtures covering interrupted receipt publication, mismatched evidence,
 reuse refusal and repeat reconciliation. Native build, tests and
 formatting are pending. No automatic activation or recovery is added.
 
+### Windows private save publication
+
+Extract the existing Windows protected-DACL constructor and verifier
+into a shared header without changing managed configuration policy.
+Create save destination and nested directories with explicit security,
+and create files exclusively with native handles, bounded writes and
+FlushFileBuffers. Verify the protected DACL on each new object and
+recheck directory and output file access rules before completion.
+The intended policy grants full access to the process user and SYSTEM,
+not arbitrary inherited principals. Unsupported ACL volumes fail
+closed. Add Windows root, nested and file security assertions. This
+does not verify SACLs, guarantee hostile-writer containment or provide
+universal power-loss durability. Native build, tests and formatting
+remain pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

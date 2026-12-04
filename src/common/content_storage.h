@@ -7,6 +7,7 @@
 #include "common/content_path_checks.h"
 #include "common/content_identity.h"
 #include "common/content_read.h"
+#include "common/content_private_security.h"
 
 #include <algorithm>
 #include <map>
@@ -836,6 +837,30 @@ inline Error inspectSaveCompletionReceipt(const ContentSaveReceipt &receipt, con
     return inspectPublishedSaveMigration(destination, sources, reviewed, byteLimit);
 }
 
+namespace contentStorageDetail {
+
+#if defined(_WIN32)
+/** Verify protected discretionary access on a newly created plain entry. */
+inline bool privateSaveEntryMatches(const std::filesystem::path &path, bool directory,
+                                   const PrivateContentSecurity &security) {
+    const HANDLE handle = CreateFileW(contentWindowsPath(path).c_str(), READ_CONTROL | FILE_READ_ATTRIBUTES,
+                                      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                                      OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS,
+                                      nullptr);
+    if (handle == INVALID_HANDLE_VALUE)
+        return false;
+    BY_HANDLE_FILE_INFORMATION info{};
+    const bool ok = GetFileType(handle) == FILE_TYPE_DISK && GetFileInformationByHandle(handle, &info) &&
+                    !(info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) &&
+                    ((info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) == directory &&
+                    (directory || info.nNumberOfLinks == 1) && security.matches(handle);
+    const bool closed = CloseHandle(handle) != 0;
+    return ok && closed;
+}
+#endif
+
+} // namespace contentStorageDetail
+
 /** Publication state distinguishes incomplete new data from a refused copy. */
 enum class ContentSavePublicationState { kRefused, kIncomplete, kPublished };
 
@@ -895,11 +920,16 @@ inline ContentSavePublicationResult publishContentSaveMigration(
         return refused(std::move(e));
     if (ancestors.empty() || ancestors.back() != destination.parent_path())
         return refused(Error::fail("Save publication parent must exist"));
-    std::error_code ec;
 #if defined(_WIN32)
-    if (!std::filesystem::create_directory(destination, ec) || ec)
+    PrivateContentSecurity security;
+    if (!security.initialize())
+        return refused(Error::fail("Cannot prepare private save output security"));
+    if (!CreateDirectoryW(contentWindowsPath(destination).c_str(), security.attributes()))
         return refused(Error::fail("Cannot exclusively reserve save destination"));
+    if (!contentStorageDetail::privateSaveEntryMatches(destination, true, security))
+        return incomplete(Error::fail("Cannot verify private save destination security"));
 #else
+    std::error_code ec;
     // Restrict permissions at creation, not merely after reservation.
     if (::mkdir(destination.c_str(), 0700) != 0)
         return refused(Error::fail("Cannot exclusively reserve save destination"));
@@ -918,6 +948,10 @@ inline ContentSavePublicationResult publishContentSaveMigration(
             return e;
         if (current != reservation)
             return Error::fail("Save destination reservation identity changed");
+#if defined(_WIN32)
+        if (!contentStorageDetail::privateSaveEntryMatches(destination, true, security))
+            return Error::fail("Save destination access security changed");
+#endif
         return Error::success();
     };
     std::map<std::filesystem::path, std::pair<uint64_t, uint64_t>> ownedParents;
@@ -930,6 +964,10 @@ inline ContentSavePublicationResult publishContentSaveMigration(
                 return e;
             if (current != identity)
                 return Error::fail("Save output parent identity changed");
+#if defined(_WIN32)
+            if (!contentStorageDetail::privateSaveEntryMatches(path, true, security))
+                return Error::fail("Save output parent access security changed");
+#endif
         }
         return Error::success();
     };
@@ -952,11 +990,13 @@ inline ContentSavePublicationResult publishContentSaveMigration(
                 return incomplete(std::move(e));
             if (ownedParents.contains(parent))
                 continue;
-            ec.clear();
 #if defined(_WIN32)
-            if (!std::filesystem::create_directory(parent, ec) || ec)
+            if (!CreateDirectoryW(contentWindowsPath(parent).c_str(), security.attributes()))
                 return incomplete(Error::fail("Cannot exclusively create save output parent"));
+            if (!contentStorageDetail::privateSaveEntryMatches(parent, true, security))
+                return incomplete(Error::fail("Cannot verify private save output parent"));
 #else
+            ec.clear();
             if (::mkdir(parent.c_str(), 0700) != 0)
                 return incomplete(Error::fail("Cannot exclusively create save output parent"));
             std::filesystem::permissions(parent, std::filesystem::perms::owner_all,
@@ -972,7 +1012,26 @@ inline ContentSavePublicationResult publishContentSaveMigration(
         if (Error e = checkParents())
             return incomplete(std::move(e));
 #if defined(_WIN32)
-        auto *handle = _wfopen(contentWindowsPath(file).c_str(), L"wbx");
+        const HANDLE handle = CreateFileW(contentWindowsPath(file).c_str(),
+                                          GENERIC_WRITE | READ_CONTROL | FILE_READ_ATTRIBUTES, 0,
+                                          security.attributes(), CREATE_NEW,
+                                          FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        if (handle == INVALID_HANDLE_VALUE)
+            return incomplete(Error::fail("Cannot exclusively create private save output file"));
+        bool written = security.matches(handle);
+        size_t offset = 0;
+        while (written && offset < entry.bytes.size()) {
+            const auto chunk = static_cast<DWORD>(std::min<size_t>(entry.bytes.size() - offset, 65536));
+            DWORD count = 0;
+            written = WriteFile(handle, entry.bytes.data() + offset, chunk, &count, nullptr) != 0 &&
+                      count == chunk;
+            offset += count;
+        }
+        const bool synced = written && FlushFileBuffers(handle) != 0;
+        const bool closed = CloseHandle(handle) != 0;
+        if (!written || !synced || !closed ||
+            !contentStorageDetail::privateSaveEntryMatches(file, false, security))
+            return incomplete(Error::fail("Cannot write complete private save output"));
 #else
         const int outputFd = ::open(file.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
         if (outputFd >= 0 && ::fchmod(outputFd, 0600) != 0) {
@@ -982,22 +1041,15 @@ inline ContentSavePublicationResult publishContentSaveMigration(
         auto *handle = outputFd < 0 ? nullptr : ::fdopen(outputFd, "wb");
         if (outputFd >= 0 && !handle)
             ::close(outputFd);
-#endif
         if (!handle)
             return incomplete(Error::fail("Cannot exclusively create save output file"));
         const bool written =
             entry.bytes.empty() || std::fwrite(entry.bytes.data(), 1, entry.bytes.size(), handle) == entry.bytes.size();
-        bool synced = written && std::fflush(handle) == 0;
-#if defined(_WIN32)
-        if (synced)
-            synced = _commit(_fileno(handle)) == 0;
-#else
-        if (synced)
-            synced = ::fsync(::fileno(handle)) == 0;
-#endif
+        const bool synced = written && std::fflush(handle) == 0 && ::fsync(::fileno(handle)) == 0;
         const bool closed = std::fclose(handle) == 0;
         if (!written || !synced || !closed)
             return incomplete(Error::fail("Cannot write complete save output"));
+#endif
         std::vector<uint8_t> actual;
         if (Error e = readContentFile(file, byteLimit, actual))
             return incomplete(std::move(e));
@@ -1060,6 +1112,11 @@ inline ContentSavePublicationResult publishContentSaveMigration(
     }
     if (Error e = checkParents())
         return incomplete(std::move(e));
+#if defined(_WIN32)
+    for (const auto &entry : checked)
+        if (!contentStorageDetail::privateSaveEntryMatches(destination / entry.relative, false, security))
+            return incomplete(Error::fail("Save output access security changed"));
+#endif
     if (receipt) {
         if (Error e = contentStorageDetail::checkReceiptLocation(*receipt, source, destination, sources))
             return incomplete(std::move(e));
