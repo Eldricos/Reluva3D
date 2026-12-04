@@ -2723,6 +2723,29 @@ void testMigration(const std::filesystem::path &tmp) {
     CHECK(!inspectContentProfileInventory(config, "game", root, inventory));
     CHECK(stateOf(reserved) == ContentProfileLifecycle::kSelected);
     CHECK(stateOf(ordinary.profileId) == ContentProfileLifecycle::kInactive);
+    auto extra = config;
+    const std::string emptyId(32, 'e');
+    extra.set("game", "content.migration.empty.id", emptyId);
+    extra.set("game", "content.migration.empty.state", "reserved");
+    extra.set("game", "content.migration.empty.evidence", operation.evidence);
+    CHECK(!inspectContentProfileInventory(extra, "game", root, inventory));
+    CHECK(stateOf(emptyId) == ContentProfileLifecycle::kReserved);
+    extra.set("game", "content.migration.empty.state", "abandoned");
+    CHECK(!inspectContentProfileInventory(extra, "game", root, inventory));
+    CHECK(stateOf(emptyId) == ContentProfileLifecycle::kAbandoned);
+    const std::string missingId(32, 'f');
+    extra.set("game", "content.active_profile", missingId);
+    CHECK(!inspectContentProfileInventory(extra, "game", root, inventory));
+    CHECK(inventory.size() == 4);
+    CHECK(stateOf(missingId) == ContentProfileLifecycle::kBlocked);
+    for (const auto &entry : inventory)
+        if (entry.profile.profileId == missingId || entry.profile.profileId == emptyId)
+            CHECK(!entry.primaryUsable);
+    std::filesystem::path damagedPath;
+    CHECK(!contentProfilePath(root, targetId, ordinary.profileId, damagedPath));
+    std::ofstream(damagedPath) << "invalid profile";
+    CHECK(!inspectContentProfileInventory(extra, "game", root, inventory));
+    CHECK(stateOf(ordinary.profileId) == ContentProfileLifecycle::kBlocked);
     CHECK(retainContentMigration(config, "game", root, operation));
     CHECK(!migrateContentProfile(config, "game", "old", root, "Migrated", mapping, migrated));
     CHECK(migrated.profileId == reserved);

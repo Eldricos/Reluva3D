@@ -721,6 +721,20 @@ as standalone rows; those require additional operation inventory.
 No files or selections are changed. Build, tests and style pending.
 The R1 acceptance gate remains open.
 
+### Profile inventory recovery rows
+
+Extend target lifecycle inventory to include absent reservations,
+abandoned identities, missing selected profiles, damaged primary files
+and backup/transaction/quarantine-only evidence. Expose a primaryUsable
+flag so identity-only rows cannot be mistaken for validated choices.
+Bound enumeration to 65536 entries and 10000 profile identities,
+reject unsafe ancestor paths and unexpected profile filenames, and
+retain the strict primary listing API separately. Fixtures cover
+empty reservation and abandonment, missing selection and damaged
+primary classification. No recovery or deletion is performed.
+Bounds are provisional common policy. Draft inventory and cross-file
+coordination remain separate work. Native checks pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
