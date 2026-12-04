@@ -2334,7 +2334,17 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     CHECK(!inspectPublishedSaveMigration(root / "private-nested", {}, nestedOutput, 64));
 #endif
     CHECK(!inspectPublishedSaveMigration(root / "published", {}, prepared, 64));
+    ContentSaveInspection evidence;
+    CHECK(!inspectSaveMigrationEvidence(root / "not-published", {}, prepared, 64, evidence));
+    CHECK(evidence.state == ContentSaveInspectionState::kAbsent);
+    CHECK(evidence.missing.size() == 1);
+    CHECK(!inspectSaveMigrationEvidence(root / "published", {}, prepared, 64, evidence));
+    CHECK(evidence.state == ContentSaveInspectionState::kMatching);
+    CHECK(evidence.matching.size() == 1 && evidence.missing.empty());
     std::ofstream(root / "published" / "unexpected.dat") << "extra";
+    CHECK(!inspectSaveMigrationEvidence(root / "published", {}, prepared, 64, evidence));
+    CHECK(evidence.state == ContentSaveInspectionState::kDivergent);
+    CHECK(evidence.unexpected.size() == 1 && evidence.matching.size() == 1);
     CHECK(inspectPublishedSaveMigration(root / "published", {}, prepared, 64));
     std::filesystem::remove(root / "published" / "unexpected.dat");
     std::filesystem::create_directory(root / "published" / "unexpected-dir");
@@ -2343,6 +2353,11 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     CHECK(!inspectPublishedSaveMigration(root / "published", {}, prepared, 64));
     std::ofstream(root / "published" / "converted.dat") << "changed";
     CHECK(inspectPublishedSaveMigration(root / "published", {}, prepared, 64));
+    CHECK(!inspectSaveMigrationEvidence(root / "published", {}, prepared, 64, evidence));
+    CHECK(evidence.state == ContentSaveInspectionState::kDivergent);
+    CHECK(evidence.changed.size() == 1);
+    CHECK(inspectSaveMigrationEvidence(root / "published", {}, prepared, 1, evidence));
+    CHECK(evidence.state == ContentSaveInspectionState::kDivergent);
     const auto interrupted = publishContentSaveMigration(paths.saves, root / "interrupted", {},
         observation, prepared, 64, [](ContentSavePublicationPoint point) {
             return point == ContentSavePublicationPoint::kAfterFile;
@@ -2358,6 +2373,9 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     CHECK(reservedOnly.state == ContentSavePublicationState::kIncomplete);
     CHECK(std::filesystem::is_empty(root / "reserved"));
     CHECK(inspectPublishedSaveMigration(root / "reserved", {}, prepared, 64));
+    CHECK(!inspectSaveMigrationEvidence(root / "reserved", {}, prepared, 64, evidence));
+    CHECK(evidence.state == ContentSaveInspectionState::kPartial);
+    CHECK(evidence.missing.size() == 1 && evidence.matching.empty());
     auto lostOutput = prepared;
     lostOutput[0].relative = "nested/converted.dat";
     const auto lostReservation = publishContentSaveMigration(paths.saves, root / "lost-reservation", {},

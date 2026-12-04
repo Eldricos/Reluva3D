@@ -590,6 +590,20 @@ entries to reject repeated observations. Added regression fixtures for
 collisions, path limits and non-destructive preflight refusal.
 Build and execution pending.
 
+### Read-only save migration recovery inventory
+
+Expose absent, partial, matching and divergent output observations,
+with deterministic lists of matching, missing, changed and unexpected
+entries. Unsafe or inaccessible evidence blocks inspection without
+changing the caller's result. Bound enumeration to 65536 entries,
+avoid descending into unexpected directories and read only expected
+files of the reviewed size. Check destination identity across inspection.
+Exact publication validation now uses the same inventory. Fixtures cover
+absent, partial, matching, divergent and rejected-budget observations.
+Matching bytes still do not constitute a persistent completion receipt
+or permission to resume, adopt or delete output. Build and execution
+pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
