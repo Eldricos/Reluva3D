@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/content_profile.h"
+#include "common/content_identity.h"
 
 #include <optional>
 
@@ -24,6 +25,7 @@ struct PortableModReference {
     std::string packageId;
     std::string version;
     std::string name;
+    bool lastKnown = false; // descriptive evidence, not a verified match
     bool operator==(const PortableModReference &) const = default;
 };
 
@@ -43,6 +45,23 @@ struct PortableContentProfile {
 /** Export choices using a caller-validated installed-copy catalog. */
 Error exportContentProfile(const StoredContentProfile &profile, std::string_view engine, std::string_view game,
                            const std::vector<PortableModCandidate> &catalog, PortableContentProfile &out);
+
+/** Export missing copies from their registry records without asserting compatibility. */
+Error exportContentProfileWithRegistry(const StoredContentProfile &profile, std::string_view engine,
+    std::string_view game, const std::vector<PortableModCandidate> &catalog,
+    const LocalModRegistry &registry, PortableContentProfile &out);
+
+/** Candidate proposal never grants activation or resolves a slot automatically. */
+enum class PortableMatchState { kMissing, kUnique, kAmbiguous, kManifestless };
+
+struct PortableMatchProposal {
+    PortableMatchState state = PortableMatchState::kMissing;
+    std::vector<std::string> candidates;
+};
+
+/** Classify every ordered slot, preserving ambiguous and missing references. */
+Error proposePortableMatches(const PortableContentProfile &profile,
+    const std::vector<PortableModCandidate> &catalog, std::vector<PortableMatchProposal> &out);
 
 /**
  * Return exact package/version matches in catalog order for one reference.
