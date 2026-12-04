@@ -284,6 +284,18 @@ operation deduplication and draft reference inventory remain open.
 Fixtures cover unresolved round trip, stale updates and finalization.
 Execution pending.
 
+### Draft reference inventory
+
+Primary and previous draft generations now participate in a combined
+saved-profile and draft reference check. Target directories are scanned
+independently of active selection. Unsafe files, malformed identities,
+pending transactions and quarantine evidence block clearance. Output
+changes only after a successful scan. Regression assertions cover
+partial drafts and prior draft generations. This is not a complete
+registry removal authority: migration evidence, external references
+and cross-file writer coordination still require integration. Tests
+pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

@@ -104,6 +104,23 @@ Error materializeContentImportDraft(const std::filesystem::path &root, const Con
     std::string_view engine, std::string_view game, const std::vector<PortableModCandidate> &catalog,
     StoredContentProfile &out);
 
+/** Reference evidence from a saved unresolved draft generation. */
+struct DraftModReference {
+    std::string targetId;
+    std::string draftId;
+    bool previous = false;
+};
+
+/** Scan current and previous draft generations; fail closed on recovery evidence. */
+Error inspectDraftModReferences(const std::filesystem::path &root, std::string_view localId,
+                                std::vector<DraftModReference> &out);
+
+/** Combine saved profile and draft references. Other reference authorities
+ * (legacy operations, external data and concurrent writers) remain caller responsibilities.
+ */
+Error inspectProfileAndDraftReferences(const std::filesystem::path &root, std::string_view localId,
+                                      bool &referenced);
+
 /** Read a versioned portable INI. Failure leaves out unchanged. */
 Error readPortableContentProfile(const std::filesystem::path &path, PortableContentProfile &out);
 
