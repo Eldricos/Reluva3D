@@ -89,8 +89,15 @@ What Reluva does that hasn't been checked against the running original.
   the detonation pack's blast, the trip mine's beam and blast match.
   Force Lightning's bolts, forks included, and the player's pose in
   third person (the hand raised forward at head height) now match too.
-  In first person the hand and its flash are now low on the left, as
-  the original's; how far the flash spreads hasn't been compared again.
+  In first person, holding a gun, the flash fills the left third of
+  the view as the original's does: the near-white share of the picture
+  while casting came to 7.8% on average in Reluva (peak 17.5%) and 5 to
+  10% in the recording (peaks 9 to 25%). Its glow lives 30 ms
+  (`force/lightningwide.efx`), so how many overlap, and so how far the
+  white spreads, follows the frame rate: Reluva at 23 frames a second
+  drew a third as much, matched with `timescale 0.35`. With the saber
+  the game draws the body's arms in first person instead (its
+  first-person saber skin), so the hand is seen in front of the flash.
 - The network protocol beyond its tables and Huffman code (which are
   jk2mp.exe's own): a match played against the retail game both ways,
   on Windows (November 2026), Reluva hosting and joining
