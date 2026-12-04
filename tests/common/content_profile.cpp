@@ -877,6 +877,84 @@ void testStageRecovery(const std::filesystem::path &tmp) {
     CHECK(file.get("test", "value") == "older");
 }
 
+void testStageRecoveryFailures(const std::filesystem::path &tmp) {
+    for (const std::string mode : {"pre-change", "post-sync", "post-change"}) {
+        const auto directory = tmp / mode;
+        std::filesystem::create_directory(directory);
+        const auto path = directory / "process.ini";
+        Config file;
+        CHECK(!file.loadStrict(path, true));
+        file.set("test", "value", "older");
+        CHECK(!file.saveRecoverable());
+        file.set("test", "value", "old");
+        CHECK(!file.saveRecoverable());
+        if (!runInterruptedWorker(directory, "prepare")) {
+            CHECK(false);
+            continue;
+        }
+        std::vector<ConfigStageObservation> stages;
+        CHECK(!Config::inspectStages(path, stages));
+        std::filesystem::path stage;
+        for (const auto &item : stages)
+            if (item.state == ConfigStageState::kMatchingReceipt)
+                stage = item.path;
+        CHECK(!stage.empty());
+        if (stage.empty())
+            continue;
+        auto receipt = stage;
+        receipt += ".receipt";
+        ConfigStageRecovery inspection;
+        CHECK(!Config::inspectStageRecovery(path, stage, inspection));
+        std::ifstream input(stage, std::ios::binary);
+        CHECK(input.is_open());
+        const std::string bytes((std::istreambuf_iterator<char>(input)),
+                                std::istreambuf_iterator<char>());
+        input.close();
+        std::filesystem::path modified;
+        const auto result = Config::confirmStageRecovery(inspection, [&](ConfigSavePoint point) {
+            if (mode == "pre-change" && point == ConfigSavePoint::kReplaceDestination) {
+                modified = stage;
+                std::ofstream(stage, std::ios::binary | std::ios::app) << "changed";
+            }
+            if (point != ConfigSavePoint::kSyncDirectory)
+                return false;
+            if (mode == "post-change") {
+                for (const auto &entry : std::filesystem::directory_iterator(directory)) {
+                    const auto candidate = entry.path() / stage.filename();
+                    if (entry.is_directory() && std::filesystem::exists(candidate)) {
+                        modified = candidate;
+                        std::ofstream(candidate, std::ios::binary | std::ios::app) << "changed";
+                        break;
+                    }
+                }
+            }
+            return mode == "post-sync";
+        });
+        const bool beforeMove = mode == "pre-change";
+        CHECK(result.error);
+        CHECK(result.state == (beforeMove ? ConfigSaveState::kFailed :
+                                           ConfigSaveState::kUncertain));
+        if (!beforeMove)
+            CHECK(result.preservation == ConfigPreservationState::kUncertain);
+        const auto retained = beforeMove ? stage : result.preservedPath;
+        CHECK(!retained.empty());
+        CHECK(std::filesystem::exists(stage) == beforeMove);
+        CHECK(std::filesystem::exists(receipt));
+        if (mode != "post-sync")
+            CHECK(modified == retained);
+        std::ifstream preserved(retained, std::ios::binary);
+        CHECK(preserved.is_open());
+        const std::string actual((std::istreambuf_iterator<char>(preserved)),
+                                 std::istreambuf_iterator<char>());
+        CHECK(actual == (mode == "post-sync" ? bytes : bytes + "changed"));
+        CHECK(Config::confirmStageRecovery(inspection).state == ConfigSaveState::kFailed);
+        CHECK(!file.loadStrict(path));
+        CHECK(file.get("test", "value") == "old");
+        CHECK(!file.loadBackup(path));
+        CHECK(file.get("test", "value") == "older");
+    }
+}
+
 void testPersistenceAudit(const std::filesystem::path &tmp) {
     const auto path = tmp / "audit.ini";
     Config file;
@@ -1583,6 +1661,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"partial writes and preservation failures", testPartialWritesAndPreservation},
     {"process interruption and writer lock release", testProcessInterruption},
     {"explicit orphan stage preservation", testStageRecovery},
+    {"orphan stage preservation failure injection", testStageRecoveryFailures},
     {"persistence audit regressions", testPersistenceAudit},
     {"unexpected transaction changes", testUnexpectedTransactionChanges},
     {"late publication destination changes", testLatePublicationChanges},
