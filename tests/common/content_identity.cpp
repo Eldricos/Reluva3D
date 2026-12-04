@@ -92,6 +92,43 @@ void testRegistryDomainRecovery(const std::filesystem::path &tmp) {
     CHECK(registry.records().empty());
 }
 
+void testRegistryFolderDiagnostics(const std::filesystem::path &tmp) {
+    const auto folder = tmp / "copy";
+    const auto missing = tmp / "missing";
+    const auto unsafe = tmp / "unsafe";
+    std::filesystem::create_directory(folder);
+    std::filesystem::create_directory(missing);
+    std::filesystem::create_directory(unsafe);
+    const auto path = tmp / "diagnostics.ini";
+    LocalModRegistry registry;
+    CHECK(!registry.load(path));
+    std::string a;
+    std::string b;
+    std::string c;
+    CHECK(!registry.registerFolder("game", folder, "package", a));
+    CHECK(!registry.registerFolder("game", missing, "package", b));
+    CHECK(!registry.registerFolder("game", unsafe, "package", c));
+    CHECK(!registry.save());
+    std::filesystem::remove(missing);
+    std::filesystem::remove(unsafe);
+    std::ofstream(unsafe) << "not a directory";
+    CHECK(!registry.load(path));
+    CHECK(registry.records().size() == 3);
+    const auto diagnostics = registry.folderDiagnostics();
+    CHECK(diagnostics.size() == 3);
+    for (const auto &diagnostic : diagnostics) {
+        if (diagnostic.id == a)
+            CHECK(diagnostic.state == LocalModFolderState::kAvailable);
+        if (diagnostic.id == b)
+            CHECK(diagnostic.state == LocalModFolderState::kMissing);
+        if (diagnostic.id == c)
+            CHECK(diagnostic.state == LocalModFolderState::kUnsafe);
+    }
+    CHECK(!registry.save());
+    CHECK(!registry.load(path));
+    CHECK(registry.records().size() == 3);
+}
+
 void testRegistry(const std::filesystem::path &tmp) {
     const auto a = tmp / "mod-a";
     const auto b = tmp / "mod-b";
@@ -145,6 +182,7 @@ static const reluva::test::Suite kSuite("common.unit.content_identity", {
     {"stable target identity", testIdentity},
     {"bounded identity allocation", testBoundedIdentityAllocation},
     {"local mod registry", testRegistry},
+    {"registry folder diagnostics", testRegistryFolderDiagnostics},
     {"registry domain quarantine and outcomes", testRegistryDomainRecovery},
     {"registry physical aliases", [](const std::filesystem::path &tmp) {
         const auto folder = tmp / "mod";

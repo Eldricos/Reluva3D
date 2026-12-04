@@ -10,6 +10,12 @@
 
 #include <algorithm>
 #include <set>
+#include <map>
+#include <utility>
+
+#if !defined(_WIN32)
+#include <sys/stat.h>
+#endif
 
 namespace reluva {
 
@@ -42,6 +48,50 @@ bool validRecord(const LocalModRecord &record) {
             return false;
     const auto text = pathText(record.folder);
     return text.find_first_of("\r\n") == std::string::npos && text.find('\0') == std::string::npos;
+}
+
+using PhysicalFolderKey = std::pair<uint64_t, uint64_t>;
+
+LocalModFolderState observeFolder(const std::filesystem::path &path, PhysicalFolderKey &key) {
+    std::error_code ec;
+    const auto status = std::filesystem::symlink_status(path, ec);
+    if (ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(status)))
+        return LocalModFolderState::kMissing;
+    if (ec)
+        return LocalModFolderState::kUnknown;
+    if (!std::filesystem::is_directory(status) || !plainContentEntry(path, status))
+        return LocalModFolderState::kUnsafe;
+#if defined(_WIN32)
+    const HANDLE handle = CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES,
+                                      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                      nullptr, OPEN_EXISTING,
+                                      FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
+                                      nullptr);
+    if (handle == INVALID_HANDLE_VALUE)
+        return LocalModFolderState::kUnknown;
+    BY_HANDLE_FILE_INFORMATION info{};
+    const bool ok = GetFileInformationByHandle(handle, &info) != 0;
+    CloseHandle(handle);
+    if (!ok)
+        return LocalModFolderState::kUnknown;
+    if (!(info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ||
+        (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))
+        return LocalModFolderState::kUnsafe;
+    const uint64_t index = (static_cast<uint64_t>(info.nFileIndexHigh) << 32) | info.nFileIndexLow;
+    if (index == 0)
+        return LocalModFolderState::kUnknown;
+    key = {info.dwVolumeSerialNumber, index};
+#else
+    struct stat info{};
+    if (::lstat(path.c_str(), &info) != 0)
+        return LocalModFolderState::kUnknown;
+    if (!S_ISDIR(info.st_mode))
+        return LocalModFolderState::kUnsafe;
+    if (info.st_ino == 0)
+        return LocalModFolderState::kUnknown;
+    key = {static_cast<uint64_t>(info.st_dev), static_cast<uint64_t>(info.st_ino)};
+#endif
+    return LocalModFolderState::kAvailable;
 }
 
 Error occupied(const std::vector<LocalModRecord> &records, const std::filesystem::path &folder,
@@ -138,6 +188,8 @@ namespace {
 
 Error decodeRegistry(const Config &config, std::vector<LocalModRecord> &records) {
     std::set<std::filesystem::path> folders;
+    std::map<PhysicalFolderKey, std::string> physical;
+    std::vector<std::filesystem::path> unresolved;
     if (config.loadedFile()) {
         if (Error e = config.checkRequiredFeatures())
             return e;
@@ -160,17 +212,24 @@ Error decodeRegistry(const Config &config, std::vector<LocalModRecord> &records)
             }
             if (!validRecord(record) || !folders.insert(record.folder).second)
                 return Error::fail("Invalid or duplicate local registry record");
-            // Compare existing physical directories as well as their spelling.
-            // Missing records are retained; unsafe/inaccessible records remain
-            // diagnosable by discovery rather than invalidating unrelated ones.
-            std::error_code ec;
-            if (std::filesystem::is_directory(record.folder, ec) && !ec) {
-                for (const auto &previous : records) {
-                    ec.clear();
-                    if (std::filesystem::is_directory(previous.folder, ec) && !ec &&
-                        std::filesystem::equivalent(previous.folder, record.folder, ec) && !ec)
+            PhysicalFolderKey key{};
+            const auto state = observeFolder(record.folder, key);
+            if (state == LocalModFolderState::kAvailable) {
+                if (!physical.emplace(key, record.id).second)
+                    return Error::fail("Duplicate physical mod folder in registry");
+                // Unknown or unsafe observations may still be aliases.
+                for (const auto &other : unresolved) {
+                    std::error_code ec;
+                    if (std::filesystem::equivalent(other, record.folder, ec) && !ec)
                         return Error::fail("Duplicate physical mod folder in registry");
                 }
+            } else if (state != LocalModFolderState::kMissing) {
+                for (const auto &other : records) {
+                    std::error_code ec;
+                    if (std::filesystem::equivalent(other.folder, record.folder, ec) && !ec)
+                        return Error::fail("Duplicate physical mod folder in registry");
+                }
+                unresolved.push_back(record.folder);
             }
             records.push_back(std::move(record));
         }
@@ -308,6 +367,31 @@ Error LocalModRegistry::inspectQuarantine(const std::filesystem::path &path, Con
             std::vector<LocalModRecord> ignored;
             return decodeRegistry(file, ignored);
         });
+}
+
+std::vector<LocalModFolderDiagnostic> LocalModRegistry::folderDiagnostics() const {
+    std::vector<LocalModFolderDiagnostic> result;
+    result.reserve(_records.size());
+    for (const auto &record : _records) {
+        PhysicalFolderKey key{};
+        const auto state = observeFolder(record.folder, key);
+        std::string message;
+        switch (state) {
+        case LocalModFolderState::kAvailable:
+            break;
+        case LocalModFolderState::kMissing:
+            message = "Registered folder is missing";
+            break;
+        case LocalModFolderState::kUnsafe:
+            message = "Registered folder is not a plain directory";
+            break;
+        case LocalModFolderState::kUnknown:
+            message = "Cannot establish registered folder identity";
+            break;
+        }
+        result.push_back({record.id, state, std::move(message)});
+    }
+    return result;
 }
 
 Error LocalModRegistry::registerFolder(std::string_view game, const std::filesystem::path &folder,

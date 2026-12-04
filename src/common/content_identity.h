@@ -35,6 +35,21 @@ struct LocalModRecord {
     bool operator==(const LocalModRecord &) const = default;
 };
 
+/** Current folder evidence, not a persistent identity or authorization. */
+enum class LocalModFolderState {
+    kAvailable,
+    kMissing,
+    kUnsafe,
+    kUnknown
+};
+
+/** A fresh per-record filesystem observation. */
+struct LocalModFolderDiagnostic {
+    std::string id;
+    LocalModFolderState state = LocalModFolderState::kUnknown;
+    std::string message;
+};
+
 /** A validated registry backup and its exact recovery observation. */
 class LocalModRecovery {
 public:
@@ -79,6 +94,8 @@ public:
                                                  ConfigSaveFault fault = {});
     /** All records, including currently missing installations. */
     const std::vector<LocalModRecord> &records() const { return _records; }
+    /** Inspect each registered folder without changing the registry. */
+    std::vector<LocalModFolderDiagnostic> folderDiagnostics() const;
     /** Register an existing folder or reuse its existing local ID. */
     Error registerFolder(std::string_view game, const std::filesystem::path &folder,
                          std::string_view packageId, std::string &out);
