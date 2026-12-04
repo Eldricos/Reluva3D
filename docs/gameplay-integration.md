@@ -849,3 +849,10 @@ SDL derives gameplay modifiers and global keyboard chords from delivered
 modifier presses rather than SDL's physical modifier snapshot. Focus and pause
 boundaries clear ownership; either side of a modifier remains active until
 both delivered presses have been released. Fresh modifiers restore chords.
+
+Native quit confirmation now suspends controller forces and clears native
+press ownership before opening the dialog. Cancelling discards queued dialog
+input, sends an explicit focus-loss/recovery boundary before resumed gameplay,
+and blocks controller sampling until that boundary is delivered. If the game
+window is still unfocused, recovery waits for its real focus-gain event.
+Native message-box behaviour requires platform runtime verification.

@@ -292,6 +292,9 @@ private:
     bool _focusPauseAllowed = true;
     bool _focusPaused = false;
     bool _focusLostPending = false;
+    // A cancelled native dialog is an input boundary even on platforms
+    // that do not send window focus notifications for message boxes.
+    int _modalRecovery = 0;
     std::atomic<uint64_t> _pausedMillis{0};
     std::atomic<uint64_t> _pauseStarted{0};
     std::string _titleName;

@@ -322,7 +322,7 @@ void SdlSystem::closeRawJoystick() {
 }
 
 bool SdlSystem::controllerInputAllowed() const {
-    return !_manualPaused && !_focusPaused && !_focusLostPending && !_controllerFocusLost &&
+    return !_manualPaused && !_focusPaused && !_focusLostPending && !_controllerFocusLost && !_modalRecovery &&
            (!_window || (SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS));
 }
 
