@@ -402,8 +402,15 @@ std::optional<uint32_t> MissionView::moreScriptCalls(const std::string &name, co
         }
         return 0u;
     }
-    if (name == "SetSpecialWeaponAttackInterval" || name == "EnableWormholeTravel" ||
-        name == "AllowMultipleSpecialWeaponFire")
+    if (name == "AllowMultipleSpecialWeaponFire") {
+        // The player's flag (0x435580), its ships' specials then unpaced.
+        if (args.integer(1) & 0xff)
+            _atWillSides.insert(args.integer(0));
+        else
+            _atWillSides.erase(args.integer(0));
+        return 0u;
+    }
+    if (name == "SetSpecialWeaponAttackInterval" || name == "EnableWormholeTravel")
         return 0u; // kept by the program for its computer players' choices, which Reluva's don't make yet
     if (name == "SetRelation") {
         // One player's stance alone; the two together decide (0x438ca0).

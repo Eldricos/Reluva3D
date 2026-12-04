@@ -1373,9 +1373,13 @@ float MissionView::specialScore(size_t unit, const Combat::Special &special, int
 void MissionView::fireSpecials(Computer &c, double seconds) {
     // Each 5 seconds times its difficulty's modifier (2, 1 or 0.2, a
     // skirmish's medium), its ships' best special weapon is fired, scored
-    // half again with its shields under a fifth (0x418b50, 0x428530).
+    // half again with its shields under a fifth (0x418b50, 0x428530). A
+    // ship of a side the script lets, or of a class that always does,
+    // fires its own best at once, unpaced (0x4285d7, 0x4288ee).
     c.specialsIn -= seconds;
-    if (c.specialsIn > 0)
+    const bool paced = c.specialsIn <= 0;
+    const bool sideAtWill = _atWillSides.count(c.slot) != 0;
+    if (!paced && !sideAtWill && std::none_of(_atWill.begin(), _atWill.end(), [](bool b) { return b; }))
         return;
     const std::vector<MapScene::Unit> &units = _scene.units();
     float best = 0;
@@ -1383,41 +1387,66 @@ void MissionView::fireSpecials(Computer &c, double seconds) {
     Combat::Special *chosen = nullptr;
     int aim = -1;
     std::optional<gfx::Vec3> aimAt;
+    auto fire = [&](size_t unit, Combat::Special &sp, int target, const std::optional<gfx::Vec3> &point) {
+        if (sp.kind == "wormholegen" && target >= 0)
+            transwarp(unit, sp, units[size_t(target)].middle());
+        else
+            fireSpecial(unit, sp, target, point);
+    };
     for (size_t i = 0; i < units.size() && i < _specials.size(); ++i) {
         if (_dead[i] || units[i].slot != c.slot || !_vitals[i].systems[Combat::kWeapons].working() ||
             _vitals[i].derelict())
             continue;
-        // Only a ship attacking as the computer does (order 7): a script's
-        // AI_Attack, or its scheduler's fighting where it is. With a
-        // target given it, it looks round at nothing (0x4280fb).
+        const bool atWill = sideAtWill || (i < _atWill.size() && _atWill[i]);
+        if (!paced && !atWill)
+            continue;
+        // A ship attacking as the computer does (order 7): a script's
+        // AI_Attack, or its scheduler's fighting where it is; or one with
+        // no order, standing *(inferred: 0x42f9a0, which looks for its
+        // alert's target, is taken for the idle ship's)*. With a target
+        // given it, it looks round at nothing (0x4280fb).
         auto order = _scriptOrders.find(i);
         const bool hunting = order != _scriptOrders.end() && order->second.kind == ScriptOrder::Kind::kHunt;
-        if (!hunting && !c.fighting.count(i))
+        const bool idle = order == _scriptOrders.end() && i < _ships.size() && !_ships[i].goal;
+        if (!hunting && !idle && !c.fighting.count(i))
             continue;
         const bool commanded = hunting && order->second.target > 0;
+        float own = 0;
+        Combat::Special *ownChosen = nullptr;
+        int ownAim = -1;
+        std::optional<gfx::Vec3> ownAimAt;
         for (Combat::Special &sp : _specials[i]) {
             if (!usable(i, sp))
                 continue;
             int target = -1;
             std::optional<gfx::Vec3> point;
-            float score = specialScore(i, sp, target, commanded, &point);
-            if (_vitals[i].shields < _vitals[i].maxShields * 0.2f)
-                score *= 1.5f;
-            if (score > best) {
-                best = score;
-                shooter = i;
-                chosen = &sp;
-                aim = target;
-                aimAt = point;
+            const float score = specialScore(i, sp, target, commanded, &point);
+            if (score > own) {
+                own = score;
+                ownChosen = &sp;
+                ownAim = target;
+                ownAimAt = point;
             }
+        }
+        if (!ownChosen)
+            continue;
+        if (atWill) {
+            fire(i, *ownChosen, ownAim, ownAimAt);
+            continue;
+        }
+        if (_vitals[i].shields < _vitals[i].maxShields * 0.2f)
+            own *= 1.5f;
+        if (own > best) {
+            best = own;
+            shooter = i;
+            chosen = ownChosen;
+            aim = ownAim;
+            aimAt = ownAimAt;
         }
     }
     if (!chosen)
         return;
-    if (chosen->kind == "wormholegen" && aim >= 0)
-        transwarp(shooter, *chosen, units[size_t(aim)].middle());
-    else
-        fireSpecial(shooter, *chosen, aim, aimAt);
+    fire(shooter, *chosen, aim, aimAt);
     const double modifier = !_missionScripts || _difficulty == 2 ? 1.0 : _difficulty == 1 ? 2.0 : 0.2;
     c.specialsIn = 5 * modifier;
 }
@@ -1746,6 +1775,7 @@ void MissionView::addFighter(const std::string &odf) {
     _attackPowers.push_back(read ? float(def.number("attackPower", 0.5)) : 0.5f);
     _intrinsicValues.push_back(read ? float(def.number("intrinsicValue")) : 0.0f);
     _scouts.push_back(read && def.number("scout") != 0);
+    _atWill.push_back(read && def.number("alwaysUseSpecialWeapons") != 0);
     _classes.push_back(read ? text::toLower(def.string("classLabel")) : std::string());
     if (_classes.back() == "wormhole_obj")
         addWormhole(def, _classes.size() - 1, std::nullopt);
@@ -3443,6 +3473,7 @@ void MissionView::stop() {
     _attackPowers.clear();
     _intrinsicValues.clear();
     _scouts.clear();
+    _atWill.clear();
     _computers.clear();
     _weapons.clear();
     _targets.clear();
@@ -3495,6 +3526,7 @@ void MissionView::stop() {
     _searching.clear();
     _loopPaths.clear();
     _teamsOff.clear();
+    _atWillSides.clear();
     _paused = false;
     _allyAttacks.clear();
     _explodedAt.clear();

@@ -598,10 +598,20 @@ From the same run's frames and draws:
   displacement, the warp core overload, the wormhole generator and the
   poleron as above, the map's record kept at each plan, the sight of a
   unit taken as one of the side's within its sensors' reach, and the
-  black holes the map's own (not those a weapon makes). Not made: the
-  transwarp drive's score, the defensive score of a retreat, a bid
-  locked a frame before it's fired, and the sides that fire at will
-  (`AllowMultipleSpecialWeaponFire`, `alwaysUseSpecialWeapons`).
+  black holes the map's own (not those a weapon makes). A ship bids
+  when it's hunting (`AI_Attack`), fighting where it is, or standing
+  with no order *(inferred: the idle routine 0x42f9a0, which looks for
+  its alert's target, runs the same pass for a computer's ships)*.
+  *(from the code)* A ship whose side the script lets
+  (`AllowMultipleSpecialWeaponFire`, the player's flag, 0x435580) or
+  whose class has `alwaysUseSpecialWeapons` (Species 9341's entities)
+  doesn't bid: it fires its own best at once, whenever one scores, with
+  neither the timer nor the shields' half again (0x4285d7, 0x4288ee).
+  Not made: the transwarp drive's score, the defensive score of a
+  retreat, a bid locked a frame before it's fired, a ship's pass while
+  it flies to an object or with its group (0x426bc0, 0x427340), and
+  the player's other flag that sends its ships elsewhere instead
+  (0x427e30).
 - **Shown:** the bar over a unit being attacked, and the info panel's
   shield bar, with their colours; the shots as their sprite, added on,
   along their way and turned to the camera.

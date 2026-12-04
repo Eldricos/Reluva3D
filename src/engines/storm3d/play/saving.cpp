@@ -22,7 +22,7 @@ namespace {
 
 // What a save of this form says it is, and its layout's version.
 constexpr uint32_t kMagic = 0x53554c52; // "RLUS"
-constexpr uint32_t kVersion = 5;
+constexpr uint32_t kVersion = 6;
 
 // The same code writes and reads: `reading` picks which.
 class Archive {
@@ -255,7 +255,7 @@ struct Saver {
         io(a, v._scripted), io(a, v._picked), io(a, v._alerts), io(a, v._avoiding), io(a, v._markers);
         io(a, v._flags), io(a, v._nextFlag), io(a, v._relations), io(a, v._allyAttacks), io(a, v._perceived);
         io(a, v._hitAt), io(a, v._explodedAt), io(a, v._scriptOrders), io(a, v._searching), io(a, v._loopPaths),
-            io(a, v._teamsOff), io(a, v._scriptPasses);
+            io(a, v._teamsOff), io(a, v._scriptPasses), io(a, v._atWillSides);
         io(a, v._paused), io(a, v._cannotDie), io(a, v._missionEnd), io(a, v._overlayTexts);
         io(a, v._nextOverlayText), io(a, v._objectives), io(a, v._objectivesShown), io(a, v._gridShown);
         io(a, v._warpSpeeds), io(a, v._roll), io(a, v._conduits), io(a, v._jumps), io(a, v._wormholes);

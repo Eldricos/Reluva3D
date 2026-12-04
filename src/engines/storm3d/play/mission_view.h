@@ -791,6 +791,7 @@ private:
     void scriptOrder(size_t unit);    // its order before given up, as a new one is given
     void runScriptOrders();
     std::set<int> _teamsOff;    // computer players whose AI is off (DisableTeam)
+    std::set<int> _atWillSides; // players whose ships fire specials unpaced (AllowMultipleSpecialWeaponFire)
     uint64_t _scriptPasses = 0; // the rule engine's passes, for the strengths' every 200th
     bool _paused = false;       // the world held still, the scripts running on (PauseSimulation)
     std::optional<uint32_t> moreScriptCalls(const std::string &name, const MissionScripts::Arguments &args);
@@ -1137,6 +1138,7 @@ private:
     std::vector<float> _attackPowers;    // by unit: attackPower, its maxHealth's share a computer player fears
     std::vector<float> _intrinsicValues; // and intrinsicValue, what it's worth to attack
     std::vector<bool> _scouts;           // by unit: a scout (its definition's scout)
+    std::vector<bool> _atWill;           // by unit: fires its special weapons unpaced (alwaysUseSpecialWeapons)
     std::vector<Computer> _computers;
     std::vector<std::string> _classes; // by unit: its classLabel, lower case
     void drawPlacement(const MapScene::Camera &view);
