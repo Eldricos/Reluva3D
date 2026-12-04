@@ -192,7 +192,9 @@ waits clear of it. The two games' ship, the same, bore different names
 
 A mission tried over and over need not be played from the main menu
 each time. Reluva's run saves the mission at a time on its clock
-(`engine-shot ... -save-at <ms> <file>`) and starts from such a save
+(`engine-shot ... -save-at <ms> <file>`, given as often as wanted; the
+clock is the run's, from 0 at the load, and a save that can't be made
+in a cut scene is made as it ends) and starts from such a save
 (`-load <file>`), the intro and menus passed over, its script then
 counting from the save; `-watch` writes the named units' state to
 stderr each second (an index, a definition such as `ktoral`, or a

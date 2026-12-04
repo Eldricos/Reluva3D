@@ -12,6 +12,7 @@
 #include "engines/storm3d/formats/preferences.h"
 #include "engines/storm3d/formats/saved_game.h"
 #include "engines/storm3d/formats/shell_progress.h"
+#include "common/text.h"
 #include "engines/storm3d/game_files.h"
 #include "engines/storm3d/play/mission_view.h"
 #include "engines/storm3d/shell/credits_screen.h"
@@ -28,6 +29,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <deque>
 #include <fstream>
 #include <optional>
 #include <ctime>
@@ -246,11 +248,17 @@ public:
         // For the tools (engine-shot's -load, -save-at and -watch): a saved
         // game started at once, the intro passed over; the mission saved at
         // a time on the run's clock; a unit's state written each second.
-        std::optional<std::pair<uint64_t, std::string>> saveAt;
+        // Several saves, one "ms:file" a line, in time order; one that can't
+        // be made yet (in a cut scene) is tried again each frame.
+        std::deque<std::pair<uint64_t, std::string>> saveAt;
+        bool saveRefused = false;
         if (auto it = _target.settings.find("saveAt"); it != _target.settings.end()) {
-            const size_t colon = it->second.find(':');
-            if (colon != std::string::npos)
-                saveAt = {std::strtoull(it->second.c_str(), nullptr, 10), it->second.substr(colon + 1)};
+            for (const std::string &line : text::split(it->second, '\n')) {
+                const size_t colon = line.find(':');
+                if (colon != std::string::npos)
+                    saveAt.emplace_back(std::strtoull(line.c_str(), nullptr, 10), line.substr(colon + 1));
+            }
+            std::sort(saveAt.begin(), saveAt.end());
         }
         if (auto it = _target.settings.find("watch"); it != _target.settings.end())
             mission.setWatch(it->second);
@@ -713,23 +721,26 @@ public:
                     mission.drawScreen(screen, now);
                 } else {
                     mission.draw(now);
-                    if (saveAt && now >= saveAt->first) {
+                    if (!saveAt.empty() && now >= saveAt.front().first) {
                         SavedGame game;
                         if (Error err = mission.save(game.state)) {
-                            std::fprintf(stderr, "not saved at %llu ms: %s\n", (unsigned long long)now,
-                                         err.message.c_str());
+                            if (!saveRefused)
+                                std::fprintf(stderr, "not saved yet at %llu ms: %s\n", (unsigned long long)now,
+                                             err.message.c_str());
+                            saveRefused = true;
                         } else {
                             game.description = mission.map();
                             game.campaign = single.campaign();
                             game.mission = single.missionIndex();
                             game.map = mission.map();
                             const std::vector<uint8_t> bytes = game.bytes();
-                            std::ofstream out(saveAt->second, std::ios::binary);
+                            std::ofstream out(saveAt.front().second, std::ios::binary);
                             out.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
                             std::fprintf(stderr, "saved at %llu ms: %s\n", (unsigned long long)now,
-                                         saveAt->second.c_str());
+                                         saveAt.front().second.c_str());
+                            saveAt.pop_front();
+                            saveRefused = false;
                         }
-                        saveAt.reset();
                     }
                     if (mission.takeMenuRequest()) {
                         if (Error err = gameMenu.load(_files, mission.menu())) {

@@ -9,7 +9,8 @@
 // and writes the screen at `ms` as PNG, to set beside the original's frames
 // from `host`. A run can start from a saved mission, save one at a time on
 // its clock, and write units' state each second, so a mission is played to
-// a checkpoint once and tried on from there.
+// a checkpoint once and tried on from there; -save-at may be given more
+// than once.
 
 #include "common/headless_system.h"
 #include "common/text.h"
@@ -228,7 +229,8 @@ int cmdEngineShot(int argc, char **argv) {
             settings["load"] = std::filesystem::absolute(argv[++i]).string();
         } else if (std::string(argv[i]) == "-save-at" && i + 2 < argc) {
             const std::string at = argv[++i];
-            settings["saveAt"] = at + ":" + std::filesystem::absolute(argv[++i]).string();
+            std::string &saves = settings["saveAt"];
+            saves += (saves.empty() ? "" : "\n") + at + ":" + std::filesystem::absolute(argv[++i]).string();
         } else if (std::string(argv[i]) == "-watch" && i + 1 < argc) {
             settings["watch"] = argv[++i];
         } else if (std::string(argv[i]) == "-script" && i + 1 < argc) {
