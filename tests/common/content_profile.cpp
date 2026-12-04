@@ -2262,6 +2262,10 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     CHECK(!inspectContentSaveCopy(paths.saves, root / "copy", {},
         {"save.dat", "empty.dat"}, 8, exactBudget));
     CHECK(exactBudget.size() == 2);
+    const auto emptyOutput = publishContentSaveMigration(paths.saves, root / "empty-output", {},
+        exactBudget, exactBudget, 8);
+    CHECK(emptyOutput.state == ContentSavePublicationState::kPublished);
+    CHECK(std::filesystem::file_size(root / "empty-output" / "empty.dat") == 0);
     CHECK(!recheckContentSaveCopy(paths.saves, root / "copy", {}, observation, 64));
     std::vector<ContentSaveCopyEntry> prepared;
     CHECK(!prepareContentSaveMigration(paths.saves, root / "copy", {}, observation, 64,
@@ -2337,7 +2341,14 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     CHECK(observation.size() == 1 && observation[0].bytes.size() == 8);
     CHECK(inspectContentSaveCopy(paths.saves, root / "copy", {}, {"../save.dat"}, 64, observation));
     CHECK(inspectContentSaveCopy(paths.saves, root / "copy", {}, {"save.dat", "save.dat"}, 64, observation));
-    std::ofstream(paths.saves / "save.dat") << "modified";
+    const auto changedSource = publishContentSaveMigration(paths.saves, root / "changed-source", {},
+        observation, prepared, 64, [&](ContentSavePublicationPoint point) {
+            if (point == ContentSavePublicationPoint::kBeforeCompletion)
+                std::ofstream(paths.saves / "save.dat") << "modified";
+            return false;
+        });
+    CHECK(changedSource.state == ContentSavePublicationState::kIncomplete);
+    CHECK(std::filesystem::exists(root / "changed-source" / "converted.dat"));
     CHECK(recheckContentSaveCopy(paths.saves, root / "copy", {}, observation, 64));
     CHECK(!std::filesystem::exists(root / "copy"));
 }

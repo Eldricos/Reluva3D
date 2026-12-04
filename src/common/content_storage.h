@@ -507,9 +507,9 @@ inline Error inspectPublishedSaveMigration(const std::filesystem::path &destinat
     for (const auto &entry : expected) {
         if (!validContentSaveRelativePath(entry.relative))
             return Error::fail("Invalid expected migration output path");
-        for (const auto &[previous, ignored] : seen)
-            if (contentStorageDetail::prefix(previous, entry.relative) ||
-                contentStorageDetail::prefix(entry.relative, previous))
+        for (const auto &previous : seen)
+            if (contentStorageDetail::prefix(previous.first, entry.relative) ||
+                contentStorageDetail::prefix(entry.relative, previous.first))
                 return Error::fail("Overlapping expected migration output");
         seen.emplace(entry.relative, &entry);
         for (auto parent = entry.relative.parent_path(); !parent.empty(); parent = parent.parent_path())
@@ -621,7 +621,8 @@ inline ContentSavePublicationResult publishContentSaveMigration(
 #endif
         if (!handle)
             return incomplete(Error::fail("Cannot exclusively create save output file"));
-        const bool written = std::fwrite(entry.bytes.data(), 1, entry.bytes.size(), handle) == entry.bytes.size();
+        const bool written = entry.bytes.empty() ||
+            std::fwrite(entry.bytes.data(), 1, entry.bytes.size(), handle) == entry.bytes.size();
         bool synced = written && std::fflush(handle) == 0;
 #if defined(_WIN32)
         if (synced)
@@ -678,6 +679,15 @@ inline ContentSavePublicationResult publishContentSaveMigration(
 #endif
     if (Error e = inspectPublishedSaveMigration(destination, sources, checked, byteLimit))
         return incomplete(std::move(e));
+    // The destination now exists; recheck source bytes without the absent
+    // destination requirement used during preflight.
+    for (const auto &input : observed) {
+        std::vector<uint8_t> actual;
+        if (Error e = readContentFile(source / input.relative, input.bytes.size(), actual))
+            return incomplete(std::move(e));
+        if (actual != input.bytes)
+            return incomplete(Error::fail("Save migration source changed during publication"));
+    }
     return {ContentSavePublicationState::kPublished, Error::success()};
 }
 
