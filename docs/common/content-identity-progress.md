@@ -355,6 +355,16 @@ draft publication. Invalid identities block reconciliation. This
 operation never materializes a profile or changes active selection.
 Interruption fixtures and native execution remain pending.
 
+### Detailed draft save outcomes and failure injection
+
+Draft writers now expose the existing managed publication state and
+accept deterministic save faults. The compatibility wrapper retains
+its Error result; reservation publication checks the detailed state.
+Regression assertions cover a serialization failure without a revision
+change, interruption at finalization, rejection while recovery is
+pending, reconciliation and reload of the committed draft. Execution
+pending; reservation-specific interruption remains to be tested.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
