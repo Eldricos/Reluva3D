@@ -17,11 +17,6 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
 
 ## Seen running, not traced in the code
 
-- **The team bar's grey heads:** a recording shows every head but the
-  chosen officers' darker and grey; the bar's draw (`0x5e3290`) and its
-  passes don't show where. Reluva greys them by the recording's
-  measure; finding the step would say by how much exactly
-  ([systems/maps.md](systems/maps.md#the-interface)).
 - **The team bar's hover and hurt timing:** the fades and the blink are
   timed off a recording, not read from the program
   ([systems/maps.md](systems/maps.md#the-interface)).
@@ -66,6 +61,10 @@ it belongs to says so, an item can go. -->
   Indicator drawn; the hover and hurt pictures over the heads (traced
   after, `0x5e2ac0`, `0x5e2be0`)
   ([research/walkthrough-recording.md](research/walkthrough-recording.md)).
+- **December 2026, traced in the program:** the team bar's heads, grey
+  and half as bright as their officer's not chosen, the colour going and
+  coming back at 4 a second (`0x481820`, `0x4db610`, `0x4db030`)
+  ([systems/maps.md](systems/maps.md#the-interface)).
 - **December 2026, traced in the program:** the More Indicator is drawn
   on every bar place with an item, over its frame and under its icon, so
   seen only where the icon leaves its corner clear; the pop-up's places

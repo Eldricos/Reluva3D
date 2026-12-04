@@ -49,21 +49,21 @@ int number(const TextObject *o, const char *key, int fallback) {
     return o ? int(o->integer(key).value_or(fallback)) : fallback;
 }
 
-// A head as the bar shows it while its officer's not chosen: darker and
-// grey, by how much a recording of the original shows (brightness about
-// 0.6, its colour about 0.4 of the way from grey; the step's not found
-// in the program).
-image::Image greyHead(const image::Image &head) {
-    constexpr float kColour = 0.4f;
-    constexpr float kBright = 0.6f;
-    image::Image grey = head;
-    for (size_t i = 0; i + 3 < grey.rgba.size(); i += 4) {
-        uint8_t *p = &grey.rgba[i];
-        const float y = 0.299f * float(p[0]) + 0.587f * float(p[1]) + 0.114f * float(p[2]);
+// A head with `colour` (0 to 1) of its colour: each channel taken toward
+// the pixel's grey, halfway between its brightest and darkest channels,
+// and darkened to half at no colour, in steps of 1/256 (0x4db690,
+// 0x4db030).
+image::Image tintHead(const image::Image &head, float colour) {
+    const int amount = int(std::lround(colour * 255.0f));
+    const int bright = int(std::lround((0.5f * colour + 0.5f) * 255.0f));
+    image::Image tinted = head;
+    for (size_t i = 0; i + 3 < tinted.rgba.size(); i += 4) {
+        uint8_t *p = &tinted.rgba[i];
+        const int grey = (std::max({p[0], p[1], p[2]}) + std::min({p[0], p[1], p[2]})) / 2;
         for (int c = 0; c < 3; ++c)
-            p[c] = uint8_t(std::clamp((y + (float(p[c]) - y) * kColour) * kBright, 0.0f, 255.0f));
+            p[c] = uint8_t(std::clamp(((int(p[c]) - grey) * amount / 256 + grey) * bright / 256, 0, 255));
     }
-    return grey;
+    return tinted;
 }
 
 // The mission's time as hours, minutes and seconds, a day and more wrapped
@@ -90,7 +90,7 @@ GameHud::GameHud(const Archive &data, const TextObject &rules, std::vector<TeamM
     : _data(data), _custom(rules.object("Custom Rules")), _team(std::move(team)), _mapW(mapW), _mapH(mapH) {
     for (const TeamMember &m : _team) {
         _heads.push_back(cachePicture(data, "Character/Character Icons/" + m.headIcon));
-        _greyHeads.push_back(greyHead(_heads.back()));
+        _greyHeads.push_back(tintHead(_heads.back(), 0.0f));
         if (!_fieldFonts.count(m.field))
             (void)_fieldFonts[m.field].load(data, fieldFont(m.field));
     }
@@ -110,7 +110,7 @@ int GameHud::officerInSlot(int slot) const {
 void GameHud::addMember(const TeamMember &member) {
     _team.push_back(member);
     _heads.push_back(cachePicture(_data, "Character/Character Icons/" + member.headIcon));
-    _greyHeads.push_back(greyHead(_heads.back()));
+    _greyHeads.push_back(tintHead(_heads.back(), 0.0f));
     if (!_fieldFonts.count(member.field))
         (void)_fieldFonts[member.field].load(_data, fieldFont(member.field));
 }
@@ -433,6 +433,7 @@ void GameHud::draw(Surface &screen, uint64_t now, int selected, float cameraX, f
     _hover.resize(_team.size(), 0.0f);
     _hitAt.resize(_team.size(), 0);
     _lastHealth.resize(_team.size(), 1.0f);
+    _headColour.resize(_team.size(), 1.0f);
     for (size_t i = 0; i < _team.size(); ++i) {
         const float health = i < _health.size() ? _health[i] : 1.0f;
         if (health < _lastHealth[i])
@@ -450,8 +451,18 @@ void GameHud::draw(Surface &screen, uint64_t now, int selected, float cameraX, f
         const int y = ty + iconY + slot++ * spacing;
         blit16(screen, picture("Team Bar/Member Background"), x - iconX, y - iconY);
         const bool chosen = int(i) == selected || (i < _chosen.size() && _chosen[i]);
-        const image::Image &head = chosen ? _heads[i] : _greyHeads[i];
-        blit16(screen, head, x + offX - head.w / 2, y + offY - head.h / 2);
+        // A head's colour goes to full as its officer's chosen and to none
+        // as they're not, at 4 a second, from full as the mission begins
+        // (0x481820, 0x4db610, 0x480780).
+        float &colour = _headColour[i];
+        colour = chosen ? std::min(1.0f, colour + dt * 4.0f) : std::max(0.0f, colour - dt * 4.0f);
+        if (colour >= 1.0f || colour <= 0.0f) {
+            const image::Image &head = colour >= 1.0f ? _heads[i] : _greyHeads[i];
+            blit16(screen, head, x + offX - head.w / 2, y + offY - head.h / 2);
+        } else {
+            const image::Image head = tintHead(_heads[i], colour);
+            blit16(screen, head, x + offX - head.w / 2, y + offY - head.h / 2);
+        }
         // With no health left, the Static Overlay over their head, centred
         // on it, a frame of it at random each time its frames per second
         // move it on (0x5e3080, 0x5e3590).

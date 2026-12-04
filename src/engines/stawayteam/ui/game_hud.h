@@ -173,6 +173,7 @@ private:
     std::vector<TeamMember> _team;
     std::vector<image::Image> _heads;
     std::vector<image::Image> _greyHeads; // as shown while not chosen
+    std::vector<float> _headColour;       // how much of its colour each head has, 0 to 1
     std::map<std::string, ItemDefinition> _items;
     std::map<std::string, image::Image> _pictures; // of Interface/Screens
     std::map<std::string, image::Image> _icons;    // the items', by name

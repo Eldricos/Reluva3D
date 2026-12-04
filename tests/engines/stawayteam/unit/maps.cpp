@@ -2219,8 +2219,9 @@ void testHealthBar() {
 }
 
 void testTeamBarHeads() {
-    // Ann's head, red, at (40, 30): grey and darker while she's not chosen,
-    // red once she is. Hurt, Damage Background blinks over it at Team Hover
+    // Ann's head, red, at (40, 30): from full colour to none, half as
+    // bright, over a quarter second while she's not chosen, and back once
+    // she is. Hurt, Damage Background blinks over it at Team Hover
     // Pos, 0.26 s on and off till about 1.8 s; the pointer over her on the
     // map fades Hover Background in over 0.2 s.
     MemoryArchive data;
@@ -2242,9 +2243,15 @@ void testTeamBarHeads() {
     hud.setHealth({1.0f});
     hud.draw(s, 1000, -1, 500.0f, 500.0f, 400, 400);
     const uint8_t *head = s.row(30) + 40 * 4;
-    CHECK(head[0] < 120 && head[0] > 40 && head[1] > 20 && head[1] < head[0]);
+    CHECK(head[0] > 240 && head[1] < 10);
+    hud.draw(s, 1125, -1, 500.0f, 500.0f, 400, 400);
+    CHECK(head[0] > 130 && head[0] < 155 && head[1] > 35 && head[1] < 60);
+    hud.draw(s, 1300, -1, 500.0f, 500.0f, 400, 400);
+    CHECK(head[0] > 55 && head[0] < 70 && head[1] > 55 && head[1] < 70);
     hud.setChosen({true});
-    hud.draw(s, 1010, -1, 500.0f, 500.0f, 400, 400);
+    hud.draw(s, 1310, -1, 500.0f, 500.0f, 400, 400);
+    CHECK(head[0] < 240);
+    hud.draw(s, 1600, -1, 500.0f, 500.0f, 400, 400);
     CHECK(head[0] > 240 && head[1] < 10);
 
     const auto hurt = [&](uint64_t now) {
@@ -2253,7 +2260,7 @@ void testTeamBarHeads() {
         const uint8_t *p = s.row(30) + 60 * 4;
         return p[0] > 240 && p[1] > 240;
     };
-    CHECK(!hurt(1020));
+    CHECK(!hurt(1620));
     hud.setHealth({0.5f});
     CHECK(hurt(2000) && hurt(2250) && !hurt(2270) && hurt(2530) && hurt(3570) && !hurt(3830));
 

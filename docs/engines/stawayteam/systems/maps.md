@@ -211,9 +211,16 @@ Around the view, each at its place in Rules.txt's Custom Rules (a
   while their hurt flag's set (`0x5e2be0`). A recording shows the hover
   as the pointer's over them on the map, fading in over about 0.2 s and
   out over 0.5, and the red blinking about 0.26 s on and off from a hit
-  till about 1.9 s after the last; and every head but the chosen
-  officers' darker and grey, which isn't found in the code
+  till about 1.9 s after the last
   ([research/walkthrough-recording.md](../research/walkthrough-recording.md#the-team-bar)).
+  Each head is drawn with its team member's own settings (`+0x28`,
+  `0x5e2869`), which hold how much of its colour it has, from 1 as the
+  mission begins (`0x480780`): it goes toward 1 as the officer's chosen
+  and 0 as they're not (`0x481820`), 4 a second (`0x4db610`). Drawn, each
+  pixel's channels are taken toward its grey, halfway between its
+  brightest and darkest channels, by that amount, then darkened by half
+  of 1 less it, both in 255ths (`0x4db690`, `0x4db030`): so a head not
+  chosen is grey at half brightness, a quarter second after.
 - **The button box** at `Button Box Pos`: the move, vision, sound,
   select-all, objectives and options buttons, and CANCEL ORDERS.
 - **The info bar** (`0x4de730`) at `Info Pos`, under the screen's bottom,
@@ -1374,9 +1381,9 @@ made; the unit tests drive the map by commands.
 The interface (`GameHud`, `ui/game_hud.cpp`) around it, its parts at
 Rules.txt's places: the team bar with each officer's slot, name, head and
 health (the bar's foreground cut to what's left of it, from the
-bottom, as a recording shows); every head but the chosen officers' grey
-and darker, its colour 0.4 of the way from grey and its brightness 0.6,
-as the recording measures; Hover Background over the head of the officer
+bottom, as a recording shows); each head's colour going to none and
+half brightness as its officer's not chosen, and back as they are, as
+the program does; Hover Background over the head of the officer
 the pointer's over in the view, fading in over 0.2 s and out over 0.5,
 and Damage Background blinking 0.26 s on and off from their health going
 down till 1.82 s, as the recording times them; the button box's buttons as they start *(inferred)*; the

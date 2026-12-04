@@ -41,7 +41,8 @@ measurement could be off, and why.
 - Every head but the chosen officers' is darker and grey (brightness about
   60 against 99, colour spread about 25 against 60); the slot, name and
   health bar are as they were. With several chosen, all of theirs are in
-  colour. *seen*
+  colour. *seen*; traced after: no colour at half brightness, fading a
+  quarter second (`0x4db690`; [systems/maps.md](../systems/maps.md#the-interface)).
 - The health bar's red is cut from the top, in whole rows at once, with
   no easing, hurt or healed; its colour doesn't change. *seen*
 - Hit, an officer's head blinks with a see-through red square, on about
