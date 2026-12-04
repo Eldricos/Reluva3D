@@ -1388,8 +1388,10 @@ void Play::handleEvent(const Event &ev) {
     }
     const bool cameraActive = _cameraConfigured && _cameraActive && _cameraFocused &&
                               _editing < 0 && _window == Window::kNone;
-    if (!cameraActive)
+    if (!cameraActive) {
         _cameraEventGate.disarm();
+        _cameraPadGate.disarm();
+    }
     if (cameraActive) {
         _cameraEvents.setContext("board");
         // Evaluate a single input event independently of polled controllers.
@@ -1412,7 +1414,7 @@ void Play::handleEvent(const Event &ev) {
             ev.type == EventType::kMouseMove || ev.type == EventType::kJoyButtonDown || ev.type == EventType::kJoyHat ||
             ev.type == EventType::kJoyAxis) {
             const int step = (ev.mods & keymod::kShift) ? 128 : 32;
-            if (!joystickEvent || _cameraEventGate.armed())
+            if (!joystickEvent || (_cameraEventGate.armed() && _cameraPadGate.armed()))
                 moveCamera(_cameraEvents, step);
         }
         _cameraEvents.clear();
@@ -1894,27 +1896,26 @@ void Play::editNote(int card) {
 void Play::update(uint64_t nowMs) {
     const uint64_t dt = _now == 0 ? 0 : std::min<uint64_t>(nowMs - _now, 100);
     _now = nowMs;
-    if (_cameraConfigured && _cameraActive && _cameraFocused && _editing < 0 && _window == Window::kNone) {
-        _cameraEventGate.observe(_cameraHeldEvents, inputActions());
-        _cameraEventGate.rearmIfNeutral();
-    } else {
-        _cameraEventGate.disarm();
-    }
-    if (_cameraConfigured && _cameraActive && _cameraFocused && _editing < 0 && _window == Window::kNone &&
-        nowMs >= _cameraNextPad) {
+    const bool cameraActive = _cameraConfigured && _cameraActive && _cameraFocused &&
+                              _editing < 0 && _window == Window::kNone;
+    if (cameraActive && (nowMs >= _cameraNextPad || !_cameraEventGate.armed() || !_cameraPadGate.armed())) {
         _cameraInput.clear();
         _cameraInput.setContext("board");
         for (int player = 0; player < 2; ++player) {
             GamepadState pad;
             _cameraInput.controller(player, _sys.readGamepad(player, pad) ? &pad : nullptr);
         }
+        _cameraEventGate.observe(_cameraHeldEvents, inputActions());
         _cameraPadGate.observe(_cameraInput, inputActions());
-        if (_cameraPadGate.armed())
+        const bool armed = _cameraEventGate.armed() && _cameraPadGate.armed();
+        if (armed && nowMs >= _cameraNextPad) {
             moveCamera(_cameraInput, 32);
-        _cameraPadGate.rearmIfNeutral();
-        _cameraNextPad = nowMs + 100;
+            _cameraNextPad = nowMs + 100;
+        }
+        _cameraEventGate.rearmTogether(_cameraPadGate);
         _cameraInput.clear();
-    } else if (!_cameraActive || !_cameraFocused || _editing >= 0 || _window != Window::kNone) {
+    } else if (!cameraActive) {
+        _cameraEventGate.disarm();
         _cameraPadGate.disarm();
         _cameraNextPad = 0;
     }

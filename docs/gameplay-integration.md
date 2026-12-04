@@ -947,3 +947,9 @@ mouse-motion sources from native gameplay bindings. Short mapped presses
 are retained until user-command construction, and suspension discards pending
 pulses. Regression coverage checks native source reservation and directional
 mouse motion filtering.
+
+Clue camera rearming now requires both raw event and polled controller
+sources to be observed neutral together. While disarmed, polling checks
+neutrality independently of the normal 100 ms movement cadence. Regression
+tests distinguish raw joyaxis tokens from calibrated axis tokens, including
+AWE's raw edge regression.

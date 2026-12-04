@@ -17,12 +17,13 @@ bool near(float a, float b) {
 }
 
 void testCameraNeutralGate() {
-    const std::vector<input::Action> actions = {
-        {"camera_left", "Left", "board", {"axis:0-"}, false},
-        {"camera_right", "Right", "board", {"axis:0+"}, false}};
+    // Action defaults are separate tokens; raw and polled axes are distinct.
+    const std::vector<input::Action> cameraActions = {
+        {"camera_left", "Left", "board", {"joyaxis:0-", "axis:0-"}, false},
+        {"camera_right", "Right", "board", {"joyaxis:0+", "axis:0+"}, false}};
     input::Resolver raw, polled;
-    raw.configure(actions, {});
-    polled.configure(actions, {});
+    raw.configure(cameraActions, {});
+    polled.configure(cameraActions, {});
     raw.setContext("board");
     polled.setContext("board");
     input::ActionEdges eventGate, padGate;
@@ -31,37 +32,36 @@ void testCameraNeutralGate() {
     axis.joyAxis = 0;
     axis.joyValue = 25000;
     raw.event(axis);
-    eventGate.observe(raw, actions);
-    eventGate.rearmIfNeutral();
-    CHECK(!eventGate.armed());
-    // The polled source can arm independently.
-    padGate.observe(polled, actions);
-    padGate.rearmIfNeutral();
-    CHECK(padGate.armed());
+    GamepadState pad{};
+    pad.axes[0] = -.8f;
+    polled.controller(0, &pad);
+    auto observe = [&] {
+        eventGate.observe(raw, cameraActions);
+        padGate.observe(polled, cameraActions);
+        eventGate.rearmTogether(padGate);
+    };
+    observe();
+    CHECK(!eventGate.armed() && !padGate.armed());
     axis.joyValue = 0;
     raw.event(axis);
-    eventGate.observe(raw, actions);
-    eventGate.rearmIfNeutral();
-    CHECK(eventGate.armed());
+    observe();
+    CHECK(!eventGate.armed() && !padGate.armed());
+    pad.axes[0] = 0;
+    polled.controller(0, &pad);
+    observe();
+    CHECK(eventGate.armed() && padGate.armed());
     axis.joyValue = -25000;
     raw.event(axis);
-    eventGate.observe(raw, actions);
+    observe();
     CHECK(eventGate.armed() && raw.value("camera_left") != 0);
-    // Continuous movement remains allowed after the first edge.
-    CHECK(eventGate.observe(raw, actions).empty() && eventGate.armed());
     eventGate.disarm();
-    eventGate.rearmIfNeutral();
-    CHECK(!eventGate.armed());
-    axis.joyValue = 25000;
-    raw.event(axis);
-    eventGate.observe(raw, actions);
-    eventGate.rearmIfNeutral();
-    CHECK(!eventGate.armed());
+    padGate.disarm();
+    observe();
+    CHECK(!eventGate.armed() && !padGate.armed());
     axis.joyValue = 0;
     raw.event(axis);
-    eventGate.observe(raw, actions);
-    eventGate.rearmIfNeutral();
-    CHECK(eventGate.armed());
+    observe();
+    CHECK(eventGate.armed() && padGate.armed());
 }
 
 void testCrossSourceActionEdge() {
@@ -88,7 +88,7 @@ void testCrossSourceActionEdge() {
 
 void testAdventureActionEdges() {
     const std::vector<input::Action> actions = {
-        {"load", "Load", "adventure", {"axis:0+"}, false}};
+        {"load", "Load", "adventure", {"joyaxis:0+"}, false}};
     input::Resolver resolver;
     resolver.configure(actions, {});
     resolver.setContext("adventure");

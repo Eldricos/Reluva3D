@@ -119,7 +119,15 @@ public:
     void markHeld(const std::string &id) { _held.insert(id); }
     void disarm() { _armed = false; }
     void clear() { _held.clear(); disarm(); }
-    void rearmIfNeutral() { if (_held.empty()) _armed = true; }
+    bool neutral() const { return _held.empty(); }
+    void rearmIfNeutral() { if (neutral()) _armed = true; }
+    /** Coupled sources may rearm only when both have been observed neutral. */
+    void rearmTogether(ActionEdges &other) {
+        if (neutral() && other.neutral()) {
+            _armed = true;
+            other._armed = true;
+        }
+    }
     std::set<std::string> observe(const Resolver &resolver, const std::vector<Action> &actions) {
         std::set<std::string> held, pressed;
         for (const auto &action : actions) {
