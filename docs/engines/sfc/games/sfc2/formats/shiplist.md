@@ -67,7 +67,7 @@ in the ship's record.
 | HET +2 Turns & Nimble, HET Breakdown | whole numbers | High-energy turns |
 | Stealth (+ECM) | never read (below) | |
 | Regular Crew, Boarding Parties Base and Max, Deck Crews, Total Crew, Min Crew | whole numbers | Its crew |
-| Shield 1, Shield 2 _ 6, Shield 3 _ 5, Shield 4 | whole numbers, halved (0x40a53b) | Shield 2 _ 6's value goes to facings 2 and 6, Shield 3 _ 5's to 3 and 5 (+0x3a8 + 4 × facing) |
+| Shield 1, Shield 2 _ 6, Shield 3 _ 5, Shield 4 | whole numbers, halved (0x40a53b) | The six facings: 1 fore, 2 right-fore, 3 right-aft, 4 aft, 5 left-aft, 6 left-fore. Shield 2 _ 6's value goes to both forward sides, Shield 3 _ 5's to both aft sides (+0x3a8 + 4 × facing) |
 | Shield Total | not read | |
 | Cloak | whole number | Its cloak's cost *(inferred)*; empty for most |
 | 25 × Num, Heavy Weapon *n* or Weapon *n*, Arc | a count, a weapon's name, an arc's name | A weapon mount (below) |
@@ -95,14 +95,59 @@ spreadsheet's working of a ship's BPV and the years of the board game
 *(inferred)*.
 
 The program also knows `Suicide Base` and `Max`, `ScatterPack Base` and
-`Max` and `Wild Weasel Base` and `Max` (in both versions); neither
-version's file has those columns, so they keep their default, 0.
+`Max` and `Wild Weasel Base` and `Max` (in both versions): the shuttle
+bay's other loads beside General, given to it with General's (below).
+Neither version's file has those columns, so every ship carries none.
 
 **Stealth (+ECM).** The heading ends in a space, in the file and in the
 program's name alike; but the reader trims the space off the cell, so
 the two never match and the column is never read, though 119 of 1.0's
-ships (127 of 2.0.3.6's) have a value in it *(from the code; not seen in
-play)*.
+ships (127 of 2.0.3.6's) have a value in it. Seen in play: loading 1.0's
+campaign, the HET Breakdown column's setter (0x4072c7) ran 1,333 times,
+once a ship kept, and Stealth's (0x4072d4) never *(confirmed)*.
+
+### In a battle
+
+When a ship is made for a battle (0x40943f), its record's numbers become
+its systems, each a count of boxes times 128, under the game's own
+system numbers and names (1.0's names at 0x7b2f14); a system with none
+isn't made. Seen in play: an F-FF's shields (18 in the file) arrive as
+9 × 128 on each facing, and an enemy's as 7, 6, 4, 4, 4 and 6
+*(confirmed)*.
+
+| Columns | Becomes (the game's number and name) |
+|---|---|
+| Shield 1 to 4, by facing | 39-44, ForeShield, RightForeShield, RightAftShield, AftShield, LeftAftShield, LeftForeShield, in a group 38, ShieldGenerator |
+| Cloak | 45, Cloak, and the number given to the ship as well (0x40a185) |
+| Probes | 46, Probes |
+| Shuttles Size | 48, ShuttleBay; Launch Rate, General Base and Max, Wild Weasel Base, ScatterPack Base and Suicide Base set on it |
+| ADD_6, ADD_12 | 49 ADD_6, 50 ADD_12 |
+| Armor | 52, Armor |
+| Forward, Center, Aft Hull | 54-56, in a group 53, HullGroup |
+| Cargo, Barracks | 57 Cargo, 58 Barracks |
+| R_L_Warp (twice), C_Warp, Impulse, Apr | 60-64, LeftWarp, RightWarp, CenterWarp, Impulse, APR, in a group 59, EngineGroup |
+| Battery | 65, Battery |
+| Bridge | 67, Bridge, in a group 66, BridgeGroup |
+| Lab, Transporters | 71 Lab, 72 Transporters |
+| Tractors | 75, Tractors, in a group 73, TractorGroup |
+| Sensors, Scanners, Special Sensors | 77-79, in a group 76, SensorGroup |
+| Damage Control, Repair | 81 DamageControl, 82 InternalRepair, in a group 80 |
+| Extra Damage | 83, ExcessDamage |
+| (none) | 86-92, the seven officers, in a group 85, OfficerGroup |
+| Fighter Bay 1-4 | together, as the weapon Fighters (20), each bay's count and Fighter Type given to it |
+| 25 mounts | each a weapon at its arc, by the weapon's number in the weapons list |
+
+Others go to the ship as numbers rather than systems: HET +2 Turns &
+Nimble, HET Breakdown, Acceleration and Explosion Strength (0x4099b2 to
+0x4099ed), Boarding Parties Base and Max (0x409ae1), T Bombs Base and
+Max (0x409976), Drone Control (0x409bab), Turn mode, Move Cost, Size
+Class and the years.
+
+**Never used.** Besides Stealth, no code reads Total Crew, Nuclear Mine
+Base or Max, or Mech Tractors outside the record's own copying and
+saving (0x407000-0x40943f): their numbers are carried but have no
+effect *(from the code)*. Mech Tractors would be 74, MechTractors, a
+place the tractor group leaves empty.
 
 ### A weapon mount
 
@@ -159,21 +204,26 @@ A name's place in its list is what's stored.
   (0x40697c), each kind's reader (0x4068e6), the readers of the named
   columns and their lists, and the file reader (0x408297); 2.0.3.6's
   program for its longer weapon and arc lists and their lengths (41 and
-  37), and its same 109 names. The meanings marked *(inferred)* are from
-  the headings and the values.
+  37), and its same 109 names. What each column becomes in a battle, from
+  the ship's setters (0x4072a0 on) and the code that makes a ship for
+  one (0x40943f), with the system names it uses. The meanings marked
+  *(inferred)* are from the headings and the values.
 - **How it was checked:** both versions' files read by `sfc ships`, the
   counts the same as a separate count of their rows (1,333 kept of 1.0's
   2,290, 1,390 of 2.0.3.6's 2,347); every name in the kept rows looked
-  up in its program's lists.
+  up in its program's lists. 1.0 hosted, `-fixed-clock`, from a
+  campaign save to its first battle: the setters counted as the list
+  loads, and the shields' values watched as each ship is made.
 - **Unit test:** `sfc.unit.formats` (ship list), on a file built in the
   test; `sfc.gamedata.formats` records `sfc ships` on the game's own.
 
 ## Open questions
 
-- What each system's number does in a battle, and whether the shields'
-  halving is how the game shows them or only how it keeps them.
-- Whether the Stealth (+ECM) column is truly never used, seen in play.
-- What the special roles the list lacks were meant for, and the ADD_6
-  and ADD_12 columns beside the 2.0.3.6 ADD weapons.
-- What the Suicide, ScatterPack and Wild Weasel columns would hold:
-  by their names, kinds of drone shuttle *(guessed)*.
+- How each system's boxes work in a battle once made: damage, power,
+  repair. The systems' pages are still to come.
+- How the battle's ship display draws a facing's strength as its row
+  of dots.
+- What the special roles the list lacks (V, E, T, Q, q, P, L, I) were
+  meant for; to the game they are none.
+- How 2.0.3.6 treats ADD6 and ADD12 named in a mount, beside the ADD_6
+  and ADD_12 columns' systems.

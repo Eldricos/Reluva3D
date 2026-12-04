@@ -178,6 +178,7 @@ speed, and every 60 frames the backquote, the keypad's * and Z; DONE
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 4 December 2026 | English retail 1.0 | Linux | `shiplist.txt` in play, headless with `-fixed-clock`, from a campaign save to its first battle: as the list loads, the HET Breakdown column's setter runs 1,333 times and Stealth (+ECM)'s never; as the battle's ships are made, an F-FF's shields (18 in the file) arrive as 9 × 128 a facing and an enemy's as 7, 6, 4, 4, 4, 6 |
 | 4 December 2026 | English retail 1.0 and 2.0.3.6 | Linux | `shiplist.txt` read as the program reads it (`sfc ships`): 1,333 ships kept of 1.0's 2,290 rows and 1,390 of 2.0.3.6's 2,347, the same as a separate count; three headings not read (Stealth (+ECM), Shield Total, Balance); 1.0's file has 40 mounts with arcs 1.0 doesn't know. The game-files test's formats step re-recorded, with `sfc ships` and the two summary lines `sfc sprites` gained with the scripts |
 | 4 December 2026 | English retail 1.0 and 2.0.3.6 | Linux | `sprites.q3`'s scripts: all 165 handlers in each version decode to their end by the twelve codes traced (`sfc sprites`) |
 | 4 December 2026 | English retail 1.0 and 2.0.3.6 | Linux | Every field of `sprites.q3`'s objects, by the program's reader for each kind: all 32,789 records of 1.0 and 33,056 of 2.0.3.6 read to exactly their ends (`sfc sprites`), the groups', buttons' and pictures' counts unchanged (3,681 groups, 35,260 children; 15,659 states, 597 pressed, 1,367 disabled in 1.0) |

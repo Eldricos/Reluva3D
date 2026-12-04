@@ -44,7 +44,7 @@ struct ShipList {
         std::string refits;
         float moveCost = 0;
         float shipCost = 0;
-        /** Half the file's values, by facing 1-6; slot 0 unused. */
+        /** Half the file's values, by facing 1-6: fore, right-fore, right-aft, aft, left-aft, left-fore; slot 0 unused. */
         std::array<int32_t, 7> shields{};
         /** Mounts 1-25; slot 0 unused. */
         std::array<Mount, 26> mounts{};
