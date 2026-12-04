@@ -959,3 +959,9 @@ on unrelated events. Attack pulses reach user commands even without a prior
 held-button entry. Device removal conservatively drops pending pulses and
 requires neutral rearming. Command-level regressions cover attack, jump,
 crouch, suspension, held-release and removal.
+
+Changing a live automatic controller preference now retires the old slot
+and its normalized event batch before selecting a replacement. Explicit
+primary assignment changes also invalidate the other slot when an old or
+new duplicate assignment changes its eligibility. A virtual-device test
+covers preference switching and preservation of explicit assignments.

@@ -409,8 +409,25 @@ void SdlSystem::openRawJoystick() {
 void SdlSystem::setAutomaticDevicePreference(int player, const std::string &key) {
     if (player < 0 || player > 1)
         return;
-    if (_controllerDevice[player].empty() || _controllerDevice[player] == "auto")
-        _lastAutomaticDevice[player] = key;
+    if (!_controllerDevice[player].empty() && _controllerDevice[player] != "auto")
+        return;
+    if (_lastAutomaticDevice[player] == key)
+        return;
+    _lastAutomaticDevice[player] = key;
+    // A changed preference must not leave an already-open automatic
+    // selection or its queued events in place.
+    invalidateNormalizedEvents(player);
+    if (player == 0) {
+        closePrimary();
+        if (_joystick) {
+            Event release{};
+            release.type = EventType::kJoyRemoved;
+            _controllerEvents.push_back(release);
+            closeRawJoystick();
+        }
+    } else {
+        closeSecond();
+    }
 }
 
 std::string SdlSystem::automaticDevicePreference(int player) const {
@@ -454,8 +471,16 @@ void SdlSystem::setControllerProfile(int player, const settings::ControllerProfi
     const bool explicitDevice = !device.empty() && device != "auto" && device != "disabled";
     // An explicit reassignment may claim the other player's current device.
     // Only in that case must its open controller be retired as well.
-    const bool affectsOther = explicitDevice && otherController && otherController->connected() &&
-                              otherController->deviceKey == device;
+    const auto assigned = [](const std::string &key) {
+        return !key.empty() && key != "auto" && key != "disabled";
+    };
+    const auto &oldDevice = _controllerDevice[player];
+    const auto &otherDevice = _controllerDevice[other];
+    const bool duplicateChanged = assigned(otherDevice) &&
+        ((explicitDevice && otherDevice == device) || (assigned(oldDevice) && otherDevice == oldDevice));
+    const bool affectsOther = duplicateChanged ||
+        (explicitDevice && otherController && otherController->connected() &&
+         otherController->deviceKey == device);
     invalidateNormalizedEvents(player);
     if (player == 0)
         closePrimary();

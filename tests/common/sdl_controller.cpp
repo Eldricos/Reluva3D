@@ -834,6 +834,42 @@ void testIndependentPolling() {
 }
 
 // Explicitly assigned player two remains armed when player one disappears.
+void testAutomaticPreferenceRecovery() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    desc.name = "Preference First";
+    const auto first = SDL_AttachVirtualJoystick(&desc);
+    desc.name = "Preference Second";
+    const auto second = SDL_AttachVirtualJoystick(&desc);
+    CHECK(first && second);
+    std::string a, b;
+    for (const auto &[key, name] : SdlSystem::controllerDevices()) {
+        if (name.starts_with("Preference First"))
+            a = key;
+        if (name.starts_with("Preference Second"))
+            b = key;
+    }
+    CHECK(!a.empty() && !b.empty() && a != b);
+    sys.setControllerProfile(0, {}, "auto");
+    sys.setControllerProfile(1, {}, "disabled");
+    sys.setAutomaticDevicePreference(0, a);
+    GamepadState pad{};
+    CHECK(sys.readGamepad(0, pad) && pad.deviceInstance == first);
+    sys.setAutomaticDevicePreference(0, b);
+    CHECK(sys.readGamepad(0, pad) && pad.deviceInstance == second);
+    CHECK(sys.automaticDevicePreference(0) == b);
+    sys.setControllerProfile(0, {}, a);
+    sys.setAutomaticDevicePreference(0, b);
+    CHECK(sys.readGamepad(0, pad) && pad.deviceInstance == first);
+    SDL_DetachVirtualJoystick(first);
+    SDL_DetachVirtualJoystick(second);
+}
+
 void testPrimaryReplacement() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
     SdlSystem sys;
@@ -1735,6 +1771,7 @@ static const reluva::test::Suite kSuite(
         {"rumble stop recovery", [](const std::filesystem::path &) { testRumbleStopRecovery(); }},
         {"rumble recovery", [](const std::filesystem::path &) { testRumbleRecovery(); }},
         {"independent player polling", [](const std::filesystem::path &) { testIndependentPolling(); }},
+        {"automatic preference recovery", [](const std::filesystem::path &) { testAutomaticPreferenceRecovery(); }},
         {"primary replacement", [](const std::filesystem::path &) { testPrimaryReplacement(); }},
         {"auxiliary pedal reconnection", [](const std::filesystem::path &) { testAuxiliaryPedalRemoval(); }},
         {"manual pause", [](const std::filesystem::path &) { testManualPause(); }},
