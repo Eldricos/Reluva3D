@@ -370,9 +370,12 @@ std::optional<uint32_t> MissionView::scriptCall(const std::string &name, const M
         return n;
     }
     if (name == "CountUnitsNearObject") {
-        // Within the radius across the plane, itself too (0x435f60).
+        // Within the radius across the plane, itself too (0x4360e0,
+        // 0x435f60). About a map object as well as a unit: Assimilation
+        // finds its black hole and planet survey sites so.
         auto from = placeOfHandle(args.integer(0));
-        if (!from || !unitOfHandle(args.integer(0)))
+        auto unit = unitOfHandle(args.integer(0));
+        if (!from || (unit && _dead[*unit]))
             return 0u;
         const float radius = args.real(1);
         uint32_t n = 0;

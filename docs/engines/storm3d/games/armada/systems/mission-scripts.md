@@ -221,7 +221,11 @@ for what they take from Armada.exe.
   - **questions:** `IsValid` is whether the handle isn't 0, not whether
     the unit lives; `CountUnits` and `CountUnitsNearObject` count living
     units that aren't derelict, by player and definition, within the
-    radius across the plane; `GetDistance` to a path's point, or
+    radius across the plane, `CountUnitsNearObject` about a map object
+    as well as a unit (0x4360e0 asks the same flag 4 and that it isn't
+    dying) *(from the code)*: Assimilation finds its black hole and
+    planet survey sites so, and never did in Reluva while it took only
+    units; `GetDistance` to a path's point, or
     between two placed objects (0x4363e0: far if either is dying; the
     second form, which Vendetta's rules watch Worf by), and
     `GetNearestEnemy` (in a square of the range, of the units its
