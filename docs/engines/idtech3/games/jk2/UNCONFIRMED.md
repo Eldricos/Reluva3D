@@ -159,7 +159,14 @@ Nothing at present.
   in, `action_tr1` taken at its 8.91 s exit (the lead counted), and
   explore back at its marker2, 69.81 s; but each switch was heard the
   0.74 s lead early, which Reluva now delays as the original's stream
-  does ([systems/sp-music.md](systems/sp-music.md)).
+  does ([systems/sp-music.md](systems/sp-music.md)). A fourth, with
+  that delay (December 2026), matched against the tracks: action
+  from its marker1 (30.23 s), `action_tr0` taken by its 38.22 s exit
+  and heard 0.3 s before it (the window's edge), and explore back at
+  its marker3, 119.97 s; each heard 0.91 to 0.94 s after its console
+  line, where the third recording's were heard 0.16 to 0.17 s after
+  theirs, so the 0.74 s lead is now heard and the rest is the
+  recording's own lag.
 - The game reads shader scripts in `shaders/` only, not `scripts/`:
   `jk2mp.exe` lists `shaders` for `.shader` files (0x490391, the only
   folder it names for them), and neither executable holds the name
