@@ -109,7 +109,10 @@ plain track's file (`Background file:`, `No background file.`), with
 `s_allowDynamicMusic` 0 said, and the memory used. With `developer`,
 the start prints which it found: `S_StartBackgroundTrack: Found dynamic
 music tracks` or `Found/using non-dynamic music track '<file>'`
-(`Com_DPrintf`, 0x414200).
+(`Com_DPrintf`, 0x414200). Each server command the client game takes is
+printed then too, `serverCommand: <number> : <text>` (0x401483), so the
+game's every change of state shows as its config string, `cs 907
+"action"`; Reluva prints the same.
 
 ### Messages and debugging
 

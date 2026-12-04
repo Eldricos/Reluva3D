@@ -112,7 +112,14 @@ Nothing at present.
   (the recording's 280 to 300 seconds) the explore music stops; none of
   the level's tracks is heard clearly through the gunfire, and about
   20 seconds after the last shot the explore track comes back part way
-  through ([systems/sp-music.md](systems/sp-music.md)).
+  through. A second recording of each (December 2026, `developer` set,
+  the same fight) matched against the tracks: the original's game asked
+  for action at 29.9 s (`cs 907 "action"`), its action piece started
+  0.7 s later, it asked for explore 7 s after that, action played on
+  for 9 s more, and explore came back 69 s into its track. Reluva
+  played action for 13 s and brought explore back 68.5 s in. When
+  Reluva's game asked for explore isn't in its recording, which had no
+  developer prints then ([systems/sp-music.md](systems/sp-music.md)).
 - The game reads shader scripts in `shaders/` only, not `scripts/`:
   `jk2mp.exe` lists `shaders` for `.shader` files (0x490391, the only
   folder it names for them), and neither executable holds the name

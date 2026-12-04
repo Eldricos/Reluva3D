@@ -373,6 +373,9 @@ public:
 
     // What the game prints (Printf).
     std::function<void(const std::string &)> print;
+    // Each server command as the client game takes it, its number and
+    // text ("serverCommand: 16 : cs 907 \"explore\"\n"); unset, none.
+    std::function<void(const std::string &)> serverCommandLog;
     // The clock the game's code reads (milliseconds: GetTickCount,
     // timeGetTime, the engine's Milliseconds, Init's start-up time). Unset,
     // the real one; set before load() for runs that repeat exactly (the

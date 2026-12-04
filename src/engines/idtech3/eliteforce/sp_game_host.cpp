@@ -1093,7 +1093,10 @@ uint32_t SpGameHost::cgameCall(x86::Cpu &c, int as) {
         const int32_t n = int32_t(a(0));
         if (n < 1 || size_t(n) > _toClient.size())
             return 0;
-        tokenize(_serverCommands[_toClient[size_t(n - 1)]].second);
+        const std::string &text = _serverCommands[_toClient[size_t(n - 1)]].second;
+        if (serverCommandLog)
+            serverCommandLog("serverCommand: " + std::to_string(n) + " : " + text + "\n");
+        tokenize(text);
         return 1;
     }
     case 61:

@@ -709,6 +709,13 @@ void SpPlayPage::start(int index, int32_t loadMode, raven::SaveReader *save) {
     _game = std::make_unique<eliteforce::SpGameHost>(_ctx.files, _cvars);
     _game->print = [this](const std::string &text) { consolePrint(text); };
     _game->engineRandom = [this] { return _crtRandom.next(); };
+    // With developer set, jk2sp.exe prints each server command the client
+    // game takes (0x401483).
+    if (jedi())
+        _game->serverCommandLog = [this](const std::string &text) {
+            if (_cvars.find("developer") && _cvars.integer("developer"))
+                consolePrint(text);
+        };
     if (_ctx.mixer) {
         // The client game's own videos' sound, as the page's cinematics'.
         CinematicSlots &videos = _game->cinematics();
