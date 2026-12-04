@@ -543,7 +543,7 @@ ConfigReconcileResult reconcileContentImportDraft(const std::filesystem::path &r
         [&](const Config &file) {
             ContentImportDraft ignored;
             return decodeDraft(file, targetId, draftId, ignored);
-        }, "draft");
+        });
 }
 
 Error inspectDraftModReferences(const std::filesystem::path &root, std::string_view localId,
