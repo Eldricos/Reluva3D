@@ -124,6 +124,13 @@ struct ConfigStageObservation {
     ConfigStageState state = ConfigStageState::kUnverified;
 };
 
+/** Name-based quarantine inventory, not proof of provenance or safe recovery. */
+struct ConfigRecoveryDirectoryObservation {
+    std::filesystem::path path;
+    std::vector<std::filesystem::path> entries;
+    bool safeDirectory = false;
+};
+
 /** Exact bounded observation for explicit orphan preservation. */
 class ConfigStageRecovery {
 public:
@@ -176,6 +183,12 @@ public:
      */
     static Error inspectStages(const std::filesystem::path &primary,
                                std::vector<ConfigStageObservation> &out);
+    /** Inventory direct entries of named quarantine directories without reading their contents.
+     * Unsafe directory candidates are reported but not traversed.
+     * Results never authorize recovery or cleanup.
+     */
+    static Error inspectRecoveryDirectories(const std::filesystem::path &primary,
+                                            std::vector<ConfigRecoveryDirectoryObservation> &out);
     /** Inspect a matching sealed stage for explicit preservation, not publication. */
     static Error inspectStageRecovery(const std::filesystem::path &primary,
                                       const std::filesystem::path &stage,
