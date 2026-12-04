@@ -346,15 +346,17 @@ void MapScreen::state(StateIo &s) {
     s.io(_dialogLeft);
     // The voice-over playing, as far as it's gone, in seconds; below 0 none.
     s.io(_dialogLine);
+    s.io(_dialogVoicer);
     float voiceAt = -1.0f;
     if (!s.reading() && _mixer && _dialogVoice != audio::kNoSound && _mixer->isPlaying(_dialogVoice))
-        if (const auto voice = voiceOver(_data, _dialogLine); voice && voice->rate > 0)
+        if (const auto voice = voiceOver(_data, _dialogLine, _dialogVoicer); voice && voice->rate > 0)
             voiceAt = float(_mixer->position(_dialogVoice) / voice->rate);
     s.io(voiceAt);
     s.io(_spoken);
     s.list(_speeches, [&](Speech &each) {
         s.io(each.name);
         s.io(each.dialog);
+        s.io(each.voicer);
     });
 
     s.io(_thrownIds);

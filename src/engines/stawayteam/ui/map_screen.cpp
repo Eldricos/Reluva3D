@@ -1000,7 +1000,8 @@ std::vector<std::pair<float, float>> MapScreen::route(float x0, float y0, float 
     return way;
 }
 
-void MapScreen::showDialog(const std::string &script, const std::string &line, const std::string &speaker) {
+void MapScreen::showDialog(const std::string &script, const std::string &line, const std::string &speaker,
+                           const std::string &voicer) {
     _dialogText.clear();
     std::vector<uint8_t> bytes;
     if (!_data.read("Levels/" + script + ".RDS", bytes)) {
@@ -1016,8 +1017,9 @@ void MapScreen::showDialog(const std::string &script, const std::string &line, c
     // Shown while its voice-over plays, or for as long as it would
     // (0x4362f1), and a moment after; its time stands still while the
     // voice plays or the game's paused (0x435f54).
-    const auto voice = voiceOver(_data, line);
+    const auto voice = voiceOver(_data, line, voicer);
     _dialogLine = line;
+    _dialogVoicer = voicer;
     _dialogLeft = kDialogAfter;
     if (voice && voice->rate > 0 && voice->channels > 0) {
         const float length = float(voice->samples.size()) / float(voice->rate * voice->channels);
@@ -1028,12 +1030,12 @@ void MapScreen::showDialog(const std::string &script, const std::string &line, c
     } else {
         _dialogLeft = kDialogWithoutVoice;
     }
-    spoke(line, true);
+    spoke(line, true, voicer);
 }
 
-void MapScreen::spoke(const std::string &name, bool dialog) {
+void MapScreen::spoke(const std::string &name, bool dialog, const std::string &voicer) {
     ++_spoken;
-    _speeches.push_back({name, dialog});
+    _speeches.push_back({name, dialog, voicer});
     if (_speeches.size() > kSpeechKept)
         _speeches.erase(_speeches.begin());
 }
@@ -1050,7 +1052,8 @@ void MapScreen::speak(const Speech &speech) {
         _mixer->stop(_dialogVoice);
     _dialogVoice = audio::kNoSound;
     _dialogLine = speech.name;
-    if (auto voice = voiceOver(_data, speech.name))
+    _dialogVoicer = speech.voicer;
+    if (auto voice = voiceOver(_data, speech.name, speech.voicer))
         _dialogVoice = _mixer->play(voice, audio::SoundType::kSpeech);
 }
 
@@ -1060,7 +1063,7 @@ void MapScreen::resumeVoice(float at) {
     // 0x5b3c96); the joined copy's voices are the host's.
     if (at < 0.0f || _following)
         return;
-    const auto voice = voiceOver(_data, _dialogLine);
+    const auto voice = voiceOver(_data, _dialogLine, _dialogVoicer);
     if (!voice || voice->rate <= 0 || voice->channels <= 0)
         return;
     const float length = float(voice->samples.size()) / float(voice->rate * voice->channels);

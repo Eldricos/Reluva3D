@@ -1014,7 +1014,8 @@ private:
     std::vector<size_t> partsNamed(const std::string &names, int trigger = -1) const;
     void relay(const std::string &names, int instigator);
     bool shown(size_t part) const;
-    void showDialog(const std::string &script, const std::string &line, const std::string &speaker);
+    void showDialog(const std::string &script, const std::string &line, const std::string &speaker,
+                    const std::string &voicer = {});
     void drawDialog(Surface &screen);
     // The mission's objectives and its end (map_mission.cpp).
     bool runMissionAction(const TextObject *action, int instigator);
@@ -1244,7 +1245,8 @@ private:
     std::string _dialogSpeaker; // their icon's
     image::Image _dialogIcon;
     audio::SoundHandle _dialogVoice = audio::kNoSound;
-    std::string _dialogLine; // the line whose voice-over that is
+    std::string _dialogLine;   // the line whose voice-over that is
+    std::string _dialogVoicer; // the team member saying it, their own recording first; empty for none
     float _dialogLeft = 0.0f;
     // The voice-overs begun, so that a copy that joined hears the host's:
     // how many all told and the last few, a dialog's line or a sound's
@@ -1252,8 +1254,9 @@ private:
     struct Speech {
         std::string name;
         bool dialog = false;
+        std::string voicer; // a dialog's, as _dialogVoicer
     };
-    void spoke(const std::string &name, bool dialog);
+    void spoke(const std::string &name, bool dialog, const std::string &voicer = {});
     void speak(const Speech &speech);
     // The dialog's voice-over, saved `at` seconds in (below 0: none), on from there.
     void resumeVoice(float at);

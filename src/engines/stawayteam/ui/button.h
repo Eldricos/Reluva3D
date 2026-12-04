@@ -26,6 +26,13 @@ image::Image screenPicture(const Archive &data, const std::string &name);
 std::shared_ptr<audio::Sound> voiceOver(const Archive &data, const std::string &name);
 
 /**
+ * A dialog line's voice-over, said by `officer` (a team member's full name,
+ * empty for none): their own recording of it under
+ * `Character/Sounds/<officer>/Missions` first, else voiceOver's.
+ */
+std::shared_ptr<audio::Sound> voiceOver(const Archive &data, const std::string &name, const std::string &officer);
+
+/**
  * A sound as Rules.txt and the program name it ("Interface/Main Screen
  * Button.wav"): the `.ogg` of that name in `Sounds/`, or of its last part
  * there ("UI/Button Action.wav"); nullptr if there's none.

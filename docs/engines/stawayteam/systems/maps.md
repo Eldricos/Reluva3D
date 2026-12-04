@@ -728,6 +728,17 @@ scripts to find. Mission 01 has 103 `CRelayAI`, 31
   set the trigger off. A `CPlaySoundAction`'s sound under `Sounds/ENEMIES/`
   (the enemies' speech, 82 files) or `Sounds/Voice Overs/` plays only
   while the options play voice-overs (`0x4c9140`).
+- **A line an officer says** (`CCharacterDialogAction`, 59 in 22 maps,
+  each naming the instigator as its `Target` and `!None` as `Who is
+  speaking`): said by its Target, if they're a character, with their
+  head, in their own words, the line of that name in the script named
+  after them (`Levels/<name>.RDS`, all but Data's and Worf's there);
+  without it, the action's own `Script` and `Line`, still with their
+  head; not a character, the action's line with none (`0x4df8e0`). Said
+  in their own words, its voice-over is first their own recording,
+  `<line>.Wav` among what's under `Character/Sounds/<name>/Missions`
+  (220 lines: each officer recorded the lines any of them may say),
+  else the one under `Levels` as for any line (`0x5c9f9c`, `0x480bd1`).
 
 A part's **processes** (`CProcessListAI`, on 337 parts in the maps, all
 but 5 of them with a model) are what an officer does with it: its
@@ -1441,7 +1452,8 @@ within its Item Range, as items are ([items.md](items.md#using-one))
 *(inferred)*. A
 `CTricorderDialogAction`'s line is typed on the instigator's tricorder
 panel, or on every officer's for an instigator who isn't one
-(`0x5f13e0`).
+(`0x5f13e0`). A `CCharacterDialogAction`'s is said by its Target, as
+above, an enemy as anyone who isn't an officer, with no head.
 `CAddAIAction` gives its parts the AI, a trigger watched from then on;
 `CRemoveAIAction` takes away theirs of that class, stopping its triggers
 *(inferred)*. The actions run as the gadgets need them

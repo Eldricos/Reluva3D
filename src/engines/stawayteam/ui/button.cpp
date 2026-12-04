@@ -65,6 +65,27 @@ std::shared_ptr<audio::Sound> voiceOver(const Archive &data, const std::string &
     return nullptr;
 }
 
+// A team member's lines are looked up by "<name>.Wav" in the list of what's
+// under their Missions folder (0x5c9f9c, 0x480bd1), the rest as above.
+std::shared_ptr<audio::Sound> voiceOver(const Archive &data, const std::string &name, const std::string &officer) {
+    if (!officer.empty()) {
+        const std::string folder = normalizeArchiveName("Character/Sounds/" + officer + "/Missions/");
+        const std::string want = normalizeArchiveName(name + ".ogg");
+        for (const std::string &file : data.list()) {
+            const std::string key = normalizeArchiveName(file);
+            if (!key.starts_with(folder) || key.size() < folder.size() + want.size() ||
+                key.compare(key.size() - want.size(), want.size(), want) != 0 ||
+                key[key.size() - want.size() - 1] != '/')
+                continue;
+            std::vector<uint8_t> bytes;
+            auto sound = std::make_shared<audio::Sound>();
+            if (!data.read(file, bytes) && !audio::decodeSound(bytes, *sound))
+                return sound;
+        }
+    }
+    return voiceOver(data, name);
+}
+
 Button::Button(const Archive &data, const std::string &folder, const std::string &name, int x, int y)
     : _x(x), _y(y), _default(screenPicture(data, folder + "/" + name + " Default")),
       _hover(screenPicture(data, folder + "/" + name + " Hover")),

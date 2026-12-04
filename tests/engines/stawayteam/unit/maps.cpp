@@ -1161,6 +1161,65 @@ void testVoiceKept() {
     CHECK(!other.isTypePlaying(audio::SoundType::kSpeech));
 }
 
+void testCharacterDialog() {
+    // A line said by its instigator: Ann, in her own words and her own
+    // recording (a second long) from the script and the sounds named after
+    // her; Bob, with none of his own, the action's line and its voice-over
+    // under Levels (two seconds), both with their heads (0x4df8e0).
+    const auto wav = [](int samples) {
+        std::vector<uint8_t> w = {'R', 'I', 'F', 'F', 0,  0, 0,   0,   'W', 'A',  'V',  'E', 'f', 'm',  't',
+                                  ' ', 16,  0,   0,   0,  1, 0,   1,   0,   0x22, 0x56, 0,   0,   0x44, 0xac,
+                                  0,   0,   2,   0,   16, 0, 'd', 'a', 't', 'a',  0,    0,   0,   0};
+        const uint32_t bytes = uint32_t(samples) * 2;
+        for (int i = 0; i < 4; ++i)
+            w[size_t(40 + i)] = uint8_t(bytes >> (8 * i));
+        w.resize(w.size() + bytes, 1);
+        const uint32_t riff = uint32_t(w.size() - 8);
+        for (int i = 0; i < 4; ++i)
+            w[size_t(4 + i)] = uint8_t(riff >> (8 * i));
+        return w;
+    };
+    const std::string zax = "CLayerSaveData\n{\n\tWidth=1000\n\tHeight=1000\n\tTree List=CSortList2D\n\t{\n\t}\n}\n";
+    const std::string mission = ":Line1\r\nWe're pinned down.\r\n";
+    const std::string own = ":Line1\r\nAnn here, pinned down.\r\n";
+    MemoryArchive data;
+    data.files["Levels/Test.zax"] = std::vector<uint8_t>(zax.begin(), zax.end());
+    data.files["Levels/Mission 01/Mission 01.RDS"] = std::vector<uint8_t>(mission.begin(), mission.end());
+    data.files["Levels/Ann Lee.RDS"] = std::vector<uint8_t>(own.begin(), own.end());
+    data.files["Levels/Mission 01/Line1.ogg"] = wav(22050 * 2);
+    data.files["Character/Sounds/Ann Lee/Missions/Mission 01/Line1.ogg"] = wav(22050);
+    GameMap map;
+    CHECK(!loadMap(data, "Levels/Test.zax", map));
+    TextObject rules;
+    CHECK(!readTextObject("CRules\n{\n\tCustom Rules=CCustomRules\n\t{\n\t\tScreen Pos=0,0\n"
+                          "\t\tScreen Size=200,200\n\t}\n}\n",
+                          rules));
+    GameOptions options;
+    TeamMember ann;
+    ann.firstName = "Ann";
+    ann.lastName = "Lee";
+    TeamMember bob;
+    bob.firstName = "Bob";
+    audio::Mixer mixer(22050);
+    MapScreen screen(data, rules, map, options, 0, {ann, bob}, {}, &mixer);
+    TextObject dialog;
+    CHECK(!readTextObject("CCharacterDialogAction\n{\n\tScript=Mission 01/Mission 01\n\tLine=Line1\n"
+                          "\tWho is speaking=!None\n\tTarget=$Instigator\n}\n",
+                          dialog));
+    std::vector<int16_t> out(size_t(22050) * 2 * 2);
+    const auto spokeFor = [&](int samples) {
+        mixer.mix(out.data(), samples);
+        return mixer.isTypePlaying(audio::SoundType::kSpeech);
+    };
+    screen.runAction(&dialog, 0);
+    CHECK(screen.dialogText() == "Ann here, pinned down." && !spokeFor(22050 + 2205));
+    screen.runAction(&dialog, 1);
+    CHECK(screen.dialogText() == "We're pinned down." && spokeFor(22050 + 2205));
+    // Nobody's: the action's own line.
+    screen.runAction(&dialog, -1);
+    CHECK(screen.dialogText() == "We're pinned down.");
+}
+
 void testSpawnPoints() {
     // Ann, a scientist, at "science 1" before the away team's points,
     // which doesn't turn her (Set Facing Angle 0); Bob at Away Team Spawn
@@ -4655,4 +4714,5 @@ static const reluva::test::Suite
                {"saved parts", [](const std::filesystem::path &) { testSavedParts(); }},
                {"saved under way", [](const std::filesystem::path &) { testSavedUnderway(); }},
                {"voice kept", [](const std::filesystem::path &) { testVoiceKept(); }},
+               {"character dialog", [](const std::filesystem::path &) { testCharacterDialog(); }},
            });

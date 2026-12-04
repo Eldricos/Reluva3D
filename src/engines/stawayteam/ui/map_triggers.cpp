@@ -7,6 +7,7 @@
 // program's where an address is given, else read from the maps' fields.
 
 #include "engines/stawayteam/formats/binary_object.h"
+#include "engines/stawayteam/formats/rds_script.h"
 #include "engines/stawayteam/ui/button.h"
 #include "engines/stawayteam/ui/layout.h"
 #include "engines/stawayteam/ui/map_screen.h"
@@ -667,6 +668,24 @@ void MapScreen::runAction(const TextObject *action, int instigator, int trigger)
             {float(action->number("Delay").value_or(0.0)), action->object("Next Action"), instigator, trigger});
     } else if (kind == "CInfoDialogAction") {
         showDialog(readText(action, "Script"), readText(action, "Line"), readText(action, "Who is speaking"));
+    } else if (kind == "CCharacterDialogAction") {
+        // Said by its Target, an officer: their own wording of the line,
+        // from the script named after them, and their own recording of it;
+        // else the action's own line, with their head (0x4df8e0); for
+        // anyone else, the action's line with no head.
+        const int who = whoNamed(trim(readText(action, "Target")), instigator, trigger);
+        const std::string line = readText(action, "Line");
+        if (who >= 0 && size_t(who) < _officers.size()) {
+            const TeamMember &officer = _team[_officers[size_t(who)].member];
+            std::vector<uint8_t> bytes;
+            if (!_data.read("Levels/" + officer.name() + ".RDS", bytes) &&
+                readRdsScript(std::string(bytes.begin(), bytes.end())).find(line))
+                showDialog(officer.name(), line, officer.headIcon, officer.name());
+            else
+                showDialog(readText(action, "Script"), line, officer.headIcon);
+        } else {
+            showDialog(readText(action, "Script"), line, {});
+        }
     } else if (kind == "CTricorderDialogAction") {
         // On the instigator's tricorder panel, typed out, or every
         // officer's for another instigator (0x5f13e0).
