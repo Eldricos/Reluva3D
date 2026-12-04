@@ -171,7 +171,7 @@ already in the stream, which is never cut short (0x427ff2–0x428013), so
 a switch is heard that lead after it's made: one taken at an exit time
 in `dms.dat` is heard on that time, and action cutting in is heard about
 0.7 s after the game asks for it, as a recording of the original shows
-*(confirmed by disassembly; the recording's lag seen)*. Reluva makes each
+*(confirmed)*. Reluva makes each
 switch at once and has the mixer start it the lead later. `s_info` prints the state and set as above, with
 Reluva's mixer's rate and format for the sound card's lines (the dma
 buffer's and the memory's left out); with `developer` set, the start's
