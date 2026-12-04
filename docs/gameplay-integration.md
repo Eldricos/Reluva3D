@@ -1022,3 +1022,10 @@ preserves mapped gamepad accept, cancel, selection and field navigation.
 NetImmerse emits mapped releases before forwarding a joystick-removal
 notification to the host. Regression coverage includes a typed key carried
 into a non-text context.
+
+Shared resolver input guards reject unsupported mouse button values and mask
+unknown hat bits. A regression checks malformed input and player-specific
+removal isolation. id Tech 3 native joystick loss rearms its context gate;
+interrupted frame dispatch rolls back undispatched unambiguous JOY button
+changes so new contexts do not receive orphan releases. Overlapping native
+axis/hat key numbers retain conservative release behavior pending validation.

@@ -52,9 +52,25 @@ void JoystickInput::event(const Event &ev) {
         _buttons = 0;
         _axes = {};
         _hat = 0;
+        rearm();
         break;
     default:
         break;
+    }
+}
+
+void JoystickInput::rollbackKey(int32_t key, bool down) {
+    // Direction keys overlap the JOY key number range, so retain the
+    // conservative release behaviour for those ambiguous keys.
+    const auto way = std::find(kWayKeys.begin(), kWayKeys.end(), key);
+    if (way != kWayKeys.end())
+        return;
+    if (key >= kJoy1 && key < kJoy1 + 32) {
+        const uint32_t bit = 1u << (key - kJoy1);
+        if (down)
+            _lastButtons &= ~bit;
+        else
+            _lastButtons |= bit;
     }
 }
 

@@ -51,11 +51,19 @@ public:
     /** Changes even if a callback leaves and re-enters the same context. */
     uint64_t contextGeneration() const { return _contextGeneration; }
     template <class Dispatch>
-    void dispatchFrame(const Frame &frame, Dispatch dispatch) const {
+    void dispatchFrame(const Frame &frame, Dispatch dispatch) {
         const auto generation = _contextGeneration;
-        for (const auto &[key, down] : frame.keys)
-            if (!dispatch(key, down) || generation != _contextGeneration)
+        for (size_t i = 0; i < frame.keys.size(); ++i) {
+            const auto [key, down] = frame.keys[i];
+            if (!dispatch(key, down) || generation != _contextGeneration) {
+                // The frame already advanced its sampled state. Roll back
+                // undispatched changes so the next frame cannot release a
+                // key whose press never reached the game.
+                for (size_t k = i + 1; k < frame.keys.size(); ++k)
+                    rollbackKey(frame.keys[k].first, frame.keys[k].second);
                 break;
+            }
+        }
     }
 
     /** This frame's reading, at the settings in `cvars`. */
@@ -70,6 +78,7 @@ private:
     uint32_t _lastButtons = 0;
     std::array<int32_t, 4> _axes{}; // -32768 to 32767
     uint8_t _hat = 0;
+    void rollbackKey(int32_t key, bool down);
     uint32_t _lastWays = 0; // the axes' and hat's keys held (the original's bits)
 };
 

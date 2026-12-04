@@ -339,9 +339,9 @@ static void testJoystickContextBatch() {
     });
     CHECK(count == 1);
     const auto released = joy.frame(cvars);
-    CHECK(released.keys.size() == 2);
+    CHECK(released.keys.size() == 1);
     for (const auto &key : released.keys)
-        CHECK(!key.second);
+        CHECK(!key.second && key.first == frame.keys.front().first);
 }
 
 static void testJoystickThreshold() {

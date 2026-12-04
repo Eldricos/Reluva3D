@@ -678,6 +678,34 @@ void testBindings() {
     CHECK(!input::bindingsConflict("axis2:0-", "axis2:0+", events));
 }
 
+void testMalformedInputEvents() {
+    input::Resolver resolver;
+    resolver.configure({{"click", "Click", "play", {"mouse:left"}, false},
+                        {"up", "Up", "play", {"hat:up"}, false},
+                        {"second", "Second", "play", {"joybutton2:0"}, false}}, {});
+    resolver.setContext("play");
+    Event ev{};
+    ev.type = EventType::kMouseDown;
+    ev.button = static_cast<MouseButton>(255);
+    resolver.event(ev);
+    CHECK(resolver.value("click") == 0);
+    ev.button = MouseButton::kLeft;
+    resolver.event(ev);
+    CHECK(resolver.value("click") == 1);
+    ev.type = EventType::kJoyButtonDown;
+    ev.joyPlayer = 1;
+    ev.joyButton = 0;
+    resolver.event(ev);
+    CHECK(resolver.value("second") == 1);
+    ev.type = EventType::kJoyRemoved;
+    ev.joyPlayer = 0;
+    resolver.event(ev);
+    CHECK(resolver.value("second") == 1 && resolver.value("click") == 1);
+    ev.joyPlayer = 1;
+    resolver.event(ev);
+    CHECK(resolver.value("second") == 0);
+}
+
 void testResolver() {
     input::Resolver resolver;
     resolver.configure({{"move", "Move", "play", {"key:W", "axis:1-", "physicalaxis:1-"}, true},
@@ -1152,6 +1180,7 @@ static const reluva::test::Suite kSuite(
         {"stable axis capture", [](const std::filesystem::path &) { testStableAxes(); }},
         {"stable position capture", [](const std::filesystem::path &) { testStablePosition(); }},
         {"direct gear selection", [](const std::filesystem::path &) { testGearSelection(); }},
+        {"malformed input events", [](const std::filesystem::path &) { testMalformedInputEvents(); }},
         {"resolver state", [](const std::filesystem::path &) { testResolver(); }},
         {"Unreal context suspension", [](const std::filesystem::path &) { testUnrealContextSuspension(); }},
         {"Unreal short actions", [](const std::filesystem::path &) { testUnrealShortActions(); }},

@@ -378,10 +378,15 @@ void Resolver::event(const Event &e) {
         _mods = e.mods;
         break;
     case EventType::kMouseDown:
-        _mouse |= 1u << static_cast<unsigned>(e.button);
-        break;
     case EventType::kMouseUp:
-        _mouse &= ~(1u << static_cast<unsigned>(e.button));
+        if (e.button == MouseButton::kLeft || e.button == MouseButton::kRight ||
+            e.button == MouseButton::kMiddle) {
+            const auto bit = 1u << static_cast<unsigned>(e.button);
+            if (e.type == EventType::kMouseDown)
+                _mouse |= bit;
+            else
+                _mouse &= ~bit;
+        }
         break;
     case EventType::kMouseWheel:
         _wheel += e.wheelY;
@@ -403,7 +408,7 @@ void Resolver::event(const Event &e) {
             _joyButtons[player] &= ~(1u << e.joyButton);
         break;
     case EventType::kJoyHat:
-        _hat[player] = e.joyHat;
+        _hat[player] = e.joyHat & (joyhat::kUp | joyhat::kDown | joyhat::kLeft | joyhat::kRight);
         break;
     case EventType::kJoyRemoved:
         _joyAxes[player].clear();
