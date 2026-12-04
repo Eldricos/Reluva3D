@@ -2168,9 +2168,16 @@ void testProfileLifecycle(const std::filesystem::path &tmp) {
     std::vector<StoredContentProfile> profiles;
     CHECK(!listStoredContentProfiles(tmp, targetId, profiles));
     CHECK(profiles.size() == 2);
+    std::vector<StoredModReference> references;
+    CHECK(!inspectStoredModReferences(tmp, choices.enabledMods.front(), references));
+    CHECK(references.size() == 2);
+    CHECK(!inspectStoredModReferences(tmp, std::string(32, 'd'), references));
+    CHECK(references.empty());
     auto stale = first;
     first.name = "Renamed";
     CHECK(!writeStoredContentProfile(tmp, first));
+    CHECK(!inspectStoredModReferences(tmp, choices.enabledMods.front(), references));
+    CHECK(references.size() == 3);
     CHECK(duplicateStoredContentProfile(tmp, stale, "Stale", duplicate));
     Config config;
     config.set("game", "content.target_id", targetId);

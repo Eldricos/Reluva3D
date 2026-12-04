@@ -206,6 +206,17 @@ refusal to abandon a populated reservation. Empty-abandonment fixture
 and execution remain pending. Destructive profile deletion is not
 implemented by these operations.
 
+### Saved profile reference inventory
+
+A read-only inventory scans target directories independently of current
+main-config target names, including inactive profiles and previous
+generations. Invalid managed filenames, damaged generations and pending
+transactions block the check. Fixtures cover two inactive copies and
+a previous generation. This is a component for the registry removal
+callback, not a complete reference authority: draft, legacy migration
+evidence, quarantine and cross-file coordination remain outstanding.
+The caller supplies a trusted management root. Tests are pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
