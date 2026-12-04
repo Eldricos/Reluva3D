@@ -426,6 +426,18 @@ now rejects unsafe root ancestors consistently with draft scanning.
 Fixtures exercise valid transformation, traversal, budget rejection
 and unchanged output on failure. Execution pending.
 
+### Exclusive save migration publication
+
+Added a coordinated-writer publication operation for reviewed migration
+bytes. It requires an existing parent and reserves an absent destination
+directory, exclusively creates output files and checks their bytes.
+Refused, incomplete and published results distinguish partial new data
+from preflight refusal. Existing destinations are never overwritten;
+partial outputs remain for inspection. This is not a crash-durable
+transaction or a hostile-writer containment mechanism. Regression
+assertions cover successful publication and repeat refusal. Execution
+pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

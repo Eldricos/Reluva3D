@@ -9,6 +9,8 @@
 #include "common/content_read.h"
 
 #include <functional>
+#include <cstdio>
+#include <cerrno>
 #include <set>
 #include "common/types.h"
 
@@ -465,6 +467,80 @@ inline Error prepareContentSaveMigration(const std::filesystem::path &source,
         return e;
     out = std::move(next);
     return Error::success();
+}
+
+/** Publication state distinguishes incomplete new data from a refused copy. */
+enum class ContentSavePublicationState { kRefused, kIncomplete, kPublished };
+
+struct ContentSavePublicationResult {
+    ContentSavePublicationState state;
+    Error error;
+};
+
+/** Publish explicitly reviewed migration bytes into an exclusively created
+ * destination directory. The parent must already exist. The caller must
+ * exclude other writers and hostile mutation of the destination hierarchy.
+ * Partial new files are retained for inspection, never silently deleted.
+ */
+inline ContentSavePublicationResult publishContentSaveMigration(
+    const std::filesystem::path &source, const std::filesystem::path &destination,
+    const std::vector<ProtectedContentRoot> &sources,
+    const std::vector<ContentSaveCopyEntry> &observed,
+    const std::vector<ContentSaveCopyEntry> &reviewed, uint64_t byteLimit) {
+    const auto refused = [](Error e) {
+        return ContentSavePublicationResult{ContentSavePublicationState::kRefused, std::move(e)};
+    };
+    const auto incomplete = [](Error e) {
+        return ContentSavePublicationResult{ContentSavePublicationState::kIncomplete, std::move(e)};
+    };
+    std::vector<ContentSaveCopyEntry> checked;
+    if (Error e = prepareContentSaveMigration(source, destination, sources, observed, byteLimit,
+        [&](const auto &, auto &out) {
+            out = reviewed;
+            return Error::success();
+        }, checked))
+        return refused(std::move(e));
+    std::vector<std::filesystem::path> ancestors;
+    if (Error e = contentStorageDetail::observeDirectory(destination.parent_path(), ancestors))
+        return refused(std::move(e));
+    if (ancestors.empty() || ancestors.back() != destination.parent_path())
+        return refused(Error::fail("Save publication parent must exist"));
+    std::error_code ec;
+    if (!std::filesystem::create_directory(destination, ec) || ec)
+        return refused(Error::fail("Cannot exclusively reserve save destination"));
+    for (const auto &entry : checked) {
+        if (Error e = validateContentWriteBoundary(destination, sources))
+            return incomplete(std::move(e));
+        const auto file = destination / entry.relative;
+        auto parent = destination;
+        for (const auto &part : entry.relative.parent_path()) {
+            parent /= part;
+            ec.clear();
+            std::filesystem::create_directory(parent, ec);
+            if (ec)
+                return incomplete(Error::fail("Cannot create save output parent"));
+            const auto status = std::filesystem::symlink_status(parent, ec);
+            if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(parent, status))
+                return incomplete(Error::fail("Unsafe save output parent"));
+        }
+#if defined(_WIN32)
+        auto *handle = _wfopen(contentWindowsPath(file).c_str(), L"wbx");
+#else
+        auto *handle = std::fopen(file.c_str(), "wbx");
+#endif
+        if (!handle)
+            return incomplete(Error::fail("Cannot exclusively create save output file"));
+        const bool written = std::fwrite(entry.bytes.data(), 1, entry.bytes.size(), handle) == entry.bytes.size();
+        const bool closed = std::fclose(handle) == 0;
+        if (!written || !closed)
+            return incomplete(Error::fail("Cannot write complete save output"));
+        std::vector<uint8_t> actual;
+        if (Error e = readContentFile(file, byteLimit, actual))
+            return incomplete(std::move(e));
+        if (actual != entry.bytes)
+            return incomplete(Error::fail("Save output verification failed"));
+    }
+    return {ContentSavePublicationState::kPublished, Error::success()};
 }
 
 } // namespace reluva

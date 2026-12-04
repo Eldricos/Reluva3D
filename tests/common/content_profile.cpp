@@ -2266,6 +2266,12 @@ void testStorageRetention(const std::filesystem::path &tmp) {
             return Error::success();
         }, prepared));
     CHECK(!std::filesystem::exists(root / "copy"));
+    const auto published = publishContentSaveMigration(paths.saves, root / "published", {},
+        observation, prepared, 64);
+    CHECK(published.state == ContentSavePublicationState::kPublished);
+    CHECK(std::filesystem::exists(root / "published" / "converted.dat"));
+    CHECK(publishContentSaveMigration(paths.saves, root / "published", {},
+        observation, prepared, 64).state == ContentSavePublicationState::kRefused);
     CHECK(inspectContentSaveCopy(paths.saves, root / "copy", {}, {"save.dat"}, 4, observation));
     CHECK(observation.size() == 1 && observation[0].bytes.size() == 8);
     CHECK(inspectContentSaveCopy(paths.saves, root / "copy", {}, {"../save.dat"}, 64, observation));
