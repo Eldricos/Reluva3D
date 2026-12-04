@@ -780,3 +780,8 @@ Wheel steering is checked against its configured centre and calibrated pedals
 against their recorded rest positions, within 15% of travel. Uncalibrated
 pedal axes and unknown legacy devices retain button/hat-only arming checks.
 Raw event values themselves are unchanged.
+
+Sith's explicit virtual joystick overrides require neutral action values after
+menu and focus transitions. Held event state is retained across menu changes
+for neutral detection; transient movement is discarded. Native unmapped
+outputs and the retail game's menu controls are unchanged.

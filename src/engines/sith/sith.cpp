@@ -80,17 +80,23 @@ public:
     }
 
     void event(const Event &ev) {
-        if (ev.type == EventType::kFocusLost)
-            _focused = false;
-        if (ev.type == EventType::kFocusGained)
-            _focused = true;
-        _resolver.event(ev);
+        if (ev.type == EventType::kFocusLost || ev.type == EventType::kFocusGained) {
+            _focused = ev.type == EventType::kFocusGained;
+            _resolver.clear();
+            _armed = false;
+            return;
+        }
+        if (_focused)
+            _resolver.event(ev);
     }
 
     void setGameplay(bool gameplay) {
         if (_gameplay != gameplay) {
             _gameplay = gameplay;
-            _resolver.clear();
+            _armed = false;
+            // Retain held events to detect controls carried across the
+            // transition; discard transient mouse and wheel movement.
+            _resolver.beginFrame();
         }
     }
 
@@ -101,6 +107,13 @@ public:
             connected[i] = enabled && sys.readGamepad(i, pads[i]);
         for (int j = 0; j < 2; ++j)
             _resolver.controller(j, connected[j] ? &pads[j] : nullptr);
+        if (_focused && _gameplay && !_armed) {
+            bool neutral = true;
+            for (int i = 0; i < 2; ++i)
+                for (const auto &id : _ids[i])
+                    neutral &= std::abs(_resolver.value(std::string(i ? "joystick2." : "joystick1.") + id)) < .05f;
+            _armed = neutral;
+        }
         for (int i = 0; i < 2; ++i) {
             GamepadState mapped = pads[i];
             // Keep the native device attached while unfocused, but neutral.
@@ -112,7 +125,8 @@ public:
                     axis = 0;
             } else if (_gameplay && connected[i]) {
                 for (const auto &id : _ids[i]) {
-                    const float value = _resolver.value(std::string(i ? "joystick2." : "joystick1.") + id);
+                    const float value = _armed ? _resolver.value(std::string(i ? "joystick2." : "joystick1.") + id)
+                                               : 0.0f;
                     if (id.starts_with("axis")) {
                         const int axis = id.back() - '0';
                         mapped.axes[axis] = std::clamp(value, axis >= 4 ? 0.0f : -1.0f, 1.0f);
@@ -135,6 +149,7 @@ private:
     std::vector<std::string> _ids[2];
     bool _focused = true;
     bool _gameplay = false;
+    bool _armed = false;
 };
 
 /**
