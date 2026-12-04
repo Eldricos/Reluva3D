@@ -1905,6 +1905,15 @@ post-move failure coverage still need completion. Identity checks
 remain path-based, not atomic compare-and-move guarantees.
 No compilation or execution is claimed.
 
+#### R1.1 orphan preservation failure regression checkpoint
+
+Added independent late changed-stage, failed-sync and changed-destination
+fixtures. They check retained bytes, receipt retention, refusal to reuse
+confirmation and unchanged primary and backup generations. A failed sync
+or changed destination after relocation must be reported as uncertain,
+not verified. No automatic replay or deletion is introduced.
+Compilation and execution remain unverified.
+
 #### R1 acceptance gate
 
 - All 48 owner decisions recorded and accepted: complete.
