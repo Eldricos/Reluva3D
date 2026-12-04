@@ -48,7 +48,10 @@ void MapScreen::turnEmitters(size_t part, bool on) {
 void MapScreen::updateEmitters(float seconds) {
     // Each runs while its part's active and there; each burst plays one of
     // its Sounds, by the game's own random numbers or the burst's size
-    // (0x524fd2).
+    // (0x524fd2). What stops a particle is told, as any mover's
+    // (0x4efac9), once all have moved: a collide trigger's action may
+    // change the emitters.
+    std::vector<size_t> struck;
     for (Emitter &e : _emitters) {
         const PartState &state = _partStates[e.part];
         if (!state.active || state.deleted)
@@ -68,8 +71,10 @@ void MapScreen::updateEmitters(float seconds) {
             float vx = vu;
             float vy = vv * kYToX;
             const ModelInfo &info = modelInfo(system.kinds()[kind].model);
-            if (throwPasses(ox + u0, oy + v0 * kYToX, ox + u1, oy + v1 * kYToX, vx, vy, nullptr, &info))
+            size_t part = SIZE_MAX;
+            if (throwPasses(ox + u0, oy + v0 * kYToX, ox + u1, oy + v1 * kYToX, vx, vy, &part, &info))
                 return true;
+            struck.push_back(part);
             vu = vx;
             vv = vy / kYToX;
             return false;
@@ -82,6 +87,8 @@ void MapScreen::updateEmitters(float seconds) {
                 _mixer->play(sound, audio::SoundType::kEffects);
         }
     }
+    for (size_t part : struck)
+        collided(part, kNobody, true);
 }
 
 std::vector<MapScreen::ParticleDrawn> MapScreen::particlesDrawn() {

@@ -1086,8 +1086,7 @@ void MapScreen::updateEnemies(float seconds) {
         if (off <= e.weapon->maxShootAngle && e.reload <= 0.0f && hasShot(*e.weapon, e.energy)) {
             spendShot(*e.weapon, e.energy);
             e.reload = e.weapon->reuseDelay;
-            shoot(*e.weapon, _map.parts[e.part].model, e.x, e.y, o.x, o.y,
-                  kEnemyInstigator - int(&e - _enemies.data()));
+            shootAhead(e);
             e.shooting = 1e-6f;
             const int self = kEnemyInstigator - int(&e - _enemies.data());
             if (e.weapon->dischargeAction == "CStrikeTargetAction")
@@ -1096,6 +1095,16 @@ void MapScreen::updateEnemies(float seconds) {
                 fireBolt(*e.weapon, e.x, e.y, o.x, o.y, self, self, e.stuns);
         }
     }
+}
+
+void MapScreen::shootAhead(const Enemy &e) {
+    // Its behavior aims 200 ahead the way it faces, which is near enough
+    // the target to shoot (its Max Shoot Angle), and leaves it no Current
+    // Target, so the beam goes down to that point (0x561bea, 0x561c42).
+    constexpr float kAhead = 200.0f; // (0x61b924)
+    const float tx = e.x - std::cos(e.angle) * kAhead;
+    const float ty = e.y + std::sin(e.angle) * kAhead;
+    shoot(*e.weapon, _map.parts[e.part].model, e.x, e.y, tx, ty, kEnemyInstigator - int(&e - _enemies.data()), false);
 }
 
 void MapScreen::runAwayFrom(Enemy &e, const Officer &o) {
@@ -1177,7 +1186,7 @@ bool MapScreen::fightFoe(size_t self, float seconds) {
         return true;
     spendShot(*e.weapon, e.energy);
     e.reload = e.weapon->reuseDelay;
-    shoot(*e.weapon, _map.parts[e.part].model, e.x, e.y, f.x, f.y, kEnemyInstigator - int(&e - _enemies.data()));
+    shootAhead(e);
     e.shooting = 1e-6f;
     const size_t victim = size_t(e.foe);
     const int shooter = kEnemyInstigator - int(self);

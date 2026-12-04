@@ -578,7 +578,10 @@ for that (`0x4f8a10`), and a `CSpawnPointAI` there is told (`0x415c20`):
 with `Set Facing Angle` it turns them to its angle, and it runs its
 `Spawn Action`, the officer its instigator and the point its trigger,
 as at the start: "Team 1" to "5"'s send an AI Done, "video room"'s run
-a series. Every
+a series. It also points the first of the game's player-controlled
+characters (`0x4f9270`) that way, by its `CPlayerControlAI`
+(`0x415c68`, `0x53ac30`), if it's the one arriving: nothing in the
+game's maps or models has a `CPlayerControlAI`, so that never happens. Every
 relocation in the maps finds a place: all but two by a numbered name,
 Mission 10's and 16's by one whole, and Mission 06's empty one and
 Mission 15's lists at the spawn points. `New Map Name` "$return" would
@@ -1209,7 +1212,21 @@ them) and shots are silent to the others; an action's noise
   a `CPhaserShot`, a `CEntityAnimatedLine`. It copies the action's
   colours, takes the weapon's Shot Duration as its time (`+0x138` to
   `+0xf0`, `0x536120`), its way (`0x536180`) and its muzzle as both its
-  tail (`+0x104`) and head (`+0x10c`, `0x5361a0`). Each update
+  tail (`+0x104`) and head (`+0x10c`, `0x5361a0`). The muzzle is on the
+  ground, the shooter's place and the weapon's Forward and Lateral
+  Position turned the way they face, the across shortened to 0.7128
+  (`0x4a7ce0`, `0x4a7e2a`); the shot is drawn the weapon's `Height` up
+  (its Rendering Height, `0x5c9879`). Its way is toward the shooter's
+  `Debug/Current Target` (`+0x10`, `0x4fcbf3`) where one's set, or else
+  their `Targeting Point` (`+0x14`, `0x5f6f84`), that point taken
+  `Height` lower on the ground (`0x5c9675`): drawn, the one as high on
+  the target as the muzzle, the other down to the point itself. An
+  officer's gun clicked on a character sets both, the character the
+  Current Target (`0x43d1ab`, `0x5c78a0`); a click on a place sets the
+  point with none. An enemy's `CShootWeaponBehavior` sets none and aims
+  200 ahead the way it faces (`0x561bea`, `0x561c42`, `0x61b924`); its
+  hit and the CStunMessage set its Current Target to whoever hit it
+  (`0x4342bc`) till Got a Target clears it (`0x42ecb8`). Each update
   (`0x535c00`) its head goes on at 1500 a second (`0x6283cc`) while it's
   growing (`+0xec`), its length (`+0x114`) with it, till that reaches its
   furthest (`+0x118`, `0x5c98a5`: the weapon's slot `0xa4`, an energy
@@ -1619,9 +1636,13 @@ items (the map's for it, else its model's), the hurt it's taken and its
 facing. Reluva makes an officer of it and takes its part away, its AI
 with it, where the program keeps the one character with its other AIs:
 nothing in its joining takes any off (`0x5be8e0`, `0x57a9f0`), so Data
-and Brexen Ijoula keep their `CBorgAI` and Data his point on the
-minimap; whether a kept `CBorgAI` acts once its character's of the
-Player category isn't traced, and Reluva has it stop *(inferred)*.
+keeps his `CBorgAI` and his point on the minimap (Brexen Ijoula has no
+AIs). A `CBorgAI` runs each update whatever its character's category,
+held only while a `CPauseActorMessage` pauses it (`0x4347d0`,
+`0x4341d0`): Data's has no Valid Targets, so never alerts or attacks,
+but its patrol, a look about, a walk to his spot for the movie and a
+look about (20 degrees either way at 4 a second), would be on its last
+step, turning him; Reluva stops it, a difference.
 They're on the team bar, the team's table being the game's, not a
 map's (`0x5b6ff0`), and on the mission's other maps as away from them. Taken off the team (`0x57ada0`, `0x5bea30`),
 they're taken off the team bar, those under them moving up
@@ -1694,7 +1715,9 @@ process's `CShootWeaponAI`, Fire Until Dead; one out of reach isn't
 given it. Reluva has them shoot each Reuse Delay, however far off it
 goes, standing where they are, and done with it if another character
 stands between their feet and the muzzle as they come to shoot, as the
-program does, a wall left to the bolt; one is in the way within 8 of
+program does, the muzzle the last weapon they fired's offsets, whatever
+they hold now, and their feet before their first shot (`0x4a7d75`,
+`0x4a6ade`; a save's `LastDischargePosX` and `LastDischargePosY`), a wall left to the bolt; one is in the way within 8 of
 that line, for their shapes *(inferred)*; walking elsewhere, or the
 enemy fallen, they stop. A shot hits the first standing on its line
 from the shooter, by a figure's width either side, the one aimed at if
@@ -1710,7 +1733,9 @@ walking out before its head comes isn't. Its Shot Sound, the shooter's
 `Shoot1` played through, the Weapon Damage taken off. A beam
 weapon's beam is drawn as the program's bolt line: from its muzzle
 (Forward Position along the way to the target, Lateral Position across,
-Height up) toward the target as high up; a target behind the muzzle, as
+shortened to 0.7128, Height up) toward the target as high up for an
+officer's, or down to the ground 200 ahead the way they face for an
+enemy's; a target behind the muzzle, as
 the shooter has it, the way they face, its across 0.7128 of it (the
 map's foreshortening, `0x5c9717`), as three lines,
 its head going out at 1500 a second and stopping where its bolt meets
@@ -1898,11 +1923,5 @@ colours and its going after its Shot Duration. Every relocation in the maps chec
 
 ## Open questions
 
-- **Fighting:** the muzzle's offset before an officer's first shot and
-  after a change of weapon: Reluva takes the weapon held's.
 - **Choosing:** a figure's own frame's bounds for the box, Reluva taking
   the one its clicks do.
-- **Processes:** what an officer's process does with a `CGotoTargetsAI`'s
-  "AI Done" whose flag is 0: Reluva goes on to its next step.
-- **A mission's maps:** a step of `0x415c20` for one particular officer
-  (against `0x4f9270`), not identified.

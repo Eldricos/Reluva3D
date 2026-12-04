@@ -609,7 +609,7 @@ bool MapScreen::fightDecoy(Enemy &e, float seconds) {
     spendShot(*e.weapon, e.energy);
     e.reload = e.weapon->reuseDelay;
     const int self = kEnemyInstigator - int(&e - _enemies.data());
-    shoot(*e.weapon, _map.parts[e.part].model, e.x, e.y, p.x, p.y, self);
+    shootAhead(e);
     e.shooting = 1e-6f;
     // Its bolt meets what's first in its way, the decoy among them, as it
     // flies (0x535df6); a strike hurts it at once.

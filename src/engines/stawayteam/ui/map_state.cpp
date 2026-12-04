@@ -200,6 +200,8 @@ void MapScreen::state(StateIo &s) {
         s.io(o.maxHealth);
         item(o.weapon);
         s.io(o.attacking);
+        s.io(o.muzzleForward);
+        s.io(o.muzzleLateral);
         for (float *f : {&o.reload, &o.shooting, &o.dead, &o.stunned, &o.stunTotal, &o.stunLength, &o.enhanced})
             s.io(*f);
         s.io(o.discharge);

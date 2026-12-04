@@ -52,6 +52,8 @@ struct MapPart {
     const TextObject *inventoryList = nullptr;    // those items as the map has them (a saved game's, with their state)
     float hitPoints = 0.0f;                       // its hit points (Cur Damage, 0x4943b0); 0 or less: its model's
     int moveState = -1;                           // a team member's Team Member Move State; -1 for none
+    float muzzleForward = 0.0f;                   // the last weapon fired's Forward and Lateral Position
+    float muzzleLateral = 0.0f;                   // (LastDischargePosX, LastDischargePosY)
     bool stuns = false;                           // an item of its set to stun (its Weapon Setting)
     const TextObject *destroyedAction = nullptr;  // run as it's killed
     std::string category;                         // its Category: "Enemy", "Decoy,Player"...

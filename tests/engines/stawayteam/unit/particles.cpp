@@ -303,6 +303,46 @@ void testOnMap() {
     CHECK(screen.partState(part).deleted);
 }
 
+void testMeetsTrigger() {
+    // Sparks that Try To Collide flying east at a crate: it's told of each
+    // that it stops, as of any mover (0x4efac9), so its collide trigger
+    // Triggered By Anything acts; another's, by Players, doesn't.
+    const auto zaxWith = [](const std::string &by) {
+        std::string sparks = system("", "CFloatParticleAI\n{\n}", 3, 10.0f, 40.0f);
+        const std::string up = envelope("Cone Trajectory", 90, 0, 0);
+        sparks.replace(sparks.find(up), up.size(), envelope("Cone Trajectory", 0, 0, 0));
+        sparks.replace(sparks.find("Animated=1"), 10, "Animated=1\nTries To Collide=1");
+        return "CLayerSaveData\n{\nWidth=1000\nHeight=1000\nView Position=500.000000,500.000000\n"
+               "Tree List=CSortList2D\n{\nLevel Part=CEntityBase\n{\nName=Sparks\nVisible=1\nActive=1\n"
+               "Activity=Array\n{\nItem Count=1\nActivity=" +
+               sparks +
+               "}\nModel=Editor/Relay\nPosition X=300\nPosition Y=300\n}\n"
+               "Level Part=CEntityBase\n{\nName=Crate\nVisible=1\nActive=1\nActivity=Array\n{\nItem Count=1\n"
+               "Activity=CollideTriggerAI\n{\n" +
+               by +
+               "=1\nAction=CActivateAction\n{\nTarget Name=Lamp\n}\n}\n}\nModel=Props/Crate\n"
+               "Position X=320\nPosition Y=300\n}\n"
+               "Level Part=CEntityBase\n{\nName=Lamp\nActive=0\n}\n}\n}\n";
+    };
+    for (const std::string by : {"Triggered By Anything", "Triggered By Players"}) {
+        const std::string zax = zaxWith(by);
+        MemoryArchive data;
+        data.files["Levels/Test.zax"] = std::vector<uint8_t>(zax.begin(), zax.end());
+        data.files["Cache/Models/Props/Crate.mdl16"] =
+            modelFile("Crate", 1, 1, 100.0f, {{-5, -10}, {5, -10}, {5, 10}, {-5, 10}, {-5, -10}});
+        GameMap map;
+        CHECK(!loadMap(data, "Levels/Test.zax", map));
+        TextObject rules =
+            objectOf("CRules\n{\nCustom Rules=CCustomRules\n{\nScreen Pos=0,0\nScreen Size=200,200\n}\n}\n");
+        GameOptions options;
+        MapScreen screen(data, rules, map, options, 0);
+        uint64_t now = 0;
+        for (int i = 0; i < 100; ++i)
+            screen.update(now += 20);
+        CHECK(screen.partState(2).active == (by == "Triggered By Anything"));
+    }
+}
+
 void testDrawnAmong() {
     // A still red spark where its emitter stands, (100, 100); a blue crate
     // over it, standing in front of it (lifted from y 120) or behind it
@@ -347,12 +387,14 @@ void testDrawnAmong() {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("stawayteam.unit.particles",
-                                        {
-                                            {"envelopes", [](const std::filesystem::path &) { testEnvelopes(); }},
-                                            {"bursts", [](const std::filesystem::path &) { testBursts(); }},
-                                            {"motions", [](const std::filesystem::path &) { testMotions(); }},
-                                            {"shapes", [](const std::filesystem::path &) { testShapes(); }},
-                                            {"on a map", [](const std::filesystem::path &) { testOnMap(); }},
-                                            {"drawn among", [](const std::filesystem::path &) { testDrawnAmong(); }},
-                                        });
+static const reluva::test::Suite
+    kSuite("stawayteam.unit.particles",
+           {
+               {"envelopes", [](const std::filesystem::path &) { testEnvelopes(); }},
+               {"bursts", [](const std::filesystem::path &) { testBursts(); }},
+               {"motions", [](const std::filesystem::path &) { testMotions(); }},
+               {"shapes", [](const std::filesystem::path &) { testShapes(); }},
+               {"on a map", [](const std::filesystem::path &) { testOnMap(); }},
+               {"meeting a trigger", [](const std::filesystem::path &) { testMeetsTrigger(); }},
+               {"drawn among", [](const std::filesystem::path &) { testDrawnAmong(); }},
+           });

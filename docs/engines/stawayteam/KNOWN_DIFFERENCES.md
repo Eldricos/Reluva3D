@@ -49,7 +49,15 @@ None yet.
   Windows' English names, where the game has the names in the player's
   Windows' language
   ([systems/menus.md](systems/menus.md#the-keyboard-screen)).
-
+- **Data joining the team** in Mission 05 stops his `CBorgAI`, where the
+  program keeps it running: it never alerts or attacks, having no Valid
+  Targets, but its patrol's last step, a `CScanAreaAI`, would go on
+  turning him 20 degrees either way
+  ([systems/maps.md](systems/maps.md#in-reluva)).
+- **Collidable particles** (81 of the maps' 282 kinds) don't stop
+  characters or thrown things, where the program's do, each a spark's
+  few pixels for a moment
+  ([systems/particles.md](systems/particles.md#in-reluva)).
 - **Objects in text files** are told by a `{` line after their field,
   not by the field's class as the original does. The same on every
   field of the game's files; a file edited by hand, say with an object

@@ -53,11 +53,14 @@ void MapScreen::arrive(size_t officer, const Officer &state, float x, float y) {
 
 void MapScreen::restoreOfficer(Officer &o, const MapPart &p) {
     // As the saved game had them: their hit points (Cur Damage), their
-    // facing, how long they've stood there (Updates Since Relocate), and
-    // their items with their counts, charge and setting; their move the
-    // button's, Team Member Move State 0 crouching, 1 walking, 2 running
-    // (inferred: the button's order, 0x51a600).
+    // facing, how long they've stood there (Updates Since Relocate), their
+    // last shot's muzzle, and their items with their counts, charge and
+    // setting; their move the button's, Team Member Move State 0
+    // crouching, 1 walking, 2 running (inferred: the button's order,
+    // 0x51a600).
     o.settled = p.settled;
+    o.muzzleForward = p.muzzleForward;
+    o.muzzleLateral = p.muzzleLateral;
     if (p.hitPoints > 0.0f)
         o.health = std::min(o.maxHealth, p.hitPoints);
     o.direction = animation(p.model, "Idle").direction(p.angle);
@@ -509,6 +512,8 @@ bool MapScreen::runTeamAction(const TextObject *action, int instigator, int trig
             float x = 0.0f;
             float y = 0.0f;
             placeOf(part, x, y);
+            // Its enemy AI goes with the part, where the program's keeps
+            // running (0x4347d0): Data's would go on looking about.
             _partStates[part].deleted = true;
             const size_t officer = addMember(member, true, x, y);
             // Its hit points kept (its +0x88), and its facing.

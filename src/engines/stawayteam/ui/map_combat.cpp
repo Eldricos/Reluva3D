@@ -145,19 +145,21 @@ void MapScreen::setupCombat() {
 bool MapScreen::muzzleClear(size_t officer, float tx, float ty) const {
     // The muzzle: Forward Position along the way they face, Lateral Position
     // across it, the across shortened to 0.7128 as the map is (0x4a65f0,
-    // 0x616fbc); the weapon's offsets (0x5c9622). A character is in the way
+    // 0x616fbc); the offsets of the weapon they last fired, whatever they
+    // hold now, kept by each shot (0x4a7d75) and 0 till the first, so
+    // nothing's in the way then (0x4a6ade). A character is in the way
     // within kInTheWay of the line (inferred: by their shapes).
     constexpr float kInTheWay = 8.0f;
     const Officer &o = _officers[officer];
     const float dx = tx - o.x;
     const float dy = ty - o.y;
     const float distance = std::hypot(dx, dy);
-    if (!o.weapon || distance <= 0.0f)
+    if (distance <= 0.0f)
         return true;
     const float ux = dx / distance;
     const float uy = dy / distance;
-    const float mx = o.x + ux * o.weapon->forward - uy * o.weapon->lateral;
-    const float my = o.y + (uy * o.weapon->forward + ux * o.weapon->lateral) * 0.7127659f;
+    const float mx = o.x + ux * o.muzzleForward - uy * o.muzzleLateral;
+    const float my = o.y + (uy * o.muzzleForward + ux * o.muzzleLateral) * 0.7127659f;
     const auto inTheWay = [&](float cx, float cy) {
         const float ex = mx - o.x;
         const float ey = my - o.y;
@@ -321,19 +323,27 @@ void MapScreen::attack(int enemy) {
 }
 
 float MapScreen::shoot(const ItemDefinition &weapon, const std::string &model, float x, float y, float tx, float ty,
-                       int instigator) {
+                       int instigator, bool atTarget) {
     // Its Shot Sound. A beam's flashes are on its ends (below); another
     // gun's Shot Flash where the shooter stands (inferred). A strike has
     // none: its action plays the striker's sequence and hurts (0x5f81f0).
     if (_mixer)
         if (auto sound = gameSound(_data, weapon.shotSound))
             _mixer->play(sound, audio::SoundType::kEffects);
+    // The shooter keeps the weapon's offsets as their muzzle (0x4a7ce0).
+    if (instigator >= 0 && size_t(instigator) < _officers.size()) {
+        _officers[size_t(instigator)].muzzleForward = weapon.forward;
+        _officers[size_t(instigator)].muzzleLateral = weapon.lateral;
+    }
     const bool strike = weapon.dischargeAction == "CStrikeTargetAction";
     if (!weapon.shotFlash.empty() && !weapon.beam && !strike)
         _flashes.push_back({weapon.shotFlash, x, y});
     // A beam weapon's line, the CPhaserShot (0x5c95d0): from its muzzle
-    // (Forward Position along the way they face, Lateral Position across
-    // it, Height up) toward the target as high on them, its head
+    // (Forward Position along the way, Lateral Position across it, the
+    // across shortened to 0.7128 as the map is, 0x4a7e2a; drawn Height up,
+    // 0x5c9879) toward the target as high on them as the muzzle when
+    // they're the shooter's Current Target, or down to the point itself
+    // when the shooter has none (0x5c9675), its head
     // going out at 1500 a second, stopping where its bolt meets someone or
     // a wall, or at its reach: the weapon's Item Range, a quarter more
     // for an enhanced shooter (0x5c98a5, the item's 0x5cdf00); after its
@@ -344,15 +354,17 @@ float MapScreen::shoot(const ItemDefinition &weapon, const std::string &model, f
     const float distance = std::hypot(dx, dy);
     _pendingBeam = -1;
     if (weapon.beam && distance > 0.0f) {
-        const float mx = x + dx / distance * weapon.forward - dy / distance * weapon.lateral;
-        const float my = y + dy / distance * weapon.forward + dx / distance * weapon.lateral - weapon.height;
+        const float ux = dx / distance;
+        const float uy = dy / distance;
+        const float mx = x + ux * weapon.forward - uy * weapon.lateral;
+        const float my = y + (uy * weapon.forward + ux * weapon.lateral) * 0.7127659f - weapon.height;
         float bx = tx - mx;
-        float by = ty - weapon.height - my;
+        float by = ty - (atTarget ? weapon.height : 0.0f) - my;
         // A target behind the muzzle, as the shooter sees it: the way they
         // face, its across shortened to 0.7128 as the map is (0x5c9717).
         if ((mx - x) * bx + (my + weapon.height - y) * by < 0.0f) {
-            bx = dx / distance;
-            by = dy / distance * 0.7127659f;
+            bx = ux;
+            by = uy * 0.7127659f;
         }
         const float along = std::hypot(bx, by);
         if (along > 0.0f) {

@@ -38,18 +38,8 @@ None now.
   take, not their frame's own bounds; and a shot's line to the muzzle
   stopped by one within 8 of it
   ([systems/maps.md](systems/maps.md#in-reluva)).
-- **Particles:** what a particle that Tries To Collide meets not told,
-  and one Collidable not stopping others
-  ([systems/particles.md](systems/particles.md#in-reluva)).
 - **Relocations:** one with no place staying where they stood
   ([systems/maps.md](systems/maps.md#in-reluva)).
-- **Joining:** a character joining the team keeping its other AIs but
-  for a `CBorgAI` stopped, whose acting isn't traced
-  ([systems/maps.md](systems/maps.md#in-reluva)).
-- **The beams:** their aim as high on the one shot as the muzzle: the
-  program adds the Height to the aim only when the shooter's `+0x10` is
-  0 (`0x5c9675`), a field not identified
-  ([systems/maps.md](systems/maps.md#open-questions)).
 
 ## Guessed
 
@@ -59,6 +49,22 @@ None now.
 
 <!-- Items confirmed or corrected since: the date, and how. Once the page
 it belongs to says so, an item can go. -->
+- **December 2026, traced in the program:** an officer's muzzle before
+  their first shot is their feet, and after a change of weapon the last
+  fired's (`0x4a6ade`, `0x4a7d75`; saved as `LastDischargePosX` and
+  `LastDischargePosY`); the beams' `+0x10` is the shooter's `Debug/Current
+  Target`, an officer's gun clicked on a character having it, an enemy's
+  `CShootWeaponBehavior` none, aiming 200 ahead (`0x4fcbf3`, `0x43d1ab`,
+  `0x561c42`); the muzzle's across is shortened to 0.7128 (`0x4a7e2a`);
+  a `CGotoTargetsAI`'s AI Done, its flag 0, ends an officer's process
+  step as any does, the `CPlayerAI` taking it whatever its flag; the step of `0x415c20` for one
+  officer points the first player-controlled character's
+  `CPlayerControlAI`, which no map or model has (`0x415c68`); a joined
+  character's `CBorgAI` goes on acting, only a pause holding it
+  (`0x4347d0`, `0x4341d0`), now a known difference; a particle meeting
+  something tells it, so a collide trigger Triggered By Anything acts
+  (`0x4effe8`, `0x4efac9`), and a Collidable one not stopping others is
+  now a known difference.
 - **December 2026, traced in the program and the saves:** a save's
   `Total Time` is the game's clock, `Simulation Time`, the 0.017 a
   Mission 1 save has past its `Mission Time` (`0x5c7bc4`, `0x5b484d`);

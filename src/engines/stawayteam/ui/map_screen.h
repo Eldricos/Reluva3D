@@ -136,7 +136,9 @@ public:
         std::vector<const TextObject *> addedAIs; // AIs given them, their stand-in's if they leave
         float x = 0.0f;                           // where they stand
         float y = 0.0f;
-        int settled = 0;                           // updates since they were put there (Updates Since Relocate)
+        int settled = 0;            // updates since they were put there (Updates Since Relocate)
+        float muzzleForward = 0.0f; // the last weapon fired's offsets, 0 before any (+0x170)
+        float muzzleLateral = 0.0f;
         int direction = 0;                         // of their model's 12, 0 facing left
         std::vector<std::pair<float, float>> path; // where they're walking to, the next first
         float travelled = 0.0f;                    // into their walk's cycle, in pixels
@@ -524,8 +526,8 @@ public:
     bool throwPasses(float x0, float y0, float x1, float y1, float &vx, float &vy, size_t *struck = nullptr,
                      const ModelInfo *model = nullptr) const;
     // A move by `instigator` stopped by part `part`: its collide triggers
-    // act (map_triggers.cpp).
-    void collided(size_t part, int instigator);
+    // act (map_triggers.cpp). A `particle`'s has no instigator.
+    void collided(size_t part, int instigator, bool particle = false);
 
     /** A noise the team has made, heard by the enemies about it (0x5194e0). */
     struct Noise {
@@ -906,9 +908,12 @@ private:
     const ItemDefinition *weaponOf(const std::vector<std::string> &items) const;
     // A shot from (x, y) with `weapon` at (tx, ty) by `instigator`: its
     // sound, its flashes, the triggers it sets off; how long the shooter's
-    // `model` takes over shooting it.
+    // `model` takes over shooting it. `atTarget`: (tx, ty) is where the
+    // shooter's Current Target stands, not a point aimed at.
     float shoot(const ItemDefinition &weapon, const std::string &model, float x, float y, float tx, float ty,
-                int instigator);
+                int instigator, bool atTarget = true);
+    // An enemy's shot by its CShootWeaponBehavior, aimed ahead of it.
+    void shootAhead(const Enemy &e);
     // An energy weapon's bolt flying from (x0, y0) to (x1, y1) setting off
     // the touching triggers Triggered By Projectiles it crosses.
     // Those in `crossed` (by part) are passed over, and those set off added.

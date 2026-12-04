@@ -996,13 +996,14 @@ void testPatrolPath() {
 void testSavedParts() {
     // A map as a saved game has it: its characters' Cur Damage their hit
     // points (0x4943b0), 0 their model's; a team member's part giving the
-    // officer back their hit points, facing, move and items.
+    // officer back their hit points, facing, move, muzzle and items.
     const std::string zax =
         "CLayerSaveData\n{\n\tWidth=2000\n\tHeight=2000\n\tView Position=500.000000,500.000000\n"
         "\tTree List=CSortList2D\n\t{\n"
         "\t\tLevel Part=CEntityStarTrekTeamMember\n\t\t{\n\t\t\tName=Ann\n\t\t\tModel=Bodies/Body\n"
         "\t\t\tPosition X=600\n\t\t\tPosition Y=640\n\t\t\tCur Damage=40\n\t\t\tFacing Angle=3.14159\n"
         "\t\t\tTeam Member Info=Ann\n\t\t\tTeam Member Move State=2\n"
+        "\t\t\tLastDischargePosX=26\n\t\t\tLastDischargePosY=-5.5\n"
         "\t\t\tInventory=CInventory\n\t\t\t{\n\t\t\t\tInventory List=Array\n\t\t\t\t{\n\t\t\t\t\tItem Count=2\n"
         "\t\t\t\t\tInventory Item=CStarTrekEnergyWeaponInventoryItem\n\t\t\t\t\t{\n"
         "\t\t\t\t\t\tDefinition Index=Phaser\n\t\t\t\t\t\tWeapon Setting=Stun\n\t\t\t\t\t\tCurrent Energy=60\n"
@@ -1036,6 +1037,7 @@ void testSavedParts() {
     CHECK(o.present && o.x == 600.0f && o.y == 640.0f && o.health == 40.0f && o.maxHealth == 95.0f);
     CHECK(o.move == 1 && o.items.size() == 2 && o.items[0].name == "Phaser" && o.items[0].stun &&
           o.items[0].energy == 60.0f && o.items[1].name == "Hypospray" && o.items[1].count == 2);
+    CHECK(o.muzzleForward == 26.0f && o.muzzleLateral == -5.5f);
     CHECK(screen.enemies().size() == 2 && screen.enemies()[0].health == 30.0f && screen.enemies()[1].health == 95.0f);
 }
 
@@ -1470,7 +1472,7 @@ void testCombat() {
     const auto bytesOf = [](const std::string &s) { return std::vector<uint8_t>(s.begin(), s.end()); };
     data.files["Inventory/Item Definitions/Enemy Weapons/Disruptor.txt"] =
         bytesOf("CStarTrekInventoryItemDefinition\n{\n\tWeapon Damage=30\n\tReuse Delay=1\n\tItem Range=375\n"
-                "\tMax Shoot Angle=10\n\tDischarge Action=CShootEnergyWeaponAction\n}\n");
+                "\tMax Shoot Angle=10\n\tDischarge Action=CShootEnergyWeaponAction\n\t{\n\t\tHeight=40\n\t}\n}\n");
     data.files["Inventory/Item Definitions/Phaser.txt"] = bytesOf(
         "CStarTrekInventoryItemDefinition\n{\n\tWeapon Damage=25\n\tReuse Delay=0.5\n\tItem Range=375\n"
         "\tDischarge Action=CShootEnergyWeaponAction\n\tDefault Inventory Item=CStarTrekEnergyWeaponInventoryItem\n\t{\n\t\tWeapon Setting=Kill\n"
@@ -1511,6 +1513,19 @@ void testCombat() {
     run(6000);
     CHECK(guard.state == "Attack" && guard.target == 0);
     CHECK(screen.officers()[0].health < 100.0f);
+    // Its behavior leaves it no Current Target: its beam, from 40 up, goes
+    // down to the ground 200 ahead the way it faces (0x561bea, 0x5c9675).
+    while (screen.beams().empty() && now < 8000)
+        screen.update(now += 50);
+    CHECK(screen.beams().size() == 1);
+    {
+        const MapScreen::Beam &b = screen.beams()[0];
+        const float ax = 500.0f - std::cos(guard.angle) * 200.0f - b.x0;
+        const float ay = 500.0f + std::sin(guard.angle) * 200.0f - b.y0;
+        const float along = std::hypot(ax, ay);
+        CHECK(b.x0 == 500.0f && b.y0 == 460.0f && b.lift == 40.0f);
+        CHECK(std::abs(b.ux - ax / along) < 1e-3f && std::abs(b.uy - ay / along) < 1e-3f);
+    }
     // Its shots cross the triggers: the one answering to projectiles goes.
     CHECK(screen.partState(8).active && !screen.partState(9).active);
     run(12000);
@@ -4051,16 +4066,21 @@ void testBeams() {
     ann.inventory = {{"Phaser", -1}};
     MapScreen screen(data, rules, map, options, 0, {ann});
     uint64_t now = 0;
+    // No muzzle offsets before her first shot (0x4a6ade); then her
+    // phaser's, kept (0x4a7d75).
+    CHECK(screen.officers()[0].muzzleForward == 0.0f && screen.officers()[0].muzzleLateral == 0.0f);
     screen.apply(Command::choose(0));
     screen.apply(Command::attack(0));
     for (int k = 0; k < 10 && screen.beams().empty(); ++k)
         screen.update(now += 50);
-    // From her muzzle, 20 on towards the guard and 5 across, 30 up, its
-    // head going out at 1500 a second toward the guard as high, in its
-    // colours (0x5c95d0, 0x535c00).
+    CHECK(screen.officers()[0].muzzleForward == 20.0f && screen.officers()[0].muzzleLateral == -5.0f);
+    // From her muzzle, 20 on towards the guard and 5 across, shortened as
+    // the map is, 30 up, its head going out at 1500 a second toward the
+    // guard as high, he being her Current Target, in its colours
+    // (0x4a7e2a, 0x5c95d0, 0x535c00).
     CHECK(screen.beams().size() == 1);
     const MapScreen::Beam &b = screen.beams()[0];
-    CHECK(b.x0 == 320.0f && b.y0 == 300.0f - 5.0f - 30.0f && b.x1 < 500.0f);
+    CHECK(b.x0 == 320.0f && std::abs(b.y0 - (300.0f - 5.0f * 0.7127659f - 30.0f)) < 1e-3f && b.x1 < 500.0f);
     CHECK((b.outside == std::array<uint8_t, 3>{255, 83, 0}) && (b.middle == std::array<uint8_t, 3>{255, 255, 0}));
     // Its head's furthest the phaser's Item Range (0x5c98a5, 0x5cdf00).
     CHECK(b.reach == 375.0f);

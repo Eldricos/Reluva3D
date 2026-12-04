@@ -572,16 +572,17 @@ bool MapScreen::updateOtherTrigger(Trigger &t, float seconds) {
     return false;
 }
 
-void MapScreen::collided(size_t part, int instigator) {
+void MapScreen::collided(size_t part, int instigator, bool particle) {
     // A mover that Tries To Collide stopped by the part, or a thrown thing
-    // turned by it, is told to the part's AIs (0x4ef720, 0x494a60). A
+    // or particle turned by it, is told to the part's AIs, its move's
+    // query made to tell both (0x4effe8, 0x4efac9, 0x494a60). A
     // collide trigger answering to it (0x417f10) acts on every such stop:
     // its Action, unless it did within Disallow Retrigger seconds, for
     // anyone, when it's its Action for Failed Retrigger instead (0x412c40).
     // The team never Tries To Collide, so never sets one off.
     const bool thrown = instigator <= kThrownInstigator;
     const bool enemy = !thrown && instigator <= kEnemyInstigator;
-    if (!thrown && !enemy)
+    if (!thrown && !enemy && !particle)
         return;
     // By index: an action may give the map more triggers.
     for (size_t i = 0; i < _triggers.size(); ++i) {

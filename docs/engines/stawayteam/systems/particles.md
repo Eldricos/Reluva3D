@@ -102,7 +102,13 @@ Each particle is a `CEntityProjectile` (`0x498300`). Its info's flags:
   movers do (`0x498c10`, `0x4effe0`), meeting what's Collideable on the
   ground; met, it's put back where it was, its speed along the ground
   turned off what it met, its fall's left as it was (`0x4971b0`,
-  `0x4f0089`), and what it met is told (`0x494a60`). Without it, it's
+  `0x4f0089`). Both are told, the move's query made to tell them
+  (`0x4effe8`, `0x53ba00`): what it met (`0x4efac9`), so a
+  `CollideTriggerAI` `Triggered By Anything` acts (19 of the maps' 47),
+  and the particle (`0x4f00a6`, `0x494a60`), which comes to nothing: its
+  AIs' hook does nothing (`0x51a7f0`), none of the 23 particle models
+  has AIs, and the met's `Collide Damage` is taken only with hit points
+  left (`0x494bb5`), every particle model's being 0. Without it, it's
   just put where its speed takes it.
 - **`Collidable`** (`+0x1d`, `0x52158d`; 81, all of them Trying To
   Collide too): it's Collideable itself (`0x524e11`), so it stops other
@@ -143,9 +149,10 @@ height.
 
 One that Tries To Collide is tried along the map as a thrown thing is,
 about the emitter point with the across-the-map part foreshortened, and
-turned by its model's bounce; what it meets isn't told, nor are other
-movers stopped by a Collidable one, a spark's few pixels for a moment,
-whether a trigger answers a particle not being traced *(inferred)*.
+turned by its model's bounce; what stops it is told once the update's
+moved them all, a collide trigger answering as to a thrown thing. Other
+movers aren't stopped by a Collidable one, a spark's few pixels for a
+moment, a difference.
 
 ## Sources and checks
 
