@@ -237,6 +237,31 @@ static void testJoystickRearm() {
     CHECK(joy.frame(cvars).y == 127);
 }
 
+static void testJoystickContextBatch() {
+    CvarStore cvars;
+    JoystickInput::registerCvars(cvars);
+    cvars.set("in_joystick", "1");
+    JoystickInput joy;
+    Event ev{};
+    ev.type = EventType::kJoyButtonDown;
+    joy.event(ev);
+    ev.joyButton = 1;
+    joy.event(ev);
+    const auto frame = joy.frame(cvars);
+    CHECK(frame.keys.size() == 2);
+    int count = 0;
+    joy.dispatchFrame(frame, [&](int32_t, bool) {
+        ++count;
+        joy.rearm();
+        return true;
+    });
+    CHECK(count == 1);
+    const auto released = joy.frame(cvars);
+    CHECK(released.keys.size() == 2);
+    for (const auto &key : released.keys)
+        CHECK(!key.second);
+}
+
 static void testJoystickThreshold() {
     CvarStore cvars;
     JoystickInput::registerCvars(cvars);
@@ -336,6 +361,7 @@ static const reluva::test::Suite
            {
                {"joystick", [](const std::filesystem::path &) { testJoystick(); }},
                {"joystick threshold bounds", [](const std::filesystem::path &) { testJoystickThreshold(); }},
+               {"joystick context batch", [](const std::filesystem::path &) { testJoystickContextBatch(); }},
                {"joystick context rearming", [](const std::filesystem::path &) { testJoystickRearm(); }},
                {"joystick reservations", [](const std::filesystem::path &) { testJoystickReservations(); }},
                {"key bindings", [](const std::filesystem::path &) { testKeyBindings(); }},

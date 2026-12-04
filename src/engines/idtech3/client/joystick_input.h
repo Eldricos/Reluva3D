@@ -47,7 +47,16 @@ public:
         int32_t y = 0;
     };
     /** Require neutral controls before emitting input in a new context. */
-    void rearm() { _armed = false; }
+    void rearm() { _armed = false; ++_contextGeneration; }
+    /** Changes even if a callback leaves and re-enters the same context. */
+    uint64_t contextGeneration() const { return _contextGeneration; }
+    template <class Dispatch>
+    void dispatchFrame(const Frame &frame, Dispatch dispatch) const {
+        const auto generation = _contextGeneration;
+        for (const auto &[key, down] : frame.keys)
+            if (!dispatch(key, down) || generation != _contextGeneration)
+                break;
+    }
 
     /** This frame's reading, at the settings in `cvars`. */
     Frame frame(const CvarStore &cvars, const std::vector<std::string> &reserved = {},
@@ -56,6 +65,7 @@ public:
 private:
     // JOY1 to JOY32 held
     bool _armed = true;
+    uint64_t _contextGeneration = 0;
     uint32_t _buttons = 0;
     uint32_t _lastButtons = 0;
     std::array<int32_t, 4> _axes{}; // -32768 to 32767

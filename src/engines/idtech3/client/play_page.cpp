@@ -1439,16 +1439,15 @@ void PlayPage::pollJoystick() {
                                        ? _joystick.frame(_cvars, _input.reservedJoystickBindings(), aliases)
                                        : _joystick.frame(_cvars);
     _input.setJoystick(playing ? f.x : 0, playing ? f.y : 0);
-    for (const auto &[k, down] : f.keys) {
+    _joystick.dispatchFrame(f, [&](int32_t k, bool down) {
         if (_menuOpen) {
             _menus.key(k, down);
             runMenuCommands();
         } else if (_typing == Typing::kNone) {
             runBinding(_ctx.bindings.get(k), k, down);
         }
-        if (!_renderer)
-            return;
-    }
+        return _renderer && _ctx.requestPage.empty();
+    });
 }
 
 void PlayPage::update(uint64_t nowMs) {

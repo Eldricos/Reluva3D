@@ -930,3 +930,8 @@ across menu and free-camera transitions. Key releases outside gameplay still
 reach the resolver, and returning to gameplay requires neutral mapped input.
 Pending digital pulses are discarded on suspension. Regression coverage
 checks held inputs spanning transitions and new inputs pressed outside play.
+
+SDL global Ctrl+F5 and Alt+Enter shortcuts accept only fresh key presses;
+repeats retain original native ownership. id Tech 3 stops dispatching a
+joystick frame as soon as a callback changes its input context, even if it
+returns to the same context. Regression tests cover both boundaries.

@@ -751,7 +751,7 @@ bool SdlSystem::pollEvent(Event &out) {
             out.type = EventType::kQuit;
             return true;
         case SDL_EVENT_KEY_DOWN:
-        case SDL_EVENT_KEY_UP:
+        case SDL_EVENT_KEY_UP: {
             if (!_screenshotDirectory.empty() && ev.key.key == _screenshotKey) {
                 if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && !_focusPaused && !_focusLostPending)
                     _screenshotRequested = true;
@@ -768,13 +768,18 @@ bool SdlSystem::pollEvent(Event &out) {
                 }
                 continue;
             }
+            // A repeat belongs to its original press, not a newly held
+            // modifier. Global shortcuts consume their initial down; the
+            // ordinary ownership filter below discards subsequent repeats.
+            const bool fresh = ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat &&
+                               !_deliveredKeys.count(ev.key.key);
             // Ctrl+F5 is the global "return to launcher" hotkey.
-            if (ev.type == SDL_EVENT_KEY_DOWN && ev.key.key == SDLK_F5 && (deliveredModifiers() & keymod::kCtrl)) {
+            if (fresh && ev.key.key == SDLK_F5 && (deliveredModifiers() & keymod::kCtrl)) {
                 out.type = EventType::kReturnToLauncher;
                 return true;
             }
             // Alt+Enter toggles fullscreen.
-            if (ev.type == SDL_EVENT_KEY_DOWN && ev.key.key == SDLK_RETURN && (deliveredModifiers() & keymod::kAlt)) {
+            if (fresh && ev.key.key == SDLK_RETURN && (deliveredModifiers() & keymod::kAlt)) {
                 bool fs = SDL_GetWindowFlags(_window) & SDL_WINDOW_FULLSCREEN;
                 applyFullscreen(!fs, _gameW, _gameH);
                 updateGameWindowTitle();
@@ -792,6 +797,7 @@ bool SdlSystem::pollEvent(Event &out) {
             out.mods = deliveredModifiers();
             out.repeat = ev.key.repeat;
             return true;
+        }
         case SDL_EVENT_MOUSE_MOTION:
             _mouseX = ev.motion.x;
             _mouseY = ev.motion.y;

@@ -1420,6 +1420,36 @@ void testAdventurePointerFocusOrder() {
     CHECK(pointer.poll(sys, out, 640, 480) && out.type == EventType::kFocusGained);
 }
 
+void testGlobalHotkeyRepeat() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+    auto push = [](SDL_EventType type, SDL_Keycode key, bool repeat = false) {
+        SDL_Event ev{};
+        ev.type = type;
+        ev.key.key = key;
+        ev.key.repeat = repeat;
+        CHECK(SDL_PushEvent(&ev));
+    };
+    Event out{};
+    push(SDL_EVENT_KEY_DOWN, SDLK_LCTRL);
+    CHECK(sys.pollEvent(out) && out.type == EventType::kKeyDown);
+    push(SDL_EVENT_KEY_DOWN, SDLK_F5);
+    CHECK(sys.pollEvent(out) && out.type == EventType::kReturnToLauncher);
+    push(SDL_EVENT_KEY_DOWN, SDLK_F5, true);
+    push(SDL_EVENT_KEY_UP, SDLK_F5);
+    push(SDL_EVENT_KEY_UP, SDLK_LCTRL);
+    CHECK(sys.pollEvent(out) && out.type == EventType::kKeyUp && out.key == key::kLCtrl);
+    push(SDL_EVENT_KEY_DOWN, SDLK_F5);
+    CHECK(sys.pollEvent(out) && out.type == EventType::kKeyDown && out.key == key::kF1 + 4);
+    push(SDL_EVENT_KEY_DOWN, SDLK_LCTRL);
+    CHECK(sys.pollEvent(out) && out.type == EventType::kKeyDown);
+    push(SDL_EVENT_KEY_DOWN, SDLK_F5, true);
+    CHECK(sys.pollEvent(out) && out.type == EventType::kKeyDown && out.repeat);
+    push(SDL_EVENT_KEY_UP, SDLK_F5);
+    CHECK(sys.pollEvent(out) && out.type == EventType::kKeyUp && out.key == key::kF1 + 4);
+}
+
 void testDeliveredModifiers() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
     SdlSystem sys;
@@ -1717,6 +1747,7 @@ static const reluva::test::Suite kSuite(
         {"BOTF interface input", [](const std::filesystem::path &) { testBotfInterfaceInput(); }},
         {"modal input recovery", [](const std::filesystem::path &) { testModalInputRecovery(); }},
         {"adventure pointer focus order", [](const std::filesystem::path &) { testAdventurePointerFocusOrder(); }},
+        {"global hotkey repeat", [](const std::filesystem::path &) { testGlobalHotkeyRepeat(); }},
         {"delivered modifiers", [](const std::filesystem::path &) { testDeliveredModifiers(); }},
         {"unfocused event queue", [](const std::filesystem::path &) { testUnfocusedEventQueue(); }},
         {"controller focus loss", [](const std::filesystem::path &) { testControllerFocusLoss(); }},
