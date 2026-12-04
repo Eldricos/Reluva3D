@@ -8,6 +8,7 @@
 
 #include "backends/platform/sdl3/sdl_system.h"
 #include "common/adventure_pointer.h"
+#include "engines/sith/virtual_joystick_mapping.h"
 #include "engines/netimmerse/pointer_input.h"
 #include "common/input_actions.h"
 #include "tests/support/test.h"
@@ -1096,6 +1097,65 @@ void testNetImmersePointerOwnership() {
         CHECK(sink.events[1].type == EventType::kKeyUp);
 }
 
+void testSithVirtualJoystickMapping() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    desc.name = "Sith Mapping Pad";
+    const auto id = SDL_AttachVirtualJoystick(&desc);
+    CHECK(id != 0);
+    auto *joystick = SDL_OpenJoystick(id);
+    CHECK(joystick != nullptr);
+    struct Sink {
+        GamepadState pads[2];
+        bool connected[2] = {};
+        void gamepad(int i, const GamepadState *pad) {
+            connected[i] = pad != nullptr;
+            pads[i] = pad ? *pad : GamepadState{};
+        }
+    } sink;
+    sith::VirtualJoystickMapping mapping({{"binding.joystick1.button2", "pad:GamepadFaceDown"}});
+    auto sample = [&] { mapping.sample(sys, sink, true); };
+    sample();
+    sample();
+    CHECK(sink.connected[0]);
+    SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, true);
+    SDL_UpdateJoysticks();
+    sample();
+    CHECK(sink.pads[0].buttons & (1u << kPadSouth));
+    mapping.setGameplay(true);
+    sample();
+    CHECK(!(sink.pads[0].buttons & ((1u << kPadSouth) | (1u << kPadWest))));
+    SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, false);
+    SDL_UpdateJoysticks();
+    sample();
+    SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, true);
+    SDL_UpdateJoysticks();
+    sample();
+    CHECK(!(sink.pads[0].buttons & (1u << kPadSouth)));
+    CHECK(sink.pads[0].buttons & (1u << kPadWest));
+    Event focus{};
+    focus.type = EventType::kFocusLost;
+    mapping.event(focus);
+    sample();
+    CHECK(sink.pads[0].buttons == 0);
+    focus.type = EventType::kFocusGained;
+    mapping.event(focus);
+    sample();
+    CHECK(sink.pads[0].buttons == 0);
+    mapping.setGameplay(false);
+    sample();
+    CHECK(sink.pads[0].buttons & (1u << kPadSouth));
+    mapping.sample(sys, sink, false);
+    CHECK(!sink.connected[0] && !sink.connected[1]);
+    SDL_CloseJoystick(joystick);
+    SDL_DetachVirtualJoystick(id);
+}
+
 void testModalInputRecovery() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
     SdlSystem sys;
@@ -1465,6 +1525,7 @@ static const reluva::test::Suite kSuite(
         {"manual pause", [](const std::filesystem::path &) { testManualPause(); }},
         {"adventure pointer ownership", [](const std::filesystem::path &) { testAdventurePointerOwnership(); }},
         {"NetImmerse pointer ownership", [](const std::filesystem::path &) { testNetImmersePointerOwnership(); }},
+        {"Sith virtual joystick mapping", [](const std::filesystem::path &) { testSithVirtualJoystickMapping(); }},
         {"modal input recovery", [](const std::filesystem::path &) { testModalInputRecovery(); }},
         {"adventure pointer focus order", [](const std::filesystem::path &) { testAdventurePointerFocusOrder(); }},
         {"delivered modifiers", [](const std::filesystem::path &) { testDeliveredModifiers(); }},

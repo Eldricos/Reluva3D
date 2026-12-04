@@ -885,3 +885,8 @@ The NetImmerse pointer adapter is now independently instantiable with an
 input sink. Synthetic regressions exercise the production adapter's mixed
 native/mapped Enter and click ownership and focus-loss release without the
 LEGO Alpha Team executable or assets.
+
+Sith's production virtual joystick mapping is independently testable with a
+receiver and SDL virtual gamepad. Regression coverage exercises native menu
+controls, reserved source masking, neutral rearming on gameplay entry and
+focus recovery, and disabled joystick publication without retail assets.
