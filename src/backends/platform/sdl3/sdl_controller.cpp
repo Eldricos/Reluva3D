@@ -1037,7 +1037,8 @@ bool SdlSystem::ensurePrimaryController() {
                 continue;
             if (!_controllerDevice[0].empty() && _controllerDevice[0] != "auto" && d.key != _controllerDevice[0])
                 continue;
-            if ((_controllerDevice[0].empty() || _controllerDevice[0] == "auto") && d.key == _controllerDevice[1])
+            // A device explicitly assigned to both players is unavailable to either.
+            if (d.key == _controllerDevice[1])
                 continue;
             if ((_controllerDevice[0].empty() || _controllerDevice[0] == "auto") &&
                 (_controllerDevice[1].empty() || _controllerDevice[1] == "auto") && d.key == _lastAutomaticDevice[1] &&
@@ -1170,7 +1171,7 @@ bool SdlSystem::readGamepad(int index, GamepadState &out) {
                 continue;
             if (!_controllerDevice[1].empty() && _controllerDevice[1] != "auto" && d.key != _controllerDevice[1])
                 continue;
-            if ((_controllerDevice[1].empty() || _controllerDevice[1] == "auto") && d.key == _controllerDevice[0])
+            if (d.key == _controllerDevice[0])
                 continue;
             if (d.pad)
                 second->gamepad = SDL_OpenGamepad(d.id);

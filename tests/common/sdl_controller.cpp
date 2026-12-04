@@ -330,6 +330,52 @@ void testIndependentAuxiliaryChange() {
     SDL_DetachVirtualJoystick(id);
 }
 
+// Duplicate explicit primary assignments are inactive, irrespective of poll order.
+void testDuplicatePrimaryAssignment() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    desc.name = "Duplicate Primary Pad";
+    const auto id = SDL_AttachVirtualJoystick(&desc);
+    CHECK(id != 0);
+    auto *joystick = SDL_OpenJoystick(id);
+    CHECK(joystick != nullptr);
+    std::string key;
+    for (const auto &[candidate, name] : SdlSystem::controllerDevices())
+        if (name.starts_with("Duplicate Primary Pad"))
+            key = candidate;
+    CHECK(!key.empty());
+    sys.setControllerProfile(0, {}, key);
+    sys.setControllerProfile(1, {}, "disabled");
+    GamepadState sample;
+    CHECK(sys.readGamepad(0, sample));
+    CHECK(sys.readGamepad(0, sample) && sample.inputReady);
+    SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, true);
+    SDL_UpdateJoysticks();
+    CHECK(sys.readGamepad(0, sample) && (sample.buttons & (1u << kPadSouth)));
+    sys.setControllerProfile(1, {}, key);
+    CHECK(!sys.readGamepad(1, sample));
+    CHECK(!sys.readGamepad(0, sample));
+    sys.setControllerProfile(0, {}, "disabled");
+    CHECK(sys.readGamepad(1, sample) && !sample.inputReady && sample.buttons == 0);
+    SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, false);
+    SDL_UpdateJoysticks();
+    CHECK(sys.readGamepad(1, sample));
+    CHECK(sys.readGamepad(1, sample) && sample.inputReady);
+    SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, true);
+    SDL_UpdateJoysticks();
+    CHECK(sys.readGamepad(1, sample) && (sample.buttons & (1u << kPadSouth)));
+    sys.setControllerProfile(0, {}, key);
+    CHECK(!sys.readGamepad(0, sample));
+    CHECK(!sys.readGamepad(1, sample));
+    SDL_CloseJoystick(joystick);
+    SDL_DetachVirtualJoystick(id);
+}
+
 // Exercise SDL's actual mapping endpoints, not just synthetic float ranges.
 void testDirectionalMappings() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
@@ -1068,6 +1114,7 @@ static const reluva::test::Suite kSuite(
         {"raw reassignment release", [](const std::filesystem::path &) { testRawReassignment(); }},
         {"raw wheel neutral arming", [](const std::filesystem::path &) { testRawWheelArming(); }},
         {"raw gamepad neutral arming", [](const std::filesystem::path &) { testRawGamepadArming(); }},
+        {"duplicate primary assignment", [](const std::filesystem::path &) { testDuplicatePrimaryAssignment(); }},
         {"independent auxiliary change", [](const std::filesystem::path &) { testIndependentAuxiliaryChange(); }},
         {"independent profile change", [](const std::filesystem::path &) { testIndependentProfileChange(); }},
         {"normalized reassignment", [](const std::filesystem::path &) { testNormalizedReassignment(); }},
