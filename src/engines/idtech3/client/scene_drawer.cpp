@@ -299,6 +299,7 @@ void SceneDrawer::drawView(const Scene &scene, const View &view, int screenW, in
     if (!firstView)
         _r.clearDepth();
     _viewProj = viewProj;
+    _layersView = {viewProj, _eye};
     _viewport = {vx, vy, vw, vh};
     _r.setView(viewProj, _eye);
     _r.setViewport(vx, vy, vw, vh);
@@ -390,11 +391,13 @@ void SceneDrawer::drawLayers(float time, WorldRenderer *world, bool throughPorta
     }
 
     // Shadow mode 2's volumes, at their own sort, and what they count
-    // darkened after everything else (0x45c9f3); not through mirrors and
-    // portals, whose marks the count would spoil.
-    const bool volumes =
-        !throughPortal && _r.hasStencil() &&
-        std::any_of(_placed.begin(), _placed.end(), [&](const Placed &p) { return p.castsVolume && shown(p); });
+    // darkened after everything else (0x45c9f3), in mirrors and portals
+    // too: by the models shown, so the player's own body casts none in
+    // first person but does where a mirror shows it, as the original
+    // leaves out only its "personal" model, which a portal's view has
+    // none of (0x474768).
+    auto castsHere = [&](const Placed &p) { return p.castsVolume && shown(p); };
+    const bool volumes = _r.hasStencil() && std::any_of(_placed.begin(), _placed.end(), castsHere);
     // The translucent sorts this view has.
     std::vector<float> sorts;
     if (world)
@@ -420,10 +423,10 @@ void SceneDrawer::drawLayers(float time, WorldRenderer *world, bool throughPorta
         drawModels(sort, sort);
         drawEffects(time, sort, sort);
         if (volumes && sort == kVolumeSort)
-            drawShadowVolumes();
+            drawShadowVolumes(castsHere, throughPortal);
     }
     if (volumes)
-        darkenShadowed();
+        darkenShadowed(throughPortal);
     if (_effectMesh) {
         _r.destroyMesh(_effectMesh);
         _effectMesh = 0;
@@ -471,16 +474,17 @@ const ShaderCache::Fog *SceneDrawer::fogFor(const Placed &p) const {
     return _effectWorld ? _effectWorld->fogFor(p.fogCenter, p.fogRadius) : nullptr;
 }
 
-void SceneDrawer::drawShadowVolumes() {
+void SceneDrawer::drawShadowVolumes(const std::function<bool(const Placed &)> &casts, bool throughPortal) {
     std::vector<gfx::Vec3> sides;
     for (const Placed &p : _placed)
-        if (p.castsVolume && !p.thirdPerson && !fogFor(p))
+        if (casts(p) && !fogFor(p))
             _models.shadowVolume(p.model, p.frame, p.oldFrame, p.backLerp, p.pose.get(), p.skin, p.shader, p.toEntity,
                                  p.entityToWorld, p.entityLight, sides);
     // Counted from 0, as the original clears the stencil for each view
-    // (0x45c5cc), nothing drawn but the count: up by the sides facing the
-    // eye, then down by those facing away, where they're in front of what's
-    // drawn (0x480696 on).
+    // (0x45c5cc), across the whole view whatever a mirror's mark leaves
+    // out (the darkening keeps to it), nothing drawn but the count: up by
+    // the sides facing the eye, then down by those facing away, where
+    // they're in front of what's drawn (0x480696 on).
     gfx::DrawState count;
     count.src = gfx::Blend::kZero;
     count.dst = gfx::Blend::kOne;
@@ -515,20 +519,24 @@ void SceneDrawer::drawShadowVolumes() {
         _r.draw(call);
         _r.destroyMesh(mesh);
     }
-    _r.setStencilMode(gfx::Renderer3D::StencilMode::kNone);
+    // Back to the view's own: inside a mirror's mark through it.
+    _r.setStencilMode(throughPortal ? gfx::Renderer3D::StencilMode::kInside : gfx::Renderer3D::StencilMode::kNone);
 }
 
-void SceneDrawer::darkenShadowed() {
-    // Wherever the count isn't 0, the colour times 0.6 (0x480750).
+void SceneDrawer::darkenShadowed(bool throughPortal) {
+    // Wherever the count isn't 0, the colour times 0.6 (0x480750); in a
+    // mirror's or portal's view, only inside its mark.
     gfx::DrawState darken;
     darken.src = gfx::Blend::kDstColor;
     darken.dst = gfx::Blend::kZero;
     darken.depthWrite = false;
     darken.depthTest = false;
     darken.cull = gfx::Cull::kNone;
-    _r.setStencilMode(gfx::Renderer3D::StencilMode::kVolumeShadowed);
+    _r.setStencilMode(throughPortal ? gfx::Renderer3D::StencilMode::kVolumeShadowedInside
+                                    : gfx::Renderer3D::StencilMode::kVolumeShadowed);
     drawViewQuad(darken, {kShadowed, kShadowed, kShadowed, 1});
-    _r.setStencilMode(gfx::Renderer3D::StencilMode::kNone);
+    // Back to the view's own: inside a mirror's mark through it.
+    _r.setStencilMode(throughPortal ? gfx::Renderer3D::StencilMode::kInside : gfx::Renderer3D::StencilMode::kNone);
 }
 
 void SceneDrawer::drawViewQuad(const gfx::DrawState &state, const std::array<float, 4> &color) {
@@ -550,7 +558,7 @@ void SceneDrawer::drawViewQuad(const gfx::DrawState &state, const std::array<flo
     call.color = color;
     call.state = state;
     _r.draw(call);
-    _r.setView(_viewProj, _eye);
+    _r.setView(_layersView.first, _layersView.second);
     _r.destroyMesh(mesh);
 }
 
@@ -756,7 +764,9 @@ void SceneDrawer::drawPortalView(WorldRenderer &world, const std::array<uint8_t,
     world.setView(1, entity->oldOrigin, areaMask, viewProj);
     world.setCamera(l2, u2, f2, mirrored);
     world.drawSky(time);
+    _layersView = {viewProj, eye};
     drawLayers(time, &world, true);
+    _layersView = {mainViewProj, _eye};
     // Back to the main view: the surface's depth written, so nothing
     // behind it draws over what's seen through it.
     _r.setMirrored(false);

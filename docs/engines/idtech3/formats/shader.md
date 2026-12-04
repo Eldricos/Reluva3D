@@ -179,10 +179,15 @@ where their faces towards the eye pass the depth test and taking away
 where their back faces do (the culling swapped in a mirror); then, once
 the view's surfaces are drawn, where the stencil isn't 0 the picture is
 multiplied by 0.6 (0x480750, called at 0x45c9f3, the stencil cleared
-each view at 0x45c5cc). Reluva clears the stencil itself before the
-volumes, as its mirror and sky marks share it, and draws none in a
-mirror's or portal's view *(seen running in reluva-viewer, not compared
-with the original)*.
+each view at 0x45c5cc). A mirror's or portal's view has them too: the
+player's own body, left out in first person, casts where a mirror shows
+it, as the original leaves out only its "personal" model, which a
+portal's view has none of (0x474768) *(from the code)*. Reluva counts
+in the stencil's low six bits (up to 63, where the original's goes to
+255), its mirror and sky marks above them, clears the count itself
+before the volumes, and in a mirror's view darkens only inside its
+mark *(seen running in reluva-viewer: yavin_final's mirror shows the
+player shadowed; not compared with the original)*.
 
 `reluva-tool idtech3 shader-check <game folder>` lists
 what a game's scripts use that isn't handled, including directives the

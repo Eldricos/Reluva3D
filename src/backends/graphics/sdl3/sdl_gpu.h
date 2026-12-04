@@ -57,6 +57,7 @@ public:
     void clearDepth() override;
     bool hasStencil() const override { return _hasStencil; }
     void setStencilMode(StencilMode mode) override;
+    uint8_t stencilReference() const;
     void setStencilReference(uint8_t ref) override;
     void setMirrored(bool mirrored) override { _mirrored = mirrored; }
     void setGamma(float gamma) override { _gamma = gamma > 0.05f ? gamma : 1.0f; }
@@ -140,7 +141,7 @@ private:
     SDL_GPUTextureFormat _depthFormat = SDL_GPU_TEXTUREFORMAT_D16_UNORM;
     bool _hasStencil = false;
     StencilMode _stencilMode = StencilMode::kNone;
-    uint8_t _stencilRef = 3;    // kStencilMarks: both kinds of mark
+    uint8_t _stencilRef = 0xc0; // kStencilMarks: both kinds of mark
     bool _stencilWhole = false; // a reference set this frame: written and compared whole
     bool _mirrored = false;
     bool _keepFrame = false;          // frames begin with the last one's contents

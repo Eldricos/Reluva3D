@@ -159,9 +159,11 @@ private:
     // An effect's vertex, coloured `rgba` (bytes r, g, b, a); its index.
     uint32_t effectVertex(const gfx::Vec3 &pos, float s, float t, const std::array<uint8_t, 4> &rgba);
     void drawEffects(float time, float sortMin, float sortMax);
-    // Shadow mode 2: the shown models' volumes counted in the stencil, and
-    // then what they counted darkened.
-    void drawShadowVolumes();
+    // Shadow mode 2: the volumes of the models `casts` picks counted in
+    // the stencil, and then what they counted darkened (in a mirror's or
+    // portal's view, only inside its mark).
+    struct Placed;
+    void drawShadowVolumes(const std::function<bool(const Placed &)> &casts, bool throughPortal);
     void drawWorldEffects(float time);
     // Whether a model so flagged casts a volume (0x474770, 0x467546): one
     // not kept in front or flagged with none, with a shadow plane where
@@ -170,7 +172,7 @@ private:
         return shadows == 2 && (!volumesNeedPlane || (flags & refent::kShadowPlane)) &&
                !(flags & (refent::kNoShadow | refent::kDepthHack));
     }
-    void darkenShadowed();
+    void darkenShadowed(bool throughPortal);
     // A quad over the whole viewport in `state` and `color`.
     void drawViewQuad(const gfx::DrawState &state, const std::array<float, 4> &color);
     std::array<float, 4> entityColor(const std::vector<uint8_t> &entity) const;
@@ -287,6 +289,9 @@ private:
     };
     std::vector<Effect> _effects;
     std::vector<WorldEffectBatch> _worldEffects;
+    // The view the layers being drawn are seen from: the main one's, or a
+    // mirror's or portal's while its view is drawn.
+    std::pair<gfx::Mat4, gfx::Vec3> _layersView{};
     std::array<int, 4> _viewport{}; // the last view's: x, y, width, height in pixels
     gfx::Mat4 _viewProj{};          // the view's, set again after a batch drawn in its own
     gfx::MeshId _effectMesh = 0;    // _effects' vertices, while a view is drawn

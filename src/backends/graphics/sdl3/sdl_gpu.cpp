@@ -14,7 +14,12 @@ namespace reluva {
 
 namespace {
 
-constexpr uint8_t kStencilMarks = 3; // the stencil reference: a mirror's mark (1) and the sky's (2)
+// The stencil's bits: a mirror's mark, the sky's, and the shadow volumes'
+// count below them, so counting keeps the marks.
+constexpr uint8_t kMirrorMark = 0x80;
+constexpr uint8_t kSkyMark = 0x40;
+constexpr uint8_t kVolumeCount = 0x3f;
+constexpr uint8_t kStencilMarks = kMirrorMark | kSkyMark; // the marks' reference
 
 Error sdlError(const char *what) {
     return Error::fail(std::string(what) + ": " + SDL_GetError());
@@ -406,25 +411,42 @@ void SdlGpuRenderer::clearDepth() {
     _boundMesh = 0;
     if (_pass && _viewport.w > 0 && _viewport.h > 0)
         SDL_SetGPUViewport(_pass, &_viewport);
-    if (_pass) // both kinds of mark, unless set; 0 for the volumes
-        SDL_SetGPUStencilReference(_pass, _stencilMode >= StencilMode::kVolumeClear ? 0 : _stencilRef);
+    if (_pass)
+        SDL_SetGPUStencilReference(_pass, stencilReference());
+}
+
+uint8_t SdlGpuRenderer::stencilReference() const {
+    // The marks' modes compare with their reference (both kinds of mark,
+    // unless set); Increment with the count's top, which it stops at;
+    // ShadowedInside with a mirror's mark and no count, which it must be
+    // over; the other volumes' with 0.
+    switch (_stencilMode) {
+    case StencilMode::kVolumeIncrement:
+        return kVolumeCount;
+    case StencilMode::kVolumeShadowedInside:
+        return kMirrorMark;
+    case StencilMode::kVolumeClear:
+    case StencilMode::kVolumeDecrement:
+    case StencilMode::kVolumeShadowed:
+        return 0;
+    default:
+        return _stencilRef;
+    }
 }
 
 void SdlGpuRenderer::setStencilMode(StencilMode mode) {
     if (!_hasStencil)
         return;
-    // The volumes' modes compare with 0; the marks' with their reference.
-    const bool volume = mode >= StencilMode::kVolumeClear;
-    if (_pass && volume != (_stencilMode >= StencilMode::kVolumeClear))
-        SDL_SetGPUStencilReference(_pass, volume ? 0 : _stencilRef);
     _stencilMode = mode;
+    if (_pass)
+        SDL_SetGPUStencilReference(_pass, stencilReference());
 }
 
 void SdlGpuRenderer::setStencilReference(uint8_t ref) {
     _stencilRef = ref;
     _stencilWhole = true;
     if (_pass)
-        SDL_SetGPUStencilReference(_pass, ref);
+        SDL_SetGPUStencilReference(_pass, stencilReference());
 }
 
 bool SdlGpuRenderer::upload(const void *data, uint32_t size, SDL_GPUBuffer *buffer, bool cycle) {
@@ -779,23 +801,31 @@ SDL_GPUGraphicsPipeline *SdlGpuRenderer::pipeline(const gfx::DrawState &state) {
     info.depth_stencil_state.enable_depth_write = state.depthWrite;
     info.depth_stencil_state.compare_op = state.depthEqual ? SDL_GPU_COMPAREOP_EQUAL : SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
     if (_stencilMode >= StencilMode::kVolumeClear) {
+        // Only the count written. Increment where it's under its top,
+        // Decrement where it's over 0, so each stops there rather than
+        // carry into the marks; Shadowed where it's over 0, and
+        // ShadowedInside where the mark and count together are over the
+        // mark alone.
         SDL_GPUStencilOpState op{};
         op.fail_op = op.depth_fail_op = SDL_GPU_STENCILOP_KEEP;
         op.pass_op = _stencilMode == StencilMode::kVolumeClear       ? SDL_GPU_STENCILOP_ZERO
                      : _stencilMode == StencilMode::kVolumeIncrement ? SDL_GPU_STENCILOP_INCREMENT_AND_CLAMP
                      : _stencilMode == StencilMode::kVolumeDecrement ? SDL_GPU_STENCILOP_DECREMENT_AND_CLAMP
                                                                      : SDL_GPU_STENCILOP_KEEP;
-        // Shadowed: the reference (0) differs from the stencil.
-        op.compare_op =
-            _stencilMode == StencilMode::kVolumeShadowed ? SDL_GPU_COMPAREOP_NOT_EQUAL : SDL_GPU_COMPAREOP_ALWAYS;
+        op.compare_op = _stencilMode == StencilMode::kVolumeClear ? SDL_GPU_COMPAREOP_ALWAYS
+                        : _stencilMode == StencilMode::kVolumeShadowedInside
+                            ? SDL_GPU_COMPAREOP_LESS // the reference less than the stencil
+                            : SDL_GPU_COMPAREOP_NOT_EQUAL;
         info.depth_stencil_state.enable_stencil_test = true;
         info.depth_stencil_state.front_stencil_state = info.depth_stencil_state.back_stencil_state = op;
-        info.depth_stencil_state.compare_mask = info.depth_stencil_state.write_mask = 0xff;
+        info.depth_stencil_state.compare_mask =
+            _stencilMode == StencilMode::kVolumeShadowedInside ? kMirrorMark | kVolumeCount : kVolumeCount;
+        info.depth_stencil_state.write_mask = kVolumeCount;
     } else if (_stencilMode != StencilMode::kNone) {
-        // Mark: 1 wherever drawn (and the depth test passed); Inside:
-        // drawn only where it's 1. Mirrors' and portals' marks are the
-        // stencil's bit 1, the sky's bit 2: the reference has both, each
-        // mode masks its own. With a reference set (setStencilReference),
+        // Mark: set wherever drawn (and the depth test passed); Inside:
+        // drawn only where it's set. Mirrors' and portals' marks and the
+        // sky's are bits of their own: the reference has both, each mode
+        // masks its own. With a reference set (setStencilReference),
         // Mark writes it whole and Inside compares the whole value.
         const bool mark = _stencilMode == StencilMode::kMark || _stencilMode == StencilMode::kSkyMark;
         const bool sky = _stencilMode == StencilMode::kSkyMark || _stencilMode == StencilMode::kSkyInside;
@@ -806,8 +836,8 @@ SDL_GPUGraphicsPipeline *SdlGpuRenderer::pipeline(const gfx::DrawState &state) {
         info.depth_stencil_state.enable_stencil_test = true;
         info.depth_stencil_state.front_stencil_state = info.depth_stencil_state.back_stencil_state = op;
         info.depth_stencil_state.compare_mask = info.depth_stencil_state.write_mask = _stencilWhole ? 0xff
-                                                                                      : sky         ? 2
-                                                                                                    : 1;
+                                                                                      : sky         ? kSkyMark
+                                                                                                    : kMirrorMark;
     }
     info.multisample_state.sample_count = _passSamples;
     info.target_info.color_target_descriptions = &target;

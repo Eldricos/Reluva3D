@@ -39,12 +39,12 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   once the eye came within 300 of it *(inferred)*
   ([systems/weather.md](systems/weather.md)).
 
-## Not yet as the original
+- **Shadow volumes count to 63**, not 255: where more than 63 overlap
+  in front of a point, Reluva's count stops there and may come back to
+  0 early, leaving it unshadowed; the stencil's top bits hold its mirror
+  and sky marks ([formats/shader.md](../../formats/shader.md)).
 
-- **No volumetric shadows in mirrors or portals.** Reluva draws the
-  stencil shadow volumes (`cg_shadows 2`) only in the main view, as its
-  mirror and sky marks share the stencil
-  ([formats/shader.md](../../formats/shader.md)).
+## Not yet as the original
 
 Left for after the rest is done and tested (its phase 11):
 
