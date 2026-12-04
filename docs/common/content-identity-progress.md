@@ -499,6 +499,17 @@ an indexed map rather than scanning the expected vector for each file.
 Added component and platform-specific missing-source boundary
 regressions; execution pending.
 
+### Final source revalidation and empty output publication
+
+Publication now checks the reviewed source bytes again before returning
+published, using bounded reads independent of the now-reserved
+destination. Late source changes report incomplete and preserve output.
+Empty output files skip the buffer write while retaining flush,
+synchronization and verification. Added regression scenarios for
+exact-budget empty-file publication and late source mutation.
+Direct Git synchronization in the local environment failed DNS
+resolution; current-branch execution remains pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
