@@ -296,6 +296,16 @@ registry removal authority: migration evidence, external references
 and cross-file writer coordination still require integration. Tests
 pending.
 
+### Explicit existing-profile import update
+
+A separate operation updates an inspected existing target-owned profile
+from a fully resolved saved draft. It checks both revisions and current
+catalog matches, preserves destination identity and display name, and
+uses recoverable profile publication. It does not change the active
+reference; updating an already selected profile changes its saved choices.
+Fixtures cover stale draft and destination rejection and identity
+preservation. Cross-file coordination and verification remain pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

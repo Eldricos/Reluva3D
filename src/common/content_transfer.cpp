@@ -414,6 +414,33 @@ Error materializeContentImportDraft(const std::filesystem::path &root, const Con
     return createStoredContentProfile(root, current.targetId, candidate.name, candidate.choices, out);
 }
 
+Error updateProfileFromImportDraft(const std::filesystem::path &root, const ContentImportDraft &draft,
+    std::string_view engine, std::string_view game, const std::vector<PortableModCandidate> &catalog,
+    const StoredContentProfile &expected, StoredContentProfile &out) {
+    if (expected.targetId != draft.targetId || expected.revision.empty())
+        return Error::fail("Existing target-owned profile revision required");
+    ContentImportDraft current;
+    if (Error e = readContentImportDraft(root, draft.targetId, draft.draftId, current))
+        return e;
+    if (current.revision != draft.revision || current.portable != draft.portable ||
+        current.selected != draft.selected)
+        return Error::fail("Draft changed since inspection");
+    StoredContentProfile candidate;
+    if (Error e = importContentProfile(current.portable, engine, game, current.targetId,
+                                      catalog, current.selected, candidate))
+        return e;
+    StoredContentProfile existing;
+    if (Error e = readStoredContentProfile(root, expected.targetId, expected.profileId, existing))
+        return e;
+    if (existing.revision != expected.revision)
+        return Error::fail("Destination profile changed since inspection");
+    existing.choices = std::move(candidate.choices);
+    if (Error e = writeStoredContentProfile(root, existing))
+        return e;
+    out = std::move(existing);
+    return Error::success();
+}
+
 Error inspectDraftModReferences(const std::filesystem::path &root, std::string_view localId,
                                 std::vector<DraftModReference> &out) {
     if (!validLocalContentId(localId) || !root.is_absolute())
