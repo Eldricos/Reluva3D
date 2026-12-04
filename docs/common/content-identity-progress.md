@@ -229,6 +229,20 @@ and safe preparation remain outstanding. The reference inventory
 also rejects native reparse points and quarantine evidence.
 Regression fixtures added; execution pending.
 
+### Protected source boundary foundation
+
+All registry records can be appended to a typed immutable-source
+inventory without filtering missing or inactive installations.
+Writable directory validation rejects lexical containment in either
+direction, compares existing ancestor identities and remaining
+suffixes, and rejects symlinks, native reparse points and unsafe
+ancestors. Missing suffixes are observed without directory creation.
+The caller must supply all base, official and external library roots.
+This is a preflight observation, not a race-proof authorization;
+safe preparation and runtime enforcement remain separate. Fixtures
+cover overlap, missing sources, disjoint paths and unsafe ancestors;
+symlink creation may be unavailable on Windows. Execution pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

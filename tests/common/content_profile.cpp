@@ -2153,6 +2153,28 @@ void testCheckedProfileActivation(const std::filesystem::path &tmp) {
     CHECK(inspectContentSelection(reloaded, "game", tmp).state == ContentSelectionState::kExplicitVanilla);
 }
 
+void testStorageBoundary(const std::filesystem::path &tmp) {
+    const auto root = std::filesystem::canonical(tmp);
+    const auto source = root / "source";
+    const auto other = root / "writable";
+    std::filesystem::create_directory(source);
+    const std::vector<ProtectedContentRoot> sources{
+        {source, ProtectedContentKind::kBaseGame},
+        {root / "missing-mod", ProtectedContentKind::kRegisteredMod}};
+    CHECK(!validateContentWriteBoundary(other / "new", sources));
+    CHECK(validateContentWriteBoundary(source, sources));
+    CHECK(validateContentWriteBoundary(source / "new", sources));
+    CHECK(validateContentWriteBoundary(root, sources));
+    CHECK(validateContentWriteBoundary(root / "missing-mod" / "new", sources));
+    CHECK(!std::filesystem::exists(other));
+    std::error_code ec;
+    std::filesystem::create_directory_symlink(source, root / "alias", ec);
+    if (!ec)
+        CHECK(validateContentWriteBoundary(root / "alias" / "new", sources));
+    std::ofstream(root / "file") << "not a directory";
+    CHECK(validateContentWriteBoundary(root / "file" / "new", sources));
+}
+
 void testStorageLayout(const std::filesystem::path &tmp) {
     ContentStorageRoots roots{tmp / "data", tmp / "config", tmp / "cache", tmp / "state"};
     ContentManagementPaths management;
@@ -2469,6 +2491,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"dedicated profile persistence", testStoredProfiles},
     {"profile lifecycle", testProfileLifecycle},
     {"content storage layout", testStorageLayout},
+    {"content storage boundary", testStorageBoundary},
     {"checked profile activation", testCheckedProfileActivation},
     {"explicit embedded profile migration", testMigration},
     {"strict managed INI", testStrictConfig},
