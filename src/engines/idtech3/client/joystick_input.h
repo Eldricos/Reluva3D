@@ -46,12 +46,16 @@ public:
         int32_t x = 0;
         int32_t y = 0;
     };
+    /** Require neutral controls before emitting input in a new context. */
+    void rearm() { _armed = false; }
+
     /** This frame's reading, at the settings in `cvars`. */
     Frame frame(const CvarStore &cvars, const std::vector<std::string> &reserved = {},
                 const input::BindingAliases &aliases = {});
 
 private:
     // JOY1 to JOY32 held
+    bool _armed = true;
     uint32_t _buttons = 0;
     uint32_t _lastButtons = 0;
     std::array<int32_t, 4> _axes{}; // -32768 to 32767

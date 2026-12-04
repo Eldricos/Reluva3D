@@ -207,6 +207,36 @@ void testJoystickReservations() {
     CHECK(player.reservedJoystickBindings().empty());
 }
 
+static void testJoystickRearm() {
+    CvarStore cvars;
+    JoystickInput::registerCvars(cvars);
+    cvars.set("in_joystick", "1");
+    JoystickInput joy;
+    Event ev{};
+    ev.type = EventType::kJoyButtonDown;
+    ev.joyButton = 0;
+    joy.event(ev);
+    ev.type = EventType::kJoyAxis;
+    ev.joyAxis = 1;
+    ev.joyValue = -32768;
+    joy.event(ev);
+    auto f = joy.frame(cvars);
+    CHECK(f.keys.size() == 1 && f.y == 127);
+    joy.rearm();
+    f = joy.frame(cvars);
+    CHECK(f.keys.size() == 1 && f.keys[0] == std::make_pair(185, false) && f.y == 0);
+    ev.type = EventType::kJoyButtonUp;
+    joy.event(ev);
+    CHECK(joy.frame(cvars).y == 0);
+    ev.type = EventType::kJoyAxis;
+    ev.joyValue = 0;
+    joy.event(ev);
+    CHECK(joy.frame(cvars).keys.empty());
+    ev.joyValue = -32768;
+    joy.event(ev);
+    CHECK(joy.frame(cvars).y == 127);
+}
+
 void testKeyBindings() {
     using reluva::idtech3::KeyBindings;
     namespace q3key = reluva::idtech3::q3key;
@@ -282,6 +312,7 @@ static const reluva::test::Suite
     kSuite("idtech3.unit.input",
            {
                {"joystick", [](const std::filesystem::path &) { testJoystick(); }},
+               {"joystick context rearming", [](const std::filesystem::path &) { testJoystickRearm(); }},
                {"joystick reservations", [](const std::filesystem::path &) { testJoystickReservations(); }},
                {"key bindings", [](const std::filesystem::path &) { testKeyBindings(); }},
                {"video settings", [](const std::filesystem::path &) { testVideoSettings(); }},

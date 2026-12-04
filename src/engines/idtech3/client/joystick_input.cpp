@@ -61,7 +61,16 @@ void JoystickInput::event(const Event &ev) {
 JoystickInput::Frame JoystickInput::frame(const CvarStore &cvars, const std::vector<std::string> &reserved,
                                           const input::BindingAliases &aliases) {
     Frame out;
-    const bool on = cvars.find("in_joystick") && cvars.integer("in_joystick") != 0;
+    const float threshold = cvars.value("joy_threshold");
+    if (!_armed) {
+        bool neutral = !_buttons && !_hat;
+        for (const auto axis : _axes) {
+            const float range = axis < 0 ? 32768.0f : 32767.0f;
+            neutral &= std::abs(float(axis) / range) <= threshold;
+        }
+        _armed = neutral;
+    }
+    const bool on = _armed && cvars.find("in_joystick") && cvars.integer("in_joystick") != 0;
     // The buttons that changed.
     auto claimed = [&](const std::string &token) { return input::reservesNativeBinding(reserved, token, aliases); };
     uint32_t buttons = on ? _buttons : 0;
@@ -78,7 +87,6 @@ JoystickInput::Frame JoystickInput::frame(const CvarStore &cvars, const std::vec
     // always are; inside the threshold, nothing.
     uint32_t ways = 0;
     if (on) {
-        const float threshold = cvars.value("joy_threshold");
         for (size_t i = 0; i < _axes.size(); ++i) {
             // Signed joystick samples have one extra negative value.
             const float range = _axes[i] < 0 ? 32768.0f : 32767.0f;
