@@ -578,6 +578,8 @@ bool SdlSystem::waitForFocus(Event &out) {
 void SdlSystem::setRawJoystickEvents(bool raw) {
     if (_rawJoystickEvents == raw)
         return;
+    // Mode transitions must not replay controls held in the old mode.
+    suspendControllerInput();
     _rawJoystickEvents = raw;
     closeRawJoystick();
     _controllerEvents.clear();
@@ -594,16 +596,16 @@ void SdlSystem::setRawJoystickEvents(bool raw) {
 }
 
 void SdlSystem::setJoystickEventPlayers(int players) {
-    _joystickEventPlayers = std::clamp(players, 1, 2);
-    _controllerEvents.clear();
-    for (int i = 0; i < 2; ++i) {
-        _eventPad[i] = {};
-        _eventPadConnected[i] = false;
-        Event e{};
-        e.type = EventType::kJoyRemoved;
-        e.joyPlayer = i;
-        _controllerEvents.push_back(e);
-    }
+    const int next = std::clamp(players, 1, 2);
+    if (next == _joystickEventPlayers)
+        return;
+    // Player one is unchanged by adding or removing player two.
+    invalidateNormalizedEvents(1);
+    _joystickEventPlayers = next;
+    closeSecond();
+    for (auto &armed : _auxiliaryArmed[1])
+        armed = false;
+    _analogueFilter[1].reset();
 }
 
 bool SdlSystem::joystickEventSample(int player, GamepadState &out) const {

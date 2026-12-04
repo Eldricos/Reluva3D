@@ -221,6 +221,41 @@ void testRawReassignment() {
 }
 
 // Changing a profile while a normalized batch is queued discards stale presses.
+void testEventModeRecovery() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    desc.name = "Event Mode Recovery";
+    const auto id = SDL_AttachVirtualJoystick(&desc);
+    CHECK(id);
+    auto *joystick = SDL_OpenJoystick(id);
+    CHECK(joystick != nullptr);
+    sys.setRawJoystickEvents(false);
+    GamepadState pad{};
+    CHECK(sys.readGamepad(0, pad));
+    CHECK(sys.readGamepad(0, pad) && pad.inputReady);
+    SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, true);
+    SDL_UpdateJoysticks();
+    CHECK(sys.readGamepad(0, pad) && (pad.buttons & (1u << kPadSouth)));
+    sys.setJoystickEventPlayers(2);
+    CHECK(sys.readGamepad(0, pad) && pad.inputReady && (pad.buttons & (1u << kPadSouth)));
+    sys.setJoystickEventPlayers(1);
+    CHECK(sys.readGamepad(0, pad) && pad.inputReady && (pad.buttons & (1u << kPadSouth)));
+    sys.setRawJoystickEvents(true);
+    sys.setRawJoystickEvents(false);
+    CHECK(sys.readGamepad(0, pad) && !pad.inputReady && pad.buttons == 0);
+    SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, false);
+    SDL_UpdateJoysticks();
+    CHECK(sys.readGamepad(0, pad));
+    CHECK(sys.readGamepad(0, pad) && pad.inputReady);
+    SDL_CloseJoystick(joystick);
+    SDL_DetachVirtualJoystick(id);
+}
+
 void testNormalizedDisconnectBatch() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
     SdlSystem sys;
@@ -1829,6 +1864,7 @@ static const reluva::test::Suite kSuite(
         {"duplicate primary assignment", [](const std::filesystem::path &) { testDuplicatePrimaryAssignment(); }},
         {"independent auxiliary change", [](const std::filesystem::path &) { testIndependentAuxiliaryChange(); }},
         {"independent profile change", [](const std::filesystem::path &) { testIndependentProfileChange(); }},
+        {"event mode recovery", [](const std::filesystem::path &) { testEventModeRecovery(); }},
         {"normalized disconnect batch", [](const std::filesystem::path &) { testNormalizedDisconnectBatch(); }},
         {"normalized reassignment", [](const std::filesystem::path &) { testNormalizedReassignment(); }},
         {"normalized event snapshot", [](const std::filesystem::path &) { testEventSampleSnapshot(); }},

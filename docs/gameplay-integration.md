@@ -979,3 +979,9 @@ filter; unchanged settings do not interrupt gameplay. Poll-detected primary
 disconnection invalidates the affected slot immediately. A failed rumble
 stop is serviced before a new force request is accepted. A virtual-device
 regression covers changed and unchanged pedal assignment recovery.
+
+Switching between raw and normalized joystick modes now suspends controller
+state and forces before enabling the replacement mode. Changing the number
+of normalized event players preserves player one's state and pending events,
+retiring only player two. Repeated requests for the same count are no-ops.
+Virtual-controller coverage checks held input across mode and count changes.
