@@ -1024,10 +1024,11 @@ void testPatrolPath() {
 }
 
 void testSavedParts() {
-    // A map as a saved game has it: its characters' Cur Damage their hit
-    // points (0x4943b0), 0 their model's; a team member's part giving the
-    // officer back their hit points, facing, move, muzzle, items and the
-    // place they were ordered to.
+    // A map as a saved game has it: its characters' Cur Damage the hurt
+    // they've taken (0x495220), their health their model's Hit Points less
+    // it; one killed lying dead; a team member's part giving the officer
+    // back their health, facing, move, muzzle, items and the place they
+    // were ordered to.
     const std::string zax =
         "CLayerSaveData\n{\n\tWidth=2000\n\tHeight=2000\n\tView Position=500.000000,500.000000\n"
         "\tTree List=CSortList2D\n\t{\n"
@@ -1050,6 +1051,10 @@ void testSavedParts() {
         "\t\tLevel Part=CEntityWalking\n\t\t{\n\t\t\tName=Whole\n\t\t\tModel=Bodies/Body\n\t\t\tPosition X=950\n"
         "\t\t\tPosition Y=900\n\t\t\tCur Damage=0\n\t\t\tActivity=Array\n\t\t\t{\n\t\t\t\tItem Count=1\n"
         "\t\t\t\tActivity=CBorgAI\n\t\t\t\t{\n\t\t\t\t\tCurrent State=Patrol\n\t\t\t\t}\n\t\t\t}\n\t\t}\n"
+        "\t\tLevel Part=CEntityWalking\n\t\t{\n\t\t\tName=Killed\n\t\t\tModel=Bodies/Body\n\t\t\tPosition X=990\n"
+        "\t\t\tPosition Y=900\n\t\t\tCur Damage=95\n\t\t\tCur Sequence=Dead\n\t\t\tActivity=Array\n\t\t\t{\n"
+        "\t\t\t\tItem Count=1\n\t\t\t\tActivity=CBorgAI\n\t\t\t\t{\n\t\t\t\t\tCurrent State=Dead\n\t\t\t\t}\n"
+        "\t\t\t}\n\t\t}\n"
         "\t}\n}\n";
     MemoryArchive data;
     data.files["Levels/Test.zax"] = std::vector<uint8_t>(zax.begin(), zax.end());
@@ -1069,12 +1074,13 @@ void testSavedParts() {
     MapScreen screen(data, rules, map, options, 0, {ann}, {}, nullptr, true);
     screen.restoreTeam();
     const MapScreen::Officer &o = screen.officers()[0];
-    CHECK(o.present && o.x == 600.0f && o.y == 640.0f && o.health == 40.0f && o.maxHealth == 95.0f);
+    CHECK(o.present && o.x == 600.0f && o.y == 640.0f && o.health == 55.0f && o.maxHealth == 95.0f);
     CHECK(o.move == 1 && o.items.size() == 2 && o.items[0].name == "Phaser" && o.items[0].stun &&
           o.items[0].energy == 60.0f && o.items[1].name == "Hypospray" && o.items[1].count == 2);
     CHECK(o.muzzleForward == 26.0f && o.muzzleLateral == -5.5f);
     CHECK(!o.path.empty() && o.path.back().first == 700.0f && o.path.back().second == 640.0f);
-    CHECK(screen.enemies().size() == 2 && screen.enemies()[0].health == 30.0f && screen.enemies()[1].health == 95.0f);
+    CHECK(screen.enemies().size() == 3 && screen.enemies()[0].health == 65.0f && screen.enemies()[1].health == 95.0f);
+    CHECK(screen.enemies()[0].alive() && !screen.enemies()[2].alive() && screen.enemies()[2].health == 0.0f);
 }
 
 void testWrittenOriginal(const std::filesystem::path &tmp) {
@@ -1082,7 +1088,8 @@ void testWrittenOriginal(const std::filesystem::path &tmp) {
     // its saves are: the officer a part of their own, chosen and on the
     // team's list, the enemy in its state, the times and the picture, the
     // references' list where the holder says; an update monitor's entry for
-    // a part that isn't there taken out.
+    // a part that isn't there taken out, and the program's own temporary
+    // part (a selection ring) left out; the officer unhurt, Cur Damage 0.
     const std::string zax =
         "CLayerSaveData\n{\n\tWidth=2000\n\tHeight=2000\n\tAction Queue=CActionQueue\n\t{\n\t\tItems=Array\n"
         "\t\t{\n\t\t\tItem Count=0\n\t\t}\n\t}\n\tHas Begin Been Called=0\n"
@@ -1094,6 +1101,8 @@ void testWrittenOriginal(const std::filesystem::path &tmp) {
         "\t\tLevel Part=CEntityWalking\n\t\t{\n\t\t\tName=Guard\n\t\t\tModel=Bodies/Body\n\t\t\tPosition X=900\n"
         "\t\t\tPosition Y=900\n\t\t\tActivity=Array\n\t\t\t{\n\t\t\t\tItem Count=1\n"
         "\t\t\t\tActivity=CBorgAI\n\t\t\t\t{\n\t\t\t\t\tCurrent State=Patrol\n\t\t\t\t}\n\t\t\t}\n\t\t}\n"
+        "\t\tLevel Part=CEntityAnimatedClient\n\t\t{\n\t\t\tName=Temporary Entity\n"
+        "\t\t\tModel=Interface/Selection\n\t\t}\n"
         "\t}\n}\n";
     MemoryArchive data;
     data.files["Levels/Test.zax"] = std::vector<uint8_t>(zax.begin(), zax.end());
@@ -1157,9 +1166,12 @@ void testWrittenOriginal(const std::filesystem::path &tmp) {
     for (const TextField &f : layer.object("Tree List")->fields)
         if (f.object && f.value == "CEntityStarTrekTeamMember")
             officer = f.object.get();
-        else if (f.object)
+        else if (f.object && f.value == "CEntityWalking")
             guard = f.object.get();
+        else if (f.object)
+            CHECK(false);
     CHECK(officer && officer->value("Team Member Info") && *officer->value("Team Member Info") == "Ann");
+    CHECK(officer->number("Cur Damage") == 0.0);
     const std::vector<std::string> chosen = originalChosen(game);
     CHECK(chosen.size() == 1 && chosen[0] == *officer->value("Object ID"));
     CHECK(guard && guard->object("Activity")->items()[0]->object->value("Current State") &&

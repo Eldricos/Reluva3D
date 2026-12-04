@@ -44,8 +44,8 @@ None now.
 ## Guessed
 
 - **Writing the original's saves:** the name `Crouch` for the crouching
-  move's speed, and a killed enemy's fields, which neither retail save
-  has ([systems/menus.md](systems/menus.md#writing-the-originals-saves)).
+  move's speed, and a killed enemy's state, sequence and `Collideable`,
+  which neither retail save has ([systems/menus.md](systems/menus.md#writing-the-originals-saves)).
 
 ## Settled
 
@@ -140,7 +140,7 @@ it belongs to says so, an item can go. -->
 - **December 2026, from two saves the original wrote** (a new game's and
   Mission 1's at three minutes): the `.sav` compressed (`0x5c7cf1`);
   the team in `Current Team Member`; `Discovered Items` by the
-  definitions' names in order; a character's `Cur Damage` its hit
-  points (`0x4943b0`); the saves' folder `Save Game`, and the save made
+  definitions' names in order; a character's `Cur Damage` the hurt it's
+  taken (`0x495220`); the saves' folder `Save Game`, and the save made
   as each mission begins, the first an installation makes having no
   `.DSC` (`0x5c3057`, `0x40d7b0`).

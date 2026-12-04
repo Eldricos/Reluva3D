@@ -71,7 +71,7 @@ void MapScreen::arrive(size_t officer, const Officer &state, float x, float y) {
 }
 
 void MapScreen::restoreOfficer(Officer &o, const MapPart &p) {
-    // As the saved game had them: their hit points (Cur Damage), their
+    // As the saved game had them: their hurt (Cur Damage), their
     // facing, how long they've stood there (Updates Since Relocate), their
     // last shot's muzzle, and their items with their counts, charge and
     // setting; their move by Team Member Move State, 0 crouching, 1
@@ -80,8 +80,7 @@ void MapScreen::restoreOfficer(Officer &o, const MapPart &p) {
     o.settled = p.settled;
     o.muzzleForward = p.muzzleForward;
     o.muzzleLateral = p.muzzleLateral;
-    if (p.hitPoints > 0.0f)
-        o.health = std::min(o.maxHealth, p.hitPoints);
+    o.health = std::max(0.0f, o.maxHealth - p.damage);
     o.direction = animation(p.model, "Idle").direction(p.angle);
     if (p.moveState >= 0 && p.moveState <= 3)
         o.move = p.moveState == 0 ? 2 : p.moveState == 1 ? 0 : 1;
@@ -124,6 +123,11 @@ int MapScreen::officerOfPart(size_t part) const {
 void MapScreen::restoreTeam() {
     _scripts.clear();
     _teamShown = true;
+    // The program's temporary parts (an officer's selection ring) are its
+    // drawing of who's chosen, which Reluva does its own way.
+    for (size_t part = 0; part < _map.parts.size(); ++part)
+        if (_map.parts[part].name == "Temporary Entity")
+            _partStates[part].deleted = true;
     std::vector<int> partOf(_officers.size(), -1);
     for (size_t i = 0; i < _officers.size(); ++i) {
         Officer &o = _officers[i];
@@ -545,7 +549,7 @@ bool MapScreen::runTeamAction(const TextObject *action, int instigator, int trig
             // taken off first, or had none.
             _partStates[part].deleted = true;
             const size_t officer = addMember(member, true, x, y);
-            // Its hit points kept (its +0x88), and its facing.
+            // Its hurt kept (its +0x88), and its facing.
             Officer &joined = _officers[officer];
             float angle = p.angle;
             if (const auto e = _enemyOfPart.find(part); e != _enemyOfPart.end()) {
@@ -553,9 +557,8 @@ bool MapScreen::runTeamAction(const TextObject *action, int instigator, int trig
                 angle = was.angle;
                 joined.health = was.health;
                 joined.maxHealth = std::max(joined.maxHealth, was.health);
-            } else if (p.hitPoints > 0.0f) {
-                joined.health = p.hitPoints;
-                joined.maxHealth = std::max(joined.maxHealth, p.hitPoints);
+            } else {
+                joined.health = std::max(0.0f, joined.maxHealth - p.damage);
             }
             joined.direction = animation(p.model, "Idle").direction(angle);
             // Whose rescue or protection names them is theirs now.

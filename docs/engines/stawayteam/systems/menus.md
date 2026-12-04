@@ -721,9 +721,9 @@ object writer ([text-object.md](../formats/text-object.md)):
     in their `CPlayerAI`'s `AIs`, a `CPlayerMoveToPos` whose `Final
     Pos` is the place clicked (`0x53b1d0`, `0x5b7e50`), empty in both
     saves looked at.
-  - a map's characters as they stand: `Cur Damage`, their hit points
-    (the model's `Hit Points` by another name, one field, `+0x88`,
-    `0x4943b0`), their facing, their `Inventory` of items with their
+  - a map's characters as they stand: `Cur Damage`, the hurt they've
+    taken out of their model's `Hit Points` (`+0x88`, `0x495220`), their
+    facing, their `Inventory` of items with their
     counts (`Rounds`), charge (`Current Energy`) and `Weapon Setting`, a
     team member's `Team Member Move State` (0 crouching, 1 walking, 2
     running, 3 running as sent with Ctrl, `0x4aa000`), an enemy's `CBorgAI` and its
@@ -768,9 +768,19 @@ one, not yet loaded by the program *(inferred)*:
   definition's `Default Inventory Item` with its `Rounds`, `Current
   Energy` and `Weapon Setting`. Their move as `Movement Speed`'s
   `Walk`, `Run` and `Crouch`, the last named by guess.
-- **An enemy killed** is left on the map, its `CBorgAI` in `Dead`, its
-  sequence `Dead`, not collided with, its `Cur Damage` its whole hit
-  points, as neither retail save has one *(guessed)*.
+- **An enemy killed** is left on the map, its `Cur Damage` its whole Hit
+  Points, as dying sets it (`0x495419`); its `CBorgAI` in `Dead`, its
+  sequence `Dead`, not collided with, as neither retail save has one
+  *(guessed)*.
+- **The program's temporary parts** are left out: the selection rings
+  under officers chosen, parts named `Temporary Entity` (model
+  `Interface/Selection`), each made by an officer, among its listeners,
+  and held by the game data's `Temporary Entity Manager`. A save with
+  one whose officer and manager entry weren't there crashed the program
+  as it loaded; it makes them again as officers are chosen.
+- **The `Roster`** as its files have it: in both retail saves, each
+  officer's items are their starting roster's list, those not yet found
+  and those on the team too; what an officer carries is on their part.
 - **Object IDs:** every object something refers to has one, none the
   same as one in the maps; a reference to nothing written is left empty,
   but taken out of a list, with an update monitor's entry for such a
@@ -905,7 +915,7 @@ one, not yet loaded by the program *(inferred)*:
   (`MapScreen::restoreTeam`), the one shown the `Current Active Layer`;
   the objectives as `Current Objectives` has them, and the mission's
   time. What Reluva reads from a map's parts comes back as saved: where
-  they are and whether they're there, the characters' hit points, the
+  they are and whether they're there, the characters' hurts, the
   enemies' states, and each officer's facing, move and items with their
   counts, charge and setting (`MapScreen::restoreOfficer`); their move
   state, 3 as running, the move it stood in for not being saved; how

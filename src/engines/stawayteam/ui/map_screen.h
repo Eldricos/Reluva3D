@@ -94,6 +94,8 @@ public:
     static constexpr int kNobody = -1;
     /** Hit points for a character whose model gives none (inferred). */
     static constexpr float kDefaultHealth = 100.0f;
+    /** Seconds since a character fell, for one that fell before a save. */
+    static constexpr float kLongDead = 3600.0f;
     /** Held to a task till told it's done. */
     static constexpr float kHeldForever = 1e9f;
     /**

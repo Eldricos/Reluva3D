@@ -95,6 +95,9 @@ void MapScreen::setupEnemies() {
                 e.y = p.y;
                 e.angle = p.angle;
                 e.state = stateKey(readText(ai, "Current State"));
+                // Killed before a save: lying dead, long past its fall.
+                if (e.state == stateKey("Dead"))
+                    e.dead = kLongDead;
                 const TextObject *targeting = ai->object("Targeting");
                 e.validTargets = targeting ? readText(targeting, "Valid Targets") : std::string("Player,Team Member");
                 for (const TextObject *other : p.activities)

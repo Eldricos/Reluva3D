@@ -641,14 +641,10 @@ void MainMenu::writeOriginal(const SaveGame &save) {
         if (officers[i].chosen && int(i) != shown)
             state.chosen.push_back(_mapScreen->team()[officers[i].member].id);
 
-    // The roster with what each has, the team with what they took.
+    // The roster as its files have it, every item each lists, the team's
+    // too: so in the program's save, what they carry is on their parts.
     (void)loadRoster(_data, state.roster);
     const std::map<std::string, ItemDefinition> items = loadItems(_data);
-    resolveInventories(state.roster, items, _campaign.discovered);
-    for (TeamMember &m : state.roster)
-        for (const TeamMember &taken : _missionTeam)
-            if (taken.id == m.id)
-                m.inventory = taken.inventory;
     state.campaign = _campaign;
     state.mission = mission;
     state.nextMission = _mapScreen->progress()->nextMission;

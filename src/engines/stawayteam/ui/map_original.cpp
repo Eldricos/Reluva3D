@@ -62,8 +62,11 @@ std::unique_ptr<TextObject> MapScreen::originalLayer(ObjectIds &ids, double cloc
         TextObject *part = copyOf(_map.parts[i].object);
         if (!part)
             continue;
+        // The program's temporary parts (an officer's selection ring) go
+        // too: they'd need the game data's Temporary Entity Manager, written
+        // empty, and the officer that made them, written anew.
         const PartState &state = _partStates[i];
-        if (state.deleted) {
+        if (state.deleted || _map.parts[i].name == "Temporary Entity") {
             gone.push_back(part);
             continue;
         }
@@ -87,7 +90,7 @@ std::unique_ptr<TextObject> MapScreen::originalLayer(ObjectIds &ids, double cloc
         setValue(*part, "Position X", number(e.x));
         setValue(*part, "Position Y", number(e.y));
         setValue(*part, "Facing Angle", number(e.angle));
-        setValue(*part, "Cur Damage", number(e.alive() ? e.health : e.maxHealth));
+        setValue(*part, "Cur Damage", number(e.alive() ? e.maxHealth - e.health : e.maxHealth));
         setValue(*part, "Updates Since Relocate", std::to_string(e.settled));
         if (TextObject *ai = copyOf(e.ai))
             setValue(*ai, "Current State", e.alive() ? e.state : "Dead");
@@ -180,7 +183,7 @@ std::unique_ptr<TextObject> MapScreen::originalLayer(ObjectIds &ids, double cloc
         addValue(part, "Rendering Height", "0");
         addValue(part, "Rendering Height Float", "0");
         addValue(part, "Cur Sequence", "Idle");
-        addValue(part, "Cur Damage", number(o.health));
+        addValue(part, "Cur Damage", number(o.maxHealth - o.health));
         addValue(part, "Destroyed Action", "");
         addValue(part, "Default Death Type", "Main Players");
         addValue(part, "Show Health If Player", "1");

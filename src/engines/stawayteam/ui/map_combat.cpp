@@ -117,16 +117,15 @@ void MapScreen::setupCombat() {
     for (size_t i = 0; i < _map.parts.size(); ++i)
         if (_map.parts[i].polygon.size() >= 3 && _map.parts[i].collideable)
             _bouncers.push_back(i);
-    // The characters' health: the map's Cur Damage, which despite its name
-    // is their hit points, the model's Hit Points by another name
-    // (0x4943b0: one field, +0x88); none set, the model's. An enemy's weapon
-    // is in the inventory the map gives it, or else its model's.
+    // The characters' health: their model's Hit Points less the map's Cur
+    // Damage, the hurt they've taken (+0x88: a hurt adds to it up to the
+    // Hit Points, 0x495220). An enemy's weapon is in the inventory the map
+    // gives it, or else its model's.
     for (Enemy &e : _enemies) {
         const MapPart &p = _map.parts[e.part];
         const ModelInfo &info = modelInfo(p.model);
-        e.maxHealth = info.hitPoints > 0 ? float(info.hitPoints) : p.hitPoints > 0.0f ? p.hitPoints : kDefaultHealth;
-        e.health = p.hitPoints > 0.0f ? p.hitPoints : e.maxHealth;
-        e.maxHealth = std::max(e.maxHealth, e.health);
+        e.maxHealth = info.hitPoints > 0 ? float(info.hitPoints) : kDefaultHealth;
+        e.health = std::max(0.0f, e.maxHealth - p.damage);
         e.weapon = weaponOf(p.inventory.empty() ? info.inventory : p.inventory);
         // The map can set its weapon to stun (the Borg's guns).
         e.stuns = p.stuns || (e.weapon && e.weapon->stuns);
@@ -499,6 +498,10 @@ bool MapScreen::unavoidable(const std::string &type) const {
 void MapScreen::hurtEnemy(size_t enemy, const ItemDefinition &weapon, int attacker, bool stun) {
     Enemy &e = _enemies[enemy];
     if (!e.alive())
+        return;
+    // Its hurt already its Hit Points, a hit does nothing (0x4952a2): the
+    // infected Borg a map begins so can't be hurt.
+    if (e.health <= 0.0f)
         return;
     // A Borg shield (CShieldAI, 0x43de10): a damage type that isn't
     // Unavoidable adapts it, by 0.33 if it's the type that last hit it, else

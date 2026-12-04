@@ -51,7 +51,7 @@ struct MapPart {
     int settled = 0;                              // updates since it was put there (Updates Since Relocate)
     std::vector<std::string> inventory;           // its items' definitions (Inventory's Definition Index)
     const TextObject *inventoryList = nullptr;    // those items as the map has them (a saved game's, with their state)
-    float hitPoints = 0.0f;                       // its hit points (Cur Damage, 0x4943b0); 0 or less: its model's
+    float damage = 0.0f;                          // the hurt it's taken (Cur Damage, +0x88, 0x495220)
     int moveState = -1;                           // a team member's Team Member Move State; -1 for none
     float muzzleForward = 0.0f;                   // the last weapon fired's Forward and Lateral Position
     float muzzleLateral = 0.0f;                   // (LastDischargePosX, LastDischargePosY)

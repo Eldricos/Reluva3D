@@ -177,7 +177,7 @@ MapPart readPart(const std::string &className, const TextObject &o) {
     part.settled = int(o.integer("Updates Since Relocate").value_or(0));
     part.muzzleForward = float(o.number("LastDischargePosX").value_or(0.0));
     part.muzzleLateral = float(o.number("LastDischargePosY").value_or(0.0));
-    part.hitPoints = float(o.number("Cur Damage").value_or(0.0));
+    part.damage = float(o.number("Cur Damage").value_or(0.0));
     part.moveState = int(o.integer("Team Member Move State").value_or(-1));
     const TextObject *inventory = o.object("Inventory");
     part.inventoryList = inventory ? inventory->object("Inventory List") : nullptr;
