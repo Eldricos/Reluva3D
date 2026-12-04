@@ -883,7 +883,11 @@ void SceneDrawer::addEffect(const std::vector<uint8_t> &e, const gfx::Vec3 &left
         // height along the axis, or the origin); the texture round it
         // (repeated as the game says) and up it.
         const V axis = normalized(readVec(e, _layout.axes));
-        const V a1 = normalized(readVec(e, _layout.axes + 12));
+        // Round it from the first axis alone, as the GPL renderer: the game
+        // can leave the others unset (thermal/shockwave, played with no
+        // direction, drew nothing).
+        const V side = std::abs(axis[2]) < 0.9f ? V{0, 0, 1} : V{1, 0, 0};
+        const V a1 = normalized(cross(axis, side));
         const V a2 = normalized(cross(axis, a1));
         const float r0 = readFloat(e, _layout.width);
         const float r1 = readFloat(e, _layout.endWidth);

@@ -201,7 +201,12 @@ In Jedi Outcast multiplayer's renderer an effect's sizes sit in
 `refEntity_t`'s common part: a line's or electricity's width in its
 radius, electricity's chaos in the first axis' first word, a cylinder's
 end width in its radius and its start width in its rotation, from the
-old origin to the origin.
+old origin to the origin. The renderer rounds a cylinder from its first
+axis alone, finding the others itself *(inferred, from the GPL Jedi
+Outcast renderer; seen: single player's thermal detonator shockwave,
+`thermal/shockwave`, a flat ring spreading over the ground in a
+recording of the original, which Reluva drew as nothing while it read
+the entity's second axis)*.
 
 A saber's blade is two entities from the client game: its core, a line,
 and its glow, a type of its own (5) the renderer draws as sprites facing
