@@ -838,6 +838,11 @@ bool SdlSystem::pollEvent(Event &out) {
         case SDL_EVENT_MOUSE_WHEEL:
             out.type = EventType::kMouseWheel;
             out.wheelY = ev.wheel.integer_y;
+            out.wheelX = ev.wheel.integer_x;
+            if (ev.wheel.direction == SDL_MOUSEWHEEL_FLIPPED) {
+                out.wheelY = -out.wheelY;
+                out.wheelX = -out.wheelX;
+            }
             return true;
         case SDL_EVENT_JOYSTICK_ADDED:
             openRawJoystick();

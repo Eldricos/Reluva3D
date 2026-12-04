@@ -1065,3 +1065,12 @@ id Tech 3 generic mapped button pulses now contribute to command bitfields
 alongside held sources. Mouse-filter history is discarded when filtering is
 disabled, preventing old motion from returning after a setting toggle.
 Regression coverage checks filter toggling and suspension.
+
+CI run 47417453563 compiled the full Windows target and passed 204 of 205
+suites; the shared SDL suite failed 18 assertions across configurations.
+Legacy pedal reassignment tests now explicitly release controls before
+expecting the new mapping. Synthetic SDL wheel events populate the integer
+fields used by SDL 3, and synthetic keyboard/focus tests retry empty poll
+cycles without skipping unexpected delivered events. The backend also
+preserves horizontal wheel deltas and handles flipped wheel direction.
+Verification requires a fresh CI run; formatting remains a separate gate.

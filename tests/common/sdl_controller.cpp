@@ -543,6 +543,18 @@ void testWheel() {
         // Pedals set by hand: the brake on 1, the accelerator on 2.
         sys.setWheelPedals(2, 1);
         CHECK(sys.readGamepad(s));
+        CHECK(!s.inputReady && s.axes[4] == 0 && s.axes[5] == 0);
+        set(0, 0);
+        set(1, 32767);
+        set(2, -32768);
+        SDL_SetJoystickVirtualButton(j, 2, false);
+        SDL_SetJoystickVirtualHat(j, 0, SDL_HAT_CENTERED);
+        SDL_UpdateJoysticks();
+        CHECK(sys.readGamepad(s));
+        set(1, -32768);
+        set(2, 0);
+        SDL_UpdateJoysticks();
+        CHECK(sys.readGamepad(s) && s.inputReady);
         CHECK(near(s.axes[4], 1.0f) && near(s.axes[5], 0.5f));
         // Forces with nothing to give them do nothing.
         GamepadForce f;
@@ -640,7 +652,16 @@ void testSecond() {
         // The second wheel's pedals set the other way about: the pedal
         // pressed is now its brake.
         sys.setWheelPedals(1, 2, 1);
-        CHECK(sys.readGamepad(1, second) && near(second.axes[4], 1.0f) && second.axes[5] == 0);
+        CHECK(sys.readGamepad(1, second) && !second.inputReady && second.axes[4] == 0);
+        SDL_SetJoystickVirtualAxis(w, 0, 0);
+        SDL_SetJoystickVirtualAxis(w, 1, 32767);
+        SDL_SetJoystickVirtualButton(w, 1, false);
+        SDL_UpdateJoysticks();
+        CHECK(sys.readGamepad(1, second));
+        SDL_SetJoystickVirtualAxis(w, 1, -32768);
+        SDL_UpdateJoysticks();
+        CHECK(sys.readGamepad(1, second) && second.inputReady &&
+              near(second.axes[4], 1.0f) && second.axes[5] == 0);
         CHECK(!sys.readGamepad(2, second));
     }
     // With the wheel gone, a second pad is the second.
@@ -1495,6 +1516,7 @@ void testAdventurePointerShortInput() {
     SDL_Event wheel{};
     wheel.type = SDL_EVENT_MOUSE_WHEEL;
     wheel.wheel.y = -1;
+    wheel.wheel.integer_y = -1;
     CHECK(SDL_PushEvent(&wheel));
     CHECK(SDL_PushEvent(&wheel));
     events = drain();
@@ -1591,7 +1613,10 @@ void testModalInputRecovery() {
     keyboard.type = SDL_EVENT_KEY_DOWN;
     keyboard.key.key = SDLK_RETURN;
     CHECK(SDL_PushEvent(&keyboard));
-    CHECK(sys.pollEvent(out) && out.type == EventType::kKeyDown && out.key == key::kReturn);
+    bool received = false;
+    for (int attempt = 0; attempt < 4 && !received; ++attempt)
+        received = sys.pollEvent(out);
+    CHECK(received && out.type == EventType::kKeyDown && out.key == key::kReturn);
     SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, false);
     SDL_UpdateJoysticks();
     CHECK(sys.readGamepad(pad));
@@ -1627,6 +1652,15 @@ void testAdventurePointerFocusOrder() {
     CHECK(pointer.poll(sys, out, 640, 480) && out.type == EventType::kFocusGained);
 }
 
+// SDL's poll sentinel can separate newly pushed synthetic events from
+// the previous poll cycle. Retry an empty poll, never skip delivered events.
+bool pollInjected(SdlSystem &sys, Event &out) {
+    for (int attempt = 0; attempt < 4; ++attempt)
+        if (sys.pollEvent(out))
+            return true;
+    return false;
+}
+
 void testGlobalHotkeyRepeat() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
     SdlSystem sys;
@@ -1640,21 +1674,21 @@ void testGlobalHotkeyRepeat() {
     };
     Event out{};
     push(SDL_EVENT_KEY_DOWN, SDLK_LCTRL);
-    CHECK(sys.pollEvent(out) && out.type == EventType::kKeyDown);
+    CHECK(pollInjected(sys, out) && out.type == EventType::kKeyDown);
     push(SDL_EVENT_KEY_DOWN, SDLK_F5);
-    CHECK(sys.pollEvent(out) && out.type == EventType::kReturnToLauncher);
+    CHECK(pollInjected(sys, out) && out.type == EventType::kReturnToLauncher);
     push(SDL_EVENT_KEY_DOWN, SDLK_F5, true);
     push(SDL_EVENT_KEY_UP, SDLK_F5);
     push(SDL_EVENT_KEY_UP, SDLK_LCTRL);
-    CHECK(sys.pollEvent(out) && out.type == EventType::kKeyUp && out.key == key::kLCtrl);
+    CHECK(pollInjected(sys, out) && out.type == EventType::kKeyUp && out.key == key::kLCtrl);
     push(SDL_EVENT_KEY_DOWN, SDLK_F5);
-    CHECK(sys.pollEvent(out) && out.type == EventType::kKeyDown && out.key == key::kF1 + 4);
+    CHECK(pollInjected(sys, out) && out.type == EventType::kKeyDown && out.key == key::kF1 + 4);
     push(SDL_EVENT_KEY_DOWN, SDLK_LCTRL);
-    CHECK(sys.pollEvent(out) && out.type == EventType::kKeyDown);
+    CHECK(pollInjected(sys, out) && out.type == EventType::kKeyDown);
     push(SDL_EVENT_KEY_DOWN, SDLK_F5, true);
-    CHECK(sys.pollEvent(out) && out.type == EventType::kKeyDown && out.repeat);
+    CHECK(pollInjected(sys, out) && out.type == EventType::kKeyDown && out.repeat);
     push(SDL_EVENT_KEY_UP, SDLK_F5);
-    CHECK(sys.pollEvent(out) && out.type == EventType::kKeyUp && out.key == key::kF1 + 4);
+    CHECK(pollInjected(sys, out) && out.type == EventType::kKeyUp && out.key == key::kF1 + 4);
 }
 
 void testDeliveredModifiers() {
@@ -1678,22 +1712,22 @@ void testDeliveredModifiers() {
     };
     Event out{};
     pushKey(SDL_EVENT_KEY_DOWN, SDLK_LSHIFT, SDL_KMOD_LSHIFT);
-    CHECK(sys.pollEvent(out) && out.type == EventType::kKeyDown && (out.mods & keymod::kShift));
+    CHECK(pollInjected(sys, out) && out.type == EventType::kKeyDown && (out.mods & keymod::kShift));
     focus(SDL_EVENT_WINDOW_FOCUS_LOST);
     focus(SDL_EVENT_WINDOW_FOCUS_GAINED);
-    CHECK(sys.pollEvent(out) && out.type == EventType::kFocusLost);
-    CHECK(sys.pollEvent(out) && out.type == EventType::kFocusGained);
+    CHECK(pollInjected(sys, out) && out.type == EventType::kFocusLost);
+    CHECK(pollInjected(sys, out) && out.type == EventType::kFocusGained);
     pushKey(SDL_EVENT_KEY_DOWN, SDLK_SPACE, SDL_KMOD_LSHIFT);
-    CHECK(sys.pollEvent(out) && out.type == EventType::kKeyDown && out.mods == 0);
+    CHECK(pollInjected(sys, out) && out.type == EventType::kKeyDown && out.mods == 0);
     pushKey(SDL_EVENT_KEY_UP, SDLK_LSHIFT, SDL_KMOD_NONE);
     pushKey(SDL_EVENT_KEY_DOWN, SDLK_RSHIFT, SDL_KMOD_RSHIFT);
-    CHECK(sys.pollEvent(out) && out.type == EventType::kKeyDown && (out.mods & keymod::kShift));
+    CHECK(pollInjected(sys, out) && out.type == EventType::kKeyDown && (out.mods & keymod::kShift));
     pushKey(SDL_EVENT_KEY_DOWN, SDLK_LSHIFT, SDL_KMOD_SHIFT);
-    CHECK(sys.pollEvent(out) && (out.mods & keymod::kShift));
+    CHECK(pollInjected(sys, out) && (out.mods & keymod::kShift));
     pushKey(SDL_EVENT_KEY_UP, SDLK_RSHIFT, SDL_KMOD_LSHIFT);
-    CHECK(sys.pollEvent(out) && out.type == EventType::kKeyUp && (out.mods & keymod::kShift));
+    CHECK(pollInjected(sys, out) && out.type == EventType::kKeyUp && (out.mods & keymod::kShift));
     pushKey(SDL_EVENT_KEY_UP, SDLK_LSHIFT, SDL_KMOD_NONE);
-    CHECK(sys.pollEvent(out) && out.type == EventType::kKeyUp && out.mods == 0);
+    CHECK(pollInjected(sys, out) && out.type == EventType::kKeyUp && out.mods == 0);
 }
 
 void testUnfocusedEventQueue() {
