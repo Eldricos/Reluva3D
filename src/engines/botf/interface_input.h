@@ -40,13 +40,26 @@ public:
 
     // Native pointer coordinates always take precedence when the mouse moves.
     void event(const Event &ev, bool textEntry) {
-        // Track physical state even while native text entry owns the keys.
-        _resolver.event(ev);
-        if (textEntry || ev.type == EventType::kJoyRemoved || ev.type == EventType::kFocusLost) {
+        // Quarantine typed keys until their physical release, while keeping
+        // controller navigation available in text-capable dialogs.
+        if (ev.type == EventType::kKeyDown && textEntry) {
+            _typedKeys.insert(ev.key);
+            Event release = ev;
+            release.type = EventType::kKeyUp;
+            _resolver.event(release);
+        } else if (ev.type == EventType::kKeyDown && _typedKeys.count(ev.key)) {
+            // A repeat after leaving a text field is not a new press.
+        } else {
+            if (ev.type == EventType::kKeyUp)
+                _typedKeys.erase(ev.key);
+            _resolver.event(ev);
+        }
+        if (ev.type == EventType::kJoyRemoved || ev.type == EventType::kFocusLost) {
             _armed = false;
             _last = 0;
         }
-        _textEntry = textEntry;
+        if (ev.type == EventType::kFocusLost)
+            _typedKeys.clear();
         if (ev.type == EventType::kMouseMove || ev.type == EventType::kMouseDown || ev.type == EventType::kMouseUp) {
             _x = std::clamp(float(ev.mouseX), 0.0f, float(800 - 1));
             _y = std::clamp(float(ev.mouseY), 0.0f, float(600 - 1));
@@ -56,7 +69,7 @@ public:
 
     bool reserves(const Event &ev, bool textEntry) const {
         if (!textEntry && (ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp))
-            return ev.key != key::kEscape && input::reservesNativeKey(_reserved, ev.key);
+            return ev.key != key::kEscape && (_typedKeys.count(ev.key) || input::reservesNativeKey(_reserved, ev.key));
         if (ev.type == EventType::kMouseDown || ev.type == EventType::kMouseUp) {
             const char *token = ev.button == MouseButton::kLeft ? "mouse:left" :
                                 ev.button == MouseButton::kRight ? "mouse:right" :
@@ -71,8 +84,10 @@ public:
     void reset(bool preserveHeld = false) {
         if (preserveHeld)
             _resolver.beginFrame();
-        else
+        else {
             _resolver.clear();
+            _typedKeys.clear();
+        }
         _armed = false;
         _heldSelect = false;
         for (bool &held : _heldKeys)
@@ -81,8 +96,6 @@ public:
     }
 
     void sample(System &sys, std::deque<Event> &events, bool dialog, bool fields, bool nativeDown) {
-        if (!fields)
-            _textEntry = false;
         const uint64_t now = sys.getMillis();
         const float dt = _last ? std::min(.05f, float(now - _last) / 1000.0f) : 0;
         _last = now;
@@ -98,10 +111,10 @@ public:
         bool neutral = true;
         for (const auto &a : interfaceActions())
             neutral &= std::abs(_resolver.value(a.id)) < .05f;
-        if (!_armed && !_textEntry)
+        if (!_armed)
             _armed = neutral;
         auto value = [&](const char *id) {
-            return _armed && !_textEntry ? std::clamp(std::abs(_resolver.value(id)), 0.0f, 1.0f) : 0.0f;
+            return _armed ? std::clamp(std::abs(_resolver.value(id)), 0.0f, 1.0f) : 0.0f;
         };
         const float dx = 500 * dt * (value("right") - value("left"));
         const float dy = 500 * dt * (value("down") - value("up"));
@@ -146,7 +159,7 @@ public:
 private:
     void syncDigital(std::deque<Event> &events, bool dialog, bool fields, bool nativeDown) {
         auto value = [&](const char *id) {
-            return _armed && !_textEntry ? std::abs(_resolver.value(id)) : 0.0f;
+            return _armed ? std::abs(_resolver.value(id)) : 0.0f;
         };
         const bool select = value("select") != 0;
         if (!nativeDown && select != _heldSelect) {
@@ -184,7 +197,7 @@ private:
     float _y = 600 / 2.0f;
     bool _virtualPointer = false;
     bool _armed = false;
-    bool _textEntry = false;
+    std::set<uint32_t> _typedKeys;
     bool _heldSelect = false;
     bool _heldKeys[3] = {};
     uint64_t _last = 0;

@@ -1376,6 +1376,9 @@ void testBotfInterfaceInput() {
     sample();
     CHECK(events.empty());
     CHECK(!keyEvent(EventType::kKeyDown, 'a', true));
+    sample(true, true);
+    CHECK(events.empty());
+    CHECK(keyEvent(EventType::kKeyDown, 'a'));
     sample();
     CHECK(events.empty());
     keyEvent(EventType::kKeyUp, 'a', true);

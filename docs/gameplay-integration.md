@@ -1015,3 +1015,10 @@ output, disarms on controller removal and emits a pending mapped select
 release. Regression coverage checks neutral text recovery and removal during
 mapped selection. These changes complete the planned first final-audit pass
 across the nine engine groups; build and runtime validation remain separate.
+
+Final compatibility audit: BOTF quarantines typed physical keys until release
+instead of disabling all controller navigation in text-capable dialogs. This
+preserves mapped gamepad accept, cancel, selection and field navigation.
+NetImmerse emits mapped releases before forwarding a joystick-removal
+notification to the host. Regression coverage includes a typed key carried
+into a non-text context.

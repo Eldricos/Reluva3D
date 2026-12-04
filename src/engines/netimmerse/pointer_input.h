@@ -58,6 +58,9 @@ public:
         if (ev.type == EventType::kJoyRemoved) {
             _armed = false;
             _last = 0;
+            syncDigital(player);
+            player.input(ev);
+            return;
         }
         // Reconcile digital outputs on every event, not only on the next
         // timed sample. A complete key or button tap can fit between ticks.
