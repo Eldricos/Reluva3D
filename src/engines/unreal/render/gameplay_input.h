@@ -43,7 +43,11 @@ public:
         _pulses.clear();
         _armed = false;
     }
-    void event(const Event &ev) { _resolver.event(ev); }
+    void event(const Event &ev) {
+        _resolver.event(ev);
+        if (ev.type == EventType::kFocusLost || ev.type == EventType::kJoyRemoved)
+            suspend();
+    }
     // Dispatch exec-style actions at event time and after polled samples.
     // Latch a digital press for the next simulation tick even if released.
     template <class Press>
@@ -69,7 +73,16 @@ public:
     }
     void controller(int player, const GamepadState *pad) { _resolver.controller(player, pad); }
     void aliases(input::BindingAliases aliases) { _resolver.setBindingAliases(std::move(aliases)); }
-    void beginFrame() { _resolver.beginFrame(); _pulses.clear(); }
+    void beginFrame() {
+        _resolver.beginFrame();
+        _pulses.clear();
+        for (auto it = _held.begin(); it != _held.end();) {
+            if (_resolver.value(*it) == 0)
+                it = _held.erase(it);
+            else
+                ++it;
+        }
+    }
     void rearm() {
         if (_armed)
             return;

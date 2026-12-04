@@ -71,7 +71,6 @@ void PlayerInput::releaseActions(bool preserveHeld) {
         _actions.beginFrame();
     else
         _actions.clear();
-    _actionsActive = false;
     _actionsArmed = false;
 }
 
@@ -109,28 +108,32 @@ void PlayerInput::actionEvent(const Event &ev, bool playing) {
         _actions.event(ev);
         return;
     }
-    _actionsActive = true;
     _actions.event(ev);
     if (ev.type == EventType::kJoyRemoved) {
         // Do not carry commands from a disconnected device into the next tick.
-        _actionPulses.clear();
-        _observedActions.clear();
-        _actionsArmed = false;
+        releaseActions(true);
+        return;
     }
     if (_actionsArmed) {
         for (const auto &name : _overridden) {
             const bool down = _actions.value(name) != 0;
-            if (down && _observedActions.insert(name).second)
-                _actionPulses.insert(name);
-            else if (!down)
+            if (down) {
+                _buttons[name].insert(-1);
+                if (_observedActions.insert(name).second)
+                    _actionPulses.insert(name);
+            } else {
+                _buttons[name].erase(-1);
                 _observedActions.erase(name);
+            }
         }
     }
     if (ev.type == EventType::kMouseWheel) {
         _actions.clearWheel();
         for (const auto &name : _overridden)
-            if (_actions.value(name) == 0)
+            if (_actions.value(name) == 0) {
+                _buttons[name].erase(-1);
                 _observedActions.erase(name);
+            }
     }
 }
 
@@ -174,6 +177,12 @@ void PlayerInput::reconcileActions() {
         }
     }
     _actions.beginFrame();
+    // Transient mouse motion must not leave a held button after the frame.
+    for (const auto &name : _overridden)
+        if (_actions.value(name) == 0) {
+            _buttons[name].erase(-1);
+            _observedActions.erase(name);
+        }
 }
 
 bool PlayerInput::isButton(const std::string &name) {

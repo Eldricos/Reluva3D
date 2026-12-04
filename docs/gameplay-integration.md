@@ -992,3 +992,10 @@ changes retire only affected auxiliary roles. Poll-detected auxiliary loss
 invalidates the affected normalized event batch and analogue filter. A
 virtual shifter regression covers independent pedal edits and duplicate
 assignment recovery with held controls.
+
+The id Tech 3 mapped held state is reconciled at event time, so release
+and removal take effect before the next controller sample; transient motion
+cannot leave held output after frame clearing. Unreal clears pending output
+on focus loss or joystick removal and retires expired transient edge markers
+at frame boundaries. Regression coverage checks immediate command release,
+removal, focus loss and repeated wheel input across frames.

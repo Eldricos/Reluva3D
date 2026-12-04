@@ -273,6 +273,7 @@ static void testPlayerInputCommandPulses() {
     input.reconcileActions();
     input.consumeActionPulses();
     key('a', false);
+    CHECK(!(input.command(cvars, game).buttons & game.buttonAttack));
     input.reconcileActions();
     CHECK(!(input.command(cvars, game).buttons & game.buttonAttack));
     key('a', true);
@@ -280,6 +281,7 @@ static void testPlayerInputCommandPulses() {
     Event removed{};
     removed.type = EventType::kJoyRemoved;
     input.actionEvent(removed, true);
+    CHECK(!(input.command(cvars, game).buttons & game.buttonAttack));
     input.reconcileActions();
     CHECK(!(input.command(cvars, game).buttons & game.buttonAttack));
 }

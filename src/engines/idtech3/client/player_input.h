@@ -116,7 +116,6 @@ private:
     std::vector<std::string> _reservedJoystickBindings;
     bool _actionsFocused = true;
     bool _actionsArmed = false;
-    bool _actionsActive = false;
     void releaseActions(bool preserveHeld = false);
     std::map<std::string, std::set<int32_t>> _buttons; // and the keys holding each
     // moved since the last turn

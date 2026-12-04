@@ -406,8 +406,20 @@ void testUnrealShortActions() {
     mapped.beginFrame();
     CHECK(!mapped.digital("jump", false) && !mapped.digital("fire", false) && !mapped.digital("duck", false));
     tap('a');
-    mapped.clear();
+    Event lost{};
+    lost.type = EventType::kFocusLost;
+    mapped.event(lost);
     CHECK(!mapped.digital("jump", false));
+    mapped.rearm();
+    mapped.event(wheel);
+    mapped.capture(press);
+    const auto count = presses.size();
+    mapped.beginFrame();
+    mapped.event(wheel);
+    mapped.capture(press);
+    CHECK(presses.size() == count + 1);
+    mapped.clear();
+    CHECK(!mapped.digital("jump", false) && !mapped.digital("fire", false));
 }
 
 void testNativeMouseReservation() {
