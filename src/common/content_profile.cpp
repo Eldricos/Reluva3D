@@ -391,6 +391,102 @@ Error readSelectedContentProfile(const Config &config, const std::string &target
     return readStoredContentProfile(root, targetId, selected, out);
 }
 
+ContentSelection inspectContentSelection(const Config &config, const std::string &target,
+                                         const std::filesystem::path &root, bool temporaryVanilla) {
+    ContentSelection result;
+    if (Error e = readSelectedContentProfile(config, target, root, result.profile)) {
+        result.diagnostic = e.message;
+        return result;
+    }
+    if (!result.profile.profileId.empty())
+        result.state = ContentSelectionState::kSelected;
+    else if (config.has(target, "content.active_profile"))
+        result.state = ContentSelectionState::kExplicitVanilla;
+    else
+        result.state = ContentSelectionState::kFirstRun;
+    if (temporaryVanilla) {
+        result.profile.choices.enabledMods.clear();
+        result.profile.choices.nativeMod.clear();
+        result.state = ContentSelectionState::kTemporaryVanilla;
+    }
+    return result;
+}
+
+Error listStoredContentProfiles(const std::filesystem::path &root, std::string_view targetId,
+                               std::vector<StoredContentProfile> &out) {
+    std::filesystem::path sample;
+    if (Error e = contentProfilePath(root, targetId, std::string(32, '0'), sample))
+        return e;
+    std::error_code ec;
+    std::filesystem::directory_iterator it(sample.parent_path(), ec), end;
+    if (ec)
+        return Error::fail("Cannot enumerate target profile directory");
+    std::vector<StoredContentProfile> profiles;
+    for (; it != end; it.increment(ec)) {
+        if (ec)
+            return Error::fail("Cannot enumerate target profile directory");
+        const auto raw = it->path().filename().u8string();
+        const std::string name(raw.begin(), raw.end());
+        if (!name.starts_with("profile-") || !name.ends_with(".ini"))
+            continue;
+        const auto id = name.substr(8, name.size() - 12);
+        StoredContentProfile profile;
+        if (Error e = readStoredContentProfile(root, targetId, id, profile))
+            return e;
+        profiles.push_back(std::move(profile));
+    }
+    if (ec)
+        return Error::fail("Cannot enumerate target profile directory");
+    std::sort(profiles.begin(), profiles.end(), [](const auto &a, const auto &b) {
+        return a.profileId < b.profileId;
+    });
+    out = std::move(profiles);
+    return Error::success();
+}
+
+Error createStoredContentProfile(const std::filesystem::path &root, std::string_view targetId,
+                                 std::string_view name, const ContentProfile &choices,
+                                 StoredContentProfile &out) {
+    StoredContentProfile next;
+    next.targetId = targetId;
+    next.name = name;
+    next.choices = choices;
+    if (Error e = allocateContentIdentity(next.profileId, [&](std::string_view candidate, bool &occupied) {
+            std::filesystem::path path;
+            if (Error error = contentProfilePath(root, targetId, candidate, path))
+                return error;
+            for (const auto *suffix : {"", ".previous", ".transaction", ".lock"}) {
+                auto entry = path;
+                entry += suffix;
+                std::error_code ec;
+                const auto status = std::filesystem::symlink_status(entry, ec);
+                if (ec && ec != std::errc::no_such_file_or_directory)
+                    return Error::fail("Cannot inspect profile identity occupancy");
+                if (!ec && std::filesystem::exists(status)) {
+                    occupied = true;
+                    break;
+                }
+            }
+            return Error::success();
+        }))
+        return e;
+    if (Error e = writeStoredContentProfile(root, next))
+        return e;
+    out = std::move(next);
+    return Error::success();
+}
+
+Error duplicateStoredContentProfile(const std::filesystem::path &root,
+                                    const StoredContentProfile &source, std::string_view name,
+                                    StoredContentProfile &out) {
+    StoredContentProfile current;
+    if (Error e = readStoredContentProfile(root, source.targetId, source.profileId, current))
+        return e;
+    if (current.revision != source.revision)
+        return Error::fail("Source profile changed since load");
+    return createStoredContentProfile(root, current.targetId, name, current.choices, out);
+}
+
 Error migrateContentProfile(Config &config, const std::string &target, const std::string &legacyId,
                             const std::filesystem::path &root, const std::string &displayName,
                             const std::map<std::string, std::string> &localIds, StoredContentProfile &out) {

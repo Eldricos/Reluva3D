@@ -43,6 +43,39 @@ struct StoredContentProfile {
     std::string revision; // empty for new profiles only
 };
 
+/** Persistent selection is separate from session-only launch choices. */
+enum class ContentSelectionState {
+    kFirstRun,
+    kExplicitVanilla,
+    kSelected,
+    kTemporaryVanilla,
+    kUnavailable
+};
+
+struct ContentSelection {
+    ContentSelectionState state = ContentSelectionState::kUnavailable;
+    StoredContentProfile profile;
+    std::string diagnostic;
+};
+
+/** Inspect target-owned selection without changing saved configuration. */
+ContentSelection inspectContentSelection(const Config &config, const std::string &target,
+                                         const std::filesystem::path &root, bool temporaryVanilla = false);
+
+/** Enumerate saved primary profiles; errors leave output unchanged. */
+Error listStoredContentProfiles(const std::filesystem::path &root, std::string_view targetId,
+                               std::vector<StoredContentProfile> &out);
+
+/** Create an inactive profile with a fresh ID, without changing selection. */
+Error createStoredContentProfile(const std::filesystem::path &root, std::string_view targetId,
+                                 std::string_view name, const ContentProfile &choices,
+                                 StoredContentProfile &out);
+
+/** Copy a current saved revision into a fresh inactive profile. */
+Error duplicateStoredContentProfile(const std::filesystem::path &root,
+                                    const StoredContentProfile &source, std::string_view name,
+                                    StoredContentProfile &out);
+
 /** Derive the dedicated file path from stable, canonical ASCII IDs. */
 Error contentProfilePath(const std::filesystem::path &root, std::string_view targetId,
                          std::string_view profileId, std::filesystem::path &out);

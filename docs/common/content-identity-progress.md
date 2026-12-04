@@ -145,9 +145,20 @@ Failure fixtures report the actual recovery error. Long path handling
 is a suspected contributor, not a verified root cause; native readback
 and recovery tests are still required.
 
+### Profile lifecycle foundation
+
+R1.3 adds explicit selection states, session-only community suppression
+retaining selected official choices, strict primary profile listing,
+fresh inactive creation and revision-checked duplication. Damaged
+selection remains unavailable, including temporary vanilla requests.
+Mandatory engine requirements still need launch integration. Listing
+does not classify incomplete operations or drafts. Registry schema-1
+migration now refuses collisions with all newly reserved metadata keys.
+New regression fixtures are unexecuted.
+
 ## Sources and checks
 
-**Confidence:** published (repository source and CI logs); unexecuted fixtures are pending.
+**Confidence:** published (repository source and CI logs).
 
 Development branch: `common/content-mod-system`. Baseline source commit:
 [ba580b7](https://github.com/Eldricos/Reluva3D/commit/ba580b73318ae49994e0881bb11ceece5b845e2f).
@@ -174,6 +185,12 @@ shared bounded reader and attribute checks. Two fixture names are
 shortened to avoid unrelated CRT path limits. Windows DACL snapshot
 assertion and quarantine verification remain open. Docs confidence
 heading is supplied. New changes are not yet verified.
+
+CI 2252 on 47ffdee passed Linux and all 15 standalone engine jobs,
+plus template and engine-list checks. Windows was running when checked.
+Docs rejected the second confidence phrase (now removed). Style reports
+20 files requiring formatting and a missing compile database for the
+member check.
 
 ## Used by
 
