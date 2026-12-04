@@ -94,6 +94,43 @@ void testEventSampleSnapshot() {
     SDL_DetachVirtualJoystick(id);
 }
 
+// Raw events from mapped pads must wait for a released stick as well.
+void testRawGamepadArming() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    desc.name = "Raw Arming Pad";
+    const auto id = SDL_AttachVirtualJoystick(&desc);
+    CHECK(id != 0);
+    auto *joystick = SDL_OpenJoystick(id);
+    CHECK(joystick != nullptr);
+    SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_LEFTX, 24000);
+    SDL_UpdateJoysticks();
+    Event ev{};
+    auto drain = [&]() {
+        bool axis = false;
+        for (int i = 0; i < 128 && sys.pollEvent(ev); ++i)
+            axis |= ev.type == EventType::kJoyAxis;
+        return axis;
+    };
+    CHECK(!drain());
+    SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_LEFTX, 16000);
+    SDL_UpdateJoysticks();
+    CHECK(!drain());
+    SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_LEFTX, 0);
+    SDL_UpdateJoysticks();
+    CHECK(!drain());
+    SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_LEFTX, 24000);
+    SDL_UpdateJoysticks();
+    CHECK(drain());
+    SDL_CloseJoystick(joystick);
+    SDL_DetachVirtualJoystick(id);
+}
+
 // Exercise SDL's actual mapping endpoints, not just synthetic float ranges.
 void testDirectionalMappings() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
@@ -829,6 +866,7 @@ static const reluva::test::Suite kSuite(
     "common.unit.sdl_controller",
     {
         {"wheel", [](const std::filesystem::path &) { testWheel(); }},
+        {"raw gamepad neutral arming", [](const std::filesystem::path &) { testRawGamepadArming(); }},
         {"normalized event snapshot", [](const std::filesystem::path &) { testEventSampleSnapshot(); }},
         {"directional SDL mappings", [](const std::filesystem::path &) { testDirectionalMappings(); }},
         {"pad rumble", [](const std::filesystem::path &) { testPadRumble(); }},

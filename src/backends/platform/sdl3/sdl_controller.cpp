@@ -337,6 +337,19 @@ void SdlSystem::armRawJoystick() {
     for (int i = 0; i < SDL_GetNumJoystickHats(_joystick); ++i)
         if (SDL_GetJoystickHat(_joystick, i) != SDL_HAT_CENTERED)
             return;
+    // SDL's mapped gamepad axes have known neutral positions, including
+    // triggers whose underlying raw axis may rest at an endpoint.
+    if (SDL_IsGamepad(_joystickId)) {
+        auto *pad = SDL_OpenGamepad(_joystickId);
+        if (!pad)
+            return;
+        bool neutral = true;
+        for (int i = 0; i < SDL_GAMEPAD_AXIS_COUNT; ++i)
+            neutral &= std::abs(int(SDL_GetGamepadAxis(pad, SDL_GamepadAxis(i)))) <= 4915;
+        SDL_CloseGamepad(pad);
+        if (!neutral)
+            return;
+    }
     _rawJoystickArmed = true;
 }
 
