@@ -694,6 +694,119 @@ inline Error inspectPublishedSaveMigration(const std::filesystem::path &destinat
     return Error::success();
 }
 
+/** Optional local completion evidence, outside the migrated save tree.
+ * The caller supplies a trusted management directory and a fresh operation ID.
+ */
+struct ContentSaveReceipt {
+    std::filesystem::path path;
+    std::string operationId;
+};
+
+namespace contentStorageDetail {
+
+// Store exact bytes rather than treating a weak digest as identity evidence.
+// The optional receipt has a separate, deliberately small resource budget.
+inline Error encodeSaveReceipt(const ContentSaveReceipt &receipt,
+    const std::filesystem::path &source, const std::filesystem::path &destination,
+    const std::vector<ContentSaveCopyEntry> &reviewed, std::string &out) {
+    if (!validLocalContentId(receipt.operationId) || reviewed.empty() || reviewed.size() > 10000)
+        return Error::fail("Invalid save completion receipt request");
+    constexpr size_t limit = 1024 * 1024;
+    std::string next = "reluva-save-completion-v1\n";
+    const auto append = [&](std::string_view value) {
+        if (value.size() > limit || next.size() > limit - value.size() ||
+            limit - next.size() - value.size() < 32)
+            return false;
+        next += std::to_string(value.size()) + ":";
+        next.append(value);
+        return true;
+    };
+    const auto appendPath = [&](const std::filesystem::path &path) {
+        const auto raw = path.u8string();
+        return append(std::string(raw.begin(), raw.end()));
+    };
+    if (!append(receipt.operationId) || !appendPath(source) || !appendPath(destination) ||
+        !append(std::to_string(reviewed.size())))
+        return Error::fail("Save completion receipt exceeds resource limit");
+    SavePathIndex index;
+    for (const auto &entry : reviewed) {
+        if (Error e = index.add(entry.relative))
+            return e;
+        const std::string_view bytes = entry.bytes.empty() ? std::string_view{} :
+            std::string_view(reinterpret_cast<const char *>(entry.bytes.data()), entry.bytes.size());
+        if (!appendPath(entry.relative) || !append(bytes))
+            return Error::fail("Save completion receipt exceeds resource limit");
+    }
+    out = std::move(next);
+    return Error::success();
+}
+
+inline Error checkReceiptLocation(const ContentSaveReceipt &receipt,
+    const std::filesystem::path &source, const std::filesystem::path &destination,
+    const std::vector<ProtectedContentRoot> &sources) {
+    if (!validContentStorageRoot(receipt.path) ||
+        receipt.path.filename() != std::filesystem::path(receipt.operationId + ".ini"))
+        return Error::fail("Invalid save completion receipt location");
+    const auto parent = receipt.path.parent_path();
+    if (Error e = validateContentWriteBoundary(parent, sources))
+        return e;
+    std::vector<std::filesystem::path> existing;
+    if (Error e = observeDirectory(parent, existing))
+        return e;
+    if (existing.empty() || existing.back() != parent)
+        return Error::fail("Save completion receipt parent must exist");
+    for (const auto &root : {source, destination}) {
+        bool overlaps = false;
+        if (Error e = overlap(parent, root, overlaps))
+            return e;
+        if (overlaps)
+            return Error::fail("Save completion receipt overlaps save storage");
+    }
+    return Error::success();
+}
+
+inline std::string receiptHex(std::string_view bytes) {
+    constexpr char digits[] = "0123456789abcdef";
+    std::string result;
+    result.reserve(bytes.size() * 2);
+    for (unsigned char c : bytes) {
+        result += digits[c >> 4];
+        result += digits[c & 15];
+    }
+    return result;
+}
+
+} // namespace contentStorageDetail
+
+/** Verify a persisted receipt against exact reviewed bytes and current output.
+ * This is local evidence, not authentication or permission to activate data.
+ */
+inline Error inspectSaveCompletionReceipt(const ContentSaveReceipt &receipt,
+    const std::filesystem::path &source, const std::filesystem::path &destination,
+    const std::vector<ProtectedContentRoot> &sources,
+    const std::vector<ContentSaveCopyEntry> &reviewed, uint64_t byteLimit) {
+    std::string evidence;
+    if (Error e = contentStorageDetail::encodeSaveReceipt(receipt, source, destination, reviewed, evidence))
+        return e;
+    if (Error e = contentStorageDetail::checkReceiptLocation(receipt, source, destination, sources))
+        return e;
+    Config file;
+    if (Error e = Config::checkNoPendingTransaction(receipt.path))
+        return e;
+    if (Error e = file.loadStrict(receipt.path, false, kProfileIniLimit, IniValueEncoding::kManaged))
+        return e;
+    if (Error e = file.checkRecoverableSnapshot())
+        return e;
+    std::pair<uint64_t, uint64_t> identity;
+    if (Error e = contentStorageDetail::directoryIdentity(destination, identity))
+        return e;
+    if (file.get("completion", "evidence") != contentStorageDetail::receiptHex(evidence) ||
+        file.get("completion", "volume") != std::to_string(identity.first) ||
+        file.get("completion", "object") != std::to_string(identity.second))
+        return Error::fail("Save completion receipt does not match reviewed operation");
+    return inspectPublishedSaveMigration(destination, sources, reviewed, byteLimit);
+}
+
 /** Publication state distinguishes incomplete new data from a refused copy. */
 enum class ContentSavePublicationState { kRefused, kIncomplete, kPublished };
 
@@ -716,7 +829,7 @@ inline ContentSavePublicationResult publishContentSaveMigration(
     const std::vector<ProtectedContentRoot> &sources,
     const std::vector<ContentSaveCopyEntry> &observed,
     const std::vector<ContentSaveCopyEntry> &reviewed, uint64_t byteLimit,
-    const ContentSavePublicationFault &fault = {}) {
+    const ContentSavePublicationFault &fault = {}, const ContentSaveReceipt *receipt = nullptr) {
     const auto refused = [](Error e) {
         return ContentSavePublicationResult{ContentSavePublicationState::kRefused, std::move(e)};
     };
@@ -730,6 +843,18 @@ inline ContentSavePublicationResult publishContentSaveMigration(
             return Error::success();
         }, checked))
         return refused(std::move(e));
+    Config completion;
+    std::string evidence;
+    if (receipt) {
+        if (Error e = contentStorageDetail::encodeSaveReceipt(*receipt, source, destination, checked, evidence))
+            return refused(std::move(e));
+        if (Error e = contentStorageDetail::checkReceiptLocation(*receipt, source, destination, sources))
+            return refused(std::move(e));
+        if (Error e = completion.loadStrict(receipt->path, true, kProfileIniLimit, IniValueEncoding::kManaged))
+            return refused(std::move(e));
+        if (completion.loadedFile())
+            return refused(Error::fail("Save completion receipt already exists"));
+    }
     std::vector<std::filesystem::path> ancestors;
     if (Error e = contentStorageDetail::observeDirectory(destination.parent_path(), ancestors))
         return refused(std::move(e));
@@ -901,6 +1026,17 @@ inline ContentSavePublicationResult publishContentSaveMigration(
     }
     if (Error e = checkParents())
         return incomplete(std::move(e));
+    if (receipt) {
+        if (Error e = contentStorageDetail::checkReceiptLocation(*receipt, source, destination, sources))
+            return incomplete(std::move(e));
+        completion.set("completion", "evidence", contentStorageDetail::receiptHex(evidence));
+        completion.set("completion", "volume", std::to_string(reservation.first));
+        completion.set("completion", "object", std::to_string(reservation.second));
+        if (Error e = completion.saveRecoverable())
+            return incomplete(std::move(e));
+        if (Error e = inspectSaveCompletionReceipt(*receipt, source, destination, sources, checked, byteLimit))
+            return incomplete(std::move(e));
+    }
     return {ContentSavePublicationState::kPublished, Error::success()};
 }
 

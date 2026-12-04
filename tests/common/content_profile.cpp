@@ -2436,6 +2436,29 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     CHECK(changedParent.state == ContentSavePublicationState::kIncomplete);
     CHECK(std::filesystem::is_empty(root / "changed-parent" / "nested"));
     CHECK(std::filesystem::exists(root / "retained-parent" / "converted.dat"));
+    std::filesystem::create_directory(root / "receipts");
+    const ContentSaveReceipt receipt{root / "receipts" / (std::string(32, 'd') + ".ini"),
+                                    std::string(32, 'd')};
+    const auto recorded = publishContentSaveMigration(paths.saves, root / "recorded", {},
+        observation, prepared, 64, {}, &receipt);
+    CHECK(recorded.state == ContentSavePublicationState::kPublished);
+    CHECK(!inspectSaveCompletionReceipt(receipt, paths.saves, root / "recorded", {}, prepared, 64));
+    CHECK(inspectSaveCompletionReceipt(receipt, paths.saves, root / "published", {}, prepared, 64));
+    auto differentEvidence = prepared;
+    differentEvidence[0].bytes[0] ^= 1;
+    CHECK(inspectSaveCompletionReceipt(receipt, paths.saves, root / "recorded", {}, differentEvidence, 64));
+    CHECK(publishContentSaveMigration(paths.saves, root / "receipt-reuse", {},
+        observation, prepared, 64, {}, &receipt).state == ContentSavePublicationState::kRefused);
+    CHECK(!std::filesystem::exists(root / "receipt-reuse"));
+    const ContentSaveReceipt interruptedReceipt{root / "receipts" / (std::string(32, 'e') + ".ini"),
+                                               std::string(32, 'e')};
+    const auto unrecorded = publishContentSaveMigration(paths.saves, root / "unrecorded", {},
+        observation, prepared, 64, [](ContentSavePublicationPoint point) {
+            return point == ContentSavePublicationPoint::kBeforeCompletion;
+        }, &interruptedReceipt);
+    CHECK(unrecorded.state == ContentSavePublicationState::kIncomplete);
+    CHECK(!std::filesystem::exists(interruptedReceipt.path));
+    CHECK(inspectSaveCompletionReceipt(interruptedReceipt, paths.saves, root / "unrecorded", {}, prepared, 64));
     const auto beforeCompletion = publishContentSaveMigration(paths.saves, root / "before-completion", {},
         observation, prepared, 64, [](ContentSavePublicationPoint point) {
             return point == ContentSavePublicationPoint::kBeforeCompletion;

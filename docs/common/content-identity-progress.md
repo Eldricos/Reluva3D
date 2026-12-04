@@ -604,6 +604,23 @@ Matching bytes still do not constitute a persistent completion receipt
 or permission to resume, adopt or delete output. Build and execution
 pending.
 
+### Optional local save completion receipts
+
+Add an opt-in completion receipt in a separate trusted management
+directory. Bind a fresh operation ID, source and destination spellings,
+ordered reviewed output paths and exact bytes, plus the observed
+destination physical identity. The receipt is written only after output
+and source verification, through the existing recoverable INI writer.
+Inspection requires no pending receipt transaction, a valid snapshot,
+matching evidence and current exact output. Existing receipts refuse
+reuse. Fixtures cover recorded completion, mismatched evidence, reuse
+and interrupted publication without a receipt. The optional framed
+evidence limit is 1 MiB before hex encoding; larger migrations can use
+the existing unrecorded operation but do not gain persistent evidence.
+This is provisional policy, not authentication, a cross-file transaction
+or universal crash durability. Receipt reconciliation and large-save
+evidence design remain open. Build and execution pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
