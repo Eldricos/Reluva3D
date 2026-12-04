@@ -2307,7 +2307,21 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     const auto published = publishContentSaveMigration(paths.saves, root / "published", {}, observation, prepared, 64);
     CHECK(published.state == ContentSavePublicationState::kPublished);
     CHECK(std::filesystem::exists(root / "published" / "converted.dat"));
-#if !defined(_WIN32)
+#if defined(_WIN32)
+    PrivateContentSecurity security;
+    CHECK(security.initialize());
+    CHECK(contentStorageDetail::privateSaveEntryMatches(root / "published", true, security));
+    CHECK(contentStorageDetail::privateSaveEntryMatches(root / "published" / "converted.dat", false, security));
+    auto nestedOutput = prepared;
+    nestedOutput[0].relative = "nested/deeper/converted.dat";
+    const auto privateNested =
+        publishContentSaveMigration(paths.saves, root / "private-nested", {}, observation, nestedOutput, 64);
+    CHECK(privateNested.state == ContentSavePublicationState::kPublished);
+    CHECK(contentStorageDetail::privateSaveEntryMatches(root / "private-nested" / "nested", true, security));
+    CHECK(contentStorageDetail::privateSaveEntryMatches(root / "private-nested" / "nested" / "deeper", true, security));
+    CHECK(contentStorageDetail::privateSaveEntryMatches(
+        root / "private-nested" / "nested" / "deeper" / "converted.dat", false, security));
+#else
     const auto privateMask = std::filesystem::perms::group_all | std::filesystem::perms::others_all;
     CHECK((std::filesystem::status(root / "published").permissions() & privateMask) == std::filesystem::perms::none);
     CHECK((std::filesystem::status(root / "published" / "converted.dat").permissions() & privateMask) ==

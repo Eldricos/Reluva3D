@@ -6,6 +6,7 @@
 #include "common/content_read.h"
 #include "common/content_identity.h"
 #include "common/content_path_checks.h"
+#include "common/content_private_security.h"
 #include "common/crypto.h"
 
 #include <algorithm>
@@ -320,93 +321,8 @@ Error managementDirectoryIdentity(const std::filesystem::path &file, std::string
 // The managed-file contract uses a protected DACL for newly created
 // evidence, not the possibly permissive inherited directory DACL.
 // Existing destinations keep their own DACL on replacement.
-class PrivateConfigSecurity {
-public:
-    PrivateConfigSecurity() = default;
-    PrivateConfigSecurity(const PrivateConfigSecurity &) = delete;
-    PrivateConfigSecurity &operator=(const PrivateConfigSecurity &) = delete;
-    ~PrivateConfigSecurity() {
-        const DWORD error = GetLastError();
-        if (_descriptor)
-            LocalFree(_descriptor);
-        SetLastError(error);
-    }
-
-    bool initialize() {
-        HANDLE token = nullptr;
-        if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
-            return false;
-        DWORD size = 0;
-        GetTokenInformation(token, TokenUser, nullptr, 0, &size);
-        if (size == 0) {
-            CloseHandle(token);
-            return false;
-        }
-        // Aligned storage is required by TOKEN_USER.
-        std::vector<uint64_t> storage((size + sizeof(uint64_t) - 1) / sizeof(uint64_t));
-        const bool read = GetTokenInformation(token, TokenUser, storage.data(), size, &size) != 0;
-        CloseHandle(token);
-        if (!read)
-            return false;
-        const auto *user = reinterpret_cast<const TOKEN_USER *>(storage.data());
-        LPWSTR sid = nullptr;
-        if (!ConvertSidToStringSidW(user->User.Sid, &sid))
-            return false;
-        std::wstring sddl = L"D:P(A;;FA;;;";
-        sddl += sid;
-        sddl += L")";
-        LocalFree(sid);
-        if (!IsWellKnownSid(user->User.Sid, WinLocalSystemSid))
-            sddl += L"(A;;FA;;;SY)";
-        if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1, &_descriptor, nullptr))
-            return false;
-        _attributes.nLength = sizeof(_attributes);
-        _attributes.lpSecurityDescriptor = _descriptor;
-        _attributes.bInheritHandle = FALSE;
-        return true;
-    }
-
-    SECURITY_ATTRIBUTES *attributes() { return &_attributes; }
-
-    bool matches(HANDLE handle) const {
-        DWORD flags = 0;
-        if (!GetVolumeInformationByHandleW(handle, nullptr, 0, nullptr, nullptr, &flags, nullptr, 0) ||
-            !(flags & FILE_PERSISTENT_ACLS))
-            return false;
-        PACL expected = nullptr;
-        BOOL present = FALSE;
-        BOOL defaulted = FALSE;
-        if (!GetSecurityDescriptorDacl(_descriptor, &present, &expected, &defaulted) || !present || !expected)
-            return false;
-        PSECURITY_DESCRIPTOR actual = nullptr;
-        PACL acl = nullptr;
-        if (GetSecurityInfo(handle, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, &acl, nullptr,
-                            &actual) != ERROR_SUCCESS)
-            return false;
-        SECURITY_DESCRIPTOR_CONTROL control = 0;
-        DWORD revision = 0;
-        bool ok = GetSecurityDescriptorControl(actual, &control, &revision) && (control & SE_DACL_PROTECTED) && acl &&
-                  IsValidAcl(acl) && acl->AceCount == expected->AceCount;
-        for (DWORD i = 0; ok && i < expected->AceCount; ++i) {
-            void *left = nullptr;
-            void *right = nullptr;
-            ok = GetAce(expected, i, &left) && GetAce(acl, i, &right);
-            if (ok) {
-                const auto size = static_cast<const ACE_HEADER *>(left)->AceSize;
-                ok = size == static_cast<const ACE_HEADER *>(right)->AceSize && std::memcmp(left, right, size) == 0;
-            }
-        }
-        LocalFree(actual);
-        return ok;
-    }
-
-private:
-    PSECURITY_DESCRIPTOR _descriptor = nullptr;
-    SECURITY_ATTRIBUTES _attributes{};
-};
-
 HANDLE createPrivateConfigFile(const std::filesystem::path &path, DWORD access, DWORD share, DWORD disposition) {
-    PrivateConfigSecurity security;
+    PrivateContentSecurity security;
     if (!security.initialize()) {
         SetLastError(ERROR_ACCESS_DENIED);
         return INVALID_HANDLE_VALUE;
@@ -428,7 +344,7 @@ HANDLE createPrivateConfigFile(const std::filesystem::path &path, DWORD access, 
 }
 
 bool privateConfigFileMatches(const std::filesystem::path &path) {
-    PrivateConfigSecurity security;
+    PrivateContentSecurity security;
     if (!security.initialize())
         return false;
     const HANDLE file = CreateFileW(path.c_str(), READ_CONTROL | FILE_READ_ATTRIBUTES,
@@ -498,7 +414,7 @@ Error observeConfigAccessSecurity(const std::filesystem::path &path, std::string
 }
 
 Error checkPrivateRecoveryDirectory(const std::filesystem::path &path) {
-    PrivateConfigSecurity security;
+    PrivateContentSecurity security;
     if (!security.initialize())
         return Error::fail("Cannot prepare recovery directory security");
     const auto native = contentWindowsPath(path);
@@ -519,7 +435,7 @@ Error checkPrivateRecoveryDirectory(const std::filesystem::path &path) {
 
 Error createPrivateRecoveryDirectory(const std::filesystem::path &path, bool &collision) {
     collision = false;
-    PrivateConfigSecurity security;
+    PrivateContentSecurity security;
     if (!security.initialize())
         return Error::fail("Cannot prepare recovery directory security");
     const auto native = contentWindowsPath(path);
