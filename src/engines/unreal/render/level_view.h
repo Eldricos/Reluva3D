@@ -424,7 +424,7 @@ private:
     GameplayInput _gameInput;
     bool _inputConfigured = false, _inputFocused = true, _inputActive = false;
     bool gameplayInputActive() const;
-    void releaseGameplayInput();
+    void releaseGameplayInput(bool preserveHeld = false);
     void applyGameplayInput(ScriptLevel::Controls &controls);
     std::unique_ptr<LevelPlay> _play;
     // A travel's level, started as it loads (its start's changes drawn

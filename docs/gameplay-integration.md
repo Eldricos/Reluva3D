@@ -924,3 +924,9 @@ short Jump, Fire and Duck presses for the next simulation tick. Wheel-bound
 exec actions consume individual impulses; held actions do not repeat exec
 calls. Focus/context clearing discards pending pulses. Regression coverage
 checks multiple taps, wheel impulses and pulse lifetime.
+
+Unreal suspends mapped gameplay output while retaining physical input state
+across menu and free-camera transitions. Key releases outside gameplay still
+reach the resolver, and returning to gameplay requires neutral mapped input.
+Pending digital pulses are discarded on suspension. Regression coverage
+checks held inputs spanning transitions and new inputs pressed outside play.

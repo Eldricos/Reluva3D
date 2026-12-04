@@ -36,6 +36,13 @@ public:
         _pulses.clear();
         _armed = false;
     }
+    /** Context transitions retain physical state but discard output and pulses. */
+    void suspend() {
+        _resolver.beginFrame();
+        _held.clear();
+        _pulses.clear();
+        _armed = false;
+    }
     void event(const Event &ev) { _resolver.event(ev); }
     // Dispatch exec-style actions at event time and after polled samples.
     // Latch a digital press for the next simulation tick even if released.

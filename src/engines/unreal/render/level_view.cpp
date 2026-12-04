@@ -1153,8 +1153,11 @@ bool LevelView::gameplayInputActive() const {
            !_play->menuShowing() && !_view.letterbox;
 }
 
-void LevelView::releaseGameplayInput() {
-    _gameInput.clear();
+void LevelView::releaseGameplayInput(bool preserveHeld) {
+    if (preserveHeld)
+        _gameInput.suspend();
+    else
+        _gameInput.clear();
     _inputActive = false;
     for (bool &held : _held)
         held = false;
@@ -1167,7 +1170,7 @@ void LevelView::releaseGameplayInput() {
 void LevelView::applyGameplayInput(ScriptLevel::Controls &c) {
     if (!gameplayInputActive()) {
         if (_inputActive)
-            releaseGameplayInput();
+            releaseGameplayInput(true);
         return;
     }
     _inputActive = true;
@@ -1203,6 +1206,13 @@ void LevelView::handleEvent(const Event &ev) {
         return;
     if (!_renderer || _names.empty())
         return;
+    // Observe physical input even outside gameplay, but never dispatch
+    // mapped actions in menus, during cutscenes or in the free camera.
+    if (_inputConfigured) {
+        if (!gameplayInputActive() && _inputActive)
+            releaseGameplayInput(true);
+        _gameInput.event(ev);
+    }
     // Playing with the game's view, each key goes to the game's console
     // first, as the engine hands them on: while its menus show, it takes
     // the arrows and Enter, and the page leaves them be.
@@ -1213,14 +1223,16 @@ void LevelView::handleEvent(const Event &ev) {
             // KeyEvent answers: the HUD's says false having acted on Enter.
             const bool menuKey = _play->menuShowing() && (k == 13 || (k >= 37 && k <= 40));
             if ((_play->consoleKey(k, ev.type == EventType::kKeyDown) || menuKey) && ev.type == EventType::kKeyDown) {
-                for (bool &h : _held)
-                    h = false;
+                if (_inputConfigured && !gameplayInputActive())
+                    releaseGameplayInput(true);
+                else
+                    for (bool &h : _held)
+                        h = false;
                 return;
             }
         }
     if (gameplayInputActive()) {
         _inputActive = true;
-        _gameInput.event(ev);
         auto press = [&](const std::string &id) { _play->press(id == "jump" ? "Jump" : "Fire"); };
         _gameInput.capture(press);
         if (ev.type == EventType::kMouseWheel)
@@ -1290,8 +1302,11 @@ void LevelView::handleEvent(const Event &ev) {
     } else if (ev.type == EventType::kKeyDown) {
         if (_play && !ev.repeat && ev.key == 'v' && viewerKeys()) { // the camera let loose, or back to the game's
             _freeCam = !_freeCam;
-            for (bool &h : _held)
-                h = false;
+            if (_inputConfigured)
+                releaseGameplayInput(true);
+            else
+                for (bool &h : _held)
+                    h = false;
             return;
         }
         if (_play && !_freeCam && !ev.repeat) { // the keys bound to exec functions
@@ -1307,6 +1322,8 @@ void LevelView::handleEvent(const Event &ev) {
                 _play->pressKey("F" + std::to_string(ev.key - key::kF1 + 1));
             else if (ev.key == key::kEscape) { // the game's menu (ShowMenu)
                 _play->pressKey("Escape");
+                if (_inputConfigured)
+                    releaseGameplayInput(true);
                 return;
             }
         }
@@ -3087,7 +3104,7 @@ void LevelView::stopPlay() {
 void LevelView::updatePlay(float dt) {
     ScriptLevel::Controls &c = _play->controls();
     if (_inputConfigured && !gameplayInputActive() && _inputActive)
-        releaseGameplayInput();
+        releaseGameplayInput(true);
     if (_freeCam) { // the keys fly the camera: the player stands
         c = {};
         _play->advance(dt);

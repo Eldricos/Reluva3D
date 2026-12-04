@@ -308,6 +308,40 @@ void testUnrealGameplayInput() {
     CHECK(mapped.amount("jump", true) == 0);
 }
 
+void testUnrealContextSuspension() {
+    const std::vector<input::Action> actions = {
+        {"jump", "Jump", "gameplay", {"key:A"}, false},
+        {"fire", "Fire", "gameplay", {"key:B"}, false}};
+    unreal::GameplayInput mapped;
+    mapped.configure(actions, {{"binding.gameplay.jump", "key:A"},
+                               {"binding.gameplay.fire", "key:B"}});
+    mapped.rearm();
+    int presses = 0;
+    auto press = [&](const std::string &) { ++presses; };
+    Event ev{};
+    ev.type = EventType::kKeyDown;
+    ev.key = 'a';
+    mapped.event(ev);
+    mapped.capture(press);
+    CHECK(presses == 1 && mapped.digital("jump", false));
+    mapped.suspend();
+    CHECK(!mapped.digital("jump", false));
+    ev.key = 'b';
+    mapped.event(ev); // pressed while outside gameplay
+    mapped.rearm();
+    mapped.capture(press);
+    CHECK(presses == 1 && !mapped.digital("fire", false));
+    ev.type = EventType::kKeyUp;
+    mapped.event(ev);
+    ev.key = 'a';
+    mapped.event(ev);
+    mapped.rearm();
+    ev.type = EventType::kKeyDown;
+    mapped.event(ev);
+    mapped.capture(press);
+    CHECK(presses == 2 && mapped.digital("jump", false));
+}
+
 void testUnrealShortActions() {
     const std::vector<input::Action> actions = {
         {"jump", "Jump", "gameplay", {"key:Space"}, false},
@@ -1084,6 +1118,7 @@ static const reluva::test::Suite kSuite(
         {"stable position capture", [](const std::filesystem::path &) { testStablePosition(); }},
         {"direct gear selection", [](const std::filesystem::path &) { testGearSelection(); }},
         {"resolver state", [](const std::filesystem::path &) { testResolver(); }},
+        {"Unreal context suspension", [](const std::filesystem::path &) { testUnrealContextSuspension(); }},
         {"Unreal short actions", [](const std::filesystem::path &) { testUnrealShortActions(); }},
         {"Unreal gameplay input", [](const std::filesystem::path &) { testUnrealGameplayInput(); }},
         {"native mouse reservation", [](const std::filesystem::path &) { testNativeMouseReservation(); }},
