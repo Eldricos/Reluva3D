@@ -939,6 +939,11 @@ uses focused commits, synthetic regressions and traceability updates.
 Do not proceed to R2 before the R1 acceptance gate. Do not begin
 Phase 2 before R8 and the existing Phase 1 acceptance gate.
 
+The [development ledger](content-identity-progress.md) tracks actionable
+implementation and outstanding verification separately. Independent
+work within approved R1 may proceed while external checks are pending;
+all dependency contracts and acceptance gates remain mandatory.
+
 #### R1.1: persistence infrastructure
 
 Dependencies: none. Decisions B1-B4, C1-C8, F3-F4.
