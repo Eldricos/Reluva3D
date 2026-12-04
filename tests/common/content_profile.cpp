@@ -2695,6 +2695,23 @@ void testMigration(const std::filesystem::path &tmp) {
     };
     CHECK(stateOf(ordinary.profileId) == ContentProfileLifecycle::kInactive);
     CHECK(stateOf(reserved) == ContentProfileLifecycle::kIncompleteMigration);
+    StoredContentProfile unfinished;
+    CHECK(!readStoredContentProfile(root, targetId, reserved, unfinished));
+    StoredContentProfile edited = ordinary;
+    CHECK(renameTargetContentProfile(retry, "game", root, unfinished, "Forbidden", edited).error);
+    CHECK(duplicateTargetContentProfile(retry, "game", root, unfinished, "Forbidden", edited));
+    CHECK(edited.profileId == ordinary.profileId && edited.name == ordinary.name);
+    const auto originalOrdinary = ordinary;
+    CHECK(renameTargetContentProfile(retry, "game", root, ordinary, "Renamed", edited,
+        [](ConfigSavePoint point) { return point == ConfigSavePoint::kSerialize; }).error);
+    CHECK(edited.revision == ordinary.revision);
+    CHECK(!renameTargetContentProfile(retry, "game", root, ordinary, "Renamed", edited).error);
+    CHECK(edited.profileId == ordinary.profileId && edited.revision != ordinary.revision);
+    CHECK(edited.choices.enabledMods == ordinary.choices.enabledMods);
+    ordinary = edited;
+    CHECK(renameTargetContentProfile(retry, "game", root, originalOrdinary, "Stale", edited).error);
+    CHECK(duplicateTargetContentProfile(retry, "game", root, originalOrdinary, "Stale", edited));
+    CHECK(!retry.has("game", "content.active_profile"));
     auto ambiguous = retry;
     ambiguous.set("game", "content.migration.other.id", reserved);
     ambiguous.set("game", "content.migration.other.state", "reserved");
@@ -2712,6 +2729,8 @@ void testMigration(const std::filesystem::path &tmp) {
     CHECK(!inspectContentProfileInventory(retry, "game", root, inventory));
     CHECK(stateOf(reserved) == ContentProfileLifecycle::kRetainedMigration);
     CHECK(stateOf(ordinary.profileId) == ContentProfileLifecycle::kInactive);
+    CHECK(renameTargetContentProfile(retry, "game", root, unfinished, "Retained", edited).error);
+    CHECK(duplicateTargetContentProfile(retry, "game", root, unfinished, "Retained", edited));
     CHECK(migrateContentProfile(retry, "game", "old", root, "Migrated", mapping, migrated));
     CHECK(!reopenContentMigration(retry, "game", root, retained));
     CHECK(inspectContentMigration(retry, "game", "old", root).state == ContentMigrationState::kProfileReady);
@@ -2771,6 +2790,15 @@ void testMigration(const std::filesystem::path &tmp) {
                                  std::filesystem::directory_iterator()));
     CHECK(!restored.loadStrict(main));
     CHECK(restored.get("game", "unrelated") == "newer");
+    CHECK(renameTargetContentProfile(stale, "game", root, migrated, "Stale main", edited).error);
+    CHECK(!renameTargetContentProfile(restored, "game", root, migrated, "Selected rename", edited).error);
+    CHECK(edited.profileId == migrated.profileId);
+    CHECK(restored.get("game", "content.active_profile") == migrated.profileId);
+    StoredContentProfile copied;
+    CHECK(!duplicateTargetContentProfile(restored, "game", root, edited, "Selected copy", copied));
+    CHECK(copied.profileId != edited.profileId);
+    CHECK(copied.choices.enabledMods == edited.choices.enabledMods);
+    CHECK(restored.get("game", "content.active_profile") == migrated.profileId);
 }
 
 void testResolution() {

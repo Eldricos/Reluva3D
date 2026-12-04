@@ -141,6 +141,23 @@ Error createStoredContentProfile(const std::filesystem::path &root, std::string_
 Error duplicateStoredContentProfile(const std::filesystem::path &root, const StoredContentProfile &source,
                                     std::string_view name, StoredContentProfile &out);
 
+/** Rename a current ordinary profile without changing choices or selection.
+ * The caller coordinates other main/profile writers for the entire operation.
+ * Output changes only after committed publication.
+ */
+ConfigSaveResult renameTargetContentProfile(const Config &config, const std::string &target,
+                                           const std::filesystem::path &root,
+                                           const StoredContentProfile &expected, std::string_view name,
+                                           StoredContentProfile &out, ConfigSaveFault fault = {});
+
+/** Duplicate a current ordinary profile, refusing incomplete migration sources.
+ * The caller coordinates other main/profile writers.
+ */
+Error duplicateTargetContentProfile(const Config &config, const std::string &target,
+                                    const std::filesystem::path &root,
+                                    const StoredContentProfile &expected, std::string_view name,
+                                    StoredContentProfile &out);
+
 /** Derive the dedicated file path from stable, canonical ASCII IDs. */
 Error contentProfilePath(const std::filesystem::path &root, std::string_view targetId, std::string_view profileId,
                          std::filesystem::path &out);
