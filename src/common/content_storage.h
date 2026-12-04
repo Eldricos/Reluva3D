@@ -9,6 +9,7 @@
 #include "common/content_read.h"
 
 #include <algorithm>
+#include <map>
 #include <functional>
 #include <cstdio>
 #include <cerrno>
@@ -153,12 +154,25 @@ inline Error observeDirectory(const std::filesystem::path &path,
     return Error::success();
 }
 
+/** Compare ASCII case conservatively on macOS, including missing suffixes.
+ * Existing aliases are additionally checked by physical identity below.
+ * This does not establish equivalence for every Unicode filesystem spelling.
+ */
 inline bool prefix(const std::filesystem::path &parent, const std::filesystem::path &child) {
     auto a = parent.begin();
     auto b = child.begin();
     for (; a != parent.end() && b != child.end(); ++a, ++b) {
 #if defined(_WIN32)
         if (CompareStringOrdinal(a->c_str(), -1, b->c_str(), -1, TRUE) != CSTR_EQUAL)
+            return false;
+#elif defined(__APPLE__)
+        const auto fold = [](std::filesystem::path::string_type name) {
+            for (auto &c : name)
+                if (c >= 'A' && c <= 'Z')
+                    c = static_cast<char>(c - 'A' + 'a');
+            return name;
+        };
+        if (fold(a->native()) != fold(b->native()))
             return false;
 #else
         if (*a != *b)
@@ -488,16 +502,16 @@ inline Error inspectPublishedSaveMigration(const std::filesystem::path &destinat
         return e;
     if (expected.empty() || expected.size() > 10000 || byteLimit == 0)
         return Error::fail("Invalid migration completion observation bounds");
-    std::set<std::filesystem::path> seen;
+    std::map<std::filesystem::path, const ContentSaveCopyEntry *> seen;
     std::set<std::filesystem::path> directories;
     for (const auto &entry : expected) {
         if (!validContentSaveRelativePath(entry.relative))
             return Error::fail("Invalid expected migration output path");
-        for (const auto &previous : seen)
+        for (const auto &[previous, ignored] : seen)
             if (contentStorageDetail::prefix(previous, entry.relative) ||
                 contentStorageDetail::prefix(entry.relative, previous))
                 return Error::fail("Overlapping expected migration output");
-        seen.insert(entry.relative);
+        seen.emplace(entry.relative, &entry);
         for (auto parent = entry.relative.parent_path(); !parent.empty(); parent = parent.parent_path())
             directories.insert(parent);
     }
@@ -521,14 +535,13 @@ inline Error inspectPublishedSaveMigration(const std::filesystem::path &destinat
         }
         if (!plainContentFile(it->path(), status) || !seen.contains(relative))
             return Error::fail("Unexpected migration output file");
-        const auto expectedEntry = std::find_if(expected.begin(), expected.end(),
-            [&](const auto &entry) { return entry.relative == relative; });
-        if (expectedEntry == expected.end() || expectedEntry->bytes.size() > remaining)
+        const auto expectedEntry = seen.find(relative);
+        if (expectedEntry == seen.end() || expectedEntry->second->bytes.size() > remaining)
             return Error::fail("Migration observation exceeds byte budget");
         std::vector<uint8_t> actual;
         if (Error e = readContentFile(it->path(), remaining, actual))
             return e;
-        if (actual != expectedEntry->bytes)
+        if (actual != expectedEntry->second->bytes)
             return Error::fail("Published migration bytes differ from reviewed output");
         remaining -= actual.size();
         ++count;

@@ -2244,6 +2244,13 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     CHECK(observation.size() == 1);
     CHECK(observation[0].bytes.size() == 8);
     CHECK(validContentSaveRelativePath("nested/save.dat"));
+    CHECK(contentStorageDetail::prefix("nested", "nested/save.dat"));
+    CHECK(!contentStorageDetail::prefix("nested", "nested-other/save.dat"));
+#if defined(_WIN32) || defined(__APPLE__)
+    CHECK(contentStorageDetail::prefix("Nested", "nested/save.dat"));
+    CHECK(validateContentWriteBoundary(root / "Missing" / "save",
+        {{root / "missing", ProtectedContentKind::kRegisteredMod}}));
+#endif
     CHECK(!validContentSaveRelativePath("../save.dat"));
     CHECK(!validContentSaveRelativePath("nested/CON.dat"));
     CHECK(!validContentSaveRelativePath("nested/"));
