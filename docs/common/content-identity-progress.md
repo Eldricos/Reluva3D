@@ -101,6 +101,16 @@ and matching package. Discovery and authorization integration remain
 separate work. Regression coverage checks migration, stable identity,
 ordinary metadata and missing-folder retention. Build and tests pending.
 
+### Last-known metadata
+
+Registry records retain optional descriptive name, version, folder name
+and native name fields, including when a folder disappears. Metadata
+reconciliation checks the inspected record and requires explicit
+confirmation for package changes. It preserves installed-copy identity
+and associations; the recoverable save still checks the disk snapshot.
+Regression coverage is registered; build and execution remain pending.
+Reference-aware removal and relocation evidence remain open.
+
 ## Sources and checks
 
 Development branch: `common/content-mod-system`. Baseline source commit:

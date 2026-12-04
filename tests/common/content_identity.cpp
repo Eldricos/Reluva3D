@@ -92,6 +92,30 @@ void testRegistryDomainRecovery(const std::filesystem::path &tmp) {
     CHECK(registry.records().empty());
 }
 
+void testRegistryMetadata(const std::filesystem::path &tmp) {
+    const auto folder = tmp / "copy";
+    std::filesystem::create_directory(folder);
+    const auto path = tmp / "metadata.ini";
+    LocalModRegistry registry;
+    CHECK(!registry.load(path));
+    std::string id;
+    CHECK(!registry.registerFolder("game", folder, "original", id));
+    const auto initial = registry.records().front();
+    const LocalModMetadata metadata{"Display name", "1.2", "copy", "native"};
+    CHECK(registry.reconcileMetadata(initial, "different", metadata, false));
+    CHECK(registry.records().front() == initial);
+    CHECK(!registry.reconcileMetadata(initial, "original", metadata, false));
+    CHECK(registry.reconcileMetadata(initial, "original", metadata, false));
+    const auto updated = registry.records().front();
+    CHECK(!registry.reconcileMetadata(updated, "different", metadata, true));
+    CHECK(!registry.save());
+    std::filesystem::remove(folder);
+    CHECK(!registry.load(path));
+    CHECK(registry.records().front().id == id);
+    CHECK(registry.records().front().packageId == "different");
+    CHECK(registry.records().front().metadata == metadata);
+}
+
 void testRegistryAssociations(const std::filesystem::path &tmp) {
     const auto folder = tmp / "copy";
     std::filesystem::create_directory(folder);
@@ -225,6 +249,7 @@ static const reluva::test::Suite kSuite("common.unit.content_identity", {
     {"local mod registry", testRegistry},
     {"registry folder diagnostics", testRegistryFolderDiagnostics},
     {"registry explicit game associations", testRegistryAssociations},
+    {"registry last-known metadata", testRegistryMetadata},
     {"registry domain quarantine and outcomes", testRegistryDomainRecovery},
     {"registry physical aliases", [](const std::filesystem::path &tmp) {
         const auto folder = tmp / "mod";
