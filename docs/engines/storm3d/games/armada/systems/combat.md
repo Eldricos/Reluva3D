@@ -545,6 +545,17 @@ From the same run's frames and draws:
   without its button or its `detectTimer` (0x500dc0, 0x4448a0); a
   detector of class 1 or 2, which no unit has, does nothing. A unit
   cloaking or uncloaking is seen as usual.
+- **Decloaking to attack** *(from the code)*: a cloaked ship sent to
+  attack flies there cloaked and presses its cloak's button (0x46dfd0)
+  once the goal's distance less its own radius is under a reach: its
+  weapons' longest for the player's or a script's `Attack` (order 5,
+  0x4279aa), its cloak's `unsafeCloakDistance` (400 in `gcloak`, 400 if
+  unsaid, 0x4fcbae) for the computer's and `AI_Attack` (order 7,
+  0x428041). The computer never chooses the cloak itself: its score is
+  the default, 0 with no ordnance (0x4fe230). A target a ship took up
+  by itself doesn't decloak it *(inferred: the idle order decloaks only
+  when hit, 0x428d56)*. Without this, the cloaked Birds of Prey that
+  Unholy Alliances sends after Sela sat beside her for good.
 - **Chasing:** a ship whose target is out of its weapons' reach flies
   to the point on its way at 0.95 of that reach from the target, set
   afresh as the target moves, and stops there; within reach it holds

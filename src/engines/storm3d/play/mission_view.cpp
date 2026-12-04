@@ -3824,6 +3824,24 @@ std::optional<gfx::Vec3> MissionView::chasePointOf(const gfx::Vec3 &from, const 
     return gfx::Vec3{to[0] - dx / flat * keep, height, to[2] - dz / flat * keep};
 }
 
+void MissionView::decloakToAttack(size_t unit, const gfx::Vec3 &at, float reach) {
+    // Its cloak's button pressed once the goal's within reach of its edge:
+    // for an attack the player or a script's Attack gave, its weapons'
+    // longest reach (order 5, 0x4279aa); for the computer's, the cloak's
+    // unsafeCloakDistance (order 7, 0x428041; 400 if unsaid, 0x4fcbae).
+    const auto order = _scriptOrders.find(unit);
+    const bool computers = order != _scriptOrders.end() && order->second.kind == ScriptOrder::Kind::kHunt;
+    const MapScene::Unit &me = _scene.units()[unit];
+    const gfx::Vec3 p = me.middle();
+    const float edge = std::hypot(at[0] - p[0], at[1] - p[1], at[2] - p[2]) - me.radius();
+    for (Combat::Special &sp : _specials[unit])
+        if (sp.kind == "cloakingdevice" || sp.kind == "phasecloakdevice") {
+            if (edge < (computers ? sp.value("unsafeCloakDistance", 400) : reach))
+                fireSpecial(unit, sp, -1);
+            return;
+        }
+}
+
 void MissionView::pursue() {
     // Out of its weapons' reach, a ship flies to the edge of it on the way
     // to its target, set afresh as the target moves; within it, it stops.
@@ -3846,10 +3864,12 @@ void MissionView::pursue() {
         float reach = 0;
         for (const Combat::Weapon &w : _weapons[i])
             reach = std::max(reach, w.range);
+        auto picked = _picked.find(i);
+        if (i < _cloaked.size() && _cloaked[i] && (picked == _picked.end() || picked->second != t))
+            decloakToAttack(i, units[size_t(t)].middle(), reach);
         auto point = chasePointOf(units[i].middle(), units[size_t(t)].middle(), reach, ship.at[1]);
         // A target it took up itself on the way somewhere it was sent, gone
         // out of reach, is let go, not chased *(guessed)*.
-        auto picked = _picked.find(i);
         if (point && !_chasing[i] && (ship.goal || _boundFor.count(i) || inWormholeQueue(i)) &&
             picked != _picked.end() && picked->second == t) {
             _targets[i] = -1;

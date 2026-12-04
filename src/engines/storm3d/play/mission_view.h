@@ -932,6 +932,8 @@ private:
     bool seenBy(size_t unit, int slot) const; // within a sight of the player or its allies
     bool attack(int target); // the selected units with weapons take it as their target: whether any did
     void pursue();
+    /** Shows a cloaked unit sent to attack `at` once it is near enough, as the original's orders do. */
+    void decloakToAttack(size_t unit, const gfx::Vec3 &at, float reach);
     void directFights();                 // with the Director's Cut: the centres, and each fighting ship's way
     void keepInside(gfx::Vec3 &p) const; // a place kept MAP_EDGE_BUFFER (100) inside the map
     const std::vector<std::vector<gfx::Vec3>> &
