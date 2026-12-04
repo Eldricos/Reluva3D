@@ -803,3 +803,8 @@ aliases participate in controller action arbitration.
 Clue's polled board-camera actions require a neutral sample after focus,
 board-screen, note-entry and modal-window transitions before resuming the
 100 ms camera repeat. Native keyboard repeat and board clicks are unchanged.
+
+Clue also retains a separate held joystick-event resolver across board and
+note/dialog transitions. Raw event camera actions are suppressed until a
+neutral action sample is observed during an active board update. Keyboard
+repeat and pointer processing retain their existing paths.

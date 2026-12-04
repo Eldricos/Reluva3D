@@ -274,6 +274,8 @@ private:
     bool _cameraFocused = true;
     bool _cameraActive = true;
     input::Resolver _cameraEvents;
+    input::Resolver _cameraHeldEvents;
+    bool _cameraEventsArmed = false;
     void moveCamera(const input::Resolver &resolver, int step);
     uint64_t _cameraNextPad = 0;
     bool _cameraPadsArmed = false;

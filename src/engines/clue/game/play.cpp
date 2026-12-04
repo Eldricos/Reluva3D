@@ -1335,6 +1335,8 @@ void Play::configureInput(const std::map<std::string, std::string> &settings) {
         action.exclusive = true;
     _cameraInput.configure(actions, settings);
     _cameraEvents.configure(actions, settings);
+    _cameraHeldEvents.configure(actions, settings);
+    _cameraHeldEvents.setContext("board");
     _cameraConfigured = true;
     clearInput();
 }
@@ -1344,6 +1346,7 @@ void Play::clearInput() {
     _cameraEvents.clear();
     _cameraNextPad = 0;
     _cameraPadsArmed = false;
+    _cameraEventsArmed = false;
 }
 
 void Play::setInputActive(bool active) {
@@ -1365,12 +1368,23 @@ void Play::handleEvent(const Event &ev) {
     }
     if (ev.type == EventType::kFocusLost) {
         _cameraFocused = false;
+        _cameraHeldEvents.clear();
         clearInput();
     } else if (ev.type == EventType::kFocusGained) {
         _cameraFocused = true;
+        _cameraHeldEvents.clear();
         clearInput();
     }
-    if (_cameraConfigured && _cameraActive && _cameraFocused && _editing < 0 && _window == Window::kNone) {
+    const bool joystickEvent = ev.type == EventType::kJoyAxis || ev.type == EventType::kJoyHat ||
+                               ev.type == EventType::kJoyButtonDown || ev.type == EventType::kJoyButtonUp ||
+                               ev.type == EventType::kJoyRemoved;
+    if (_cameraConfigured && _cameraFocused && joystickEvent)
+        _cameraHeldEvents.event(ev);
+    const bool cameraActive = _cameraConfigured && _cameraActive && _cameraFocused &&
+                              _editing < 0 && _window == Window::kNone;
+    if (!cameraActive)
+        _cameraEventsArmed = false;
+    if (cameraActive) {
         _cameraEvents.setContext("board");
         // Evaluate a single input event independently of polled controllers.
         // Preserve keyboard repeat and avoid repeating a held mouse button on
@@ -1392,7 +1406,8 @@ void Play::handleEvent(const Event &ev) {
             ev.type == EventType::kMouseMove || ev.type == EventType::kJoyButtonDown || ev.type == EventType::kJoyHat ||
             ev.type == EventType::kJoyAxis) {
             const int step = (ev.mods & keymod::kShift) ? 128 : 32;
-            moveCamera(_cameraEvents, step);
+            if (!joystickEvent || _cameraEventsArmed)
+                moveCamera(_cameraEvents, step);
         }
         _cameraEvents.clear();
     } else if (!_cameraConfigured && ev.type == EventType::kKeyDown && _editing < 0) {
@@ -1873,6 +1888,16 @@ void Play::editNote(int card) {
 void Play::update(uint64_t nowMs) {
     const uint64_t dt = _now == 0 ? 0 : std::min<uint64_t>(nowMs - _now, 100);
     _now = nowMs;
+    if (_cameraConfigured && _cameraActive && _cameraFocused && _editing < 0 && _window == Window::kNone) {
+        if (!_cameraEventsArmed) {
+            bool neutral = true;
+            for (const auto &action : inputActions())
+                neutral &= _cameraHeldEvents.value(action.id) == 0;
+            _cameraEventsArmed = neutral;
+        }
+    } else {
+        _cameraEventsArmed = false;
+    }
     if (_cameraConfigured && _cameraActive && _cameraFocused && _editing < 0 && _window == Window::kNone &&
         nowMs >= _cameraNextPad) {
         _cameraInput.clear();
