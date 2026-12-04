@@ -467,7 +467,7 @@ bool privateConfigFileMatches(const std::filesystem::path &path) {
 
 // Snapshot the existing discretionary access rules rather than assuming
 // a successful ReplaceFileW call proves that they were preserved.
-Error observeConfigDacl(const std::filesystem::path &path, std::string &out) {
+Error observeConfigAccessSecurity(const std::filesystem::path &path, std::string &out) {
     const HANDLE file = CreateFileW(path.c_str(), READ_CONTROL | FILE_READ_ATTRIBUTES,
                                     FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                                     nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
@@ -482,19 +482,27 @@ Error observeConfigDacl(const std::filesystem::path &path, std::string &out) {
                       (flags & FILE_PERSISTENT_ACLS);
     PSECURITY_DESCRIPTOR descriptor = nullptr;
     PACL acl = nullptr;
-    const bool read = safe && GetSecurityInfo(file, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION,
-                                              nullptr, nullptr, &acl, nullptr, &descriptor) == ERROR_SUCCESS;
+    PSID owner = nullptr;
+    PSID group = nullptr;
+    const bool read = safe && GetSecurityInfo(file, SE_FILE_OBJECT,
+                                              DACL_SECURITY_INFORMATION | OWNER_SECURITY_INFORMATION |
+                                                  GROUP_SECURITY_INFORMATION,
+                                              &owner, &group, &acl, nullptr, &descriptor) == ERROR_SUCCESS;
     CloseHandle(file);
     if (!read)
         return Error::fail("Cannot read configuration DACL");
     SECURITY_DESCRIPTOR_CONTROL control = 0;
     DWORD revision = 0;
     bool ok = GetSecurityDescriptorControl(descriptor, &control, &revision) &&
-              (control & SE_DACL_PRESENT) && acl && IsValidAcl(acl);
+              (control & SE_DACL_PRESENT) && acl && IsValidAcl(acl) &&
+              owner && IsValidSid(owner) && group && IsValidSid(group);
     std::string next;
     if (ok) {
         // Ignore allocator slack and defaulted/auto-inherited bookkeeping;
         // compare the actual ordered ACEs and inheritance protection.
+        // Binary SIDs carry their own lengths; retain both identity fields.
+        next.append(static_cast<const char *>(owner), GetLengthSid(owner));
+        next.append(static_cast<const char *>(group), GetLengthSid(group));
         next += (control & SE_DACL_PROTECTED) ? 'P' : 'I';
         for (DWORD i = 0; ok && i < acl->AceCount; ++i) {
             void *ace = nullptr;
@@ -1015,7 +1023,7 @@ struct PreparedAtomicFile {
     bool replacing = false;
     bool owned = false;
 #if defined(_WIN32)
-    std::string originalDacl;
+    std::string originalAccessSecurity;
 #else
     struct stat original{};
 #endif
@@ -1124,7 +1132,7 @@ Error prepareAtomicBytes(const std::filesystem::path &path, std::string_view tex
         return Error::fail("Injected temporary creation failure");
 #if defined(_WIN32)
     if (strict && replacing)
-        if (Error e = observeConfigDacl(destination, prepared.originalDacl))
+        if (Error e = observeConfigAccessSecurity(destination, prepared.originalAccessSecurity))
             return e;
     std::filesystem::path temporary;
     HANDLE file = INVALID_HANDLE_VALUE;
@@ -1311,9 +1319,9 @@ Error publishAtomicBytes(PreparedAtomicFile &prepared, const ConfigSaveFault &fa
             return Error::fail("Configuration staging DACL changed");
         if (replacing) {
             std::string current;
-            if (Error e = observeConfigDacl(destination, current))
+            if (Error e = observeConfigAccessSecurity(destination, current))
                 return e;
-            if (current != prepared.originalDacl)
+            if (current != prepared.originalAccessSecurity)
                 return Error::fail("Configuration destination DACL changed");
         }
 #else
@@ -1373,9 +1381,9 @@ Error publishAtomicBytes(PreparedAtomicFile &prepared, const ConfigSaveFault &fa
 #if defined(_WIN32)
     if (strict && replacing) {
         std::string current;
-        if (Error e = observeConfigDacl(destination, current))
+        if (Error e = observeConfigAccessSecurity(destination, current))
             return e;
-        if (current != prepared.originalDacl)
+        if (current != prepared.originalAccessSecurity)
             return Error::fail("Published configuration DACL differs; recovery required");
         const HANDLE published = CreateFileW(destination.c_str(), GENERIC_WRITE, FILE_SHARE_READ,
                                              nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);

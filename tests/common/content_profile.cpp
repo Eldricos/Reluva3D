@@ -24,7 +24,7 @@
 #include <sys/file.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
-#if defined(__linux__)
+#if defined(__linux__) || defined(__APPLE__)
 #include <sys/xattr.h>
 #endif
 #include <signal.h>
@@ -1396,14 +1396,35 @@ void testCrossGenerationPublication(const std::filesystem::path &tmp) {
 }
 
 void testExtendedMetadataRefusal(const std::filesystem::path &tmp) {
-#if defined(__linux__)
+#if defined(__linux__) || defined(__APPLE__)
     const auto path = tmp / "metadata.ini";
     Config file;
     CHECK(!file.loadStrict(path, true));
     file.set("test", "value", "old");
     CHECK(!file.saveRecoverable());
     constexpr char attribute[] = "user.reluva-test";
-    if (::setxattr(path.c_str(), attribute, "retain", 6, 0) != 0) {
+    const auto setAttribute = [&]() {
+#if defined(__APPLE__)
+        return ::setxattr(path.c_str(), attribute, "retain", 6, 0, 0);
+#else
+        return ::setxattr(path.c_str(), attribute, "retain", 6, 0);
+#endif
+    };
+    const auto getAttribute = [&](char *value, size_t size) {
+#if defined(__APPLE__)
+        return ::getxattr(path.c_str(), attribute, value, size, 0, 0);
+#else
+        return ::getxattr(path.c_str(), attribute, value, size);
+#endif
+    };
+    const auto removeAttribute = [&]() {
+#if defined(__APPLE__)
+        return ::removexattr(path.c_str(), attribute, 0);
+#else
+        return ::removexattr(path.c_str(), attribute);
+#endif
+    };
+    if (setAttribute() != 0) {
         if (errno == ENOTSUP || errno == EOPNOTSUPP) {
             std::fprintf(stderr, "SKIP extended metadata: filesystem lacks xattrs\n");
             return;
@@ -1414,22 +1435,22 @@ void testExtendedMetadataRefusal(const std::filesystem::path &tmp) {
     file.set("test", "value", "new");
     CHECK(file.saveRecoverableDetailed().state == ConfigSaveState::kFailed);
     char value[6]{};
-    CHECK(::getxattr(path.c_str(), attribute, value, sizeof(value)) == 6);
+    CHECK(getAttribute(value, sizeof(value)) == 6);
     CHECK(std::string(value, sizeof(value)) == "retain");
     CHECK(!file.loadStrict(path));
     CHECK(file.get("test", "value") == "old");
-    CHECK(::removexattr(path.c_str(), attribute) == 0);
+    CHECK(removeAttribute() == 0);
     file.set("test", "value", "new");
     CHECK(!file.saveRecoverable());
     file.set("test", "value", "proposed");
     unsigned replacements = 0;
     const auto result = file.saveRecoverableDetailed([&](ConfigSavePoint point) {
         if (point == ConfigSavePoint::kReplaceDestination && ++replacements == 2)
-            CHECK(::setxattr(path.c_str(), attribute, "retain", 6, 0) == 0);
+            CHECK(setAttribute() == 0);
         return false;
     });
     CHECK(result.state == ConfigSaveState::kRecoveryRequired);
-    CHECK(::getxattr(path.c_str(), attribute, value, sizeof(value)) == 6);
+    CHECK(getAttribute(value, sizeof(value)) == 6);
     CHECK(std::string(value, sizeof(value)) == "retain");
     CHECK(Config::reconcileSaveTransactionDetailed(path).state == ConfigReconcileState::kAbandoned);
     CHECK(!file.loadStrict(path));

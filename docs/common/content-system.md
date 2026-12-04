@@ -2017,6 +2017,18 @@ This is not native desktop, Windows/macOS or power-loss verification.
 No automatic evidence removal or replay is introduced. Path-based
 checks still require a trusted management directory.
 
+#### R1.1 access security observation checkpoint
+
+Windows replacement observations now include owner and primary group
+SIDs in addition to ordered DACL entries and protection. Any difference
+after replacement reports uncertainty; this does not establish that
+ReplaceFileW preserves owner or group on every filesystem. SACL and
+privileged security information remain outside the verified policy.
+The extended attribute regression now also uses the native macOS
+xattr signatures. Native execution is still required. Earlier CI
+2216 passed Linux and all individual engine builds but failed Windows
+tests and style; job log access was unavailable through the connector.
+
 #### R1 acceptance gate
 
 - All 48 owner decisions recorded and accepted: complete.
