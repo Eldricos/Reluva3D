@@ -2299,6 +2299,16 @@ void testStorageRetention(const std::filesystem::path &tmp) {
         std::filesystem::perms::none);
     CHECK((std::filesystem::status(root / "published" / "converted.dat").permissions() & privateMask) ==
         std::filesystem::perms::none);
+    auto nestedOutput = prepared;
+    nestedOutput[0].relative = "nested/deeper/converted.dat";
+    const auto privateNested = publishContentSaveMigration(paths.saves, root / "private-nested", {},
+        observation, nestedOutput, 64);
+    CHECK(privateNested.state == ContentSavePublicationState::kPublished);
+    CHECK((std::filesystem::status(root / "private-nested" / "nested").permissions() & privateMask) ==
+        std::filesystem::perms::none);
+    CHECK((std::filesystem::status(root / "private-nested" / "nested" / "deeper").permissions() & privateMask) ==
+        std::filesystem::perms::none);
+    CHECK(!inspectPublishedSaveMigration(root / "private-nested", {}, nestedOutput, 64));
 #endif
     CHECK(!inspectPublishedSaveMigration(root / "published", {}, prepared, 64));
     std::ofstream(root / "published" / "unexpected.dat") << "extra";

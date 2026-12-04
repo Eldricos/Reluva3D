@@ -18,6 +18,7 @@
 #else
 #include <unistd.h>
 #include <fcntl.h>
+#include <sys/stat.h>
 #endif
 #include <set>
 #include "common/types.h"
@@ -593,11 +594,14 @@ inline ContentSavePublicationResult publishContentSaveMigration(
     if (ancestors.empty() || ancestors.back() != destination.parent_path())
         return refused(Error::fail("Save publication parent must exist"));
     std::error_code ec;
+#if defined(_WIN32)
     if (!std::filesystem::create_directory(destination, ec) || ec)
         return refused(Error::fail("Cannot exclusively reserve save destination"));
-#if !defined(_WIN32)
-    // Save data may contain private user information. Restrict new
-    // destination access before writing any output, independent of umask.
+#else
+    // Restrict permissions at creation, not merely after reservation.
+    if (::mkdir(destination.c_str(), 0700) != 0)
+        return refused(Error::fail("Cannot exclusively reserve save destination"));
+    // Restore owner access if the process umask removed it.
     std::filesystem::permissions(destination, std::filesystem::perms::owner_all,
         std::filesystem::perm_options::replace, ec);
     if (ec)
@@ -615,18 +619,20 @@ inline ContentSavePublicationResult publishContentSaveMigration(
         for (const auto &part : entry.relative.parent_path()) {
             parent /= part;
             ec.clear();
-            const bool created = std::filesystem::create_directory(parent, ec);
+#if defined(_WIN32)
+            std::filesystem::create_directory(parent, ec);
             if (ec)
                 return incomplete(Error::fail("Cannot create save output parent"));
-#if !defined(_WIN32)
+#else
+            const bool created = ::mkdir(parent.c_str(), 0700) == 0;
+            if (!created && errno != EEXIST)
+                return incomplete(Error::fail("Cannot create save output parent"));
             if (created) {
                 std::filesystem::permissions(parent, std::filesystem::perms::owner_all,
                     std::filesystem::perm_options::replace, ec);
                 if (ec)
                     return incomplete(Error::fail("Cannot restrict save output parent permissions"));
             }
-#else
-            (void)created;
 #endif
             const auto status = std::filesystem::symlink_status(parent, ec);
             if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(parent, status))
@@ -637,6 +643,10 @@ inline ContentSavePublicationResult publishContentSaveMigration(
 #else
         const int outputFd = ::open(file.c_str(), O_WRONLY | O_CREAT | O_EXCL |
             O_NOFOLLOW | O_CLOEXEC, 0600);
+        if (outputFd >= 0 && ::fchmod(outputFd, 0600) != 0) {
+            ::close(outputFd);
+            return incomplete(Error::fail("Cannot restrict save output file permissions"));
+        }
         auto *handle = outputFd < 0 ? nullptr : ::fdopen(outputFd, "wb");
         if (outputFd >= 0 && !handle)
             ::close(outputFd);
