@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <map>
+#include <iterator>
 #include <functional>
 #include <cstdio>
 #include <cerrno>
@@ -416,14 +417,60 @@ struct ContentSaveCopyEntry {
 inline bool validContentSaveRelativePath(const std::filesystem::path &relative) {
     if (relative.empty() || relative.has_root_path())
         return false;
+    size_t depth = 0;
+    size_t bytes = 0;
     for (const auto &part : relative) {
         const auto raw = part.u8string();
+        if (++depth > 32 || raw.size() > 255 || raw.size() + 1 > 4096 - bytes)
+            return false;
+        bytes += raw.size() + 1;
         const std::string name(raw.begin(), raw.end());
         if (name.find_first_of("/\\") != std::string::npos || !validContentName(name))
             return false;
     }
     return true;
 }
+
+namespace contentStorageDetail {
+
+// Use portable ASCII case equivalence even on case-sensitive hosts.
+// Reject inconsistent directory spelling as well as file collisions.
+class SavePathIndex {
+public:
+    Error add(const std::filesystem::path &relative) {
+        if (!validContentSaveRelativePath(relative))
+            return Error::fail("Invalid relative save path");
+        std::string key;
+        std::filesystem::path spelling;
+        for (auto it = relative.begin(); it != relative.end(); ++it) {
+            const auto raw = it->u8string();
+            key += '/';
+            for (const auto c : raw)
+                key += static_cast<char>(c >= u8'A' && c <= u8'Z' ? c - u8'A' + u8'a' : c);
+            spelling /= *it;
+            const bool file = std::next(it) == relative.end();
+            const auto found = _entries.find(key);
+            if (found != _entries.end()) {
+                if (file || found->second.file || found->second.spelling != spelling)
+                    return Error::fail("Overlapping or inconsistently spelled save paths");
+                continue;
+            }
+            if (_entries.size() >= 65536)
+                return Error::fail("Save migration exceeds path inventory limit");
+            _entries.emplace(key, Entry{spelling, file});
+        }
+        return Error::success();
+    }
+
+private:
+    struct Entry {
+        std::filesystem::path spelling;
+        bool file;
+    };
+    std::map<std::string, Entry> _entries;
+};
+
+} // namespace contentStorageDetail
 
 /** A bounded, non-destructive save migration observation.
  * The engine supplies the explicit file list and validates/transforms the
@@ -437,15 +484,13 @@ inline Error inspectContentSaveCopy(const std::filesystem::path &source,
         return e;
     if (files.empty() || files.size() > 10000 || byteLimit == 0)
         return Error::fail("Invalid save migration bounds");
+    contentStorageDetail::SavePathIndex index;
+    for (const auto &relative : files)
+        if (Error e = index.add(relative))
+            return e;
     std::vector<ContentSaveCopyEntry> next;
     uint64_t remaining = byteLimit;
     for (const auto &relative : files) {
-         if (!validContentSaveRelativePath(relative))
-            return Error::fail("Invalid relative save path");
-        for (const auto &entry : next)
-            if (contentStorageDetail::prefix(entry.relative, relative) ||
-                contentStorageDetail::prefix(relative, entry.relative))
-                return Error::fail("Overlapping or duplicate save entries");
         const auto path = source / relative;
         std::error_code ec;
         const auto status = std::filesystem::symlink_status(path, ec);
@@ -504,15 +549,11 @@ inline Error prepareContentSaveMigration(const std::filesystem::path &source,
         return e;
     if (next.empty() || next.size() > 10000)
         return Error::fail("Invalid engine migration result count");
+    contentStorageDetail::SavePathIndex index;
     uint64_t remaining = byteLimit;
-    for (size_t i = 0; i < next.size(); ++i) {
-        const auto &entry = next[i];
-        if (!validContentSaveRelativePath(entry.relative))
-            return Error::fail("Invalid engine migration output path");
-        for (size_t j = 0; j < i; ++j)
-            if (contentStorageDetail::prefix(next[j].relative, entry.relative) ||
-                contentStorageDetail::prefix(entry.relative, next[j].relative))
-                return Error::fail("Overlapping engine migration output paths");
+    for (const auto &entry : next) {
+        if (Error e = index.add(entry.relative))
+            return e;
         if (entry.bytes.size() > remaining)
             return Error::fail("Engine migration exceeds byte budget");
         remaining -= entry.bytes.size();
@@ -536,13 +577,14 @@ inline Error inspectPublishedSaveMigration(const std::filesystem::path &destinat
         return Error::fail("Invalid migration completion observation bounds");
     std::map<std::filesystem::path, const ContentSaveCopyEntry *> seen;
     std::set<std::filesystem::path> directories;
+    contentStorageDetail::SavePathIndex index;
+    uint64_t expectedRemaining = byteLimit;
     for (const auto &entry : expected) {
-        if (!validContentSaveRelativePath(entry.relative))
-            return Error::fail("Invalid expected migration output path");
-        for (const auto &previous : seen)
-            if (contentStorageDetail::prefix(previous.first, entry.relative) ||
-                contentStorageDetail::prefix(entry.relative, previous.first))
-                return Error::fail("Overlapping expected migration output");
+        if (Error e = index.add(entry.relative))
+            return e;
+        if (entry.bytes.size() > expectedRemaining)
+            return Error::fail("Migration observation exceeds byte budget");
+        expectedRemaining -= entry.bytes.size();
         seen.emplace(entry.relative, &entry);
         for (auto parent = entry.relative.parent_path(); !parent.empty(); parent = parent.parent_path())
             directories.insert(parent);
@@ -565,10 +607,10 @@ inline Error inspectPublishedSaveMigration(const std::filesystem::path &destinat
                 return Error::fail("Unexpected migration directory");
             continue;
         }
-        if (!plainContentFile(it->path(), status) || !seen.contains(relative))
-            return Error::fail("Unexpected migration output file");
         const auto expectedEntry = seen.find(relative);
-        if (expectedEntry == seen.end() || expectedEntry->second->bytes.size() > remaining)
+        if (!plainContentFile(it->path(), status) || expectedEntry == seen.end())
+            return Error::fail("Unexpected migration output file");
+        if (expectedEntry->second->bytes.size() > remaining)
             return Error::fail("Migration observation exceeds byte budget");
         std::vector<uint8_t> actual;
         if (Error e = readContentFile(it->path(), remaining, actual))
@@ -576,6 +618,7 @@ inline Error inspectPublishedSaveMigration(const std::filesystem::path &destinat
         if (actual != expectedEntry->second->bytes)
             return Error::fail("Published migration bytes differ from reviewed output");
         remaining -= actual.size();
+        seen.erase(expectedEntry);
         ++count;
     }
     if (ec || count != expected.size())

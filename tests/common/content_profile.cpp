@@ -2254,6 +2254,21 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     CHECK(!validContentSaveRelativePath("../save.dat"));
     CHECK(!validContentSaveRelativePath("nested/CON.dat"));
     CHECK(!validContentSaveRelativePath("nested/"));
+    CHECK(!validContentSaveRelativePath(std::string(256, 'x')));
+    std::filesystem::path deep;
+    for (unsigned i = 0; i < 33; ++i)
+        deep /= "nested";
+    CHECK(!validContentSaveRelativePath(deep));
+    contentStorageDetail::SavePathIndex index;
+    CHECK(!index.add("Folder/one.dat"));
+    CHECK(!index.add("Folder/two.dat"));
+    CHECK(index.add("folder/three.dat"));
+    CHECK(index.add("Folder/ONE.dat"));
+    CHECK(index.add("Folder"));
+    CHECK(index.add("Folder/one.dat/child"));
+    contentStorageDetail::SavePathIndex reverseIndex;
+    CHECK(!reverseIndex.add("parent"));
+    CHECK(reverseIndex.add("parent/child"));
 #if !defined(_WIN32)
     CHECK(!validContentSaveRelativePath("nested\\save.dat"));
 #endif
@@ -2289,6 +2304,14 @@ void testStorageRetention(const std::filesystem::path &tmp) {
             return Error::success();
         }, prepared));
     CHECK(!std::filesystem::exists(root / "copy"));
+    auto colliding = prepared;
+    colliding.push_back({"CONVERTED.dat", {1}});
+    CHECK(publishContentSaveMigration(paths.saves, root / "case-collision", {},
+        observation, colliding, 64).state == ContentSavePublicationState::kRefused);
+    CHECK(!std::filesystem::exists(root / "case-collision"));
+    CHECK(inspectContentSaveCopy(paths.saves, root / "copy", {},
+        {"save.dat", "SAVE.dat"}, 64, observation));
+    CHECK(observation.size() == 1 && observation[0].bytes.size() == 8);
     const auto published = publishContentSaveMigration(paths.saves, root / "published", {},
         observation, prepared, 64);
     CHECK(published.state == ContentSavePublicationState::kPublished);
