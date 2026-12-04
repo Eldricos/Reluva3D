@@ -1331,6 +1331,37 @@ void testRecoverySecurityBoundaries(const std::filesystem::path &tmp) {
     CHECK(file.get("test", "value") == "new");
 }
 
+void testPublishedSecurityBoundary(const std::filesystem::path &tmp) {
+#if !defined(_WIN32)
+    const auto path = tmp / "published.ini";
+    Config file;
+    CHECK(!file.loadStrict(path, true));
+    file.set("test", "value", "old");
+    CHECK(!file.saveRecoverable());
+    file.set("test", "value", "new");
+    bool changed = false;
+    const auto result = file.saveRecoverableDetailed([&](ConfigSavePoint point) {
+        if (point == ConfigSavePoint::kSyncDirectory && !changed) {
+            // Mutate only the newly published primary, not the intent.
+            std::ifstream input(path);
+            const std::string bytes((std::istreambuf_iterator<char>(input)),
+                                    std::istreambuf_iterator<char>());
+            if (bytes.find("value=new") != std::string::npos)
+                changed = ::chmod(path.c_str(), 0644) == 0;
+        }
+        return false;
+    });
+    CHECK(changed);
+    CHECK(result.state == ConfigSaveState::kRecoveryRequired);
+    struct stat info{};
+    CHECK(::stat(path.c_str(), &info) == 0);
+    CHECK((info.st_mode & 0777) == 0644);
+    CHECK(std::filesystem::exists(tmp / "published.ini.transaction"));
+#else
+    (void)tmp;
+#endif
+}
+
 void testCrossGenerationPublication(const std::filesystem::path &tmp) {
     for (unsigned boundary = 1; boundary <= 3; ++boundary) {
         const auto directory = tmp / std::to_string(boundary);
@@ -2305,6 +2336,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"quarantine destination verification", testQuarantineDestinationVerification},
     {"cross-generation publication recheck", testCrossGenerationPublication},
     {"recovery security boundaries", testRecoverySecurityBoundaries},
+    {"published security boundary", testPublishedSecurityBoundary},
     {"extended metadata refusal", testExtendedMetadataRefusal},
     {"Windows managed access security", testWindowsManagedAccessSecurity},
     {"persistence audit regressions", testPersistenceAudit},
