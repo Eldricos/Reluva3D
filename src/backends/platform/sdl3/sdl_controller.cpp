@@ -507,8 +507,23 @@ void SdlSystem::setControllerProfile(int player, const settings::ControllerProfi
         }
         closeRawJoystick();
     }
-    if (_controllerDevice[player] != device)
+    if (_controllerDevice[player] != device) {
+        for (int index = 0; index < 2; ++index) {
+            for (int role = 0; role < 2; ++role) {
+                const auto &key = _auxiliaryDevice[index][role];
+                if (!assigned(key) || (key != oldDevice && key != device))
+                    continue;
+                invalidateNormalizedEvents(index);
+                auto &joystick = _auxiliaryJoystick[index][role];
+                if (joystick)
+                    SDL_CloseJoystick(joystick);
+                joystick = nullptr;
+                _auxiliaryArmed[index][role] = false;
+                _analogueFilter[index].reset();
+            }
+        }
         _lastAutomaticDevice[player].clear();
+    }
     _analogueFilter[player].reset();
     _controllerProfile[player] = profile;
     _controllerDevice[player] = std::move(device);
@@ -823,6 +838,9 @@ void SdlSystem::setAuxiliaryDevices(int player, std::string pedals, std::string 
     // A newly introduced or removed duplicate affects the other player's
     // eligibility too, even if its auxiliary handle is currently closed.
     const bool affectsOther = overlaps(_auxiliaryDevice[other][0]) || overlaps(_auxiliaryDevice[other][1]);
+    const auto *otherPrimary = other == 0 ? _controller.get() : _second.get();
+    const bool affectsOtherPrimary = otherPrimary && otherPrimary->connected() &&
+                                     overlaps(otherPrimary->deviceKey);
     bool affectsRaw = false;
     if (_joystick)
         for (const auto &choice : devices(true))
@@ -850,12 +868,19 @@ void SdlSystem::setAuxiliaryDevices(int player, std::string pedals, std::string 
     _auxiliaryDevice[player][0] = std::move(pedals);
     _auxiliaryDevice[player][1] = std::move(shifter);
     _pedalProfile[player] = calibration;
-    // Rebuild aliases for the changed calibration without reopening the
-    // other player's primary or interrupting its force feedback.
+    // Rebuild aliases for the changed calibration. Retire the other
+    // primary only when its own physical device changes role.
     if (player == 0)
         closePrimary();
     else
         closeSecond();
+    if (affectsOtherPrimary) {
+        invalidateNormalizedEvents(other);
+        if (other == 0)
+            closePrimary();
+        else
+            closeSecond();
+    }
 }
 
 bool SdlSystem::readAuxiliary(int player, GamepadState &out) {
@@ -881,12 +906,13 @@ bool SdlSystem::readAuxiliary(int player, GamepadState &out) {
             for (const auto &device : devicesForPlayer)
                 if (device == key)
                     ++assignments;
-        if (joystick && (!SDL_JoystickConnected(joystick) || assignments != 1)) {
+        const bool primaryClaim = key == _controllerDevice[0] || key == _controllerDevice[1];
+        if (joystick && (!SDL_JoystickConnected(joystick) || assignments != 1 || primaryClaim)) {
             SDL_CloseJoystick(joystick);
             joystick = nullptr;
             armed = false;
         }
-        if (key.empty() || key == "disabled" || key == "auto" || assignments != 1)
+        if (key.empty() || key == "disabled" || key == "auto" || assignments != 1 || primaryClaim)
             continue;
         if (!joystick)
             for (const auto &device : devices(true))
@@ -1058,6 +1084,12 @@ bool SdlSystem::ensurePrimaryController() {
         for (const auto &d : choices) {
             if (_controllerDevice[0] == "disabled")
                 break;
+            bool assignedAuxiliary = false;
+            for (const auto &roles : _auxiliaryDevice)
+                for (const auto &key : roles)
+                    assignedAuxiliary |= key == d.key;
+            if (assignedAuxiliary)
+                continue;
             if (_second && _second->connected() && SDL_GetJoystickID(_second->joystick()) == d.id)
                 continue;
             if (!_controllerDevice[0].empty() && _controllerDevice[0] != "auto" && d.key != _controllerDevice[0])
@@ -1192,6 +1224,12 @@ bool SdlSystem::readGamepad(int index, GamepadState &out) {
         for (const auto &d : choices) {
             if (_controllerDevice[1] == "disabled")
                 break;
+            bool assignedAuxiliary = false;
+            for (const auto &roles : _auxiliaryDevice)
+                for (const auto &key : roles)
+                    assignedAuxiliary |= key == d.key;
+            if (assignedAuxiliary)
+                continue;
             if (d.id == firstId)
                 continue;
             if (!_controllerDevice[1].empty() && _controllerDevice[1] != "auto" && d.key != _controllerDevice[1])

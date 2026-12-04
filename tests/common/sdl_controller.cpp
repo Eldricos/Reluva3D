@@ -834,6 +834,35 @@ void testIndependentPolling() {
 }
 
 // Explicitly assigned player two remains armed when player one disappears.
+void testPrimaryAuxiliaryConflict() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    desc.name = "Primary Role Conflict";
+    const auto id = SDL_AttachVirtualJoystick(&desc);
+    CHECK(id);
+    std::string device;
+    for (const auto &[key, name] : SdlSystem::controllerDevices())
+        if (name.starts_with("Primary Role Conflict"))
+            device = key;
+    CHECK(!device.empty());
+    sys.setControllerProfile(0, {}, device);
+    sys.setControllerProfile(1, {}, "disabled");
+    GamepadState pad{};
+    CHECK(sys.readGamepad(0, pad) && pad.deviceInstance == id);
+    sys.setAuxiliaryDevices(1, device, "", {});
+    CHECK(!sys.readGamepad(0, pad));
+    CHECK(!sys.readGamepad(1, pad));
+    sys.setAuxiliaryDevices(1, "", "", {});
+    CHECK(sys.readGamepad(0, pad) && pad.deviceInstance == id);
+    CHECK(!pad.inputReady);
+    SDL_DetachVirtualJoystick(id);
+}
+
 void testAutomaticPreferenceRecovery() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
     SdlSystem sys;
@@ -1771,6 +1800,7 @@ static const reluva::test::Suite kSuite(
         {"rumble stop recovery", [](const std::filesystem::path &) { testRumbleStopRecovery(); }},
         {"rumble recovery", [](const std::filesystem::path &) { testRumbleRecovery(); }},
         {"independent player polling", [](const std::filesystem::path &) { testIndependentPolling(); }},
+        {"primary auxiliary conflict", [](const std::filesystem::path &) { testPrimaryAuxiliaryConflict(); }},
         {"automatic preference recovery", [](const std::filesystem::path &) { testAutomaticPreferenceRecovery(); }},
         {"primary replacement", [](const std::filesystem::path &) { testPrimaryReplacement(); }},
         {"auxiliary pedal reconnection", [](const std::filesystem::path &) { testAuxiliaryPedalRemoval(); }},

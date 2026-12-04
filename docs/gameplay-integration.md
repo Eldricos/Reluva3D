@@ -965,3 +965,10 @@ and its normalized event batch before selecting a replacement. Explicit
 primary assignment changes also invalidate the other slot when an old or
 new duplicate assignment changes its eligibility. A virtual-device test
 covers preference switching and preservation of explicit assignments.
+
+Primary and auxiliary assignments now enforce exclusive physical ownership
+in both primary-selection paths and in auxiliary sampling. Conflicting
+explicit assignments remain unavailable until resolved. Changing a role
+retires affected handles and queued events, resets affected auxiliary arming
+and filters, and leaves unrelated primary force feedback alone. A virtual
+controller regression checks conflict introduction and recovery.
