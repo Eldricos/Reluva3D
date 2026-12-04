@@ -28,6 +28,14 @@ constexpr uint32_t kTeams = 0x8872d4;
 constexpr uint32_t kPlayerSlot = 0x6200;
 constexpr uint32_t kRelations = 0x86a758;
 constexpr int kSlots = 20;
+// The systems' objects by slot (+0x584): the shield group's (28) holds its
+// six facings from +0x5c; the weapon mounts are 52 to 76, each its
+// weapon's number at +0xc (docs/engines/sfc/games/sfc2/systems/ship-systems.md).
+constexpr uint32_t kSystemSlots = 0x584;
+constexpr uint32_t kShieldGroup = 28;
+constexpr uint32_t kFacings = 0x5c;
+constexpr uint32_t kFirstMount = 52;
+constexpr uint32_t kMounts = 25;
 
 } // namespace
 
@@ -84,6 +92,18 @@ Battle::Object Battle::object(int id) const {
             o.speed = readFloat(systems + 0x754 + 0x18);
             o.maxSpeed = readFloat(systems + 0x754 + 0x1c);
             o.health = readFloat(systems + 0x8bc + 0x18);
+            const uint32_t group = _cpu.read32(systems + kSystemSlots + 4 * kShieldGroup);
+            if (group && _cpu.valid(group, 0x80))
+                for (uint32_t i = 0; i < 6; ++i)
+                    if (const uint32_t facing = _cpu.read32(group + kFacings + 4 * i);
+                        facing && _cpu.valid(facing, 0x20)) {
+                        o.shield[i] = static_cast<int>(_cpu.read32(facing + 0x10));
+                        o.shieldMax[i] = static_cast<int>(_cpu.read32(facing + 0x14));
+                    }
+            for (uint32_t i = 0; i < kMounts; ++i)
+                if (const uint32_t mount = _cpu.read32(systems + kSystemSlots + 4 * (kFirstMount + i));
+                    mount && _cpu.valid(mount, 0x10))
+                    o.weapons.push_back(static_cast<int>(_cpu.read32(mount + 0xc)));
         }
     }
     return o;
@@ -105,6 +125,27 @@ int Battle::relation(int slot) const {
 
 float Battle::range(const Object &a, const Object &b) {
     return std::hypot(a.x - b.x, a.y - b.y, a.z - b.z) / 10.0f;
+}
+
+float Battle::weaponRange(int weapon) {
+    // The brackets' last edges, a tenth of the distances the weapons'
+    // code compares (0x7c5a10 for photons fired as they come, 0x4cf31f;
+    // the phasers' by weapon at 0x4cdae4).
+    switch (weapon) {
+    case 0: // Phot
+        return 31.0f;
+    case 33: // Ph1
+        return 76.0f;
+    case 34: // Ph2
+        return 51.5f;
+    case 35: // Ph3
+    case 36: // PhG
+        return 16.0f;
+    case 37: // Ph4
+        return 101.0f;
+    default:
+        return 0.0f;
+    }
 }
 
 std::vector<Battle::Object> Battle::objects() const {

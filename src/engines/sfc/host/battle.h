@@ -47,6 +47,15 @@ public:
         float phaserCharge = 0;
         float phaserCapacity = 0;
         /**
+         * Its six shield facings' strength and most, in 128ths of a box
+         * (0x480 for nine boxes): forward first, then round to the right,
+         * as hits pick them (0x44cff2).
+         */
+        int shield[6] = {};
+        int shieldMax[6] = {};
+        /** The weapons on its mounts, by their number in the shiplist's weapons (0 Phot ... 33 Ph1). */
+        std::vector<int> weapons;
+        /**
          * How its team stands to the player's, as the game reckons it
          * (0x424fbf): 1 the player's own, 2 allied, 5 neutral (a peace
          * conference's delegates), 6 enemy; 0 when there's no table.
@@ -71,6 +80,11 @@ public:
     Object object(int id) const;
     /** The range between two objects as the game shows it: a tenth of their distance (0x71be90). */
     static float range(const Object &a, const Object &b);
+    /**
+     * The farthest range a weapon fires at, by its number: the last of
+     * its range brackets; 0 for the weapons whose brackets aren't known.
+     */
+    static float weaponRange(int weapon);
 
 private:
     float readFloat(uint32_t address) const;

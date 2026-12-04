@@ -598,6 +598,12 @@ lines (each script carries every empire's) give the orders:
   on round, before it turned back, and the mines took it; the
   debriefing still said "The medicine never reached the planet", as if
   the delivery counts only when the ship lives *(seen, not traced)*.
+  The world holds two ISC police ships (POL-6, POL-8, enemies), a
+  Mine Layer (neutral) and a DefSat (enemy) besides; the police come
+  on at the colony and fire missiles and phasers. Flown by the pilot as
+  an escort ([battle.md](battle.md#the-pilot)) the frigate kept 4 from
+  the freighter all the way, but the police wore it down by the colony
+  and it fell out of the screen *(seen, not traced)*.
 - **Nor Iron Bars A Cage** (`Uni_3IronCage`): two ISC freighters
   (FSPh-115, FSPh-116) with two police ships (POL-3, POL-12) make for
   the planet; one holds the prisoners. Its lines say the prison

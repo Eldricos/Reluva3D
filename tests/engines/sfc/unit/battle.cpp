@@ -12,6 +12,7 @@
 
 #include <bit>
 #include <cmath>
+#include <vector>
 
 using namespace reluva;
 
@@ -62,6 +63,23 @@ struct Fixture {
         writeFloat(cpu, a + 0xa0, 0.0f);
         cpu.write32(kWorld + 0x30 + 4 * uint32_t(id), a);
     }
+    // The player's shields, nine boxes a facing, and weapons on its mounts.
+    void arm(const int (&shield)[6], const std::vector<int> &weapons) {
+        const uint32_t systems = cpu.read32(cpu.read32(kWorld + 0x30 + 4 * 1024) + 0xac8);
+        const uint32_t group = allocate(0x80);
+        cpu.write32(systems + 0x584 + 4 * 28, group);
+        for (uint32_t i = 0; i < 6; ++i) {
+            const uint32_t facing = allocate(0x20);
+            cpu.write32(facing + 0x10, uint32_t(shield[i]));
+            cpu.write32(facing + 0x14, 0x480);
+            cpu.write32(group + 0x5c + 4 * i, facing);
+        }
+        for (uint32_t i = 0; i < weapons.size(); ++i) {
+            const uint32_t mount = allocate(0x20);
+            cpu.write32(mount + 0xc, uint32_t(weapons[i]));
+            cpu.write32(systems + 0x584 + 4 * (52 + i), mount);
+        }
+    }
     Fixture() {
         cpu.write32(kWorld + 0x24, 1024);
         const uint32_t teams = allocate(0x6204);
@@ -93,6 +111,7 @@ void testObjects() {
     CHECK(delegate.relation == 5 && !delegate.friendly() && !delegate.hostile());
     CHECK(enemy.relation == 6 && enemy.hostile());
     CHECK(me.target == 1026);
+    CHECK(me.weapons.empty() && me.shieldMax[0] == 0);
     CHECK(me.health == 1.0f && me.phaserCharge == 3.0f && me.phaserCapacity == 4.0f);
     CHECK(me.speed == 10.0f && me.maxSpeed == 31.0f);
     CHECK(std::fabs(sfc::Battle::range(me, delegate) - 30.0f) < 0.01f);
@@ -115,27 +134,70 @@ bool pressed(const std::vector<sfc::Pilot::Action> &got, uint32_t key) {
     return false;
 }
 
-// The pilot's first inputs: red alert, the speed raised, the nearest
-// enemy chosen; then, the enemy forward on the right at range 5, the
-// helm's follow, the right-forward shield reinforced, and a shot.
+// The pilot's first inputs: red alert and the nearest enemy chosen;
+// then, the enemy forward on the right at range 5, the helm's follow,
+// the right-forward shield reinforced, the speed raised and a shot.
 void testPilot() {
     Fixture f;
     sfc::Pilot pilot(f.cpu);
     const auto got = fly(pilot, 20);
-    CHECK(got.size() >= 10);
-    if (got.size() < 10)
+    CHECK(got.size() >= 6);
+    if (got.size() < 6)
         return;
     CHECK(got[0].key == 'r');
-    CHECK(got[1].key == 's');
-    CHECK(got[7].key == '`');
+    CHECK(got[1].key == '`');
     CHECK(pressed(got, key::kKpMultiply));
     CHECK(pressed(got, key::kKp0 + 9));
+    CHECK(pressed(got, 's'));
     CHECK(pressed(got, 'z'));
 }
 
-// An enemy astern isn't fired at: the frigate's weapons bear forward.
+// Of the two shields the enemy is between, the weaker is reinforced: at
+// 37 degrees to the right, the forward one when it's down to four boxes.
+void testWeakerShield() {
+    Fixture f;
+    f.arm({4 * 128, 0x480, 0x480, 0x480, 0x480, 0x480}, {0, 33});
+    sfc::Pilot pilot(f.cpu);
+    const auto got = fly(pilot, 20);
+    CHECK(pressed(got, key::kKp0 + 8));
+    CHECK(!pressed(got, key::kKp0 + 9));
+    const sfc::Battle::Object me = sfc::Battle(f.cpu).object(1024);
+    CHECK(me.shield[0] == 4 * 128 && me.shieldMax[0] == 0x480);
+    CHECK(me.weapons.size() == 2 && me.weapons[0] == 0 && me.weapons[1] == 33);
+}
+
+// Each weapon by its reach: photons (31) aren't fired at range 40, nor
+// phasers that aren't charged; Ph-1s (76) are, charged.
+void testReach() {
+    CHECK(sfc::Battle::weaponRange(0) == 31.0f);
+    CHECK(sfc::Battle::weaponRange(33) == 76.0f);
+    CHECK(sfc::Battle::weaponRange(7) == 0.0f);
+    Fixture f;
+    const int whole[6] = {0x480, 0x480, 0x480, 0x480, 0x480, 0x480};
+    f.arm(whole, {0});
+    const uint32_t enemy = f.cpu.read32(kWorld + 0x30 + 4 * 1026);
+    writeFloat(f.cpu, enemy + 0x34, 400.0f);
+    writeFloat(f.cpu, enemy + 0x38, 0.0f);
+    sfc::Pilot pilot(f.cpu);
+    CHECK(!pressed(fly(pilot, 20), 'z'));
+
+    Fixture g;
+    g.arm(whole, {33});
+    const uint32_t far = g.cpu.read32(kWorld + 0x30 + 4 * 1026);
+    writeFloat(g.cpu, far + 0x34, 400.0f);
+    writeFloat(g.cpu, far + 0x38, 0.0f);
+    sfc::Pilot phasers(g.cpu);
+    CHECK(pressed(fly(phasers, 20), 'z'));
+}
+
+// An enemy close astern: the aft shield reinforced, the speed lowered to
+// turn tighter, and no photon fired, its tubes bearing forward.
 void testAstern() {
     Fixture f;
+    const int whole[6] = {0x480, 0x480, 0x480, 0x480, 0x480, 0x480};
+    f.arm(whole, {0});
+    const uint32_t me = f.cpu.read32(kWorld + 0x30 + 4 * 1024);
+    writeFloat(f.cpu, f.cpu.read32(me + 0xac8) + 0x754 + 0x18, 31.0f);
     const uint32_t enemy = f.cpu.read32(kWorld + 0x30 + 4 * 1026);
     writeFloat(f.cpu, enemy + 0x34, -50.0f);
     writeFloat(f.cpu, enemy + 0x38, 0.0f);
@@ -143,6 +205,7 @@ void testAstern() {
     const auto got = fly(pilot, 20);
     CHECK(pressed(got, key::kKpMultiply));
     CHECK(pressed(got, key::kKp0 + 2));
+    CHECK(pressed(got, 'a'));
     CHECK(!pressed(got, 'z'));
 }
 
@@ -156,10 +219,12 @@ void testNoBattle() {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("sfc.unit.battle",
-                                        {
-                                            {"objects", [](const std::filesystem::path &) { testObjects(); }},
-                                            {"pilot", [](const std::filesystem::path &) { testPilot(); }},
-                                            {"astern", [](const std::filesystem::path &) { testAstern(); }},
-                                            {"no battle", [](const std::filesystem::path &) { testNoBattle(); }},
-                                        });
+static const reluva::test::Suite
+    kSuite("sfc.unit.battle", {
+                                  {"objects", [](const std::filesystem::path &) { testObjects(); }},
+                                  {"pilot", [](const std::filesystem::path &) { testPilot(); }},
+                                  {"weaker shield", [](const std::filesystem::path &) { testWeakerShield(); }},
+                                  {"reach", [](const std::filesystem::path &) { testReach(); }},
+                                  {"astern", [](const std::filesystem::path &) { testAstern(); }},
+                                  {"no battle", [](const std::filesystem::path &) { testNoBattle(); }},
+                              });

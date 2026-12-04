@@ -250,6 +250,43 @@ its two warp engines of 6 and impulse of 3, with no APR. SYSTEMS showed
   tick, at most the charge, and nothing while +0xc0 is 0
   *(from the code)*.
 
+### The shields
+
+The shield group (slot 28) holds its six facings at +0x5c to +0x70,
+forward first and then round to the right, the order hits pick them
+in; each facing is a system of its own (vtable 0x72130c) with its
+strength at +0x10 and its most at +0x14, in 128ths of a box like the
+others' health (0x480 for an F-FF's nine boxes) *(confirmed)*. Surveyed
+through a fight against one raider, the forward facing fell to 0x2e8
+and the left-aft to 0x416 while the rest stayed whole, as the raider
+was ahead and then astern, and both were back at their most 2,000
+frames later.
+
+### The weapons' reach
+
+Each weapon mount (slots 52 to 76) keeps its weapon's number in the
+shiplist's weapons list at +0xc: 0 for photons, 33 for Ph-1, 35 for
+Ph-3 *(confirmed: an F-FF's two tubes and three phasers, against its
+row)*. What a weapon reaches is in the program's tables of range
+brackets, as distances (a tenth of them the range shown) *(from the
+code)*:
+
+| Weapon | Brackets' table | Last edge | Reach (range) |
+|---|---|---|---|
+| Ph-1 (33) | 0x7c567c, 11 | 760 | 76 |
+| Ph-2 (34) | 0x7c56d8, 8 | 515 | 51.5 |
+| Ph-3, Ph-G (35, 36) | 0x7c571c, 6 | 160 | 16 |
+| Ph-4 (37) | 0x7c5784, 13 | 1010 | 101 |
+| Photons (0) | 0x7c5a10, 7 | 310 fired as they come | 31 |
+
+The phasers' table is chosen by weapon at 0x4cdae4. The photon tube's
+own test (0x4cf31f), on the distance to its target and the way it's
+fired (+0x100): as they come, within 310 (50 for a tube whose +0xfc is
+12); overloaded (1), within 90; proximity (3), from 90 to 560. The
+other weapons have tables of their own (0x7c5460 and 0x7c5564 among
+the disruptor and plasma code, 0x7c4e78, 0x7c5d4c) whose weapons
+aren't tied to them yet.
+
 ### The shields on the display
 
 The ship display draws each facing as a gauge of seven dots, not a dot
@@ -271,8 +308,10 @@ with an ADD_12 number also mount ADD weapons *(confirmed)*.
 
 ## In Reluva
 
-Not yet: `ShipList` reads the numbers, and nothing yet makes systems of
-them or plays a battle.
+`ShipList` reads the numbers; nothing yet makes systems of them or plays
+a battle. The battle reader the pilot uses (`Battle`, in
+[battle.md](battle.md)) reads a hosted game's shield facings and its
+mounts' weapons as above, and each weapon's reach.
 
 ## Sources and checks
 
@@ -286,7 +325,8 @@ them or plays a battle.
   The fields' names are the game's own, from its serializers; the
   chart codes' names from its damage log (0x4472aa); the officers by
   their classes' names; the priorities by the Engineering panel's
-  pictures. 2.0.3.6's
+  pictures; the shields' facings and the weapons' range tables from the
+  surveys below and the weapons' code (0x4cdae4, 0x4cf31f). 2.0.3.6's
   program for the ADD systems.
 - **How it was checked:** 1.0 hosted, `-fixed-clock`, from a campaign
   save to its first battle and some fire: the damage method watched (77
@@ -295,7 +335,8 @@ them or plays a battle.
   SYSTEMS read, and the shield dots counted in screenshots. A second
   run the same way to frame 20,720 watched repair: 8,792 grants of
   points, each system's cost and weight read as it was repaired, and the
-  rates against the tick's length.
+  rates against the tick's length. A third, with the player's systems
+  surveyed at four frames, for the facings and mounts.
 
 ## Open questions
 

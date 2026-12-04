@@ -5,6 +5,7 @@
 
 #include "common/events.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 
@@ -21,8 +22,17 @@ Action press(uint32_t key) {
 // The game's keys (Assets/specs/bindings.ini, and the readme's list).
 constexpr uint32_t kRedAlert = 'r';
 constexpr uint32_t kFaster = 's';
+constexpr uint32_t kSlower = 'a';
 constexpr uint32_t kFire = 'z';
 constexpr uint32_t kNearestEnemy = '`';
+constexpr uint32_t kNextTarget = 't';
+constexpr uint32_t kTransporters = 'n';
+// On the transporters' panel: the first icon under BEAM OUT, and ENERGIZE
+// (docs/engines/sfc/games/sfc2/systems/hosting.md).
+constexpr int kBeamOutX = 50;
+constexpr int kBeamOutY = 427;
+constexpr int kEnergizeX = 62;
+constexpr int kEnergizeY = 380;
 // The keypad's shield keys, by the shield facing the enemy: forward, then
 // round to the right (ReinforceForwardShield, ...RightShield, ...).
 constexpr uint32_t kReinforce[6] = {key::kKp0 + 8, key::kKp0 + 9, key::kKp0 + 3,
@@ -34,27 +44,228 @@ constexpr uint32_t kReinforce[6] = {key::kKp0 + 8, key::kKp0 + 9, key::kKp0 + 3,
 // let raiders sit off the beam as often.
 constexpr uint32_t kFollow = key::kKpMultiply;
 
-// It fires with the target within kFireArc degrees of the bow, at any
-// range (the game fires what bears, is ready and reaches, a frigate's
-// photons from far off): when its phasers are at least kVolley charged,
-// and every kPhotonEvery frames whatever their charge. Firing at every
-// chance left a damaged frigate's phasers at a quarter, its shots soaked
-// by a raider that repaired as fast. Holding fire for range or a narrow
-// arc, or breaking off when hurt, lost fights: raiders are faster.
+// It fires photons with the target within kFireArc degrees of the bow
+// (the frigate's tubes bear forward) and their reach, every kPhotonEvery
+// frames, as they arm; phasers whenever they're at least kVolley charged
+// and it's within their reach, wherever it bears: the game fires only the
+// mounts whose arcs hold it. Firing phasers at every
+// chance left a damaged frigate's at a quarter, its shots soaked by a
+// raider that repaired as fast. Breaking off when hurt lost fights:
+// raiders are faster.
 constexpr float kFireArc = 90.0f;
 constexpr float kVolley = 0.75f;
-
-// Frames between shots, choices of target and presses of follow.
-constexpr uint64_t kFireEvery = 30;
 constexpr uint64_t kPhotonEvery = 240;
-constexpr uint64_t kSelectEvery = 4;
-constexpr uint64_t kReselectEvery = 120;
-constexpr uint64_t kFollowEvery = 60;
-// Presses of S go on, the speed the helm is given rising a step a press:
-// the first, as a mission starts, can come before its helm takes them.
-constexpr uint64_t kSpeedEvery = 90;
+// Presses the game is given time to answer before the same again: a shot,
+// a change of target, a turn the follow begins, a step of speed.
+constexpr uint64_t kFireSettle = 30;
+constexpr uint64_t kSelectSettle = 4;
+constexpr uint64_t kFollowSettle = 60;
+constexpr uint64_t kSpeedSettle = 30;
+// Follow is pressed again once the target is this far off the bow.
+constexpr float kOffCourse = 20.0f;
+// With the target nearer than kCloseIn and more than kTurnArc degrees off
+// the bow, it slows to kTurnSpeed of its most: slower ships turn tighter,
+// and at full speed raiders sat on its beam.
+constexpr float kCloseIn = 15.0f;
+constexpr float kTurnArc = 60.0f;
+constexpr float kTurnSpeed = 0.5f;
+// A nearer enemy is taken when it's this much nearer than the one held.
+constexpr float kNearer = 0.7f;
+
+// What the ship's weapons reach: the photons', the phasers', and whether
+// it has weapons whose reach isn't known (then any range will do).
+struct Reach {
+    float photons = 0;
+    float phasers = 0;
+    bool unknown = false;
+};
+
+Reach reach(const Battle::Object &ship) {
+    Reach r;
+    for (const int w : ship.weapons) {
+        const float range = Battle::weaponRange(w);
+        if (range == 0)
+            r.unknown = true;
+        else if (w == 0)
+            r.photons = std::max(r.photons, range);
+        else
+            r.phasers = std::max(r.phasers, range);
+    }
+    if (ship.weapons.empty())
+        r.unknown = true;
+    return r;
+}
+
+// Of the facing the target is on and the one it is nearer, the weaker
+// against its most: the one a hit would break first.
+int weakerFacing(const Battle::Object &ship, float bearing) {
+    const float sector = (bearing + 360.0f) / 60.0f;
+    const int facing = static_cast<int>(std::floor(sector + 0.5f)) % 6;
+    const int next = (sector + 0.5f - std::floor(sector + 0.5f)) >= 0.5f ? (facing + 1) % 6 : (facing + 5) % 6;
+    auto strength = [&](int i) {
+        return ship.shieldMax[i] > 0 ? float(ship.shield[i]) / float(ship.shieldMax[i]) : 1.0f;
+    };
+    return strength(next) < strength(facing) ? next : facing;
+}
+
+// An escort keeps kStation from the ship escorted, its speed that ship's
+// and kCatchUp more for each unit of range beyond. Promises to Keep's
+// freighter screens what's within range 15 of it from the mines.
+constexpr float kStation = 4.0f;
+// Once it or the ship escorted has been hurt, it fires on enemies within
+// kDefend of that ship from where it is, keeping by it: chased, Promises
+// to Keep's police ships drew it out of the freighter's screen, and fired
+// on before they had attacked, they turned on it.
+constexpr float kDefend = 12.0f;
+constexpr float kCatchUp = 2.0f;
+constexpr uint64_t kAimSettle = 8;
+// A delivery is run when the escort is on the inside of the ship escorted,
+// kInside nearer the destination than it, and that ship is within
+// kNearDestination of it (Promises to Keep's freighter circles the colony
+// about 33 out); the cargo is beamed within kBeamReach (13.6 in orbit),
+// ENERGIZE pressed kEnergizePresses times, kEnergizeEvery frames apart.
+constexpr float kInside = 3.0f;
+constexpr float kNearDestination = 40.0f;
+constexpr float kBeamReach = 13.0f;
+constexpr int kEnergizePresses = 4;
+constexpr uint64_t kEnergizeEvery = 20;
+
+Action click(int x, int y) {
+    return Action{0, x, y};
+}
+
+const Battle::Object *named(const std::vector<Battle::Object> &ships, const std::string &name) {
+    for (const Battle::Object &s : ships)
+        if (s.name == name)
+            return &s;
+    return nullptr;
+}
+
+float bearingOf(const Battle::Object &from, const Battle::Object &to) {
+    // In degrees from the bow, positive to the right: the heading turned
+    // a quarter clockwise is the right.
+    const float dx = to.x - from.x;
+    const float dy = to.y - from.y;
+    const float ahead = dx * from.headingX + dy * from.headingY;
+    const float right = dx * from.headingY - dy * from.headingX;
+    return std::atan2(right, ahead) * 57.29578f;
+}
 
 } // namespace
+
+void Pilot::fire(uint64_t frame, const Battle::Object &player, const Battle::Object &target, std::vector<Action> &out) {
+    const float range = Battle::range(player, target);
+    const float bearing = bearingOf(player, target);
+    if (const int shield = weakerFacing(player, bearing); shield != _shield) {
+        _shield = shield;
+        out.push_back(press(kReinforce[shield]));
+    }
+    const Reach r = reach(player);
+    const float charge = player.phaserCapacity > 0 ? player.phaserCharge / player.phaserCapacity : 1.0f;
+    const bool photons = std::fabs(bearing) <= kFireArc && (r.unknown || range <= r.photons) && frame >= _nextPhoton;
+    const bool phasers = (r.unknown || range <= r.phasers) && charge >= kVolley;
+    if (frame >= _nextFire && (photons || phasers)) {
+        _nextFire = frame + kFireSettle;
+        if (photons)
+            _nextPhoton = frame + kPhotonEvery;
+        out.push_back(press(kFire));
+    }
+}
+
+bool Pilot::aim(uint64_t frame, const Battle::Object &player, const Battle::Object &object, std::vector<Action> &out) {
+    // The order T goes through what's near isn't fixed: pressed until it's there.
+    if (player.target == object.id)
+        return false;
+    if (frame >= _nextSelect) {
+        _nextSelect = frame + kAimSettle;
+        out.push_back(press(kNextTarget));
+    }
+    return true;
+}
+
+void Pilot::steer(uint64_t frame, const Battle::Object &player, const Battle::Object &object, float wanted,
+                  std::vector<Action> &out) {
+    const float bearing = bearingOf(player, object);
+    if ((object.id != _followed || std::fabs(bearing) > kOffCourse) && frame >= _nextFollow) {
+        _followed = object.id;
+        _nextFollow = frame + kFollowSettle;
+        out.push_back(press(kFollow));
+    }
+    wanted = std::clamp(wanted, 0.0f, player.maxSpeed);
+    if (std::fabs(player.speed - wanted) > 0.5f && frame >= _nextSpeed) {
+        _nextSpeed = frame + kSpeedSettle;
+        out.push_back(press(player.speed < wanted ? kFaster : kSlower));
+    }
+}
+
+std::vector<Pilot::Action> Pilot::escorting(uint64_t frame, const Battle::Object &player,
+                                            const std::vector<Battle::Object> &ships) {
+    std::vector<Action> out;
+    const Battle::Object *escorted = named(ships, _escort);
+    if (!escorted)
+        return out;
+    const Battle::Object *to = _deliver.empty() ? nullptr : named(ships, _deliver);
+    const float apart = Battle::range(player, *escorted);
+    if (to && _delivery == Delivery::kWaiting && Battle::range(*escorted, *to) < kNearDestination &&
+        Battle::range(player, *to) < Battle::range(*escorted, *to) - kInside)
+        _delivery = Delivery::kRunning;
+    if (to && _delivery == Delivery::kRunning) {
+        if (aim(frame, player, *to, out))
+            return out;
+        steer(frame, player, *to, player.maxSpeed, out);
+        if (Battle::range(player, *to) <= kBeamReach) {
+            out.push_back(press(kTransporters));
+            out.push_back(click(kBeamOutX, kBeamOutY));
+            _nextEnergize = frame + kEnergizeEvery;
+            _delivery = Delivery::kReturning;
+        }
+    } else {
+        if (_delivery == Delivery::kReturning && apart <= kStation)
+            _delivery = Delivery::kDone;
+        if (_delivery == Delivery::kReturning && _energized < kEnergizePresses && frame >= _nextEnergize) {
+            ++_energized;
+            _nextEnergize = frame + kEnergizeEvery;
+            out.push_back(click(kEnergizeX, kEnergizeY));
+        }
+        const float wanted =
+            _delivery == Delivery::kReturning ? player.maxSpeed : escorted->speed + kCatchUp * (apart - kStation);
+        const Battle::Object *foe = nullptr;
+        for (const Battle::Object &s : ships)
+            if (s.hostile() && Battle::range(s, *escorted) < kDefend &&
+                (!foe || Battle::range(player, s) < Battle::range(player, *foe)))
+                foe = &s;
+        _attacked = _attacked || player.health < 1.0f || escorted->health < 1.0f;
+        if (foe && _attacked && _delivery != Delivery::kReturning) {
+            // The helm holds on the ship escorted while the target is the enemy.
+            if (player.target != foe->id && frame >= _nextSelect) {
+                _nextSelect = frame + kAimSettle;
+                out.push_back(press(kNearestEnemy));
+            }
+            if (std::fabs(player.speed - wanted) > 0.5f && frame >= _nextSpeed) {
+                _nextSpeed = frame + kSpeedSettle;
+                out.push_back(press(player.speed < wanted ? kFaster : kSlower));
+            }
+            if (player.target == foe->id)
+                fire(frame, player, *foe, out);
+        } else {
+            if (aim(frame, player, *escorted, out))
+                return out;
+            steer(frame, player, *escorted, wanted, out);
+        }
+    }
+    char line[240];
+    std::snprintf(line, sizeof line,
+                  "pilot: health %.2f, escorting %d at range %.1f, speed %.1f of its %.1f; %s at %.1f, %s",
+                  double(player.health), escorted->id, double(apart), double(player.speed), double(escorted->speed),
+                  _deliver.c_str(), to ? double(Battle::range(player, *to)) : 0.0,
+                  _delivery == Delivery::kWaiting     ? "waiting"
+                  : _delivery == Delivery::kRunning   ? "running in"
+                  : _delivery == Delivery::kReturning ? "going back"
+                                                      : "delivered");
+    if (_lastNote != line)
+        _note = _lastNote = line;
+    return out;
+}
 
 std::set<int> Pilot::hostiles(const std::vector<Battle::Object> &ships, int player) {
     // As the game reckons the sides (Battle::Object::relation): neutrals,
@@ -100,65 +311,66 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
         _playerId = playerId;
         _started = false;
         _shield = -1;
+        _followed = -1;
     }
     if (!_started) {
         _started = true;
-        _lastSelect = frame;
-        return {press(kRedAlert), press(kFaster), press(kFaster), press(kFaster),
-                press(kFaster),   press(kFaster), press(kFaster), press(kNearestEnemy)};
+        _nextSelect = frame + kSelectSettle;
+        if (!_escort.empty())
+            return {press(kRedAlert)};
+        return {press(kRedAlert), press(kNearestEnemy)};
     }
+    if (!_escort.empty())
+        return escorting(frame, *player, ships);
 
+    // Each choice from what the ship sees: its target, how it bears, how
+    // fast it goes, how strong its shields are and what its weapons reach.
     // The game's own "nearest enemy" picks the target: again when the one
-    // held isn't hostile, and every so often, as others come nearer.
+    // held isn't hostile, or another has come much nearer.
     const std::set<int> foes = hostiles(ships, playerId);
     const bool held = foes.count(player->target) != 0;
-    if ((!held && frame - _lastSelect >= kSelectEvery) || frame - _lastSelect >= kReselectEvery) {
-        _lastSelect = frame;
-        return {press(kNearestEnemy)};
-    }
     const Battle::Object *target = nullptr;
-    for (const Battle::Object &s : ships)
-        if (s.id == player->target && held)
+    const Battle::Object *nearest = nullptr;
+    for (const Battle::Object &s : ships) {
+        if (held && s.id == player->target)
             target = &s;
+        if (foes.count(s.id) && (!nearest || Battle::range(*player, s) < Battle::range(*player, *nearest)))
+            nearest = &s;
+    }
+    const bool nearer =
+        target && nearest && Battle::range(*player, *nearest) < kNearer * Battle::range(*player, *target);
+    if ((!held || nearer) && nearest && frame >= _nextSelect) {
+        _nextSelect = frame + kSelectSettle;
+        out.push_back(press(kNearestEnemy));
+        return out;
+    }
     if (!target)
         return out;
 
     const float range = Battle::range(*player, *target);
-    // Where the target bears, in degrees from the bow, positive to the
-    // right: the heading turned a quarter clockwise is the right.
-    const float dx = target->x - player->x;
-    const float dy = target->y - player->y;
-    const float ahead = dx * player->headingX + dy * player->headingY;
-    const float right = dx * player->headingY - dy * player->headingX;
-    const float bearing = std::atan2(right, ahead) * 57.29578f;
+    const float bearing = bearingOf(*player, *target);
 
-    if (frame >= _nextFollow) {
-        _nextFollow = frame + kFollowEvery;
+    if ((target->id != _followed || std::fabs(bearing) > kOffCourse) && frame >= _nextFollow) {
+        _followed = target->id;
+        _nextFollow = frame + kFollowSettle;
         out.push_back(press(kFollow));
     }
-    // The shield the target faces, of six, each 60 degrees from the bow's.
-    const int shield = static_cast<int>(std::floor((bearing + 30.0f + 360.0f) / 60.0f)) % 6;
-    if (shield != _shield) {
-        _shield = shield;
-        out.push_back(press(kReinforce[shield]));
+    const float wanted =
+        range < kCloseIn && std::fabs(bearing) > kTurnArc ? kTurnSpeed * player->maxSpeed : player->maxSpeed;
+    if (std::fabs(player->speed - wanted) > 0.5f && frame >= _nextSpeed) {
+        _nextSpeed = frame + kSpeedSettle;
+        out.push_back(press(player->speed < wanted ? kFaster : kSlower));
     }
-    if (frame >= _nextSpeed) {
-        _nextSpeed = frame + kSpeedEvery;
-        out.push_back(press(kFaster));
-    }
-    const float charge = player->phaserCapacity > 0 ? player->phaserCharge / player->phaserCapacity : 1.0f;
-    if (std::fabs(bearing) <= kFireArc && frame >= _nextFire && (charge >= kVolley || frame >= _nextPhoton)) {
-        _nextFire = frame + kFireEvery;
-        _nextPhoton = frame + kPhotonEvery;
-        out.push_back(press(kFire));
-    }
-    char line[200];
+    fire(frame, *player, *target, out);
+    // The shields in boxes, forward first and round to the right.
+    char line[240];
     std::snprintf(line, sizeof line,
-                  "pilot: ship %d health %.2f phasers %.0f/%.0f, target %d health %.2f at range %.0f bearing %.0f, %zu "
-                  "hostile",
+                  "pilot: ship %d health %.2f phasers %.0f/%.0f shields %d %d %d %d %d %d, target %d health %.2f at "
+                  "range %.0f bearing %.0f, %zu hostile",
                   playerId, double(player->health), double(player->phaserCharge), double(player->phaserCapacity),
-                  target->id, double(target->health), double(range), double(std::round(bearing / 10.0f) * 10.0f),
-                  foes.size());
+                  player->shield[0] / 128, player->shield[1] / 128, player->shield[2] / 128, player->shield[3] / 128,
+                  player->shield[4] / 128, player->shield[5] / 128, target->id, double(target->health), double(range),
+                  double(std::round(bearing / 10.0f) * 10.0f), foes.size());
     if (_lastNote != line)
         _note = _lastNote = line;
     return out;

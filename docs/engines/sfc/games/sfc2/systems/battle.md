@@ -72,18 +72,39 @@ Each frame it reads the battle and gives one input, a key or a click
 frame left the speed at 1):
 
 - At the start of a battle, and whenever the game moves the player to
-  another ship when theirs is lost, red alert, the speed raised, and the
-  game's nearest enemy chosen (the backquote). It chooses again when its
-  target isn't an enemy, and every 120 frames.
-- It follows the target with the helm's own steering (the keypad's *,
-  pressed every 60 frames so that it holds on whatever the target now
-  is), and presses S every 90 frames.
-- It reinforces the shield facing the target (the keypad: 8 forward, 9,
-  3, 2, 1, 7 round to the right).
-- It fires with the target within 90 degrees of the bow, at any range
-  (the game fires what bears, is ready and reaches): when its phasers
-  are three-quarters charged or more, and every 240 frames whatever
-  their charge, for the photons.
+  another ship when theirs is lost, red alert and the game's nearest
+  enemy chosen (the backquote). It chooses again when its target isn't
+  an enemy, or when another enemy is under 0.7 of the target's range.
+- It follows the target with the helm's own steering (the keypad's *),
+  pressed again when the target changes or is more than 20 degrees off
+  the bow, and at most every 60 frames (the time a turn takes to show).
+- Its speed follows what it sees: the most it can make, but half that
+  with the target within range 15 and more than 60 degrees off the bow
+  (S and A, a step a press, 30 frames apart): slower ships turn tighter,
+  and at full speed raiders sat on its beam.
+- Of the two shield facings the target is between (the keypad: 8
+  forward, 9, 3, 2, 1, 7 round to the right), it reinforces the weaker
+  against its most, read from the ship
+  ([ship-systems.md](ship-systems.md#the-shields)).
+- It fires each kind of weapon at its own reach, read from the ship's
+  mounts and the program's range tables
+  ([ship-systems.md](ship-systems.md#the-weapons-reach)): photons with
+  the target within 90 degrees of the bow (the frigate's tubes bear
+  forward) and range 31, every 240 frames as they arm; phasers when
+  they're three-quarters charged and the target within their reach
+  (76 for Ph-1), wherever it bears, since the game fires only the
+  mounts whose arcs hold it. Weapons whose reach isn't known are fired
+  at any range.
+- Told to escort a ship (`-escort`), it keeps 4 from it instead,
+  targeting it by T and following it, its speed that ship's and 2 more
+  for each unit of range beyond. Once it or that ship has been hurt, it
+  fires on enemies within 12 of that ship from where it is, the enemy
+  targeted and the speed kept to the escort's. Told to deliver too
+  (`-deliver`), it runs in to the object named once it's on the inside
+  of the ship escorted (3 nearer the object than that ship, and that
+  ship within 40 of it), opens the transporters (N) within range 13,
+  clicks the first BEAM OUT icon, ENERGIZE four times, and goes back at
+  full speed.
 
 What it did, played, as it was changed:
 
@@ -95,10 +116,16 @@ What it did, played, as it was changed:
 | Peace In Our Times, a light cruiser (F-NEC) | Not tried | Lost at 5:23: it lived through the arrival, 146 damage taken and 126 done |
 | Peace In Our Times, a light and a heavy cruiser (F-NCL, F-CAR), turned away from Organia as the diplomat went | Not tried | Won at 4:41 ("Victory"), no ship lost |
 | Peace In Our Times, a destroyer (F-DD+), turned away the same way | Not tried | Lost at 3:47, two minutes after the ISC came |
+| Convoy Escort, the frigate alone, the pilot reading its shields and its weapons' reach and slowing to turn | Won each time | Won at 2:39 (Astounding Victory): 219 damage done, 33 taken, all on the shields |
+| Promises to Keep, the frigate escorting the freighter | Lost on the way back from the colony | Lost: kept 4 from the freighter for 13,000 frames, through the minefield, but the police ships (I-POL) attacked it at the colony whether it fired or not; its engines hit, it fell back out of the screen at 6 against the freighter's 15, before the delivery |
 
 What didn't help: breaking off when hurt (raiders are faster, and
 followed), steering itself rather than by the helm (raiders sat off the
-beam as often), holding fire for range 8 or for full phasers.
+beam as often), holding fire for range 8 or for full phasers. As an
+escort: fighting the police ships as in a battle, which chased them
+out of the freighter's screen into the mines (lost at range 17 from
+it), and firing on them before they had attacked, which brought them
+on sooner (hurt from frame 18,800, against 20,100).
 
 ### A stronger ship before the story
 
@@ -129,10 +156,15 @@ changed is saved by hand (SAVED GAMES, SAVE).
   way as like as not. T reaches only what's near: Organia at range 88,
   not freighters 130 away.
 - `-pilot <frame>` lets the pilot fly from that frame on, logging what
-  it sees ("pilot: ship 1024 health 0.98 phasers 3/4, target 1025 health
-  0.80 at range 8 bearing 30, 2 hostile").
+  it sees ("pilot: ship 1024 health 0.98 phasers 3/4 shields 9 9 9 9 6
+  9, target 1025 health 0.80 at range 8 bearing 30, 2 hostile", the
+  shields in boxes); `-escort <name>` and `-deliver <name>` give it an
+  escort's orders ("pilot: health 1.00, escorting 1028 at range 4.0,
+  speed 15.0 of its 15.0; System 19x.2y colony at 36.6, waiting").
 - `sfc.unit.battle` lays a battle out in memory as the game does and
-  checks the reading and the pilot's first inputs.
+  checks the reading (the shields and mounts too) and the pilot's
+  inputs: its first, the weaker shield, each weapon by its reach, and an
+  enemy close astern.
 
 ## Sources and checks
 
@@ -152,10 +184,15 @@ changed is saved by hand (SAVED GAMES, SAVE).
 
 ## Open questions
 
-- The shields' strength by facing: the pilot reinforces the one facing
-  the enemy without knowing how strong any is.
-- How the AI's ships fight: the raiders keep off the frigate's bow, and
-  repair as fast as it hurts them; a pilot that won would need to read
-  what they do.
-- Which ranges each of a ship's weapons need, from `shiplist.txt`, to
-  fire each as it bears rather than all at once.
+- How the AI's ships fight: the pilot's turns win against one raider,
+  not yet against two, nor against Promises to Keep's police ships.
+- Whether a photon tube's arming can be read: +0x3c of a tube fell from
+  3.97 to 0 over a fight, against 4 at +0x38, which doesn't fit arming;
+  until it's known, photons are fired every 240 frames.
+- Promises to Keep's mines: the ship was hurt beside the freighter,
+  within its screen, only once the police attacked, but that the
+  screen is all that matters isn't checked. Its delivery has yet to be
+  run with a ship that lives to the colony.
+- Nor Iron Bars A Cage needs steering round the planet and asteroids at
+  its start, which the helm's follow can't do: the helm panel's turn
+  buttons, or clicks on the view, would have to be worked out first.

@@ -19,8 +19,10 @@ namespace reluva::sfc {
  * choosing them from what the battle holds each moment (Battle): for
  * testing the missions headless, where inputs fixed in advance lose any
  * fight that needs answering. It targets the game's nearest enemy as the
- * game counts the sides, follows it with the helm, fires volleys when it's
- * within 90 degrees of the bow and reinforces the shield facing it.
+ * game counts the sides, follows it with the helm, slows to turn when it's
+ * close and off the bow, fires each kind of weapon when the enemy is
+ * within its reach (photons only within 90 degrees of the bow) and
+ * reinforces the weaker of the shields facing it.
  * (docs/engines/sfc/games/sfc2/systems/battle.md, The pilot)
  */
 class Pilot {
@@ -41,12 +43,32 @@ public:
      * @param frame frames shown since the program started
      */
     std::optional<Action> step(uint64_t frame);
+    /**
+     * Keeps close by the ship of this name instead of seeking a fight, as
+     * when its screen is all that's safe (a minefield).
+     */
+    void escort(const std::string &ship) { _escort = ship; }
+    /**
+     * While escorting, runs in once to the object of this name, beams it
+     * the cargo of the transporters' first BEAM OUT icon and goes back.
+     */
+    void deliver(const std::string &object) { _deliver = object; }
     /** A line saying what it saw and chose last, for a log; empty when nothing changed. */
     const std::string &note() const { return _note; }
 
 private:
     /** What to do now, by what the battle holds; queued, as step gives one a frame. */
     std::vector<Action> decide(uint64_t frame);
+    /** What to do now as an escort: keep by the ship escorted, or deliver. */
+    std::vector<Action> escorting(uint64_t frame, const Battle::Object &player,
+                                  const std::vector<Battle::Object> &ships);
+    /** Shields and weapons, against this target: the weaker facing toward it reinforced, what reaches fired. */
+    void fire(uint64_t frame, const Battle::Object &player, const Battle::Object &target, std::vector<Action> &out);
+    /** T, until the player's target is this object; false once it is. */
+    bool aim(uint64_t frame, const Battle::Object &player, const Battle::Object &object, std::vector<Action> &out);
+    /** Follow and speed, to come up to this object at this speed. */
+    void steer(uint64_t frame, const Battle::Object &player, const Battle::Object &object, float wanted,
+               std::vector<Action> &out);
     /** Ships the game counts against the player's side. */
     static std::set<int> hostiles(const std::vector<Battle::Object> &ships, int player);
 
@@ -55,14 +77,23 @@ private:
     std::string _note;
     std::string _lastNote;
     int _playerId = -1;    ///< the ship it's flying
-    bool _started = false; ///< red alert and speed given
+    bool _started = false; ///< red alert given
     int _shield = -1;      ///< the shield last reinforced: 0 forward, round to the right
-    uint64_t _lastSelect = 0;
-    // The frames from which it may fire (and fire whatever its phasers' charge), press follow and press S again.
+    // The frames from which it may press each thing again, and the target it followed.
+    uint64_t _nextSelect = 0;
     uint64_t _nextFire = 0;
     uint64_t _nextFollow = 0;
-    uint64_t _nextPhoton = 0;
     uint64_t _nextSpeed = 0;
+    uint64_t _nextPhoton = 0;
+    int _followed = -1;
+    std::string _escort;
+    std::string _deliver;
+    bool _attacked = false; ///< it or the ship it escorts has been hurt
+    /** Where a delivery stands: not begun, running in, beamed and going back, done. */
+    enum class Delivery { kWaiting, kRunning, kReturning, kDone };
+    Delivery _delivery = Delivery::kWaiting;
+    int _energized = 0; ///< presses of ENERGIZE given
+    uint64_t _nextEnergize = 0;
 };
 
 } // namespace reluva::sfc
