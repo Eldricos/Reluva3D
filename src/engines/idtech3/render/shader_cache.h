@@ -114,8 +114,11 @@ public:
         gfx::TextureId texture = 0;
         std::array<float, 4> color{};
     };
+    // `animFrame`: the animMap frame the entity chose (its skin number),
+    // or -1 to go by the time.
     void draw(int material, const gfx::DrawCall &base, gfx::TextureId lightmap, float time, bool sky = false,
-              const std::array<float, 4> *entity = nullptr, const std::vector<StyledLightmap> *styles = nullptr) const;
+              const std::array<float, 4> *entity = nullptr, const std::vector<StyledLightmap> *styles = nullptr,
+              int animFrame = -1) const;
     // A fog: its colour, its depth for opaque, its surface (see
     // gfx::DrawCall::fogPlane).
     struct Fog {

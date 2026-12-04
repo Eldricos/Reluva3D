@@ -200,7 +200,14 @@ private:
         float fogRadius = 0;
     };
     std::vector<Placed> _placed;
-    std::vector<std::pair<int, gfx::Mat4>> _brushes; // the level's models (*N) placed this view
+    // The level's models (*N) placed this view, with the animMap frame each
+    // chose (-1: by the time).
+    struct Brush {
+        int model = 0;
+        gfx::Mat4 transform{};
+        int animFrame = -1;
+    };
+    std::vector<Brush> _brushes;
     // Mirrors' and portals' cameras this view.
     struct PortalEntity {
         gfx::Vec3 origin{};

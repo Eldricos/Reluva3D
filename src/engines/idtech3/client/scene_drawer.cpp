@@ -359,8 +359,8 @@ void SceneDrawer::drawLayers(float time, WorldRenderer *world, bool throughPorta
     };
     if (world) {
         world->drawSurfaces(time, 0, kLastOpaque, true);
-        for (const auto &[model, transform] : _brushes)
-            world->drawModel(model, transform, time, 0, kLastOpaque);
+        for (const Brush &b : _brushes)
+            world->drawModel(b.model, b.transform, time, 0, kLastOpaque, b.animFrame);
         world->drawDynamicLights(_lights);
     }
     drawModels(0, kLastOpaque);
@@ -398,8 +398,8 @@ void SceneDrawer::drawLayers(float time, WorldRenderer *world, bool throughPorta
             continue;
         if (world) {
             world->drawSurfaces(time, sort, sort, true);
-            for (const auto &[model, transform] : _brushes)
-                world->drawModel(model, transform, time, sort, sort);
+            for (const Brush &b : _brushes)
+                world->drawModel(b.model, b.transform, time, sort, sort, b.animFrame);
         }
         drawModels(sort, sort);
         drawEffects(time, sort, sort);
@@ -1049,7 +1049,10 @@ void SceneDrawer::placeEntities(const Scene &scene, const View &view, const Ligh
                                           readVec(e, _layout.axes + 24)};
             if (axes[0] == gfx::Vec3{} && axes[1] == gfx::Vec3{} && axes[2] == gfx::Vec3{})
                 axes = {gfx::Vec3{1, 0, 0}, gfx::Vec3{0, 1, 0}, gfx::Vec3{0, 0, 1}}; // left cleared: unturned
-            _brushes.push_back({std::atoi(n.c_str() + 1), placement(readVec(e, _layout.origin), axes)});
+            // A frame below 0 isn't one the original can pick: taken as 0.
+            const int animFrame =
+                _layout.setAnimIndex && (flags & _layout.setAnimIndex) ? std::max(0, readInt(e, _layout.skinNum)) : -1;
+            _brushes.push_back({std::atoi(n.c_str() + 1), placement(readVec(e, _layout.origin), axes), animFrame});
             continue;
         }
         // A Ghoul2 instance with models (single player's client game points

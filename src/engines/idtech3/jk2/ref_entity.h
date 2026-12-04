@@ -89,6 +89,8 @@ constexpr RefEntityLayout kSpRefEntityLayout = [] {
     l.typeSaberGlow = 9;
     l.saberLength = 136;
     l.typePortal = 10;
+    l.setAnimIndex = 0x20000; // jk2sp.exe 0x47667e; jk2mp.exe has none
+
     return l;
 }();
 

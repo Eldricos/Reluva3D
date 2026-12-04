@@ -1202,7 +1202,8 @@ WorldRenderer::Visibility WorldRenderer::visibility() const {
     return v;
 }
 
-void WorldRenderer::drawModel(int model, const gfx::Mat4 &transform, float time, float sortMin, float sortMax) const {
+void WorldRenderer::drawModel(int model, const gfx::Mat4 &transform, float time, float sortMin, float sortMax,
+                              int animFrame) const {
     const ViewSlot *view = culled();
     _shaders.setWhiteVertexLight(_goggles.has_value());
     for (size_t i = 0; i < _batches.size(); ++i) {
@@ -1217,7 +1218,7 @@ void WorldRenderer::drawModel(int model, const gfx::Mat4 &transform, float time,
         base.indexCount = b.indexCount;
         const std::vector<ShaderCache::StyledLightmap> styles = stylePasses(b);
         _shaders.draw(b.material, base, lightmapTexture(b.lightmap), time, false, nullptr,
-                      styles.empty() ? nullptr : &styles);
+                      styles.empty() ? nullptr : &styles, animFrame);
         drawFog(b.material, base, b.fog, time);
     }
     _shaders.setWhiteVertexLight(false);

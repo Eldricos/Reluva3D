@@ -86,8 +86,9 @@ public:
     // lifts), which the game places (drawModel).
     void drawSurfaces(float time, float sortMin = 0, float sortMax = 1e9f, bool worldOnly = false) const;
     // Brush entity `model` (*1, *2...) placed by `transform`, its surfaces
-    // that sort in sortMin..sortMax.
-    void drawModel(int model, const gfx::Mat4 &transform, float time, float sortMin = 0, float sortMax = 1e9f) const;
+    // that sort in sortMin..sortMax; `animFrame` as ShaderCache::draw's.
+    void drawModel(int model, const gfx::Mat4 &transform, float time, float sortMin = 0, float sortMax = 1e9f,
+                   int animFrame = -1) const;
     // Adds `lights` to the opaque surfaces within their reach, as the
     // original's dynamic lights: each pixel brightened in proportion to
     // its colour. After the opaque surfaces are drawn.

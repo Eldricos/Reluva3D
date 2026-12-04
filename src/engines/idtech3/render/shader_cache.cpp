@@ -520,7 +520,8 @@ void ShaderCache::remap(const std::string &from, const std::string &to, float ti
 }
 
 void ShaderCache::draw(int material, const gfx::DrawCall &base, gfx::TextureId lightmap, float time, bool sky,
-                       const std::array<float, 4> *entity, const std::vector<StyledLightmap> *styles) const {
+                       const std::array<float, 4> *entity, const std::vector<StyledLightmap> *styles,
+                       int animFrame) const {
     if (const auto r = _remapped.find(material); r != _remapped.end()) {
         material = r->second.first;
         time -= r->second.second;
@@ -537,6 +538,10 @@ void ShaderCache::draw(int material, const gfx::DrawCall &base, gfx::TextureId l
             call.texture = videoTexture(st.video, time);
         else if (st.lightmap)
             call.texture = lightmap ? lightmap : _whiteTexture;
+        else if (st.frames.size() > 1 && animFrame >= 0)
+            // A one-shot stops at its last frame (0x4766bc).
+            call.texture = st.frames[st.once ? std::min(size_t(animFrame), st.frames.size() - 1)
+                                             : size_t(animFrame) % st.frames.size()];
         else if (st.fps > 0 && st.frames.size() > 1 && st.once)
             call.texture = st.frames[size_t(std::clamp(std::floor(time * st.fps), 0.0f, float(st.frames.size() - 1)))];
         else if (st.fps > 0 && st.frames.size() > 1)

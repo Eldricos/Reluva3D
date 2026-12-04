@@ -73,6 +73,9 @@ struct RefEntityLayout {
     // down its first axis, as long as the float at `saberLength`.
     int32_t typeSaberGlow = -1;
     size_t saberLength = 0;
+    // The render flag that has the skin number pick its shaders' animMap
+    // frames instead of the time; 0 where the game has none.
+    int32_t setAnimIndex = 0;
     // Electricity drawn as Raven's Jedi Outcast renderer draws it (its
     // shape from the seed in `frame`), not Elite Force's way.
     bool ravenBolt = false;
