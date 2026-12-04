@@ -157,8 +157,12 @@ characters moving and its time counted (`0x5b597f`). Its buttons
   above the window's foot (`0x50d6c5`, `0x50d7bd`), "Click 'End Game' to
   exit to the main menu." in `Trek Small`, and once pressed, "Click 'End
   Game' again to exit to the main menu." in `Trek Small Red`.
-- **RESTART** (`0x50d8f6`) and **LOAD GAME** (`0x50d8bc`, the Load Game
-  screen).
+- **RESTART** (`0x50d8f6`): a message to every player (`0x72e460`)
+  whose running marks the game to restart (`0x50cd80`, `+0x302`); its
+  next update keeps the team, clears the maps and begins the mission's
+  maps again (`0x5c132c`, `0x5c3320`): no briefing, no start save, unlike
+  the escape menu's RESTART MISSION ([maps.md](maps.md#the-interface)).
+  **LOAD GAME** (`0x50d8bc`, the Load Game screen).
 
 ### The score
 

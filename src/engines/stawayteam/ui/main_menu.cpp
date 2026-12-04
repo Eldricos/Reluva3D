@@ -322,6 +322,14 @@ bool MainMenu::run() {
                 moveOfficers();
                 if (choice == MapScreen::Choice::kRestart) {
                     restartMission();
+                } else if (choice == MapScreen::Choice::kBeginAgain) {
+                    // The escape menu's RESTART MISSION begins the mission
+                    // again as it began, its briefing and its start save
+                    // too (0x5bb085, 0x5b9d60: state 11, 0x5c2e74); the End
+                    // Game Menu's goes back to its maps (0x5c3320).
+                    endMaps();
+                    _campaign = _missionStart;
+                    beginMission(_mission.number);
                 } else if (choice == MapScreen::Choice::kSaveGame) {
                     openSaveScreen(SaveGameScreen::Mode::kSave);
                 } else if (choice == MapScreen::Choice::kLoadGame) {

@@ -97,9 +97,11 @@ public:
     static constexpr float kHeldForever = 1e9f;
     /**
      * What the player chose that leaves the screen: the main menu, or, as
-     * the mission's over, the next mission or this one again.
+     * the mission's over, the next mission or this one again on its maps
+     * (kRestart); or, from the escape menu, this one again from its
+     * beginning (kBeginAgain).
      */
-    enum class Choice { kNone, kExit, kContinue, kRestart, kConfigure, kSaveGame, kLoadGame };
+    enum class Choice { kNone, kExit, kContinue, kRestart, kBeginAgain, kConfigure, kSaveGame, kLoadGame };
 
     /**
      * `map` shown with `rules`' view, `team` on it at its spawn points,

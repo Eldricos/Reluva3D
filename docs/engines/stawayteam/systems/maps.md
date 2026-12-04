@@ -362,7 +362,12 @@ SAVE GAME, LOAD GAME and RESTART MISSION aren't made, END GAME coming
 under CONFIGURE (`0x5bab3e`: the game's network object, `+0x2b0` of the
 maps' holder, its byte `+0xc` set as a game's made or joined,
 `0x512900`, `0x512a90`). RESTART MISSION asks "Are you sure you want to restart this
-game?", END GAME "Are you sure you want to quit the game and exit to
+game?" (`0x5bb1cd`, `0x649148`); yes sends every player a message
+(`0xb8a584`, `0x5bb085`) whose running marks the game to begin again
+(`0x5b9d60`, `+0x364`), which it does as its next update comes
+(`0x5c13dd`): the team and the score kept, the mission begun as at
+first (`0x5c2a70`'s state 11), with its start save and its briefing
+([menus.md](menus.md#saved-games)); END GAME "Are you sure you want to quit the game and exit to
 the main menu?" (`0x5bb190`).
 
 ### The team on the map
@@ -1398,7 +1403,8 @@ height: every character's Collideable (`0x40000`) and Full Height
 (`0x4fc43e`, `0x4fc59b`, `0x548860`), and `Rules.txt` sets neither.
 The options button, or Esc, opens the escape menu, holding the game
 still, as the program counts it on its holds (`0x5ba9f9`): CONFIGURE the
-settings over the map, RESTART MISSION and END GAME as asked, RESUME or
+settings over the map, RESTART MISSION, as asked, beginning the mission
+again from its briefing with its start save, END GAME as asked, RESUME or
 Esc back, Enter pressing the button with the focus
 ([menus.md](menus.md#the-programs-keys)); SAVE GAME and LOAD GAME the
 save screens ([menus.md](menus.md#saved-games)).

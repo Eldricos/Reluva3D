@@ -1298,7 +1298,7 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
         case EscapeWindow::Choice::kLoadGame:
             return Choice::kLoadGame;
         case EscapeWindow::Choice::kRestart:
-            return Choice::kRestart;
+            return Choice::kBeginAgain;
         case EscapeWindow::Choice::kEndGame:
             return Choice::kExit;
         default:

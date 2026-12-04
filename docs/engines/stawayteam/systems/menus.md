@@ -626,7 +626,8 @@ Game/Background`:
   `QuickSave`, described "Quick -- Mission 01: <the mission's name>"
   (`0x5c8e9d`, `0x5c8c7a`).
 - **The start save:** as each mission begins, before its briefing and
-  with no map loaded, the game saves (`0x5c2a70`'s states 0 and 11, at
+  with no map loaded, the game saves (`0x5c2a70`'s state 0, and 11, the
+  escape menu's RESTART MISSION beginning it again, at
   `0x5c3057`): described "Start -- Mission 01: Klingon Base on Rigel 4"
   (`%s -- %s %02d: %s`, `0x649ba0`, "Start" and "Mission" looked up in
   the game's strings), with no picture, and over the save of the same
@@ -792,8 +793,9 @@ ID`, `0x40d8f7`).
   Reluva saves it as the program does, "Start -- Mission 01: <the
   mission's name>", over its save of that name or as a new one, with the
   campaign as the mission began and no state, so loading it begins the
-  mission again from its briefing (`writeStartSave`); not as a save's
-  loaded, nor in a network game. A start save of the original's has no
+  mission again from its briefing (`writeStartSave`); and as the escape
+  menu's RESTART MISSION begins it again, not the End Game Menu's
+  RESTART; not as a save's loaded, nor in a network game. A start save of the original's has no
   maps, so loads the same way.
 - **The original's saves** (`game/original_save.cpp`): the load screen
   lists those in `Save Game` in the game's folder after Reluva's, by

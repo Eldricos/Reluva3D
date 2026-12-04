@@ -2391,8 +2391,7 @@ void testInterface() {
             }
     CHECK(outlined > 100 && white);
     CHECK(px(shown, 260, 200) == px(hidden, 260, 200));
-    // Esc opens the escape menu, saving and loading not there yet; Esc
-    // again goes back.
+    // Esc opens the escape menu; Esc again goes back.
     Event esc;
     esc.type = EventType::kKeyDown;
     esc.key = key::kEscape;
@@ -2403,6 +2402,21 @@ void testInterface() {
     screen.draw(s, 3100);
     screen.handleEvent(esc, nullptr, 3200);
     CHECK(!screen.escapeShown());
+    // Its RESTART MISSION, said yes to, begins the mission again from its
+    // beginning (0x5bb085), where the End Game Menu's goes back to its maps.
+    screen.handleEvent(esc, nullptr, 3210);
+    Event restart;
+    restart.type = EventType::kKeyDown;
+    restart.key = 'm';
+    restart.mods = keymod::kAlt;
+    CHECK(screen.handleEvent(restart, nullptr, 3220) == MapScreen::Choice::kNone);
+    restart.mods = 0;
+    restart.key = key::kLeft;
+    CHECK(screen.handleEvent(restart, nullptr, 3225) == MapScreen::Choice::kNone);
+    restart.key = key::kReturn;
+    CHECK(screen.handleEvent(restart, nullptr, 3230) == MapScreen::Choice::kBeginAgain);
+    if (screen.escapeShown())
+        screen.handleEvent(esc, nullptr, 3240);
     // A joystick's button bound to Pause stops time, as its key does.
     options.controls.bindJoystick(7, 1);
     Event joy;
