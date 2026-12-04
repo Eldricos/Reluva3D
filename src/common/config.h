@@ -116,6 +116,14 @@ private:
     std::string _directoryIdentity;
 };
 
+/** Read-only evidence for an abandoned or unrecognized staging pathname. */
+enum class ConfigStageState { kUnverified, kMatchingReceipt, kChanged, kReceiptOnly };
+
+struct ConfigStageObservation {
+    std::filesystem::path path;
+    ConfigStageState state = ConfigStageState::kUnverified;
+};
+
 class Config {
 public:
     static constexpr const char *kGlobalSection = "reluva";
@@ -149,6 +157,11 @@ public:
     Error checkRequiredFeatures() const;
     /** Inspect whether an intent blocks ordinary managed operations, without replaying it. */
     static Error checkNoPendingTransaction(const std::filesystem::path &primary);
+    /** Inspect staging evidence in the primary's directory without replay or deletion.
+     * A matching receipt is not authentication or permission to remove a file.
+     */
+    static Error inspectStages(const std::filesystem::path &primary,
+                               std::vector<ConfigStageObservation> &out);
     /** All section names, including global and engine sections. */
     std::vector<std::string> sections() const;
     /** Replace the settings file only after a complete same-directory temporary write. */

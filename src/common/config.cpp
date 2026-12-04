@@ -616,12 +616,67 @@ bool stagingPathIdentity(const std::filesystem::path &path, std::string &out) {
     return ok;
 }
 
+// A receipt is evidence of a completed preparation, not authorization
+// to replay or delete a file. Length framing avoids path/field ambiguity.
+constexpr std::string_view kStageReceiptMagic = "reluva-stage-1\n";
+constexpr uint64_t kStageReceiptLimit = 64 * 1024;
+
+std::string encodeStageReceipt(const std::string &directory, const std::string &object,
+                               const std::string &observation, uint64_t size) {
+    return std::string(kStageReceiptMagic) + directory + "\n" + object + "\n" +
+           observation + "\n" + std::to_string(size) + "\n";
+}
+
+std::filesystem::path stageReceiptPath(const std::filesystem::path &stage) {
+    auto result = stage;
+    result += ".receipt";
+    return result;
+}
+
+Error writeStageReceipt(const std::filesystem::path &path, std::string_view bytes) {
+    if (bytes.size() > kStageReceiptLimit)
+        return Error::fail("Stage receipt exceeds limit");
+#if defined(_WIN32)
+    const HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW,
+                                    FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (file == INVALID_HANDLE_VALUE)
+        return Error::fail("Cannot create exclusive stage receipt");
+    DWORD written = 0;
+    const bool ok = WriteFile(file, bytes.data(), static_cast<DWORD>(bytes.size()), &written, nullptr) &&
+                    written == bytes.size() && FlushFileBuffers(file);
+    const bool closed = CloseHandle(file) != 0;
+#else
+    const int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (fd < 0)
+        return Error::fail("Cannot create exclusive stage receipt");
+    size_t offset = 0;
+    while (offset < bytes.size()) {
+        const auto count = ::write(fd, bytes.data() + offset, bytes.size() - offset);
+        if (count < 0 && errno == EINTR)
+            continue;
+        if (count <= 0)
+            break;
+        offset += static_cast<size_t>(count);
+    }
+    const bool ok = offset == bytes.size() && ::fsync(fd) == 0;
+    const bool closed = ::close(fd) == 0;
+#endif
+    // An incomplete receipt is intentionally retained for inspection.
+    if (!ok || !closed)
+        return Error::fail("Stage receipt write or synchronization incomplete");
+    if (Error e = verifyStagedBytes(path, bytes))
+        return e;
+    return syncConfigurationDirectory(path);
+}
+
 struct PreparedAtomicFile {
     std::filesystem::path destination;
     std::filesystem::path temporary;
     std::string directoryIdentity;
     std::string stagingIdentity;
     std::string objectIdentity;
+    std::string receiptIdentity;
+    std::string receiptBytes;
     std::vector<uint8_t> originalBytes;
     std::string_view bytes;
     uint64_t limit = 0;
@@ -652,13 +707,31 @@ struct PreparedAtomicFile {
                identity == stagingIdentity && size == bytes.size();
     }
 
+    void removeReceipt() noexcept {
+        try {
+            if (receiptIdentity.empty())
+                return;
+            const auto receipt = stageReceiptPath(temporary);
+            std::string object, directory;
+            if (!managementDirectoryIdentity(receipt, directory) && directory == directoryIdentity &&
+                stagingPathIdentity(receipt, object) && object == receiptIdentity &&
+                !verifyStagedBytes(receipt, receiptBytes)) {
+                std::error_code ec;
+                std::filesystem::remove(receipt, ec);
+            }
+        } catch (...) {
+            // Leave unresolved evidence in place.
+        }
+    }
+
     ~PreparedAtomicFile() {
         // A partially written stage has no final observation yet. Once
         // sealed, retain any changed stage rather than deleting it.
         try {
             if (owned && (stagingIdentity.empty() ? ownsPath() : stagingMatches())) {
                 std::error_code ec;
-                std::filesystem::remove(temporary, ec);
+                if (std::filesystem::remove(temporary, ec) && !ec)
+                    removeReceipt();
             }
         } catch (...) {
             // Cleanup is best-effort and must not terminate unwinding.
@@ -829,6 +902,15 @@ Error prepareAtomicBytes(const std::filesystem::path &path, std::string_view tex
         return e;
     if (size != text.size() || !prepared.stagingMatches())
         return Error::fail("Prepared configuration identity changed");
+    if (strict) {
+        prepared.receiptBytes = encodeStageReceipt(directoryIdentity, prepared.objectIdentity,
+                                                  prepared.stagingIdentity, size);
+        const auto receipt = stageReceiptPath(temporary);
+        if (Error e = writeStageReceipt(receipt, prepared.receiptBytes))
+            return e;
+        if (!stagingPathIdentity(receipt, prepared.receiptIdentity))
+            return Error::fail("Cannot identify prepared stage receipt");
+    }
     return Error::success();
 }
 
@@ -908,6 +990,7 @@ Error publishAtomicBytes(PreparedAtomicFile &prepared, const ConfigSaveFault &fa
                            std::string(name.begin(), name.end()));
     }
     mark(AtomicPublication::kReplaced);
+    prepared.removeReceipt();
 #if defined(_WIN32)
     if (strict && replacing) {
         const HANDLE published = CreateFileW(destination.c_str(), GENERIC_WRITE, FILE_SHARE_READ,
@@ -1562,6 +1645,68 @@ ConfigReconcileResult Config::reconcileSaveTransactionDetailed(const std::filesy
                     std::move(e)};
     }
     return finalize(ConfigReconcileState::kCompleted, intent.proposed, intent.oldPrimary);
+}
+
+Error Config::inspectStages(const std::filesystem::path &primary,
+                            std::vector<ConfigStageObservation> &out) {
+    std::error_code ec;
+    const auto absolute = std::filesystem::absolute(primary, ec);
+    if (primary.empty() || ec || absolute.filename().empty())
+        return Error::fail("Invalid staging inspection destination");
+    ConfigWriterLock lock;
+    if (Error e = lock.acquire(absolute))
+        return e;
+    std::string directory;
+    if (Error e = managementDirectoryIdentity(absolute, directory))
+        return e;
+    std::vector<ConfigStageObservation> next;
+    std::filesystem::directory_iterator it(absolute.parent_path(), ec), end;
+    // Bound directory work as well as the result count.
+    size_t scanned = 0;
+    for (; !ec && it != end; it.increment(ec)) {
+        if (++scanned > 65536 || next.size() >= 4096)
+            return Error::fail("Staging inspection exceeds entry limit");
+        const auto name = it->path().filename().u8string();
+        const std::string narrow(name.begin(), name.end());
+        if (!narrow.starts_with(".reluva-config-"))
+            continue;
+        if (narrow.ends_with(".receipt")) {
+            auto stage = it->path();
+            stage.replace_extension();
+            const auto status = std::filesystem::symlink_status(stage, ec);
+            if (ec == std::errc::no_such_file_or_directory ||
+                (!ec && !std::filesystem::exists(status))) {
+                ec.clear();
+                next.push_back({it->path(), ConfigStageState::kReceiptOnly});
+            }
+            continue;
+        }
+        ConfigStageObservation item{it->path(), ConfigStageState::kUnverified};
+        std::string object, observation;
+        uint64_t size = 0;
+        const auto receipt = stageReceiptPath(item.path);
+        const auto status = std::filesystem::symlink_status(receipt, ec);
+        const bool receiptExists = !ec && std::filesystem::exists(status);
+        if (ec == std::errc::no_such_file_or_directory)
+            ec.clear();
+        if (ec)
+            break;
+        if (receiptExists) {
+            item.state = ConfigStageState::kChanged;
+            if (stagingPathIdentity(item.path, object) &&
+                !quarantineIdentity(item.path, size, observation) &&
+                size <= transactionByteLimit(kRegistryIniLimit) &&
+                !verifyStagedBytes(receipt, encodeStageReceipt(directory, object, observation, size)))
+                item.state = ConfigStageState::kMatchingReceipt;
+        }
+        next.push_back(std::move(item));
+    }
+    if (ec)
+        return Error::fail("Cannot enumerate staging evidence");
+    if (Error e = lock.check(absolute))
+        return e;
+    out = std::move(next);
+    return Error::success();
 }
 
 Error Config::checkNoPendingTransaction(const std::filesystem::path &primary) {
