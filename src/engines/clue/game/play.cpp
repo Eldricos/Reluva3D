@@ -1384,6 +1384,12 @@ void Play::handleEvent(const Event &ev) {
                                ev.type == EventType::kJoyRemoved;
     if (_cameraConfigured && _cameraFocused && joystickEvent) {
         _cameraHeldEvents.event(ev);
+        if (ev.type == EventType::kJoyRemoved) {
+            _cameraEventGate.disarm();
+            _cameraPadGate.disarm();
+            _cameraNextPad = 0;
+            _cameraInput.clear();
+        }
         _cameraEventGate.observe(_cameraHeldEvents, inputActions());
     }
     const bool cameraActive = _cameraConfigured && _cameraActive && _cameraFocused &&

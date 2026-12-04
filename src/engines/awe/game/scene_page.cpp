@@ -3799,6 +3799,11 @@ bool ScenePage::handleAdventureInput(const Event &ev) {
     std::set<std::string> pressed;
     if (joystickEvent && _adventureFocused) {
         _adventureHeldEvents.event(ev);
+        if (ev.type == EventType::kJoyRemoved) {
+            _adventureEventEdges.disarm();
+            _adventurePadEdges.disarm();
+            _adventurePads.clear();
+        }
         pressed = _adventureEventEdges.observe(_adventureHeldEvents, inputActions());
     }
     if (!adventureInputActive()) {
@@ -3831,7 +3836,7 @@ bool ScenePage::handleAdventureInput(const Event &ev) {
         for (const auto &action : inputActions()) {
             if (_adventureEvents.value(action.id) != 0) {
                 _adventureEvents.clear();
-                if (!ev.repeat && (!joystickEvent || pressed.count(action.id))) {
+                if (!ev.repeat && (!joystickEvent || (_adventurePadEdges.armed() && pressed.count(action.id)))) {
                     dispatchAdventureAction(action.id);
                     if (joystickEvent)
                         _adventurePadEdges.markHeld(action.id);
@@ -3870,14 +3875,16 @@ void ScenePage::updateAdventureInput() {
         _adventurePadEdges.clear();
         return;
     }
-    _adventureEventEdges.rearmIfNeutral();
     _adventurePads.setContext("adventure");
     for (int player = 0; player < 2; ++player) {
         GamepadState pad;
         _adventurePads.controller(player, _ctx.sys.readGamepad(player, pad) ? &pad : nullptr);
     }
     const auto pressed = _adventurePadEdges.observe(_adventurePads, inputActions());
-    _adventurePadEdges.rearmIfNeutral();
+    const bool armed = _adventureEventEdges.armed() && _adventurePadEdges.armed();
+    _adventureEventEdges.rearmTogether(_adventurePadEdges);
+    if (!armed)
+        return;
     for (const auto &action : inputActions())
         if (pressed.count(action.id)) {
             dispatchAdventureAction(action.id);

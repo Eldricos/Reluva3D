@@ -1379,6 +1379,7 @@ void testBotfInterfaceInput() {
     sample();
     CHECK(events.empty());
     keyEvent(EventType::kKeyUp, 'a', true);
+    sample();
     CHECK(keyEvent(EventType::kKeyDown, 'a'));
     sample();
     CHECK(events.size() == 1);
@@ -1401,6 +1402,17 @@ void testBotfInterfaceInput() {
     CHECK(events.size() == 1 && !input.heldSelect());
     if (events.size() == 1)
         CHECK(events.front().type == EventType::kMouseUp);
+    events.clear();
+    CHECK(keyEvent(EventType::kKeyDown, 'b'));
+    sample();
+    CHECK(input.heldSelect());
+    events.clear();
+    Event removed{};
+    removed.type = EventType::kJoyRemoved;
+    input.event(removed, false);
+    input.eventOutputs(removed, events, true, false, false);
+    CHECK(!input.heldSelect());
+    CHECK(events.size() == 1 && events.front().type == EventType::kMouseUp);
 }
 
 void testNetImmerseShortInput() {

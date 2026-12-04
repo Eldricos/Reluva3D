@@ -1007,3 +1007,11 @@ joystick removal; native held inputs remain separate. NetImmerse preserves
 horizontal-only wheel events. Sith requires fresh neutral rearming following
 joystick removal or disabled virtual-controller sampling. Regression cases
 cover NetImmerse immediate release and Sith disable/re-enable recovery.
+
+AWE now couples raw and polled neutral gates before dispatching controller
+shortcuts and disarms both on removal. Clue likewise requires neutral recovery
+after device removal. BOTF observes physical text-entry keys without mapped
+output, disarms on controller removal and emits a pending mapped select
+release. Regression coverage checks neutral text recovery and removal during
+mapped selection. These changes complete the planned first final-audit pass
+across the nine engine groups; build and runtime validation remain separate.
