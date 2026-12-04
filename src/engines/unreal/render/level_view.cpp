@@ -1186,16 +1186,10 @@ void LevelView::applyGameplayInput(ScriptLevel::Controls &c) {
     c.strafe = amount("right", _held[kRight]) - amount("left", _held[kLeft]);
     c.turn = amount("turn_right", _held[kTurnRight]) - amount("turn_left", _held[kTurnLeft]);
     c.lookUp = amount("look_up", _held[kLookUp]) - amount("look_down", _held[kLookDown]);
-    c.jump = amount("jump", _held[kUp]) != 0;
-    c.duck = amount("duck", _held[kDown]) != 0;
-    c.fire = amount("fire", _held[kFire]) != 0;
-    // The original input path calls these exec functions on press as well
-    // as supplying held state. Never repeat them for a held controller.
-    for (const auto &id : {std::string("jump"), std::string("fire")}) {
-        const bool down = id == "jump" ? c.jump : c.fire;
-        if (_gameInput.pressed(id, down))
-            _play->press(id == "jump" ? "Jump" : "Fire");
-    }
+    _gameInput.capture([&](const std::string &id) { _play->press(id == "jump" ? "Jump" : "Fire"); });
+    c.jump = _gameInput.digital("jump", _held[kUp]);
+    c.duck = _gameInput.digital("duck", _held[kDown]);
+    c.fire = _gameInput.digital("fire", _held[kFire]);
     _gameInput.beginFrame();
 }
 
@@ -1225,7 +1219,12 @@ void LevelView::handleEvent(const Event &ev) {
             }
         }
     if (gameplayInputActive()) {
+        _inputActive = true;
         _gameInput.event(ev);
+        auto press = [&](const std::string &id) { _play->press(id == "jump" ? "Jump" : "Fire"); };
+        _gameInput.capture(press);
+        if (ev.type == EventType::kMouseWheel)
+            _gameInput.consumeWheel(press);
         // Native gameplay keys have no modifier distinction. Reserve the
         // physical key for explicit mappings, but keep menu and viewer keys.
         if ((ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp) &&

@@ -33,12 +33,36 @@ public:
     void clear() {
         _resolver.clear();
         _held.clear();
+        _pulses.clear();
         _armed = false;
     }
     void event(const Event &ev) { _resolver.event(ev); }
+    // Dispatch exec-style actions at event time and after polled samples.
+    // Latch a digital press for the next simulation tick even if released.
+    template <class Press>
+    void capture(Press press) {
+        for (const auto &id : {std::string("jump"), std::string("fire"), std::string("duck")}) {
+            if (!overrides(id))
+                continue;
+            const bool down = amount(id, false) != 0;
+            if (pressed(id, down)) {
+                _pulses.insert(id);
+                if (id != "duck")
+                    press(id);
+            }
+        }
+    }
+    bool digital(const std::string &id, bool native) const {
+        return amount(id, native) != 0 || _pulses.count(id);
+    }
+    template <class Press>
+    void consumeWheel(Press press) {
+        _resolver.clearWheel();
+        capture(press);
+    }
     void controller(int player, const GamepadState *pad) { _resolver.controller(player, pad); }
     void aliases(input::BindingAliases aliases) { _resolver.setBindingAliases(std::move(aliases)); }
-    void beginFrame() { _resolver.beginFrame(); }
+    void beginFrame() { _resolver.beginFrame(); _pulses.clear(); }
     void rearm() {
         if (_armed)
             return;
@@ -72,7 +96,7 @@ public:
     }
 private:
     input::Resolver _resolver;
-    std::set<std::string> _overrides, _held;
+    std::set<std::string> _overrides, _held, _pulses;
     std::vector<std::string> _reserved;
     bool _armed = false;
 };

@@ -918,3 +918,9 @@ before reading the next backend event, and consumes wheel impulses separately.
 Timed samples still integrate pointer movement. The short-input regression
 covers batched taps, dialog gating, native drag priority and repeated wheel
 shortcuts without retail assets.
+
+Unreal captures mapped Jump and Fire exec edges at event time, and latches
+short Jump, Fire and Duck presses for the next simulation tick. Wheel-bound
+exec actions consume individual impulses; held actions do not repeat exec
+calls. Focus/context clearing discards pending pulses. Regression coverage
+checks multiple taps, wheel impulses and pulse lifetime.

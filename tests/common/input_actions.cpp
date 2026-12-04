@@ -308,6 +308,52 @@ void testUnrealGameplayInput() {
     CHECK(mapped.amount("jump", true) == 0);
 }
 
+void testUnrealShortActions() {
+    const std::vector<input::Action> actions = {
+        {"jump", "Jump", "gameplay", {"key:Space"}, false},
+        {"fire", "Fire", "gameplay", {"mouse:left"}, false},
+        {"duck", "Duck", "gameplay", {"key:C"}, false}};
+    unreal::GameplayInput mapped;
+    mapped.configure(actions, {{"binding.gameplay.jump", "key:A"},
+                               {"binding.gameplay.fire", "wheel:up"},
+                               {"binding.gameplay.duck", "key:B"}});
+    mapped.rearm();
+    std::vector<std::string> presses;
+    auto press = [&](const std::string &id) { presses.push_back(id); };
+    auto tap = [&](uint32_t key) {
+        Event ev{};
+        ev.type = EventType::kKeyDown;
+        ev.key = key;
+        mapped.event(ev);
+        mapped.capture(press);
+        mapped.capture(press);
+        ev.type = EventType::kKeyUp;
+        mapped.event(ev);
+        mapped.capture(press);
+    };
+    tap('a');
+    tap('a');
+    tap('b');
+    CHECK(presses.size() == 2);
+    CHECK(mapped.digital("jump", false) && mapped.digital("duck", false));
+    CHECK(mapped.amount("jump", false) == 0);
+    Event wheel{};
+    wheel.type = EventType::kMouseWheel;
+    wheel.wheelY = 1;
+    for (int i = 0; i < 2; ++i) {
+        mapped.event(wheel);
+        mapped.capture(press);
+        mapped.consumeWheel(press);
+    }
+    CHECK(presses.size() == 4);
+    CHECK(mapped.digital("fire", false));
+    mapped.beginFrame();
+    CHECK(!mapped.digital("jump", false) && !mapped.digital("fire", false) && !mapped.digital("duck", false));
+    tap('a');
+    mapped.clear();
+    CHECK(!mapped.digital("jump", false));
+}
+
 void testNativeMouseReservation() {
     const std::vector<std::string> reserved = {"motion:x+", "motion:y", "mouse:left"};
     CHECK(input::unreservedMouseMotion(reserved, 'x', 8) == 0);
@@ -1038,6 +1084,7 @@ static const reluva::test::Suite kSuite(
         {"stable position capture", [](const std::filesystem::path &) { testStablePosition(); }},
         {"direct gear selection", [](const std::filesystem::path &) { testGearSelection(); }},
         {"resolver state", [](const std::filesystem::path &) { testResolver(); }},
+        {"Unreal short actions", [](const std::filesystem::path &) { testUnrealShortActions(); }},
         {"Unreal gameplay input", [](const std::filesystem::path &) { testUnrealGameplayInput(); }},
         {"native mouse reservation", [](const std::filesystem::path &) { testNativeMouseReservation(); }},
         {"native key reservation", [](const std::filesystem::path &) { testNativeKeyReservation(); }},
