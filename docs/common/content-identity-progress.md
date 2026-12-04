@@ -706,6 +706,21 @@ does not verify SACLs, guarantee hostile-writer containment or provide
 universal power-loss durability. Native build, tests and formatting
 remain pending.
 
+### Target profile lifecycle inventory
+
+R1.3 adds a target-aware read-only inventory of primary profiles with
+inactive, selected, incomplete migration, retained migration and
+blocked classifications. Match persisted migration operations by
+profile identity and observed revision; reject ambiguous operation
+identities without replacing the previous inventory. Completed
+migration profiles are ordinary saved profiles. Fixtures distinguish
+an unrelated inactive profile from incomplete, retained and completed
+migration states and reject duplicate operation identity. This does
+not enumerate absent reservations, drafts or damaged primary files
+as standalone rows; those require additional operation inventory.
+No files or selections are changed. Build, tests and style pending.
+The R1 acceptance gate remains open.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

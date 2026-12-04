@@ -98,6 +98,23 @@ Error abandonEmptyContentMigration(Config &config, const std::string &target, co
 Error listStoredContentProfiles(const std::filesystem::path &root, std::string_view targetId,
                                 std::vector<StoredContentProfile> &out);
 
+/** Saved profile lifecycle classification, independent of runtime compatibility. */
+enum class ContentProfileLifecycle { kInactive, kSelected, kIncompleteMigration, kRetainedMigration, kBlocked };
+
+struct ContentProfileInventoryEntry {
+    StoredContentProfile profile;
+    ContentProfileLifecycle state = ContentProfileLifecycle::kBlocked;
+    std::string legacyId;
+    std::string diagnostic;
+};
+
+/** List primary profiles with their target-owned migration and selection state.
+ * Ambiguous operation metadata blocks the inventory. Output is unchanged on error.
+ */
+Error inspectContentProfileInventory(const Config &config, const std::string &target,
+                                     const std::filesystem::path &root,
+                                     std::vector<ContentProfileInventoryEntry> &out);
+
 /** One saved profile reference, including inactive and recovery generations. */
 struct StoredModReference {
     std::string targetId;
