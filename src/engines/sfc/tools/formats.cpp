@@ -108,7 +108,12 @@ int cmdSprites(int argc, char **argv) {
     size_t withFrames = 0;
     size_t frames[3] = {};
     size_t classed = 0;
+    size_t read = 0;
+    std::map<std::string, size_t> connected;
     for (const auto &o : archive.objects()) {
+        read += o.read ? 1 : 0;
+        if (!o.connection.empty())
+            ++connected[o.connection.substr(0, o.connection.find('.'))];
         groups += o.children.empty() ? 0 : 1;
         children += o.children.size();
         withFrames += o.frames[0].empty() && o.frames[1].empty() && o.frames[2].empty() ? 0 : 1;
@@ -119,7 +124,13 @@ int cmdSprites(int argc, char **argv) {
     std::printf("%zu groups with %zu children; %zu buttons and pictures with frames (%zu states, %zu pressed, %zu "
                 "disabled); %zu with a class\n",
                 groups, children, withFrames, frames[0], frames[1], frames[2], classed);
-    return failed ? 1 : 0;
+    std::printf("%zu of %zu objects read to their ends; connections by their first part:", read,
+                archive.objects().size());
+    for (const auto &[first, count] : connected)
+        if (count >= 20)
+            std::printf(" %s %zu", first.c_str(), count);
+    std::printf("\n");
+    return failed || read != archive.objects().size() ? 1 : 0;
 }
 
 // An object of sprites.q3 drawn as the interface draws it at rest (a

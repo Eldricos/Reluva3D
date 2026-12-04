@@ -10,10 +10,10 @@ picture of the interface: screens' backgrounds at 640x480, 800x600 and
 ships' outlines for the systems display. The images lie back to back
 from the start of the file; after them, a section of the interface's
 objects (buttons, groups, animations) refers to each image by its size
-and its offset. The images are read; of the objects, their kinds,
-names and classes, the groups' children and where each goes, and the
-buttons' and pictures' images by state, enough to draw any screen as it
-stands before the program fills it in.
+and its offset. The images are read, and every object's fields, as the
+program reads them: enough to draw any screen as it stands before the
+program fills it in, and to know what each piece of text shows and what
+the program connects each object to.
 
 ## Layout
 
@@ -82,53 +82,95 @@ records. Each starts the same way:
 | 8 | 4 | its name's length (0 for none) |
 | 12 | n | the name |
 
-A record runs to the next one's start, found by its number. After its
-name, every kind but an image's starts with the name of the program's
-class for it (a 32-bit length, then the characters: `SFCPushBtn`,
-`PushToggle`, `Gauge`, `VBtnGrp`...; empty in many: that it's the
-class is inferred, by the names). An image's own
-record (kind 1) has four zero bytes there, then the image's size (as
-counted from its header's start) and offset, then 0xFF. The kinds in
-1.0, with what their names suggest:
+The 0x99 is the version the record was written by: the program reads
+the class that follows the name only from 0x99 on (at 0x678ec0)
+*(from the code)*. Each kind has its own reader, which the program
+picks from a table by the kind (at 0x679c20) *(from the code)*; each was followed
+through, and every record of both 1.0 (32,789) and 2.0.3.6 (33,056)
+reads by them to exactly its end *(confirmed)*. Strings and lists below
+are a 32-bit length or count, then their contents.
 
-| Kind | Records | Named | Names (for example) | What, by the names *(guessed)* |
+| Kind | Records | Named | Class (for example) | What, by the names and classes *(inferred)* |
 |---|---|---|---|---|
-| 1 | 19,353 | 6,205 | `MD_BlackHole_bmp`, `NonSelectBtn` | an image, one each |
-| 3 | 1,693 | all | `campaign640x480`, `MapIcons` | a screen or a set of icons |
-| 8 | 2,143 | 1,378 | `CompassMapUp` | a button |
-| 9 | 53 | 45 | `MetaChat` | a chat or text area |
-| 10 | 4,649 | 3,093 | `MD_BlackHole`, `MD_Nebula` | an animation or picture of the map |
-| 11 | 176 | 122 | `MetaSideBarListScrollBar` | a scroll bar |
-| 15 | 87 | 70 | `C_metalistbox`, `MetaStatsText` | a text or list box |
-| 17 | 1,989 | all | `MetaSideBarRadio` | a set of radio buttons |
-| 21 | 2,102 | 497 | `MetaSideBarList`, `cTurnNumber` | a list or scroll box |
-| 25 | 544 | all | `t%Banner_AREA_0` | a template |
+| 1 | 19,353 | 6,205 | none | an image, one each |
+| 3 | 1,693 | all | none | a screen, a panel or a set of icons (`campaign640x480`, `MapIcons`) |
+| 8 | 2,143 | 1,378 | `SFCPushBtn`, `Gauge`, `FireButton` | a button or gauge |
+| 9 | 53 | 45 | `PasswordTextEdit` | a box that's typed in (`MetaChat`) |
+| 10 | 4,649 | 3,093 | `PushToggle`, `MultiStateSel` | a picture, toggle or multi-state indicator |
+| 11 | 176 | 122 | `scrollbar`, `DragBar`, `ShipSpeedBar` | a scroll bar or slider |
+| 15 | 87 | 70 | none | a list box (`C_metalistbox`) |
+| 17 | 1,989 | all | `VBtnGrp`, `SFCRadio` | a set of buttons that act together |
+| 21 | 2,102 | 497 | `SFCStatic`, `SFCText`, `HKEntry` | text: a label, or a field the program fills in |
+| 25 | 544 | all | `QTRect` | a place kept for something drawn there (`t%Banner_AREA_0`, 468x60: a web banner's size) |
 
-2.0.3.6's file has 33,056 records of the same ten kinds.
+The program's table has readers for kinds 4, 5, 12, 13, 16, 18, 22, 23,
+24 and 26 too; no file uses them. 2.0.3.6's file has the same ten kinds.
+
+#### An image's record (kind 1)
+
+An empty class, the image's size (counted from its header's start) and
+offset, then 0xFF and 0 (bytes) in every one.
+
+#### The common fields
+
+Every kind but an image, text (21) and a rectangle (25) has these, read
+by one routine (0x682a30) *(from the code)*:
+
+| Field | What |
+|---|---|
+| named values | a count, then each a string and a 32-bit value: only in four buttons, `player` = 1 |
+| two 16-bit words | 0 in every record |
+| a script | a string of bytes, big-endian inside: a 32-byte header (14, 1, then zeros but for one 0x20) and, in 153 screens and 12 buttons, code after it, ending with 0x0F *(seen, not traced)* |
+| more named values | read when the script's header has more than 8 then more than 0 in its first two 16-bit words, as every one in the files has; always none |
+
+The code in the scripts names other objects: `Spacedock`'s is 0x15,
+`MetaSpacedockRadio`, 0, 0x3C, 0x2E, then 0x0F, and each screen's
+names the panel or set of buttons that goes with it. So a screen's is
+run as it opens, perhaps, to show that panel *(guessed)*; the
+interpreter isn't traced.
+
+#### A text
+
+Buttons, pictures, edit boxes and text fields carry one (read at
+0x68d9c0) *(from the code)*:
+
+| Field | What |
+|---|---|
+| a string | a button's label, by its key in the game's text tables (`com_SDirefit`); a text field's, the connection that fills it (`Starfleet.TurnNumber`); empty for none |
+| 4 bytes | each a setting, 0 to take the default (0x68d790) *(from the code)*: the font's height in pixels (7 to 14), 0, 0, then 1, 2 or 3 |
+| 32 bits | its colour, RGB555, in the low 16; 0x8000 above it (0x8003 in six) |
+| 32, 32, 16 bits | 0 in every record |
+
+The last setting is 2 in nearly every button, 1 in ships' and classes'
+names, 3 in numbers (the turn, a bid, a trade-in value): the text's
+alignment, left, centred or right *(guessed)*.
 
 #### Groups (kinds 3 and 17)
 
-After the class: a 32-bit word (0 in every kind 3, 16 in most kind 17;
-what it's for isn't known), the count of children, then for each its
-record's number, x, y and depth (32 bits each), then fields shared with
-the other kinds (48 bytes or more: 0, 0, 0x20, 0x01000E00, then zeros,
-in most) that aren't read. A child is placed from the group's origin,
-its top left: an image with its hot spot there, a group with its own
-origin there; the furthest (the highest depth) is drawn first. Kind 3
-is a screen (`campaign640x480`, `FilmRoom`), a panel or a set of icons;
-kind 17 a set of buttons that act together (`VBtnGrp`, `SFCRadio`). A
-screen comes in sizes from 640x480 up to 1600x1200 (`fleet640x480` to
-`fleet1600x1200`); the game at 800x600 shows the 640x480 one centred.
+After the class: two 16-bit words (0 and 0 in every kind 3, 16 and 0 in
+every kind 17; what they're for isn't known), the count of children,
+then for each its record's number, x, y and depth (32 bits each), then
+the common fields; a button group (17) ends with a string, empty in
+every one. A child is placed from the group's origin, its top left: an
+image with its hot spot there, a group with its own origin there; the
+furthest (the highest depth) is drawn first. A screen comes in sizes
+from 640x480 up to 1600x1200 (`fleet640x480` to `fleet1600x1200`); the
+game at 800x600 shows the 640x480 one centred.
 
 #### Buttons and pictures (kinds 8 and 10)
 
-After the class: the shared fields, then a word (0x48 in a push
-button, 0x68 in a scroll bar's, 0 in a plain picture: flags, perhaps
-*(guessed)*), fields not read, the name of what the program connects it to, where it has one
-(`Starfleet.mapup`, `metachatscrollbar.top`: the program's
-"App could not find 'StarFleet.VersionString' to do connection" names
-one it lacks), and at the record's end three lists of image records,
-each a 32-bit count then the records:
+After the class:
+
+| Field | What |
+|---|---|
+| the common fields | |
+| 16 bits | flags: in buttons 0, 8, 0x28, 0x48 or 0x68 (0x68 in every scroll bar's button, 0 in every gauge), in pictures 0, 0x20, 0x40, 0x60 or 0x8000; what each bit does isn't known |
+| 16 bits | 0 |
+| a text | its label |
+| a string | what the program connects it to, where it has one: `Starfleet.mapup`, `PlayerShip...`; the program's "App could not find 'StarFleet.VersionString' to do connection" names one it lacks |
+| 32 bits | 0 |
+| 16 bits | pictures only: the last state's index, one less than the states listed, in every one |
+| three lists | of image records, each a count then the records |
 
 | List | What, by the images | For example |
 |---|---|---|
@@ -136,23 +178,33 @@ each a 32-bit count then the records:
 | 2 | its look while it's pressed *(inferred)* | the bid buttons: dark |
 | 3 | its look when it can't be used *(inferred)* | grey, as SUPPLY and SHIPYARD are out of a base |
 
-Each of the 6,792 kind 8 and 10 records in 1.0 (and 6,786 in 2.0.3.6)
-ends with the three lists: 15,659 images as states, 597 pressed and
-1,367 disabled in 1.0.
+In 1.0 the lists hold 15,659 images as states, 597 pressed and 1,367
+disabled.
+
+#### The other kinds
+
+| Kind | After the class |
+|---|---|
+| 9, edit box | the common fields, width and height (16 bits each), the connection (`Starfleet.MetaChatText`), a text (its font), 48 bytes (0x20000000 twelve times in every one), 16 bits (0) |
+| 11, scroll bar | the common fields, width and height, the number of an image's record (in every one the next record: its handle's image, perhaps *(guessed)*), the connection (`MetaSideBarList.scrollbar`) |
+| 15, list box | the common fields, width and height, two 32-bit words (0 but in one), the connection |
+| 21, text | width and height, then a text, whose string is the connection that fills it, or a label's key |
+| 25, rectangle | width and height, then a string, empty in every one |
 
 ## In Reluva
 
 - **Reading it:** `SpriteArchive` (`src/engines/sfc/formats/sprite_archive.h`)
-  lists the images, finds the objects' records (kind, number, name,
-  class, where and how long), names the images from their own, reads
-  the groups' children and the buttons' and pictures' lists, and decodes
-  an image as RGBA32, its skipped pixels transparent. `compose` draws an
+  lists the images, finds the objects' records, names the images from
+  their own, reads every record's fields by its kind (a record that
+  doesn't read to its end is left with its kind, number and name only),
+  and decodes an image as RGBA32, its skipped pixels transparent. `compose` draws an
   object as it stands at rest: each group's children at their places,
   each button by its first state.
 - **The data viewer:** the Images page shows every image, with its header
   and name; the Screens page draws each group.
 - **Commands:** `reluva-tool sfc sprites <game folder>` lists the images
-  and decodes each, and counts the objects by kind and their fields;
+  and decodes each, counts the objects by kind and their fields, and
+  fails if any record doesn't read to its end;
   `reluva-tool sfc sprite-png <game folder> <index> <out.png>` writes
   one as a PNG, and `reluva-tool sfc sprite-screen <game folder> <name
   or number> <out.png>` an object drawn.
@@ -169,9 +221,11 @@ ends with the three lists: 15,659 images as states, 597 pressed and
   width; a 640x480 screen and an 8-bit ship's outline written as PNGs
   and seen to be right (brushed metal and copper; a white outline on
   black).
-- **The objects' fields** were found in the 1.0 file by their values: the
-  children's numbers name records, the lists' numbers images, and every
-  group and button record parses to its end so. Drawn from them, the
+- **The objects' fields** were first found in the 1.0 file by their
+  values (the children's numbers name records, the lists' numbers
+  images), then by following the program's reader for each kind, from
+  the table at 0x679c20; every record of both versions reads by them to
+  its end. Drawn from them, the
   Film Room's 640x480 screen matches the game's own, as it showed it
   hosted at 800x600, in 96.3% of its pixels; the rest is the program's
   text, its pointer and the button it selects.
@@ -181,11 +235,10 @@ ends with the three lists: 15,659 images as states, 597 pressed and
 ## Open questions
 
 - The header's 0x100 and 0x10, and the image header's 0, 255 and 2.
-- The shared fields, the groups' first word, the flags and the fields
-  between them and the connection's name; the fields of kinds 9, 11,
-  15, 21 and 25 (chat, scroll bars, lists, text, rectangles).
+- The scripts' code and when it runs; what the flags' bits, the groups'
+  first words and a text's last setting do, as the program uses them.
 - Which of a button's states the program shows when, beyond the first
   two (a multi-state indicator's), and how an animation's frames are
   timed.
-- What the 2.0.3.6 patch's copy changes in the objects (it has 267 more
-  records).
+- What the 2.0.3.6 patch's copy changes in the objects (267 more
+  records, 215 of them images).

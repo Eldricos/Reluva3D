@@ -128,7 +128,8 @@ void testSprites() {
 }
 
 // The objects' fields: a group's children and where they go, a button's
-// images by list, and a screen drawn from them.
+// images by list and its text, a text field's and a scroll bar's, a
+// record that doesn't parse to its end left bare, and a screen drawn.
 void testSpriteObjects() {
     std::vector<uint8_t> d;
     putTag(d, "MDM!");
@@ -144,36 +145,77 @@ void testSpriteObjects() {
     const uint32_t objects = uint32_t(d.size());
     writeLE32(d.data() + 10, objects);
     put32(d, 0);
-    put32(d, 3);
-    const auto record = [&d](uint16_t kind, uint32_t id, const std::string &name, const std::string &cls) {
+    put32(d, 6);
+    const auto string = [&d](const std::string &s) {
+        put32(d, uint32_t(s.size()));
+        d.insert(d.end(), s.begin(), s.end());
+    };
+    const auto record = [&](uint16_t kind, uint32_t id, const std::string &name, const std::string &cls) {
         put16(d, kind);
         put32(d, id);
         put16(d, 0x99);
-        put32(d, uint32_t(name.size()));
-        d.insert(d.end(), name.begin(), name.end());
-        put32(d, uint32_t(cls.size()));
-        d.insert(d.end(), cls.begin(), cls.end());
+        string(name);
+        string(cls);
+    };
+    // The fields most objects share: one named value, two words, a script
+    // whose header asks for more named values (none).
+    const auto common = [&]() {
+        put32(d, 1);
+        string("player");
+        put32(d, 1);
+        put32(d, 0);
+        put32(d, 6);
+        for (const uint8_t v : {0, 14, 0, 1, 0, 0x0f})
+            d.push_back(v);
+        put32(d, 0);
+    };
+    // A text: its key, 10 pixels high, centred, light grey, then zeros.
+    const auto text = [&](const std::string &key) {
+        string(key);
+        put32(d, 0x0200000a);
+        put32(d, 0x80006b5a);
+        put32(d, 0);
+        put32(d, 0);
+        put16(d, 0);
     };
     // The screen: no class, a word, two children (the button at 10,5 in
-    // front, the image itself at 20,5 behind), then fields not read.
+    // front, the image itself at 20,5 behind), the common fields.
     record(3, 1, "TestScreen", "");
     put32(d, 0);
     put32(d, 2);
     for (const uint32_t v : {3u, 10u, 5u, 1u, 2u, 20u, 5u, 2u})
         put32(d, v);
-    put32(d, 32);
+    common();
     // The image's own record (its first field read as an empty class).
     record(1, 2, "Test_bmp", "");
     put32(d, 20 + 8 + 8); // its size and offset
     put32(d, 14);
     put16(d, 0xff);
-    // The button: its class, fields not read (one looking like a list),
-    // then its lists: [2], [], [2].
+    // The button: its class, the common fields, flags, its label, its
+    // connection, then its lists: [2], [], [2].
     record(8, 3, "TestButton", "SFCPushBtn");
-    for (const uint32_t v : {0u, 32u, 1u, 0x48u})
-        put32(d, v);
+    common();
+    put32(d, 0x48);
+    text("com_test");
+    string("Starfleet.test");
+    put32(d, 0);
     for (const uint32_t v : {1u, 2u, 0u, 1u, 2u})
         put32(d, v);
+    // A text field the program fills in, 80x12.
+    record(21, 4, "TestText", "SFCText");
+    put32(d, 0x000c0050);
+    text("Starfleet.TurnNumber");
+    // A scroll bar naming the image's record, then a rectangle with a byte too
+    // many, whose fields aren't read.
+    record(11, 5, "TestBar", "scrollbar");
+    common();
+    put32(d, 0x00400008);
+    put32(d, 2);
+    string("test.scrollbar");
+    record(25, 6, "t%Test", "QTRect");
+    put32(d, 0x003c01d4);
+    put32(d, 0);
+    d.push_back(0);
     writeLE32(d.data() + objects, uint32_t(d.size() - objects));
 
     SpriteArchive archive;
@@ -189,7 +231,17 @@ void testSpriteObjects() {
     CHECK(image->image == 0 && image->children.empty() && archive.images()[0].name == "Test_bmp");
     CHECK(button->className == "SFCPushBtn" && button->frames[0] == std::vector<uint32_t>{2} &&
           button->frames[1].empty() && button->frames[2] == std::vector<uint32_t>{2});
-    CHECK(!archive.object(4));
+    CHECK(button->flags == 0x48 && button->connection == "Starfleet.test" && button->text.key == "com_test" &&
+          button->text.size == 10 && button->text.align == 2 && button->text.colour == 0x6b5a);
+    CHECK(screen->properties.size() == 1 && screen->properties[0].first == "player" &&
+          screen->properties[0].second == 1 && screen->script.size() == 6);
+    const auto *label = archive.object(4);
+    const auto *bar = archive.object(5);
+    const auto *rectangle = archive.object(6);
+    CHECK(label && label->width == 80 && label->height == 12 && label->connection == "Starfleet.TurnNumber");
+    CHECK(bar && bar->width == 8 && bar->height == 64 && bar->thumb == 2 && bar->connection == "test.scrollbar");
+    CHECK(rectangle && rectangle->className.empty() && rectangle->width == 0);
+    CHECK(!archive.object(7));
     // Drawn: each image's hot spot where it's placed (the button by its
     // first state's image), nothing elsewhere.
     Surface out;

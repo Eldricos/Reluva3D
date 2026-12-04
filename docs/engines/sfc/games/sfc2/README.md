@@ -65,9 +65,9 @@ Detection signatures (MD5 of each file's start, and its size, as
 - **Tutorials:** all six passed
   ([systems/hosting.md](systems/hosting.md#its-missions)).
 - **Not yet:** a multiplayer game between two physical machines (tried between
-  copies on one, each with a network and address of its own); the
-  fields of `sprites.q3`'s objects but the groups' and the buttons'
-  images.
+  copies on one, each with a network and address of its own); what
+  some of `sprites.q3`'s objects' fields do (their scripts, flags and
+  a text's alignment), though every field is read.
 
 The plan is in [PLAN.md](PLAN.md).
 

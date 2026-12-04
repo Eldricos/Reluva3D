@@ -81,11 +81,12 @@ Error SpriteArchive::open(std::vector<uint8_t> data) {
 
 // The objects' section: its size (to the file's end) and its count of
 // records, then the records, each starting with its kind (16 bits), its
-// number (32: 1, 2, 3... in order), 0x99 (16), and its name (a 32-bit
-// length, then the characters). What follows depends on the kind, and
-// isn't worked out but for an image's (kind 1): four zero bytes, then the
-// image's size and offset. So a record ends where the next one's number
-// is found.
+// number (32: 1, 2, 3... in order), 0x99 (16: its version; the program
+// reads the class that follows only from 0x99 on, 0x678ec0), and its name
+// (a 32-bit length, then the characters). An image's (kind 1) then has an empty
+// class, the image's size and offset, 0xFF and 0. A record is found by
+// the next one's number rather than by reading the one before, so one
+// misread record doesn't lose the rest.
 Error SpriteArchive::readObjects() {
     _records.clear();
     const uint8_t *d = _data.data();
@@ -143,6 +144,7 @@ Error SpriteArchive::readObjects() {
             if (fields + 12 <= o.offset + o.size)
                 if (const auto it = byOffset.find(readLE32(_data.data() + fields + 8)); it != byOffset.end())
                     o.image = static_cast<int32_t>(it->second);
+            o.read = fields + 14 == size_t(o.offset) + o.size && o.image >= 0;
         } else {
             readFields(o);
         }
@@ -150,73 +152,165 @@ Error SpriteArchive::readObjects() {
     return Error::success();
 }
 
-// The fields after a record's name, as far as they're worked out: the
-// program's class (a 32-bit length, then the characters), then for a
-// group (kinds 3 and 17) a word whose use isn't known, the count of its
-// children and each child's record, x, y and depth (32 bits each); for a
-// button or picture (kinds 8 and 10), at the record's end, three lists of
-// image records (each a count, then the records). What lies between
-// isn't read. Where the fields don't fit, the record is left without them.
+// The fields after a record's name, in the order the program reads them
+// (each kind's reader from 0x679c20's table): the class (a 32-bit length,
+// then the characters), then by kind:
+//  - group (3, 17): two 16-bit words, the children (a count, then each's
+//    record, x, y and depth), the common fields; a button group a string.
+//  - button (8), picture (10): the common fields, flags, a word, the text,
+//    the connection, a word, a picture its last state's index (16 bits),
+//    then three lists of image records (each a count, then the records).
+//  - edit box (9): the common fields, size, connection, text, 48 bytes,
+//    16 bits.
+//  - scroll bar (11): the common fields, size, an image's record, the
+//    connection; a list box (15) two words in its place.
+//  - text field (21): size, text. Rectangle (25): size, a string.
+// The common fields: named values (a count, then each name and its 32-bit
+// value), two 16-bit words, the script (a length, then its bytes), and
+// when its header says so (it does in every file) more named values.
+// Strings and lists are a 32-bit length or count, then their contents.
 void SpriteArchive::readFields(Object &o) {
     const uint8_t *d = _data.data();
-    const size_t end = size_t(o.offset) + o.size;
     size_t at = o.offset + 12 + o.name.size();
-    if (end - at < 4 || readLE32(d + at) > end - at - 4)
+    const size_t end = size_t(o.offset) + o.size;
+    bool fits = true;
+    const auto take = [&](size_t n) -> const uint8_t * {
+        if (!fits || end - at < n) {
+            fits = false;
+            return nullptr;
+        }
+        at += n;
+        return d + at - n;
+    };
+    const auto u16 = [&]() -> uint16_t {
+        const uint8_t *p = take(2);
+        return p ? readLE16(p) : 0;
+    };
+    const auto u32 = [&]() -> uint32_t {
+        const uint8_t *p = take(4);
+        return p ? readLE32(p) : 0;
+    };
+    const auto string = [&]() {
+        const uint32_t n = u32();
+        const uint8_t *p = take(n);
+        return p ? std::string(reinterpret_cast<const char *>(p), n) : std::string();
+    };
+    const auto properties = [&]() {
+        const uint32_t n = u32();
+        for (uint32_t i = 0; i < n && fits; ++i) {
+            std::string name = string();
+            o.properties.emplace_back(std::move(name), u32());
+        }
+    };
+    const auto common = [&]() {
+        properties();
+        u32();
+        const uint32_t n = u32();
+        if (const uint8_t *p = take(n))
+            o.script.assign(p, p + n);
+        // The script's header, big-endian: its size, then a count of
+        // what follows it, perhaps (0x682a30).
+        if (o.script.size() >= 4 && readBE16(o.script.data()) > 8 && readBE16(o.script.data() + 2) > 0)
+            properties();
+    };
+    const auto text = [&]() {
+        o.text.key = string();
+        const uint8_t *p = take(16);
+        if (p) {
+            // Each byte of the first word a setting, 0 to take the default
+            // (0x68d790); the two middle ones are 0 in every file.
+            o.text.size = p[0];
+            o.text.align = p[3];
+            o.text.colour = readLE16(p + 4) & 0x7fff;
+        }
+        u16();
+    };
+    const auto size = [&]() {
+        o.width = u16();
+        o.height = u16();
+    };
+    o.className = string();
+    switch (o.kind) {
+    case kKindScreen:
+    case kKindButtonGroup: {
+        u32();
+        const uint32_t count = u32();
+        for (uint32_t i = 0; i < count && fits; ++i) {
+            const uint8_t *c = take(16);
+            if (c)
+                o.children.push_back({readLE32(c), static_cast<int32_t>(readLE32(c + 4)),
+                                      static_cast<int32_t>(readLE32(c + 8)), readLE32(c + 12)});
+        }
+        common();
+        if (o.kind == kKindButtonGroup)
+            string();
+        break;
+    }
+    case kKindButton:
+    case kKindPicture:
+        common();
+        o.flags = u16();
+        u16();
+        text();
+        o.connection = string();
+        u32();
+        if (o.kind == kKindPicture)
+            u16(); // its last state's index: one less than the states listed
+        for (auto &list : o.frames) {
+            const uint32_t n = u32();
+            for (uint32_t i = 0; i < n && fits; ++i)
+                list.push_back(u32());
+        }
+        break;
+    case kKindEdit:
+        common();
+        size();
+        o.connection = string();
+        text();
+        take(48 + 2);
+        break;
+    case kKindScrollBar:
+    case kKindListBox:
+        common();
+        size();
+        if (o.kind == kKindScrollBar)
+            o.thumb = u32();
+        else
+            take(8);
+        o.connection = string();
+        break;
+    case kKindText:
+        size();
+        text();
+        o.connection = o.text.key;
+        break;
+    case kKindRectangle:
+        size();
+        string();
+        break;
+    default:
         return;
-    const uint32_t classLength = readLE32(d + at);
-    o.className.assign(reinterpret_cast<const char *>(d + at + 4), classLength);
-    at += 4 + classLength;
+    }
     const auto isImage = [this](uint32_t id) {
         const Object *r = object(id);
         return r && r->kind == kKindImage;
     };
-    if (o.kind == kKindScreen || o.kind == kKindButtonGroup) {
-        if (end - at < 8)
-            return;
-        const uint32_t count = readLE32(d + at + 4);
-        if (count > (end - at - 8) / 16)
-            return;
-        for (uint32_t i = 0; i < count; ++i) {
-            const uint8_t *c = d + at + 8 + 16 * size_t(i);
-            Child child{readLE32(c), static_cast<int32_t>(readLE32(c + 4)), static_cast<int32_t>(readLE32(c + 8)),
-                        readLE32(c + 12)};
-            if (!object(child.id)) {
-                o.children.clear();
-                return;
-            }
-            o.children.push_back(child);
-        }
-    } else if (o.kind == kKindButton || o.kind == kKindPicture) {
-        // The three lists end the record: the start found is the latest
-        // from which they run exactly to its end.
-        for (size_t start = end >= 12 ? end - 12 : 0; start + 1 > at; --start) {
-            std::vector<uint32_t> lists[3];
-            size_t p = start;
-            bool fits = true;
-            for (auto &list : lists) {
-                if (end - p < 4 || readLE32(d + p) > (end - p - 4) / 4) {
-                    fits = false;
-                    break;
-                }
-                const uint32_t n = readLE32(d + p);
-                for (uint32_t i = 0; i < n && fits; ++i) {
-                    const uint32_t frame = readLE32(d + p + 4 + 4 * size_t(i));
-                    fits = isImage(frame);
-                    list.push_back(frame);
-                }
-                p += 4 + 4 * size_t(n);
-                if (!fits)
-                    break;
-            }
-            if (fits && p == end) {
-                for (int i = 0; i < 3; ++i)
-                    o.frames[i] = std::move(lists[i]);
-                return;
-            }
-            if (start == 0)
-                break;
-        }
+    const auto exists = [this](uint32_t id) { return object(id) != nullptr; };
+    bool good = fits && at == end;
+    for (const Child &c : o.children)
+        good = good && exists(c.id);
+    for (const auto &list : o.frames)
+        good = good && std::all_of(list.begin(), list.end(), isImage);
+    if (!good) {
+        Object bare;
+        bare.kind = o.kind;
+        bare.id = o.id;
+        bare.name = std::move(o.name);
+        bare.offset = o.offset;
+        bare.size = o.size;
+        o = std::move(bare);
     }
+    o.read = good;
 }
 
 Error SpriteArchive::compose(uint32_t id, Surface &out, int x, int y) const {

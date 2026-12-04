@@ -12,7 +12,7 @@ files):
 |---|---|
 | `sfc.unit.detection` | The engine is registered; an empty folder isn't a game; the game's files with other contents are an unknown release, whatever their names' case |
 | `sfc.unit.battle` | A battle laid out in memory as the game keeps it: the player, a neutral and an enemy read with their sides, targets, range, health, speed and phasers' charge; the pilot's first inputs (red alert, speed, the nearest enemy, the helm's follow, the shield facing it, a shot); no shot at an enemy astern; no battle, no input |
-| `sfc.unit.formats` | sprites.q3's images (16- and 8-bit, each kind of run, a name from the objects) and a run past a row's end; a .bft font, measured and drawn; a .mod model, and a triangle with a material that isn't there; a tab table with quotes and comments; a string table with continuation lines and a heading; the objects' records found past a body that isn't read; a settings file (comments, quotes, sections by path, a quote not closed, errors); a campaign map built in the test, and one cut short |
+| `sfc.unit.formats` | sprites.q3's images (16- and 8-bit, each kind of run, a name from the objects) and a run past a row's end; a .bft font, measured and drawn; a .mod model, and a triangle with a material that isn't there; a tab table with quotes and comments; a string table with continuation lines and a heading; the objects' records found, and each kind's fields read (a group, a button with its label, a text field, a scroll bar, a record a byte too long left bare); a settings file (comments, quotes, sections by path, a quote not closed, errors); a campaign map built in the test, and one cut short |
 
 ### The basic engine test
 
@@ -39,7 +39,7 @@ step each:
 |---|---|
 | `sfc.gamedata.release` | What the game is (`detect`) |
 | `sfc.gamedata.files` | Every file by name, size and MD5, as one checksum |
-| `sfc.gamedata.formats` | Every picture in `sprites.q3` decoded and its objects found, and every font, model, sound, settings file and campaign map read (`sfc sprites`, `fonts`, `models`, `sounds`, `settings`, `maps`) |
+| `sfc.gamedata.formats` | Every picture in `sprites.q3` decoded and every one of its objects read to its end, and every font, model, sound, settings file and campaign map read (`sfc sprites`, `fonts`, `models`, `sounds`, `settings`, `maps`) |
 | `sfc.gamedata.intro` | The opening movie decoded out of `SFC2Intro.exe`, and its 1000th frame |
 | `sfc.gamedata.host` | `StarFleet2.exe` run on a fixed clock to its CD key dialog, a made-up key typed and refused: the frames shown, where it stopped, and the dialog before and after (no key is needed or kept) |
 | `sfc.gamedata.import` | The game imported from its two CDs, each file compared with the install's |
@@ -177,6 +177,7 @@ speed, and every 60 frames the backquote, the keypad's * and Z; DONE
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 4 December 2026 | English retail 1.0 and 2.0.3.6 | Linux | Every field of `sprites.q3`'s objects, by the program's reader for each kind: all 32,789 records of 1.0 and 33,056 of 2.0.3.6 read to exactly their ends (`sfc sprites`), the groups', buttons' and pictures' counts unchanged (3,681 groups, 35,260 children; 15,659 states, 597 pressed, 1,367 disabled in 1.0) |
 | 4 December 2026 | English retail 1.0 | Linux | Earlier runs again after the key-state and DLL-unloading fixes, headless with `-fixed-clock`, the same inputs: the skirmish against one Klingon frigate still won ("You are the winner!", at 4:09 now, 111 damage done and 57 taken, no losses), and Command 190 still passed ("You have passed course: Command 190", the containers' 2,997 lost), its debriefing's clock at 12:23 against 12:48 in the first run, whose screenshot had been misread as 2:48 (76 damage scored against 75). Patrol, which stopped as it loaded before the unloading fix, loads and plays (25 November) |
 | 4 December 2026 | English retail 1.0 | Linux | The next two story missions from the campaign's auto-saves, headless with `-fixed-clock`: Promises to Keep, the minefield crossed beside the freighter at its speed and the medicine beamed to the colony ("Medical Supplies have been transferred"), the ship lost to the mines on the way back each time; Nor Iron Bars A Cage, the frigate lost among the asteroids and the planet at its start before it reached the freighters. `-target` given more than once, `-follow`, names in `-survey` |
 | 4 December 2026 | English retail 1.0 | Linux | Peace In Our Times won, headless with `-fixed-clock`: the save before it, its prestige raised to 20,000, an F-NCL and an F-CAR bought and the frigate traded in; Organia followed, the diplomat beamed at range 5, the keypad's + at once, the pilot after: the blast missed, the ISC destroyed with a delegate's help, "Victory" (4:41, enemy losses 465, none of the player's). An F-DD+ the same way: through the blast, lost at 3:47 |
