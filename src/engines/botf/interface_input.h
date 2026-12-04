@@ -105,28 +105,18 @@ public:
             _y = std::clamp(_y + dy, 0.0f, float(600 - 1));
             events.push_back(pointerEvent(EventType::kMouseMove));
         }
-        const bool select = value("select") != 0;
-        if (!nativeDown && select != _heldSelect) {
-            _virtualPointer = true;
-            Event ev = pointerEvent(select ? EventType::kMouseDown : EventType::kMouseUp);
-            ev.button = MouseButton::kLeft;
-            ev.clicks = 1;
-            events.push_back(ev);
-            _heldSelect = select;
-        }
-        const char *ids[] = {"accept", "cancel", "next_field"};
-        const uint32_t keys[] = {key::kReturn, key::kEscape, key::kTab};
-        for (int i = 0; i < 3; ++i) {
-            const bool down = value(ids[i]) != 0;
-            if (down && !_heldKeys[i] && !nativeDown && !_heldSelect && ((i < 2 && dialog) || (i == 2 && fields))) {
-                Event ev;
-                ev.type = EventType::kKeyDown;
-                ev.key = keys[i];
-                events.push_back(ev);
-            }
-            _heldKeys[i] = down;
-        }
+        syncDigital(events, dialog, fields, nativeDown);
         _resolver.beginFrame();
+        syncDigital(events, dialog, fields, nativeDown);
+    }
+
+    // Reconcile each incoming event before the backend can deliver the next.
+    void eventOutputs(const Event &ev, std::deque<Event> &events, bool dialog, bool fields, bool nativeDown) {
+        syncDigital(events, dialog, fields, nativeDown);
+        if (ev.type == EventType::kMouseWheel) {
+            _resolver.clearWheel();
+            syncDigital(events, dialog, fields, nativeDown);
+        }
     }
 
     bool virtualPointer() const { return _virtualPointer; }
@@ -148,6 +138,33 @@ public:
     }
 
 private:
+    void syncDigital(std::deque<Event> &events, bool dialog, bool fields, bool nativeDown) {
+        auto value = [&](const char *id) {
+            return _armed ? std::abs(_resolver.value(id)) : 0.0f;
+        };
+        const bool select = value("select") != 0;
+        if (!nativeDown && select != _heldSelect) {
+            _virtualPointer = true;
+            Event ev = pointerEvent(select ? EventType::kMouseDown : EventType::kMouseUp);
+            ev.button = MouseButton::kLeft;
+            ev.clicks = 1;
+            events.push_back(ev);
+            _heldSelect = select;
+        }
+        const char *ids[] = {"accept", "cancel", "next_field"};
+        const uint32_t keys[] = {key::kReturn, key::kEscape, key::kTab};
+        for (int i = 0; i < 3; ++i) {
+            const bool down = value(ids[i]) != 0;
+            if (down && !_heldKeys[i] && !nativeDown && !_heldSelect && ((i < 2 && dialog) || (i == 2 && fields))) {
+                Event ev;
+                ev.type = EventType::kKeyDown;
+                ev.key = keys[i];
+                events.push_back(ev);
+            }
+            _heldKeys[i] = down;
+        }
+    }
+
     Event pointerEvent(EventType type) const {
         Event ev;
         ev.type = type;

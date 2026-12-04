@@ -912,3 +912,9 @@ native events, preserving complete taps between timed samples. Generations
 consumes wheel impulses separately. Text-entry transitions retain held state
 while disarming outputs, and key releases still reach the resolver. Synthetic
 SDL regression coverage checks batched taps and repeated wheel impulses.
+
+BOTF reconciles digital outputs on every native event, drains mapped events
+before reading the next backend event, and consumes wheel impulses separately.
+Timed samples still integrate pointer movement. The short-input regression
+covers batched taps, dialog gating, native drag priority and repeated wheel
+shortcuts without retail assets.

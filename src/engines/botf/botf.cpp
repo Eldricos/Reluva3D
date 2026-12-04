@@ -267,7 +267,7 @@ public:
             std::deque<Event> mapped;
             bool sampled = false;
             while (true) {
-                if (_sys.pollEvent(ev)) {
+                if (mapped.empty() && _sys.pollEvent(ev)) {
                     if (ev.type == EventType::kFocusLost || ev.type == EventType::kFocusGained) {
                         focused = ev.type == EventType::kFocusGained;
                         cancelPointer();
@@ -282,12 +282,14 @@ public:
                         const bool textEntry = showing == Showing::kMultiplayer || showing == Showing::kLoad;
                         if (input.reserves(ev, textEntry)) {
                             input.event(ev, textEntry);
+                            input.eventOutputs(ev, mapped, showing != Showing::kMenu,
+                                               showing == Showing::kMultiplayer, nativeDown);
                             continue;
                         }
                         if (ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft) {
                             if (input.heldSelect()) {
                                 cancelPointer();
-                                input.reset();
+                                input.reset(true);
                             }
                             nativeDown = true;
                         }
@@ -297,9 +299,11 @@ public:
                             nativeDown = false;
                         }
                         input.event(ev, textEntry);
+                        input.eventOutputs(ev, mapped, showing != Showing::kMenu,
+                                           showing == Showing::kMultiplayer, nativeDown);
                     }
                 } else {
-                    if (!sampled) {
+                    if (mapped.empty() && !sampled) {
                         sampled = true;
                         if (focused)
                             input.sample(_sys, mapped, showing != Showing::kMenu, showing == Showing::kMultiplayer,
