@@ -830,3 +830,7 @@ Generations/Harbinger merge native and mapped interface-key held states.
 Releasing one source does not release a key held by the other; native repeat
 and modifiers are preserved. Text-entry transitions release mapped key
 ownership immediately without releasing physically held native keys.
+
+SDL joystick removal invalidates pending normalized events and the event
+snapshot for each player whose primary, pedal or shifter instance was removed.
+Unrelated player batches are retained; a release precedes replacement sampling.

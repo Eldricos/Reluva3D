@@ -217,6 +217,35 @@ void testRawReassignment() {
 }
 
 // Changing a profile while a normalized batch is queued discards stale presses.
+void testNormalizedDisconnectBatch() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    desc.name = "Normalized Disconnect Pad";
+    const auto id = SDL_AttachVirtualJoystick(&desc);
+    CHECK(id != 0);
+    auto *joystick = SDL_OpenJoystick(id);
+    CHECK(joystick != nullptr);
+    sys.setRawJoystickEvents(false);
+    Event ev{};
+    for (int i = 0; i < 128 && sys.pollEvent(ev); ++i) {}
+    SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_LEFTX, 24000);
+    SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, true);
+    SDL_UpdateJoysticks();
+    CHECK(sys.pollEvent(ev) && ev.type == EventType::kJoyAxis);
+    CHECK(SDL_DetachVirtualJoystick(id));
+    SDL_CloseJoystick(joystick);
+    CHECK(sys.pollEvent(ev) && ev.type == EventType::kJoyRemoved && ev.joyPlayer == 0);
+    GamepadState sample;
+    CHECK(!sys.joystickEventSample(0, sample));
+    for (int i = 0; i < 128 && sys.pollEvent(ev); ++i)
+        CHECK(ev.type != EventType::kJoyButtonDown);
+}
+
 void testNormalizedReassignment() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
     SdlSystem sys;
@@ -1117,6 +1146,7 @@ static const reluva::test::Suite kSuite(
         {"duplicate primary assignment", [](const std::filesystem::path &) { testDuplicatePrimaryAssignment(); }},
         {"independent auxiliary change", [](const std::filesystem::path &) { testIndependentAuxiliaryChange(); }},
         {"independent profile change", [](const std::filesystem::path &) { testIndependentProfileChange(); }},
+        {"normalized disconnect batch", [](const std::filesystem::path &) { testNormalizedDisconnectBatch(); }},
         {"normalized reassignment", [](const std::filesystem::path &) { testNormalizedReassignment(); }},
         {"normalized event snapshot", [](const std::filesystem::path &) { testEventSampleSnapshot(); }},
         {"directional SDL mappings", [](const std::filesystem::path &) { testDirectionalMappings(); }},

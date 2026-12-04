@@ -807,6 +807,17 @@ bool SdlSystem::pollEvent(Event &out) {
             }
             break;
         case SDL_EVENT_JOYSTICK_REMOVED:
+            // A normalized batch can still contain presses from the old
+            // source. Invalidate only players whose sample used that device.
+            if (!_rawJoystickEvents) {
+                for (int player = 0; player < 2; ++player) {
+                    const auto &pad = _eventPad[player];
+                    if (_eventPadConnected[player] &&
+                        (pad.deviceInstance == ev.jdevice.which || pad.pedals.deviceInstance == ev.jdevice.which ||
+                         pad.shifter.deviceInstance == ev.jdevice.which))
+                        invalidateNormalizedEvents(player);
+                }
+            }
             if (_joystick && ev.jdevice.which == _joystickId) {
                 closeRawJoystick();
                 if (_rawJoystickEvents) {
