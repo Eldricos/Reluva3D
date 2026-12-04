@@ -32,26 +32,47 @@ namespace reluva::idtech3::raven {
  * models registered, traces, sounds, marks) it asks of the host.
  */
 // A strip of a bolt of Jedi Outcast's electricity, from `from` (half as
-// wide as `fromWidth`) to `to`.
+// wide as `fromWidth`) to `to`; the texture's t runs from `fromT` to `toT`.
 struct BoltStrip {
     std::array<float, 3> from{};
     std::array<float, 3> to{};
     float fromWidth = 0;
     float toWidth = 0;
+    float fromT = 0;
+    float toT = 1;
 };
 
-// The strips Raven's renderer draws a bolt from `origin` to `end` as (the
-// GPL source's RB_SurfaceElectricity, checked against jk2mp.exe's,
-// 0x494c70): 20-unit steps, each step's point pushed off the straight
-// line by an offset that builds up (from 10, 10, 10), its random parts
-// from `seed`, so the path holds still; each step three strips through
-// two kinks made anew each time from `random` (-1 to 1), single
-// player's renderer's its own way (`singlePlayer`). Tapered, the width
-// falls as 1 - how far squared. 1.02a never forks (its fork count is never
-// set, 0x494f4f), so branches add nothing. Shorter than a step: none.
+// The strips multiplayer's renderer draws a bolt from `origin` to `end`
+// as (the GPL source's RB_SurfaceElectricity, checked against
+// jk2mp.exe's, 0x494c70): 20-unit steps, each step's point pushed off the
+// straight line by an offset that builds up (from 10, 10, 10), its random
+// parts from `seed`, so the path holds still; each step three strips
+// through two kinks made anew each time from `random` (-1 to 1).
+// Tapered, the width falls as 1 - how far squared. 1.02a never forks (its
+// fork count is never set, 0x494f4f). Shorter than a step: none.
 std::vector<BoltStrip> electricityStrips(const std::array<float, 3> &origin, const std::array<float, 3> &end,
                                          float radius, float chaos, int32_t seed, bool tapered,
-                                         const std::function<float()> &random, bool singlePlayer = false);
+                                         const std::function<float()> &random);
+
+/** A bolt as single player's renderer is given it. */
+struct SpBolt {
+    std::array<float, 3> origin{};
+    std::array<float, 3> end{};
+    float radius = 0;
+    float chaos = 0;
+    int32_t seed = 0;
+    bool tapered = false;
+    bool forked = false;
+    /** How many times each step is split at kinks: 2 - r_lodbias. */
+    int depth = 2;
+};
+
+// The strips single player's renderer draws a bolt as (jk2sp.exe 1.02,
+// 0x485c00): built as multiplayer's, but in 16-unit steps, one random
+// to each direction of a step, each step split again at kinks of its own
+// `depth` times over, and, forked, up to three branches near the start.
+// See docs/engines/idtech3/formats/efx.md.
+std::vector<BoltStrip> spElectricityStrips(const SpBolt &bolt, const std::function<float()> &random);
 
 class EffectSystem {
 public:

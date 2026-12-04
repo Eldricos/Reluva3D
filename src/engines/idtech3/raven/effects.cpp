@@ -940,61 +940,65 @@ void EffectSystem::run(Frame &out) {
         it = groups.count(it->first) ? std::next(it) : _bolted.erase(it);
 }
 
-std::vector<BoltStrip> electricityStrips(const std::array<float, 3> &origin, const std::array<float, 3> &end,
-                                         float radius, float chaos, int32_t seed, bool tapered,
-                                         const std::function<float()> &random, bool singlePlayer) {
-    using V = std::array<float, 3>;
-    auto length = [](const V &v) { return std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); };
-    auto normalized = [&](V v) {
-        const float len = length(v);
-        if (len > 1e-6f)
-            for (float &c : v)
-                c /= len;
-        return v;
-    };
-    // Quake III's MakeNormalVectors.
-    auto normals = [&](const V &f, V &rt, V &up) {
-        rt = V{f[2], -f[0], f[1]};
-        const float d = rt[0] * f[0] + rt[1] * f[1] + rt[2] * f[2];
-        for (size_t k = 0; k < 3; ++k)
-            rt[k] -= d * f[k];
-        rt = normalized(rt);
-        up = V{rt[1] * f[2] - rt[2] * f[1], rt[2] * f[0] - rt[0] * f[2], rt[0] * f[1] - rt[1] * f[0]};
-    };
-    // Quake III's Q_random and Q_crandom on the seed.
-    auto state = uint32_t(seed);
-    auto qrandom = [&] {
+namespace {
+
+using BoltVec = std::array<float, 3>;
+
+float boltLength(const BoltVec &v) {
+    return std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+}
+
+BoltVec boltNormalized(BoltVec v) {
+    const float len = boltLength(v);
+    if (len > 1e-6f)
+        for (float &c : v)
+            c /= len;
+    return v;
+}
+
+// Quake III's MakeNormalVectors.
+void boltNormals(const BoltVec &f, BoltVec &rt, BoltVec &up) {
+    rt = BoltVec{f[2], -f[0], f[1]};
+    const float d = rt[0] * f[0] + rt[1] * f[1] + rt[2] * f[2];
+    for (size_t k = 0; k < 3; ++k)
+        rt[k] -= d * f[k];
+    rt = boltNormalized(rt);
+    up = BoltVec{rt[1] * f[2] - rt[2] * f[1], rt[2] * f[0] - rt[0] * f[2], rt[0] * f[1] - rt[1] * f[0]};
+}
+
+// Quake III's Q_random on a bolt's seed.
+struct BoltRandom {
+    uint32_t state;
+    float next() {
         state = 69069u * state + 1;
         return float(state & 0xffff) / 65536.0f;
-    };
-    auto qcrandom = [&] { return 2.0f * (qrandom() - 0.5f); };
+    }
+    float crandom() { return 2.0f * (next() - 0.5f); }
+};
+
+} // namespace
+
+std::vector<BoltStrip> electricityStrips(const std::array<float, 3> &origin, const std::array<float, 3> &end,
+                                         float radius, float chaos, int32_t seed, bool tapered,
+                                         const std::function<float()> &random) {
+    using V = BoltVec;
+    BoltRandom rng{uint32_t(seed)};
     std::vector<BoltStrip> out;
     // A step from `from` to `to`, kinked at two points: the first about
     // two thirds of the way back from `to`, a little off one side, the
-    // second a third, off the other.
+    // second a third, off the other (jk2mp.exe's draws, 0x4956b0).
     auto shape = [&](const V &from, const V &to, float fromWidth, float toWidth) {
-        // jk2mp.exe's draws (0x4956b0); jk2sp.exe's two along fixed and
-        // the others 0.08 off, give or take 0.02 (0x486750).
-        float a0 = 0.66f;
-        float a1 = 0;
-        float a2 = 0;
-        float b0 = 0.33f;
-        if (singlePlayer) {
-            a1 = 0.08f + random() * 0.02f;
-            a2 = 0.08f + random() * 0.02f;
-        } else {
-            a0 += random() * 0.1f;
-            a1 = 0.07f + random() * 0.025f;
-            a2 = 0.07f + random() * 0.025f;
-            b0 += random() * 0.1f;
-        }
+        const float a0 = 0.66f + random() * 0.1f;
+        const float a1 = 0.07f + random() * 0.025f;
+        const float a2 = 0.07f + random() * 0.025f;
+        const float b0 = 0.33f + random() * 0.1f;
         const float b1 = -a1 + random() * 0.02f;
         const float b2 = -a2 + random() * 0.02f;
         const V fwd{to[0] - from[0], to[1] - from[1], to[2] - from[2]};
-        const float dis = length(fwd) * 0.7f;
+        const float dis = boltLength(fwd) * 0.7f;
         V rt{};
         V up{};
-        normals(normalized(fwd), rt, up);
+        boltNormals(boltNormalized(fwd), rt, up);
         auto point = [&](float along, float r, float u) {
             V p{};
             for (size_t k = 0; k < 3; ++k)
@@ -1010,11 +1014,11 @@ std::vector<BoltStrip> electricityStrips(const std::array<float, 3> &origin, con
         out.push_back({p2, to, w2, toWidth});
     };
     const V fwd{end[0] - origin[0], end[1] - origin[1], end[2] - origin[2]};
-    const float dis = length(fwd);
-    const V dir = normalized(fwd);
+    const float dis = boltLength(fwd);
+    const V dir = boltNormalized(fwd);
     V rt{};
     V up{};
-    normals(dir, rt, up);
+    boltNormals(dir, rt, up);
     V old = origin;
     V off{10, 10, 10};
     float oldPerc = 0;
@@ -1025,11 +1029,11 @@ std::vector<BoltStrip> electricityStrips(const std::array<float, 3> &origin, con
         // Each word its own random, as the original's vector macros give.
         V step{};
         for (size_t k = 0; k < 3; ++k)
-            step[k] = dir[k] * (qcrandom() * 3.0f);
+            step[k] = dir[k] * (rng.crandom() * 3.0f);
         for (size_t k = 0; k < 3; ++k)
-            step[k] += rt[k] * (qcrandom() * 7.0f * chaos);
+            step[k] += rt[k] * (rng.crandom() * 7.0f * chaos);
         for (size_t k = 0; k < 3; ++k)
-            step[k] += up[k] * (qcrandom() * 7.0f * chaos);
+            step[k] += up[k] * (rng.crandom() * 7.0f * chaos);
         for (size_t k = 0; k < 3; ++k)
             off[k] += step[k];
         V cur{};
@@ -1043,6 +1047,107 @@ std::vector<BoltStrip> electricityStrips(const std::array<float, 3> &origin, con
         old = cur;
         oldPerc = perc;
     }
+    return out;
+}
+
+std::vector<BoltStrip> spElectricityStrips(const SpBolt &bolt, const std::function<float()> &random) {
+    using V = BoltVec;
+    BoltRandom rng{uint32_t(bolt.seed)};
+    std::vector<BoltStrip> out;
+    // The kinks (0x486750): along, right and up of each. Shared, as the
+    // original's are: the second point is placed after the first part's
+    // own splits have drawn theirs (0x4862b0).
+    std::array<float, 6> kink{};
+    auto drawKinks = [&] {
+        kink[0] = 0.66f;
+        kink[1] = 0.08f + random() * 0.02f;
+        kink[3] = 0.33f;
+        kink[2] = 0.08f + random() * 0.02f;
+        kink[4] = random() * 0.02f - kink[1];
+        kink[5] = random() * 0.02f - kink[2];
+    };
+    // 0x4860b0: a step split in three at two kinks, `count` times over;
+    // the texture's t runs along with the width.
+    std::function<void(const V &, const V &, float, float, int, float, float)> split =
+        [&](const V &from, const V &to, float fromWidth, float toWidth, int count, float fromT, float toT) {
+            if (count < 1) {
+                out.push_back({from, to, fromWidth, toWidth, fromT, toT});
+                return;
+            }
+            drawKinks();
+            const V fwd{to[0] - from[0], to[1] - from[1], to[2] - from[2]};
+            const float dis = boltLength(fwd) * 0.7f;
+            V rt{};
+            V up{};
+            boltNormals(boltNormalized(fwd), rt, up);
+            auto point = [&](float along, float r, float u) {
+                V p{};
+                for (size_t k = 0; k < 3; ++k)
+                    p[k] = from[k] * along + to[k] * (1 - along) + dis * r * rt[k] + dis * u * up[k];
+                return p;
+            };
+            const float w1 = fromWidth * 0.666f + toWidth * 0.333f;
+            const float w2 = fromWidth * 0.333f + toWidth * 0.666f;
+            const float t1 = fromT * 0.666f + toT * 0.333f;
+            const float t2 = fromT * 0.333f + toT * 0.666f;
+            const V p1 = point(kink[0], kink[1], kink[2]);
+            split(from, p1, fromWidth, w1, count - 1, fromT, t1);
+            const V p2 = point(kink[3], kink[4], kink[5]);
+            split(p2, p1, w1, w2, count - 1, t2, t1);
+            split(p2, to, w2, toWidth, count - 1, t2, toT);
+        };
+    // Forks a whole bolt may have, branches' own included (0x485be2).
+    int forks = 3;
+    // 0x485c00: 16-unit steps from 32, the last at the end; no more than
+    // 2000 units' worth.
+    std::function<void(const V &, const V &, float)> strand = [&](const V &start, const V &stop, float width) {
+        const V fwd{stop[0] - start[0], stop[1] - start[1], stop[2] - start[2]};
+        const V dir = boltNormalized(fwd);
+        const float dis = std::min(boltLength(fwd), 2000.0f);
+        if (dis < 16)
+            return;
+        V rt{};
+        V up{};
+        boltNormals(dir, rt, up);
+        V old = start;
+        V off{10, 10, 10};
+        float oldPerc = 0;
+        float oldWidth = width;
+        float newWidth = width;
+        for (int i = 32;; i += 16) {
+            const float perc = float(i) < dis ? float(i) / dis : 1.0f;
+            // One random for each direction, unlike multiplayer's one a word.
+            const float along = rng.crandom() * 3.0f;
+            const float right = rng.crandom() * 7.0f * bolt.chaos;
+            const float upward = rng.crandom() * 7.0f * bolt.chaos;
+            V cur{};
+            for (size_t k = 0; k < 3; ++k) {
+                off[k] += dir[k] * along + rt[k] * right + up[k] * upward;
+                cur[k] = (start[k] + off[k]) * (1 - perc) + stop[k] * perc;
+            }
+            if (bolt.tapered) {
+                oldWidth = width * (1 - oldPerc * oldPerc);
+                newWidth = width * (1 - perc * perc);
+            }
+            split(cur, old, newWidth, oldWidth, bolt.depth, 0, 1);
+            // Now and then near its start, a branch towards halfway to the
+            // bolt's end, give or take 80 each way (0x485f5f).
+            if (bolt.forked && forks > 0 && rng.next() > 0.93f && 1 - perc > 0.8f) {
+                --forks;
+                V to{};
+                for (size_t k = 0; k < 3; ++k)
+                    to[k] = (cur[k] + bolt.end[k]) * 0.5f;
+                for (size_t k = 0; k < 3; ++k)
+                    to[k] += (rng.next() - 0.5f) * 160.0f;
+                strand(cur, to, newWidth);
+            }
+            old = cur;
+            oldPerc = perc;
+            if (float(i) > dis)
+                break;
+        }
+    };
+    strand(bolt.origin, bolt.end, bolt.radius);
     return out;
 }
 

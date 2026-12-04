@@ -178,7 +178,9 @@ at 0xfff4; the player state's view height is at 176 (0x2000e11c adds it
 to the origin's height), Elite Force's at 168. A scene entity
 (`refEntity_t`) is 168 bytes, laid out as the GPL source has it: Quake
 III's 140 (a sprite's radius at 132, its rotation or a saber glow's
-length at 136), then the Ghoul2 angles, the model's scale (152) and a
+length at 136; electricity's chaos at 140 and, growing, its end time at
+136 and life at 144, as [efx.md](../../../formats/efx.md) says), then
+the Ghoul2 angles, the model's scale (152) and a
 pointer to its `CGhoul2Info_v` (164); its kinds are model 0, sprite 2,
 oriented quad 3, line 4, electricity 5, cylinder 6, beam 8, saber glow
 9, portal 10 *(published)*. The view (`refdef_t`) is Quake III's, without Elite

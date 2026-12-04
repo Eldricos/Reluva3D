@@ -66,7 +66,9 @@ constexpr RefEntityLayout kRefEntityLayout = [] {
 // CGhoul2Info_v (164). Its entity types: model 0, sprite 2, oriented quad
 // 3, line 4, electricity 5, cylinder 6, beam 8, saber glow 9, portal
 // camera 10. Its effects keep their sizes in the common part as
-// multiplayer's do (the effects code is the same), in its own places.
+// multiplayer's do (the effects code is the same), in its own places;
+// electricity's chaos at 140, and growing, its end time at 136 and its
+// life at 144 (jk2gamex86.dll 0x20050690, read by jk2sp.exe 0x485a74).
 constexpr RefEntityLayout kSpRefEntityLayout = [] {
     RefEntityLayout l;
     l.size = 168;
@@ -74,7 +76,9 @@ constexpr RefEntityLayout kSpRefEntityLayout = [] {
     l.rotation = 136;
     l.width = 132;
     l.endWidth = 136;
-    l.jitter = 28;
+    l.jitter = 140;
+    l.boltEndTime = 136;
+    l.boltLife = 144;
     l.cylinderBase = 84;
     l.quadFacesAxis = true;
     l.modelScale = 152;

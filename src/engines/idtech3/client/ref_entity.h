@@ -46,6 +46,9 @@ struct RefEntityLayout {
     size_t control1 = 0;
     size_t control2 = 0;
     size_t jitter = 0;
+    // Growing electricity: when it ends, in ms as a float, and its life.
+    size_t boltEndTime = 0;
+    size_t boltLife = 0;
     size_t cylinderRepeat = 0;
     // Where a cylinder's first width is (a point's offset): 0 for the
     // origin, its other end a height along the first axis; else its other
@@ -96,8 +99,12 @@ constexpr int32_t kUseLightingOrigin = 0x80;
 // Its shadow plane (refEntity_t's, at 24) is set: under shadow mode 3 it
 // casts a projected shadow there.
 constexpr int32_t kShadowPlane = 0x100;
-// Raven's: electricity narrowing to nothing at its end (RF_TAPERED).
+// Raven's electricity: forking into branches (RF_FORKED; only single
+// player's renderer does), narrowing to nothing at its end (RF_TAPERED),
+// and reaching its end over its life (single player's).
+constexpr int32_t kForked = 0x4000;
 constexpr int32_t kTapered = 0x8000;
+constexpr int32_t kGrow = 0x10000;
 constexpr float kDepthHackRange = 0.3f;
 } // namespace refent
 

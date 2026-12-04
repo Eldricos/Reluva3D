@@ -659,11 +659,26 @@ float SceneDrawer::shaderTime(const std::vector<uint8_t> &e, float time) const {
 void SceneDrawer::addRavenBolt(const std::vector<uint8_t> &e, const gfx::Vec3 &origin) {
     // Raven's shape (raven::electricityStrips), each strip a quad lying
     // across the plane through the eye and both ends.
-    const gfx::Vec3 end = readVec(e, _layout.oldOrigin);
-    const std::vector<raven::BoltStrip> strips = raven::electricityStrips(
-        origin, end, readFloat(e, _layout.width), readFloat(e, _layout.jitter), readInt(e, _layout.frame),
-        (readInt(e, _layout.flags) & refent::kTapered) != 0,
-        [this] { return (float(nextRandom() & 0x7fff) / 32767.0f - 0.5f) * 2; }, singlePlayerBolts);
+    gfx::Vec3 end = readVec(e, _layout.oldOrigin);
+    const int32_t flags = readInt(e, _layout.flags);
+    // Growing, it reaches its end over its life (jk2sp.exe 0x485a74).
+    if ((flags & refent::kGrow) && _layout.boltEndTime && _layout.boltLife) {
+        const float life = readFloat(e, _layout.boltLife);
+        const float left = life != 0 ? (readFloat(e, _layout.boltEndTime) - float(_viewTime)) / life : 0;
+        const float reach = std::clamp(1 - left, 0.0f, 1.0f);
+        for (size_t k = 0; k < 3; ++k)
+            end[k] = origin[k] + (end[k] - origin[k]) * reach;
+    }
+    auto random = [this] { return (float(nextRandom() & 0x7fff) / 32767.0f - 0.5f) * 2; };
+    const float width = readFloat(e, _layout.width);
+    const float chaos = readFloat(e, _layout.jitter);
+    const int32_t seed = readInt(e, _layout.frame);
+    const bool tapered = (flags & refent::kTapered) != 0;
+    const std::vector<raven::BoltStrip> strips =
+        singlePlayerBolts
+            ? raven::spElectricityStrips(
+                  {origin, end, width, chaos, seed, tapered, (flags & refent::kForked) != 0, boltDepth}, random)
+            : raven::electricityStrips(origin, end, width, chaos, seed, tapered, random);
     gfx::Vec3 v1{};
     gfx::Vec3 v2{};
     for (size_t k = 0; k < 3; ++k) {
@@ -686,12 +701,12 @@ void SceneDrawer::addRavenBolt(const std::vector<uint8_t> &e, const gfx::Vec3 &o
         _effectVertices.push_back(v);
         return uint32_t(_effectVertices.size() - 1);
     };
-    // The texture across each strip and along it once.
+    // The texture across each strip and along it as far as the strip says.
     for (const raven::BoltStrip &st : strips) {
-        const uint32_t a = vertex(st.from, st.fromWidth, 0, 0);
-        const uint32_t b = vertex(st.from, -st.fromWidth, 1, 0);
-        const uint32_t c = vertex(st.to, st.toWidth, 0, 1);
-        const uint32_t d = vertex(st.to, -st.toWidth, 1, 1);
+        const uint32_t a = vertex(st.from, st.fromWidth, 0, st.fromT);
+        const uint32_t b = vertex(st.from, -st.fromWidth, 1, st.fromT);
+        const uint32_t c = vertex(st.to, st.toWidth, 0, st.toT);
+        const uint32_t d = vertex(st.to, -st.toWidth, 1, st.toT);
         for (uint32_t i : {a, b, c, c, b, d})
             _effectIndices.push_back(i);
     }
@@ -987,6 +1002,7 @@ void SceneDrawer::placeEntities(const Scene &scene, const View &view, const Ligh
     _unloadable.clear();
     const gfx::Vec3 left = readVec(view.refdef, 48);
     const gfx::Vec3 up = readVec(view.refdef, 60);
+    _viewTime = readInt(view.refdef, 72);
     _forward = readVec(view.refdef, 36);
     _focal = 1 / std::tan(std::clamp(readFloat(view.refdef, 20), 1.0f, 170.0f) * kPi / 360.0f);
     // Polygons (marks: scorches, holes, shadows): each vertex a position,

@@ -89,8 +89,16 @@ What Reluva does that hasn't been checked against the running original.
   (0x2003b400, gated by 0x20228428), so both games aim it the same way;
   the difference is where the hand is. Reluva's Ghoul2 pose puts the
   hand, holding the lightning, about 32 units to the player's side and
-  5 behind. Not yet known whether the animation, an angle override or
-  the posing is off.
+  5 behind. In third person (the original recorded from behind, December
+  2026) the original's hand is raised forward at head height and its
+  bolts spread ahead of the player; Reluva's arm is turned out to the
+  side, and so are the bolts. Without the game's spine angle overrides
+  (upper and lower lumbar, thoracic; during lightning it asks for about
+  45 and 35 degrees) Reluva's pose looks like the original's, and how
+  those overrides are turned into matrices and applied matches
+  jk2sp.exe 1.02 (0x456280, 0x455de0, 0x4655eb). Not yet known where
+  the difference comes from. The bolts' own shape, forks included,
+  now matches.
 - The network protocol beyond its tables and Huffman code (which are
   jk2mp.exe's own): a match played against the retail game both ways,
   on Windows (November 2026), Reluva hosting and joining

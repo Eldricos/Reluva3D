@@ -570,6 +570,44 @@ static void testElectricity() {
         CHECK(t[12].fromWidth == 0 && std::fabs(t[14].toWidth - 4 * 0.36f) < 1e-4f);
     // Shorter than a step: nothing.
     CHECK(electricityStrips({0, 0, 0}, {15, 0, 0}, 4, 1, 5, false, none).empty());
+
+    // Single player's: 100 units in 16-unit steps from 32 (32, 48, 64, 80,
+    // 96, then the end), each split in three `depth` times over.
+    using raven::SpBolt;
+    using raven::spElectricityStrips;
+    SpBolt bolt{{0, 0, 0}, {100, 0, 0}, 4, 1, 5, false, false, 0};
+    const std::vector<BoltStrip> flat = spElectricityStrips(bolt, none);
+    CHECK(flat.size() == 6);
+    if (flat.size() == 6) {
+        CHECK(flat[0].to == (std::array<float, 3>{0, 0, 0}));     // back to the start
+        CHECK(flat[5].from == (std::array<float, 3>{100, 0, 0})); // the last from the end
+        CHECK(flat[0].fromT == 0 && flat[0].toT == 1);
+    }
+    bolt.depth = 2;
+    const std::vector<BoltStrip> split = spElectricityStrips(bolt, none);
+    CHECK(split.size() == 54);
+    if (split.size() == 54) {
+        // The texture runs along the step's nine parts.
+        CHECK(split[0].fromT == 0 && std::fabs(split[0].toT - 0.333f * 0.333f) < 1e-4f);
+        CHECK(split[8].toT == 1);
+    }
+    // Forked, some seeds branch in the first fifth (500 units: five steps
+    // there): more strips, never fewer.
+    bolt.depth = 0;
+    bolt.end = {500, 0, 0};
+    bool branched = false;
+    for (int32_t seed = 0; seed < 50; ++seed) {
+        bolt.seed = seed;
+        bolt.forked = false;
+        const size_t plain = spElectricityStrips(bolt, none).size();
+        bolt.forked = true;
+        const size_t forked = spElectricityStrips(bolt, none).size();
+        CHECK(forked >= plain);
+        branched = branched || forked > plain;
+    }
+    CHECK(branched);
+    bolt.end = {15, 0, 0};
+    CHECK(spElectricityStrips(bolt, none).empty());
 }
 
 static void testEffects() {

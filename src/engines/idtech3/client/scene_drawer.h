@@ -43,8 +43,10 @@ class SceneDrawer {
 public:
     /** The C library's rand() its draws come from (electricity's kinks, the saber's hilt); unset, its own. */
     std::function<int32_t()> rand;
-    /** Electricity kinked as single player's renderer does (raven::electricityStrips). */
+    /** Electricity shaped as single player's renderer does (raven::spElectricityStrips). */
     bool singlePlayerBolts = false;
+    /** Single player's bolts: how many times each step is split (2 - r_lodbias, 0x4860b0). */
+    int boltDepth = 2;
 
     // `layout`: how the game lays out the entities it adds (kept).
     SceneDrawer(gfx::Renderer3D &renderer, ShaderCache &shaders, ModelCache &models, const RefEntityLayout &layout)
@@ -251,6 +253,7 @@ private:
     int32_t nextRandom() { return rand ? rand() : _ownRandom.next(); }
     std::vector<gfx::DynamicLight> _lights; // this view's
     gfx::Vec3 _eye{};
+    int32_t _viewTime = 0; // the view being placed: its time (ms)
     std::optional<ShaderCache::Fog> _gogglesFog;
     bool _goggles = false;                       // this view's
     const WorldRenderer *_effectWorld = nullptr; // whose fogs models and effects are in (Raven's levels)

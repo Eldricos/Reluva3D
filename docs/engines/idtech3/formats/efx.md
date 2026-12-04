@@ -199,7 +199,8 @@ from 0x20051848)*.
 
 In Jedi Outcast multiplayer's renderer an effect's sizes sit in
 `refEntity_t`'s common part: a line's or electricity's width in its
-radius, electricity's chaos in the first axis' first word, a cylinder's
+radius, electricity's chaos in the first axis' first word (single
+player's at 140, its end time and life after it: see below), a cylinder's
 end width in its radius and its start width in its rotation, from the
 old origin to the origin. The renderer rounds a cylinder from its first
 axis alone, finding the others itself *(inferred, from the GPL Jedi
@@ -251,6 +252,33 @@ far squared, to nothing at the end. `branch` (0x4000) would fork it,
 but 1.02a's fork count is never set (only read and lowered, 0x494f4f),
 so it never does, and Reluva doesn't either.
 
+Single player's renderer draws it its own way (`raven::spElectricityStrips`;
+jk2sp.exe 1.02, 0x4859d0 and 0x485c00) *(confirmed from the
+disassembly; seen against the original's force lightning in third
+person)*. The game's effects code (jk2gamex86.dll 0x20050600,
+0x20050690) puts in its `refEntity_t` the chaos at 140, the seed in the
+frame (80), its end time at 136 (a float, in ms) and its life at 144,
+and turns the effect's flags into render flags: `taper` 0x8000,
+`branch` 0x4000, `grow` 0x10000. With `grow` the end is pulled in to
+1 − (end time − the view's time) / life of the way, from 0 to 1, so the
+bolt reaches out over its life. Then, from the start:
+
+- steps of 16 units, the first at 32, until one passes the end (which
+  is drawn at the end); no more than 2000 units' worth; under 16, none;
+- each step one random for each direction (3 along, 7 times the chaos
+  to each side), not one for each word;
+- each step split at two kinks as above (0.66 and 0.33 along, 0.08 to
+  the side, give or take 0.02, then 0.02 back), 2 − `r_lodbias` times
+  over (0x4860b0), the width and the texture's t (0 at the step's point,
+  1 at the last) running along with it. The kinks are kept in one place:
+  the second point is made after the first part's own splits have drawn
+  theirs (0x4862b0);
+- with `branch`, up to three forks for the whole bolt (0x485be2): while
+  in its first fifth, a draw over 0.93 sends a branch from the step's
+  point to halfway between it and the bolt's end, give or take 80 each
+  way, as wide as the step, drawn the same way and able to fork in
+  turn (0x485f5f).
+
 Bolted effects are a group in the effects system (`playBolted`), whose
 bolt the client game's host works out each frame as above (the shared
 buffer read as the original reads it). Not done: wind.
@@ -275,5 +303,7 @@ buffer read as the original reads it). Not done: wind.
   smoke, burn marks, its light on the wall, and the saber's trail are
   drawn. Another ("electricity") checks a bolt's strips: their count and
   ends, the same path for the same seed and another for another, the
-  taper, and none for a bolt shorter than a step. A bolt hasn't been seen
+  taper, and none for a bolt shorter than a step; single player's, its
+  steps, splits and texture, forks only from some seeds and only on a
+  long enough bolt, and none under 16 units. A bolt hasn't been seen
   drawn in a match yet. Not yet compared with the original running.
