@@ -576,6 +576,20 @@ between files, preserving the original output. This remains an
 observational coordinated-writer contract, not race-proof containment.
 Build and regression execution pending.
 
+### Bounded portable save path inventory
+
+Use a shared indexed path inventory for source selection, engine output
+validation and completion inspection. Reject ASCII case collisions,
+inconsistent parent spelling and file/directory conflicts on every host.
+Bound paths to 32 components, 255 UTF-8 bytes per component, 4096
+bytes including separators and 65536 distinct inventory nodes.
+These conservative common limits are provisional implementation policy;
+Unicode filesystem equivalence is not established. Completion inspection
+prechecks the aggregate expected byte budget and consumes matched file
+entries to reject repeated observations. Added regression fixtures for
+collisions, path limits and non-destructive preflight refusal.
+Build and execution pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
