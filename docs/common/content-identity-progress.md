@@ -147,6 +147,8 @@ and recovery tests are still required.
 
 ## Sources and checks
 
+**Confidence:** published (repository source and CI logs); unexecuted fixtures are pending.
+
 Development branch: `common/content-mod-system`. Baseline source commit:
 [ba580b7](https://github.com/Eldricos/Reluva3D/commit/ba580b73318ae49994e0881bb11ceece5b845e2f).
 
@@ -163,6 +165,15 @@ Development branch: `common/content-mod-system`. Baseline source commit:
 - macOS job disabled by repository policy because runners were
   unavailable. SACL verification and universal power-loss durability
   are not established.
+
+CI 2248 on e568770 compiled on Linux and Windows. Linux failed the
+late primary permission fixture: post-replacement failure is uncertain,
+not recovery-required. Windows logs identify long-path readback failures
+after successful relocation; extended native spelling now covers the
+shared bounded reader and attribute checks. Two fixture names are
+shortened to avoid unrelated CRT path limits. Windows DACL snapshot
+assertion and quarantine verification remain open. Docs confidence
+heading is supplied. New changes are not yet verified.
 
 ## Used by
 

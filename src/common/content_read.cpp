@@ -92,7 +92,7 @@ Error readContentFile(const std::filesystem::path &absolutePath, uint64_t limit,
     const auto openDirectory = [&ancestors](const std::filesystem::path &path) {
         // Allocate the owner before acquiring the OS handle.
         auto handle = std::make_unique<ContentHandle>(INVALID_HANDLE_VALUE);
-        handle->reset(CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE,
+        handle->reset(CreateFileW(contentWindowsPath(path).c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE,
                                  nullptr, OPEN_EXISTING,
                                  FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
         BY_HANDLE_FILE_INFORMATION info{};
@@ -113,7 +113,7 @@ Error readContentFile(const std::filesystem::path &absolutePath, uint64_t limit,
         if (!openDirectory(current))
             return Error::fail("Unsafe content directory: " + current.string());
     }
-    ContentHandle file(CreateFileW(absolutePath.c_str(), GENERIC_READ, FILE_SHARE_READ,
+    ContentHandle file(CreateFileW(contentWindowsPath(absolutePath).c_str(), GENERIC_READ, FILE_SHARE_READ,
                                    nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
     BY_HANDLE_FILE_INFORMATION info{};
     if (file.get() == INVALID_HANDLE_VALUE || GetFileType(file.get()) != FILE_TYPE_DISK ||
