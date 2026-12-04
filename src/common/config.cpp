@@ -1384,15 +1384,50 @@ Error publishAtomicBytes(PreparedAtomicFile &prepared, const ConfigSaveFault &fa
         return Error::fail("New configuration DACL differs; recovery required");
     }
 #endif
-    prepared.removeReceipt();
     if (strict) {
         if (inject(ConfigSavePoint::kSyncDirectory))
             return Error::fail("Injected directory synchronization failure after replacement");
         if (Error e = syncConfigurationDirectory(destination))
             return e;
         if (lock)
-            return lock->check(primary);
+            if (Error e = lock->check(primary))
+                return e;
+        std::string directory;
+        std::string object;
+        if (Error e = managementDirectoryIdentity(destination, directory))
+            return e;
+        if (directory != prepared.directoryIdentity ||
+            !stagingPathIdentity(destination, object) || object != prepared.objectIdentity)
+            return Error::fail("Published configuration identity changed; recovery required");
+        if (Error e = verifyStagedBytes(destination, prepared.bytes))
+            return e;
+#if defined(_WIN32)
+        if (replacing) {
+            std::string current;
+            if (Error e = observeConfigAccessSecurity(destination, current))
+                return e;
+            if (current != prepared.originalAccessSecurity)
+                return Error::fail("Published configuration access security changed during synchronization");
+        } else if (!privateConfigFileMatches(destination)) {
+            return Error::fail("New configuration access security changed during synchronization");
+        }
+#else
+        struct stat current{};
+        if (::lstat(destination.c_str(), &current) != 0 || !S_ISREG(current.st_mode) ||
+            current.st_nlink != 1 ||
+            (current.st_mode & 07777) != (replacing ? (prepared.original.st_mode & 0777) : 0600) ||
+            current.st_uid != (replacing ? prepared.original.st_uid : ::geteuid()) ||
+            (replacing && current.st_gid != prepared.original.st_gid))
+            return Error::fail("Published configuration permissions changed during synchronization");
+#if defined(__linux__) || defined(__APPLE__)
+        if (!noExtendedMetadata(destination))
+            return Error::fail("Published configuration extended metadata changed during synchronization");
+#endif
+#endif
+        if (!stagingPathIdentity(destination, object) || object != prepared.objectIdentity)
+            return Error::fail("Published configuration identity changed during verification");
     }
+    prepared.removeReceipt();
     return Error::success();
 }
 

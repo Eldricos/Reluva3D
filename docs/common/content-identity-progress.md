@@ -67,6 +67,15 @@ verify this batch and review R12-02 independently of queued CI. Keep the R1.1 ac
 schema changes until their persistence and migration dependencies are
 understood.
 
+### Publication boundary correction
+
+R11-04 also tracks revalidation after directory synchronization.
+Strict publication now rechecks destination identity, exact staged bytes,
+and supported access metadata before removing the receipt. A POSIX
+fixture changes primary permissions at the synchronization boundary
+and expects recovery-required with retained intent. Native execution
+and build checks are pending. Privileged SACL policy remains open.
+
 ## Sources and checks
 
 Development branch: `common/content-mod-system`. Baseline source commit:
