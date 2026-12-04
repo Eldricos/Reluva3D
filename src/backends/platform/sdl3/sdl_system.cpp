@@ -721,6 +721,14 @@ bool SdlSystem::pollEvent(Event &out) {
         if (_renderer)
             SDL_ConvertEventToRenderCoordinates(_renderer, &ev);
         out = Event{};
+        // FocusLost is a release boundary for engines. Do not forward
+        // gameplay input queued while unfocused, even without auto-pause.
+        if (_controllerFocusLost &&
+            (ev.type == SDL_EVENT_KEY_DOWN || ev.type == SDL_EVENT_KEY_UP ||
+             ev.type == SDL_EVENT_MOUSE_MOTION || ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
+             ev.type == SDL_EVENT_MOUSE_BUTTON_UP || ev.type == SDL_EVENT_MOUSE_WHEEL ||
+             ev.type == SDL_EVENT_TEXT_INPUT))
+            continue;
         switch (ev.type) {
         case SDL_EVENT_QUIT:
             _quitRequested = true;

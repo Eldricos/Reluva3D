@@ -834,3 +834,8 @@ ownership immediately without releasing physically held native keys.
 SDL joystick removal invalidates pending normalized events and the event
 snapshot for each player whose primary, pedal or shifter instance was removed.
 Unrelated player batches are retained; a release precedes replacement sampling.
+
+The SDL event loop discards keyboard, mouse and text input between focus-loss
+and focus-gain notifications even when automatic focus pause is disabled.
+Window and quit events continue to be processed. A synthetic event queue
+regression checks that input after focus gain remains deliverable.

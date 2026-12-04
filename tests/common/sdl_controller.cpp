@@ -959,6 +959,35 @@ void testAuxiliaryPedalRemoval() {
 }
 
 // Focus events suspend polling even before the engine enters a blocking pause.
+void testUnfocusedEventQueue() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    DisplayOptions options;
+    options.pauseOnFocusLoss = false;
+    sys.setDisplayOptions(options);
+    SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+    SDL_Event lost{};
+    lost.type = SDL_EVENT_WINDOW_FOCUS_LOST;
+    CHECK(SDL_PushEvent(&lost));
+    SDL_Event keyboard{};
+    keyboard.type = SDL_EVENT_KEY_DOWN;
+    keyboard.key.key = SDLK_SPACE;
+    CHECK(SDL_PushEvent(&keyboard));
+    SDL_Event click{};
+    click.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    click.button.button = SDL_BUTTON_LEFT;
+    CHECK(SDL_PushEvent(&click));
+    SDL_Event gained{};
+    gained.type = SDL_EVENT_WINDOW_FOCUS_GAINED;
+    CHECK(SDL_PushEvent(&gained));
+    keyboard.key.key = SDLK_RETURN;
+    CHECK(SDL_PushEvent(&keyboard));
+    Event out{};
+    CHECK(sys.pollEvent(out) && out.type == EventType::kFocusLost);
+    CHECK(sys.pollEvent(out) && out.type == EventType::kFocusGained);
+    CHECK(sys.pollEvent(out) && out.type == EventType::kKeyDown && out.key == key::kReturn);
+}
+
 void testControllerFocusLoss() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
     Rumble r;
@@ -1158,6 +1187,7 @@ static const reluva::test::Suite kSuite(
         {"primary replacement", [](const std::filesystem::path &) { testPrimaryReplacement(); }},
         {"auxiliary pedal reconnection", [](const std::filesystem::path &) { testAuxiliaryPedalRemoval(); }},
         {"manual pause", [](const std::filesystem::path &) { testManualPause(); }},
+        {"unfocused event queue", [](const std::filesystem::path &) { testUnfocusedEventQueue(); }},
         {"controller focus loss", [](const std::filesystem::path &) { testControllerFocusLoss(); }},
         {"duplicate auxiliary assignment", [](const std::filesystem::path &) { testDuplicateAuxiliaryAssignment(); }},
         {"second's forces", [](const std::filesystem::path &) { testSecondForces(); }},
