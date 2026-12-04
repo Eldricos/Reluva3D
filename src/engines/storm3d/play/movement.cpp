@@ -437,7 +437,12 @@ std::vector<gfx::Vec3> Movement::plan(const Terrain &terrain, const gfx::Vec3 &f
                 if (nx < 0 || nz < 0 || nx >= terrain.across || nz >= terrain.down)
                     continue;
                 const int next = nz * terrain.across + nx;
-                if (!enterable(next))
+                // From a part too dear to path into, out through such parts,
+                // but never into one from outside: Assimilation's
+                // Interceptor, stopped beside its Metreon gas after the
+                // opening, went round it, not through.
+                const bool escaping = !enterable(c) && terrain.cost[size_t(next)] != Terrain::kImpassable;
+                if (!enterable(next) && !escaping)
                     continue;
                 const double step =
                     (dx && dz ? std::numbers::sqrt2 : 1.0) * cell * terrain.cost[size_t(next)] / Terrain::kDefault;

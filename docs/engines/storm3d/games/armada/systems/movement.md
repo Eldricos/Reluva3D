@@ -306,6 +306,13 @@ he was sent: Reluva's way goes to the reachable cell nearest it and
 then straight there *(inferred: how the program's search gets in isn't
 read)*.
 
+A ship that starts in a part too dear to path into, as Assimilation's
+Interceptor does beside its Metreon gas once the opening's done, is let
+out through such parts by the cheapest way, but never back into one;
+without that the search can't leave its cell, and Reluva flew it
+straight on through the gas, where its damage destroyed it *(inferred:
+how the program's search starts there isn't read)*.
+
 What a step costs in the search isn't read from the code yet; Reluva
 takes its length times its cell's cost over the default *(inferred)*,
 and smooths the way by going straight on from each point to the
