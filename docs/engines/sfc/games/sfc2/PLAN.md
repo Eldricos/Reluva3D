@@ -59,8 +59,8 @@ on their pages in `formats/` and `systems/`.
    `sprites.q3` found and named by kind, then the groups' children and
    the buttons' images read, the screens drawn from them, with viewer
    pages for the screens, settings and maps, then every other field of
-   the objects, by the program's own readers; left: what the scripts,
-   the flags and some settings do. The opening movie, inside `SFC2Intro.exe`, came later: it
+   the objects, by the program's own readers; then the scripts decoded
+   and the text alignment and flags traced; left: flags no code reads. The opening movie, inside `SFC2Intro.exe`, came later: it
    plays before the game ([formats/intro.md](formats/intro.md)).
 4. **Hosting spike (a gate)** (done): `StarFleet2.exe` loaded in the x86
    emulator: it runs its start-up, reads its first files and settings,

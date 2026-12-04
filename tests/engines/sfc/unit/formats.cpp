@@ -254,6 +254,34 @@ void testSpriteObjects() {
     CHECK(!archive.compose(1, out, -10, -4));
 }
 
+// A script's handler by its event: a screen's opening its panel by name
+// and by number; no handler for another event; an unknown code and a cut
+// short string fail.
+void testSpriteScript() {
+    std::vector<uint8_t> script(32, 0);
+    script[1] = 14;
+    script[3] = 1;
+    script[5] = 32; // event 0's handler
+    const std::string panel = "Panel";
+    script.push_back(SpriteArchive::kOpString);
+    script.insert(script.end(), panel.begin(), panel.end());
+    for (const uint8_t v : {0, 0x3c, 0x2e, 0x2f, 0, 0, 0, 0x3d, 0x2e, 0x08, 0xff, 0xfe, 0x0f})
+        script.push_back(v);
+    std::vector<SpriteArchive::ScriptOp> ops;
+    CHECK(SpriteArchive::decodeScript(script, 0, ops));
+    CHECK(ops.size() == 7 && ops[0].code == SpriteArchive::kOpString && ops[0].text == "Panel" &&
+          ops[1].code == SpriteArchive::kOpFind && ops[2].code == SpriteArchive::kOpOpen &&
+          ops[3].code == SpriteArchive::kOpObject && ops[3].value == 0x3d && ops[5].value == -2 &&
+          ops[6].code == SpriteArchive::kOpEnd);
+    CHECK(!SpriteArchive::decodeScript(script, 2, ops));
+    CHECK(!SpriteArchive::decodeScript(script, 15, ops));
+    std::vector<uint8_t> unknown = script;
+    unknown[32] = 0x50;
+    CHECK(!SpriteArchive::decodeScript(unknown, 0, ops));
+    std::vector<uint8_t> cut(script.begin(), script.begin() + 35);
+    CHECK(!SpriteArchive::decodeScript(cut, 0, ops));
+}
+
 // A run past the row's width is an error, not a write past the image.
 void testSpriteOverrun() {
     std::vector<uint8_t> d = makeSprites();
@@ -516,6 +544,7 @@ static const reluva::test::Suite
                {"sprites", [](const std::filesystem::path &) { testSprites(); }},
                {"sprite overrun", [](const std::filesystem::path &) { testSpriteOverrun(); }},
                {"sprite objects", [](const std::filesystem::path &) { testSpriteObjects(); }},
+               {"sprite script", [](const std::filesystem::path &) { testSpriteScript(); }},
                {"font", [](const std::filesystem::path &) { testFont(); }},
                {"model", [](const std::filesystem::path &) { testModel(); }},
                {"model bad material", [](const std::filesystem::path &) { testModelBadMaterial(); }},

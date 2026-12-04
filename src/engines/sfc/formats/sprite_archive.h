@@ -49,7 +49,7 @@ public:
     struct Text {
         std::string key;     // a label's key in the game's text tables, or the connection that fills a text field
         uint8_t size = 0;    // the font's height in pixels; 0 for the default
-        uint8_t align = 0;   // 1, 2 or 3: left, centre, right (guessed); 0 for the default
+        uint8_t align = 0;   // 0 or 1 left, 2 centred, 3 right, 4 justified (its spaces widened)
         uint16_t colour = 0; // RGB555; 0 for the default
     };
     /** One record of the objects' section. */
@@ -72,8 +72,7 @@ public:
         /**
          * Every kind but an image, a text field and a rectangle: named
          * values (only `player` in the 1.0 files), and a script for the
-         * program's interpreter, big-endian, run when a screen opens
-         * (guessed).
+         * program's interpreter, big-endian: see decodeScript().
          */
         std::vector<std::pair<std::string, uint32_t>> properties;
         std::vector<uint8_t> script;
@@ -86,9 +85,42 @@ public:
          */
         std::string connection;
         Text text;          // kKindButton, kKindEdit, kKindPicture and kKindText
-        uint16_t flags = 0; // kKindButton and kKindPicture; what each bit does isn't known
+        uint16_t flags = 0; // kKindButton and kKindPicture: kFlagWholeRectangle; other bits aren't read
         uint32_t thumb = 0; // kKindScrollBar: an image's record, the next one in every file (its handle's, perhaps)
     };
+    /** One instruction of a script. */
+    struct ScriptOp {
+        uint8_t code = 0;  // kOp...
+        int32_t value = 0; // a number, a variable or a record, for the codes that take one
+        std::string text;  // kOpString's
+    };
+    /** A script's instructions, those the files use. */
+    ///@{
+    static constexpr uint8_t kOpInt = 0x08;         // pushes a 16-bit number
+    static constexpr uint8_t kOpStore = 0x09;       // pops a value, then a variable, and stores it there
+    static constexpr uint8_t kOpEnd = 0x0f;         // ends the handler
+    static constexpr uint8_t kOpString = 0x15;      // pushes a string
+    static constexpr uint8_t kOpVariable = 0x1a;    // pushes a variable, by its 16-bit number
+    static constexpr uint8_t kOpWindow = 0x20;      // pushes the open window of a record (32-bit), or none
+    static constexpr uint8_t kOpHide = 0x25;        // pops a window and hides it
+    static constexpr uint8_t kOpShow = 0x26;        // pops a window and shows it
+    static constexpr uint8_t kOpCloseOthers = 0x2b; // closes every other open window
+    static constexpr uint8_t kOpOpen = 0x2e;        // pops an object, opens it if it isn't, sends it event 0
+    static constexpr uint8_t kOpObject = 0x2f;      // pushes a record by its 32-bit number
+    static constexpr uint8_t kOpFind = 0x3c;        // pops a string, pushes the record of that name
+    ///@}
+    /** A button's or picture's flag. */
+    static constexpr uint16_t kFlagWholeRectangle = 0x80; // clicked anywhere in it, not only on its pixels
+
+    /**
+     * Decodes the handler of `event` in `script` (0 when it's opened, 2 a
+     * button's press), as far as its kOpEnd.
+     *
+     * @return false if it has no handler for the event, or the handler has
+     *         a code not listed above or runs past the script's end.
+     */
+    static bool decodeScript(const std::vector<uint8_t> &script, int event, std::vector<ScriptOp> &out);
+
     /** The kinds of record in the files. */
     ///@{
     static constexpr uint16_t kKindImage = 1;

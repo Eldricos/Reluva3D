@@ -120,14 +120,51 @@ by one routine (0x682a30) *(from the code)*:
 |---|---|
 | named values | a count, then each a string and a 32-bit value: only in four buttons, `player` = 1 |
 | two 16-bit words | 0 in every record |
-| a script | a string of bytes, big-endian inside: a 32-byte header (14, 1, then zeros but for one 0x20) and, in 153 screens and 12 buttons, code after it, ending with 0x0F *(seen, not traced)* |
+| a script | a string of bytes: see below; code in 153 screens and 12 buttons |
 | more named values | read when the script's header has more than 8 then more than 0 in its first two 16-bit words, as every one in the files has; always none |
 
-The code in the scripts names other objects: `Spacedock`'s is 0x15,
-`MetaSpacedockRadio`, 0, 0x3C, 0x2E, then 0x0F, and each screen's
-names the panel or set of buttons that goes with it. So a screen's is
-run as it opens, perhaps, to show that panel *(guessed)*; the
-interpreter isn't traced.
+#### The scripts
+
+A script is byte code for the program's interpreter (0x683a60), every
+number in it big-endian *(from the code)*. Its header is 16 16-bit
+words: the highest event it has room for (14 in every one), 1, then for
+each event from 0 the offset from the script's start of its handler, 0
+for none (0x6823e0). An object runs a handler when the program sends it
+that event; two kinds carry code in the files:
+
+| Event | Sent | Handlers in the files |
+|---|---|---|
+| 0 | by code 0x2E below, to the object it opens | 153 screens, each opening the panel or set of buttons that goes with it |
+| 2 | as a button is pressed, before it sends its connection (0x689990) | 12 buttons |
+
+The interpreter keeps a stack; it takes a byte code, then any number
+after it, and runs the code's work from its table at 0x684ca4. The
+codes the files use (every one of the 165 handlers in each version
+decodes to its 0x0F) *(from the code)*:
+
+| Code | After it | Work |
+|---|---|---|
+| 0x08 | 16 bits | pushes the number |
+| 0x09 | | pops a value, then a variable, and stores the value there |
+| 0x0F | | ends the handler |
+| 0x15 | a string, ended by 0 | pushes the string |
+| 0x1A | 16 bits | pushes the script's variable of that number (what each holds isn't traced) |
+| 0x20 | 32 bits | pushes the open window made from that record, or none |
+| 0x25 | | pops a window and hides it, with its children (0x6801d0) |
+| 0x26 | | pops a window and shows it, with its children (0x680240) |
+| 0x2B | | closes every open window but the one running the script and one the program keeps (0x677e10) |
+| 0x2E | | pops a record, opens a window from it unless one is open, and sends that event 0 (0x677c70) |
+| 0x2F | 32 bits | pushes the record of that number |
+| 0x3C | | pops a string, pushes the record of that name; "does not recognize object named '%s'" if there's none |
+
+The table has 82 codes; the rest aren't used by the files. So
+`Spacedock`'s handler is 0x15 `MetaSpacedockRadio`, 0x3C, 0x2E, 0x0F:
+open the panel of that name. `MPSpacedock`'s does the same by number
+(0x2F 61, 0x2E). The preferences screens' developer button hides the
+screen and shows `DevPrefs` (0x20 5924 `FF_A3_PREFS`, 0x25, 0x20 1894
+`DevPrefs`, 0x26), and `setup640` and `setup800` close every other
+window (0x2B). The four START and MULTIPLAYER/SKIRMISH buttons of the
+setup screens set variable 1 to 0.
 
 #### A text
 
@@ -137,13 +174,16 @@ Buttons, pictures, edit boxes and text fields carry one (read at
 | Field | What |
 |---|---|
 | a string | a button's label, by its key in the game's text tables (`com_SDirefit`); a text field's, the connection that fills it (`Starfleet.TurnNumber`); empty for none |
-| 4 bytes | each a setting, 0 to take the default (0x68d790) *(from the code)*: the font's height in pixels (7 to 14), 0, 0, then 1, 2 or 3 |
-| 32 bits | its colour, RGB555, in the low 16; 0x8000 above it (0x8003 in six) |
-| 32, 32, 16 bits | 0 in every record |
+| 4 bytes | each a setting, 0 to take the default (0x68d790) *(from the code)*: the font's height in pixels (7 to 14), 0, 0, then the alignment |
+| 32 bits | its colour: with the top bit set, as in every record, RGB555 in the low 16 (0x8000 or 0x8003 above it); otherwise only the low byte is taken (0x4b4d6e) |
+| 32 bits | a second colour in the same form, taken the same way when it isn't 0; 0 in every record |
+| 32, 16 bits | 0 in every record |
 
-The last setting is 2 in nearly every button, 1 in ships' and classes'
-names, 3 in numbers (the turn, a bid, a trade-in value): the text's
-alignment, left, centred or right *(guessed)*.
+The alignment, as a text field hands it to the program's text drawer
+(0x4b4d08, 0x51c288) *(from the code)*: 0 or 1 left, 2 centred on the
+field's width, 3 right, 4 justified, the gaps between words widened to
+fill the width. 2 is in nearly every button, 1 in ships' and classes'
+names, 3 in numbers (the turn, a bid, a trade-in value); none uses 4.
 
 #### Groups (kinds 3 and 17)
 
@@ -164,8 +204,8 @@ After the class:
 | Field | What |
 |---|---|
 | the common fields | |
-| 16 bits | flags: in buttons 0, 8, 0x28, 0x48 or 0x68 (0x68 in every scroll bar's button, 0 in every gauge), in pictures 0, 0x20, 0x40, 0x60 or 0x8000; what each bit does isn't known |
-| 16 bits | 0 |
+| 16 bits | flags: in buttons 0, 8, 0x28, 0x48 or 0x68 (0x68 in every scroll bar's button, 0 in every gauge), in pictures 0, 0x20, 0x40, 0x60 or 0x8000 |
+| 16 bits | 0; read with the flags as one 32-bit word |
 | a text | its label |
 | a string | what the program connects it to, where it has one: `Starfleet.mapup`, `PlayerShip...`; the program's "App could not find 'StarFleet.VersionString' to do connection" names one it lacks |
 | 32 bits | 0 |
@@ -180,6 +220,12 @@ After the class:
 
 In 1.0 the lists hold 15,659 images as states, 597 pressed and 1,367
 disabled.
+
+The program copies the flags to the window it makes (0x688fb8) and
+reads one bit of them *(from the code)*: 0x80 makes the whole rectangle
+take a click, where otherwise a click counts only on the image's drawn
+pixels (0x6895cc, 0x6802c0); no record sets it. No code was found that
+reads the others (8, 0x20, 0x40, 0x8000).
 
 #### The other kinds
 
@@ -230,13 +276,14 @@ disabled.
   hosted at 800x600, in 96.3% of its pixels; the rest is the program's
   text, its pointer and the button it selects.
 - **Unit test:** `sfc.unit.formats` (sprites, sprite overrun, sprite
-  objects), on files built in the test.
+  objects, sprite script), on files built in the test.
 
 ## Open questions
 
 - The header's 0x100 and 0x10, and the image header's 0, 255 and 2.
-- The scripts' code and when it runs; what the flags' bits, the groups'
-  first words and a text's last setting do, as the program uses them.
+- What the flags 8, 0x20, 0x40 and 0x8000 and the groups' first words
+  do, if anything; what the scripts' variables hold; the 70 script
+  codes the files don't use.
 - Which of a button's states the program shows when, beyond the first
   two (a multi-state indicator's), and how an animation's frames are
   timed.

@@ -7,6 +7,7 @@
 #include "audio/decode.h"
 #include "audio/sound.h"
 #include "audio/wav.h"
+#include "common/bytes.h"
 #include "common/fs.h"
 #include "common/zip.h"
 #include "common/stream.h"
@@ -130,7 +131,35 @@ int cmdSprites(int argc, char **argv) {
         if (count >= 20)
             std::printf(" %s %zu", first.c_str(), count);
     std::printf("\n");
-    return failed || read != archive.objects().size() ? 1 : 0;
+    // The scripts with code after their header: each handler decoded.
+    size_t handlers = 0;
+    size_t decoded = 0;
+    std::map<uint8_t, size_t> codes;
+    for (const auto &o : archive.objects()) {
+        if (o.script.size() < 4)
+            continue;
+        // The header ends where the first handler starts.
+        size_t header = o.script.size();
+        for (size_t at = 4; at + 2 <= header; at += 2)
+            if (const size_t offset = readBE16(o.script.data() + at); offset != 0)
+                header = std::min(header, offset);
+        for (int event = 0; size_t(2 * (event + 2) + 2) <= header; ++event) {
+            if (readBE16(o.script.data() + 2 * (event + 2)) == 0)
+                continue;
+            ++handlers;
+            std::vector<sfc::SpriteArchive::ScriptOp> ops;
+            if (sfc::SpriteArchive::decodeScript(o.script, event, ops)) {
+                ++decoded;
+                for (const auto &op : ops)
+                    ++codes[op.code];
+            }
+        }
+    }
+    std::printf("%zu of %zu script handlers decoded; codes:", decoded, handlers);
+    for (const auto &[code, count] : codes)
+        std::printf(" %02x %zu", code, count);
+    std::printf("\n");
+    return failed || read != archive.objects().size() || decoded != handlers ? 1 : 0;
 }
 
 // An object of sprites.q3 drawn as the interface draws it at rest (a

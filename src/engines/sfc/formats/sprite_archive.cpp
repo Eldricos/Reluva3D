@@ -218,7 +218,9 @@ void SpriteArchive::readFields(Object &o) {
         const uint8_t *p = take(16);
         if (p) {
             // Each byte of the first word a setting, 0 to take the default
-            // (0x68d790); the two middle ones are 0 in every file.
+            // (0x68d790); the two middle ones are 0 in every file. The last
+            // is the alignment, by how a text field passes it to the text
+            // drawer (0x4b4d08, 0x51c288).
             o.text.size = p[0];
             o.text.align = p[3];
             o.text.colour = readLE16(p + 4) & 0x7fff;
@@ -311,6 +313,67 @@ void SpriteArchive::readFields(Object &o) {
         o = std::move(bare);
     }
     o.read = good;
+}
+
+// The script's header is 16 big-endian 16-bit words: the highest event it
+// has room for (14), 1, then for each event from 0 the offset of its
+// handler from the script's start, 0 for none (0x6823e0). The handler is
+// then run a byte code at a time by 0x683a60, whose table at 0x684ca4
+// gives each code's work; the numbers in it are big-endian too.
+bool SpriteArchive::decodeScript(const std::vector<uint8_t> &script, int event, std::vector<ScriptOp> &out) {
+    out.clear();
+    if (script.size() < 4 || event < 0 || event > readBE16(script.data()) ||
+        size_t(2 * (event + 2) + 2) > script.size())
+        return false;
+    size_t at = readBE16(script.data() + 2 * (event + 2));
+    if (at == 0)
+        return false;
+    while (at < script.size()) {
+        ScriptOp op;
+        op.code = script[at++];
+        const auto number = [&](size_t size) {
+            if (script.size() - at < size)
+                return false;
+            op.value = size == 2 ? static_cast<int16_t>(readBE16(script.data() + at))
+                                 : static_cast<int32_t>(readBE32(script.data() + at));
+            at += size;
+            return true;
+        };
+        bool fits = true;
+        switch (op.code) {
+        case kOpInt:
+        case kOpVariable:
+            fits = number(2);
+            break;
+        case kOpWindow:
+        case kOpObject:
+            fits = number(4);
+            break;
+        case kOpString: {
+            const auto end = std::find(script.begin() + long(at), script.end(), 0);
+            fits = end != script.end();
+            op.text.assign(script.begin() + long(at), end);
+            at = size_t(end - script.begin()) + 1;
+            break;
+        }
+        case kOpStore:
+        case kOpEnd:
+        case kOpHide:
+        case kOpShow:
+        case kOpCloseOthers:
+        case kOpOpen:
+        case kOpFind:
+            break;
+        default:
+            return false;
+        }
+        if (!fits)
+            return false;
+        out.push_back(op);
+        if (op.code == kOpEnd)
+            return true;
+    }
+    return false;
 }
 
 Error SpriteArchive::compose(uint32_t id, Surface &out, int x, int y) const {
