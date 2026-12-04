@@ -259,7 +259,7 @@ with VIEW REPLAY and DONE. Command 190 passed, headless with
 `-fixed-clock`, its orders followed as its text gives them (turn by a
 click on the 3D view, target a container with T, fire with Z, "Now
 destroy all three targets"): red alert, a click on the view, T and the
-keypad's * (follow the target) every 2,500 frames, Z every 60. At 2:48
+keypad's * (follow the target) every 2,500 frames, Z every 60. At 12:48
 of its time: "You have passed course: Command 190 Basic Controls. You
 may now proceed to course: Command 290 Intermediate Helm Controls", 75
 damage scored, the three containers' 2,997 lost. Pressing T every 600
