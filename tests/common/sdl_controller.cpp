@@ -8,6 +8,7 @@
 
 #include "backends/platform/sdl3/sdl_system.h"
 #include "common/adventure_pointer.h"
+#include "engines/netimmerse/pointer_input.h"
 #include "common/input_actions.h"
 #include "tests/support/test.h"
 
@@ -1038,6 +1039,63 @@ void testAdventurePointerOwnership() {
     expect(EventType::kKeyUp, 'a');
 }
 
+void testNetImmersePointerOwnership() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    struct Sink {
+        std::vector<Event> events;
+        void input(const Event &ev) { events.push_back(ev); }
+    } sink;
+    netimmerse::PointerInput<Sink> pointer({{"binding.pointer.enter", "key:A"},
+                                          {"binding.pointer.left_click", "key:B"}});
+    uint64_t now = 1;
+    auto tick = [&] { pointer.update(sys, sink, now += 10); };
+    auto keyEvent = [&](EventType type, uint32_t code) {
+        Event ev{};
+        ev.type = type;
+        ev.key = code;
+        pointer.event(sink, ev);
+        tick();
+    };
+    auto mouseEvent = [&](EventType type) {
+        Event ev{};
+        ev.type = type;
+        ev.button = MouseButton::kLeft;
+        pointer.event(sink, ev);
+        tick();
+    };
+    tick();
+    keyEvent(EventType::kKeyDown, key::kReturn);
+    keyEvent(EventType::kKeyDown, 'a');
+    keyEvent(EventType::kKeyUp, key::kReturn);
+    CHECK(sink.events.size() == 1);
+    keyEvent(EventType::kKeyUp, 'a');
+    CHECK(sink.events.size() == 2);
+    if (sink.events.size() == 2) {
+        CHECK(sink.events[0].type == EventType::kKeyDown && sink.events[0].key == key::kReturn);
+        CHECK(sink.events[1].type == EventType::kKeyUp && sink.events[1].key == key::kReturn);
+    }
+    sink.events.clear();
+    mouseEvent(EventType::kMouseDown);
+    keyEvent(EventType::kKeyDown, 'b');
+    mouseEvent(EventType::kMouseUp);
+    CHECK(sink.events.size() == 1);
+    keyEvent(EventType::kKeyUp, 'b');
+    CHECK(sink.events.size() == 2);
+    if (sink.events.size() == 2) {
+        CHECK(sink.events[0].type == EventType::kMouseDown);
+        CHECK(sink.events[1].type == EventType::kMouseUp);
+    }
+    sink.events.clear();
+    keyEvent(EventType::kKeyDown, 'a');
+    Event focus{};
+    focus.type = EventType::kFocusLost;
+    pointer.event(sink, focus);
+    CHECK(sink.events.size() == 2);
+    if (sink.events.size() == 2)
+        CHECK(sink.events[1].type == EventType::kKeyUp);
+}
+
 void testModalInputRecovery() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
     SdlSystem sys;
@@ -1406,6 +1464,7 @@ static const reluva::test::Suite kSuite(
         {"auxiliary pedal reconnection", [](const std::filesystem::path &) { testAuxiliaryPedalRemoval(); }},
         {"manual pause", [](const std::filesystem::path &) { testManualPause(); }},
         {"adventure pointer ownership", [](const std::filesystem::path &) { testAdventurePointerOwnership(); }},
+        {"NetImmerse pointer ownership", [](const std::filesystem::path &) { testNetImmersePointerOwnership(); }},
         {"modal input recovery", [](const std::filesystem::path &) { testModalInputRecovery(); }},
         {"adventure pointer focus order", [](const std::filesystem::path &) { testAdventurePointerFocusOrder(); }},
         {"delivered modifiers", [](const std::filesystem::path &) { testDeliveredModifiers(); }},

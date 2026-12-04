@@ -880,3 +880,8 @@ Clue uses the shared ActionEdges neutral gate for continuous camera movement
 with separate raw-event and polled-controller gates. Regression coverage checks
 independent arming, continuous held movement, and direction changes without
 an intervening neutral sample. The 100 ms polled repeat is unchanged.
+
+The NetImmerse pointer adapter is now independently instantiable with an
+input sink. Synthetic regressions exercise the production adapter's mixed
+native/mapped Enter and click ownership and focus-loss release without the
+LEGO Alpha Team executable or assets.
