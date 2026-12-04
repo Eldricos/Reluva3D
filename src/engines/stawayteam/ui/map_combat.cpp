@@ -541,8 +541,10 @@ void MapScreen::hurtEnemy(size_t enemy, const ItemDefinition &weapon, int attack
     if (int(enemy) == _melded && damage > 0.0f) {
         // Its holder hurt with it (0x43b900).
         Officer &holder = _officers[size_t(_melder)];
+        const float was = holder.health;
         holder.health = std::max(0.0f, holder.health - std::min(damage, holder.health * kSharedAtMost));
         officerHit(size_t(_melder));
+        hurtLine(size_t(_melder), was);
     }
     if (e.health <= 0.0f) {
         e.health = 0.0f;
@@ -676,6 +678,18 @@ float MapScreen::staminaFactor(size_t officer) const {
     return 1.0f;
 }
 
+void MapScreen::hurtLine(size_t officer, float was) {
+    // Hurt and not fallen, an officer says one of their Damage lines,
+    // unless the last they said is still playing (0x481690, 0x56b660);
+    // the host's heard by every player (0x4a9c1f).
+    Officer &o = _officers[officer];
+    if (o.health <= 0.0f || o.health >= was || _following)
+        return;
+    if (_mixer && o.hurtLine != audio::kNoSound && _mixer->isPlaying(o.hurtLine))
+        return;
+    o.hurtLine = sayOwnLine(officer, "Damage", true);
+}
+
 void MapScreen::hurtOfficer(size_t officer, const ItemDefinition &weapon, bool stun) {
     Officer &o = _officers[officer];
     if (!o.alive())
@@ -704,9 +718,12 @@ void MapScreen::hurtOfficer(size_t officer, const ItemDefinition &weapon, bool s
         damage *= 0.55f;
     else if (_difficulty > 2)
         damage += std::min(damage, float(_difficulty - 2) * damage * 0.33f);
+    const float was = o.health;
     o.health = std::max(0.0f, o.health - damage / staminaFactor(officer));
-    if (o.health > 0.0f)
+    if (o.health > 0.0f) {
+        hurtLine(officer, was);
         return;
+    }
     // Fallen: out of the player's hands, and failing whatever objective
     // protects them.
     o.dead = 0.0f;

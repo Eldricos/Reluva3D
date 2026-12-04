@@ -1220,6 +1220,64 @@ void testCharacterDialog() {
     CHECK(screen.dialogText() == "We're pinned down.");
 }
 
+void testOwnLines() {
+    // Ann chosen by a click says a Select line (a second long), heard by
+    // the player who chose her alone; hurt, a Damage line, none over it
+    // while it plays, and none as she falls (0x481820, 0x481690).
+    const auto wav = [](int samples) {
+        std::vector<uint8_t> w = {'R', 'I', 'F', 'F', 0,  0, 0,   0,   'W', 'A',  'V',  'E', 'f', 'm',  't',
+                                  ' ', 16,  0,   0,   0,  1, 0,   1,   0,   0x22, 0x56, 0,   0,   0x44, 0xac,
+                                  0,   0,   2,   0,   16, 0, 'd', 'a', 't', 'a',  0,    0,   0,   0};
+        const uint32_t bytes = uint32_t(samples) * 2;
+        for (int i = 0; i < 4; ++i)
+            w[size_t(40 + i)] = uint8_t(bytes >> (8 * i));
+        w.resize(w.size() + bytes, 1);
+        const uint32_t riff = uint32_t(w.size() - 8);
+        for (int i = 0; i < 4; ++i)
+            w[size_t(4 + i)] = uint8_t(riff >> (8 * i));
+        return w;
+    };
+    const std::string zax = "CLayerSaveData\n{\n\tWidth=1000\n\tHeight=1000\n\tTree List=CSortList2D\n\t{\n\t}\n}\n";
+    MemoryArchive data;
+    data.files["Levels/Test.zax"] = std::vector<uint8_t>(zax.begin(), zax.end());
+    data.files["Character/Sounds/Ann Lee/Select/Yes Sir.ogg"] = wav(22050);
+    data.files["Character/Sounds/Ann Lee/Damage/Argh.ogg"] = wav(22050);
+    GameMap map;
+    CHECK(!loadMap(data, "Levels/Test.zax", map));
+    TextObject rules;
+    CHECK(!readTextObject("CRules\n{\n}\n", rules));
+    GameOptions options;
+    options.pauseWhenHit = false;
+    TeamMember ann;
+    ann.firstName = "Ann";
+    ann.lastName = "Lee";
+    audio::Mixer mixer(22050);
+    MapScreen screen(data, rules, map, options, 0, {ann}, {}, &mixer);
+    std::vector<int16_t> out(size_t(22050) * 2 * 2);
+    const auto speaking = [&](int samples) {
+        mixer.mix(out.data(), samples);
+        return mixer.isTypePlaying(audio::SoundType::kSpeech);
+    };
+    screen.setPlayers(2, 0);
+    Command theirs = Command::choose(0);
+    theirs.player = 1;
+    CHECK(screen.apply(theirs) && !speaking(1));
+    CHECK(screen.apply(Command::choose(0)) && speaking(1) && !speaking(22050));
+    ItemDefinition phaser;
+    phaser.weaponDamage = 30.0f;
+    screen.hurtOfficer(0, phaser, false);
+    const audio::SoundHandle line = screen.officers()[0].hurtLine;
+    CHECK(line != audio::kNoSound && speaking(1));
+    screen.hurtOfficer(0, phaser, false);
+    CHECK(screen.officers()[0].hurtLine == line);
+    CHECK(!speaking(22050));
+    screen.hurtOfficer(0, phaser, false);
+    CHECK(screen.officers()[0].hurtLine != line && speaking(1) && !speaking(22050));
+    // Falling, nothing.
+    screen.hurtOfficer(0, phaser, false);
+    CHECK(!screen.officers()[0].alive() && !speaking(1));
+}
+
 void testSpawnPoints() {
     // Ann, a scientist, at "science 1" before the away team's points,
     // which doesn't turn her (Set Facing Angle 0); Bob at Away Team Spawn
@@ -4715,4 +4773,5 @@ static const reluva::test::Suite
                {"saved under way", [](const std::filesystem::path &) { testSavedUnderway(); }},
                {"voice kept", [](const std::filesystem::path &) { testVoiceKept(); }},
                {"character dialog", [](const std::filesystem::path &) { testCharacterDialog(); }},
+               {"own lines", [](const std::filesystem::path &) { testOwnLines(); }},
            });

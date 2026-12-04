@@ -4,6 +4,7 @@
 #include "engines/stawayteam/ui/map_screen.h"
 #include "engines/stawayteam/ui/blend.h"
 
+#include "audio/decode.h"
 #include "common/text.h"
 #include "engines/stawayteam/formats/rds_script.h"
 #include "engines/stawayteam/game/controls.h"
@@ -600,6 +601,17 @@ void MapScreen::choose(int officer, bool add) {
                 _selected = int(i);
 }
 
+void MapScreen::chooseSaying(int officer, bool add, int player) {
+    choose(officer, add);
+    // The player who chose them, and only them, hears one of their Select
+    // lines, whether or not one's playing, as they're chosen by a click
+    // on them or their slot (0x5bfba0, 0x5e1de7; 0x5b61b0, 0x481820);
+    // chosen by a group or as the mission starts they say nothing.
+    if (officer >= 0 && size_t(officer) < _officers.size() && _officers[size_t(officer)].chosen &&
+        player == _localPlayer)
+        (void)sayOwnLine(size_t(officer), "Select", false);
+}
+
 void MapScreen::chooseIn(float x0, float y0, float x1, float y1, BoxMode mode) {
     // The team the box touches (the grid's search of it, 0x5c087f): by their
     // drawn figure, body and head, overlapping it (0x56a2bd, 0x492640);
@@ -1043,6 +1055,13 @@ void MapScreen::spoke(const std::string &name, bool dialog, const std::string &v
 void MapScreen::speak(const Speech &speech) {
     if (!_mixer || !_options.playVoiceovers)
         return;
+    if (!speech.dialog && !speech.voicer.empty()) {
+        std::vector<uint8_t> bytes;
+        auto sound = std::make_shared<audio::Sound>();
+        if (!_data.read(speech.name, bytes) && !audio::decodeSound(bytes, *sound))
+            _mixer->play(sound, audio::SoundType::kSpeech);
+        return;
+    }
     if (!speech.dialog) {
         if (auto sound = gameSound(_data, speech.name))
             _mixer->play(sound, audio::SoundType::kEffects);
@@ -1055,6 +1074,30 @@ void MapScreen::speak(const Speech &speech) {
     _dialogVoicer = speech.voicer;
     if (auto voice = voiceOver(_data, speech.name, speech.voicer))
         _dialogVoice = _mixer->play(voice, audio::SoundType::kSpeech);
+}
+
+audio::SoundHandle MapScreen::sayOwnLine(size_t officer, const std::string &set, bool relayed) {
+    // Picked from the list of what's in the folder (0x56e640, 0x56e670),
+    // by a generator of the program's own (0x54c120); here the map's.
+    const std::string name = _team[_officers[officer].member].name();
+    const std::string folder = normalizeArchiveName("Character/Sounds/" + name + "/" + set + "/");
+    std::vector<std::string> lines;
+    for (const std::string &file : _data.list()) {
+        const std::string key = normalizeArchiveName(file);
+        if (key.starts_with(folder) && key.find('/', folder.size()) == std::string::npos)
+            lines.push_back(file);
+    }
+    if (lines.empty())
+        return audio::kNoSound;
+    _random = _random * 1103515245u + 12345u;
+    const std::string &file = lines[size_t(_random >> 16) % lines.size()];
+    if (relayed)
+        spoke(file, false, name);
+    std::vector<uint8_t> bytes;
+    auto sound = std::make_shared<audio::Sound>();
+    if (!_mixer || !_options.playVoiceovers || _data.read(file, bytes) || audio::decodeSound(bytes, *sound))
+        return audio::kNoSound;
+    return _mixer->play(sound, audio::SoundType::kSpeech);
 }
 
 void MapScreen::resumeVoice(float at) {
@@ -1633,7 +1676,7 @@ bool MapScreen::applyHere(const Command &c) {
         if (_melded >= 0 && enemyAt(c.x, c.y) == _melded && !_meldChosen)
             chooseMelded();
         else if (const int officer = officerAt(c.x, c.y); officer >= 0)
-            choose(officer, c.a != 0);
+            chooseSaying(officer, c.a != 0, c.player);
         else if (const int seen = enemyAt(c.x, c.y); _vision == 1 && seen >= 0) {
             _visionEnemy = seen;
             _vision = 2;
@@ -1653,7 +1696,7 @@ bool MapScreen::applyHere(const Command &c) {
         }
         return false;
     case Kind::kChoose:
-        choose(c.a, c.b != 0);
+        chooseSaying(c.a, c.b != 0, c.player);
         return true;
     case Kind::kChooseAll:
         chooseAll();

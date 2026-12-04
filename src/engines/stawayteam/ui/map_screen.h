@@ -139,12 +139,13 @@ public:
         int settled = 0;            // updates since they were put there (Updates Since Relocate)
         float muzzleForward = 0.0f; // the last weapon fired's offsets, 0 before any (+0x170)
         float muzzleLateral = 0.0f;
-        int direction = 0;                         // of their model's 12, 0 facing left
-        std::vector<std::pair<float, float>> path; // where they're walking to, the next first
-        float travelled = 0.0f;                    // into their walk's cycle, in pixels
-        int move = 0;                              // walking, running (1) or crouching (2)
-        int sprintFrom = -1;                       // sent running with Ctrl: the move they go back to
-        bool chosen = false;                       // among those the player has chosen
+        int direction = 0;                             // of their model's 12, 0 facing left
+        std::vector<std::pair<float, float>> path;     // where they're walking to, the next first
+        float travelled = 0.0f;                        // into their walk's cycle, in pixels
+        int move = 0;                                  // walking, running (1) or crouching (2)
+        int sprintFrom = -1;                           // sent running with Ctrl: the move they go back to
+        bool chosen = false;                           // among those the player has chosen
+        audio::SoundHandle hurtLine = audio::kNoSound; // their Damage line said last (+0xec)
         float health = 0.0f;
         float maxHealth = 0.0f;
         const ItemDefinition *weapon = nullptr; // the one they shoot with, if any
@@ -464,6 +465,8 @@ public:
     bool unavoidable(const std::string &type) const;
     /** A shot at officer `officer` with `weapon`: stunning them with `stun`, else hurting them. */
     void hurtOfficer(size_t officer, const ItemDefinition &weapon, bool stun);
+    // Officer `officer`'s line as they're hurt from health `was`.
+    void hurtLine(size_t officer, float was);
     /**
      * The difficulty, 1 easy, 2 normal, as the difficulty window has it:
      * what the officers' hurts are multiplied by (0x4a9ac1).
@@ -726,6 +729,8 @@ private:
     // What the player does, as apply carries out their commands.
     /** Chooses officer `officer` alone, or, with `add`, adds or takes them away. */
     void choose(int officer, bool add = false);
+    // As choose(), the officer saying a line to `player` if it's this copy's.
+    void chooseSaying(int officer, bool add, int player);
     /** Chooses the officers standing in the box between two points on the map, as `mode` says. */
     void chooseIn(float x0, float y0, float x1, float y1, BoxMode mode = BoxMode::kReplace);
     /** Chooses the whole team (Select Entire Team). */
@@ -1254,10 +1259,14 @@ private:
     struct Speech {
         std::string name;
         bool dialog = false;
-        std::string voicer; // a dialog's, as _dialogVoicer
+        std::string voicer; // a dialog's, as _dialogVoicer; else, its officer's own line's (name its file)
     };
     void spoke(const std::string &name, bool dialog, const std::string &voicer = {});
     void speak(const Speech &speech);
+    // One of officer `officer`'s own lines from their `set` folder
+    // (Character/Sounds/<name>/<set>), at random, said if voice-overs are;
+    // with `relayed`, for a copy that joined to hear too. Its handle.
+    audio::SoundHandle sayOwnLine(size_t officer, const std::string &set, bool relayed);
     // The dialog's voice-over, saved `at` seconds in (below 0: none), on from there.
     void resumeVoice(float at);
     uint32_t _spoken = 0;

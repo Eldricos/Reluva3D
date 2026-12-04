@@ -215,11 +215,26 @@ Around the view, each at its place in Rules.txt's Custom Rules (a
   by the level, in the 16-bit pixels' steps (`0x44dae0`, `0x44f8d0`,
   the level's table at `0x658178`). A drop in health, not to none, sets
   the hurt flag, the blink's quarter second if it wasn't blinking, and
-  2 seconds of it (`0x481690`); each step takes the time off both, the
+  2 seconds of it (`0x481690`), when the drop came from their being
+  hurt (`0x4a9ab0`, as the Psychic Rack's share of its target's hurts
+  is, `0x43b961`), not from a plain change to their health (`0x4a99a0`);
+  each step takes the time off both, the
   flag turned over each time the quarter second runs out, and cleared
-  once the 2 seconds have (`0x481760`). It also says the officer's
-  `Character/Sounds/<name>/Damage` line, if voice-overs are on and none
-  of theirs is playing (`0x4816fb`, `0x480b13`). A recording shows the
+  once the 2 seconds have (`0x481760`). It also says one of the
+  officer's `Character/Sounds/<name>/Damage` lines, at random, if
+  voice-overs are on and the last they said that way isn't playing
+  (`0x4816fb`, `0x480b13`, the line's handle at `+0xec`); the hurt goes
+  to every player (`0x4a9c1f`, `0x5c1c80`, `0x55e390`). Chosen by a click
+  on them on the map or on their slot, an officer says one of their
+  `Select` lines, at random, playing over whatever's playing, to the
+  player who chose them alone, and only if they're chosen after it: not
+  one taken away with Shift (`0x5bfba0`, `0x5e1de7`, `0x5b61b0`,
+  `0x5c1e90`, `0x481820`). Chosen by a number key, `1` to `6`, the
+  same, Ctrl held doing something else (`0x5c88d3`); chosen with the
+  others of a group, or the first as the mission begins, they say
+  nothing (`0x5b7ac2`, `0x5c75f5`). Each line's picked by the program's
+  own generator (`0x54c120`, at `0x7706a0`) from what's in the folder
+  (`0x56e640`). A recording shows the
   red blinking about 0.26 s on and off, the quarter second and a frame,
   till about 1.9 s after the last hit, and the hover fading in over
   about 0.2 s and out over about 0.5
@@ -1408,8 +1423,11 @@ half brightness as its officer's not chosen, and back as they are, as
 the program does; Hover Background over the head of the officer
 the pointer's over in the view, fading in and out at 4 a second, and
 Damage Background blinking a quarter second on and off from their health
-going down till 2 seconds after, as the program times them, but no
-`Damage` line said; the button box's buttons as they start *(inferred)*; the
+going down till 2 seconds after, as the program times them, and one
+of the officer's `Damage` lines said, none over another, the host's
+heard by the player who joined; one of their `Select` lines as a click
+on them or their slot chooses them, heard by that player alone, each
+picked by the map's own random numbers, not the program's generator; the button box's buttons as they start *(inferred)*; the
 info bar raised and let down only by its open button or M (Toggle
 Minimap), over its Info Bar Popup Time, back the way it came if pressed
 while it moves, starting down (`0x5462c0`, `0x4dea23`, `0x4dee5a`,
