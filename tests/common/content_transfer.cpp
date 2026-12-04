@@ -98,6 +98,9 @@ void testTransfer(const std::filesystem::path &tmp) {
     const auto reserved = imported.profileId;
     CHECK(!readContentImportDraft(root, target, a, reopened));
     CHECK(reopened.reservedProfileId == reserved);
+    auto tampered = reopened;
+    tampered.reservedProfileId.clear();
+    CHECK(materializeContentImportDraft(root, tampered, "engine", "game", catalog, imported));
     CHECK(!materializeContentImportDraft(root, reopened, "engine", "game", catalog, imported));
     CHECK(imported.profileId == reserved);
     auto changed = reopened;
