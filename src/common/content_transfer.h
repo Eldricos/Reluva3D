@@ -114,6 +114,10 @@ Error updateProfileFromImportDraft(const std::filesystem::path &root, const Cont
     std::string_view engine, std::string_view game, const std::vector<PortableModCandidate> &catalog,
     const StoredContentProfile &expected, StoredContentProfile &out);
 
+/** Reconcile an interrupted draft save without activating or materializing it. */
+ConfigReconcileResult reconcileContentImportDraft(const std::filesystem::path &root,
+    std::string_view targetId, std::string_view draftId);
+
 /** Reference evidence from a saved unresolved draft generation. */
 struct DraftModReference {
     std::string targetId;

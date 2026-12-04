@@ -347,6 +347,14 @@ portable choices and selected slots. A caller with a changed reservation
 observation must reload rather than finalize. Added a regression for
 a tampered reservation observation. Execution pending.
 
+### Draft transaction reconciliation
+
+Expose the managed INI transaction reconciliation operation for local
+import drafts, using the same domain decoder and revision section as
+draft publication. Invalid identities block reconciliation. This
+operation never materializes a profile or changes active selection.
+Interruption fixtures and native execution remain pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
