@@ -394,6 +394,15 @@ on mismatch, and expose the detailed quarantine error in the fixture.
 Use extended native paths for access-security observation as well.
 Native verification pending; no security requirement is relaxed.
 
+### Storage path spelling and temporary role validation
+
+Reject empty trailing path components rather than treating alternate
+spellings as separate storage boundaries. Temporary session validation
+now requires the exact purpose-derived child paths, not merely four
+distinct immediate children. This prevents a swapped save/cache
+assignment from passing preparation. Added regression assertions for
+both cases. Execution pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
