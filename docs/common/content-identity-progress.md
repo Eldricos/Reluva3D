@@ -180,6 +180,19 @@ This is not a cross-file transaction: uncertain saves require existing
 reconciliation, and complete inspect/retain/discard operations remain
 open. Build and test execution pending.
 
+### Migration observation and retention
+
+Inspecting a migration distinguishes absent, reserved, profile-ready,
+completed, retained and blocked operations. Retention is revision- and
+snapshot-checked, leaves files and selection unchanged, and blocks
+automatic migration retry. Both normal activation and selected-profile
+resolution reject a profile linked to an incomplete or retained
+operation. The migration failure fixture now uses the existing
+serialization fault point instead of the nonexistent preparation
+enumerator. Inspection establishes file availability, not full evidence
+equivalence; resume still checks exact migration evidence. Explicit
+discard and retained-operation release remain open. Tests pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

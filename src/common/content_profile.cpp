@@ -17,6 +17,9 @@ namespace reluva {
 
 namespace {
 
+Error checkMigrationSelection(const Config &config, const std::string &target,
+                              std::string_view profileId);
+
 Error validateIds(const std::vector<std::string> &ids) {
     std::set<std::string> seen;
     for (const auto &id : ids)
@@ -388,6 +391,8 @@ Error readSelectedContentProfile(const Config &config, const std::string &target
         if (other != target && config.has(other, "content.target_id") &&
             config.get(other, "content.target_id") == targetId)
             return Error::fail("Duplicate content target identity");
+    if (Error e = checkMigrationSelection(config, target, selected))
+        return e;
     return readStoredContentProfile(root, targetId, selected, out);
 }
 
@@ -412,6 +417,94 @@ ContentSelection inspectContentSelection(const Config &config, const std::string
     return result;
 }
 
+namespace {
+
+Error checkMigrationSelection(const Config &config, const std::string &target,
+                              std::string_view profileId) {
+    for (const auto &[key, value] : config.values(target)) {
+        if (!key.starts_with("content.migration.") || !key.ends_with(".id") || value != profileId)
+            continue;
+        const auto state = config.get(target, key.substr(0, key.size() - 2) + "state");
+        if (state != "complete")
+            return Error::fail("Profile belongs to an incomplete migration");
+    }
+    return Error::success();
+}
+
+} // namespace
+
+ContentMigrationObservation inspectContentMigration(const Config &config, const std::string &target,
+    std::string_view legacyId, const std::filesystem::path &root) {
+    ContentMigrationObservation result;
+    result.legacyId = legacyId;
+    const auto blocked = [&](std::string message) {
+        result.state = ContentMigrationState::kBlocked;
+        result.diagnostic = std::move(message);
+        return result;
+    };
+    if (!validTarget(config, target, std::string(legacyId)))
+        return blocked("Invalid migration target or legacy ID");
+    const auto operation = "content.migration." + std::string(legacyId) + ".";
+    if (!config.has(target, operation + "state") && !config.has(target, operation + "id") &&
+        !config.has(target, operation + "evidence"))
+        return result;
+    result.targetId = config.get(target, "content.target_id");
+    result.profileId = config.get(target, operation + "id");
+    result.evidence = config.get(target, operation + "evidence");
+    const auto state = config.get(target, operation + "state");
+    if (!validLocalContentId(result.targetId) || !validLocalContentId(result.profileId) ||
+        result.evidence.empty() || (state != "reserved" && state != "complete" && state != "retained"))
+        return blocked("Invalid migration reservation");
+    for (const auto &other : config.targets())
+        if (other != target && config.get(other, "content.target_id") == result.targetId)
+            return blocked("Duplicate target identity");
+    std::filesystem::path path;
+    if (Error e = contentProfilePath(root, result.targetId, result.profileId, path))
+        return blocked(e.message);
+    if (Error e = Config::checkNoPendingTransaction(path))
+        return blocked(e.message);
+    std::error_code ec;
+    const auto status = std::filesystem::symlink_status(path, ec);
+    if (ec && ec != std::errc::no_such_file_or_directory)
+        return blocked("Cannot inspect migration profile");
+    if (!ec && std::filesystem::exists(status)) {
+        StoredContentProfile profile;
+        if (Error e = readStoredContentProfile(root, result.targetId, result.profileId, profile))
+            return blocked(e.message);
+        result.revision = profile.revision;
+    }
+    if (state == "complete") {
+        if (result.revision.empty())
+            return blocked("Completed migration profile is missing");
+        result.state = ContentMigrationState::kComplete;
+    } else if (state == "retained") {
+        result.state = ContentMigrationState::kRetained;
+    } else {
+        result.state = result.revision.empty() ? ContentMigrationState::kReserved :
+                                                 ContentMigrationState::kProfileReady;
+    }
+    return result;
+}
+
+Error retainContentMigration(Config &config, const std::string &target,
+    const std::filesystem::path &root, const ContentMigrationObservation &expected) {
+    if (Error e = config.checkRecoverableSnapshot())
+        return e;
+    if (expected.state != ContentMigrationState::kReserved &&
+        expected.state != ContentMigrationState::kProfileReady)
+        return Error::fail("Only incomplete migrations can be retained");
+    if (inspectContentMigration(config, target, expected.legacyId, root) != expected)
+        return Error::fail("Migration changed since inspection");
+    if (config.get(target, "content.active_profile") == expected.profileId)
+        return Error::fail("Cannot retain a selected migration");
+    Config next = config;
+    next.set(target, "content.migration." + expected.legacyId + ".state", "retained");
+    if (Error e = next.saveRecoverable())
+        return e;
+    config = std::move(next);
+    return Error::success();
+}
+
 Error activateStoredContentProfile(Config &config, const std::string &target,
                                    const std::filesystem::path &root,
                                    std::string_view profileId, std::string_view expectedRevision) {
@@ -422,6 +515,8 @@ Error activateStoredContentProfile(Config &config, const std::string &target,
     if (Error e = ensureContentTargetIdentity(next, target, targetId))
         return e;
     if (!profileId.empty()) {
+        if (Error e = checkMigrationSelection(config, target, profileId))
+            return e;
         StoredContentProfile selected;
         if (Error e = readStoredContentProfile(root, targetId, profileId, selected))
             return e;

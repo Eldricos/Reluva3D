@@ -2273,17 +2273,23 @@ void testMigration(const std::filesystem::path &tmp) {
     CHECK(migrateContentProfile(config, "game", "old", root, "Migrated", {}, migrated));
     CHECK(!config.has("game", "content.active_profile"));
     CHECK(migrateContentProfile(config, "game", "old", root, "Migrated", mapping, migrated,
-        [](ConfigSavePoint point) { return point == ConfigSavePoint::kPrepare; }));
+        [](ConfigSavePoint point) { return point == ConfigSavePoint::kSerialize; }));
     Config retry;
     CHECK(!retry.loadStrict(main));
     const auto reserved = retry.get("game", "content.migration.old.id");
     CHECK(!reserved.empty());
     CHECK(retry.get("game", "content.migration.old.state") == "reserved");
     CHECK(!retry.has("game", "content.active_profile"));
+    const auto operation = inspectContentMigration(retry, "game", "old", root);
+    CHECK(operation.state == ContentMigrationState::kProfileReady);
+    CHECK(operation.profileId == reserved);
+    CHECK(activateStoredContentProfile(retry, "game", root, reserved, operation.revision));
     CHECK(migrateContentProfile(retry, "game", "old", root, "Changed", mapping, migrated));
     CHECK(!migrateContentProfile(retry, "game", "old", root, "Migrated", mapping, migrated));
     CHECK(migrated.profileId == reserved);
     config = retry;
+    CHECK(inspectContentMigration(config, "game", "old", root).state == ContentMigrationState::kComplete);
+    CHECK(retainContentMigration(config, "game", root, operation));
     CHECK(!migrateContentProfile(config, "game", "old", root, "Migrated", mapping, migrated));
     CHECK(migrated.profileId == reserved);
     CHECK(migrated.choices.enabledMods == std::vector<std::string>{localId});
