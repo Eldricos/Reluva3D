@@ -959,6 +959,45 @@ void testAuxiliaryPedalRemoval() {
 }
 
 // Focus events suspend polling even before the engine enters a blocking pause.
+void testDeliveredModifiers() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    DisplayOptions options;
+    options.pauseOnFocusLoss = false;
+    sys.setDisplayOptions(options);
+    SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+    auto pushKey = [](SDL_EventType type, SDL_Keycode code, SDL_Keymod mods) {
+        SDL_Event ev{};
+        ev.type = type;
+        ev.key.key = code;
+        ev.key.mod = mods;
+        CHECK(SDL_PushEvent(&ev));
+    };
+    auto focus = [](SDL_EventType type) {
+        SDL_Event ev{};
+        ev.type = type;
+        CHECK(SDL_PushEvent(&ev));
+    };
+    Event out{};
+    pushKey(SDL_EVENT_KEY_DOWN, SDLK_LSHIFT, SDL_KMOD_LSHIFT);
+    CHECK(sys.pollEvent(out) && out.type == EventType::kKeyDown && (out.mods & keymod::kShift));
+    focus(SDL_EVENT_WINDOW_FOCUS_LOST);
+    focus(SDL_EVENT_WINDOW_FOCUS_GAINED);
+    CHECK(sys.pollEvent(out) && out.type == EventType::kFocusLost);
+    CHECK(sys.pollEvent(out) && out.type == EventType::kFocusGained);
+    pushKey(SDL_EVENT_KEY_DOWN, SDLK_SPACE, SDL_KMOD_LSHIFT);
+    CHECK(sys.pollEvent(out) && out.type == EventType::kKeyDown && out.mods == 0);
+    pushKey(SDL_EVENT_KEY_UP, SDLK_LSHIFT, SDL_KMOD_NONE);
+    pushKey(SDL_EVENT_KEY_DOWN, SDLK_RSHIFT, SDL_KMOD_RSHIFT);
+    CHECK(sys.pollEvent(out) && out.type == EventType::kKeyDown && (out.mods & keymod::kShift));
+    pushKey(SDL_EVENT_KEY_DOWN, SDLK_LSHIFT, SDL_KMOD_SHIFT);
+    CHECK(sys.pollEvent(out) && (out.mods & keymod::kShift));
+    pushKey(SDL_EVENT_KEY_UP, SDLK_RSHIFT, SDL_KMOD_LSHIFT);
+    CHECK(sys.pollEvent(out) && out.type == EventType::kKeyUp && (out.mods & keymod::kShift));
+    pushKey(SDL_EVENT_KEY_UP, SDLK_LSHIFT, SDL_KMOD_NONE);
+    CHECK(sys.pollEvent(out) && out.type == EventType::kKeyUp && out.mods == 0);
+}
+
 void testUnfocusedEventQueue() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
     SdlSystem sys;
@@ -1208,6 +1247,7 @@ static const reluva::test::Suite kSuite(
         {"primary replacement", [](const std::filesystem::path &) { testPrimaryReplacement(); }},
         {"auxiliary pedal reconnection", [](const std::filesystem::path &) { testAuxiliaryPedalRemoval(); }},
         {"manual pause", [](const std::filesystem::path &) { testManualPause(); }},
+        {"delivered modifiers", [](const std::filesystem::path &) { testDeliveredModifiers(); }},
         {"unfocused event queue", [](const std::filesystem::path &) { testUnfocusedEventQueue(); }},
         {"controller focus loss", [](const std::filesystem::path &) { testControllerFocusLoss(); }},
         {"duplicate auxiliary assignment", [](const std::filesystem::path &) { testDuplicateAuxiliaryAssignment(); }},

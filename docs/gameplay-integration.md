@@ -844,3 +844,8 @@ SDL tracks native key and mouse button presses delivered to the game. Focus
 loss, manual pause and launcher reset clear that ownership; orphan releases
 and keyboard repeats without a delivered press are discarded. Fresh presses,
 matching releases and subsequent native repeat remain available.
+
+SDL derives gameplay modifiers and global keyboard chords from delivered
+modifier presses rather than SDL's physical modifier snapshot. Focus and pause
+boundaries clear ownership; either side of a modifier remains active until
+both delivered presses have been released. Fresh modifiers restore chords.

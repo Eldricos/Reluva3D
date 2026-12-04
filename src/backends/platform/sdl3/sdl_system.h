@@ -230,6 +230,7 @@ private:
     void suspendControllerInput();
     bool controllerInputAllowed() const;
     bool _controllerFocusLost = false;
+    uint16_t deliveredModifiers() const;
     std::set<SDL_Keycode> _deliveredKeys;
     std::set<uint8_t> _deliveredMouseButtons;
     void clearNativeInput() { _deliveredKeys.clear(); _deliveredMouseButtons.clear(); }

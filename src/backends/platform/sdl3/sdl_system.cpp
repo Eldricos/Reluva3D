@@ -88,17 +88,6 @@ uint32_t translateKey(SDL_Keycode k) {
     return key::kUnknown;
 }
 
-uint16_t translateMods(SDL_Keymod m) {
-    uint16_t out = 0;
-    if (m & SDL_KMOD_SHIFT)
-        out |= keymod::kShift;
-    if (m & SDL_KMOD_CTRL)
-        out |= keymod::kCtrl;
-    if (m & SDL_KMOD_ALT)
-        out |= keymod::kAlt;
-    return out;
-}
-
 MouseButton translateButton(uint8_t b) {
     switch (b) {
     case SDL_BUTTON_LEFT:
@@ -693,6 +682,17 @@ void SdlSystem::sampleControllerEvents() {
     }
 }
 
+uint16_t SdlSystem::deliveredModifiers() const {
+    uint16_t mods = 0;
+    if (_deliveredKeys.count(SDLK_LSHIFT) || _deliveredKeys.count(SDLK_RSHIFT))
+        mods |= keymod::kShift;
+    if (_deliveredKeys.count(SDLK_LCTRL) || _deliveredKeys.count(SDLK_RCTRL))
+        mods |= keymod::kCtrl;
+    if (_deliveredKeys.count(SDLK_LALT) || _deliveredKeys.count(SDLK_RALT))
+        mods |= keymod::kAlt;
+    return mods;
+}
+
 bool SdlSystem::pollEvent(Event &out) {
     if (_focusLostPending) {
         _focusLostPending = false;
@@ -754,12 +754,12 @@ bool SdlSystem::pollEvent(Event &out) {
                 continue;
             }
             // Ctrl+F5 is the global "return to launcher" hotkey.
-            if (ev.type == SDL_EVENT_KEY_DOWN && ev.key.key == SDLK_F5 && (ev.key.mod & SDL_KMOD_CTRL)) {
+            if (ev.type == SDL_EVENT_KEY_DOWN && ev.key.key == SDLK_F5 && (deliveredModifiers() & keymod::kCtrl)) {
                 out.type = EventType::kReturnToLauncher;
                 return true;
             }
             // Alt+Enter toggles fullscreen.
-            if (ev.type == SDL_EVENT_KEY_DOWN && ev.key.key == SDLK_RETURN && (ev.key.mod & SDL_KMOD_ALT)) {
+            if (ev.type == SDL_EVENT_KEY_DOWN && ev.key.key == SDLK_RETURN && (deliveredModifiers() & keymod::kAlt)) {
                 bool fs = SDL_GetWindowFlags(_window) & SDL_WINDOW_FULLSCREEN;
                 applyFullscreen(!fs, _gameW, _gameH);
                 updateGameWindowTitle();
@@ -774,7 +774,7 @@ bool SdlSystem::pollEvent(Event &out) {
             }
             out.type = ev.type == SDL_EVENT_KEY_DOWN ? EventType::kKeyDown : EventType::kKeyUp;
             out.key = translateKey(ev.key.key);
-            out.mods = translateMods(ev.key.mod);
+            out.mods = deliveredModifiers();
             out.repeat = ev.key.repeat;
             return true;
         case SDL_EVENT_MOUSE_MOTION:
@@ -797,7 +797,7 @@ bool SdlSystem::pollEvent(Event &out) {
             out.mouseY = static_cast<int>(ev.motion.y);
             out.moveX = ev.motion.xrel;
             out.moveY = ev.motion.yrel;
-            out.mods = translateMods(SDL_GetModState());
+            out.mods = deliveredModifiers();
             return true;
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
         case SDL_EVENT_MOUSE_BUTTON_UP:
@@ -810,7 +810,7 @@ bool SdlSystem::pollEvent(Event &out) {
             out.mouseX = static_cast<int>(ev.button.x);
             out.mouseY = static_cast<int>(ev.button.y);
             out.clicks = ev.button.clicks;
-            out.mods = translateMods(SDL_GetModState());
+            out.mods = deliveredModifiers();
             return true;
         case SDL_EVENT_MOUSE_WHEEL:
             out.type = EventType::kMouseWheel;
