@@ -553,8 +553,9 @@ From the same run's frames and draws:
   unsaid, 0x4fcbae) for the computer's and `AI_Attack` (order 7,
   0x428041). The computer never chooses the cloak itself: its score is
   the default, 0 with no ordnance (0x4fe230). A target a ship took up
-  by itself doesn't decloak it *(inferred: the idle order decloaks only
-  when hit, 0x428d56)*. Without this, the cloaked Birds of Prey that
+  by itself, under no attack order, doesn't decloak it *(inferred: the
+  idle order decloaks only when hit, 0x428d56)*; one it took up under a
+  hunt does. Without this, the cloaked Birds of Prey that
   Unholy Alliances sends after Sela sat beside her for good.
 - **Chasing:** a ship whose target is out of its weapons' reach flies
   to the point on its way at 0.95 of that reach from the target, set

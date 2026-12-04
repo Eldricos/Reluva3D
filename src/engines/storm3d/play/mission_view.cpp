@@ -3865,7 +3865,11 @@ void MissionView::pursue() {
         for (const Combat::Weapon &w : _weapons[i])
             reach = std::max(reach, w.range);
         auto picked = _picked.find(i);
-        if (i < _cloaked.size() && _cloaked[i] && (picked == _picked.end() || picked->second != t))
+        const auto order = _scriptOrders.find(i);
+        const bool ordered = (order != _scriptOrders.end() && (order->second.kind == ScriptOrder::Kind::kAttack ||
+                                                               order->second.kind == ScriptOrder::Kind::kHunt)) ||
+                             picked == _picked.end() || picked->second != t;
+        if (i < _cloaked.size() && _cloaked[i] && ordered)
             decloakToAttack(i, units[size_t(t)].middle(), reach);
         auto point = chasePointOf(units[i].middle(), units[size_t(t)].middle(), reach, ship.at[1]);
         // A target it took up itself on the way somewhere it was sent, gone
