@@ -773,7 +773,9 @@ one, not yet loaded by the program *(inferred)*:
   points, as neither retail save has one *(guessed)*.
 - **Object IDs:** every object something refers to has one, none the
   same as one in the maps; a reference to nothing written is left empty,
-  and `Referenced Objects` lists, in order, every ID referred to.
+  but taken out of a list, with an update monitor's entry for such a
+  part, as neither retail save has a listener or monitor entry naming
+  nothing; `Referenced Objects` lists, in order, every ID referred to.
 - **Banter Used:** 14 zeros, as both retail saves have it.
 - **The `.frm16`:** a raw frame ([frm16.md](../formats/frm16.md)) of
   the map, 129x96 as the program's are, made from the screen by the

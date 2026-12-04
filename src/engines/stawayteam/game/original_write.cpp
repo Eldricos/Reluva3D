@@ -62,22 +62,42 @@ void definedIds(const TextObject &o, std::set<std::string> &out) {
 
 // Each reference to an object that's there, in the order they come; one to
 // an object not written, nothing, as the program writes a reference to
-// none.
+// none. In a list it's taken out, with an update monitor's entry for a part
+// not written: neither retail save has a list naming nothing.
 void references(TextObject &o, const std::set<std::string> &defined, std::vector<std::string> &order,
                 std::set<std::string> &seen) {
-    for (TextField &f : o.fields) {
+    const bool list = o.className == "Array";
+    bool removed = false;
+    for (auto it = o.fields.begin(); it != o.fields.end();) {
+        TextField &f = *it;
         if (f.object) {
             references(*f.object, defined, order, seen);
+            const std::string *part = f.object->value("Update Part");
+            if (list && f.value == "CUpdateMonitorInfo" && part && part->empty()) {
+                it = o.fields.erase(it);
+                removed = true;
+            } else {
+                ++it;
+            }
             continue;
         }
         const std::string id = referenced(f.value);
-        if (id.empty())
-            continue;
-        if (!defined.count(id))
+        if (!id.empty() && !defined.count(id)) {
+            if (list) {
+                it = o.fields.erase(it);
+                removed = true;
+                continue;
+            }
             f.value.clear();
-        else if (seen.insert(id).second)
+        } else if (!id.empty() && seen.insert(id).second) {
             order.push_back(id);
+        }
+        ++it;
     }
+    if (removed)
+        for (TextField &f : o.fields)
+            if (f.key == "Item Count" || f.key == "Array Count")
+                f.value = std::to_string(o.fields.size() - 1);
 }
 
 uint32_t adler32(const std::string &bytes) {

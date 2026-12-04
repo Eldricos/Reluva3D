@@ -1081,12 +1081,15 @@ void testWrittenOriginal(const std::filesystem::path &tmp) {
     // A map written as the original program saves one and read back as
     // its saves are: the officer a part of their own, chosen and on the
     // team's list, the enemy in its state, the times and the picture, the
-    // references' list where the holder says.
+    // references' list where the holder says; an update monitor's entry for
+    // a part that isn't there taken out.
     const std::string zax =
         "CLayerSaveData\n{\n\tWidth=2000\n\tHeight=2000\n\tAction Queue=CActionQueue\n\t{\n\t\tItems=Array\n"
         "\t\t{\n\t\t\tItem Count=0\n\t\t}\n\t}\n\tHas Begin Been Called=0\n"
         "\tView Position=500.000000,500.000000\n\tPartial File Name=Mission 01/Test\n"
-        "\tMonitor=CUpdateMonitorList\n\t{\n\t\tMonitor List=Array\n\t\t{\n\t\t\tItem Count=0\n\t\t}\n\t}\n"
+        "\tMonitor=CUpdateMonitorList\n\t{\n\t\tMonitor List=Array\n\t\t{\n\t\t\tItem Count=1\n"
+        "\t\t\tUpdate Monitor Item=CUpdateMonitorInfo\n\t\t\t{\n\t\t\t\tUpdate Part=0x0BADBAD0 (CEntityBase)\n"
+        "\t\t\t}\n\t\t}\n\t}\n"
         "\tTree List=CSortList2D\n\t{\n"
         "\t\tLevel Part=CEntityWalking\n\t\t{\n\t\t\tName=Guard\n\t\t\tModel=Bodies/Body\n\t\t\tPosition X=900\n"
         "\t\t\tPosition Y=900\n\t\t\tActivity=Array\n\t\t\t{\n\t\t\t\tItem Count=1\n"
