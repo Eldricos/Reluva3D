@@ -533,6 +533,15 @@ and Windows explicit access security need native verification.
 Direct local Git synchronization failed DNS resolution.
 Regression execution pending.
 
+### Reservation continuity
+
+Check that the reserved destination still exists before each output
+file, and revalidate nested output parents against protected roots.
+A deterministic test renames the empty reservation before nested
+publication and expects incomplete without recreating the destination.
+This is not a physical identity lock; coordinated writers remain
+required. Current-branch execution remains pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
