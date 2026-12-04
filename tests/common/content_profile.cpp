@@ -1163,6 +1163,36 @@ void testPreparationOwnership(const std::filesystem::path &tmp) {
             foundUnverified = true;
     CHECK(foundUnverified);
     CHECK(std::filesystem::exists(substituted));
+    // Observe a sealed stage after intentionally invalidating its path.
+    // A different destination must never report a matching receipt.
+    std::filesystem::path sealed;
+    unsigned preparedCount = 0;
+    const auto stopped = file.saveRecoverableDetailed([&](ConfigSavePoint point) {
+        if (point != ConfigSavePoint::kCreateTemporary || ++preparedCount != 2)
+            return false;
+        for (const auto &stage : stages()) {
+            auto receipt = stage;
+            receipt += ".receipt";
+            if (std::filesystem::exists(receipt)) {
+                sealed = stage;
+                // Change its metadata so ordinary cleanup retains the evidence.
+                std::ofstream(stage, std::ios::binary | std::ios::app) << "changed";
+                break;
+            }
+        }
+        return true;
+    });
+    CHECK(stopped.state == ConfigSaveState::kFailed);
+    CHECK(!sealed.empty());
+    CHECK(!Config::inspectStages(path, observations));
+    bool foundChanged = false;
+    for (const auto &item : observations)
+        if (item.path == sealed && item.state == ConfigStageState::kChanged)
+            foundChanged = true;
+    CHECK(foundChanged);
+    CHECK(!Config::inspectStages(tmp / "other.ini", observations));
+    for (const auto &item : observations)
+        CHECK(item.state != ConfigStageState::kMatchingReceipt);
     CHECK(!std::filesystem::exists(tmp / "ownership.ini.transaction"));
     Config read;
     CHECK(!read.loadStrict(path));

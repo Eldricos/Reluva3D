@@ -1858,6 +1858,21 @@ completion remain unverified. Persistent cleanup confirmation,
 target binding and process-exit regression coverage remain open.
 No compilation or test execution is claimed.
 
+#### R1.1 staging receipt destination binding
+
+Version 2 receipts bind the stage to its exact destination filename,
+encoded losslessly as hexadecimal, as well as directory and stage
+identity. Inspection considers only receipts matching the requested
+primary, previous generation or intent to be matching evidence.
+Older version 1 receipts and other destinations remain conservative
+unverified/changed evidence; no automatic conversion or deletion.
+Receipt physical identity is now captured from its exclusive creation
+handle and rechecked around readback, rather than adopted from a
+later pathname lookup. Added changed-stage inspection assertions.
+This is still a read-only directory-wide inspection, not proof that
+all entries are inactive; two-stage cleanup and process-exit coverage
+remain open. No compilation or test execution is claimed.
+
 #### R1 acceptance gate
 
 - All 48 owner decisions recorded and accepted: complete.
