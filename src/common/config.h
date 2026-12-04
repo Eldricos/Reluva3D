@@ -138,8 +138,12 @@ public:
 
 private:
     friend class Config;
-    std::filesystem::path _primary, _stage;
-    std::string _directory, _stageIdentity, _receiptIdentity, _receiptBytes;
+    std::filesystem::path _primary;
+    std::filesystem::path _stage;
+    std::string _directory;
+    std::string _stageIdentity;
+    std::string _receiptIdentity;
+    std::string _receiptBytes;
     std::vector<uint8_t> _bytes;
 };
 

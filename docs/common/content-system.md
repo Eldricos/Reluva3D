@@ -2029,6 +2029,16 @@ xattr signatures. Native execution is still required. Earlier CI
 2216 passed Linux and all individual engine builds but failed Windows
 tests and style; job log access was unavailable through the connector.
 
+#### R1.1 native access security regression checkpoint
+
+Added a Windows regression that observes owner, group and discretionary
+access security through native APIs after first creation and replacement.
+It checks protected DACLs on both generations and confirms their logical
+contents. Corrected grouped private member declarations and updated
+access-security diagnostics to reflect the owner/group checks. This
+fixture has not yet been compiled or executed on Windows. It does not
+establish custom DACL, SACL or privileged metadata preservation.
+
 #### R1 acceptance gate
 
 - All 48 owner decisions recorded and accepted: complete.

@@ -472,7 +472,7 @@ Error observeConfigAccessSecurity(const std::filesystem::path &path, std::string
                                     FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                                     nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
     if (file == INVALID_HANDLE_VALUE)
-        return Error::fail("Cannot inspect configuration DACL");
+        return Error::fail("Cannot inspect configuration access security");
     BY_HANDLE_FILE_INFORMATION info{};
     DWORD flags = 0;
     const bool safe = GetFileType(file) == FILE_TYPE_DISK && GetFileInformationByHandle(file, &info) &&
@@ -490,7 +490,7 @@ Error observeConfigAccessSecurity(const std::filesystem::path &path, std::string
                                               &owner, &group, &acl, nullptr, &descriptor) == ERROR_SUCCESS;
     CloseHandle(file);
     if (!read)
-        return Error::fail("Cannot read configuration DACL");
+        return Error::fail("Cannot read configuration access security");
     SECURITY_DESCRIPTOR_CONTROL control = 0;
     DWORD revision = 0;
     bool ok = GetSecurityDescriptorControl(descriptor, &control, &revision) &&
@@ -513,7 +513,7 @@ Error observeConfigAccessSecurity(const std::filesystem::path &path, std::string
     }
     LocalFree(descriptor);
     if (!ok)
-        return Error::fail("Unsupported or unreadable configuration DACL");
+        return Error::fail("Unsupported or unreadable configuration access security");
     out = std::move(next);
     return Error::success();
 }
@@ -1322,7 +1322,7 @@ Error publishAtomicBytes(PreparedAtomicFile &prepared, const ConfigSaveFault &fa
             if (Error e = observeConfigAccessSecurity(destination, current))
                 return e;
             if (current != prepared.originalAccessSecurity)
-                return Error::fail("Configuration destination DACL changed");
+                return Error::fail("Configuration destination access security changed");
         }
 #else
         if (replacing) {
@@ -1384,7 +1384,7 @@ Error publishAtomicBytes(PreparedAtomicFile &prepared, const ConfigSaveFault &fa
         if (Error e = observeConfigAccessSecurity(destination, current))
             return e;
         if (current != prepared.originalAccessSecurity)
-            return Error::fail("Published configuration DACL differs; recovery required");
+            return Error::fail("Published configuration access security differs; recovery required");
         const HANDLE published = CreateFileW(destination.c_str(), GENERIC_WRITE, FILE_SHARE_READ,
                                              nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
         if (published == INVALID_HANDLE_VALUE)
