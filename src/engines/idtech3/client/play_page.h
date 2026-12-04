@@ -86,14 +86,16 @@ private:
     // and the weather.
     SurfaceSpriteWeather surfaceSpriteWeather();
     // Jedi Outcast's weather (r_we), kept from level to level as the
-    // original keeps it, moved on by the view's clock and drawn with the
-    // first view of the level.
+    // original keeps it, moved on and drawn once a frame, as the frame's
+    // last scene sees it.
     void prepareWeather(const std::vector<uint8_t> &refdef);
+    void sceneTime(const std::vector<uint8_t> &refdef);
     raven::CrtRandom _crtRandom;
     raven::QRandom _engineRandom;
     WorldEffects _weather{WorldEffects::Engine::kMultiplayer};
     WeatherDrawing _weatherDrawing{WorldEffects::Engine::kMultiplayer};
-    int32_t _weatherTime = -1; // the view's time it was last moved at
+    int32_t _sceneTime = -1;   // the last scene's time (ms; -1 none yet)
+    float _sceneSeconds = 0;   // its time since the scene before, in seconds
     std::string _weatherError; // an r_we command's, which ends the match before the next frame
     float _lastViewYaw = 0;
     void drawLoadingScreen();

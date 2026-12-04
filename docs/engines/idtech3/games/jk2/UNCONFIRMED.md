@@ -38,9 +38,10 @@ What Reluva does that hasn't been checked against the running original.
   view leaves the drops upright on screen, however strong. The update
   (0x48e740) and the pass (0x48eca0) were traced again against Reluva's
   and match: the frame's time, the gust's count and direction, the wind
-  turning and the fog told it. The pass runs after each view of the
-  level drawn (0x45d4b0), so a portal or mirror would move it on twice a
-  frame, where Reluva moves it once; yavin_swamp has neither.
+  turning and the fog told it. When the pass runs (after each scene in
+  single player, once a frame in multiplayer, over the HUD) is read from
+  the code; multiplayer's can't be seen in a shipped level, which has no
+  "outside" brushes.
 
 - Volumetric shadows (`cg_shadows 2`) are built and drawn as
   `jk2sp.exe`'s and `jk2mp.exe`'s code does; seen in `kejim_post` and

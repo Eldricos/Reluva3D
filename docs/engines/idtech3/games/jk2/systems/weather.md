@@ -62,12 +62,29 @@ prints a warning naming a shader and keeps what was read.
 
 ### Each frame (0x48eca0, 0x49c4d0)
 
-After each view with the level is drawn (none without one, refdef_t's
-flag 1; in single player, none while a video plays in the game, the
-flag `CL_PlayCinematic` keeps, 0x4051e0), the frame's time (in seconds)
-moves the weather on, the rain first then the snow, and each draws: its
-effects, then its drops or flakes. The contents at the eye are read
-once for all.
+The pass moves the weather on by the renderer's frame time (in seconds),
+the rain first then the snow, and each draws: its effects, then its
+drops or flakes. The contents at the eye are read once for all. It does
+nothing if the scene it follows has no level (refdef_t's flag 1) or, in
+single player, while a video plays in the game (the flag
+`CL_PlayCinematic` keeps, 0x4051e0) *(from the code)*.
+
+- **The frame time** is a scene's time less the scene before's, whatever
+  that showed: `RE_RenderScene` keeps the last (0x477eff, 0x48803b), and
+  multiplayer holds it to 0 to 500 ms. A second scene at the same time
+  as the first has 0, so it draws the weather without moving it.
+- **Single player** queues the pass at the end of each scene
+  (`RE_RenderScene`, 0x477df0, its last call 0x45fb10, command 9, run
+  by 0x45d4b0): it draws as each scene with the level sees it, among
+  the commands that follow (the HUD over it).
+- **Multiplayer** runs it once a frame, as the buffers are swapped
+  (0x46e600, command 7 queued by 0x472800), after everything else: the
+  last scene's flags and time, its view's projection, over the HUD,
+  menus and console where the drops are nearer than the level. If the
+  frame's last scene has no level, there's no weather that frame.
+- **Mirrors and portals** don't run it: their views are drawn inside the
+  scene's (`R_RenderView`, 0x473310, before its own surfaces), and the
+  pass follows the whole scene, so they show no weather of their own.
 
 Single player's weather is freed as its renderer shuts down
 (`RE_Shutdown`, 0x46f86a, calling 0x48ec60), which a level loading
@@ -185,12 +202,15 @@ rain's wind blows to, else the snow's, else `r_windAngle`'s.
 fog, and what each frame draws, as triangles of three looks (the rain's
 picture, plain, the fog). `WeatherDrawing` makes their materials and
 hands each frame's to the scene drawer, which draws them after the view's
-translucent surfaces, the fog in its own projection. The single-player
-Play page passes the client game's call 89 to it and moves it on by the
-game's clock (so it stops while the game waits, and while a video plays
-in the game, which has the screen); it's cleared as a level loads, as
-the original's renderer frees it then. The multiplayer Play page has `r_we` and moves it on by the view's
-clock; it's kept from level to level, as the original's is. A missing fog
+translucent surfaces, the fog in its own projection. Both move it
+on by the frame time above, from the times of the scenes the client
+game draws. The single-player Play page passes the client game's call
+89 to it, and moves and draws it with each scene with the level; it's
+cleared as a level loads, as the original's renderer frees it then.
+The multiplayer Play page has `r_we`, and moves and draws it once a
+frame after the console, as the last scene sees it; it's kept from
+level to level, as the original's is. Neither draws it through mirrors
+or portals. A missing fog
 picture ends the level, or the match, once the frame is over.
 
 The random draws are the programs' own generators (`raven/random.h`):

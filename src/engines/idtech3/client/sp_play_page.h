@@ -133,13 +133,15 @@ private:
     void closeConsole();
     void drawConsole(uint64_t nowMs, float time);
     ConsoleState _console;
-    // The weather (Jedi Outcast's rain and snow), moved on by the game's
-    // clock and handed to the scene drawer for the view with the level.
+    // The weather (Jedi Outcast's rain and snow), moved on and handed to
+    // the scene drawer for each view with the level.
     void prepareWeather(const View &view);
+    void sceneTime(const View &view);
     raven::CrtRandom _crtRandom;
     WorldEffects _weather{WorldEffects::Engine::kSinglePlayer};
     WeatherDrawing _weatherDrawing{WorldEffects::Engine::kSinglePlayer};
-    int32_t _weatherTime = -1; // the game's clock it was last moved at
+    int32_t _sceneTime = -1;   // the last scene's time (ms; -1 none yet)
+    float _sceneSeconds = 0;   // its time since the scene before, in seconds
     std::string _weatherError; // a command's, which ends the level once the frame is over
     bool _consoleOpen = false;
     ConsoleShaders _consoleShaders;

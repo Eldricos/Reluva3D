@@ -672,7 +672,7 @@ void SpPlayPage::start(int index, int32_t loadMode, raven::SaveReader *save) {
     _weather.loadPicture = [this](const std::string &name, WeatherPicture &out) {
         return loadWeatherPicture(_ctx.files, name, out);
     };
-    _weatherTime = -1;
+    _sceneTime = -1;
     _weatherError.clear();
     _input.yaw = _input.pitch = 0;
     _clientTime = 0;
@@ -1718,15 +1718,16 @@ void SpPlayPage::update(uint64_t nowMs) {
         size_t drawn = 0;
         size_t shots = 0;
         bool first = true;
-        bool weather = _weather.raining() || _weather.snowing();
+        const bool weather = _weather.raining() || _weather.snowing();
         for (const auto &v : scene.views) {
             drawGamePictures(drawn, shots, v.picturesBefore, time);
-            // The weather with the first view of the level (refdef_t's
-            // flags at 76: 1 no world).
-            if (weather && v.refdef.size() >= 80 && !(v.refdef[76] & 1)) {
+            // The weather with each view of the level (refdef_t's flags at
+            // 76: 1 no world), as each scene queues its pass (0x477df0
+            // ending at 0x45fb10); mirrors and portals inside it don't.
+            if (v.refdef.size() >= 80)
+                sceneTime(v);
+            if (weather && v.refdef.size() >= 80 && !(v.refdef[76] & 1))
                 prepareWeather(v);
-                weather = false;
-            }
             _scene->drawView(scene, v, 640, 480, time, first, _world.get(), &_grid, dynamicLights);
             first = false;
         }
@@ -1826,12 +1827,19 @@ void SpPlayPage::drawGamePictures(size_t &drawn, size_t &shotsDrawn, size_t to, 
     drawn = std::max(drawn, to);
 }
 
+void SpPlayPage::sceneTime(const View &view) {
+    // Each scene's time less the last scene's, whatever it shows: the
+    // renderer's frame time (0x477eff), refdef_t's time at 72.
+    const int32_t now = readInt(view.refdef, 72);
+    _sceneSeconds = _sceneTime < 0 ? 0 : float(std::max(now - _sceneTime, 0)) / 1000.0f;
+    _sceneTime = now;
+}
+
 void SpPlayPage::prepareWeather(const View &view) {
-    // As jk2sp.exe's world effects pass (0x48eca0): moved on by the frame's
-    // time (none while the game waits), drawn round the eye.
-    const float seconds = _weatherTime < 0 ? 0 : float(std::max(_clientTime - _weatherTime, 0)) / 1000.0f;
-    _weatherTime = _clientTime;
-    _weatherDrawing.frame(_weather, view.refdef, seconds, _frameH, *_shaders, _ctx.files, *_scene);
+    // As jk2sp.exe's world effects pass (0x48eca0): moved on by the
+    // scene's frame time, so a second scene at the same time draws it
+    // without moving it; drawn round the eye.
+    _weatherDrawing.frame(_weather, view.refdef, _sceneSeconds, _frameH, *_shaders, _ctx.files, *_scene);
 }
 
 void SpPlayPage::consolePrint(const std::string &text) {

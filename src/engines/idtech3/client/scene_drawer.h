@@ -109,6 +109,12 @@ public:
         gfx::Mat4 viewProj{};
     };
     void setWorldEffects(std::vector<WorldEffectBatch> batches);
+    // Whether the weather waits for drawWorldEffectsOver() rather than
+    // being drawn by the next view with the level.
+    bool worldEffectsLast = false;
+    // The weather set, drawn as the last view drawn sees it, over all
+    // drawn since (the HUD, menus and console).
+    void drawWorldEffectsOver(float time);
     // cg_shadows: 2 darkens what models hide from their light, by stencil
     // volumes; 3 lays each model flagged with a shadow plane
     // (refent::kShadowPlane) flat on that plane.
@@ -156,6 +162,7 @@ private:
     // Shadow mode 2: the shown models' volumes counted in the stencil, and
     // then what they counted darkened.
     void drawShadowVolumes();
+    void drawWorldEffects(float time);
     // Whether a model so flagged casts a volume (0x474770, 0x467546): one
     // not kept in front or flagged with none, with a shadow plane where
     // that's needed.
@@ -280,8 +287,9 @@ private:
     };
     std::vector<Effect> _effects;
     std::vector<WorldEffectBatch> _worldEffects;
-    gfx::Mat4 _viewProj{};       // the view's, set again after a batch drawn in its own
-    gfx::MeshId _effectMesh = 0; // _effects' vertices, while a view is drawn
+    std::array<int, 4> _viewport{}; // the last view's: x, y, width, height in pixels
+    gfx::Mat4 _viewProj{};          // the view's, set again after a batch drawn in its own
+    gfx::MeshId _effectMesh = 0;    // _effects' vertices, while a view is drawn
     std::vector<gfx::Vertex> _effectVertices;
     std::vector<uint32_t> _effectIndices;
     raven::CrtRandom _ownRandom;

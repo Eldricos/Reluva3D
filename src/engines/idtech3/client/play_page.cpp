@@ -1413,13 +1413,18 @@ SurfaceSpriteWeather PlayPage::surfaceSpriteWeather() {
     return weatherSprites(_weather, _cvars);
 }
 
-void PlayPage::prepareWeather(const std::vector<uint8_t> &refdef) {
-    // As jk2mp.exe's world effects pass (0x49c4d0): moved on by the time
-    // since the last view (refdef_t's time at 72, in ms), drawn round the eye.
+void PlayPage::sceneTime(const std::vector<uint8_t> &refdef) {
+    // Each scene's time less the last scene's, whatever it shows, held to
+    // 0 to 500 ms: the renderer's frame time (jk2mp.exe 0x48803b).
     const int32_t now = readInt(refdef, 72);
-    const float seconds = _weatherTime < 0 ? 0 : float(std::max(now - _weatherTime, 0)) / 1000.0f;
-    _weatherTime = now;
-    _weatherDrawing.frame(_weather, refdef, seconds, _frameH, *_shaders, _ctx.files, *_scene);
+    _sceneSeconds = _sceneTime < 0 ? 0 : float(std::clamp(now - _sceneTime, 0, 500)) / 1000.0f;
+    _sceneTime = now;
+}
+
+void PlayPage::prepareWeather(const std::vector<uint8_t> &refdef) {
+    // As jk2mp.exe's world effects pass (0x49c4d0): moved on by the last
+    // scene's frame time, drawn round its eye.
+    _weatherDrawing.frame(_weather, refdef, _sceneSeconds, _frameH, *_shaders, _ctx.files, *_scene);
 }
 
 void PlayPage::applyViewLimits(int32_t serverTime) {
@@ -1574,6 +1579,7 @@ void PlayPage::update(uint64_t nowMs) {
     const auto drawStart = std::chrono::steady_clock::now();
     _renderer->beginFrame(gfx::identity(), {0, 0, 0}, _world ? _world->clearColor() : Color{});
     bool haveView = false;
+    const std::vector<uint8_t> *lastScene = nullptr; // the frame's last scene's refdef_t
     if (_cgame) {
         const auto &scene = _cgame->scene();
         const auto &pictures = _cgame->pictures();
@@ -1588,6 +1594,7 @@ void PlayPage::update(uint64_t nowMs) {
         }
         size_t drawn = 0;
         bool first = true;
+        _scene->worldEffectsLast = true;
         // r_drawentities 0: the level alone; r_drawEffects 0 (Reluva's):
         // without sprites, beams and marks.
         _scene->showModels = !_cvars.find("r_drawentities") || _cvars.integer("r_drawentities") != 0;
@@ -1602,14 +1609,11 @@ void PlayPage::update(uint64_t nowMs) {
             _scene->shadows = _cvars.integer("cg_shadows");
             _scene->volumesNeedPlane = false;
         }
-        bool weather = _weather.raining() || _weather.snowing();
         for (const auto &v : scene.views) {
             _scene->drawPictures(pictures, drawn, v.picturesBefore, 640, 480, time);
             drawn = std::max(drawn, v.picturesBefore);
-            if (weather && !(readInt(v.refdef, 76) & kNoWorldModel)) {
-                prepareWeather(v.refdef);
-                weather = false;
-            }
+            sceneTime(v.refdef);
+            lastScene = &v.refdef;
             _scene->drawView(scene, v, 640, 480, time, first, _world.get(), &_grid, dynamicLights);
             first = false;
             if (!haveView && !(readInt(v.refdef, 76) & kNoWorldModel)) {
@@ -1638,6 +1642,13 @@ void PlayPage::update(uint64_t nowMs) {
 
     if (!_ctx.game.consoleVersion.empty())
         drawConsole(nowMs, time);
+    // The weather once a frame, as the buffers are swapped (jk2mp.exe
+    // 0x46e600), over all else: as the last scene sees it, and only if
+    // that scene has the level.
+    if (lastScene && (_weather.raining() || _weather.snowing()) && !(readInt(*lastScene, 76) & kNoWorldModel)) {
+        prepareWeather(*lastScene);
+        _scene->drawWorldEffectsOver(time);
+    }
     drawOverlay(nowMs, haveView);
     _renderer->endFrame(&_overlay);
     if (_screenshot.wanted)
