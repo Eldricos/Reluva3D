@@ -301,6 +301,10 @@ Error validateDraft(const ContentImportDraft &draft) {
     if (!validLocalContentId(draft.targetId) || !validLocalContentId(draft.draftId) ||
         draft.selected.size() != draft.portable.mods.size())
         return Error::fail("Invalid draft identities or slot count");
+    if (!draft.reservedProfileId.empty() &&
+        (!validLocalContentId(draft.reservedProfileId) ||
+         std::find(draft.selected.begin(), draft.selected.end(), "") != draft.selected.end()))
+        return Error::fail("Invalid draft finalization reservation");
     std::set<std::string> selected;
     for (const auto &id : draft.selected)
         if (!id.empty() && (!validLocalContentId(id) || !selected.insert(id).second))
@@ -317,6 +321,7 @@ Error decodeDraft(const Config &file, std::string_view targetId, std::string_vie
     next.targetId = targetId;
     next.draftId = draftId;
     next.revision = file.get("draft", "revision");
+    next.reservedProfileId = file.get("draft", "reserved_profile");
     if (!validLocalContentId(next.revision))
         return Error::fail("Invalid draft revision");
     if (Error e = decodePortable(file, next.portable, true))
@@ -365,7 +370,10 @@ Error readContentImportDraft(const std::filesystem::path &root, std::string_view
     return decodeDraft(file, targetId, draftId, out);
 }
 
-Error writeContentImportDraft(const std::filesystem::path &root, ContentImportDraft &draft) {
+namespace {
+
+Error saveImportDraft(const std::filesystem::path &root, ContentImportDraft &draft,
+                      bool reserve) {
     if (Error e = validateDraft(draft))
         return e;
     std::filesystem::path path;
@@ -380,13 +388,22 @@ Error writeContentImportDraft(const std::filesystem::path &root, ContentImportDr
             return e;
         if (current.revision != draft.revision || current.portable != draft.portable)
             return Error::fail("Draft revision or original portable choices changed");
+        if (!current.reservedProfileId.empty() &&
+            (current.reservedProfileId != draft.reservedProfileId || current.selected != draft.selected))
+            return Error::fail("Finalizing draft choices are immutable");
+        if (current.reservedProfileId != draft.reservedProfileId &&
+            (!reserve || !current.reservedProfileId.empty() || draft.reservedProfileId.empty()))
+            return Error::fail("Draft reservation requires explicit finalization");
     } else if (!draft.revision.empty()) {
         return Error::fail("Previously loaded draft is missing");
     }
+    if (!file.loadedFile() && !draft.reservedProfileId.empty())
+        return Error::fail("New draft cannot claim a profile reservation");
     encodePortable(file, draft.portable);
     file.set("draft", "schema", "1");
     file.set("draft", "target", draft.targetId);
     file.set("draft", "id", draft.draftId);
+    file.set("draft", "reserved_profile", draft.reservedProfileId);
     for (size_t i = 0; i < draft.selected.size(); ++i)
         file.set("draft", "slot." + std::to_string(i), draft.selected[i]);
     auto result = file.saveRecoverableDetailed({}, [&](const Config &generation) {
@@ -396,6 +413,12 @@ Error writeContentImportDraft(const std::filesystem::path &root, ContentImportDr
     if (result.state == ConfigSaveState::kCommitted)
         draft.revision = file.generation();
     return result.error;
+}
+
+} // namespace
+
+Error writeContentImportDraft(const std::filesystem::path &root, ContentImportDraft &draft) {
+    return saveImportDraft(root, draft, false);
 }
 
 Error materializeContentImportDraft(const std::filesystem::path &root, const ContentImportDraft &draft,
@@ -411,7 +434,57 @@ Error materializeContentImportDraft(const std::filesystem::path &root, const Con
     if (Error e = importContentProfile(current.portable, engine, game, current.targetId,
                                       catalog, current.selected, candidate))
         return e;
-    return createStoredContentProfile(root, current.targetId, candidate.name, candidate.choices, out);
+    if (current.reservedProfileId.empty()) {
+        if (Error e = allocateContentIdentity(current.reservedProfileId,
+            [&](std::string_view id, bool &occupied) {
+                std::filesystem::path path;
+                if (Error error = contentProfilePath(root, current.targetId, id, path))
+                    return error;
+                for (const auto *suffix : {"", ".previous", ".transaction", ".lock"}) {
+                    auto entry = path;
+                    entry += suffix;
+                    std::error_code ec;
+                    const auto status = std::filesystem::symlink_status(entry, ec);
+                    if (ec == std::errc::no_such_file_or_directory)
+                        continue;
+                    if (ec)
+                        return Error::fail("Cannot inspect import reservation path");
+                    if (std::filesystem::exists(status)) {
+                        occupied = true;
+                        return Error::success();
+                    }
+                }
+                return Error::success();
+            }))
+            return e;
+        if (Error e = saveImportDraft(root, current, true))
+            return e;
+    }
+    candidate.profileId = current.reservedProfileId;
+    std::filesystem::path path;
+    if (Error e = contentProfilePath(root, current.targetId, candidate.profileId, path))
+        return e;
+    if (Error e = Config::checkNoPendingTransaction(path))
+        return e;
+    std::error_code ec;
+    const auto status = std::filesystem::symlink_status(path, ec);
+    if (ec && ec != std::errc::no_such_file_or_directory)
+        return Error::fail("Cannot inspect reserved import profile");
+    if (!ec && std::filesystem::exists(status)) {
+        StoredContentProfile existing;
+        if (Error e = readStoredContentProfile(root, current.targetId, candidate.profileId, existing))
+            return e;
+        if (existing.name != candidate.name || existing.choices.enabledMods != candidate.choices.enabledMods ||
+            existing.choices.officialContent != candidate.choices.officialContent ||
+            existing.choices.nativeMod != candidate.choices.nativeMod)
+            return Error::fail("Reserved import profile differs from draft choices");
+        out = std::move(existing);
+        return Error::success();
+    }
+    if (Error e = writeStoredContentProfile(root, candidate))
+        return e;
+    out = std::move(candidate);
+    return Error::success();
 }
 
 Error updateProfileFromImportDraft(const std::filesystem::path &root, const ContentImportDraft &draft,

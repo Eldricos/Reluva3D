@@ -91,6 +91,14 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(!materializeContentImportDraft(root, reopened, "engine", "game", catalog, imported));
     CHECK(imported.choices.nativeMod == b);
     CHECK(imported.profileId != a);
+    const auto reserved = imported.profileId;
+    CHECK(!readContentImportDraft(root, target, a, reopened));
+    CHECK(reopened.reservedProfileId == reserved);
+    CHECK(!materializeContentImportDraft(root, reopened, "engine", "game", catalog, imported));
+    CHECK(imported.profileId == reserved);
+    auto changed = reopened;
+    changed.selected[1].clear();
+    CHECK(writeContentImportDraft(root, changed));
     const auto previous = imported;
     CHECK(updateProfileFromImportDraft(root, stale, "engine", "game", catalog, previous, imported));
     CHECK(!updateProfileFromImportDraft(root, reopened, "engine", "game", catalog, previous, imported));

@@ -88,6 +88,7 @@ struct ContentImportDraft {
     std::string revision;
     PortableContentProfile portable;
     std::vector<std::string> selected; // empty slots remain unresolved
+    std::string reservedProfileId; // immutable after explicit finalization starts
 };
 
 /** Read a draft from its dedicated identity-derived path. */
@@ -98,6 +99,7 @@ Error readContentImportDraft(const std::filesystem::path &root, std::string_view
 Error writeContentImportDraft(const std::filesystem::path &root, ContentImportDraft &draft);
 
 /** Resolve a saved draft against the current catalog and publish a fresh inactive profile.
+ * Reserves a persistent profile ID before publication; retries reuse it.
  * Does not delete the draft or activate the resulting profile.
  */
 Error materializeContentImportDraft(const std::filesystem::path &root, const ContentImportDraft &draft,

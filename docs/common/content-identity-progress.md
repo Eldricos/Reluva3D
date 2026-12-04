@@ -306,6 +306,20 @@ reference; updating an already selected profile changes its saved choices.
 Fixtures cover stale draft and destination rejection and identity
 preservation. Cross-file coordination and verification remain pending.
 
+### Retry-safe import reservation
+
+Explicit materialization reserves a profile identity in the saved draft
+before publishing the profile. Reloading and retrying uses the same
+identity and verifies existing choices instead of allocating another
+copy. Reserved drafts freeze selections; normal draft writes cannot
+claim or replace a reservation. No activation is performed. A retry
+after reservation requires reloading the new draft revision. Missing
+or uncertain profile publication still uses the existing reconciliation
+contract. This does not establish cross-file atomicity or ownership
+against hostile concurrent writers. Tests cover retry identity and
+frozen selections; execution and interruption-specific fixtures remain
+pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
