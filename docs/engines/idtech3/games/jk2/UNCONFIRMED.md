@@ -21,11 +21,10 @@ What Reluva does that hasn't been checked against the running original.
   ([systems/sp-interface.md](systems/sp-interface.md),
   [efx.md](../../formats/efx.md)).
 - Saved games are written in `jk2sp.exe`'s order and form, read from
-  its code. One of the original's loads here. One of Reluva's
-  (`kejim_post`, December 2026) loaded in the original with its models
-  misdrawn, from the bone overrides' second matrix, which Reluva left
-  zero; that is now written, but a save from Reluva hasn't been loaded
-  in the original since ([systems/sp-saves.md](systems/sp-saves.md)).
+  its code. One of the original's loads here, and one of Reluva's
+  (`kejim_post`) loads in the original with its models and picture as
+  they should be; an autosave of Reluva's hasn't been tried there
+  ([systems/sp-saves.md](systems/sp-saves.md)).
 - The network protocol's level changes, downloads and long matches, and
   a Reluva server's heartbeats to a real master, haven't been tried
   against the retail game ([systems/network.md](systems/network.md)).

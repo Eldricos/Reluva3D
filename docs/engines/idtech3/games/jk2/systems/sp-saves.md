@@ -182,7 +182,8 @@ when its last argument, 1 here, says to (0x461683 to 0x4616f8). The
 `screenshot` command's writer (0x470080) passes 1 and stores the right
 way up *(seen: the original's own save holds its picture upside down
 as a JPEG; Reluva's, stored the right way up, showed upside down in
-the original's load menu and loading screen)*. Reluva turns the
+the original's load menu and loading screen; turned over, it shows
+the right way up there, December 2026)*. Reluva turns the
 picture over as it writes it and back as it shows it; its saves from
 before December 2026 have it the right way up as a JPEG, so they show
 upside down in both.
@@ -191,7 +192,9 @@ Both of a bone override's matrices are written, so the original draws
 Reluva's saves as its own. Reluva's saves from before December 2026
 have the second zero, which the original draws as bones shrunk to
 nothing *(seen: a `kejim_post` save loaded in the original showed the
-player as a thin stick, others shrunk or as only a head)*; loading one
+player as a thin stick, others shrunk or as only a head; loaded and
+saved again in Reluva with both written, it draws as it should there,
+December 2026)*; loading one
 in Reluva gives each turned bone its first matrix there, so saving it
 again mends it.
 
