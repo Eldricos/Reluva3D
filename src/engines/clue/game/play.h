@@ -276,6 +276,7 @@ private:
     input::Resolver _cameraEvents;
     void moveCamera(const input::Resolver &resolver, int step);
     uint64_t _cameraNextPad = 0;
+    bool _cameraPadsArmed = false;
     int _camX = 0;
     int _camY = 0;
     int _mouseX = 320;

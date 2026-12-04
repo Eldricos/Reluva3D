@@ -799,3 +799,7 @@ NetImmerse pointer overrides reserve explicitly assigned native keys, mouse
 buttons, wheel directions and relative motion directions before forwarding
 native input. Unassigned native controls remain available; normalized event
 aliases participate in controller action arbitration.
+
+Clue's polled board-camera actions require a neutral sample after focus,
+board-screen, note-entry and modal-window transitions before resuming the
+100 ms camera repeat. Native keyboard repeat and board clicks are unchanged.

@@ -1343,6 +1343,7 @@ void Play::clearInput() {
     _cameraInput.clear();
     _cameraEvents.clear();
     _cameraNextPad = 0;
+    _cameraPadsArmed = false;
 }
 
 void Play::setInputActive(bool active) {
@@ -1880,9 +1881,19 @@ void Play::update(uint64_t nowMs) {
             GamepadState pad;
             _cameraInput.controller(player, _sys.readGamepad(player, pad) ? &pad : nullptr);
         }
-        moveCamera(_cameraInput, 32);
+        if (!_cameraPadsArmed) {
+            bool neutral = true;
+            for (const auto &action : inputActions())
+                neutral &= _cameraInput.value(action.id) == 0;
+            _cameraPadsArmed = neutral;
+        } else {
+            moveCamera(_cameraInput, 32);
+        }
         _cameraNextPad = nowMs + 100;
         _cameraInput.clear();
+    } else if (!_cameraActive || !_cameraFocused || _editing >= 0 || _window != Window::kNone) {
+        _cameraPadsArmed = false;
+        _cameraNextPad = 0;
     }
     updateAmbience();
     // The walks.
