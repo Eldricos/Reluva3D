@@ -521,6 +521,18 @@ ACLs; equivalent explicit private creation is not yet implemented.
 Local Git synchronization was attempted and failed DNS resolution;
 current-branch compilation remains outstanding.
 
+### Private directory creation boundary
+
+POSIX save destination and nested directories now use native mkdir
+with an owner-only requested mode at creation, rather than briefly
+inheriting a potentially permissive process mask. Newly opened files
+restore owner read/write permissions through the descriptor before
+writing. Added nested directory privacy and exact inventory checks.
+This remains a coordinated-writer operation; inherited ACL policy
+and Windows explicit access security need native verification.
+Direct local Git synchronization failed DNS resolution.
+Regression execution pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
