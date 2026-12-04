@@ -23,7 +23,9 @@ first cell is empty is a comment, as `shiplist.txt`'s first line says
 ("Keep the first column blank if you want to write a comment"); the
 first row that isn't one names the columns. A cell can be in double
 quotes, a quote in it doubled (`sounds.txt`'s comments are). Every row
-of `shiplist.txt` has 190 cells; 1,337 of its 2,292 rows are ships.
+of `shiplist.txt` has 190 cells; 1,336 of its 2,292 rows are ships. The
+game reads `shiplist.txt` by its headings, with rules of its own
+([shiplist.md](shiplist.md)).
 
 `sounds.txt` explains its own columns in its comment rows: a sound's
 identifier, its file in the zips, Dolby or 3D, compression ("Interplay's
@@ -67,6 +69,5 @@ that is a lone `|`.
 
 ## Open questions
 
-- What each of `shiplist.txt`'s 190 columns means beyond its heading.
 - The codes in the string tables' text.
 - How the game takes the lone `|`.

@@ -9,6 +9,7 @@
 #include "engines/sfc/formats/model.h"
 #include "engines/sfc/formats/settings.h"
 #include "engines/sfc/formats/sprite_archive.h"
+#include "engines/sfc/formats/ship_list.h"
 #include "engines/sfc/formats/text_tables.h"
 
 #include "tests/support/test.h"
@@ -465,6 +466,37 @@ void testTabTable() {
     CHECK(table.rows[2][1] == "1\"2" && table.rows[4][1] == "3");
 }
 
+// shiplist.txt: headings after "Race", one with a trailing space never
+// matching, names in any case, shields halved to both facings, a mount
+// from its Num, weapon and Arc cells, and rows left out for an unknown
+// race or class type. Cells after "End" aren't read.
+void testShipList() {
+    const std::string text = "\tA comment\t\t\r\n"
+                             "Race\tClass Type\tClass\tStealth (+ECM) \tShield 2 _ 6\tNum\tHeavy Weapon 3\tArc\t"
+                             "Move Cost\tCloak\tEnd\tW1\r\n"
+                             "Federation\tHEAVY_CRUISER\t F-CA,\t2\t31\t2\tphot\tFA\t0.5\t\tEnd\tx\r\n"
+                             "Neutral\tNONE\tCY\t\t\t\t\t\t\t\t\t\r\n"
+                             "\t\t\t\t\t\t\t\t\t\t\t\r\n"
+                             "klingon\tdestroyer\tD5\t\t-7\t1\tDis9\tFXL\t\t6\t\t\r\n";
+    ShipList list;
+    CHECK(!list.read(std::vector<uint8_t>(text.begin(), text.end()), false));
+    CHECK(list.ships.size() == 2 && list.skipped == 2);
+    CHECK(list.ignored.size() == 1 && list.ignored[0] == "Stealth (+ECM)");
+    const ShipList::Ship &f = list.ships[0];
+    CHECK(f.race == 0 && f.classType == 9 && f.className == "F-CA" && f.moveCost == 0.5f);
+    CHECK(f.shields[2] == 15 && f.shields[6] == 15 && f.shields[1] == 0);
+    CHECK(f.mounts[3].count == 2 && f.mounts[3].weapon == 0 && f.mounts[3].arc == 8);
+    CHECK(f.value("Stealth (+ECM) ") == 0 && f.value("Size Class") == 4 && f.value("Cloak") == 0);
+    const ShipList::Ship &k = list.ships[1];
+    CHECK(k.race == 1 && k.classType == 5 && k.shields[2] == -3 && k.value("Cloak") == 6);
+    CHECK(k.mounts[3].count == 1 && k.mounts[3].weapon == -1 && k.mounts[3].arc == -1);
+    // 2.0.3.6 knows ADD6 and FARA; 1.0 doesn't.
+    CHECK(ShipList::weapons(true)[38] == "ADD6" && ShipList::weapons(false).size() == 38);
+    CHECK(ShipList::arcs(true)[36] == "FARA" && ShipList::arcs(false).size() == 35);
+    const std::string none = "Race\tClass\r\nFederation\tCA\r\n";
+    CHECK(list.read(std::vector<uint8_t>(none.begin(), none.end()), false)); // no End
+}
+
 // A .gf: lines before any section, a comment line, a quoted value keeping
 // its // and spaces, a comment after a plain value, sections by path.
 void testSettings() {
@@ -551,6 +583,7 @@ static const reluva::test::Suite
                {"model quad", [](const std::filesystem::path &) { testModelQuad(); }},
                {"intro movie", [](const std::filesystem::path &) { testIntroMovie(); }},
                {"tab table", [](const std::filesystem::path &) { testTabTable(); }},
+               {"ship list", [](const std::filesystem::path &) { testShipList(); }},
                {"string table", [](const std::filesystem::path &) { testStringTable(); }},
                {"settings", [](const std::filesystem::path &) { testSettings(); }},
                {"map", [](const std::filesystem::path &) { testMap(); }},

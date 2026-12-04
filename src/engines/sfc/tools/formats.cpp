@@ -16,6 +16,7 @@
 #include "engines/sfc/formats/intro_movie.h"
 #include "engines/sfc/formats/model.h"
 #include "engines/sfc/formats/settings.h"
+#include "engines/sfc/formats/ship_list.h"
 #include "engines/sfc/formats/sprite_archive.h"
 #include "engines/sfc/formats/text_tables.h"
 #include "image/image.h"
@@ -405,6 +406,52 @@ int cmdTable(int argc, char **argv) {
     return 0;
 }
 
+// shiplist.txt read as the game reads it: how many ships it keeps, the
+// headings it doesn't know, and names it doesn't know in kept rows.
+int cmdShips(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool sfc ships <game folder>\n");
+        return 2;
+    }
+    const auto path = fs::findFile(argv[2], "Assets/specs/shiplist.txt");
+    std::vector<uint8_t> data;
+    if (!path || !readFile(*path, data)) {
+        std::fprintf(stderr, "no Assets/specs/shiplist.txt in %s\n", argv[2]);
+        return 1;
+    }
+    // 2.0.3.6's StarFleet2.exe is 4,681,728 bytes; it knows more weapons and arcs.
+    const auto exe = fs::findFile(argv[2], "StarFleet2.exe");
+    std::error_code ec;
+    const bool patched = exe && std::filesystem::file_size(*exe, ec) == 4681728;
+    sfc::ShipList list;
+    if (Error err = list.read(data, patched)) {
+        std::fprintf(stderr, "%s\n", err.message.c_str());
+        return 1;
+    }
+    std::map<std::string, size_t> unknown;
+    for (const auto &ship : list.ships) {
+        if (ship.hullType < 0)
+            ++unknown["hull type"];
+        if (ship.role < 0)
+            ++unknown["special role"];
+        if (ship.turnMode < 0)
+            ++unknown["turn mode"];
+        for (const auto &m : ship.mounts) {
+            if (m.count && m.weapon < 0)
+                ++unknown["weapon"];
+            if (m.count && m.arc < 0)
+                ++unknown["arc"];
+        }
+    }
+    std::printf("%s: %zu ships kept, %zu rows left out\n", patched ? "2.0.3.6" : "1.0", list.ships.size(),
+                list.skipped);
+    for (const auto &h : list.ignored)
+        std::printf("heading not read: \"%s\"\n", h.c_str());
+    for (const auto &[what, n] : unknown)
+        std::printf("%zu kept rows with a %s the game doesn't know\n", n, what.c_str());
+    return 0;
+}
+
 // Every WAV in Assets/Sound's zips, decoded: how many of each kind, and
 // those that don't decode.
 int cmdSounds(int argc, char **argv) {
@@ -517,6 +564,7 @@ const Commands kCommands(
         {"settings", "<game folder>", "read every settings file (.gf, .mct) under a folder", cmdSettings},
         {"maps", "<game folder>", "read every campaign map (.mvm) under a folder", cmdMaps},
         {"sounds", "<game folder>", "decode every WAV in Assets/Sound's zips", cmdSounds},
+        {"ships", "<game folder>", "read shiplist.txt as the game does", cmdShips},
         {"table", "<file>", "show a tab-separated table or a string table", cmdTable},
         {"intro", "<game folder> [-frame n out.png]...", "decode the opening movie in SFC2Intro.exe", cmdIntro},
     });

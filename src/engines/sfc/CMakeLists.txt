@@ -11,6 +11,7 @@ reluva_add_engine(sfc
         formats/intro_movie.cpp
         formats/model.cpp
         formats/sprite_archive.cpp
+        formats/ship_list.cpp
         formats/text_tables.cpp
         formats/settings.cpp
         host/battle.cpp
