@@ -2448,6 +2448,26 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     CHECK(unrecorded.state == ContentSavePublicationState::kIncomplete);
     CHECK(!std::filesystem::exists(interruptedReceipt.path));
     CHECK(inspectSaveCompletionReceipt(interruptedReceipt, paths.saves, root / "unrecorded", {}, prepared, 64));
+    CHECK(reconcileSaveCompletionReceipt(interruptedReceipt, paths.saves, root / "unrecorded", {}, prepared, 64)
+              .state == ConfigReconcileState::kNoTransaction);
+    CHECK(!std::filesystem::exists(interruptedReceipt.path));
+    const ContentSaveReceipt pendingReceipt{root / "receipts" / (std::string(32, 'f') + ".ini"),
+                                             std::string(32, 'f')};
+    const auto pendingPublication = publishContentSaveMigration(
+        paths.saves, root / "pending-receipt", {}, observation, prepared, 64, {}, &pendingReceipt,
+        [](ConfigSavePoint point) { return point == ConfigSavePoint::kBackup; });
+    CHECK(pendingPublication.state == ContentSavePublicationState::kIncomplete);
+    CHECK(inspectSaveCompletionReceipt(pendingReceipt, paths.saves, root / "pending-receipt", {}, prepared, 64));
+    CHECK(reconcileSaveCompletionReceipt(pendingReceipt, paths.saves, root / "pending-receipt", {},
+                                         differentEvidence, 64).state == ConfigReconcileState::kBlocked);
+    CHECK(publishContentSaveMigration(paths.saves, root / "pending-reuse", {}, observation, prepared, 64, {},
+                                      &pendingReceipt).state == ContentSavePublicationState::kRefused);
+    CHECK(!std::filesystem::exists(root / "pending-reuse"));
+    CHECK(reconcileSaveCompletionReceipt(pendingReceipt, paths.saves, root / "pending-receipt", {}, prepared, 64)
+              .state == ConfigReconcileState::kCompleted);
+    CHECK(!inspectSaveCompletionReceipt(pendingReceipt, paths.saves, root / "pending-receipt", {}, prepared, 64));
+    CHECK(reconcileSaveCompletionReceipt(pendingReceipt, paths.saves, root / "pending-receipt", {}, prepared, 64)
+              .state == ConfigReconcileState::kNoTransaction);
     const auto beforeCompletion = publishContentSaveMigration(
         paths.saves, root / "before-completion", {}, observation, prepared, 64,
         [](ContentSavePublicationPoint point) { return point == ContentSavePublicationPoint::kBeforeCompletion; });
