@@ -1829,13 +1829,24 @@ ConfigRecoveryResult Config::confirmStageRecovery(ConfigStageRecovery &inspectio
     if (Error e = quarantineDirectory(inspection._primary, directory))
         return failed(std::move(e));
     const auto destination = directory / inspection._stage.filename();
+    std::string reservedIdentity;
+    if (Error e = managementDirectoryIdentity(destination, reservedIdentity))
+        return failed(std::move(e));
     if (Error e = syncConfigurationDirectory(directory))
         return failed(std::move(e));
     if (fault && fault(ConfigSavePoint::kReplaceDestination))
         return failed(Error::fail("Injected stage preservation failure"));
     if (Error e = recheck())
         return failed(std::move(e));
+    std::string currentIdentity;
+    if (Error e = managementDirectoryIdentity(destination, currentIdentity))
+        return failed(std::move(e));
+    if (currentIdentity != reservedIdentity)
+        return failed(Error::fail("Stage recovery directory changed before move"));
     const auto source = inspection._stage;
+    std::string sourceObject;
+    if (!stagingPathIdentity(source, sourceObject))
+        return failed(Error::fail("Cannot identify stage before move"));
     const auto uncertain = [&destination](Error error) {
         return ConfigRecoveryResult{ConfigSaveState::kUncertain, std::move(error),
                                     destination, ConfigPreservationState::kUncertain};
@@ -1849,12 +1860,22 @@ ConfigRecoveryResult Config::confirmStageRecovery(ConfigStageRecovery &inspectio
 #endif
     // Confirmation is consumed after a successful move. No receipt or
     // committed generation is removed, even if synchronization fails.
+    auto expectedBytes = std::move(inspection._bytes);
     inspection = {};
     if (fault && fault(ConfigSavePoint::kSyncDirectory))
         return uncertain(Error::fail("Injected stage directory synchronization failure"));
     if (Error e = syncConfigurationDirectory(destination))
         return uncertain(std::move(e));
     if (Error e = syncConfigurationDirectory(source))
+        return uncertain(std::move(e));
+    if (Error e = managementDirectoryIdentity(destination, currentIdentity))
+        return uncertain(std::move(e));
+    std::string preservedObject;
+    if (currentIdentity != reservedIdentity ||
+        !stagingPathIdentity(destination, preservedObject) || preservedObject != sourceObject)
+        return uncertain(Error::fail("Preserved stage identity changed"));
+    const std::string expected(expectedBytes.begin(), expectedBytes.end());
+    if (Error e = verifyStagedBytes(destination, expected))
         return uncertain(std::move(e));
     return {ConfigSaveState::kCommitted, Error::success(), destination,
             ConfigPreservationState::kVerified};

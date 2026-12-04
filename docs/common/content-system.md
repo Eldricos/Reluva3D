@@ -1890,6 +1890,21 @@ and-move primitive and the caller must control the management root.
 Receipt-only cleanup and changed-evidence preservation policy remain
 open. This pass chooses non-destructive relocation over deletion.
 
+#### R1.1 orphan preservation verification checkpoint
+
+Confirmation now observes the reserved recovery directory's physical
+identity and rechecks it before moving a stage. After relocation and
+synchronization, the destination must still be in that directory,
+match the source physical file identity and contain the exact
+inspected bytes before verified preservation is reported. Failure
+after relocation reports uncertainty, not successful preservation.
+Added stale receipt substitution and POSIX late recovery-directory
+substitution assertions. Windows directory substitution is not
+exercised by this POSIX-specific fixture. Changed-stage and
+post-move failure coverage still need completion. Identity checks
+remain path-based, not atomic compare-and-move guarantees.
+No compilation or execution is claimed.
+
 #### R1 acceptance gate
 
 - All 48 owner decisions recorded and accepted: complete.
