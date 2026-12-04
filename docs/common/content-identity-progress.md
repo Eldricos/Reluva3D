@@ -1,0 +1,87 @@
+# Reluva: content system development ledger
+
+## What it is
+
+Continuation checkpoint for the [content system plan](content-system.md).
+The plan and accepted owner decisions govern scope and acceptance.
+A continuation command authorizes the next actionable approved work,
+not merely a status report.
+
+## What Reluva supports
+
+Phase 1, R1 is open. R1.1 persistence implementation is substantial,
+but its exit criteria are not yet satisfied. No R2 or Phase 2 work
+is authorized by this checkpoint.
+
+| Batch | Implementation | Verification and dependencies |
+|---|---|---|
+| R1.1 | C1-C6 and single-save C8 implemented; C7 incomplete | Native security, failure matrix and acceptance open |
+| R1.2 | Next independent work: bounded identity allocation | Registry publication depends on R1.1 contracts |
+| R1.3 | Not started in this correction round | R1.1 and R1.2 |
+| R1.4 | Not started in this correction round | R1.1 through R1.3 |
+| R1.5 | Not started in this correction round | R1.1 through R1.4 |
+| R1.6 | Pending | All prior exits and owner review |
+
+## How it works
+
+### Execution protocol
+
+- Read this ledger and the branch head before making changes.
+- Implement the largest practical coherent batch, not just one small
+  correction. Fix routine errors and proceed to other actionable work.
+- Build, test, run style checks, document decisions and commit where
+  possible. Never describe unexecuted checks as passing.
+- Separate implementation tasks from external verification tasks.
+  Do not repeatedly poll queued jobs instead of implementing.
+- Proceed with independent approved tasks in R1 when a dependency's
+  verification is blocked; never assume an unverified contract holds.
+- Preserve recoverable patches if publication fails. Use non-forced
+  branch updates and never modify main as part of this work.
+- Stop for owner input only for unresolved design or authorization,
+  destructive operations or required acceptance gates.
+- Update this ledger with new evidence, blockers and next actions.
+  Report actual changes, checks and commits, not generic status.
+
+### Action queue
+
+| ID | Work | State |
+|---|---|---|
+| R11-01 | Bounded managed INI and recovery contracts | Implemented; regression evidence exists |
+| R11-02 | Lock/revision, intent and recovery failure matrix | Implemented; cross-platform checks pending |
+| R11-03 | Windows owner/group/DACL and custom ACL tests | Implemented; native execution pending |
+| R11-04 | Privileged Windows SACL and security metadata policy | Open; avoid unjustified preservation claims |
+| R11-05 | macOS ACL, xattr and flags | Implemented; native execution pending |
+| R11-06 | Style and Windows CI failure diagnosis | Open |
+| R11-07 | Complete R1.1 exit audit | Pending verification |
+| R12-01 | Consolidate bounded collision retries | Actionable independently |
+| R12-02 | Registry associations, physical identity and migration | Pending dependency/interface review |
+| R12-03 | Missing metadata, reference-aware removal and relocation | Pending dependency/interface review |
+
+The next implementation batch starts with R12-01 and actionable R11
+corrections. Keep the R1.1 acceptance gate open. Do not introduce registry
+schema changes until their persistence and migration dependencies are
+understood.
+
+## Sources and checks
+
+Development branch: `common/content-mod-system`. Baseline source commit:
+[ba580b7](https://github.com/Eldricos/Reluva3D/commit/ba580b73318ae49994e0881bb11ceece5b845e2f).
+
+- Locally reported standard Linux build and 121/121 unit suites for
+  the C7 patch published as 11682d0; later commits are not covered.
+- [CI 2216](https://github.com/Eldricos/Reluva3D/actions/runs/47265143412)
+  on 2a81c50: Linux, individual engines and docs passed; Windows tests
+  and style failed. Detailed Windows job log was inaccessible.
+- [CI 2222](https://github.com/Eldricos/Reluva3D/actions/runs/47270557802),
+  [2225](https://github.com/Eldricos/Reluva3D/actions/runs/47272006324),
+  [2226](https://github.com/Eldricos/Reluva3D/actions/runs/47272504337) and
+  [2227](https://github.com/Eldricos/Reluva3D/actions/runs/47272655561)
+  are queued at this checkpoint, not passes.
+- macOS job disabled by repository policy because runners were
+  unavailable. SACL verification and universal power-loss durability
+  are not established.
+
+## Used by
+
+This ledger governs the shared content implementation across engines.
+Engine-specific integration remains in the approved plan.
