@@ -2579,7 +2579,8 @@ void testInterface() {
     // Back, with Shift, round to the last: the same one (0x5b6df3).
     screen.apply(Command::cycleVision(true));
     CHECK(screen.visionState() == 2 && screen.visionEnemy() == 0);
-    // Its sight's outlined in white (0x49e3b6); behind it nothing's drawn.
+    // Its sight's blue added inside the cone, as a Trans Blue polygon's, red
+    // and green as they were (0x5429e4); behind it nothing's drawn.
     Surface shown;
     shown.create(640, 480, PixelFormat::kRGBA32);
     screen.draw(shown, 3000);
@@ -2589,15 +2590,17 @@ void testInterface() {
     hidden.create(640, 480, PixelFormat::kRGBA32);
     screen.draw(hidden, 3000);
     const auto px = [](const Surface &s, int x, int y) { return s.row(y)[x * 4]; };
-    int outlined = 0;
-    bool white = true;
+    int tinted = 0;
+    bool blue = true;
     for (int y = 0; y < 480; ++y)
         for (int x = 0; x < 640; ++x)
             if (std::memcmp(shown.row(y) + x * 4, hidden.row(y) + x * 4, 3) != 0) {
-                ++outlined;
-                white = white && shown.row(y)[x * 4] == 255 && shown.row(y)[x * 4 + 1] == 255;
+                ++tinted;
+                const uint8_t *a = shown.row(y) + x * 4;
+                const uint8_t *b = hidden.row(y) + x * 4;
+                blue = blue && a[0] == b[0] && a[1] == b[1] && a[2] == std::min(255, b[2] + 82);
             }
-    CHECK(outlined > 100 && white);
+    CHECK(tinted > 1000 && blue);
     CHECK(px(shown, 260, 200) == px(hidden, 260, 200));
     // Esc opens the escape menu; Esc again goes back.
     Event esc;

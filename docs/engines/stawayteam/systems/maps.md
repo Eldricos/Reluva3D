@@ -298,10 +298,16 @@ Stun and Dead (`0x401030`; every other state, Patrol among them, sees,
 `0x47c1a0`). The cone's cut into segments, `Angle Per Segment` (40, by
 default) to a whole turn, one more than fit (`0x49d088`); each
 segment's edges are swept with what's in the way into a list
-(`0x49cef0`), and drawn as white lines (`0x49e380`, the colour at
-`0x49e3b6`), each point's height from the enemy scaled by the map's Y to
-X ratio, 0.712766 (`0x616fbc`), so the cone's drawn flattened though
-the enemy's sight is measured on the map round (`0x4fe857`).
+(`0x49cef0`), and made into triangles from the enemy (`0x49d9d0`), each
+point's height from the enemy scaled by the map's Y to X ratio, 0.712766
+(`0x616fbc`), so the cone's drawn flattened though the enemy's sight is
+measured on the map round (`0x4fe857`). The view's drawing list fills
+them (`0x49e260`, `0x49b2d0`) as a `Trans Blue` polygon is filled: their
+fill, mode 2, adds 10 to each pixel's blue of 31, at most 31
+(`0x5429e4`; the 10 at `0x6438e0`, which nothing writes), so the cone is
+see-through blue with no outline, as a recording shows it. The class has
+a drawer of white lines round the cone too (`0x49e380`, the colour at
+`0x49e3b6`), not seen drawn.
 
 The mouse's pointers are Rules.txt's `Mouse Cursors`, the sequences of
 `Interface/Game Cursors` (`0x5c5d2f`), each's origin its hotspot; the
@@ -1441,8 +1447,8 @@ round to the last (the command's message carries the Shift keys,
 scan codes `0x2a` and `0x36`, `0x5bf303`; `0x5b6df3`); the first if
 it's none of them; with
 none in the view, the sight goes off. Its sight is drawn as the
-program's: white lines round the cone, 40 segments to a turn,
-flattened, nothing while it's Inactive or stunned; each ray stops at the
+program's: blue added inside the cone as a `Trans Blue` polygon's, 40
+segments to a turn, flattened, nothing while it's Inactive or stunned; each ray stops at the
 first edge it meets of the outlines of what's Visible, Active,
 Collideable and Half or Full Height (`0x49d5a9`, `0x49cef0`), the
 characters among them by their models' Bounds Polys (a Romulan's about

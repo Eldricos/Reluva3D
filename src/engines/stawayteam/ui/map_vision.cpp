@@ -91,9 +91,10 @@ void MapScreen::drawVision(Surface &view, int left, int top) const {
     // watched, facing as it does (0x49d880), its Max Distance and Vision
     // Cone from its AI (0x435360), none in Inactive, Stun or Dead, whose
     // states answer no (0x401030). The cone's cut into segments, Angle
-    // Per Segment (40) of them to a turn, one more than fit (0x49d088), and
-    // drawn in white lines (0x49e3b6), each point's height on the view
-    // scaled by the map's Y to X ratio (0x616fbc). Each ray stops at the
+    // Per Segment (40) of them to a turn, one more than fit (0x49d088), each
+    // a triangle from the enemy with blue added as a Trans Blue polygon's
+    // (0x49d9d0, mode 2: 0x5429e4), each point's height on the view scaled
+    // by the map's Y to X ratio (0x616fbc). Each ray stops at the
     // first edge it meets of the outlines of what's Visible, Active and
     // Collideable and Half or Full Height (the cone's search, 0x49d5a9;
     // their edges swept into its segments, 0x49cef0).
@@ -104,7 +105,6 @@ void MapScreen::drawVision(Surface &view, int left, int top) const {
         return;
     constexpr float kSegmentsPerTurn = 40.0f;
     constexpr float kYToX = 0.712766f;
-    constexpr std::array<uint8_t, 3> kWhite = {255, 255, 255};
     const float reach = e.ai ? float(e.ai->number("Max Distance").value_or(kSightDefault)) : kSightDefault;
     const float cone = (e.ai ? float(e.ai->number("Vision Cone").value_or(125.0)) : 125.0f) * kPi / 180.0f;
     if (reach <= 0.0f || cone <= 0.0f)
@@ -162,16 +162,13 @@ void MapScreen::drawVision(Surface &view, int left, int top) const {
         }
         return std::pair<float, float>{e.x + dx * seen - float(left), e.y + dy * seen * kYToX - float(top)};
     };
-    const float cx = e.x - float(left);
-    const float cy = e.y - float(top);
-    auto previous = end(e.angle - cone / 2.0f);
-    drawLine(view, cx, cy, previous.first, previous.second, kWhite, 1.0f);
-    for (int i = 1; i <= segments; ++i) {
-        const auto next = end(e.angle - cone / 2.0f + cone * float(i) / float(segments));
-        drawLine(view, previous.first, previous.second, next.first, next.second, kWhite, 1.0f);
-        previous = next;
-    }
-    drawLine(view, cx, cy, previous.first, previous.second, kWhite, 1.0f);
+    // The fan as one outline, so where two triangles meet is tinted once
+    // (inferred: the program fills each triangle, which may tint an edge
+    // twice).
+    std::vector<std::pair<float, float>> fan{{e.x - float(left), e.y - float(top)}};
+    for (int i = 0; i <= segments; ++i)
+        fan.push_back(end(e.angle - cone / 2.0f + cone * float(i) / float(segments)));
+    addToPolygon(view, fan, 2);
 }
 
 void MapScreen::drawPause(Surface &screen, uint64_t now) {

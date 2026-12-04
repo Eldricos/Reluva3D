@@ -1044,6 +1044,9 @@ private:
     void drawWater(Surface &view, int left, int top, size_t part);
     // Trans polygon `part`'s colour added to what's drawn under it.
     void drawTrans(Surface &view, int left, int top, size_t part);
+    // Ten 16-bit steps of `channel` (0 red, 1 green, 2 blue) added inside
+    // the outline `points`, on the view.
+    static void addToPolygon(Surface &view, const std::vector<std::pair<float, float>> &points, int channel);
     // Water effect `name`'s texture, warped to now.
     const image::Image *water(const std::string &name);
     void walk(Officer &o, float seconds);

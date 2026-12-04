@@ -440,24 +440,32 @@ void MapScreen::drawWater(Surface &view, int left, int top, size_t part) {
 }
 
 void MapScreen::drawTrans(Surface &view, int left, int top, size_t part) {
-    // Adding 10 steps of 16-bit colour to its channel, red and blue of 31,
-    // green of 63, at most full (0x53f985, 0x53fe85, 0x5429e4).
     const MapPart &p = _map.parts[part];
     const std::string &type = p.renderType;
-    const int channel = type == "Trans Red" ? 0 : type == "Trans Green" ? 1 : 2;
+    std::vector<std::pair<float, float>> points;
+    points.reserve(p.polygon.size());
+    for (const auto &[x, y] : p.polygon)
+        points.emplace_back(x - float(left), y - float(top));
+    addToPolygon(view, points, type == "Trans Red" ? 0 : type == "Trans Green" ? 1 : 2);
+}
+
+void MapScreen::addToPolygon(Surface &view, const std::vector<std::pair<float, float>> &points, int channel) {
+    // Adding 10 steps of 16-bit colour to its channel, red and blue of 31,
+    // green of 63, at most full (0x53f985, 0x53fe85, 0x5429e4).
     const int add = channel == 1 ? 10 * 255 / 63 : 10 * 255 / 31;
+    const size_t n = points.size();
     for (int y = 0; y < view.h; ++y) {
-        const float wy = float(top + y) + 0.5f;
+        const float wy = float(y) + 0.5f;
         std::vector<float> xs;
-        for (size_t k = 0; k + 1 < p.polygon.size(); ++k) {
-            const auto [ax, ay] = p.polygon[k];
-            const auto [bx, by] = p.polygon[k + 1];
+        for (size_t k = 0; k < n; ++k) {
+            const auto [ax, ay] = points[k];
+            const auto [bx, by] = points[(k + 1) % n];
             if ((ay <= wy && by > wy) || (by <= wy && ay > wy))
                 xs.push_back(ax + (wy - ay) * (bx - ax) / (by - ay));
         }
         std::sort(xs.begin(), xs.end());
         for (size_t k = 0; k + 1 < xs.size(); k += 2)
-            for (int x = std::max(0, int(xs[k]) - left); x < std::min(view.w, int(xs[k + 1]) - left); ++x) {
+            for (int x = std::max(0, int(xs[k])); x < std::min(view.w, int(xs[k + 1])); ++x) {
                 uint8_t &c = view.row(y)[x * 4 + channel];
                 c = uint8_t(std::min(255, c + add));
             }
