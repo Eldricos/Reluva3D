@@ -364,6 +364,21 @@ struct ContentSaveCopyEntry {
     std::vector<uint8_t> bytes;
 };
 
+/** A save path is a sequence of portable single components. On POSIX
+ * a literal backslash in a filename must not become a separator on Windows.
+ */
+inline bool validContentSaveRelativePath(const std::filesystem::path &relative) {
+    if (relative.empty() || relative.has_root_path())
+        return false;
+    for (const auto &part : relative) {
+        const auto raw = part.u8string();
+        const std::string name(raw.begin(), raw.end());
+        if (name.find_first_of("/\\") != std::string::npos || !validContentName(name))
+            return false;
+    }
+    return true;
+}
+
 /** A bounded, non-destructive save migration observation.
  * The engine supplies the explicit file list and validates/transforms the
  * resulting bytes. No destination is created and no source is modified.
@@ -379,16 +394,8 @@ inline Error inspectContentSaveCopy(const std::filesystem::path &source,
     std::vector<ContentSaveCopyEntry> next;
     uint64_t remaining = byteLimit;
     for (const auto &relative : files) {
-        if (remaining == 0)
-            return Error::fail("Save migration byte budget exhausted");
-        if (relative.empty() || relative.has_root_path())
+         if (!validContentSaveRelativePath(relative))
             return Error::fail("Invalid relative save path");
-        for (const auto &part : relative) {
-            const auto raw = part.u8string();
-            const std::string name(raw.begin(), raw.end());
-            if (!validContentName(name) || name == "." || name == "..")
-                return Error::fail("Invalid save path component");
-        }
         for (const auto &entry : next)
             if (contentStorageDetail::prefix(entry.relative, relative) ||
                 contentStorageDetail::prefix(relative, entry.relative))
@@ -454,14 +461,8 @@ inline Error prepareContentSaveMigration(const std::filesystem::path &source,
     uint64_t remaining = byteLimit;
     for (size_t i = 0; i < next.size(); ++i) {
         const auto &entry = next[i];
-        if (entry.relative.empty() || entry.relative.has_root_path())
+        if (!validContentSaveRelativePath(entry.relative))
             return Error::fail("Invalid engine migration output path");
-        for (const auto &part : entry.relative) {
-            const auto raw = part.u8string();
-            const std::string name(raw.begin(), raw.end());
-            if (name == "." || name == ".." || !validContentName(name))
-                return Error::fail("Invalid engine migration output component");
-        }
         for (size_t j = 0; j < i; ++j)
             if (contentStorageDetail::prefix(next[j].relative, entry.relative) ||
                 contentStorageDetail::prefix(entry.relative, next[j].relative))
@@ -490,16 +491,13 @@ inline Error inspectPublishedSaveMigration(const std::filesystem::path &destinat
     std::set<std::filesystem::path> seen;
     std::set<std::filesystem::path> directories;
     for (const auto &entry : expected) {
-        if (entry.relative.empty() || entry.relative.has_root_path())
+        if (!validContentSaveRelativePath(entry.relative))
             return Error::fail("Invalid expected migration output path");
-        for (const auto &part : entry.relative) {
-            const auto raw = part.u8string();
-            const std::string name(raw.begin(), raw.end());
-            if (name == "." || name == ".." || !validContentName(name))
-                return Error::fail("Invalid expected migration output component");
-        }
-        if (!seen.insert(entry.relative).second)
-            return Error::fail("Duplicate expected migration output");
+        for (const auto &previous : seen)
+            if (contentStorageDetail::prefix(previous, entry.relative) ||
+                contentStorageDetail::prefix(entry.relative, previous))
+                return Error::fail("Overlapping expected migration output");
+        seen.insert(entry.relative);
         for (auto parent = entry.relative.parent_path(); !parent.empty(); parent = parent.parent_path())
             directories.insert(parent);
     }

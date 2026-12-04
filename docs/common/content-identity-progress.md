@@ -478,6 +478,16 @@ publication, preserving both source and destination evidence. These
 checks narrow an observation gap but do not replace writer exclusion.
 Execution pending.
 
+### Shared portable save-path validation
+
+Source observation, transformed output preparation and destination
+inspection now share component validation. Literal POSIX backslashes
+are rejected rather than acquiring separator meaning on another OS.
+Destination inspection also rejects overlapping expected paths.
+A zero-length file following an exact-budget file is no longer
+preemptively refused. Added path and exact-budget regressions;
+execution pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
