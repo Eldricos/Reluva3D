@@ -603,7 +603,11 @@ lines (each script carries every empire's) give the orders:
   on at the colony and fire missiles and phasers. Flown by the pilot as
   an escort ([battle.md](battle.md#the-pilot)) the frigate kept 4 from
   the freighter all the way, but the police wore it down by the colony
-  and it fell out of the screen *(seen, not traced)*.
+  and it fell out of the screen *(seen, not traced)*. A battleship
+  lived through the police there (heavy cruisers, CC-2 and CC-4, in the
+  hex it was played in), but the freighter circled the colony for 20
+  minutes and the battleship never got inside its circle; run in from
+  outside it, it was lost in a minute *(seen, not traced)*.
 - **Nor Iron Bars A Cage** (`Uni_3IronCage`): two ISC freighters
   (FSPh-115, FSPh-116) with two police ships (POL-3, POL-12) make for
   the planet; one holds the prisoners. Its lines say the prison
@@ -616,7 +620,13 @@ lines (each script carries every empire's) give the orders:
   met an asteroid, and left to fly on it went off the map. T didn't
   reach the freighters from the start, more than 130 away. Fixed
   inputs don't get it to the freighters; that needs steering that sees
-  what's ahead.
+  what's ahead. The ship starts at (-700, 100) in a ring of asteroids
+  100 apart, open to the east between (-500, 300) and (-500, -100),
+  with a dust cloud on each; the freighters are near (550, 975), the
+  police beside them, the planet (System 17x.3y, relation 3) at (800,
+  -1200) with two DefSats. Steered by clicks on the view round the
+  asteroids ([battle.md](battle.md#the-pilot)), the frigate left the
+  ring and reached the freighters unharmed *(seen, not traced)*.
 
 The enemies grow with the player's fleet: the mission matcher scores a
 mission by its enemies' BPV against the player's

@@ -209,6 +209,44 @@ void testAstern() {
     CHECK(!pressed(got, 'z'));
 }
 
+// An asteroid dead ahead at 150: the way 15 degrees off still passes it
+// within 70, so the nearest clear way is 30 off; one off the path blocks
+// nothing.
+void testClearCourse() {
+    Fixture f;
+    const uint32_t rock = f.allocate(0x100);
+    f.cpu.write32(rock, 0x71acf8);
+    writeFloat(f.cpu, rock + 0x34, 150.0f);
+    writeFloat(f.cpu, rock + 0x38, 0.0f);
+    f.cpu.write32(kWorld + 0x30 + 4 * 5, rock);
+    const sfc::Battle battle(f.cpu);
+    const sfc::Battle::Object me = battle.object(1024);
+    const sfc::Battle::Object asteroid = battle.object(5);
+    CHECK(asteroid.asteroid && !asteroid.ship && !me.asteroid);
+    CHECK(std::fabs(std::fabs(sfc::Pilot::clearCourse(me, {asteroid}, 0.0f)) - 30.0f) < 0.01f);
+    sfc::Battle::Object aside = asteroid;
+    aside.y = 200.0f;
+    CHECK(sfc::Pilot::clearCourse(me, {aside}, 0.0f) == 0.0f);
+    CHECK(sfc::Pilot::clearCourse(me, {}, 40.0f) == 40.0f);
+}
+
+// Red alert is pressed again when the phasers don't charge after it, as
+// when the mission began at red alert; not when they're full.
+void testRedAlertAgain() {
+    const auto alerts = [](float charge) {
+        Fixture f;
+        const uint32_t me = f.cpu.read32(kWorld + 0x30 + 4 * 1024);
+        writeFloat(f.cpu, f.cpu.read32(me + 0xac8) + 0x6fc, charge);
+        sfc::Pilot pilot(f.cpu);
+        int count = 0;
+        for (const auto &a : fly(pilot, 200))
+            count += a.key == 'r';
+        return count;
+    };
+    CHECK(alerts(0.0f) == 2);
+    CHECK(alerts(4.0f) == 1);
+}
+
 // Nothing to fly: no player's object, no input.
 void testNoBattle() {
     x86::Cpu cpu(32u << 20);
@@ -226,5 +264,7 @@ static const reluva::test::Suite
                                   {"weaker shield", [](const std::filesystem::path &) { testWeakerShield(); }},
                                   {"reach", [](const std::filesystem::path &) { testReach(); }},
                                   {"astern", [](const std::filesystem::path &) { testAstern(); }},
+                                  {"clear course", [](const std::filesystem::path &) { testClearCourse(); }},
+                                  {"red alert again", [](const std::filesystem::path &) { testRedAlertAgain(); }},
                                   {"no battle", [](const std::filesystem::path &) { testNoBattle(); }},
                               });

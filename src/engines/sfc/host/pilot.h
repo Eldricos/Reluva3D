@@ -53,6 +53,17 @@ public:
      * the cargo of the transporters' first BEAM OUT icon and goes back.
      */
     void deliver(const std::string &object) { _deliver = object; }
+    /**
+     * Flies first to the ship of this name, round the asteroids in the
+     * way, steering by clicks on the view; then fights as usual.
+     */
+    void approach(const std::string &ship) { _approach = ship; }
+    /**
+     * The bearing nearest this one, in degrees from the bow and positive
+     * to the right, along which the ship's way ahead misses the asteroids
+     * given; this one when every way is blocked.
+     */
+    static float clearCourse(const Battle::Object &player, const std::vector<Battle::Object> &asteroids, float bearing);
     /** A line saying what it saw and chose last, for a log; empty when nothing changed. */
     const std::string &note() const { return _note; }
 
@@ -66,6 +77,12 @@ private:
     void fire(uint64_t frame, const Battle::Object &player, const Battle::Object &target, std::vector<Action> &out);
     /** T, until the player's target is this object; false once it is. */
     bool aim(uint64_t frame, const Battle::Object &player, const Battle::Object &object, std::vector<Action> &out);
+    /** What to do now on the way to the ship to approach. */
+    std::vector<Action> approaching(uint64_t frame, const Battle::Object &player,
+                                    const std::vector<Battle::Object> &ships,
+                                    const std::vector<Battle::Object> &asteroids);
+    /** A click on the view to turn the ship this many degrees, positive to the right. */
+    void head(uint64_t frame, float bearing, std::vector<Action> &out);
     /** Follow and speed, to come up to this object at this speed. */
     void steer(uint64_t frame, const Battle::Object &player, const Battle::Object &object, float wanted,
                std::vector<Action> &out);
@@ -86,6 +103,11 @@ private:
     uint64_t _nextSpeed = 0;
     uint64_t _nextPhoton = 0;
     int _followed = -1;
+    uint64_t _alertCheck = 0; ///< the frame to see whether red alert took; 0 once seen
+    float _alertCharge = 0;   ///< the phasers' charge when red alert was pressed
+    uint64_t _nextHelm = 0;
+    std::string _approach;
+    bool _arrived = false; ///< it has come up to the ship to approach
     std::string _escort;
     std::string _deliver;
     bool _attacked = false; ///< it or the ship it escorts has been hurt

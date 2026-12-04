@@ -73,7 +73,12 @@ frame left the speed at 1):
 
 - At the start of a battle, and whenever the game moves the player to
   another ship when theirs is lost, red alert and the game's nearest
-  enemy chosen (the backquote). It chooses again when its target isn't
+  enemy chosen (the backquote). Red alert is a toggle, and Promises to
+  Keep begins at it: there the press put the ship at ease, its phasers
+  at 0 of 18, its shields whole but taking nothing (the debriefing's
+  "shield efficiency 0%", all 507 damage internal). So when the phasers
+  haven't charged 150 frames after the press, and aren't full, it
+  presses again. It chooses again when its target isn't
   an enemy, or when another enemy is under 0.7 of the target's range.
 - It follows the target with the helm's own steering (the keypad's *),
   pressed again when the target changes or is more than 20 degrees off
@@ -105,6 +110,17 @@ frame left the speed at 1):
   ship within 40 of it), opens the transporters (N) within range 13,
   clicks the first BEAM OUT icon, ENERGIZE four times, and goes back at
   full speed.
+- Told to approach a ship (`-approach`), it first flies there round the
+  asteroids in the way, steering by clicks on the view, then fights as
+  usual from range 30. With no target the camera sits behind the ship,
+  which shows at (500, 455), and a click turns it toward the point
+  clicked: 100 pixels to its right turned it about 90 degrees right,
+  straight above held it on course, so it clicks 100 pixels off at the
+  angle it wants to turn (at most 90, again every 30 frames, until
+  within 5 degrees). The way it takes is the nearest to the ship's
+  bearing, in steps of 15 degrees, along which no asteroid comes within
+  70 for 250 ahead (the world's units; Nor Iron Bars A Cage's lie 100
+  apart).
 
 What it did, played, as it was changed:
 
@@ -118,6 +134,10 @@ What it did, played, as it was changed:
 | Peace In Our Times, a destroyer (F-DD+), turned away the same way | Not tried | Lost at 3:47, two minutes after the ISC came |
 | Convoy Escort, the frigate alone, the pilot reading its shields and its weapons' reach and slowing to turn | Won each time | Won at 2:39 (Astounding Victory): 219 damage done, 33 taken, all on the shields |
 | Promises to Keep, the frigate escorting the freighter | Lost on the way back from the colony | Lost: kept 4 from the freighter for 13,000 frames, through the minefield, but the police ships (I-POL) attacked it at the colony whether it fired or not; its engines hit, it fell back out of the screen at 6 against the freighter's 15, before the delivery |
+| Promises to Keep, a battleship (F-BB) escorting the freighter, red alert pressed once | Not tried | Lost at 9:01: at ease, its phasers never charged nor its shields took a hit; 507 damage taken, 79 done |
+| The same, red alert pressed again | Not tried | Lost at 37:57: through the minefield and two police cruisers (CC-2, CC-4) at health 0.99, one cruiser destroyed (enemy losses 220), 897 damage done; but the freighter circled the colony 32 out for 20 minutes and the escort never came inside it, so never ran in, until the police wore it down |
+| The same, running in once the freighter had circled 600 frames | Not tried | Lost at 7:36: from 37 out at speed 26, health 0.99 to 0.59 in 450 frames and lost before range 16, inside the circle the freighter keeps out of |
+| Nor Iron Bars A Cage, the frigate approaching FSPh-115 | Lost among the asteroids at the start | Out of the ring of asteroids and across to the freighters at speed 31, health 0.98; then lost fighting the two police ships (POL-3, POL-12) there, no capture tried |
 
 What didn't help: breaking off when hurt (raiders are faster, and
 followed), steering itself rather than by the helm (raiders sat off the
@@ -125,7 +145,8 @@ beam as often), holding fire for range 8 or for full phasers. As an
 escort: fighting the police ships as in a battle, which chased them
 out of the freighter's screen into the mines (lost at range 17 from
 it), and firing on them before they had attacked, which brought them
-on sooner (hurt from frame 18,800, against 20,100).
+on sooner (hurt from frame 18,800, against 20,100). Running in to the
+colony from outside the circle its freighter keeps (above).
 
 ### A stronger ship before the story
 
@@ -139,6 +160,20 @@ itself a moment after it opens (to the selected class); a class clicked
 within that moment, and BUY three times over 120 frames, buys it. The
 auto-save is made before what's bought after a mission, so a fleet
 changed is saved by hand (SAVED GAMES, SAVE).
+
+For Promises to Keep, the next story mission is named in the player's
+record (`tServCharacter`, after the "Player" name and two words): the
+script's name, as a length and its letters, then a word (350 for
+`Uni_2Promises`). Forfeiting the mission empties it (length 0, then 0),
+and it isn't offered again. Written back, with the record's two sizes
+before its class name 13 the larger (212 to 225), the game loads the
+save and offers Promises to Keep on the second move after. So the
+campaign's save from before Promises was played on: Promises
+forfeited, a battleship (F-BB, 342) bought with prestige set to 20,000
+in the save, the frigate traded in, and the mission's name written
+back. That battle is in another hex, so the colony is "System 17x.1y
+colony" and the police heavy cruisers (CC) where the frigate met
+I-POLs.
 
 ## In Reluva
 
@@ -160,11 +195,16 @@ changed is saved by hand (SAVED GAMES, SAVE).
   9, target 1025 health 0.80 at range 8 bearing 30, 2 hostile", the
   shields in boxes); `-escort <name>` and `-deliver <name>` give it an
   escort's orders ("pilot: health 1.00, escorting 1028 at range 4.0,
-  speed 15.0 of its 15.0; System 19x.2y colony at 36.6, waiting").
+  speed 15.0 of its 15.0; System 19x.2y colony at 36.6, waiting", with
+  its shields, the enemy it would fight, its target and its phasers);
+  `-approach <name>` sends it to that ship first ("pilot: health 1.00,
+  approaching 1030 at range 158.1 bearing -35, steering -20, speed
+  0.0").
 - `sfc.unit.battle` lays a battle out in memory as the game does and
   checks the reading (the shields and mounts too) and the pilot's
-  inputs: its first, the weaker shield, each weapon by its reach, and an
-  enemy close astern.
+  inputs: its first, the weaker shield, each weapon by its reach, an
+  enemy close astern, the way round an asteroid ahead, and red alert
+  pressed again when the phasers don't charge.
 
 ## Sources and checks
 
@@ -179,8 +219,12 @@ changed is saved by hand (SAVED GAMES, SAVE).
   movement; the bearing's sign against the screen (a target the pilot
   put 30 degrees to the right showed right of the middle); the range
   against the HUD's.
-- **Not checked:** the meaning of the classes below 1024, and the
-  relations other than 1, 2, 5 and 6.
+- **Not checked:** the meaning of the classes below 1024 other than
+  the asteroids (0x71acf8, `tEntityAsteroid` by the program's type
+  information) and their dust clouds (0x71b8b4, `tEntity_DustCloud`),
+  and the relations other than 1, 2, 5 and 6 (3 is seen, on Nor Iron
+  Bars A Cage's planet). How big an asteroid
+  is isn't read: 70 is a guess that held.
 
 ## Open questions
 
@@ -189,10 +233,16 @@ changed is saved by hand (SAVED GAMES, SAVE).
 - Whether a photon tube's arming can be read: +0x3c of a tube fell from
   3.97 to 0 over a fight, against 4 at +0x38, which doesn't fit arming;
   until it's known, photons are fired every 240 frames.
-- Promises to Keep's mines: the ship was hurt beside the freighter,
-  within its screen, only once the police attacked, but that the
-  screen is all that matters isn't checked. Its delivery has yet to be
-  run with a ship that lives to the colony.
-- Nor Iron Bars A Cage needs steering round the planet and asteroids at
-  its start, which the helm's follow can't do: the helm panel's turn
-  buttons, or clicks on the view, would have to be worked out first.
+- Promises to Keep's delivery: a battleship lived to the colony but
+  never came inside the circle the freighter keeps, and running in from
+  outside it was fatal. Whether the frigate's delivery worked because
+  it was inside the circle, and what holds the freighter outside, isn't
+  known; nor whether the alert state can be read, rather than judged
+  by the phasers.
+- Nor Iron Bars A Cage's capture: the freighters are reached, but the
+  tractor (the J panel) and boarding are untried, and the police there
+  beat the frigate.
+- The helm panel's arrows are high-energy turns (its hint: "Left High
+  Energy Turn"), each lowering the "chance for HET" (100 to 69.4), so
+  they aren't used to steer; the keys for them (`HetLeft`,
+  `HetTurnHardLeft` and the rest) are unbound in `bindings.ini`.

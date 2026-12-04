@@ -44,6 +44,29 @@ constexpr uint32_t kReinforce[6] = {key::kKp0 + 8, key::kKp0 + 9, key::kKp0 + 3,
 // let raiders sit off the beam as often.
 constexpr uint32_t kFollow = key::kKpMultiply;
 
+// Steering by the view (Nor Iron Bars A Cage, which begins in a ring of
+// asteroids the helm's follow would cross): with no target, the camera
+// sits behind the ship, which is at kShipX, kShipY on the screen, and a
+// click on the view turns it toward that point, so a click kHelmReach
+// pixels off at an angle from straight up turns it by about that angle:
+// one to its right 90 degrees right. Turns over kHelmArc are made in
+// steps; within kOnCourse it holds on. Seen in play, 4 December 2026.
+constexpr int kShipX = 500;
+constexpr int kShipY = 455;
+constexpr float kHelmReach = 100.0f;
+constexpr float kHelmArc = 90.0f;
+constexpr float kOnCourse = 5.0f;
+constexpr uint64_t kHelmSettle = 30;
+// A way is clear when no asteroid comes within kClearance of the ship's
+// path for kLookAhead ahead (in the world's units, ten to a unit of
+// range; the asteroids lie 100 apart); ways are tried kCourseStep degrees
+// apart, nearest the one wanted first. Within kArrived of the ship to
+// approach, it fights as usual.
+constexpr float kClearance = 70.0f;
+constexpr float kLookAhead = 250.0f;
+constexpr float kCourseStep = 15.0f;
+constexpr float kArrived = 30.0f;
+
 // It fires photons with the target within kFireArc degrees of the bow
 // (the frigate's tubes bear forward) and their reach, every kPhotonEvery
 // frames, as they arm; phasers whenever they're at least kVolley charged
@@ -61,6 +84,10 @@ constexpr uint64_t kFireSettle = 30;
 constexpr uint64_t kSelectSettle = 4;
 constexpr uint64_t kFollowSettle = 60;
 constexpr uint64_t kSpeedSettle = 30;
+// Red alert is a toggle, and some missions begin at it (Promises to Keep):
+// phasers still uncharged this long after the press mean it turned the
+// alert off, so it's pressed again.
+constexpr uint64_t kAlertCheck = 150;
 // Follow is pressed again once the target is this far off the bow.
 constexpr float kOffCourse = 20.0f;
 // With the target nearer than kCloseIn and more than kTurnArc degrees off
@@ -122,8 +149,10 @@ constexpr uint64_t kAimSettle = 8;
 // A delivery is run when the escort is on the inside of the ship escorted,
 // kInside nearer the destination than it, and that ship is within
 // kNearDestination of it (Promises to Keep's freighter circles the colony
-// about 33 out); the cargo is beamed within kBeamReach (13.6 in orbit),
-// ENERGIZE pressed kEnergizePresses times, kEnergizeEvery frames apart.
+// about 33 out, outside the colony's mines: run in from outside that
+// circle, a battleship was lost to them in a minute); the cargo is beamed
+// within kBeamReach (13.6 in orbit), ENERGIZE pressed kEnergizePresses
+// times, kEnergizeEvery frames apart.
 constexpr float kInside = 3.0f;
 constexpr float kNearDestination = 40.0f;
 constexpr float kBeamReach = 13.0f;
@@ -206,6 +235,7 @@ std::vector<Pilot::Action> Pilot::escorting(uint64_t frame, const Battle::Object
         return out;
     const Battle::Object *to = _deliver.empty() ? nullptr : named(ships, _deliver);
     const float apart = Battle::range(player, *escorted);
+    const Battle::Object *foe = nullptr;
     if (to && _delivery == Delivery::kWaiting && Battle::range(*escorted, *to) < kNearDestination &&
         Battle::range(player, *to) < Battle::range(*escorted, *to) - kInside)
         _delivery = Delivery::kRunning;
@@ -229,7 +259,6 @@ std::vector<Pilot::Action> Pilot::escorting(uint64_t frame, const Battle::Object
         }
         const float wanted =
             _delivery == Delivery::kReturning ? player.maxSpeed : escorted->speed + kCatchUp * (apart - kStation);
-        const Battle::Object *foe = nullptr;
         for (const Battle::Object &s : ships)
             if (s.hostile() && Battle::range(s, *escorted) < kDefend &&
                 (!foe || Battle::range(player, s) < Battle::range(player, *foe)))
@@ -253,15 +282,19 @@ std::vector<Pilot::Action> Pilot::escorting(uint64_t frame, const Battle::Object
             steer(frame, player, *escorted, wanted, out);
         }
     }
-    char line[240];
+    char line[300];
     std::snprintf(line, sizeof line,
-                  "pilot: health %.2f, escorting %d at range %.1f, speed %.1f of its %.1f; %s at %.1f, %s",
-                  double(player.health), escorted->id, double(apart), double(player.speed), double(escorted->speed),
-                  _deliver.c_str(), to ? double(Battle::range(player, *to)) : 0.0,
+                  "pilot: health %.2f shields %d %d %d %d %d %d, escorting %d at range %.1f, speed %.1f of its %.1f; "
+                  "%s at %.1f, %s; foe %d, target %d, phasers %.1f/%.1f",
+                  double(player.health), player.shield[0] / 128, player.shield[1] / 128, player.shield[2] / 128,
+                  player.shield[3] / 128, player.shield[4] / 128, player.shield[5] / 128, escorted->id, double(apart),
+                  double(player.speed), double(escorted->speed), _deliver.c_str(),
+                  to ? double(Battle::range(player, *to)) : 0.0,
                   _delivery == Delivery::kWaiting     ? "waiting"
                   : _delivery == Delivery::kRunning   ? "running in"
                   : _delivery == Delivery::kReturning ? "going back"
-                                                      : "delivered");
+                                                      : "delivered",
+                  foe ? foe->id : -1, player.target, double(player.phaserCharge), double(player.phaserCapacity));
     if (_lastNote != line)
         _note = _lastNote = line;
     return out;
@@ -290,6 +323,72 @@ std::optional<Pilot::Action> Pilot::step(uint64_t frame) {
     return a;
 }
 
+float Pilot::clearCourse(const Battle::Object &player, const std::vector<Battle::Object> &asteroids, float bearing) {
+    const auto clear = [&](float course) {
+        const float a = course / 57.29578f;
+        // The heading turned by the course; the right is the heading turned a quarter clockwise.
+        const float dx = player.headingX * std::cos(a) + player.headingY * std::sin(a);
+        const float dy = player.headingY * std::cos(a) - player.headingX * std::sin(a);
+        for (const Battle::Object &rock : asteroids) {
+            const float rx = rock.x - player.x;
+            const float ry = rock.y - player.y;
+            // Only what lies ahead along the way blocks it: a rock beside or behind is being left.
+            const float along = rx * dx + ry * dy;
+            if (along <= 0 || along > kLookAhead + kClearance)
+                continue;
+            if (std::fabs(rx * dy - ry * dx) < kClearance)
+                return false;
+        }
+        return true;
+    };
+    for (int step = 0; step * kCourseStep <= 180.0f; ++step)
+        for (const float side : {1.0f, -1.0f}) {
+            float course = bearing + side * float(step) * kCourseStep;
+            course = std::remainder(course, 360.0f);
+            if (clear(course))
+                return course;
+        }
+    return bearing;
+}
+
+void Pilot::head(uint64_t frame, float bearing, std::vector<Action> &out) {
+    if (std::fabs(bearing) < kOnCourse || frame < _nextHelm)
+        return;
+    _nextHelm = frame + kHelmSettle;
+    const float a = std::clamp(bearing, -kHelmArc, kHelmArc) / 57.29578f;
+    out.push_back(click(kShipX + int(std::lround(kHelmReach * std::sin(a))),
+                        kShipY - int(std::lround(kHelmReach * std::cos(a)))));
+}
+
+std::vector<Pilot::Action> Pilot::approaching(uint64_t frame, const Battle::Object &player,
+                                              const std::vector<Battle::Object> &ships,
+                                              const std::vector<Battle::Object> &asteroids) {
+    std::vector<Action> out;
+    const Battle::Object *to = named(ships, _approach);
+    if (!to)
+        return out;
+    const float range = Battle::range(player, *to);
+    if (range < kArrived) {
+        _arrived = true;
+        _nextSelect = frame + kSelectSettle;
+        return {press(kNearestEnemy)};
+    }
+    const float bearing = bearingOf(player, *to);
+    const float course = clearCourse(player, asteroids, bearing);
+    head(frame, course, out);
+    if (std::fabs(player.speed - player.maxSpeed) > 0.5f && frame >= _nextSpeed) {
+        _nextSpeed = frame + kSpeedSettle;
+        out.push_back(press(player.speed < player.maxSpeed ? kFaster : kSlower));
+    }
+    char line[200];
+    std::snprintf(line, sizeof line,
+                  "pilot: health %.2f, approaching %d at range %.1f bearing %.0f, steering %.0f, speed %.1f",
+                  double(player.health), to->id, double(range), double(bearing), double(course), double(player.speed));
+    if (_lastNote != line)
+        _note = _lastNote = line;
+    return out;
+}
+
 std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
     std::vector<Action> out;
     _note.clear();
@@ -297,9 +396,12 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
         return out;
     const int playerId = _battle.playerId();
     std::vector<Battle::Object> ships;
+    std::vector<Battle::Object> asteroids;
     for (const Battle::Object &o : _battle.objects())
         if (o.ship)
             ships.push_back(o);
+        else if (o.asteroid)
+            asteroids.push_back(o);
     const Battle::Object *player = nullptr;
     for (const Battle::Object &s : ships)
         if (s.id == playerId)
@@ -316,12 +418,21 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
     if (!_started) {
         _started = true;
         _nextSelect = frame + kSelectSettle;
-        if (!_escort.empty())
+        _alertCheck = frame + kAlertCheck;
+        _alertCharge = player->phaserCharge;
+        if (!_escort.empty() || !_approach.empty())
             return {press(kRedAlert)};
         return {press(kRedAlert), press(kNearestEnemy)};
     }
+    if (_alertCheck && frame >= _alertCheck) {
+        _alertCheck = 0;
+        if (player->phaserCharge <= _alertCharge && player->phaserCharge < player->phaserCapacity)
+            return {press(kRedAlert)};
+    }
     if (!_escort.empty())
         return escorting(frame, *player, ships);
+    if (!_approach.empty() && !_arrived)
+        return approaching(frame, *player, ships, asteroids);
 
     // Each choice from what the ship sees: its target, how it bears, how
     // fast it goes, how strong its shields are and what its weapons reach.
