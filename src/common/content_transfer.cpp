@@ -364,8 +364,12 @@ Error readContentImportDraft(const std::filesystem::path &root, std::string_view
     std::filesystem::path path;
     if (Error e = draftPath(root, targetId, draftId, path))
         return e;
+    if (Error e = Config::checkNoPendingTransaction(path))
+        return e;
     Config file;
     if (Error e = file.loadStrict(path, false, kPortableIniLimit, IniValueEncoding::kManaged))
+        return e;
+    if (Error e = file.checkRecoverableSnapshot())
         return e;
     return decodeDraft(file, targetId, draftId, out);
 }
@@ -382,6 +386,8 @@ ConfigSaveResult saveImportDraftDetailed(const std::filesystem::path &root, Cont
     std::filesystem::path path;
     if (Error e = draftPath(root, draft.targetId, draft.draftId, path))
         return failed(std::move(e));
+    if (Error pending = Config::checkNoPendingTransaction(path))
+        return {ConfigSaveState::kRecoveryRequired, std::move(pending)};
     Config file;
     if (Error e = file.loadStrict(path, true, kPortableIniLimit, IniValueEncoding::kManaged)) {
         if (Error pending = Config::checkNoPendingTransaction(path))

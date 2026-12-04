@@ -96,6 +96,10 @@ void testTransfer(const std::filesystem::path &tmp) {
     });
     CHECK(interrupted.state == ConfigSaveState::kRecoveryRequired);
     CHECK(reopened.revision == beforeFailure);
+    ContentImportDraft blockedRead = reopened;
+    CHECK(readContentImportDraft(root, target, a, blockedRead));
+    CHECK(blockedRead.revision == beforeFailure);
+    CHECK(materializeContentImportDraft(root, reopened, "engine", "game", catalog, imported));
     CHECK(writeContentImportDraftDetailed(root, reopened).state == ConfigSaveState::kRecoveryRequired);
     CHECK(reconcileContentImportDraft(root, target, a).state == ConfigReconcileState::kCompleted);
     CHECK(!readContentImportDraft(root, target, a, reopened));

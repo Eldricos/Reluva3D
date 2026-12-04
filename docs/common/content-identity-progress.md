@@ -375,6 +375,16 @@ the profile, and retry using the same identity. Ordinary callers retain
 the existing default behavior. Tests are pending execution; this does
 not establish cross-file atomicity.
 
+### Pending draft transaction gate
+
+Draft reads now explicitly reject pending transactions and verify the
+recoverable snapshot before decoding. Draft writes check pending
+transactions before comparing revisions, so an interrupted publication
+is not misreported as an ordinary stale edit. Regression assertions
+exercise blocked reads and materialization before reconciliation.
+Execution pending; the snapshot check is observational and does not
+replace cross-file writer coordination.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
