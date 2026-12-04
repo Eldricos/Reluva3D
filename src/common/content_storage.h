@@ -595,6 +595,14 @@ inline ContentSavePublicationResult publishContentSaveMigration(
     std::error_code ec;
     if (!std::filesystem::create_directory(destination, ec) || ec)
         return refused(Error::fail("Cannot exclusively reserve save destination"));
+#if !defined(_WIN32)
+    // Save data may contain private user information. Restrict new
+    // destination access before writing any output, independent of umask.
+    std::filesystem::permissions(destination, std::filesystem::perms::owner_all,
+        std::filesystem::perm_options::replace, ec);
+    if (ec)
+        return incomplete(Error::fail("Cannot restrict save destination permissions"));
+#endif
     if (fault && fault(ContentSavePublicationPoint::kReserved))
         return incomplete(Error::fail("Injected save destination reservation interruption"));
     for (const auto &entry : checked) {
@@ -607,9 +615,19 @@ inline ContentSavePublicationResult publishContentSaveMigration(
         for (const auto &part : entry.relative.parent_path()) {
             parent /= part;
             ec.clear();
-            std::filesystem::create_directory(parent, ec);
+            const bool created = std::filesystem::create_directory(parent, ec);
             if (ec)
                 return incomplete(Error::fail("Cannot create save output parent"));
+#if !defined(_WIN32)
+            if (created) {
+                std::filesystem::permissions(parent, std::filesystem::perms::owner_all,
+                    std::filesystem::perm_options::replace, ec);
+                if (ec)
+                    return incomplete(Error::fail("Cannot restrict save output parent permissions"));
+            }
+#else
+            (void)created;
+#endif
             const auto status = std::filesystem::symlink_status(parent, ec);
             if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(parent, status))
                 return incomplete(Error::fail("Unsafe save output parent"));
@@ -617,7 +635,11 @@ inline ContentSavePublicationResult publishContentSaveMigration(
 #if defined(_WIN32)
         auto *handle = _wfopen(contentWindowsPath(file).c_str(), L"wbx");
 #else
-        auto *handle = std::fopen(file.c_str(), "wbx");
+        const int outputFd = ::open(file.c_str(), O_WRONLY | O_CREAT | O_EXCL |
+            O_NOFOLLOW | O_CLOEXEC, 0600);
+        auto *handle = outputFd < 0 ? nullptr : ::fdopen(outputFd, "wb");
+        if (outputFd >= 0 && !handle)
+            ::close(outputFd);
 #endif
         if (!handle)
             return incomplete(Error::fail("Cannot exclusively create save output file"));
