@@ -2127,6 +2127,31 @@ void testRecovery(const std::filesystem::path &tmp) {
     CHECK(!backup.restoreBackup(path));
 }
 
+void testCheckedProfileActivation(const std::filesystem::path &tmp) {
+    const std::string targetId(32, 'a');
+    std::filesystem::create_directories(tmp / ("target-" + targetId));
+    Config config;
+    CHECK(!config.loadStrict(tmp / "main.ini", true));
+    config.set("game", "content.target_id", targetId);
+    CHECK(!config.saveRecoverable());
+    StoredContentProfile profile;
+    CHECK(!createStoredContentProfile(tmp, targetId, "Saved", {}, profile));
+    CHECK(activateStoredContentProfile(config, "game", tmp, profile.profileId, ""));
+    CHECK(!config.has("game", "content.active_profile"));
+    CHECK(!activateStoredContentProfile(config, "game", tmp, profile.profileId, profile.revision));
+    CHECK(config.get("game", "content.active_profile") == profile.profileId);
+    const auto oldRevision = profile.revision;
+    profile.name = "Changed";
+    CHECK(!writeStoredContentProfile(tmp, profile));
+    CHECK(activateStoredContentProfile(config, "game", tmp, profile.profileId, oldRevision));
+    CHECK(!activateStoredContentProfile(config, "game", tmp, "", ""));
+    CHECK(config.has("game", "content.active_profile"));
+    CHECK(config.get("game", "content.active_profile").empty());
+    Config reloaded;
+    CHECK(!reloaded.loadStrict(tmp / "main.ini"));
+    CHECK(inspectContentSelection(reloaded, "game", tmp).state == ContentSelectionState::kExplicitVanilla);
+}
+
 void testProfileLifecycle(const std::filesystem::path &tmp) {
     const std::string targetId(32, 'a');
     std::filesystem::create_directories(tmp / ("target-" + targetId));
@@ -2386,6 +2411,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"atomic profile persistence", testAtomic},
     {"dedicated profile persistence", testStoredProfiles},
     {"profile lifecycle", testProfileLifecycle},
+    {"checked profile activation", testCheckedProfileActivation},
     {"explicit embedded profile migration", testMigration},
     {"strict managed INI", testStrictConfig},
     {"managed value encoding", testManagedEncoding},
