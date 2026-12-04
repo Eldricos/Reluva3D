@@ -81,6 +81,29 @@ Error importContentProfile(const PortableContentProfile &profile, std::string_vi
                            std::string_view targetId, const std::vector<PortableModCandidate> &catalog,
                            const std::vector<std::string> &selected, StoredContentProfile &out);
 
+/** A local-only unresolved import, never a launchable profile. */
+struct ContentImportDraft {
+    std::string targetId;
+    std::string draftId;
+    std::string revision;
+    PortableContentProfile portable;
+    std::vector<std::string> selected; // empty slots remain unresolved
+};
+
+/** Read a draft from its dedicated identity-derived path. */
+Error readContentImportDraft(const std::filesystem::path &root, std::string_view targetId,
+                             std::string_view draftId, ContentImportDraft &out);
+
+/** Persist a draft with revision checks, without activating anything. */
+Error writeContentImportDraft(const std::filesystem::path &root, ContentImportDraft &draft);
+
+/** Resolve a saved draft against the current catalog and publish a fresh inactive profile.
+ * Does not delete the draft or activate the resulting profile.
+ */
+Error materializeContentImportDraft(const std::filesystem::path &root, const ContentImportDraft &draft,
+    std::string_view engine, std::string_view game, const std::vector<PortableModCandidate> &catalog,
+    StoredContentProfile &out);
+
 /** Read a versioned portable INI. Failure leaves out unchanged. */
 Error readPortableContentProfile(const std::filesystem::path &path, PortableContentProfile &out);
 
