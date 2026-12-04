@@ -121,7 +121,10 @@ game's every change of state shows as its config string, `cs 907
   have both 'action' and 'explore' versions, inhibiting...`; a name
   that's neither a file nor a set (unless it starts with `.`), `^1Unable
   to find music "<name>" as explicit track or dynamic music entry!`.
-- **`s_debugdynamic`** (default 0, a cheat): set, `dms.dat`'s reader
+- **`s_debugdynamic`** (default 0, a cheat; the sound's start creates
+  it, 0x4232f2, as it does `s_khz` and `s_allowDynamicMusic`, and no
+  game code does, so Reluva creates them as single player starts): set,
+  `dms.dat`'s reader
   prints what it finds wrong, under `Error parsing music data ( in
   "ext_data/dms.dat" ):` (0x42c650), but a name with no set, printed
   alone in yellow (`^3`, 0x42c860); each change of the state asked for

@@ -163,6 +163,16 @@ void SpPlayPage::activate() {
     _cvars.create("handicap", "100", CvarStore::kArchive | CvarStore::kUserInfo);
     if (!_ctx.game.spVersionCvar.empty())
         _cvars.create("version", _ctx.game.spVersionCvar, CvarStore::kReadOnly | CvarStore::kServerInfo);
+    // The engine's own that Reluva reads, which no game code creates; set
+    // from the console only once they exist. As jk2sp.exe's (developer
+    // 0x41567c, the sound's 0x42325b on); s_khz not latched, as Reluva
+    // changes its rate as it plays.
+    if (jedi()) {
+        _cvars.create("developer", "0", CvarStore::kTemp);
+        _cvars.create("s_khz", "22", CvarStore::kArchive);
+        _cvars.create("s_allowDynamicMusic", "1", CvarStore::kArchive);
+        _cvars.create("s_debugdynamic", "0", CvarStore::kCheat);
+    }
     if (hasMenus())
         startMenus();
     if (!_ui) {
