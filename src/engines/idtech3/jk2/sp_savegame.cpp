@@ -5,6 +5,7 @@
 
 #include "engines/idtech3/eliteforce/sp_game_host.h"
 
+#include <algorithm>
 #include <map>
 #include <utility>
 
@@ -13,6 +14,14 @@ namespace reluva::idtech3::jk2 {
 namespace {
 
 using raven::chunkId;
+
+void turnOver(image::Image &img) {
+    const size_t row = size_t(img.w) * 4;
+    for (int y = 0; y < img.h / 2; ++y)
+        std::swap_ranges(img.rgba.begin() + std::ptrdiff_t(size_t(y) * row),
+                         img.rgba.begin() + std::ptrdiff_t(size_t(y + 1) * row),
+                         img.rgba.begin() + std::ptrdiff_t(size_t(img.h - 1 - y) * row));
+}
 
 // The player carried over, as cvars (0x438d10): each chunk 1024 bytes.
 constexpr std::pair<uint32_t, const char *> kPlayerCvars[] = {{chunkId("CVSV"), "playersave"},
@@ -144,6 +153,19 @@ Error readSaveLevel(raven::SaveReader &r, eliteforce::SpGameHost &game, bool aut
         game.replaceConfigstrings(strings);
     }
     return game.readLevel(autosave);
+}
+
+std::vector<uint8_t> encodeShot(const image::Image &picture) {
+    image::Image turned = picture;
+    turnOver(turned);
+    return image::encodeJpeg(turned, kShotQuality);
+}
+
+Error decodeShot(const std::vector<uint8_t> &jpeg, image::Image &out) {
+    if (Error e = image::decode(jpeg, out))
+        return e;
+    turnOver(out);
+    return {};
 }
 
 } // namespace reluva::idtech3::jk2

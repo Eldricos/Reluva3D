@@ -1314,7 +1314,7 @@ void SpMenus::listSelect(int32_t row) {
     raven::SaveReader r(std::move(file));
     CvarStore ignored;
     SaveHeader header;
-    if (!readSaveHeader(r, ignored, header) && image::decode(header.shot, _savePicture))
+    if (!readSaveHeader(r, ignored, header) && decodeShot(header.shot, _savePicture))
         _savePicture = {};
 }
 

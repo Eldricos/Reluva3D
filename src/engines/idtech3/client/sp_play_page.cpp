@@ -902,7 +902,7 @@ image::Image boxScaled(const image::Image &img, int size) {
 // here take one: 256 x 256, rows bottom first. Empty if it won't decode.
 std::vector<uint8_t> loadingShot(const std::vector<uint8_t> &jpeg) {
     image::Image img;
-    if (jpeg.empty() || image::decode(jpeg, img) || img.w <= 0 || img.h <= 0)
+    if (jpeg.empty() || jk2::decodeShot(jpeg, img) || img.w <= 0 || img.h <= 0)
         return {};
     const image::Image small = boxScaled(img, 256);
     std::vector<uint8_t> out(SpMenuHost::kShotSize);
@@ -932,7 +932,7 @@ std::vector<uint8_t> SpPlayPage::levelShot(const std::string &map) const {
         return {};
     // Jedi Outcast's: 512 x 512, as a JPEG.
     if (jedi())
-        return image::encodeJpeg(boxScaled(img, jk2::kShotSize), jk2::kShotQuality);
+        return jk2::encodeShot(boxScaled(img, jk2::kShotSize));
     const image::Image small = boxScaled(img, 256);
     std::vector<uint8_t> out(SpMenuHost::kShotSize, 0);
     for (int y = 0; y < 256; ++y)
@@ -1081,7 +1081,7 @@ void SpPlayPage::saveJediGame(std::string name, bool autosave, const std::vector
         black.w = jk2::kShotSize;
         black.h = jk2::kShotSize;
         black.rgba.assign(size_t(black.w) * size_t(black.h) * 4, 0);
-        shot = image::encodeJpeg(black, jk2::kShotQuality);
+        shot = jk2::encodeShot(black);
     }
     if (autosave)
         _game->savePlayer();
@@ -1610,7 +1610,7 @@ void SpPlayPage::update(uint64_t nowMs) {
                 frame.w = w;
                 frame.h = h;
                 frame.rgba = std::move(rgba);
-                jpeg = image::encodeJpeg(boxScaled(frame, jk2::kShotSize), jk2::kShotQuality);
+                jpeg = jk2::encodeShot(boxScaled(frame, jk2::kShotSize));
             }
             if (hub)
                 _hubShot = jpeg;

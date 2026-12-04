@@ -6,6 +6,7 @@
 #include "common/types.h"
 #include "engines/idtech3/cvars.h"
 #include "engines/idtech3/raven/savegame.h"
+#include "image/image.h"
 
 #include <cstdint>
 #include <string>
@@ -34,6 +35,16 @@ struct SaveHeader {
 /// The picture's size, and its JPEG quality, as the original's.
 constexpr int kShotSize = 512;
 constexpr int kShotQuality = 95;
+
+/**
+ * The picture as a save keeps it: a JPEG with its rows bottom first, as
+ * the original stores both its screen and an autosave's levelshot
+ * (the levelshot turned over by 0x461600, the screen written so by
+ * 0x46ff50), and draws it turned back.
+ */
+std::vector<uint8_t> encodeShot(const image::Image &picture);
+/// A save's picture the right way up; an error if it won't decode.
+Error decodeShot(const std::vector<uint8_t> &jpeg, image::Image &out);
 
 /**
  * The chunks before the level: the version, `header`, the cvars kept with

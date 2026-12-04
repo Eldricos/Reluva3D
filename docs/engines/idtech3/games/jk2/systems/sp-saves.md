@@ -60,7 +60,7 @@ The file is written as `saves/current.sav`, then renamed. Its chunks:
 | `_VER` | the version, 1 |
 | `COMM` | the comment, 64 bytes: the save menu's, or `---> <map>` for an autosave or when there's none |
 | `CMTM` | when it was saved (`time()`) |
-| `SHLN`, `SHOT` | the picture's length, then the picture: a JPEG at quality 95 (0x46ff50), 512 x 512; an autosave's is `levelshots/<map>`, scaled |
+| `SHLN`, `SHOT` | the picture's length, then the picture: a JPEG at quality 95 (0x46ff50), 512 x 512, its rows bottom first; an autosave's is `levelshots/<map>`, scaled |
 | `MPCM` | the map, 1024 bytes |
 | `CVCN`, then `CVAR` and `VALU` each | the cvars flagged 2 (the test at 0x438552): how many, then each name and value with its NUL |
 | `GAME` | 1 for an autosave |
@@ -172,6 +172,20 @@ as the flag the check reads, which `cinematic` (0x404c00) passes as 0
 and `ingamecinematic` (0x404c20) as 1, and it doesn't stop the server
 *(confirmed)*.
 The `single-player` tool's level changes don't take `loadtransition`.
+
+The picture is stored bottom row first, as the original stores both
+kinds: the save (0x438f47) hands the JPEG writer (0x46ff50) its last
+argument 0, which writes the rows in the order they're given, and
+gives it either the screen as the menu took it, bottom first, or the
+levelshot the renderer's loader (entry 31, 0x461600) has turned over
+when its last argument, 1 here, says to (0x461683 to 0x4616f8). The
+`screenshot` command's writer (0x470080) passes 1 and stores the right
+way up *(seen: the original's own save holds its picture upside down
+as a JPEG; Reluva's, stored the right way up, showed upside down in
+the original's load menu and loading screen)*. Reluva turns the
+picture over as it writes it and back as it shows it; its saves from
+before December 2026 have it the right way up as a JPEG, so they show
+upside down in both.
 
 Both of a bone override's matrices are written, so the original draws
 Reluva's saves as its own. Reluva's saves from before December 2026

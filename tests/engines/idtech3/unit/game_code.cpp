@@ -127,6 +127,24 @@ static void testCompressedSaveChunks() {
     CHECK(!o.next(chunkId("ZERO"), data, 300) && data == zeros);
 }
 
+// Jedi Outcast's save picture: kept bottom row first, as the original
+// stores and draws it, and given back the right way up.
+static void testSaveShot() {
+    reluva::image::Image picture;
+    picture.w = 16;
+    picture.h = 16;
+    picture.rgba.resize(16 * 16 * 4, 255);
+    for (int y = 0; y < 8; ++y)
+        for (int x = 0; x < 16; ++x)
+            std::memset(&picture.rgba[size_t(y * 16 + x) * 4], 0, 3); // the top half black
+    const std::vector<uint8_t> jpeg = jk2::encodeShot(picture);
+    reluva::image::Image stored;
+    reluva::image::Image back;
+    CHECK(!reluva::image::decode(jpeg, stored) && !jk2::decodeShot(jpeg, back));
+    CHECK(stored.rgba[0] > 200 && stored.rgba[size_t(15 * 16) * 4] < 50);
+    CHECK(back.rgba[0] < 50 && back.rgba[size_t(15 * 16) * 4] > 200);
+}
+
 static void testSaveChunks() {
     using namespace reluva::idtech3::raven;
     CHECK(chunkId("COMM") == 0x434f4d4d && chunkName(chunkId("SHOT")) == "SHOT");
@@ -1009,5 +1027,6 @@ static const reluva::test::Suite kSuite(
         {"map commands", [](const std::filesystem::path &) { testMapCommands(); }},
         {"save chunks", [](const std::filesystem::path &) { testSaveChunks(); }},
         {"compressed save chunks", [](const std::filesystem::path &) { testCompressedSaveChunks(); }},
+        {"save picture", [](const std::filesystem::path &) { testSaveShot(); }},
         {"save kind", [](const std::filesystem::path &) { testSaveKind(); }},
     });
