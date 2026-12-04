@@ -79,6 +79,18 @@ What Reluva does that hasn't been checked against the running original.
   in Reluva: Reluva drew every picture without mipmaps, where the
   original's no-mipmap registration leaves scripted shaders to their own
   keywords ([shader.md](../../formats/shader.md)). Fixed, it matches.
+- Item effects side by side with a recording of the retail game
+  (December 2026, kejim_post): the thermal detonator's blast and ring,
+  the detonation pack's blast, the trip mine's beam and blast match.
+  Force Lightning in first person doesn't yet: the original's flash
+  fills the left third of the view, Reluva's only touches its left edge.
+  The client game plays it at the player's left-hand bolt, aimed by the
+  torso's angles (0x2004b4d7), which it sets only in third person
+  (0x2003b400, gated by 0x20228428), so both games aim it the same way;
+  the difference is where the hand is. Reluva's Ghoul2 pose puts the
+  hand, holding the lightning, about 32 units to the player's side and
+  5 behind. Not yet known whether the animation, an angle override or
+  the posing is off.
 - The network protocol beyond its tables and Huffman code (which are
   jk2mp.exe's own): a match played against the retail game both ways,
   on Windows (November 2026), Reluva hosting and joining
