@@ -243,6 +243,20 @@ safe preparation and runtime enforcement remain separate. Fixtures
 cover overlap, missing sources, disjoint paths and unsafe ancestors;
 symlink creation may be unavailable on Windows. Execution pending.
 
+### Writable preparation and lifetime
+
+The storage contract now preflights all writable destinations before
+creation, rejects mutual overlap, and permits the intentional session
+containment of temporary vanilla children. Preparation creates missing
+components individually, checks protected boundaries before creation
+and revalidates after each destination. Existing data is preserved;
+partial empty directories may remain on failure. Lifetime classification
+distinguishes persistent saves/settings/redirected writes, rebuildable
+cache and session storage. No cleanup or deletion is authorized by the
+classification. Fixtures cover preflight refusal, repeat preparation,
+save preservation and temporary session isolation. Execution pending;
+hostile concurrent mutation is not excluded by path observations.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

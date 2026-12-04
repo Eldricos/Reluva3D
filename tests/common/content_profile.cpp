@@ -2175,6 +2175,37 @@ void testStorageBoundary(const std::filesystem::path &tmp) {
     CHECK(validateContentWriteBoundary(root / "file" / "new", sources));
 }
 
+void testStoragePreparation(const std::filesystem::path &tmp) {
+    const auto root = std::filesystem::canonical(tmp);
+    ContentStorageRoots roots{root / "data", root / "config", root / "cache", root / "state"};
+    const std::string target(32, 'a'), profile(32, 'b'), session(32, 'c');
+    const auto source = root / "source";
+    std::filesystem::create_directory(source);
+    const std::vector<ProtectedContentRoot> sources{{source, ProtectedContentKind::kBaseGame}};
+    ContentWritablePaths paths;
+    CHECK(!contentWritablePaths(roots, target, profile, "release", session, false, paths));
+    auto invalid = paths;
+    invalid.cache = invalid.saves;
+    CHECK(prepareContentWritablePaths(invalid, false, sources));
+    CHECK(!std::filesystem::exists(roots.data));
+    invalid = paths;
+    invalid.settings = source / "settings";
+    CHECK(prepareContentWritablePaths(invalid, false, sources));
+    CHECK(!std::filesystem::exists(roots.data));
+    CHECK(!prepareContentWritablePaths(paths, false, sources));
+    CHECK(std::filesystem::is_directory(paths.saves));
+    std::ofstream(paths.saves / "save.dat") << "keep";
+    CHECK(!prepareContentWritablePaths(paths, false, sources));
+    CHECK(std::filesystem::exists(paths.saves / "save.dat"));
+    ContentWritablePaths temporary;
+    CHECK(!contentWritablePaths(roots, target, profile, "release", std::string(32, 'd'), true, temporary));
+    CHECK(!prepareContentWritablePaths(temporary, true, sources));
+    CHECK(temporary.saves != paths.saves);
+    CHECK(contentStorageLifetime(ContentStoragePurpose::kSaves, false) == ContentStorageLifetime::kPersistent);
+    CHECK(contentStorageLifetime(ContentStoragePurpose::kCache, false) == ContentStorageLifetime::kRebuildable);
+    CHECK(contentStorageLifetime(ContentStoragePurpose::kSaves, true) == ContentStorageLifetime::kSession);
+}
+
 void testStorageLayout(const std::filesystem::path &tmp) {
     ContentStorageRoots roots{tmp / "data", tmp / "config", tmp / "cache", tmp / "state"};
     ContentManagementPaths management;
@@ -2492,6 +2523,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"profile lifecycle", testProfileLifecycle},
     {"content storage layout", testStorageLayout},
     {"content storage boundary", testStorageBoundary},
+    {"content storage preparation", testStoragePreparation},
     {"checked profile activation", testCheckedProfileActivation},
     {"explicit embedded profile migration", testMigration},
     {"strict managed INI", testStrictConfig},

@@ -209,4 +209,86 @@ inline Error validateContentWriteBoundary(const std::filesystem::path &writable,
     return Error::success();
 }
 
+/** Storage lifetime is independent of profile activation or deletion. */
+enum class ContentStorageLifetime { kPersistent, kRebuildable, kSession };
+
+/** Explicit directory purpose and corresponding cleanup policy. */
+enum class ContentStoragePurpose { kSaves, kSettings, kRedirected, kCache, kSession };
+
+inline ContentStorageLifetime contentStorageLifetime(ContentStoragePurpose purpose,
+                                                     bool temporaryVanilla) {
+    if (temporaryVanilla || purpose == ContentStoragePurpose::kSession)
+        return ContentStorageLifetime::kSession;
+    if (purpose == ContentStoragePurpose::kCache)
+        return ContentStorageLifetime::kRebuildable;
+    return ContentStorageLifetime::kPersistent;
+}
+
+/** Validate all writable destinations before any preparation.
+ * A temporary session owns its four child directories; persistent
+ * destinations must be disjoint from one another and from the session.
+ */
+inline Error validateContentWritablePaths(const ContentWritablePaths &paths, bool temporaryVanilla,
+                                         const std::vector<ProtectedContentRoot> &sources) {
+    const std::vector<std::filesystem::path> dirs{
+        paths.saves, paths.settings, paths.redirected, paths.cache, paths.session};
+    for (const auto &dir : dirs)
+        if (Error e = validateContentWriteBoundary(dir, sources))
+            return e;
+    for (size_t i = 0; i < dirs.size(); ++i) {
+        if (temporaryVanilla && i < 4 && dirs[i].parent_path() != paths.session)
+            return Error::fail("Temporary writable directory escapes its session");
+        for (size_t j = i + 1; j < dirs.size(); ++j) {
+            if (temporaryVanilla && j == 4)
+                continue;
+            bool overlaps = false;
+            if (Error e = contentStorageDetail::overlap(dirs[i], dirs[j], overlaps))
+                return e;
+            if (overlaps)
+                return Error::fail("Writable content directories overlap");
+        }
+    }
+    return Error::success();
+}
+
+/** Prepare missing directories one component at a time, rechecking each
+ * ancestor and protected boundary. No existing files are removed.
+ * On failure, empty directories already created may remain.
+ * Concurrent hostile filesystem mutation requires stronger runtime controls.
+ */
+inline Error prepareContentWritablePaths(const ContentWritablePaths &paths, bool temporaryVanilla,
+                                        const std::vector<ProtectedContentRoot> &sources) {
+    if (Error e = validateContentWritablePaths(paths, temporaryVanilla, sources))
+        return e;
+    const std::vector<std::filesystem::path> dirs{
+        paths.session, paths.saves, paths.settings, paths.redirected, paths.cache};
+    for (const auto &dir : dirs) {
+        if (Error e = validateContentWriteBoundary(dir, sources))
+            return e;
+        auto current = dir.root_path();
+        for (const auto &part : dir.relative_path()) {
+            current /= part;
+            std::error_code ec;
+            auto status = std::filesystem::symlink_status(current, ec);
+            if (ec == std::errc::no_such_file_or_directory ||
+                (!ec && !std::filesystem::exists(status))) {
+                // Creating a missing ancestor must not create a registered
+                // missing source directory or an ancestor of one.
+                if (Error e = validateContentWriteBoundary(current, sources))
+                    return e;
+                ec.clear();
+                std::filesystem::create_directory(current, ec);
+                if (ec)
+                    return Error::fail("Cannot create content writable directory");
+                status = std::filesystem::symlink_status(current, ec);
+            }
+            if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(current, status))
+                return Error::fail("Unsafe content writable directory");
+        }
+        if (Error e = validateContentWritablePaths(paths, temporaryVanilla, sources))
+            return e;
+    }
+    return Error::success();
+}
+
 } // namespace reluva
