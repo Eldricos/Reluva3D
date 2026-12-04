@@ -2272,7 +2272,20 @@ void testMigration(const std::filesystem::path &tmp) {
     CHECK(migrateContentProfile(config, "game", "missing", root, "Missing", mapping, migrated));
     CHECK(migrateContentProfile(config, "game", "old", root, "Migrated", {}, migrated));
     CHECK(!config.has("game", "content.active_profile"));
+    CHECK(migrateContentProfile(config, "game", "old", root, "Migrated", mapping, migrated,
+        [](ConfigSavePoint point) { return point == ConfigSavePoint::kPrepare; }));
+    Config retry;
+    CHECK(!retry.loadStrict(main));
+    const auto reserved = retry.get("game", "content.migration.old.id");
+    CHECK(!reserved.empty());
+    CHECK(retry.get("game", "content.migration.old.state") == "reserved");
+    CHECK(!retry.has("game", "content.active_profile"));
+    CHECK(migrateContentProfile(retry, "game", "old", root, "Changed", mapping, migrated));
+    CHECK(!migrateContentProfile(retry, "game", "old", root, "Migrated", mapping, migrated));
+    CHECK(migrated.profileId == reserved);
+    config = retry;
     CHECK(!migrateContentProfile(config, "game", "old", root, "Migrated", mapping, migrated));
+    CHECK(migrated.profileId == reserved);
     CHECK(migrated.choices.enabledMods == std::vector<std::string>{localId});
     CHECK(migrated.choices.nativeMod == localId);
     CHECK(config.get("game", "unrelated") == "preserve");

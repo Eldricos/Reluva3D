@@ -163,12 +163,15 @@ Error readSelectedContentProfile(const Config &config, const std::string &target
  * Explicitly migrate one existing embedded profile. The main Config must
  * be a strict-loaded snapshot with a stable target ID already assigned.
  * The caller prepares the trusted target directory. Map every old mod ID to an explicitly chosen local ID.
- * The new file is written first; on main-config failure it may remain
- * as an unreferenced profile. Old keys and caller state remain intact.
+ * Reserve an operation/profile identity in the main configuration before
+ * creating the profile. Retry uses the same reservation and exact choices.
+ * Publish the active reference only after verifying the profile.
+ * Legacy keys remain intact; caller state tracks committed reservations.
  */
 Error migrateContentProfile(Config &config, const std::string &target, const std::string &legacyId,
                             const std::filesystem::path &root, const std::string &displayName,
-                            const std::map<std::string, std::string> &localIds, StoredContentProfile &out);
+                            const std::map<std::string, std::string> &localIds, StoredContentProfile &out,
+                            ConfigSaveFault activationFault = {});
 
 /** A recognized official layer supplied by an engine's trusted catalog. */
 struct OfficialContent {
