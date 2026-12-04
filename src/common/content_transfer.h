@@ -98,6 +98,10 @@ Error readContentImportDraft(const std::filesystem::path &root, std::string_view
 /** Persist a draft with revision checks, without activating anything. */
 Error writeContentImportDraft(const std::filesystem::path &root, ContentImportDraft &draft);
 
+/** Detailed publication result for callers handling uncertain saves. */
+ConfigSaveResult writeContentImportDraftDetailed(const std::filesystem::path &root,
+    ContentImportDraft &draft, ConfigSaveFault fault = {});
+
 /** Resolve a saved draft against the current catalog and publish a fresh inactive profile.
  * Reserves a persistent profile ID before publication; retries reuse it.
  * Does not delete the draft or activate the resulting profile.

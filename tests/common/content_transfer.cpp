@@ -85,7 +85,22 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(materializeContentImportDraft(root, reopened, "engine", "game", catalog, imported));
     auto stale = reopened;
     reopened.selected[1] = d;
-    CHECK(!writeContentImportDraft(root, reopened));
+    const auto beforeFailure = reopened.revision;
+    const auto failed = writeContentImportDraftDetailed(root, reopened, [](ConfigSavePoint point) {
+        return point == ConfigSavePoint::kSerialize;
+    });
+    CHECK(failed.state == ConfigSaveState::kFailed);
+    CHECK(reopened.revision == beforeFailure);
+    const auto interrupted = writeContentImportDraftDetailed(root, reopened, [](ConfigSavePoint point) {
+        return point == ConfigSavePoint::kFinalize;
+    });
+    CHECK(interrupted.state == ConfigSaveState::kRecoveryRequired);
+    CHECK(reopened.revision == beforeFailure);
+    CHECK(writeContentImportDraftDetailed(root, reopened).state == ConfigSaveState::kRecoveryRequired);
+    CHECK(reconcileContentImportDraft(root, target, a).state == ConfigReconcileState::kCompleted);
+    CHECK(!readContentImportDraft(root, target, a, reopened));
+    CHECK(reopened.selected[1] == d);
+    CHECK(reopened.revision != beforeFailure);
     CHECK(!inspectDraftModReferences(root, b, draftReferences));
     CHECK(draftReferences.size() == 2);
     CHECK(!inspectDraftModReferences(root, d, draftReferences));

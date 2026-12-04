@@ -372,33 +372,39 @@ Error readContentImportDraft(const std::filesystem::path &root, std::string_view
 
 namespace {
 
-Error saveImportDraft(const std::filesystem::path &root, ContentImportDraft &draft,
-                      bool reserve) {
+ConfigSaveResult saveImportDraftDetailed(const std::filesystem::path &root, ContentImportDraft &draft,
+                                         bool reserve, ConfigSaveFault fault = {}) {
+    const auto failed = [](Error e) {
+        return ConfigSaveResult{ConfigSaveState::kFailed, std::move(e)};
+    };
     if (Error e = validateDraft(draft))
-        return e;
+        return failed(std::move(e));
     std::filesystem::path path;
     if (Error e = draftPath(root, draft.targetId, draft.draftId, path))
-        return e;
+        return failed(std::move(e));
     Config file;
-    if (Error e = file.loadStrict(path, true, kPortableIniLimit, IniValueEncoding::kManaged))
-        return e;
+    if (Error e = file.loadStrict(path, true, kPortableIniLimit, IniValueEncoding::kManaged)) {
+        if (Error pending = Config::checkNoPendingTransaction(path))
+            return {ConfigSaveState::kRecoveryRequired, std::move(pending)};
+        return failed(std::move(e));
+    }
     if (file.loadedFile()) {
         ContentImportDraft current;
         if (Error e = decodeDraft(file, draft.targetId, draft.draftId, current))
-            return e;
+            return failed(std::move(e));
         if (current.revision != draft.revision || current.portable != draft.portable)
-            return Error::fail("Draft revision or original portable choices changed");
+            return failed(Error::fail("Draft revision or original portable choices changed"));
         if (!current.reservedProfileId.empty() &&
             (current.reservedProfileId != draft.reservedProfileId || current.selected != draft.selected))
-            return Error::fail("Finalizing draft choices are immutable");
+            return failed(Error::fail("Finalizing draft choices are immutable"));
         if (current.reservedProfileId != draft.reservedProfileId &&
             (!reserve || !current.reservedProfileId.empty() || draft.reservedProfileId.empty()))
-            return Error::fail("Draft reservation requires explicit finalization");
+            return failed(Error::fail("Draft reservation requires explicit finalization"));
     } else if (!draft.revision.empty()) {
-        return Error::fail("Previously loaded draft is missing");
+        return failed(Error::fail("Previously loaded draft is missing"));
     }
     if (!file.loadedFile() && !draft.reservedProfileId.empty())
-        return Error::fail("New draft cannot claim a profile reservation");
+        return failed(Error::fail("New draft cannot claim a profile reservation"));
     encodePortable(file, draft.portable);
     file.set("draft", "schema", "1");
     file.set("draft", "target", draft.targetId);
@@ -406,19 +412,24 @@ Error saveImportDraft(const std::filesystem::path &root, ContentImportDraft &dra
     file.set("draft", "reserved_profile", draft.reservedProfileId);
     for (size_t i = 0; i < draft.selected.size(); ++i)
         file.set("draft", "slot." + std::to_string(i), draft.selected[i]);
-    auto result = file.saveRecoverableDetailed({}, [&](const Config &generation) {
+    auto result = file.saveRecoverableDetailed(std::move(fault), [&](const Config &generation) {
         ContentImportDraft ignored;
         return decodeDraft(generation, draft.targetId, draft.draftId, ignored);
     }, "draft");
     if (result.state == ConfigSaveState::kCommitted)
         draft.revision = file.generation();
-    return result.error;
+    return result;
 }
 
 } // namespace
 
 Error writeContentImportDraft(const std::filesystem::path &root, ContentImportDraft &draft) {
-    return saveImportDraft(root, draft, false);
+    return writeContentImportDraftDetailed(root, draft).error;
+}
+
+ConfigSaveResult writeContentImportDraftDetailed(const std::filesystem::path &root,
+    ContentImportDraft &draft, ConfigSaveFault fault) {
+    return saveImportDraftDetailed(root, draft, false, std::move(fault));
 }
 
 Error materializeContentImportDraft(const std::filesystem::path &root, const ContentImportDraft &draft,
@@ -457,8 +468,9 @@ Error materializeContentImportDraft(const std::filesystem::path &root, const Con
                 return Error::success();
             }))
             return e;
-        if (Error e = saveImportDraft(root, current, true))
-            return e;
+        auto reservation = saveImportDraftDetailed(root, current, true);
+        if (reservation.state != ConfigSaveState::kCommitted)
+            return reservation.error;
     }
     candidate.profileId = current.reservedProfileId;
     std::filesystem::path path;
