@@ -455,7 +455,8 @@ bool privateConfigFileMatches(const std::filesystem::path &path) {
 // Snapshot the existing discretionary access rules rather than assuming
 // a successful ReplaceFileW call proves that they were preserved.
 Error observeConfigAccessSecurity(const std::filesystem::path &path, std::string &out) {
-    const HANDLE file = CreateFileW(path.c_str(), READ_CONTROL | FILE_READ_ATTRIBUTES,
+    const auto native = contentWindowsPath(path);
+    const HANDLE file = CreateFileW(native.c_str(), READ_CONTROL | FILE_READ_ATTRIBUTES,
                                     FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                                     nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
     if (file == INVALID_HANDLE_VALUE)
