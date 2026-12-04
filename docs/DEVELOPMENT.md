@@ -109,7 +109,8 @@ program (another lays code out differently):
   the branch left `main`). `--check` lists what needs formatting instead.
 - **`python3 tools/tidy.py`** checks with clang-tidy (`.clang-tidy`: names,
   `nullptr`, `override`, const-correctness...): every file, the ones named,
-  or `--changed`. It makes a compile database in `build-tidy/` with every
+  or `--changed` (those in `src/` and `tests/`; a header through the files
+  that include it). It makes a compile database in `build-tidy/` with every
   engine enabled. `--fix --checks=-*,<check>` applies one check's fixes;
   `--rename-declared-in <folder>` renames what that folder declares to the
   guide's names, with every use (`--dry-run` lists them first).

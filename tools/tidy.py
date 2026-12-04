@@ -93,7 +93,8 @@ def main():
     if "--changed" in args:
         i = args.index("--changed")
         base = args[i + 1] if i + 1 < len(args) and not args[i + 1].startswith("-") else None
-        paths = changed_since(base)
+        # Only Reluva's own: third_party's files aren't held to its rules.
+        paths = [p for p in changed_since(base) if p.startswith(("src/", "tests/"))]
         del args[i:i + (2 if base else 1)]
     if args:
         named = [os.path.relpath(os.path.abspath(a)).replace(os.sep, "/") for a in args]
@@ -129,7 +130,12 @@ def main():
                     sources.append(own)
                 else:
                     inc = h.split("/", 1)[1] if h.startswith("src/") else h
-                    sources += git("grep", "-l", f'#include "{inc}"', "--", "src", "tests").splitlines()
+                    # git grep fails (1) when nothing includes it.
+                    found = subprocess.run(["git", "grep", "-l", f'#include "{inc}"', "--", "src", "tests"],
+                                           capture_output=True, text=True)
+                    if found.returncode not in (0, 1):
+                        sys.exit(found.stderr)
+                    sources += found.stdout.splitlines()
         folders = [p.rstrip("/") + "/" for p in paths if os.path.isdir(p)]
         sources = sorted(set(sources))
         if not sources and not folders:
