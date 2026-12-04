@@ -17,7 +17,14 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
 
 ## Seen running, not traced in the code
 
-None now.
+- **The team bar's grey heads:** a recording shows every head but the
+  chosen officers' darker and grey; the bar's draw (`0x5e3290`) and its
+  passes don't show where. Finding the step would say by how much
+  ([systems/maps.md](systems/maps.md#the-interface)).
+- **The More Indicator's places:** a recording shows it on some of the
+  bar's places and not others, not by whether the officer has more of the
+  type; what decides it would come from tracing its picture's readers
+  ([systems/maps.md](systems/maps.md#the-interface)).
 
 ## Inferred
 
@@ -47,6 +54,13 @@ None now.
 
 <!-- Items confirmed or corrected since: the date, and how. Once the page
 it belongs to says so, an item can go. -->
+- **December 2026, from a recording of the original:** Pause Time's
+  strip and words along the view's bottom at `Pause Pos`, not its top;
+  the pause button the mission's clock, at the strip's right end
+  (traced after, `0x5c4060`); the health bar cut from the top; the More
+  Indicator drawn; the hover and hurt pictures over the heads (traced
+  after, `0x5e2ac0`, `0x5e2be0`)
+  ([research/walkthrough-recording.md](research/walkthrough-recording.md)).
 - **December 2026, traced in the program:** a roster's count of -1 for
   a gadget with Rounds gives its item -1 rounds, which can be chosen and
   is gone after one use, as Reluva's Rounds of 1

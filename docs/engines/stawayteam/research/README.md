@@ -16,4 +16,5 @@ where they aren't read straight off the files.
 |---|---|
 | [file-survey.md](file-survey.md) | What the install and the CD hold: the program's imports, `DATA.dat`'s layout and contents, and a first look at each kind of file in it |
 | [binary-objects.md](binary-objects.md) | How the game saves objects in binary (`.seq16`, `.mdl16`, `.way`): its classes and their properties, the writer and reader, each kind of property, the classes with data of their own |
+| [walkthrough-recording.md](walkthrough-recording.md) | What a recording of the original playing Missions 01 to 09 shows: the clock, Pause Time, the team bar, the inventory and info bar, measured off its frames |
 | [classes.txt](classes.txt) | Data: every class and its properties, written by `tools/stawayteam-re/stat_classes.py` and read by `tools/stawayteam-re/stat_objects.py`; its format is in its own first lines and in `stat_classes.py` |

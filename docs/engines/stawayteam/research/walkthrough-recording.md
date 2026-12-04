@@ -1,0 +1,99 @@
+# Notes from a walkthrough's recording
+
+A working note: what a recording of the original playing shows, as it
+was measured. The pages in `systems/` take from it what they rely on.
+
+The recording is a full walkthrough of the game posted on YouTube (video
+`VWmy7RBnV2Y`), split by its chapters, one a mission; Missions 01 to 09
+were looked at. It's 1280x720 at 59.94 frames a second: the game's
+640x480 stretched, so a game pixel is 2 across and 1.5 down. Most of what
+changes changes every second frame, the game drawing about 30 a second.
+Times below are seconds into a mission's chapter; places are in the
+game's pixels.
+
+Marks: *seen* is measured off the frames; *uncertain* where the
+measurement could be off, and why.
+
+## The clock
+
+- A time, `00:03:14`, at the bottom right of the view, in `Trek Title
+  Blue`: its figures from about (543, 403) to (625, 413). It stops while
+  the game's paused, and turns red (Mission 01 at 659.7–702.0 holding
+  `00:09:38`; Mission 07 376.5–392.9 holding `00:05:17`). Its last value is
+  the debriefing's TIME TAKEN (Missions 04, 05, 06: `00:21:18`,
+  `00:18:57`, `00:06:58`). It goes on during dialog and the opening's
+  camera script. *seen*
+
+## Pause Time
+
+- With time stopped, a red strip across the bottom of the view from
+  about (119, 399) to (630, 415), "Pause Time Activated" in red in it
+  from about (135, 400), and the clock red at its right. Strip, words and
+  clock go brighter and darker together, about once a second. Nothing is
+  drawn at the view's top left. *seen*
+- The first time an officer's hit (Mission 01 at 659.65, Sirta, who's in
+  view) time stops in the next frame, and Data's line "One of your team
+  members has been attacked. You are now in Pause Time…" comes at once.
+  *seen*
+
+## The team bar
+
+- Every head but the chosen officers' is darker and grey (brightness about
+  60 against 99, colour spread about 25 against 60); the slot, name and
+  health bar are as they were. With several chosen, all of theirs are in
+  colour. *seen*
+- The health bar's red is cut from the top, in whole rows at once, with
+  no easing, hurt or healed; its colour doesn't change. *seen*
+- Hit, an officer's head blinks with a see-through red square, on about
+  0.26 s and off about 0.26 s, from the hit till about 1.9 s after the
+  last (Mission 07, T'Andorla, 296.3–305.0; Mission 05, Yraxys,
+  446.6–450.6). *seen*
+- With the pointer over an officer on the map, their head goes blue over
+  about 0.2 s and back over about 0.5 s, and their name is shown by the
+  pointer (Mission 05 at 867.0–868.4). *seen*
+- An officer down or stunned: not seen.
+
+## The inventory
+
+- A yellow triangle at the top right of some of the bar's places: the
+  `More Indicator` picture's (its triangle at 23–30 across, 2–6 down in
+  its 32x32), at the same place in the icon. Never on the pop-up's
+  icons. The Phaser, Phase Neural Disrupter, Phaser and Sniper Rifles,
+  Concussion and EM Pulse Grenades, Proximity Mine, Hypospray, Vial of
+  Borg Serum, Cloaking Band, Computer Systems and Antimatter Charges have
+  it each time they're seen; the Tricorder, Holographic Projector,
+  Extractor and Terminal Repair never. Whether a type has more items, or
+  the officer, doesn't decide it: a lone Phaser has it, a lone Tricorder
+  not. *seen*; what decides it isn't found.
+- The count at a place's bottom left, about 2 in and 3–4 up, in blue;
+  none for an item that isn't counted. *seen*
+- The pop-up shows and goes in one frame; the bar's item repeated at the
+  bottom of its column, the others above on black squares. *seen*
+
+## The info bar
+
+- The phaser's power bar is cut to its charge, a shot taking about a
+  fifth, refilling about 2.5% a second; its ticks a fifth apart, the
+  rifle's about a third. *seen*
+- Set to STUN, the phaser's "Damage:" reads "---" (Mission 04 at
+  209.25–209.37). *seen*
+- The STUN button is blue with blue words, KILL red with red. *seen*
+- The cloaking band's panel: its charge as two figures and `%` ("08%"),
+  ACTIVATE or DEACTIVATE; it drained about 4.5% a second, stopped at
+  00% and turned off. *seen*
+- A generic panel's text is typed out, a line at a time (Mission 08 at
+  244.7–245.1, the Vial of Borg Serum). *seen*
+
+## Elsewhere
+
+- A dialog line stays about 0.45–0.5 s after its voice-over ends (four
+  lines in Mission 01). *uncertain*: the recording's sound may not be
+  in step with its picture.
+- Sight cones are filled with see-through blue, with no outline; noise
+  arcs are thin blue arcs, two to a side. *seen*
+- An enemy's beam starts at its gun; the phaser's is orange, a Romulan's
+  blue. *seen*
+- The debriefing's panels fade in see-through, the stars showing through,
+  0.5 s apart and about 0.72 s each; the words come as the third's done.
+  *seen*
+- The briefing's text types at about 26 characters a second. *seen*

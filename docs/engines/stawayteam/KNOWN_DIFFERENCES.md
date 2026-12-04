@@ -58,6 +58,12 @@ None yet.
   characters or thrown things, where the program's do, each a spark's
   few pixels for a moment
   ([systems/particles.md](systems/particles.md#in-reluva)).
+- **The map's interface:** no clock, the pause button at `Pause Pos`
+  and Pause Time's strip and words at the view's top, where the program
+  has the strip along the bottom and the clock on the button at its
+  right end; the chosen officer's slot lit, where the program greys the
+  others' heads; no hover or hurt pictures over the heads; and no More
+  Indicator ([systems/maps.md](systems/maps.md#the-interface)).
 - **Objects in text files** are told by a `{` line after their field,
   not by the field's class as the original does. The same on every
   field of the game's files; a file edited by hand, say with an object

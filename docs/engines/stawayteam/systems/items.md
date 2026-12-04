@@ -310,8 +310,10 @@ place for each of `Inventory/Item Types` (Gadget, Offensive Gadget,
 Primary, Secondary, Skill, Special) from `Inventory Bar Offset` (37, 12),
 `Inventory Icon Size` (34) and `Inventory Icon Spacing` (2) apart, each
 showing one of the officer's items of its type in an `Item Frame`, the
-one chosen on the `Selected Icon Background` (`0x41ae4b`), with the
-`More Indicator` (`0x41ae65`); one with none darkened (`0x423fe2`).
+one chosen on the `Selected Icon Background` (`0x41ae4b`), some with
+the `More Indicator` (`0x41ae65`;
+[maps.md](maps.md#the-interface)); one with none darkened
+(`0x423fe2`).
 Inventory Next and Prev go along a place's items and on to the next
 place's (`0x423da0`, `0x423e90`; [maps.md](maps.md#the-interface)). Its
 hint, its item's name and "(Right-click for full inventory)"
@@ -453,7 +455,7 @@ The bar shows a place for each type, left to right in the types' order
 `0x5e6b80`), each the item of its own the officer
 last came to; Inventory Next and Prev, and the bar's buttons, go along
 them, the item's name shown a second and a half; its count at the
-place's bottom left, and no More Indicator, as the program draws them
+place's bottom left, as the program draws them, but no More Indicator
 ([maps.md](maps.md#the-interface)). The pointer
 is the chosen item's cursors as it's over what it's used on, out of
 sight, or elsewhere *(inferred)*.

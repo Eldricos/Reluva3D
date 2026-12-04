@@ -1,6 +1,6 @@
 # Star Trek: Away Team: maps
 
-> **Status:** partial · **Code:** `src/engines/stawayteam/game/map.cpp`, `src/engines/stawayteam/ui/map_screen.cpp`, `src/engines/stawayteam/ui/game_hud.cpp`, `src/engines/stawayteam/ui/map_interface.cpp`, `src/engines/stawayteam/ui/animation.cpp` · **Checked against:** the code only; Reluva's run on the US English retail install's files · **Confidence:** from the code unless marked
+> **Status:** partial · **Code:** `src/engines/stawayteam/game/map.cpp`, `src/engines/stawayteam/ui/map_screen.cpp`, `src/engines/stawayteam/ui/game_hud.cpp`, `src/engines/stawayteam/ui/map_interface.cpp`, `src/engines/stawayteam/ui/animation.cpp` · **Checked against:** the code; a recording of the original for the interface's clock, Pause Time, team bar and inventory; Reluva's run on the US English retail install's files · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -204,7 +204,16 @@ Around the view, each at its place in Rules.txt's Custom Rules (a
   many as the background's height times the part of their health they
   have, the fraction dropped (`0x5e2f50`, `0x5e2ff6`); with none left,
   the `Static Overlay` sequence's frames at random over their head
-  (`0x5e3080`, [items.md](items.md#enhancement-and-overload)).
+  (`0x5e3080`, [items.md](items.md#enhancement-and-overload)). Over the
+  heads, two more passes (`0x5e3523`): `Hover Background` (`+0x140`, as
+  `0x5e1a10`'s loads leave them) while an officer's hover time is above
+  0, at its brightness (`0x5e2ac0`), and `Damage Background` (`+0x150`)
+  while their hurt flag's set (`0x5e2be0`). A recording shows the hover
+  as the pointer's over them on the map, fading in over about 0.2 s and
+  out over 0.5, and the red blinking about 0.26 s on and off from a hit
+  till about 1.9 s after the last; and every head but the chosen
+  officers' darker and grey, which isn't found in the code
+  ([research/walkthrough-recording.md](../research/walkthrough-recording.md#the-team-bar)).
 - **The button box** at `Button Box Pos`: the move, vision, sound,
   select-all, objectives and options buttons, and CANCEL ORDERS.
 - **The info bar** (`0x4de730`) at `Info Pos`, under the screen's bottom,
@@ -234,18 +243,33 @@ Around the view, each at its place in Rules.txt's Custom Rules (a
   place's bottom left, 2 in and its text's height and 3 up: the item's
   `Count Format String` ("%d", the band's "Ready") above 0, its `Empty
   String` ("EMPTY") at 0, nothing for one that isn't used up
-  (`0x422fa2`). The `More Indicator` (`0x41ae65`) is handed to each
-  place, which never draws it (`0x423120`). Inventory Next (`]`, the wheel down) goes along the
+  (`0x422fa2`). The `More Indicator` (`0x41ae65`) is drawn over some of
+  the bar's places, never the pop-up's, its triangle at the icon's top
+  right, as a recording shows; which places isn't found: the Phaser,
+  grenades, Hypospray and Computer Systems have it, the Tricorder,
+  Holographic Projector and Terminal Repair not, whether the officer has
+  more of the type or not
+  ([research/walkthrough-recording.md](../research/walkthrough-recording.md#the-inventory)). Inventory Next (`]`, the wheel down) goes along the
   chosen item's place, and past its last back to its first and on to the
   next place with any, its first (`0x423da0`); Inventory Prev back the
   same way, to the place before's last (`0x423e90`). Either shows the
   item's name for 1.5 seconds (`0x423e52`), in the strip's Trek Small at
   `Inventory Title Pos`.
-- **The pause button** at `Pause Pos` (`0x5c3cb7`): `Pause Time
-  Button/Pause Time Default`, `Hover` and `Press`. With time stopped, the
-  `Pause Indicator` sequence is drawn at the view's top left and "Pause
-  Time Activated" in `Trek Title Red` 20 under its top, its brightness
-  going up and down (`0x5be085`). Time stopped is the game's flag at
+- **Pause Time and the clock** at `Pause Pos` (118, 399; `+0x1e4`,
+  `0x599600`): with time stopped, the `Pause Indicator` sequence (a red
+  strip 513 by 18) is drawn there and "Pause Time Activated" in `Trek
+  Title Red` 20 right of it and `TimeOffset Pos`'s 1 down (`0x5be1c1`),
+  their brightness going up and down (`0x5be085`). The pause button
+  (`0x5c3cb7`; `Pause Time Button/Pause Time Default`, `Hover` and
+  `Press`, 92 by 18) is at the strip's right end, `Pause Pos` and the
+  strip's width less its own (`0x5c3db1`): (539, 399). On it, at
+  `TimeOffset Pos` (2, 1; `+0x1f4`), the mission's time (`+0x36c`,
+  `0x5c4254`, the debriefing's TIME TAKEN, `0x48a730`) as hours, minutes
+  and seconds (`0x5c4700`), in
+  `Trek Title Blue`, or `Trek Title Red` with time stopped (`0x5c4060`).
+  `TimeWindow Pos` (`+0x1ec`) isn't read there. A recording shows the
+  strip and clock at the view's bottom and the clock stopped while
+  paused ([research/walkthrough-recording.md](../research/walkthrough-recording.md#pause-time)). Time stopped is the game's flag at
   `+0x370` (`0x5ca750`); the map's mouse and keys look only at the input
   lock (`+0x60c`, `0x5bf104`, `0x5c8820`), so orders are still taken.
 
@@ -1338,8 +1362,9 @@ made; the unit tests drive the map by commands.
 The interface (`GameHud`, `ui/game_hud.cpp`) around it, its parts at
 Rules.txt's places: the team bar with each officer's slot, name, head and
 health (the bar's foreground cut to what's left of it, from the
-bottom *(inferred)*), the chosen one's slot lit
-*(inferred)*; the button box's buttons as they start *(inferred)*; the
+bottom, as a recording shows), the chosen one's slot lit, where the
+program greys the others' heads instead, and no hover or hurt pictures
+over them; the button box's buttons as they start *(inferred)*; the
 info bar raised and let down only by its open button or M (Toggle
 Minimap), over its Info Bar Popup Time, back the way it came if pressed
 while it moves, starting down (`0x5462c0`, `0x4dea23`, `0x4dee5a`,
@@ -1352,8 +1377,10 @@ any or not (`0x423621`, `0x4241a8`), left to right in the types' order,
 as the program sorts them (`0x424261`, `0x424dda`): Gadget, Offensive Gadget, Primary,
 Secondary, Skill, Special; Inventory Next and Prev, and the previous and next
 buttons *(inferred)*, going along them as above, each place drawn as
-above, no More Indicator, and the item's name centred on Inventory
-Title Pos *(inferred)*; and the pause button.
+above, no More Indicator, where the program draws it on some, and the
+item's name centred on Inventory Title Pos *(inferred)*; and the pause
+button at `Pause Pos`, not at the strip's right end, with no clock on
+it.
 
 The mouse pointer (`ui/map_interface.cpp`) is the game's own, as the
 mouse is: the Pointer over the interface and in the menus, the edges'
@@ -1394,7 +1421,9 @@ are its model's where the map leaves them out, Enemy without either
 
 The buttons (`ui/map_vision.cpp`, `ui/escape_menu.cpp`): the pause
 button or Pause (Enter) stops time, the view still moved and orders
-still given, till it's pressed again *(inferred)*. CANCEL ORDERS or
+still given, till it's pressed again *(inferred)*; meanwhile the Pause
+Indicator at the view's top left and its words centred 20 under, where
+the program has both at `Pause Pos`, along the view's bottom. CANCEL ORDERS or
 Backspace drops the chosen officers' walking, attacking, items' tasks
 and processes. The vision button goes off, choosing, showing: a
 click on an enemy while choosing shows its sight, or pressed on to
@@ -1835,7 +1864,9 @@ jaws), and no part in the maps carries a grenade or a mine.
 
 - **Where the facts come from:** `Star Trek.exe`, disassembled with
   `objdump`, at the addresses given; the maps and textures in
-  `DATA.dat`.
+  `DATA.dat`; a recording of the original's Missions 01 to 09, where
+  the text says so
+  ([research/walkthrough-recording.md](../research/walkthrough-recording.md)).
 - **How it was checked:** Reluva run on the retail files, Mission 01's
   Klingon Outpost at its start and scrolled: the paving, dirt and dead
   grass blending, walls, buildings and crates in place and in front of
