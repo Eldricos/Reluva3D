@@ -55,7 +55,7 @@ is authorized by this checkpoint.
 | R11-07 | Complete R1.1 exit audit | Pending verification |
 | R12-01 | Consolidate bounded collision retries | Implemented; build/tests pending |
 | R12-02 | Registry associations, physical identity and migration | Physical index, diagnostics and explicit associations implemented; verification pending |
-| R12-03 | Missing metadata, reference-aware removal and relocation | Pending dependency/interface review |
+| R12-03 | Missing metadata, reference-aware removal and relocation | Contracts implemented; caller integration and verification pending |
 
 R12-01 shares a 16-attempt allocator across target, installed copy,
 revision and migration allocation. Migration checks primary, backup,
@@ -110,6 +110,21 @@ confirmation for package changes. It preserves installed-copy identity
 and associations; the recoverable save still checks the disk snapshot.
 Regression coverage is registered; build and execution remain pending.
 Reference-aware removal and relocation evidence remain open.
+
+### Removal and relocation contracts
+
+Registry-only removal requires a caller reference inventory check and
+refuses referenced, stale or unverifiable records. No mod files are
+deleted. The callback is a contract, not an implemented complete profile
+inventory; integration and cross-file coordination remain open.
+Relocation inspection records the original record, destination physical
+identity and supplied metadata. Confirmation rechecks directory identity,
+original absence, duplicate registration and record state; differences
+require explicit consent. Metadata evidence is supplied by the caller,
+not independently rediscovered; the legacy relocation API remains for
+existing callers pending integration. R6 fingerprints remain deferred.
+Regression fixtures cover refusal, confirmation, stable IDs and
+non-destructive removal. Build and execution pending.
 
 ## Sources and checks
 
