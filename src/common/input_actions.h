@@ -112,6 +112,7 @@ private:
 /** Digital action edges with neutral rearming after context changes. */
 class ActionEdges {
 public:
+    bool armed() const { return _armed; }
     void disarm() { _armed = false; }
     void clear() { _held.clear(); disarm(); }
     void rearmIfNeutral() { if (_held.empty()) _armed = true; }

@@ -15,6 +15,54 @@ bool near(float a, float b) {
     return std::abs(a - b) < .001f;
 }
 
+void testCameraNeutralGate() {
+    const std::vector<input::Action> actions = {
+        {"camera_left", "Left", "board", {"axis:0-"}, false},
+        {"camera_right", "Right", "board", {"axis:0+"}, false}};
+    input::Resolver raw, polled;
+    raw.configure(actions, {});
+    polled.configure(actions, {});
+    raw.setContext("board");
+    polled.setContext("board");
+    input::ActionEdges eventGate, padGate;
+    Event axis{};
+    axis.type = EventType::kJoyAxis;
+    axis.joyAxis = 0;
+    axis.joyValue = 25000;
+    raw.event(axis);
+    eventGate.observe(raw, actions);
+    eventGate.rearmIfNeutral();
+    CHECK(!eventGate.armed());
+    // The polled source can arm independently.
+    padGate.observe(polled, actions);
+    padGate.rearmIfNeutral();
+    CHECK(padGate.armed());
+    axis.joyValue = 0;
+    raw.event(axis);
+    eventGate.observe(raw, actions);
+    eventGate.rearmIfNeutral();
+    CHECK(eventGate.armed());
+    axis.joyValue = -25000;
+    raw.event(axis);
+    eventGate.observe(raw, actions);
+    CHECK(eventGate.armed() && raw.value("camera_left") != 0);
+    // Continuous movement remains allowed after the first edge.
+    CHECK(eventGate.observe(raw, actions).empty() && eventGate.armed());
+    eventGate.disarm();
+    eventGate.rearmIfNeutral();
+    CHECK(!eventGate.armed());
+    axis.joyValue = 25000;
+    raw.event(axis);
+    eventGate.observe(raw, actions);
+    eventGate.rearmIfNeutral();
+    CHECK(!eventGate.armed());
+    axis.joyValue = 0;
+    raw.event(axis);
+    eventGate.observe(raw, actions);
+    eventGate.rearmIfNeutral();
+    CHECK(eventGate.armed());
+}
+
 void testAdventureActionEdges() {
     const std::vector<input::Action> actions = {
         {"load", "Load", "adventure", {"axis:0+"}, false}};
@@ -936,6 +984,7 @@ void testCalibration() {
 static const reluva::test::Suite kSuite(
     "common.unit.input_actions",
     {
+        {"camera neutral gate", [](const std::filesystem::path &) { testCameraNeutralGate(); }},
         {"adventure action edges", [](const std::filesystem::path &) { testAdventureActionEdges(); }},
         {"binding conflicts", [](const std::filesystem::path &) { testBindings(); }},
         {"force retry cooldown", [](const std::filesystem::path &) { testForceRetry(); }},

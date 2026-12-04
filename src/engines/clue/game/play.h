@@ -275,10 +275,10 @@ private:
     bool _cameraActive = true;
     input::Resolver _cameraEvents;
     input::Resolver _cameraHeldEvents;
-    bool _cameraEventsArmed = false;
+    input::ActionEdges _cameraEventGate;
     void moveCamera(const input::Resolver &resolver, int step);
     uint64_t _cameraNextPad = 0;
-    bool _cameraPadsArmed = false;
+    input::ActionEdges _cameraPadGate;
     int _camX = 0;
     int _camY = 0;
     int _mouseX = 320;
