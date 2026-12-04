@@ -104,8 +104,12 @@ From the code *(from the code)*:
 - **A system brought to nothing** is turned off and its share split
   evenly among the systems still working (on, or knocked out for a time
   with hit points left); the last to go hands its share to nobody, so it
-  joins the critical's. The hull's share never changes. Repaired, a
-  system takes its share back (0x463c10, 0x463cc0). So the construction
+  joins the critical's. The hull's share never changes. Its own share
+  is zeroed as it goes (0x461eb7), and it takes it back only once
+  repaired whole (0x463c10, 0x463cc0), not as its repair starts: Reluva
+  had handed it back at once, so Extermination's Mother Entity, its
+  systems 1 point each and repaired with no crew, never took a
+  critical and outlived minutes of fire. So the construction
   ship, each of its systems 10 hit points, lost one to each 22-point
   shot past its shields; with all five out their 29.5 is critical, 30
   rolls in 100 a shot, and eight shots in the seventh volley destroy it

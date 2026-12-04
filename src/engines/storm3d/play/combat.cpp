@@ -254,10 +254,13 @@ void Combat::hit(Vitals &vitals, float damage, const CrewCost &crew, float roll)
     // or, with none left, to critical; repaired, it takes it back (0x463c10,
     // 0x463cc0).
     static constexpr System kRollOrder[kSystems] = {kEngines, kLifeSupport, kWeapons, kShieldGenerator, kSensors};
+    // Its share stays given away while it's repaired, till it's whole
+    // (0x461eb7 zeroes it).
+    auto given = [](const SystemState &s) { return s.out() || s.down; };
     float freed = 0;
     int left = 0;
     for (const SystemState &s : vitals.systems)
-        if (s.out())
+        if (given(s))
             freed += s.hitPercent;
         else if (s.maxHitPoints > 0)
             ++left;
@@ -265,7 +268,7 @@ void Combat::hit(Vitals &vitals, float damage, const CrewCost &crew, float roll)
     int landed = -1;
     for (int k = 0; k < kSystems && landed < 0; ++k) {
         const SystemState &s = vitals.systems[kRollOrder[k]];
-        at -= s.out() ? 0 : s.hitPercent + (s.maxHitPoints > 0 ? freed / float(std::max(1, left)) : 0);
+        at -= given(s) ? 0 : s.hitPercent + (s.maxHitPoints > 0 ? freed / float(std::max(1, left)) : 0);
         if (at < 0)
             landed = kRollOrder[k];
     }
