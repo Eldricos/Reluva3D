@@ -558,13 +558,15 @@ void GameHud::draw(Surface &screen, uint64_t now, int selected, float cameraX, f
     // A place for each item type (0x423f70): an empty one darkened (10,
     // 10, 40, half see-through), else its item in its frame, the chosen
     // one on its Selected Icon Background (0x41ae4b), its uses left in its
-    // corner. The More Indicator is loaded and handed to each place
-    // (0x41ae65, 0x424037), which never draws it (0x423120).
+    // corner.
     _slots.clear();
     _fullSlots.clear();
     // An item in its frame, the chosen one's Selected Icon Background over
-    // that (0x423190, 0x422e2d), its uses left in its corner.
-    const auto drawItem = [&](int item, int x, int y) {
+    // that (0x423190, 0x422e2d), its uses left in its corner. On the bar,
+    // the More Indicator over those whatever the item, under its icon, so
+    // seen only where the icon leaves its corner clear (0x422e69, 0x41ae65);
+    // the full inventory's places are handed none (0x424a85).
+    const auto drawItem = [&](int item, int x, int y, bool more) {
         const Held &held = _held[size_t(item)];
         const auto def = _items.find(held.name);
         // The frame and the chosen one's background centred on the place,
@@ -576,6 +578,8 @@ void GameHud::draw(Surface &screen, uint64_t now, int selected, float cameraX, f
         centred(picture("Inventory/Item Frame"));
         if (item == _heldChosen)
             centred(picture("Inventory/Selected Icon Background"));
+        if (more)
+            centred(picture("Inventory/More Indicator"));
         if (def != _items.end()) {
             auto found = _icons.find(def->second.iconImage);
             if (found == _icons.end())
@@ -620,7 +624,7 @@ void GameHud::draw(Surface &screen, uint64_t now, int selected, float cameraX, f
                 x += iw + gap;
                 continue;
             }
-            drawItem(place.item, x, y);
+            drawItem(place.item, x, y, true);
             _slots.push_back({x, y, place.item});
             x += iw + gap;
         }
@@ -640,7 +644,7 @@ void GameHud::draw(Surface &screen, uint64_t now, int selected, float cameraX, f
                         px[0] = px[1] = px[2] = 0;
                         px[3] = 255;
                     }
-                drawItem(item, cx, y);
+                drawItem(item, cx, y, false);
                 _fullSlots.push_back({cx, y, item});
             }
         }

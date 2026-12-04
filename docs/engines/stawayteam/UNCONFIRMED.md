@@ -25,10 +25,6 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
 - **The team bar's hover and hurt timing:** the fades and the blink are
   timed off a recording, not read from the program
   ([systems/maps.md](systems/maps.md#the-interface)).
-- **The More Indicator's places:** a recording shows it on some of the
-  bar's places and not others, not by whether the officer has more of the
-  type; what decides it would come from tracing its picture's readers
-  ([systems/maps.md](systems/maps.md#the-interface)).
 - **The debriefing's see-through fade:** a recording shows the panels
   fading in see-through; the toolkit's level they're drawn at is traced
   (`0x48977c`), how the picture drawers take it isn't. Reluva takes it as
@@ -70,6 +66,11 @@ it belongs to says so, an item can go. -->
   Indicator drawn; the hover and hurt pictures over the heads (traced
   after, `0x5e2ac0`, `0x5e2be0`)
   ([research/walkthrough-recording.md](research/walkthrough-recording.md)).
+- **December 2026, traced in the program:** the More Indicator is drawn
+  on every bar place with an item, over its frame and under its icon, so
+  seen only where the icon leaves its corner clear; the pop-up's places
+  have none (`0x422e69`, `0x424a85`), as the recording shows
+  ([systems/maps.md](systems/maps.md#the-interface)).
 - **December 2026, traced in the program:** a roster's count of -1 for
   a gadget with Rounds gives its item -1 rounds, which can be chosen and
   is gone after one use, as Reluva's Rounds of 1

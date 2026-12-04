@@ -58,9 +58,6 @@ None yet.
   characters or thrown things, where the program's do, each a spark's
   few pixels for a moment
   ([systems/particles.md](systems/particles.md#in-reluva)).
-- **The More Indicator** isn't drawn on the inventory's places: the
-  program draws it on some, but what decides which isn't found
-  ([systems/maps.md](systems/maps.md#the-interface)).
 - **Objects in text files** are told by a `{` line after their field,
   not by the field's class as the original does. The same on every
   field of the game's files; a file edited by hand, say with an object

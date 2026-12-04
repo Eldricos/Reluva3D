@@ -64,7 +64,9 @@ measurement could be off, and why.
   it each time they're seen; the Tricorder, Holographic Projector,
   Extractor and Terminal Repair never. Whether a type has more items, or
   the officer, doesn't decide it: a lone Phaser has it, a lone Tricorder
-  not. *seen*; what decides it isn't found.
+  not. *seen*; the program draws it on every bar place under the icon,
+  so it shows where the icon's corner is clear (traced after, `0x422e69`;
+  [systems/maps.md](../systems/maps.md#the-interface)).
 - The count at a place's bottom left, about 2 in and 3–4 up, in blue;
   none for an item that isn't counted. *seen*
 - The pop-up shows and goes in one frame; the bar's item repeated at the

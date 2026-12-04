@@ -243,12 +243,16 @@ Around the view, each at its place in Rules.txt's Custom Rules (a
   place's bottom left, 2 in and its text's height and 3 up: the item's
   `Count Format String` ("%d", the band's "Ready") above 0, its `Empty
   String` ("EMPTY") at 0, nothing for one that isn't used up
-  (`0x422fa2`). The `More Indicator` (`0x41ae65`) is drawn over some of
-  the bar's places, never the pop-up's, its triangle at the icon's top
-  right, as a recording shows; which places isn't found: the Phaser,
-  grenades, Hypospray and Computer Systems have it, the Tricorder,
-  Holographic Projector and Terminal Repair not, whether the officer has
-  more of the type or not
+  (`0x422fa2`). On every bar place with an item, the `More Indicator`
+  (`0x41ae65`, kept at the bar's `+0x118`) is drawn centred after the
+  Selected Icon Background and before the icon (`0x422e69`, `0x422f9d`),
+  whatever the item or how many the officer has; the pop-up's places are
+  handed none (`0x424a85`). So its triangle, at 23–29 across and 2–6 down,
+  shows only where the icon leaves that corner clear: all of it by the
+  Phaser, the rifles, the grenades but EM Pulse's (21 of its 23 pixels),
+  the Hypospray and Computer Systems; 10 by the Antimatter Charge, 5 by
+  the Tricorder, 2 by the Holographic Projector, none by the Extractor
+  and Terminal Repair, as a recording shows
   ([research/walkthrough-recording.md](../research/walkthrough-recording.md#the-inventory)). Inventory Next (`]`, the wheel down) goes along the
   chosen item's place, and past its last back to its first and on to the
   next place with any, its first (`0x423da0`); Inventory Prev back the
@@ -1388,7 +1392,7 @@ any or not (`0x423621`, `0x4241a8`), left to right in the types' order,
 as the program sorts them (`0x424261`, `0x424dda`): Gadget, Offensive Gadget, Primary,
 Secondary, Skill, Special; Inventory Next and Prev, and the previous and next
 buttons *(inferred)*, going along them as above, each place drawn as
-above, no More Indicator, where the program draws it on some, and the
+above, the More Indicator under each icon, and the
 item's name centred on Inventory Title Pos *(inferred)*; and the pause
 button at the strip's right end, the mission's time on it, as the
 program has them.
