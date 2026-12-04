@@ -10,6 +10,7 @@
 
 #include <array>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -132,9 +133,10 @@ public:
     static std::string trackName(int id);
 
     /**
-     * Seconds the original's stream is decoded ahead of what's heard, from
-     * which it measures where a piece has got to: its 16384 samples at the
-     * output's rate (0x428009). 0: measured from what's heard.
+     * Seconds the original's stream is decoded ahead of what's heard: its
+     * 16384 samples at the output's rate (0x428009). Where a piece has got
+     * to is measured from what's decoded, and a switch is heard this much
+     * after it's made. 0: both at once.
      */
     double decodeLead = 0;
     /** s_debugdynamic: 1 prints each request and switch, 2 the state each frame too. */
@@ -152,10 +154,19 @@ private:
         int volume = 0; // where it started from
         float smoothed = 0.25f;
     };
+    // A switch made and not heard yet: the track, from where, and when.
+    struct Switch {
+        int id = kSilence;
+        bool instant = false;
+        bool fadeOut = false; // death played once
+        double position = 0;
+        uint64_t madeMs = 0;
+    };
     bool loaded(int id) const { return id >= 0 && id < kTracks && _sounds[size_t(id)]; }
     double seconds(int id) const;   // how far the current track has played
     double remaining(int id) const; // and how long it has left
-    void switchTo(int id, bool instant, uint64_t nowMs);
+    void switchTo(int id, bool instant, uint64_t nowMs, bool fadeOut = false);
+    void hear(const Switch &s, uint64_t nowMs);
     bool exitPoint(int state, int &track, float &entry) const;
     float randomMarker(int state);
     void setVolume(Fade &f, uint64_t nowMs);
@@ -167,8 +178,11 @@ private:
     bool _on = false;
     int _current = kExplore;
     int _requested = kExplore;
-    Fade _playing; // the current track
-    Fade _fading;  // the one before, fading out
+    Fade _playing;         // the current track
+    Fade _fading;          // the one before, fading out
+    int _heard = kSilence; // the track _playing plays
+    std::deque<Switch> _unheard;
+    uint64_t _nowMs = 0;
     // A transition playing: the track it hands over to, and where in it.
     bool _pending = false;
     int _next = kExplore;

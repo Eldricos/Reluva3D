@@ -447,6 +447,28 @@ levelmusic
     now += 100;
     ahead.update(now);
     CHECK(switches == "^6S_SwitchDynamicTracks( \"explore\" )\n");
+    ahead.stop();
+
+    // A switch is made at once and heard the lead later: action cutting
+    // into a silent explore is heard after half a second.
+    auto silent = std::make_shared<audio::Sound>(*sounds[DynamicMusic::kExplore]);
+    std::fill(silent->samples.begin(), silent->samples.end(), int16_t(0));
+    auto quietSounds = sounds;
+    quietSounds[DynamicMusic::kExplore] = silent;
+    DynamicMusic late(mixer);
+    late.decodeLead = 0.5;
+    CHECK(late.start(set, quietSounds, now));
+    late.request("action");
+    std::vector<uint64_t> loud;
+    for (int i = 0; i < 10; ++i) {
+        late.update(now);
+        mixer.mix(out.data(), 100);
+        if (std::any_of(out.begin(), out.end(), [](int16_t v) { return v != 0; }))
+            loud.push_back(now);
+        now += 100;
+        CHECK(late.current() == DynamicMusic::kAction);
+    }
+    CHECK(!loud.empty() && loud.front() - (now - 1000) == 500);
 }
 
 static const reluva::test::Suite

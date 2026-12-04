@@ -351,7 +351,9 @@ bool DynamicMusic::start(const MusicSet &set, const std::array<std::shared_ptr<c
     _positions = {};
     _on = true;
     _pending = false;
-    _requested = _current = kExplore;
+    _requested = _current = _heard = kExplore;
+    _unheard.clear();
+    _nowMs = nowMs;
     _playing = {};
     _playing.handle = _mixer.play(_sounds[kExplore], audio::SoundType::kMusic, 0);
     _playing.startMs = nowMs;
@@ -365,6 +367,7 @@ void DynamicMusic::stop() {
             _mixer.stop(f->handle);
             f->handle = audio::kNoSound;
         }
+    _unheard.clear();
     _on = false;
     _sounds = {};
 }
@@ -386,10 +389,15 @@ void DynamicMusic::request(std::string_view state) {
 }
 
 double DynamicMusic::seconds(int id) const {
-    if (!loaded(id) || _playing.handle == audio::kNoSound)
+    if (!loaded(id))
         return 0;
     const auto &sound = _sounds[size_t(id)];
     const double length = double(sound->frames()) / sound->rate;
+    // Switched to and not heard yet: decoded on from where it was put.
+    if (!_unheard.empty() && _unheard.back().id == id)
+        return std::min(_unheard.back().position + double(_nowMs - _unheard.back().madeMs) * 0.001, length);
+    if (_heard != id || _playing.handle == audio::kNoSound)
+        return 0;
     if (!_mixer.isPlaying(_playing.handle))
         return length;
     return std::min(_mixer.position(_playing.handle) / sound->rate + decodeLead, length);
@@ -402,29 +410,39 @@ double DynamicMusic::remaining(int id) const {
     return double(sound->frames()) / sound->rate - seconds(id);
 }
 
-void DynamicMusic::switchTo(int id, bool instant, uint64_t nowMs) {
+void DynamicMusic::switchTo(int id, bool instant, uint64_t nowMs, bool fadeOut) {
     // As 0x427e50: the track playing fades out over a second, kept where it
     // got to; the new one plays on from where it was left, fading in, or at
-    // once at full volume.
+    // once at full volume. Both are decoded after what's already decoded
+    // (0x428009), so heard decodeLead later.
+    if (loaded(_current))
+        _positions[size_t(_current)] = seconds(_current);
+    _current = id;
+    if (debug && print)
+        print("^6S_SwitchDynamicTracks( \"" + trackName(id) + "\" )\n");
+    const Switch s{id, instant, fadeOut, loaded(id) ? _positions[size_t(id)] : 0, nowMs};
+    if (decodeLead > 0)
+        _unheard.push_back(s);
+    else
+        hear(s, nowMs);
+}
+
+void DynamicMusic::hear(const Switch &s, uint64_t nowMs) {
     if (_fading.handle != audio::kNoSound)
         _mixer.stop(_fading.handle);
-    if (loaded(_current) && _playing.handle != audio::kNoSound)
-        _positions[size_t(_current)] = seconds(_current);
     _fading = _playing;
     _fading.startMs = nowMs;
     _fading.target = 0;
     _playing = {};
-    _current = id;
-    if (debug && print)
-        print("^6S_SwitchDynamicTracks( \"" + trackName(id) + "\" )\n");
-    if (!loaded(id))
+    _heard = s.id;
+    if (!loaded(s.id))
         return; // silence, or a piece the set hasn't
-    const auto &sound = _sounds[size_t(id)];
-    _playing.handle = _mixer.play(sound, audio::SoundType::kMusic, instant ? audio::kMaxVolume : 0);
-    _mixer.seek(_playing.handle, _positions[size_t(id)] * sound->rate);
+    const auto &sound = _sounds[size_t(s.id)];
+    _playing.handle = _mixer.play(sound, audio::SoundType::kMusic, s.instant ? audio::kMaxVolume : 0);
+    _mixer.seek(_playing.handle, s.position * sound->rate);
     _playing.startMs = nowMs;
-    _playing.target = 255;
-    _playing.volume = instant ? 255 : 0;
+    _playing.target = s.fadeOut ? 0 : 255;
+    _playing.volume = s.instant ? 255 : 0;
 }
 
 bool DynamicMusic::exitPoint(int state, int &track, float &entry) const {
@@ -506,6 +524,11 @@ void DynamicMusic::setVolume(Fade &f, uint64_t nowMs) {
 void DynamicMusic::update(uint64_t nowMs) {
     if (!_on)
         return;
+    _nowMs = nowMs;
+    while (!_unheard.empty() && double(nowMs - _unheard.front().madeMs) >= decodeLead * 1000) {
+        hear(_unheard.front(), nowMs);
+        _unheard.pop_front();
+    }
     if (debug == 2 && print)
         print(status());
     // Whether the state asked for may cut in now (0x42d6e0): death always,
@@ -598,9 +621,7 @@ void DynamicMusic::update(uint64_t nowMs) {
             const int id = _current;
             _current = kSilence;
             _positions[size_t(id)] = 0;
-            switchTo(id, false, nowMs);
-            if (id == kDeath)
-                _playing.target = 0;
+            switchTo(id, false, nowMs, id == kDeath);
         }
     }
     setVolume(_playing, nowMs);
