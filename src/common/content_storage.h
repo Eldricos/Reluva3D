@@ -770,6 +770,43 @@ inline std::string receiptHex(std::string_view bytes) {
 
 } // namespace contentStorageDetail
 
+/** Reconcile an interrupted receipt transaction, never manufacture a receipt
+ * from matching output alone. The caller retains the reviewed operation
+ * and excludes competing writers throughout inspection and reconciliation.
+ */
+inline ConfigReconcileResult reconcileSaveCompletionReceipt(
+    const ContentSaveReceipt &receipt, const std::filesystem::path &source,
+    const std::filesystem::path &destination, const std::vector<ProtectedContentRoot> &sources,
+    const std::vector<ContentSaveCopyEntry> &reviewed, uint64_t byteLimit) {
+    const auto blocked = [](Error error) {
+        return ConfigReconcileResult{ConfigReconcileState::kBlocked, std::move(error)};
+    };
+    std::string evidence;
+    if (Error e = contentStorageDetail::encodeSaveReceipt(receipt, source, destination, reviewed, evidence))
+        return blocked(std::move(e));
+    if (Error e = contentStorageDetail::checkReceiptLocation(receipt, source, destination, sources))
+        return blocked(std::move(e));
+    std::pair<uint64_t, uint64_t> identity;
+    if (Error e = contentStorageDetail::directoryIdentity(destination, identity))
+        return blocked(std::move(e));
+    if (Error e = inspectPublishedSaveMigration(destination, sources, reviewed, byteLimit))
+        return blocked(std::move(e));
+    const auto validate = [&](const Config &file) -> Error {
+        if (file.get("completion", "evidence") != contentStorageDetail::receiptHex(evidence) ||
+            file.get("completion", "volume") != std::to_string(identity.first) ||
+            file.get("completion", "object") != std::to_string(identity.second))
+            return Error::fail("Receipt transaction does not match reviewed operation");
+        std::pair<uint64_t, uint64_t> current;
+        if (Error e = contentStorageDetail::directoryIdentity(destination, current))
+            return e;
+        if (current != identity)
+            return Error::fail("Receipt transaction destination identity changed");
+        return inspectPublishedSaveMigration(destination, sources, reviewed, byteLimit);
+    };
+    return Config::reconcileSaveTransactionDetailed(receipt.path, kProfileIniLimit,
+                                                     IniValueEncoding::kManaged, validate);
+}
+
 /** Verify a persisted receipt against exact reviewed bytes and current output.
  * This is local evidence, not authentication or permission to activate data.
  */
@@ -820,7 +857,8 @@ inline ContentSavePublicationResult publishContentSaveMigration(
     const std::filesystem::path &source, const std::filesystem::path &destination,
     const std::vector<ProtectedContentRoot> &sources, const std::vector<ContentSaveCopyEntry> &observed,
     const std::vector<ContentSaveCopyEntry> &reviewed, uint64_t byteLimit,
-    const ContentSavePublicationFault &fault = {}, const ContentSaveReceipt *receipt = nullptr) {
+    const ContentSavePublicationFault &fault = {}, const ContentSaveReceipt *receipt = nullptr,
+    const ConfigSaveFault &receiptFault = {}) {
     const auto refused = [](Error e) {
         return ContentSavePublicationResult{ContentSavePublicationState::kRefused, std::move(e)};
     };
@@ -838,10 +876,14 @@ inline ContentSavePublicationResult publishContentSaveMigration(
         return refused(std::move(e));
     Config completion;
     std::string evidence;
+    if (receiptFault && !receipt)
+        return refused(Error::fail("Receipt fault requires a receipt"));
     if (receipt) {
         if (Error e = contentStorageDetail::encodeSaveReceipt(*receipt, source, destination, checked, evidence))
             return refused(std::move(e));
         if (Error e = contentStorageDetail::checkReceiptLocation(*receipt, source, destination, sources))
+            return refused(std::move(e));
+        if (Error e = Config::checkNoPendingTransaction(receipt->path))
             return refused(std::move(e));
         if (Error e = completion.loadStrict(receipt->path, true, kProfileIniLimit, IniValueEncoding::kManaged))
             return refused(std::move(e));
@@ -1024,8 +1066,9 @@ inline ContentSavePublicationResult publishContentSaveMigration(
         completion.set("completion", "evidence", contentStorageDetail::receiptHex(evidence));
         completion.set("completion", "volume", std::to_string(reservation.first));
         completion.set("completion", "object", std::to_string(reservation.second));
-        if (Error e = completion.saveRecoverable())
-            return incomplete(std::move(e));
+        const auto saved = completion.saveRecoverableDetailed(receiptFault);
+        if (saved.error)
+            return incomplete(saved.error);
         if (Error e = inspectSaveCompletionReceipt(*receipt, source, destination, sources, checked, byteLimit))
             return incomplete(std::move(e));
     }

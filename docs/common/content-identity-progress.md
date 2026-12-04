@@ -678,6 +678,19 @@ Normal CI has not yet run against dd6fe22. Record this baseline and
 trigger normal push CI through the ledger update. No source changes
 are included in this update.
 
+### Receipt transaction reconciliation
+
+Add explicit operation-bound reconciliation for interrupted completion
+receipt transactions. Require exact current output and destination
+identity, and validate every journal generation against reviewed
+evidence before the shared Config reconciler can finalize it. No
+transaction is a no-op, not permission to construct missing evidence.
+Refuse pending receipt reuse before destination reservation. Expose a
+receipt-specific persistence fault hook for deterministic regression
+fixtures covering interrupted receipt publication, mismatched evidence,
+reuse refusal and repeat reconciliation. Native build, tests and
+formatting are pending. No automatic activation or recovery is added.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
