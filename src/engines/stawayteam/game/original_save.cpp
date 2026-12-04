@@ -229,4 +229,28 @@ std::vector<TeamMember> originalTeam(const OriginalGame &game, const std::vector
     return team;
 }
 
+std::vector<std::string> originalChosen(const OriginalGame &game) {
+    // CStarTrekNetSaveData's Selected List, a CCurrentSelectList, whose
+    // Currently Selected each name one by Who Is Selected (0x5b1d04,
+    // 0x5b2795); the first player's is this one's.
+    std::vector<std::pair<long, std::string>> chosen;
+    const TextObject *players = game.data->object("Net Player Info");
+    const std::vector<const TextField *> each = players ? players->items() : std::vector<const TextField *>{};
+    const TextObject *player = each.empty() ? nullptr : each.front()->object.get();
+    const TextObject *list = player ? player->object("Selected List") : nullptr;
+    const TextObject *selected = list ? list->object("Currently Selected") : nullptr;
+    for (const TextField *item : selected ? selected->items() : std::vector<const TextField *>{}) {
+        if (!item->object)
+            continue;
+        const std::string who = text(*item->object, "Who Is Selected");
+        if (!who.empty())
+            chosen.emplace_back(item->object->integer("Handle").value_or(0), who.substr(0, who.find(' ')));
+    }
+    std::stable_sort(chosen.begin(), chosen.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+    std::vector<std::string> out;
+    for (auto &[handle, id] : chosen)
+        out.push_back(std::move(id));
+    return out;
+}
+
 } // namespace reluva::stawayteam

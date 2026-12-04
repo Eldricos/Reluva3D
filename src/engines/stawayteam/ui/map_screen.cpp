@@ -1008,6 +1008,7 @@ void MapScreen::showDialog(const std::string &script, const std::string &line, c
     // (0x4362f1), and a moment after; its time stands still while the
     // voice plays or the game's paused (0x435f54).
     const auto voice = voiceOver(_data, line);
+    _dialogLine = line;
     _dialogLeft = kDialogAfter;
     if (voice && voice->rate > 0 && voice->channels > 0) {
         const float length = float(voice->samples.size()) / float(voice->rate * voice->channels);
@@ -1039,8 +1040,29 @@ void MapScreen::speak(const Speech &speech) {
     if (_dialogVoice != audio::kNoSound)
         _mixer->stop(_dialogVoice);
     _dialogVoice = audio::kNoSound;
+    _dialogLine = speech.name;
     if (auto voice = voiceOver(_data, speech.name))
         _dialogVoice = _mixer->play(voice, audio::SoundType::kSpeech);
+}
+
+void MapScreen::resumeVoice(float at) {
+    // Reluva's own, as the original's saves name no voice-over playing
+    // (CStarTrekSaveData's Info String, Info Icon and Info Time only,
+    // 0x5b3c96); the joined copy's voices are the host's.
+    if (at < 0.0f || _following)
+        return;
+    const auto voice = voiceOver(_data, _dialogLine);
+    if (!voice || voice->rate <= 0 || voice->channels <= 0)
+        return;
+    const float length = float(voice->samples.size()) / float(voice->rate * voice->channels);
+    if (at >= length)
+        return;
+    if (_options.playVoiceovers && _mixer) {
+        _dialogVoice = _mixer->play(voice, audio::SoundType::kSpeech);
+        _mixer->seek(_dialogVoice, double(at) * voice->rate);
+    } else {
+        _dialogLeft += length - at;
+    }
 }
 
 void MapScreen::playScripts(float seconds) {

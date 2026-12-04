@@ -55,6 +55,13 @@ Campaign originalCampaign(const OriginalGame &game, const SaveGame &save, const 
  */
 std::vector<TeamMember> originalTeam(const OriginalGame &game, const std::vector<TeamMember> &roster);
 
+/**
+ * The officers the player had chosen, as the Object IDs of their parts on
+ * the maps, in the order of their Handles: the first player's Selected
+ * List (`Net Player Info`).
+ */
+std::vector<std::string> originalChosen(const OriginalGame &game);
+
 /** The mission a save's mission choice names ("Mission 03/Mission 03"), or 0. */
 int originalMission(const std::string &choice);
 

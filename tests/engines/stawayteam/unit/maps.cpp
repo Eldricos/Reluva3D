@@ -1039,6 +1039,126 @@ void testSavedParts() {
     CHECK(screen.enemies().size() == 2 && screen.enemies()[0].health == 30.0f && screen.enemies()[1].health == 95.0f);
 }
 
+void testSavedUnderway() {
+    // What an original's save had under way: an action queued a second on
+    // from its clock, a series at its second action, Ann standing in the
+    // gate she's already set off, and Bob alone chosen.
+    const std::string zax =
+        "CLayerSaveData\n{\n\tWidth=1000\n\tHeight=1000\n\tView Position=100.000000,100.000000\n"
+        "\tTree List=CSortList2D\n\t{\n"
+        "\t\tLevel Part=CEntityStarTrekTeamMember\n\t\t{\n\t\t\tObject ID=0x10\n\t\t\tModel=Bodies/Body\n"
+        "\t\t\tPosition X=200\n\t\t\tPosition Y=100\n\t\t\tTeam Member Info=Ann\n\t\t\tUpdates Since Relocate=100\n\t\t}\n"
+        "\t\tLevel Part=CEntityStarTrekTeamMember\n\t\t{\n\t\t\tObject ID=0x11\n\t\t\tModel=Bodies/Body\n"
+        "\t\t\tPosition X=400\n\t\t\tPosition Y=100\n\t\t\tTeam Member Info=Bob\n\t\t}\n"
+        "\t\tLevel Part=CEntityBase\n\t\t{\n\t\t\tName=Gate\n\t\t\tVisible=0\n"
+        "\t\t\tActivity=Array\n\t\t\t{\n\t\t\t\tItem Count=1\n\t\t\t\tActivity=CTouchingOvalTriggerAI\n\t\t\t\t{\n"
+        "\t\t\t\t\tTriggered By Players=1\n\t\t\t\t\tTouching LayerPart=0x10 (CEntityStarTrekTeamMember)\n"
+        "\t\t\t\t\tEnter Action=CActivateAction\n\t\t\t\t\t{\n\t\t\t\t\t\tTarget Name=Bell\n\t\t\t\t\t}\n"
+        "\t\t\t\t\tX Radius=20\n\t\t\t\t\tYX Ratio=0.5\n\t\t\t\t}\n\t\t\t}\n"
+        "\t\t\tPosition X=200\n\t\t\tPosition Y=100\n\t\t}\n"
+        "\t\tLevel Part=CEntityBase\n\t\t{\n\t\t\tName=Steps\n\t\t\tVisible=0\n"
+        "\t\t\tActivity=Array\n\t\t\t{\n\t\t\t\tItem Count=1\n\t\t\t\tActivity=CRelayAI\n\t\t\t\t{\n"
+        "\t\t\t\t\tAction=CSeriesAction\n\t\t\t\t\t{\n\t\t\t\t\t\tAction=Array\n\t\t\t\t\t\t{\n"
+        "\t\t\t\t\t\t\tItem Count=2\n\t\t\t\t\t\t\tAction=CActivateAction\n\t\t\t\t\t\t\t{\n"
+        "\t\t\t\t\t\t\t\tTarget Name=First\n\t\t\t\t\t\t\t}\n\t\t\t\t\t\t\tAction=CActivateAction\n\t\t\t\t\t\t\t{\n"
+        "\t\t\t\t\t\t\t\tTarget Name=Second\n\t\t\t\t\t\t\t}\n\t\t\t\t\t\t}\n"
+        "\t\t\t\t\t\tNext Action Index=1\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t}\n"
+        "\t\tLevel Part=CRenderablePolygon\n\t\t{\n\t\t\tName=Arrow\n\t\t\tActive=0\n"
+        "\t\t\tPolygon=10, 10, 20, 10, 20, 20, 10\n\t\t}\n"
+        "\t\tLevel Part=CRenderablePolygon\n\t\t{\n\t\t\tName=Bell\n\t\t\tActive=0\n"
+        "\t\t\tPolygon=10, 10, 20, 10, 20, 20, 10\n\t\t}\n"
+        "\t\tLevel Part=CRenderablePolygon\n\t\t{\n\t\t\tName=First\n\t\t\tActive=0\n"
+        "\t\t\tPolygon=10, 10, 20, 10, 20, 20, 10\n\t\t}\n"
+        "\t\tLevel Part=CRenderablePolygon\n\t\t{\n\t\t\tName=Second\n\t\t\tActive=0\n"
+        "\t\t\tPolygon=10, 10, 20, 10, 20, 20, 10\n\t\t}\n"
+        "\t}\n"
+        "\tAction Queue=CActionQueue\n\t{\n\t\tItems=Array\n\t\t{\n\t\t\tItem Count=1\n"
+        "\t\t\tItem=CActionQueueItem\n\t\t\t{\n\t\t\t\tTime To Execute=101\n"
+        "\t\t\t\tAction=CActivateAction\n\t\t\t\t{\n\t\t\t\t\tTarget Name=Arrow\n\t\t\t\t}\n"
+        "\t\t\t\tInstigator=0x10 (CEntityStarTrekTeamMember)\n\t\t\t\tTriggerPart=\n\t\t\t}\n\t\t}\n\t}\n"
+        "}\n";
+    MemoryArchive data;
+    data.files["Levels/Test.zax"] = std::vector<uint8_t>(zax.begin(), zax.end());
+    data.files["Cache/Models/Bodies/Body.mdl16"] = modelFile("Body", 1, 1, 95.0f);
+    TextObject rules;
+    CHECK(!readTextObject("CRules\n{\n\tCustom Rules=CCustomRules\n\t{\n\t\tScreen Pos=0,0\n"
+                          "\t\tScreen Size=200,200\n\t}\n}\n",
+                          rules));
+    GameOptions options;
+    TeamMember ann;
+    ann.id = ann.firstName = "Ann";
+    ann.bodyModel = "Bodies/Body";
+    TeamMember bob = ann;
+    bob.id = bob.firstName = "Bob";
+    GameMap map;
+    CHECK(!loadMap(data, "Levels/Test.zax", map));
+    MapScreen screen(data, rules, map, options, 0, {ann, bob}, {}, nullptr, true);
+    screen.restoreTeam();
+    screen.restoreUnderway(100.0, {"0x11"});
+    CHECK(!screen.officers()[0].chosen && screen.officers()[1].chosen && screen.selected() == 1);
+    uint64_t now = 0;
+    screen.update(now += 50);
+    for (int i = 0; i < 10; ++i)
+        screen.update(now += 50);
+    CHECK(!screen.partState(4).active && !screen.partState(5).active);
+    while (now < 1500)
+        screen.update(now += 50);
+    CHECK(screen.partState(4).active && !screen.partState(5).active);
+    TextObject relay;
+    CHECK(!readTextObject("CTriggerRelayAction\n{\n\tRelay Name=Steps\n}\n", relay));
+    screen.runAction(&relay);
+    CHECK(!screen.partState(6).active && screen.partState(7).active);
+}
+
+void testVoiceKept() {
+    // A dialog's voice-over half played as the game's saved goes on from
+    // there as it's loaded.
+    std::vector<uint8_t> wav = {'R', 'I', 'F', 'F', 0,  0, 0,   0,   'W', 'A',  'V',  'E',  'f',  'm',  't',
+                                ' ', 16,  0,   0,   0,  1, 0,   1,   0,   0x22, 0x56, 0,    0,    0x44, 0xac,
+                                0,   0,   2,   0,   16, 0, 'd', 'a', 't', 'a',  0x88, 0x58, 0x01, 0};
+    wav.resize(wav.size() + 22050 * 4, 1); // two seconds of mono 16-bit at 22050
+    const uint32_t riff = uint32_t(wav.size() - 8);
+    for (int i = 0; i < 4; ++i)
+        wav[size_t(4 + i)] = uint8_t(riff >> (8 * i));
+    const std::string zax = "CLayerSaveData\n{\n\tWidth=1000\n\tHeight=1000\n\tTree List=CSortList2D\n\t{\n\t}\n}\n";
+    MemoryArchive data;
+    data.files["Levels/Test.zax"] = std::vector<uint8_t>(zax.begin(), zax.end());
+    data.files["Levels/Mission 01/Line1.ogg"] = wav;
+    GameMap map;
+    CHECK(!loadMap(data, "Levels/Test.zax", map));
+    TextObject rules;
+    CHECK(!readTextObject("CRules\n{\n\tCustom Rules=CCustomRules\n\t{\n\t\tScreen Pos=0,0\n"
+                          "\t\tScreen Size=200,200\n\t}\n}\n",
+                          rules));
+    GameOptions options;
+    TeamMember officer;
+    officer.firstName = "Ann";
+    audio::Mixer mixer(22050);
+    MapScreen screen(data, rules, map, options, 0, {officer}, {}, &mixer);
+    TextObject dialog;
+    CHECK(!readTextObject("CInfoDialogAction\n{\n\tScript=Mission 01/Mission 01\n\tLine=Line1\n"
+                          "\tWho is speaking=Data\n}\n",
+                          dialog));
+    screen.runAction(&dialog);
+    CHECK(mixer.isTypePlaying(audio::SoundType::kSpeech));
+    std::vector<int16_t> out(size_t(22050 + 100) * 2); // stereo
+    mixer.mix(out.data(), 22050);
+    StateIo saved;
+    screen.stateRoots("Test|", saved);
+    screen.state(saved);
+
+    audio::Mixer other(22050);
+    MapScreen back(data, rules, map, options, 0, {officer}, {}, &other, true);
+    StateIo in(saved.data(), [&](const std::string &name) -> const TextObject * {
+        return name.starts_with("Test|") ? back.stateRoot(name.substr(5)) : nullptr;
+    });
+    back.state(in);
+    CHECK(!in.failed() && other.isTypePlaying(audio::SoundType::kSpeech));
+    // Half through: a second more ends it.
+    other.mix(out.data(), 22050 + 100);
+    CHECK(!other.isTypePlaying(audio::SoundType::kSpeech));
+}
+
 void testSpawnPoints() {
     // Ann, a scientist, at "science 1" before the away team's points,
     // which doesn't turn her (Set Facing Angle 0); Bob at Away Team Spawn
@@ -4416,4 +4536,6 @@ static const reluva::test::Suite
                {"script on another map", [](const std::filesystem::path &) { testScriptOnAnotherMap(); }},
                {"patrol path", [](const std::filesystem::path &) { testPatrolPath(); }},
                {"saved parts", [](const std::filesystem::path &) { testSavedParts(); }},
+               {"saved under way", [](const std::filesystem::path &) { testSavedUnderway(); }},
+               {"voice kept", [](const std::filesystem::path &) { testVoiceKept(); }},
            });

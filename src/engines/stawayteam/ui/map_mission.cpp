@@ -53,9 +53,11 @@ void MapScreen::arrive(size_t officer, const Officer &state, float x, float y) {
 
 void MapScreen::restoreOfficer(Officer &o, const MapPart &p) {
     // As the saved game had them: their hit points (Cur Damage), their
-    // facing, and their items with their counts, charge and setting; their
-    // move the button's, Team Member Move State 0 crouching, 1 walking, 2
-    // running (inferred: the button's order, 0x51a600).
+    // facing, how long they've stood there (Updates Since Relocate), and
+    // their items with their counts, charge and setting; their move the
+    // button's, Team Member Move State 0 crouching, 1 walking, 2 running
+    // (inferred: the button's order, 0x51a600).
+    o.settled = p.settled;
     if (p.hitPoints > 0.0f)
         o.health = std::min(o.maxHealth, p.hitPoints);
     o.direction = animation(p.model, "Idle").direction(p.angle);
@@ -87,20 +89,28 @@ void MapScreen::restoreOfficer(Officer &o, const MapPart &p) {
             o.item = int(k);
 }
 
+int MapScreen::officerOfPart(size_t part) const {
+    const MapPart &p = _map.parts[part];
+    if (p.className != "CEntityStarTrekTeamMember")
+        return -1;
+    for (size_t i = 0; i < _officers.size(); ++i)
+        if (lower(p.teamMemberInfo) == lower(_team[_officers[i].member].id))
+            return int(i);
+    return -1;
+}
+
 void MapScreen::restoreTeam() {
     _scripts.clear();
     _teamShown = true;
     for (size_t i = 0; i < _officers.size(); ++i) {
         Officer &o = _officers[i];
         for (size_t part = 0; part < _map.parts.size(); ++part) {
-            const MapPart &p = _map.parts[part];
-            if (_partStates[part].deleted || p.className != "CEntityStarTrekTeamMember" ||
-                lower(p.teamMemberInfo) != lower(_team[o.member].id))
+            if (_partStates[part].deleted || officerOfPart(part) != int(i))
                 continue;
             placeOf(part, o.x, o.y);
             o.present = true;
             _partStates[part].deleted = true;
-            restoreOfficer(o, p);
+            restoreOfficer(o, _map.parts[part]);
             break;
         }
     }
@@ -110,6 +120,133 @@ void MapScreen::restoreTeam() {
             choose(i);
             break;
         }
+}
+
+namespace {
+
+// A reference's Object ID: "0x0CAC0DA0 (CEntityStarTrekTeamMember)" names
+// 0x0CAC0DA0; empty for none.
+std::string referenceId(const std::string *value) {
+    if (!value)
+        return {};
+    return lower(value->substr(0, value->find(' ')));
+}
+
+// The object in `o`, or within it, whose Object ID is `id`.
+const TextObject *objectWithId(const TextObject &o, const std::string &id) {
+    if (const std::string *own = o.value("Object ID"); own && lower(*own) == id)
+        return &o;
+    for (const TextField &f : o.fields)
+        if (f.object)
+            if (const TextObject *found = objectWithId(*f.object, id))
+                return found;
+    return nullptr;
+}
+
+// Each object in `o`, it too, by `each`.
+void eachObject(const TextObject &o, const std::function<void(const TextObject &)> &each) {
+    each(o);
+    for (const TextField &f : o.fields)
+        if (f.object)
+            eachObject(*f.object, each);
+}
+
+} // namespace
+
+void MapScreen::restoreUnderway(double clock, const std::vector<std::string> &chosen) {
+    if (!_map.object)
+        return;
+    std::map<std::string, size_t> byId;
+    for (size_t i = 0; i < _map.parts.size(); ++i)
+        if (!_map.parts[i].objectId.empty())
+            byId.emplace(lower(_map.parts[i].objectId), i);
+    const auto partOf = [&](const std::string *ref) {
+        const auto it = byId.find(referenceId(ref));
+        return it == byId.end() ? -1 : int(it->second);
+    };
+    // As an instigator: an officer by their place, an enemy as
+    // kEnemyInstigator less its own.
+    const auto instigatorOf = [&](int part) {
+        if (part < 0)
+            return -1;
+        if (const int officer = officerOfPart(size_t(part)); officer >= 0)
+            return officer;
+        const auto enemy = _enemyOfPart.find(size_t(part));
+        return enemy == _enemyOfPart.end() ? -1 : kEnemyInstigator - int(enemy->second);
+    };
+
+    // The actions waiting: each CActionQueueItem's Action at its Time To
+    // Execute, on the game's clock (0x4123e0), which the save keeps as
+    // Simulation Time (0x5b484d), with its instigator and trigger (the
+    // item's fields, 0x411b60).
+    const TextObject *queue = _map.object->object("Action Queue");
+    const TextObject *items = queue ? queue->object("Items") : nullptr;
+    for (const TextField *item : items ? items->items() : std::vector<const TextField *>{}) {
+        const TextObject *queued = item->object.get();
+        if (!queued)
+            continue;
+        const TextObject *action = queued->object("Action");
+        if (!action)
+            if (const std::string id = referenceId(queued->value("Action")); !id.empty())
+                action = objectWithId(*_map.object, id);
+        if (!action)
+            continue;
+        const float left = float(queued->number("Time To Execute").value_or(clock) - clock);
+        _delayed.push_back({std::max(0.0f, left), action, instigatorOf(partOf(queued->value("Instigator"))),
+                            partOf(queued->value("TriggerPart"))});
+    }
+
+    // Each series' next action, its Next Action Index.
+    eachObject(*_map.object, [&](const TextObject &o) {
+        if (o.className == "CSeriesAction" || o.className == "CShuffledSeriesAction")
+            if (const auto next = o.integer("Next Action Index"); next && *next > 0)
+                _series[&o] = size_t(*next);
+    });
+
+    // A touching trigger's one in it (Touching LayerPart, 0x417460), and
+    // its Next Repeat Time, on the game's clock (0x4174d9; past it in
+    // every one of the saves that's been looked at, inferred).
+    for (Trigger &t : _triggers) {
+        const int part = partOf(t.ai->value("Touching LayerPart"));
+        if (part < 0)
+            continue;
+        const int who = instigatorOf(part);
+        if (who == -1)
+            continue;
+        t.occupied = true;
+        t.occupant = who;
+        if (const auto next = t.ai->number("Next Repeat Time"))
+            t.repeatIn = std::max(0.0f, float(*next - clock));
+    }
+
+    // The enemies' AIs part done: the AI a series is at (Current AI), and
+    // a limited-time one's seconds gone, its Max Time less its Time Left.
+    for (Enemy &e : _enemies)
+        for (const TextObject *activity : _map.parts[e.part].activities)
+            eachObject(*activity, [&](const TextObject &o) {
+                if (o.className == "CSeriesAI") {
+                    if (const auto at = o.integer("Current AI"); at && *at > 0)
+                        e.progress[&o].index = size_t(*at);
+                } else if (o.className == "CLimitedTimeAI") {
+                    const double left = o.number("Time Left").value_or(0.0);
+                    if (left > 0.0)
+                        e.progress[&o].time = std::max(0.0f, float(o.number("Max Time").value_or(left) - left));
+                }
+            });
+
+    // Those chosen, the first of them the one shown (inferred).
+    int first = -1;
+    for (const std::string &id : chosen) {
+        const auto it = byId.find(lower(id));
+        const int officer = it == byId.end() ? -1 : officerOfPart(it->second);
+        if (officer < 0 || !_officers[size_t(officer)].present || _officers[size_t(officer)].chosen)
+            continue;
+        choose(officer, first >= 0);
+        if (first < 0)
+            first = officer;
+    }
+    if (first >= 0 && _officers[size_t(first)].chosen)
+        _selected = first;
 }
 
 void MapScreen::depart(size_t officer) {

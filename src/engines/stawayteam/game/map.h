@@ -34,6 +34,7 @@ struct GroundMap {
 struct MapPart {
     std::string className; // "CEntityBase", "CRenderablePolygon"...
     std::string name;      // how scripts name it; mostly empty
+    std::string objectId;  // its Object ID ("0x0CAC0DA0"), how a saved game's references name it
     std::string model;     // of Cache/Models; empty for a polygon
     std::string sequence;  // the model's sequence shown ("Idle")
     float x = 0.0f;        // where it stands, in the map's pixels

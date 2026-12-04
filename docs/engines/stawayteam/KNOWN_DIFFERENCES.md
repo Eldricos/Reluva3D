@@ -43,8 +43,7 @@ None yet.
   [systems/network.md](systems/network.md#a-mission-over-the-network).
 - **Saved games** are Reluva's own, not the game's: Reluva reads the
   game's, but the game can't read Reluva's, and a game's save comes back
-  in part, as [systems/menus.md](systems/menus.md#in-reluva) says; a voice-over playing as the game's saved isn't heard again
-  as it's loaded ([systems/menus.md](systems/menus.md#saved-games)).
+  in part, as [systems/menus.md](systems/menus.md#in-reluva) says.
 - **Keys' names**: a key that types something is named as the player's
   layout names it, as in the game; the others (Shift, Num +, Left) keep
   Windows' English names, where the game has the names in the player's
@@ -69,6 +68,9 @@ None yet.
 - **The game's options** are kept in `options.ini` where Reluva keeps
   the game's files, not where the game keeps them
   ([systems/menus.md](systems/menus.md#the-settings-window)).
+- **A voice-over playing as the game's saved** goes on from where it
+  was as Reluva's save is loaded; the original's saves name none
+  ([systems/menus.md](systems/menus.md#in-reluva)).
 - **The data viewer** (`reluva-viewer`): the game's pictures, sequences,
   models, fonts, sounds and objects, a page each
   ([README.md](README.md#using-it)).

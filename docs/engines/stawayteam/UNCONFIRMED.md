@@ -21,8 +21,9 @@ None now.
 
 ## Inferred
 
-- **The original's saves:** the missions' time as the total less the
-  mission's, and a team member's move state's numbers
+- **The original's saves:** the missions' time as the game's clock less
+  the mission's; a team member's move state's numbers; a trigger's Next
+  Repeat Time on the clock; the first officer chosen the one shown
   ([systems/menus.md](systems/menus.md#the-originals-saves)).
 - **Skipping a camera script:** the info line cleared, as Reluva reads
   `0x5c9d80`'s empty message
@@ -58,6 +59,11 @@ None now.
 
 <!-- Items confirmed or corrected since: the date, and how. Once the page
 it belongs to says so, an item can go. -->
+- **December 2026, traced in the program and the saves:** a save's
+  `Total Time` is the game's clock, `Simulation Time`, the 0.017 a
+  Mission 1 save has past its `Mission Time` (`0x5c7bc4`, `0x5b484d`);
+  the program saves no noises (`0x5191a0`) and no voice-over playing
+  (`0x5b3c96`).
 - **November 2026, traced in the program:** a `CGotoTargetsAI` with none
   free gives up without its Done Action, and one that finds its target
   taken as it arrives gives up too (`0x437ae4`); a process's shot's line

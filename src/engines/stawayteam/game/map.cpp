@@ -147,6 +147,7 @@ MapPart readPart(const std::string &className, const TextObject &o) {
     MapPart part;
     part.className = className;
     part.name = text(o, "Name");
+    part.objectId = text(o, "Object ID");
     // A spawn point's facing, in its AI (CSpawnPointAI).
     if (const TextObject *activity = o.object("Activity"))
         for (const TextField *ai : activity->items()) {

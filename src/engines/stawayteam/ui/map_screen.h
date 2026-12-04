@@ -587,6 +587,15 @@ public:
      * scripts don't play again.
      */
     void restoreTeam();
+    /**
+     * For a map from one of the original's saves, after restoreTeam: what
+     * was under way as it was saved, against the game's clock then,
+     * `clock` (Simulation Time): the actions waiting in its Action Queue,
+     * each series' next action, the touching triggers' occupants and
+     * repeats, the enemies' series and limited-time AIs; and the officers
+     * chosen, `chosen` holding the Object IDs of their parts, in order.
+     */
+    void restoreUnderway(double clock, const std::vector<std::string> &chosen);
     /** Officer `officer` leaves this map. */
     void depart(size_t officer);
     /** Where the part named `name` stands; false if there's none. */
@@ -1052,6 +1061,8 @@ private:
     const Animation &animation(const std::string &model, const std::string &sequence);
     // The officer at (x, y) on the map, or -1.
     int officerAt(float x, float y) const;
+    // The officer whose saved part is part `part`, by its Team Member Info; -1 for none.
+    int officerOfPart(size_t part) const;
     void drawPolygon(const std::function<uint8_t *(int)> &rowOf, int w, int h, int cellX, int cellY,
                      const MapPart &part);
     const image::Image &texture(const std::string &name);
@@ -1225,6 +1236,7 @@ private:
     std::string _dialogSpeaker; // their icon's
     image::Image _dialogIcon;
     audio::SoundHandle _dialogVoice = audio::kNoSound;
+    std::string _dialogLine; // the line whose voice-over that is
     float _dialogLeft = 0.0f;
     // The voice-overs begun, so that a copy that joined hears the host's:
     // how many all told and the last few, a dialog's line or a sound's
@@ -1235,6 +1247,8 @@ private:
     };
     void spoke(const std::string &name, bool dialog);
     void speak(const Speech &speech);
+    // The dialog's voice-over, saved `at` seconds in (below 0: none), on from there.
+    void resumeVoice(float at);
     uint32_t _spoken = 0;
     std::vector<Speech> _speeches; // at most kSpeechKept, the newest last
     static constexpr size_t kSpeechKept = 8;

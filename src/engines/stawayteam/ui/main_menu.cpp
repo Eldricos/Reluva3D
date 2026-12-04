@@ -559,12 +559,15 @@ void MainMenu::loadOriginal(const SaveGame &save) {
     // Each map as it stood, by its Partial File Name ("Mission 03/03
     // Outpost"), without its spawn actions or camera scripts again.
     MapScreen *shown = nullptr;
+    const double clock = game.data->number("Simulation Time").value_or(0.0);
+    const std::vector<std::string> chosen = originalChosen(game);
     for (size_t i = 0; i < game.maps.size(); ++i) {
         const std::string *name = game.maps[i]->value("Partial File Name");
         MapScreen *map = name && !name->empty() ? openMap(*name, true, game.maps[i]) : nullptr;
         if (!map)
             continue;
         map->restoreTeam();
+        map->restoreUnderway(clock, chosen);
         if (int(i) == game.shownMap || !shown)
             shown = map;
     }
@@ -587,7 +590,7 @@ void MainMenu::loadOriginal(const SaveGame &save) {
 namespace {
 
 // The version of what gameState writes.
-constexpr int kStateVersion = 4;
+constexpr int kStateVersion = 5;
 
 void stateOf(StateIo &s, Campaign &c) {
     s.io(c.mission);

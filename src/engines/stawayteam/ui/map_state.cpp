@@ -342,6 +342,13 @@ void MapScreen::state(StateIo &s) {
     s.io(_dialogText);
     s.io(_dialogSpeaker);
     s.io(_dialogLeft);
+    // The voice-over playing, as far as it's gone, in seconds; below 0 none.
+    s.io(_dialogLine);
+    float voiceAt = -1.0f;
+    if (!s.reading() && _mixer && _dialogVoice != audio::kNoSound && _mixer->isPlaying(_dialogVoice))
+        if (const auto voice = voiceOver(_data, _dialogLine); voice && voice->rate > 0)
+            voiceAt = float(_mixer->position(_dialogVoice) / voice->rate);
+    s.io(voiceAt);
     s.io(_spoken);
     s.list(_speeches, [&](Speech &each) {
         s.io(each.name);
@@ -492,6 +499,7 @@ void MapScreen::state(StateIo &s) {
     _dialogIcon =
         _dialogSpeaker.empty() ? image::Image{} : cachePicture(_data, "Character/Character Icons/" + _dialogSpeaker);
     _dialogVoice = audio::kNoSound;
+    resumeVoice(voiceAt);
     _drawn.clear();
     _hovered = -1;
     _left = _right = _up = _down = _zoomingIn = _zoomingOut = false;

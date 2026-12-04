@@ -677,8 +677,26 @@ object writer ([text-object.md](../formats/text-object.md)):
     Gun"), a name that begins another first: a new game's 60 are each
     definition's `Starts Discovered`; `Initial Team` and `Current Team
     Member`, the officers by their places in the roster; `Net Player
-    Info`, each player's chosen officers; `Simulation Time`, `Score`,
-    the noises, the move list and more.
+    Info`, a `CStarTrekNetSaveData` each player, its `Selected List`'s
+    `Currently Selected` a `CSelectInfo` each officer chosen, by `Who Is
+    Selected` and their `Handle` (`0x5b1d04`, `0x5b2795`); the info line
+    (`Info String`, a `CSlowText` of its text and how far it's typed,
+    `Info Icon`, `Info Time`, `0x5b3c96`), naming no voice-over;
+    `Simulation Time`, the game's clock (a double at `+0x118`,
+    `0x5b484d`), `Score`; the `Noise Manager`, a `CNoiseManager`
+    registered with no fields (`0x5191a0`), so no noise is saved; and
+    the move list.
+  - each map's `Action Queue`, a `CActionQueue` whose `Items` are the
+    actions waiting, a `CActionQueueItem` each: `Time To Execute` on the
+    game's clock, `Action`, `Instigator`, `TriggerAI`, `TriggerPart` and
+    `TargetPart` (`0x411b60`); the queue runs each as the clock reaches
+    it (`0x4123e0`).
+  - what each AI and action has under way, in its own fields: a
+    touching trigger's `Touching LayerPart` and `Next Repeat Time`
+    (`0x417460`, `0x4174d9`); a repeat timer's `Seconds Till Next
+    Execute`; a series action's `Next Action Index`; a `CSeriesAI`'s
+    `Current AI`; a `CLimitedTimeAI`'s `Time Left`; an officer's orders
+    in their `CPlayerAI`'s `AIs`, empty in both saves looked at.
   - a map's characters as they stand: `Cur Damage`, their hit points
     (the model's `Hit Points` by another name, one field, `+0x88`,
     `0x4943b0`), their facing, their `Inventory` of items with their
@@ -687,7 +705,10 @@ object writer ([text-object.md](../formats/text-object.md)):
     `Current State`.
 - **`<name>.DSC`**, a `CSaveGameDescription` (`0x553cf0`, written by
   `0x40d7b0`): `Version`, `Mission Time`, `Total Time`, `Mission`,
-  `Mission Name`, `Mission Desc`, `Is In Game`, `Is Quick Save`.
+  `Mission Name`, `Mission Desc`, `Is In Game`, `Is Quick Save`; its
+  `Total Time` is the game's clock, `Simulation Time` (`0x5c7bc4` reads
+  the same `+0x118`), so a Mission 1 save's is a moment past its
+  mission's time.
 - **`<name>.frm16`**, the map's picture, as the screen's depth names it
   (`0x4b32a0`: `.frm`, `.frm16`, `.frm24`, `.frm32`; the game runs in 16
   bits).
@@ -786,8 +807,10 @@ ID`, `0x40d8f7`).
   with, and the map shown. What points into the game's files (an AI, an
   action) is saved as its file and its place there, object by object.
   Loading one opens its maps again as they're first opened, without
-  their spawn actions, and reads it back over them: the voices playing
-  and the windows open aren't kept. A save without it (or one that won't
+  their spawn actions, and reads it back over them; the windows open
+  aren't kept. A dialog's voice-over playing goes on from where it was
+  (`MapScreen::resumeVoice`), which the original's saves can't do: they
+  name none. A save without it (or one that won't
   read) begins its mission again from its briefing.
 - **The start save:** as a mission begins (`MainMenu::beginMission`),
   Reluva saves it as the program does, "Start -- Mission 01: <the
@@ -803,7 +826,8 @@ ID`, `0x40d8f7`).
   as above; DELETE GAME is off for them,
   and Reluva never writes them. Loading one reads its `.sav`: the
   mission, score and items found from its `CStarTrekSaveData`, the time
-  of the missions done as `Total Time` less `Mission Time` *(inferred)*,
+  of the missions done as `Total Time`, the game's clock, less `Mission
+  Time` *(inferred)*,
   and the team, `Current Team Member`'s places in the saved `Roster`,
   each matched by name to the game's roster, with their saved items. The
   items found go by the program's order of the definitions (`itemOrder`). Each saved map opens from its `CLayerSaveData` in place of its
@@ -815,9 +839,17 @@ ID`, `0x40d8f7`).
   they are and whether they're there, the characters' hit points, the
   enemies' states, and each officer's facing, move and items with their
   counts, charge and setting (`MapScreen::restoreOfficer`); a move state
-  of 0 taken as crouching, 1 walking and 2 running *(inferred)*. What it
-  doesn't starts afresh: the actions' delays and the states' progress
-  under way, the noises, the officers' orders, and who's chosen.
+  of 0 taken as crouching, 1 walking and 2 running *(inferred)*, and how
+  long each has stood there. What was under way comes back too
+  (`MapScreen::restoreUnderway`), by the parts' `Object ID`s: the
+  actions waiting in each map's queue, at their time less the clock's;
+  each series action's next; a touching trigger's one in it and its next
+  repeat, on the clock, as every one looked at is past it *(inferred)*; an
+  enemy's `CSeriesAI` at its AI and a `CLimitedTimeAI`'s time gone; and
+  the officers chosen, the first by `Handle` the one shown
+  *(inferred)*. Still afresh: the officers' orders, which neither save
+  has to read; an enemy's other AIs' progress; the noises, as the
+  program saves none.
 
 ## Sources and checks
 
@@ -842,7 +874,7 @@ ID`, `0x40d8f7`).
 
 ## Open questions
 
-- **The original's saves:** the time of the missions done, taken as
-  `Total Time` less `Mission Time`: a Mission 1 save has 0.017 between
-  them, so something else may be in `Total Time`; and what the move
-  states' numbers mean.
+- **The original's saves:** whether the game's clock runs on from one
+  mission to the next, so that it less `Mission Time` is the time of
+  the missions done; what the move states' numbers mean; and how an
+  officer's order under way is saved.
