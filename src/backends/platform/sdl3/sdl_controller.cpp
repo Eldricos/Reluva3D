@@ -449,15 +449,39 @@ void SdlSystem::invalidateNormalizedEvents(int player) {
 void SdlSystem::setControllerProfile(int player, const settings::ControllerProfile &profile, std::string device) {
     if (player < 0 || player > 1)
         return;
-    invalidateNormalizedEvents(0);
-    invalidateNormalizedEvents(1);
-    closeController();
-    if (_joystick) {
-        Event release{};
-        release.type = EventType::kJoyRemoved;
-        _controllerEvents.push_back(release);
+    const int other = 1 - player;
+    const auto *otherController = other == 0 ? _controller.get() : _second.get();
+    const bool explicitDevice = !device.empty() && device != "auto" && device != "disabled";
+    // An explicit reassignment may claim the other player's current device.
+    // Only in that case must its open controller be retired as well.
+    const bool affectsOther = explicitDevice && otherController && otherController->connected() &&
+                              otherController->deviceKey == device;
+    invalidateNormalizedEvents(player);
+    if (player == 0)
+        closePrimary();
+    else
+        closeSecond();
+    if (affectsOther) {
+        invalidateNormalizedEvents(other);
+        if (other == 0)
+            closePrimary();
+        else
+            closeSecond();
     }
-    closeRawJoystick();
+    // Player two can also claim a legacy raw source not open for polling.
+    bool affectsRaw = player == 0;
+    if (!affectsRaw && explicitDevice && _joystick)
+        for (const auto &choice : devices(true))
+            if (choice.id == _joystickId && choice.key == device)
+                affectsRaw = true;
+    if (affectsRaw) {
+        if (_joystick) {
+            Event release{};
+            release.type = EventType::kJoyRemoved;
+            _controllerEvents.push_back(release);
+        }
+        closeRawJoystick();
+    }
     if (_controllerDevice[player] != device)
         _lastAutomaticDevice[player].clear();
     _analogueFilter[player].reset();

@@ -247,6 +247,45 @@ void testNormalizedReassignment() {
     SDL_DetachVirtualJoystick(id);
 }
 
+// A profile change must not disarm an independently assigned player.
+void testIndependentProfileChange() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    desc.name = "Profile Change First";
+    const auto firstId = SDL_AttachVirtualJoystick(&desc);
+    desc.name = "Profile Change Second";
+    const auto secondId = SDL_AttachVirtualJoystick(&desc);
+    CHECK(firstId && secondId);
+    auto *second = SDL_OpenJoystick(secondId);
+    CHECK(second != nullptr);
+    std::string firstKey, secondKey;
+    for (const auto &[key, name] : SdlSystem::controllerDevices()) {
+        if (name.starts_with("Profile Change First"))
+            firstKey = key;
+        if (name.starts_with("Profile Change Second"))
+            secondKey = key;
+    }
+    CHECK(!firstKey.empty() && !secondKey.empty() && firstKey != secondKey);
+    sys.setControllerProfile(0, {}, firstKey);
+    sys.setControllerProfile(1, {}, secondKey);
+    GamepadState sample;
+    CHECK(sys.readGamepad(1, sample));
+    CHECK(sys.readGamepad(1, sample) && sample.inputReady);
+    SDL_SetJoystickVirtualButton(second, SDL_GAMEPAD_BUTTON_SOUTH, true);
+    SDL_UpdateJoysticks();
+    CHECK(sys.readGamepad(1, sample) && (sample.buttons & (1u << kPadSouth)));
+    sys.setControllerProfile(0, {}, "disabled");
+    CHECK(sys.readGamepad(1, sample) && sample.inputReady && (sample.buttons & (1u << kPadSouth)));
+    SDL_CloseJoystick(second);
+    SDL_DetachVirtualJoystick(firstId);
+    SDL_DetachVirtualJoystick(secondId);
+}
+
 // Exercise SDL's actual mapping endpoints, not just synthetic float ranges.
 void testDirectionalMappings() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
@@ -985,6 +1024,7 @@ static const reluva::test::Suite kSuite(
         {"raw reassignment release", [](const std::filesystem::path &) { testRawReassignment(); }},
         {"raw wheel neutral arming", [](const std::filesystem::path &) { testRawWheelArming(); }},
         {"raw gamepad neutral arming", [](const std::filesystem::path &) { testRawGamepadArming(); }},
+        {"independent profile change", [](const std::filesystem::path &) { testIndependentProfileChange(); }},
         {"normalized reassignment", [](const std::filesystem::path &) { testNormalizedReassignment(); }},
         {"normalized event snapshot", [](const std::filesystem::path &) { testEventSampleSnapshot(); }},
         {"directional SDL mappings", [](const std::filesystem::path &) { testDirectionalMappings(); }},
