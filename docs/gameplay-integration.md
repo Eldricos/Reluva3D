@@ -972,3 +972,10 @@ explicit assignments remain unavailable until resolved. Changing a role
 retires affected handles and queued events, resets affected auxiliary arming
 and filters, and leaves unrelated primary force feedback alone. A virtual
 controller regression checks conflict introduction and recovery.
+
+Live engine pedal-axis changes now disarm the affected primary controller,
+stop its forces, invalidate its normalized event batch and reset its analogue
+filter; unchanged settings do not interrupt gameplay. Poll-detected primary
+disconnection invalidates the affected slot immediately. A failed rumble
+stop is serviced before a new force request is accepted. A virtual-device
+regression covers changed and unchanged pedal assignment recovery.

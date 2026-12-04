@@ -834,6 +834,44 @@ void testIndependentPolling() {
 }
 
 // Explicitly assigned player two remains armed when player one disappears.
+void testLivePedalAssignmentRecovery() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    desc.name = "Live Pedal Assignment";
+    const auto id = SDL_AttachVirtualJoystick(&desc);
+    CHECK(id);
+    SDL_Joystick *joystick = SDL_OpenJoystick(id);
+    CHECK(joystick != nullptr);
+    std::string device;
+    for (const auto &[key, name] : SdlSystem::controllerDevices())
+        if (name.starts_with("Live Pedal Assignment"))
+            device = key;
+    CHECK(!device.empty());
+    sys.setControllerProfile(0, {}, device);
+    sys.setControllerProfile(1, {}, "disabled");
+    GamepadState pad{};
+    CHECK(sys.readGamepad(0, pad));
+    CHECK(sys.readGamepad(0, pad) && pad.inputReady);
+    SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, true);
+    SDL_UpdateJoysticks();
+    CHECK(sys.readGamepad(0, pad) && (pad.buttons & (1u << kPadSouth)));
+    sys.setWheelPedals(0, 2, 3);
+    CHECK(sys.readGamepad(0, pad) && !pad.inputReady && pad.buttons == 0);
+    SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, false);
+    SDL_UpdateJoysticks();
+    CHECK(sys.readGamepad(0, pad));
+    CHECK(sys.readGamepad(0, pad) && pad.inputReady);
+    sys.setWheelPedals(0, 2, 3);
+    CHECK(sys.readGamepad(0, pad) && pad.inputReady);
+    SDL_CloseJoystick(joystick);
+    SDL_DetachVirtualJoystick(id);
+}
+
 void testPrimaryAuxiliaryConflict() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
     SdlSystem sys;
@@ -1800,6 +1838,7 @@ static const reluva::test::Suite kSuite(
         {"rumble stop recovery", [](const std::filesystem::path &) { testRumbleStopRecovery(); }},
         {"rumble recovery", [](const std::filesystem::path &) { testRumbleRecovery(); }},
         {"independent player polling", [](const std::filesystem::path &) { testIndependentPolling(); }},
+        {"live pedal assignment recovery", [](const std::filesystem::path &) { testLivePedalAssignmentRecovery(); }},
         {"primary auxiliary conflict", [](const std::filesystem::path &) { testPrimaryAuxiliaryConflict(); }},
         {"automatic preference recovery", [](const std::filesystem::path &) { testAutomaticPreferenceRecovery(); }},
         {"primary replacement", [](const std::filesystem::path &) { testPrimaryReplacement(); }},

@@ -1062,10 +1062,18 @@ void SdlSystem::closePrimary() {
 void SdlSystem::setWheelPedals(int accelerator, int brake) {
     if (!_controller)
         _controller = std::make_unique<Controller>();
-    _controller->accelerator =
+    const int nextAccelerator =
         _controllerProfile[0].acceleratorAxis >= 0 ? _controllerProfile[0].acceleratorAxis : accelerator;
-    _controller->brake = _controllerProfile[0].brakeAxis >= 0 ? _controllerProfile[0].brakeAxis : brake;
+    const int nextBrake = _controllerProfile[0].brakeAxis >= 0 ? _controllerProfile[0].brakeAxis : brake;
+    if (_controller->accelerator == nextAccelerator && _controller->brake == nextBrake)
+        return;
+    _controller->accelerator = nextAccelerator;
+    _controller->brake = nextBrake;
     _controller->pedalAxis[0] = _controller->pedalAxis[1] = -1;
+    _controller->inputArmed = false;
+    stopForces(*_controller);
+    invalidateNormalizedEvents(0);
+    _analogueFilter[0].reset();
 }
 
 bool SdlSystem::ensurePrimaryController() {
@@ -1073,6 +1081,7 @@ bool SdlSystem::ensurePrimaryController() {
         _controller = std::make_unique<Controller>();
     if ((_controller->gamepad || _controller->wheel) && !_controller->connected()) {
         // Losing player one's device must not tear down a healthy player two.
+        invalidateNormalizedEvents(0);
         closePrimary();
     }
     Controller &c = *_controller;
@@ -1191,10 +1200,14 @@ void SdlSystem::setWheelPedals(int index, int accelerator, int brake) {
     _secondAccelerator =
         _controllerProfile[1].acceleratorAxis >= 0 ? _controllerProfile[1].acceleratorAxis : accelerator;
     _secondBrake = _controllerProfile[1].brakeAxis >= 0 ? _controllerProfile[1].brakeAxis : brake;
-    if (_second) {
+    if (_second && (_second->accelerator != _secondAccelerator || _second->brake != _secondBrake)) {
         _second->accelerator = _secondAccelerator;
         _second->brake = _secondBrake;
         _second->pedalAxis[0] = _second->pedalAxis[1] = -1;
+        _second->inputArmed = false;
+        stopForces(*_second);
+        invalidateNormalizedEvents(1);
+        _analogueFilter[1].reset();
     }
 }
 
@@ -1213,8 +1226,10 @@ bool SdlSystem::readGamepad(int index, GamepadState &out) {
     ensurePrimaryController();
     SDL_Joystick *firstJoystick = _controller ? _controller->joystick() : nullptr;
     const SDL_JoystickID firstId = firstJoystick ? SDL_GetJoystickID(firstJoystick) : 0;
-    if (_second && (!_second->connected() || SDL_GetJoystickID(_second->joystick()) == firstId))
+    if (_second && (!_second->connected() || SDL_GetJoystickID(_second->joystick()) == firstId)) {
+        invalidateNormalizedEvents(1);
         closeSecond();
+    }
     if (!_second) {
         auto second = std::make_unique<Controller>();
         auto choices = devices();
@@ -1431,6 +1446,11 @@ void SdlSystem::closeDevices(Controller &c) {
 void SdlSystem::applyForce(Controller &c, const GamepadForce &f) {
     if (!c.connected())
         return;
+    if (c.rumbleStopPending) {
+        resendRumble(c);
+        if (c.rumbleStopPending)
+            return;
+    }
     const auto now = SDL_GetTicks();
     unsigned requestedHaptics = 0;
     unsigned exhaustedHaptics = 0;
