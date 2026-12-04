@@ -124,7 +124,8 @@ public:
     bool pose(int32_t handle, int32_t modelIndex, int32_t time, std::vector<Bone34> &bones);
     // A bolt's placement in the world, as GetBoltMatrix gives it: the
     // instance placed at `origin`, turned by `angles`, scaled by `scale`
-    // (0 for 1), at `time`; `unturned`, as 1.03's NoRec_NoRot gives it.
+    // (0 for 1), at `time`; `unturned`, as 1.03's NoRec_NoRot and single
+    // player's GetBoltMatrix give it.
     // False if there's no such bolt.
     bool boltMatrix(int32_t handle, int32_t modelIndex, int32_t bolt, int32_t time, const Vec3 &angles,
                     const Vec3 &origin, const Vec3 &scale, Bone34 &out, bool unturned = false);

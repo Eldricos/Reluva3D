@@ -192,6 +192,14 @@ records' bytes have changed, so a frame's many bolt questions pose each
 model once. A paused animation is posed where it was paused: the
 renderer times a bone's animation from its pause time (68 in the
 record) when it has one, else from the frame's (0x464e99).
+`GetBoltMatrix` itself is 1.03 multiplayer's unturned way (0x452e70):
+the world matrix from the angles and origin (0x458c90), times the bolt
+(its bone's pose times the bone's base pose, 0x4672c0) with its
+position scaled and its rows made of length 1, and no further turn of
+270 degrees as 1.02 multiplayer's has *(confirmed: disassembly; seen
+running: the client game measures the spine's twist from the motion
+bolt (0x200398e0), and with this Force Lightning's pose matches the
+original's)*.
 The client game's `G2_SetModels` (its call 85) gives each model in use
 its skin: the skin list's entry at its custom skin (0x453180, into the
 model at 0xa8). The custom skin is the game's number for the skin, not

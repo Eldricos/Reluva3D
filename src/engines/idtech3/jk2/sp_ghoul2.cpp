@@ -932,7 +932,10 @@ void SpGameHost::addGhoul2Imports() {
     slot("G2API_GetBoltMatrix", [this](x86::Cpu &c) -> uint32_t {
         // (CGhoul2Info_v &, model, bolt, &matrix out, angles, origin, time,
         // models, scale): the bolt in the world, posed as the instance's
-        // records say at that time.
+        // records say at that time. Its rows made of length 1 and not
+        // turned further, unlike multiplayer 1.02's (jk2sp.exe 0x452e70).
+        // The game measures the spine's twist from the motion bolt, so a
+        // turn here would twist every player and NPC.
         const uint32_t handleAddress = c.arg(0);
         const uint32_t vector = ghoul2Vector(handleAddress);
         const uint32_t out = c.arg(3);
@@ -947,7 +950,7 @@ void SpGameHost::addGhoul2Imports() {
         };
         Bone34 m{};
         if (!_g2Pose->boltMatrix(handle, int32_t(c.arg(1)), int32_t(c.arg(2)), int32_t(c.arg(6)), vec(c.arg(4)),
-                                 vec(c.arg(5)), vec(c.arg(8)), m))
+                                 vec(c.arg(5)), vec(c.arg(8)), m, true))
             return 0;
         for (uint32_t k = 0; k < 12; ++k)
             c.write32(out + 4 * k, floatWord(m[k]));

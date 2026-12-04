@@ -82,23 +82,10 @@ What Reluva does that hasn't been checked against the running original.
 - Item effects side by side with a recording of the retail game
   (December 2026, kejim_post): the thermal detonator's blast and ring,
   the detonation pack's blast, the trip mine's beam and blast match.
-  Force Lightning in first person doesn't yet: the original's flash
-  fills the left third of the view, Reluva's only touches its left edge.
-  The client game plays it at the player's left-hand bolt, aimed by the
-  torso's angles (0x2004b4d7), which it sets only in third person
-  (0x2003b400, gated by 0x20228428), so both games aim it the same way;
-  the difference is where the hand is. Reluva's Ghoul2 pose puts the
-  hand, holding the lightning, about 32 units to the player's side and
-  5 behind. In third person (the original recorded from behind, December
-  2026) the original's hand is raised forward at head height and its
-  bolts spread ahead of the player; Reluva's arm is turned out to the
-  side, and so are the bolts. Without the game's spine angle overrides
-  (upper and lower lumbar, thoracic; during lightning it asks for about
-  45 and 35 degrees) Reluva's pose looks like the original's, and how
-  those overrides are turned into matrices and applied matches
-  jk2sp.exe 1.02 (0x456280, 0x455de0, 0x4655eb). Not yet known where
-  the difference comes from. The bolts' own shape, forks included,
-  now matches.
+  Force Lightning's bolts, forks included, and the player's pose in
+  third person (the hand raised forward at head height) now match too.
+  In first person the hand and its flash are now low on the left, as
+  the original's; how far the flash spreads hasn't been compared again.
 - The network protocol beyond its tables and Huffman code (which are
   jk2mp.exe's own): a match played against the retail game both ways,
   on Windows (November 2026), Reluva hosting and joining
@@ -113,6 +100,14 @@ Nothing at present.
 Nothing at present.
 
 ## Settled
+
+- Single player's `GetBoltMatrix` (jk2sp.exe 0x452e70) doesn't turn
+  its result, unlike multiplayer 1.02's. Reluva had turned it, and the
+  client game, which measures the spine's twist from the motion bolt
+  (0x200398e0), twisted every player and NPC by about 90 degrees split
+  up the spine: Force Lightning's arm pointed to the side. Fixed, the
+  third-person pose matches a recording of the original (December 2026)
+  ([systems/sp-ghoul2.md](systems/sp-ghoul2.md)).
 
 - Saving is refused only under an in-game cinematic: the check reads the
   flag `CL_PlayCinematic_f` (0x404920) keeps from its caller and the
