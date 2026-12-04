@@ -620,6 +620,90 @@ Error listStoredContentProfiles(const std::filesystem::path &root, std::string_v
     return Error::success();
 }
 
+Error inspectStoredModReferences(const std::filesystem::path &root, std::string_view localId,
+                                 std::vector<StoredModReference> &out) {
+    if (!validLocalContentId(localId) || !root.is_absolute())
+        return Error::fail("Invalid profile reference inventory request");
+    for (const auto &part : root.relative_path())
+        if (part == "." || part == "..")
+            return Error::fail("Invalid profile inventory root");
+    std::vector<StoredModReference> references;
+    std::error_code ec;
+    std::filesystem::directory_iterator targets(root, ec), end;
+    if (ec)
+        return Error::fail("Cannot enumerate profile inventory");
+    for (; targets != end; targets.increment(ec)) {
+        if (ec)
+            return Error::fail("Cannot enumerate profile inventory");
+        const auto raw = targets->path().filename().u8string();
+        const std::string name(raw.begin(), raw.end());
+        if (!name.starts_with("target-"))
+            continue;
+        const auto targetId = name.substr(7);
+        const auto status = targets->symlink_status(ec);
+        if (ec || !validLocalContentId(targetId) ||
+            !std::filesystem::is_directory(status) || std::filesystem::is_symlink(status))
+            return Error::fail("Unsafe target directory in profile inventory");
+        std::set<std::string> ids;
+        std::filesystem::directory_iterator files(targets->path(), ec);
+        if (ec)
+            return Error::fail("Cannot enumerate target reference inventory");
+        for (; files != end; files.increment(ec)) {
+            if (ec)
+                return Error::fail("Cannot enumerate target reference inventory");
+            const auto rawFile = files->path().filename().u8string();
+            const std::string filename(rawFile.begin(), rawFile.end());
+            if (!filename.starts_with("profile-"))
+                continue;
+            if (filename.ends_with(".ini.transaction"))
+                return Error::fail("Pending profile transaction blocks reference inventory");
+            if (!filename.ends_with(".ini") && !filename.ends_with(".ini.previous"))
+                continue;
+            const auto id = filename.substr(8, 32);
+            if (!validLocalContentId(id) ||
+                (filename != "profile-" + id + ".ini" &&
+                 filename != "profile-" + id + ".ini.previous"))
+                return Error::fail("Invalid profile filename in reference inventory");
+            ids.insert(id);
+        }
+        if (ec)
+            return Error::fail("Cannot enumerate target reference inventory");
+        for (const auto &id : ids) {
+            std::filesystem::path path;
+            if (Error e = contentProfilePath(root, targetId, id, path))
+                return e;
+            if (Error e = Config::checkNoPendingTransaction(path))
+                return e;
+            for (const bool previous : {false, true}) {
+                auto generation = path;
+                if (previous)
+                    generation += ".previous";
+                const auto entry = std::filesystem::symlink_status(generation, ec);
+                if (ec == std::errc::no_such_file_or_directory)
+                    continue;
+                if (ec)
+                    return Error::fail("Cannot inspect profile reference generation");
+                if (!std::filesystem::exists(entry))
+                    continue;
+                StoredContentProfile profile;
+                if (previous) {
+                    if (Error e = readStoredContentProfileBackup(root, targetId, id, profile))
+                        return e;
+                } else if (Error e = readStoredContentProfile(root, targetId, id, profile)) {
+                    return e;
+                }
+                if (std::find(profile.choices.enabledMods.begin(), profile.choices.enabledMods.end(),
+                              localId) != profile.choices.enabledMods.end())
+                    references.push_back({targetId, id, previous});
+            }
+        }
+    }
+    if (ec)
+        return Error::fail("Cannot enumerate profile inventory");
+    out = std::move(references);
+    return Error::success();
+}
+
 Error createStoredContentProfile(const std::filesystem::path &root, std::string_view targetId,
                                  std::string_view name, const ContentProfile &choices,
                                  StoredContentProfile &out) {

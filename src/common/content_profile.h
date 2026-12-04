@@ -113,6 +113,20 @@ Error abandonEmptyContentMigration(Config &config, const std::string &target,
 Error listStoredContentProfiles(const std::filesystem::path &root, std::string_view targetId,
                                std::vector<StoredContentProfile> &out);
 
+/** One saved profile reference, including inactive and recovery generations. */
+struct StoredModReference {
+    std::string targetId;
+    std::string profileId;
+    bool previous = false;
+};
+
+/** Scan all target directories, including those no longer named in main Config.
+ * Fail closed on damaged generations or pending transactions.
+ * Draft and other external reference inventories must also be checked before removal.
+ */
+Error inspectStoredModReferences(const std::filesystem::path &root, std::string_view localId,
+                                 std::vector<StoredModReference> &out);
+
 /** Create an inactive profile with a fresh ID, without changing selection. */
 Error createStoredContentProfile(const std::filesystem::path &root, std::string_view targetId,
                                  std::string_view name, const ContentProfile &choices,
