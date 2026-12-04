@@ -781,6 +781,16 @@ void MapScreen::runAction(const TextObject *action, int instigator, int trigger)
         const std::string ai = readText(action, "AI");
         for (size_t part : targets("Target Name")) {
             std::erase_if(_map.parts[part].activities, [&](const TextObject *a) { return a->className == ai; });
+            // Without its CBorgAI a character stands, doing nothing of
+            // itself (Ivan Verov's, Mission 18's wardens' before they
+            // join).
+            if (const auto e = _enemyOfPart.find(part); e != _enemyOfPart.end() && ai == "CBorgAI") {
+                Enemy &gone = _enemies[e->second];
+                gone.aiRemoved = true;
+                gone.target = -1;
+                gone.walking = false;
+                gone.running = false;
+            }
             for (Trigger &tr : _triggers)
                 if (tr.part == part && tr.ai->className == ai)
                     tr.done = true;

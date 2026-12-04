@@ -783,7 +783,7 @@ void MapScreen::updateEnemies(float seconds) {
         if (int(&e - _enemies.data()) == _melded)
             continue;
         const PartState &state = _partStates[e.part];
-        if (!state.active || state.deleted || e.down())
+        if (!state.active || state.deleted || e.down() || e.aiRemoved)
             continue;
         // Beaming away, it does nothing.
         if (std::any_of(_warping.begin(), _warping.end(), [&](const Warp &w) { return w.part == e.part; }))

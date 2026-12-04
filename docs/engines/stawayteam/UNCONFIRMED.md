@@ -92,10 +92,10 @@ it belongs to says so, an item can go. -->
   officer points the first player-controlled character's
   `CPlayerControlAI`, which no map or model has (`0x415c68`); a joined
   character's `CBorgAI` goes on acting, only a pause holding it
-  (`0x4347d0`, `0x4341d0`), now a known difference; a particle meeting
-  something tells it, so a collide trigger Triggered By Anything acts
-  (`0x4effe8`, `0x4efac9`), and a Collidable one not stopping others is
-  now a known difference.
+  (`0x4347d0`, `0x4341d0`), though every map takes its joiner's off
+  first; a particle meeting something tells it, so a collide trigger
+  Triggered By Anything acts (`0x4effe8`, `0x4efac9`), and a Collidable
+  one stops others by its model's Bounds Poly, as Reluva's now does.
 - **December 2026, traced in the program and the saves:** a save's
   `Total Time` is the game's clock, `Simulation Time`, the 0.017 a
   Mission 1 save has past its `Mission Time` (`0x5c7bc4`, `0x5b484d`);

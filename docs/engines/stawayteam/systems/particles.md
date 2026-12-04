@@ -112,7 +112,12 @@ Each particle is a `CEntityProjectile` (`0x498300`). Its info's flags:
   just put where its speed takes it.
 - **`Collidable`** (`+0x1d`, `0x52158d`; 81, all of them Trying To
   Collide too): it's Collideable itself (`0x524e11`), so it stops other
-  movers.
+  movers, by its model's `Bounds Poly`, as a part does: the move's
+  query passes over what has no outline (`0x4ef8a9`, `0x4ef905`). Of
+  the models the 81 name, only `Particles/Spark` (9 of them) and
+  `Metal Gib 02` (3, a line) have one; the embers, `Borg Green Spark`,
+  `Blue Spark` and `Green Puff` have none, an empty `Bounds Poly` taken
+  as none *(inferred)*.
 - **`Use Particle As Shot`** (the system's `+0x12c`, `0x52624e`): its
   particles are shot by the system's topmost owner (`0x524b52`,
   `0x4fea20`). None of the game's systems has it.
@@ -150,9 +155,13 @@ height.
 One that Tries To Collide is tried along the map as a thrown thing is,
 about the emitter point with the across-the-map part foreshortened, and
 turned by its model's bounce; what stops it is told once the update's
-moved them all, a collide trigger answering as to a thrown thing. Other
-movers aren't stopped by a Collidable one, a spark's few pixels for a
-moment, a difference.
+moved them all, a collide trigger answering as to a thrown thing. A
+Collidable one's outline, where the update left it, is in the way of
+what moves next: an enemy that Tries To Collide, a thrown thing,
+another particle, and a place found to drop something; one meeting it
+tells it nothing, its particle having no AIs to answer. A particle
+passes its own outline, which holds where it starts. The team's moves
+collide with nothing, as above.
 
 ## Sources and checks
 

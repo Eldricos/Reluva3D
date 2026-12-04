@@ -71,6 +71,7 @@ public:
         float minBounce = 0.0f;         // a bounce slower than this, pixels a second, doesn't leave the ground
         float minBounceFriction = 0.0f; // slower than this along the ground, it stops
         bool triesToCollide = false;    // Tries To Collide: walls in its way turn it
+        bool collidable = false;        // Collidable: in other movers' way itself
     };
     /**
      * Whether a particle of kind `kind` may go from (u0, v0) to (u1, v1); if

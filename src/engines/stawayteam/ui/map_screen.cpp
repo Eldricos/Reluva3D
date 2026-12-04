@@ -894,6 +894,10 @@ bool MapScreen::shapeBlockedAt(const std::vector<std::pair<float, float>> &shape
                 met(w))
                 return true;
         }
+        // A particle met is told nothing here: it has no AIs to answer.
+        for (const auto &points : _particleWalls)
+            if (inside(points, x, y))
+                return true;
         return any;
     }
     std::vector<std::pair<float, float>> outline;
@@ -916,6 +920,9 @@ bool MapScreen::shapeBlockedAt(const std::vector<std::pair<float, float>> &shape
         if (meet(outline, w.points) && met(w))
             return true;
     }
+    for (const auto &points : _particleWalls)
+        if (meet(outline, points))
+            return true;
     return any;
 }
 

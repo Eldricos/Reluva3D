@@ -1826,14 +1826,20 @@ its Team Member Info names, with its own model as their body, its own
 items (the map's for it, else its model's), the hurt it's taken and its
 facing. Reluva makes an officer of it and takes its part away, its AI
 with it, where the program keeps the one character with its other AIs:
-nothing in its joining takes any off (`0x5be8e0`, `0x57a9f0`), so Data
-keeps his `CBorgAI` and his point on the minimap (Brexen Ijoula has no
-AIs). A `CBorgAI` runs each update whatever its character's category,
-held only while a `CPauseActorMessage` pauses it (`0x4347d0`,
-`0x4341d0`): Data's has no Valid Targets, so never alerts or attacks,
-but its patrol, a look about, a walk to his spot for the movie and a
-look about (20 degrees either way at 4 a second), would be on its last
-step, turning him; Reluva stops it, a difference.
+nothing in its joining takes any off (`0x5be8e0`, `0x57a9f0`), so a
+joiner keeps its `CBorgAI` and its point on the minimap, if the map
+leaves them on. A `CBorgAI` runs each update whatever its character's
+category, held only while a `CPauseActorMessage` pauses it (`0x4347d0`,
+`0x4341d0`): Data's, left on, would never alert or attack, having no
+Valid Targets, but its patrol, a look about, a walk to his spot for the
+movie and a look about (20 degrees either way at 4 a second), would go
+on turning him. No map leaves one so: Mission 05's takes Data's `CBorgAI` off
+(a `CRemoveAIAction`) as he's found, before he joins, and Mission 06's
+Ivan Verov and Mission 18's joiners are dealt with likewise; the others
+have none. Reluva drops one left on, a difference only a map of
+someone's own would show. A character whose `CBorgAI` is taken off
+stands where it is and does nothing of itself, nor can its sight be
+shown; its other AIs go on.
 They're on the team bar, the team's table being the game's, not a
 map's (`0x5b6ff0`), and on the mission's other maps as away from them. Taken off the team (`0x57ada0`, `0x5bea30`),
 they're taken off the team bar, those under them moving up

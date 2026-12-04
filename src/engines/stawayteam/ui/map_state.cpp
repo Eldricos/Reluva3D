@@ -286,6 +286,7 @@ void MapScreen::state(StateIo &s) {
         for (float *f : {&e.reload, &e.shooting, &e.dead, &e.stunned, &e.stunTotal, &e.stunLength, &e.held})
             s.io(*f);
         s.io(e.stunKept);
+        s.io(e.aiRemoved);
         s.io(e.stunLaid);
         s.io(e.decoy);
         s.io(e.reaction);

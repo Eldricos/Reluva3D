@@ -335,6 +335,7 @@ public:
         bool stunLaid = false;   // lying, its Collideable put aside
         float held = 0.0f;       // seconds it's held to a task (a stasis field's, an EM pulse's), kHeldForever
         bool aiDone = false;     // told its AI's done (a CSendAIDoneMessage), for the series running it
+        bool aiRemoved = false;  // its CBorgAI taken off by a CRemoveAIAction: it does nothing of itself
         int decoy = -1;          // the decoy's part it's after, or -1
         float reaction = 0.0f;   // seconds before Got a Target takes a target again, hit by another
         float energy = 100.0f;   // its energy weapon's, out of 100
@@ -964,6 +965,7 @@ private:
     void addEmitter(size_t part, const TextObject *ai);
     void turnEmitters(size_t part, bool on);
     void updateEmitters(float seconds);
+    void placeParticleWalls();
     // A particle as it's drawn: its picture, by its origin at (x, y) on the
     // map, sorted by `key` among the models.
     struct ParticleDrawn {
@@ -1331,6 +1333,9 @@ private:
         float y1;
     };
     std::vector<Wall> _walls;
+    // The Collidable particles' outlines, by their models' Bounds Poly
+    // where they were as the emitters last moved them (0x524e11).
+    std::vector<std::vector<std::pair<float, float>>> _particleWalls;
     std::vector<size_t> _bouncers; // the collideable polygons
     int _thrownIds = 0;
     struct Flash {

@@ -290,6 +290,22 @@ bool MapScreen::throwPasses(float x0, float y0, float x1, float y1, float &vx, f
                 return false;
             }
     }
+    // A Collidable particle likewise, told nothing (SIZE_MAX): it has no
+    // AIs to answer. A particle's own outline holds where it starts, so it
+    // passes its own.
+    for (const auto &pts : _particleWalls) {
+        if (inside(pts, x0, y0))
+            continue;
+        for (size_t k = 0; k < pts.size(); ++k) {
+            const auto [ax, ay] = pts[k];
+            const auto [bx, by] = pts[(k + 1) % pts.size()];
+            if (off(ax, ay, bx, by)) {
+                if (struck)
+                    *struck = SIZE_MAX;
+                return false;
+            }
+        }
+    }
     return true;
 }
 

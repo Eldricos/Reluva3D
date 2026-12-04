@@ -513,7 +513,8 @@ bool MapScreen::runTeamAction(const TextObject *action, int instigator, int trig
             float y = 0.0f;
             placeOf(part, x, y);
             // Its enemy AI goes with the part, where the program's keeps
-            // running (0x4347d0): Data's would go on looking about.
+            // running (0x4347d0); every map's joiner has had its CBorgAI
+            // taken off first, or had none.
             _partStates[part].deleted = true;
             const size_t officer = addMember(member, true, x, y);
             // Its hit points kept (its +0x88), and its facing.

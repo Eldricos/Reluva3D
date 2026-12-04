@@ -5,7 +5,7 @@
 // frequency, one that stops after its bursts and is turned on again,
 // particles rising, falling and bouncing, swirling, their start shapes;
 // and on a map, a system turned on by its message and one made by an
-// action, gone with its part.
+// action, gone with its part, and a Collidable one in movers' way.
 
 #include "engines/stawayteam/game/map.h"
 #include "engines/stawayteam/game/particles.h"
@@ -343,6 +343,43 @@ void testMeetsTrigger() {
     }
 }
 
+void testCollidable() {
+    // Sparks standing still at the emitter, Collidable: each is Collideable
+    // itself (0x524e11), so a thing thrown across it is turned and a shape
+    // over it is blocked; without Collidable, neither.
+    for (const bool collidable : {true, false}) {
+        std::string sparks = system("Num Bursts To Stop After=1\n", "CFloatParticleAI\n{\n}", 1, 10.0f, 0.0f);
+        sparks.replace(sparks.find("Animated=1"), 10,
+                       std::string("Animated=1\nTries To Collide=1\nCollidable=") + (collidable ? "1" : "0"));
+        const std::string zax = "CLayerSaveData\n{\nWidth=1000\nHeight=1000\nView Position=500.000000,500.000000\n"
+                                "Tree List=CSortList2D\n{\nLevel Part=CEntityBase\n{\nName=Sparks\nVisible=1\n"
+                                "Active=1\nActivity=Array\n{\nItem Count=1\nActivity=" +
+                                sparks + "}\nModel=Editor/Relay\nPosition X=300\nPosition Y=300\n}\n}\n}\n";
+        MemoryArchive data;
+        data.files["Levels/Test.zax"] = std::vector<uint8_t>(zax.begin(), zax.end());
+        data.files["Cache/Models/Particles/Spark.mdl16"] =
+            modelFile("Spark", 1, 1, 0.0f, {{-5, -5}, {5, -5}, {5, 5}, {-5, 5}, {-5, -5}});
+        GameMap map;
+        CHECK(!loadMap(data, "Levels/Test.zax", map));
+        TextObject rules =
+            objectOf("CRules\n{\nCustom Rules=CCustomRules\n{\nScreen Pos=0,0\nScreen Size=200,200\n}\n}\n");
+        GameOptions options;
+        MapScreen screen(data, rules, map, options, 0);
+        uint64_t now = 0;
+        for (int i = 0; i < 50; ++i)
+            screen.update(now += 20);
+        CHECK(screen.emitters()[0].system.particles().size() == 1);
+        float vx = 100.0f;
+        float vy = 0.0f;
+        size_t struck = 0;
+        CHECK(screen.throwPasses(280.0f, 300.0f, 320.0f, 300.0f, vx, vy, &struck) != collidable);
+        CHECK(!collidable || (struck == SIZE_MAX && vx < 0.0f));
+        const std::vector<std::pair<float, float>> box = {{-2, -2}, {2, -2}, {2, 2}, {-2, 2}};
+        CHECK(screen.shapeBlockedAt(box, SIZE_MAX, 303.0f, 300.0f) == collidable);
+        CHECK(!screen.shapeBlockedAt(box, SIZE_MAX, 330.0f, 300.0f));
+    }
+}
+
 void testDrawnAmong() {
     // A still red spark where its emitter stands, (100, 100); a blue crate
     // over it, standing in front of it (lifted from y 120) or behind it
@@ -397,4 +434,5 @@ static const reluva::test::Suite
                {"on a map", [](const std::filesystem::path &) { testOnMap(); }},
                {"meeting a trigger", [](const std::filesystem::path &) { testMeetsTrigger(); }},
                {"drawn among", [](const std::filesystem::path &) { testDrawnAmong(); }},
+               {"collidable", [](const std::filesystem::path &) { testCollidable(); }},
            });

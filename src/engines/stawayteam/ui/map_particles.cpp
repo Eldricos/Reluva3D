@@ -88,7 +88,38 @@ void MapScreen::updateEmitters(float seconds) {
         }
     }
     for (size_t part : struck)
-        collided(part, kNobody, true);
+        if (part != SIZE_MAX)
+            collided(part, kNobody, true);
+    placeParticleWalls();
+}
+
+void MapScreen::placeParticleWalls() {
+    // Each Collidable particle is Collideable itself (0x524e11), so in
+    // the way of what moves along the ground, by its model's Bounds Poly
+    // where it stands; there while its emitter's part is.
+    _particleWalls.clear();
+    for (const Emitter &e : _emitters) {
+        if (_partStates[e.part].deleted)
+            continue;
+        float ox = 0.0f;
+        float oy = 0.0f;
+        placeOf(e.part, ox, oy);
+        ox += e.system.offsetX();
+        oy += e.system.offsetY();
+        for (const ParticleSystem::Particle &p : e.system.particles()) {
+            const ParticleSystem::Kind &kind = e.system.kinds()[p.kind];
+            if (!kind.collidable)
+                continue;
+            const std::vector<std::pair<float, float>> &shape = modelInfo(kind.model).footprint;
+            if (shape.size() < 3)
+                continue;
+            const float x = ox + p.u;
+            const float y = oy + p.v * ParticleSystem::kYToX;
+            std::vector<std::pair<float, float>> &outline = _particleWalls.emplace_back();
+            for (const auto &[sx, sy] : shape)
+                outline.emplace_back(x + sx, y + sy);
+        }
+    }
 }
 
 std::vector<MapScreen::ParticleDrawn> MapScreen::particlesDrawn() {

@@ -129,6 +129,7 @@ ParticleSystem::ParticleSystem(const TextObject &ai, uint32_t seed) : _random(se
             k.count = int(number(info, "Num Particles"));
             k.countVariance = int(number(info, "Num Particles Variance"));
             k.triesToCollide = number(info, "Tries To Collide") != 0.0f;
+            k.collidable = number(info, "Collidable") != 0.0f;
             _kinds.push_back(std::move(k));
         }
     if (const TextObject *sounds = ai.object("Sounds"))

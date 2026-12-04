@@ -58,7 +58,7 @@ void MapScreen::cycleVision(bool back) {
     for (size_t i = 0; i < _enemies.size(); ++i) {
         const Enemy &e = _enemies[i];
         const MapPart &p = _map.parts[e.part];
-        if (!shown(e.part) || !inCategory(p.category.empty() ? "Enemy" : p.category, "Enemy"))
+        if (e.aiRemoved || !shown(e.part) || !inCategory(p.category.empty() ? "Enemy" : p.category, "Enemy"))
             continue;
         const auto it = _gridPlaces.find(kEnemyInstigator - int(i));
         if (it == _gridPlaces.end())

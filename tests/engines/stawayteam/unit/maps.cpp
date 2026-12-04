@@ -949,7 +949,8 @@ void testPatrolPath() {
     // A guard by its route's third corner, Back and forth: it starts at the
     // nearest (0x532d20), walks back to the first, runs its End of path
     // action there and turns about (0x532e20); deactivated and activated
-    // again, it starts again at the corner nearest where it stands.
+    // again, it starts again at the corner nearest where it stands; its
+    // CBorgAI taken off, it stops.
     const std::string zax =
         "CLayerSaveData\n{\n\tWidth=1000\n\tHeight=1000\n\tView Position=900.000000,900.000000\n"
         "\tTree List=CSortList2D\n\t{\n"
@@ -1006,6 +1007,17 @@ void testPatrolPath() {
     CHECK(guard.state == "Inactive");
     screen.runAction(&on);
     CHECK(runUntil([&] { return near(100.0f, 100.0f); }, now + 4000));
+    // Its CBorgAI taken off, it stands where it is, doing nothing of
+    // itself, and isn't one whose sight can be shown.
+    TextObject remove;
+    CHECK(!readTextObject("CRemoveAIAction\n{\n\tTarget Name=Guard\n\tAI=CBorgAI\n}\n", remove));
+    CHECK(runUntil([&] { return guard.x > 150.0f; }, now + 10000));
+    screen.runAction(&remove);
+    const float x = guard.x;
+    const float y = guard.y;
+    for (int i = 0; i < 100; ++i)
+        screen.update(now += 50);
+    CHECK(guard.x == x && guard.y == y && guard.aiRemoved && !guard.walking);
 }
 
 void testSavedParts() {
