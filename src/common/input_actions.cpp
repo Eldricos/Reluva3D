@@ -212,6 +212,13 @@ bool reservesNativeBinding(const std::vector<std::string> &bindings, const std::
                        [&](const auto &binding) { return bindingsConflict(binding, token, aliases); });
 }
 
+bool reservesNativeKey(const std::vector<std::string> &bindings, uint32_t key) {
+    return key != 0 && std::any_of(bindings.begin(), bindings.end(), [&](const auto &binding) {
+        uint16_t mods = 0;
+        return binding.starts_with("key:") && parseKey(binding.substr(4), mods) == key;
+    });
+}
+
 void maskReservedController(GamepadState &state, const std::vector<std::string> &reserved,
                             const BindingAliases &eventAliases, uint32_t axisMask, uint32_t buttonMask, int player) {
     if (reserved.empty() || player < 0 || player > 1)

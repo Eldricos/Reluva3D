@@ -422,6 +422,7 @@ private:
     int liveMesh(const ObjectRef &mesh, const std::string &anim);
     input::Resolver _gameInput;
     std::set<std::string> _inputOverrides, _inputHeld;
+    std::vector<std::string> _inputReserved;
     bool _inputConfigured = false, _inputFocused = true, _inputArmed = false, _inputActive = false;
     bool gameplayInputActive() const;
     void releaseGameplayInput();

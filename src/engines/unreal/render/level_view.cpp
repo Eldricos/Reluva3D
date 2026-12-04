@@ -1143,11 +1143,15 @@ std::vector<input::Action> LevelView::inputActions() {
 }
 
 void LevelView::configureInput(const std::map<std::string, std::string> &settings) {
+    releaseGameplayInput();
     _inputOverrides.clear();
+    _inputReserved.clear();
     std::vector<input::Action> overrides;
     for (const auto &action : inputActions())
         if (settings.count("binding." + action.context + "." + action.id)) {
             _inputOverrides.insert(action.id);
+            const auto tokens = input::bindings(settings.at("binding." + action.context + "." + action.id));
+            _inputReserved.insert(_inputReserved.end(), tokens.begin(), tokens.end());
             overrides.push_back(action);
             overrides.back().exclusive = true;
         }
@@ -1241,8 +1245,14 @@ void LevelView::handleEvent(const Event &ev) {
                 return;
             }
         }
-    if (gameplayInputActive())
+    if (gameplayInputActive()) {
         _gameInput.event(ev);
+        // Native gameplay keys have no modifier distinction. Reserve the
+        // physical key for explicit mappings, but keep menu and viewer keys.
+        if ((ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp) &&
+            ev.key != key::kEscape && input::reservesNativeKey(_inputReserved, ev.key))
+            return;
+    }
     auto hold = [&](uint32_t k, bool down) {
         if (_play && !_freeCam) // playing, the arrows turn and look, and Ctrl or F fires
             switch (k) {
