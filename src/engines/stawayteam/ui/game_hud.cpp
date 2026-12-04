@@ -19,6 +19,9 @@ namespace {
 // The power indicator's ticks' height above it (0x53495b).
 constexpr int kTickHigh = 4;
 
+// A generic panel's text, characters a second (0x568d68).
+constexpr double kGenericTypeSpeed = 90.0;
+
 // The button box's buttons: Rules.txt's key and the picture shown
 // (Button Box/<name>), as they are before anything's chosen (inferred).
 struct BoxButton {
@@ -389,6 +392,15 @@ void GameHud::draw(Surface &screen, uint64_t now, int selected, float cameraX, f
     readPoint(_custom, "Info Renderer Pos", rx, ry);
     _barX = ix;
     _barY = infoY;
+    // A panel's set up afresh as another officer's or item's is shown
+    // (0x4d6810).
+    std::string shown = std::to_string(selected) + '/' + std::to_string(_heldChosen);
+    if (_heldChosen >= 0 && size_t(_heldChosen) < _held.size())
+        shown += '/' + _held[size_t(_heldChosen)].name;
+    if (shown != _panelShown) {
+        _panelShown = std::move(shown);
+        _panelSince = now;
+    }
     drawItemPanel(screen, ix + rx, infoY + ry, now);
 
     // The team bar: each officer's slot, name in their field's colour, head
@@ -761,13 +773,17 @@ void GameHud::drawItemPanel(Surface &screen, int x, int y, uint64_t now) {
     const std::string &kind = panel->className;
     const Font &window = panelFont(readText(_custom, "Info Window Font"));
     if (kind == "CGenericInfoRenderer") {
-        // Its Text, wrapped in its Text Size.
+        // Its Text, wrapped in its Text Size, typed out at 90 characters a
+        // second from when it's shown (0x568d68, 0x4d6987).
         int w = 0;
         int h = 0;
         readPoint(panel, "Text Size", w, h);
         at("Text Pos", px, py);
+        const std::string text = readText(panel, "Text");
+        const size_t typed = size_t(double(now - _panelSince) * kGenericTypeSpeed / 1000.0);
         if (window.loaded())
-            window.drawWrapped(screen, px, py, w, readText(panel, "Text"), Font::Align::kLeft);
+            window.drawWrapped(screen, px, py, w, std::string_view(text).substr(0, std::min(typed, text.size())),
+                               Font::Align::kLeft);
     } else if (kind == "CPhaserInfoRenderer") {
         // Its power: the indicator cut to its energy's share of its width,
         // from the left, red ticks 4 high along its top a shot's Energy Use

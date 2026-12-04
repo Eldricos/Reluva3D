@@ -216,7 +216,9 @@ point the info bar gives it, its `Info Renderer Pos` (`0x4deb03`,
 from there), its pictures' and words' are
 on the info bar with nothing added (`0x534d61`), which puts them on it
 (the phaser's `Stun Pos` 155, 39; the band's `Button Pos` 116, 13). A `CGenericInfoRenderer` its
-`Text` in `Text Size` at `Text Pos`. The phaser's `CPhaserInfoRenderer`: its `Phaser Power Indicator
+`Text` in `Text Size` at `Text Pos`, typed out at 90 characters a second
+(`0x568d68`, `0x4d6987`) from when it's set up for the item shown
+(`0x4d6810`), as a recording shows. The phaser's `CPhaserInfoRenderer`: its `Phaser Power Indicator
 Sequence` at `Phaser Indicator Pos`, cut to its energy's share of its
 width from the left (`0x534a1d`), with red ticks 4 pixels high along its
 top at either end and a shot's Energy Use apart (`0x534890`). Its
@@ -465,7 +467,9 @@ sight, or elsewhere *(inferred)*.
 The chosen item's panel is drawn on the info bar: its Background
 Sequence centred at Info Renderer Pos (its frames' origin), its parts
 placed as above *(inferred)*, over the minimap: a generic
-one's text; the phaser's power cut to its charge, as a recording shows it, its damage and range, its overload's
+one's text, typed out afresh as another officer or item is shown; the
+phaser's power cut to its charge, as a recording shows it, its damage
+(`---` set to stun) and range, its overload's
 seconds left, and its STUN or KILL on the toolkit's toggle (`Inventory/Toggle Default` and
 `Press`), a click on it switching the chosen officer's phaser
 *(inferred)*, and OVERLOAD likewise, for a phaser that has it; the remote mine's DETONATE and its

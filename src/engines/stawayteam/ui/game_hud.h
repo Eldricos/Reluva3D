@@ -204,6 +204,10 @@ private:
     bool _chargeOn = false;
     std::string _scan;
     size_t _scanTyped = 0;
+    // Which officer's chosen item the panel shows, and since when: a
+    // generic one's text types out from then.
+    std::string _panelShown;
+    uint64_t _panelSince = 0;
     std::map<std::string, Animation> _sequences; // the panels', by name
     std::map<std::string, Font> _panelFonts;
     // The info bar's corner on the screen, the chosen item's panel's
