@@ -542,6 +542,21 @@ planet: moved away first (T twice to an ally, the keypad's * and two
 presses of S, stopped after 400 frames), it lived to 9:45, taking 79
 to 94 damage and doing 70 to 135, and lost.
 
+How it's won, from a player's recording of the mission (Orion Pirates,
+the same campaign; two F-CL light cruisers, 943 prestige): the diplomat
+beamed down a minute in, the ships turned away from Organia at once and
+were far off when the ISC came. The ISC's commander demands a surrender
+"and permit our boarding action", then they attack. With photons on
+multiple fire, the player wore down a light cruiser (I-CL) and sent
+marines across in CAPTURE mode (the transporters' panel, ALL MARINES)
+until its crew, 30 at first, was down to none and three of the
+player's marines held it: "Target Captured", "Mission complete" at 4:24.
+The debriefing was an "Astounding Victory" ("I was especially pleased
+that you captured an ISC ship"), 300 prestige, enemy losses 321, no
+ship lost, the Klingons fighting beside them uncounted as allies
+*(seen, not traced: whether the capture alone ends the mission, or any
+ISC ship lost)*.
+
 The enemies grow with the player's fleet: the mission matcher scores a
 mission by its enemies' BPV against the player's
 (`MissionMatching.gf`'s `[FleetScoring]`). Convoy Escort, won every
