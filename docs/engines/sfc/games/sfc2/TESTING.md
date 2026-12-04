@@ -178,6 +178,7 @@ speed, and every 60 frames the backquote, the keypad's * and Z; DONE
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 4 December 2026 | English retail 1.0 | Linux | The same repair run read again for the engineering officer's work: a phaser bank repaired at 1 and at 3 points a second; damage types seen only 0 (138 hits) and 8 (5) |
 | 4 December 2026 | English retail 1.0 | Linux | Repair in a battle, headless with `-fixed-clock`, from a campaign save through some fire to frame 20,720: 8,792 grants of repair points; damaged shield facings given 0.5 points a second and engines 3.2, against a box's cost of 1 for a shield, 4 APR, 5 impulse, 10 warp and 3 or 4 a phaser |
 | 4 December 2026 | English retail 1.0 | Linux | A ship's systems in a battle, headless with `-fixed-clock`, from a campaign save through some fire: the damage method hit 77 times for 1 to 9 points, 29 passing the shields; POWER 15.0 on an F-FF, its engines' boxes; each shield facing drawn as seven dots whatever its boxes |
 | 4 December 2026 | English retail 1.0 | Linux | `shiplist.txt` in play, headless with `-fixed-clock`, from a campaign save to its first battle: as the list loads, the HET Breakdown column's setter runs 1,333 times and Stealth (+ECM)'s never; as the battle's ships are made, an F-FF's shields (18 in the file) arrive as 9 × 128 a facing and an enemy's as 7, 6, 4, 4, 4, 6 |
