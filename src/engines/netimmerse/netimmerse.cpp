@@ -80,8 +80,14 @@ public:
     using Player = netimmerse::alphateam::Player;
     explicit PointerInput(const std::map<std::string, std::string> &settings) {
         auto actions = pointerActions();
-        for (auto &action : actions)
+        for (auto &action : actions) {
             action.exclusive = true;
+            const auto it = settings.find("binding." + action.context + "." + action.id);
+            if (it != settings.end()) {
+                const auto tokens = input::bindings(it->second);
+                _reserved.insert(_reserved.end(), tokens.begin(), tokens.end());
+            }
+        }
         _resolver.configure(actions, settings);
         _resolver.setContext("pointer");
     }
@@ -98,13 +104,17 @@ public:
         if (ev.type == EventType::kMouseDown || ev.type == EventType::kMouseUp) {
             const int i = mouseIndex(ev.button);
             if (i >= 0) {
-                _nativeMouse[i] = ev.type == EventType::kMouseDown;
+                const char *tokens[] = {"mouse:left", "mouse:right", "mouse:middle"};
+                _nativeMouse[i] = ev.type == EventType::kMouseDown &&
+                                  !input::reservesNativeBinding(_reserved, tokens[i], {});
                 sendMouse(player, i);
                 return;
             }
         }
         if (ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp) {
             const bool down = ev.type == EventType::kKeyDown;
+            if (input::reservesNativeKey(_reserved, ev.key))
+                return;
             if (down)
                 _nativeKeys.insert(ev.key);
             else
@@ -115,6 +125,18 @@ public:
                     return;
                 }
         }
+        if (ev.type == EventType::kMouseMove) {
+            Event native = ev;
+            native.moveX = input::unreservedMouseMotion(_reserved, 'x', ev.moveX);
+            native.moveY = input::unreservedMouseMotion(_reserved, 'y', ev.moveY);
+            if (native.moveX || native.moveY)
+                player.input(native);
+            return;
+        }
+        if (ev.type == EventType::kMouseWheel &&
+            input::reservesNativeBinding(_reserved, ev.wheelY > 0 ? "wheel:up" : "wheel:down", {})) {
+            return;
+        }
         player.input(ev);
     }
 
@@ -123,6 +145,11 @@ public:
         _last = now;
         if (!_focused)
             return;
+        input::BindingAliases aliases;
+        if (sys.normalizedJoystickEvents())
+            for (int i = 0; i < 2; ++i)
+                input::addNormalizedEventAliases(aliases, i);
+        _resolver.setBindingAliases(aliases);
         for (int i = 0; i < 2; ++i) {
             GamepadState state;
             _resolver.controller(i, sys.readGamepad(i, state) ? &state : nullptr);
@@ -218,6 +245,7 @@ private:
         _sentKeys[i] = down;
     }
     input::Resolver _resolver;
+    std::vector<std::string> _reserved;
     std::set<uint32_t> _nativeKeys;
     bool _nativeMouse[3] = {};
     bool _mappedMouse[3] = {};

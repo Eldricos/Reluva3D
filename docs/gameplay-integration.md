@@ -794,3 +794,8 @@ outputs are unchanged. Shared native masking supports player-qualified tokens.
 Unreal gameplay reservations suppress native drag initiation for explicitly
 bound left mouse buttons and mask reserved motion directions before native
 mouse look. Menu mouse dispatch and free-camera dragging remain native.
+
+NetImmerse pointer overrides reserve explicitly assigned native keys, mouse
+buttons, wheel directions and relative motion directions before forwarding
+native input. Unassigned native controls remain available; normalized event
+aliases participate in controller action arbitration.
