@@ -1730,6 +1730,136 @@ Error Config::inspectStages(const std::filesystem::path &primary,
     return Error::success();
 }
 
+Error Config::inspectStageRecovery(const std::filesystem::path &primary,
+                                   const std::filesystem::path &stage,
+                                   ConfigStageRecovery &out) {
+    std::error_code ec;
+    const auto absolute = std::filesystem::absolute(primary, ec);
+    if (primary.empty() || ec || absolute.filename().empty())
+        return Error::fail("Invalid staging recovery destination");
+    const auto candidate = std::filesystem::absolute(stage, ec);
+    if (stage.empty() || ec || candidate.parent_path() != absolute.parent_path())
+        return Error::fail("Stage must be a sibling of its primary");
+    const auto name = candidate.filename().u8string();
+    const std::string narrow(name.begin(), name.end());
+    if (!narrow.starts_with(".reluva-config-") || narrow.ends_with(".receipt") ||
+        candidate == absolute || candidate == backupPath(absolute) ||
+        candidate == transactionPath(absolute))
+        return Error::fail("Invalid staging recovery candidate");
+    if (Error e = requireNoTransaction(absolute))
+        return e;
+    ConfigStageRecovery next;
+    next._primary = absolute;
+    next._stage = candidate;
+    if (Error e = managementDirectoryIdentity(absolute, next._directory))
+        return e;
+    std::string object;
+    if (!stagingPathIdentity(candidate, object))
+        return Error::fail("Cannot identify staging candidate");
+    uint64_t size = 0;
+    if (Error e = quarantineIdentity(candidate, size, next._stageIdentity))
+        return e;
+    if (size > transactionByteLimit(kRegistryIniLimit))
+        return Error::fail("Staging candidate exceeds recovery limit");
+    const auto receipt = stageReceiptPath(candidate);
+    uint64_t receiptSize = 0;
+    if (Error e = quarantineIdentity(receipt, receiptSize, next._receiptIdentity))
+        return e;
+    if (receiptSize > kStageReceiptLimit)
+        return Error::fail("Stage receipt exceeds recovery limit");
+    for (const auto &destination : {absolute, backupPath(absolute), transactionPath(absolute)}) {
+        auto expected = encodeStageReceipt(destination, next._directory, object,
+                                           next._stageIdentity, size);
+        if (!verifyStagedBytes(receipt, expected)) {
+            next._receiptBytes = std::move(expected);
+            break;
+        }
+    }
+    if (next._receiptBytes.empty())
+        return Error::fail("Stage receipt does not match this configuration");
+    bool exists = false;
+    if (Error e = observePrimary(candidate, transactionByteLimit(kRegistryIniLimit), exists, next._bytes))
+        return e;
+    if (!exists || next._bytes.size() != size)
+        return Error::fail("Staging candidate changed during inspection");
+    std::string observed, directory;
+    uint64_t observedSize = 0;
+    if (Error e = quarantineIdentity(candidate, observedSize, observed))
+        return e;
+    if (observed != next._stageIdentity || observedSize != size)
+        return Error::fail("Staging candidate changed during inspection");
+    if (Error e = quarantineIdentity(receipt, observedSize, observed))
+        return e;
+    if (observed != next._receiptIdentity || observedSize != receiptSize)
+        return Error::fail("Stage receipt changed during inspection");
+    if (Error e = managementDirectoryIdentity(absolute, directory))
+        return e;
+    if (directory != next._directory)
+        return Error::fail("Stage directory changed during inspection");
+    if (Error e = requireNoTransaction(absolute))
+        return e;
+    out = std::move(next);
+    return Error::success();
+}
+
+ConfigRecoveryResult Config::confirmStageRecovery(ConfigStageRecovery &inspection, ConfigSaveFault fault) {
+    const auto failed = [](Error error) {
+        return ConfigRecoveryResult{ConfigSaveState::kFailed, std::move(error), {}};
+    };
+    if (inspection._primary.empty())
+        return failed(Error::fail("Stage recovery requires a current inspection"));
+    ConfigWriterLock lock;
+    if (Error e = lock.acquire(inspection._primary))
+        return failed(std::move(e));
+    const auto recheck = [&]() -> Error {
+        ConfigStageRecovery current;
+        if (Error e = inspectStageRecovery(inspection._primary, inspection._stage, current))
+            return e;
+        if (current._directory != inspection._directory ||
+            current._stageIdentity != inspection._stageIdentity ||
+            current._receiptIdentity != inspection._receiptIdentity ||
+            current._receiptBytes != inspection._receiptBytes ||
+            current._bytes != inspection._bytes)
+            return Error::fail("Stage recovery observation changed; inspect again");
+        return lock.check(inspection._primary);
+    };
+    if (Error e = recheck())
+        return failed(std::move(e));
+    std::filesystem::path directory;
+    if (Error e = quarantineDirectory(inspection._primary, directory))
+        return failed(std::move(e));
+    const auto destination = directory / inspection._stage.filename();
+    if (Error e = syncConfigurationDirectory(directory))
+        return failed(std::move(e));
+    if (fault && fault(ConfigSavePoint::kReplaceDestination))
+        return failed(Error::fail("Injected stage preservation failure"));
+    if (Error e = recheck())
+        return failed(std::move(e));
+    const auto source = inspection._stage;
+    const auto uncertain = [&destination](Error error) {
+        return ConfigRecoveryResult{ConfigSaveState::kUncertain, std::move(error),
+                                    destination, ConfigPreservationState::kUncertain};
+    };
+#if defined(_WIN32)
+    if (!MoveFileExW(source.c_str(), destination.c_str(), MOVEFILE_WRITE_THROUGH))
+        return uncertain(Error::fail("Stage move uncertain; inspect source and destination"));
+#else
+    if (renameNewManagedFile(source.c_str(), destination.c_str()) != 0)
+        return uncertain(Error::fail("Stage move uncertain; inspect source and destination"));
+#endif
+    // Confirmation is consumed after a successful move. No receipt or
+    // committed generation is removed, even if synchronization fails.
+    inspection = {};
+    if (fault && fault(ConfigSavePoint::kSyncDirectory))
+        return uncertain(Error::fail("Injected stage directory synchronization failure"));
+    if (Error e = syncConfigurationDirectory(destination))
+        return uncertain(std::move(e));
+    if (Error e = syncConfigurationDirectory(source))
+        return uncertain(std::move(e));
+    return {ConfigSaveState::kCommitted, Error::success(), destination,
+            ConfigPreservationState::kVerified};
+}
+
 Error Config::checkNoPendingTransaction(const std::filesystem::path &primary) {
     if (primary.empty() || primary.filename().empty())
         return Error::fail("Invalid transaction destination");

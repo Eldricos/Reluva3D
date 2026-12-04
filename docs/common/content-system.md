@@ -1873,6 +1873,23 @@ This is still a read-only directory-wide inspection, not proof that
 all entries are inactive; two-stage cleanup and process-exit coverage
 remain open. No compilation or test execution is claimed.
 
+#### R1.1 explicit orphan preservation checkpoint
+
+A two-stage inspection and confirmation API captures bounded exact
+stage bytes, receipt contents, change identities and directory identity.
+Confirmation takes the primary writer lock, refuses pending intents,
+rechecks the inspection before and after reserving a recovery directory,
+and moves only the matching stage without replacement. The original
+receipt is retained as evidence; neither committed generation changes.
+No automatic deletion, adoption or replay is introduced. The process
+worker can now exit after the first sealed preparation; the new
+regression checks cross-destination refusal, pending intent refusal,
+explicit preservation and consumed confirmation. Windows and POSIX
+execution remain unverified. Path checks are not an atomic compare-
+and-move primitive and the caller must control the management root.
+Receipt-only cleanup and changed-evidence preservation policy remain
+open. This pass chooses non-destructive relocation over deletion.
+
 #### R1 acceptance gate
 
 - All 48 owner decisions recorded and accepted: complete.

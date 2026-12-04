@@ -691,11 +691,12 @@ int interruptConfigWorker(const std::string &stage) {
     if (config.loadStrict(path))
         return 2;
     config.set("test", "value", "new");
-    const auto point = stage == "intent" ? ConfigSavePoint::kPrimary :
+    const auto point = stage == "prepare" ? ConfigSavePoint::kCreateTemporary :
+                       stage == "intent" ? ConfigSavePoint::kPrimary :
                        stage == "primary" ? ConfigSavePoint::kBackup :
                        ConfigSavePoint::kFinalize;
-    config.saveRecoverableDetailed([point](ConfigSavePoint current) {
-        if (current == point)
+    config.saveRecoverableDetailed([point, stage, count = 0u](ConfigSavePoint current) mutable {
+        if (current == point && (stage != "prepare" || ++count == 2))
             std::_Exit(kInterruptedExit);
         return false;
     });
@@ -791,6 +792,54 @@ void testProcessInterruption(const std::filesystem::path &tmp) {
         read.set("test", "value", "after interruption");
         CHECK(!read.saveRecoverable());
     }
+}
+
+void testStageRecovery(const std::filesystem::path &tmp) {
+    const auto path = tmp / "process.ini";
+    Config file;
+    CHECK(!file.loadStrict(path, true));
+    file.set("test", "value", "older");
+    CHECK(!file.saveRecoverable());
+    file.set("test", "value", "old");
+    CHECK(!file.saveRecoverable());
+    if (!runInterruptedWorker(tmp, "prepare")) {
+        CHECK(false);
+        return;
+    }
+    CHECK(!std::filesystem::exists(tmp / "process.ini.transaction"));
+    std::vector<ConfigStageObservation> stages;
+    CHECK(!Config::inspectStages(path, stages));
+    std::filesystem::path stage;
+    for (const auto &item : stages)
+        if (item.state == ConfigStageState::kMatchingReceipt)
+            stage = item.path;
+    CHECK(!stage.empty());
+    if (stage.empty())
+        return;
+    CHECK(!Config::inspectStages(tmp / "other.ini", stages));
+    for (const auto &item : stages)
+        CHECK(item.state != ConfigStageState::kMatchingReceipt);
+    ConfigStageRecovery inspection;
+    CHECK(Config::inspectStageRecovery(tmp / "other.ini", stage, inspection));
+    CHECK(!Config::inspectStageRecovery(path, stage, inspection));
+    auto receipt = stage;
+    receipt += ".receipt";
+    const auto pending = tmp / "process.ini.transaction";
+    std::ofstream(pending) << "unexpected";
+    CHECK(Config::confirmStageRecovery(inspection).state == ConfigSaveState::kFailed);
+    CHECK(std::filesystem::exists(stage));
+    std::filesystem::remove(pending);
+    const auto result = Config::confirmStageRecovery(inspection);
+    CHECK(result.state == ConfigSaveState::kCommitted);
+    CHECK(result.preservation == ConfigPreservationState::kVerified);
+    CHECK(std::filesystem::exists(result.preservedPath));
+    CHECK(!std::filesystem::exists(stage));
+    CHECK(std::filesystem::exists(receipt));
+    CHECK(Config::confirmStageRecovery(inspection).state == ConfigSaveState::kFailed);
+    CHECK(!file.loadStrict(path));
+    CHECK(file.get("test", "value") == "old");
+    CHECK(!file.loadBackup(path));
+    CHECK(file.get("test", "value") == "older");
 }
 
 void testPersistenceAudit(const std::filesystem::path &tmp) {
@@ -1498,6 +1547,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"detailed recovery outcomes", testDetailedRecovery},
     {"partial writes and preservation failures", testPartialWritesAndPreservation},
     {"process interruption and writer lock release", testProcessInterruption},
+    {"explicit orphan stage preservation", testStageRecovery},
     {"persistence audit regressions", testPersistenceAudit},
     {"unexpected transaction changes", testUnexpectedTransactionChanges},
     {"late publication destination changes", testLatePublicationChanges},

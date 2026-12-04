@@ -124,6 +124,18 @@ struct ConfigStageObservation {
     ConfigStageState state = ConfigStageState::kUnverified;
 };
 
+/** Exact bounded observation for explicit orphan preservation. */
+class ConfigStageRecovery {
+public:
+    const std::filesystem::path &path() const { return _stage; }
+
+private:
+    friend class Config;
+    std::filesystem::path _primary, _stage;
+    std::string _directory, _stageIdentity, _receiptIdentity, _receiptBytes;
+    std::vector<uint8_t> _bytes;
+};
+
 class Config {
 public:
     static constexpr const char *kGlobalSection = "reluva";
@@ -164,6 +176,15 @@ public:
      */
     static Error inspectStages(const std::filesystem::path &primary,
                                std::vector<ConfigStageObservation> &out);
+    /** Inspect a matching sealed stage for explicit preservation, not publication. */
+    static Error inspectStageRecovery(const std::filesystem::path &primary,
+                                      const std::filesystem::path &stage,
+                                      ConfigStageRecovery &out);
+    /** Move the exact inspected stage into a reserved recovery directory.
+     * The receipt remains at its original pathname as evidence.
+     */
+    static ConfigRecoveryResult confirmStageRecovery(ConfigStageRecovery &inspection,
+                                                      ConfigSaveFault fault = {});
     /** All section names, including global and engine sections. */
     std::vector<std::string> sections() const;
     /** Replace the settings file only after a complete same-directory temporary write. */
