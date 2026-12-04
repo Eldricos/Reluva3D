@@ -9,6 +9,7 @@
 #include "tests/support/test.h"
 
 #include <fstream>
+#include <iostream>
 #include <iterator>
 #include <chrono>
 #include <thread>
@@ -581,7 +582,11 @@ void testProfileDomainRecovery(const std::filesystem::path &tmp) {
     CHECK(!inspectStoredProfileQuarantine(root, profile.targetId, profile.profileId,
                                          ConfigRecoveryFile::kPrimary, inspection));
     std::filesystem::path preserved;
-    CHECK(!Config::confirmQuarantine(inspection, preserved));
+    const auto quarantine = Config::confirmQuarantineDetailed(inspection);
+    if (quarantine.error)
+        std::cerr << "Profile quarantine: " << quarantine.error.message << "\n";
+    CHECK(quarantine.state == ConfigSaveState::kCommitted);
+    preserved = quarantine.preservedPath;
     CHECK(std::filesystem::exists(preserved));
     CHECK(!recoverStoredContentProfile(root, profile.targetId, profile.profileId, profile));
     CHECK(profile.name == "Original");
@@ -1612,6 +1617,10 @@ void testWindowsManagedAccessSecurity(const std::filesystem::path &tmp) {
     std::wstring current;
     CHECK(snapshot(path, current, protectedDacl));
     CHECK(protectedDacl);
+    if (current != original) {
+        std::wcerr << L"Original managed security: " << original << L"\n"
+                   << L"Replacement managed security: " << current << L"\n";
+    }
     CHECK(current == original);
     CHECK(snapshot(backup, current, protectedDacl));
     CHECK(protectedDacl);

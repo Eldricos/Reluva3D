@@ -385,6 +385,15 @@ exercise blocked reads and materialization before reconciliation.
 Execution pending; the snapshot check is observational and does not
 replace cross-file writer coordination.
 
+### Windows persistence diagnostics
+
+The historical Windows run 2252 compiled successfully but failed three
+assertions in access-security comparison and profile quarantine.
+Preserve the full security assertion while printing both descriptors
+on mismatch, and expose the detailed quarantine error in the fixture.
+Use extended native paths for access-security observation as well.
+Native verification pending; no security requirement is relaxed.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
