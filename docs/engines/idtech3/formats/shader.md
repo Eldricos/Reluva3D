@@ -115,12 +115,18 @@ Read from the GPL Quake III Arena renderer (`tr_shader.c`,
   surface is (depth equal); else one with `surfaceparm fog`, drawn over
   it; any other (glass, glows, most effects) none *(confirmed)*. Elite
   Force's choice isn't read; Reluva gives its shaders every pass.
-- **Pictures** (menus, the HUD): a shader registered with
-  `R_RegisterShader` keeps its mipmaps, so a picture drawn smaller than
-  its image shrinks through them; one registered with
-  `R_RegisterShaderNoMip` has none. A name's first registration decides,
-  as the renderer keeps the shader it made then *(inferred, from Quake
-  III's GPL source; the calls are separate in every program)*.
+- **Pictures** (menus, the HUD): the two calls differ only for a name
+  without a script. Registered with `R_RegisterShader`, its image keeps
+  its mipmaps and texture detail and repeats; with
+  `R_RegisterShaderNoMip`, it has neither and is clamped. A name with a
+  script takes its mipmaps and texture detail from the script's
+  `nomipmaps` and `nopicmip` whichever call registered it: jk2sp.exe's
+  R_FindShader reads the flag only once no script is found (0x47a8d6)
+  *(confirmed)*. So the datapad's Force bar (`gfx/hud/background_f`),
+  whose `static4` stages have neither keyword, is drawn halved and
+  shrinking through mipmaps, softly. A name's first registration
+  decides, as the renderer keeps the shader it made then *(inferred,
+  from Quake III's GPL source)*.
 - **Autosprites:** the level's `autosprite` surfaces are kept aside and
   rebuilt as they're drawn, each quad facing the camera round its middle;
   `autosprite2` quads turn about their long axis (the fire shaders). They

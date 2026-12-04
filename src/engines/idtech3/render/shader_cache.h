@@ -29,7 +29,7 @@ namespace reluva::idtech3 {
 // vertices; both sides drawn.
 // kTwoDMipmapped: a picture whose program registered its shader with
 // mipmaps (R_RegisterShader rather than R_RegisterShaderNoMip), drawn as
-// kTwoD but shrinking through them.
+// kTwoD; the two differ only for a name without a script.
 enum class Lighting { kLightmap, kVertex, kDiffuse, kTwoD, kEffect, kTwoDMipmapped };
 
 // Shaders turned into what the GPU draws, shared by everything a page

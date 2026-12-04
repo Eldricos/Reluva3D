@@ -437,15 +437,6 @@ gfx::TextureId ShaderCache::videoTexture(int index, float time) const {
 }
 
 int ShaderCache::material(const ShaderDef &def, Lighting lighting, bool sky) {
-    if (lighting == Lighting::kTwoD && !(def.noMipmaps && def.noPicmip)) {
-        // Pictures registered without mipmaps, so the texture detail and
-        // filter settings leave them alone.
-        // The copy is kept: the material's stages point into it.
-        ShaderDef &flat = _implicit.emplace_back(def);
-        flat.noMipmaps = flat.noPicmip = true;
-        _materials.push_back(makeMaterial(flat, lighting, sky));
-        return static_cast<int>(_materials.size()) - 1;
-    }
     _materials.push_back(makeMaterial(def, lighting, sky));
     return static_cast<int>(_materials.size()) - 1;
 }
@@ -471,15 +462,16 @@ int ShaderCache::material(const std::string &name, Lighting lighting) {
             tex.rgbGen = ShaderStage::RgbGen::kIdentity;
             d.stages = {lm, tex};
         } else if (lighting == Lighting::kTwoD || lighting == Lighting::kTwoDMipmapped) {
-            // Pictures: blended by their alpha, coloured by the vertices,
-            // the image clamped; without mipmaps unless registered with
-            // them.
+            // Pictures: blended by their alpha, coloured by the vertices.
+            // Registered without mipmaps, the image is clamped and the
+            // texture detail and filter leave it alone; a script's own
+            // keywords decide instead (0x47a8d6).
             tex.blendSrc = "gl_src_alpha";
             tex.blendDst = "gl_one_minus_src_alpha";
             tex.rgbGen = ShaderStage::RgbGen::kVertex;
             tex.alphaGen = ShaderStage::AlphaGen::kVertex;
-            tex.clamp = true;
-            d.noMipmaps = lighting == Lighting::kTwoD;
+            tex.clamp = lighting == Lighting::kTwoD;
+            d.noMipmaps = d.noPicmip = lighting == Lighting::kTwoD;
             d.stages = {tex};
         } else if (lighting == Lighting::kEffect) {
             // An effect's image: coloured and blended by the entity's colour.

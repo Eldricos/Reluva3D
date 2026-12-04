@@ -62,14 +62,15 @@ What Reluva does that hasn't been checked against the running original.
   differed and was fixed: the levels' empty sky black instead of the
   fog's colour, models unfogged, Raven's `GE192` alpha test unknown (the
   swamp's grass sprites hid what stood behind them), and list columns
-  and edit fields limited by letters instead of pixels. Still open: the
-  datapad's frame (`gfx/hud/datapad2`, 1024 x 1024, drawn at 640 x 480)
-  looks softer in the original, as if it shrank through mipmaps, and
-  the Force page's icons (128 x 128, drawn far smaller) have a wider blue
-  halo there. The client game registers the frame without mipmaps (its
-  call 43, `R_RegisterShaderNoMip`; jk2sp.exe passes the flag at
-  0x47fe04), so why isn't known: something else in how the original
-  uploads or filters its images.
+  and edit fields limited by letters instead of pixels. The datapad's
+  frame and the Force page's icons looked softer in the original at
+  800 x 600; a second set of screenshots (December 2026, 640 x 480, the
+  defaults but windowed) shows them as sharp as Reluva's there: the
+  softness comes only with the larger window, for a reason not known. One
+  difference remained, the Force bar's moving static sharp and speckled
+  in Reluva: Reluva drew every picture without mipmaps, where the
+  original's no-mipmap registration leaves scripted shaders to their own
+  keywords ([shader.md](../../formats/shader.md)). Fixed, it matches.
 - The network protocol beyond its tables and Huffman code (which are
   jk2mp.exe's own): a match played against the retail game both ways,
   on Windows (November 2026), Reluva hosting and joining
