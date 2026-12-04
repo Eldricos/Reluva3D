@@ -541,11 +541,19 @@ std::optional<MissionView::Footprint> MissionView::footprintOf(const std::string
     return f;
 }
 
+const std::set<std::pair<int, int>> &MissionView::takenCells() const {
+    if (_takenFor != _footprints) {
+        _taken = takenCellsOf(_footprints, _scene.map().area[0], _scene.map().area[4]);
+        _takenFor = _footprints;
+    }
+    return _taken;
+}
+
 bool MissionView::placeable(const gfx::Vec3 &site, const Footprint &station, int slot) const {
     // Every cell its box widened by its buffer covers, from the least
     // edge's to the greatest's, free (0x445b50).
     const BznMap &grid = _scene.map();
-    const auto taken = takenCellsOf(_footprints, grid.area[0], grid.area[4]);
+    const auto &taken = takenCells();
     Footprint here = station;
     here.x += site[0];
     here.z += site[2];
@@ -3363,7 +3371,7 @@ void MissionView::drawPlacement(const MapScene::Camera &view) {
     makeCells();
     if (!_cellMesh || !_cellTaken || !_cellFree)
         return;
-    const auto taken = takenCellsOf(_footprints, _scene.map().area[0], _scene.map().area[4]);
+    const auto &taken = takenCells();
     const auto site =
         siteCellsOf(gfx::Vec3{(*at)[0] - _scene.map().area[0], 0, (*at)[2] - _scene.map().area[4]}, _placingFootprint);
     auto cell = [this](const std::pair<int, int> &c, int across, gfx::TextureId texture) {

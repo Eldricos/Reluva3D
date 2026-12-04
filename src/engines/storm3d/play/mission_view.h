@@ -250,6 +250,7 @@ public:
         float halfX = 0;
         float halfZ = 0;
         float buffer = 0;
+        bool operator==(const Footprint &) const = default;
     };
     /** A station a construction ship was sent to build: its builder, where, what; whether it's paid and begun. */
     struct Site {
@@ -436,6 +437,11 @@ private:
     std::optional<std::string> _placing;          // a station being placed, from the build menu
     Footprint _placingFootprint;                  // its, about its site
     std::vector<Footprint> _footprints;           // the stations' and the map's objects to keep clear of
+    // takenCellsOf(_footprints) as last worked out, and the footprints it was
+    // for: the computer players try many sites a pass.
+    mutable std::vector<Footprint> _takenFor;
+    mutable std::set<std::pair<int, int>> _taken;
+    const std::set<std::pair<int, int>> &takenCells() const;
     // The map's objects a station's site can't be on (all but planets and
     // backgrounds), each its middle and its model's radius.
     std::vector<std::array<float, 3>> _siteBlockers;
