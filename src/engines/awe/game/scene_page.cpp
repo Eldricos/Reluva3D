@@ -3745,6 +3745,11 @@ void ScenePage::configureInput(const std::map<std::string, std::string> &setting
         action.exclusive = true;
     _adventureEvents.configure(actions, settings);
     _adventurePads.configure(actions, settings);
+    _adventureHeldEvents.configure(actions, settings);
+    _adventureHeldEvents.setContext("adventure");
+    _adventureEventHeld.clear();
+    _adventureEventsArmed = false;
+    _adventureHeld.clear();
     _adventureConfigured = true;
     _adventurePadsArmed = false;
 }
@@ -3784,12 +3789,28 @@ bool ScenePage::handleAdventureInput(const Event &ev) {
     if (ev.type == EventType::kFocusLost || ev.type == EventType::kFocusGained) {
         _adventureFocused = ev.type == EventType::kFocusGained;
         _adventureEvents.clear();
+        _adventureHeldEvents.clear();
+        _adventureEventHeld.clear();
+        _adventureEventsArmed = false;
         _adventurePads.clear();
         _adventureHeld.clear();
         _adventurePadsArmed = false;
         return false;
     }
+    const bool joystickEvent = ev.type == EventType::kJoyButtonDown || ev.type == EventType::kJoyButtonUp ||
+                               ev.type == EventType::kJoyAxis || ev.type == EventType::kJoyHat ||
+                               ev.type == EventType::kJoyRemoved;
+    std::set<std::string> previous;
+    if (joystickEvent && _adventureFocused) {
+        previous = _adventureEventHeld;
+        _adventureHeldEvents.event(ev);
+        _adventureEventHeld.clear();
+        for (const auto &action : inputActions())
+            if (_adventureHeldEvents.value(action.id) != 0)
+                _adventureEventHeld.insert(action.id);
+    }
     if (!adventureInputActive()) {
+        _adventureEventsArmed = false;
         _adventureEvents.clear();
         _adventurePadsArmed = false;
         return false;
@@ -3818,8 +3839,13 @@ bool ScenePage::handleAdventureInput(const Event &ev) {
         for (const auto &action : inputActions()) {
             if (_adventureEvents.value(action.id) != 0) {
                 _adventureEvents.clear();
-                if (!ev.repeat)
+                if (!ev.repeat && (!joystickEvent || (_adventureEventsArmed && !previous.count(action.id)))) {
                     dispatchAdventureAction(action.id);
+                    if (!adventureInputActive()) {
+                        _adventureEventsArmed = false;
+                        _adventurePadsArmed = false;
+                    }
+                }
                 return true;
             }
         }
@@ -3845,11 +3871,14 @@ bool ScenePage::handleAdventureInput(const Event &ev) {
 
 void ScenePage::updateAdventureInput() {
     if (!adventureInputActive()) {
+        _adventureEventsArmed = false;
         _adventurePads.clear();
         _adventureHeld.clear();
         _adventurePadsArmed = false;
         return;
     }
+    if (!_adventureEventsArmed)
+        _adventureEventsArmed = _adventureEventHeld.empty();
     _adventurePads.setContext("adventure");
     for (int player = 0; player < 2; ++player) {
         GamepadState pad;

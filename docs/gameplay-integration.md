@@ -808,3 +808,8 @@ Clue also retains a separate held joystick-event resolver across board and
 note/dialog transitions. Raw event camera actions are suppressed until a
 neutral action sample is observed during an active board update. Keyboard
 repeat and pointer processing retain their existing paths.
+
+AWE tracks held raw joystick shortcut actions independently of single-event
+dispatch. Adventure shortcuts rearm only after neutral on return from inactive
+contexts; repeated axis or hat events cannot retrigger the same held shortcut.
+Native Escape, pointer handling and save-name entry remain unchanged.
