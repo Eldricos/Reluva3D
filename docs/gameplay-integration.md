@@ -819,3 +819,9 @@ into its resolver before native click merging, reserves explicitly remapped
 buttons, keys outside text entry and vertical wheel directions, and includes
 normalized controller event aliases. Absolute mouse coordinates remain native
 for scene picking.
+
+BOTF interface input reserves explicitly mapped native buttons, vertical wheel
+and keyboard sources before native dispatch. Reserved clicks do not establish
+a native drag; the resolver receives them even when a native release would
+otherwise be ignored. Escape and keyboard input on multiplayer and load/save
+screens remain native, and absolute pointer positioning is preserved.

@@ -90,20 +90,41 @@ class InterfaceInput {
 public:
     explicit InterfaceInput(const std::map<std::string, std::string> &settings) {
         auto actions = interfaceActions();
-        for (auto &action : actions)
+        for (auto &action : actions) {
             action.exclusive = true;
+            const auto it = settings.find("binding." + action.context + "." + action.id);
+            if (it != settings.end()) {
+                const auto tokens = input::bindings(it->second);
+                _reserved.insert(_reserved.end(), tokens.begin(), tokens.end());
+            }
+        }
         _resolver.configure(actions, settings);
         _resolver.setContext("interface");
     }
 
     // Native pointer coordinates always take precedence when the mouse moves.
-    void event(const Event &ev) {
-        _resolver.event(ev);
+    void event(const Event &ev, bool textEntry) {
+        if (!textEntry || (ev.type != EventType::kKeyDown && ev.type != EventType::kKeyUp))
+            _resolver.event(ev);
         if (ev.type == EventType::kMouseMove || ev.type == EventType::kMouseDown || ev.type == EventType::kMouseUp) {
             _x = std::clamp(float(ev.mouseX), 0.0f, float(kScreenW - 1));
             _y = std::clamp(float(ev.mouseY), 0.0f, float(kScreenH - 1));
             _virtualPointer = false;
         }
+    }
+
+    bool reserves(const Event &ev, bool textEntry) const {
+        if (!textEntry && (ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp))
+            return ev.key != key::kEscape && input::reservesNativeKey(_reserved, ev.key);
+        if (ev.type == EventType::kMouseDown || ev.type == EventType::kMouseUp) {
+            const char *token = ev.button == MouseButton::kLeft ? "mouse:left" :
+                                ev.button == MouseButton::kRight ? "mouse:right" :
+                                ev.button == MouseButton::kMiddle ? "mouse:middle" : "";
+            return input::reservesNativeBinding(_reserved, token, {});
+        }
+        if (ev.type == EventType::kMouseWheel && ev.wheelY != 0)
+            return input::reservesNativeBinding(_reserved, ev.wheelY > 0 ? "wheel:up" : "wheel:down", {});
+        return false;
     }
 
     void reset() {
@@ -119,6 +140,11 @@ public:
         const uint64_t now = sys.getMillis();
         const float dt = _last ? std::min(.05f, float(now - _last) / 1000.0f) : 0;
         _last = now;
+        input::BindingAliases aliases;
+        if (sys.normalizedJoystickEvents())
+            for (int player = 0; player < 2; ++player)
+                input::addNormalizedEventAliases(aliases, player);
+        _resolver.setBindingAliases(aliases);
         for (int player = 0; player < 2; ++player) {
             GamepadState pad;
             _resolver.controller(player, sys.readGamepad(player, pad) ? &pad : nullptr);
@@ -190,6 +216,7 @@ private:
         return ev;
     }
     input::Resolver _resolver;
+    std::vector<std::string> _reserved;
     float _x = kScreenW / 2.0f;
     float _y = kScreenH / 2.0f;
     bool _virtualPointer = false;
@@ -402,6 +429,12 @@ public:
                     if (ev.type != EventType::kQuit && ev.type != EventType::kReturnToLauncher) {
                         if (!focused)
                             continue;
+                        // Preserve typing on multiplayer and save/load screens.
+                        const bool textEntry = showing == Showing::kMultiplayer || showing == Showing::kLoad;
+                        if (input.reserves(ev, textEntry)) {
+                            input.event(ev, textEntry);
+                            continue;
+                        }
                         if (ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft) {
                             if (input.heldSelect()) {
                                 cancelPointer();
@@ -414,7 +447,7 @@ public:
                                 continue;
                             nativeDown = false;
                         }
-                        input.event(ev);
+                        input.event(ev, textEntry);
                     }
                 } else {
                     if (!sampled) {
