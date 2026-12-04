@@ -1614,6 +1614,10 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
             _escape = std::make_unique<EscapeWindow>(_data, _rules, 640, 480, _views.size() > 1);
             return Choice::kNone;
         }
+        // Ctrl and S, its character 19, the keyboard's settings, even while
+        // a camera script plays (0x5c8980).
+        if (down && !joystick && !middle && ev.key == 's' && (ev.mods & keymod::kCtrl) && !(ev.mods & keymod::kAlt))
+            return Choice::kKeyboard;
         // The keys bound to each action (the keyboard's settings), or the
         // joystick's button bound to it, "Joystick Button" counted from 1
         // (0x484f00), or the mouse's third, "Mouse Button 3" (bit 4).

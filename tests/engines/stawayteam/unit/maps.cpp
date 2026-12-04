@@ -1354,6 +1354,8 @@ void testNumberKeys() {
     // view to him; Ctrl+1 keeps Ann and Bo as group 1, Shift+1 chooses it
     // again, kept in a save, Shift+2 (never kept) does nothing; a camera
     // script playing, nothing; nor for an officer another player has.
+    // Ctrl+S asks for the keyboard's settings, a script playing or not
+    // (0x5c8980).
     const std::string zax =
         "CLayerSaveData\n{\n\tWidth=2000\n\tHeight=2000\n\tView Position=500.000000,500.000000\n"
         "\tTree List=CSortList2D\n\t{\n"
@@ -1423,7 +1425,14 @@ void testNumberKeys() {
     press(screen, '1', keymod::kShift);
     press(screen, '2', 0);
     CHECK(o[0].chosen && !o[1].chosen);
+    Event ctrlS;
+    ctrlS.type = EventType::kKeyDown;
+    ctrlS.key = 's';
+    ctrlS.mods = keymod::kCtrl;
+    CHECK(screen.handleEvent(ctrlS, nullptr, 0) == MapScreen::Choice::kKeyboard);
     CHECK(screen.apply(Command::plain(Command::Kind::kSkip)));
+    ctrlS.mods = 0;
+    CHECK(screen.handleEvent(ctrlS, nullptr, 0) == MapScreen::Choice::kNone);
     // Another player's Bo: neither his key nor the group takes him.
     screen.setPlayers(2, 0);
     Command theirs = Command::choose(1);

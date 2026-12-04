@@ -219,6 +219,8 @@ private:
     bool readWorld(const std::vector<uint8_t> &world);
     uint64_t _worldSentAt = 0;
     // The save or load screen opened, saving the mission's start.
+    // The keyboard's settings, from the settings window or the map's Ctrl+S.
+    void openKeyConfig();
     void openSaveScreen(SaveGameScreen::Mode mode);
     // A saved game begun: its maps as they were, or, a save without them,
     // its mission from its briefing.

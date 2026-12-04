@@ -451,9 +451,10 @@ player and the effects' scale on its sounds (`0x56f7a2`, `0x56f930`,
 
 ### The keyboard screen
 
-The settings window's CONFIGURE KEYBOARD opens it (`0x4ea060`), over the
-whole screen: `Key Config/Background` (640x480), laid out by
-`Rules.txt`'s `Config Control Screen` (`CStarTrekConfigControlMenu`).
+The settings window's CONFIGURE KEYBOARD opens it (`0x4ea060`), as does
+Ctrl+S on a map ([maps](maps.md#the-number-keys)), over the whole
+screen: `Key Config/Background` (640x480), laid out by `Rules.txt`'s
+`Config Control Screen` (`CStarTrekConfigControlMenu`).
 
 **The game's actions.** As it starts, the program registers 48 actions,
 each with an id, a category, a name and a default binding (`0x5bd649` to

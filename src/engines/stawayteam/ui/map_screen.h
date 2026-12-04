@@ -99,9 +99,10 @@ public:
      * What the player chose that leaves the screen: the main menu, or, as
      * the mission's over, the next mission or this one again on its maps
      * (kRestart); or, from the escape menu, this one again from its
-     * beginning (kBeginAgain).
+     * beginning (kBeginAgain). kKeyboard opens the keyboard's settings over
+     * the map and leaves it running.
      */
-    enum class Choice { kNone, kExit, kContinue, kRestart, kBeginAgain, kConfigure, kSaveGame, kLoadGame };
+    enum class Choice { kNone, kExit, kContinue, kRestart, kBeginAgain, kConfigure, kKeyboard, kSaveGame, kLoadGame };
 
     /**
      * `map` shown with `rules`' view, `team` on it at its spawn points,

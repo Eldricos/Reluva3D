@@ -309,8 +309,7 @@ bool MainMenu::run() {
                 if (choice == SettingsWindow::Choice::kContinue)
                     _settings.reset();
                 else if (choice == SettingsWindow::Choice::kKeyboard) {
-                    _keyConfig = std::make_unique<KeyConfigScreen>(_data, _rules, _options);
-                    _keyConfig->labels = [this](int code) { return _sys.keyLabel(keyPlace(code)); };
+                    openKeyConfig();
                 } else if (choice == SettingsWindow::Choice::kSound)
                     _soundOptions = std::make_unique<SoundOptionsWindow>(_data, _options, _screen.w, _screen.h);
                 else if (choice == SettingsWindow::Choice::kDifficulty)
@@ -338,6 +337,11 @@ bool MainMenu::run() {
                 } else if (choice == MapScreen::Choice::kConfigure) {
                     // The escape menu's CONFIGURE: the settings over the map.
                     _settings = std::make_unique<SettingsWindow>(_data, _options, _screen.w, _screen.h);
+                } else if (choice == MapScreen::Choice::kKeyboard) {
+                    // The map's Ctrl+S: the keyboard's window over it, the
+                    // map's input held till it closes, its time going on
+                    // (0x5c8980, 0x5ca130).
+                    openKeyConfig();
                 } else if (choice == MapScreen::Choice::kContinue) {
                     // Its debriefing, if it has one, then the mission the
                     // triggers named next ("Mission 02/Mission 02") from its
@@ -481,6 +485,11 @@ void MainMenu::showCursor(const Animation::Picture *p) {
     for (int y = 0; y < p->image.h; ++y)
         std::memcpy(c.pixel(-x0, y - y0), p->image.pixel(0, y), size_t(p->image.w) * 4);
     _sys.setMouseCursor(&c);
+}
+
+void MainMenu::openKeyConfig() {
+    _keyConfig = std::make_unique<KeyConfigScreen>(_data, _rules, _options);
+    _keyConfig->labels = [this](int code) { return _sys.keyLabel(keyPlace(code)); };
 }
 
 void MainMenu::openSaveScreen(SaveGameScreen::Mode mode) {

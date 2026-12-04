@@ -335,8 +335,16 @@ the map takes them (`+0x350`, its `+0x68`) and no camera script plays
   of the group added, saying nothing, leaving out those fallen, chosen
   by another player or on another map (`0x5c68a0`, `0x5c6853`).
 
-Ctrl and S (its character 19) opens a window of its own (`0x5c8980`)
-*(not traced further)*.
+Ctrl and S (its character 19) opens the keyboard screen
+([menus](menus.md#the-keyboard-screen)) over the map (`0x5c8980`), even
+while a camera script plays; the handler's only checks are its own, the
+map shown and its input not held. Already open (`0x4eaf00`, the open
+one kept at `0x7205c0`), nothing. While it's open the map's input is
+held (`0x5ca130`, a count at `+0x60c` raised, lowered again as it
+closes, `0x5ca170`), but its time goes on; closing it marks the game's
+controls changed (`+0x300`, `0x4eaa20`) *(inferred)*. Reluva does the
+same: the window takes every event while it's open and the map goes on
+underneath.
 
 In Reluva the keys whose own character is `1` to `6` do so, with Ctrl
 keeping a group and with Shift calling it back, whatever character
