@@ -43,11 +43,14 @@ int boneNamed(const GlaSkeleton &skeleton, const std::string &name) {
 
 // boneInfo_t (148 bytes, 0x456e05): its bone, a turn's matrix, flags, the
 // animation's frames, times and speed, the blend's, the turn's blend, and
-// the matrix made from the turn.
+// the turn's matrix again: every setter writes both (0x4560f0, 0x4563c0),
+// and jk2sp.exe poses a model to draw it from the second (0x4658f3, while
+// 0x12e2d24 is set), so a saved game needs both filled.
 constexpr uint32_t kBoneSize = 148;
 
 constexpr uint32_t kBoneFlags = 52;
 constexpr uint32_t kBoneMatrix = 4;
+constexpr uint32_t kBoneDrawnMatrix = 100;
 constexpr uint32_t kBoneStartFrame = 56;
 constexpr uint32_t kBoneEndFrame = 60;
 constexpr uint32_t kBoneStartTime = 64;
@@ -298,6 +301,19 @@ const SpGameHost::Ghoul2Files *SpGameHost::ghoul2FilesOf(uint32_t info) {
     return info && _cpu->valid(info, kInfoSize) ? ghoul2Files(_cpu->string(info + kFileName, 64)) : nullptr;
 }
 
+void SpGameHost::fillDrawnMatrices(uint32_t first, uint32_t count) {
+    // Reluva's older saves have each turned bone's second matrix zero,
+    // which jk2sp.exe would draw as a bone shrunk to nothing: it's given
+    // the first, as every setter writes it.
+    uint8_t *memory = _cpu->memory().data();
+    for (uint32_t i = 0; i < count; ++i) {
+        uint8_t *r = memory + first + i * kBoneSize;
+        const bool turned = (int32_t(_cpu->read32(first + i * kBoneSize + kBoneFlags)) & kAngleFlags) != 0;
+        if (turned && std::all_of(r + kBoneDrawnMatrix, r + kBoneSize, [](uint8_t b) { return b == 0; }))
+            std::memcpy(r + kBoneDrawnMatrix, r + kBoneMatrix, 48);
+    }
+}
+
 int32_t SpGameHost::ghoul2BoneRecord(uint32_t info, const std::string &name, bool add) {
     // As jk2sp.exe's (0x456db0): the bone's record if there's one; else,
     // to add, the first unused (bone -1) or a new one, otherwise zeroed.
@@ -326,7 +342,7 @@ int32_t SpGameHost::ghoul2BoneRecord(uint32_t info, const std::string &name, boo
 bool SpGameHost::ghoul2SetAngles(x86::Cpu &c, uint32_t info, int32_t record, int first) {
     // (…, angles, flags, up, right, forward, model list, blend time, time),
     // from argument `first`: as jk2sp.exe's (0x456280), the record's angle
-    // flags replaced, its blend's time and start kept, and its matrix made
+    // flags replaced, its blend's time and start kept, and its matrices made
     // from the angles in the bone's own frame. The model's cached pose is
     // made stale (0x452a5d).
     const Ghoul2Files *files = ghoul2FilesOf(info);
@@ -345,8 +361,10 @@ bool SpGameHost::ghoul2SetAngles(x86::Cpu &c, uint32_t info, int32_t record, int
     _cpu->write32(r + kBoneFlags, uint32_t((int32_t(_cpu->read32(r + kBoneFlags)) & ~kAngleFlags) | flags));
     _cpu->write32(r + kBoneAngleBlendTime, c.arg(first + 6));
     _cpu->write32(r + kBoneAngleBlendStart, c.arg(first + 7));
-    for (uint32_t i = 0; i < 12; ++i)
+    for (uint32_t i = 0; i < 12; ++i) {
         _cpu->write32(r + kBoneMatrix + 4 * i, floatWord(m[i]));
+        _cpu->write32(r + kBoneDrawnMatrix + 4 * i, floatWord(m[i]));
+    }
     _cpu->write32(info + kSkelFrameNum, 0);
     return true;
 }
@@ -1128,6 +1146,8 @@ void SpGameHost::addGhoul2Imports() {
                 }
                 std::memcpy(_cpu->memory().data() + first, _cpu->memory().data() + at, n * size);
                 at += n * size;
+                if (list == kBones)
+                    fillDrawnMatrices(first, n);
             }
         }
         _g2PoseHashes.erase(int32_t(c.read32(handle)));

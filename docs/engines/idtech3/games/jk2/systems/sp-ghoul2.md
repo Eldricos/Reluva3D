@@ -61,8 +61,12 @@ from the same heap.
   angle override's matrix (4, 3 by 4 floats), flags 52, the animation's
   start and end frames 56 and 60, start time 64, pause time 68, speed 72,
   the blend's frame, frame mixed with it, length and start 76–88, the
-  angle override's blend length and start 92 and 96, and the matrix made
-  from it 100.
+  angle override's blend length and start 92 and 96, and the override's
+  matrix again at 100. Every setter writes both copies (0x4560e3 to
+  0x4560f0 for angles, 0x4563c0 and 0x4563d0, 0x456460 and 0x456470 for
+  a matrix); posing a model to draw it (while 0x12e2d24 is set, 0x467713
+  to 0x467b18) reads the second (0x4658f3, 0x46593b, 0x4659b8), other
+  posing the first.
 - **A surface override** (24 bytes, 0x45a877): its flags, the surface,
   then a generated surface's place (two barycentric coordinates, its
   polygon and level of detail).

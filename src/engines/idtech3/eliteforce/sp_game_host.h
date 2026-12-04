@@ -507,6 +507,9 @@ private:
     bool ghoul2SetAngles(x86::Cpu &c, uint32_t info, int32_t record, int firstArg);
     bool ghoul2SetAnimation(x86::Cpu &c, uint32_t info, int32_t record, int firstArg);
     bool ghoul2GetAnimation(x86::Cpu &c, uint32_t info, int32_t record, int firstArg);
+    // `count` bone records from `first`, just loaded: each turned one's
+    // drawn matrix made its turn's where it's zero.
+    void fillDrawnMatrices(uint32_t first, uint32_t count);
     // A bone record's flags cleared (`mask`), and the record given back
     // (its bone -1) once it has none left.
     bool ghoul2ClearBone(uint32_t info, int32_t record, int32_t mask);

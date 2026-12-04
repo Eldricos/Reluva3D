@@ -136,6 +136,15 @@ records back, then sets each model with a file up again (its index
 found again, 0x453a40). Entry 97 (0x453900) deletes an instance and
 zeroes its handle.
 
+The saved handle itself is never used: the game deletes each entity's
+instance (entry 97, `jk2gamex86.dll` 0x200aebdb), reads the entity,
+then zeroes its handle (0x200aec09) before loading its models into a
+new one. The engine's handles are a slot (512 of them) plus 0x200 for
+each time the slot has been used before (0x450ef0, 0x451050); one not
+in use gets a single shared empty instance (0x451230). A bone
+override's two matrices are both saved, and the original draws from
+the second ([sp-ghoul2.md](sp-ghoul2.md)).
+
 ## In Reluva
 
 `jk2/sp_savegame` writes and reads both steps, and `raven/savegame`
@@ -163,6 +172,14 @@ as the flag the check reads, which `cinematic` (0x404c00) passes as 0
 and `ingamecinematic` (0x404c20) as 1, and it doesn't stop the server
 *(confirmed)*.
 The `single-player` tool's level changes don't take `loadtransition`.
+
+Both of a bone override's matrices are written, so the original draws
+Reluva's saves as its own. Reluva's saves from before December 2026
+have the second zero, which the original draws as bones shrunk to
+nothing *(seen: a `kejim_post` save loaded in the original showed the
+player as a thin stick, others shrunk or as only a head)*; loading one
+in Reluva gives each turned bone its first matrix there, so saving it
+again mends it.
 
 ## Sources and checks
 
