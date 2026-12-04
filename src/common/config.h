@@ -158,6 +158,8 @@ public:
     /** Inspect whether an intent blocks ordinary managed operations, without replaying it. */
     static Error checkNoPendingTransaction(const std::filesystem::path &primary);
     /** Inspect staging evidence in the primary's directory without replay or deletion.
+     * Matching receipts bind to this primary, its backup or its transaction intent.
+     * Other entries may belong to other configurations or unrelated applications.
      * A matching receipt is not authentication or permission to remove a file.
      */
     static Error inspectStages(const std::filesystem::path &primary,

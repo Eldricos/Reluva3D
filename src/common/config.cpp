@@ -618,13 +618,23 @@ bool stagingPathIdentity(const std::filesystem::path &path, std::string &out) {
 
 // A receipt is evidence of a completed preparation, not authorization
 // to replay or delete a file. Length framing avoids path/field ambiguity.
-constexpr std::string_view kStageReceiptMagic = "reluva-stage-1\n";
+constexpr std::string_view kStageReceiptMagic = "reluva-stage-2\n";
 constexpr uint64_t kStageReceiptLimit = 64 * 1024;
 
-std::string encodeStageReceipt(const std::string &directory, const std::string &object,
+std::string encodeStageReceipt(const std::filesystem::path &destination,
+                               const std::string &directory, const std::string &object,
                                const std::string &observation, uint64_t size) {
-    return std::string(kStageReceiptMagic) + directory + "\n" + object + "\n" +
-           observation + "\n" + std::to_string(size) + "\n";
+    // Hex encoding makes arbitrary filename bytes unambiguous.
+    const auto name = destination.filename().u8string();
+    constexpr char kHex[] = "0123456789abcdef";
+    std::string encoded;
+    for (const auto byte : name) {
+        const auto value = static_cast<unsigned char>(byte);
+        encoded += kHex[value >> 4];
+        encoded += kHex[value & 15];
+    }
+    return std::string(kStageReceiptMagic) + encoded + "\n" + directory + "\n" +
+           object + "\n" + observation + "\n" + std::to_string(size) + "\n";
 }
 
 std::filesystem::path stageReceiptPath(const std::filesystem::path &stage) {
@@ -633,7 +643,8 @@ std::filesystem::path stageReceiptPath(const std::filesystem::path &stage) {
     return result;
 }
 
-Error writeStageReceipt(const std::filesystem::path &path, std::string_view bytes) {
+Error writeStageReceipt(const std::filesystem::path &path, std::string_view bytes,
+                        std::string &identity) {
     if (bytes.size() > kStageReceiptLimit)
         return Error::fail("Stage receipt exceeds limit");
 #if defined(_WIN32)
@@ -642,15 +653,17 @@ Error writeStageReceipt(const std::filesystem::path &path, std::string_view byte
     if (file == INVALID_HANDLE_VALUE)
         return Error::fail("Cannot create exclusive stage receipt");
     DWORD written = 0;
-    const bool ok = WriteFile(file, bytes.data(), static_cast<DWORD>(bytes.size()), &written, nullptr) &&
+    const bool ok = stagingObjectIdentity(file, identity) &&
+                    WriteFile(file, bytes.data(), static_cast<DWORD>(bytes.size()), &written, nullptr) &&
                     written == bytes.size() && FlushFileBuffers(file);
     const bool closed = CloseHandle(file) != 0;
 #else
     const int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
     if (fd < 0)
         return Error::fail("Cannot create exclusive stage receipt");
+    const bool identified = stagingObjectIdentity(fd, identity);
     size_t offset = 0;
-    while (offset < bytes.size()) {
+    while (identified && offset < bytes.size()) {
         const auto count = ::write(fd, bytes.data() + offset, bytes.size() - offset);
         if (count < 0 && errno == EINTR)
             continue;
@@ -658,14 +671,19 @@ Error writeStageReceipt(const std::filesystem::path &path, std::string_view byte
             break;
         offset += static_cast<size_t>(count);
     }
-    const bool ok = offset == bytes.size() && ::fsync(fd) == 0;
+    const bool ok = identified && offset == bytes.size() && ::fsync(fd) == 0;
     const bool closed = ::close(fd) == 0;
 #endif
     // An incomplete receipt is intentionally retained for inspection.
     if (!ok || !closed)
         return Error::fail("Stage receipt write or synchronization incomplete");
+    std::string observed;
+    if (!stagingPathIdentity(path, observed) || observed != identity)
+        return Error::fail("Stage receipt identity changed");
     if (Error e = verifyStagedBytes(path, bytes))
         return e;
+    if (!stagingPathIdentity(path, observed) || observed != identity)
+        return Error::fail("Stage receipt identity changed during readback");
     return syncConfigurationDirectory(path);
 }
 
@@ -903,13 +921,11 @@ Error prepareAtomicBytes(const std::filesystem::path &path, std::string_view tex
     if (size != text.size() || !prepared.stagingMatches())
         return Error::fail("Prepared configuration identity changed");
     if (strict) {
-        prepared.receiptBytes = encodeStageReceipt(directoryIdentity, prepared.objectIdentity,
+        prepared.receiptBytes = encodeStageReceipt(destination, directoryIdentity, prepared.objectIdentity,
                                                   prepared.stagingIdentity, size);
         const auto receipt = stageReceiptPath(temporary);
-        if (Error e = writeStageReceipt(receipt, prepared.receiptBytes))
+        if (Error e = writeStageReceipt(receipt, prepared.receiptBytes, prepared.receiptIdentity))
             return e;
-        if (!stagingPathIdentity(receipt, prepared.receiptIdentity))
-            return Error::fail("Cannot identify prepared stage receipt");
     }
     return Error::success();
 }
@@ -1695,9 +1711,14 @@ Error Config::inspectStages(const std::filesystem::path &primary,
             item.state = ConfigStageState::kChanged;
             if (stagingPathIdentity(item.path, object) &&
                 !quarantineIdentity(item.path, size, observation) &&
-                size <= transactionByteLimit(kRegistryIniLimit) &&
-                !verifyStagedBytes(receipt, encodeStageReceipt(directory, object, observation, size)))
-                item.state = ConfigStageState::kMatchingReceipt;
+                size <= transactionByteLimit(kRegistryIniLimit)) {
+                for (const auto &destination : {absolute, backupPath(absolute), transactionPath(absolute)}) {
+                    if (!verifyStagedBytes(receipt, encodeStageReceipt(destination, directory, object, observation, size))) {
+                        item.state = ConfigStageState::kMatchingReceipt;
+                        break;
+                    }
+                }
+            }
         }
         next.push_back(std::move(item));
     }
