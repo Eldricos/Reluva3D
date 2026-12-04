@@ -1037,3 +1037,31 @@ key transitions, including overlapping axis and button numbers. Releases are
 ordered before new presses. Regression coverage checks shared ownership and
 interrupted directional output. Final validation must still exercise real
 menu transitions and original game bindings.
+
+## Stage 3 verification and closure gates
+
+The nine engine integration groups have received their final source-audit
+pass. This is implementation coverage, not a claim of passing builds or
+hardware validation. Before marking Stage 3 complete, record the branch
+commit and results of the following checks:
+
+- [ ] All configured CI builds and automated tests pass at the same commit.
+- [ ] Shared resolver, SDL virtual controller and engine-specific regression
+  cases execute successfully; failures are fixed and rerun.
+- [ ] Verify native and remapped input in each engine group: movement or
+  pointer, press/release, explicit unbinding, overlapping physical ownership,
+  text/menu transitions, focus loss and return to launcher.
+- [ ] Verify two independent players, automatic/explicit assignment, duplicate
+  assignments, device disconnect/reconnect and neutral rearming.
+- [ ] Verify calibrated wheel, accelerator, brake, clutch and independent
+  shifter operation on supported physical hardware, including reversed and
+  endpoint-rest axes.
+- [ ] Verify force-feedback start, update, stop, failed-stop recovery and
+  disconnect/focus-loss cleanup on supported hardware.
+- [ ] Record unavailable hardware or game assets explicitly; do not mark
+  an unexecuted case as passing.
+
+id Tech 3 generic mapped button pulses now contribute to command bitfields
+alongside held sources. Mouse-filter history is discarded when filtering is
+disabled, preventing old motion from returning after a setting toggle.
+Regression coverage checks filter toggling and suspension.

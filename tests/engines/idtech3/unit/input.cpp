@@ -303,6 +303,26 @@ static void testPlayerInputReservations() {
     CHECK(input.yaw > 0);
 }
 
+static void testPlayerInputMouseFilterRecovery() {
+    PlayerInput input;
+    CvarStore cvars;
+    cvars.create("m_filter", "1", CvarStore::kArchive);
+    input.addMouse(20, 0);
+    input.turn(cvars, 16);
+    cvars.set("m_filter", "0");
+    input.turn(cvars, 16);
+    const float before = input.yaw;
+    cvars.set("m_filter", "1");
+    input.turn(cvars, 16);
+    CHECK(input.yaw == before);
+    input.addMouse(20, 0);
+    input.turn(cvars, 16);
+    input.suspend();
+    const float suspended = input.yaw;
+    input.turn(cvars, 16);
+    CHECK(input.yaw == suspended);
+}
+
 static void testPlayerInputSuspension() {
     PlayerInput input;
     input.configureActions({{"binding.gameplay.attack", "key:A"}});
@@ -487,6 +507,7 @@ static const reluva::test::Suite
                {"joystick threshold bounds", [](const std::filesystem::path &) { testJoystickThreshold(); }},
                {"player input command pulses", [](const std::filesystem::path &) { testPlayerInputCommandPulses(); }},
                {"player input reservations", [](const std::filesystem::path &) { testPlayerInputReservations(); }},
+               {"player input mouse filter recovery", [](const std::filesystem::path &) { testPlayerInputMouseFilterRecovery(); }},
                {"player input suspension", [](const std::filesystem::path &) { testPlayerInputSuspension(); }},
                {"joystick shared key ownership", [](const std::filesystem::path &) { testJoystickSharedKeyOwnership(); }},
                {"joystick context batch", [](const std::filesystem::path &) { testJoystickContextBatch(); }},

@@ -244,6 +244,8 @@ void PlayerInput::turn(const CvarStore &cvars, int32_t dtMs) {
         my = (my + _lastMouseY) / 2;
         _lastMouseX = px;
         _lastMouseY = py;
+    } else {
+        _lastMouseX = _lastMouseY = 0;
     }
     // Degrees per unit moved are the sensitivity times m_yaw and m_pitch
     // (negative m_pitch: inverted); m_filter averages this move with the
@@ -278,12 +280,15 @@ PlayerInput::Command PlayerInput::command(const CvarStore &cvars, const GameInfo
         cmd.buttons |= game.buttonAttack;
     if (held("altattack"))
         cmd.buttons |= game.buttonAltAttack;
-    for (const auto &[name, keys] : _buttons) {
-        if (keys.empty())
-            continue;
+    const auto addButton = [&](const std::string &name) {
         if (name.rfind("button", 0) == 0)
             cmd.buttons |= int32_t(uint32_t(1) << std::clamp(std::atoi(name.c_str() + 6), 0, 31));
-    }
+    };
+    for (const auto &[name, keys] : _buttons)
+        if (!keys.empty())
+            addButton(name);
+    for (const auto &name : _actionPulses)
+        addButton(name);
     const int speed = (cvars.find("cl_run") ? cvars.integer("cl_run") != 0 : true) != held("speed") ? 127 : 64;
     int side = held("moveright") - held("moveleft");
     if (held("strafe"))
