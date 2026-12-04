@@ -32,6 +32,10 @@ struct LocalModRecord {
     std::string game;
     std::string packageId; // optional, not unique
     std::filesystem::path folder;
+    // Explicit additional associations; game remains the installation game.
+    std::vector<std::string> associatedGames;
+    /** Association only, not a compatibility or enablement decision. */
+    bool associatedWith(std::string_view gameId) const;
     bool operator==(const LocalModRecord &) const = default;
 };
 
@@ -99,6 +103,8 @@ public:
     /** Register an existing folder or reuse its existing local ID. */
     Error registerFolder(std::string_view game, const std::filesystem::path &folder,
                          std::string_view packageId, std::string &out);
+    /** Stage an explicit additional game association without copying or enabling content. */
+    Error associateGame(std::string_view id, std::string_view game);
     /** Explicitly reconcile a missing folder with a new existing folder. */
     Error relocate(std::string_view id, const std::filesystem::path &folder);
 

@@ -38,7 +38,14 @@ std::string pathText(const std::filesystem::path &path) {
     return std::string(text.begin(), text.end());
 }
 
+constexpr size_t kMaxAssociatedGames = 256;
+
 bool validRecord(const LocalModRecord &record) {
+    if (record.associatedGames.size() > kMaxAssociatedGames ||
+        !validContentIds(record.associatedGames) ||
+        std::find(record.associatedGames.begin(), record.associatedGames.end(), record.game) !=
+            record.associatedGames.end())
+        return false;
     if (!validLocalContentId(record.id) || !validContentId(record.game) ||
         (!record.packageId.empty() && !validContentId(record.packageId)) ||
         !record.folder.is_absolute() || record.folder == record.folder.root_path())
@@ -123,6 +130,11 @@ Error occupied(const std::vector<LocalModRecord> &records, const std::filesystem
 
 } // namespace
 
+bool LocalModRecord::associatedWith(std::string_view gameId) const {
+    return game == gameId ||
+           std::find(associatedGames.begin(), associatedGames.end(), gameId) != associatedGames.end();
+}
+
 Error newContentIdentity(std::string &out) {
     constexpr char kHex[] = "0123456789abcdef";
     try {
@@ -193,7 +205,8 @@ Error decodeRegistry(const Config &config, std::vector<LocalModRecord> &records)
     if (config.loadedFile()) {
         if (Error e = config.checkRequiredFeatures())
             return e;
-        if (config.get("registry", "schema") != "1" ||
+        const auto schema = config.get("registry", "schema");
+        if ((schema != "1" && schema != "2") ||
             (config.has("registry", "revision") && !validLocalContentId(config.get("registry", "revision"))))
             return Error::fail("Unsupported or damaged local mod registry");
         for (const auto &section : config.sections()) {
@@ -205,6 +218,24 @@ Error decodeRegistry(const Config &config, std::vector<LocalModRecord> &records)
             record.id = section.substr(4);
             record.game = config.get(section, "game");
             record.packageId = config.get(section, "package");
+            if (schema == "2") {
+                if (!config.has(section, "associated_games"))
+                    return Error::fail("Missing registry game associations");
+                const auto encoded = config.get(section, "associated_games");
+                std::string_view remaining(encoded);
+                while (!remaining.empty()) {
+                    const auto end = remaining.find(',');
+                    const auto item = remaining.substr(0, end);
+                    if (!validContentId(item) || record.associatedGames.size() == kMaxAssociatedGames)
+                        return Error::fail("Invalid registry game association");
+                    record.associatedGames.emplace_back(item);
+                    if (end == std::string_view::npos)
+                        break;
+                    remaining.remove_prefix(end + 1);
+                    if (remaining.empty())
+                        return Error::fail("Invalid registry game association");
+                }
+            }
             try {
                 record.folder = std::filesystem::u8path(config.get(section, "folder"));
             } catch (const std::filesystem::filesystem_error &) {
@@ -336,12 +367,26 @@ ConfigSaveResult LocalModRegistry::saveDetailed(ConfigSaveFault fault) {
     for (const auto &section : config.sections())
         if (section.starts_with("mod:") && !retained.contains(section))
             config.removeSection(section);
-    config.set("registry", "schema", "1");
+    // A schema-1 ordinary extension may already use the new reserved key.
+    // Refuse that migration rather than silently discard its value.
+    if (config.get("registry", "schema") == "1") {
+        for (const auto &record : _records)
+            if (config.has("mod:" + record.id, "associated_games"))
+                return {ConfigSaveState::kFailed, Error::fail("Registry association field conflicts with migration")};
+    }
+    config.set("registry", "schema", "2");
     for (const auto &record : _records) {
         const auto section = "mod:" + record.id;
         config.set(section, "game", record.game);
         config.set(section, "package", record.packageId);
         config.set(section, "folder", pathText(record.folder));
+        std::string associations;
+        for (const auto &game : record.associatedGames) {
+            if (!associations.empty())
+                associations += ',';
+            associations += game;
+        }
+        config.set(section, "associated_games", associations);
     }
     auto result = config.saveRecoverableDetailed(std::move(fault), [](const Config &generation) {
         std::vector<LocalModRecord> ignored;
@@ -405,7 +450,7 @@ Error LocalModRegistry::registerFolder(std::string_view game, const std::filesys
     if (Error e = occupied(_records, path, {}, existing))
         return e;
     if (existing) {
-        if (existing->game != game || existing->packageId != packageId)
+        if (!existing->associatedWith(game) || existing->packageId != packageId)
             return Error::fail("Registered folder identity changed; reconciliation required");
         out = existing->id;
         return Error::success();
@@ -425,6 +470,22 @@ Error LocalModRegistry::registerFolder(std::string_view game, const std::filesys
         return Error::fail("Invalid local registry record");
     out = record.id;
     _records.push_back(std::move(record));
+    return Error::success();
+}
+
+Error LocalModRegistry::associateGame(std::string_view id, std::string_view game) {
+    if (_path.empty() || !validContentId(game))
+        return Error::fail("Invalid registry or game identity");
+    const auto it = std::find_if(_records.begin(), _records.end(), [id](const LocalModRecord &record) {
+        return record.id == id;
+    });
+    if (it == _records.end())
+        return Error::fail("Unknown local mod identity");
+    if (it->associatedWith(game))
+        return Error::success();
+    if (it->associatedGames.size() >= kMaxAssociatedGames)
+        return Error::fail("Registry game association limit reached");
+    it->associatedGames.emplace_back(game);
     return Error::success();
 }
 
