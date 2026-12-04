@@ -1840,6 +1840,24 @@ checks are not atomic unlink/rename guards. Persistent orphan ownership
 and post-exit inspection remain open. No compilation or test execution
 is claimed.
 
+#### R1.1 staging evidence checkpoint
+
+Sealed strict preparation now writes an exclusive bounded sibling
+receipt containing directory identity, physical stage identity,
+observed change metadata and size. The receipt is flushed and read
+back before the stage is eligible for publication. In-process
+cleanup removes matching receipts after confirmed stage removal or
+publication; incomplete or changed evidence is retained. A bounded
+read-only inspection API reports matching, changed, unverified
+and receipt-only entries. It does not replay, adopt or delete
+abandoned files. Inspection covers the directory, not exclusive
+ownership by a particular profile, and a receipt is not authenticated.
+The cooperating writer lock does not exclude a different destination's
+writer in the same directory. Stages interrupted before receipt
+completion remain unverified. Persistent cleanup confirmation,
+target binding and process-exit regression coverage remain open.
+No compilation or test execution is claimed.
+
 #### R1 acceptance gate
 
 - All 48 owner decisions recorded and accepted: complete.

@@ -1121,7 +1121,8 @@ void testPreparationOwnership(const std::filesystem::path &tmp) {
     const auto stages = [&]() {
         std::vector<std::filesystem::path> found;
         for (const auto &entry : std::filesystem::directory_iterator(tmp))
-            if (entry.path().filename().string().starts_with(".reluva-config-"))
+            if (entry.path().filename().string().starts_with(".reluva-config-") &&
+                !entry.path().filename().string().ends_with(".receipt"))
                 found.push_back(entry.path());
         return found;
     };
@@ -1153,6 +1154,15 @@ void testPreparationOwnership(const std::filesystem::path &tmp) {
     std::ifstream in(substituted, std::ios::binary);
     const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     CHECK(bytes == "unrelated");
+    in.close();
+    std::vector<ConfigStageObservation> observations;
+    CHECK(!Config::inspectStages(path, observations));
+    bool foundUnverified = false;
+    for (const auto &item : observations)
+        if (item.path == substituted && item.state == ConfigStageState::kUnverified)
+            foundUnverified = true;
+    CHECK(foundUnverified);
+    CHECK(std::filesystem::exists(substituted));
     CHECK(!std::filesystem::exists(tmp / "ownership.ini.transaction"));
     Config read;
     CHECK(!read.loadStrict(path));
