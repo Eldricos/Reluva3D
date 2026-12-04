@@ -54,7 +54,7 @@ is authorized by this checkpoint.
 | R11-06 | Style and Windows CI failure diagnosis | Open |
 | R11-07 | Complete R1.1 exit audit | Pending verification |
 | R12-01 | Consolidate bounded collision retries | Implemented; build/tests pending |
-| R12-02 | Registry associations, physical identity and migration | Pending dependency/interface review |
+| R12-02 | Registry associations, physical identity and migration | Physical index and diagnostics implemented; associations/migration pending |
 | R12-03 | Missing metadata, reference-aware removal and relocation | Pending dependency/interface review |
 
 R12-01 shares a 16-attempt allocator across target, installed copy,
@@ -75,6 +75,18 @@ and supported access metadata before removing the receipt. A POSIX
 fixture changes primary permissions at the synchronization boundary
 and expects recovery-required with retained intent. Native execution
 and build checks are pending. Privileged SACL policy remains open.
+
+### Physical folder observations
+
+Registry decoding indexes observed directory identities using device and
+inode on POSIX and volume serial and file index on Windows. Unresolved
+or unsafe entries retain their records, with conservative equivalent
+checks for observable aliases. Registration still refuses unresolved
+comparisons. Fresh per-record diagnostics distinguish available,
+missing, unsafe and unknown folders. These observations are not durable
+identity proofs or authorization. A regression covers missing and
+non-directory replacement records across save and reload. Build and
+native tests are pending; registry schema is unchanged.
 
 ## Sources and checks
 
