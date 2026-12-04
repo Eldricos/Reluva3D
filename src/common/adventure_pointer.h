@@ -45,8 +45,15 @@ public:
     void configure(bool generations, const std::map<std::string, std::string> &settings) {
         _generations = generations;
         _actions = actions(generations);
-        for (auto &action : _actions)
+        _reserved.clear();
+        for (auto &action : _actions) {
             action.exclusive = true;
+            const auto it = settings.find("binding." + action.context + "." + action.id);
+            if (it != settings.end()) {
+                const auto tokens = bindings(it->second);
+                _reserved.insert(_reserved.end(), tokens.begin(), tokens.end());
+            }
+        }
         _resolver.configure(_actions, settings);
         _resolver.setContext("interface");
         _enabled = true;
@@ -88,19 +95,27 @@ public:
                 _y = float(ev.mouseY);
                 _positionKnown = true;
             }
+            if (!_text || (ev.type != EventType::kKeyDown && ev.type != EventType::kKeyUp))
+                _resolver.event(ev);
             // Native mouse clicks and mapped clicks share held state. Do
             // not release a button while another source still holds it.
             if (ev.type == EventType::kMouseDown || ev.type == EventType::kMouseUp) {
                 const int i = buttonIndex(ev.button);
                 if (i >= 0) {
-                    _native[i] = ev.type == EventType::kMouseDown;
+                    const char *tokens[] = {"mouse:left", "mouse:right", "mouse:middle"};
+                    _native[i] = ev.type == EventType::kMouseDown &&
+                                 !reservesNativeBinding(_reserved, tokens[i], {});
                     sendButton(i);
                     continue;
                 }
             }
-            if (!_text || (ev.type != EventType::kKeyDown && ev.type != EventType::kKeyUp))
-                _resolver.event(ev);
-            // The game's physical keyboard and raw motion are unchanged.
+            if (!_text && (ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp) &&
+                reservesNativeKey(_reserved, ev.key))
+                continue;
+            if (ev.type == EventType::kMouseWheel && ev.wheelY != 0 &&
+                reservesNativeBinding(_reserved, ev.wheelY > 0 ? "wheel:up" : "wheel:down", {}))
+                continue;
+            // Absolute pointer coordinates remain native for picking.
             _pending.push_back(ev);
         }
         if (_pending.empty() && _focused && width > 0 && height > 0)
@@ -183,6 +198,11 @@ private:
             return;
         const float dt = _last ? std::min(.05f, float(now - _last) / 1000.0f) : 0;
         _last = now;
+        BindingAliases aliases;
+        if (sys.normalizedJoystickEvents())
+            for (int i = 0; i < 2; ++i)
+                addNormalizedEventAliases(aliases, i);
+        _resolver.setBindingAliases(aliases);
         for (int i = 0; i < 2; ++i) {
             GamepadState pad;
             _resolver.controller(i, sys.readGamepad(i, pad) ? &pad : nullptr);
@@ -244,6 +264,7 @@ private:
 
     Resolver _resolver;
     std::vector<Action> _actions;
+    std::vector<std::string> _reserved;
     std::deque<Event> _pending;
     bool _enabled = false;
     bool _generations = false;

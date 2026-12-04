@@ -813,3 +813,9 @@ AWE tracks held raw joystick shortcut actions independently of single-event
 dispatch. Adventure shortcuts rearm only after neutral on return from inactive
 contexts; repeated axis or hat events cannot retrigger the same held shortcut.
 Native Escape, pointer handling and save-name entry remain unchanged.
+
+The shared Generations/Harbinger pointer adapter now feeds mouse button events
+into its resolver before native click merging, reserves explicitly remapped
+buttons, keys outside text entry and vertical wheel directions, and includes
+normalized controller event aliases. Absolute mouse coordinates remain native
+for scene picking.
