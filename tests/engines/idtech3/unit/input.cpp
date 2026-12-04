@@ -238,6 +238,23 @@ static void testJoystickRearm() {
     CHECK(joy.frame(cvars).y == 127);
 }
 
+static void testPlayerInputReservations() {
+    PlayerInput input;
+    input.configureActions({{"binding.gameplay.attack", "key:A;mouse:left"},
+                            {"binding.gameplay.moveup", "wheel:up"},
+                            {"binding.gameplay.left", "motion:x+"}});
+    CHECK(input.reservesKey('a') && !input.reservesKey('w'));
+    CHECK(input.reservesToken("mouse:left") && !input.reservesToken("mouse:right"));
+    CHECK(input.reservesToken("wheel:up") && !input.reservesToken("wheel:down"));
+    CvarStore cvars;
+    input.addGameplayMouse(12, 0);
+    input.turn(cvars, 16);
+    CHECK(input.yaw == 0);
+    input.addGameplayMouse(-12, 0);
+    input.turn(cvars, 16);
+    CHECK(input.yaw > 0);
+}
+
 static void testPlayerInputSuspension() {
     PlayerInput input;
     input.configureActions({{"binding.gameplay.attack", "key:A"}});
@@ -378,6 +395,7 @@ static const reluva::test::Suite
            {
                {"joystick", [](const std::filesystem::path &) { testJoystick(); }},
                {"joystick threshold bounds", [](const std::filesystem::path &) { testJoystickThreshold(); }},
+               {"player input reservations", [](const std::filesystem::path &) { testPlayerInputReservations(); }},
                {"player input suspension", [](const std::filesystem::path &) { testPlayerInputSuspension(); }},
                {"joystick context batch", [](const std::filesystem::path &) { testJoystickContextBatch(); }},
                {"joystick context rearming", [](const std::filesystem::path &) { testJoystickRearm(); }},

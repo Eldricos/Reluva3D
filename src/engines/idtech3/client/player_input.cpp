@@ -65,6 +65,7 @@ void PlayerInput::configureActions(const std::map<std::string, std::string> &set
 void PlayerInput::releaseActions(bool preserveHeld) {
     for (const auto &name : _overridden)
         _buttons[name].erase(-1);
+    _actionPulses.clear();
     if (preserveHeld)
         _actions.beginFrame();
     else
@@ -109,6 +110,12 @@ void PlayerInput::actionEvent(const Event &ev, bool playing) {
     }
     _actionsActive = true;
     _actions.event(ev);
+    if (_actionsArmed)
+        for (const auto &name : _overridden)
+            if (_actions.value(name) != 0)
+                _actionPulses.insert(name);
+    if (ev.type == EventType::kMouseWheel)
+        _actions.clearWheel();
 }
 
 void PlayerInput::updateActions(System &sys, bool playing) {
@@ -188,7 +195,7 @@ void PlayerInput::runBinding(const std::string &line, int32_t key, bool down,
 
 bool PlayerInput::held(const char *button) const {
     const auto it = _buttons.find(button);
-    return it != _buttons.end() && !it->second.empty();
+    return _actionPulses.count(button) || (it != _buttons.end() && !it->second.empty());
 }
 
 void PlayerInput::turn(const CvarStore &cvars, int32_t dtMs) {
@@ -233,7 +240,7 @@ PlayerInput::Command PlayerInput::command(const CvarStore &cvars, const GameInfo
     Command cmd;
     cmd.angles = {toShort(pitch), toShort(yaw), 0};
     for (const auto &[name, keys] : _buttons) {
-        if (keys.empty())
+        if (keys.empty() && !_actionPulses.count(name))
             continue;
         if (name == "attack")
             cmd.buttons |= game.buttonAttack;

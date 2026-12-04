@@ -46,6 +46,17 @@ public:
     const std::vector<std::string> &reservedJoystickBindings() const { return _reservedJoystickBindings; }
     /** Observe physical input across contexts; only dispatch in gameplay. */
     void actionEvent(const Event &ev, bool playing);
+    /** Native gameplay sources claimed by explicit shared mappings. */
+    bool reservesKey(uint32_t key) const { return input::reservesNativeKey(_reservedJoystickBindings, key); }
+    bool reservesToken(const std::string &token) const {
+        return input::reservesNativeBinding(_reservedJoystickBindings, token, {});
+    }
+    void addGameplayMouse(float dx, float dy) {
+        addMouse(input::unreservedMouseMotion(_reservedJoystickBindings, 'x', dx),
+                 input::unreservedMouseMotion(_reservedJoystickBindings, 'y', dy));
+    }
+    /** Retire mapped short presses only after a user command is built. */
+    void consumeActionPulses() { _actionPulses.clear(); }
     /** Resolve held actions and calibrated devices before building the user command. */
     void updateActions(System &sys, bool playing);
     /** The buttons held, each with the keys holding it. */
@@ -99,7 +110,7 @@ public:
 
 private:
     input::Resolver _actions;
-    std::set<std::string> _overridden;
+    std::set<std::string> _overridden, _actionPulses;
     std::vector<std::string> _reservedJoystickBindings;
     bool _actionsFocused = true;
     bool _actionsArmed = false;

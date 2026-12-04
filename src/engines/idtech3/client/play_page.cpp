@@ -1249,6 +1249,8 @@ void PlayPage::handleEvent(const Event &ev) {
         }
         if (down && ev.repeat)
             return;
+        if (_input.reservesKey(ev.key))
+            return;
         // The key's character, in case its command opens typing (so it
         // isn't typed as well).
         _bindingKeyChar = ev.key < 128 ? ev.key : 0;
@@ -1259,11 +1261,15 @@ void PlayPage::handleEvent(const Event &ev) {
     }
     case EventType::kMouseDown:
     case EventType::kMouseUp:
+        if (_input.reservesToken(ev.button == MouseButton::kLeft ? "mouse:left" :
+                                 ev.button == MouseButton::kRight ? "mouse:right" :
+                                 ev.button == MouseButton::kMiddle ? "mouse:middle" : ""))
+            break;
         if (const int32_t k = toQ3Button(ev.button))
             runBinding(_ctx.bindings.get(k), k, ev.type == EventType::kMouseDown);
         break;
     case EventType::kMouseWheel:
-        if (ev.wheelY) {
+        if (ev.wheelY && !_input.reservesToken(ev.wheelY > 0 ? "wheel:up" : "wheel:down")) {
             const int32_t k = ev.wheelY > 0 ? q3key::kWheelUp : q3key::kWheelDown;
             runBinding(_ctx.bindings.get(k), k, true);
             runBinding(_ctx.bindings.get(k), k, false);
@@ -1271,7 +1277,7 @@ void PlayPage::handleEvent(const Event &ev) {
         break;
     case EventType::kMouseMove:
         // Turned into looking once a frame (runGame), as the settings say.
-        _input.addMouse(ev.moveX, ev.moveY);
+        _input.addGameplayMouse(ev.moveX, ev.moveY);
         break;
     default:
         break;
@@ -1356,6 +1362,7 @@ eliteforce::GameHost::UserCommand PlayPage::buildCommand() {
     // frame: where they look, how they move, what they press.
     eliteforce::GameHost::UserCommand cmd;
     const PlayerInput::Command c = _input.command(_cvars, _ctx.game);
+    _input.consumeActionPulses();
     cmd.angles = c.angles;
     cmd.buttons = c.buttons;
     cmd.weapon = uint8_t(_cgame ? _cgame->weaponSelect() : 0);

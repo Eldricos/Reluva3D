@@ -941,3 +941,9 @@ without forgetting held physical inputs; inactive events continue updating
 physical state. AWE records shortcut deliveries in the alternate source's
 edge tracker to suppress a duplicate edge before the next sample. Tests
 cover output suspension and cross-source edge acknowledgement.
+
+id Tech 3 reserves explicitly mapped keyboard, mouse-button, wheel and
+mouse-motion sources from native gameplay bindings. Short mapped presses
+are retained until user-command construction, and suspension discards pending
+pulses. Regression coverage checks native source reservation and directional
+mouse motion filtering.
