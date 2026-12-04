@@ -3753,6 +3753,7 @@ void MissionView::handleEvent(const Event &ev) {
                 if (size_t(i) < _moves.size() && _moves[size_t(i)]) {
                     _targets[size_t(i)] = -1;
                     _chasing[size_t(i)] = false;
+                    _transportTo.erase(size_t(i));
                     sendThrough(size_t(i), *hole);
                 }
             return;
@@ -3760,12 +3761,14 @@ void MissionView::handleEvent(const Event &ev) {
         // Sent to the point under the pointer, on the plane the selected
         // units fly in; an order to go gives up their attack, and their
         // chase with it, which would otherwise drop the new goal and
-        // leave its route unflown.
+        // leave its route unflown. Their transport too: Assimilation's
+        // Locutus, sent on, kept after the battleship it took to crew it.
         for (int i : _selection)
             if (size_t(i) < _targets.size() && size_t(i) < _moves.size() && _moves[size_t(i)]) {
                 _targets[size_t(i)] = -1;
                 _chasing[size_t(i)] = false;
                 _searching.erase(size_t(i));
+                _transportTo.erase(size_t(i));
             }
         if (!_selection.empty() && size_t(_selection.front()) < _ships.size())
             if (auto point =
@@ -3852,6 +3855,7 @@ bool MissionView::attack(int target) {
         if (i != target && size_t(i) < _targets.size() && !_weapons[size_t(i)].empty()) {
             _targets[size_t(i)] = target;
             _searching.erase(size_t(i));
+            _transportTo.erase(size_t(i));
             noteAttack(size_t(i), size_t(target));
             any = true;
         }

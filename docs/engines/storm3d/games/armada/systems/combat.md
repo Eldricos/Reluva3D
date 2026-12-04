@@ -337,7 +337,8 @@ code)*:
   had Vendetta's Klingons after a hidden Worf, through a wormhole.
 - **`damageValue`** a second, give or take `damageVariance`, lands as a
   hit, with `damageThreshold` and the crew modifiers (0x449d60), whose
-  critical destroys it as a weapon's does *(inferred: the same hit)*;
+  critical destroys it as a weapon's does, being the same hit
+  *(inferred)*;
   **`regenValue`** a second is added to its shields. `repairValue` (the
   Metaphasic Nebula's 3) and the marker effect it adds aren't made yet.
 - **`clearEffects`** takes every effect off it, those just put on too.
@@ -510,7 +511,11 @@ From the same run's frames and draws:
   it stops if the next would leave its race's `crewRetreatRatio` of its
   most aboard or less. On another's, the fight is `Combat::board`; a crew beaten,
   the unit is the boarders' player's, in their colour, counted lost and
-  destroyed as a kill is; a derelict is the first party's.
+  destroyed as a kill is; a derelict is the first party's. An order to
+  go or to attack gives the transport up, a unit having one order at a
+  time *(inferred)*: Assimilation's Locutus, sent on after taking a
+  battleship, kept following it to crew it, and turned back once it was
+  full.
 - **Repair:** systems mend by themselves faster by the race's
   `repairStrength` and slower by `repairYellow` or `repairRed` with the
   crew below those shares *(inferred)*: the keys' names say so. Repair
