@@ -32,8 +32,6 @@ None now.
   triggers' and the enemies' rules, read from the maps' fields; fighting:
   sight's line starting where the enemy stands, a shot meeting those on its
   line at once ([systems/maps.md](systems/maps.md#open-questions)).
-- **Items:** the counts for -1
-  ([systems/items.md](systems/items.md#open-questions)).
 - **Choosing:** the box taking an officer by the figure their clicks
   take, not their frame's own bounds; and a shot's line to the muzzle
   stopped by one within 8 of it
@@ -49,6 +47,10 @@ None now.
 
 <!-- Items confirmed or corrected since: the date, and how. Once the page
 it belongs to says so, an item can go. -->
+- **December 2026, traced in the program:** a roster's count of -1 for
+  a gadget with Rounds gives its item -1 rounds, which can be chosen and
+  is gone after one use, as Reluva's Rounds of 1
+  ([systems/items.md](systems/items.md#what-an-officer-carries)).
 - **December 2026, traced in the program:** an officer's muzzle before
   their first shot is their feet, and after a change of weapon the last
   fired's (`0x4a6ade`, `0x4a7d75`; saved as `LastDischargePosX` and

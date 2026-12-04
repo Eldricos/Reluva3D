@@ -79,8 +79,9 @@ bool throws(const ItemDefinition &d) {
 
 void MapScreen::setupItems() {
     // Each officer's items as the roster gives them: its Count of uses, or,
-    // given as -1, its definition's Rounds; the weapon they shoot with
-    // chosen (inferred).
+    // given as -1, its definition's Rounds. The program keeps the -1, which
+    // is used up at the first use (0x4a9d69, 0x419490), as the gadgets'
+    // Rounds of 1 are. The weapon they shoot with is chosen (inferred).
     for (Officer &o : _officers) {
         for (const TeamMember::Item &held : _team[o.member].inventory) {
             const auto def = _items.find(held.name);

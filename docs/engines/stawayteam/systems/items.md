@@ -24,6 +24,18 @@ class for its kind (`CStarTrekEnergyWeaponInventoryItem`,
 `CStarTrekProjectileWeaponInventoryItem`, `CStarTrekCountInventoryItem`),
 whose `Rounds` are its uses (the Hypospray's 5, a grenade's 3).
 
+Each holder becomes an item (`0x4a9cc0`): its definition's Default
+Inventory Item copied, or with none a plain item for -1 and a counted one
+else, and then given the holder's `Count` as its rounds (`0x4a9d69`),
+-1 too: a counted item keeps it under its `Max Rounds` (`0x422280`), a
+remote weapon's takes it as it is (`0x5d0000`). Brexen Ijoula's
+Teleportation Brig and Portable Containment Field and Vedyek Aloram's
+brig have -1, against their Rounds of 1. An item with any rounds but 0
+can be chosen (`0x5ceb40`, `0x5d0c20`); taking one from -1 leaves 0, and
+the item goes (`0x419490`, which the brig's `CDropItemAtTargetAction`
+uses, `0x48ee62`; `0x5d14c0`, the field's use). So they're used once, as
+a Rounds of 1 would be.
+
 ### Using one
 
 An item's definition says what using it does:
@@ -329,8 +341,9 @@ and its `Obscured Cursor` if `Show Obscured Cursor`. The Tricorder's are
 ## In Reluva
 
 Each officer's items are the roster's, with its Count, or for -1 its
-definition's Rounds if it has any; the weapon they shoot with chosen
-*(inferred)*. A click on an item on the bar, or its key, chooses it: each
+definition's Rounds if it has any, which for the two gadgets with -1 is
+their one use, as [above](#what-an-officer-carries). The weapon they
+shoot with is chosen *(inferred)*. A click on an item on the bar, or its key, chooses it: each
 item key's command has its row in the program's table (`0x6492e0`) naming
 an item's definition, Phaser's the Phaser, Holographic Projector's the
 Holographic Projection, and the item chosen is that one or, along its
@@ -624,9 +637,4 @@ system ([particles.md](particles.md)).
 
 ## Open questions
 
-- **Gadgets:** what a roster's count of -1 gives an item that has
-  Rounds: the Portable Containment Field and the Teleportation Brig, of
-  1 each, are the only ones. The holders (`CStarTrekInventoryItemHolder`,
-  12 bytes, its `Count` at `+0x8`) are read into the team member's
-  `Inventory`, but where a count's used isn't found: no reader compares
-  one with -1 (`0x5e3720`, `0x5e3910` register it, -1 its default).
+None now.
