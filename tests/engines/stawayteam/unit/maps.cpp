@@ -1693,6 +1693,67 @@ void testHostage() {
     CHECK(screen.partState(size_t(2)).deleted);
 }
 
+void testSlotAction() {
+    // Ann with a hypospray chosen, Bo 200 off; the team bar down the left,
+    // the view to its right. Over Bo's slot, the hypospray's cursor as over
+    // him; the Action Button (the right) there has her go and use it on
+    // him, choosing no one else; the left still chooses him.
+    const std::string zax =
+        "CLayerSaveData\n{\nWidth=2000\nHeight=2000\nView Position=500.000000,500.000000\nTree List=CSortList2D\n{\n"
+        "Level Part=CEntityBase\n{\nName=Away Team Spawn Point 1\nPosition X=400\nPosition Y=500\n}\n"
+        "Level Part=CEntityBase\n{\nName=Away Team Spawn Point 2\nPosition X=600\nPosition Y=500\n}\n}\n}\n";
+    MemoryArchive data;
+    data.files["Levels/Test.zax"] = std::vector<uint8_t>(zax.begin(), zax.end());
+    data.files["Cache/Interface/Screens/Team Bar/Background.frm16"] = solidFrame(60, 300, 0x001f);
+    const std::string hypospray = "CStarTrekInventoryItemDefinition\n{\nDisplay In Inventory=1\n"
+                                  "Entity Hovering Cursor=Hypospray\n"
+                                  "Process=CProcess\n{\nProcess Type=Hypospray Use\n}\n"
+                                  "Discharge Action=CGiveHealthWeaponAction\n{\nHealth action=CGiveHealthAction\n{\n"
+                                  "Health=30\n}\n}\n}\n";
+    data.files["Inventory/Item Definitions/Hypospray.txt"] = std::vector<uint8_t>(hypospray.begin(), hypospray.end());
+    GameMap map;
+    CHECK(!loadMap(data, "Levels/Test.zax", map));
+    TextObject rules;
+    CHECK(!readTextObject("CRules\n{\nCustom Rules=CCustomRules\n{\nScreen Pos=100,0\nScreen Size=400,400\n"
+                          "Team Pos=0,0\nTeam Icon Spacing=66\n}\n}\n",
+                          rules));
+    GameOptions options;
+    TeamMember ann;
+    ann.firstName = "Ann";
+    ann.inventory = {{"Hypospray", 3}};
+    TeamMember bo;
+    bo.firstName = "Bo";
+    MapScreen screen(data, rules, map, options, 0, {ann, bo});
+    const MapScreen::Officer &a = screen.officers()[0];
+    const MapScreen::Officer &b = screen.officers()[1];
+    uint64_t now = 0;
+    const auto run = [&](uint64_t until) {
+        while (now < until)
+            screen.update(now += 50);
+    };
+    drawOnce(screen, now);
+    run(3000);
+    screen.apply(Command::choose(0));
+    screen.apply(Command::chooseItem(0, 0));
+    const auto mouse = [&](EventType type, MouseButton button) {
+        Event ev;
+        ev.type = type;
+        ev.button = button;
+        ev.mouseX = 10;
+        ev.mouseY = 70;
+        screen.handleEvent(ev, nullptr, now);
+    };
+    mouse(EventType::kMouseMove, MouseButton::kLeft);
+    CHECK(screen.cursorName() == "Hypospray");
+    mouse(EventType::kMouseDown, MouseButton::kRight);
+    mouse(EventType::kMouseUp, MouseButton::kRight);
+    CHECK(a.task == MapScreen::Officer::Task::kUseOn && a.taskOfficer == 1 && a.chosen && !b.chosen);
+    run(now + 10000);
+    CHECK(a.items[0].count == 2 && std::hypot(a.x - b.x, a.y - b.y) <= 30.0f);
+    mouse(EventType::kMouseDown, MouseButton::kLeft);
+    CHECK(b.chosen && !a.chosen);
+}
+
 void testClosest() {
     // A guard seeing all round, Ann 80 away and Bea 40: it goes for Bea,
     // the nearer, though Ann's first.
@@ -2494,6 +2555,13 @@ void testTeamBar() {
         return hud.handleEvent(ev, 0).select;
     };
     CHECK(click(70) == 1 && click(140) == 2);
+    // The slot under the pointer, told as it moves, chosen or not.
+    Event move;
+    move.type = EventType::kMouseMove;
+    move.mouseX = 10;
+    move.mouseY = 140;
+    const GameHud::Result over = hud.handleEvent(move, 0);
+    CHECK(over.slot == 2 && over.select == -1);
     hud.setOnTeam({true, false, true});
     CHECK(click(10) == 0 && click(70) == 2 && click(140) == -1);
 }
@@ -4916,6 +4984,7 @@ static const reluva::test::Suite
                {"closest", [](const std::filesystem::path &) { testClosest(); }},
                {"foes", [](const std::filesystem::path &) { testFoes(); }},
                {"hostage", [](const std::filesystem::path &) { testHostage(); }},
+               {"slot action", [](const std::filesystem::path &) { testSlotAction(); }},
                {"walk frames", [](const std::filesystem::path &) { testWalkFrames(); }},
                {"spawn points", [](const std::filesystem::path &) { testSpawnPoints(); }},
                {"commands", [](const std::filesystem::path &) { testCommands(); }},

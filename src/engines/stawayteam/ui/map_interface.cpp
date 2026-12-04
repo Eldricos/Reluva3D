@@ -131,37 +131,43 @@ std::string MapScreen::cursorName() {
     // Rules.txt's Mouse Cursors are Interface/Game Cursors' (0x5c5d2f); the
     // pointer's Interface/Cursors' Pointer (0x4f566a).
     const bool playing = _teamShown && !_endGame && !_objectivesWindow && !_escape;
-    if (!playing || _overInterface)
+    // Over an officer's slot on the team bar, the cursor's as over them on
+    // the map (0x5e20b0, 0x5c1b70, 0x5bf4da).
+    const int slot = _overInterface ? _slotHovered : -1;
+    const bool onSlot = slot >= 0 && size_t(slot) < _officers.size() && _officers[size_t(slot)].present;
+    if (!playing || (_overInterface && !onSlot))
         return "Pointer";
-    // At the view's edges, which way it scrolls (0x5c25ee).
-    const bool inView = _mouseX >= _viewX && _mouseY >= _viewY && _mouseX < _viewX + _viewW + kEdge &&
-                        _mouseY < _viewY + _viewH + kEdge;
-    if (!inView)
-        return "Pointer";
-    const bool left = _mouseX < _viewX + kEdge;
-    const bool right = _mouseX >= _viewX + _viewW - kEdge;
-    const bool up = _mouseY < _viewY + kEdge;
-    const bool down = _mouseY >= _viewY + _viewH - kEdge;
-    if (left || right || up || down) {
-        std::string name = "Move";
-        if (up || down)
-            name += up ? " Up" : " Down";
-        if (left || right)
-            name += left ? " Left" : " Right";
-        return name;
+    if (!onSlot) {
+        // At the view's edges, which way it scrolls (0x5c25ee).
+        const bool inView = _mouseX >= _viewX && _mouseY >= _viewY && _mouseX < _viewX + _viewW + kEdge &&
+                            _mouseY < _viewY + _viewH + kEdge;
+        if (!inView)
+            return "Pointer";
+        const bool left = _mouseX < _viewX + kEdge;
+        const bool right = _mouseX >= _viewX + _viewW - kEdge;
+        const bool up = _mouseY < _viewY + kEdge;
+        const bool down = _mouseY >= _viewY + _viewH - kEdge;
+        if (left || right || up || down) {
+            std::string name = "Move";
+            if (up || down)
+                name += up ? " Up" : " Down";
+            if (left || right)
+                name += left ? " Left" : " Right";
+            return name;
+        }
+        // Choosing whose sight to show (0x5c5e4e).
+        if (_vision == 1)
+            return "Vision Cursor";
     }
-    // Choosing whose sight to show (0x5c5e4e).
-    if (_vision == 1)
-        return "Vision Cursor";
     if (_selected < 0)
         return "Pointer";
     const Officer &o = _officers[size_t(_selected)];
     if (o.down())
         return "Pointer";
-    const float x = mapX(_mouseX);
-    const float y = mapY(_mouseY);
-    const int enemy = enemyAt(x, y);
-    const int officer = officerAt(x, y);
+    const float x = onSlot ? _officers[size_t(slot)].x : mapX(_mouseX);
+    const float y = onSlot ? _officers[size_t(slot)].y : mapY(_mouseY);
+    const int enemy = onSlot ? -1 : enemyAt(x, y);
+    const int officer = onSlot ? slot : officerAt(x, y);
     const int part = enemy >= 0 || officer >= 0 ? -1 : partAt(x, y);
     const bool over = enemy >= 0 || officer >= 0 || part >= 0;
     float tx = x;

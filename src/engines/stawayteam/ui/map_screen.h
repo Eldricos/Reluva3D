@@ -1444,6 +1444,7 @@ private:
     float _itemTitle = 0.0f;
     std::map<std::string, Animation> _cursors; // by name
     bool _overInterface = false;               // the mouse over the interface, not the map
+    int _slotHovered = -1;                     // the officer whose team bar slot the mouse is over
     std::shared_ptr<MissionProgress> _progress;
     int _difficulty = 2;
     bool _active = true;

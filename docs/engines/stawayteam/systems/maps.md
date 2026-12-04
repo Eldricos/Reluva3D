@@ -1499,7 +1499,9 @@ going down till 2 seconds after, as the program times them, and one
 of the officer's `Damage` lines said, none over another, the host's
 heard by the player who joined; one of their `Select` lines as a click
 on them or their slot chooses them, heard by that player alone, each
-picked by the map's own random numbers, not the program's generator; the button box's buttons as they start *(inferred)*; the
+picked by the map's own random numbers, not the program's generator; the
+pointer over a slot as over its officer, the Action Button there acting
+on them, and the slots taking no clicks while a camera script plays; the button box's buttons as they start *(inferred)*; the
 info bar raised and let down only by its open button or M (Toggle
 Minimap), over its Info Bar Popup Time, back the way it came if pressed
 while it moves, starting down (`0x5462c0`, `0x4dea23`, `0x4dee5a`,
@@ -1664,6 +1666,15 @@ map's models as they stand; the one chosen has the selection's marker
 (`Interface/Selection`) under them, their slots lit. A click on an
 officer, or their slot on the team bar, chooses them alone, with Shift
 adds them or takes them away, a double click on the slot shows them; a
+slot takes no clicks while a camera script plays (`0x5c3820`,
+`0x5e23c8`). The pointer over a slot is over that officer for the
+cursor: the bar sends them as the player's officer under it
+(`0x5e20b0`, `0x5c1b70`, `0x481f60`), and the cursor's asked at their
+place on the map (`0x5bf4da`), the chosen item's over them. The Action
+Button on a slot acts as on them on the map, with someone chosen
+(`0x5e1f80`, `0x482010`, `0x5c6640`): the chosen item used on them, a
+hypospray healing them, without choosing them (a recording, Mission 15
+at 1325); the Move Button there chooses (`0x5e1c90`, `0x5c6790`). A
 box dragged on the map with the Move Button chooses those in it, or if
 none, leaves those chosen as it began; with Shift, adds them to those;
 with Ctrl, flips each of them, those chosen as it began taken away and

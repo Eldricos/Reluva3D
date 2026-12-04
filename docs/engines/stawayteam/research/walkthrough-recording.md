@@ -148,5 +148,27 @@ measurement could be off, and why.
   1973.15–1974.65). *seen*
 - Rescued hostages join the team bar at its bottom, one slot each
   (Mission 13 at 110, 159 and 818). *seen*
+- Beaming in (Mission 10 at 90.2, Mission 16 at 109.5): the map shown
+  empty a few frames, the sparkle about 0.85 s, the officers
+  see-through and green-tinted under it and whole about 1.7 s after it
+  starts. Beaming out (Mission 10 at 1443.8): all three black for about
+  0.05 s, then the sparkle, gone by about 1.5 s. *seen*
+- Mission 16 shows a LOADING screen before its map, about 0.23 s: the
+  logo, a yellow planet, LOADING by a blue oval. *seen*; *uncertain*:
+  the recording may be cut there.
+- With the hypospray chosen, the pointer over another officer's slot on
+  the team bar is the hypospray's cursor; a click there heals him, at
+  once, with no walk, the two already together (Mission 15 at
+  1324.3–1325.1). *seen*; traced after: the pointer over a slot is over
+  its officer, and the Action Button there acts on them (`0x5bf4da`,
+  `0x5c6640`; [systems/maps.md](../systems/maps.md#the-team-on-the-map)).
+- A click on the slot of an officer on another map shows that map,
+  them in the middle of the view, about 0.27 s after it (Mission 10 at
+  174.1–174.4). *seen*
+- The remote mine's DETONATE under the pointer is solid bright red with
+  no words, `Detonate Press`'s look (Mission 15 at 1310–1319). *seen*
+- The audio decoy's panel: a green trace in a framed box, now a smooth
+  wave, now noise, changing every few frames (Mission 15 at 600).
+  *seen*
 - Weapon Enhancement never used in Missions 10 to 18, so no
   enhancement's mark seen. *not seen*

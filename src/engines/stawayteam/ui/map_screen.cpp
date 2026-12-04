@@ -1514,17 +1514,35 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
         _mouseY = ev.mouseY;
     }
     const GameHud::Result hud = _hud->handleEvent(ev, now);
-    if (ev.type == EventType::kMouseMove || ev.type == EventType::kMouseDown || ev.type == EventType::kMouseUp)
+    if (ev.type == EventType::kMouseMove || ev.type == EventType::kMouseDown || ev.type == EventType::kMouseUp) {
         _overInterface = hud.used;
-    if (hud.select >= 0 && !_officers[size_t(hud.select)].present) {
-        // One on another of the mission's maps: that map's shown (inferred).
-        _switchTo = hud.select;
-    } else if (hud.select >= 0) {
-        // A click on an officer's slot chooses them, with Shift adds them
-        // or takes them away; a double click shows them too (inferred).
-        issue(Command::choose(hud.select, (ev.mods & keymod::kShift) != 0));
-        if (ev.clicks >= 2)
-            moveCamera(_officers[size_t(_selected)].x, _officers[size_t(_selected)].y);
+        _slotHovered = hud.slot;
+    }
+    const bool reversed = _options.controls.scheme == 1;
+    const auto isMove = [&](MouseButton b) { return b == (reversed ? MouseButton::kRight : MouseButton::kLeft); };
+    const auto isAction = [&](MouseButton b) { return b == (reversed ? MouseButton::kLeft : MouseButton::kRight); };
+    if (hud.slot >= 0 && ev.type == EventType::kMouseDown && isAction(ev.button)) {
+        // The Action Button on an officer's slot acts as on them on the
+        // map, with someone chosen: the chosen item used on them, a
+        // hypospray healing them (0x5e1f80, 0x5c6640; Mission 15 at 1325).
+        const Officer &on = _officers[size_t(hud.slot)];
+        if (on.present && _selected >= 0 && _teamShown && _scripts.empty())
+            issue(Command::actionClick(on.x, on.y));
+    } else if (hud.select >= 0 && _scripts.empty()) {
+        // The slots take no clicks while a camera script plays (0x5c3820,
+        // 0x5e23c8).
+        if (!_officers[size_t(hud.select)].present) {
+            // One on another of the mission's maps: that map's shown
+            // (inferred).
+            _switchTo = hud.select;
+        } else {
+            // A click on an officer's slot chooses them, with Shift adds
+            // them or takes them away; a double click shows them too
+            // (inferred).
+            issue(Command::choose(hud.select, (ev.mods & keymod::kShift) != 0));
+            if (ev.clicks >= 2)
+                moveCamera(_officers[size_t(_selected)].x, _officers[size_t(_selected)].y);
+        }
     }
     if (hud.moveCamera)
         moveCamera(hud.cameraX, hud.cameraY);
@@ -1582,9 +1600,6 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
     // The clicks are taken while the camera's scripts play, as the scroll
     // is (0x5bfe00); not before the team's beamed in, there to click.
     const bool playing = _teamShown;
-    const bool reversed = _options.controls.scheme == 1;
-    const auto isMove = [&](MouseButton b) { return b == (reversed ? MouseButton::kRight : MouseButton::kLeft); };
-    const auto isAction = [&](MouseButton b) { return b == (reversed ? MouseButton::kLeft : MouseButton::kRight); };
     if (!hud.used && playing && inView && ev.type == EventType::kMouseMove && !_pressed)
         hoverAt(toMapX(ev.mouseX), toMapY(ev.mouseY));
     if (!hud.used && playing && inView && ev.type == EventType::kMouseDown &&

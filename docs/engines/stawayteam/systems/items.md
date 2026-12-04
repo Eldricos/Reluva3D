@@ -422,7 +422,9 @@ grenade's 150 hurts by 300 at its middle. A grenade's own Destroyed Action,
 more than a noise, runs where it went off: the EM pulse's holds the
 Electronic Equipment within it 15 seconds, doing nothing *(inferred)*.
 With a hypospray chosen, a click on an
-officer (themselves too, if it can) sends them there to heal them by its
+officer (themselves too, if it can), or the Action Button on their slot
+on the team bar ([maps.md](maps.md#the-team-on-the-map)), sends them
+there to heal them by its
 Health (`CGiveHealthAction`, `0x4d6cd9`), divided by their Stamina as
 their hurts are, up to their whole
 ([maps.md](maps.md#fighting)). Each use takes one of its count;

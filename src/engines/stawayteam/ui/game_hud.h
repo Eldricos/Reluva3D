@@ -36,6 +36,7 @@ public:
     struct Result {
         bool used = false; // it was over the interface, not the map
         int select = -1;   // an officer chosen on the team bar
+        int slot = -1;     // the officer whose slot the mouse is over
         bool moveCamera = false;
         bool cycleMove = false;   // the move button pressed: walk, run, crouch
         bool selectAll = false;   // the select-all button pressed

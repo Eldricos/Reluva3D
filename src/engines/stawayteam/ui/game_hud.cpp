@@ -203,6 +203,10 @@ GameHud::Result GameHud::handleEvent(const Event &ev, uint64_t now) {
         _fullLeft = 0;
     }
     r.used = overInfo || overTeam || overBox || overInventory || overPause || overFull;
+    if (overTeam) {
+        const int spacing = number(_custom, "Team Icon Spacing", 66);
+        r.slot = spacing > 0 ? officerInSlot((ev.mouseY - ty) / spacing) : -1;
+    }
     _mouseOver = r.used;
     r.pause = overPause && ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft;
     if (ev.type != EventType::kMouseDown || ev.button != MouseButton::kLeft)
@@ -308,14 +312,7 @@ GameHud::Result GameHud::handleEvent(const Event &ev, uint64_t now) {
     }
     if (overTeam) {
         // An officer's slot chooses them (inferred).
-        int ix = 0;
-        int iy = 0;
-        readPoint(_custom, "Team Icon Pos", ix, iy);
-        const int spacing = number(_custom, "Team Icon Spacing", 66);
-        const int slot = spacing > 0 ? (ev.mouseY - ty) / spacing : -1;
-        const int i = officerInSlot(slot);
-        if (i >= 0)
-            r.select = i;
+        r.select = r.slot;
     }
     if (overInfo && _minimap.w && _mapW > 0 && _mapH > 0) {
         // A click on the minimap moves the view there (inferred).
