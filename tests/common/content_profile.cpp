@@ -2243,6 +2243,18 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     CHECK(!inspectContentSaveCopy(paths.saves, root / "copy", {}, {"save.dat"}, 64, observation));
     CHECK(observation.size() == 1);
     CHECK(observation[0].bytes.size() == 8);
+    CHECK(validContentSaveRelativePath("nested/save.dat"));
+    CHECK(!validContentSaveRelativePath("../save.dat"));
+    CHECK(!validContentSaveRelativePath("nested/CON.dat"));
+    CHECK(!validContentSaveRelativePath("nested/"));
+#if !defined(_WIN32)
+    CHECK(!validContentSaveRelativePath("nested\\save.dat"));
+#endif
+    std::ofstream(paths.saves / "empty.dat");
+    std::vector<ContentSaveCopyEntry> exactBudget;
+    CHECK(!inspectContentSaveCopy(paths.saves, root / "copy", {},
+        {"save.dat", "empty.dat"}, 8, exactBudget));
+    CHECK(exactBudget.size() == 2);
     CHECK(!recheckContentSaveCopy(paths.saves, root / "copy", {}, observation, 64));
     std::vector<ContentSaveCopyEntry> prepared;
     CHECK(!prepareContentSaveMigration(paths.saves, root / "copy", {}, observation, 64,
