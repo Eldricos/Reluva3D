@@ -1190,25 +1190,29 @@ bool SdlSystem::confirmQuit(const std::string &text, bool toLauncher) {
     const bool quit = chosen == 1;
     if (!quit) {
         _quitRequested = false;
-        // The native dialog may consume focus changes or leave its input
-        // queued. Preserve device/window management and quit events, but
-        // never let the dialog's presses reach the resumed game.
-        SDL_PumpEvents();
-        for (const auto type : {SDL_EVENT_KEY_DOWN, SDL_EVENT_KEY_UP, SDL_EVENT_TEXT_INPUT,
-                               SDL_EVENT_MOUSE_MOTION, SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_BUTTON_UP,
-                               SDL_EVENT_MOUSE_WHEEL, SDL_EVENT_JOYSTICK_AXIS_MOTION, SDL_EVENT_JOYSTICK_BUTTON_DOWN,
-                               SDL_EVENT_JOYSTICK_BUTTON_UP, SDL_EVENT_JOYSTICK_HAT_MOTION,
-                               SDL_EVENT_WINDOW_FOCUS_LOST, SDL_EVENT_WINDOW_FOCUS_GAINED})
-            SDL_FlushEvent(type);
-        clearNativeInput();
-        suspendControllerInput();
-        _focusLostPending = false;
-        _modalRecovery = 2;
+        recoverModalInput();
         if (_window && held)
             SDL_SetWindowRelativeMouseMode(_window, true);
         refreshMouseConfinement();
     }
     return quit;
+}
+
+void SdlSystem::recoverModalInput() {
+    // The native dialog may consume focus changes or leave its input
+    // queued. Preserve device/window management and quit events, but
+    // never let the dialog's presses reach the resumed game.
+    SDL_PumpEvents();
+    for (const auto type : {SDL_EVENT_KEY_DOWN, SDL_EVENT_KEY_UP, SDL_EVENT_TEXT_INPUT,
+                           SDL_EVENT_MOUSE_MOTION, SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_BUTTON_UP,
+                           SDL_EVENT_MOUSE_WHEEL, SDL_EVENT_JOYSTICK_AXIS_MOTION, SDL_EVENT_JOYSTICK_BUTTON_DOWN,
+                           SDL_EVENT_JOYSTICK_BUTTON_UP, SDL_EVENT_JOYSTICK_HAT_MOTION,
+                           SDL_EVENT_WINDOW_FOCUS_LOST, SDL_EVENT_WINDOW_FOCUS_GAINED})
+        SDL_FlushEvent(type);
+    clearNativeInput();
+    suspendControllerInput();
+    _focusLostPending = false;
+    _modalRecovery = 2;
 }
 
 uint64_t SdlSystem::getMillis() const {

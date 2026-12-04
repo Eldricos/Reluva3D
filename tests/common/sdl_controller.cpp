@@ -1038,6 +1038,60 @@ void testAdventurePointerOwnership() {
     expect(EventType::kKeyUp, 'a');
 }
 
+void testModalInputRecovery() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    desc.name = "Modal Recovery Pad";
+    const auto id = SDL_AttachVirtualJoystick(&desc);
+    CHECK(id != 0);
+    auto *joystick = SDL_OpenJoystick(id);
+    CHECK(joystick != nullptr);
+    GamepadState pad;
+    CHECK(sys.readGamepad(pad));
+    CHECK(sys.readGamepad(pad) && pad.inputReady);
+    SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+    SDL_Event keyboard{};
+    keyboard.type = SDL_EVENT_KEY_DOWN;
+    keyboard.key.key = SDLK_SPACE;
+    CHECK(SDL_PushEvent(&keyboard));
+    Event out{};
+    CHECK(sys.pollEvent(out) && out.type == EventType::kKeyDown);
+    SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, true);
+    SDL_UpdateJoysticks();
+    keyboard.key.key = SDLK_RETURN;
+    CHECK(SDL_PushEvent(&keyboard));
+    SDL_Event click{};
+    click.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    click.button.button = SDL_BUTTON_LEFT;
+    CHECK(SDL_PushEvent(&click));
+    sys.recoverModalInput();
+    CHECK(!sys.readGamepad(pad) && pad.buttons == 0);
+    CHECK(sys.pollEvent(out) && out.type == EventType::kFocusLost);
+    CHECK(!sys.readGamepad(pad) && pad.buttons == 0);
+    CHECK(sys.pollEvent(out) && out.type == EventType::kFocusGained);
+    CHECK(sys.readGamepad(pad) && !pad.inputReady && pad.buttons == 0);
+    keyboard.type = SDL_EVENT_KEY_UP;
+    keyboard.key.key = SDLK_SPACE;
+    CHECK(SDL_PushEvent(&keyboard));
+    keyboard.type = SDL_EVENT_KEY_DOWN;
+    keyboard.key.key = SDLK_RETURN;
+    CHECK(SDL_PushEvent(&keyboard));
+    CHECK(sys.pollEvent(out) && out.type == EventType::kKeyDown && out.key == key::kReturn);
+    SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, false);
+    SDL_UpdateJoysticks();
+    CHECK(sys.readGamepad(pad));
+    SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, true);
+    SDL_UpdateJoysticks();
+    CHECK(sys.readGamepad(pad) && pad.inputReady && (pad.buttons & (1u << kPadSouth)));
+    SDL_CloseJoystick(joystick);
+    SDL_DetachVirtualJoystick(id);
+}
+
 void testAdventurePointerFocusOrder() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
     SdlSystem sys;
@@ -1352,6 +1406,7 @@ static const reluva::test::Suite kSuite(
         {"auxiliary pedal reconnection", [](const std::filesystem::path &) { testAuxiliaryPedalRemoval(); }},
         {"manual pause", [](const std::filesystem::path &) { testManualPause(); }},
         {"adventure pointer ownership", [](const std::filesystem::path &) { testAdventurePointerOwnership(); }},
+        {"modal input recovery", [](const std::filesystem::path &) { testModalInputRecovery(); }},
         {"adventure pointer focus order", [](const std::filesystem::path &) { testAdventurePointerFocusOrder(); }},
         {"delivered modifiers", [](const std::filesystem::path &) { testDeliveredModifiers(); }},
         {"unfocused event queue", [](const std::filesystem::path &) { testUnfocusedEventQueue(); }},

@@ -865,3 +865,8 @@ interface-key press followed by focus loss, release and focus gain.
 The SDL synthetic adventure pointer regression checks native/mapped Enter
 ownership in both release orders, mixed mouse/keyboard click ownership, and
 mapped key release when text entry begins. No retail game assets are needed.
+
+The cancelled-dialog recovery routine is shared with a headless SDL regression.
+The test checks input flushing, focus boundary ordering, blocked controller
+sampling before recovery, held-pad neutral rearming and fresh keyboard input.
+The OS message box itself still requires interactive platform testing.

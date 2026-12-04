@@ -156,6 +156,8 @@ public:
     void setWheelPedals(int index, int accelerator, int brake) override;
     void setWheelPedals(int accelerator, int brake) override;
     bool confirmQuit(const std::string &text, bool toLauncher) override;
+    /** Recover after a cancelled native modal dialog; also usable by other platform dialogs. */
+    void recoverModalInput();
     void setDisplayOptions(const DisplayOptions &options) override;
     void setFocusPauseScreen(FocusPauseScreen mode) override { _focusScreen = mode; }
     void setFocusPauseAllowed(bool allowed) override { _focusPauseAllowed = allowed; }
