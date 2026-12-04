@@ -61,6 +61,7 @@
 #include "tests/support/test.h"
 #include "tests/support/zip_writer.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdio>
@@ -109,14 +110,21 @@ static void testCompressedSaveChunks() {
     w.compress = true;
     w.add(chunkId("ZERO"), zeros);
     w.addInt(chunkId("GAME"), 7); // longer compressed: stored as it is
-    // id, minus the length, the stored length, checksum, data, marker.
+    // id, minus the length, checksum, the stored length, data, marker, as
+    // a save of the original's has them.
     CHECK(w.bytes().size() == (20 + 6) + (16 + 4));
-    CHECK(w.bytes()[4] == uint8_t(-300 & 0xff) && w.bytes()[8] == 6);
+    CHECK(w.bytes()[4] == uint8_t(-300 & 0xff) && w.bytes()[12] == 6 && w.bytes()[13] == 0);
     SaveReader r(w.bytes());
     std::vector<uint8_t> data;
     int32_t v = 0;
     CHECK(!r.next(chunkId("ZERO"), data, 300) && data == zeros);
     CHECK(!r.nextInt(chunkId("GAME"), v) && v == 7 && r.atEnd());
+    // Reluva's older saves, the checksum and stored length swapped.
+    std::vector<uint8_t> older = w.bytes();
+    std::swap_ranges(older.begin() + 8, older.begin() + 12, older.begin() + 12);
+    SaveReader o(older);
+    data.clear();
+    CHECK(!o.next(chunkId("ZERO"), data, 300) && data == zeros);
 }
 
 static void testSaveChunks() {

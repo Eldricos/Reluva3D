@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <utility>
 
 namespace reluva::idtech3::raven {
 
@@ -115,8 +116,8 @@ void SaveWriter::add(uint32_t id, const void *data, size_t length) {
         if (packed.size() < length) {
             put32(_bytes, id);
             put32(_bytes, uint32_t(-int32_t(length)));
-            put32(_bytes, uint32_t(packed.size()));
             put32(_bytes, blockChecksum(p, length));
+            put32(_bytes, uint32_t(packed.size()));
             _bytes.insert(_bytes.end(), packed.begin(), packed.end());
             put32(_bytes, kMarker);
             return;
@@ -146,14 +147,22 @@ Error SaveReader::next(uint32_t id, std::vector<uint8_t> &out, size_t length) {
     const uint8_t *p = _bytes.data() + _position;
     const uint32_t found = get32(p);
     const int32_t stated = int32_t(get32(p + 4));
-    // A negative length: compressed, its stored length next.
+    // A negative length: compressed, its stored length after the checksum
+    // (0x439577; as a save of the original's has it).
     const bool packed = stated < 0;
     const size_t header = packed ? 16 : 12;
     if (_position + header > _bytes.size())
         return Error::fail("The saved game ends before its " + chunkName(id) + " chunk");
     const uint32_t size = packed ? uint32_t(-int64_t(stated)) : uint32_t(stated);
-    const uint32_t stored = packed ? get32(p + 8) : size;
-    const uint32_t checksum = get32(p + header - 4);
+    uint32_t checksum = get32(p + 8);
+    uint32_t stored = packed ? get32(p + 12) : size;
+    // Reluva's saves from before December 2026 have the two the other way
+    // round: taken where the original's order doesn't end at a marker.
+    auto endsAtMarker = [&](uint32_t n) {
+        return _position + header + 4 + size_t(n) <= _bytes.size() && get32(p + header + n) == kMarker;
+    };
+    if (packed && !endsAtMarker(stored) && endsAtMarker(checksum))
+        std::swap(checksum, stored);
     if (found != id)
         return Error::fail("Expected a " + chunkName(id) + " chunk, found " + chunkName(found));
     if (length && size != length)

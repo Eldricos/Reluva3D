@@ -25,8 +25,12 @@ Nothing is written while `sv_testsave` is set. Each chunk is its id
   magic word `0x1234abcd`.
 - **Compressed**, when `sv_compress_saved_games` is set (1 unless
   changed) and compressing makes it shorter: its length negated, the
-  length compressed, the checksum (of the data before compressing), the
-  compressed data, and the magic word.
+  checksum (of the data before compressing), the length compressed, the
+  compressed data, and the magic word (0x439577 on) *(confirmed: a save
+  of the original's, `yavin_swamp`, December 2026, loads in Reluva at
+  its place, health and ammunition)*. Reluva's saves from before then
+  have the checksum and the compressed length the other way round, and
+  are still read.
 
 The compression is a run-length code. The decoder (0x4392f0) reads a
 control byte: n above 0 repeats the next byte n times; n below 0 copies
