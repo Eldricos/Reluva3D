@@ -557,6 +557,25 @@ ship lost, the Klingons fighting beside them uncounted as allies
 *(seen, not traced: whether the capture alone ends the mission, or any
 ISC ship lost)*.
 
+Played that way here, with the save's prestige raised to 20,000: an
+F-NCL light cruiser and an F-CAR heavy cruiser bought, the frigate
+traded in. Organia targeted (`-target`), followed with the helm's *,
+the diplomat beamed at the HUD's range 5 (range is to the planet's
+surface: about 20 from its middle, as `Battle::range` reckons it), the
+keypad's + (the HET turn back) at once and S four times, and the pilot
+from 1,000 frames later: the ships were clear of the blast, two ISC
+ships came on, a delegate (the Romulan RIS Gavia) fought them too, and
+the last blew up beside Organia at 4:41: "Victory" ("You acquitted
+yourself admirably"), 225 prestige, enemy losses 465, none of the
+player's, without a capture. The player's cruiser was down to 0.23 of
+its health *(seen, not traced)*. An F-DD+ alone, flown the same way,
+was caught in the blast when it turned 75 frames late; turned at
+once it lived through it, and the ISC destroyed it two minutes later
+("Defeat", 3:47). Pressed after delivery, the keypad's 0 (decelerate)
+slowed the light cruiser enough for the blast to take it; flown off
+the map, the heavy cruiser left the mission as a "Defeat" ("Mission
+incomplete").
+
 The enemies grow with the player's fleet: the mission matcher scores a
 mission by its enemies' BPV against the player's
 (`MissionMatching.gf`'s `[FleetScoring]`). Convoy Escort, won every

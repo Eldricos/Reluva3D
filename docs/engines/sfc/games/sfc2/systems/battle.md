@@ -93,6 +93,8 @@ What it did, played, as it was changed:
 | Convoy Escort, a frigate and a destroyer | Lost three times in four | Lost each version; once both raiders destroyed (enemy losses 188) before the frigate went, the destroyer flown on |
 | Peace In Our Times, a frigate, after the delivery | Lost | Lost: the ISC destroy it on arrival |
 | Peace In Our Times, a light cruiser (F-NEC) | Not tried | Lost at 5:23: it lived through the arrival, 146 damage taken and 126 done |
+| Peace In Our Times, a light and a heavy cruiser (F-NCL, F-CAR), turned away from Organia as the diplomat went | Not tried | Won at 4:41 ("Victory"), no ship lost |
+| Peace In Our Times, a destroyer (F-DD+), turned away the same way | Not tried | Lost at 3:47, two minutes after the ISC came |
 
 What didn't help: breaking off when hurt (raiders are faster, and
 followed), steering itself rather than by the helm (raiders sat off the
