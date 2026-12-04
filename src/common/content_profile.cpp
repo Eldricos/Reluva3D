@@ -514,7 +514,8 @@ Error duplicateStoredContentProfile(const std::filesystem::path &root,
 
 Error migrateContentProfile(Config &config, const std::string &target, const std::string &legacyId,
                             const std::filesystem::path &root, const std::string &displayName,
-                            const std::map<std::string, std::string> &localIds, StoredContentProfile &out) {
+                            const std::map<std::string, std::string> &localIds, StoredContentProfile &out,
+                            ConfigSaveFault activationFault) {
     if (!validTarget(config, target, legacyId) || config.get(target, prefix(legacyId) + "schema") != "1")
         return Error::fail("Existing embedded profile required");
     if (displayName.empty())
@@ -545,37 +546,102 @@ Error migrateContentProfile(Config &config, const std::string &target, const std
     StoredContentProfile profile;
     if (Error e = ensureContentTargetIdentity(next, target, profile.targetId))
         return e;
-    if (Error e = allocateContentIdentity(profile.profileId, [&](std::string_view candidate, bool &exists) {
-            std::filesystem::path path;
-            if (Error error = contentProfilePath(root, profile.targetId, candidate, path))
-                return error;
-            for (const auto *suffix : {"", ".previous", ".transaction", ".lock"}) {
-                auto observed = path;
-                observed += suffix;
-                std::error_code ec;
-                const auto status = std::filesystem::symlink_status(observed, ec);
-                if (ec == std::errc::no_such_file_or_directory)
-                    continue;
-                if (ec)
-                    return Error::fail("Cannot inspect candidate profile identity");
-                if (std::filesystem::exists(status)) {
-                    exists = true;
-                    return Error::success();
+    const auto operation = "content.migration." + legacyId + ".";
+    // Length framing binds the exact ordered choices and explicit mapping.
+    std::string evidence;
+    const auto append = [&](std::string_view value) {
+        evidence += std::to_string(value.size()) + ":";
+        evidence += value;
+    };
+    append(displayName);
+    append(joinList(choices.enabledMods));
+    append(joinList(choices.officialContent));
+    append(choices.nativeMod);
+    for (const auto &[legacy, local] : localIds) {
+        append(legacy);
+        append(local);
+    }
+    const auto state = config.get(target, operation + "state");
+    const auto reserved = config.get(target, operation + "id");
+    if (state.empty() && !config.has(target, operation + "state") &&
+        !config.has(target, operation + "id") && !config.has(target, operation + "evidence")) {
+        if (config.has(target, "content.active_profile"))
+            return Error::fail("Migration cannot replace an existing explicit selection");
+        if (Error e = allocateContentIdentity(profile.profileId, [&](std::string_view candidate, bool &exists) {
+                std::filesystem::path path;
+                if (Error error = contentProfilePath(root, profile.targetId, candidate, path))
+                    return error;
+                for (const auto *suffix : {"", ".previous", ".transaction", ".lock"}) {
+                    auto observed = path;
+                    observed += suffix;
+                    std::error_code ec;
+                    const auto status = std::filesystem::symlink_status(observed, ec);
+                    if (ec == std::errc::no_such_file_or_directory)
+                        continue;
+                    if (ec)
+                        return Error::fail("Cannot inspect candidate profile identity");
+                    if (std::filesystem::exists(status)) {
+                        exists = true;
+                        return Error::success();
+                    }
                 }
-            }
-            return Error::success();
-        }))
-        return e;
+                return Error::success();
+            }))
+            return e;
+        next.set(target, operation + "id", profile.profileId);
+        next.set(target, operation + "state", "reserved");
+        next.set(target, operation + "evidence", evidence);
+        if (Error e = next.saveRecoverable())
+            return e;
+        config = next;
+    } else {
+        if ((state != "reserved" && state != "complete") || !validLocalContentId(reserved) ||
+            config.get(target, operation + "evidence") != evidence)
+            return Error::fail("Migration reservation differs; explicit reconciliation required");
+        profile.profileId = reserved;
+        if (state == "reserved" && config.has(target, "content.active_profile"))
+            return Error::fail("Selection changed during migration");
+    }
     profile.name = displayName;
-    profile.choices = std::move(choices);
-    // The directory is management storage, not a game/mod source.
-    // Do not create it through an unchecked path here.
-    if (Error e = writeStoredContentProfile(root, profile))
+    profile.choices = choices;
+    std::filesystem::path path;
+    if (Error e = contentProfilePath(root, profile.targetId, profile.profileId, path))
         return e;
-    // Preserve the old embedded record for explicit rollback/migration audit.
+    std::error_code ec;
+    const auto status = std::filesystem::symlink_status(path, ec);
+    if (ec && ec != std::errc::no_such_file_or_directory)
+        return Error::fail("Cannot inspect reserved profile");
+    if (!ec && std::filesystem::exists(status)) {
+        StoredContentProfile existing;
+        if (Error e = readStoredContentProfile(root, profile.targetId, profile.profileId, existing))
+            return e;
+        if (existing.name != profile.name || existing.choices.enabledMods != choices.enabledMods ||
+            existing.choices.officialContent != choices.officialContent ||
+            existing.choices.nativeMod != choices.nativeMod)
+            return Error::fail("Reserved profile differs from migration evidence");
+        profile = std::move(existing);
+    } else {
+        if (state == "complete")
+            return Error::fail("Completed migration profile is missing");
+        if (Error e = writeStoredContentProfile(root, profile))
+            return e;
+    }
+    if (state == "complete") {
+        // Idempotent completion must never reactivate an intentionally deselected profile.
+        out = std::move(profile);
+        return Error::success();
+    }
+    StoredContentProfile verified;
+    if (Error e = readStoredContentProfile(root, profile.targetId, profile.profileId, verified))
+        return e;
+    if (verified.revision != profile.revision)
+        return Error::fail("Migration profile changed before activation");
+    next = config;
     next.set(target, "content.active_profile", profile.profileId);
-    if (Error e = next.saveRecoverable())
-        return Error::fail(e.message + "; unreferenced migrated profile: " + profile.profileId);
+    next.set(target, operation + "state", "complete");
+    const auto publication = next.saveRecoverableDetailed(std::move(activationFault));
+    if (publication.error)
+        return Error::fail(publication.error.message + "; reserved migrated profile: " + profile.profileId);
     config = std::move(next);
     out = std::move(profile);
     return Error::success();

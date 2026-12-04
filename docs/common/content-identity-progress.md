@@ -166,6 +166,20 @@ Profile-file and main-file publication are not a cross-file transaction;
 concurrent profile removal and launch authorization still require
 coordination. Regression fixtures are added but not yet executed.
 
+### Retry-safe embedded migration
+
+Migration reserves a stable profile/operation ID in the recoverable
+main configuration before creating the dedicated profile. A framed
+description binds the requested display name, mapped ordered choices
+and explicit mapping. Retries reuse the reservation, compare saved
+profile choices, and publish the active reference with a completion
+marker. Existing explicit selections block incomplete migrations;
+completed retries do not reactivate a profile. Legacy keys remain
+intact. An activation failure fixture exercises restart and retry.
+This is not a cross-file transaction: uncertain saves require existing
+reconciliation, and complete inspect/retain/discard operations remain
+open. Build and test execution pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
