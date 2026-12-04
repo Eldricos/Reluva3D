@@ -112,7 +112,16 @@ static void testJoystick() {
     event(EventType::kJoyAxis, 0, 32767);
     event(EventType::kJoyHat, joyhat::kUp);
     f = joy.frame(cvars);
-    CHECK(f.x == -126 && f.keys.size() == 1 && f.keys[0] == std::make_pair(208, true));
+    CHECK(f.x == -127 && f.keys.size() == 1 && f.keys[0] == std::make_pair(208, true));
+    // Both analogue axes reach the same magnitude at either endpoint.
+    event(EventType::kJoyAxis, 0, -32768);
+    event(EventType::kJoyAxis, 1, 32767);
+    f = joy.frame(cvars);
+    CHECK(f.x == 127 && f.y == -127 && f.keys.empty());
+    event(EventType::kJoyAxis, 0, 0);
+    event(EventType::kJoyAxis, 1, 0);
+    f = joy.frame(cvars);
+    CHECK(f.x == 0 && f.y == 0 && f.keys.empty());
     event(EventType::kJoyHat, joyhat::kUp | joyhat::kRight); // no diagonals
     f = joy.frame(cvars);
     CHECK(f.keys.size() == 1 && f.keys[0] == std::make_pair(208, false));

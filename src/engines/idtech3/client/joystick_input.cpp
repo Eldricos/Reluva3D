@@ -80,7 +80,9 @@ JoystickInput::Frame JoystickInput::frame(const CvarStore &cvars, const std::vec
     if (on) {
         const float threshold = cvars.value("joy_threshold");
         for (size_t i = 0; i < _axes.size(); ++i) {
-            float v = std::clamp(float(_axes[i]) / 32768.0f, -1.0f, 1.0f);
+            // Signed joystick samples have one extra negative value.
+            const float range = _axes[i] < 0 ? 32768.0f : 32767.0f;
+            float v = std::clamp(float(_axes[i]) / range, -1.0f, 1.0f);
             if (v != 0 && claimed("joyaxis:" + std::to_string(i) + (v < 0 ? "-" : "+")))
                 v = 0;
             const bool analog =
