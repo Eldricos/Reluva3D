@@ -560,7 +560,11 @@ From the same run's frames and draws:
 - **Chasing:** a ship whose target is out of its weapons' reach flies
   to the point on its way at 0.95 of that reach from the target, set
   afresh as the target moves, and stops there; within reach it holds
-  where it is, as the original's destroyer did.
+  where it is, as the original's destroyer did. An order to go
+  somewhere ends the chase as well as the attack *(inferred: the
+  ship goes where it's sent)*: without this, Sela sent home from the
+  Borg base dropped her new goal with the chase and sat on its
+  route.
 - **Alert levels** *(from the code)*, each unit's, kept by its process
   as `AlertStatus` (0x424ea0): red, every unit's to start (none of the
   definitions sets `defaultGreenAlert`), takes the nearest enemy in its

@@ -3715,15 +3715,19 @@ void MissionView::handleEvent(const Event &ev) {
             for (int i : obeying(_selection))
                 if (size_t(i) < _moves.size() && _moves[size_t(i)]) {
                     _targets[size_t(i)] = -1;
+                    _chasing[size_t(i)] = false;
                     sendThrough(size_t(i), *hole);
                 }
             return;
         }
         // Sent to the point under the pointer, on the plane the selected
-        // units fly in; an order to go gives up their attack.
+        // units fly in; an order to go gives up their attack, and their
+        // chase with it, which would otherwise drop the new goal and
+        // leave its route unflown.
         for (int i : _selection)
             if (size_t(i) < _targets.size() && size_t(i) < _moves.size() && _moves[size_t(i)]) {
                 _targets[size_t(i)] = -1;
+                _chasing[size_t(i)] = false;
                 _searching.erase(size_t(i));
             }
         if (!_selection.empty() && size_t(_selection.front()) < _ships.size())
