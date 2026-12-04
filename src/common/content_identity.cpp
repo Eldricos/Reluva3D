@@ -236,6 +236,10 @@ Error decodeRegistry(const Config &config, std::vector<LocalModRecord> &records)
                         return Error::fail("Invalid registry game association");
                 }
             }
+            record.metadata.displayName = config.get(section, "last_display_name");
+            record.metadata.version = config.get(section, "last_version");
+            record.metadata.folderName = config.get(section, "last_folder_name");
+            record.metadata.nativeName = config.get(section, "last_native_name");
             try {
                 record.folder = std::filesystem::u8path(config.get(section, "folder"));
             } catch (const std::filesystem::filesystem_error &) {
@@ -387,6 +391,14 @@ ConfigSaveResult LocalModRegistry::saveDetailed(ConfigSaveFault fault) {
             associations += game;
         }
         config.set(section, "associated_games", associations);
+        const auto writeMetadata = [&](const char *key, const std::string &value) {
+            if (!value.empty() || config.has(section, key))
+                config.set(section, key, value);
+        };
+        writeMetadata("last_display_name", record.metadata.displayName);
+        writeMetadata("last_version", record.metadata.version);
+        writeMetadata("last_folder_name", record.metadata.folderName);
+        writeMetadata("last_native_name", record.metadata.nativeName);
     }
     auto result = config.saveRecoverableDetailed(std::move(fault), [](const Config &generation) {
         std::vector<LocalModRecord> ignored;
@@ -486,6 +498,28 @@ Error LocalModRegistry::associateGame(std::string_view id, std::string_view game
     if (it->associatedGames.size() >= kMaxAssociatedGames)
         return Error::fail("Registry game association limit reached");
     it->associatedGames.emplace_back(game);
+    return Error::success();
+}
+
+Error LocalModRegistry::reconcileMetadata(const LocalModRecord &expected, std::string_view packageId,
+                                          const LocalModMetadata &metadata, bool confirmPackageChange) {
+    if (_path.empty() || (!packageId.empty() && !validContentId(packageId)))
+        return Error::fail("Invalid registry or package identity");
+    const auto it = std::find_if(_records.begin(), _records.end(), [&](const LocalModRecord &record) {
+        return record.id == expected.id;
+    });
+    if (it == _records.end() || *it != expected)
+        return Error::fail("Registry record changed since inspection");
+    if (it->packageId != packageId && !confirmPackageChange)
+        return Error::fail("Package identity change requires confirmation");
+    for (const auto *value : {&metadata.displayName, &metadata.version, &metadata.folderName,
+                              &metadata.nativeName})
+        if (value->find('\0') != std::string::npos || value->size() > 65536)
+            return Error::fail("Invalid registry metadata");
+    auto next = *it;
+    next.packageId = packageId;
+    next.metadata = metadata;
+    *it = std::move(next);
     return Error::success();
 }
 

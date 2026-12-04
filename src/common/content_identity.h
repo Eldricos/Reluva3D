@@ -26,6 +26,15 @@ Error allocateContentIdentity(std::string &out,
 /** Assign a target identity in memory if missing; reject ambiguous existing IDs. */
 Error ensureContentTargetIdentity(Config &config, const std::string &target, std::string &out);
 
+/** Last-known descriptive metadata, not compatibility evidence. */
+struct LocalModMetadata {
+    std::string displayName;
+    std::string version;
+    std::string folderName;
+    std::string nativeName;
+    bool operator==(const LocalModMetadata &) const = default;
+};
+
 /** One installed copy, not an author package identity. */
 struct LocalModRecord {
     std::string id;
@@ -36,6 +45,7 @@ struct LocalModRecord {
     std::vector<std::string> associatedGames;
     /** Association only, not a compatibility or enablement decision. */
     bool associatedWith(std::string_view gameId) const;
+    LocalModMetadata metadata;
     bool operator==(const LocalModRecord &) const = default;
 };
 
@@ -105,6 +115,9 @@ public:
                          std::string_view packageId, std::string &out);
     /** Stage an explicit additional game association without copying or enabling content. */
     Error associateGame(std::string_view id, std::string_view game);
+    /** Stage metadata changes only against the inspected record; package changes require confirmation. */
+    Error reconcileMetadata(const LocalModRecord &expected, std::string_view packageId,
+                            const LocalModMetadata &metadata, bool confirmPackageChange);
     /** Explicitly reconcile a missing folder with a new existing folder. */
     Error relocate(std::string_view id, const std::filesystem::path &folder);
 
