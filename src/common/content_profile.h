@@ -62,6 +62,13 @@ struct ContentSelection {
 ContentSelection inspectContentSelection(const Config &config, const std::string &target,
                                          const std::filesystem::path &root, bool temporaryVanilla = false);
 
+/** Publish an explicit target-owned selection after checking the saved revision.
+ * Empty profile ID selects vanilla. Does not authorize content compatibility.
+ */
+Error activateStoredContentProfile(Config &config, const std::string &target,
+                                   const std::filesystem::path &root,
+                                   std::string_view profileId, std::string_view expectedRevision);
+
 /** Enumerate saved primary profiles; errors leave output unchanged. */
 Error listStoredContentProfiles(const std::filesystem::path &root, std::string_view targetId,
                                std::vector<StoredContentProfile> &out);

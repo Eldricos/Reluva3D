@@ -412,6 +412,31 @@ ContentSelection inspectContentSelection(const Config &config, const std::string
     return result;
 }
 
+Error activateStoredContentProfile(Config &config, const std::string &target,
+                                   const std::filesystem::path &root,
+                                   std::string_view profileId, std::string_view expectedRevision) {
+    if (Error e = config.checkRecoverableSnapshot())
+        return e;
+    Config next = config;
+    std::string targetId;
+    if (Error e = ensureContentTargetIdentity(next, target, targetId))
+        return e;
+    if (!profileId.empty()) {
+        StoredContentProfile selected;
+        if (Error e = readStoredContentProfile(root, targetId, profileId, selected))
+            return e;
+        if (expectedRevision.empty() || selected.revision != expectedRevision)
+            return Error::fail("Selected profile changed since inspection");
+    } else if (!expectedRevision.empty()) {
+        return Error::fail("Vanilla selection has no profile revision");
+    }
+    next.set(target, "content.active_profile", std::string(profileId));
+    if (Error e = next.saveRecoverable())
+        return e;
+    config = std::move(next);
+    return Error::success();
+}
+
 Error listStoredContentProfiles(const std::filesystem::path &root, std::string_view targetId,
                                std::vector<StoredContentProfile> &out) {
     std::filesystem::path sample;

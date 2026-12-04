@@ -156,6 +156,16 @@ does not classify incomplete operations or drafts. Registry schema-1
 migration now refuses collisions with all newly reserved metadata keys.
 New regression fixtures are unexecuted.
 
+### Checked profile activation
+
+Active selection publication checks the main configuration snapshot,
+target identity and requested profile revision before recoverable
+publication. Explicit vanilla uses an empty reference and no revision.
+The caller's configuration changes only after successful save.
+Profile-file and main-file publication are not a cross-file transaction;
+concurrent profile removal and launch authorization still require
+coordination. Regression fixtures are added but not yet executed.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
