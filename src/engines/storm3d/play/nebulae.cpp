@@ -93,6 +93,8 @@ void MissionView::runNebulae(double seconds) {
             return neb.kind == kind && std::hypot(cx - neb.at[0], neb.at[1], cz - neb.at[2]) <= neb.radius;
         });
     };
+    // A critical its damage lands destroys it, as a weapon's does.
+    std::vector<size_t> killed;
     for (size_t i = 0; i < n && i < _vitals.size() && i < _dead.size(); ++i) {
         uint8_t in = 0;
         if (!_dead[i] && !_nebulae.empty())
@@ -148,6 +150,8 @@ void MissionView::runNebulae(double seconds) {
                 _roll = _roll * 1664525u + 1013904223u;
                 const float where = float(_roll >> 8) / float(1u << 24);
                 Combat::hit(v, harm(i, (k.damage + spread * k.variance) * float(seconds)), k.crewCost, where);
+                if (!v.alive())
+                    killed.push_back(i);
             }
             if (k.regen != 0 && v.alive() && !v.derelict())
                 v.shields = std::min(v.maxShields, v.shields + k.regen * float(seconds));
@@ -157,6 +161,9 @@ void MissionView::runNebulae(double seconds) {
                 _speedMost[i] = _speedMost[i] < 0 ? k.speedMost : std::min(_speedMost[i], k.speedMost);
         }
     }
+    for (size_t i : killed)
+        if (!_dead[i])
+            destroy(i, -1);
     // Hidden from the player's sight unless one of its own is hidden too.
     bool playerVeiled = false;
     for (size_t i = 0; i < n; ++i)

@@ -140,15 +140,24 @@ void MissionView::runScriptOrders() {
             const std::vector<gfx::Vec3> &points = path->second;
             const bool loops = _loopPaths.count(o.path) > 0;
             o.next = std::min(o.next, points.size() - 1);
+            // Each point by the planner's way, as the player's ships go
+            // (0x426e78 hands the path to 0x42c4d0, which plans to its
+            // point): Assimilation's cubes, sent off after its opening, go
+            // round the Metreon gas, not through it.
+            auto head = [&](const gfx::Vec3 &to) {
+                const std::vector<gfx::Vec3> way = Movement::plan(_terrain, ship.at, to);
+                ship.goal = way.empty() ? to : way.back();
+                ship.route.assign(way.begin(), way.empty() ? way.end() : way.end() - 1);
+            };
             const bool near = across(ship.at, points[o.next]) <= kLead;
             if (near && o.next + 1 < points.size()) {
                 ++o.next;
-                ship.goal = points[o.next];
+                head(points[o.next]);
             } else if (near && loops) {
                 o.next = 0;
-                ship.goal = points[0];
+                head(points[0]);
             } else if (!ship.goal) {
-                ship.goal = points[o.next];
+                head(points[o.next]);
             }
             const float top = _physics[unit] ? _physics[unit]->topSpeed : 50;
             if (!loops && across(ship.at, points.back()) <= turnFrom && std::abs(ship.speed) < top / 2) {

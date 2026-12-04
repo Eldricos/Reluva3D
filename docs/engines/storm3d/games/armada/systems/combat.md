@@ -336,7 +336,8 @@ code)*:
   order keeps it, and the ship chases it still: a save of the original
   had Vendetta's Klingons after a hidden Worf, through a wormhole.
 - **`damageValue`** a second, give or take `damageVariance`, lands as a
-  hit, with `damageThreshold` and the crew modifiers (0x449d60);
+  hit, with `damageThreshold` and the crew modifiers (0x449d60), whose
+  critical destroys it as a weapon's does *(inferred: the same hit)*;
   **`regenValue`** a second is added to its shields. `repairValue` (the
   Metaphasic Nebula's 3) and the marker effect it adds aren't made yet.
 - **`clearEffects`** takes every effect off it, those just put on too.

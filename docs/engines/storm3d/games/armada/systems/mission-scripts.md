@@ -196,7 +196,12 @@ for what they take from Armada.exe.
     alone *(guessed)*: `Goto` a path, from its first point, on to the
     next within `pathLeadDistance` (150) of each, stopped within its
     `tooCloseToTurn` of the last and below half its top speed, or round
-    and round on a path of type 2; `Goto` an object, after a ship where
+    and round on a path of type 2, each point by the path planner's way
+    (0x426e78 hands the path to 0x42c4d0, which plans to its point,
+    0x42c6b6) *(from the code)*: Assimilation's cubes, sent on from its
+    opening, went straight through the Metreon gas in Reluva while it
+    flew them to the point, and three came out with a critical on them;
+    `Goto` an object, after a ship where
     it is each frame for good, to anything else, through it if it's a
     wormhole ([wormholes.md](wormholes.md)), stopped if it's gone
     (0x426bc0); with no such path or object, no order at all, the unit
