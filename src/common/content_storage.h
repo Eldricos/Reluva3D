@@ -15,6 +15,7 @@
 #include <io.h>
 #else
 #include <unistd.h>
+#include <fcntl.h>
 #endif
 #include <set>
 #include "common/types.h"
@@ -478,7 +479,7 @@ inline Error prepareContentSaveMigration(const std::filesystem::path &source,
 enum class ContentSavePublicationState { kRefused, kIncomplete, kPublished };
 
 /** Checkpoints for deterministic migration publication tests. */
-enum class ContentSavePublicationPoint { kReserved, kBeforeFile, kAfterFile };
+enum class ContentSavePublicationPoint { kReserved, kBeforeFile, kAfterFile, kBeforeCompletion };
 using ContentSavePublicationFault = std::function<bool(ContentSavePublicationPoint)>;
 
 struct ContentSavePublicationResult {
@@ -573,6 +574,37 @@ inline ContentSavePublicationResult publishContentSaveMigration(
         if (actual != entry.bytes)
             return incomplete(Error::fail("Save output changed during publication"));
     }
+    if (fault && fault(ContentSavePublicationPoint::kBeforeCompletion))
+        return incomplete(Error::fail("Injected save completion interruption"));
+#if !defined(_WIN32)
+    // Synchronize the directory entries bottom-up as well as the files.
+    // The caller still owns exclusion of concurrent hierarchy mutation.
+    std::set<std::filesystem::path> directories;
+    directories.insert(destination);
+    for (const auto &entry : checked) {
+        auto parent = (destination / entry.relative).parent_path();
+        while (parent != destination) {
+            directories.insert(parent);
+            parent = parent.parent_path();
+        }
+    }
+    for (auto it = directories.rbegin(); it != directories.rend(); ++it) {
+        const int fd = ::open(it->c_str(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+        if (fd < 0)
+            return incomplete(Error::fail("Cannot open save output directory for synchronization"));
+        const bool synced = ::fsync(fd) == 0;
+        const bool closed = ::close(fd) == 0;
+        if (!synced || !closed)
+            return incomplete(Error::fail("Cannot synchronize save output directory"));
+    }
+    const int parent = ::open(destination.parent_path().c_str(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+    if (parent < 0)
+        return incomplete(Error::fail("Cannot open save publication parent for synchronization"));
+    const bool synced = ::fsync(parent) == 0;
+    const bool closed = ::close(parent) == 0;
+    if (!synced || !closed)
+        return incomplete(Error::fail("Cannot synchronize save publication parent"));
+#endif
     return {ContentSavePublicationState::kPublished, Error::success()};
 }
 
