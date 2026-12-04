@@ -224,7 +224,9 @@ top at either end and a shot's Energy Use apart (`0x534890`). Its
 read with the rest but nothing draws it; its
 damage and range at `Phaser
 Damage Pos` and `Phaser Range Pos` in `Phaser Font` ("Damage: %3.0f",
-or "Damage: ---" for an item without a Discharge Action; "Range:
+or "Damage: ---" while its `Weapon Setting` is `Stun`, the energy
+weapon's field at +0x28 that `0x5cfff0` returns, `Stun` 0 and `Kill` 1
+(`0x5cff7f`, as a recording shows it); "Range:
 %3.0f"; both as the item has them now, enhanced or not), overloaded the
 seconds left, "OVERLOAD: %1.1f", at `Overload Offset` (`0x534c80`), and
 two buttons (`Buttons/Stun Pos` 155, 39; `Overload Pos` 95, 39), each's

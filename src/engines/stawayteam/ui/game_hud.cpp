@@ -772,9 +772,9 @@ void GameHud::drawItemPanel(Surface &screen, int x, int y, uint64_t now) {
         // Its power: the indicator cut to its energy's share of its width,
         // from the left, red ticks 4 high along its top a shot's Energy Use
         // apart and at either end (0x534890); its damage and range, as the
-        // item has them now (enhanced, or "---" for damage without a
-        // Discharge Action), and, overloaded, the seconds left at Overload
-        // Offset (0x534c80); and its STUN or KILL as it's set, in their
+        // item has them now (enhanced, or "---" for damage while its Weapon
+        // Setting is Stun, 0x5cfff0), and, overloaded, the seconds left at
+        // Overload Offset (0x534c80); and its STUN or KILL as it's set, in their
         // fonts, on the toolkit's toggle, and OVERLOAD likewise, for an
         // item that can overload (0x534ed1).
         fromPoint("Phaser Indicator Pos", px, py);
@@ -802,7 +802,7 @@ void GameHud::drawItemPanel(Surface &screen, int x, int y, uint64_t now) {
         }
         const Font &font = panelFont(readText(panel, "Phaser Font"));
         char text[48];
-        if (item->dischargeAction.empty())
+        if (_stun)
             std::snprintf(text, sizeof text, "Damage: ---");
         else
             std::snprintf(text, sizeof text, "Damage: %3.0f", double(item->weaponDamage * _enhancement));
