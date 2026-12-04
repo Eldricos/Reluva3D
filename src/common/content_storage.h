@@ -155,6 +155,37 @@ inline Error observeDirectory(const std::filesystem::path &path,
     return Error::success();
 }
 
+/** Observe the physical identity of an existing plain directory. */
+inline Error directoryIdentity(const std::filesystem::path &path,
+                               std::pair<uint64_t, uint64_t> &out) {
+    std::vector<std::filesystem::path> existing;
+    if (Error e = observeDirectory(path, existing))
+        return e;
+    if (existing.empty() || existing.back() != path)
+        return Error::fail("Save destination reservation disappeared");
+#if defined(_WIN32)
+    const HANDLE handle = CreateFileW(contentWindowsPath(path).c_str(), FILE_READ_ATTRIBUTES,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+        FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (handle == INVALID_HANDLE_VALUE)
+        return Error::fail("Cannot observe save reservation identity");
+    BY_HANDLE_FILE_INFORMATION info{};
+    const bool ok = GetFileInformationByHandle(handle, &info) != 0;
+    const bool closed = CloseHandle(handle) != 0;
+    const uint64_t index = (static_cast<uint64_t>(info.nFileIndexHigh) << 32) | info.nFileIndexLow;
+    if (!ok || !closed || !index || !(info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ||
+        (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))
+        return Error::fail("Unsafe save reservation identity");
+    out = {info.dwVolumeSerialNumber, index};
+#else
+    struct stat info{};
+    if (::lstat(path.c_str(), &info) != 0 || !S_ISDIR(info.st_mode) || !info.st_ino)
+        return Error::fail("Cannot observe save reservation identity");
+    out = {static_cast<uint64_t>(info.st_dev), static_cast<uint64_t>(info.st_ino)};
+#endif
+    return Error::success();
+}
+
 /** Compare ASCII case conservatively on macOS, including missing suffixes.
  * Existing aliases are additionally checked by physical identity below.
  * This does not establish equivalence for every Unicode filesystem spelling.
@@ -607,6 +638,17 @@ inline ContentSavePublicationResult publishContentSaveMigration(
     if (ec)
         return incomplete(Error::fail("Cannot restrict save destination permissions"));
 #endif
+    std::pair<uint64_t, uint64_t> reservation;
+    if (Error e = contentStorageDetail::directoryIdentity(destination, reservation))
+        return incomplete(std::move(e));
+    const auto checkReservation = [&]() -> Error {
+        std::pair<uint64_t, uint64_t> current;
+        if (Error e = contentStorageDetail::directoryIdentity(destination, current))
+            return e;
+        if (current != reservation)
+            return Error::fail("Save destination reservation identity changed");
+        return Error::success();
+    };
     if (fault && fault(ContentSavePublicationPoint::kReserved))
         return incomplete(Error::fail("Injected save destination reservation interruption"));
     for (const auto &entry : checked) {
@@ -614,17 +656,14 @@ inline ContentSavePublicationResult publishContentSaveMigration(
             return incomplete(Error::fail("Injected save file publication interruption"));
         if (Error e = validateContentWriteBoundary(destination, sources))
             return incomplete(std::move(e));
-        // Reservation must still exist; boundary validation by itself
-        // permits missing directories.
-        std::vector<std::filesystem::path> existing;
-        if (Error e = contentStorageDetail::observeDirectory(destination, existing))
+        if (Error e = checkReservation())
             return incomplete(std::move(e));
-        if (existing.empty() || existing.back() != destination)
-            return incomplete(Error::fail("Save destination reservation disappeared"));
         const auto file = destination / entry.relative;
         auto parent = destination;
         for (const auto &part : entry.relative.parent_path()) {
             parent /= part;
+            if (Error e = checkReservation())
+                return incomplete(std::move(e));
             if (Error e = validateContentWriteBoundary(parent, sources))
                 return incomplete(std::move(e));
             ec.clear();
@@ -647,6 +686,8 @@ inline ContentSavePublicationResult publishContentSaveMigration(
             if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(parent, status))
                 return incomplete(Error::fail("Unsafe save output parent"));
         }
+        if (Error e = checkReservation())
+            return incomplete(std::move(e));
 #if defined(_WIN32)
         auto *handle = _wfopen(contentWindowsPath(file).c_str(), L"wbx");
 #else
@@ -683,10 +724,14 @@ inline ContentSavePublicationResult publishContentSaveMigration(
         if (fault && fault(ContentSavePublicationPoint::kAfterFile))
             return incomplete(Error::fail("Injected save output verification interruption"));
     }
+    if (Error e = checkReservation())
+        return incomplete(std::move(e));
     if (Error e = inspectPublishedSaveMigration(destination, sources, checked, byteLimit))
         return incomplete(std::move(e));
     if (fault && fault(ContentSavePublicationPoint::kBeforeCompletion))
         return incomplete(Error::fail("Injected save completion interruption"));
+    if (Error e = checkReservation())
+        return incomplete(std::move(e));
     if (Error e = inspectPublishedSaveMigration(destination, sources, checked, byteLimit))
         return incomplete(std::move(e));
 #if !defined(_WIN32)
@@ -718,6 +763,8 @@ inline ContentSavePublicationResult publishContentSaveMigration(
     if (!synced || !closed)
         return incomplete(Error::fail("Cannot synchronize save publication parent"));
 #endif
+    if (Error e = checkReservation())
+        return incomplete(std::move(e));
     if (Error e = inspectPublishedSaveMigration(destination, sources, checked, byteLimit))
         return incomplete(std::move(e));
     // The destination now exists; recheck source bytes without the absent
@@ -729,6 +776,8 @@ inline ContentSavePublicationResult publishContentSaveMigration(
         if (actual != input.bytes)
             return incomplete(Error::fail("Save migration source changed during publication"));
     }
+    if (Error e = checkReservation())
+        return incomplete(std::move(e));
     return {ContentSavePublicationState::kPublished, Error::success()};
 }
 

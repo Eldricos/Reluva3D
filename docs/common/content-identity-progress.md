@@ -554,6 +554,17 @@ still checks the recorded generations. No persistence policy is relaxed.
 Local Git access failed DNS resolution; current build and regression
 results require CI or a working local checkout.
 
+### Physical save reservation continuity
+
+Capture the reserved directory's native physical identity and recheck
+it before nested preparation, file creation and completion observations.
+Detect replacement at the same pathname even when the replacement has
+the expected output bytes. Preserve both directories on refusal after
+reservation. Regression fixtures cover early and late substitution.
+This is an observational coordinated-writer check, not an atomic
+directory lock or a guarantee against hostile mutation or identity reuse.
+Build and execution remain pending; CI 2369 covers the preceding commit.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
