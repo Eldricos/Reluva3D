@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "common/input_actions.h"
+#include "engines/unreal/render/gameplay_input.h"
 #include "common/settings.h"
 #include "tests/support/test.h"
 
@@ -262,6 +263,49 @@ void testCombinedEventArbitration() {
     resolver.controller(0, &pad);
     resolver.setBindingAliases({});
     CHECK(resolver.value("event") == 1);
+}
+
+void testUnrealGameplayInput() {
+    const std::vector<input::Action> actions = {
+        {"forward", "Forward", "gameplay", {"key:W"}, true},
+        {"jump", "Jump", "gameplay", {"key:Space"}, false},
+        {"fire", "Fire", "gameplay", {"key:F"}, false}};
+    unreal::GameplayInput mapped;
+    mapped.configure(actions, {{"binding.gameplay.forward", "axis:0+"},
+                               {"binding.gameplay.jump", "key:F"},
+                               {"binding.gameplay.fire", ""}});
+    CHECK(mapped.reservesKey('f') && !mapped.reservesKey('w'));
+    CHECK(mapped.amount("fire", true) == 0);
+    CHECK(mapped.amount("native", true) == 1);
+    GamepadState pad{};
+    pad.axes[0] = .8f;
+    mapped.controller(0, &pad);
+    mapped.rearm();
+    CHECK(mapped.amount("forward", true) == 0);
+    pad.axes[0] = 0;
+    mapped.controller(0, &pad);
+    mapped.rearm();
+    pad.axes[0] = .8f;
+    mapped.controller(0, &pad);
+    CHECK(near(mapped.amount("forward", false), .8f));
+    Event ev{};
+    ev.type = EventType::kKeyDown;
+    ev.key = 'f';
+    mapped.event(ev);
+    CHECK(mapped.amount("jump", false) == 1);
+    CHECK(mapped.pressed("jump", true));
+    CHECK(!mapped.pressed("jump", true));
+    ev.type = EventType::kKeyUp;
+    mapped.event(ev);
+    CHECK(!mapped.pressed("jump", false));
+    ev.type = EventType::kKeyDown;
+    mapped.event(ev);
+    CHECK(mapped.pressed("jump", mapped.amount("jump", false) != 0));
+    mapped.clear();
+    mapped.controller(0, &pad);
+    mapped.rearm();
+    CHECK(mapped.amount("forward", true) == 0);
+    CHECK(mapped.amount("jump", true) == 0);
 }
 
 void testNativeMouseReservation() {
@@ -994,6 +1038,7 @@ static const reluva::test::Suite kSuite(
         {"stable position capture", [](const std::filesystem::path &) { testStablePosition(); }},
         {"direct gear selection", [](const std::filesystem::path &) { testGearSelection(); }},
         {"resolver state", [](const std::filesystem::path &) { testResolver(); }},
+        {"Unreal gameplay input", [](const std::filesystem::path &) { testUnrealGameplayInput(); }},
         {"native mouse reservation", [](const std::filesystem::path &) { testNativeMouseReservation(); }},
         {"native key reservation", [](const std::filesystem::path &) { testNativeKeyReservation(); }},
         {"native controller reservation", [](const std::filesystem::path &) { testNativeControllerReservation(); }},

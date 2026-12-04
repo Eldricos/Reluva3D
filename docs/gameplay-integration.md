@@ -890,3 +890,8 @@ Sith's production virtual joystick mapping is independently testable with a
 receiver and SDL virtual gamepad. Regression coverage exercises native menu
 controls, reserved source masking, neutral rearming on gameplay entry and
 focus recovery, and disabled joystick publication without retail assets.
+
+Unreal's explicit gameplay overrides are now independently testable through
+GameplayInput, including neutral arming, continuous analogue values, unbound
+native suppression, and one-shot Jump/Fire edges. Normalized event aliases
+are supplied when the backend publishes normalized joystick events.

@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+#pragma once
+
+#include "common/input_actions.h"
+#include <algorithm>
+#include <cmath>
+
+namespace reluva::unreal {
+
+/** Explicit gameplay overrides; native defaults remain owned by the view. */
+class GameplayInput {
+public:
+    void configure(const std::vector<input::Action> &actions,
+                   const std::map<std::string, std::string> &settings) {
+        clear();
+        _overrides.clear();
+        _reserved.clear();
+        std::vector<input::Action> selected;
+        for (auto action : actions) {
+            const auto it = settings.find("binding." + action.context + "." + action.id);
+            if (it == settings.end())
+                continue;
+            _overrides.insert(action.id);
+            const auto tokens = input::bindings(it->second);
+            _reserved.insert(_reserved.end(), tokens.begin(), tokens.end());
+            action.exclusive = true;
+            selected.push_back(std::move(action));
+        }
+        _resolver.configure(selected, settings);
+        _resolver.setContext("gameplay");
+    }
+    void clear() {
+        _resolver.clear();
+        _held.clear();
+        _armed = false;
+    }
+    void event(const Event &ev) { _resolver.event(ev); }
+    void controller(int player, const GamepadState *pad) { _resolver.controller(player, pad); }
+    void aliases(input::BindingAliases aliases) { _resolver.setBindingAliases(std::move(aliases)); }
+    void beginFrame() { _resolver.beginFrame(); }
+    void rearm() {
+        if (_armed)
+            return;
+        for (const auto &id : _overrides)
+            if (std::abs(_resolver.value(id)) >= .05f)
+                return;
+        _armed = true;
+    }
+    bool overrides(const std::string &id) const { return _overrides.count(id) != 0; }
+    float amount(const std::string &id, bool native) const {
+        return overrides(id) ? (_armed ? std::clamp(std::abs(_resolver.value(id)), 0.0f, 1.0f) : 0.0f)
+                             : float(native);
+    }
+    bool pressed(const std::string &id, bool down) {
+        if (!overrides(id))
+            return false;
+        if (!down) {
+            _held.erase(id);
+            return false;
+        }
+        return _held.insert(id).second;
+    }
+    bool reservesKey(uint32_t key) const {
+        return input::reservesNativeKey(_reserved, key);
+    }
+    bool reservesMouse(const std::string &token) const {
+        return input::reservesNativeBinding(_reserved, token, {});
+    }
+    float nativeMotion(char axis, float delta) const {
+        return input::unreservedMouseMotion(_reserved, axis, delta);
+    }
+private:
+    input::Resolver _resolver;
+    std::set<std::string> _overrides, _held;
+    std::vector<std::string> _reserved;
+    bool _armed = false;
+};
+} // namespace reluva::unreal

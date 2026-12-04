@@ -7,6 +7,7 @@
 
 #include "engines/unreal/render/view.h"
 #include "common/input_actions.h"
+#include "engines/unreal/render/gameplay_input.h"
 #include <set>
 
 #include <unordered_set>
@@ -420,10 +421,8 @@ private:
     // they play borrowed from the shared sets if it's not its own: an
     // index into _meshes / _gpuMeshes, -1 if it doesn't read.
     int liveMesh(const ObjectRef &mesh, const std::string &anim);
-    input::Resolver _gameInput;
-    std::set<std::string> _inputOverrides, _inputHeld;
-    std::vector<std::string> _inputReserved;
-    bool _inputConfigured = false, _inputFocused = true, _inputArmed = false, _inputActive = false;
+    GameplayInput _gameInput;
+    bool _inputConfigured = false, _inputFocused = true, _inputActive = false;
     bool gameplayInputActive() const;
     void releaseGameplayInput();
     void applyGameplayInput(ScriptLevel::Controls &controls);

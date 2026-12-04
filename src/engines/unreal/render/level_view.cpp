@@ -1144,19 +1144,7 @@ std::vector<input::Action> LevelView::inputActions() {
 
 void LevelView::configureInput(const std::map<std::string, std::string> &settings) {
     releaseGameplayInput();
-    _inputOverrides.clear();
-    _inputReserved.clear();
-    std::vector<input::Action> overrides;
-    for (const auto &action : inputActions())
-        if (settings.count("binding." + action.context + "." + action.id)) {
-            _inputOverrides.insert(action.id);
-            const auto tokens = input::bindings(settings.at("binding." + action.context + "." + action.id));
-            _inputReserved.insert(_inputReserved.end(), tokens.begin(), tokens.end());
-            overrides.push_back(action);
-            overrides.back().exclusive = true;
-        }
-    _gameInput.configure(overrides, settings);
-    _gameInput.setContext("gameplay");
+    _gameInput.configure(inputActions(), settings);
     _inputConfigured = true;
 }
 
@@ -1167,8 +1155,7 @@ bool LevelView::gameplayInputActive() const {
 
 void LevelView::releaseGameplayInput() {
     _gameInput.clear();
-    _inputHeld.clear();
-    _inputArmed = _inputActive = false;
+    _inputActive = false;
     for (bool &held : _held)
         held = false;
     _mouseDx = _mouseDy = 0;
@@ -1184,19 +1171,17 @@ void LevelView::applyGameplayInput(ScriptLevel::Controls &c) {
         return;
     }
     _inputActive = true;
+    input::BindingAliases aliases;
+    if (_ctx.sys.normalizedJoystickEvents())
+        for (int player = 0; player < 2; ++player)
+            input::addNormalizedEventAliases(aliases, player);
+    _gameInput.aliases(std::move(aliases));
     for (int player = 0; player < 2; ++player) {
         GamepadState pad;
         _gameInput.controller(player, _ctx.sys.readGamepad(player, pad) ? &pad : nullptr);
     }
-    bool neutral = true;
-    for (const auto &id : _inputOverrides)
-        neutral &= std::abs(_gameInput.value(id)) < 0.05f;
-    if (!_inputArmed)
-        _inputArmed = neutral;
-    auto amount = [&](const char *id, bool native) {
-        return _inputOverrides.count(id) ? (_inputArmed ? std::clamp(std::abs(_gameInput.value(id)), 0.0f, 1.0f) : 0.0f)
-                                         : float(native);
-    };
+    _gameInput.rearm();
+    auto amount = [&](const char *id, bool native) { return _gameInput.amount(id, native); };
     c.forward = amount("forward", _held[kForward]) - amount("back", _held[kBack]);
     c.strafe = amount("right", _held[kRight]) - amount("left", _held[kLeft]);
     c.turn = amount("turn_right", _held[kTurnRight]) - amount("turn_left", _held[kTurnLeft]);
@@ -1207,15 +1192,9 @@ void LevelView::applyGameplayInput(ScriptLevel::Controls &c) {
     // The original input path calls these exec functions on press as well
     // as supplying held state. Never repeat them for a held controller.
     for (const auto &id : {std::string("jump"), std::string("fire")}) {
-        if (!_inputOverrides.count(id))
-            continue;
         const bool down = id == "jump" ? c.jump : c.fire;
-        if (down && !_inputHeld.count(id))
+        if (_gameInput.pressed(id, down))
             _play->press(id == "jump" ? "Jump" : "Fire");
-        if (down)
-            _inputHeld.insert(id);
-        else
-            _inputHeld.erase(id);
     }
     _gameInput.beginFrame();
 }
@@ -1250,7 +1229,7 @@ void LevelView::handleEvent(const Event &ev) {
         // Native gameplay keys have no modifier distinction. Reserve the
         // physical key for explicit mappings, but keep menu and viewer keys.
         if ((ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp) &&
-            ev.key != key::kEscape && input::reservesNativeKey(_inputReserved, ev.key))
+            ev.key != key::kEscape && _gameInput.reservesKey(ev.key))
             return;
     }
     auto hold = [&](uint32_t k, bool down) {
@@ -1318,10 +1297,10 @@ void LevelView::handleEvent(const Event &ev) {
         }
         if (_play && !_freeCam && !ev.repeat) { // the keys bound to exec functions
             if (ev.key == key::kSpace) {
-                if (!gameplayInputActive() || !_inputOverrides.count("jump"))
+                if (!gameplayInputActive() || !_gameInput.overrides("jump"))
                     _play->press("Jump");
             } else if (ev.key == key::kLCtrl || ev.key == key::kRCtrl || ev.key == 'f') {
-                if (!gameplayInputActive() || !_inputOverrides.count("fire"))
+                if (!gameplayInputActive() || !_gameInput.overrides("fire"))
                     _play->press("Fire");
             } else if (ev.key >= '0' && ev.key <= '9') // the weapons, as the game binds them
                 _play->pressKey(std::string(1, char(ev.key)));
@@ -1417,7 +1396,7 @@ void LevelView::handleEvent(const Event &ev) {
         if (!_play->consoleKey(left ? 1 : 2, down))
             _play->pressKey(left ? "LeftMouse" : "RightMouse", down);
     } else if (ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft) {
-        _dragging = !gameplayInputActive() || !input::reservesNativeBinding(_inputReserved, "mouse:left", {});
+        _dragging = !gameplayInputActive() || !_gameInput.reservesMouse("mouse:left");
         _lastX = ev.mouseX;
         _lastY = ev.mouseY;
     } else if (ev.type == EventType::kMouseUp && ev.button == MouseButton::kLeft) {
@@ -1427,8 +1406,8 @@ void LevelView::handleEvent(const Event &ev) {
         const float dx = float(ev.mouseX - _lastX);
         const float dy = float(ev.mouseY - _lastY);
         if (gameplayInputActive()) {
-            _mouseDx += input::unreservedMouseMotion(_inputReserved, 'x', dx);
-            _mouseDy -= input::unreservedMouseMotion(_inputReserved, 'y', dy);
+            _mouseDx += _gameInput.nativeMotion('x', dx);
+            _mouseDy -= _gameInput.nativeMotion('y', dy);
         } else {
             _mouseDx += dx;
             _mouseDy -= dy;
