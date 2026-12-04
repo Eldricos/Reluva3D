@@ -488,6 +488,17 @@ A zero-length file following an exact-budget file is no longer
 preemptively refused. Added path and exact-budget regressions;
 execution pending.
 
+### Conservative macOS storage alias checks
+
+Missing path suffixes on macOS now compare ASCII case conservatively,
+including on case-sensitive volumes. Existing physical aliases retain
+the existing equivalent-ancestor check. This reduces a protected
+source boundary gap without claiming full Unicode normalization or
+hostile-writer exclusion. Exact output inventory lookup now uses
+an indexed map rather than scanning the expected vector for each file.
+Added component and platform-specific missing-source boundary
+regressions; execution pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
