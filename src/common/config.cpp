@@ -1643,10 +1643,8 @@ Error finishIntent(const std::filesystem::path &primary, uint64_t limit,
 // handle without allocating the file's contents. This is evidence for
 // an explicit quarantine, not a cryptographic content fingerprint.
 Error quarantineIdentity(const std::filesystem::path &path, uint64_t &size, std::string &identity) {
-    std::error_code ec;
-    const auto status = std::filesystem::symlink_status(path, ec);
-    if (ec || !plainContentFile(path, status))
-        return Error::fail("Quarantine requires an accessible, unlinked regular file");
+    // The native handle below checks the file type, reparse status and
+    // link count without a second pathname lookup through the Windows CRT.
     std::ostringstream key;
 #if defined(_WIN32)
     const HANDLE file = CreateFileW(contentWindowsPath(path).c_str(), GENERIC_READ, FILE_SHARE_READ,

@@ -621,6 +621,22 @@ This is provisional policy, not authentication, a cross-file transaction
 or universal crash durability. Receipt reconciliation and large-save
 evidence design remain open. Build and execution pending.
 
+### Windows CI 2378 recovery corrections
+
+CI 2378 on c1ff155 passed Linux, all 15 standalone engines, template,
+docs and engine-list jobs. Windows compiled and passed 261 of 262
+test suites. Three assertions in common.unit.content_profile failed.
+The security snapshot differed only by the DACL auto-inherited flag
+(P versus PAI). Normalize automatic inheritance bookkeeping in the
+fixture, retaining owner, group, protection and ordered ACE comparison
+as in the existing production policy. Quarantine failed its pathname
+precheck after relocation; use the existing native no-follow handle
+checks for file type and link count directly, and native extended-path
+attributes in the long-path fixture. The exact cause of the pathname
+failure is not independently proven. No access-rule or link rejection
+is removed. Native execution of these corrections remains pending.
+Style formatting and member checks still failed; macOS was skipped.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
