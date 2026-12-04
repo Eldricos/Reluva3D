@@ -271,6 +271,19 @@ round-trip; dedicated registry fallback testing remains outstanding.
 Persistent drafts and revision-checked resolution are still open.
 Execution pending.
 
+### Persistent unresolved import drafts
+
+A local draft stores immutable portable choices and ordered optional
+local selections in a separate draft file under the target directory.
+The recoverable writer validates identity, revision, slot count and
+distinct selected IDs. Resolution re-reads the saved revision, checks
+all slots against current candidates and creates a fresh inactive
+profile; neither activation nor deletion of the draft occurs.
+Repeated explicit materialization creates another inactive copy;
+operation deduplication and draft reference inventory remain open.
+Fixtures cover unresolved round trip, stale updates and finalization.
+Execution pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

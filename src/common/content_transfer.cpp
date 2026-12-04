@@ -212,10 +212,9 @@ Error importContentProfile(const PortableContentProfile &profile, std::string_vi
     return Error::success();
 }
 
-Error readPortableContentProfile(const std::filesystem::path &path, PortableContentProfile &out) {
-    Config file;
-    if (Error e = file.loadStrict(path, false, kPortableIniLimit, IniValueEncoding::kManaged))
-        return e;
+namespace {
+
+Error decodePortable(const Config &file, PortableContentProfile &out, bool draft = false) {
     if (Error e = file.checkRequiredFeatures())
         return e;
     if (file.get("portable", "schema") != "1" || !file.has("portable", "native"))
@@ -225,7 +224,7 @@ Error readPortableContentProfile(const std::filesystem::path &path, PortableCont
     if (!parseIndex(file.get("portable", "mods"), count) || count > kMaxPortableMods ||
         !parseIndex(file.get("portable", "official"), officialCount) || officialCount > kMaxPortableMods)
         return Error::fail("Invalid portable profile counts");
-    if (file.sections().size() != 1 + count + officialCount)
+    if (file.sections().size() != 1 + count + officialCount + (draft ? 1 : 0))
         return Error::fail("Unexpected portable profile sections");
     PortableContentProfile next;
     next.engine = file.get("portable", "engine");
@@ -250,26 +249,20 @@ Error readPortableContentProfile(const std::filesystem::path &path, PortableCont
     }
     for (size_t i = 0; i < officialCount; ++i)
         next.officialContent.push_back(file.get("official:" + std::to_string(i), "id"));
-    for (const auto &section : file.sections())
+    for (const auto &section : file.sections()) {
+        if (draft && section == "draft")
+            continue;
         for (const auto &[key, value] : file.values(section))
             if (key.starts_with("meta."))
                 next.metadata[section][key] = value;
+    }
     if (Error e = validatePortable(next))
         return e;
     out = std::move(next);
     return Error::success();
 }
 
-Error writePortableContentProfile(const std::filesystem::path &path, const PortableContentProfile &profile) {
-    if (Error e = validatePortable(profile))
-        return e;
-    if (profile.officialContent.size() > kMaxPortableMods)
-        return Error::fail("Too many official content references");
-    Config file;
-    if (Error e = file.loadStrict(path, true, kPortableIniLimit, IniValueEncoding::kManaged))
-        return e;
-    if (file.loadedFile())
-        return Error::fail("Portable profile destination already exists");
+void encodePortable(Config &file, const PortableContentProfile &profile) {
     file.set("portable", "schema", "1");
     file.set("portable", "engine", profile.engine);
     file.set("portable", "game", profile.game);
@@ -283,15 +276,141 @@ Error writePortableContentProfile(const std::filesystem::path &path, const Porta
         file.set(section, "package", mod.packageId);
         file.set(section, "version", mod.version);
         file.set(section, "name", mod.name);
-        if (mod.lastKnown)
-            file.set(section, "evidence", "last-known");
+        file.set(section, "evidence", mod.lastKnown ? "last-known" : "observed");
     }
     for (size_t i = 0; i < profile.officialContent.size(); ++i)
         file.set("official:" + std::to_string(i), "id", profile.officialContent[i]);
     for (const auto &[section, values] : profile.metadata)
         for (const auto &[key, value] : values)
             file.set(section, key, value);
+}
+
+Error draftPath(const std::filesystem::path &root, std::string_view targetId,
+                std::string_view draftId, std::filesystem::path &out) {
+    std::filesystem::path profile;
+    if (Error e = contentProfilePath(root, targetId, draftId, profile))
+        return e;
+    out = profile.parent_path() / ("draft-" + std::string(draftId) + ".ini");
+    return Error::success();
+}
+
+Error validateDraft(const ContentImportDraft &draft) {
+    if (Error e = validatePortable(draft.portable))
+        return e;
+    if (!validLocalContentId(draft.targetId) || !validLocalContentId(draft.draftId) ||
+        draft.selected.size() != draft.portable.mods.size())
+        return Error::fail("Invalid draft identities or slot count");
+    std::set<std::string> selected;
+    for (const auto &id : draft.selected)
+        if (!id.empty() && (!validLocalContentId(id) || !selected.insert(id).second))
+            return Error::fail("Invalid or repeated draft selection");
+    return Error::success();
+}
+
+Error decodeDraft(const Config &file, std::string_view targetId, std::string_view draftId,
+                  ContentImportDraft &out) {
+    if (file.get("draft", "schema") != "1" || file.get("draft", "target") != targetId ||
+        file.get("draft", "id") != draftId)
+        return Error::fail("Invalid draft identity");
+    ContentImportDraft next;
+    next.targetId = targetId;
+    next.draftId = draftId;
+    next.revision = file.get("draft", "revision");
+    if (!validLocalContentId(next.revision))
+        return Error::fail("Invalid draft revision");
+    if (Error e = decodePortable(file, next.portable, true))
+        return e;
+    for (size_t i = 0; i < next.portable.mods.size(); ++i) {
+        const auto key = "slot." + std::to_string(i);
+        if (!file.has("draft", key))
+            return Error::fail("Missing draft slot");
+        next.selected.push_back(file.get("draft", key));
+    }
+    if (Error e = validateDraft(next))
+        return e;
+    out = std::move(next);
+    return Error::success();
+}
+
+} // namespace
+
+Error readPortableContentProfile(const std::filesystem::path &path, PortableContentProfile &out) {
+    Config file;
+    if (Error e = file.loadStrict(path, false, kPortableIniLimit, IniValueEncoding::kManaged))
+        return e;
+    return decodePortable(file, out);
+}
+
+Error writePortableContentProfile(const std::filesystem::path &path, const PortableContentProfile &profile) {
+    if (Error e = validatePortable(profile))
+        return e;
+    Config file;
+    if (Error e = file.loadStrict(path, true, kPortableIniLimit, IniValueEncoding::kManaged))
+        return e;
+    if (file.loadedFile())
+        return Error::fail("Portable profile destination already exists");
+    encodePortable(file, profile);
     return file.saveRecoverable();
+}
+
+Error readContentImportDraft(const std::filesystem::path &root, std::string_view targetId,
+                             std::string_view draftId, ContentImportDraft &out) {
+    std::filesystem::path path;
+    if (Error e = draftPath(root, targetId, draftId, path))
+        return e;
+    Config file;
+    if (Error e = file.loadStrict(path, false, kPortableIniLimit, IniValueEncoding::kManaged))
+        return e;
+    return decodeDraft(file, targetId, draftId, out);
+}
+
+Error writeContentImportDraft(const std::filesystem::path &root, ContentImportDraft &draft) {
+    if (Error e = validateDraft(draft))
+        return e;
+    std::filesystem::path path;
+    if (Error e = draftPath(root, draft.targetId, draft.draftId, path))
+        return e;
+    Config file;
+    if (Error e = file.loadStrict(path, true, kPortableIniLimit, IniValueEncoding::kManaged))
+        return e;
+    if (file.loadedFile()) {
+        ContentImportDraft current;
+        if (Error e = decodeDraft(file, draft.targetId, draft.draftId, current))
+            return e;
+        if (current.revision != draft.revision || current.portable != draft.portable)
+            return Error::fail("Draft revision or original portable choices changed");
+    } else if (!draft.revision.empty()) {
+        return Error::fail("Previously loaded draft is missing");
+    }
+    encodePortable(file, draft.portable);
+    file.set("draft", "schema", "1");
+    file.set("draft", "target", draft.targetId);
+    file.set("draft", "id", draft.draftId);
+    for (size_t i = 0; i < draft.selected.size(); ++i)
+        file.set("draft", "slot." + std::to_string(i), draft.selected[i]);
+    auto result = file.saveRecoverableDetailed({}, [&](const Config &generation) {
+        ContentImportDraft ignored;
+        return decodeDraft(generation, draft.targetId, draft.draftId, ignored);
+    }, "draft");
+    if (result.state == ConfigSaveState::kCommitted)
+        draft.revision = file.generation();
+    return result.error;
+}
+
+Error materializeContentImportDraft(const std::filesystem::path &root, const ContentImportDraft &draft,
+    std::string_view engine, std::string_view game, const std::vector<PortableModCandidate> &catalog,
+    StoredContentProfile &out) {
+    ContentImportDraft current;
+    if (Error e = readContentImportDraft(root, draft.targetId, draft.draftId, current))
+        return e;
+    if (current.revision != draft.revision || current.portable != draft.portable ||
+        current.selected != draft.selected)
+        return Error::fail("Draft changed since inspection");
+    StoredContentProfile candidate;
+    if (Error e = importContentProfile(current.portable, engine, game, current.targetId,
+                                      catalog, current.selected, candidate))
+        return e;
+    return createStoredContentProfile(root, current.targetId, candidate.name, candidate.choices, out);
 }
 
 } // namespace reluva
