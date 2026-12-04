@@ -331,6 +331,14 @@ exclusive publication and actual cleanup authorization remain separate.
 Regression fixtures cover retention refusal, overlap, existing destination
 refusal and source preservation. Execution pending.
 
+### Reference inventory error-state correction
+
+Clear the expected missing-generation error before continuing a profile
+or draft inventory scan. Otherwise an absent previous generation can
+poison the shared iterator error state and incorrectly block an ordinary
+first-generation inventory. Added a first-generation unreferenced draft
+assertion. Identified through source inspection; execution pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

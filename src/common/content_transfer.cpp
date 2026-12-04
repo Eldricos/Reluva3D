@@ -572,8 +572,10 @@ Error inspectDraftModReferences(const std::filesystem::path &root, std::string_v
                 if (previous)
                     generation += ".previous";
                 const auto entry = std::filesystem::symlink_status(generation, ec);
-                if (ec == std::errc::no_such_file_or_directory)
+                if (ec == std::errc::no_such_file_or_directory) {
+                    ec.clear();
                     continue;
+                }
                 if (ec)
                     return Error::fail("Cannot inspect draft generation");
                 if (!std::filesystem::exists(entry))
