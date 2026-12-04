@@ -74,8 +74,7 @@ Error allocateBytes(uint64_t size, uint64_t limit, std::vector<uint8_t> &bytes) 
 
 } // namespace
 
-Error readContentFile(const std::filesystem::path &absolutePath, uint64_t limit,
-                      std::vector<uint8_t> &out) {
+Error readContentFile(const std::filesystem::path &absolutePath, uint64_t limit, std::vector<uint8_t> &out) {
     if (!absolutePath.is_absolute() || absolutePath.filename().empty())
         return Error::fail("Content file requires an absolute file path");
     for (const auto &part : absolutePath.relative_path())
@@ -92,12 +91,11 @@ Error readContentFile(const std::filesystem::path &absolutePath, uint64_t limit,
     const auto openDirectory = [&ancestors](const std::filesystem::path &path) {
         // Allocate the owner before acquiring the OS handle.
         auto handle = std::make_unique<ContentHandle>(INVALID_HANDLE_VALUE);
-        handle->reset(CreateFileW(contentWindowsPath(path).c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE,
-                                 nullptr, OPEN_EXISTING,
-                                 FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+        handle->reset(CreateFileW(contentWindowsPath(path).c_str(), FILE_READ_ATTRIBUTES,
+                                  FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
+                                  FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
         BY_HANDLE_FILE_INFORMATION info{};
-        if (handle->get() == INVALID_HANDLE_VALUE ||
-            !GetFileInformationByHandle(handle->get(), &info) ||
+        if (handle->get() == INVALID_HANDLE_VALUE || !GetFileInformationByHandle(handle->get(), &info) ||
             !(info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ||
             (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))
             return false;
@@ -113,13 +111,12 @@ Error readContentFile(const std::filesystem::path &absolutePath, uint64_t limit,
         if (!openDirectory(current))
             return Error::fail("Unsafe content directory: " + current.string());
     }
-    ContentHandle file(CreateFileW(contentWindowsPath(absolutePath).c_str(), GENERIC_READ, FILE_SHARE_READ,
-                                   nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+    ContentHandle file(CreateFileW(contentWindowsPath(absolutePath).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                                   OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
     BY_HANDLE_FILE_INFORMATION info{};
     if (file.get() == INVALID_HANDLE_VALUE || GetFileType(file.get()) != FILE_TYPE_DISK ||
         !GetFileInformationByHandle(file.get(), &info) ||
-        (info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) ||
-        info.nNumberOfLinks != 1)
+        (info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) || info.nNumberOfLinks != 1)
         return Error::fail("Unsafe or missing content file: " + absolutePath.string());
     const uint64_t size = (static_cast<uint64_t>(info.nFileSizeHigh) << 32) | info.nFileSizeLow;
     if (Error e = allocateBytes(size, limit, bytes))
@@ -150,8 +147,8 @@ Error readContentFile(const std::filesystem::path &absolutePath, uint64_t limit,
             return Error::fail("Cannot open content directory: " + part.string());
         directory.reset(next);
     }
-    Descriptor file(::openat(directory.get(), absolutePath.filename().c_str(),
-                             O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK));
+    Descriptor file(
+        ::openat(directory.get(), absolutePath.filename().c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK));
     if (file.get() < 0)
         return Error::fail("Cannot open content file: " + absolutePath.string());
     struct stat status {};

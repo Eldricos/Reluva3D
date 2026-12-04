@@ -16,7 +16,6 @@ namespace reluva {
  * reads a validated file handle; it does not use NT-relative traversal.
  * On failure the destination is unchanged.
  */
-Error readContentFile(const std::filesystem::path &absolutePath, uint64_t limit,
-                      std::vector<uint8_t> &out);
+Error readContentFile(const std::filesystem::path &absolutePath, uint64_t limit, std::vector<uint8_t> &out);
 
 } // namespace reluva

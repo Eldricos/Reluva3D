@@ -22,8 +22,8 @@ namespace reluva {
 
 namespace {
 
-Error mountFolder(ContentStack &stack, const std::string &id, ContentKind kind,
-                  const std::filesystem::path &folder, const std::unordered_set<std::string> &deletions) {
+Error mountFolder(ContentStack &stack, const std::string &id, ContentKind kind, const std::filesystem::path &folder,
+                  const std::unordered_set<std::string> &deletions) {
     auto archive = std::make_unique<ModDirectoryArchive>();
     if (Error e = archive->open(folder))
         return Error::fail(id + ": " + e.message);
@@ -46,8 +46,7 @@ bool validComponent(std::string_view value) {
 
 // Compare actual directory identities along the ancestor chain as well
 // as lexical paths. This catches aliases that canonical spelling misses.
-Error overlapsDirectory(const std::filesystem::path &first, const std::filesystem::path &second,
-                        bool &overlap) {
+Error overlapsDirectory(const std::filesystem::path &first, const std::filesystem::path &second, bool &overlap) {
     std::error_code ec;
     for (const auto &pair : {std::pair{first, second}, std::pair{second, first}}) {
         auto ancestor = pair.second;
@@ -88,7 +87,10 @@ Error checkDirectory(const std::filesystem::path &path, bool create) {
     // Hold each parent descriptor while opening or creating its child.
     struct Directory {
         int fd;
-        ~Directory() { if (fd >= 0) ::close(fd); }
+        ~Directory() {
+            if (fd >= 0)
+                ::close(fd);
+        }
     } directory{::open(path.root_path().c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW)};
     if (directory.fd < 0)
         return Error::fail("Cannot open storage filesystem root");
@@ -154,19 +156,17 @@ Error mountLooseContent(const ContentLaunchPlan &plan, std::unique_ptr<Archive> 
     return Error::success();
 }
 
-Error contentPaths(const std::filesystem::path &dataRoot, std::string_view target,
-                   std::string_view profile, std::string_view cacheKey, ContentPaths &out) {
-    if (!dataRoot.is_absolute() || !validComponent(target) || !validComponent(profile) ||
-        !validComponent(cacheKey))
+Error contentPaths(const std::filesystem::path &dataRoot, std::string_view target, std::string_view profile,
+                   std::string_view cacheKey, ContentPaths &out) {
+    if (!dataRoot.is_absolute() || !validComponent(target) || !validComponent(profile) || !validComponent(cacheKey))
         return Error::fail("Invalid content storage root or identity");
     const auto root = dataRoot / "content" / encodeComponent(target) / encodeComponent(profile);
     out = {root / "saves", root / "settings", root / "cache" / encodeComponent(cacheKey)};
     return Error::success();
 }
 
-Error contentPathsForSave(const std::filesystem::path &dataRoot, std::string_view target,
-                          std::string_view profile, std::string_view saveNamespace,
-                          std::string_view cacheKey, ContentPaths &out) {
+Error contentPathsForSave(const std::filesystem::path &dataRoot, std::string_view target, std::string_view profile,
+                          std::string_view saveNamespace, std::string_view cacheKey, ContentPaths &out) {
     if (!validComponent(saveNamespace))
         return Error::fail("Invalid save compatibility namespace");
     ContentPaths paths;
@@ -180,8 +180,7 @@ Error contentPathsForSave(const std::filesystem::path &dataRoot, std::string_vie
 namespace {
 
 Error checkedManagementRoot(const std::filesystem::path &dataRoot,
-                            const std::vector<std::filesystem::path> &protectedRoots,
-                            std::filesystem::path &out) {
+                            const std::vector<std::filesystem::path> &protectedRoots, std::filesystem::path &out) {
     if (!dataRoot.is_absolute() || protectedRoots.empty())
         return Error::fail("Dedicated data root and protected roots are required");
     std::error_code ec;
@@ -206,8 +205,8 @@ Error checkedManagementRoot(const std::filesystem::path &dataRoot,
     return Error::success();
 }
 
-Error preparePaths(const std::filesystem::path &dataRoot, std::string_view target,
-                   std::string_view profile, std::string_view saveNamespace, std::string_view cacheKey,
+Error preparePaths(const std::filesystem::path &dataRoot, std::string_view target, std::string_view profile,
+                   std::string_view saveNamespace, std::string_view cacheKey,
                    const std::vector<std::filesystem::path> &protectedRoots, ContentPaths &out) {
     std::filesystem::path root;
     if (Error e = checkedManagementRoot(dataRoot, protectedRoots, root))
@@ -233,8 +232,7 @@ Error preparePaths(const std::filesystem::path &dataRoot, std::string_view targe
 } // namespace
 
 Error prepareProfileDirectory(const std::filesystem::path &root, std::string_view targetId,
-                              const std::vector<std::filesystem::path> &protectedRoots,
-                              std::filesystem::path &out) {
+                              const std::vector<std::filesystem::path> &protectedRoots, std::filesystem::path &out) {
     if (!validLocalContentId(targetId))
         return Error::fail("Invalid target identity");
     std::filesystem::path checked;
@@ -249,15 +247,14 @@ Error prepareProfileDirectory(const std::filesystem::path &root, std::string_vie
     return Error::success();
 }
 
-Error prepareContentPaths(const std::filesystem::path &dataRoot, std::string_view target,
-                          std::string_view profile, std::string_view cacheKey,
-                          const std::vector<std::filesystem::path> &protectedRoots, ContentPaths &out) {
+Error prepareContentPaths(const std::filesystem::path &dataRoot, std::string_view target, std::string_view profile,
+                          std::string_view cacheKey, const std::vector<std::filesystem::path> &protectedRoots,
+                          ContentPaths &out) {
     return preparePaths(dataRoot, target, profile, {}, cacheKey, protectedRoots, out);
 }
 
 Error prepareContentPathsForSave(const std::filesystem::path &dataRoot, std::string_view target,
-                                 std::string_view profile, std::string_view saveNamespace,
-                                 std::string_view cacheKey,
+                                 std::string_view profile, std::string_view saveNamespace, std::string_view cacheKey,
                                  const std::vector<std::filesystem::path> &protectedRoots, ContentPaths &out) {
     if (!validComponent(saveNamespace))
         return Error::fail("Invalid save compatibility namespace");

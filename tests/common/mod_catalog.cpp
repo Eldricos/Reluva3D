@@ -59,8 +59,8 @@ void testCatalog(const std::filesystem::path &tmp) {
     CHECK(mods.size() == 2 && mods.back().id == "patch");
     // Dotted extension sections/keys cannot impersonate real schema fields.
     std::ofstream(root / "Patch" / "Reluva.Mod.INI") << "[mod]\nschema=1\nid=patch\n"
-                                                       "[compatibility]\nengine=test\nengine.extra=one\n"
-                                                       "[compatibility.engine]\nextra=two\n";
+                                                        "[compatibility]\nengine=test\nengine.extra=one\n"
+                                                        "[compatibility.engine]\nextra=two\n";
     CHECK(!discoverMods(root, mods));
     CHECK(mods.back().engine == "test");
 }
@@ -68,5 +68,5 @@ void testCatalog(const std::filesystem::path &tmp) {
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.mod_catalog", {
-    {"discovery and dependencies", testCatalog},
-});
+                                                                       {"discovery and dependencies", testCatalog},
+                                                                   });

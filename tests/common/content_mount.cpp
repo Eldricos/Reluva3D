@@ -151,8 +151,9 @@ void testPreparation(const std::filesystem::path &tmp) {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("common.unit.content_mount", {
-    {"resolved loose content", testMount},
-    {"isolated path identities", testPaths},
-    {"writable directory preparation", testPreparation},
-});
+static const reluva::test::Suite kSuite("common.unit.content_mount",
+                                        {
+                                            {"resolved loose content", testMount},
+                                            {"isolated path identities", testPaths},
+                                            {"writable directory preparation", testPreparation},
+                                        });

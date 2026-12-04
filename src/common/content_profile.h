@@ -17,9 +17,9 @@ class Config;
 
 /** A target's saved content choices, independent of the catalog on disk. */
 struct ContentProfile {
-    std::vector<std::string> enabledMods; // lowest priority first
+    std::vector<std::string> enabledMods;     // lowest priority first
     std::vector<std::string> officialContent; // dependency order
-    std::string nativeMod; // empty for the base game
+    std::string nativeMod;                    // empty for the base game
 };
 
 /** Reads only the target's own profile keys, never inherited settings. */
@@ -44,13 +44,7 @@ struct StoredContentProfile {
 };
 
 /** Persistent selection is separate from session-only launch choices. */
-enum class ContentSelectionState {
-    kFirstRun,
-    kExplicitVanilla,
-    kSelected,
-    kTemporaryVanilla,
-    kUnavailable
-};
+enum class ContentSelectionState { kFirstRun, kExplicitVanilla, kSelected, kTemporaryVanilla, kUnavailable };
 
 struct ContentSelection {
     ContentSelectionState state = ContentSelectionState::kUnavailable;
@@ -65,20 +59,11 @@ ContentSelection inspectContentSelection(const Config &config, const std::string
 /** Publish an explicit target-owned selection after checking the saved revision.
  * Empty profile ID selects vanilla. Does not authorize content compatibility.
  */
-Error activateStoredContentProfile(Config &config, const std::string &target,
-                                   const std::filesystem::path &root,
+Error activateStoredContentProfile(Config &config, const std::string &target, const std::filesystem::path &root,
                                    std::string_view profileId, std::string_view expectedRevision);
 
 /** Observed migration lifecycle; incomplete operations are not ordinary inactive profiles. */
-enum class ContentMigrationState {
-    kAbsent,
-    kReserved,
-    kProfileReady,
-    kComplete,
-    kRetained,
-    kAbandoned,
-    kBlocked
-};
+enum class ContentMigrationState { kAbsent, kReserved, kProfileReady, kComplete, kRetained, kAbandoned, kBlocked };
 
 struct ContentMigrationObservation {
     ContentMigrationState state = ContentMigrationState::kAbsent;
@@ -93,25 +78,25 @@ struct ContentMigrationObservation {
 
 /** Inspect a persisted operation without modifying files or selection. */
 ContentMigrationObservation inspectContentMigration(const Config &config, const std::string &target,
-    std::string_view legacyId, const std::filesystem::path &root);
+                                                    std::string_view legacyId, const std::filesystem::path &root);
 
 /** Retain an incomplete operation and its files without activation or deletion. */
-Error retainContentMigration(Config &config, const std::string &target,
-    const std::filesystem::path &root, const ContentMigrationObservation &expected);
+Error retainContentMigration(Config &config, const std::string &target, const std::filesystem::path &root,
+                             const ContentMigrationObservation &expected);
 
 /** Explicitly reopen a retained operation; does not create or activate a profile. */
-Error reopenContentMigration(Config &config, const std::string &target,
-    const std::filesystem::path &root, const ContentMigrationObservation &expected);
+Error reopenContentMigration(Config &config, const std::string &target, const std::filesystem::path &root,
+                             const ContentMigrationObservation &expected);
 
 /** Abandon an empty reservation, preserving its identity and all legacy data.
  * Existing profiles must be retained, not deleted through this operation.
  */
-Error abandonEmptyContentMigration(Config &config, const std::string &target,
-    const std::filesystem::path &root, const ContentMigrationObservation &expected);
+Error abandonEmptyContentMigration(Config &config, const std::string &target, const std::filesystem::path &root,
+                                   const ContentMigrationObservation &expected);
 
 /** Enumerate saved primary profiles; errors leave output unchanged. */
 Error listStoredContentProfiles(const std::filesystem::path &root, std::string_view targetId,
-                               std::vector<StoredContentProfile> &out);
+                                std::vector<StoredContentProfile> &out);
 
 /** One saved profile reference, including inactive and recovery generations. */
 struct StoredModReference {
@@ -128,22 +113,20 @@ Error inspectStoredModReferences(const std::filesystem::path &root, std::string_
                                  std::vector<StoredModReference> &out);
 
 /** Create an inactive profile with a fresh ID, without changing selection. */
-Error createStoredContentProfile(const std::filesystem::path &root, std::string_view targetId,
-                                 std::string_view name, const ContentProfile &choices,
-                                 StoredContentProfile &out);
+Error createStoredContentProfile(const std::filesystem::path &root, std::string_view targetId, std::string_view name,
+                                 const ContentProfile &choices, StoredContentProfile &out);
 
 /** Copy a current saved revision into a fresh inactive profile. */
-Error duplicateStoredContentProfile(const std::filesystem::path &root,
-                                    const StoredContentProfile &source, std::string_view name,
-                                    StoredContentProfile &out);
+Error duplicateStoredContentProfile(const std::filesystem::path &root, const StoredContentProfile &source,
+                                    std::string_view name, StoredContentProfile &out);
 
 /** Derive the dedicated file path from stable, canonical ASCII IDs. */
-Error contentProfilePath(const std::filesystem::path &root, std::string_view targetId,
-                         std::string_view profileId, std::filesystem::path &out);
+Error contentProfilePath(const std::filesystem::path &root, std::string_view targetId, std::string_view profileId,
+                         std::filesystem::path &out);
 
 /** Load a named profile; missing or invalid files are errors, not vanilla. */
-Error readStoredContentProfile(const std::filesystem::path &root, std::string_view targetId,
-                               std::string_view profileId, StoredContentProfile &out);
+Error readStoredContentProfile(const std::filesystem::path &root, std::string_view targetId, std::string_view profileId,
+                               StoredContentProfile &out);
 
 /**
  * Save a dedicated profile atomically. The caller prepares a trusted
@@ -154,16 +137,14 @@ Error readStoredContentProfile(const std::filesystem::path &root, std::string_vi
  */
 Error writeStoredContentProfile(const std::filesystem::path &root, StoredContentProfile &profile);
 /** Detailed save outcome; caller revision changes only on committed publication. */
-ConfigSaveResult writeStoredContentProfileDetailed(const std::filesystem::path &root,
-                                                   StoredContentProfile &profile,
+ConfigSaveResult writeStoredContentProfileDetailed(const std::filesystem::path &root, StoredContentProfile &profile,
                                                    ConfigSaveFault fault = {});
 /** Inspect a damaged or domain-invalid profile generation for quarantine. */
 /** Reconcile only generations valid for this target and profile. */
-ConfigReconcileResult reconcileStoredProfile(const std::filesystem::path &root,
-                                              std::string_view targetId, std::string_view profileId);
+ConfigReconcileResult reconcileStoredProfile(const std::filesystem::path &root, std::string_view targetId,
+                                             std::string_view profileId);
 Error inspectStoredProfileQuarantine(const std::filesystem::path &root, std::string_view targetId,
-                                     std::string_view profileId, ConfigRecoveryFile which,
-                                     ConfigQuarantine &out);
+                                     std::string_view profileId, ConfigRecoveryFile which, ConfigQuarantine &out);
 
 /** Inspect a previous generation without modifying the primary. */
 Error readStoredContentProfileBackup(const std::filesystem::path &root, std::string_view targetId,
@@ -176,13 +157,13 @@ public:
     const StoredContentProfile &profile() const { return _profile; }
 
 private:
-    friend Error inspectContentProfileRecovery(const std::filesystem::path &, std::string_view,
-                                               std::string_view, ContentProfileRecovery &);
+    friend Error inspectContentProfileRecovery(const std::filesystem::path &, std::string_view, std::string_view,
+                                               ContentProfileRecovery &);
     friend Error confirmContentProfileRecovery(ContentProfileRecovery &, StoredContentProfile &);
-    friend Error confirmContentProfileRecovery(ContentProfileRecovery &, StoredContentProfile &,
-                                               bool, std::filesystem::path &);
-    friend ConfigRecoveryResult confirmContentProfileRecoveryDetailed(ContentProfileRecovery &,
-        StoredContentProfile &, bool, ConfigSaveFault);
+    friend Error confirmContentProfileRecovery(ContentProfileRecovery &, StoredContentProfile &, bool,
+                                               std::filesystem::path &);
+    friend ConfigRecoveryResult confirmContentProfileRecoveryDetailed(ContentProfileRecovery &, StoredContentProfile &,
+                                                                      bool, ConfigSaveFault);
     std::filesystem::path _path;
     Config _snapshot;
     StoredContentProfile _profile;
@@ -194,12 +175,13 @@ Error inspectContentProfileRecovery(const std::filesystem::path &root, std::stri
 /** Restore only the inspected generation; success consumes the observation. */
 Error confirmContentProfileRecovery(ContentProfileRecovery &inspection, StoredContentProfile &out);
 /** Optionally preserve observed primary bytes before restoration. */
-Error confirmContentProfileRecovery(ContentProfileRecovery &inspection, StoredContentProfile &out,
-                                    bool preservePrimary, std::filesystem::path &preservedPath);
+Error confirmContentProfileRecovery(ContentProfileRecovery &inspection, StoredContentProfile &out, bool preservePrimary,
+                                    std::filesystem::path &preservedPath);
 
 /** Detailed recovery result; caller profile changes only on committed restoration. */
 ConfigRecoveryResult confirmContentProfileRecoveryDetailed(ContentProfileRecovery &inspection,
-    StoredContentProfile &out, bool preservePrimary, ConfigSaveFault fault = {});
+                                                           StoredContentProfile &out, bool preservePrimary,
+                                                           ConfigSaveFault fault = {});
 
 /** Explicit immediate restore; interactive callers use inspect/confirm. */
 Error recoverStoredContentProfile(const std::filesystem::path &root, std::string_view targetId,
@@ -210,8 +192,8 @@ Error recoverStoredContentProfile(const std::filesystem::path &root, std::string
  * an explicitly empty reference means intentional vanilla. A named
  * reference must resolve to an existing valid profile. No inheritance.
  */
-Error readSelectedContentProfile(const Config &config, const std::string &target,
-                                 const std::filesystem::path &root, StoredContentProfile &out);
+Error readSelectedContentProfile(const Config &config, const std::string &target, const std::filesystem::path &root,
+                                 StoredContentProfile &out);
 
 /**
  * Explicitly migrate one existing embedded profile. The main Config must
@@ -268,8 +250,8 @@ public:
 
 private:
     friend Error resolveContent(const ContentProfile &, const std::vector<OfficialContent> &,
-                                const std::vector<ModInfo> &, std::string_view, std::string_view,
-                                std::string_view, ContentLaunchPlan &);
+                                const std::vector<ModInfo> &, std::string_view, std::string_view, std::string_view,
+                                ContentLaunchPlan &);
 
     std::string _baseRelease;
     std::string _engine;
@@ -288,8 +270,8 @@ private:
  * On failure, out is unchanged.
  */
 Error resolveContent(const ContentProfile &profile, const std::vector<OfficialContent> &officialCatalog,
-                     const std::vector<ModInfo> &modCatalog, std::string_view baseRelease,
-                     std::string_view engine, std::string_view game, ContentLaunchPlan &out);
+                     const std::vector<ModInfo> &modCatalog, std::string_view baseRelease, std::string_view engine,
+                     std::string_view game, ContentLaunchPlan &out);
 
 /**
  * Resolves a native restart against the unchanged profile and trusted
@@ -309,7 +291,6 @@ Error resolveNativeSelection(const ContentLaunchPlan &current, const ContentProf
  * The adapter must bind the plan to its running installation and verify
  * resource integrity before switching. On failure, out is unchanged.
  */
-Error selectNativeContent(const ContentLaunchPlan &current, std::string_view requested,
-                          ContentLaunchPlan &out);
+Error selectNativeContent(const ContentLaunchPlan &current, std::string_view requested, ContentLaunchPlan &out);
 
 } // namespace reluva

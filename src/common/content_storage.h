@@ -88,14 +88,13 @@ inline Error contentManagementPaths(const ContentStorageRoots &roots, ContentMan
  */
 inline Error contentWritablePaths(const ContentStorageRoots &roots, std::string_view targetId,
                                   std::string_view profileId, std::string_view compatibility,
-                                  std::string_view sessionId, bool temporaryVanilla,
-                                  ContentWritablePaths &out) {
+                                  std::string_view sessionId, bool temporaryVanilla, ContentWritablePaths &out) {
     ContentManagementPaths management;
     if (Error e = contentManagementPaths(roots, management))
         return e;
     if (!validLocalContentId(targetId) || (!profileId.empty() && !validLocalContentId(profileId)) ||
-        !validContentId(compatibility) || !validContentName(compatibility) ||
-        compatibility.size() > 128 || !validLocalContentId(sessionId))
+        !validContentId(compatibility) || !validContentName(compatibility) || compatibility.size() > 128 ||
+        !validLocalContentId(sessionId))
         return Error::fail("Invalid content writable identity or namespace");
     const auto target = "target-" + std::string(targetId);
     const auto profile = profileId.empty() ? std::string("vanilla") : "profile-" + std::string(profileId);
@@ -126,8 +125,7 @@ struct ProtectedContentRoot {
 };
 
 /** Collect all registry copies, regardless of availability or activation. */
-inline void appendRegisteredProtectedRoots(const LocalModRegistry &registry,
-                                           std::vector<ProtectedContentRoot> &out) {
+inline void appendRegisteredProtectedRoots(const LocalModRegistry &registry, std::vector<ProtectedContentRoot> &out) {
     for (const auto &record : registry.records())
         out.push_back({record.folder, ProtectedContentKind::kRegisteredMod});
 }
@@ -137,8 +135,7 @@ namespace contentStorageDetail {
 /** Observe every existing ancestor; reject links and non-directory entries.
  * Missing suffix components are allowed but are never created here.
  */
-inline Error observeDirectory(const std::filesystem::path &path,
-                              std::vector<std::filesystem::path> &existing) {
+inline Error observeDirectory(const std::filesystem::path &path, std::vector<std::filesystem::path> &existing) {
     if (!validContentStorageRoot(path))
         return Error::fail("Invalid storage boundary path");
     auto current = path.root_path();
@@ -146,8 +143,7 @@ inline Error observeDirectory(const std::filesystem::path &path,
         current /= part;
         std::error_code ec;
         const auto status = std::filesystem::symlink_status(current, ec);
-        if (ec == std::errc::no_such_file_or_directory ||
-            (!ec && !std::filesystem::exists(status)))
+        if (ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(status)))
             break;
         if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(current, status))
             return Error::fail("Unsafe or inaccessible storage boundary ancestor");
@@ -157,8 +153,7 @@ inline Error observeDirectory(const std::filesystem::path &path,
 }
 
 /** Observe the physical identity of an existing plain directory. */
-inline Error directoryIdentity(const std::filesystem::path &path,
-                               std::pair<uint64_t, uint64_t> &out) {
+inline Error directoryIdentity(const std::filesystem::path &path, std::pair<uint64_t, uint64_t> &out) {
     std::vector<std::filesystem::path> existing;
     if (Error e = observeDirectory(path, existing))
         return e;
@@ -166,8 +161,8 @@ inline Error directoryIdentity(const std::filesystem::path &path,
         return Error::fail("Save destination reservation disappeared");
 #if defined(_WIN32)
     const HANDLE handle = CreateFileW(contentWindowsPath(path).c_str(), FILE_READ_ATTRIBUTES,
-        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
-        FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+                                      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+                                      FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
     if (handle == INVALID_HANDLE_VALUE)
         return Error::fail("Cannot observe save reservation identity");
     BY_HANDLE_FILE_INFORMATION info{};
@@ -179,7 +174,7 @@ inline Error directoryIdentity(const std::filesystem::path &path,
         return Error::fail("Unsafe save reservation identity");
     out = {info.dwVolumeSerialNumber, index};
 #else
-    struct stat info{};
+    struct stat info {};
     if (::lstat(path.c_str(), &info) != 0 || !S_ISDIR(info.st_mode) || !info.st_ino)
         return Error::fail("Cannot observe save reservation identity");
     out = {static_cast<uint64_t>(info.st_dev), static_cast<uint64_t>(info.st_ino)};
@@ -275,8 +270,7 @@ enum class ContentStorageLifetime { kPersistent, kRebuildable, kSession };
 /** Explicit directory purpose and corresponding cleanup policy. */
 enum class ContentStoragePurpose { kSaves, kSettings, kRedirected, kCache, kSession };
 
-inline ContentStorageLifetime contentStorageLifetime(ContentStoragePurpose purpose,
-                                                     bool temporaryVanilla) {
+inline ContentStorageLifetime contentStorageLifetime(ContentStoragePurpose purpose, bool temporaryVanilla) {
     if (temporaryVanilla || purpose == ContentStoragePurpose::kSession)
         return ContentStorageLifetime::kSession;
     if (purpose == ContentStoragePurpose::kCache)
@@ -289,9 +283,9 @@ inline ContentStorageLifetime contentStorageLifetime(ContentStoragePurpose purpo
  * destinations must be disjoint from one another and from the session.
  */
 inline Error validateContentWritablePaths(const ContentWritablePaths &paths, bool temporaryVanilla,
-                                         const std::vector<ProtectedContentRoot> &sources) {
-    const std::vector<std::filesystem::path> dirs{
-        paths.saves, paths.settings, paths.redirected, paths.cache, paths.session};
+                                          const std::vector<ProtectedContentRoot> &sources) {
+    const std::vector<std::filesystem::path> dirs{paths.saves, paths.settings, paths.redirected, paths.cache,
+                                                  paths.session};
     for (const auto &dir : dirs)
         if (Error e = validateContentWriteBoundary(dir, sources))
             return e;
@@ -320,11 +314,11 @@ inline Error validateContentWritablePaths(const ContentWritablePaths &paths, boo
  * Concurrent hostile filesystem mutation requires stronger runtime controls.
  */
 inline Error prepareContentWritablePaths(const ContentWritablePaths &paths, bool temporaryVanilla,
-                                        const std::vector<ProtectedContentRoot> &sources) {
+                                         const std::vector<ProtectedContentRoot> &sources) {
     if (Error e = validateContentWritablePaths(paths, temporaryVanilla, sources))
         return e;
-    const std::vector<std::filesystem::path> dirs{
-        paths.session, paths.saves, paths.settings, paths.redirected, paths.cache};
+    const std::vector<std::filesystem::path> dirs{paths.session, paths.saves, paths.settings, paths.redirected,
+                                                  paths.cache};
     for (const auto &dir : dirs) {
         if (Error e = validateContentWriteBoundary(dir, sources))
             return e;
@@ -333,8 +327,7 @@ inline Error prepareContentWritablePaths(const ContentWritablePaths &paths, bool
             current /= part;
             std::error_code ec;
             auto status = std::filesystem::symlink_status(current, ec);
-            if (ec == std::errc::no_such_file_or_directory ||
-                (!ec && !std::filesystem::exists(status))) {
+            if (ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(status))) {
                 // Creating a missing ancestor must not create a registered
                 // missing source directory or an ancestor of one.
                 if (Error e = validateContentWriteBoundary(current, sources))
@@ -357,8 +350,7 @@ inline Error prepareContentWritablePaths(const ContentWritablePaths &paths, bool
 /** Explicit cleanup eligibility, not permission to recursively delete files. */
 inline Error validateContentCleanup(const ContentWritablePaths &paths, ContentStoragePurpose purpose,
                                     bool temporaryVanilla, bool sessionEnded,
-                                    const std::vector<ProtectedContentRoot> &sources,
-                                    std::filesystem::path &out) {
+                                    const std::vector<ProtectedContentRoot> &sources, std::filesystem::path &out) {
     if (contentStorageLifetime(purpose, temporaryVanilla) == ContentStorageLifetime::kPersistent)
         return Error::fail("Persistent content requires a separate retention decision");
     if (!sessionEnded)
@@ -379,8 +371,7 @@ inline Error validateContentCleanup(const ContentWritablePaths &paths, ContentSt
 /** Check a non-destructive save-copy proposal. The engine performs format
  * validation and copying separately; this contract never overwrites data.
  */
-inline Error validateContentSaveCopy(const std::filesystem::path &source,
-                                     const std::filesystem::path &destination,
+inline Error validateContentSaveCopy(const std::filesystem::path &source, const std::filesystem::path &destination,
                                      const std::vector<ProtectedContentRoot> &sources) {
     std::vector<std::filesystem::path> observed;
     if (Error e = contentStorageDetail::observeDirectory(source, observed))
@@ -476,10 +467,10 @@ private:
  * The engine supplies the explicit file list and validates/transforms the
  * resulting bytes. No destination is created and no source is modified.
  */
-inline Error inspectContentSaveCopy(const std::filesystem::path &source,
-    const std::filesystem::path &destination, const std::vector<ProtectedContentRoot> &sources,
-    const std::vector<std::filesystem::path> &files, uint64_t byteLimit,
-    std::vector<ContentSaveCopyEntry> &out) {
+inline Error inspectContentSaveCopy(const std::filesystem::path &source, const std::filesystem::path &destination,
+                                    const std::vector<ProtectedContentRoot> &sources,
+                                    const std::vector<std::filesystem::path> &files, uint64_t byteLimit,
+                                    std::vector<ContentSaveCopyEntry> &out) {
     if (Error e = validateContentSaveCopy(source, destination, sources))
         return e;
     if (files.empty() || files.size() > 10000 || byteLimit == 0)
@@ -512,9 +503,9 @@ inline Error inspectContentSaveCopy(const std::filesystem::path &source,
 /** Revalidate an engine-reviewed copy observation immediately before a
  * separate publication operation. The caller must coordinate writers.
  */
-inline Error recheckContentSaveCopy(const std::filesystem::path &source,
-    const std::filesystem::path &destination, const std::vector<ProtectedContentRoot> &sources,
-    const std::vector<ContentSaveCopyEntry> &expected, uint64_t byteLimit) {
+inline Error recheckContentSaveCopy(const std::filesystem::path &source, const std::filesystem::path &destination,
+                                    const std::vector<ProtectedContentRoot> &sources,
+                                    const std::vector<ContentSaveCopyEntry> &expected, uint64_t byteLimit) {
     std::vector<std::filesystem::path> files;
     for (const auto &entry : expected)
         files.push_back(entry.relative);
@@ -530,16 +521,17 @@ inline Error recheckContentSaveCopy(const std::filesystem::path &source,
 /** Explicit engine review of an observed save set. The transformed bytes
  * are staged in memory only; no filesystem publication is implied.
  */
-using ContentSaveMigrationAdapter = std::function<Error(
-    const std::vector<ContentSaveCopyEntry> &, std::vector<ContentSaveCopyEntry> &)>;
+using ContentSaveMigrationAdapter =
+    std::function<Error(const std::vector<ContentSaveCopyEntry> &, std::vector<ContentSaveCopyEntry> &)>;
 
 /** Validate an engine migration result against destination path and byte
  * constraints. The adapter cannot select a different destination root.
  */
-inline Error prepareContentSaveMigration(const std::filesystem::path &source,
-    const std::filesystem::path &destination, const std::vector<ProtectedContentRoot> &sources,
-    const std::vector<ContentSaveCopyEntry> &observed, uint64_t byteLimit,
-    const ContentSaveMigrationAdapter &adapter, std::vector<ContentSaveCopyEntry> &out) {
+inline Error prepareContentSaveMigration(const std::filesystem::path &source, const std::filesystem::path &destination,
+                                         const std::vector<ProtectedContentRoot> &sources,
+                                         const std::vector<ContentSaveCopyEntry> &observed, uint64_t byteLimit,
+                                         const ContentSaveMigrationAdapter &adapter,
+                                         std::vector<ContentSaveCopyEntry> &out) {
     if (!adapter || !byteLimit)
         return Error::fail("Explicit save migration adapter and byte limit required");
     if (Error e = recheckContentSaveCopy(source, destination, sources, observed, byteLimit))
@@ -580,9 +572,9 @@ struct ContentSaveInspection {
  * The caller must coordinate writers and retain the reviewed byte inventory.
  */
 inline Error inspectSaveMigrationEvidence(const std::filesystem::path &destination,
-    const std::vector<ProtectedContentRoot> &sources,
-    const std::vector<ContentSaveCopyEntry> &expected, uint64_t byteLimit,
-    ContentSaveInspection &out) {
+                                          const std::vector<ProtectedContentRoot> &sources,
+                                          const std::vector<ContentSaveCopyEntry> &expected, uint64_t byteLimit,
+                                          ContentSaveInspection &out) {
     if (Error e = validateContentWriteBoundary(destination, sources))
         return e;
     if (expected.empty() || expected.size() > 10000 || byteLimit == 0)
@@ -604,8 +596,7 @@ inline Error inspectSaveMigrationEvidence(const std::filesystem::path &destinati
     ContentSaveInspection next;
     std::error_code ec;
     const auto rootStatus = std::filesystem::symlink_status(destination, ec);
-    if (ec == std::errc::no_such_file_or_directory ||
-        (!ec && !std::filesystem::exists(rootStatus))) {
+    if (ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(rootStatus))) {
         for (const auto &[path, entry] : pending)
             next.missing.push_back(path);
         out = std::move(next);
@@ -684,8 +675,8 @@ inline Error inspectSaveMigrationEvidence(const std::filesystem::path &destinati
 
 /** Require exact reviewed output; does not prove durable completion. */
 inline Error inspectPublishedSaveMigration(const std::filesystem::path &destination,
-    const std::vector<ProtectedContentRoot> &sources,
-    const std::vector<ContentSaveCopyEntry> &expected, uint64_t byteLimit) {
+                                           const std::vector<ProtectedContentRoot> &sources,
+                                           const std::vector<ContentSaveCopyEntry> &expected, uint64_t byteLimit) {
     ContentSaveInspection observation;
     if (Error e = inspectSaveMigrationEvidence(destination, sources, expected, byteLimit, observation))
         return e;
@@ -706,16 +697,15 @@ namespace contentStorageDetail {
 
 // Store exact bytes rather than treating a weak digest as identity evidence.
 // The optional receipt has a separate, deliberately small resource budget.
-inline Error encodeSaveReceipt(const ContentSaveReceipt &receipt,
-    const std::filesystem::path &source, const std::filesystem::path &destination,
-    const std::vector<ContentSaveCopyEntry> &reviewed, std::string &out) {
+inline Error encodeSaveReceipt(const ContentSaveReceipt &receipt, const std::filesystem::path &source,
+                               const std::filesystem::path &destination,
+                               const std::vector<ContentSaveCopyEntry> &reviewed, std::string &out) {
     if (!validLocalContentId(receipt.operationId) || reviewed.empty() || reviewed.size() > 10000)
         return Error::fail("Invalid save completion receipt request");
     constexpr size_t limit = 1024 * 1024;
     std::string next = "reluva-save-completion-v1\n";
     const auto append = [&](std::string_view value) {
-        if (value.size() > limit || next.size() > limit - value.size() ||
-            limit - next.size() - value.size() < 32)
+        if (value.size() > limit || next.size() > limit - value.size() || limit - next.size() - value.size() < 32)
             return false;
         next += std::to_string(value.size()) + ":";
         next.append(value);
@@ -732,8 +722,10 @@ inline Error encodeSaveReceipt(const ContentSaveReceipt &receipt,
     for (const auto &entry : reviewed) {
         if (Error e = index.add(entry.relative))
             return e;
-        const std::string_view bytes = entry.bytes.empty() ? std::string_view{} :
-            std::string_view(reinterpret_cast<const char *>(entry.bytes.data()), entry.bytes.size());
+        const std::string_view bytes =
+            entry.bytes.empty()
+                ? std::string_view{}
+                : std::string_view(reinterpret_cast<const char *>(entry.bytes.data()), entry.bytes.size());
         if (!appendPath(entry.relative) || !append(bytes))
             return Error::fail("Save completion receipt exceeds resource limit");
     }
@@ -741,9 +733,9 @@ inline Error encodeSaveReceipt(const ContentSaveReceipt &receipt,
     return Error::success();
 }
 
-inline Error checkReceiptLocation(const ContentSaveReceipt &receipt,
-    const std::filesystem::path &source, const std::filesystem::path &destination,
-    const std::vector<ProtectedContentRoot> &sources) {
+inline Error checkReceiptLocation(const ContentSaveReceipt &receipt, const std::filesystem::path &source,
+                                  const std::filesystem::path &destination,
+                                  const std::vector<ProtectedContentRoot> &sources) {
     if (!validContentStorageRoot(receipt.path) ||
         receipt.path.filename() != std::filesystem::path(receipt.operationId + ".ini"))
         return Error::fail("Invalid save completion receipt location");
@@ -781,10 +773,10 @@ inline std::string receiptHex(std::string_view bytes) {
 /** Verify a persisted receipt against exact reviewed bytes and current output.
  * This is local evidence, not authentication or permission to activate data.
  */
-inline Error inspectSaveCompletionReceipt(const ContentSaveReceipt &receipt,
-    const std::filesystem::path &source, const std::filesystem::path &destination,
-    const std::vector<ProtectedContentRoot> &sources,
-    const std::vector<ContentSaveCopyEntry> &reviewed, uint64_t byteLimit) {
+inline Error inspectSaveCompletionReceipt(const ContentSaveReceipt &receipt, const std::filesystem::path &source,
+                                          const std::filesystem::path &destination,
+                                          const std::vector<ProtectedContentRoot> &sources,
+                                          const std::vector<ContentSaveCopyEntry> &reviewed, uint64_t byteLimit) {
     std::string evidence;
     if (Error e = contentStorageDetail::encodeSaveReceipt(receipt, source, destination, reviewed, evidence))
         return e;
@@ -826,8 +818,7 @@ struct ContentSavePublicationResult {
  */
 inline ContentSavePublicationResult publishContentSaveMigration(
     const std::filesystem::path &source, const std::filesystem::path &destination,
-    const std::vector<ProtectedContentRoot> &sources,
-    const std::vector<ContentSaveCopyEntry> &observed,
+    const std::vector<ProtectedContentRoot> &sources, const std::vector<ContentSaveCopyEntry> &observed,
     const std::vector<ContentSaveCopyEntry> &reviewed, uint64_t byteLimit,
     const ContentSavePublicationFault &fault = {}, const ContentSaveReceipt *receipt = nullptr) {
     const auto refused = [](Error e) {
@@ -837,11 +828,13 @@ inline ContentSavePublicationResult publishContentSaveMigration(
         return ContentSavePublicationResult{ContentSavePublicationState::kIncomplete, std::move(e)};
     };
     std::vector<ContentSaveCopyEntry> checked;
-    if (Error e = prepareContentSaveMigration(source, destination, sources, observed, byteLimit,
-        [&](const auto &, auto &out) {
-            out = reviewed;
-            return Error::success();
-        }, checked))
+    if (Error e = prepareContentSaveMigration(
+            source, destination, sources, observed, byteLimit,
+            [&](const auto &, auto &out) {
+                out = reviewed;
+                return Error::success();
+            },
+            checked))
         return refused(std::move(e));
     Config completion;
     std::string evidence;
@@ -869,8 +862,8 @@ inline ContentSavePublicationResult publishContentSaveMigration(
     if (::mkdir(destination.c_str(), 0700) != 0)
         return refused(Error::fail("Cannot exclusively reserve save destination"));
     // Restore owner access if the process umask removed it.
-    std::filesystem::permissions(destination, std::filesystem::perms::owner_all,
-        std::filesystem::perm_options::replace, ec);
+    std::filesystem::permissions(destination, std::filesystem::perms::owner_all, std::filesystem::perm_options::replace,
+                                 ec);
     if (ec)
         return incomplete(Error::fail("Cannot restrict save destination permissions"));
 #endif
@@ -925,7 +918,7 @@ inline ContentSavePublicationResult publishContentSaveMigration(
             if (::mkdir(parent.c_str(), 0700) != 0)
                 return incomplete(Error::fail("Cannot exclusively create save output parent"));
             std::filesystem::permissions(parent, std::filesystem::perms::owner_all,
-                std::filesystem::perm_options::replace, ec);
+                                         std::filesystem::perm_options::replace, ec);
             if (ec)
                 return incomplete(Error::fail("Cannot restrict save output parent permissions"));
 #endif
@@ -939,8 +932,7 @@ inline ContentSavePublicationResult publishContentSaveMigration(
 #if defined(_WIN32)
         auto *handle = _wfopen(contentWindowsPath(file).c_str(), L"wbx");
 #else
-        const int outputFd = ::open(file.c_str(), O_WRONLY | O_CREAT | O_EXCL |
-            O_NOFOLLOW | O_CLOEXEC, 0600);
+        const int outputFd = ::open(file.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
         if (outputFd >= 0 && ::fchmod(outputFd, 0600) != 0) {
             ::close(outputFd);
             return incomplete(Error::fail("Cannot restrict save output file permissions"));
@@ -951,8 +943,8 @@ inline ContentSavePublicationResult publishContentSaveMigration(
 #endif
         if (!handle)
             return incomplete(Error::fail("Cannot exclusively create save output file"));
-        const bool written = entry.bytes.empty() ||
-            std::fwrite(entry.bytes.data(), 1, entry.bytes.size(), handle) == entry.bytes.size();
+        const bool written =
+            entry.bytes.empty() || std::fwrite(entry.bytes.data(), 1, entry.bytes.size(), handle) == entry.bytes.size();
         bool synced = written && std::fflush(handle) == 0;
 #if defined(_WIN32)
         if (synced)

@@ -48,8 +48,8 @@ Error exportContentProfile(const StoredContentProfile &profile, std::string_view
 
 /** Export missing copies from their registry records without asserting compatibility. */
 Error exportContentProfileWithRegistry(const StoredContentProfile &profile, std::string_view engine,
-    std::string_view game, const std::vector<PortableModCandidate> &catalog,
-    const LocalModRegistry &registry, PortableContentProfile &out);
+                                       std::string_view game, const std::vector<PortableModCandidate> &catalog,
+                                       const LocalModRegistry &registry, PortableContentProfile &out);
 
 /** Candidate proposal never grants activation or resolves a slot automatically. */
 enum class PortableMatchState { kMissing, kUnique, kAmbiguous, kManifestless };
@@ -60,8 +60,8 @@ struct PortableMatchProposal {
 };
 
 /** Classify every ordered slot, preserving ambiguous and missing references. */
-Error proposePortableMatches(const PortableContentProfile &profile,
-    const std::vector<PortableModCandidate> &catalog, std::vector<PortableMatchProposal> &out);
+Error proposePortableMatches(const PortableContentProfile &profile, const std::vector<PortableModCandidate> &catalog,
+                             std::vector<PortableMatchProposal> &out);
 
 /**
  * Return exact package/version matches in catalog order for one reference.
@@ -88,40 +88,41 @@ struct ContentImportDraft {
     std::string revision;
     PortableContentProfile portable;
     std::vector<std::string> selected; // empty slots remain unresolved
-    std::string reservedProfileId; // immutable after explicit finalization starts
+    std::string reservedProfileId;     // immutable after explicit finalization starts
 };
 
 /** Read a draft from its dedicated identity-derived path. */
-Error readContentImportDraft(const std::filesystem::path &root, std::string_view targetId,
-                             std::string_view draftId, ContentImportDraft &out);
+Error readContentImportDraft(const std::filesystem::path &root, std::string_view targetId, std::string_view draftId,
+                             ContentImportDraft &out);
 
 /** Persist a draft with revision checks, without activating anything. */
 Error writeContentImportDraft(const std::filesystem::path &root, ContentImportDraft &draft);
 
 /** Detailed publication result for callers handling uncertain saves. */
-ConfigSaveResult writeContentImportDraftDetailed(const std::filesystem::path &root,
-    ContentImportDraft &draft, ConfigSaveFault fault = {});
+ConfigSaveResult writeContentImportDraftDetailed(const std::filesystem::path &root, ContentImportDraft &draft,
+                                                 ConfigSaveFault fault = {});
 
 /** Resolve a saved draft against the current catalog and publish a fresh inactive profile.
  * Reserves a persistent profile ID before publication; retries reuse it.
  * Does not delete the draft or activate the resulting profile.
  */
 Error materializeContentImportDraft(const std::filesystem::path &root, const ContentImportDraft &draft,
-    std::string_view engine, std::string_view game, const std::vector<PortableModCandidate> &catalog,
-    StoredContentProfile &out, ConfigSaveFault reservationFault = {},
-    ConfigSaveFault profileFault = {});
+                                    std::string_view engine, std::string_view game,
+                                    const std::vector<PortableModCandidate> &catalog, StoredContentProfile &out,
+                                    ConfigSaveFault reservationFault = {}, ConfigSaveFault profileFault = {});
 
 /** Explicitly replace the choices of an inspected existing profile.
  * Revalidate draft and profile revisions; preserve the existing profile name
  * and identity. Does not publish a selection or authorize launch.
  */
 Error updateProfileFromImportDraft(const std::filesystem::path &root, const ContentImportDraft &draft,
-    std::string_view engine, std::string_view game, const std::vector<PortableModCandidate> &catalog,
-    const StoredContentProfile &expected, StoredContentProfile &out);
+                                   std::string_view engine, std::string_view game,
+                                   const std::vector<PortableModCandidate> &catalog,
+                                   const StoredContentProfile &expected, StoredContentProfile &out);
 
 /** Reconcile an interrupted draft save without activating or materializing it. */
-ConfigReconcileResult reconcileContentImportDraft(const std::filesystem::path &root,
-    std::string_view targetId, std::string_view draftId);
+ConfigReconcileResult reconcileContentImportDraft(const std::filesystem::path &root, std::string_view targetId,
+                                                  std::string_view draftId);
 
 /** Reference evidence from a saved unresolved draft generation. */
 struct DraftModReference {
@@ -137,8 +138,7 @@ Error inspectDraftModReferences(const std::filesystem::path &root, std::string_v
 /** Combine saved profile and draft references. Other reference authorities
  * (legacy operations, external data and concurrent writers) remain caller responsibilities.
  */
-Error inspectProfileAndDraftReferences(const std::filesystem::path &root, std::string_view localId,
-                                      bool &referenced);
+Error inspectProfileAndDraftReferences(const std::filesystem::path &root, std::string_view localId, bool &referenced);
 
 /** Read a versioned portable INI. Failure leaves out unchanged. */
 Error readPortableContentProfile(const std::filesystem::path &path, PortableContentProfile &out);

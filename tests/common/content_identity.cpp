@@ -40,16 +40,14 @@ void testBoundedIdentityAllocation(const std::filesystem::path &) {
         return Error::success();
     }));
     CHECK(out == available);
-    CHECK(allocateContentIdentity(out, [](std::string_view, bool &) {
-        return Error::fail("Injected occupancy failure");
-    }, [&](std::string &candidate) {
-        candidate = available;
-        return Error::success();
-    }));
+    CHECK(allocateContentIdentity(
+        out, [](std::string_view, bool &) { return Error::fail("Injected occupancy failure"); },
+        [&](std::string &candidate) {
+            candidate = available;
+            return Error::success();
+        }));
     CHECK(out == available);
-    CHECK(allocateContentIdentity(out, check, [](std::string &) {
-        return Error::fail("Injected generator failure");
-    }));
+    CHECK(allocateContentIdentity(out, check, [](std::string &) { return Error::fail("Injected generator failure"); }));
     CHECK(out == available);
 }
 
@@ -76,9 +74,8 @@ void testRegistryDomainRecovery(const std::filesystem::path &tmp) {
     LocalModRegistry registry;
     CHECK(!registry.load(path));
     CHECK(!registry.save());
-    CHECK(registry.saveDetailed([](ConfigSavePoint point) {
-        return point == ConfigSavePoint::kBackup;
-    }).state == ConfigSaveState::kRecoveryRequired);
+    CHECK(registry.saveDetailed([](ConfigSavePoint point) { return point == ConfigSavePoint::kBackup; }).state ==
+          ConfigSaveState::kRecoveryRequired);
     CHECK(LocalModRegistry::reconcile(path).state == ConfigReconcileState::kCompleted);
     CHECK(!registry.load(path));
     ConfigQuarantine inspection;
@@ -109,9 +106,8 @@ void testRegistryRemovalAndRelocation(const std::filesystem::path &tmp) {
         referenced = true;
         return Error::success();
     }));
-    CHECK(registry.removeRecord(original, [](std::string_view, bool &) {
-        return Error::fail("Reference inventory unavailable");
-    }));
+    CHECK(registry.removeRecord(
+        original, [](std::string_view, bool &) { return Error::fail("Reference inventory unavailable"); }));
     std::filesystem::rename(folder, destination);
     LocalModRelocation observation;
     const LocalModMetadata metadata{"Updated", "2", "moved", ""};
@@ -287,37 +283,40 @@ void testRegistry(const std::filesystem::path &tmp) {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("common.unit.content_identity", {
-    {"stable target identity", testIdentity},
-    {"bounded identity allocation", testBoundedIdentityAllocation},
-    {"local mod registry", testRegistry},
-    {"registry folder diagnostics", testRegistryFolderDiagnostics},
-    {"registry explicit game associations", testRegistryAssociations},
-    {"registry last-known metadata", testRegistryMetadata},
-    {"registry removal and relocation", testRegistryRemovalAndRelocation},
-    {"registry domain quarantine and outcomes", testRegistryDomainRecovery},
-    {"registry physical aliases", [](const std::filesystem::path &tmp) {
-        const auto folder = tmp / "mod";
-        std::filesystem::create_directory(folder);
-        const auto alias = tmp / "alias";
-        std::error_code ec;
-        std::filesystem::create_directory_symlink(folder, alias, ec);
-        if (ec)
-            return;
-        Config file;
-        const auto path = tmp / "aliases.ini";
-        CHECK(!file.loadStrict(path, true));
-        file.set("registry", "schema", "1");
-        const auto a = "mod:" + std::string(32, 'a');
-        const auto b = "mod:" + std::string(32, 'b');
-        for (const auto &section : {a, b}) {
-            file.set(section, "game", "game");
-            file.set(section, "package", "pack");
-        }
-        file.set(a, "folder", std::filesystem::canonical(folder).generic_string());
-        file.set(b, "folder", std::filesystem::absolute(alias).generic_string());
-        CHECK(!file.saveStrictAtomic());
-        LocalModRegistry registry;
-        CHECK(registry.load(path));
-    }},
-});
+static const reluva::test::Suite
+    kSuite("common.unit.content_identity",
+           {
+               {"stable target identity", testIdentity},
+               {"bounded identity allocation", testBoundedIdentityAllocation},
+               {"local mod registry", testRegistry},
+               {"registry folder diagnostics", testRegistryFolderDiagnostics},
+               {"registry explicit game associations", testRegistryAssociations},
+               {"registry last-known metadata", testRegistryMetadata},
+               {"registry removal and relocation", testRegistryRemovalAndRelocation},
+               {"registry domain quarantine and outcomes", testRegistryDomainRecovery},
+               {"registry physical aliases",
+                [](const std::filesystem::path &tmp) {
+                    const auto folder = tmp / "mod";
+                    std::filesystem::create_directory(folder);
+                    const auto alias = tmp / "alias";
+                    std::error_code ec;
+                    std::filesystem::create_directory_symlink(folder, alias, ec);
+                    if (ec)
+                        return;
+                    Config file;
+                    const auto path = tmp / "aliases.ini";
+                    CHECK(!file.loadStrict(path, true));
+                    file.set("registry", "schema", "1");
+                    const auto a = "mod:" + std::string(32, 'a');
+                    const auto b = "mod:" + std::string(32, 'b');
+                    for (const auto &section : {a, b}) {
+                        file.set(section, "game", "game");
+                        file.set(section, "package", "pack");
+                    }
+                    file.set(a, "folder", std::filesystem::canonical(folder).generic_string());
+                    file.set(b, "folder", std::filesystem::absolute(alias).generic_string());
+                    CHECK(!file.saveStrictAtomic());
+                    LocalModRegistry registry;
+                    CHECK(registry.load(path));
+                }},
+           });

@@ -104,8 +104,8 @@ Error exportContentProfile(const StoredContentProfile &profile, std::string_view
 }
 
 Error exportContentProfileWithRegistry(const StoredContentProfile &profile, std::string_view engine,
-    std::string_view game, const std::vector<PortableModCandidate> &catalog,
-    const LocalModRegistry &registry, PortableContentProfile &out) {
+                                       std::string_view game, const std::vector<PortableModCandidate> &catalog,
+                                       const LocalModRegistry &registry, PortableContentProfile &out) {
     std::map<std::string, const PortableModCandidate *> indexed;
     if (Error e = indexCatalog(catalog, indexed))
         return e;
@@ -115,7 +115,7 @@ Error exportContentProfileWithRegistry(const StoredContentProfile &profile, std:
         if (indexed.contains(id))
             continue;
         const auto it = std::find_if(registry.records().begin(), registry.records().end(),
-            [&](const LocalModRecord &record) { return record.id == id; });
+                                     [&](const LocalModRecord &record) { return record.id == id; });
         if (it == registry.records().end() || !it->associatedWith(game))
             return Error::fail("Missing registry export evidence");
         auto name = it->metadata.displayName;
@@ -125,8 +125,7 @@ Error exportContentProfileWithRegistry(const StoredContentProfile &profile, std:
             name = it->packageId;
         if (name.empty())
             name = "Unknown mod";
-        combined.push_back({id, it->packageId, it->metadata.version, name,
-                            std::string(engine), std::string(game)});
+        combined.push_back({id, it->packageId, it->metadata.version, name, std::string(engine), std::string(game)});
         lastKnown.insert(id);
     }
     PortableContentProfile next;
@@ -138,8 +137,8 @@ Error exportContentProfileWithRegistry(const StoredContentProfile &profile, std:
     return Error::success();
 }
 
-Error proposePortableMatches(const PortableContentProfile &profile,
-    const std::vector<PortableModCandidate> &catalog, std::vector<PortableMatchProposal> &out) {
+Error proposePortableMatches(const PortableContentProfile &profile, const std::vector<PortableModCandidate> &catalog,
+                             std::vector<PortableMatchProposal> &out) {
     if (Error e = validatePortable(profile))
         return e;
     std::map<std::string, const PortableModCandidate *> indexed;
@@ -154,8 +153,9 @@ Error proposePortableMatches(const PortableContentProfile &profile,
             for (const auto &candidate : catalog)
                 if (compatible(profile, candidate) && matches(reference, candidate))
                     proposal.candidates.push_back(candidate.localId);
-            proposal.state = proposal.candidates.empty() ? PortableMatchState::kMissing :
-                proposal.candidates.size() == 1 ? PortableMatchState::kUnique : PortableMatchState::kAmbiguous;
+            proposal.state = proposal.candidates.empty()       ? PortableMatchState::kMissing
+                             : proposal.candidates.size() == 1 ? PortableMatchState::kUnique
+                                                               : PortableMatchState::kAmbiguous;
         }
         proposals.push_back(std::move(proposal));
     }
@@ -245,8 +245,8 @@ Error decodePortable(const Config &file, PortableContentProfile &out, bool draft
         const auto evidence = file.get(section, "evidence");
         if (file.has(section, "evidence") && evidence != "last-known" && evidence != "observed")
             return Error::fail("Invalid portable reference evidence");
-        next.mods.push_back({file.get(section, "package"), file.get(section, "version"),
-                             file.get(section, "name"), evidence == "last-known"});
+        next.mods.push_back({file.get(section, "package"), file.get(section, "version"), file.get(section, "name"),
+                             evidence == "last-known"});
     }
     for (size_t i = 0; i < officialCount; ++i)
         next.officialContent.push_back(file.get("official:" + std::to_string(i), "id"));
@@ -286,8 +286,8 @@ void encodePortable(Config &file, const PortableContentProfile &profile) {
             file.set(section, key, value);
 }
 
-Error draftPath(const std::filesystem::path &root, std::string_view targetId,
-                std::string_view draftId, std::filesystem::path &out) {
+Error draftPath(const std::filesystem::path &root, std::string_view targetId, std::string_view draftId,
+                std::filesystem::path &out) {
     std::filesystem::path profile;
     if (Error e = contentProfilePath(root, targetId, draftId, profile))
         return e;
@@ -312,8 +312,7 @@ Error validateDraft(const ContentImportDraft &draft) {
     return Error::success();
 }
 
-Error decodeDraft(const Config &file, std::string_view targetId, std::string_view draftId,
-                  ContentImportDraft &out) {
+Error decodeDraft(const Config &file, std::string_view targetId, std::string_view draftId, ContentImportDraft &out) {
     if (file.get("draft", "schema") != "1" || file.get("draft", "target") != targetId ||
         file.get("draft", "id") != draftId)
         return Error::fail("Invalid draft identity");
@@ -359,8 +358,8 @@ Error writePortableContentProfile(const std::filesystem::path &path, const Porta
     return file.saveRecoverable();
 }
 
-Error readContentImportDraft(const std::filesystem::path &root, std::string_view targetId,
-                             std::string_view draftId, ContentImportDraft &out) {
+Error readContentImportDraft(const std::filesystem::path &root, std::string_view targetId, std::string_view draftId,
+                             ContentImportDraft &out) {
     std::filesystem::path path;
     if (Error e = draftPath(root, targetId, draftId, path))
         return e;
@@ -376,11 +375,9 @@ Error readContentImportDraft(const std::filesystem::path &root, std::string_view
 
 namespace {
 
-ConfigSaveResult saveImportDraftDetailed(const std::filesystem::path &root, ContentImportDraft &draft,
-                                         bool reserve, ConfigSaveFault fault = {}) {
-    const auto failed = [](Error e) {
-        return ConfigSaveResult{ConfigSaveState::kFailed, std::move(e)};
-    };
+ConfigSaveResult saveImportDraftDetailed(const std::filesystem::path &root, ContentImportDraft &draft, bool reserve,
+                                         ConfigSaveFault fault = {}) {
+    const auto failed = [](Error e) { return ConfigSaveResult{ConfigSaveState::kFailed, std::move(e)}; };
     if (Error e = validateDraft(draft))
         return failed(std::move(e));
     std::filesystem::path path;
@@ -418,10 +415,13 @@ ConfigSaveResult saveImportDraftDetailed(const std::filesystem::path &root, Cont
     file.set("draft", "reserved_profile", draft.reservedProfileId);
     for (size_t i = 0; i < draft.selected.size(); ++i)
         file.set("draft", "slot." + std::to_string(i), draft.selected[i]);
-    auto result = file.saveRecoverableDetailed(std::move(fault), [&](const Config &generation) {
-        ContentImportDraft ignored;
-        return decodeDraft(generation, draft.targetId, draft.draftId, ignored);
-    }, "draft");
+    auto result = file.saveRecoverableDetailed(
+        std::move(fault),
+        [&](const Config &generation) {
+            ContentImportDraft ignored;
+            return decodeDraft(generation, draft.targetId, draft.draftId, ignored);
+        },
+        "draft");
     if (result.state == ConfigSaveState::kCommitted)
         draft.revision = file.generation();
     return result;
@@ -433,15 +433,15 @@ Error writeContentImportDraft(const std::filesystem::path &root, ContentImportDr
     return writeContentImportDraftDetailed(root, draft).error;
 }
 
-ConfigSaveResult writeContentImportDraftDetailed(const std::filesystem::path &root,
-    ContentImportDraft &draft, ConfigSaveFault fault) {
+ConfigSaveResult writeContentImportDraftDetailed(const std::filesystem::path &root, ContentImportDraft &draft,
+                                                 ConfigSaveFault fault) {
     return saveImportDraftDetailed(root, draft, false, std::move(fault));
 }
 
 Error materializeContentImportDraft(const std::filesystem::path &root, const ContentImportDraft &draft,
-    std::string_view engine, std::string_view game, const std::vector<PortableModCandidate> &catalog,
-    StoredContentProfile &out, ConfigSaveFault reservationFault,
-    ConfigSaveFault profileFault) {
+                                    std::string_view engine, std::string_view game,
+                                    const std::vector<PortableModCandidate> &catalog, StoredContentProfile &out,
+                                    ConfigSaveFault reservationFault, ConfigSaveFault profileFault) {
     ContentImportDraft current;
     if (Error e = readContentImportDraft(root, draft.targetId, draft.draftId, current))
         return e;
@@ -449,12 +449,11 @@ Error materializeContentImportDraft(const std::filesystem::path &root, const Con
         current.selected != draft.selected || current.reservedProfileId != draft.reservedProfileId)
         return Error::fail("Draft changed since inspection");
     StoredContentProfile candidate;
-    if (Error e = importContentProfile(current.portable, engine, game, current.targetId,
-                                      catalog, current.selected, candidate))
+    if (Error e = importContentProfile(current.portable, engine, game, current.targetId, catalog, current.selected,
+                                       candidate))
         return e;
     if (current.reservedProfileId.empty()) {
-        if (Error e = allocateContentIdentity(current.reservedProfileId,
-            [&](std::string_view id, bool &occupied) {
+        if (Error e = allocateContentIdentity(current.reservedProfileId, [&](std::string_view id, bool &occupied) {
                 std::filesystem::path path;
                 if (Error error = contentProfilePath(root, current.targetId, id, path))
                     return error;
@@ -508,8 +507,9 @@ Error materializeContentImportDraft(const std::filesystem::path &root, const Con
 }
 
 Error updateProfileFromImportDraft(const std::filesystem::path &root, const ContentImportDraft &draft,
-    std::string_view engine, std::string_view game, const std::vector<PortableModCandidate> &catalog,
-    const StoredContentProfile &expected, StoredContentProfile &out) {
+                                   std::string_view engine, std::string_view game,
+                                   const std::vector<PortableModCandidate> &catalog,
+                                   const StoredContentProfile &expected, StoredContentProfile &out) {
     if (expected.targetId != draft.targetId || expected.revision.empty())
         return Error::fail("Existing target-owned profile revision required");
     ContentImportDraft current;
@@ -519,8 +519,8 @@ Error updateProfileFromImportDraft(const std::filesystem::path &root, const Cont
         current.selected != draft.selected || current.reservedProfileId != draft.reservedProfileId)
         return Error::fail("Draft changed since inspection");
     StoredContentProfile candidate;
-    if (Error e = importContentProfile(current.portable, engine, game, current.targetId,
-                                      catalog, current.selected, candidate))
+    if (Error e = importContentProfile(current.portable, engine, game, current.targetId, catalog, current.selected,
+                                       candidate))
         return e;
     StoredContentProfile existing;
     if (Error e = readStoredContentProfile(root, expected.targetId, expected.profileId, existing))
@@ -534,16 +534,16 @@ Error updateProfileFromImportDraft(const std::filesystem::path &root, const Cont
     return Error::success();
 }
 
-ConfigReconcileResult reconcileContentImportDraft(const std::filesystem::path &root,
-    std::string_view targetId, std::string_view draftId) {
+ConfigReconcileResult reconcileContentImportDraft(const std::filesystem::path &root, std::string_view targetId,
+                                                  std::string_view draftId) {
     std::filesystem::path path;
     if (Error e = draftPath(root, targetId, draftId, path))
         return {ConfigReconcileState::kBlocked, std::move(e)};
     return Config::reconcileSaveTransactionDetailed(path, kPortableIniLimit, IniValueEncoding::kManaged,
-        [&](const Config &file) {
-            ContentImportDraft ignored;
-            return decodeDraft(file, targetId, draftId, ignored);
-        });
+                                                    [&](const Config &file) {
+                                                        ContentImportDraft ignored;
+                                                        return decodeDraft(file, targetId, draftId, ignored);
+                                                    });
 }
 
 Error inspectDraftModReferences(const std::filesystem::path &root, std::string_view localId,
@@ -642,8 +642,7 @@ Error inspectDraftModReferences(const std::filesystem::path &root, std::string_v
     return Error::success();
 }
 
-Error inspectProfileAndDraftReferences(const std::filesystem::path &root, std::string_view localId,
-                                      bool &referenced) {
+Error inspectProfileAndDraftReferences(const std::filesystem::path &root, std::string_view localId, bool &referenced) {
     std::vector<StoredModReference> profiles;
     if (Error e = inspectStoredModReferences(root, localId, profiles))
         return e;

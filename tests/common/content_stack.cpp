@@ -114,8 +114,10 @@ void testNamespace() {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("common.unit.content_stack", {
-    {"ordered layers and deletions", [](const std::filesystem::path &) { testLayers(); }},
-    {"stable indexed namespace", [](const std::filesystem::path &) { testSnapshot(); }},
-    {"file and directory collisions", [](const std::filesystem::path &) { testNamespace(); }},
-});
+static const reluva::test::Suite
+    kSuite("common.unit.content_stack",
+           {
+               {"ordered layers and deletions", [](const std::filesystem::path &) { testLayers(); }},
+               {"stable indexed namespace", [](const std::filesystem::path &) { testSnapshot(); }},
+               {"file and directory collisions", [](const std::filesystem::path &) { testNamespace(); }},
+           });
