@@ -424,9 +424,33 @@ void SdlSystem::filterControllerSample(int player, GamepadState &out) {
     _analogueFilter[player].update(out, _controllerProfile[player].analogueSmoothing, SDL_GetTicks(), active);
 }
 
+void SdlSystem::invalidateNormalizedEvents(int player) {
+    if (_rawJoystickEvents)
+        return;
+    const bool connected = _eventPadConnected[player];
+    bool pendingRemoval = false;
+    _controllerEvents.erase(std::remove_if(_controllerEvents.begin(), _controllerEvents.end(),
+        [&](const Event &ev) {
+            if (ev.joyPlayer != player)
+                return false;
+            pendingRemoval |= ev.type == EventType::kJoyRemoved;
+            return true;
+        }), _controllerEvents.end());
+    _eventPad[player] = {};
+    _eventPadConnected[player] = false;
+    if (connected || pendingRemoval) {
+        Event release{};
+        release.type = EventType::kJoyRemoved;
+        release.joyPlayer = player;
+        _controllerEvents.push_back(release);
+    }
+}
+
 void SdlSystem::setControllerProfile(int player, const settings::ControllerProfile &profile, std::string device) {
     if (player < 0 || player > 1)
         return;
+    invalidateNormalizedEvents(0);
+    invalidateNormalizedEvents(1);
     closeController();
     if (_joystick) {
         Event release{};
@@ -739,6 +763,8 @@ void SdlSystem::setAuxiliaryDevices(int player, std::string pedals, std::string 
                                     const settings::PedalProfile &calibration) {
     if (player < 0 || player > 1)
         return;
+    invalidateNormalizedEvents(0);
+    invalidateNormalizedEvents(1);
     closeAuxiliary();
     if (_joystick) {
         Event release{};
@@ -1029,6 +1055,7 @@ void SdlSystem::refreshControllerMapping(SDL_JoystickID id) {
             primaryBindingAliases(controller->deviceKey, player, _controllerProfile[player], _pedalProfile[player]);
         stopForces(*controller);
         controller->inputArmed = false;
+        invalidateNormalizedEvents(player);
         _analogueFilter[player].reset();
     }
 }

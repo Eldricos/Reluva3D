@@ -216,6 +216,37 @@ void testRawReassignment() {
     SDL_DetachVirtualJoystick(id);
 }
 
+// Changing a profile while a normalized batch is queued discards stale presses.
+void testNormalizedReassignment() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    desc.name = "Normalized Reassignment Pad";
+    const auto id = SDL_AttachVirtualJoystick(&desc);
+    CHECK(id != 0);
+    auto *joystick = SDL_OpenJoystick(id);
+    CHECK(joystick != nullptr);
+    sys.setRawJoystickEvents(false);
+    Event ev{};
+    for (int i = 0; i < 128 && sys.pollEvent(ev); ++i) {}
+    SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_LEFTX, 24000);
+    SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, true);
+    SDL_UpdateJoysticks();
+    CHECK(sys.pollEvent(ev) && ev.type == EventType::kJoyAxis);
+    sys.setControllerProfile(0, {}, "disabled");
+    GamepadState sample;
+    CHECK(!sys.joystickEventSample(0, sample));
+    CHECK(sys.pollEvent(ev) && ev.type == EventType::kJoyRemoved && ev.joyPlayer == 0);
+    for (int i = 0; i < 128 && sys.pollEvent(ev); ++i)
+        CHECK(ev.type != EventType::kJoyButtonDown);
+    SDL_CloseJoystick(joystick);
+    SDL_DetachVirtualJoystick(id);
+}
+
 // Exercise SDL's actual mapping endpoints, not just synthetic float ranges.
 void testDirectionalMappings() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
@@ -954,6 +985,7 @@ static const reluva::test::Suite kSuite(
         {"raw reassignment release", [](const std::filesystem::path &) { testRawReassignment(); }},
         {"raw wheel neutral arming", [](const std::filesystem::path &) { testRawWheelArming(); }},
         {"raw gamepad neutral arming", [](const std::filesystem::path &) { testRawGamepadArming(); }},
+        {"normalized reassignment", [](const std::filesystem::path &) { testNormalizedReassignment(); }},
         {"normalized event snapshot", [](const std::filesystem::path &) { testEventSampleSnapshot(); }},
         {"directional SDL mappings", [](const std::filesystem::path &) { testDirectionalMappings(); }},
         {"pad rumble", [](const std::filesystem::path &) { testPadRumble(); }},

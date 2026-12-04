@@ -253,6 +253,7 @@ private:
     std::vector<Event> _controllerEvents;
     void sampleControllerEvents();
     void refreshControllerMapping(SDL_JoystickID id);
+    void invalidateNormalizedEvents(int player);
     void closeRawJoystick();
     void openRawJoystick();
     SDL_Joystick *_joystick = nullptr; // selected legacy player-one event source
