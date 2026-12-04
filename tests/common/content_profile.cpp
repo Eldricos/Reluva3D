@@ -2369,6 +2369,32 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     CHECK(lateSubstitution.state == ContentSavePublicationState::kIncomplete);
     CHECK(!inspectPublishedSaveMigration(root / "original-output", {}, prepared, 64));
     CHECK(!inspectPublishedSaveMigration(root / "late-substitution", {}, prepared, 64));
+    auto sharedParentOutput = lostOutput;
+    sharedParentOutput.push_back({"nested/second.dat", {1, 2}});
+    const auto sharedParent = publishContentSaveMigration(paths.saves, root / "shared-parent", {},
+        observation, sharedParentOutput, 64);
+    CHECK(sharedParent.state == ContentSavePublicationState::kPublished);
+    CHECK(!inspectPublishedSaveMigration(root / "shared-parent", {}, sharedParentOutput, 64));
+    const auto foreignParent = publishContentSaveMigration(paths.saves, root / "foreign-parent", {},
+        observation, lostOutput, 64, [&](ContentSavePublicationPoint point) {
+            if (point == ContentSavePublicationPoint::kReserved)
+                std::filesystem::create_directory(root / "foreign-parent" / "nested");
+            return false;
+        });
+    CHECK(foreignParent.state == ContentSavePublicationState::kIncomplete);
+    CHECK(std::filesystem::is_empty(root / "foreign-parent" / "nested"));
+    const auto changedParent = publishContentSaveMigration(paths.saves, root / "changed-parent", {},
+        observation, sharedParentOutput, 64, [&](ContentSavePublicationPoint point) {
+            if (point == ContentSavePublicationPoint::kAfterFile &&
+                !std::filesystem::exists(root / "retained-parent")) {
+                std::filesystem::rename(root / "changed-parent" / "nested", root / "retained-parent");
+                std::filesystem::create_directory(root / "changed-parent" / "nested");
+            }
+            return false;
+        });
+    CHECK(changedParent.state == ContentSavePublicationState::kIncomplete);
+    CHECK(std::filesystem::is_empty(root / "changed-parent" / "nested"));
+    CHECK(std::filesystem::exists(root / "retained-parent" / "converted.dat"));
     const auto beforeCompletion = publishContentSaveMigration(paths.saves, root / "before-completion", {},
         observation, prepared, 64, [](ContentSavePublicationPoint point) {
             return point == ContentSavePublicationPoint::kBeforeCompletion;
