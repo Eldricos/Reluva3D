@@ -4,10 +4,14 @@
 #pragma once
 
 #include "common/content_names.h"
+#include "common/content_path_checks.h"
+#include "common/content_identity.h"
 #include "common/types.h"
 
 #include <filesystem>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace reluva {
 
@@ -94,6 +98,114 @@ inline Error contentWritablePaths(const ContentStorageRoots &roots, std::string_
         next.cache = roots.cache / "rms" / "content" / scope;
     }
     out = std::move(next);
+    return Error::success();
+}
+
+/** Immutable source categories, including inactive registered installations. */
+enum class ProtectedContentKind { kBaseGame, kOfficial, kRegisteredMod, kExternalLibrary };
+
+struct ProtectedContentRoot {
+    std::filesystem::path path;
+    ProtectedContentKind kind;
+};
+
+/** Collect all registry copies, regardless of availability or activation. */
+inline void appendRegisteredProtectedRoots(const LocalModRegistry &registry,
+                                           std::vector<ProtectedContentRoot> &out) {
+    for (const auto &record : registry.records())
+        out.push_back({record.folder, ProtectedContentKind::kRegisteredMod});
+}
+
+namespace contentStorageDetail {
+
+/** Observe every existing ancestor; reject links and non-directory entries.
+ * Missing suffix components are allowed but are never created here.
+ */
+inline Error observeDirectory(const std::filesystem::path &path,
+                              std::vector<std::filesystem::path> &existing) {
+    if (!validContentStorageRoot(path))
+        return Error::fail("Invalid storage boundary path");
+    auto current = path.root_path();
+    for (const auto &part : path.relative_path()) {
+        current /= part;
+        std::error_code ec;
+        const auto status = std::filesystem::symlink_status(current, ec);
+        if (ec == std::errc::no_such_file_or_directory ||
+            (!ec && !std::filesystem::exists(status)))
+            break;
+        if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(current, status))
+            return Error::fail("Unsafe or inaccessible storage boundary ancestor");
+        existing.push_back(current);
+    }
+    return Error::success();
+}
+
+inline bool prefix(const std::filesystem::path &parent, const std::filesystem::path &child) {
+    auto a = parent.begin();
+    auto b = child.begin();
+    for (; a != parent.end() && b != child.end(); ++a, ++b) {
+#if defined(_WIN32)
+        if (CompareStringOrdinal(a->c_str(), -1, b->c_str(), -1, TRUE) != CSTR_EQUAL)
+            return false;
+#else
+        if (*a != *b)
+            return false;
+#endif
+    }
+    return a == parent.end();
+}
+
+/** Compare existing ancestors by physical identity as well as path spelling. */
+inline Error overlap(const std::filesystem::path &a, const std::filesystem::path &b, bool &out) {
+    std::vector<std::filesystem::path> aa, bb;
+    if (Error e = observeDirectory(a, aa))
+        return e;
+    if (Error e = observeDirectory(b, bb))
+        return e;
+    out = prefix(a, b) || prefix(b, a);
+    if (out)
+        return Error::success();
+    // Compare suffixes beneath equivalent existing ancestors. This also
+    // handles a missing destination beneath an existing aliased directory.
+    for (const auto &x : aa) {
+        for (const auto &y : bb) {
+            std::error_code ec;
+            const bool same = std::filesystem::equivalent(x, y, ec);
+            if (ec)
+                return Error::fail("Cannot verify physical storage boundary");
+            if (!same)
+                continue;
+            const auto ax = a.lexically_relative(x);
+            const auto by = b.lexically_relative(y);
+            if (ax.empty() || by.empty())
+                return Error::fail("Cannot compare storage suffixes");
+            if (ax == "." || by == "." || prefix(ax, by) || prefix(by, ax)) {
+                out = true;
+                return Error::success();
+            }
+        }
+    }
+    return Error::success();
+}
+
+} // namespace contentStorageDetail
+
+/** Validate a proposed writable directory against every protected source.
+ * The caller supplies the complete inventory, including external libraries.
+ * This is an observation, not a race-proof write authorization.
+ */
+inline Error validateContentWriteBoundary(const std::filesystem::path &writable,
+                                          const std::vector<ProtectedContentRoot> &sources) {
+    std::vector<std::filesystem::path> existing;
+    if (Error e = contentStorageDetail::observeDirectory(writable, existing))
+        return e;
+    for (const auto &source : sources) {
+        bool overlaps = false;
+        if (Error e = contentStorageDetail::overlap(writable, source.path, overlaps))
+            return e;
+        if (overlaps)
+            return Error::fail("Writable storage overlaps protected content");
+    }
     return Error::success();
 }
 
