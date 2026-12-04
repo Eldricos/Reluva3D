@@ -19,6 +19,8 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include <aclapi.h>
+#include <sddl.h>
 #else
 #include <fcntl.h>
 #include <sys/file.h>
@@ -1460,6 +1462,65 @@ void testExtendedMetadataRefusal(const std::filesystem::path &tmp) {
 #endif
 }
 
+void testWindowsManagedAccessSecurity(const std::filesystem::path &tmp) {
+#if defined(_WIN32)
+    const auto snapshot = [](const std::filesystem::path &path, std::wstring &out,
+                             bool &protectedDacl) {
+        const HANDLE handle = CreateFileW(path.c_str(), READ_CONTROL,
+                                          FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                          nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        if (handle == INVALID_HANDLE_VALUE)
+            return false;
+        PSECURITY_DESCRIPTOR descriptor = nullptr;
+        constexpr SECURITY_INFORMATION information =
+            OWNER_SECURITY_INFORMATION | GROUP_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION;
+        const DWORD status = GetSecurityInfo(handle, SE_FILE_OBJECT, information,
+                                             nullptr, nullptr, nullptr, nullptr, &descriptor);
+        CloseHandle(handle);
+        if (status != ERROR_SUCCESS)
+            return false;
+        SECURITY_DESCRIPTOR_CONTROL control = 0;
+        DWORD revision = 0;
+        LPWSTR text = nullptr;
+        const bool ok = GetSecurityDescriptorControl(descriptor, &control, &revision) &&
+                        ConvertSecurityDescriptorToStringSecurityDescriptorW(
+                            descriptor, SDDL_REVISION_1, information, &text, nullptr);
+        if (ok) {
+            out = text;
+            protectedDacl = (control & SE_DACL_PROTECTED) != 0;
+        }
+        if (text)
+            LocalFree(text);
+        LocalFree(descriptor);
+        return ok;
+    };
+    const auto path = tmp / "security.ini";
+    const auto backup = tmp / "security.ini.previous";
+    Config file;
+    CHECK(!file.loadStrict(path, true));
+    file.set("test", "value", "old");
+    CHECK(!file.saveRecoverable());
+    std::wstring original;
+    bool protectedDacl = false;
+    CHECK(snapshot(path, original, protectedDacl));
+    CHECK(protectedDacl);
+    file.set("test", "value", "new");
+    CHECK(!file.saveRecoverable());
+    std::wstring current;
+    CHECK(snapshot(path, current, protectedDacl));
+    CHECK(protectedDacl);
+    CHECK(current == original);
+    CHECK(snapshot(backup, current, protectedDacl));
+    CHECK(protectedDacl);
+    CHECK(!file.loadStrict(path));
+    CHECK(file.get("test", "value") == "new");
+    CHECK(!file.loadBackup(path));
+    CHECK(file.get("test", "value") == "old");
+#else
+    (void)tmp;
+#endif
+}
+
 void testPersistenceAudit(const std::filesystem::path &tmp) {
     const auto path = tmp / "audit.ini";
     Config file;
@@ -2179,6 +2240,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"cross-generation publication recheck", testCrossGenerationPublication},
     {"recovery security boundaries", testRecoverySecurityBoundaries},
     {"extended metadata refusal", testExtendedMetadataRefusal},
+    {"Windows managed access security", testWindowsManagedAccessSecurity},
     {"persistence audit regressions", testPersistenceAudit},
     {"unexpected transaction changes", testUnexpectedTransactionChanges},
     {"late publication destination changes", testLatePublicationChanges},
