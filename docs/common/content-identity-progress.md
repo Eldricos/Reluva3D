@@ -403,6 +403,18 @@ distinct immediate children. This prevents a swapped save/cache
 assignment from passing preparation. Added regression assertions for
 both cases. Execution pending.
 
+### Bounded engine-assisted save migration observation
+
+Added an explicit engine-selected file list, bounded no-follow reads,
+duplicate and overlapping relative-path rejection, and exact byte
+revalidation before a separate publication operation. The source and
+destination remain unmodified, including on failure. The engine is
+responsible for format validation or transformation; this common
+contract does not yet implement exclusive destination publication.
+Draft reference inventory also rejects unsafe root ancestors.
+Regression assertions cover byte budgets, traversal, duplicate entries,
+changed source bytes and untouched destinations. Execution pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

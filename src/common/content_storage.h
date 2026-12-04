@@ -6,6 +6,10 @@
 #include "common/content_names.h"
 #include "common/content_path_checks.h"
 #include "common/content_identity.h"
+#include "common/content_read.h"
+
+#include <functional>
+#include <set>
 #include "common/types.h"
 
 #include <filesystem>
@@ -342,6 +346,75 @@ inline Error validateContentSaveCopy(const std::filesystem::path &source,
         return Error::fail("Cannot inspect save copy destination");
     if (std::filesystem::exists(status))
         return Error::fail("Save copy destination already exists");
+    return Error::success();
+}
+
+/** Engine-selected save files; common code does not infer save formats. */
+struct ContentSaveCopyEntry {
+    std::filesystem::path relative;
+    std::vector<uint8_t> bytes;
+};
+
+/** A bounded, non-destructive save migration observation.
+ * The engine supplies the explicit file list and validates/transforms the
+ * resulting bytes. No destination is created and no source is modified.
+ */
+inline Error inspectContentSaveCopy(const std::filesystem::path &source,
+    const std::filesystem::path &destination, const std::vector<ProtectedContentRoot> &sources,
+    const std::vector<std::filesystem::path> &files, uint64_t byteLimit,
+    std::vector<ContentSaveCopyEntry> &out) {
+    if (Error e = validateContentSaveCopy(source, destination, sources))
+        return e;
+    if (files.empty() || files.size() > 10000 || byteLimit == 0)
+        return Error::fail("Invalid save migration bounds");
+    std::vector<ContentSaveCopyEntry> next;
+    uint64_t remaining = byteLimit;
+    for (const auto &relative : files) {
+        if (relative.empty() || relative.has_root_path())
+            return Error::fail("Invalid relative save path");
+        for (const auto &part : relative) {
+            const auto raw = part.u8string();
+            const std::string name(raw.begin(), raw.end());
+            if (!validContentName(name) || name == "." || name == "..")
+                return Error::fail("Invalid save path component");
+        }
+        for (const auto &entry : next)
+            if (contentStorageDetail::prefix(entry.relative, relative) ||
+                contentStorageDetail::prefix(relative, entry.relative))
+                return Error::fail("Overlapping or duplicate save entries");
+        const auto path = source / relative;
+        std::error_code ec;
+        const auto status = std::filesystem::symlink_status(path, ec);
+        if (ec || !plainContentFile(path, status))
+            return Error::fail("Unsafe save migration source file");
+        ContentSaveCopyEntry entry;
+        entry.relative = relative;
+        if (Error e = readContentFile(path, remaining, entry.bytes))
+            return e;
+        remaining -= entry.bytes.size();
+        next.push_back(std::move(entry));
+    }
+    if (Error e = validateContentSaveCopy(source, destination, sources))
+        return e;
+    out = std::move(next);
+    return Error::success();
+}
+
+/** Revalidate an engine-reviewed copy observation immediately before a
+ * separate publication operation. The caller must coordinate writers.
+ */
+inline Error recheckContentSaveCopy(const std::filesystem::path &source,
+    const std::filesystem::path &destination, const std::vector<ProtectedContentRoot> &sources,
+    const std::vector<ContentSaveCopyEntry> &expected, uint64_t byteLimit) {
+    std::vector<std::filesystem::path> files;
+    for (const auto &entry : expected)
+        files.push_back(entry.relative);
+    std::vector<ContentSaveCopyEntry> current;
+    if (Error e = inspectContentSaveCopy(source, destination, sources, files, byteLimit, current))
+        return e;
+    for (size_t i = 0; i < current.size(); ++i)
+        if (current[i].bytes != expected[i].bytes)
+            return Error::fail("Save migration source changed; inspect again");
     return Error::success();
 }
 
