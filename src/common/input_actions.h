@@ -52,7 +52,8 @@ bool reservesNativeBinding(const std::vector<std::string> &bindings, const std::
 
 /** Mask reserved native controls selected by the bit masks; leave source metadata intact. */
 void maskReservedController(GamepadState &state, const std::vector<std::string> &reserved,
-                            const BindingAliases &eventAliases, uint32_t axisMask = 0x3f, uint32_t buttonMask = ~0u);
+                            const BindingAliases &eventAliases, uint32_t axisMask = 0x3f, uint32_t buttonMask = ~0u,
+                            int player = 0);
 
 /** Action state owned by an engine. Feed events and calibrated controller samples once per tick. */
 class Resolver {

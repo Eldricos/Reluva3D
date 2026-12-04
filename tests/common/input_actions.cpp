@@ -205,6 +205,14 @@ void testNativeControllerReservation() {
     state = source;
     input::maskReservedController(state, {}, aliases);
     CHECK(state.buttons == source.buttons && state.axes[5] == 1);
+    state = source;
+    state.bindingAliases = {{"axis2:5+", "physicalaxis2:3+"}};
+    input::addNormalizedEventAliases(aliases, 1);
+    input::maskReservedController(state, {"physicalaxis2:3+", "axis2:0+", "hat2:up",
+                                          "joybutton2:0", "pad:GamepadGuide"}, aliases, 0x3f, ~0u, 1);
+    CHECK(state.axes[5] == 0 && state.axes[0] == -.75f && state.axes[1] == .5f);
+    CHECK(state.buttons == (1u << kPadGuide));
+    CHECK(state.physicalAxes[3] == 1 && state.clutch == .8f);
 }
 
 void testDirectionalAxisAliases() {

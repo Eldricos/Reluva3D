@@ -69,6 +69,8 @@ public:
                 continue;
             const int player = action.context == "joystick2" ? 1 : 0;
             _ids[player].push_back(action.id);
+            const auto tokens = input::bindings(it->second);
+            _reserved.insert(_reserved.end(), tokens.begin(), tokens.end());
             action.id = action.context + "." + action.id;
             action.context = "virtual-joysticks";
             action.exclusive = true;
@@ -105,6 +107,11 @@ public:
         std::array<bool, 2> connected{};
         for (int i = 0; i < 2; ++i)
             connected[i] = enabled && sys.readGamepad(i, pads[i]);
+        input::BindingAliases aliases;
+        if (sys.normalizedJoystickEvents())
+            for (int i = 0; i < 2; ++i)
+                input::addNormalizedEventAliases(aliases, i);
+        _resolver.setBindingAliases(aliases);
         for (int j = 0; j < 2; ++j)
             _resolver.controller(j, connected[j] ? &pads[j] : nullptr);
         if (_focused && _gameplay && !_armed) {
@@ -124,6 +131,9 @@ public:
                 for (float &axis : mapped.axes)
                     axis = 0;
             } else if (_gameplay && connected[i]) {
+                // Mask native sources before writing explicit virtual outputs.
+                // The resolver still sees the original, unmasked samples.
+                input::maskReservedController(mapped, _reserved, aliases, 0x3f, ~0u, i);
                 for (const auto &id : _ids[i]) {
                     const float value = _armed ? _resolver.value(std::string(i ? "joystick2." : "joystick1.") + id)
                                                : 0.0f;
@@ -147,6 +157,7 @@ public:
 private:
     input::Resolver _resolver;
     std::vector<std::string> _ids[2];
+    std::vector<std::string> _reserved;
     bool _focused = true;
     bool _gameplay = false;
     bool _armed = false;
