@@ -57,6 +57,21 @@ Odf::Loader loaderOf(const SearchSet &files) {
 
 } // namespace
 
+Odf::Loader MissionView::odfLoader() const {
+    return [this](std::string_view name, std::string &text) {
+        if (auto it = _texts.find(name); it != _texts.end()) {
+            text = it->second;
+            return Error::success();
+        }
+        std::vector<uint8_t> data;
+        if (Error err = _files.files().read(name, data))
+            return err;
+        text.assign(data.begin(), data.end());
+        _texts.emplace(std::string(name), text);
+        return Error::success();
+    };
+}
+
 int MissionView::actionOf(uint32_t key) {
     switch (key) {
     case key::kKpPlus:
@@ -386,6 +401,13 @@ std::vector<std::string> MissionView::buildListOf(const std::string &odf, const 
     return items;
 }
 
+const std::vector<std::string> &MissionView::buildItemsOf(const std::string &odf) const {
+    auto it = _buildLists.find(odf);
+    if (it == _buildLists.end())
+        it = _buildLists.emplace(odf, buildListOf(odf, odfLoader())).first;
+    return it->second;
+}
+
 Hud::Unit MissionView::buildMenuOf(const std::vector<std::string> &items, const Odf::Loader &loader,
                                    const std::vector<std::string> &owned, const TechTree &tree) {
     if (!tree.empty()) {
@@ -509,7 +531,7 @@ std::optional<MissionView::Footprint> MissionView::footprintOf(const std::string
         return std::nullopt;
     Odf def;
     const float buffer =
-        def.load(odf + ".odf", loaderOf(_files.files())) ? fallback : float(def.number("footprintBuffer", fallback));
+        def.load(odf + ".odf", odfLoader()) ? fallback : float(def.number("footprintBuffer", fallback));
     Footprint f;
     f.x = at[0] + (box->first[0] + box->second[0]) / 2;
     f.z = at[2] + (box->first[2] + box->second[2]) / 2;
@@ -732,14 +754,14 @@ void MissionView::pressControl(int slot) {
         // The build button opens the unit's menu.
         for (const Hud::Unit::Button &b : _orders.controls)
             if (b.slot == slot && b.sprite == "b_build" && b.enabled) {
-                _buildItems = buildListOf(_scene.units()[size_t(_selection.front())].odf, loaderOf(_files.files()));
-                _buildMenu = buildMenuOf(_buildItems, loaderOf(_files.files()), ownedOdfs(), _techTree);
+                _buildItems = buildListOf(_scene.units()[size_t(_selection.front())].odf, odfLoader());
+                _buildMenu = buildMenuOf(_buildItems, odfLoader(), ownedOdfs(), _techTree);
                 // A pod researched goes dark, as the original's Antimatter
                 // Mines did once built.
                 for (Hud::Unit::Button &b : _buildMenu.controls)
                     if (b.slot >= 1 && size_t(b.slot) <= _buildItems.size()) {
                         Odf item;
-                        if (!item.load(_buildItems[size_t(b.slot) - 1] + ".odf", loaderOf(_files.files())) &&
+                        if (!item.load(_buildItems[size_t(b.slot) - 1] + ".odf", odfLoader()) &&
                             text::equalsIgnoreCase(item.string("classLabel"), "pod") &&
                             _researched[_slot].count(Combat::researchKeyOf(item.string("tooltip"))))
                             b.enabled = false;
@@ -797,7 +819,7 @@ void MissionView::pressControl(int slot) {
                 _placingFootprint = footprintOf(*_placing, {}, 0).value_or(Footprint{});
             } else if (b.slot == slot && b.enabled && _resources && _queues[builder].size() < kMostQueued) {
                 // Queued unpaid: paid as it starts.
-                _queues[builder].push_back(orderOf(_buildItems[size_t(slot) - 1], loaderOf(_files.files())));
+                _queues[builder].push_back(orderOf(_buildItems[size_t(slot) - 1], odfLoader()));
             }
     }
 }
@@ -834,7 +856,7 @@ void MissionView::startSite(size_t builder, const gfx::Vec3 &at, const std::stri
     Site site;
     site.builder = builder;
     site.at = at;
-    site.order = orderOf(item, loaderOf(_files.files()));
+    site.order = orderOf(item, odfLoader());
     site.footprint = station;
     _sites.push_back(site);
     _ships[builder].goal =
@@ -859,8 +881,8 @@ std::optional<gfx::Vec3> MissionView::siteFor(Computer &c, const ComputerPlayer:
         c.bases.push_back(*home);
     }
     Odf def;
-    const bool mining = !def.load(e.type + ".odf", loaderOf(_files.files())) &&
-                        text::equalsIgnoreCase(def.string("classLabel"), "mining");
+    const bool mining =
+        !def.load(e.type + ".odf", odfLoader()) && text::equalsIgnoreCase(def.string("classLabel"), "mining");
     size_t base = c.lastBase;
     if (e.base >= 0 && size_t(e.base) < c.bases.size()) {
         base = size_t(e.base);
@@ -1573,7 +1595,7 @@ void MissionView::think(double seconds) {
     const uint32_t first = _aiTicks;
     _aiTicks = (_aiTicks + uint32_t(ticks)) % 1000000;
     const std::vector<MapScene::Unit> &units = _scene.units();
-    const Odf::Loader loader = loaderOf(_files.files());
+    const Odf::Loader loader = odfLoader();
     for (Computer &c : _computers) {
         // Its special weapons are paced whatever it thinks: its ships
         // attacking by order bid for them (0x4193b0, 0x428530).
@@ -1619,7 +1641,7 @@ void MissionView::think(double seconds) {
             for (size_t i = 0; i < units.size(); ++i) {
                 if (units[i].slot != c.slot || _dead[i] || !_queues[i].empty())
                     continue;
-                const std::vector<std::string> items = buildListOf(units[i].odf, loader);
+                const std::vector<std::string> items = buildItemsOf(units[i].odf);
                 if (std::find(items.begin(), items.end(), e.type) == items.end())
                     continue;
                 // Ordered only when it can pay, so it starts at once.
@@ -1663,7 +1685,7 @@ void MissionView::raise(const Site &site) {
     // Its officerGain on its player's limit, as the starting units' are
     // counted (a skirmish's starbase's 20 over its 100).
     Odf built;
-    if (!built.load(site.order.item + ".odf", loaderOf(_files.files())))
+    if (!built.load(site.order.item + ".odf", odfLoader()))
         if (Hud::Resources *bank = bankOf(from.slot))
             bank->maxOfficers += int(built.number("officerGain"));
     _moves.push_back(false);
@@ -1678,7 +1700,7 @@ void MissionView::raise(const Site &site) {
     // then "freight": ffreight), as the original's did, and sets it to
     // work on the nearest moon.
     Odf def;
-    if (_moons.empty() || def.load(site.order.item + ".odf", loaderOf(_files.files())) ||
+    if (_moons.empty() || def.load(site.order.item + ".odf", odfLoader()) ||
         !text::equalsIgnoreCase(def.string("classLabel"), "mining"))
         return;
     const size_t station = _scene.units().size() - 1;
@@ -1689,7 +1711,7 @@ void MissionView::raise(const Site &site) {
 
 void MissionView::addFighter(const std::string &odf) {
     Odf def;
-    const Odf::Loader loader = loaderOf(_files.files());
+    const Odf::Loader loader = odfLoader();
     const bool read = !def.load(odf + ".odf", loader);
     Combat::Vitals vitals = read ? Combat::vitalsOf(def) : Combat::Vitals{};
     // Its crew's strengths, its race's (fed.odf...) where it gives none.
@@ -1944,8 +1966,7 @@ void MissionView::fire(const Events::Event &e, const std::string &name, size_t u
     }
     // One of its sounds for the unit's race, at random (0x43a1f0).
     Odf def;
-    const std::string race =
-        def.load(u.odf + ".odf", loaderOf(_files.files())) ? "" : text::toLower(def.string("race"));
+    const std::string race = def.load(u.odf + ".odf", odfLoader()) ? "" : text::toLower(def.string("race"));
     auto sounds = e.sounds.find(race);
     const std::vector<std::string> &choices = sounds != e.sounds.end() ? sounds->second : e.sound;
     if (!choices.empty() && _mixer) {
@@ -1992,7 +2013,7 @@ void MissionView::voice(const std::vector<int> &units, Voice slot) {
         if (slot == _voiceSaid && _last - _voiceAt < kAgain)
             continue;
         Odf def;
-        if (def.load(_scene.units()[size_t(i)].odf + ".odf", loaderOf(_files.files())))
+        if (def.load(_scene.units()[size_t(i)].odf + ".odf", odfLoader()))
             continue;
         const std::string name = def.string(kKeys[size_t(slot)]);
         const Events::Event *e = name.empty() ? nullptr : _events.find(name);
@@ -2112,7 +2133,7 @@ void MissionView::destroy(size_t unit, int by, float selfDestruct) {
     // whose dbName is xplode) at its size; a self-destruct, its
     // selfDestruct's (xselfbal) at the weapon's radius (0x462c50).
     {
-        const Odf::Loader loader = loaderOf(_files.files());
+        const Odf::Loader loader = odfLoader();
         Odf def;
         Odf fireball;
         const std::string kind = selfDestruct > 0 ? "selfDestruct" : "fireball";
@@ -2173,7 +2194,7 @@ void MissionView::releaseOfficers(size_t unit) {
     const MapScene::Unit &u = _scene.units()[unit];
     if (Hud::Resources *bank = bankOf(u.slot)) {
         Odf def;
-        if (!def.load(u.odf + ".odf", loaderOf(_files.files())))
+        if (!def.load(u.odf + ".odf", odfLoader()))
             bank->officers = std::max(0, bank->officers - int(def.number("officerCost")));
     }
 }
@@ -2203,7 +2224,7 @@ void MissionView::runDecommissions(double seconds) {
     // buildTime 100, came apart in about 30 seconds.
     constexpr double kDeconstructShare = 0.3;
     const std::vector<MapScene::Unit> &units = _scene.units();
-    const Odf::Loader loader = loaderOf(_files.files());
+    const Odf::Loader loader = odfLoader();
     // One that loses its crew while it's taken apart is destroyed, not left
     // derelict (0x4634bf).
     std::vector<size_t> crewless;
@@ -2291,7 +2312,7 @@ std::optional<size_t> MissionView::addShip(const std::string &odf, const gfx::Ve
     if (!_scene.addUnit(unit, heading))
         return std::nullopt;
     Odf def;
-    const Odf::Loader loader = loaderOf(_files.files());
+    const Odf::Loader loader = odfLoader();
     std::optional<Movement::Physics> physics;
     if (!def.load(odf + ".odf", loader) && def.number("enginesHitPoints") > 0)
         physics = Movement::physicsOf(def, loader);
@@ -2409,13 +2430,13 @@ void MissionView::launch(size_t builder, const std::string &item) {
     // A research station's pod isn't a ship: built, its special weapon is
     // the player's.
     Odf def;
-    if (!def.load(item + ".odf", loaderOf(_files.files())) && text::equalsIgnoreCase(def.string("classLabel"), "pod")) {
+    if (!def.load(item + ".odf", odfLoader()) && text::equalsIgnoreCase(def.string("classLabel"), "pod")) {
         _researched[from.slot].insert(Combat::researchKeyOf(def.string("tooltip")));
         announce("ResearchComplete", builder);
         // Fixed to the station's next free pod node (podHardpoints), as the
         // original's was to one of its arms.
         Odf station;
-        if (!station.load(from.odf + ".odf", loaderOf(_files.files()))) {
+        if (!station.load(from.odf + ".odf", odfLoader())) {
             const std::vector<std::string> nodes = station.strings("podHardpoints");
             int &used = _podsAt[builder];
             if (size_t(used) < nodes.size() && _scene.attachTo(builder, nodes[size_t(used)], item))
@@ -2431,7 +2452,7 @@ void MissionView::launch(size_t builder, const std::string &item) {
     gfx::Vec3 at = from.middle();
     at[1] = to[1];
     Odf builderDef;
-    if (!builderDef.load(from.odf + ".odf", loaderOf(_files.files()))) {
+    if (!builderDef.load(from.odf + ".odf", odfLoader())) {
         const std::string node =
             builderDef.string("buildHardpoint").empty() ? "hp01" : builderDef.string("buildHardpoint");
         if (auto hp = _scene.nodeAt(builder, node)) {
@@ -2638,7 +2659,7 @@ Error MissionView::start(gfx::Renderer3D *renderer, const std::string &map, int 
         for (const MapScene::StartUnit &u : units)
             if (u.slot == other) {
                 Odf def;
-                if (!def.load(u.odf + ".odf", loaderOf(_files.files())))
+                if (!def.load(u.odf + ".odf", odfLoader()))
                     c.race = Combat::raceFileOf(def.string("race"));
                 break;
             }
@@ -2661,8 +2682,7 @@ Error MissionView::start(gfx::Renderer3D *renderer, const std::string &map, int 
         _mapObjects.emplace_back(o.label, o.position);
         _mapObjectOdfs.push_back(text::toLower(o.odf));
         Odf def;
-        if (!def.load(o.odf + ".odf", loaderOf(_files.files())) &&
-            text::equalsIgnoreCase(def.string("classLabel"), "wormhole_obj"))
+        if (!def.load(o.odf + ".odf", odfLoader()) && text::equalsIgnoreCase(def.string("classLabel"), "wormhole_obj"))
             addWormhole(def, std::nullopt, _mapObjects.size() - 1);
     }
     // Its scripts, from the map's [AiMission]: the script's DLL, then the
@@ -2699,7 +2719,7 @@ Error MissionView::startSkirmish(gfx::Renderer3D *renderer, const std::string &m
     // The tech level's tree, not the map's techTreeFile: 0x43ea06 reads
     // techlvl.odf's techfile<level>, tech1.tt failing that, for every player.
     Odf levels;
-    const std::string treeFile = levels.load("techlvl.odf", loaderOf(_files.files()))
+    const std::string treeFile = levels.load("techlvl.odf", odfLoader())
                                      ? std::string("tech1.tt")
                                      : levels.string("techfile" + std::to_string(techLevel), "tech1.tt");
     std::vector<MapScene::StartUnit> units;
@@ -2752,7 +2772,7 @@ Error MissionView::play(gfx::Renderer3D *renderer, const BznMap &parsed, const s
     _blackHoles.clear();
     for (const BznMap::Object &o : parsed.objects) {
         Odf def;
-        if (def.load(o.odf + ".odf", loaderOf(_files.files())))
+        if (def.load(o.odf + ".odf", odfLoader()))
             continue;
         const std::string label = text::toLower(def.string("classLabel"));
         auto sizeOf = [this, &o]() {
@@ -2779,7 +2799,7 @@ Error MissionView::play(gfx::Renderer3D *renderer, const BznMap &parsed, const s
     // The pods there are: what the starting units can build, and what that
     // can, on down. A special weapon a pod gives wants it researched.
     {
-        const Odf::Loader podLoader = loaderOf(_files.files());
+        const Odf::Loader podLoader = odfLoader();
         std::set<std::string> seen;
         std::vector<std::string> open;
         for (const MapScene::Unit &u : _scene.units())
@@ -2798,9 +2818,9 @@ Error MissionView::play(gfx::Renderer3D *renderer, const BznMap &parsed, const s
                 open.push_back(text::toLower(def.string("buildItem" + std::to_string(i))));
         }
     }
-    _mapIcons = mapIconsOf(parsed, loaderOf(_files.files()));
+    _mapIcons = mapIconsOf(parsed, odfLoader());
     std::map<std::string, std::optional<Movement::Physics>> physics;
-    const Odf::Loader loader = loaderOf(_files.files());
+    const Odf::Loader loader = odfLoader();
     for (const MapScene::Unit &u : _scene.units()) {
         auto it = physics.find(u.odf);
         if (it == physics.end()) {
@@ -2899,7 +2919,7 @@ Error MissionView::play(gfx::Renderer3D *renderer, const BznMap &parsed, const s
         _hud = Hud{};
     // The race's music: its track0, track1... until one's missing (0x441ff0).
     Odf raceFile;
-    if (!raceFile.load(myRace + ".odf", loaderOf(_files.files())))
+    if (!raceFile.load(myRace + ".odf", odfLoader()))
         for (int i = 0; !raceFile.string("track" + std::to_string(i)).empty(); ++i)
             _tracks.push_back(raceFile.string("track" + std::to_string(i)));
     _resources = resourcesOf(start, myUnits, _files.files());
@@ -2928,10 +2948,6 @@ Error MissionView::play(gfx::Renderer3D *renderer, const BznMap &parsed, const s
     _held.clear();
     _last = millis;
     return Error::success();
-}
-
-Odf::Loader MissionView::odfLoader() const {
-    return loaderOf(_files.files());
 }
 
 int MissionView::alertOf(size_t unit) const {
@@ -4004,7 +4020,7 @@ const std::vector<std::vector<gfx::Vec3>> &MissionView::attackPathsOf(const std:
     // a file in 3D_Paths (0x42f470).
     std::vector<std::vector<gfx::Vec3>> paths;
     Odf def;
-    if (!def.load(odf + ".odf", loaderOf(_files.files())))
+    if (!def.load(odf + ".odf", odfLoader()))
         for (int k = 0;; ++k) {
             const std::string name = def.string("attack_path" + std::to_string(k));
             if (name.empty())
@@ -4027,17 +4043,17 @@ bool MissionView::yardReady(const std::string &podTooltip) const {
     if (dash == std::string::npos)
         return true;
     const std::string ship = key.substr(dash + 3);
-    const Odf::Loader loader = loaderOf(_files.files());
+    const Odf::Loader loader = odfLoader();
     // The yards the player's builders can put up, and what each builds.
     std::set<std::string> yards;
     for (const std::string &o : ownedOdfs())
-        for (const std::string &item : buildListOf(o, loader)) {
+        for (const std::string &item : buildItemsOf(o)) {
             Odf yard;
             if (!yard.load(item + ".odf", loader) && text::equalsIgnoreCase(yard.string("classLabel"), "shipyard"))
                 yards.insert(text::toLower(item));
         }
     for (const std::string &yard : yards)
-        for (const std::string &item : buildListOf(yard, loader)) {
+        for (const std::string &item : buildItemsOf(yard)) {
             Odf unit;
             if (unit.load(item + ".odf", loader) || text::toLower(unit.string("unitName")).rfind(ship, 0) != 0)
                 continue;
@@ -4667,7 +4683,7 @@ void MissionView::draw(uint64_t millis) {
         _display.clear();
         // The game picks a name at random; any one of them will do.
         for (int i : _selection)
-            _display.push_back(displayOf(units[size_t(i)].odf, loaderOf(_files.files()), _hud, size_t(i)));
+            _display.push_back(displayOf(units[size_t(i)].odf, odfLoader(), _hud, size_t(i)));
         _orders = ordersOf(_display);
         _displayed = _selection;
         _building = false;

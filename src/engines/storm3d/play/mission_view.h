@@ -141,7 +141,7 @@ public:
                                   const std::vector<bool> &moves, const MapScene::Camera &camera, float plane);
     /** The map's objects that have a mark on the minimap: their definitions' mapIcon. */
     static std::vector<Hud::Minimap::Icon> mapIconsOf(const BznMap &map, const Odf::Loader &loader);
-    /** The definitions' loader, over the game's files. */
+    /** The definitions' loader, over the game's files, keeping each text after its first read. */
     Odf::Loader odfLoader() const;
     /** The interface's layout's name for a race's definition ("fed" for "fed", "kli" for "kling"). */
     static std::string hudRaceOf(const std::string &race);
@@ -209,6 +209,8 @@ public:
      * "upgrade"), which have a button of their own.
      */
     static std::vector<std::string> buildListOf(const std::string &odf, const Odf::Loader &loader);
+    /** buildListOf over the game's files, worked out once for each definition. */
+    const std::vector<std::string> &buildItemsOf(const std::string &odf) const;
     /**
      * The control panel while a unit's build menu is open: its items, a
      * button each from the first place on, its icon b_<item> in the build
@@ -393,6 +395,10 @@ private:
     std::string _map;          // the map it was started on
     int64_t _millisOffset = 0; // what's added to the clock it's given: a saved game's time, carried on
     const GameFiles &_files;
+    // The game's files' texts as first read: they don't change in play, and
+    // the computer players look at their units' definitions every pass.
+    mutable std::map<std::string, std::string, std::less<>> _texts;
+    mutable std::map<std::string, std::vector<std::string>, std::less<>> _buildLists; // buildItemsOf's
     MapScene _scene;
     gfx::Renderer3D *_renderer = nullptr;
     Overview _overview;
