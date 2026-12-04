@@ -69,6 +69,35 @@ Error activateStoredContentProfile(Config &config, const std::string &target,
                                    const std::filesystem::path &root,
                                    std::string_view profileId, std::string_view expectedRevision);
 
+/** Observed migration lifecycle; incomplete operations are not ordinary inactive profiles. */
+enum class ContentMigrationState {
+    kAbsent,
+    kReserved,
+    kProfileReady,
+    kComplete,
+    kRetained,
+    kBlocked
+};
+
+struct ContentMigrationObservation {
+    ContentMigrationState state = ContentMigrationState::kAbsent;
+    std::string targetId;
+    std::string legacyId;
+    std::string profileId;
+    std::string evidence;
+    std::string revision;
+    std::string diagnostic;
+    bool operator==(const ContentMigrationObservation &) const = default;
+};
+
+/** Inspect a persisted operation without modifying files or selection. */
+ContentMigrationObservation inspectContentMigration(const Config &config, const std::string &target,
+    std::string_view legacyId, const std::filesystem::path &root);
+
+/** Retain an incomplete operation and its files without activation or deletion. */
+Error retainContentMigration(Config &config, const std::string &target,
+    const std::filesystem::path &root, const ContentMigrationObservation &expected);
+
 /** Enumerate saved primary profiles; errors leave output unchanged. */
 Error listStoredContentProfiles(const std::filesystem::path &root, std::string_view targetId,
                                std::vector<StoredContentProfile> &out);
