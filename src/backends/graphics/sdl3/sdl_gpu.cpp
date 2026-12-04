@@ -406,13 +406,18 @@ void SdlGpuRenderer::clearDepth() {
     _boundMesh = 0;
     if (_pass && _viewport.w > 0 && _viewport.h > 0)
         SDL_SetGPUViewport(_pass, &_viewport);
-    if (_pass)
-        SDL_SetGPUStencilReference(_pass, _stencilRef); // both kinds of mark, unless set
+    if (_pass) // both kinds of mark, unless set; 0 for the volumes
+        SDL_SetGPUStencilReference(_pass, _stencilMode >= StencilMode::kVolumeClear ? 0 : _stencilRef);
 }
 
 void SdlGpuRenderer::setStencilMode(StencilMode mode) {
-    if (_hasStencil)
-        _stencilMode = mode;
+    if (!_hasStencil)
+        return;
+    // The volumes' modes compare with 0; the marks' with their reference.
+    const bool volume = mode >= StencilMode::kVolumeClear;
+    if (_pass && volume != (_stencilMode >= StencilMode::kVolumeClear))
+        SDL_SetGPUStencilReference(_pass, volume ? 0 : _stencilRef);
+    _stencilMode = mode;
 }
 
 void SdlGpuRenderer::setStencilReference(uint8_t ref) {
@@ -721,8 +726,8 @@ void SdlGpuRenderer::destroyMesh(gfx::MeshId id) {
 }
 
 SDL_GPUGraphicsPipeline *SdlGpuRenderer::pipeline(const gfx::DrawState &state) {
-    const uint32_t key = packState(state) | uint32_t(_stencilMode) << 14 | uint32_t(_mirrored) << 17 |
-                         uint32_t(_stencilWhole) << 18 | uint32_t(_passSamples) << 19;
+    const uint32_t key = packState(state) | uint32_t(_stencilMode) << 14 | uint32_t(_mirrored) << 18 |
+                         uint32_t(_stencilWhole) << 19 | uint32_t(_passSamples) << 20;
     if (auto it = _pipelines.find(key); it != _pipelines.end())
         return it->second;
 
@@ -773,7 +778,20 @@ SDL_GPUGraphicsPipeline *SdlGpuRenderer::pipeline(const gfx::DrawState &state) {
     info.depth_stencil_state.enable_depth_test = state.depthTest;
     info.depth_stencil_state.enable_depth_write = state.depthWrite;
     info.depth_stencil_state.compare_op = state.depthEqual ? SDL_GPU_COMPAREOP_EQUAL : SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
-    if (_stencilMode != StencilMode::kNone) {
+    if (_stencilMode >= StencilMode::kVolumeClear) {
+        SDL_GPUStencilOpState op{};
+        op.fail_op = op.depth_fail_op = SDL_GPU_STENCILOP_KEEP;
+        op.pass_op = _stencilMode == StencilMode::kVolumeClear       ? SDL_GPU_STENCILOP_ZERO
+                     : _stencilMode == StencilMode::kVolumeIncrement ? SDL_GPU_STENCILOP_INCREMENT_AND_CLAMP
+                     : _stencilMode == StencilMode::kVolumeDecrement ? SDL_GPU_STENCILOP_DECREMENT_AND_CLAMP
+                                                                     : SDL_GPU_STENCILOP_KEEP;
+        // Shadowed: the reference (0) differs from the stencil.
+        op.compare_op =
+            _stencilMode == StencilMode::kVolumeShadowed ? SDL_GPU_COMPAREOP_NOT_EQUAL : SDL_GPU_COMPAREOP_ALWAYS;
+        info.depth_stencil_state.enable_stencil_test = true;
+        info.depth_stencil_state.front_stencil_state = info.depth_stencil_state.back_stencil_state = op;
+        info.depth_stencil_state.compare_mask = info.depth_stencil_state.write_mask = 0xff;
+    } else if (_stencilMode != StencilMode::kNone) {
         // Mark: 1 wherever drawn (and the depth test passed); Inside:
         // drawn only where it's 1. Mirrors' and portals' marks are the
         // stencil's bit 1, the sky's bit 2: the reference has both, each

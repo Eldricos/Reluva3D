@@ -1891,6 +1891,21 @@ static void testShadowProjection() {
     CHECK(b[2] == 0 && b[0] == -200);
 }
 
+static void testShadowVolumeSides() {
+    // Shadow mode 2: a square of two triangles facing the light has four
+    // silhouette edges, its shared one not; each makes two triangles down
+    // to its points pushed 512 away from the light. Facing away, none.
+    const std::vector<Vec3> square{{0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0}};
+    const std::vector<uint32_t> two{0, 1, 2, 0, 2, 3};
+    std::vector<Vec3> sides;
+    shadowVolumeSides(square, two, {0, 0, 1}, sides);
+    CHECK(sides.size() == 4 * 6);
+    CHECK(sides[0] == square[0] && sides[1] == (Vec3{0, 0, -512}) && sides[2] == square[1]);
+    sides.clear();
+    shadowVolumeSides(square, two, {0, 0, -1}, sides);
+    CHECK(sides.empty());
+}
+
 static void testPlayerAnimation() {
     const auto anims = parseAnimationConfig("sex f\nsoundpath alexa\n\n"
                                             "0\t47\t0\t10\t\t// BOTH_DEATH1\n"
@@ -1977,6 +1992,7 @@ static const reluva::test::Suite
                {"light styles", [](const std::filesystem::path &) { testLightStyles(); }},
                {"level fog", [](const std::filesystem::path &) { testLevelFog(); }},
                {"shadow projection", [](const std::filesystem::path &) { testShadowProjection(); }},
+               {"shadow volume sides", [](const std::filesystem::path &) { testShadowVolumeSides(); }},
                {"shader remap", [](const std::filesystem::path &) { testShaderRemap(); }},
                {"missing video", [](const std::filesystem::path &) { testMissingVideo(); }},
                {"roff", [](const std::filesystem::path &) { testRoff(); }},

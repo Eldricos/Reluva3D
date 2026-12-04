@@ -270,8 +270,22 @@ public:
     // and kept by clearDepth(). Without a stencil buffer, false and no
     // marks. SkyMark and SkyInside do the same with marks of their own (the
     // sky, drawn only where the level's sky surfaces are seen), apart from
-    // the others.
-    enum class StencilMode : uint8_t { kNone, kMark, kInside, kSkyMark, kSkyInside };
+    // the others. The Volume modes count shadow volumes, as Quake III's
+    // engines do, over the whole stencil (the marks are lost): Clear sets
+    // it to 0 wherever drawn; Increment and Decrement add and take 1,
+    // stopping at 255 and 0, where a draw passes its depth test; Shadowed
+    // draws only where it isn't 0.
+    enum class StencilMode : uint8_t {
+        kNone,
+        kMark,
+        kInside,
+        kSkyMark,
+        kSkyInside,
+        kVolumeClear,
+        kVolumeIncrement,
+        kVolumeDecrement,
+        kVolumeShadowed
+    };
     virtual bool hasStencil() const = 0;
     virtual void setStencilMode(StencilMode mode) = 0;
     // A value of the engine's own for Mark to write (where a draw passes

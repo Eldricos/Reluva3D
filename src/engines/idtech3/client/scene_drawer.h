@@ -107,8 +107,9 @@ public:
         gfx::Mat4 viewProj{};
     };
     void setWorldEffects(std::vector<WorldEffectBatch> batches);
-    // cg_shadows: 3 lays each model flagged with a shadow plane's shadow
-    // on it (refent::kShadowPlane).
+    // cg_shadows: 2 darkens what each model flagged with a shadow plane
+    // (refent::kShadowPlane) hides from its light, by stencil volumes; 3
+    // lays its shadow on that plane.
     int shadows = 0;
     // This frame's light amplification goggles' fog (null: none), for the
     // views the program rendered with them on (View::laGoggles).
@@ -141,6 +142,17 @@ private:
     // Jedi Outcast's electricity, into the effect vertices and indices.
     void addRavenBolt(const std::vector<uint8_t> &entity, const gfx::Vec3 &origin);
     void drawEffects(float time, float sortMin, float sortMax);
+    // Shadow mode 2: the shown models' volumes counted in the stencil, and
+    // then what they counted darkened.
+    void drawShadowVolumes();
+    // Whether a model so flagged casts a volume (0x474770, 0x467546): one
+    // with a shadow plane, not kept in front or flagged with none.
+    bool castsVolume(int32_t flags) const {
+        return shadows == 2 && (flags & refent::kShadowPlane) && !(flags & (refent::kNoShadow | refent::kDepthHack));
+    }
+    void darkenShadowed();
+    // A quad over the whole viewport in `state` and `color`.
+    void drawViewQuad(const gfx::DrawState &state, const std::array<float, 4> &color);
     std::array<float, 4> entityColor(const std::vector<uint8_t> &entity) const;
     float shaderTime(const std::vector<uint8_t> &entity, float time) const;
     int modelId(int32_t handle);
@@ -197,6 +209,13 @@ private:
         // Shadow mode 3's: where its surfaces are laid on the ground.
         bool castsShadow = false;
         gfx::Mat4 shadowTransform{};
+        // Shadow mode 2's: its points taken to the entity's space, that
+        // to the world, and the world's light direction, which the
+        // original uses in the entity's space unturned (0x470e04).
+        bool castsVolume = false;
+        gfx::Mat4 toEntity{};
+        gfx::Mat4 entityToWorld{};
+        gfx::Vec3 entityLight{};
         // The sphere its fog is picked by (WorldRenderer::fogFor).
         gfx::Vec3 fogCenter{};
         float fogRadius = 0;

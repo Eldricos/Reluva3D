@@ -41,12 +41,14 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Not yet as the original
 
-- **Volumetric shadows** (`cg_shadows 2`, the menus' "Volumetric"): the
-  original casts stencil shadow volumes from models (jk2sp.exe 0x474770,
-  0x467533, and the stencil cleared each view, 0x45c5cc); Reluva draws
-  none. Simple (1, the client game's blob) and Projected (3, which the
-  menus leave out, console only) are drawn; Projected only in single
-  player, multiplayer's not yet read.
+- **No volumetric shadows in mirrors or portals.** Reluva draws the
+  stencil shadow volumes (`cg_shadows 2`) only in the main view, as its
+  mirror and sky marks share the stencil
+  ([formats/shader.md](../../formats/shader.md)).
+- **Projected shadows in multiplayer** (`cg_shadows 3`, console only):
+  single player draws them and Volumetric (2) as the original
+  ([formats/shader.md](../../formats/shader.md)); multiplayer's renderer
+  hasn't been read for either, and draws neither.
 
 Left for after the rest is done and tested (its phase 11):
 

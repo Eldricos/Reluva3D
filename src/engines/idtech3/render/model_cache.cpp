@@ -14,8 +14,66 @@ namespace reluva::idtech3 {
 namespace {
 
 constexpr float kPi = 3.14159265358979f;
+// Shadow mode 2: how far a volume reaches from the light (0x4804c5), the
+// edges kept for each point (0x48030b), and the points a surface may have
+// (0x482e90, 0x480478).
+constexpr float kVolumeLength = 512;
+constexpr size_t kVolumeEdges = 32;
+constexpr int kVolumePoints = 500;
 
 } // namespace
+
+void shadowVolumeSides(const std::vector<Vec3> &points, const std::vector<uint32_t> &indices, const Vec3 &light,
+                       std::vector<Vec3> &out) {
+    // Each triangle's edges, kept at the point they start from, marked
+    // with whether it faces the light; a facing triangle's edge that no
+    // other facing triangle has the other way round is the silhouette,
+    // drawn out away from the light.
+    struct Edge {
+        uint32_t to = 0;
+        bool facing = false;
+    };
+    const size_t n = points.size();
+    std::vector<std::vector<Edge>> edges(n);
+    auto add = [&](uint32_t from, uint32_t to, bool facing) {
+        if (from < n && to < n && edges[from].size() < kVolumeEdges)
+            edges[from].push_back({to, facing});
+    };
+    for (size_t t = 0; t + 2 < indices.size(); t += 3) {
+        const uint32_t a = indices[t];
+        const uint32_t b = indices[t + 1];
+        const uint32_t c = indices[t + 2];
+        if (a >= n || b >= n || c >= n)
+            continue;
+        const Vec3 &p = points[a];
+        const Vec3 u{points[b][0] - p[0], points[b][1] - p[1], points[b][2] - p[2]};
+        const Vec3 v{points[c][0] - p[0], points[c][1] - p[1], points[c][2] - p[2]};
+        const Vec3 normal{u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]};
+        const bool facing = normal[0] * light[0] + normal[1] * light[1] + normal[2] * light[2] > 0;
+        add(a, b, facing);
+        add(b, c, facing);
+        add(c, a, facing);
+    }
+    auto away = [&](const Vec3 &p) {
+        return Vec3{p[0] - kVolumeLength * light[0], p[1] - kVolumeLength * light[1], p[2] - kVolumeLength * light[2]};
+    };
+    for (uint32_t i = 0; i < n; ++i)
+        for (const Edge &e : edges[i]) {
+            if (!e.facing)
+                continue;
+            bool sharedFacing = false;
+            for (const Edge &back : edges[e.to])
+                sharedFacing = sharedFacing || (back.to == i && back.facing);
+            if (sharedFacing)
+                continue;
+            // A strip of i, i drawn out, the edge's end, it drawn out.
+            const Vec3 &a = points[i];
+            const Vec3 &b = points[e.to];
+            const Vec3 a2 = away(a);
+            const Vec3 b2 = away(b);
+            out.insert(out.end(), {a, a2, b, b, a2, b2});
+        }
+}
 
 std::array<Vec3, 3> anglesToAxes(const Vec3 &angles) {
     const float p = angles[0] * kPi / 180;
@@ -344,6 +402,66 @@ int ModelCache::chooseMaterial(int id, size_t i, const Skin *skin, const std::st
         s.material = _shaders.material(names.empty() ? std::string() : names.front(), Lighting::kDiffuse);
     }
     return s.material;
+}
+
+void ModelCache::shadowVolume(int id, int frame, int oldFrame, float backLerp, const Ghoul2Pose *pose, const Skin *skin,
+                              const std::string &shader, const gfx::Mat4 &toEntity, const gfx::Mat4 &toWorld,
+                              const Vec3 &light, std::vector<Vec3> &out) {
+    if (id < 0)
+        return;
+    const Loaded &m = _models[size_t(id)];
+    const int frames = int(m.md3.frames.size());
+    if (frames == 0)
+        return;
+    frame = ((frame % frames) + frames) % frames;
+    oldFrame = ((oldFrame % frames) + frames) % frames;
+    if (oldFrame == frame)
+        backLerp = 0;
+    std::vector<Bone34> bones;
+    if (m.glm) {
+        if (pose)
+            bones = pose->bones;
+        else
+            poseBones(m.skeleton, frame, oldFrame, backLerp, bones);
+    }
+    std::vector<Md3Vertex> posed;
+    std::vector<Vec3> points;
+    std::vector<Vec3> sides;
+    for (size_t i = 0; i < m.surfaces.size(); ++i) {
+        if (pose && m.glm && i < m.glmSurfaces.size() && m.glmSurfaces[i] < pose->surfaceOn.size() &&
+            !pose->surfaceOn[m.glmSurfaces[i]])
+            continue;
+        if (_shaders.get(surfaceMaterial(id, i, skin, shader)).sort != 3)
+            continue;
+        const Md3Surface &s = m.md3.surfaces[i];
+        points.clear();
+        if (m.glm) {
+            if (i >= m.glmSurfaces.size())
+                continue;
+            skinSurface(m.glm->lods[size_t(m.level)][m.glmSurfaces[i]], bones, posed);
+            for (const Md3Vertex &v : posed)
+                points.push_back(v.pos);
+        } else {
+            // Between the frames as drawn.
+            const size_t now = size_t(frame) * size_t(s.vertexCount);
+            const size_t old = size_t(oldFrame) * size_t(s.vertexCount);
+            for (size_t v = 0; v < size_t(s.vertexCount) && old + v < s.vertices.size() && now + v < s.vertices.size();
+                 ++v) {
+                const Vec3 &a = s.vertices[now + v].pos;
+                const Vec3 &b = s.vertices[old + v].pos;
+                points.push_back({a[0] + (b[0] - a[0]) * backLerp, a[1] + (b[1] - a[1]) * backLerp,
+                                  a[2] + (b[2] - a[2]) * backLerp});
+            }
+        }
+        if (points.empty() || int(points.size()) >= kVolumePoints)
+            continue;
+        for (Vec3 &p : points)
+            p = gfx::transformPoint(toEntity, p);
+        sides.clear();
+        shadowVolumeSides(points, s.indices, light, sides);
+        for (const Vec3 &p : sides)
+            out.push_back(gfx::transformPoint(toWorld, p));
+    }
 }
 
 void ModelCache::addSorts(int id, const Skin *skin, const std::string &shader, std::vector<float> &out) {

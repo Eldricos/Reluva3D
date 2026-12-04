@@ -34,6 +34,12 @@ gfx::Mat4 placement(const Vec3 &origin, const std::array<Vec3, 3> &axes);
 gfx::Mat4 shadowProjection(const std::array<Vec3, 3> &axes, const Vec3 &origin, float plane, Vec3 light);
 // Where a tag puts what's attached to it, in the tagged model's space.
 gfx::Mat4 tagPlacement(const Md3Tag &tag);
+// Shadow mode 2's volume for one surface, as jk2sp.exe builds it
+// (0x480470): `points` and its triangles (`indices`), lit from `light`
+// (towards the light, unit length); its sides added to `out` as triangles,
+// in the same space. No caps.
+void shadowVolumeSides(const std::vector<Vec3> &points, const std::vector<uint32_t> &indices, const Vec3 &light,
+                       std::vector<Vec3> &out);
 
 // MD3 models loaded for the GPU, each once: one mesh holding every frame
 // of every surface, drawn through a ShaderCache.
@@ -86,6 +92,15 @@ public:
               const std::array<float, 4> *entity = nullptr, int oldFrame = 0, float backLerp = 0,
               const Ghoul2Pose *pose = nullptr, const ShaderCache::Fog *fog = nullptr,
               const gfx::Mat4 *shadow = nullptr);
+    // Shadow mode 2: the volume of each surface draw() would draw opaque
+    // (sort 3) and under 500 points, as the original adds them
+    // (0x4747a6, 0x467592, 0x482e88): `toEntity` takes the model's points to
+    // the entity's space, where `light` is (towards the light, unit length);
+    // `toWorld` takes that to the world, where the triangles are added to
+    // `out`.
+    void shadowVolume(int id, int frame, int oldFrame, float backLerp, const Ghoul2Pose *pose, const Skin *skin,
+                      const std::string &shader, const gfx::Mat4 &toEntity, const gfx::Mat4 &toWorld, const Vec3 &light,
+                      std::vector<Vec3> &out);
     // Adds to `out` the sorts of the shaders draw() would draw model `id`
     // with (the same `skin` and `shader`).
     void addSorts(int id, const Skin *skin, const std::string &shader, std::vector<float> &out);

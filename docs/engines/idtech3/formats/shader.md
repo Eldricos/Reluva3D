@@ -150,7 +150,31 @@ the model's light onto the plane, in the model's own space with the
 world's up as the ground's normal and the light bent up to at least 0.5
 along it (jk2sp.exe 0x4747b4, 0x46759a, 0x45b64e; the deform 0x480860)
 *(confirmed)*. Reluva does it with one matrix before the model's
-placement rather than moving each point. `reluva-tool idtech3 shader-check <game folder>` lists
+placement rather than moving each point.
+
+Shadow mode 2's stencil volumes are drawn for Jedi Outcast's single
+player too, as `jk2sp.exe` builds them. A model flagged with a shadow
+plane (0x100), and neither 0x40 (no shadow) nor 0x8 (depth hack), has
+each opaque (sort 3) surface of fewer than 500 points added again with
+the stencil shadow shader, sort 19 (0x474770, 0x467533; the shader
+0x4802a9); the player's own first-person body casts none. Each triangle
+faces the light when its normal, (b−a)×(c−a), points the light's way;
+each edge of a facing triangle that no other facing triangle has the
+other way round (each point keeps at most 32 edges) is drawn out 512
+units away from the light as a quad, with no caps (0x480470, 0x480300,
+0x480340). The light is the entity's direction from the light grid,
+kept in world space (0x470e04) and used unturned in the model's own
+space, as mode 3 does. The quads are drawn into the stencil, adding
+where their faces towards the eye pass the depth test and taking away
+where their back faces do (the culling swapped in a mirror); then, once
+the view's surfaces are drawn, where the stencil isn't 0 the picture is
+multiplied by 0.6 (0x480750, called at 0x45c9f3, the stencil cleared
+each view at 0x45c5cc). Reluva clears the stencil itself before the
+volumes, as its mirror and sky marks share it, and draws none in a
+mirror's or portal's view *(seen running in reluva-viewer, not compared
+with the original)*.
+
+`reluva-tool idtech3 shader-check <game folder>` lists
 what a game's scripts use that isn't handled, including directives the
 parser doesn't know (game additions).
 

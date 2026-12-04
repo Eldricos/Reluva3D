@@ -95,6 +95,9 @@ namespace refent {
 constexpr int32_t kThirdPerson = 2;
 constexpr int32_t kFirstPerson = 4;
 constexpr int32_t kDepthHack = 8;
+// Casts no shadow volume (RF_NOSHADOW, as the GPL source names it;
+// jk2sp.exe 0x47478c).
+constexpr int32_t kNoShadow = 0x40;
 constexpr int32_t kUseLightingOrigin = 0x80;
 // Its shadow plane (refEntity_t's, at 24) is set: under shadow mode 3 it
 // casts a projected shadow there.

@@ -35,6 +35,11 @@ What Reluva does that hasn't been checked against the running original.
   them differ, and Reluva's view there looked slightly further up; not
   settled whether anything else does.
 
+- Single player's volumetric shadows (`cg_shadows 2`) are built and
+  drawn as `jk2sp.exe`'s code does; seen in `kejim_post` falling the
+  same way as the projected ones, not compared with the original
+  running ([formats/shader.md](../../formats/shader.md)).
+
 ## Seen running, not traced in the code
 
 - Single player's menus place text, draw multi values and sliders, scroll

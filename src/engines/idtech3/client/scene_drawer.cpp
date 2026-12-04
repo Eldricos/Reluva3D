@@ -16,7 +16,11 @@ namespace reluva::idtech3 {
 
 namespace {
 constexpr float kPi = 3.14159265358979f;
-}
+// Shadow mode 2: the volumes' sort (the stencil shadow shader's, 0x4802a9)
+// and how dark what they count is drawn (0x4807b4).
+constexpr float kVolumeSort = 19;
+constexpr float kShadowed = 0.6f;
+} // namespace
 
 int32_t readInt(const std::vector<uint8_t> &bytes, size_t at) {
     int32_t v = 0;
@@ -381,10 +385,18 @@ void SceneDrawer::drawLayers(float time, WorldRenderer *world, bool throughPorta
         _r.setStencilMode(gfx::Renderer3D::StencilMode::kNone);
     }
 
+    // Shadow mode 2's volumes, at their own sort, and what they count
+    // darkened after everything else (0x45c9f3); not through mirrors and
+    // portals, whose marks the count would spoil.
+    const bool volumes =
+        !throughPortal && _r.hasStencil() &&
+        std::any_of(_placed.begin(), _placed.end(), [&](const Placed &p) { return p.castsVolume && shown(p); });
     // The translucent sorts this view has.
     std::vector<float> sorts;
     if (world)
         sorts = world->sorts();
+    if (volumes)
+        sorts.push_back(kVolumeSort);
     for (const Placed &p : _placed)
         if (shown(p))
             _models.addSorts(p.model, p.skin, p.shader, sorts);
@@ -403,7 +415,11 @@ void SceneDrawer::drawLayers(float time, WorldRenderer *world, bool throughPorta
         }
         drawModels(sort, sort);
         drawEffects(time, sort, sort);
+        if (volumes && sort == kVolumeSort)
+            drawShadowVolumes();
     }
+    if (volumes)
+        darkenShadowed();
     if (_effectMesh) {
         _r.destroyMesh(_effectMesh);
         _effectMesh = 0;
@@ -431,6 +447,89 @@ void SceneDrawer::drawLayers(float time, WorldRenderer *world, bool throughPorta
         }
         _worldEffects.clear();
     }
+}
+
+void SceneDrawer::drawShadowVolumes() {
+    std::vector<gfx::Vec3> sides;
+    for (const Placed &p : _placed)
+        if (p.castsVolume && !p.thirdPerson)
+            _models.shadowVolume(p.model, p.frame, p.oldFrame, p.backLerp, p.pose.get(), p.skin, p.shader, p.toEntity,
+                                 p.entityToWorld, p.entityLight, sides);
+    // Counted from 0, as the original clears the stencil for each view
+    // (0x45c5cc), nothing drawn but the count: up by the sides facing the
+    // eye, then down by those facing away, where they're in front of what's
+    // drawn (0x480696 on).
+    gfx::DrawState count;
+    count.src = gfx::Blend::kZero;
+    count.dst = gfx::Blend::kOne;
+    count.depthWrite = false;
+    count.depthTest = false;
+    count.cull = gfx::Cull::kNone;
+    _r.setStencilMode(gfx::Renderer3D::StencilMode::kVolumeClear);
+    drawViewQuad(count, {1, 1, 1, 1});
+    gfx::MeshId mesh = 0;
+    if (!sides.empty()) {
+        std::vector<gfx::Vertex> vertices(sides.size());
+        std::vector<uint32_t> indices(sides.size());
+        for (size_t i = 0; i < sides.size(); ++i) {
+            for (size_t k = 0; k < 3; ++k)
+                vertices[i].pos[k] = sides[i][k];
+            indices[i] = uint32_t(i);
+        }
+        if (_r.createMesh(vertices, indices, mesh))
+            mesh = 0;
+    }
+    if (mesh) {
+        gfx::DrawCall call;
+        call.mesh = mesh;
+        call.indexCount = uint32_t(sides.size());
+        call.state = count;
+        call.state.depthTest = true;
+        call.state.cull = gfx::Cull::kBack;
+        _r.setStencilMode(gfx::Renderer3D::StencilMode::kVolumeIncrement);
+        _r.draw(call);
+        call.state.cull = gfx::Cull::kFront;
+        _r.setStencilMode(gfx::Renderer3D::StencilMode::kVolumeDecrement);
+        _r.draw(call);
+        _r.destroyMesh(mesh);
+    }
+    _r.setStencilMode(gfx::Renderer3D::StencilMode::kNone);
+}
+
+void SceneDrawer::darkenShadowed() {
+    // Wherever the count isn't 0, the colour times 0.6 (0x480750).
+    gfx::DrawState darken;
+    darken.src = gfx::Blend::kDstColor;
+    darken.dst = gfx::Blend::kZero;
+    darken.depthWrite = false;
+    darken.depthTest = false;
+    darken.cull = gfx::Cull::kNone;
+    _r.setStencilMode(gfx::Renderer3D::StencilMode::kVolumeShadowed);
+    drawViewQuad(darken, {kShadowed, kShadowed, kShadowed, 1});
+    _r.setStencilMode(gfx::Renderer3D::StencilMode::kNone);
+}
+
+void SceneDrawer::drawViewQuad(const gfx::DrawState &state, const std::array<float, 4> &color) {
+    // In clip space: the view's corners.
+    std::vector<gfx::Vertex> vertices(4);
+    static const float kCorners[4][2] = {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}};
+    for (size_t i = 0; i < 4; ++i) {
+        vertices[i].pos[0] = kCorners[i][0];
+        vertices[i].pos[1] = kCorners[i][1];
+    }
+    const std::vector<uint32_t> indices{0, 1, 2, 0, 2, 3};
+    gfx::MeshId mesh = 0;
+    if (_r.createMesh(vertices, indices, mesh) || !mesh)
+        return;
+    _r.setView(gfx::identity(), _eye);
+    gfx::DrawCall call;
+    call.mesh = mesh;
+    call.indexCount = uint32_t(indices.size());
+    call.color = color;
+    call.state = state;
+    _r.draw(call);
+    _r.setView(_viewProj, _eye);
+    _r.destroyMesh(mesh);
 }
 
 void SceneDrawer::setWorldEffects(std::vector<WorldEffectBatch> batches) {
@@ -1110,6 +1209,12 @@ void SceneDrawer::placeEntities(const Scene &scene, const View &view, const Ligh
             p.shadowTransform = gfx::multiply(
                 p.transform, shadowProjection(axes, origin, readFloat(e, _layout.shadowPlane), p.light.direction));
         }
+        if (castsVolume(flags)) {
+            p.castsVolume = true;
+            p.toEntity = gfx::identity();
+            p.entityToWorld = p.transform;
+            p.entityLight = p.light.direction;
+        }
         if (const int32_t skin = readInt(e, _layout.customSkin); skin > 0 && !name(_handles.skins, skin).empty())
             p.skin = &_models.skin(name(_handles.skins, skin));
         // A shader in place of the model's own (explosions, shells), its
@@ -1170,6 +1275,13 @@ bool SceneDrawer::placeGhoul2(const std::vector<uint8_t> &e, int32_t viewTime, c
         p.castsShadow = castsShadow;
         if (castsShadow)
             p.shadowTransform = gfx::multiply(flattened, at);
+        // Shadow mode 2: its bones and scale already in the points.
+        if (castsVolume(flags)) {
+            p.castsVolume = true;
+            p.toEntity = gfx::multiply(scaled, at);
+            p.entityToWorld = placed;
+            p.entityLight = light.direction;
+        }
         p.light = light;
         const int32_t skin = entitySkin > 0 ? entitySkin : pose.customSkin;
         if (skin > 0 && !name(_handles.skins, skin).empty())
