@@ -37,8 +37,13 @@ What Reluva does that hasn't been checked against the running original.
   between about 40 to 60 degrees either way and upright over 10 to 20
   seconds; Reluva's held one lean for 20 seconds and then turned. Gusts
   come every 200 to 449 frames, so the two games' frame rates alone make
-  them differ, and Reluva's view there looked slightly further up; not
-  settled whether anything else does.
+  them differ, as do their random draws; and a wind blowing along the
+  view leaves the drops upright on screen, however strong. The update
+  (0x48e740) and the pass (0x48eca0) were traced again against Reluva's
+  and match: the frame's time, the gust's count and direction, the wind
+  turning and the fog told it. The pass runs after each view of the
+  level drawn (0x45d4b0), so a portal or mirror would move it on twice a
+  frame, where Reluva moves it once; yavin_swamp has neither.
 
 - Volumetric shadows (`cg_shadows 2`) are built and drawn as
   `jk2sp.exe`'s and `jk2mp.exe`'s code does; seen in `kejim_post` and

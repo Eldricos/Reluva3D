@@ -87,8 +87,11 @@ until `remove`.
 - **Each frame** (0x48e740, 0x49c040):
   - a gust's direction now and then (single player's every 200 to 449
     frames, multiplayer's 200 to 450): a random direction across, of
-    length 1, its fogs told the wind as it blows; the wind turns towards
-    it by the frame's time of the difference;
+    length 1, its fogs told the wind as it blows (0x48b9b0, each asking
+    the rain's getter 0x48e510, which hands back the wind now, not the
+    new direction); the wind turns towards it by the frame's time of the
+    difference. Single player keeps the new direction x 0.025 beside it
+    (0x48e7e1); what reads it is not traced;
   - its effects moved on;
   - in "outside" brushes and not in water (4) it fades in at 0.5 a second
     to 1; otherwise out to 0;
