@@ -279,10 +279,14 @@ std::filesystem::path backupPath(const std::filesystem::path &primary) {
 
 // A stable lock file is never removed: unlinking a held lock would
 // allow another process to acquire a different physical file.
+#if defined(_WIN32)
+std::wstring recoveryWindowsPath(const std::filesystem::path &path);
+#endif
+
 Error transactionDirectoryIdentity(const std::filesystem::path &parent, std::string &out) {
     std::ostringstream identity;
 #if defined(_WIN32)
-    const HANDLE directory = CreateFileW(parent.c_str(), FILE_READ_ATTRIBUTES,
+    const HANDLE directory = CreateFileW(recoveryWindowsPath(parent).c_str(), FILE_READ_ATTRIBUTES,
                                          FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                                          nullptr, OPEN_EXISTING,
                                          FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
@@ -505,11 +509,22 @@ Error observeConfigAccessSecurity(const std::filesystem::path &path, std::string
     return Error::success();
 }
 
+// Recovery names may exceed the traditional Win32 MAX_PATH limit.
+std::wstring recoveryWindowsPath(const std::filesystem::path &path) {
+    auto name = path.native();
+    if (name.starts_with(L"\\\\?\\"))
+        return name;
+    if (name.starts_with(L"\\\\"))
+        return L"\\\\?\\UNC\\" + name.substr(2);
+    return L"\\\\?\\" + name;
+}
+
 Error checkPrivateRecoveryDirectory(const std::filesystem::path &path) {
     PrivateConfigSecurity security;
     if (!security.initialize())
         return Error::fail("Cannot prepare recovery directory security");
-    const HANDLE directory = CreateFileW(path.c_str(), READ_CONTROL | FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE,
+    const auto native = recoveryWindowsPath(path);
+    const HANDLE directory = CreateFileW(native.c_str(), READ_CONTROL | FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE,
                                          nullptr, OPEN_EXISTING,
                                          FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
     if (directory == INVALID_HANDLE_VALUE)
@@ -529,9 +544,11 @@ Error createPrivateRecoveryDirectory(const std::filesystem::path &path, bool &co
     PrivateConfigSecurity security;
     if (!security.initialize())
         return Error::fail("Cannot prepare recovery directory security");
-    if (!CreateDirectoryW(path.c_str(), security.attributes())) {
-        collision = GetLastError() == ERROR_ALREADY_EXISTS;
-        return Error::fail("Cannot reserve quarantine directory");
+    const auto native = recoveryWindowsPath(path);
+    if (!CreateDirectoryW(native.c_str(), security.attributes())) {
+        const DWORD error = GetLastError();
+        collision = error == ERROR_ALREADY_EXISTS;
+        return Error::fail("Cannot reserve quarantine directory (Win32 " + std::to_string(error) + ")");
     }
     return checkPrivateRecoveryDirectory(path);
 }
@@ -905,7 +922,7 @@ bool stagingObjectIdentity(int fd, std::string &out) {
 
 bool stagingPathIdentity(const std::filesystem::path &path, std::string &out) {
 #if defined(_WIN32)
-    const HANDLE file = CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES,
+    const HANDLE file = CreateFileW(recoveryWindowsPath(path).c_str(), FILE_READ_ATTRIBUTES,
                                     FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                                     nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
     if (file == INVALID_HANDLE_VALUE)
@@ -1645,7 +1662,7 @@ Error quarantineIdentity(const std::filesystem::path &path, uint64_t &size, std:
         return Error::fail("Quarantine requires an accessible, unlinked regular file");
     std::ostringstream key;
 #if defined(_WIN32)
-    const HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ,
+    const HANDLE file = CreateFileW(recoveryWindowsPath(path).c_str(), GENERIC_READ, FILE_SHARE_READ,
                                     nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
     if (file == INVALID_HANDLE_VALUE)
         return Error::fail("Cannot open quarantine candidate");
@@ -2394,8 +2411,12 @@ ConfigRecoveryResult Config::confirmStageRecovery(ConfigStageRecovery &inspectio
                                     destination, ConfigPreservationState::kUncertain};
     };
 #if defined(_WIN32)
-    if (!MoveFileExW(source.c_str(), destination.c_str(), MOVEFILE_WRITE_THROUGH))
-        return uncertain(Error::fail("Stage move uncertain; inspect source and destination"));
+    if (!MoveFileExW(recoveryWindowsPath(source).c_str(), recoveryWindowsPath(destination).c_str(),
+                     MOVEFILE_WRITE_THROUGH)) {
+        const DWORD error = GetLastError();
+        return uncertain(Error::fail("Stage move uncertain (Win32 " + std::to_string(error) +
+                                     "); inspect source and destination"));
+    }
 #else
     if (renameNewManagedFile(source.c_str(), destination.c_str()) != 0)
         return uncertain(Error::fail("Stage move uncertain; inspect source and destination"));
@@ -2553,10 +2574,14 @@ ConfigRecoveryResult Config::confirmQuarantineDetailed(ConfigQuarantine &inspect
     if (directoryIdentity != reservedIdentity || !stagingPathIdentity(current._file, sourceObject))
         return failed(Error::fail("Quarantine directory or source identity changed"));
 #if defined(_WIN32)
-    if (!MoveFileExW(current._file.c_str(), destination.c_str(), MOVEFILE_WRITE_THROUGH))
+    if (!MoveFileExW(recoveryWindowsPath(current._file).c_str(), recoveryWindowsPath(destination).c_str(),
+                     MOVEFILE_WRITE_THROUGH)) {
+        const DWORD error = GetLastError();
         return {ConfigSaveState::kUncertain,
-                Error::fail("Cannot move quarantine candidate; inspect original and reserved directory"),
+                Error::fail("Cannot move quarantine candidate (Win32 " + std::to_string(error) +
+                            "); inspect original and reserved directory"),
                 destination, ConfigPreservationState::kUncertain};
+    }
 #else
     // The directory was exclusively reserved above; no other cooperating
     // writer can place a file here. No copy/unlink fallback is permitted.

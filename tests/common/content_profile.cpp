@@ -956,6 +956,8 @@ void testStageRecoveryFailures(const std::filesystem::path &tmp) {
             }
             return mode == "post-sync";
         });
+        if (result.error)
+            std::fprintf(stderr, "Stage recovery (%s): %s\n", mode.c_str(), result.error.message.c_str());
         const bool beforeMove = mode == "pre-change";
         CHECK(result.error);
         CHECK(result.state == (beforeMove ? ConfigSaveState::kFailed :
@@ -1031,6 +1033,8 @@ void testStageRecoveryInterruption(const std::filesystem::path &tmp) {
         if (before) {
             // The abandoned reservation must not prevent a new confirmation.
             const auto result = Config::confirmStageRecovery(inspection);
+            if (result.error)
+                std::fprintf(stderr, "Stage recovery retry: %s\n", result.error.message.c_str());
             CHECK(result.state == ConfigSaveState::kCommitted);
             CHECK(result.preservation == ConfigPreservationState::kVerified);
             preserved = result.preservedPath;
