@@ -514,6 +514,18 @@ Error updateProfileFromImportDraft(const std::filesystem::path &root, const Cont
     return Error::success();
 }
 
+ConfigReconcileResult reconcileContentImportDraft(const std::filesystem::path &root,
+    std::string_view targetId, std::string_view draftId) {
+    std::filesystem::path path;
+    if (Error e = draftPath(root, targetId, draftId, path))
+        return {ConfigReconcileState::kBlocked, std::move(e)};
+    return Config::reconcileSaveTransactionDetailed(path, kPortableIniLimit, IniValueEncoding::kManaged,
+        [&](const Config &file) {
+            ContentImportDraft ignored;
+            return decodeDraft(file, targetId, draftId, ignored);
+        }, "draft");
+}
+
 Error inspectDraftModReferences(const std::filesystem::path &root, std::string_view localId,
                                 std::vector<DraftModReference> &out) {
     if (!validLocalContentId(localId) || !root.is_absolute())
