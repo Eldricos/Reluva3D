@@ -1072,6 +1072,79 @@ void testStageRecoveryInterruption(const std::filesystem::path &tmp) {
     }
 }
 
+void testReceiptOnlyEvidence(const std::filesystem::path &tmp) {
+    const auto path = tmp / "process.ini";
+    Config file;
+    CHECK(!file.loadStrict(path, true));
+    file.set("test", "value", "older");
+    CHECK(!file.saveRecoverable());
+    file.set("test", "value", "old");
+    CHECK(!file.saveRecoverable());
+    if (!runInterruptedWorker(tmp, "prepare")) {
+        CHECK(false);
+        return;
+    }
+    std::vector<ConfigStageObservation> stages;
+    CHECK(!Config::inspectStages(path, stages));
+    std::filesystem::path stage;
+    for (const auto &item : stages)
+        if (item.state == ConfigStageState::kMatchingReceipt)
+            stage = item.path;
+    CHECK(!stage.empty());
+    if (stage.empty())
+        return;
+    auto receipt = stage;
+    receipt += ".receipt";
+    std::ifstream receiptInput(receipt, std::ios::binary);
+    CHECK(receiptInput.is_open());
+    const std::string receiptBytes((std::istreambuf_iterator<char>(receiptInput)),
+                                    std::istreambuf_iterator<char>());
+    receiptInput.close();
+    ConfigStageRecovery inspection;
+    CHECK(!Config::inspectStageRecovery(path, stage, inspection));
+    const auto result = Config::confirmStageRecovery(inspection);
+    CHECK(result.state == ConfigSaveState::kCommitted);
+    CHECK(result.preservation == ConfigPreservationState::kVerified);
+    const auto unrelatedReceipt = tmp / ".reluva-config-unrelated.receipt";
+    std::ofstream(unrelatedReceipt, std::ios::binary) << "unrelated";
+    for (unsigned pass = 0; pass < 2; ++pass) {
+        CHECK(!Config::inspectStages(path, stages));
+        unsigned retained = 0, unrelated = 0;
+        for (const auto &item : stages) {
+            if (item.path == receipt) {
+                CHECK(item.state == ConfigStageState::kReceiptOnly);
+                ++retained;
+            }
+            if (item.path == unrelatedReceipt) {
+                CHECK(item.state == ConfigStageState::kReceiptOnly);
+                ++unrelated;
+            }
+        }
+        CHECK(retained == 1);
+        CHECK(unrelated == 1);
+        CHECK(Config::inspectStageRecovery(path, receipt, inspection));
+        CHECK(Config::inspectStageRecovery(path, stage, inspection));
+        CHECK(Config::inspectStageRecovery(path, result.preservedPath, inspection));
+        CHECK(Config::confirmStageRecovery(inspection).state == ConfigSaveState::kFailed);
+        CHECK(!std::filesystem::exists(stage));
+        CHECK(std::filesystem::exists(result.preservedPath));
+        std::ifstream retainedInput(receipt, std::ios::binary);
+        CHECK(retainedInput.is_open());
+        const std::string actual((std::istreambuf_iterator<char>(retainedInput)),
+                                 std::istreambuf_iterator<char>());
+        CHECK(actual == receiptBytes);
+        std::ifstream unrelatedInput(unrelatedReceipt, std::ios::binary);
+        CHECK(unrelatedInput.is_open());
+        const std::string unrelatedBytes((std::istreambuf_iterator<char>(unrelatedInput)),
+                                         std::istreambuf_iterator<char>());
+        CHECK(unrelatedBytes == "unrelated");
+    }
+    CHECK(!file.loadStrict(path));
+    CHECK(file.get("test", "value") == "old");
+    CHECK(!file.loadBackup(path));
+    CHECK(file.get("test", "value") == "older");
+}
+
 void testPersistenceAudit(const std::filesystem::path &tmp) {
     const auto path = tmp / "audit.ini";
     Config file;
@@ -1780,6 +1853,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"explicit orphan stage preservation", testStageRecovery},
     {"orphan stage preservation failure injection", testStageRecoveryFailures},
     {"orphan stage preservation process interruption", testStageRecoveryInterruption},
+    {"receipt-only evidence remains non-destructive", testReceiptOnlyEvidence},
     {"persistence audit regressions", testPersistenceAudit},
     {"unexpected transaction changes", testUnexpectedTransactionChanges},
     {"late publication destination changes", testLatePublicationChanges},
