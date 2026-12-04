@@ -83,8 +83,8 @@ from the same heap.
 - **`GetBoneIndex`** (0x456db0): the bone's override; to add one, the
   first unused (bone -1) or a new one, zeroed but for its bone.
 - **`SetBoneAngles`** (0x452a10, 0x456280): the override found or added,
-  its three angle flags replaced, the angle blend's length and start
-  kept, the matrix made as multiplayer's (the angles moved onto the axes
+  its three angle flags replaced, the angle blend's length kept and its
+  start the Ghoul2 clock's time (below), the matrix made as multiplayer's (the angles moved onto the axes
   the bone turns about, in the bone's own frame); the model's cached
   skeleton frame made stale (148 set to 0).
 - **`SetSurfaceOnOff`** (0x45a7b0): the surface's override (a generated
@@ -106,6 +106,21 @@ shader, flags, bias and root surface, a surface's index and flags,
 removing bolts and models, attaching a model to another's bolt (the
 model's place times 1024 plus the bolt) or an entity (the entity times
 2^20 added), and a matrix's origin or axis.
+
+### The Ghoul2 clock
+
+Ghoul2 keeps its own time and never uses the one it's given: every call
+that takes a time reads `G2API_GetTime` (0x450ea0) instead: setting,
+getting and pausing an animation (0x4524c0, 0x45251a, 0x452580,
+0x452733, 0x45277c), setting angles (0x452a33, by index 0x4528dc), the
+bolt matrix (0x452f03), collision (0x4532cd) and posing a model to draw
+it (0x4676e8). It keeps two clocks (0x12de70c): the server's, set as the
+level starts at 1000 ms (0x43725a), in the frames that settle it
+(0x4372ff, 0x43738b) and each frame (0x437f05); and the client's, set
+just before the client game draws a frame (0x40225b). `G2API_SetTime`
+(0x450e70) lets the client's go (0) once it is more than 200 ms ahead
+of the server's; the time is the client's while it's set, else the
+server's. A saved game's time put back sets neither.
 
 ### Collision
 
@@ -187,6 +202,15 @@ five functions, and answers the Ghoul2 slots above from the records in
 the game's memory, its own vectors' buffers from the process heap.
 Each mesh and skeleton is read once (`parseGlm`, `parseGla`) for its
 surface and bone names.
+
+**Time:** `SpGameHost` keeps the two Ghoul2 clocks, set where the
+original's are (the level's start, its settling and loading frames,
+each frame, and the client game's frames, its loading screen's
+included), and every call above reads them as the original's do; the
+Play page poses models to draw them at the same time, not the view's.
+The game gives an angle override's time as 0, so taking the call's own
+would end its blend (80 ms for some of the head's bones) at once *(seen
+in a save's records, December 2026)*.
 
 **Posing:** for a bolt's matrix (`GetBoltMatrix`), an instance's records
 are handed to multiplayer's posing code (`Ghoul2Instances::setInstance`:

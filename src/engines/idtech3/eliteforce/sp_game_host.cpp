@@ -270,6 +270,7 @@ Error SpGameHost::startLevel(const std::string &mapName, std::shared_ptr<const B
     // linking itself into the camera's tags) would otherwise be due at 0,
     // which is never.
     _levelTime = kStartTimeMs;
+    setGhoul2Clock(_levelTime, 0); // jk2sp.exe 0x43725a, as each server time below
     const uint32_t now = clock ? clock()
                                : uint32_t(std::chrono::duration_cast<std::chrono::milliseconds>(
                                               std::chrono::steady_clock::now().time_since_epoch())
@@ -302,6 +303,7 @@ Error SpGameHost::startLevel(const std::string &mapName, std::shared_ptr<const B
         if (Error e = callGame(kRunFrame, {uint32_t(_levelTime)}))
             return e;
         _levelTime += kSettleFrameMs;
+        setGhoul2Clock(_levelTime, 0);
     }
     // The server's and the system's settings, for the client game (as the
     // original's server sets them once the game is loaded).
@@ -327,6 +329,7 @@ Error SpGameHost::connectPlayer(const std::string &userinfo, std::string &refuse
     if (_jedi)
         for (int32_t ms = 0; ms < kLoadingMs; ms += kFrameMs) {
             _levelTime += kFrameMs;
+            setGhoul2Clock(_levelTime, 0);
             if (Error e = callGame(kRunFrame, {uint32_t(_levelTime)}))
                 return e;
         }
@@ -420,6 +423,7 @@ void SpGameHost::updateVoiceVolumes() {
 
 Error SpGameHost::runFrame(bool snapshot) {
     _levelTime += kFrameMs;
+    setGhoul2Clock(_levelTime, 0);
     updateVoiceVolumes();
     if (Error e = callGame(kRunFrame, {uint32_t(_levelTime)}))
         return e;
@@ -1487,6 +1491,7 @@ Error SpGameHost::drawClientFrame(int32_t time) {
     _pictures.clear();
     _shots.clear();
     syncCvars();
+    setGhoul2Clock(time, 1); // jk2sp.exe 0x40225b, as the loading screen's below
     uint32_t ignored = 0;
     const Error e = _cpu->call(_cgameVmMain, {kCgDrawActiveFrame, uint32_t(time), 0}, ignored);
     _lastScene = std::move(_scene);
@@ -1510,6 +1515,7 @@ Error SpGameHost::drawLoadingFrame() {
     _pictures.clear();
     _shots.clear();
     _color = {1, 1, 1, 1};
+    setGhoul2Clock(_levelTime, 1);
     uint32_t ignored = 0;
     const Error e = _cpu->call(_cgameVmMain, {kCgDrawActiveFrame, uint32_t(_levelTime), 0}, ignored);
     _lastScene = std::move(_scene);

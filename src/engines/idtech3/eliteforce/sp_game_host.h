@@ -338,6 +338,13 @@ public:
     int32_t snapshotCount() const { return _snapshotNumber; }
 
     int32_t levelTime() const { return _levelTime; }
+    /**
+     * Jedi Outcast's Ghoul2 clock (jk2sp.exe 0x450ea0): the client's time
+     * while it's set, else the server's. Every Ghoul2 call that takes a
+     * time reads this instead of the one it's given, as posing a model to
+     * draw it does.
+     */
+    int32_t ghoul2Time() const { return _ghoul2Clocks[1] ? _ghoul2Clocks[1] : _ghoul2Clocks[0]; }
     // What the game's table says: its entities, how big each is, how many
     // are in use.
     uint32_t entities() const;
@@ -507,6 +514,8 @@ private:
     bool ghoul2SetAngles(x86::Cpu &c, uint32_t info, int32_t record, int firstArg);
     bool ghoul2SetAnimation(x86::Cpu &c, uint32_t info, int32_t record, int firstArg);
     bool ghoul2GetAnimation(x86::Cpu &c, uint32_t info, int32_t record, int firstArg);
+    // One of the Ghoul2 clocks set (0 the server's, 1 the client's).
+    void setGhoul2Clock(int32_t time, int clock);
     // `count` bone records from `first`, just loaded: each turned one's
     // drawn matrix made its turn's where it's zero.
     void fillDrawnMatrices(uint32_t first, uint32_t count);
@@ -610,6 +619,7 @@ private:
     std::vector<std::pair<Vec3f, Vec3f>> _tempBoxes; // CM_TempBoxModel's box
     static constexpr uint32_t kTempBoxModel = 255;
     int32_t _levelTime = 0;
+    std::array<int32_t, 2> _ghoul2Clocks{}; // the server's, the client's (ms)
     uint64_t _startMs = 0;
 };
 

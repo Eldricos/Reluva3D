@@ -786,9 +786,10 @@ void SpPlayPage::start(int index, int32_t loadMode, raven::SaveReader *save) {
         return stop("The game refused the player: " + refused);
     _scene->setHandles({&_game->models(), &_game->skins(), &_game->shaders()});
     // Jedi Outcast's Ghoul2 models, posed as its records in the game's
-    // memory say.
-    _scene->ghoul2Poses = [this](int32_t instance, int32_t time, std::vector<Ghoul2Pose> &out) {
-        return _game && _game->ghoul2Drawn(uint32_t(instance), time, out);
+    // memory say, at the Ghoul2 clock's time rather than the view's
+    // (jk2sp.exe 0x4676e8).
+    _scene->ghoul2Poses = [this](int32_t instance, int32_t, std::vector<Ghoul2Pose> &out) {
+        return _game && _game->ghoul2Drawn(uint32_t(instance), _game->ghoul2Time(), out);
     };
     // As it loads, the client game asks for the screen: its loading screen
     // (the level's picture, what's loading) under the menus' text.

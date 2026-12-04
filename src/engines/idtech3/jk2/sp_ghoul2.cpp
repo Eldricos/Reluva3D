@@ -233,7 +233,8 @@ bool SpGameHost::ghoul2Collide(int32_t n, const Vec3f &start, const Vec3f &end, 
                                jk2::Ghoul2Trace type, int lod, bool replaced, std::vector<jk2::Ghoul2Hit> &hits,
                                TraceResult &t) {
     // The entity's instance (0x160), its model scale (0xe8); not a saber's
-    // blade (CONTENTS_LIGHTSABER), which keeps its box.
+    // blade (CONTENTS_LIGHTSABER), which keeps its box. Posed at the
+    // Ghoul2 clock's time (0x4532cd).
     constexpr uint32_t kGhoul2 = 0x160;
     constexpr uint32_t kModelScale = 0xe8;
     constexpr uint32_t kLightsaber = 0x40000;
@@ -241,7 +242,7 @@ bool SpGameHost::ghoul2Collide(int32_t n, const Vec3f &start, const Vec3f &end, 
     if (!ent || (_cpu->read32(ent + uint32_t(_entity.contents)) & kLightsaber))
         return true;
     std::vector<Ghoul2Pose> models;
-    if (!ghoul2Drawn(ent + kGhoul2, _levelTime, models) || models.empty())
+    if (!ghoul2Drawn(ent + kGhoul2, ghoul2Time(), models) || models.empty())
         return true;
     // A client's model stands on its player's origin, turned only by its
     // yaw (0xac); anything else's by its own angles.
@@ -301,6 +302,14 @@ const SpGameHost::Ghoul2Files *SpGameHost::ghoul2FilesOf(uint32_t info) {
     return info && _cpu->valid(info, kInfoSize) ? ghoul2Files(_cpu->string(info + kFileName, 64)) : nullptr;
 }
 
+void SpGameHost::setGhoul2Clock(int32_t time, int clock) {
+    // As G2API_SetTime (jk2sp.exe 0x450e70): the client's clock is let go
+    // once it runs more than 200 ms ahead of the server's.
+    _ghoul2Clocks[size_t(clock)] = time;
+    if (_ghoul2Clocks[1] > _ghoul2Clocks[0] + 200)
+        _ghoul2Clocks[1] = 0;
+}
+
 void SpGameHost::fillDrawnMatrices(uint32_t first, uint32_t count) {
     // Reluva's older saves have each turned bone's second matrix zero,
     // which jk2sp.exe would draw as a bone shrunk to nothing: it's given
@@ -342,7 +351,8 @@ int32_t SpGameHost::ghoul2BoneRecord(uint32_t info, const std::string &name, boo
 bool SpGameHost::ghoul2SetAngles(x86::Cpu &c, uint32_t info, int32_t record, int first) {
     // (…, angles, flags, up, right, forward, model list, blend time, time),
     // from argument `first`: as jk2sp.exe's (0x456280), the record's angle
-    // flags replaced, its blend's time and start kept, and its matrices made
+    // flags replaced, its blend's length kept and its start the Ghoul2
+    // clock's (the time given unused, 0x452a33), and its matrices made
     // from the angles in the bone's own frame. The model's cached pose is
     // made stale (0x452a5d).
     const Ghoul2Files *files = ghoul2FilesOf(info);
@@ -360,7 +370,7 @@ bool SpGameHost::ghoul2SetAngles(x86::Cpu &c, uint32_t info, int32_t record, int
         jk2::Ghoul2Instances::Axis(c.arg(first + 3)), jk2::Ghoul2Instances::Axis(c.arg(first + 4)));
     _cpu->write32(r + kBoneFlags, uint32_t((int32_t(_cpu->read32(r + kBoneFlags)) & ~kAngleFlags) | flags));
     _cpu->write32(r + kBoneAngleBlendTime, c.arg(first + 6));
-    _cpu->write32(r + kBoneAngleBlendStart, c.arg(first + 7));
+    _cpu->write32(r + kBoneAngleBlendStart, uint32_t(ghoul2Time()));
     for (uint32_t i = 0; i < 12; ++i) {
         _cpu->write32(r + kBoneMatrix + 4 * i, floatWord(m[i]));
         _cpu->write32(r + kBoneDrawnMatrix + 4 * i, floatWord(m[i]));
@@ -373,7 +383,8 @@ bool SpGameHost::ghoul2SetAnimation(x86::Cpu &c, uint32_t info, int32_t record, 
     // (…, start frame, end frame, flags, speed, time, frame to start at or
     // -1, blend time or -1), from argument `first`: the animation as
     // multiplayer's makes it (Ghoul2Instances::makeAnimation), written into
-    // the record with its other flags kept.
+    // the record with its other flags kept; started at the Ghoul2 clock's
+    // time, not the one given (0x4524c0).
     if (record < 0)
         return false;
     const uint32_t r = vectorAt(info + kBones, kBoneSize, uint32_t(record));
@@ -388,9 +399,9 @@ bool SpGameHost::ghoul2SetAnimation(x86::Cpu &c, uint32_t info, int32_t record, 
     old.blendTime = int32_t(_cpu->read32(r + kBoneBlendTime));
     old.blendFrame = asFloat(_cpu->read32(r + kBoneBlendFrame));
     old.blendLerpFrame = int32_t(_cpu->read32(r + kBoneBlendLerpFrame));
-    const G2::Animation a = G2::makeAnimation(
-        &old, int32_t(c.arg(first)), int32_t(c.arg(first + 1)), int32_t(c.arg(first + 2)), asFloat(c.arg(first + 3)),
-        int32_t(c.arg(first + 4)), asFloat(c.arg(first + 5)), int32_t(c.arg(first + 6)));
+    const G2::Animation a = G2::makeAnimation(&old, int32_t(c.arg(first)), int32_t(c.arg(first + 1)),
+                                              int32_t(c.arg(first + 2)), asFloat(c.arg(first + 3)), ghoul2Time(),
+                                              asFloat(c.arg(first + 5)), int32_t(c.arg(first + 6)));
     _cpu->write32(r + kBoneFlags, uint32_t((int32_t(_cpu->read32(r + kBoneFlags)) & ~kAnimFlags) | a.flags));
     _cpu->write32(r + kBoneStartFrame, uint32_t(a.startFrame));
     _cpu->write32(r + kBoneEndFrame, uint32_t(a.endFrame));
@@ -415,8 +426,9 @@ bool SpGameHost::ghoul2HasModels(uint32_t handleAddress) const {
 
 bool SpGameHost::ghoul2GetAnimation(x86::Cpu &c, uint32_t info, int32_t record, int first) {
     // (…, time, &frame, &start, &end, &flags, &speed, models), from argument
-    // `first`: where an animation playing (overriding or looping) is; a
-    // paused one where it was paused. None: all 0, and false.
+    // `first`: where an animation playing (overriding or looping) is at the
+    // Ghoul2 clock's time (0x45251a); a paused one where it was paused.
+    // None: all 0, and false.
     const uint32_t out[5] = {c.arg(first + 1), c.arg(first + 2), c.arg(first + 3), c.arg(first + 4), c.arg(first + 5)};
     auto clear = [&] {
         for (const uint32_t o : out)
@@ -439,8 +451,8 @@ bool SpGameHost::ghoul2GetAnimation(x86::Cpu &c, uint32_t info, int32_t record, 
     int next = 0;
     float towards = 0;
     jk2::Ghoul2Instances::animationFrames(start, end, flags, speed, int32_t(_cpu->read32(r + kBoneStartTime)),
-                                          paused ? paused : int32_t(c.arg(first)), files->skeleton.frameCount, current,
-                                          next, towards);
+                                          paused ? paused : ghoul2Time(), files->skeleton.frameCount, current, next,
+                                          towards);
     const uint32_t values[5] = {floatWord(float(current) + towards), uint32_t(start), uint32_t(end), uint32_t(flags),
                                 floatWord(speed)};
     for (int i = 0; i < 5; ++i)
@@ -710,10 +722,12 @@ void SpGameHost::addGhoul2Imports() {
         return range(c, c.arg(0), int32_t(c.arg(1)));
     });
     // Pausing: a paused animation started later by the pause's length when
-    // it goes on; a playing one stopped where it is.
-    auto pause = [this](uint32_t info, int32_t record, int32_t time) -> uint32_t {
+    // it goes on; a playing one stopped where it is. Both at the Ghoul2
+    // clock's time, not the one given (0x452733).
+    auto pause = [this](uint32_t info, int32_t record) -> uint32_t {
         if (!info || record < 0 || uint32_t(record) >= vectorCount(info + kBones, kBoneSize))
             return 0;
+        const int32_t time = ghoul2Time();
         const uint32_t r = vectorAt(info + kBones, kBoneSize, uint32_t(record));
         if (const int32_t paused = int32_t(_cpu->read32(r + kBonePauseTime))) {
             _cpu->write32(r + kBoneStartTime, _cpu->read32(r + kBoneStartTime) + uint32_t(time - paused));
@@ -725,10 +739,9 @@ void SpGameHost::addGhoul2Imports() {
     };
     slot("G2API_PauseBoneAnim", [this, pause](x86::Cpu &c) {
         // (CGhoul2Info *, bone name, time)
-        return pause(c.arg(0), ghoul2BoneRecord(c.arg(0), c.string(c.arg(1), 64), false), int32_t(c.arg(2)));
+        return pause(c.arg(0), ghoul2BoneRecord(c.arg(0), c.string(c.arg(1), 64), false));
     });
-    slot("G2API_PauseBoneAnimIndex",
-         [pause](x86::Cpu &c) { return pause(c.arg(0), int32_t(c.arg(1)), int32_t(c.arg(2))); });
+    slot("G2API_PauseBoneAnimIndex", [pause](x86::Cpu &c) { return pause(c.arg(0), int32_t(c.arg(1))); });
     slot("G2API_IsPaused", [this](x86::Cpu &c) -> uint32_t {
         // (CGhoul2Info *, bone name)
         const int32_t record = ghoul2BoneRecord(c.arg(0), c.string(c.arg(1), 64), false);
@@ -950,7 +963,8 @@ void SpGameHost::addGhoul2Imports() {
     slot("G2API_GetBoltMatrix", [this](x86::Cpu &c) -> uint32_t {
         // (CGhoul2Info_v &, model, bolt, &matrix out, angles, origin, time,
         // models, scale): the bolt in the world, posed as the instance's
-        // records say at that time. Its rows made of length 1 and not
+        // records say at the Ghoul2 clock's time, not the one given
+        // (0x452f03). Its rows made of length 1 and not
         // turned further, unlike multiplayer 1.02's (jk2sp.exe 0x452e70).
         // The game measures the spine's twist from the motion bolt, so a
         // turn here would twist every player and NPC.
@@ -967,7 +981,7 @@ void SpGameHost::addGhoul2Imports() {
             return {asFloat(_cpu->read32(a)), asFloat(_cpu->read32(a + 4)), asFloat(_cpu->read32(a + 8))};
         };
         Bone34 m{};
-        if (!_g2Pose->boltMatrix(handle, int32_t(c.arg(1)), int32_t(c.arg(2)), int32_t(c.arg(6)), vec(c.arg(4)),
+        if (!_g2Pose->boltMatrix(handle, int32_t(c.arg(1)), int32_t(c.arg(2)), ghoul2Time(), vec(c.arg(4)),
                                  vec(c.arg(5)), vec(c.arg(8)), m, true))
             return 0;
         for (uint32_t k = 0; k < 12; ++k)
