@@ -55,6 +55,10 @@ public:
         if (!_focused)
             return;
         _resolver.event(ev);
+        if (ev.type == EventType::kJoyRemoved) {
+            _armed = false;
+            _last = 0;
+        }
         // Reconcile digital outputs on every event, not only on the next
         // timed sample. A complete key or button tap can fit between ticks.
         struct Reconcile {
@@ -101,7 +105,7 @@ public:
                 player.input(native);
             return;
         }
-        if (ev.type == EventType::kMouseWheel &&
+        if (ev.type == EventType::kMouseWheel && ev.wheelY != 0 &&
             input::reservesNativeBinding(_reserved, ev.wheelY > 0 ? "wheel:up" : "wheel:down", {})) {
             return;
         }

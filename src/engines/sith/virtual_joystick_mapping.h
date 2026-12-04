@@ -71,8 +71,13 @@ public:
             _armed = false;
             return;
         }
-        if (_focused)
+        if (_focused) {
             _resolver.event(ev);
+            if (ev.type == EventType::kJoyRemoved) {
+                _resolver.beginFrame();
+                _armed = false;
+            }
+        }
     }
 
     void setGameplay(bool gameplay) {
@@ -98,7 +103,11 @@ public:
         _resolver.setBindingAliases(aliases);
         for (int j = 0; j < 2; ++j)
             _resolver.controller(j, connected[j] ? &pads[j] : nullptr);
-        if (_focused && _gameplay && !_armed) {
+        if (!enabled) {
+            _resolver.beginFrame();
+            _armed = false;
+        }
+        if (enabled && _focused && _gameplay && !_armed) {
             bool neutral = true;
             for (int i = 0; i < 2; ++i)
                 for (const auto &id : _ids[i])

@@ -1264,6 +1264,14 @@ void testNetImmersePointerOwnership() {
     }
     sink.events.clear();
     keyEvent(EventType::kKeyDown, 'a');
+    Event removed{};
+    removed.type = EventType::kJoyRemoved;
+    pointer.event(sink, removed);
+    CHECK(sink.events.size() >= 2);
+    CHECK(sink.events[1].type == EventType::kKeyUp);
+    keyEvent(EventType::kKeyUp, 'a');
+    sink.events.clear();
+    keyEvent(EventType::kKeyDown, 'a');
     Event focus{};
     focus.type = EventType::kFocusLost;
     pointer.event(sink, focus);
@@ -1325,8 +1333,18 @@ void testSithVirtualJoystickMapping() {
     mapping.setGameplay(false);
     sample();
     CHECK(sink.pads[0].buttons & (1u << kPadSouth));
+    mapping.setGameplay(true);
     mapping.sample(sys, sink, false);
     CHECK(!sink.connected[0] && !sink.connected[1]);
+    sample();
+    CHECK(!(sink.pads[0].buttons & ((1u << kPadSouth) | (1u << kPadWest))));
+    SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, false);
+    SDL_UpdateJoysticks();
+    sample();
+    SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, true);
+    SDL_UpdateJoysticks();
+    sample();
+    CHECK(sink.pads[0].buttons & (1u << kPadWest));
     SDL_CloseJoystick(joystick);
     SDL_DetachVirtualJoystick(id);
 }

@@ -999,3 +999,11 @@ cannot leave held output after frame clearing. Unreal clears pending output
 on focus loss or joystick removal and retires expired transient edge markers
 at frame boundaries. Regression coverage checks immediate command release,
 removal, focus loss and repeated wheel input across frames.
+
+Generations and Harbinger observe physical keys during text entry without
+emitting mapped commands, and rearm only after leaving text entry and reaching
+neutral. Their shared pointer adapter and NetImmerse release mapped output on
+joystick removal; native held inputs remain separate. NetImmerse preserves
+horizontal-only wheel events. Sith requires fresh neutral rearming following
+joystick removal or disabled virtual-controller sampling. Regression cases
+cover NetImmerse immediate release and Sith disable/re-enable recovery.

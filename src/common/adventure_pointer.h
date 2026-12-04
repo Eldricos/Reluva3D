@@ -104,8 +104,11 @@ public:
                 _y = float(ev.mouseY);
                 _positionKnown = true;
             }
-            if (!_text || ev.type != EventType::kKeyDown)
-                _resolver.event(ev);
+            _resolver.event(ev);
+            if (ev.type == EventType::kJoyRemoved) {
+                _armed = false;
+                _last = 0;
+            }
             // Every consumed event must reconcile mapped digital state,
             // including events that are reserved from the native path.
             struct Reconcile {
@@ -242,7 +245,7 @@ private:
     }
     void syncDigital() {
         auto value = [&](const char *id) {
-            return _armed ? std::abs(_resolver.value(id)) : 0.0f;
+            return _armed && !_text ? std::abs(_resolver.value(id)) : 0.0f;
         };
         const char *buttons[] = {"left_click", "right_click", "middle_click"};
         for (int i = 0; i < (_generations ? 3 : 2); ++i) {
@@ -288,10 +291,10 @@ private:
         bool neutral = true;
         for (const auto &a : _actions)
             neutral &= std::abs(_resolver.value(a.id)) < .05f;
-        if (!_armed)
+        if (!_armed && !_text)
             _armed = neutral;
         auto value = [&](const char *id) {
-            return _armed ? std::clamp(std::abs(_resolver.value(id)), 0.0f, 1.0f) : 0.0f;
+            return _armed && !_text ? std::clamp(std::abs(_resolver.value(id)), 0.0f, 1.0f) : 0.0f;
         };
         if (!_positionKnown) {
             _x = width / 2.0f;
