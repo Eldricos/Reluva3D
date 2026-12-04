@@ -62,7 +62,9 @@ on their pages in `formats/` and `systems/`.
    the objects, by the program's own readers; then the scripts decoded
    and the text alignment and flags traced; left: flags no code reads.
    `shiplist.txt` read as the program reads it, by its headings
-   ([formats/shiplist.md](formats/shiplist.md)). The opening movie, inside `SFC2Intro.exe`, came later: it
+   ([formats/shiplist.md](formats/shiplist.md)), and what its numbers
+   become in a battle: the systems, the damage chart and power
+   ([systems/ship-systems.md](systems/ship-systems.md)). The opening movie, inside `SFC2Intro.exe`, came later: it
    plays before the game ([formats/intro.md](formats/intro.md)).
 4. **Hosting spike (a gate)** (done): `StarFleet2.exe` loaded in the x86
    emulator: it runs its start-up, reads its first files and settings,

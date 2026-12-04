@@ -219,11 +219,9 @@ A name's place in its list is what's stored.
 
 ## Open questions
 
-- How each system's boxes work in a battle once made: damage, power,
-  repair. The systems' pages are still to come.
-- How the battle's ship display draws a facing's strength as its row
-  of dots.
 - What the special roles the list lacks (V, E, T, Q, q, P, L, I) were
   meant for; to the game they are none.
-- How 2.0.3.6 treats ADD6 and ADD12 named in a mount, beside the ADD_6
-  and ADD_12 columns' systems.
+
+How the systems work once made (damage, the damage chart, power, the
+shield display, and 2.0.3.6's ADD racks) is on
+[ship-systems.md](../systems/ship-systems.md).
