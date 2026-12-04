@@ -565,6 +565,17 @@ This is an observational coordinated-writer check, not an atomic
 directory lock or a guarantee against hostile mutation or identity reuse.
 Build and execution remain pending; CI 2369 covers the preceding commit.
 
+### Nested save publication ownership
+
+Reserve each new output parent exclusively and retain its observed native
+identity. Reuse only directories created by this operation; refuse
+unexpected preexisting nested directories and detected substitution.
+Recheck tracked parents through publication and completion. Fixtures
+cover shared-parent success, foreign parent refusal and replacement
+between files, preserving the original output. This remains an
+observational coordinated-writer contract, not race-proof containment.
+Build and regression execution pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

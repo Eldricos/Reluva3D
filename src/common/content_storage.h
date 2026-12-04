@@ -649,6 +649,19 @@ inline ContentSavePublicationResult publishContentSaveMigration(
             return Error::fail("Save destination reservation identity changed");
         return Error::success();
     };
+    std::map<std::filesystem::path, std::pair<uint64_t, uint64_t>> ownedParents;
+    const auto checkParents = [&]() -> Error {
+        if (Error e = checkReservation())
+            return e;
+        for (const auto &[path, identity] : ownedParents) {
+            std::pair<uint64_t, uint64_t> current;
+            if (Error e = contentStorageDetail::directoryIdentity(path, current))
+                return e;
+            if (current != identity)
+                return Error::fail("Save output parent identity changed");
+        }
+        return Error::success();
+    };
     if (fault && fault(ContentSavePublicationPoint::kReserved))
         return incomplete(Error::fail("Injected save destination reservation interruption"));
     for (const auto &entry : checked) {
@@ -656,37 +669,36 @@ inline ContentSavePublicationResult publishContentSaveMigration(
             return incomplete(Error::fail("Injected save file publication interruption"));
         if (Error e = validateContentWriteBoundary(destination, sources))
             return incomplete(std::move(e));
-        if (Error e = checkReservation())
+        if (Error e = checkParents())
             return incomplete(std::move(e));
         const auto file = destination / entry.relative;
         auto parent = destination;
         for (const auto &part : entry.relative.parent_path()) {
             parent /= part;
-            if (Error e = checkReservation())
+            if (Error e = checkParents())
                 return incomplete(std::move(e));
             if (Error e = validateContentWriteBoundary(parent, sources))
                 return incomplete(std::move(e));
+            if (ownedParents.contains(parent))
+                continue;
             ec.clear();
 #if defined(_WIN32)
-            std::filesystem::create_directory(parent, ec);
-            if (ec)
-                return incomplete(Error::fail("Cannot create save output parent"));
+            if (!std::filesystem::create_directory(parent, ec) || ec)
+                return incomplete(Error::fail("Cannot exclusively create save output parent"));
 #else
-            const bool created = ::mkdir(parent.c_str(), 0700) == 0;
-            if (!created && errno != EEXIST)
-                return incomplete(Error::fail("Cannot create save output parent"));
-            if (created) {
-                std::filesystem::permissions(parent, std::filesystem::perms::owner_all,
-                    std::filesystem::perm_options::replace, ec);
-                if (ec)
-                    return incomplete(Error::fail("Cannot restrict save output parent permissions"));
-            }
+            if (::mkdir(parent.c_str(), 0700) != 0)
+                return incomplete(Error::fail("Cannot exclusively create save output parent"));
+            std::filesystem::permissions(parent, std::filesystem::perms::owner_all,
+                std::filesystem::perm_options::replace, ec);
+            if (ec)
+                return incomplete(Error::fail("Cannot restrict save output parent permissions"));
 #endif
-            const auto status = std::filesystem::symlink_status(parent, ec);
-            if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(parent, status))
-                return incomplete(Error::fail("Unsafe save output parent"));
+            std::pair<uint64_t, uint64_t> identity;
+            if (Error e = contentStorageDetail::directoryIdentity(parent, identity))
+                return incomplete(std::move(e));
+            ownedParents.emplace(parent, identity);
         }
-        if (Error e = checkReservation())
+        if (Error e = checkParents())
             return incomplete(std::move(e));
 #if defined(_WIN32)
         auto *handle = _wfopen(contentWindowsPath(file).c_str(), L"wbx");
@@ -724,13 +736,13 @@ inline ContentSavePublicationResult publishContentSaveMigration(
         if (fault && fault(ContentSavePublicationPoint::kAfterFile))
             return incomplete(Error::fail("Injected save output verification interruption"));
     }
-    if (Error e = checkReservation())
+    if (Error e = checkParents())
         return incomplete(std::move(e));
     if (Error e = inspectPublishedSaveMigration(destination, sources, checked, byteLimit))
         return incomplete(std::move(e));
     if (fault && fault(ContentSavePublicationPoint::kBeforeCompletion))
         return incomplete(Error::fail("Injected save completion interruption"));
-    if (Error e = checkReservation())
+    if (Error e = checkParents())
         return incomplete(std::move(e));
     if (Error e = inspectPublishedSaveMigration(destination, sources, checked, byteLimit))
         return incomplete(std::move(e));
@@ -763,7 +775,7 @@ inline ContentSavePublicationResult publishContentSaveMigration(
     if (!synced || !closed)
         return incomplete(Error::fail("Cannot synchronize save publication parent"));
 #endif
-    if (Error e = checkReservation())
+    if (Error e = checkParents())
         return incomplete(std::move(e));
     if (Error e = inspectPublishedSaveMigration(destination, sources, checked, byteLimit))
         return incomplete(std::move(e));
@@ -776,7 +788,7 @@ inline ContentSavePublicationResult publishContentSaveMigration(
         if (actual != input.bytes)
             return incomplete(Error::fail("Save migration source changed during publication"));
     }
-    if (Error e = checkReservation())
+    if (Error e = checkParents())
         return incomplete(std::move(e));
     return {ContentSavePublicationState::kPublished, Error::success()};
 }
