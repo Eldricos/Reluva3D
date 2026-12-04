@@ -564,18 +564,30 @@ inline Error prepareContentSaveMigration(const std::filesystem::path &source,
     return Error::success();
 }
 
-/** Inspect an explicitly reviewed output set without authorizing use.
- * Missing, additional or changed files are rejected. Matching bytes alone
- * do not prove that a prior publication reached its durability boundary.
+/** Read-only recovery observations; matching output is not a completion receipt. */
+enum class ContentSaveInspectionState { kAbsent, kPartial, kMatching, kDivergent };
+
+struct ContentSaveInspection {
+    ContentSaveInspectionState state = ContentSaveInspectionState::kAbsent;
+    std::vector<std::filesystem::path> matching;
+    std::vector<std::filesystem::path> missing;
+    std::vector<std::filesystem::path> changed;
+    std::vector<std::filesystem::path> unexpected;
+};
+
+/** Inspect bounded migration evidence without deleting, adopting or repairing
+ * output. Unsafe or inaccessible entries prevent a successful observation.
+ * The caller must coordinate writers and retain the reviewed byte inventory.
  */
-inline Error inspectPublishedSaveMigration(const std::filesystem::path &destination,
+inline Error inspectSaveMigrationEvidence(const std::filesystem::path &destination,
     const std::vector<ProtectedContentRoot> &sources,
-    const std::vector<ContentSaveCopyEntry> &expected, uint64_t byteLimit) {
+    const std::vector<ContentSaveCopyEntry> &expected, uint64_t byteLimit,
+    ContentSaveInspection &out) {
     if (Error e = validateContentWriteBoundary(destination, sources))
         return e;
     if (expected.empty() || expected.size() > 10000 || byteLimit == 0)
         return Error::fail("Invalid migration completion observation bounds");
-    std::map<std::filesystem::path, const ContentSaveCopyEntry *> seen;
+    std::map<std::filesystem::path, const ContentSaveCopyEntry *> pending;
     std::set<std::filesystem::path> directories;
     contentStorageDetail::SavePathIndex index;
     uint64_t expectedRemaining = byteLimit;
@@ -585,45 +597,101 @@ inline Error inspectPublishedSaveMigration(const std::filesystem::path &destinat
         if (entry.bytes.size() > expectedRemaining)
             return Error::fail("Migration observation exceeds byte budget");
         expectedRemaining -= entry.bytes.size();
-        seen.emplace(entry.relative, &entry);
+        pending.emplace(entry.relative, &entry);
         for (auto parent = entry.relative.parent_path(); !parent.empty(); parent = parent.parent_path())
             directories.insert(parent);
     }
+    ContentSaveInspection next;
     std::error_code ec;
+    const auto rootStatus = std::filesystem::symlink_status(destination, ec);
+    if (ec == std::errc::no_such_file_or_directory ||
+        (!ec && !std::filesystem::exists(rootStatus))) {
+        for (const auto &[path, entry] : pending)
+            next.missing.push_back(path);
+        out = std::move(next);
+        return Error::success();
+    }
+    if (ec || !std::filesystem::is_directory(rootStatus) || !plainContentEntry(destination, rootStatus))
+        return Error::fail("Unsafe migration observation root");
+    std::pair<uint64_t, uint64_t> identity;
+    if (Error e = contentStorageDetail::directoryIdentity(destination, identity))
+        return e;
     std::filesystem::recursive_directory_iterator it(destination, ec), end;
     if (ec)
         return Error::fail("Cannot enumerate published migration");
-    uint64_t remaining = byteLimit;
-    size_t count = 0;
+    size_t scanned = 0;
     for (; it != end; it.increment(ec)) {
-        if (ec)
-            return Error::fail("Cannot enumerate published migration");
+        if (ec || ++scanned > 65536)
+            return Error::fail("Cannot enumerate migration within entry limit");
         const auto relative = it->path().lexically_relative(destination);
+        if (!validContentSaveRelativePath(relative))
+            return Error::fail("Unsafe migration observation path");
         const auto status = it->symlink_status(ec);
         if (ec || !plainContentEntry(it->path(), status))
             return Error::fail("Unsafe published migration entry");
         if (std::filesystem::is_directory(status)) {
-            if (!directories.contains(relative))
-                return Error::fail("Unexpected migration directory");
+            if (!directories.erase(relative)) {
+                next.unexpected.push_back(relative);
+                it.disable_recursion_pending();
+            }
             continue;
         }
-        const auto expectedEntry = seen.find(relative);
-        if (!plainContentFile(it->path(), status) || expectedEntry == seen.end())
-            return Error::fail("Unexpected migration output file");
-        if (expectedEntry->second->bytes.size() > remaining)
-            return Error::fail("Migration observation exceeds byte budget");
-        std::vector<uint8_t> actual;
-        if (Error e = readContentFile(it->path(), remaining, actual))
-            return e;
-        if (actual != expectedEntry->second->bytes)
-            return Error::fail("Published migration bytes differ from reviewed output");
-        remaining -= actual.size();
-        seen.erase(expectedEntry);
-        ++count;
+        if (!plainContentFile(it->path(), status))
+            return Error::fail("Unsafe published migration file");
+        const auto entry = pending.find(relative);
+        if (entry == pending.end()) {
+            next.unexpected.push_back(relative);
+            continue;
+        }
+        const auto size = std::filesystem::file_size(it->path(), ec);
+        if (ec)
+            return Error::fail("Cannot inspect migration file size");
+        if (size != entry->second->bytes.size()) {
+            next.changed.push_back(relative);
+        } else {
+            std::vector<uint8_t> actual;
+            if (Error e = readContentFile(it->path(), size, actual))
+                return e;
+            if (actual == entry->second->bytes)
+                next.matching.push_back(relative);
+            else
+                next.changed.push_back(relative);
+        }
+        pending.erase(entry);
     }
-    if (ec || count != expected.size())
-        return Error::fail("Missing migration output or incomplete enumeration");
-    return validateContentWriteBoundary(destination, sources);
+    if (ec)
+        return Error::fail("Incomplete migration enumeration");
+    for (const auto &[path, entry] : pending)
+        next.missing.push_back(path);
+    if (Error e = validateContentWriteBoundary(destination, sources))
+        return e;
+    std::pair<uint64_t, uint64_t> current;
+    if (Error e = contentStorageDetail::directoryIdentity(destination, current))
+        return e;
+    if (current != identity)
+        return Error::fail("Migration observation root changed");
+    if (!next.changed.empty() || !next.unexpected.empty())
+        next.state = ContentSaveInspectionState::kDivergent;
+    else if (!next.missing.empty() || !directories.empty())
+        next.state = ContentSaveInspectionState::kPartial;
+    else
+        next.state = ContentSaveInspectionState::kMatching;
+    for (auto *entries : {&next.matching, &next.missing, &next.changed, &next.unexpected})
+        std::sort(entries->begin(), entries->end());
+    out = std::move(next);
+    return Error::success();
+}
+
+/** Require exact reviewed output; does not prove durable completion. */
+inline Error inspectPublishedSaveMigration(const std::filesystem::path &destination,
+    const std::vector<ProtectedContentRoot> &sources,
+    const std::vector<ContentSaveCopyEntry> &expected, uint64_t byteLimit) {
+    ContentSaveInspection observation;
+    if (Error e = inspectSaveMigrationEvidence(destination, sources, expected, byteLimit, observation))
+        return e;
+    if (observation.state != ContentSaveInspectionState::kMatching)
+        return Error::fail("Migration output is absent, incomplete or divergent");
+    return Error::success();
 }
 
 /** Publication state distinguishes incomplete new data from a refused copy. */
