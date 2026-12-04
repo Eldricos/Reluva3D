@@ -320,6 +320,17 @@ against hostile concurrent writers. Tests cover retry identity and
 frozen selections; execution and interruption-specific fixtures remain
 pending.
 
+### Storage retention and save-copy preflight
+
+Cleanup eligibility now refuses persistent storage and active sessions,
+and identifies only whole temporary session roots or rebuildable cache
+roots after boundary validation. Save-copy preflight requires an existing
+safe source, absent disjoint destination and protected-source checks.
+Neither operation deletes or copies data. Engine format validation,
+exclusive publication and actual cleanup authorization remain separate.
+Regression fixtures cover retention refusal, overlap, existing destination
+refusal and source preservation. Execution pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

@@ -291,4 +291,55 @@ inline Error prepareContentWritablePaths(const ContentWritablePaths &paths, bool
     return Error::success();
 }
 
+/** Explicit cleanup eligibility, not permission to recursively delete files. */
+inline Error validateContentCleanup(const ContentWritablePaths &paths, ContentStoragePurpose purpose,
+                                    bool temporaryVanilla, bool sessionEnded,
+                                    const std::vector<ProtectedContentRoot> &sources,
+                                    std::filesystem::path &out) {
+    if (contentStorageLifetime(purpose, temporaryVanilla) == ContentStorageLifetime::kPersistent)
+        return Error::fail("Persistent content requires a separate retention decision");
+    if (!sessionEnded)
+        return Error::fail("Storage cannot be cleaned while a session may use it");
+    if (Error e = validateContentWritablePaths(paths, temporaryVanilla, sources))
+        return e;
+    // Only whole temporary sessions or rebuildable persistent caches are
+    // eligible. Never expose an individual temporary save as a cleanup root.
+    if (temporaryVanilla || purpose == ContentStoragePurpose::kSession)
+        out = paths.session;
+    else if (purpose == ContentStoragePurpose::kCache)
+        out = paths.cache;
+    else
+        return Error::fail("Unsupported cleanup purpose");
+    return Error::success();
+}
+
+/** Check a non-destructive save-copy proposal. The engine performs format
+ * validation and copying separately; this contract never overwrites data.
+ */
+inline Error validateContentSaveCopy(const std::filesystem::path &source,
+                                     const std::filesystem::path &destination,
+                                     const std::vector<ProtectedContentRoot> &sources) {
+    std::vector<std::filesystem::path> observed;
+    if (Error e = contentStorageDetail::observeDirectory(source, observed))
+        return e;
+    if (observed.empty() || observed.back() != source)
+        return Error::fail("Save copy source must exist");
+    if (Error e = validateContentWriteBoundary(destination, sources))
+        return e;
+    bool overlaps = false;
+    if (Error e = contentStorageDetail::overlap(source, destination, overlaps))
+        return e;
+    if (overlaps)
+        return Error::fail("Save copy source and destination overlap");
+    std::error_code ec;
+    const auto status = std::filesystem::symlink_status(destination, ec);
+    if (ec == std::errc::no_such_file_or_directory)
+        return Error::success();
+    if (ec)
+        return Error::fail("Cannot inspect save copy destination");
+    if (std::filesystem::exists(status))
+        return Error::fail("Save copy destination already exists");
+    return Error::success();
+}
+
 } // namespace reluva
