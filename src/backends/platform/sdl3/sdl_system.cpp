@@ -699,6 +699,13 @@ bool SdlSystem::pollEvent(Event &out) {
             (_manualPaused || (_display.pauseOnFocusLoss && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))))
             return waitForFocus(out);
     }
+    // Configuration changes may have closed the raw source between polls.
+    // Deliver its release before opening or forwarding input from a replacement.
+    if (_rawJoystickEvents && !_controllerEvents.empty() && controllerInputAllowed()) {
+        out = _controllerEvents.front();
+        _controllerEvents.erase(_controllerEvents.begin());
+        return true;
+    }
     // Deliver device-loss notification before selecting a replacement.
     if (_joystick && !SDL_JoystickConnected(_joystick)) {
         closeRawJoystick();
@@ -793,6 +800,11 @@ bool SdlSystem::pollEvent(Event &out) {
             break;
         case SDL_EVENT_GAMEPAD_REMAPPED:
             refreshControllerMapping(ev.gdevice.which);
+            if (_rawJoystickEvents && _joystick && ev.gdevice.which == _joystickId) {
+                _rawJoystickArmed = false;
+                out.type = EventType::kJoyRemoved;
+                return true;
+            }
             break;
         case SDL_EVENT_JOYSTICK_REMOVED:
             if (_joystick && ev.jdevice.which == _joystickId) {

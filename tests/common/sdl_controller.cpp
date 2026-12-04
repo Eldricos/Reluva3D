@@ -182,6 +182,40 @@ void testRawWheelArming() {
     SDL_DetachVirtualJoystick(id);
 }
 
+// Explicit reassignment must release the old raw source before any new input.
+void testRawReassignment() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    desc.name = "Raw Reassignment Pad";
+    const auto id = SDL_AttachVirtualJoystick(&desc);
+    CHECK(id != 0);
+    auto *joystick = SDL_OpenJoystick(id);
+    CHECK(joystick != nullptr);
+    std::string key;
+    for (const auto &[candidate, name] : SdlSystem::controllerDevices())
+        if (name.starts_with("Raw Reassignment Pad"))
+            key = candidate;
+    CHECK(!key.empty());
+    sys.setControllerProfile(0, {}, key);
+    Event ev{};
+    for (int i = 0; i < 128 && sys.pollEvent(ev); ++i) {}
+    SDL_SetJoystickVirtualButton(joystick, 0, true);
+    SDL_UpdateJoysticks();
+    bool pressed = false;
+    for (int i = 0; i < 128 && sys.pollEvent(ev); ++i)
+        pressed |= ev.type == EventType::kJoyButtonDown && ev.joyButton == 0;
+    CHECK(pressed);
+    sys.setControllerProfile(0, {}, "disabled");
+    CHECK(sys.pollEvent(ev) && ev.type == EventType::kJoyRemoved && ev.joyPlayer == 0);
+    SDL_CloseJoystick(joystick);
+    SDL_DetachVirtualJoystick(id);
+}
+
 // Exercise SDL's actual mapping endpoints, not just synthetic float ranges.
 void testDirectionalMappings() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
@@ -917,6 +951,7 @@ static const reluva::test::Suite kSuite(
     "common.unit.sdl_controller",
     {
         {"wheel", [](const std::filesystem::path &) { testWheel(); }},
+        {"raw reassignment release", [](const std::filesystem::path &) { testRawReassignment(); }},
         {"raw wheel neutral arming", [](const std::filesystem::path &) { testRawWheelArming(); }},
         {"raw gamepad neutral arming", [](const std::filesystem::path &) { testRawGamepadArming(); }},
         {"normalized event snapshot", [](const std::filesystem::path &) { testEventSampleSnapshot(); }},

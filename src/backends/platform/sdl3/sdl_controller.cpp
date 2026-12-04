@@ -428,6 +428,11 @@ void SdlSystem::setControllerProfile(int player, const settings::ControllerProfi
     if (player < 0 || player > 1)
         return;
     closeController();
+    if (_joystick) {
+        Event release{};
+        release.type = EventType::kJoyRemoved;
+        _controllerEvents.push_back(release);
+    }
     closeRawJoystick();
     if (_controllerDevice[player] != device)
         _lastAutomaticDevice[player].clear();
@@ -735,6 +740,11 @@ void SdlSystem::setAuxiliaryDevices(int player, std::string pedals, std::string 
     if (player < 0 || player > 1)
         return;
     closeAuxiliary();
+    if (_joystick) {
+        Event release{};
+        release.type = EventType::kJoyRemoved;
+        _controllerEvents.push_back(release);
+    }
     closeRawJoystick();
     _analogueFilter[player].reset();
     _auxiliaryDevice[player][0] = std::move(pedals);
