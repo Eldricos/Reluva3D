@@ -1,0 +1,91 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The Reluva contributors
+
+name: RMS formatting
+
+on:
+  workflow_dispatch:
+  # Bootstrap the workflow on the development branch without requiring
+  # the workflow to be present on the repository's default branch.
+  push:
+    branches:
+      - common/content-mod-system
+    paths:
+      - .github/workflows/rms-format.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rms-format
+  cancel-in-progress: false
+
+jobs:
+  format:
+    if: github.ref == 'refs/heads/common/content-mod-system' && github.repository == 'Eldricos/Reluva3D'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Install formatter
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-format-18
+          clang-format-18 --version
+      - name: Format and verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -z "$(git status --porcelain)"
+          python3 tools/format.py --changed origin/main
+          python3 tools/format.py --check
+          python3 tools/format.py --verify HEAD
+          git diff --check
+          # Do not publish changes outside tracked C/C++ source files.
+          python3 - <<'PY'
+          import subprocess
+          changed = subprocess.check_output(
+              ["git", "diff", "--name-status", "--no-renames", "-z", "HEAD"]
+          ).split(b"\0")
+          for status, path in zip(changed[0::2], changed[1::2]):
+              if (status != b"M" or not path.startswith((b"src/", b"tests/"))
+                      or not path.endswith((b".c", b".cpp", b".h"))):
+                  raise SystemExit(f"Unexpected formatting change: {status!r} {path!r}")
+          if subprocess.check_output(["git", "ls-files", "--others", "--exclude-standard"]):
+              raise SystemExit("Unexpected untracked files")
+          PY
+          git diff --binary HEAD > "$RUNNER_TEMP/rms-format.patch"
+          git diff --stat
+      - name: Preserve formatting patch
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: rms-format-patch
+          path: ${{ runner.temp }}/rms-format.patch
+          if-no-files-found: ignore
+      - name: Commit and push formatting
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --quiet HEAD; then
+            echo "No formatting changes needed"
+            exit 0
+          fi
+          git fetch origin refs/heads/common/content-mod-system
+          test "$(git rev-parse FETCH_HEAD)" = "$(git rev-parse HEAD)" || {
+            echo "Branch advanced; rerun formatting on the new head."
+            exit 1
+          }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -u -- src tests
+          git commit -m "common: format RMS sources with clang-format 18" \
+            -m "Apply repository formatting and verify layout-only changes before publication." \
+            -m "Co-Authored-By: ChatGPT <support@openai.com>"
+          git push origin HEAD:refs/heads/common/content-mod-system
+          echo "Published $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Run normal CI on the new commit: GITHUB_TOKEN pushes do not trigger push workflows." >> "$GITHUB_STEP_SUMMARY"

@@ -652,6 +652,19 @@ clang-format 18 prevent local formatting and verification here.
 macOS and commit checks were skipped; SACL and R1 acceptance remain
 open. This evidence applies to f6148af, not subsequent commits.
 
+### Native formatter workflow
+
+Add a branch-scoped Ubuntu 24.04 formatter workflow using clang-format
+18 and the repository formatting script. The initial workflow-file
+push bootstraps execution on the RMS branch; manual dispatch requires
+GitHub to expose the workflow. Verify the full formatting check and
+layout-only comparison before committing tracked source changes.
+Retain a patch artifact and reject stale branch heads; never force
+push. The built-in token's push does not trigger regular CI, so the
+resulting commit needs explicit CI verification. No personal token or
+new secret is required. Execution and repository write permissions
+remain to be verified.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
