@@ -668,6 +668,37 @@ void MapScreen::runAction(const TextObject *action, int instigator, int trigger)
             {float(action->number("Delay").value_or(0.0)), action->object("Next Action"), instigator, trigger});
     } else if (kind == "CInfoDialogAction") {
         showDialog(readText(action, "Script"), readText(action, "Line"), readText(action, "Who is speaking"));
+    } else if (kind == "CPlayItemInfoSoundAction" || kind == "CPlayClassFailSoundAction" ||
+               kind == "CPlayGenericFailSoundAction") {
+        // What an officer says of an item, `Info/<Item>` (0x481460); or as
+        // they can't do what's asked, one of their lines for the `Class`
+        // it needs, else one of their Generic ones (0x481370, 0x481300).
+        // The way the program shows "You need a%s %s Officer to do use
+        // that." (0x481227) is never taken: it needs no lines at all.
+        const int who = whoNamed(trim(readText(action, "Who to Play")), instigator, trigger);
+        if (who >= 0 && size_t(who) < _officers.size()) {
+            const size_t officer = size_t(who);
+            if (kind == "CPlayItemInfoSoundAction") {
+                const std::string item = readText(action, "Item");
+                const std::string want = normalizeArchiveName(item + ".ogg");
+                for (const std::string &file : ownLines(officer, "Info"))
+                    if (normalizeArchiveName(file).ends_with("/" + want)) {
+                        tellChooser(officer, file, item);
+                        break;
+                    }
+            } else {
+                std::string set = kind == "CPlayClassFailSoundAction" ? trim(readText(action, "Class")) : "";
+                std::string file = set.empty() ? "" : pickOwnLine(officer, "Fail/" + set);
+                if (file.empty()) {
+                    set = "Generic";
+                    file = pickOwnLine(officer, "Fail/Generic");
+                }
+                // Written, the line's "<set> <its file's name>" (0x48111d).
+                std::string stem = file.substr(file.rfind('/') + 1);
+                stem.resize(std::min(stem.size(), stem.find('.')));
+                tellChooser(officer, file, set + " " + stem);
+            }
+        }
     } else if (kind == "CCharacterDialogAction") {
         // Said by its Target, an officer: their own wording of the line,
         // from the script named after them, and their own recording of it;

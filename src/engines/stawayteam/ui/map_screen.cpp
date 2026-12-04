@@ -1076,28 +1076,77 @@ void MapScreen::speak(const Speech &speech) {
         _dialogVoice = _mixer->play(voice, audio::SoundType::kSpeech);
 }
 
-audio::SoundHandle MapScreen::sayOwnLine(size_t officer, const std::string &set, bool relayed) {
-    // Picked from the list of what's in the folder (0x56e640, 0x56e670),
-    // by a generator of the program's own (0x54c120); here the map's.
-    const std::string name = _team[_officers[officer].member].name();
-    const std::string folder = normalizeArchiveName("Character/Sounds/" + name + "/" + set + "/");
+std::vector<std::string> MapScreen::ownLines(size_t officer, const std::string &set) const {
+    const std::string folder =
+        normalizeArchiveName("Character/Sounds/" + _team[_officers[officer].member].name() + "/" + set + "/");
     std::vector<std::string> lines;
     for (const std::string &file : _data.list()) {
         const std::string key = normalizeArchiveName(file);
         if (key.starts_with(folder) && key.find('/', folder.size()) == std::string::npos)
             lines.push_back(file);
     }
-    if (lines.empty())
-        return audio::kNoSound;
-    _random = _random * 1103515245u + 12345u;
-    const std::string &file = lines[size_t(_random >> 16) % lines.size()];
-    if (relayed)
-        spoke(file, false, name);
+    return lines;
+}
+
+audio::SoundHandle MapScreen::playOwnLine(const std::string &file) {
     std::vector<uint8_t> bytes;
     auto sound = std::make_shared<audio::Sound>();
     if (!_mixer || !_options.playVoiceovers || _data.read(file, bytes) || audio::decodeSound(bytes, *sound))
         return audio::kNoSound;
     return _mixer->play(sound, audio::SoundType::kSpeech);
+}
+
+std::string MapScreen::pickOwnLine(size_t officer, const std::string &set) {
+    // Picked from the list of what's in the folder (0x56e640, 0x56e670),
+    // by a generator of the program's own (0x54c120); here the map's.
+    const std::vector<std::string> lines = ownLines(officer, set);
+    if (lines.empty())
+        return {};
+    _random = _random * 1103515245u + 12345u;
+    return lines[size_t(_random >> 16) % lines.size()];
+}
+
+audio::SoundHandle MapScreen::sayOwnLine(size_t officer, const std::string &set, bool relayed) {
+    const std::string file = pickOwnLine(officer, set);
+    if (file.empty())
+        return audio::kNoSound;
+    if (relayed)
+        spoke(file, false, _team[_officers[officer].member].name());
+    return playOwnLine(file);
+}
+
+void MapScreen::tellChooser(size_t officer, const std::string &file, const std::string &written) {
+    // Only the first player who has the officer chosen hears it, nobody if
+    // none has (0x5b8d30, 0x57c5d0, 0x57ce00).
+    int chooser = -1;
+    for (size_t p = 0; p < std::max<size_t>(_views.size(), 1) && chooser < 0; ++p) {
+        const bool chosen = int(p) == _inPlace ? _officers[officer].chosen
+                                               : officer < _views[p].chosen.size() && _views[p].chosen[officer];
+        if (chosen)
+            chooser = int(p);
+    }
+    if (chooser < 0 || _following || file.empty())
+        return;
+    const TeamMember &member = _team[_officers[officer].member];
+    if (chooser != _localPlayer) {
+        spoke(file, false, member.name());
+        return;
+    }
+    if (_options.playVoiceovers) {
+        (void)playOwnLine(file);
+        return;
+    }
+    // Without voice-overs, the line of that name in the script named
+    // after them, with their head, as long as the recording would play
+    // (0x4814d2, 0x481072); none of the game's scripts has one.
+    std::vector<uint8_t> bytes;
+    if (_data.read("Levels/" + member.name() + ".RDS", bytes) ||
+        !readRdsScript(std::string(bytes.begin(), bytes.end())).find(written))
+        return;
+    showDialog(member.name(), written, member.headIcon);
+    auto sound = std::make_shared<audio::Sound>();
+    if (!_data.read(file, bytes) && !audio::decodeSound(bytes, *sound) && sound->rate > 0 && sound->channels > 0)
+        _dialogLeft = kDialogAfter + float(sound->samples.size()) / float(sound->rate * sound->channels);
 }
 
 void MapScreen::resumeVoice(float at) {

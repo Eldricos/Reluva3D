@@ -35,9 +35,8 @@ None yet.
 ## Not yet as the original
 
 <!-- Known gaps: behaviour not done yet, or done differently for now. -->
-- **The officers' own voices:** their `Info` and `Fail` lines aren't
-  said yet, and choosing an officer by a number key isn't there, so
-  neither is the `Select` line it says
+- **Choosing an officer by a number key** isn't there, so neither is
+  the `Select` line it says
   ([systems/maps.md](systems/maps.md#the-interface)).
 - **Network games:** Reluva's own protocol between copies of Reluva, not
   the program's DirectPlay, so the original can't be met; there's no IPX;

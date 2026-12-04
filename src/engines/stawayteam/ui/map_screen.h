@@ -1267,6 +1267,15 @@ private:
     // (Character/Sounds/<name>/<set>), at random, said if voice-overs are;
     // with `relayed`, for a copy that joined to hear too. Its handle.
     audio::SoundHandle sayOwnLine(size_t officer, const std::string &set, bool relayed);
+    // What's in that folder, by name in the archive.
+    std::vector<std::string> ownLines(size_t officer, const std::string &set) const;
+    // One of them at random; empty for none.
+    std::string pickOwnLine(size_t officer, const std::string &set);
+    // Recording `file` played if voice-overs are; its handle.
+    audio::SoundHandle playOwnLine(const std::string &file);
+    // Officer `officer`'s recording `file` said to the player who has them
+    // chosen; without voice-overs, the line `written` of their own script.
+    void tellChooser(size_t officer, const std::string &file, const std::string &written);
     // The dialog's voice-over, saved `at` seconds in (below 0: none), on from there.
     void resumeVoice(float at);
     uint32_t _spoken = 0;

@@ -754,6 +754,28 @@ scripts to find. Mission 01 has 103 `CRelayAI`, 31
   `<line>.Wav` among what's under `Character/Sounds/<name>/Missions`
   (220 lines: each officer recorded the lines any of them may say),
   else the one under `Levels` as for any line (`0x5c9f9c`, `0x480bd1`).
+- **What an officer says of an item, or as they can't do something**
+  (121 each, in the `Done action` of a process, behind a
+  `CConditionalAction` whose `CCheckForInventoryItemAction` or
+  `CCheckForClassAction` decides between them, `Who to Play` always the
+  instigator; and one `CPlayGenericFailSoundAction`):
+  `CPlayItemInfoSoundAction` says `Info/<Item>.WAV` from under
+  `Character/Sounds/<name>/` (`0x57ce00`, `0x481460`);
+  `CPlayClassFailSoundAction` one of the lines under `Fail/<Class>`, at
+  random, or of `Fail/Generic` if there are none (`0x57c5d0`,
+  `0x481370`); `CPlayGenericFailSoundAction` one of `Fail/Generic`
+  (`0x57c9c0`, `0x481300`). Each goes, as a message, to the first player
+  who has the officer chosen, and to nobody if none has (`0x5b8d30`,
+  `0x55d880`, `0x55d930`). Each is picked by the generator at `0x770ea0`
+  and played over whatever's playing. Without voice-overs, the line
+  written for it in the script named after the officer is shown, with
+  their head, for as long as the recording would play: for an item, the
+  line named after it; for a failure, `<Class> <the recording's name up
+  to its dot>`, or `Generic ...` (`0x4814d2`, `0x481072`). None of the
+  game's scripts has such a line, so nothing shows. The program would
+  write "You need a%s %s Officer to do use that." (`0x63b6a0`, `a`
+  becoming `an` before a vowel) for an officer with no lines at all
+  (`0x481227`), but its callers never reach that.
 
 A part's **processes** (`CProcessListAI`, on 337 parts in the maps, all
 but 5 of them with a model) are what an officer does with it: its
@@ -1471,7 +1493,10 @@ within its Item Range, as items are ([items.md](items.md#using-one))
 `CTricorderDialogAction`'s line is typed on the instigator's tricorder
 panel, or on every officer's for an instigator who isn't one
 (`0x5f13e0`). A `CCharacterDialogAction`'s is said by its Target, as
-above, an enemy as anyone who isn't an officer, with no head.
+above, an enemy as anyone who isn't an officer, with no head. An item's
+recording and the failure lines are said to the player who has the
+officer chosen, the host passing them to the player who joined; on that
+copy they're always played, never written.
 `CAddAIAction` gives its parts the AI, a trigger watched from then on;
 `CRemoveAIAction` takes away theirs of that class, stopping its triggers
 *(inferred)*. The actions run as the gadgets need them
