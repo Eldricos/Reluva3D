@@ -53,7 +53,7 @@ each); four or five are refused.
 | `bounce` / `intensity` | range | how much speed a bounce keeps; electricity's chaos; a camera shake's strength |
 | `min`, `max` | vector | the box it bounces with (`useBBox`) |
 | `density`, `variance` | range | an emitter's spacing (default 10 and 1) |
-| `wind` | range | Jedi Outcast doesn't use it |
+| `wind` | range | how hard the wind pushes a particle with `affectedByWind` (multiplayer only; below) |
 | `name` | text | the editor's |
 | `flags`, `spawnFlags` | words | below |
 | `shader(s)`, `model(s)`, `sound(s)` | name or list | what it draws or plays, one picked at random |
@@ -341,7 +341,19 @@ bolt reaches out over its life. Then, from the start:
 
 Bolted effects are a group in the effects system (`playBolted`), whose
 bolt the client game's host works out each frame as above (the shared
-buffer read as the original reads it). Not done: wind.
+buffer read as the original reads it).
+
+### Wind
+
+No effect is moved by the wind in either game. Single player's
+effects code (in `jk2gamex86.dll`) knows neither `wind` nor
+`affectedByWind`. Multiplayer's parser keeps `wind` (0x41d58d, a range
+at 0xf8) and the flag (0x41bfd1); with the flag, a new particle's
+velocity gains, on each axis, a draw from `wind` x 0.01 x a wind vector
+(0x417d43 to 0x417d9d). That vector (0x9d9ef8 to 0x9d9f00) is in
+memory the program starts as zeros, and nothing writes it, so it adds
+nothing; and none of the 229 shipped `.efx` files names either. Reluva
+reads both and adds no wind.
 
 ## Sources and checks
 
