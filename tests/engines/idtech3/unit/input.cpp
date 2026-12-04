@@ -8,7 +8,6 @@
 #include "engines/idtech3/client/bindings.h"
 #include "engines/idtech3/client/joystick_input.h"
 #include "engines/idtech3/client/player_input.h"
-#include "engines/idtech3/client/player_input.h"
 #include "engines/idtech3/botlib/aas.h"
 #include "engines/idtech3/botlib/bot_library.h"
 #include "engines/idtech3/botlib/bot_script.h"
@@ -238,6 +237,53 @@ static void testJoystickRearm() {
     CHECK(joy.frame(cvars).y == 127);
 }
 
+static void testPlayerInputCommandPulses() {
+    PlayerInput input;
+    CvarStore cvars;
+    const GameInfo game = eliteforce::gameInfo();
+    input.configureActions({{"binding.gameplay.attack", "key:A"},
+                            {"binding.gameplay.moveup", "key:B"},
+                            {"binding.gameplay.movedown", "key:C"}});
+    input.reconcileActions();
+    auto key = [&](uint32_t code, bool down) {
+        Event ev{};
+        ev.type = down ? EventType::kKeyDown : EventType::kKeyUp;
+        ev.key = code;
+        input.actionEvent(ev, true);
+    };
+    key('a', true);
+    key('a', false);
+    // A pulse must reach the command even before a polled update.
+    CHECK(input.command(cvars, game).buttons & game.buttonAttack);
+    input.consumeActionPulses();
+    CHECK(!(input.command(cvars, game).buttons & game.buttonAttack));
+    key('b', true);
+    key('b', false);
+    input.reconcileActions();
+    CHECK(input.command(cvars, game).up == 127);
+    input.consumeActionPulses();
+    CHECK(input.command(cvars, game).up == 0);
+    key('c', true);
+    key('c', false);
+    CHECK(input.command(cvars, game).up == -127);
+    input.suspend();
+    CHECK(input.command(cvars, game).up == 0);
+    input.reconcileActions();
+    key('a', true);
+    input.reconcileActions();
+    input.consumeActionPulses();
+    key('a', false);
+    input.reconcileActions();
+    CHECK(!(input.command(cvars, game).buttons & game.buttonAttack));
+    key('a', true);
+    key('a', false);
+    Event removed{};
+    removed.type = EventType::kJoyRemoved;
+    input.actionEvent(removed, true);
+    input.reconcileActions();
+    CHECK(!(input.command(cvars, game).buttons & game.buttonAttack));
+}
+
 static void testPlayerInputReservations() {
     PlayerInput input;
     input.configureActions({{"binding.gameplay.attack", "key:A;mouse:left"},
@@ -395,6 +441,7 @@ static const reluva::test::Suite
            {
                {"joystick", [](const std::filesystem::path &) { testJoystick(); }},
                {"joystick threshold bounds", [](const std::filesystem::path &) { testJoystickThreshold(); }},
+               {"player input command pulses", [](const std::filesystem::path &) { testPlayerInputCommandPulses(); }},
                {"player input reservations", [](const std::filesystem::path &) { testPlayerInputReservations(); }},
                {"player input suspension", [](const std::filesystem::path &) { testPlayerInputSuspension(); }},
                {"joystick context batch", [](const std::filesystem::path &) { testJoystickContextBatch(); }},

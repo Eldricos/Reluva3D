@@ -953,3 +953,9 @@ sources to be observed neutral together. While disarmed, polling checks
 neutrality independently of the normal 100 ms movement cadence. Regression
 tests distinguish raw joyaxis tokens from calibrated axis tokens, including
 AWE's raw edge regression.
+
+id Tech 3 latches action edges rather than repeatedly latching held inputs
+on unrelated events. Attack pulses reach user commands even without a prior
+held-button entry. Device removal conservatively drops pending pulses and
+requires neutral rearming. Command-level regressions cover attack, jump,
+crouch, suspension, held-release and removal.

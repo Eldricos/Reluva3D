@@ -66,6 +66,7 @@ void PlayerInput::releaseActions(bool preserveHeld) {
     for (const auto &name : _overridden)
         _buttons[name].erase(-1);
     _actionPulses.clear();
+    _observedActions.clear();
     if (preserveHeld)
         _actions.beginFrame();
     else
@@ -110,12 +111,27 @@ void PlayerInput::actionEvent(const Event &ev, bool playing) {
     }
     _actionsActive = true;
     _actions.event(ev);
-    if (_actionsArmed)
-        for (const auto &name : _overridden)
-            if (_actions.value(name) != 0)
+    if (ev.type == EventType::kJoyRemoved) {
+        // Do not carry commands from a disconnected device into the next tick.
+        _actionPulses.clear();
+        _observedActions.clear();
+        _actionsArmed = false;
+    }
+    if (_actionsArmed) {
+        for (const auto &name : _overridden) {
+            const bool down = _actions.value(name) != 0;
+            if (down && _observedActions.insert(name).second)
                 _actionPulses.insert(name);
-    if (ev.type == EventType::kMouseWheel)
+            else if (!down)
+                _observedActions.erase(name);
+        }
+    }
+    if (ev.type == EventType::kMouseWheel) {
         _actions.clearWheel();
+        for (const auto &name : _overridden)
+            if (_actions.value(name) == 0)
+                _observedActions.erase(name);
+    }
 }
 
 void PlayerInput::updateActions(System &sys, bool playing) {
@@ -134,6 +150,12 @@ void PlayerInput::updateActions(System &sys, bool playing) {
         GamepadState pad;
         _actions.controller(player, sys.readGamepad(player, pad) ? &pad : nullptr);
     }
+    reconcileActions();
+}
+
+void PlayerInput::reconcileActions() {
+    if (!_actionsFocused)
+        return;
     bool neutral = true;
     for (const auto &name : _overridden)
         neutral &= _actions.value(name) == 0;
@@ -142,10 +164,14 @@ void PlayerInput::updateActions(System &sys, bool playing) {
     if (!_actionsArmed)
         _actionsArmed = neutral;
     for (const auto &name : _overridden) {
-        if (_actionsArmed && _actions.value(name) != 0)
+        if (_actionsArmed && _actions.value(name) != 0) {
             _buttons[name].insert(-1);
-        else
+            if (_observedActions.insert(name).second)
+                _actionPulses.insert(name);
+        } else {
             _buttons[name].erase(-1);
+            _observedActions.erase(name);
+        }
     }
     _actions.beginFrame();
 }
@@ -239,15 +265,15 @@ void PlayerInput::turn(const CvarStore &cvars, int32_t dtMs) {
 PlayerInput::Command PlayerInput::command(const CvarStore &cvars, const GameInfo &game) const {
     Command cmd;
     cmd.angles = {toShort(pitch), toShort(yaw), 0};
+    if (held("attack"))
+        cmd.buttons |= game.buttonAttack;
+    if (held("altattack"))
+        cmd.buttons |= game.buttonAltAttack;
     for (const auto &[name, keys] : _buttons) {
-        if (keys.empty() && !_actionPulses.count(name))
+        if (keys.empty())
             continue;
-        if (name == "attack")
-            cmd.buttons |= game.buttonAttack;
-        else if (name == "altattack")
-            cmd.buttons |= game.buttonAltAttack;
-        else if (name.rfind("button", 0) == 0)
-            cmd.buttons |= 1 << std::clamp(std::atoi(name.c_str() + 6), 0, 31);
+        if (name.rfind("button", 0) == 0)
+            cmd.buttons |= int32_t(uint32_t(1) << std::clamp(std::atoi(name.c_str() + 6), 0, 31));
     }
     const int speed = (cvars.find("cl_run") ? cvars.integer("cl_run") != 0 : true) != held("speed") ? 127 : 64;
     int side = held("moveright") - held("moveleft");

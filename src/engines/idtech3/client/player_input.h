@@ -59,6 +59,8 @@ public:
     void consumeActionPulses() { _actionPulses.clear(); }
     /** Resolve held actions and calibrated devices before building the user command. */
     void updateActions(System &sys, bool playing);
+    /** Reconcile current physical state after controller sampling. */
+    void reconcileActions();
     /** The buttons held, each with the keys holding it. */
     const std::map<std::string, std::set<int32_t>> &buttons() const { return _buttons; }
 
@@ -110,7 +112,7 @@ public:
 
 private:
     input::Resolver _actions;
-    std::set<std::string> _overridden, _actionPulses;
+    std::set<std::string> _overridden, _actionPulses, _observedActions;
     std::vector<std::string> _reservedJoystickBindings;
     bool _actionsFocused = true;
     bool _actionsArmed = false;
