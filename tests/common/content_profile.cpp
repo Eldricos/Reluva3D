@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "common/content_profile.h"
+#include "common/content_storage.h"
 
 #include "common/config.h"
 #include "common/content_identity.h"
@@ -2152,6 +2153,27 @@ void testCheckedProfileActivation(const std::filesystem::path &tmp) {
     CHECK(inspectContentSelection(reloaded, "game", tmp).state == ContentSelectionState::kExplicitVanilla);
 }
 
+void testStorageLayout(const std::filesystem::path &tmp) {
+    ContentStorageRoots roots{tmp / "data", tmp / "config", tmp / "cache", tmp / "state"};
+    ContentManagementPaths management;
+    CHECK(!contentManagementPaths(roots, management));
+    const std::string target(32, 'a');
+    const std::string profile(32, 'b');
+    const std::string session(32, 'c');
+    ContentWritablePaths saved, vanilla, temporary, other;
+    CHECK(!contentWritablePaths(roots, target, profile, "release-1", session, false, saved));
+    CHECK(!contentWritablePaths(roots, target, "", "release-1", session, false, vanilla));
+    CHECK(!contentWritablePaths(roots, target, profile, "release-1", session, true, temporary));
+    CHECK(!contentWritablePaths(roots, target, profile, "release-2", session, false, other));
+    CHECK(saved.saves != vanilla.saves);
+    CHECK(saved.saves != temporary.saves);
+    CHECK(saved.saves != other.saves);
+    CHECK(temporary.saves.parent_path() == temporary.session);
+    CHECK(contentWritablePaths(roots, target, profile, "../escape", session, false, other));
+    CHECK(!std::filesystem::exists(roots.data));
+    CHECK(!std::filesystem::exists(roots.config));
+}
+
 void testProfileLifecycle(const std::filesystem::path &tmp) {
     const std::string targetId(32, 'a');
     std::filesystem::create_directories(tmp / ("target-" + targetId));
@@ -2446,6 +2468,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"atomic profile persistence", testAtomic},
     {"dedicated profile persistence", testStoredProfiles},
     {"profile lifecycle", testProfileLifecycle},
+    {"content storage layout", testStorageLayout},
     {"checked profile activation", testCheckedProfileActivation},
     {"explicit embedded profile migration", testMigration},
     {"strict managed INI", testStrictConfig},

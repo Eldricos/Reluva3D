@@ -217,6 +217,18 @@ callback, not a complete reference authority: draft, legacy migration
 evidence, quarantine and cross-file coordination remain outstanding.
 The caller supplies a trusted management root. Tests are pending.
 
+### Storage layout foundation
+
+R1.4 introduces typed logical management and writable paths using
+application-supplied absolute platform roots. Stable target/profile
+identities and engine compatibility namespaces separate persistent
+saves, settings, redirected writes and caches. Temporary vanilla uses
+session-only paths. Derivation does not create, relocate or authorize
+writes. Platform root acquisition, protected-source overlap checks
+and safe preparation remain outstanding. The reference inventory
+also rejects native reparse points and quarantine evidence.
+Regression fixtures added; execution pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
