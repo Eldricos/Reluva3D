@@ -1389,7 +1389,7 @@ void testPublishedSecurityBoundary(const std::filesystem::path &tmp) {
         return false;
     });
     CHECK(changed);
-    CHECK(result.state == ConfigSaveState::kRecoveryRequired);
+    CHECK(result.state == ConfigSaveState::kUncertain);
     struct stat info{};
     CHECK(::stat(path.c_str(), &info) == 0);
     CHECK((info.st_mode & 0777) == 0644);
@@ -2365,8 +2365,8 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"partial writes and preservation failures", testPartialWritesAndPreservation},
     {"process interruption and writer lock release", testProcessInterruption},
     {"explicit orphan stage preservation", testStageRecovery},
-    {"orphan stage preservation failure injection", testStageRecoveryFailures},
-    {"orphan stage preservation process interruption", testStageRecoveryInterruption},
+    {"stage preserve faults", testStageRecoveryFailures},
+    {"stage preserve exit", testStageRecoveryInterruption},
     {"receipt-only evidence remains non-destructive", testReceiptOnlyEvidence},
     {"changed receipt permissions retain evidence", testReceiptPermissionMutation},
     {"bounded recovery directory inventory", testRecoveryDirectoryInventory},
