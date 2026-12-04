@@ -183,7 +183,8 @@ when its last argument, 1 here, says to (0x461683 to 0x4616f8). The
 way up *(seen: the original's own save holds its picture upside down
 as a JPEG; Reluva's, stored the right way up, showed upside down in
 the original's load menu and loading screen; turned over, it shows
-the right way up there, December 2026)*. Reluva turns the
+the right way up there, as does an autosave's levelshot, December
+2026)*. Reluva turns the
 picture over as it writes it and back as it shows it; its saves from
 before December 2026 have it the right way up as a JPEG, so they show
 upside down in both.

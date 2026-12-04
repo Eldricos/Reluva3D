@@ -20,11 +20,6 @@ What Reluva does that hasn't been checked against the running original.
   `kejim_post` or `yavin_trial` with `give all`
   ([systems/sp-interface.md](systems/sp-interface.md),
   [efx.md](../../formats/efx.md)).
-- Saved games are written in `jk2sp.exe`'s order and form, read from
-  its code. One of the original's loads here, and one of Reluva's
-  (`kejim_post`) loads in the original with its models and picture as
-  they should be; an autosave of Reluva's hasn't been tried there
-  ([systems/sp-saves.md](systems/sp-saves.md)).
 - The network protocol's level changes, downloads and long matches, and
   a Reluva server's heartbeats to a real master, haven't been tried
   against the retail game ([systems/network.md](systems/network.md)).
@@ -127,6 +122,11 @@ Nothing at present.
 Nothing at present.
 
 ## Settled
+
+- Saved games go both ways: one of the original's loads in Reluva, and
+  Reluva's (`kejim_post`, a save the player makes and an autosave) load
+  in the original with their models drawn and their pictures the right
+  way up (December 2026) ([systems/sp-saves.md](systems/sp-saves.md)).
 
 - Single player's `GetBoltMatrix` (jk2sp.exe 0x452e70) doesn't turn
   its result, unlike multiplayer 1.02's. Reluva had turned it, and the
