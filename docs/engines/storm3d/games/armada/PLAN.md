@@ -225,6 +225,16 @@ these phases start from, is in [formats/install.md](formats/install.md).
    middle, west of the Cardassian base, a cruiser lost to the
    patrol and a Borg battleship and destroyers fought off on the
    way, then the closing scene; its run in the original is left.
+   Unholy Alliances won in Reluva at about 8760 seconds: a base,
+   yard and mining station, the Klingon waves held, then the
+   Klingons taken station by station with Sela and the cruisers, the
+   Borg never struck; then the backstab fleet and 22 more cruisers
+   against the Borg, Sela kept home. Its win is every Borg unit gone,
+   derelicts not counted: the rule counting those near `undead` never
+   runs, its check set off at the start (read in its rules). Cloaked
+   ships sent to attack decloaking, a move order ending a chase, the
+   stations' taken cells worked out once and the game files read
+   once were fixed on the way; its run in the original is left.
    Left: the other missions played
    to their ends and set beside the original's, each wanting a script;
    the saves' records of stations, shots and effects checked on a save
