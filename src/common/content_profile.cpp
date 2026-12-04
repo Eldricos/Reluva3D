@@ -612,6 +612,73 @@ Error listStoredContentProfiles(const std::filesystem::path &root, std::string_v
     return Error::success();
 }
 
+Error inspectContentProfileInventory(const Config &config, const std::string &target,
+                                     const std::filesystem::path &root,
+                                     std::vector<ContentProfileInventoryEntry> &out) {
+    const auto targetId = config.get(target, "content.target_id");
+    if (!validTarget(config, target, "inventory") || !validLocalContentId(targetId))
+        return Error::fail("Invalid profile inventory target");
+    for (const auto &other : config.targets())
+        if (other != target && config.get(other, "content.target_id") == targetId)
+            return Error::fail("Duplicate profile inventory target identity");
+    constexpr std::string_view prefix = "content.migration.";
+    std::set<std::string> legacyIds;
+    for (const auto &[key, value] : config.values(target)) {
+        if (!key.starts_with(prefix))
+            continue;
+        const auto suffix = key.find_last_of('.');
+        if (suffix == std::string::npos || suffix <= prefix.size() ||
+            (key.substr(suffix) != ".id" && key.substr(suffix) != ".state" &&
+             key.substr(suffix) != ".evidence"))
+            return Error::fail("Invalid migration inventory key");
+        const auto legacyId = key.substr(prefix.size(), suffix - prefix.size());
+        if (!validContentId(legacyId))
+            return Error::fail("Invalid migration inventory identity");
+        legacyIds.insert(legacyId);
+    }
+    std::map<std::string, ContentMigrationObservation> operations;
+    for (const auto &legacyId : legacyIds) {
+        auto operation = inspectContentMigration(config, target, legacyId, root);
+        if (!validLocalContentId(operation.profileId) ||
+            !operations.emplace(operation.profileId, std::move(operation)).second)
+            return Error::fail("Ambiguous migration inventory identity");
+    }
+    std::vector<StoredContentProfile> profiles;
+    if (Error e = listStoredContentProfiles(root, targetId, profiles))
+        return e;
+    std::vector<ContentProfileInventoryEntry> next;
+    const auto selected = config.get(target, "content.active_profile");
+    for (auto &profile : profiles) {
+        ContentProfileInventoryEntry entry;
+        entry.profile = std::move(profile);
+        entry.state = selected == entry.profile.profileId ? ContentProfileLifecycle::kSelected :
+                                                           ContentProfileLifecycle::kInactive;
+        const auto operation = operations.find(entry.profile.profileId);
+        if (operation != operations.end()) {
+            const auto &observed = operation->second;
+            entry.legacyId = observed.legacyId;
+            if (observed.state == ContentMigrationState::kComplete &&
+                observed.revision == entry.profile.revision) {
+                // Completed operations are ordinary saved profiles.
+            } else if (entry.state == ContentProfileLifecycle::kSelected ||
+                       observed.revision != entry.profile.revision) {
+                entry.state = ContentProfileLifecycle::kBlocked;
+                entry.diagnostic = "Selected or changed incomplete migration";
+            } else if (observed.state == ContentMigrationState::kProfileReady) {
+                entry.state = ContentProfileLifecycle::kIncompleteMigration;
+            } else if (observed.state == ContentMigrationState::kRetained) {
+                entry.state = ContentProfileLifecycle::kRetainedMigration;
+            } else {
+                entry.state = ContentProfileLifecycle::kBlocked;
+                entry.diagnostic = observed.diagnostic;
+            }
+        }
+        next.push_back(std::move(entry));
+    }
+    out = std::move(next);
+    return Error::success();
+}
+
 Error inspectStoredModReferences(const std::filesystem::path &root, std::string_view localId,
                                  std::vector<StoredModReference> &out) {
     if (!validLocalContentId(localId) || !root.is_absolute())

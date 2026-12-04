@@ -2682,6 +2682,26 @@ void testMigration(const std::filesystem::path &tmp) {
     const auto operation = inspectContentMigration(retry, "game", "old", root);
     CHECK(operation.state == ContentMigrationState::kProfileReady);
     CHECK(operation.profileId == reserved);
+    StoredContentProfile ordinary;
+    CHECK(!createStoredContentProfile(root, targetId, "Inactive", {}, ordinary));
+    std::vector<ContentProfileInventoryEntry> inventory;
+    CHECK(!inspectContentProfileInventory(retry, "game", root, inventory));
+    CHECK(inventory.size() == 2);
+    const auto stateOf = [&](const std::string &id) {
+        for (const auto &entry : inventory)
+            if (entry.profile.profileId == id)
+                return entry.state;
+        return ContentProfileLifecycle::kBlocked;
+    };
+    CHECK(stateOf(ordinary.profileId) == ContentProfileLifecycle::kInactive);
+    CHECK(stateOf(reserved) == ContentProfileLifecycle::kIncompleteMigration);
+    auto ambiguous = retry;
+    ambiguous.set("game", "content.migration.other.id", reserved);
+    ambiguous.set("game", "content.migration.other.state", "reserved");
+    ambiguous.set("game", "content.migration.other.evidence", operation.evidence);
+    CHECK(inspectContentProfileInventory(ambiguous, "game", root, inventory));
+    CHECK(inventory.size() == 2);
+    CHECK(stateOf(reserved) == ContentProfileLifecycle::kIncompleteMigration);
     CHECK(activateStoredContentProfile(retry, "game", root, reserved, operation.revision));
     CHECK(abandonEmptyContentMigration(retry, "game", root, operation));
     CHECK(!retainContentMigration(retry, "game", root, operation));
@@ -2689,6 +2709,9 @@ void testMigration(const std::filesystem::path &tmp) {
     CHECK(retained.state == ContentMigrationState::kRetained);
     CHECK(retained.profileId == reserved);
     CHECK(retained.revision == operation.revision);
+    CHECK(!inspectContentProfileInventory(retry, "game", root, inventory));
+    CHECK(stateOf(reserved) == ContentProfileLifecycle::kRetainedMigration);
+    CHECK(stateOf(ordinary.profileId) == ContentProfileLifecycle::kInactive);
     CHECK(migrateContentProfile(retry, "game", "old", root, "Migrated", mapping, migrated));
     CHECK(!reopenContentMigration(retry, "game", root, retained));
     CHECK(inspectContentMigration(retry, "game", "old", root).state == ContentMigrationState::kProfileReady);
@@ -2697,6 +2720,9 @@ void testMigration(const std::filesystem::path &tmp) {
     CHECK(migrated.profileId == reserved);
     config = retry;
     CHECK(inspectContentMigration(config, "game", "old", root).state == ContentMigrationState::kComplete);
+    CHECK(!inspectContentProfileInventory(config, "game", root, inventory));
+    CHECK(stateOf(reserved) == ContentProfileLifecycle::kSelected);
+    CHECK(stateOf(ordinary.profileId) == ContentProfileLifecycle::kInactive);
     CHECK(retainContentMigration(config, "game", root, operation));
     CHECK(!migrateContentProfile(config, "game", "old", root, "Migrated", mapping, migrated));
     CHECK(migrated.profileId == reserved);
