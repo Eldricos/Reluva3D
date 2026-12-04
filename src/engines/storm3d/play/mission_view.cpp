@@ -4187,12 +4187,7 @@ void MissionView::detectCloaked() {
         if (_dead[i])
             continue;
         const bool detects = std::any_of(_specials[i].begin(), _specials[i].end(), [&](const Combat::Special &sp) {
-            if (sp.kind != "detectcloak" || int(sp.value("detectClass", 0)) != 3)
-                return false;
-            if (!_pods.count(sp.research))
-                return true;
-            auto it = _researched.find(units[i].slot);
-            return it != _researched.end() && it->second.count(sp.research) > 0;
+            return sp.kind == "detectcloak" && int(sp.value("detectClass", 0)) == 3 && researched(i, sp);
         });
         if (!detects)
             continue;
@@ -4221,12 +4216,8 @@ bool MissionView::usable(size_t unit, const Combat::Special &special) const {
                      std::any_of(_holds.begin(), _holds.end(), [unit](const Hold &h) { return h.unit == unit; }));
     if (!on && _vitals[unit].energy < special.energy)
         return false;
-    // One a pod gives wants it researched by the unit's player.
-    if (_pods.count(special.research)) {
-        auto it = _researched.find(_scene.units()[unit].slot);
-        if (it == _researched.end() || !it->second.count(special.research))
-            return false;
-    }
+    if (!researched(unit, special))
+        return false;
     // Those made yet: mines, shots that do damage, the cloaks,
     // self-destruct, regeneration, the holding beam, and the
     // missiles that drain energy or shields.
@@ -4235,6 +4226,18 @@ bool MissionView::usable(size_t unit, const Combat::Special &special) const {
            ((kind == "cannon" || kind == "launcher") && special.damage > 0) || cloak || kind == "selfdestruct" ||
            kind == "regeneration" || (kind == "toggleweapon" && shot == "holding_bm") ||
            (kind == "areamissile" && (shot == "micro" || shot == "shieldh" || shot == "myotron")) || madeKind(special);
+}
+
+bool MissionView::researched(size_t unit, const Combat::Special &special) const {
+    // One a pod gives wants it researched by the unit's player; but not one
+    // the tech tree has need nothing, though it shares a pod's name:
+    // Assimilation's Locutus holds with `hholdbm`, listed so, while the
+    // cube's `gholdbm` needs `borpod2`.
+    const std::vector<std::string> *needs = _techTree.needsOf(special.weapon);
+    if ((needs && needs->empty()) || !_pods.count(special.research))
+        return true;
+    auto it = _researched.find(_scene.units()[unit].slot);
+    return it != _researched.end() && it->second.count(special.research) > 0;
 }
 
 void MissionView::useSpecial(const std::string &button, int target) {

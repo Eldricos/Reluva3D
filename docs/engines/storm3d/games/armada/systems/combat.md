@@ -392,7 +392,13 @@ From the same run's frames and draws:
   click on the map sends the ships there, giving their attack up.
 - **Special weapons:** each unit's from its definition, its special
   energy as above, the rail's buttons dark but while one could be
-  fired: researched if a pod gives it, charged, ready, and made. A
+  fired: researched if a pod gives it, charged, ready, and made. One
+  the map's tech tree lists as needing nothing needs no research, though
+  its tooltip is a pod's: `tech1.tt` has the heroes' weapons (`hholdbm`,
+  Locutus's holding beam, and the other `h` ones) need nothing, and the
+  cube's `gholdbm` need `borpod2` *(inferred: the tree says so; in
+  Reluva, Assimilation's Locutus couldn't hold, with no research
+  station)*. A
   button pressed fires it from each selected unit that can, or, for
   one that wants a target, at the next unit clicked. Made yet: the
   mines, each going for the nearest unit of another's, ship or station,
