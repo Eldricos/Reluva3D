@@ -523,6 +523,88 @@ Error LocalModRegistry::reconcileMetadata(const LocalModRecord &expected, std::s
     return Error::success();
 }
 
+Error LocalModRegistry::removeRecord(const LocalModRecord &expected,
+                                    const std::function<Error(std::string_view, bool &)> &checkReferences) {
+    if (_path.empty() || !checkReferences)
+        return Error::fail("Registry removal requires a reference check");
+    const auto it = std::find_if(_records.begin(), _records.end(), [&](const LocalModRecord &record) {
+        return record.id == expected.id;
+    });
+    if (it == _records.end() || *it != expected)
+        return Error::fail("Registry record changed since inspection");
+    bool referenced = true;
+    if (Error e = checkReferences(expected.id, referenced))
+        return e;
+    if (referenced)
+        return Error::fail("Registry record is still referenced by a profile or draft");
+    _records.erase(it);
+    return Error::success();
+}
+
+Error LocalModRegistry::inspectRelocation(std::string_view id, const std::filesystem::path &folder,
+                                         std::string_view packageId, const LocalModMetadata &metadata,
+                                         LocalModRelocation &out) const {
+    if (_path.empty() || (!packageId.empty() && !validContentId(packageId)))
+        return Error::fail("Invalid registry or package identity");
+    const auto it = std::find_if(_records.begin(), _records.end(), [id](const LocalModRecord &record) {
+        return record.id == id;
+    });
+    if (it == _records.end())
+        return Error::fail("Unknown local mod identity");
+    PhysicalFolderKey key{};
+    if (observeFolder(it->folder, key) != LocalModFolderState::kMissing)
+        return Error::fail("Original mod folder is not missing");
+    LocalModRelocation next;
+    if (Error e = folderPath(folder, next._destination))
+        return e;
+    const LocalModRecord *existing = nullptr;
+    if (Error e = occupied(_records, next._destination, id, existing))
+        return e;
+    if (existing)
+        return Error::fail("Replacement folder already registered");
+    if (observeFolder(next._destination, key) != LocalModFolderState::kAvailable)
+        return Error::fail("Cannot establish replacement directory identity");
+    for (const auto *value : {&metadata.displayName, &metadata.version, &metadata.folderName,
+                              &metadata.nativeName})
+        if (value->find('\0') != std::string::npos || value->size() > 65536)
+            return Error::fail("Invalid registry metadata");
+    next._registry = _path;
+    next._original = *it;
+    next._volume = key.first;
+    next._object = key.second;
+    next._package = packageId;
+    next._metadata = metadata;
+    next._metadataDiffers = it->packageId != packageId || it->metadata != metadata;
+    out = std::move(next);
+    return Error::success();
+}
+
+Error LocalModRegistry::confirmRelocation(LocalModRelocation &inspection, bool confirmDifferences) {
+    if (_path.empty() || inspection._registry != _path)
+        return Error::fail("Relocation requires a current inspection");
+    LocalModRelocation current;
+    if (Error e = inspectRelocation(inspection._original.id, inspection._destination,
+                                    inspection._package, inspection._metadata, current))
+        return e;
+    if (current._original != inspection._original || current._destination != inspection._destination ||
+        current._volume != inspection._volume || current._object != inspection._object)
+        return Error::fail("Relocation observation changed");
+    if (current._metadataDiffers && !confirmDifferences)
+        return Error::fail("Relocation metadata differs; confirmation required");
+    const auto it = std::find_if(_records.begin(), _records.end(), [&](const LocalModRecord &record) {
+        return record.id == current._original.id;
+    });
+    auto next = *it;
+    next.folder = current._destination;
+    next.packageId = current._package;
+    next.metadata = current._metadata;
+    if (!validRecord(next))
+        return Error::fail("Invalid replacement mod record");
+    *it = std::move(next);
+    inspection = {};
+    return Error::success();
+}
+
 Error LocalModRegistry::relocate(std::string_view id, const std::filesystem::path &folder) {
     auto it = std::find_if(_records.begin(), _records.end(), [id](const LocalModRecord &record) {
         return record.id == id;

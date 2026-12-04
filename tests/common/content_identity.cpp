@@ -92,6 +92,50 @@ void testRegistryDomainRecovery(const std::filesystem::path &tmp) {
     CHECK(registry.records().empty());
 }
 
+void testRegistryRemovalAndRelocation(const std::filesystem::path &tmp) {
+    const auto folder = tmp / "copy";
+    const auto destination = tmp / "moved";
+    std::filesystem::create_directory(folder);
+    std::ofstream(folder / "asset") << "original";
+    LocalModRegistry registry;
+    const auto path = tmp / "registry.ini";
+    CHECK(!registry.load(path));
+    std::string id;
+    CHECK(!registry.registerFolder("game", folder, "package", id));
+    CHECK(!registry.save());
+    const auto original = registry.records().front();
+    CHECK(registry.removeRecord(original, {}));
+    CHECK(registry.removeRecord(original, [](std::string_view, bool &referenced) {
+        referenced = true;
+        return Error::success();
+    }));
+    CHECK(registry.removeRecord(original, [](std::string_view, bool &) {
+        return Error::fail("Reference inventory unavailable");
+    }));
+    std::filesystem::rename(folder, destination);
+    LocalModRelocation observation;
+    const LocalModMetadata metadata{"Updated", "2", "moved", ""};
+    CHECK(!registry.inspectRelocation(id, destination, "package", metadata, observation));
+    CHECK(observation.metadataDiffers());
+    CHECK(registry.confirmRelocation(observation, false));
+    CHECK(registry.records().front() == original);
+    CHECK(!registry.confirmRelocation(observation, true));
+    CHECK(registry.confirmRelocation(observation, true));
+    CHECK(registry.records().front().id == id);
+    CHECK(registry.records().front().metadata == metadata);
+    const auto updated = registry.records().front();
+    const auto unreferenced = [](std::string_view, bool &referenced) {
+        referenced = false;
+        return Error::success();
+    };
+    CHECK(registry.removeRecord(original, unreferenced));
+    CHECK(!registry.removeRecord(updated, unreferenced));
+    CHECK(!registry.save());
+    CHECK(!registry.load(path));
+    CHECK(registry.records().empty());
+    CHECK(std::filesystem::is_regular_file(destination / "asset"));
+}
+
 void testRegistryMetadata(const std::filesystem::path &tmp) {
     const auto folder = tmp / "copy";
     std::filesystem::create_directory(folder);
@@ -250,6 +294,7 @@ static const reluva::test::Suite kSuite("common.unit.content_identity", {
     {"registry folder diagnostics", testRegistryFolderDiagnostics},
     {"registry explicit game associations", testRegistryAssociations},
     {"registry last-known metadata", testRegistryMetadata},
+    {"registry removal and relocation", testRegistryRemovalAndRelocation},
     {"registry domain quarantine and outcomes", testRegistryDomainRecovery},
     {"registry physical aliases", [](const std::filesystem::path &tmp) {
         const auto folder = tmp / "mod";

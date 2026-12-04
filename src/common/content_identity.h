@@ -64,6 +64,25 @@ struct LocalModFolderDiagnostic {
     std::string message;
 };
 
+/** Proposed relocation bound to a registry record and observed directory identity. */
+class LocalModRelocation {
+public:
+    const LocalModRecord &original() const { return _original; }
+    const std::filesystem::path &destination() const { return _destination; }
+    bool metadataDiffers() const { return _metadataDiffers; }
+
+private:
+    friend class LocalModRegistry;
+    std::filesystem::path _registry;
+    LocalModRecord _original;
+    std::filesystem::path _destination;
+    uint64_t _volume = 0;
+    uint64_t _object = 0;
+    std::string _package;
+    LocalModMetadata _metadata;
+    bool _metadataDiffers = false;
+};
+
 /** A validated registry backup and its exact recovery observation. */
 class LocalModRecovery {
 public:
@@ -118,6 +137,17 @@ public:
     /** Stage metadata changes only against the inspected record; package changes require confirmation. */
     Error reconcileMetadata(const LocalModRecord &expected, std::string_view packageId,
                             const LocalModMetadata &metadata, bool confirmPackageChange);
+    /** Stage registry-only removal after caller checks all saved and draft references.
+     * A failed reference check or any remaining reference blocks removal.
+     */
+    Error removeRecord(const LocalModRecord &expected,
+                       const std::function<Error(std::string_view, bool &)> &checkReferences);
+    /** Inspect a relocation candidate with caller-supplied descriptive evidence. */
+    Error inspectRelocation(std::string_view id, const std::filesystem::path &folder,
+                            std::string_view packageId, const LocalModMetadata &metadata,
+                            LocalModRelocation &out) const;
+    /** Stage an explicitly confirmed relocation; recheck record and physical directory. */
+    Error confirmRelocation(LocalModRelocation &inspection, bool confirmDifferences);
     /** Explicitly reconcile a missing folder with a new existing folder. */
     Error relocate(std::string_view id, const std::filesystem::path &folder);
 
