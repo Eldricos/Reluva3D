@@ -949,6 +949,23 @@ std::filesystem::path stageReceiptPath(const std::filesystem::path &stage) {
     return result;
 }
 
+bool privateStageReceiptMatches(const std::filesystem::path &path) {
+#if defined(_WIN32)
+    return privateConfigFileMatches(path);
+#else
+    struct stat info{};
+    if (::lstat(path.c_str(), &info) != 0 || !S_ISREG(info.st_mode) ||
+        info.st_nlink != 1 || info.st_uid != ::geteuid() ||
+        (info.st_mode & 07777) != 0600)
+        return false;
+#if defined(__linux__) || defined(__APPLE__)
+    return noExtendedMetadata(path);
+#else
+    return true;
+#endif
+#endif
+}
+
 Error writeStageReceipt(const std::filesystem::path &path, std::string_view bytes,
                         std::string &identity) {
     if (bytes.size() > kStageReceiptLimit)
@@ -992,7 +1009,12 @@ Error writeStageReceipt(const std::filesystem::path &path, std::string_view byte
         return e;
     if (!stagingPathIdentity(path, observed) || observed != identity)
         return Error::fail("Stage receipt identity changed during readback");
-    return syncConfigurationDirectory(path);
+    if (Error e = syncConfigurationDirectory(path))
+        return e;
+    if (!privateStageReceiptMatches(path) ||
+        !stagingPathIdentity(path, observed) || observed != identity)
+        return Error::fail("Stage receipt security or identity changed");
+    return verifyStagedBytes(path, bytes);
 }
 
 struct PreparedAtomicFile {
@@ -1054,7 +1076,7 @@ struct PreparedAtomicFile {
             std::string object, directory;
             if (!managementDirectoryIdentity(receipt, directory) && directory == directoryIdentity &&
                 stagingPathIdentity(receipt, object) && object == receiptIdentity &&
-                !verifyStagedBytes(receipt, receiptBytes) && cleanupMetadataMatches(receipt)) {
+                !verifyStagedBytes(receipt, receiptBytes) && privateStageReceiptMatches(receipt)) {
                 std::error_code ec;
                 std::filesystem::remove(receipt, ec);
             }

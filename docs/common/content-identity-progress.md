@@ -126,6 +126,15 @@ existing callers pending integration. R6 fingerprints remain deferred.
 Regression fixtures cover refusal, confirmation, stable IDs and
 non-destructive removal. Build and execution pending.
 
+### Receipt security
+
+Strict staging receipt readback now checks private access metadata
+after directory synchronization. Automatic receipt cleanup refuses
+POSIX receipts with changed mode, owner, link count or extended
+metadata and retains Windows DACL checks. The new POSIX fixture
+mutates a receipt at publication and checks evidence retention.
+Build and test execution remain pending.
+
 ## Sources and checks
 
 Development branch: `common/content-mod-system`. Baseline source commit:

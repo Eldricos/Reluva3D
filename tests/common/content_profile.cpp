@@ -1077,6 +1077,39 @@ void testStageRecoveryInterruption(const std::filesystem::path &tmp) {
     }
 }
 
+void testReceiptPermissionMutation(const std::filesystem::path &tmp) {
+#if !defined(_WIN32)
+    const auto path = tmp / "receipt-permissions.ini";
+    Config file;
+    CHECK(!file.loadStrict(path, true));
+    file.set("test", "value", "old");
+    CHECK(!file.saveRecoverable());
+    file.set("test", "value", "new");
+    std::filesystem::path changed;
+    const auto result = file.saveRecoverableDetailed([&](ConfigSavePoint point) {
+        if (point == ConfigSavePoint::kReplaceDestination && changed.empty()) {
+            for (const auto &entry : std::filesystem::directory_iterator(tmp)) {
+                if (entry.path().filename().string().ends_with(".receipt") &&
+                    ::chmod(entry.path().c_str(), 0644) == 0) {
+                    changed = entry.path();
+                    break;
+                }
+            }
+        }
+        return false;
+    });
+    CHECK(!changed.empty());
+    CHECK(std::filesystem::exists(changed));
+    struct stat info{};
+    CHECK(::lstat(changed.c_str(), &info) == 0);
+    CHECK((info.st_mode & 0777) == 0644);
+    // A changed receipt is evidence, not an owned cleanup target.
+    (void)result;
+#else
+    (void)tmp;
+#endif
+}
+
 void testReceiptOnlyEvidence(const std::filesystem::path &tmp) {
     const auto path = tmp / "process.ini";
     Config file;
@@ -2331,6 +2364,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"orphan stage preservation failure injection", testStageRecoveryFailures},
     {"orphan stage preservation process interruption", testStageRecoveryInterruption},
     {"receipt-only evidence remains non-destructive", testReceiptOnlyEvidence},
+    {"changed receipt permissions retain evidence", testReceiptPermissionMutation},
     {"bounded recovery directory inventory", testRecoveryDirectoryInventory},
     {"writer lock entry replacement", testLockEntryReplacement},
     {"quarantine destination verification", testQuarantineDestinationVerification},
