@@ -72,6 +72,8 @@ public:
     void setContext(std::string context);
     /** Clear transient wheel and mouse motion before processing a new tick. */
     void beginFrame();
+    /** Consume wheel impulse without discarding accumulated mouse motion. */
+    void clearWheel() { _wheel = 0; }
     /** Consume a backend-independent event; focus loss releases held inputs. */
     void event(const Event &event);
     /** Update the normalized state for one player; null releases a disconnected pad. */

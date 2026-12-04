@@ -55,6 +55,20 @@ public:
         if (!_focused)
             return;
         _resolver.event(ev);
+        // Reconcile digital outputs on every event, not only on the next
+        // timed sample. A complete key or button tap can fit between ticks.
+        struct Reconcile {
+            PointerInput &owner;
+            Player &player;
+            bool wheel;
+            ~Reconcile() {
+                owner.syncDigital(player);
+                if (wheel) {
+                    owner._resolver.clearWheel();
+                    owner.syncDigital(player);
+                }
+            }
+        } reconcile{*this, player, ev.type == EventType::kMouseWheel};
         if (ev.type == EventType::kMouseDown || ev.type == EventType::kMouseUp) {
             const int i = mouseIndex(ev.button);
             if (i >= 0) {
@@ -124,26 +138,9 @@ public:
         move.moveY = 480 * dt * (value("pointer_down") - value("pointer_up"));
         if (move.moveX || move.moveY)
             player.input(move);
-        const char *mouseIds[] = {"left_click", "right_click", "middle_click"};
-        const char *keyIds[] = {"enter", "escape", "space"};
-        for (int i = 0; i < 3; ++i) {
-            _mappedMouse[i] = value(mouseIds[i]) != 0;
-            sendMouse(player, i);
-            _mappedKeys[i] = value(keyIds[i]) != 0;
-            sendKey(player, i, false);
-        }
-        const bool up = value("wheel_up") != 0;
-        const bool down = value("wheel_down") != 0;
-        const int wheel = int(up && !_wheelUp) - int(down && !_wheelDown);
-        if (wheel) {
-            Event ev;
-            ev.type = EventType::kMouseWheel;
-            ev.wheelY = wheel;
-            player.input(ev);
-        }
-        _wheelUp = up;
-        _wheelDown = down;
+        syncDigital(player);
         _resolver.beginFrame();
+        syncDigital(player);
     }
 
     void release(Player &player) {
@@ -170,6 +167,30 @@ public:
     }
 
 private:
+    void syncDigital(Player &player) {
+        auto value = [&](const char *id) {
+            return _armed ? std::abs(_resolver.value(id)) : 0.0f;
+        };
+        const char *mouseIds[] = {"left_click", "right_click", "middle_click"};
+        const char *keyIds[] = {"enter", "escape", "space"};
+        for (int i = 0; i < 3; ++i) {
+            _mappedMouse[i] = value(mouseIds[i]) != 0;
+            sendMouse(player, i);
+            _mappedKeys[i] = value(keyIds[i]) != 0;
+            sendKey(player, i, false);
+        }
+        const bool up = value("wheel_up") != 0;
+        const bool down = value("wheel_down") != 0;
+        const int wheel = int(up && !_wheelUp) - int(down && !_wheelDown);
+        if (wheel) {
+            Event ev;
+            ev.type = EventType::kMouseWheel;
+            ev.wheelY = wheel;
+            player.input(ev);
+        }
+        _wheelUp = up;
+        _wheelDown = down;
+    }
     static int mouseIndex(MouseButton button) {
         return button == MouseButton::kLeft     ? 0
                : button == MouseButton::kRight  ? 1

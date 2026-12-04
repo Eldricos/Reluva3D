@@ -901,3 +901,8 @@ transitions preserve held resolver state while disarming output, and text
 entry still feeds key releases to clear earlier mapped presses. Regression
 coverage includes text isolation, dialog gating, held shortcuts and native
 pointer ownership. Strategy gameplay is not implemented.
+
+NetImmerse reconciles digital mappings on each incoming event as well as
+polled updates, preserving short taps between samples. Wheel impulses are
+consumed individually and do not discard accumulated mouse movement. Tests
+cover complete key/click taps and consecutive remapped wheel events.

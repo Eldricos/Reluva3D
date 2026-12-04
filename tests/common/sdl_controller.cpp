@@ -1211,6 +1211,46 @@ void testBotfInterfaceInput() {
         CHECK(events.front().type == EventType::kMouseUp);
 }
 
+void testNetImmerseShortInput() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    struct Sink {
+        std::vector<Event> events;
+        void input(const Event &ev) { events.push_back(ev); }
+    } sink;
+    netimmerse::PointerInput<Sink> pointer({{"binding.pointer.enter", "key:A"},
+                                          {"binding.pointer.left_click", "key:B"},
+                                          {"binding.pointer.wheel_up", "wheel:down"}});
+    pointer.update(sys, sink, 1);
+    auto tap = [&](uint32_t key) {
+        Event ev{};
+        ev.type = EventType::kKeyDown;
+        ev.key = key;
+        pointer.event(sink, ev);
+        ev.type = EventType::kKeyUp;
+        pointer.event(sink, ev);
+    };
+    tap('a');
+    tap('b');
+    CHECK(sink.events.size() == 4);
+    if (sink.events.size() == 4) {
+        CHECK(sink.events[0].type == EventType::kKeyDown && sink.events[0].key == key::kReturn);
+        CHECK(sink.events[1].type == EventType::kKeyUp && sink.events[1].key == key::kReturn);
+        CHECK(sink.events[2].type == EventType::kMouseDown);
+        CHECK(sink.events[3].type == EventType::kMouseUp);
+    }
+    sink.events.clear();
+    Event wheel{};
+    wheel.type = EventType::kMouseWheel;
+    wheel.wheelY = -1;
+    pointer.event(sink, wheel);
+    pointer.event(sink, wheel);
+    pointer.update(sys, sink, 11);
+    CHECK(sink.events.size() == 2);
+    for (const auto &ev : sink.events)
+        CHECK(ev.type == EventType::kMouseWheel && ev.wheelY == 1);
+}
+
 void testModalInputRecovery() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
     SdlSystem sys;
@@ -1579,6 +1619,7 @@ static const reluva::test::Suite kSuite(
         {"auxiliary pedal reconnection", [](const std::filesystem::path &) { testAuxiliaryPedalRemoval(); }},
         {"manual pause", [](const std::filesystem::path &) { testManualPause(); }},
         {"adventure pointer ownership", [](const std::filesystem::path &) { testAdventurePointerOwnership(); }},
+        {"NetImmerse short input", [](const std::filesystem::path &) { testNetImmerseShortInput(); }},
         {"NetImmerse pointer ownership", [](const std::filesystem::path &) { testNetImmersePointerOwnership(); }},
         {"Sith virtual joystick mapping", [](const std::filesystem::path &) { testSithVirtualJoystickMapping(); }},
         {"BOTF interface input", [](const std::filesystem::path &) { testBotfInterfaceInput(); }},
