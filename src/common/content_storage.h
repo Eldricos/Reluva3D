@@ -8,6 +8,7 @@
 #include "common/content_identity.h"
 #include "common/content_read.h"
 
+#include <algorithm>
 #include <functional>
 #include <cstdio>
 #include <cerrno>
@@ -475,6 +476,70 @@ inline Error prepareContentSaveMigration(const std::filesystem::path &source,
     return Error::success();
 }
 
+/** Inspect an explicitly reviewed output set without authorizing use.
+ * Missing, additional or changed files are rejected. Matching bytes alone
+ * do not prove that a prior publication reached its durability boundary.
+ */
+inline Error inspectPublishedSaveMigration(const std::filesystem::path &destination,
+    const std::vector<ProtectedContentRoot> &sources,
+    const std::vector<ContentSaveCopyEntry> &expected, uint64_t byteLimit) {
+    if (Error e = validateContentWriteBoundary(destination, sources))
+        return e;
+    if (expected.empty() || expected.size() > 10000 || byteLimit == 0)
+        return Error::fail("Invalid migration completion observation bounds");
+    std::set<std::filesystem::path> seen;
+    std::set<std::filesystem::path> directories;
+    for (const auto &entry : expected) {
+        if (entry.relative.empty() || entry.relative.has_root_path())
+            return Error::fail("Invalid expected migration output path");
+        for (const auto &part : entry.relative) {
+            const auto raw = part.u8string();
+            const std::string name(raw.begin(), raw.end());
+            if (name == "." || name == ".." || !validContentName(name))
+                return Error::fail("Invalid expected migration output component");
+        }
+        if (!seen.insert(entry.relative).second)
+            return Error::fail("Duplicate expected migration output");
+        for (auto parent = entry.relative.parent_path(); !parent.empty(); parent = parent.parent_path())
+            directories.insert(parent);
+    }
+    std::error_code ec;
+    std::filesystem::recursive_directory_iterator it(destination, ec), end;
+    if (ec)
+        return Error::fail("Cannot enumerate published migration");
+    uint64_t remaining = byteLimit;
+    size_t count = 0;
+    for (; it != end; it.increment(ec)) {
+        if (ec)
+            return Error::fail("Cannot enumerate published migration");
+        const auto relative = it->path().lexically_relative(destination);
+        const auto status = it->symlink_status(ec);
+        if (ec || !plainContentEntry(it->path(), status))
+            return Error::fail("Unsafe published migration entry");
+        if (std::filesystem::is_directory(status)) {
+            if (!directories.contains(relative))
+                return Error::fail("Unexpected migration directory");
+            continue;
+        }
+        if (!plainContentFile(it->path(), status) || !seen.contains(relative))
+            return Error::fail("Unexpected migration output file");
+        const auto expectedEntry = std::find_if(expected.begin(), expected.end(),
+            [&](const auto &entry) { return entry.relative == relative; });
+        if (expectedEntry == expected.end() || expectedEntry->bytes.size() > remaining)
+            return Error::fail("Migration observation exceeds byte budget");
+        std::vector<uint8_t> actual;
+        if (Error e = readContentFile(it->path(), remaining, actual))
+            return e;
+        if (actual != expectedEntry->bytes)
+            return Error::fail("Published migration bytes differ from reviewed output");
+        remaining -= actual.size();
+        ++count;
+    }
+    if (ec || count != expected.size())
+        return Error::fail("Missing migration output or incomplete enumeration");
+    return validateContentWriteBoundary(destination, sources);
+}
+
 /** Publication state distinguishes incomplete new data from a refused copy. */
 enum class ContentSavePublicationState { kRefused, kIncomplete, kPublished };
 
@@ -565,15 +630,8 @@ inline ContentSavePublicationResult publishContentSaveMigration(
         if (fault && fault(ContentSavePublicationPoint::kAfterFile))
             return incomplete(Error::fail("Injected save output verification interruption"));
     }
-    // Recheck all outputs after the last file, rather than relying on
-    // individual readbacks performed earlier in the operation.
-    for (const auto &entry : checked) {
-        std::vector<uint8_t> actual;
-        if (Error e = readContentFile(destination / entry.relative, byteLimit, actual))
-            return incomplete(std::move(e));
-        if (actual != entry.bytes)
-            return incomplete(Error::fail("Save output changed during publication"));
-    }
+    if (Error e = inspectPublishedSaveMigration(destination, sources, checked, byteLimit))
+        return incomplete(std::move(e));
     if (fault && fault(ContentSavePublicationPoint::kBeforeCompletion))
         return incomplete(Error::fail("Injected save completion interruption"));
 #if !defined(_WIN32)

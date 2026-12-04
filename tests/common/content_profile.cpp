@@ -2270,6 +2270,16 @@ void testStorageRetention(const std::filesystem::path &tmp) {
         observation, prepared, 64);
     CHECK(published.state == ContentSavePublicationState::kPublished);
     CHECK(std::filesystem::exists(root / "published" / "converted.dat"));
+    CHECK(!inspectPublishedSaveMigration(root / "published", {}, prepared, 64));
+    std::ofstream(root / "published" / "unexpected.dat") << "extra";
+    CHECK(inspectPublishedSaveMigration(root / "published", {}, prepared, 64));
+    std::filesystem::remove(root / "published" / "unexpected.dat");
+    std::filesystem::create_directory(root / "published" / "unexpected-dir");
+    CHECK(inspectPublishedSaveMigration(root / "published", {}, prepared, 64));
+    std::filesystem::remove(root / "published" / "unexpected-dir");
+    CHECK(!inspectPublishedSaveMigration(root / "published", {}, prepared, 64));
+    std::ofstream(root / "published" / "converted.dat") << "changed";
+    CHECK(inspectPublishedSaveMigration(root / "published", {}, prepared, 64));
     const auto interrupted = publishContentSaveMigration(paths.saves, root / "interrupted", {},
         observation, prepared, 64, [](ContentSavePublicationPoint point) {
             return point == ContentSavePublicationPoint::kAfterFile;
@@ -2284,6 +2294,7 @@ void testStorageRetention(const std::filesystem::path &tmp) {
         });
     CHECK(reservedOnly.state == ContentSavePublicationState::kIncomplete);
     CHECK(std::filesystem::is_empty(root / "reserved"));
+    CHECK(inspectPublishedSaveMigration(root / "reserved", {}, prepared, 64));
     const auto beforeCompletion = publishContentSaveMigration(paths.saves, root / "before-completion", {},
         observation, prepared, 64, [](ContentSavePublicationPoint point) {
             return point == ContentSavePublicationPoint::kBeforeCompletion;

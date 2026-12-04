@@ -459,6 +459,16 @@ case where every output file exists but publication is not confirmed.
 Windows directory durability and persistent completion evidence remain
 open; this does not claim a crash-atomic transaction. Execution pending.
 
+### Exact save output inventory
+
+Added read-only verification of the entire reviewed migration output
+tree, including rejection of unexpected files and directories, unsafe
+entries, missing files and changed bytes. Publication uses this check
+before its completion boundary. Matching bytes do not establish that
+a previous operation reached that boundary; persistent receipts remain
+outstanding. Added positive, extra-entry, mutation and missing-output
+regressions. Execution pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
