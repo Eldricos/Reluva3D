@@ -99,17 +99,21 @@ Error listStoredContentProfiles(const std::filesystem::path &root, std::string_v
                                 std::vector<StoredContentProfile> &out);
 
 /** Saved profile lifecycle classification, independent of runtime compatibility. */
-enum class ContentProfileLifecycle { kInactive, kSelected, kIncompleteMigration, kRetainedMigration, kBlocked };
+enum class ContentProfileLifecycle {
+    kInactive, kSelected, kIncompleteMigration, kRetainedMigration, kBlocked, kReserved, kAbandoned
+};
 
 struct ContentProfileInventoryEntry {
     StoredContentProfile profile;
     ContentProfileLifecycle state = ContentProfileLifecycle::kBlocked;
     std::string legacyId;
     std::string diagnostic;
+    bool primaryUsable = false;
 };
 
-/** List primary profiles with their target-owned migration and selection state.
- * Ambiguous operation metadata blocks the inventory. Output is unchanged on error.
+/** List target-owned profiles, reservations and recovery evidence.
+ * Unusable rows carry identity but no usable choices. Ambiguous operation
+ * metadata blocks the inventory. Output is unchanged on error.
  */
 Error inspectContentProfileInventory(const Config &config, const std::string &target,
                                      const std::filesystem::path &root,

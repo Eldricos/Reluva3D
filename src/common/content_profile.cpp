@@ -643,34 +643,124 @@ Error inspectContentProfileInventory(const Config &config, const std::string &ta
             !operations.emplace(operation.profileId, std::move(operation)).second)
             return Error::fail("Ambiguous migration inventory identity");
     }
-    std::vector<StoredContentProfile> profiles;
-    if (Error e = listStoredContentProfiles(root, targetId, profiles))
+    std::filesystem::path sample;
+    if (Error e = contentProfilePath(root, targetId, std::string(32, '0'), sample))
         return e;
-    std::vector<ContentProfileInventoryEntry> next;
+    const auto directory = sample.parent_path();
+    std::error_code ec;
+    auto ancestor = directory.root_path();
+    for (const auto &part : directory.relative_path()) {
+        if (part == "." || part == "..")
+            return Error::fail("Unsafe profile inventory path");
+        ancestor /= part;
+        const auto status = std::filesystem::symlink_status(ancestor, ec);
+        if (ec == std::errc::no_such_file_or_directory) {
+            if (ancestor != directory)
+                return Error::fail("Missing profile inventory ancestor");
+            ec.clear();
+            break;
+        }
+        if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(ancestor, status))
+            return Error::fail("Unsafe profile inventory directory");
+    }
+    std::set<std::string> ids;
+    std::set<std::string> recovery;
+    for (const auto &[id, operation] : operations)
+        ids.insert(id);
     const auto selected = config.get(target, "content.active_profile");
-    for (auto &profile : profiles) {
-        ContentProfileInventoryEntry entry;
-        entry.profile = std::move(profile);
-        entry.state = selected == entry.profile.profileId ? ContentProfileLifecycle::kSelected :
-                                                           ContentProfileLifecycle::kInactive;
-        const auto operation = operations.find(entry.profile.profileId);
-        if (operation != operations.end()) {
-            const auto &observed = operation->second;
-            entry.legacyId = observed.legacyId;
-            if (observed.state == ContentMigrationState::kComplete &&
-                observed.revision == entry.profile.revision) {
-                // Completed operations are ordinary saved profiles.
-            } else if (entry.state == ContentProfileLifecycle::kSelected ||
-                       observed.revision != entry.profile.revision) {
-                entry.state = ContentProfileLifecycle::kBlocked;
-                entry.diagnostic = "Selected or changed incomplete migration";
-            } else if (observed.state == ContentMigrationState::kProfileReady) {
-                entry.state = ContentProfileLifecycle::kIncompleteMigration;
-            } else if (observed.state == ContentMigrationState::kRetained) {
-                entry.state = ContentProfileLifecycle::kRetainedMigration;
+    if (!selected.empty()) {
+        if (!validLocalContentId(selected))
+            return Error::fail("Invalid selected profile identity");
+        ids.insert(selected);
+    }
+    const bool exists = std::filesystem::exists(directory, ec);
+    if (ec)
+        return Error::fail("Cannot inspect profile inventory directory");
+    if (exists) {
+        std::filesystem::directory_iterator it(directory, ec), end;
+        size_t scanned = 0;
+        for (; !ec && it != end; it.increment(ec)) {
+            if (++scanned > 65536)
+                return Error::fail("Profile inventory entry limit exceeded");
+            const auto raw = it->path().filename().u8string();
+            const std::string name(raw.begin(), raw.end());
+            if (!name.starts_with("profile-"))
+                continue;
+            const auto id = name.substr(8, 32);
+            if (!validLocalContentId(id))
+                return Error::fail("Invalid profile inventory filename");
+            const auto base = "profile-" + id + ".ini";
+            if (name == base + ".lock")
+                continue;
+            if (name == base)
+                ids.insert(id);
+            else if (name == base + ".previous" || name == base + ".transaction" ||
+                     name.starts_with(base + ".quarantine-")) {
+                ids.insert(id);
+                recovery.insert(id);
             } else {
-                entry.state = ContentProfileLifecycle::kBlocked;
-                entry.diagnostic = observed.diagnostic;
+                return Error::fail("Unexpected profile inventory filename");
+            }
+        }
+        if (ec)
+            return Error::fail("Cannot enumerate profile inventory directory");
+    }
+    if (ids.size() > 10000)
+        return Error::fail("Profile inventory identity limit exceeded");
+    std::vector<ContentProfileInventoryEntry> next;
+    for (const auto &id : ids) {
+        ContentProfileInventoryEntry entry;
+        entry.profile.targetId = targetId;
+        entry.profile.profileId = id;
+        std::filesystem::path path;
+        if (Error e = contentProfilePath(root, targetId, id, path))
+            return e;
+        const auto status = std::filesystem::symlink_status(path, ec);
+        const bool absent = ec == std::errc::no_such_file_or_directory ||
+                            (!ec && !std::filesystem::exists(status));
+        if (!absent) {
+            StoredContentProfile profile;
+            if (Error e = readStoredContentProfile(root, targetId, id, profile))
+                entry.diagnostic = e.message;
+            else {
+                entry.profile = std::move(profile);
+                entry.primaryUsable = true;
+            }
+        }
+        ec.clear();
+        const auto operation = operations.find(id);
+        if (operation != operations.end())
+            entry.legacyId = operation->second.legacyId;
+        if (!entry.primaryUsable) {
+            if (absent && !recovery.contains(id) && id != selected && operation != operations.end()) {
+                const auto state = operation->second.state;
+                if (state == ContentMigrationState::kReserved)
+                    entry.state = ContentProfileLifecycle::kReserved;
+                else if (state == ContentMigrationState::kAbandoned)
+                    entry.state = ContentProfileLifecycle::kAbandoned;
+                else if (state == ContentMigrationState::kRetained)
+                    entry.state = ContentProfileLifecycle::kRetainedMigration;
+            }
+            if (entry.state == ContentProfileLifecycle::kBlocked && entry.diagnostic.empty())
+                entry.diagnostic = "Profile primary missing or recovery evidence requires inspection";
+        } else {
+            entry.state = id == selected ? ContentProfileLifecycle::kSelected : ContentProfileLifecycle::kInactive;
+            if (operation != operations.end()) {
+                const auto &observed = operation->second;
+                if (observed.state == ContentMigrationState::kComplete &&
+                    observed.revision == entry.profile.revision) {
+                    // Completed operations are ordinary saved profiles.
+                } else if (id == selected || observed.revision != entry.profile.revision) {
+                    entry.state = ContentProfileLifecycle::kBlocked;
+                    entry.diagnostic = "Selected or changed incomplete migration";
+                } else if (observed.state == ContentMigrationState::kProfileReady) {
+                    entry.state = ContentProfileLifecycle::kIncompleteMigration;
+                } else if (observed.state == ContentMigrationState::kRetained) {
+                    entry.state = ContentProfileLifecycle::kRetainedMigration;
+                } else {
+                    entry.state = ContentProfileLifecycle::kBlocked;
+                    entry.diagnostic = observed.diagnostic;
+                }
             }
         }
         next.push_back(std::move(entry));
