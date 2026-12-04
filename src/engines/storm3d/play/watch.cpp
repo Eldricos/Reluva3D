@@ -31,6 +31,7 @@ void MissionView::logWatched() {
         return false;
     };
     const double clock = _missionScripts ? double(_missionScripts->clock()) : 0;
+    const gfx::Mat4 viewProj = pickingViewProj();
     for (size_t i = 0; i < units.size() && i < _ships.size() && i < _vitals.size(); ++i) {
         if (!wanted(i))
             continue;
@@ -45,12 +46,16 @@ void MissionView::logWatched() {
         }
         if (_searching.count(i))
             order += "+search";
+        // Where a click picks it, for a script's next orders.
+        std::string screen;
+        if (auto p = MapScene::project(viewProj, units[i].middle()))
+            screen = text::format(" screen %.0f,%.0f", double((*p)[0]), double((*p)[1]));
         std::string goal = "-";
         if (ship.goal)
             goal = text::format("%.0f,%.0f", (*ship.goal)[0], (*ship.goal)[2]);
         std::fprintf(stderr,
                      "watch %.2f (scripts %.2f) %zu %s slot %d%s at %.0f,%.0f,%.0f heading %.2f speed %.1f goal %s "
-                     "route %zu target %d%s order %s alert %d shields %.0f/%.0f crew %.0f/%.0f%s%s%s%s\n",
+                     "route %zu target %d%s order %s alert %d shields %.0f/%.0f crew %.0f/%.0f%s%s%s%s%s\n",
                      double(_last) / 1000, clock, i, units[i].odf.c_str(), units[i].slot,
                      i < _dead.size() && _dead[i] ? " dead" : "", ship.at[0], ship.at[1], ship.at[2],
                      double(ship.heading), double(ship.speed), goal.c_str(), ship.route.size(),
@@ -58,7 +63,7 @@ void MissionView::logWatched() {
                      order.c_str(), alertOf(i), double(v.shields), double(v.maxShields), double(v.crew),
                      double(v.maxCrew), _boundFor.count(i) ? " bound-for-wormhole" : "",
                      inWormholeQueue(i) ? " in-wormhole" : "", i < _veiled.size() && _veiled[i] ? " hidden" : "",
-                     i < _cloaked.size() && _cloaked[i] ? " cloaked" : "");
+                     i < _cloaked.size() && _cloaked[i] ? " cloaked" : "", screen.c_str());
     }
 }
 

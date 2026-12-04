@@ -1781,6 +1781,10 @@ void MissionView::addFighter(const std::string &odf) {
         addWormhole(def, _classes.size() - 1, std::nullopt);
 }
 
+gfx::Mat4 MissionView::pickingViewProj() const {
+    return MapScene::viewProjOf(camera(), kRange);
+}
+
 int MissionView::liveUnitAt(const gfx::Mat4 &viewProj, int x, int y) const {
     const int unit = unitAt(_scene.units(), viewProj, camera(), x, y);
     return unit >= 0 && ((size_t(unit) < _dead.size() && _dead[size_t(unit)]) || !_scene.shown(size_t(unit))) ? -1
@@ -3672,7 +3676,7 @@ void MissionView::handleEvent(const Event &ev) {
         // button gives up.
         _targeting = false;
         if (ev.button == MouseButton::kLeft) {
-            const int t = liveUnitAt(MapScene::viewProjOf(camera(), kRange), ev.mouseX, ev.mouseY);
+            const int t = liveUnitAt(pickingViewProj(), ev.mouseX, ev.mouseY);
             const bool point = std::any_of(_selection.begin(), _selection.end(), [this](int i) {
                 return size_t(i) < _specials.size() &&
                        std::any_of(
@@ -3715,7 +3719,7 @@ void MissionView::handleEvent(const Event &ev) {
         // On another player's unit, the selected units that can attack it
         // do *(guessed: the original's right-click interface, as its
         // settings name it; there was no enemy near to try)*.
-        const int unit = liveUnitAt(MapScene::viewProjOf(camera(), kRange), ev.mouseX, ev.mouseY);
+        const int unit = liveUnitAt(pickingViewProj(), ev.mouseX, ev.mouseY);
         // On one of its own mining stations, the selected freighters work
         // for it: the station the original's freighter takes its cargo to
         // is the one it was sent to (0x4d9b20) *(inferred: the order's
