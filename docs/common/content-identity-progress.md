@@ -365,6 +365,16 @@ change, interruption at finalization, rejection while recovery is
 pending, reconciliation and reload of the committed draft. Execution
 pending; reservation-specific interruption remains to be tested.
 
+### Interrupted import finalization fixtures
+
+Materialization now accepts separate optional deterministic save faults
+for reservation and profile publication, using the shared persistence
+checkpoints. Regression assertions interrupt reservation finalization,
+reconcile the draft, interrupt reserved profile finalization, reconcile
+the profile, and retry using the same identity. Ordinary callers retain
+the existing default behavior. Tests are pending execution; this does
+not establish cross-file atomicity.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

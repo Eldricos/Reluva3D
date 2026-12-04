@@ -107,7 +107,21 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(draftReferences.size() == 1);
     CHECK(writeContentImportDraft(root, stale));
     CHECK(materializeContentImportDraft(root, stale, "engine", "game", catalog, imported));
+    // Interrupt after the reservation has been published but before its
+    // transaction is finalized. No profile may be created on this call.
+    CHECK(materializeContentImportDraft(root, reopened, "engine", "game", catalog, imported,
+        [](ConfigSavePoint point) { return point == ConfigSavePoint::kFinalize; }));
+    CHECK(reconcileContentImportDraft(root, target, a).state == ConfigReconcileState::kCompleted);
+    CHECK(!readContentImportDraft(root, target, a, reopened));
+    CHECK(!reopened.reservedProfileId.empty());
+    const auto reservedAfterFailure = reopened.reservedProfileId;
+    // Interrupt publication of the reserved profile itself, then reconcile
+    // using the profile recovery API and retry the original draft.
+    CHECK(materializeContentImportDraft(root, reopened, "engine", "game", catalog, imported, {},
+        [](ConfigSavePoint point) { return point == ConfigSavePoint::kFinalize; }));
+    CHECK(reconcileStoredProfile(root, target, reservedAfterFailure).state == ConfigReconcileState::kCompleted);
     CHECK(!materializeContentImportDraft(root, reopened, "engine", "game", catalog, imported));
+    CHECK(imported.profileId == reservedAfterFailure);
     CHECK(imported.choices.nativeMod == b);
     CHECK(imported.profileId != a);
     const auto reserved = imported.profileId;

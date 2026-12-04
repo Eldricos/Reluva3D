@@ -434,7 +434,8 @@ ConfigSaveResult writeContentImportDraftDetailed(const std::filesystem::path &ro
 
 Error materializeContentImportDraft(const std::filesystem::path &root, const ContentImportDraft &draft,
     std::string_view engine, std::string_view game, const std::vector<PortableModCandidate> &catalog,
-    StoredContentProfile &out) {
+    StoredContentProfile &out, ConfigSaveFault reservationFault,
+    ConfigSaveFault profileFault) {
     ContentImportDraft current;
     if (Error e = readContentImportDraft(root, draft.targetId, draft.draftId, current))
         return e;
@@ -468,7 +469,7 @@ Error materializeContentImportDraft(const std::filesystem::path &root, const Con
                 return Error::success();
             }))
             return e;
-        auto reservation = saveImportDraftDetailed(root, current, true);
+        auto reservation = saveImportDraftDetailed(root, current, true, std::move(reservationFault));
         if (reservation.state != ConfigSaveState::kCommitted)
             return reservation.error;
     }
@@ -493,8 +494,9 @@ Error materializeContentImportDraft(const std::filesystem::path &root, const Con
         out = std::move(existing);
         return Error::success();
     }
-    if (Error e = writeStoredContentProfile(root, candidate))
-        return e;
+    auto publication = writeStoredContentProfileDetailed(root, candidate, std::move(profileFault));
+    if (publication.state != ConfigSaveState::kCommitted)
+        return publication.error;
     out = std::move(candidate);
     return Error::success();
 }
