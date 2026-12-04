@@ -7,6 +7,7 @@
 
 #include "common/content_names.h"
 #include "common/content_identity.h"
+#include "common/content_path_checks.h"
 #include "common/fs.h"
 
 #include <algorithm>
@@ -642,7 +643,7 @@ Error inspectStoredModReferences(const std::filesystem::path &root, std::string_
         const auto targetId = name.substr(7);
         const auto status = targets->symlink_status(ec);
         if (ec || !validLocalContentId(targetId) ||
-            !std::filesystem::is_directory(status) || std::filesystem::is_symlink(status))
+            !std::filesystem::is_directory(status) || !plainContentEntry(targets->path(), status))
             return Error::fail("Unsafe target directory in profile inventory");
         std::set<std::string> ids;
         std::filesystem::directory_iterator files(targets->path(), ec);
@@ -655,8 +656,8 @@ Error inspectStoredModReferences(const std::filesystem::path &root, std::string_
             const std::string filename(rawFile.begin(), rawFile.end());
             if (!filename.starts_with("profile-"))
                 continue;
-            if (filename.ends_with(".ini.transaction"))
-                return Error::fail("Pending profile transaction blocks reference inventory");
+            if (filename.ends_with(".ini.transaction") || filename.find(".quarantine-") != std::string::npos)
+                return Error::fail("Profile recovery evidence blocks reference inventory");
             if (!filename.ends_with(".ini") && !filename.ends_with(".ini.previous"))
                 continue;
             const auto id = filename.substr(8, 32);
