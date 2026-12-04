@@ -2111,6 +2111,11 @@ void MapScreen::draw(Surface &screen, uint64_t now) {
     for (const Officer &o : _officers)
         onTeam.push_back(o.standIn < 0);
     _hud->setOnTeam(onTeam);
+    // The officer the pointer's over in the view, their head lit on the bar.
+    const bool inView =
+        _mouseX >= _viewX && _mouseY >= _viewY && _mouseX < _viewX + _viewW && _mouseY < _viewY + _viewH;
+    _hud->setHovered(inView && !_hud->mouseOver() ? officerAt(mapX(_mouseX), mapY(_mouseY)) : -1);
+    _hud->setMissionTime(missionTime());
     _hud->setListening(_listening);
     _hud->setPaused(_paused);
     if (_selected >= 0) {

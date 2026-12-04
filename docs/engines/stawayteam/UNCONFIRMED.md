@@ -19,7 +19,11 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
 
 - **The team bar's grey heads:** a recording shows every head but the
   chosen officers' darker and grey; the bar's draw (`0x5e3290`) and its
-  passes don't show where. Finding the step would say by how much
+  passes don't show where. Reluva greys them by the recording's
+  measure; finding the step would say by how much exactly
+  ([systems/maps.md](systems/maps.md#the-interface)).
+- **The team bar's hover and hurt timing:** the fades and the blink are
+  timed off a recording, not read from the program
   ([systems/maps.md](systems/maps.md#the-interface)).
 - **The More Indicator's places:** a recording shows it on some of the
   bar's places and not others, not by whether the officer has more of the

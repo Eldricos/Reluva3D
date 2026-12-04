@@ -46,13 +46,48 @@ int number(const TextObject *o, const char *key, int fallback) {
     return o ? int(o->integer(key).value_or(fallback)) : fallback;
 }
 
+// A head as the bar shows it while its officer's not chosen: darker and
+// grey, by how much a recording of the original shows (brightness about
+// 0.6, its colour about 0.4 of the way from grey; the step's not found
+// in the program).
+image::Image greyHead(const image::Image &head) {
+    constexpr float kColour = 0.4f;
+    constexpr float kBright = 0.6f;
+    image::Image grey = head;
+    for (size_t i = 0; i + 3 < grey.rgba.size(); i += 4) {
+        uint8_t *p = &grey.rgba[i];
+        const float y = 0.299f * float(p[0]) + 0.587f * float(p[1]) + 0.114f * float(p[2]);
+        for (int c = 0; c < 3; ++c)
+            p[c] = uint8_t(std::clamp((y + (float(p[c]) - y) * kColour) * kBright, 0.0f, 255.0f));
+    }
+    return grey;
+}
+
+// The mission's time as hours, minutes and seconds, a day and more wrapped
+// back into the last day (0x5c4700).
+std::string clockText(float seconds) {
+    int s = int(std::max(0.0f, seconds));
+    if (s > 86400)
+        s = (s - 1) % 86400 + 1;
+    char text[16];
+    std::snprintf(text, sizeof text, "%02d:%02d:%02d", s / 3600, s / 60 % 60, s % 60);
+    return text;
+}
+
 } // namespace
+
+float pauseBrightness(uint64_t now) {
+    constexpr float kTurn = 6.2831853f;
+    const float beat = float(now % 1000) / 1000.0f;
+    return (std::sin(beat * kTurn) + 1.0f) * 0.3f + 0.4f;
+}
 
 GameHud::GameHud(const Archive &data, const TextObject &rules, std::vector<TeamMember> team, const std::string &minimap,
                  int mapW, int mapH)
     : _data(data), _custom(rules.object("Custom Rules")), _team(std::move(team)), _mapW(mapW), _mapH(mapH) {
     for (const TeamMember &m : _team) {
         _heads.push_back(cachePicture(data, "Character/Character Icons/" + m.headIcon));
+        _greyHeads.push_back(greyHead(_heads.back()));
         if (!_fieldFonts.count(m.field))
             (void)_fieldFonts[m.field].load(data, fieldFont(m.field));
     }
@@ -72,6 +107,7 @@ int GameHud::officerInSlot(int slot) const {
 void GameHud::addMember(const TeamMember &member) {
     _team.push_back(member);
     _heads.push_back(cachePicture(_data, "Character/Character Icons/" + member.headIcon));
+    _greyHeads.push_back(greyHead(_heads.back()));
     if (!_fieldFonts.count(member.field))
         (void)_fieldFonts[member.field].load(_data, fieldFont(member.field));
 }
@@ -98,6 +134,13 @@ int GameHud::infoTop(uint64_t now) {
     const int visible = number(_custom, "Info Bar Visible", 60);
     const int height = picture("Info Bar/Background").h;
     return y - visible - int(std::lround(_open * float(std::max(0, height - visible))));
+}
+
+void GameHud::pausePlace(int &x, int &y) {
+    readPoint(_custom, "Pause Pos", x, y);
+    const Animation &strip = sequence("Pause Indicator");
+    const int stripW = strip.frames.empty() ? 0 : strip.frames.front().image.w;
+    x += stripW - picture("Pause Time Button/Pause Time Default").w;
 }
 
 bool GameHud::overInfoBar(int x, int y, uint64_t now) {
@@ -134,7 +177,7 @@ GameHud::Result GameHud::handleEvent(const Event &ev, uint64_t now) {
     const bool overInventory = ev.mouseX >= vx && ev.mouseX < vx + inv.w && ev.mouseY >= vy && ev.mouseY < vy + inv.h;
     int pauseX = 0;
     int pauseY = 0;
-    readPoint(_custom, "Pause Pos", pauseX, pauseY);
+    pausePlace(pauseX, pauseY);
     const image::Image &pause = picture("Pause Time Button/Pause Time Default");
     const bool overPause =
         ev.mouseX >= pauseX && ev.mouseY >= pauseY && ev.mouseX < pauseX + pause.w && ev.mouseY < pauseY + pause.h;
@@ -371,6 +414,20 @@ void GameHud::draw(Surface &screen, uint64_t now, int selected, float cameraX, f
     readPoint(_custom, "Team Field Offset", fieldX, fieldY);
     readPoint(_custom, "Team Health Offset", healthX, healthY);
     const int spacing = number(_custom, "Team Icon Spacing", 66);
+    // A hurt is told by the health going down; the hover fades in over
+    // about 0.2 s and out over 0.5, as a recording shows.
+    const float dt = _teamLast && now > _teamLast ? float(now - _teamLast) / 1000.0f : 0.0f;
+    _teamLast = now;
+    _hover.resize(_team.size(), 0.0f);
+    _hitAt.resize(_team.size(), 0);
+    _lastHealth.resize(_team.size(), 1.0f);
+    for (size_t i = 0; i < _team.size(); ++i) {
+        const float health = i < _health.size() ? _health[i] : 1.0f;
+        if (health < _lastHealth[i])
+            _hitAt[i] = now ? now : 1;
+        _lastHealth[i] = health;
+        _hover[i] = int(i) == _hovered ? std::min(1.0f, _hover[i] + dt / 0.2f) : std::max(0.0f, _hover[i] - dt / 0.5f);
+    }
     // Those taken off the team are taken off the bar, the rest moving up
     // (0x5bea57, 0x5b7060).
     int slot = 0;
@@ -380,12 +437,8 @@ void GameHud::draw(Surface &screen, uint64_t now, int selected, float cameraX, f
         const int x = tx + iconX;
         const int y = ty + iconY + slot++ * spacing;
         blit16(screen, picture("Team Bar/Member Background"), x - iconX, y - iconY);
-        if (int(i) == selected || (i < _chosen.size() && _chosen[i])) {
-            // The chosen officer's slot lit (inferred).
-            const image::Image &lit = picture("Team Bar/Hover Background");
-            blit16(screen, lit, x + hoverX - lit.w / 2, y + hoverY - lit.h / 2);
-        }
-        const image::Image &head = _heads[i];
+        const bool chosen = int(i) == selected || (i < _chosen.size() && _chosen[i]);
+        const image::Image &head = chosen ? _heads[i] : _greyHeads[i];
         blit16(screen, head, x + offX - head.w / 2, y + offY - head.h / 2);
         // With no health left, the Static Overlay over their head, centred
         // on it, a frame of it at random each time its frames per second
@@ -417,6 +470,20 @@ void GameHud::draw(Surface &screen, uint64_t now, int selected, float cameraX, f
             part.h = shown;
             part.rgba.assign(bar.rgba.end() - ptrdiff_t(size_t(shown) * size_t(bar.w) * 4), bar.rgba.end());
             blit16(screen, part, x + healthX, y + healthY + bar.h - shown);
+        }
+        // Over the head, Hover Background as the pointer's over them on the
+        // map, by its fade (0x5e2ac0), and Damage Background blinking from
+        // a hurt, about 0.26 s on and off till about 1.8 s on, as a
+        // recording shows (0x5e2be0).
+        if (_hover[i] > 0.0f) {
+            const image::Image &lit = picture("Team Bar/Hover Background");
+            blit16(screen, lit, x + hoverX - lit.w / 2, y + hoverY - lit.h / 2, int(_hover[i] * 255.0f));
+        }
+        constexpr uint64_t kBlink = 260;
+        constexpr uint64_t kBlinking = 7 * kBlink;
+        if (_hitAt[i] && now - _hitAt[i] < kBlinking && (now - _hitAt[i]) / kBlink % 2 == 0) {
+            const image::Image &hurt = picture("Team Bar/Damage Background");
+            blit16(screen, hurt, x + hoverX - hurt.w / 2, y + hoverY - hurt.h / 2);
         }
     }
 
@@ -581,7 +648,7 @@ void GameHud::draw(Surface &screen, uint64_t now, int selected, float cameraX, f
     // The pause button.
     int pauseX = 0;
     int pauseY = 0;
-    readPoint(_custom, "Pause Pos", pauseX, pauseY);
+    pausePlace(pauseX, pauseY);
     // Held down while time's stopped, lit under the mouse (0x5c3cb7).
     const image::Image &pauseDefault = picture("Pause Time Button/Pause Time Default");
     const bool overPause = _mouseX >= pauseX && _mouseY >= pauseY && _mouseX < pauseX + pauseDefault.w &&
@@ -591,6 +658,16 @@ void GameHud::draw(Surface &screen, uint64_t now, int selected, float cameraX, f
                    : overPause ? "Pause Time Button/Pause Time Hover"
                                : "Pause Time Button/Pause Time Default"),
            pauseX, pauseY);
+    // On it at TimeOffset Pos, the mission's time, blue, or red with time
+    // stopped (0x5c4060), going brighter and darker with the strip, as a
+    // recording shows.
+    int timeX = 0;
+    int timeY = 0;
+    readPoint(_custom, "TimeOffset Pos", timeX, timeY);
+    const Font &clock = panelFont(_paused ? "Trek Title Red" : "Trek Title Blue");
+    if (clock.loaded())
+        clock.draw(screen, pauseX + timeX, pauseY + timeY, clockText(_missionTime), 255,
+                   _paused ? pauseBrightness(now) : 1.0f);
 }
 
 void GameHud::drawMarks(Surface &screen, int left, int top, uint64_t now) {

@@ -19,6 +19,12 @@
 namespace reluva::stawayteam {
 
 /**
+ * Pause Time's strip and words' brightness at `now` (milliseconds): going
+ * from 0.4 to 1 and back once a second (0x5be0a1).
+ */
+float pauseBrightness(uint64_t now);
+
+/**
  * The interface around the game's view, laid out by Rules.txt's Custom
  * Rules: the team bar down the left, the button box, the info bar with the
  * minimap that pops up under the mouse, the inventory and the pause button
@@ -139,10 +145,17 @@ public:
     void setHealth(std::vector<float> health) { _health = std::move(health); }
     /** Which officers are on the team, on the bar in order; others left off it. */
     void setOnTeam(std::vector<bool> onTeam) { _onTeam = std::move(onTeam); }
+    /** The officer the pointer's over on the map; -1 for none. */
+    void setHovered(int officer) { _hovered = officer; }
+    /** The mission's time so far, in seconds, for the clock. */
+    void setMissionTime(float seconds) { _missionTime = seconds; }
 
 private:
     // The officer in the team bar's slot `slot`, from the top; -1 for none.
     int officerInSlot(int slot) const;
+    // The pause button's top left: at the right end of the Pause
+    // Indicator's strip from Pause Pos (0x5c3db1).
+    void pausePlace(int &x, int &y);
     // The info bar's top on the screen at `now`: rising as it opens.
     int infoTop(uint64_t now);
     bool overInfoBar(int x, int y, uint64_t now);
@@ -159,6 +172,7 @@ private:
     const TextObject *_custom;
     std::vector<TeamMember> _team;
     std::vector<image::Image> _heads;
+    std::vector<image::Image> _greyHeads; // as shown while not chosen
     std::map<std::string, ItemDefinition> _items;
     std::map<std::string, image::Image> _pictures; // of Interface/Screens
     std::map<std::string, image::Image> _icons;    // the items', by name
@@ -174,6 +188,12 @@ private:
     std::vector<bool> _chosen;
     std::vector<float> _health;
     std::vector<bool> _onTeam;
+    int _hovered = -1;
+    std::vector<float> _hover;      // each head's Hover Background, 0-1
+    std::vector<uint64_t> _hitAt;   // each officer's last hurt, 0 for none
+    std::vector<float> _lastHealth; // as last drawn, to tell a hurt
+    uint64_t _teamLast = 0;
+    float _missionTime = 0.0f;
     bool _listening = false;
     bool _paused = false;
     int _vision = 0;

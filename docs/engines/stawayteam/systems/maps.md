@@ -1362,9 +1362,12 @@ made; the unit tests drive the map by commands.
 The interface (`GameHud`, `ui/game_hud.cpp`) around it, its parts at
 Rules.txt's places: the team bar with each officer's slot, name, head and
 health (the bar's foreground cut to what's left of it, from the
-bottom, as a recording shows), the chosen one's slot lit, where the
-program greys the others' heads instead, and no hover or hurt pictures
-over them; the button box's buttons as they start *(inferred)*; the
+bottom, as a recording shows); every head but the chosen officers' grey
+and darker, its colour 0.4 of the way from grey and its brightness 0.6,
+as the recording measures; Hover Background over the head of the officer
+the pointer's over in the view, fading in over 0.2 s and out over 0.5,
+and Damage Background blinking 0.26 s on and off from their health going
+down till 1.82 s, as the recording times them; the button box's buttons as they start *(inferred)*; the
 info bar raised and let down only by its open button or M (Toggle
 Minimap), over its Info Bar Popup Time, back the way it came if pressed
 while it moves, starting down (`0x5462c0`, `0x4dea23`, `0x4dee5a`,
@@ -1379,8 +1382,8 @@ Secondary, Skill, Special; Inventory Next and Prev, and the previous and next
 buttons *(inferred)*, going along them as above, each place drawn as
 above, no More Indicator, where the program draws it on some, and the
 item's name centred on Inventory Title Pos *(inferred)*; and the pause
-button at `Pause Pos`, not at the strip's right end, with no clock on
-it.
+button at the strip's right end, the mission's time on it, as the
+program has them.
 
 The mouse pointer (`ui/map_interface.cpp`) is the game's own, as the
 mouse is: the Pointer over the interface and in the menus, the edges'
@@ -1422,8 +1425,9 @@ are its model's where the map leaves them out, Enemy without either
 The buttons (`ui/map_vision.cpp`, `ui/escape_menu.cpp`): the pause
 button or Pause (Enter) stops time, the view still moved and orders
 still given, till it's pressed again *(inferred)*; meanwhile the Pause
-Indicator at the view's top left and its words centred 20 under, where
-the program has both at `Pause Pos`, along the view's bottom. CANCEL ORDERS or
+Indicator and its words at `Pause Pos`, along the view's bottom, and the
+clock red, all three going brighter and darker as the program's
+are. CANCEL ORDERS or
 Backspace drops the chosen officers' walking, attacking, items' tasks
 and processes. The vision button goes off, choosing, showing: a
 click on an enemy while choosing shows its sight, or pressed on to

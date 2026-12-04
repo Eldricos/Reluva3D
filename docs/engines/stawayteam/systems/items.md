@@ -463,7 +463,7 @@ sight, or elsewhere *(inferred)*.
 The chosen item's panel is drawn on the info bar: its Background
 Sequence centred at Info Renderer Pos (its frames' origin), its parts
 placed as above *(inferred)*, over the minimap: a generic
-one's text; the phaser's power, full, its damage and range, its overload's
+one's text; the phaser's power cut to its charge, as a recording shows it, its damage and range, its overload's
 seconds left, and its STUN or KILL on the toolkit's toggle (`Inventory/Toggle Default` and
 `Press`), a click on it switching the chosen officer's phaser
 *(inferred)*, and OVERLOAD likewise, for a phaser that has it; the remote mine's DETONATE and its

@@ -19,7 +19,7 @@ constexpr float kPi = 3.14159265f;
 // Time stopped: its words (0x5be1b2), this far under the view's top
 // (0x5be1dc).
 const char *const kPauseText = "Pause Time Activated";
-constexpr int kPauseTextY = 0x14;
+constexpr int kPauseTextX = 20;
 
 } // namespace
 
@@ -175,18 +175,20 @@ void MapScreen::drawVision(Surface &view, int left, int top) const {
 }
 
 void MapScreen::drawPause(Surface &screen, uint64_t now) {
-    // The Pause Indicator at the view's top left, its frames by the time,
-    // and "Pause Time Activated" across the view's top, its brightness
-    // going up and down (0x5be085; inferred for the words' place across
-    // and the beat).
-    blitBy(screen, _pauseIndicator.at(now), _viewX, _viewY);
-    if (!_pauseFont.loaded())
-        return;
-    const std::string text = kPauseText;
-    const float beat = float(now % 2000) / 2000.0f;
-    const float brightness = 0.7f + 0.3f * std::sin(beat * 2.0f * kPi);
-    _pauseFont.draw(screen, _viewX + (_viewW - _pauseFont.width(text)) / 2, _viewY + kPauseTextY, text, 255,
-                    brightness);
+    // The Pause Indicator's strip at Pause Pos, and "Pause Time Activated"
+    // 20 right of it at TimeOffset Pos's height, both going brighter and
+    // darker (0x5be085, 0x5be1c1).
+    int x = 0;
+    int y = 0;
+    int offX = 0;
+    int offY = 0;
+    const TextObject *custom = _rules.object("Custom Rules");
+    readPoint(custom, "Pause Pos", x, y);
+    readPoint(custom, "TimeOffset Pos", offX, offY);
+    const float brightness = pauseBrightness(now);
+    blitBy(screen, _pauseIndicator.at(now), x, y, brightness);
+    if (_pauseFont.loaded())
+        _pauseFont.draw(screen, x + kPauseTextX, y + offY, kPauseText, 255, brightness);
 }
 
 } // namespace reluva::stawayteam

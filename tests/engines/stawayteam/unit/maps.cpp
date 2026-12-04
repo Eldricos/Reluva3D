@@ -2218,6 +2218,79 @@ void testHealthBar() {
     CHECK(white(40, 30) && !green(29));
 }
 
+void testTeamBarHeads() {
+    // Ann's head, red, at (40, 30): grey and darker while she's not chosen,
+    // red once she is. Hurt, Damage Background blinks over it at Team Hover
+    // Pos, 0.26 s on and off till about 1.8 s; the pointer over her on the
+    // map fades Hover Background in over 0.2 s.
+    MemoryArchive data;
+    data.files["Cache/Character/Character Icons/Ann.frm16"] = solidFrame(8, 8, 0xf800);
+    data.files["Cache/Interface/Screens/Team Bar/Damage Background.frm16"] = solidFrame(4, 4, 0xffff);
+    data.files["Cache/Interface/Screens/Team Bar/Hover Background.frm16"] = solidFrame(4, 4, 0x001f);
+    TextObject rules;
+    CHECK(!readTextObject("CRules\n{\nCustom Rules=CCustomRules\n{\nScreen Pos=0,0\nScreen Size=640,480\n"
+                          "Team Pos=0,0\nTeam Icon Spacing=66\nTeam Icon Offset=40,30\nTeam Hover Pos=60,30\n"
+                          "}\n}\n",
+                          rules));
+    TeamMember ann;
+    ann.firstName = "Ann";
+    ann.headIcon = "Ann";
+    GameHud hud(data, rules, {ann}, "", 1000, 1000);
+    Surface s;
+    s.create(640, 480, PixelFormat::kRGBA32);
+    hud.setChosen({false});
+    hud.setHealth({1.0f});
+    hud.draw(s, 1000, -1, 500.0f, 500.0f, 400, 400);
+    const uint8_t *head = s.row(30) + 40 * 4;
+    CHECK(head[0] < 120 && head[0] > 40 && head[1] > 20 && head[1] < head[0]);
+    hud.setChosen({true});
+    hud.draw(s, 1010, -1, 500.0f, 500.0f, 400, 400);
+    CHECK(head[0] > 240 && head[1] < 10);
+
+    const auto hurt = [&](uint64_t now) {
+        std::fill(s.pixels.begin(), s.pixels.end(), uint8_t(0));
+        hud.draw(s, now, -1, 500.0f, 500.0f, 400, 400);
+        const uint8_t *p = s.row(30) + 60 * 4;
+        return p[0] > 240 && p[1] > 240;
+    };
+    CHECK(!hurt(1020));
+    hud.setHealth({0.5f});
+    CHECK(hurt(2000) && hurt(2250) && !hurt(2270) && hurt(2530) && hurt(3570) && !hurt(3830));
+
+    const auto lit = [&](uint64_t now) {
+        std::fill(s.pixels.begin(), s.pixels.end(), uint8_t(0));
+        hud.draw(s, now, -1, 500.0f, 500.0f, 400, 400);
+        return int(s.row(30)[60 * 4 + 2]);
+    };
+    hud.setHovered(0);
+    CHECK(lit(3900) < 120);
+    const int part = lit(3950);
+    CHECK(part > 120 && part < 200 && lit(4100) > 240);
+    hud.setHovered(-1);
+    CHECK(lit(4350) > 60 && lit(4700) < 10);
+}
+
+void testPauseClock() {
+    // The pause button at the right end of the Pause Indicator's 100-wide
+    // strip from Pause Pos (0x5c3db1), and the strip's beat: 0.4 to 1 and
+    // back once a second (0x5be0a1).
+    MemoryArchive data;
+    data.files["Cache/Sequences/Pause Indicator.seq16"] = sequenceFile({solidFrame(100, 18, 0xf800)}, 10.0f);
+    data.files["Cache/Interface/Screens/Pause Time Button/Pause Time Default.frm16"] = solidFrame(20, 18, 0x07e0);
+    TextObject rules;
+    CHECK(!readTextObject("CRules\n{\nCustom Rules=CCustomRules\n{\nScreen Pos=0,0\nScreen Size=640,480\n"
+                          "Pause Pos=10,400\nTimeOffset Pos=2,1\n}\n}\n",
+                          rules));
+    GameHud hud(data, rules, {}, "", 1000, 1000);
+    Surface s;
+    s.create(640, 480, PixelFormat::kRGBA32);
+    hud.draw(s, 0, -1, 500.0f, 500.0f, 400, 400);
+    const auto green = [&](int x) { return s.row(405)[x * 4 + 1] > 200; };
+    CHECK(!green(89) && green(90) && green(109) && !green(110));
+    CHECK(std::abs(pauseBrightness(0) - 0.7f) < 0.01f && std::abs(pauseBrightness(250) - 1.0f) < 0.01f &&
+          std::abs(pauseBrightness(750) - 0.4f) < 0.01f && std::abs(pauseBrightness(1000) - 0.7f) < 0.01f);
+}
+
 void testFullInventory() {
     // The bar with two places: a phaser, and two grenades. Right-clicked,
     // the second place's both show over it; a click on one chooses it, and
@@ -4533,6 +4606,8 @@ static const reluva::test::Suite
                {"tries to collide", [](const std::filesystem::path &) { testTriesToCollide(); }},
                {"team bar", [](const std::filesystem::path &) { testTeamBar(); }},
                {"health bar", [](const std::filesystem::path &) { testHealthBar(); }},
+               {"team bar heads", [](const std::filesystem::path &) { testTeamBarHeads(); }},
+               {"pause clock", [](const std::filesystem::path &) { testPauseClock(); }},
                {"full inventory", [](const std::filesystem::path &) { testFullInventory(); }},
                {"gadgets", [](const std::filesystem::path &) { testGadgets(); }},
                {"scans per officer", [](const std::filesystem::path &) { testScansPerOfficer(); }},
