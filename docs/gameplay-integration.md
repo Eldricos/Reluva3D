@@ -825,3 +825,8 @@ and keyboard sources before native dispatch. Reserved clicks do not establish
 a native drag; the resolver receives them even when a native release would
 otherwise be ignored. Escape and keyboard input on multiplayer and load/save
 screens remain native, and absolute pointer positioning is preserved.
+
+Generations/Harbinger merge native and mapped interface-key held states.
+Releasing one source does not release a key held by the other; native repeat
+and modifiers are preserved. Text-entry transitions release mapped key
+ownership immediately without releasing physically held native keys.

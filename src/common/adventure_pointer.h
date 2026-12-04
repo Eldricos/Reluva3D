@@ -64,6 +64,10 @@ public:
         if (_text == on)
             return;
         _text = on;
+        for (int i = 0; i < 5; ++i) {
+            _held[i] = false;
+            sendKey(i);
+        }
         _resolver.clear();
         _armed = false;
     }
@@ -109,9 +113,18 @@ public:
                     continue;
                 }
             }
-            if (!_text && (ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp) &&
-                reservesNativeKey(_reserved, ev.key))
-                continue;
+            if (ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp) {
+                const bool down = ev.type == EventType::kKeyDown;
+                const int i = keyIndex(ev.key);
+                const bool reserved = !_text && reservesNativeKey(_reserved, ev.key);
+                if (i >= 0) {
+                    _nativeKeys[i] = down && !reserved;
+                    sendKey(i, &ev);
+                    continue;
+                }
+                if (reserved)
+                    continue;
+            }
             if (ev.type == EventType::kMouseWheel && ev.wheelY != 0 &&
                 reservesNativeBinding(_reserved, ev.wheelY > 0 ? "wheel:up" : "wheel:down", {}))
                 continue;
@@ -156,6 +169,28 @@ private:
     static int buttonIndex(MouseButton b) {
         return b == MouseButton::kLeft ? 0 : b == MouseButton::kRight ? 1 : b == MouseButton::kMiddle ? 2 : -1;
     }
+    static uint32_t keyFor(int i) {
+        const uint32_t keys[] = {key::kEscape, key::kReturn, key::kSpace, key::kTab, 'm'};
+        return keys[i];
+    }
+    int keyIndex(uint32_t key) const {
+        for (int i = 0; i < 5; ++i)
+            if (keyFor(i) == key && (i < 2 || (_generations ? i < 4 : i == 4)))
+                return i;
+        return -1;
+    }
+    void sendKey(int i, const Event *native = nullptr) {
+        const bool down = _nativeKeys[i] || _held[i];
+        const bool repeat = native && native->type == EventType::kKeyDown && native->repeat && _nativeKeys[i];
+        if (down == _sentKeys[i] && !repeat)
+            return;
+        Event ev = native ? *native : pointer(down ? EventType::kKeyDown : EventType::kKeyUp);
+        ev.type = down ? EventType::kKeyDown : EventType::kKeyUp;
+        ev.key = keyFor(i);
+        ev.repeat = repeat;
+        _pending.push_back(ev);
+        _sentKeys[i] = down;
+    }
     Event pointer(EventType type) const {
         Event e;
         e.type = type;
@@ -181,14 +216,9 @@ private:
             _native[i] = _mapped[i] = false;
             sendButton(i);
         }
-        const uint32_t keys[] = {key::kEscape, key::kReturn, key::kSpace, key::kTab, 'm'};
         for (int i = 0; i < 5; ++i) {
-            if (_held[i]) {
-                Event e = pointer(EventType::kKeyUp);
-                e.key = keys[i];
-                _pending.push_back(e);
-            }
-            _held[i] = false;
+            _nativeKeys[i] = _held[i] = false;
+            sendKey(i);
         }
         _wheelUp = _wheelDown = false;
     }
@@ -237,15 +267,9 @@ private:
             sendButton(i);
         }
         const char *ids[] = {"escape", "enter", "space", "tab", "deck_map"};
-        const uint32_t keys[] = {key::kEscape, key::kReturn, key::kSpace, key::kTab, 'm'};
         for (int i = 0; i < 5; ++i) {
-            const bool down = !_text && value(ids[i]) != 0;
-            if (down != _held[i]) {
-                Event e = pointer(down ? EventType::kKeyDown : EventType::kKeyUp);
-                e.key = keys[i];
-                _pending.push_back(e);
-                _held[i] = down;
-            }
+            _held[i] = !_text && value(ids[i]) != 0;
+            sendKey(i);
         }
         if (_generations) {
             const bool up = value("wheel_up") != 0;
@@ -277,6 +301,8 @@ private:
     bool _mapped[3] = {};
     bool _sent[3] = {};
     bool _held[5] = {};
+    bool _nativeKeys[5] = {};
+    bool _sentKeys[5] = {};
     bool _wheelUp = false;
     bool _wheelDown = false;
     float _x = 0;
