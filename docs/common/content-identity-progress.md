@@ -415,6 +415,17 @@ Draft reference inventory also rejects unsafe root ancestors.
 Regression assertions cover byte budgets, traversal, duplicate entries,
 changed source bytes and untouched destinations. Execution pending.
 
+### Engine migration result validation and profile inventory ancestors
+
+Engine-assisted save migration now has a bounded in-memory adapter
+contract. It rechecks the observed source before and after the adapter,
+validates transformed relative paths, rejects overlaps and excessive
+output size, and publishes the result to the caller only on success.
+It does not authorize filesystem publication. Profile reference scanning
+now rejects unsafe root ancestors consistently with draft scanning.
+Fixtures exercise valid transformation, traversal, budget rejection
+and unchanged output on failure. Execution pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

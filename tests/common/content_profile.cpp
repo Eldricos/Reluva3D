@@ -2244,6 +2244,28 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     CHECK(observation.size() == 1);
     CHECK(observation[0].bytes.size() == 8);
     CHECK(!recheckContentSaveCopy(paths.saves, root / "copy", {}, observation, 64));
+    std::vector<ContentSaveCopyEntry> prepared;
+    CHECK(!prepareContentSaveMigration(paths.saves, root / "copy", {}, observation, 64,
+        [](const auto &input, auto &output) {
+            output = input;
+            output[0].relative = "converted.dat";
+            return Error::success();
+        }, prepared));
+    CHECK(prepared.size() == 1 && prepared[0].relative == "converted.dat");
+    CHECK(prepareContentSaveMigration(paths.saves, root / "copy", {}, observation, 64,
+        [](const auto &input, auto &output) {
+            output = input;
+            output[0].relative = "../escape.dat";
+            return Error::success();
+        }, prepared));
+    CHECK(prepared.size() == 1 && prepared[0].relative == "converted.dat");
+    CHECK(prepareContentSaveMigration(paths.saves, root / "copy", {}, observation, 64,
+        [](const auto &input, auto &output) {
+            output = input;
+            output[0].bytes.resize(65);
+            return Error::success();
+        }, prepared));
+    CHECK(!std::filesystem::exists(root / "copy"));
     CHECK(inspectContentSaveCopy(paths.saves, root / "copy", {}, {"save.dat"}, 4, observation));
     CHECK(observation.size() == 1 && observation[0].bytes.size() == 8);
     CHECK(inspectContentSaveCopy(paths.saves, root / "copy", {}, {"../save.dat"}, 64, observation));
