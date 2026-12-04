@@ -424,7 +424,26 @@ Error migrateContentProfile(Config &config, const std::string &target, const std
     StoredContentProfile profile;
     if (Error e = ensureContentTargetIdentity(next, target, profile.targetId))
         return e;
-    if (Error e = newContentIdentity(profile.profileId))
+    if (Error e = allocateContentIdentity(profile.profileId, [&](std::string_view candidate, bool &exists) {
+            std::filesystem::path path;
+            if (Error error = contentProfilePath(root, profile.targetId, candidate, path))
+                return error;
+            for (const auto *suffix : {"", ".previous", ".transaction", ".lock"}) {
+                auto observed = path;
+                observed += suffix;
+                std::error_code ec;
+                const auto status = std::filesystem::symlink_status(observed, ec);
+                if (ec == std::errc::no_such_file_or_directory)
+                    continue;
+                if (ec)
+                    return Error::fail("Cannot inspect candidate profile identity");
+                if (std::filesystem::exists(status)) {
+                    exists = true;
+                    return Error::success();
+                }
+            }
+            return Error::success();
+        }))
         return e;
     profile.name = displayName;
     profile.choices = std::move(choices);

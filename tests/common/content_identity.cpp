@@ -12,6 +12,47 @@ using namespace reluva;
 
 namespace {
 
+void testBoundedIdentityAllocation(const std::filesystem::path &) {
+    const std::string occupied(32, 'a');
+    const std::string available(32, 'b');
+    std::string out = "unchanged";
+    unsigned attempts = 0;
+    const auto check = [&](std::string_view candidate, bool &exists) {
+        exists = candidate == occupied;
+        return Error::success();
+    };
+    CHECK(!allocateContentIdentity(out, check, [&](std::string &candidate) {
+        candidate = ++attempts < 3 ? occupied : available;
+        return Error::success();
+    }));
+    CHECK(attempts == 3);
+    CHECK(out == available);
+    attempts = 0;
+    CHECK(allocateContentIdentity(out, check, [&](std::string &candidate) {
+        ++attempts;
+        candidate = occupied;
+        return Error::success();
+    }));
+    CHECK(attempts == 16);
+    CHECK(out == available);
+    CHECK(allocateContentIdentity(out, check, [](std::string &candidate) {
+        candidate = "invalid";
+        return Error::success();
+    }));
+    CHECK(out == available);
+    CHECK(allocateContentIdentity(out, [](std::string_view, bool &) {
+        return Error::fail("Injected occupancy failure");
+    }, [&](std::string &candidate) {
+        candidate = available;
+        return Error::success();
+    }));
+    CHECK(out == available);
+    CHECK(allocateContentIdentity(out, check, [](std::string &) {
+        return Error::fail("Injected generator failure");
+    }));
+    CHECK(out == available);
+}
+
 void testIdentity(const std::filesystem::path &) {
     Config config;
     config.set("old name", "engine", "test");
@@ -102,6 +143,7 @@ void testRegistry(const std::filesystem::path &tmp) {
 
 static const reluva::test::Suite kSuite("common.unit.content_identity", {
     {"stable target identity", testIdentity},
+    {"bounded identity allocation", testBoundedIdentityAllocation},
     {"local mod registry", testRegistry},
     {"registry domain quarantine and outcomes", testRegistryDomainRecovery},
     {"registry physical aliases", [](const std::filesystem::path &tmp) {
