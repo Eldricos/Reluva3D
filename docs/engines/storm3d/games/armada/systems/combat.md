@@ -589,7 +589,10 @@ From the same run's frames and draws:
   drops what it was firing at (0x425ad4); a green ship standing still
   and hit goes to its player's nearest shipyard (0x428ba0), next to it,
   its ring's half and 50 short of its middle *(guessed)*. Stations
-  have the level too. The order panel's first three buttons (`b_galert`,
+  have the level too. A station lets go of a target past all its
+  weapons' reach, as it can't go after it, and takes the nearest in it
+  again *(inferred)*: Assimilation's Borg starbase, keeping a cruiser
+  4300 away, never fired at the Romulans' warships beside it. The order panel's first three buttons (`b_galert`,
   `b_yalert`, `b_ralert`) and Shift+G, Shift+Y and Shift+R set it; the
   level it's at is lit, where the original's is drawn pressed
   *(guessed)*.

@@ -1890,6 +1890,17 @@ void MissionView::fight(double seconds) {
         const gfx::Vec3 from = units[i].middle();
         const gfx::Vec3 to = units[size_t(t)].middle();
         const float distance = std::hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+        // One that can't go after it lets it go once it's past all its
+        // weapons' reach, to take the nearest in it again *(inferred)*:
+        // Assimilation's Borg starbase kept a cruiser 4300 away while the
+        // Romulans' warships sat beside it.
+        float reach = 0;
+        for (const Combat::Weapon &w : _weapons[i])
+            reach = std::max(reach, w.range);
+        if (!(i < _moves.size() && _moves[i]) && distance > reach) {
+            _targets[i] = -1;
+            continue;
+        }
         for (Combat::Weapon &w : _weapons[i]) {
             // Reloading at its FireModifier times the pace while Death
             // Chant lasts (TimedHyper, 0x503153).
