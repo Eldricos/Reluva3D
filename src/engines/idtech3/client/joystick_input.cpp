@@ -60,18 +60,10 @@ void JoystickInput::event(const Event &ev) {
 }
 
 void JoystickInput::rollbackKey(int32_t key, bool down) {
-    // Direction keys overlap the JOY key number range, so retain the
-    // conservative release behaviour for those ambiguous keys.
-    const auto way = std::find(kWayKeys.begin(), kWayKeys.end(), key);
-    if (way != kWayKeys.end())
-        return;
-    if (key >= kJoy1 && key < kJoy1 + 32) {
-        const uint32_t bit = 1u << (key - kJoy1);
-        if (down)
-            _lastButtons &= ~bit;
-        else
-            _lastButtons |= bit;
-    }
+    if (down)
+        _lastKeys.erase(key);
+    else
+        _lastKeys.insert(key);
 }
 
 JoystickInput::Frame JoystickInput::frame(const CvarStore &cvars, const std::vector<std::string> &reserved,
@@ -96,10 +88,10 @@ JoystickInput::Frame JoystickInput::frame(const CvarStore &cvars, const std::vec
         for (int i = 0; i < 32; ++i)
             if ((buttons & (1u << i)) && claimed("joybutton:" + std::to_string(i)))
                 buttons &= ~(1u << i);
+    std::set<int32_t> keys;
     for (int i = 0; i < 32; ++i)
-        if ((buttons ^ _lastButtons) & (1u << i))
-            out.keys.emplace_back(kJoy1 + i, (buttons >> i) & 1);
-    _lastButtons = buttons;
+        if (buttons & (1u << i))
+            keys.insert(kJoy1 + i);
     // The axes, each -1 to 1: x and y analog unless joy_xbutton or
     // joy_ybutton says to take them as keys, which the third and fourth
     // always are; inside the threshold, nothing.
@@ -145,10 +137,18 @@ JoystickInput::Frame JoystickInput::frame(const CvarStore &cvars, const std::vec
             break;
         }
     }
+    // Multiple physical controls may generate the same native key number.
+    // Emit one press on first ownership and one release on last ownership.
     for (size_t i = 0; i < kWayKeys.size(); ++i)
-        if ((ways ^ _lastWays) & (1u << i))
-            out.keys.emplace_back(kWayKeys[i], (ways >> i) & 1);
-    _lastWays = ways;
+        if (ways & (1u << i))
+            keys.insert(kWayKeys[i]);
+    for (int32_t key : _lastKeys)
+        if (!keys.count(key))
+            out.keys.emplace_back(key, false);
+    for (int32_t key : keys)
+        if (!_lastKeys.count(key))
+            out.keys.emplace_back(key, true);
+    _lastKeys = std::move(keys);
     return out;
 }
 

@@ -10,6 +10,7 @@
 
 #include <array>
 #include <cstdint>
+#include <set>
 #include <utility>
 #include <vector>
 
@@ -75,11 +76,10 @@ private:
     bool _armed = true;
     uint64_t _contextGeneration = 0;
     uint32_t _buttons = 0;
-    uint32_t _lastButtons = 0;
+    std::set<int32_t> _lastKeys;
     std::array<int32_t, 4> _axes{}; // -32768 to 32767
     uint8_t _hat = 0;
     void rollbackKey(int32_t key, bool down);
-    uint32_t _lastWays = 0; // the axes' and hat's keys held (the original's bits)
 };
 
 } // namespace reluva::idtech3

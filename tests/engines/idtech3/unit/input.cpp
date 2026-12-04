@@ -344,6 +344,48 @@ static void testJoystickContextBatch() {
         CHECK(!key.second && key.first == frame.keys.front().first);
 }
 
+static void testJoystickSharedKeyOwnership() {
+    CvarStore cvars;
+    JoystickInput::registerCvars(cvars);
+    cvars.set("in_joystick", "1");
+    JoystickInput joy;
+    Event button{};
+    button.type = EventType::kJoyButtonDown;
+    button.joyButton = 15; // JOY16 also represents the third axis's negative direction.
+    Event axis{};
+    axis.type = EventType::kJoyAxis;
+    axis.joyAxis = 2;
+    axis.joyValue = -32768;
+    joy.event(button);
+    joy.event(axis);
+    const auto pressed = joy.frame(cvars);
+    CHECK(pressed.keys.size() == 1);
+    CHECK(pressed.keys.front().first == 200 && pressed.keys.front().second);
+    button.type = EventType::kJoyButtonUp;
+    joy.event(button);
+    CHECK(joy.frame(cvars).keys.empty());
+    axis.joyValue = 0;
+    joy.event(axis);
+    const auto released = joy.frame(cvars);
+    CHECK(released.keys.size() == 1);
+    CHECK(released.keys.front().first == 200 && !released.keys.front().second);
+    // The same ownership model handles interruption for directional keys.
+    button.type = EventType::kJoyButtonDown;
+    button.joyButton = 0;
+    axis.joyValue = -32768;
+    joy.event(button);
+    joy.event(axis);
+    const auto batch = joy.frame(cvars);
+    CHECK(batch.keys.size() == 2);
+    joy.dispatchFrame(batch, [&](int32_t, bool) {
+        joy.rearm();
+        return true;
+    });
+    const auto interrupted = joy.frame(cvars);
+    CHECK(interrupted.keys.size() == 1);
+    CHECK(interrupted.keys.front().first == 185 && !interrupted.keys.front().second);
+}
+
 static void testJoystickThreshold() {
     CvarStore cvars;
     JoystickInput::registerCvars(cvars);
@@ -446,6 +488,7 @@ static const reluva::test::Suite
                {"player input command pulses", [](const std::filesystem::path &) { testPlayerInputCommandPulses(); }},
                {"player input reservations", [](const std::filesystem::path &) { testPlayerInputReservations(); }},
                {"player input suspension", [](const std::filesystem::path &) { testPlayerInputSuspension(); }},
+               {"joystick shared key ownership", [](const std::filesystem::path &) { testJoystickSharedKeyOwnership(); }},
                {"joystick context batch", [](const std::filesystem::path &) { testJoystickContextBatch(); }},
                {"joystick context rearming", [](const std::filesystem::path &) { testJoystickRearm(); }},
                {"joystick reservations", [](const std::filesystem::path &) { testJoystickReservations(); }},

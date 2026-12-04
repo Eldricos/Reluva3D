@@ -1029,3 +1029,11 @@ removal isolation. id Tech 3 native joystick loss rearms its context gate;
 interrupted frame dispatch rolls back undispatched unambiguous JOY button
 changes so new contexts do not receive orphan releases. Overlapping native
 axis/hat key numbers retain conservative release behavior pending validation.
+
+id Tech 3 now aggregates native joystick buttons and directional outputs by
+Quake key number. A shared key is pressed once and released only when its
+last physical owner releases. Interrupted dispatch rolls back all undispatched
+key transitions, including overlapping axis and button numbers. Releases are
+ordered before new presses. Regression coverage checks shared ownership and
+interrupted directional output. Final validation must still exercise real
+menu transitions and original game bindings.
