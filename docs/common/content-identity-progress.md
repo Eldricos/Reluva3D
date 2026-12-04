@@ -665,6 +665,19 @@ resulting commit needs explicit CI verification. No personal token or
 new secret is required. Execution and repository write permissions
 remain to be verified.
 
+### Verified automated formatting baseline
+
+RMS formatting run 1 on b7008f0 succeeded using clang-format 18.1.3.
+It formatted 22 of 31 changed source files, checked all 1392 files,
+and reported zero remaining formatting violations and zero non-layout
+differences under tools/format.py --verify. The patch was retained and
+dd6fe22 was pushed successfully. CI 2391 on b7008f0 passed functional
+jobs and the independent analysis steps; only pre-format formatting
+failed. Its changed-file analysis does not cover the formatting commit.
+Normal CI has not yet run against dd6fe22. Record this baseline and
+trigger normal push CI through the ledger update. No source changes
+are included in this update.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
