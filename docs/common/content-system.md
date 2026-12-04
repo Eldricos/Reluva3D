@@ -1925,6 +1925,17 @@ a power-loss durability test. Receipt-only evidence remains non-destructive
 and no automatic replay or deletion is introduced. Compilation and
 execution remain unverified.
 
+#### R1.1 receipt-only evidence regression checkpoint
+
+Receipt-only classification describes absence of a sibling stage, not
+ownership, validity or permission to act. Added repeated inspection of a
+retained sealed receipt and an unrelated receipt-shaped file, refusal of
+receipt-only and relocated-stage confirmation, exact receipt byte
+retention and unchanged committed generations. Existing preservation
+policy remains unchanged. Recovery-directory inventory and any separate
+receipt disposition policy remain open. Compilation and execution
+remain unverified.
+
 #### R1 acceptance gate
 
 - All 48 owner decisions recorded and accepted: complete.
