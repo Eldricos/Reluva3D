@@ -2346,6 +2346,29 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     CHECK(lostReservation.state == ContentSavePublicationState::kIncomplete);
     CHECK(!std::filesystem::exists(root / "lost-reservation"));
     CHECK(std::filesystem::is_empty(root / "retained-reservation"));
+    const auto substituted = publishContentSaveMigration(paths.saves, root / "substituted", {},
+        observation, lostOutput, 64, [&](ContentSavePublicationPoint point) {
+            if (point == ContentSavePublicationPoint::kReserved) {
+                std::filesystem::rename(root / "substituted", root / "original-reservation");
+                std::filesystem::create_directory(root / "substituted");
+            }
+            return false;
+        });
+    CHECK(substituted.state == ContentSavePublicationState::kIncomplete);
+    CHECK(std::filesystem::is_empty(root / "substituted"));
+    CHECK(std::filesystem::is_empty(root / "original-reservation"));
+    const auto lateSubstitution = publishContentSaveMigration(paths.saves, root / "late-substitution", {},
+        observation, prepared, 64, [&](ContentSavePublicationPoint point) {
+            if (point == ContentSavePublicationPoint::kBeforeCompletion) {
+                std::filesystem::rename(root / "late-substitution", root / "original-output");
+                std::filesystem::copy(root / "original-output", root / "late-substitution",
+                                      std::filesystem::copy_options::recursive);
+            }
+            return false;
+        });
+    CHECK(lateSubstitution.state == ContentSavePublicationState::kIncomplete);
+    CHECK(!inspectPublishedSaveMigration(root / "original-output", {}, prepared, 64));
+    CHECK(!inspectPublishedSaveMigration(root / "late-substitution", {}, prepared, 64));
     const auto beforeCompletion = publishContentSaveMigration(paths.saves, root / "before-completion", {},
         observation, prepared, 64, [](ContentSavePublicationPoint point) {
             return point == ContentSavePublicationPoint::kBeforeCompletion;
