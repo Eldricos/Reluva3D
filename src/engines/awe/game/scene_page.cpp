@@ -3833,6 +3833,8 @@ bool ScenePage::handleAdventureInput(const Event &ev) {
                 _adventureEvents.clear();
                 if (!ev.repeat && (!joystickEvent || pressed.count(action.id))) {
                     dispatchAdventureAction(action.id);
+                    if (joystickEvent)
+                        _adventurePadEdges.markHeld(action.id);
                     if (!adventureInputActive()) {
                         _adventureEventEdges.disarm();
                         _adventurePadEdges.disarm();
@@ -3879,6 +3881,7 @@ void ScenePage::updateAdventureInput() {
     for (const auto &action : inputActions())
         if (pressed.count(action.id)) {
             dispatchAdventureAction(action.id);
+            _adventureEventEdges.markHeld(action.id);
             if (!adventureInputActive()) {
                 _adventureEventEdges.disarm();
                 _adventurePadEdges.disarm();

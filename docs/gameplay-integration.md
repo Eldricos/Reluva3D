@@ -935,3 +935,9 @@ SDL global Ctrl+F5 and Alt+Enter shortcuts accept only fresh key presses;
 repeats retain original native ownership. id Tech 3 stops dispatching a
 joystick frame as soon as a callback changes its input context, even if it
 returns to the same context. Regression tests cover both boundaries.
+
+id Tech 3 suspends shared gameplay mappings across menus and text entry
+without forgetting held physical inputs; inactive events continue updating
+physical state. AWE records shortcut deliveries in the alternate source's
+edge tracker to suppress a duplicate edge before the next sample. Tests
+cover output suspension and cross-source edge acknowledgement.

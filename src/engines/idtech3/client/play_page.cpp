@@ -981,7 +981,7 @@ void PlayPage::openMenu() {
     _menuOpen = true;
     _menuCaught = _menus.open();
     _joystick.rearm();
-    _input.releaseAll();
+    _input.suspend();
     _ctx.sys.setRelativeMouse(false);
     _ctx.sys.setMouseCursorVisible(false);
     _ctx.sys.setTextInput(true);
@@ -990,7 +990,7 @@ void PlayPage::openMenu() {
 void PlayPage::closeMenu() {
     _menuOpen = false;
     _menuCaught = false;
-    _input.releaseAll();
+    _input.suspend();
     _joystick.rearm();
     _ctx.sys.setTextInput(false);
     _ctx.sys.setRelativeMouse(true);
@@ -1040,7 +1040,7 @@ bool PlayPage::takesKey(const Event &ev) const {
 
 void PlayPage::openTyping(Typing t, int32_t client, uint32_t key) {
     // The keys held are let go, as the original's typing takes them.
-    _input.releaseAll();
+    _input.suspend();
     _typing = t;
     _joystick.rearm();
     _tellClient = client;
@@ -1054,6 +1054,7 @@ void PlayPage::openTyping(Typing t, int32_t client, uint32_t key) {
 
 void PlayPage::closeTyping() {
     if (_typing != Typing::kNone) {
+        _input.suspend();
         _joystick.rearm();
         if (_renderer)
             _ctx.sys.setTextInput(false);

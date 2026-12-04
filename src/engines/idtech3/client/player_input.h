@@ -36,13 +36,15 @@ public:
     bool held(const char *button) const;
     /** Lets go of every button, whatever keys hold them. */
     void releaseAll();
+    /** Release gameplay output but retain physical state across menus/text. */
+    void suspend();
     /** Native commands remain authoritative unless explicitly overridden in Reluva. */
     static std::vector<input::Action> inputActions();
     /** Configure only explicit launcher overrides, including empty/unbound values. */
     void configureActions(const std::map<std::string, std::string> &settings);
     /** Explicit gameplay bindings that reserve native joystick inputs. */
     const std::vector<std::string> &reservedJoystickBindings() const { return _reservedJoystickBindings; }
-    /** Feed physical events only in the gameplay context, never menu/text input. */
+    /** Observe physical input across contexts; only dispatch in gameplay. */
     void actionEvent(const Event &ev, bool playing);
     /** Resolve held actions and calibrated devices before building the user command. */
     void updateActions(System &sys, bool playing);
@@ -102,7 +104,7 @@ private:
     bool _actionsFocused = true;
     bool _actionsArmed = false;
     bool _actionsActive = false;
-    void releaseActions();
+    void releaseActions(bool preserveHeld = false);
     std::map<std::string, std::set<int32_t>> _buttons; // and the keys holding each
     // moved since the last turn
     float _mouseX = 0;

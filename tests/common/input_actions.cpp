@@ -64,6 +64,28 @@ void testCameraNeutralGate() {
     CHECK(eventGate.armed());
 }
 
+void testCrossSourceActionEdge() {
+    const std::vector<input::Action> actions = {
+        {"load", "Load", "adventure", {"key:A"}, false}};
+    input::Resolver resolver;
+    resolver.configure(actions, {});
+    resolver.setContext("adventure");
+    input::ActionEdges edges;
+    edges.rearmIfNeutral();
+    edges.markHeld("load");
+    Event ev{};
+    ev.type = EventType::kKeyDown;
+    ev.key = 'a';
+    resolver.event(ev);
+    CHECK(edges.observe(resolver, actions).empty());
+    ev.type = EventType::kKeyUp;
+    resolver.event(ev);
+    CHECK(edges.observe(resolver, actions).empty());
+    ev.type = EventType::kKeyDown;
+    resolver.event(ev);
+    CHECK(edges.observe(resolver, actions).count("load") == 1);
+}
+
 void testAdventureActionEdges() {
     const std::vector<input::Action> actions = {
         {"load", "Load", "adventure", {"axis:0+"}, false}};
@@ -1109,6 +1131,7 @@ static const reluva::test::Suite kSuite(
     "common.unit.input_actions",
     {
         {"camera neutral gate", [](const std::filesystem::path &) { testCameraNeutralGate(); }},
+        {"cross source action edge", [](const std::filesystem::path &) { testCrossSourceActionEdge(); }},
         {"adventure action edges", [](const std::filesystem::path &) { testAdventureActionEdges(); }},
         {"binding conflicts", [](const std::filesystem::path &) { testBindings(); }},
         {"force retry cooldown", [](const std::filesystem::path &) { testForceRetry(); }},

@@ -115,6 +115,8 @@ private:
 class ActionEdges {
 public:
     bool armed() const { return _armed; }
+    /** Mark an action already delivered by another input path. */
+    void markHeld(const std::string &id) { _held.insert(id); }
     void disarm() { _armed = false; }
     void clear() { _held.clear(); disarm(); }
     void rearmIfNeutral() { if (_held.empty()) _armed = true; }

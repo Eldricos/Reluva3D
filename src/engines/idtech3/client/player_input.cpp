@@ -62,10 +62,13 @@ void PlayerInput::configureActions(const std::map<std::string, std::string> &set
     _actions.setContext("gameplay");
 }
 
-void PlayerInput::releaseActions() {
+void PlayerInput::releaseActions(bool preserveHeld) {
     for (const auto &name : _overridden)
         _buttons[name].erase(-1);
-    _actions.clear();
+    if (preserveHeld)
+        _actions.beginFrame();
+    else
+        _actions.clear();
     _actionsActive = false;
     _actionsArmed = false;
 }
@@ -73,6 +76,13 @@ void PlayerInput::releaseActions() {
 void PlayerInput::releaseAll() {
     _buttons.clear();
     releaseActions();
+    _joyX = _joyY = 0;
+    _mouseX = _mouseY = _lastMouseX = _lastMouseY = 0;
+}
+
+void PlayerInput::suspend() {
+    _buttons.clear();
+    releaseActions(true);
     _joyX = _joyY = 0;
     _mouseX = _mouseY = _lastMouseX = _lastMouseY = 0;
 }
@@ -90,8 +100,11 @@ void PlayerInput::actionEvent(const Event &ev, bool playing) {
     }
     if (_overridden.empty())
         return;
-    if (!playing || !_actionsFocused) {
-        releaseActions();
+    if (!_actionsFocused)
+        return;
+    if (!playing) {
+        releaseActions(true);
+        _actions.event(ev);
         return;
     }
     _actionsActive = true;
@@ -102,7 +115,7 @@ void PlayerInput::updateActions(System &sys, bool playing) {
     if (_overridden.empty())
         return;
     if (!playing || !_actionsFocused) {
-        releaseActions();
+        releaseActions(_actionsFocused);
         return;
     }
     input::BindingAliases aliases;

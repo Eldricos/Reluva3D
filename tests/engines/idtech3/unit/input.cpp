@@ -8,6 +8,7 @@
 #include "engines/idtech3/client/bindings.h"
 #include "engines/idtech3/client/joystick_input.h"
 #include "engines/idtech3/client/player_input.h"
+#include "engines/idtech3/client/player_input.h"
 #include "engines/idtech3/botlib/aas.h"
 #include "engines/idtech3/botlib/bot_library.h"
 #include "engines/idtech3/botlib/bot_script.h"
@@ -237,6 +238,22 @@ static void testJoystickRearm() {
     CHECK(joy.frame(cvars).y == 127);
 }
 
+static void testPlayerInputSuspension() {
+    PlayerInput input;
+    input.configureActions({{"binding.gameplay.attack", "key:A"}});
+    Event ev{};
+    ev.type = EventType::kKeyDown;
+    ev.key = 'a';
+    input.actionEvent(ev, true);
+    input.runBinding("+forward", 'w', true, [](const std::string &) {});
+    CHECK(input.held("forward"));
+    input.suspend();
+    CHECK(!input.held("forward") && !input.held("attack"));
+    ev.type = EventType::kKeyUp;
+    input.actionEvent(ev, false);
+    CHECK(!input.held("attack"));
+}
+ 
 static void testJoystickContextBatch() {
     CvarStore cvars;
     JoystickInput::registerCvars(cvars);
@@ -361,6 +378,7 @@ static const reluva::test::Suite
            {
                {"joystick", [](const std::filesystem::path &) { testJoystick(); }},
                {"joystick threshold bounds", [](const std::filesystem::path &) { testJoystickThreshold(); }},
+               {"player input suspension", [](const std::filesystem::path &) { testPlayerInputSuspension(); }},
                {"joystick context batch", [](const std::filesystem::path &) { testJoystickContextBatch(); }},
                {"joystick context rearming", [](const std::filesystem::path &) { testJoystickRearm(); }},
                {"joystick reservations", [](const std::filesystem::path &) { testJoystickReservations(); }},
