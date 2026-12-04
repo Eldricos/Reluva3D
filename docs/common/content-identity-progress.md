@@ -135,6 +135,16 @@ metadata and retains Windows DACL checks. The new POSIX fixture
 mutates a receipt at publication and checks evidence retention.
 Build and test execution remain pending.
 
+### Windows recovery investigation
+
+CI 2222 on 11682d0 reproduces all 21 recovery assertions from CI 2216.
+Linux and all standalone engine jobs passed. Windows recovery adds
+extended-length native paths for reservation, identity and movement,
+and reports Win32 error codes for failed moves and reservations.
+Failure fixtures report the actual recovery error. Long path handling
+is a suspected contributor, not a verified root cause; native readback
+and recovery tests are still required.
+
 ## Sources and checks
 
 Development branch: `common/content-mod-system`. Baseline source commit:
