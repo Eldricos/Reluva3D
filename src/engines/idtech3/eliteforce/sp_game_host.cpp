@@ -1755,6 +1755,12 @@ void SpGameHost::addImports() {
     import(kSetConfigstring, [this, str](x86::Cpu &c) {
         const int32_t index = int32_t(c.arg(0));
         const std::string value = str(c, 1, 8192);
+        // The same value again is no change: nothing stored or sent
+        // (jk2sp.exe 1.03's 0x43783d; one never set is empty). Jedi
+        // Outcast's game sets its music state every frame.
+        const auto it = _configstrings.find(index);
+        if (value == (it != _configstrings.end() ? it->second : std::string()))
+            return 0u;
         _configstrings[index] = value;
         // Once the client game runs, it hears of changes as the original
         // engine tells it.

@@ -267,6 +267,12 @@ player in the level, which plays through to its end (`sp-run -tour`,
 below). Games save and load as [sp-saves.md](sp-saves.md) says. The
 page has the console as [console.md](console.md) says.
 
+A configstring set to the value it already has is no change
+(`jk2sp.exe` 1.03's 0x4377d0 compares first, 0x43783d): nothing is sent
+to the client game. The game sets its music's state (`cs 5`) every
+frame; sending each one printed a `serverCommand:` line every frame
+with `developer 1`.
+
 The held commands other than attack and alt attack are numbered
 differently from multiplayer's: jk2sp.exe's table of them (0x80d3d8 on,
 0x18 bytes each) runs attack 0, `force_lightning` 1, `useforce` 2,
