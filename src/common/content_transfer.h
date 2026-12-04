@@ -108,7 +108,8 @@ ConfigSaveResult writeContentImportDraftDetailed(const std::filesystem::path &ro
  */
 Error materializeContentImportDraft(const std::filesystem::path &root, const ContentImportDraft &draft,
     std::string_view engine, std::string_view game, const std::vector<PortableModCandidate> &catalog,
-    StoredContentProfile &out);
+    StoredContentProfile &out, ConfigSaveFault reservationFault = {},
+    ConfigSaveFault profileFault = {});
 
 /** Explicitly replace the choices of an inspected existing profile.
  * Revalidate draft and profile revisions; preserve the existing profile name
