@@ -906,3 +906,9 @@ NetImmerse reconciles digital mappings on each incoming event as well as
 polled updates, preserving short taps between samples. Wheel impulses are
 consumed individually and do not discard accumulated mouse movement. Tests
 cover complete key/click taps and consecutive remapped wheel events.
+
+Generations and Harbinger reconcile mapped digital outputs after individual
+native events, preserving complete taps between timed samples. Generations
+consumes wheel impulses separately. Text-entry transitions retain held state
+while disarming outputs, and key releases still reach the resolver. Synthetic
+SDL regression coverage checks batched taps and repeated wheel impulses.

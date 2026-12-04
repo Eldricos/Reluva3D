@@ -1251,6 +1251,51 @@ void testNetImmerseShortInput() {
         CHECK(ev.type == EventType::kMouseWheel && ev.wheelY == 1);
 }
 
+void testAdventurePointerShortInput() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    input::AdventurePointer pointer;
+    pointer.configure(true, {{"binding.interface.enter", "key:A"},
+                             {"binding.interface.left_click", "key:B"},
+                             {"binding.interface.wheel_up", "wheel:down"}});
+    SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+    Event out{};
+    auto drain = [&] {
+        std::vector<Event> events;
+        for (int i = 0; i < 128 && pointer.poll(sys, out, 640, 480); ++i)
+            events.push_back(out);
+        return events;
+    };
+    drain();
+    auto tap = [](SDL_Keycode code) {
+        SDL_Event ev{};
+        ev.type = SDL_EVENT_KEY_DOWN;
+        ev.key.key = code;
+        CHECK(SDL_PushEvent(&ev));
+        ev.type = SDL_EVENT_KEY_UP;
+        CHECK(SDL_PushEvent(&ev));
+    };
+    tap(SDLK_A);
+    tap(SDLK_B);
+    auto events = drain();
+    CHECK(events.size() == 4);
+    if (events.size() == 4) {
+        CHECK(events[0].type == EventType::kKeyDown && events[0].key == key::kReturn);
+        CHECK(events[1].type == EventType::kKeyUp && events[1].key == key::kReturn);
+        CHECK(events[2].type == EventType::kMouseDown);
+        CHECK(events[3].type == EventType::kMouseUp);
+    }
+    SDL_Event wheel{};
+    wheel.type = SDL_EVENT_MOUSE_WHEEL;
+    wheel.wheel.y = -1;
+    CHECK(SDL_PushEvent(&wheel));
+    CHECK(SDL_PushEvent(&wheel));
+    events = drain();
+    CHECK(events.size() == 2);
+    for (const auto &ev : events)
+        CHECK(ev.type == EventType::kMouseWheel && ev.wheelY == 1);
+}
+
 void testModalInputRecovery() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
     SdlSystem sys;
@@ -1618,6 +1663,7 @@ static const reluva::test::Suite kSuite(
         {"primary replacement", [](const std::filesystem::path &) { testPrimaryReplacement(); }},
         {"auxiliary pedal reconnection", [](const std::filesystem::path &) { testAuxiliaryPedalRemoval(); }},
         {"manual pause", [](const std::filesystem::path &) { testManualPause(); }},
+        {"adventure pointer short input", [](const std::filesystem::path &) { testAdventurePointerShortInput(); }},
         {"adventure pointer ownership", [](const std::filesystem::path &) { testAdventurePointerOwnership(); }},
         {"NetImmerse short input", [](const std::filesystem::path &) { testNetImmerseShortInput(); }},
         {"NetImmerse pointer ownership", [](const std::filesystem::path &) { testNetImmersePointerOwnership(); }},

@@ -68,8 +68,10 @@ public:
             _held[i] = false;
             sendKey(i);
         }
-        _resolver.clear();
+        _resolver.beginFrame();
         _armed = false;
+        _last = 0;
+        syncDigital();
     }
 
     /** Return native and mapped events through a single queue. */
@@ -102,8 +104,21 @@ public:
                 _y = float(ev.mouseY);
                 _positionKnown = true;
             }
-            if (!_text || (ev.type != EventType::kKeyDown && ev.type != EventType::kKeyUp))
+            if (!_text || ev.type != EventType::kKeyDown)
                 _resolver.event(ev);
+            // Every consumed event must reconcile mapped digital state,
+            // including events that are reserved from the native path.
+            struct Reconcile {
+                AdventurePointer &owner;
+                bool wheel;
+                ~Reconcile() {
+                    owner.syncDigital();
+                    if (wheel) {
+                        owner._resolver.clearWheel();
+                        owner.syncDigital();
+                    }
+                }
+            } reconcile{*this, ev.type == EventType::kMouseWheel};
             // Native mouse clicks and mapped clicks share held state. Do
             // not release a button while another source still holds it.
             if (ev.type == EventType::kMouseDown || ev.type == EventType::kMouseUp) {
@@ -225,6 +240,36 @@ private:
         }
         _wheelUp = _wheelDown = false;
     }
+    void syncDigital() {
+        auto value = [&](const char *id) {
+            return _armed ? std::abs(_resolver.value(id)) : 0.0f;
+        };
+        const char *buttons[] = {"left_click", "right_click", "middle_click"};
+        for (int i = 0; i < (_generations ? 3 : 2); ++i) {
+            const bool down = value(buttons[i]) != 0;
+            if (down && !_mapped[i])
+                _virtualPointer = true;
+            _mapped[i] = down;
+            sendButton(i);
+        }
+        const char *ids[] = {"escape", "enter", "space", "tab", "deck_map"};
+        for (int i = 0; i < 5; ++i) {
+            _held[i] = !_text && value(ids[i]) != 0;
+            sendKey(i);
+        }
+        if (_generations) {
+            const bool up = value("wheel_up") != 0;
+            const bool down = value("wheel_down") != 0;
+            const int wheel = int(up && !_wheelUp) - int(down && !_wheelDown);
+            if (wheel) {
+                Event e = pointer(EventType::kMouseWheel);
+                e.wheelY = wheel;
+                _pending.push_back(e);
+            }
+            _wheelUp = up;
+            _wheelDown = down;
+        }
+    }
     void sample(System &sys, int width, int height) {
         const uint64_t now = sys.getMillis();
         if (_last == now && _last != 0)
@@ -261,32 +306,9 @@ private:
             _virtualPointer = true;
             _pending.push_back(pointer(EventType::kMouseMove));
         }
-        const char *buttons[] = {"left_click", "right_click", "middle_click"};
-        for (int i = 0; i < (_generations ? 3 : 2); ++i) {
-            const bool down = value(buttons[i]) != 0;
-            if (down && !_mapped[i])
-                _virtualPointer = true;
-            _mapped[i] = down;
-            sendButton(i);
-        }
-        const char *ids[] = {"escape", "enter", "space", "tab", "deck_map"};
-        for (int i = 0; i < 5; ++i) {
-            _held[i] = !_text && value(ids[i]) != 0;
-            sendKey(i);
-        }
-        if (_generations) {
-            const bool up = value("wheel_up") != 0;
-            const bool down = value("wheel_down") != 0;
-            const int wheel = int(up && !_wheelUp) - int(down && !_wheelDown);
-            if (wheel) {
-                Event e = pointer(EventType::kMouseWheel);
-                e.wheelY = wheel;
-                _pending.push_back(e);
-            }
-            _wheelUp = up;
-            _wheelDown = down;
-        }
+        syncDigital();
         _resolver.beginFrame();
+        syncDigital();
     }
 
     Resolver _resolver;
