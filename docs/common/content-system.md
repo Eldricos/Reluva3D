@@ -1914,6 +1914,17 @@ or changed destination after relocation must be reported as uncertain,
 not verified. No automatic replay or deletion is introduced.
 Compilation and execution remain unverified.
 
+#### R1.1 orphan preservation process interruption checkpoint
+
+The existing subprocess worker now exits without unwinding immediately
+before relocation or after relocation before directory synchronization.
+The regression checks abandoned reservation retry, stale confirmation
+refusal, exact retained bytes, receipt retention, unchanged generations,
+writer lock release and unrelated file retention. A process exit is not
+a power-loss durability test. Receipt-only evidence remains non-destructive
+and no automatic replay or deletion is introduced. Compilation and
+execution remain unverified.
+
 #### R1 acceptance gate
 
 - All 48 owner decisions recorded and accepted: complete.

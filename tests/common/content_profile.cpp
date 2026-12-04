@@ -690,6 +690,27 @@ int interruptConfigWorker(const std::string &stage) {
     const auto path = std::filesystem::current_path() / "process.ini";
     if (config.loadStrict(path))
         return 2;
+    if (stage == "preserve-before" || stage == "preserve-after") {
+        std::vector<ConfigStageObservation> stages;
+        if (Config::inspectStages(path, stages))
+            return 2;
+        for (const auto &item : stages) {
+            if (item.state != ConfigStageState::kMatchingReceipt)
+                continue;
+            ConfigStageRecovery inspection;
+            if (Config::inspectStageRecovery(path, item.path, inspection))
+                return 2;
+            const auto point = stage == "preserve-before" ? ConfigSavePoint::kReplaceDestination :
+                                                           ConfigSavePoint::kSyncDirectory;
+            Config::confirmStageRecovery(inspection, [point](ConfigSavePoint current) {
+                if (current == point)
+                    std::_Exit(kInterruptedExit);
+                return false;
+            });
+            return 3;
+        }
+        return 2;
+    }
     config.set("test", "value", "new");
     const auto point = stage == "prepare" ? ConfigSavePoint::kCreateTemporary :
                        stage == "intent" ? ConfigSavePoint::kPrimary :
@@ -952,6 +973,102 @@ void testStageRecoveryFailures(const std::filesystem::path &tmp) {
         CHECK(file.get("test", "value") == "old");
         CHECK(!file.loadBackup(path));
         CHECK(file.get("test", "value") == "older");
+    }
+}
+
+void testStageRecoveryInterruption(const std::filesystem::path &tmp) {
+    for (const std::string mode : {"preserve-before", "preserve-after"}) {
+        const auto directory = tmp / mode;
+        std::filesystem::create_directory(directory);
+        const auto path = directory / "process.ini";
+        Config file;
+        CHECK(!file.loadStrict(path, true));
+        file.set("test", "value", "older");
+        CHECK(!file.saveRecoverable());
+        file.set("test", "value", "old");
+        CHECK(!file.saveRecoverable());
+        if (!runInterruptedWorker(directory, "prepare")) {
+            CHECK(false);
+            continue;
+        }
+        std::vector<ConfigStageObservation> stages;
+        CHECK(!Config::inspectStages(path, stages));
+        std::filesystem::path stage;
+        unsigned matching = 0;
+        for (const auto &item : stages)
+            if (item.state == ConfigStageState::kMatchingReceipt) {
+                stage = item.path;
+                ++matching;
+            }
+        CHECK(matching == 1);
+        if (matching != 1)
+            continue;
+        auto receipt = stage;
+        receipt += ".receipt";
+        std::ifstream input(stage, std::ios::binary);
+        CHECK(input.is_open());
+        const std::string bytes((std::istreambuf_iterator<char>(input)),
+                                std::istreambuf_iterator<char>());
+        input.close();
+        const auto unrelated = directory / "unrelated.txt";
+        std::ofstream(unrelated) << "retain";
+        ConfigStageRecovery inspection;
+        CHECK(!Config::inspectStageRecovery(path, stage, inspection));
+        if (!runInterruptedWorker(directory, mode)) {
+            CHECK(false);
+            continue;
+        }
+        const bool before = mode == "preserve-before";
+        CHECK(std::filesystem::exists(stage) == before);
+        CHECK(std::filesystem::exists(receipt));
+        CHECK(!std::filesystem::exists(directory / "process.ini.transaction"));
+        std::filesystem::path preserved;
+        if (before) {
+            // The abandoned reservation must not prevent a new confirmation.
+            const auto result = Config::confirmStageRecovery(inspection);
+            CHECK(result.state == ConfigSaveState::kCommitted);
+            CHECK(result.preservation == ConfigPreservationState::kVerified);
+            preserved = result.preservedPath;
+        } else {
+            // The previous observation cannot authorize another relocation.
+            CHECK(Config::confirmStageRecovery(inspection).state == ConfigSaveState::kFailed);
+            unsigned found = 0;
+            for (const auto &entry : std::filesystem::directory_iterator(directory)) {
+                if (!entry.is_directory())
+                    continue;
+                const auto candidate = entry.path() / stage.filename();
+                if (std::filesystem::exists(candidate)) {
+                    preserved = candidate;
+                    ++found;
+                }
+            }
+            CHECK(found == 1);
+        }
+        CHECK(!preserved.empty());
+        std::ifstream recovered(preserved, std::ios::binary);
+        CHECK(recovered.is_open());
+        const std::string actual((std::istreambuf_iterator<char>(recovered)),
+                                 std::istreambuf_iterator<char>());
+        CHECK(actual == bytes);
+        CHECK(!std::filesystem::exists(stage));
+        CHECK(std::filesystem::exists(receipt));
+        CHECK(!Config::inspectStages(path, stages));
+        for (const auto &item : stages)
+            CHECK(item.state != ConfigStageState::kMatchingReceipt);
+        CHECK(!file.loadStrict(path));
+        CHECK(file.get("test", "value") == "old");
+        CHECK(!file.loadBackup(path));
+        CHECK(file.get("test", "value") == "older");
+        // A new writer can acquire the released OS lock.
+        CHECK(!file.loadStrict(path));
+        file.set("test", "value", "after interruption");
+        CHECK(!file.saveRecoverable());
+        std::ifstream unrelatedInput(unrelated);
+        const std::string unrelatedBytes((std::istreambuf_iterator<char>(unrelatedInput)),
+                                         std::istreambuf_iterator<char>());
+        CHECK(unrelatedBytes == "retain");
+        CHECK(std::filesystem::exists(preserved));
+        CHECK(std::filesystem::exists(receipt));
     }
 }
 
@@ -1662,6 +1779,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"process interruption and writer lock release", testProcessInterruption},
     {"explicit orphan stage preservation", testStageRecovery},
     {"orphan stage preservation failure injection", testStageRecoveryFailures},
+    {"orphan stage preservation process interruption", testStageRecoveryInterruption},
     {"persistence audit regressions", testPersistenceAudit},
     {"unexpected transaction changes", testUnexpectedTransactionChanges},
     {"late publication destination changes", testLatePublicationChanges},
