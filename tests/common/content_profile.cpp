@@ -2270,6 +2270,20 @@ void testStorageRetention(const std::filesystem::path &tmp) {
         observation, prepared, 64);
     CHECK(published.state == ContentSavePublicationState::kPublished);
     CHECK(std::filesystem::exists(root / "published" / "converted.dat"));
+    const auto interrupted = publishContentSaveMigration(paths.saves, root / "interrupted", {},
+        observation, prepared, 64, [](ContentSavePublicationPoint point) {
+            return point == ContentSavePublicationPoint::kAfterFile;
+        });
+    CHECK(interrupted.state == ContentSavePublicationState::kIncomplete);
+    CHECK(std::filesystem::exists(root / "interrupted" / "converted.dat"));
+    CHECK(publishContentSaveMigration(paths.saves, root / "interrupted", {},
+        observation, prepared, 64).state == ContentSavePublicationState::kRefused);
+    const auto reservedOnly = publishContentSaveMigration(paths.saves, root / "reserved", {},
+        observation, prepared, 64, [](ContentSavePublicationPoint point) {
+            return point == ContentSavePublicationPoint::kReserved;
+        });
+    CHECK(reservedOnly.state == ContentSavePublicationState::kIncomplete);
+    CHECK(std::filesystem::is_empty(root / "reserved"));
     CHECK(publishContentSaveMigration(paths.saves, root / "published", {},
         observation, prepared, 64).state == ContentSavePublicationState::kRefused);
     CHECK(inspectContentSaveCopy(paths.saves, root / "copy", {}, {"save.dat"}, 4, observation));

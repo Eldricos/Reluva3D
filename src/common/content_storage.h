@@ -11,6 +11,11 @@
 #include <functional>
 #include <cstdio>
 #include <cerrno>
+#if defined(_WIN32)
+#include <io.h>
+#else
+#include <unistd.h>
+#endif
 #include <set>
 #include "common/types.h"
 
@@ -472,6 +477,10 @@ inline Error prepareContentSaveMigration(const std::filesystem::path &source,
 /** Publication state distinguishes incomplete new data from a refused copy. */
 enum class ContentSavePublicationState { kRefused, kIncomplete, kPublished };
 
+/** Checkpoints for deterministic migration publication tests. */
+enum class ContentSavePublicationPoint { kReserved, kBeforeFile, kAfterFile };
+using ContentSavePublicationFault = std::function<bool(ContentSavePublicationPoint)>;
+
 struct ContentSavePublicationResult {
     ContentSavePublicationState state;
     Error error;
@@ -486,7 +495,8 @@ inline ContentSavePublicationResult publishContentSaveMigration(
     const std::filesystem::path &source, const std::filesystem::path &destination,
     const std::vector<ProtectedContentRoot> &sources,
     const std::vector<ContentSaveCopyEntry> &observed,
-    const std::vector<ContentSaveCopyEntry> &reviewed, uint64_t byteLimit) {
+    const std::vector<ContentSaveCopyEntry> &reviewed, uint64_t byteLimit,
+    const ContentSavePublicationFault &fault = {}) {
     const auto refused = [](Error e) {
         return ContentSavePublicationResult{ContentSavePublicationState::kRefused, std::move(e)};
     };
@@ -508,7 +518,11 @@ inline ContentSavePublicationResult publishContentSaveMigration(
     std::error_code ec;
     if (!std::filesystem::create_directory(destination, ec) || ec)
         return refused(Error::fail("Cannot exclusively reserve save destination"));
+    if (fault && fault(ContentSavePublicationPoint::kReserved))
+        return incomplete(Error::fail("Injected save destination reservation interruption"));
     for (const auto &entry : checked) {
+        if (fault && fault(ContentSavePublicationPoint::kBeforeFile))
+            return incomplete(Error::fail("Injected save file publication interruption"));
         if (Error e = validateContentWriteBoundary(destination, sources))
             return incomplete(std::move(e));
         const auto file = destination / entry.relative;
@@ -531,14 +545,33 @@ inline ContentSavePublicationResult publishContentSaveMigration(
         if (!handle)
             return incomplete(Error::fail("Cannot exclusively create save output file"));
         const bool written = std::fwrite(entry.bytes.data(), 1, entry.bytes.size(), handle) == entry.bytes.size();
+        bool synced = written && std::fflush(handle) == 0;
+#if defined(_WIN32)
+        if (synced)
+            synced = _commit(_fileno(handle)) == 0;
+#else
+        if (synced)
+            synced = ::fsync(::fileno(handle)) == 0;
+#endif
         const bool closed = std::fclose(handle) == 0;
-        if (!written || !closed)
+        if (!written || !synced || !closed)
             return incomplete(Error::fail("Cannot write complete save output"));
         std::vector<uint8_t> actual;
         if (Error e = readContentFile(file, byteLimit, actual))
             return incomplete(std::move(e));
         if (actual != entry.bytes)
             return incomplete(Error::fail("Save output verification failed"));
+        if (fault && fault(ContentSavePublicationPoint::kAfterFile))
+            return incomplete(Error::fail("Injected save output verification interruption"));
+    }
+    // Recheck all outputs after the last file, rather than relying on
+    // individual readbacks performed earlier in the operation.
+    for (const auto &entry : checked) {
+        std::vector<uint8_t> actual;
+        if (Error e = readContentFile(destination / entry.relative, byteLimit, actual))
+            return incomplete(std::move(e));
+        if (actual != entry.bytes)
+            return incomplete(Error::fail("Save output changed during publication"));
     }
     return {ContentSavePublicationState::kPublished, Error::success()};
 }
