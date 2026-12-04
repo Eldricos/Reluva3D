@@ -2301,6 +2301,15 @@ void testStorageRetention(const std::filesystem::path &tmp) {
         });
     CHECK(beforeCompletion.state == ContentSavePublicationState::kIncomplete);
     CHECK(std::filesystem::exists(root / "before-completion" / "converted.dat"));
+    const auto lateMutation = publishContentSaveMigration(paths.saves, root / "late-mutation", {},
+        observation, prepared, 64, [&](ContentSavePublicationPoint point) {
+            if (point == ContentSavePublicationPoint::kBeforeCompletion)
+                std::ofstream(root / "late-mutation" / "unexpected.dat") << "late";
+            return false;
+        });
+    CHECK(lateMutation.state == ContentSavePublicationState::kIncomplete);
+    CHECK(std::filesystem::exists(root / "late-mutation" / "unexpected.dat"));
+    CHECK(std::filesystem::exists(paths.saves / "save.dat"));
     CHECK(publishContentSaveMigration(paths.saves, root / "before-completion", {},
         observation, prepared, 64).state == ContentSavePublicationState::kRefused);
     CHECK(publishContentSaveMigration(paths.saves, root / "published", {},

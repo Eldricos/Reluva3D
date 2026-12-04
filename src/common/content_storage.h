@@ -634,6 +634,8 @@ inline ContentSavePublicationResult publishContentSaveMigration(
         return incomplete(std::move(e));
     if (fault && fault(ContentSavePublicationPoint::kBeforeCompletion))
         return incomplete(Error::fail("Injected save completion interruption"));
+    if (Error e = inspectPublishedSaveMigration(destination, sources, checked, byteLimit))
+        return incomplete(std::move(e));
 #if !defined(_WIN32)
     // Synchronize the directory entries bottom-up as well as the files.
     // The caller still owns exclusion of concurrent hierarchy mutation.
@@ -663,6 +665,8 @@ inline ContentSavePublicationResult publishContentSaveMigration(
     if (!synced || !closed)
         return incomplete(Error::fail("Cannot synchronize save publication parent"));
 #endif
+    if (Error e = inspectPublishedSaveMigration(destination, sources, checked, byteLimit))
+        return incomplete(std::move(e));
     return {ContentSavePublicationState::kPublished, Error::success()};
 }
 
