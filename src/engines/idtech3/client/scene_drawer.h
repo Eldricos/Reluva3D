@@ -107,10 +107,14 @@ public:
         gfx::Mat4 viewProj{};
     };
     void setWorldEffects(std::vector<WorldEffectBatch> batches);
-    // cg_shadows: 2 darkens what each model flagged with a shadow plane
-    // (refent::kShadowPlane) hides from its light, by stencil volumes; 3
-    // lays its shadow on that plane.
+    // cg_shadows: 2 darkens what models hide from their light, by stencil
+    // volumes; 3 lays each model flagged with a shadow plane
+    // (refent::kShadowPlane) flat on that plane.
     int shadows = 0;
+    // Whether mode 2's models need the shadow plane flag too, as single
+    // player's renderer has it (jk2sp.exe 0x474784); multiplayer's casts
+    // from every model, as Quake III's (jk2mp.exe 0x477ecc).
+    bool volumesNeedPlane = true;
     // This frame's light amplification goggles' fog (null: none), for the
     // views the program rendered with them on (View::laGoggles).
     void setGogglesFog(const ShaderCache::Fog *fog) {
@@ -146,9 +150,11 @@ private:
     // then what they counted darkened.
     void drawShadowVolumes();
     // Whether a model so flagged casts a volume (0x474770, 0x467546): one
-    // with a shadow plane, not kept in front or flagged with none.
+    // not kept in front or flagged with none, with a shadow plane where
+    // that's needed.
     bool castsVolume(int32_t flags) const {
-        return shadows == 2 && (flags & refent::kShadowPlane) && !(flags & (refent::kNoShadow | refent::kDepthHack));
+        return shadows == 2 && (!volumesNeedPlane || (flags & refent::kShadowPlane)) &&
+               !(flags & (refent::kNoShadow | refent::kDepthHack));
     }
     void darkenShadowed();
     // A quad over the whole viewport in `state` and `color`.
@@ -220,6 +226,9 @@ private:
         gfx::Vec3 fogCenter{};
         float fogRadius = 0;
     };
+    // The level's fog a placed model is in (null: none, or the level has
+    // no fog drawn this way).
+    const ShaderCache::Fog *fogFor(const Placed &p) const;
     std::vector<Placed> _placed;
     // The level's models (*N) placed this view, with the animMap frame each
     // chose (-1: by the time).

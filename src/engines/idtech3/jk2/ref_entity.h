@@ -34,6 +34,7 @@ constexpr RefEntityLayout kRefEntityLayout = [] {
     l.shaderTime = 100;
     l.frame = 104;
     l.lightingOrigin = 108;
+    l.shadowPlane = 120; // read by jk2mp.exe's projection shadow (0x490da3)
     l.oldFrame = 124;
     l.backLerp = 128;
     l.skinNum = 132;

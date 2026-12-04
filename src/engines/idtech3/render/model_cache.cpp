@@ -474,8 +474,8 @@ void ModelCache::addSorts(int id, const Skin *skin, const std::string &shader, s
 void ModelCache::draw(int id, int frame, const gfx::Mat4 &transform, const PointLight &light, float time,
                       const Skin *skin, float sortMin, float sortMax, const std::string &shader,
                       const std::array<float, 4> *entity, int oldFrame, float backLerp, const Ghoul2Pose *pose,
-                      const ShaderCache::Fog *fog, const gfx::Mat4 *shadow) {
-    if (id < 0)
+                      const ShaderCache::Fog *fog, const gfx::Mat4 *shadow, bool shown) {
+    if (id < 0 || (!shown && (!shadow || fog)))
         return;
     const Loaded &m = _models[size_t(id)];
     const int frames = int(m.md3.frames.size());
@@ -515,12 +515,15 @@ void ModelCache::draw(int id, int frame, const gfx::Mat4 &transform, const Point
             call.directedLight[size_t(c)] = light.directed[size_t(c)] / 255;
             call.lightDirection[size_t(c)] = light.direction[size_t(c)];
         }
-        _shaders.draw(material, call, 0, time, false, entity);
-        if (fog)
-            _shaders.drawFog(material, call, *fog, time);
+        if (shown) {
+            _shaders.draw(material, call, 0, time, false, entity);
+            if (fog)
+                _shaders.drawFog(material, call, *fog, time);
+        }
         // Shadow mode 3: each opaque surface again, laid on the ground by
-        // `shadow`, in solid black (jk2sp.exe 0x4747b4, 0x46759a).
-        if (shadow && mat.sort == 3) {
+        // `shadow`, in solid black, but not in fog (jk2sp.exe 0x4747b4,
+        // 0x46759a; jk2mp.exe 0x477f38, 0x4840b8).
+        if (shadow && !fog && mat.sort == 3) {
             gfx::DrawCall flat = call;
             flat.model = *shadow;
             _shaders.draw(_shaders.material("projectionShadow", Lighting::kDiffuse), flat, 0, time);

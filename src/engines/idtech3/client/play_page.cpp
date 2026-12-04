@@ -1593,6 +1593,15 @@ void PlayPage::update(uint64_t nowMs) {
         _scene->showModels = !_cvars.find("r_drawentities") || _cvars.integer("r_drawentities") != 0;
         _scene->showEffects =
             _scene->showModels && (!_cvars.find("r_drawEffects") || _cvars.integer("r_drawEffects") != 0);
+        // Jedi Outcast's renderer reads cg_shadows itself, and lets
+        // volumes be only with developer set, back to 1 otherwise at each
+        // view (jk2mp.exe 0x46d57e); its volumes need no shadow plane.
+        if (_ctx.game.code == GameCode::kJediOutcast) {
+            if (_cvars.integer("cg_shadows") == 2 && _cvars.integer("developer") == 0)
+                _cvars.set("cg_shadows", "1");
+            _scene->shadows = _cvars.integer("cg_shadows");
+            _scene->volumesNeedPlane = false;
+        }
         bool weather = _weather.raining() || _weather.snowing();
         for (const auto &v : scene.views) {
             _scene->drawPictures(pictures, drawn, v.picturesBefore, 640, 480, time);

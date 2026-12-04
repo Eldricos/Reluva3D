@@ -142,22 +142,32 @@ Read from the GPL Quake III Arena renderer (`tr_shader.c`,
 Not drawn yet: `deformVertexes text*` and `GL_SRC_ALPHA_SATURATE`;
 autosprites on models (no Jedi Outcast or Elite Force model uses one:
 their four autosprite shaders are the level's flares and lights).
-`projectionShadow`, the shadow mode 3 shader, is drawn for Jedi Outcast's
-single player: each opaque surface of a model flagged with a shadow plane
-(render flag 0x100, its height at 24 in `refEntity_t`), unless it's the
-player's own first-person body, is drawn again in it, flattened along
-the model's light onto the plane, in the model's own space with the
-world's up as the ground's normal and the light bent up to at least 0.5
-along it (jk2sp.exe 0x4747b4, 0x46759a, 0x45b64e; the deform 0x480860)
-*(confirmed)*. Reluva does it with one matrix before the model's
-placement rather than moving each point.
+`projectionShadow`, the shadow mode 3 shader, is drawn for Jedi Outcast:
+each opaque surface of a model flagged with a shadow plane (render flag
+0x100, its height at 24 in single player's `refEntity_t`, 120 in
+multiplayer's) and not in the level's fog is drawn again in it,
+flattened along the model's light onto the plane, in the model's own
+space with the world's up as the ground's normal and the light bent up
+to at least 0.5 along it (jk2sp.exe 0x4747b4, 0x46759a, 0x45b64e; the
+deform 0x480860; jk2mp.exe 0x477f38, 0x4840b8, the deform 0x490d80)
+*(confirmed)*. That includes the player's own body in first person, which
+isn't drawn but whose shadow is: only mode 2 leaves it out (0x474768,
+0x477ebf) *(from the code)*.
+Reluva does it with one matrix before the model's placement rather than
+moving each point.
 
-Shadow mode 2's stencil volumes are drawn for Jedi Outcast's single
-player too, as `jk2sp.exe` builds them. A model flagged with a shadow
-plane (0x100), and neither 0x40 (no shadow) nor 0x8 (depth hack), has
-each opaque (sort 3) surface of fewer than 500 points added again with
-the stencil shadow shader, sort 19 (0x474770, 0x467533; the shader
-0x4802a9); the player's own first-person body casts none. Each triangle
+Shadow mode 2's stencil volumes are drawn for Jedi Outcast too, as
+`jk2sp.exe` builds them. A model flagged with a shadow plane (0x100),
+not in the level's fog, and neither 0x40 (no shadow) nor 0x8 (depth
+hack), has each opaque (sort 3) surface of fewer than 500 points added
+again with the stencil shadow shader, sort 19 (0x474770, 0x467533; the
+shader 0x4802a9); the player's own first-person body casts none.
+Multiplayer's renderer does the same (0x477ecc, 0x484082; the shader
+0x490763; the volumes 0x490940 on) but, as Quake III's, needs no shadow
+plane: every model casts. Its renderer reads `cg_shadows` itself
+(registered at 0x47f696, default 1), and at each view puts 2 back to 1
+unless `developer` is set (0x46d57e), so volumes are a developer's
+setting there. Each triangle
 faces the light when its normal, (b−a)×(c−a), points the light's way;
 each edge of a facing triangle that no other facing triangle has the
 other way round (each point keeps at most 32 edges) is drawn out 512

@@ -45,10 +45,6 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   stencil shadow volumes (`cg_shadows 2`) only in the main view, as its
   mirror and sky marks share the stencil
   ([formats/shader.md](../../formats/shader.md)).
-- **Projected shadows in multiplayer** (`cg_shadows 3`, console only):
-  single player draws them and Volumetric (2) as the original
-  ([formats/shader.md](../../formats/shader.md)); multiplayer's renderer
-  hasn't been read for either, and draws neither.
 
 Left for after the rest is done and tested (its phase 11):
 

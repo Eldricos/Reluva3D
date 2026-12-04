@@ -351,13 +351,16 @@ void SceneDrawer::drawLayers(float time, WorldRenderer *world, bool throughPorta
     }
     auto drawModels = [&](float sortMin, float sortMax) {
         for (const Placed &p : _placed) {
-            if (!shown(p))
+            // The player's own body in first person still casts its
+            // projected shadow: the original checks it for mode 2 alone
+            // (jk2sp.exe 0x474768, jk2mp.exe 0x477ebf).
+            const bool body = !throughPortal && p.thirdPerson && p.castsShadow;
+            if (!shown(p) && !body)
                 continue;
             _r.setDepthRange(p.depthHack && !throughPortal ? refent::kDepthHackRange : 1);
             _models.draw(p.model, p.frame, p.transform, p.light, time - p.shaderTime, p.skin, sortMin, sortMax,
-                         p.shader, &p.color, p.oldFrame, p.backLerp, p.pose.get(),
-                         _effectWorld ? _effectWorld->fogFor(p.fogCenter, p.fogRadius) : nullptr,
-                         p.castsShadow ? &p.shadowTransform : nullptr);
+                         p.shader, &p.color, p.oldFrame, p.backLerp, p.pose.get(), fogFor(p),
+                         p.castsShadow ? &p.shadowTransform : nullptr, shown(p));
         }
         _r.setDepthRange(1);
     };
@@ -449,10 +452,14 @@ void SceneDrawer::drawLayers(float time, WorldRenderer *world, bool throughPorta
     }
 }
 
+const ShaderCache::Fog *SceneDrawer::fogFor(const Placed &p) const {
+    return _effectWorld ? _effectWorld->fogFor(p.fogCenter, p.fogRadius) : nullptr;
+}
+
 void SceneDrawer::drawShadowVolumes() {
     std::vector<gfx::Vec3> sides;
     for (const Placed &p : _placed)
-        if (p.castsVolume && !p.thirdPerson)
+        if (p.castsVolume && !p.thirdPerson && !fogFor(p))
             _models.shadowVolume(p.model, p.frame, p.oldFrame, p.backLerp, p.pose.get(), p.skin, p.shader, p.toEntity,
                                  p.entityToWorld, p.entityLight, sides);
     // Counted from 0, as the original clears the stencil for each view

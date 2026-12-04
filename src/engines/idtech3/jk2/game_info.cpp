@@ -130,6 +130,10 @@ GameInfo gameInfo() {
         {"r_texturebits", "0", CvarStore::kArchive},
         {"r_detailtextures", "1", CvarStore::kArchive},
         {"r_picmip", "1", CvarStore::kArchive},
+        // Its shadows, a renderer setting here (0x47f696), and the
+        // engine's developer switch that volumes need (0x429b44).
+        {"cg_shadows", "1", 0},
+        {"developer", "0", CvarStore::kTemp},
         {"rate", "4000", kUA},
         {"snaps", "20", kUA},
         {"model", "kyle/default", kUA},
