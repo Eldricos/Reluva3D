@@ -104,6 +104,14 @@ Error materializeContentImportDraft(const std::filesystem::path &root, const Con
     std::string_view engine, std::string_view game, const std::vector<PortableModCandidate> &catalog,
     StoredContentProfile &out);
 
+/** Explicitly replace the choices of an inspected existing profile.
+ * Revalidate draft and profile revisions; preserve the existing profile name
+ * and identity. Does not publish a selection or authorize launch.
+ */
+Error updateProfileFromImportDraft(const std::filesystem::path &root, const ContentImportDraft &draft,
+    std::string_view engine, std::string_view game, const std::vector<PortableModCandidate> &catalog,
+    const StoredContentProfile &expected, StoredContentProfile &out);
+
 /** Reference evidence from a saved unresolved draft generation. */
 struct DraftModReference {
     std::string targetId;
