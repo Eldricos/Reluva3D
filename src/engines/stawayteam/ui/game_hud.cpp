@@ -426,20 +426,38 @@ void GameHud::draw(Surface &screen, uint64_t now, int selected, float cameraX, f
     readPoint(_custom, "Team Field Offset", fieldX, fieldY);
     readPoint(_custom, "Team Health Offset", healthX, healthY);
     const int spacing = number(_custom, "Team Icon Spacing", 66);
-    // A hurt is told by the health going down; the hover fades in over
-    // about 0.2 s and out over 0.5, as a recording shows.
     const float dt = _teamLast && now > _teamLast ? float(now - _teamLast) / 1000.0f : 0.0f;
     _teamLast = now;
     _hover.resize(_team.size(), 0.0f);
-    _hitAt.resize(_team.size(), 0);
+    _hurt.resize(_team.size());
     _lastHealth.resize(_team.size(), 1.0f);
     _headColour.resize(_team.size(), 1.0f);
     for (size_t i = 0; i < _team.size(); ++i) {
         const float health = i < _health.size() ? _health[i] : 1.0f;
-        if (health < _lastHealth[i])
-            _hitAt[i] = now ? now : 1;
+        // A hurt, the health going down but not to none, shows Damage
+        // Background for 2 seconds from the last, on and off each quarter
+        // second, a hurt while it shows keeping its beat (0x481690,
+        // 0x481760).
+        Hurt &hurt = _hurt[i];
+        if (hurt.left <= 0.0f) {
+            hurt.shown = false;
+        } else {
+            hurt.left = std::max(0.0f, hurt.left - dt);
+            hurt.beat -= dt;
+            if (hurt.beat <= 0.0f) {
+                hurt.beat = 0.25f;
+                hurt.shown = !hurt.shown;
+            }
+        }
+        if (health > 0.0f && health < _lastHealth[i]) {
+            hurt.shown = true;
+            if (hurt.left <= 0.0f)
+                hurt.beat = 0.25f;
+            hurt.left = 2.0f;
+        }
         _lastHealth[i] = health;
-        _hover[i] = int(i) == _hovered ? std::min(1.0f, _hover[i] + dt / 0.2f) : std::max(0.0f, _hover[i] - dt / 0.5f);
+        // The hover fades in and out at 4 a second (0x481760).
+        _hover[i] = int(i) == _hovered ? std::min(1.0f, _hover[i] + dt * 4.0f) : std::max(0.0f, _hover[i] - dt * 4.0f);
     }
     // Those taken off the team are taken off the bar, the rest moving up
     // (0x5bea57, 0x5b7060).
@@ -495,16 +513,14 @@ void GameHud::draw(Surface &screen, uint64_t now, int selected, float cameraX, f
             blit16(screen, part, x + healthX, y + healthY + bar.h - shown);
         }
         // Over the head, Hover Background as the pointer's over them on the
-        // map, by its fade (0x5e2ac0), and Damage Background blinking from
-        // a hurt, about 0.26 s on and off till about 1.8 s on, as a
-        // recording shows (0x5e2be0).
+        // map, drawn at its fade's level, which the drawers take as its
+        // opacity (0x5e2ac0, 0x44dae0, 0x44f8d0); and Damage Background
+        // while a hurt shows it (0x5e2be0).
         if (_hover[i] > 0.0f) {
             const image::Image &lit = picture("Team Bar/Hover Background");
             blit16(screen, lit, x + hoverX - lit.w / 2, y + hoverY - lit.h / 2, int(_hover[i] * 255.0f));
         }
-        constexpr uint64_t kBlink = 260;
-        constexpr uint64_t kBlinking = 7 * kBlink;
-        if (_hitAt[i] && now - _hitAt[i] < kBlinking && (now - _hitAt[i]) / kBlink % 2 == 0) {
+        if (_hurt[i].shown) {
             const image::Image &hurt = picture("Team Bar/Damage Background");
             blit16(screen, hurt, x + hoverX - hurt.w / 2, y + hoverY - hurt.h / 2);
         }

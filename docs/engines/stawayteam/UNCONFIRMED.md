@@ -17,14 +17,7 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
 
 ## Seen running, not traced in the code
 
-- **The team bar's hover and hurt timing:** the fades and the blink are
-  timed off a recording, not read from the program
-  ([systems/maps.md](systems/maps.md#the-interface)).
-- **The debriefing's see-through fade:** a recording shows the panels
-  fading in see-through; the toolkit's level they're drawn at is traced
-  (`0x48977c`), how the picture drawers take it isn't. Reluva takes it as
-  the pictures' and words' opacity
-  ([systems/objectives.md](systems/objectives.md#the-debriefing)).
+None now.
 
 ## Inferred
 
@@ -61,6 +54,12 @@ it belongs to says so, an item can go. -->
   Indicator drawn; the hover and hurt pictures over the heads (traced
   after, `0x5e2ac0`, `0x5e2be0`)
   ([research/walkthrough-recording.md](research/walkthrough-recording.md)).
+- **December 2026, traced in the program:** the team bar's hover, 4 a
+  second in and out, and hurt, a quarter second on and off for 2 seconds
+  from the last hit (`0x481760`, `0x481690`); a picture drawn at a level
+  blended with what's under it by it, as Reluva's debriefing and hover
+  take it (`0x44dae0`, `0x44f8d0`)
+  ([systems/maps.md](systems/maps.md#the-interface)).
 - **December 2026, traced in the program:** the team bar's heads, grey
   and half as bright as their officer's not chosen, the colour going and
   coming back at 4 a second (`0x481820`, `0x4db610`, `0x4db030`)

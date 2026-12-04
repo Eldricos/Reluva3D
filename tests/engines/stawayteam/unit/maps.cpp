@@ -2221,9 +2221,9 @@ void testHealthBar() {
 void testTeamBarHeads() {
     // Ann's head, red, at (40, 30): from full colour to none, half as
     // bright, over a quarter second while she's not chosen, and back once
-    // she is. Hurt, Damage Background blinks over it at Team Hover
-    // Pos, 0.26 s on and off till about 1.8 s; the pointer over her on the
-    // map fades Hover Background in over 0.2 s.
+    // she is. Hurt, Damage Background blinks over it at Team Hover Pos, a
+    // quarter second on and off till 2 s after; the pointer over her on
+    // the map fades Hover Background in and out at 4 a second.
     MemoryArchive data;
     data.files["Cache/Character/Character Icons/Ann.frm16"] = solidFrame(8, 8, 0xf800);
     data.files["Cache/Interface/Screens/Team Bar/Damage Background.frm16"] = solidFrame(4, 4, 0xffff);
@@ -2254,27 +2254,39 @@ void testTeamBarHeads() {
     hud.draw(s, 1600, -1, 500.0f, 500.0f, 400, 400);
     CHECK(head[0] > 240 && head[1] < 10);
 
-    const auto hurt = [&](uint64_t now) {
-        std::fill(s.pixels.begin(), s.pixels.end(), uint8_t(0));
-        hud.draw(s, now, -1, 500.0f, 500.0f, 400, 400);
+    // Drawn every 125 ms (a step a float keeps exactly) up to `until`.
+    uint64_t now = 1600;
+    const auto run = [&](uint64_t until) {
+        while (now < until) {
+            now += 125;
+            std::fill(s.pixels.begin(), s.pixels.end(), uint8_t(0));
+            hud.draw(s, now, -1, 500.0f, 500.0f, 400, 400);
+        }
+    };
+    const auto hurt = [&](uint64_t until) {
+        run(until);
         const uint8_t *p = s.row(30) + 60 * 4;
         return p[0] > 240 && p[1] > 240;
     };
-    CHECK(!hurt(1620));
+    CHECK(!hurt(1975));
     hud.setHealth({0.5f});
-    CHECK(hurt(2000) && hurt(2250) && !hurt(2270) && hurt(2530) && hurt(3570) && !hurt(3830));
+    CHECK(hurt(2100) && hurt(2225) && !hurt(2350) && !hurt(2475) && hurt(2600) && hurt(3725) && !hurt(3850));
+    CHECK(hurt(4100) && !hurt(4225));
+    // Hurt to none, no blinking.
+    hud.setHealth({0.0f});
+    CHECK(!hurt(4350));
+    hud.setHealth({1.0f});
 
-    const auto lit = [&](uint64_t now) {
-        std::fill(s.pixels.begin(), s.pixels.end(), uint8_t(0));
-        hud.draw(s, now, -1, 500.0f, 500.0f, 400, 400);
+    const auto lit = [&](uint64_t until) {
+        run(until);
         return int(s.row(30)[60 * 4 + 2]);
     };
     hud.setHovered(0);
-    CHECK(lit(3900) < 120);
-    const int part = lit(3950);
-    CHECK(part > 120 && part < 200 && lit(4100) > 240);
+    const int part = lit(4475);
+    CHECK(part > 100 && part < 155 && lit(4600) > 240);
     hud.setHovered(-1);
-    CHECK(lit(4350) > 60 && lit(4700) < 10);
+    const int out = lit(4725);
+    CHECK(out > 100 && out < 155 && lit(4850) < 10);
 }
 
 void testPauseClock() {

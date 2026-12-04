@@ -214,7 +214,8 @@ Rules.txt's `Debriefing Screen` (`CStarTrekDebriefingMenu`, made at
   see-through, from nothing over the stars, the title's pixels only ever
   brighter than what's under them, as the level taken as an alpha would
   draw them (the credits' lines under headings take it so,
-  `0x4876f8`); how the drawers take it isn't traced *(inferred)*.
+  `0x4876f8`); and the drawers do blend a picture with what's under it
+  by the level (`0x44dae0`, `0x44f8d0`).
 - **The mission's**, `Mission Background` at `Success Pos` (22, 50)
   (`0x48a600`): "MISSION SUCCESSFUL" in `Placar Condensed`, "PRIMARY
   OBJECTIVES COMPLETE" and "TIME TAKEN: " in `Placar Blue`, each centred

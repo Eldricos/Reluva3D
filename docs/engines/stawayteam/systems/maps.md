@@ -208,10 +208,21 @@ Around the view, each at its place in Rules.txt's Custom Rules (a
   heads, two more passes (`0x5e3523`): `Hover Background` (`+0x140`, as
   `0x5e1a10`'s loads leave them) while an officer's hover time is above
   0, at its brightness (`0x5e2ac0`), and `Damage Background` (`+0x150`)
-  while their hurt flag's set (`0x5e2be0`). A recording shows the hover
-  as the pointer's over them on the map, fading in over about 0.2 s and
-  out over 0.5, and the red blinking about 0.26 s on and off from a hit
-  till about 1.9 s after the last
+  while their hurt flag's set (`0x5e2be0`). The hover time goes toward
+  1 while the pointer's over the officer on the map and toward 0 when
+  not, 4 a second (`0x481760`); drawn at it as the toolkit's level, it's
+  see-through by it, as the drawers blend a picture with what's under it
+  by the level, in the 16-bit pixels' steps (`0x44dae0`, `0x44f8d0`,
+  the level's table at `0x658178`). A drop in health, not to none, sets
+  the hurt flag, the blink's quarter second if it wasn't blinking, and
+  2 seconds of it (`0x481690`); each step takes the time off both, the
+  flag turned over each time the quarter second runs out, and cleared
+  once the 2 seconds have (`0x481760`). It also says the officer's
+  `Character/Sounds/<name>/Damage` line, if voice-overs are on and none
+  of theirs is playing (`0x4816fb`, `0x480b13`). A recording shows the
+  red blinking about 0.26 s on and off, the quarter second and a frame,
+  till about 1.9 s after the last hit, and the hover fading in over
+  about 0.2 s and out over about 0.5
   ([research/walkthrough-recording.md](../research/walkthrough-recording.md#the-team-bar)).
   Each head is drawn with its team member's own settings (`+0x28`,
   `0x5e2869`), which hold how much of its colour it has, from 1 as the
@@ -1384,9 +1395,10 @@ health (the bar's foreground cut to what's left of it, from the
 bottom, as a recording shows); each head's colour going to none and
 half brightness as its officer's not chosen, and back as they are, as
 the program does; Hover Background over the head of the officer
-the pointer's over in the view, fading in over 0.2 s and out over 0.5,
-and Damage Background blinking 0.26 s on and off from their health going
-down till 1.82 s, as the recording times them; the button box's buttons as they start *(inferred)*; the
+the pointer's over in the view, fading in and out at 4 a second, and
+Damage Background blinking a quarter second on and off from their health
+going down till 2 seconds after, as the program times them, but no
+`Damage` line said; the button box's buttons as they start *(inferred)*; the
 info bar raised and let down only by its open button or M (Toggle
 Minimap), over its Info Bar Popup Time, back the way it came if pressed
 while it moves, starting down (`0x5462c0`, `0x4dea23`, `0x4dee5a`,

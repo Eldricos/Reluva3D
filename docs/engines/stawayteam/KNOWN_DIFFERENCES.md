@@ -35,6 +35,11 @@ None yet.
 ## Not yet as the original
 
 <!-- Known gaps: behaviour not done yet, or done differently for now. -->
+- **The officers' own voices** aren't said: the program loads each
+  officer's `Select`, `Info` and `Damage` lines from
+  `Character/Sounds/<name>/` and says a `Damage` one as they're hurt
+  (`0x480a65`, `0x4816fb`); Reluva has no such lines yet
+  ([systems/maps.md](systems/maps.md#the-interface)).
 - **Network games:** Reluva's own protocol between copies of Reluva, not
   the program's DirectPlay, so the original can't be met; there's no IPX;
   the host sends the joined copy the game whole, as what's changed, where

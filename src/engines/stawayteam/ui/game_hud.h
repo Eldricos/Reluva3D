@@ -151,6 +151,14 @@ public:
     void setMissionTime(float seconds) { _missionTime = seconds; }
 
 private:
+    // An officer's Damage Background: shown or not, the seconds it goes on
+    // for, and till it next turns on or off.
+    struct Hurt {
+        bool shown = false;
+        float left = 0.0f;
+        float beat = 0.0f;
+    };
+
     // The officer in the team bar's slot `slot`, from the top; -1 for none.
     int officerInSlot(int slot) const;
     // The pause button's top left: at the right end of the Pause
@@ -191,7 +199,7 @@ private:
     std::vector<bool> _onTeam;
     int _hovered = -1;
     std::vector<float> _hover;      // each head's Hover Background, 0-1
-    std::vector<uint64_t> _hitAt;   // each officer's last hurt, 0 for none
+    std::vector<Hurt> _hurt;        // each officer's Damage Background
     std::vector<float> _lastHealth; // as last drawn, to tell a hurt
     uint64_t _teamLast = 0;
     float _missionTime = 0.0f;

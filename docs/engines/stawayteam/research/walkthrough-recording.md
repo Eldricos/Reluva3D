@@ -48,10 +48,14 @@ measurement could be off, and why.
 - Hit, an officer's head blinks with a see-through red square, on about
   0.26 s and off about 0.26 s, from the hit till about 1.9 s after the
   last (Mission 07, T'Andorla, 296.3–305.0; Mission 05, Yraxys,
-  446.6–450.6). *seen*
+  446.6–450.6). *seen*; traced after: a quarter second each way, for 2
+  seconds from the last hit (`0x481760`;
+  [systems/maps.md](../systems/maps.md#the-interface)).
 - With the pointer over an officer on the map, their head goes blue over
   about 0.2 s and back over about 0.5 s, and their name is shown by the
-  pointer (Mission 05 at 867.0–868.4). *seen*
+  pointer (Mission 05 at 867.0–868.4). *seen*; the program fades it 4 a
+  second both ways (`0x481760`), so the slower fade out seen isn't
+  explained.
 - An officer down or stunned: not seen.
 
 ## The inventory
