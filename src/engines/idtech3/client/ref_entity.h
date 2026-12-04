@@ -54,6 +54,18 @@ struct RefEntityLayout {
     // origin, its other end a height along the first axis; else its other
     // end is the origin.
     size_t cylinderBase = 0;
+    // Raven's Jedi Outcast renderers: a cylinder's texture runs from 0 at
+    // its old origin to 1 at its origin, round it in as many sides as
+    // (1 - fovX / 90 * its middle's distance / cylinderFar) * cylinderSides,
+    // from 8 to cylinderSides; 0 for 24 sides always, the texture the
+    // other way. Single player's (cylinderCones) is a cone instead when
+    // just one of its widths is under 0.3, its point at that end.
+    int32_t cylinderSides = 0;
+    float cylinderFar = 0;
+    bool cylinderCones = false;
+    // A line's width is half how wide it's drawn (Raven's Jedi Outcast
+    // renderers), not all of it.
+    bool lineWidthIsHalf = false;
     // A quad's corners: from its second and third axes, or (true) made
     // square to its first, the way it faces, and turned by its rotation.
     bool quadFacesAxis = false;
@@ -83,7 +95,14 @@ struct RefEntityLayout {
     // shape from the seed in `frame`), not Elite Force's way.
     bool ravenBolt = false;
     int32_t typeBeam = 3;
+    // Single player's beam: coloured by its skin number (1 green, 2 pale
+    // blue), not always red.
+    bool beamSkinColour = false;
     int32_t typePortal = 7;
+    // Jedi Outcast single player's: a lathe (a shield turned round the
+    // vertical from a Bezier profile) and a cloud layer (a disk or tube).
+    int32_t typeLathe = -1;
+    int32_t typeClouds = -1;
 };
 
 // Render flags (Quake III's, the same in the games after it): drawn only

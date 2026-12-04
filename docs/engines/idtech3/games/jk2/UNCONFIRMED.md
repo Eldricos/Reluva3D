@@ -11,10 +11,15 @@ What Reluva does that hasn't been checked against the running original.
   code; Yavin's levels look as expected in `reluva-viewer`, but haven't
   been compared with the original running
   ([shader.md](../../formats/shader.md), [rbsp.md](../../formats/rbsp.md)).
-- Single player's scene entity layout and its kinds of entity follow
-  the GPL source; Ghoul2 models are seen drawn in `kejim_post`, the
-  other kinds (its effects' sprites, lines, electricity and cylinders)
-  not yet ([systems/sp-interface.md](systems/sp-interface.md)).
+- Single player's scene entity kinds are drawn as `jk2sp.exe`'s
+  renderer does, read from its code; Ghoul2 models are seen drawn in
+  `kejim_post`, electricity against a recording of force lightning, and
+  the cloud layers in `bespin_undercity`. The others (sprites, quads,
+  lines and sabers, cylinders and cones, Galak's shield) are not yet
+  compared with the original running; a saber couldn't be got out in
+  `kejim_post` or `yavin_trial` with `give all`
+  ([systems/sp-interface.md](systems/sp-interface.md),
+  [efx.md](../../formats/efx.md)).
 - Saved games are written in `jk2sp.exe`'s order and form, read from
   its code; none written by Reluva has been loaded in the original yet.
   One of the original's loads here ([systems/sp-saves.md](systems/sp-saves.md)).

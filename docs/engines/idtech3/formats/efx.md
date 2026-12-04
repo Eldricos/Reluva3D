@@ -209,11 +209,65 @@ Outcast renderer; seen: single player's thermal detonator shockwave,
 recording of the original, which Reluva drew as nothing while it read
 the entity's second axis)*.
 
+Both renderers draw the kinds the same way where they share them
+*(from the code: jk2sp.exe 1.02, the kinds from its switch at 0x484b10;
+jk2mp.exe 1.02, its switch at 0x4944b0)*:
+
+- **Sprite:** a square facing the eye, its radius out from the origin.
+  Turned by its rotation, the left is cos · left − sin · up and the up
+  cos · up + sin · left (0x484bff; jk2mp.exe 0x49468c), Quake III's
+  way. In a mirror the left is turned round.
+- **Oriented quad:** the same, square to its first axis (Quake III's
+  `MakeNormalVectors`, 0x41e3a0) instead of the eye (0x484d30).
+- **Line:** a strip from the origin to the old origin facing the eye,
+  its width out to either side, so twice as wide as its width
+  (0x483300; jk2mp.exe 0x492c20); the texture across it in s, along it
+  in t.
+- **Cylinder:** a ring from the old origin (the radius round) to the
+  origin (single player's back lerp round, multiplayer's rotation),
+  round the first axis from its `MakeNormalVectors` square; the texture
+  round it in s, 0 at the old origin and 1 at the origin in t. Its sides
+  fall with distance: (1 − fovX / 90 · d / 2048) · 40, from 8 to 40, d
+  from the eye to halfway between its ends (0x484fb5); multiplayer's
+  (1 − fovX / 90 · d / 1024) · 32, from 8 to 32 (0x493434). In single
+  player, when one of its widths is under 0.3 and the other isn't, it
+  is a cone instead (0x484efb, 0x4854b0): a ring at the wider end
+  (t 1) and its point at the other (t 0, each side's point halfway
+  round it in s).
+- **Saber glow:** sprites back from the blade's tip, below; each step
+  back is 0.65 of the next sprite's width, as the width grows before the
+  step (0x486882; jk2mp.exe 0x494962).
+- **Beam:** Quake III's six-sided tube of radius 4, no shader. Single
+  player's is green with skin number 1, pale blue (0.5, 0.5, 1) with 2,
+  red otherwise (0x483c64); multiplayer's always red.
+
+Single player has two more. A **lathe** (7) is a cubic Bezier in (out,
+up), its control points the first two words of its three axes and of
+its old origin, turned round the vertical at its origin in steps of 10
+degrees, the curve in steps of 0.05, both times `r_lodbias` + 1 (no more
+than 4); the texture round it in s, along the curve in t. With an end
+time (at 136, ms, a float) still to come it is built only 1 − (end time −
+the view's time) / 1000 of the way; for a second after the time in its
+frame, its t wavers by cos(⌊(x + y) / 10⌋ + the time in seconds) times a
+fading 0.08 (0x486a20). Galak's shield is one (`gfx/effects/irid_shield`,
+jk2gamex86.dll 0x2003cd77). **Clouds** (11) are a disk, or with the grow
+flag a tube, turned round the vertical at the origin in 30 degree steps,
+from its rotation out to its radius in rings at 0, 0.4, 0.7 and 1 of the
+way (a tube's at 0, 0.05, 0.1, 0.5, 0.7 and 1), each raised by a curve
+(0, 0, 0.008, 0.02; a tube's 0, 0.004, 0.006, 0.01, 0.006, 0) times the
+radius times the back lerp (a tube's turned round), greyed by the
+colour's red times a fade (1, 1, 0.4, 0; a tube's 0, 0.45, 1, 1, 0.45,
+0); the texture its world x and y over 10 (0x487300). They are
+`fx_cloudlayer` (jk2gamex86.dll 0x2002ebd0, shader `gfx/world/haze`, or
+`haze2`), in `bespin_undercity`. Both follow the GPL source's
+`RB_SurfaceLathe` and `RB_SurfaceClouds` *(from the code, with the GPL
+source as a guide)*.
+
 A saber's blade is two entities from the client game: its core, a line,
 and its glow, a type of its own (5) the renderer draws as sprites facing
 the eye (jk2mp.exe 0x494903): from the blade's tip (its length at byte
 180, along the first axis from the origin) back to the hilt, each sprite
-0.017 wider than the one before and 0.65 of its width further back, the
+0.017 wider than the one before and 0.65 of its own width further back, the
 first as wide as the entity's radius; then one at the hilt 5.5 to 5.75
 across, a little different each frame. Each is a square of the entity's
 shader and colour.
@@ -231,6 +285,12 @@ does. Its random numbers are the C library's `rand()`, as jk2mp.exe's
 effects' (0x4d554b), from the Play page's generator, seeded from the
 clock as the original's is (0x44d9a7), so neither repeats a run
 (`raven/random.h`).
+
+`client/scene_drawer.cpp` draws the kinds as above (`addEffect`,
+`addCylinder`, `addLathe`, `addClouds`), what differs between the games
+set in their `RefEntityLayout` (`jk2/ref_entity.h`). The cloud layers
+are seen drawn in `bespin_undercity` (the haze bands below the city);
+the others not yet compared with the original running.
 
 **Electricity** is drawn as Raven's renderer draws it (`raven::electricityStrips`;
 the GPL source's `RB_SurfaceElectricity`, checked against jk2mp.exe's,

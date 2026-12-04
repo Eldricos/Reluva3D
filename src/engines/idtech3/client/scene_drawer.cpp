@@ -570,6 +570,16 @@ V3 rotateAbout(const V3 &v, const V3 &axis, float degrees) {
     return add3(add3(scale3(v, c), scale3(cross3(axis, v), s)), scale3(axis, dot3(axis, v) * (1 - c)));
 }
 
+// Two axes square to the unit `forward`, a right and the up across both:
+// Quake III's MakeNormalVectors (jk2sp.exe 0x41e3a0).
+std::pair<V3, V3> squareTo(const V3 &forward) {
+    V3 right = sub3(V3{forward[2], -forward[0], forward[1]},
+                    scale3(forward, forward[2] * forward[0] - forward[0] * forward[1] + forward[1] * forward[2]));
+    if (const float len = std::sqrt(dot3(right, right)); len > 0)
+        right = scale3(right, 1 / len);
+    return {right, cross3(right, forward)};
+}
+
 // A 4x4 matrix's inverse (column-major), by Gauss-Jordan elimination.
 gfx::Mat4 inverse(const gfx::Mat4 &m) {
     double a[4][8] = {};
@@ -818,6 +828,185 @@ void SceneDrawer::addRavenBolt(const std::vector<uint8_t> &e, const gfx::Vec3 &o
     }
 }
 
+uint32_t SceneDrawer::effectVertex(const gfx::Vec3 &pos, float s, float t, const std::array<uint8_t, 4> &rgba) {
+    gfx::Vertex v{};
+    for (size_t k = 0; k < 3; ++k)
+        v.pos[k] = pos[k];
+    v.uv[0] = s;
+    v.uv[1] = t;
+    v.normal[2] = 1;
+    std::memcpy(v.color, rgba.data(), 4);
+    _effectVertices.push_back(v);
+    return uint32_t(_effectVertices.size() - 1);
+}
+
+void SceneDrawer::addCylinder(const std::vector<uint8_t> &e, const gfx::Vec3 &origin) {
+    // A ring or cone round the first axis: the first width at its base
+    // (the game's other point, or the origin), the second at its top (the
+    // origin, or a height up the axis), round from the axis' square
+    // (jk2sp.exe 0x484ef0, jk2mp.exe 0x4933b0).
+    std::array<uint8_t, 4> rgba{};
+    std::memcpy(rgba.data(), &e[_layout.rgba], 4);
+    V3 axis = readVec(e, _layout.axes);
+    if (const float len = std::sqrt(dot3(axis, axis)); len > 0)
+        axis = scale3(axis, 1 / len);
+    const V3 side = squareTo(axis).first;
+    const float r0 = readFloat(e, _layout.width);
+    const float r1 = readFloat(e, _layout.endWidth);
+    const float around = _layout.cylinderRepeat && readFloat(e, _layout.cylinderRepeat) > 0
+                             ? readFloat(e, _layout.cylinderRepeat)
+                             : 1.0f;
+    const V3 base = _layout.cylinderBase ? readVec(e, _layout.cylinderBase) : origin;
+    const V3 top = _layout.cylinderBase ? origin : add3(origin, scale3(axis, readFloat(e, _layout.repeat)));
+    int sides = 24;
+    if (_layout.cylinderSides) {
+        // Fewer sides the further off its middle is, and the wider the view.
+        const V3 off = sub3(scale3(add3(base, top), 0.5f), _eye);
+        const float distance = std::sqrt(dot3(off, off));
+        sides = std::clamp(int((1 - _fovX / 90 * distance / _layout.cylinderFar) * float(_layout.cylinderSides)), 8,
+                           int(_layout.cylinderSides));
+    }
+    auto ring = [&](const V3 &at, float r, int i) {
+        return add3(at, scale3(rotateAbout(side, axis, 360.0f * float(i) / float(sides)), r));
+    };
+    auto tri = [&](uint32_t a, uint32_t b, uint32_t c) {
+        for (uint32_t k : {a, b, c})
+            _effectIndices.push_back(k);
+    };
+    if (_layout.cylinderCones && (r0 < 0.3f) != (r1 < 0.3f)) {
+        // A cone: the wider end a ring (t 1), the other its point (t 0,
+        // between each side's two s) (0x4854b0).
+        const bool baseWide = r0 >= r1;
+        const V3 &wide = baseWide ? base : top;
+        const V3 &point = baseWide ? top : base;
+        const float r = baseWide ? r0 : r1;
+        for (int i = 0; i < sides; ++i) {
+            const uint32_t a = effectVertex(ring(wide, r, i), float(i) / float(sides), 1, rgba);
+            const uint32_t b = effectVertex(point, (float(i) + 0.5f) / float(sides), 0, rgba);
+            const uint32_t c = effectVertex(ring(wide, r, i + 1), float(i + 1) / float(sides), 1, rgba);
+            tri(a, b, c);
+        }
+        return;
+    }
+    // Raven's texture runs up from its base; Elite Force's taken as down.
+    const float baseT = _layout.cylinderSides ? 0.0f : 1.0f;
+    uint32_t prevA = 0;
+    uint32_t prevB = 0;
+    for (int i = 0; i <= sides; ++i) {
+        const float s = around * float(i) / float(sides);
+        const uint32_t a = effectVertex(ring(base, r0, i), s, baseT, rgba);
+        const uint32_t b = effectVertex(ring(top, r1, i), s, 1 - baseT, rgba);
+        if (i) {
+            tri(prevA, a, b);
+            tri(prevA, b, prevB);
+        }
+        prevA = a;
+        prevB = b;
+    }
+}
+
+void SceneDrawer::addLathe(const std::vector<uint8_t> &e, const gfx::Vec3 &origin) {
+    // A cubic Bezier profile in (out, up) from its axes' first two words
+    // (the first three control points) and its old origin's (the last),
+    // turned round the vertical at the origin; its texture round it in s,
+    // up the profile in t (jk2sp.exe 0x486a20; the GPL source's
+    // RB_SurfaceLathe as a guide). Galak's shield (gfx/effects/irid_shield).
+    std::array<uint8_t, 4> rgba{};
+    std::memcpy(rgba.data(), &e[_layout.rgba], 4);
+    // While it builds (its end time, a float at 136 in ms, to come) only
+    // part of the profile; for a second after the time in its frame (hit),
+    // the texture's t wavers.
+    float reach = 1;
+    const float endTime = readFloat(e, _layout.rotation);
+    if (endTime != 0 && endTime > float(_viewTime))
+        reach = 1 - (endTime - float(_viewTime)) * 0.001f;
+    float pain = 0;
+    const int32_t hit = readInt(e, _layout.frame);
+    if (hit != 0 && hit + 1000 > _viewTime)
+        pain = (1 - float(_viewTime - hit) * 0.001f) * 0.08f;
+    // Coarser by r_lodbias (at 0: 20 rings of 36 sides), above 3 taken as
+    // 3; below 0 the original's loop never ends.
+    const int lod = std::clamp(lodBias + 1, 1, 4);
+    const float step = 0.05f * float(lod);
+    const int turn = 10 * lod;
+    std::array<std::array<float, 2>, 4> p{};
+    for (size_t i = 0; i < 2; ++i) {
+        p[0][i] = readFloat(e, _layout.axes + 4 * i);
+        p[1][i] = readFloat(e, _layout.axes + 12 + 4 * i);
+        p[2][i] = readFloat(e, _layout.axes + 24 + 4 * i);
+        p[3][i] = readFloat(e, _layout.oldOrigin + 4 * i);
+    }
+    const float seconds = float(_viewTime) * 0.001f;
+    auto vertex = [&](const std::array<float, 2> &profile, int degrees, float t) {
+        const float x = profile[0] * std::cos(float(degrees) * kPi / 180);
+        const float y = profile[0] * std::sin(float(degrees) * kPi / 180);
+        const auto wave = float(int((x + y) * 0.1f));
+        return effectVertex(add3(origin, V3{x, y, profile[1]}), float(degrees) / 360.0f,
+                            t + std::cos(wave + seconds) * pain, rgba);
+    };
+    std::array<float, 2> last = p[0];
+    for (float mu = 0; mu <= 1.01f * reach; mu += step) {
+        const float m = 1 - mu;
+        std::array<float, 2> now{};
+        for (size_t i = 0; i < 2; ++i)
+            now[i] =
+                m * m * m * p[0][i] + 3 * mu * m * m * p[1][i] + 3 * mu * mu * m * p[2][i] + mu * mu * mu * p[3][i];
+        for (int t = turn; t <= 360; t += turn) {
+            const uint32_t a = vertex(last, t - turn, mu - step);
+            const uint32_t b = vertex(now, t - turn, mu);
+            const uint32_t c = vertex(last, t, mu - step);
+            const uint32_t d = vertex(now, t, mu);
+            for (uint32_t k : {a, b, d, d, c, a})
+                _effectIndices.push_back(k);
+        }
+        last = now;
+    }
+}
+
+void SceneDrawer::addClouds(const std::vector<uint8_t> &e, const gfx::Vec3 &origin) {
+    // A layer of cloud turned round the vertical at the origin in 30
+    // degree steps, from the rotation out to the radius: a disk, or with
+    // the grow flag a tube; bowed up or down by the back lerp times the
+    // radius, greyer towards its edges by the colour's red (jk2sp.exe
+    // 0x487300; the GPL source's RB_SurfaceClouds as a guide).
+    // bespin_undercity's fx_cloudlayer.
+    struct Profile {
+        std::vector<float> strip;
+        std::vector<float> shade;
+        std::vector<float> bow;
+    };
+    static const Profile kDisk{{0, 0.4f, 0.7f, 1}, {1, 1, 0.4f, 0}, {0, 0, 0.008f, 0.02f}};
+    static const Profile kTube{
+        {0, 0.05f, 0.1f, 0.5f, 0.7f, 1}, {0, 0.45f, 1, 1, 0.45f, 0}, {0, 0.004f, 0.006f, 0.01f, 0.006f, 0}};
+    const bool tube = (readInt(e, _layout.flags) & refent::kGrow) != 0;
+    const Profile &pr = tube ? kTube : kDisk;
+    const float outer = readFloat(e, _layout.radius);
+    const float inner = readFloat(e, _layout.rotation);
+    // The tube bows the other way (the original turns the entity's own
+    // back lerp round each time it's drawn).
+    const float bend = readFloat(e, _layout.backLerp) * (tube ? -1.0f : 1.0f);
+    uint8_t red = 0;
+    uint8_t alpha = 0;
+    std::memcpy(&red, &e[_layout.rgba], 1);
+    std::memcpy(&alpha, &e[_layout.rgba + 3], 1);
+    auto vertex = [&](size_t i, int degrees) {
+        const float out = pr.strip[i] * (outer - inner) + inner;
+        const V3 at = add3(origin, V3{out * std::cos(float(degrees) * kPi / 180),
+                                      out * std::sin(float(degrees) * kPi / 180), pr.bow[i] * outer * bend});
+        const auto grey = uint8_t(float(red) * pr.shade[i]);
+        return effectVertex(at, at[0] * 0.1f, at[1] * 0.1f, {grey, grey, grey, alpha});
+    };
+    for (size_t i = 0; i + 1 < pr.strip.size(); ++i)
+        for (int t = 30; t <= 360; t += 30) {
+            const uint32_t a = vertex(i, t - 30);
+            const uint32_t b = vertex(i + 1, t - 30);
+            const uint32_t c = vertex(i, t);
+            const uint32_t d = vertex(i + 1, t);
+            for (uint32_t k : {a, b, d, d, c, a})
+                _effectIndices.push_back(k);
+        }
+}
+
 void SceneDrawer::addEffect(const std::vector<uint8_t> &e, const gfx::Vec3 &left, const gfx::Vec3 &up, float time) {
     const int32_t type = readInt(e, _layout.type);
     const int32_t shader = readInt(e, _layout.customShader);
@@ -879,13 +1068,8 @@ void SceneDrawer::addEffect(const std::vector<uint8_t> &e, const gfx::Vec3 &left
         V l = left;
         V u = up;
         if (type == _layout.typeQuad && _layout.quadFacesAxis) {
-            // Square to the way it faces, then turned (Quake III's
-            // MakeNormalVectors).
-            const V forward = normalized(readVec(e, _layout.axes));
-            V right{forward[2], -forward[0], forward[1]};
-            const float d = right[0] * forward[0] + right[1] * forward[1] + right[2] * forward[2];
-            right = normalized(add(right, forward, -d));
-            const V upward = cross(right, forward);
+            // Square to the way it faces, then turned.
+            const auto [right, upward] = squareTo(normalized(readVec(e, _layout.axes)));
             const float deg = readFloat(e, _layout.rotation);
             const float c = std::cos(deg * kPi / 180);
             const float sn = std::sin(deg * kPi / 180);
@@ -897,19 +1081,21 @@ void SceneDrawer::addEffect(const std::vector<uint8_t> &e, const gfx::Vec3 &left
             l = readVec(e, _layout.axes + 12);
             u = readVec(e, _layout.axes + 24);
         } else if (const float deg = readFloat(e, _layout.rotation); deg != 0) {
+            // Quake III's turn (jk2sp.exe 0x484bff, jk2mp.exe 0x49468c).
             const float c = std::cos(deg * kPi / 180);
             const float sn = std::sin(deg * kPi / 180);
             for (size_t i = 0; i < 3; ++i) {
-                l[i] = left[i] * c + up[i] * sn;
-                u[i] = up[i] * c - left[i] * sn;
+                l[i] = left[i] * c - up[i] * sn;
+                u[i] = up[i] * c + left[i] * sn;
             }
         }
         quad(vertex(add(add(origin, l, r), u, r), 0, 0), vertex(add(add(origin, l, -r), u, r), 1, 0),
              vertex(add(add(origin, l, -r), u, -r), 1, 1), vertex(add(add(origin, l, r), u, -r), 0, 1));
     } else if (type == _layout.typeSaberGlow) {
         // Sprites facing the eye back from the blade's tip, each 0.017 wider
-        // than the one before and 0.65 of its width apart, then one at the
-        // hilt 5.5 to 5.75 across (jk2mp.exe 0x494903).
+        // than the one before and 0.65 of its own width further back, then
+        // one at the hilt 5.5 to 5.75 across (jk2mp.exe 0x494903, jk2sp.exe
+        // 0x486820).
         auto sprite = [&](const V &at, float r) {
             quad(vertex(add(add(at, left, r), up, r), 0, 0), vertex(add(add(at, left, -r), up, r), 1, 0),
                  vertex(add(add(at, left, -r), up, -r), 1, 1), vertex(add(add(at, left, r), up, -r), 0, 1));
@@ -917,14 +1103,16 @@ void SceneDrawer::addEffect(const std::vector<uint8_t> &e, const gfx::Vec3 &left
         const V dir = readVec(e, _layout.axes);
         float r = readFloat(e, _layout.radius);
         if (r > 0)
-            for (float i = readFloat(e, _layout.saberLength); i > 0; i -= r * 0.65f) {
+            for (float i = readFloat(e, _layout.saberLength); i > 0;) {
                 sprite(add(origin, dir, i), r);
                 r += 0.017f;
+                i -= r * 0.65f;
             }
         sprite(origin, 5.5f + float(nextRandom() & 0x7fff) / 32767.0f * 0.25f);
     } else if (type == _layout.typeLine || type == _layout.typeOrientedLine || type == _layout.typeTaperedLine) {
-        const float w0 = readFloat(e, _layout.width);
-        const float w1 = type == _layout.typeTaperedLine ? readFloat(e, _layout.endWidth) : w0;
+        const float breadth = _layout.lineWidthIsHalf ? 2.0f : 1.0f;
+        const float w0 = readFloat(e, _layout.width) * breadth;
+        const float w1 = type == _layout.typeTaperedLine ? readFloat(e, _layout.endWidth) * breadth : w0;
         const float repeat = _layout.repeat && readFloat(e, _layout.repeat) > 0 ? readFloat(e, _layout.repeat) : 1.0f;
         const V across = normalized(readVec(e, _layout.axes + 12));
         ribbon({origin, readVec(e, _layout.oldOrigin)}, {w0, w1}, repeat,
@@ -999,39 +1187,11 @@ void SceneDrawer::addEffect(const std::vector<uint8_t> &e, const gfx::Vec3 &left
         ribbon(points, std::vector<float>(points.size(), readFloat(e, _layout.width)),
                scale > 0 ? len * scale / 16 : 1);
     } else if (type == _layout.typeCylinder) {
-        // A ring or cone around the first axis: the first width at its base
-        // (the origin, or the game's other point), the second at its top (a
-        // height along the axis, or the origin); the texture round it
-        // (repeated as the game says) and up it.
-        const V axis = normalized(readVec(e, _layout.axes));
-        // Round it from the first axis alone, as the GPL renderer: the game
-        // can leave the others unset (thermal/shockwave, played with no
-        // direction, drew nothing).
-        const V side = std::abs(axis[2]) < 0.9f ? V{0, 0, 1} : V{1, 0, 0};
-        const V a1 = normalized(cross(axis, side));
-        const V a2 = normalized(cross(axis, a1));
-        const float r0 = readFloat(e, _layout.width);
-        const float r1 = readFloat(e, _layout.endWidth);
-        const float around = _layout.cylinderRepeat && readFloat(e, _layout.cylinderRepeat) > 0
-                                 ? readFloat(e, _layout.cylinderRepeat)
-                                 : 1.0f;
-        const V base = _layout.cylinderBase ? readVec(e, _layout.cylinderBase) : origin;
-        const V top = _layout.cylinderBase ? origin : add(origin, axis, readFloat(e, _layout.repeat));
-        constexpr int kSides = 24;
-        uint32_t prevA = 0;
-        uint32_t prevB = 0;
-        for (int i = 0; i <= kSides; ++i) {
-            const float ang = 2 * kPi * float(i) / kSides;
-            const V radial =
-                add(V{a1[0] * std::cos(ang), a1[1] * std::cos(ang), a1[2] * std::cos(ang)}, a2, std::sin(ang));
-            const float s = around * float(i) / kSides;
-            const uint32_t a = vertex(add(base, radial, r0), s, 1);
-            const uint32_t b = vertex(add(top, radial, r1), s, 0);
-            if (i)
-                quad(prevA, a, b, prevB);
-            prevA = a;
-            prevB = b;
-        }
+        addCylinder(e, origin);
+    } else if (type == _layout.typeLathe) {
+        addLathe(e, origin);
+    } else if (type == _layout.typeClouds) {
+        addClouds(e, origin);
     } else {
         ++_otherEntities;
         return;
@@ -1045,6 +1205,10 @@ void SceneDrawer::addEffect(const std::vector<uint8_t> &e, const gfx::Vec3 &left
     if (beam) {
         fx.beam = true;
         fx.color = {1, 0, 0, 1};
+        if (_layout.beamSkinColour && readInt(e, _layout.skinNum) == 1)
+            fx.color = {0, 1, 0, 1};
+        else if (_layout.beamSkinColour && readInt(e, _layout.skinNum) == 2)
+            fx.color = {0.5f, 0.5f, 1, 1};
     }
     // Its fog by the sphere at its origin, its radius whatever the kind
     // (jk2sp.exe 0x472f5f: sprites, quads, beams, lines, electricity...).
@@ -1109,6 +1273,7 @@ void SceneDrawer::placeEntities(const Scene &scene, const View &view, const Ligh
     const gfx::Vec3 left = readVec(view.refdef, 48);
     const gfx::Vec3 up = readVec(view.refdef, 60);
     _viewTime = readInt(view.refdef, 72);
+    _fovX = readFloat(view.refdef, 16);
     _forward = readVec(view.refdef, 36);
     _focal = 1 / std::tan(std::clamp(readFloat(view.refdef, 20), 1.0f, 170.0f) * kPi / 360.0f);
     // Polygons (marks: scorches, holes, shadows): each vertex a position,

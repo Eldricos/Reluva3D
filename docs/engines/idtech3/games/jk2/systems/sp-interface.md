@@ -181,10 +181,15 @@ III's 140 (a sprite's radius at 132, its rotation or a saber glow's
 length at 136; electricity's chaos at 140 and, growing, its end time at
 136 and life at 144, as [efx.md](../../../formats/efx.md) says), then
 the Ghoul2 angles, the model's scale (152) and a
-pointer to its `CGhoul2Info_v` (164); its kinds are model 0, sprite 2,
-oriented quad 3, line 4, electricity 5, cylinder 6, beam 8, saber glow
-9, portal 10 *(published)*. The view (`refdef_t`) is Quake III's, without Elite
-Force's text.
+pointer to its `CGhoul2Info_v` (164) *(published)*. Its kinds are model
+0, sprite 2, oriented quad 3, line 4, electricity 5, cylinder 6, lathe
+7, beam 8, saber glow 9, portal 10 and clouds 11 *(from the code: the
+renderer's switch on the kind, jk2sp.exe 0x484b10, kinds 2 to 11; a
+portal falls to its default, drawing nothing)*. The game DLL puts a
+cylinder's width at its origin in the back lerp (100), not the rotation
+(jk2gamex86.dll 0x20050f0d). How the renderer draws each kind is in
+[efx.md](../../../formats/efx.md). The view (`refdef_t`) is Quake III's,
+without Elite Force's text.
 
 ### Patch 1.03
 

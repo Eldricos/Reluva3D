@@ -43,6 +43,9 @@ constexpr RefEntityLayout kRefEntityLayout = [] {
     l.endWidth = 96;
     l.jitter = 12;
     l.cylinderBase = 64;
+    l.cylinderSides = 32; // jk2mp.exe 0x493434
+    l.cylinderFar = 1024;
+    l.lineWidthIsHalf = true; // 0x492c20
     l.quadFacesAxis = true;
     l.modelScale = 196;
     l.ghoul2 = 208;
@@ -64,23 +67,29 @@ constexpr RefEntityLayout kRefEntityLayout = [] {
 // single-player source lays it out: Quake III's up to the shader's time,
 // then a sprite's radius and rotation (or a saber glow's length, 136),
 // the Ghoul2 angles, the model's scale (152) and a pointer to its
-// CGhoul2Info_v (164). Its entity types: model 0, sprite 2, oriented quad
-// 3, line 4, electricity 5, cylinder 6, beam 8, saber glow 9, portal
-// camera 10. Its effects keep their sizes in the common part as
+// CGhoul2Info_v (164). Its entity types, by the renderer's switch
+// (jk2sp.exe 0x484b10): model 0, sprite 2, oriented quad 3, line 4,
+// electricity 5, cylinder 6, lathe 7, beam 8, saber glow 9, portal camera
+// 10, clouds 11. Its effects keep their sizes in the common part as
 // multiplayer's do (the effects code is the same), in its own places;
 // electricity's chaos at 140, and growing, its end time at 136 and its
-// life at 144 (jk2gamex86.dll 0x20050690, read by jk2sp.exe 0x485a74).
+// life at 144 (jk2gamex86.dll 0x20050690, read by jk2sp.exe 0x485a74); a
+// cylinder's width at its origin in the back lerp (0x20050f0d).
 constexpr RefEntityLayout kSpRefEntityLayout = [] {
     RefEntityLayout l;
     l.size = 168;
     l.radius = 132;
     l.rotation = 136;
     l.width = 132;
-    l.endWidth = 136;
+    l.endWidth = 100;
     l.jitter = 140;
     l.boltEndTime = 136;
     l.boltLife = 144;
     l.cylinderBase = 84;
+    l.cylinderSides = 40; // jk2sp.exe 0x484fb5
+    l.cylinderFar = 2048;
+    l.cylinderCones = true;   // 0x484efb
+    l.lineWidthIsHalf = true; // 0x483300
     l.quadFacesAxis = true;
     l.modelScale = 152;
     l.ghoul2 = 164;
@@ -90,10 +99,13 @@ constexpr RefEntityLayout kSpRefEntityLayout = [] {
     l.typeBolt = 5;
     l.ravenBolt = true;
     l.typeCylinder = 6;
+    l.typeLathe = 7;
     l.typeBeam = 8;
+    l.beamSkinColour = true; // 0x483c64
     l.typeSaberGlow = 9;
     l.saberLength = 136;
     l.typePortal = 10;
+    l.typeClouds = 11;
     l.setAnimIndex = 0x20000; // jk2sp.exe 0x47667e; jk2mp.exe has none
 
     return l;

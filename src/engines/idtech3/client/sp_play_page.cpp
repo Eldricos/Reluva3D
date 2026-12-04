@@ -1697,8 +1697,10 @@ void SpPlayPage::update(uint64_t nowMs) {
     setGoggles();
     if (_scene)
         _scene->shadows = jedi() ? _cvars.integer("cg_shadows") : 0;
-    if (_scene && _cvars.find("r_lodbias"))
+    if (_scene && _cvars.find("r_lodbias")) {
         _scene->boltDepth = 2 - _cvars.integer("r_lodbias");
+        _scene->lodBias = _cvars.integer("r_lodbias");
+    }
     _renderer->beginFrame(gfx::identity(), {0, 0, 0}, _world ? _world->clearColor() : Color{});
     if (_game && _game->clientGameRunning() && !fullscreen) {
         // Each scene over the pictures drawn before it, the rest (the HUD)

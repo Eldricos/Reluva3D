@@ -47,6 +47,8 @@ public:
     bool singlePlayerBolts = false;
     /** Single player's bolts: how many times each step is split (2 - r_lodbias, 0x4860b0). */
     int boltDepth = 2;
+    /** r_lodbias: single player's lathes are coarser by it (jk2sp.exe 0x486ab8). */
+    int lodBias = 0;
 
     // `layout`: how the game lays out the entities it adds (kept).
     SceneDrawer(gfx::Renderer3D &renderer, ShaderCache &shaders, ModelCache &models, const RefEntityLayout &layout)
@@ -145,6 +147,11 @@ private:
     void addEffect(const std::vector<uint8_t> &entity, const gfx::Vec3 &left, const gfx::Vec3 &up, float time);
     // Jedi Outcast's electricity, into the effect vertices and indices.
     void addRavenBolt(const std::vector<uint8_t> &entity, const gfx::Vec3 &origin);
+    void addCylinder(const std::vector<uint8_t> &entity, const gfx::Vec3 &origin);
+    void addLathe(const std::vector<uint8_t> &entity, const gfx::Vec3 &origin);
+    void addClouds(const std::vector<uint8_t> &entity, const gfx::Vec3 &origin);
+    // An effect's vertex, coloured `rgba` (bytes r, g, b, a); its index.
+    uint32_t effectVertex(const gfx::Vec3 &pos, float s, float t, const std::array<uint8_t, 4> &rgba);
     void drawEffects(float time, float sortMin, float sortMax);
     // Shadow mode 2: the shown models' volumes counted in the stencil, and
     // then what they counted darkened.
@@ -282,6 +289,7 @@ private:
     std::vector<gfx::DynamicLight> _lights; // this view's
     gfx::Vec3 _eye{};
     int32_t _viewTime = 0; // the view being placed: its time (ms)
+    float _fovX = 90;      // and its field of view across (degrees)
     std::optional<ShaderCache::Fog> _gogglesFog;
     bool _goggles = false;                       // this view's
     const WorldRenderer *_effectWorld = nullptr; // whose fogs models and effects are in (Raven's levels)
