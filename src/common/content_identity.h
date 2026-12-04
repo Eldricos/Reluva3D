@@ -7,12 +7,21 @@
 #include "common/config.h"
 
 #include <filesystem>
+#include <functional>
 #include <string_view>
 
 namespace reluva {
 
 /** A random, opaque local identity, independent of names and paths. */
 Error newContentIdentity(std::string &out);
+
+/** Allocate a valid unused identity within a bounded number of attempts.
+ * The occupancy callback may fail; output is unchanged on failure.
+ * An optional generator allows deterministic collision regression tests.
+ */
+Error allocateContentIdentity(std::string &out,
+                              const std::function<Error(std::string_view, bool &)> &occupied,
+                              const std::function<Error(std::string &)> &generate = {});
 
 /** Assign a target identity in memory if missing; reject ambiguous existing IDs. */
 Error ensureContentTargetIdentity(Config &config, const std::string &target, std::string &out);

@@ -89,6 +89,26 @@ Error newContentIdentity(std::string &out) {
     return Error::success();
 }
 
+Error allocateContentIdentity(std::string &out,
+                              const std::function<Error(std::string_view, bool &)> &occupied,
+                              const std::function<Error(std::string &)> &generate) {
+    for (unsigned attempt = 0; attempt < 16; ++attempt) {
+        std::string candidate;
+        if (Error e = generate ? generate(candidate) : newContentIdentity(candidate))
+            return e;
+        if (!validLocalContentId(candidate))
+            return Error::fail("Invalid generated content identity");
+        bool exists = false;
+        if (Error e = occupied(candidate, exists))
+            return e;
+        if (!exists) {
+            out = std::move(candidate);
+            return Error::success();
+        }
+    }
+    return Error::fail("Content identity collision limit reached");
+}
+
 Error ensureContentTargetIdentity(Config &config, const std::string &target, std::string &out) {
     if (target.empty() || target == Config::kGlobalSection || Config::isEngineSection(target) ||
         !config.hasSection(target))
@@ -103,10 +123,11 @@ Error ensureContentTargetIdentity(Config &config, const std::string &target, std
     }
     auto id = config.get(target, "content.target_id");
     if (id.empty()) {
-        do {
-            if (Error e = newContentIdentity(id))
-                return e;
-        } while (used.count(id));
+        if (Error e = allocateContentIdentity(id, [&](std::string_view candidate, bool &exists) {
+                exists = used.contains(std::string(candidate));
+                return Error::success();
+            }))
+            return e;
         config.set(target, "content.target_id", id);
     }
     out = std::move(id);
@@ -309,12 +330,13 @@ Error LocalModRegistry::registerFolder(std::string_view game, const std::filesys
     record.game = game;
     record.packageId = packageId;
     record.folder = std::move(path);
-    do {
-        if (Error e = newContentIdentity(record.id))
-            return e;
-    } while (std::any_of(_records.begin(), _records.end(), [&record](const LocalModRecord &other) {
-        return other.id == record.id;
-    }));
+    if (Error e = allocateContentIdentity(record.id, [&](std::string_view candidate, bool &exists) {
+            exists = std::any_of(_records.begin(), _records.end(), [&](const LocalModRecord &other) {
+                return other.id == candidate;
+            });
+            return Error::success();
+        }))
+        return e;
     if (!validRecord(record))
         return Error::fail("Invalid local registry record");
     out = record.id;

@@ -16,7 +16,7 @@ is authorized by this checkpoint.
 | Batch | Implementation | Verification and dependencies |
 |---|---|---|
 | R1.1 | C1-C6 and single-save C8 implemented; C7 incomplete | Native security, failure matrix and acceptance open |
-| R1.2 | Next independent work: bounded identity allocation | Registry publication depends on R1.1 contracts |
+| R1.2 | Bounded identity allocation implemented; verification pending | Registry publication depends on R1.1 contracts |
 | R1.3 | Not started in this correction round | R1.1 and R1.2 |
 | R1.4 | Not started in this correction round | R1.1 through R1.3 |
 | R1.5 | Not started in this correction round | R1.1 through R1.4 |
@@ -53,12 +53,17 @@ is authorized by this checkpoint.
 | R11-05 | macOS ACL, xattr and flags | Implemented; native execution pending |
 | R11-06 | Style and Windows CI failure diagnosis | Open |
 | R11-07 | Complete R1.1 exit audit | Pending verification |
-| R12-01 | Consolidate bounded collision retries | Actionable independently |
+| R12-01 | Consolidate bounded collision retries | Implemented; build/tests pending |
 | R12-02 | Registry associations, physical identity and migration | Pending dependency/interface review |
 | R12-03 | Missing metadata, reference-aware removal and relocation | Pending dependency/interface review |
 
-The next implementation batch starts with R12-01 and actionable R11
-corrections. Keep the R1.1 acceptance gate open. Do not introduce registry
+R12-01 shares a 16-attempt allocator across target, installed copy,
+revision and migration allocation. Migration checks primary, backup,
+intent and lock names before selecting an identity. Existing save
+checks remain authoritative against concurrent publication. Deterministic
+collision, invalid ID and error propagation fixtures are registered;
+no build or execution evidence yet. Next: actionable R11 corrections,
+verify this batch and review R12-02 independently of queued CI. Keep the R1.1 acceptance gate open. Do not introduce registry
 schema changes until their persistence and migration dependencies are
 understood.
 

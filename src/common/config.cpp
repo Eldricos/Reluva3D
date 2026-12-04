@@ -4,6 +4,7 @@
 #include "common/config.h"
 
 #include "common/content_read.h"
+#include "common/content_identity.h"
 #include "common/content_path_checks.h"
 #include "common/crypto.h"
 
@@ -200,24 +201,10 @@ bool validGeneration(std::string_view value) {
 }
 
 Error freshGeneration(std::string_view previous, std::string_view backup, std::string &out) {
-    try {
-        constexpr char kHex[] = "0123456789abcdef";
-        for (unsigned attempt = 0; attempt < 16; ++attempt) {
-            const auto key = crypto::randomKey();
-            std::string next;
-            for (size_t i = 0; i < 16; ++i) {
-                next += kHex[key[i] >> 4];
-                next += kHex[key[i] & 15];
-            }
-            if (next != previous && next != backup) {
-                out = std::move(next);
-                return Error::success();
-            }
-        }
-    } catch (...) {
-        return Error::fail("Cannot allocate configuration generation");
-    }
-    return Error::fail("Configuration generation collision limit reached");
+    return allocateContentIdentity(out, [&](std::string_view candidate, bool &exists) {
+        exists = candidate == previous || candidate == backup;
+        return Error::success();
+    });
 }
 
 int hexDigit(char c) {
