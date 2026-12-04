@@ -412,7 +412,15 @@ std::unique_ptr<TextObject> originalGameData(const OriginalGameState &state, Obj
     }
     TextObject &temporary = addObject(*data, "Temporary Entity Manager", "CTemporaryEntityManager");
     ids.of(temporary);
-    array(temporary, "Temporary Entities", 0);
+    TextObject &rings = array(temporary, "Temporary Entities", state.rings.size());
+    for (const OriginalRing &ring : state.rings) {
+        TextObject &entity = addObject(rings, "Temporary Entity", "CTemporaryEntity");
+        addValue(entity, "Object ID", ring.id);
+        addValue(entity, "Temporary Part", ring.part);
+        addValue(entity, "Ref Count", "1");
+        addValue(entity, "Active Count", "0");
+        addValue(entity, "Sequence", "Walk");
+    }
     addValue(*data, "Game Script", "");
     TextObject &banter = array(*data, "Banter Used", kBanters);
     for (int i = 0; i < kBanters; ++i)

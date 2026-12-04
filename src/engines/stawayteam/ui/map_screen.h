@@ -616,10 +616,13 @@ public:
      * `clock`. The team's parts name `playersId` and `dataId` (the save's
      * CPlayerListHolder and CStarTrekSaveData) among their listeners.
      * @param teamParts Given a reference to each officer's part, by their id.
+     * @param rings Given each officer's selection ring, for the game data's
+     *        Temporary Entity Manager to hold.
      * @return nullptr if the map has no object.
      */
     std::unique_ptr<TextObject> originalLayer(ObjectIds &ids, double clock, const std::string &playersId,
-                                              const std::string &dataId, std::map<std::string, std::string> &teamParts);
+                                              const std::string &dataId, std::map<std::string, std::string> &teamParts,
+                                              std::vector<OriginalRing> &rings);
     /** Officer `officer` leaves this map. */
     void depart(size_t officer);
     /** Where the part named `name` stands; false if there's none. */

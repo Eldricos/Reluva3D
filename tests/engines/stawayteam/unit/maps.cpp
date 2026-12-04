@@ -1088,8 +1088,9 @@ void testWrittenOriginal(const std::filesystem::path &tmp) {
     // its saves are: the officer a part of their own, chosen and on the
     // team's list, the enemy in its state, the times and the picture, the
     // references' list where the holder says; an update monitor's entry for
-    // a part that isn't there taken out, and the program's own temporary
-    // part (a selection ring) left out; the officer unhurt, Cur Damage 0.
+    // a part that isn't there taken out; the map's old selection ring left
+    // out and the officer's own written, linked to them and held by the
+    // data's Temporary Entity Manager; the officer unhurt, Cur Damage 0.
     const std::string zax =
         "CLayerSaveData\n{\n\tWidth=2000\n\tHeight=2000\n\tAction Queue=CActionQueue\n\t{\n\t\tItems=Array\n"
         "\t\t{\n\t\t\tItem Count=0\n\t\t}\n\t}\n\tHas Begin Been Called=0\n"
@@ -1127,8 +1128,8 @@ void testWrittenOriginal(const std::filesystem::path &tmp) {
     out.playersId = ids.next();
     OriginalGameState state;
     state.dataId = ids.next();
-    out.maps.push_back(screen.originalLayer(ids, 100.0, out.playersId, state.dataId, state.on));
-    CHECK(out.maps.back() != nullptr && state.on.count("Ann") == 1);
+    out.maps.push_back(screen.originalLayer(ids, 100.0, out.playersId, state.dataId, state.on, state.rings));
+    CHECK(out.maps.back() != nullptr && state.on.count("Ann") == 1 && state.rings.size() == 1);
     out.players.push_back(state.on["Ann"]);
     state.roster = {ann};
     state.team = {"Ann"};
@@ -1163,15 +1164,29 @@ void testWrittenOriginal(const std::filesystem::path &tmp) {
     CHECK(layer.integer("Has Begin Been Called").value_or(0) == 1);
     const TextObject *officer = nullptr;
     const TextObject *guard = nullptr;
+    const TextObject *ring = nullptr;
     for (const TextField &f : layer.object("Tree List")->fields)
         if (f.object && f.value == "CEntityStarTrekTeamMember")
             officer = f.object.get();
         else if (f.object && f.value == "CEntityWalking")
             guard = f.object.get();
+        else if (f.object && f.value == "CEntityAnimatedClient" && !ring)
+            ring = f.object.get();
         else if (f.object)
             CHECK(false);
     CHECK(officer && officer->value("Team Member Info") && *officer->value("Team Member Info") == "Ann");
     CHECK(officer->number("Cur Damage") == 0.0);
+    const std::string officerRef = *officer->value("Object ID") + " (CEntityStarTrekTeamMember)";
+    const std::string ringRef = ring ? *ring->value("Object ID") + " (CEntityAnimatedClient)" : std::string();
+    CHECK(ring && ring->value("Created By") && *ring->value("Created By") == officerRef);
+    bool heard = false;
+    for (const TextField *f : officer->object("Broadcaster")->object("Listener")->items())
+        heard = heard || f->value == ringRef;
+    CHECK(heard);
+    const TextObject *entities = game.data->object("Temporary Entity Manager")->object("Temporary Entities");
+    CHECK(entities->items().size() == 1 && *entities->items()[0]->object->value("Temporary Part") == ringRef);
+    const std::string entityRef = *entities->items()[0]->object->value("Object ID") + " (CTemporaryEntity)";
+    CHECK(ring->object("Broadcaster")->object("Listener")->items()[0]->value == entityRef);
     const std::vector<std::string> chosen = originalChosen(game);
     CHECK(chosen.size() == 1 && chosen[0] == *officer->value("Object ID"));
     CHECK(guard && guard->object("Activity")->items()[0]->object->value("Current State") &&
