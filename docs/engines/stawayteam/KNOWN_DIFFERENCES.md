@@ -46,9 +46,10 @@ None yet.
   the program sends its own messages for each change, and the joined
   copy runs its maps between the host's worlds. How the program plays them, and Reluva's, are in
   [systems/network.md](systems/network.md#a-mission-over-the-network).
-- **Saved games** are Reluva's own, not the game's: Reluva reads the
-  game's, but the game can't read Reluva's, and a game's save comes back
-  in part, as [systems/menus.md](systems/menus.md#in-reluva) says.
+- **Saved games** are Reluva's own, with the game's written beside each:
+  Reluva reads the game's, and a game's save comes back in part; the
+  one Reluva writes for the game has no officer's order under way, as
+  [systems/menus.md](systems/menus.md#writing-the-originals-saves) says.
 - **Keys' names**: a key that types something is named as the player's
   layout names it, as in the game; the others (Shift, Num +, Left) keep
   Windows' English names, where the game has the names in the player's

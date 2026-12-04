@@ -32,12 +32,13 @@ struct GroundMap {
 
 /** One of a map's parts (`Tree List`): a model placed on it, or a polygon. */
 struct MapPart {
-    std::string className; // "CEntityBase", "CRenderablePolygon"...
-    std::string name;      // how scripts name it; mostly empty
-    std::string objectId;  // its Object ID ("0x0CAC0DA0"), how a saved game's references name it
-    std::string model;     // of Cache/Models; empty for a polygon
-    std::string sequence;  // the model's sequence shown ("Idle")
-    float x = 0.0f;        // where it stands, in the map's pixels
+    std::string className;              // "CEntityBase", "CRenderablePolygon"...
+    std::string name;                   // how scripts name it; mostly empty
+    std::string objectId;               // its Object ID ("0x0CAC0DA0"), how a saved game's references name it
+    const TextObject *object = nullptr; // as the map's object has it; nullptr for one Reluva added
+    std::string model;                  // of Cache/Models; empty for a polygon
+    std::string sequence;               // the model's sequence shown ("Idle")
+    float x = 0.0f;                     // where it stands, in the map's pixels
     float y = 0.0f;
     int renderingHeight = 0;
     bool visible = true;

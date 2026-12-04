@@ -274,8 +274,10 @@ std::map<std::string, ItemDefinition> loadItems(const Archive &data) {
         if (item.overriddenBy == "!None")
             item.overriddenBy.clear();
         for (TextField &f : def.fields)
-            if ((f.key == "Process" || f.key == "Discharge Action") && f.object)
-                (f.key == "Process" ? item.process : item.discharge) =
+            if ((f.key == "Process" || f.key == "Discharge Action" || f.key == "Default Inventory Item") && f.object)
+                (f.key == "Process"            ? item.process
+                 : f.key == "Discharge Action" ? item.discharge
+                                               : item.heldItem) =
                     std::shared_ptr<const TextObject>(std::move(f.object));
         const std::string key = path.substr(folder.size() + 1, path.size() - folder.size() - 5);
         out[key] = std::move(item);

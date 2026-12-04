@@ -5,6 +5,7 @@
 
 #include "common/types.h"
 
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -73,5 +74,19 @@ Error readTextObjects(std::string_view text, std::vector<TextObject> &out);
  * have no line end after their last brace.
  */
 std::string writeTextObject(const TextObject &object);
+
+/** Adds a `key=value` field at `o`'s end. */
+void addValue(TextObject &o, const std::string &key, const std::string &value);
+/** Adds a field holding a new, empty object of class `className` at `o`'s end. @return That object. */
+TextObject &addObject(TextObject &o, const std::string &key, const std::string &className);
+/** Sets the first value of `key`, added at the end if `o` has none. */
+void setValue(TextObject &o, const std::string &key, const std::string &value);
+
+/**
+ * A copy of `object` and all it holds.
+ * @param copies If given, each object copied is put in it with its copy.
+ */
+std::unique_ptr<TextObject> copyTextObject(const TextObject &object,
+                                           std::map<const TextObject *, TextObject *> *copies = nullptr);
 
 } // namespace reluva::stawayteam

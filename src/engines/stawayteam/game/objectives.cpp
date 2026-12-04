@@ -42,6 +42,7 @@ Objective readObjective(const TextObject &o) {
     if (out.who.empty())
         out.who = text(o, "WhoToRescue");
     out.item = text(o, "Item Needed");
+    out.source = &o;
     return out;
 }
 

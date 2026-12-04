@@ -159,6 +159,9 @@ private:
     MapScreen *openMap(const std::string &name, bool arriving, std::shared_ptr<const TextObject> saved = nullptr);
     // Loads one of the original program's saves (game/original_save.h).
     void loadOriginal(const SaveGame &save);
+    // Writes the game as the original program saves one, in its Save
+    // Game folder, named and pictured as `save` (game/original_save.h).
+    void writeOriginal(const SaveGame &save);
     void showMap(MapScreen *map);
     // The LOADING screen, shown at once as a map loads.
     void showLoading();

@@ -259,6 +259,8 @@ bool MainMenu::run() {
                     _sys.setTextInput(false);
                     loadGame(save);
                 } else if (choice != SaveGameScreen::Choice::kNone) {
+                    if (choice == SaveGameScreen::Choice::kSaved)
+                        writeOriginal(_saveScreen->chosen());
                     _saveScreen.reset();
                     _sys.setTextInput(false);
                 }
@@ -596,6 +598,80 @@ void MainMenu::loadOriginal(const SaveGame &save) {
     showMap(shown);
     if (!_mission.primarySong.empty())
         _music.queue(_mission.primarySong, kMapsFadeMs, _sys.getMillis());
+}
+
+void MainMenu::writeOriginal(const SaveGame &save) {
+    if (_install.empty() || !_mapScreen || _maps.empty())
+        return;
+    char mission[64];
+    std::snprintf(mission, sizeof mission, "Mission %02d/Mission %02d", _mission.number, _mission.number);
+    const double clock = double(_campaign.time) + double(_mapScreen->missionTime());
+
+    // Each map the mission's opened, the IDs of the save's own objects
+    // set first for the team's parts to name.
+    ObjectIds ids;
+    for (const auto &[name, map] : _maps)
+        if (map->map().object)
+            ids.avoid(*map->map().object);
+    OriginalSaveOut out;
+    out.holderId = ids.next();
+    out.playersId = ids.next();
+    OriginalGameState state;
+    state.dataId = ids.next();
+    for (const auto &[name, map] : _maps) {
+        std::unique_ptr<TextObject> layer = map->originalLayer(ids, clock, out.playersId, state.dataId, state.on);
+        if (!layer)
+            continue;
+        if (map.get() == _mapScreen)
+            out.shownMap = int(out.maps.size());
+        out.maps.push_back(std::move(layer));
+    }
+    for (const TeamMember &m : _missionTeam) {
+        state.team.push_back(m.id);
+        if (const auto it = state.on.find(m.id); it != state.on.end())
+            out.players.push_back(it->second);
+    }
+    // Those chosen, the one shown first: the program's reader shows the
+    // first (inferred).
+    const std::vector<MapScreen::Officer> &officers = _mapScreen->officers();
+    const int shown = _mapScreen->selected();
+    if (shown >= 0 && size_t(shown) < officers.size() && officers[size_t(shown)].chosen)
+        state.chosen.push_back(_mapScreen->team()[officers[size_t(shown)].member].id);
+    for (size_t i = 0; i < officers.size(); ++i)
+        if (officers[i].chosen && int(i) != shown)
+            state.chosen.push_back(_mapScreen->team()[officers[i].member].id);
+
+    // The roster with what each has, the team with what they took.
+    (void)loadRoster(_data, state.roster);
+    const std::map<std::string, ItemDefinition> items = loadItems(_data);
+    resolveInventories(state.roster, items, _campaign.discovered);
+    for (TeamMember &m : state.roster)
+        for (const TeamMember &taken : _missionTeam)
+            if (taken.id == m.id)
+                m.inventory = taken.inventory;
+    state.campaign = _campaign;
+    state.mission = mission;
+    state.nextMission = _mapScreen->progress()->nextMission;
+    state.missionTime = _mapScreen->missionTime();
+    state.clock = clock;
+    state.objectiveManager = _mapScreen->progress()->mission.manager.get();
+    state.objectives = _mapScreen->progress()->objectives;
+    for (const std::string &item : itemOrder(_data)) {
+        const auto it = items.find(item);
+        state.discovered.push_back((it != items.end() && it->second.startsDiscovered) ||
+                                   std::find(_campaign.discovered.begin(), _campaign.discovered.end(), item) !=
+                                       _campaign.discovered.end());
+    }
+    out.data = originalGameData(state, ids);
+    out.description = save.name;
+    out.mission = mission;
+    out.missionName = _mission.name;
+    out.missionTime = state.missionTime;
+    out.clock = clock;
+    out.picture = save.picture;
+    const std::filesystem::path dsc = freeOriginalSavePath(_install / "Save Game");
+    if (Error err = writeOriginalGame(dsc, out))
+        log::warning("Saving for the original program: %s", err.message.c_str());
 }
 
 namespace {

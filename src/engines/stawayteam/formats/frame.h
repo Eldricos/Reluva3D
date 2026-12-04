@@ -43,4 +43,10 @@ Error readFrame(const uint8_t *data, size_t size, Frame &out, size_t *used = nul
 /** The frame as an RGBA picture, its alpha kept. */
 image::Image frameImage(const Frame &frame);
 
+/**
+ * `picture` as a frame file of raw pixels, as the textures and a saved
+ * game's picture are, every pixel opaque.
+ */
+std::vector<uint8_t> writeRawFrame(const image::Image &picture);
+
 } // namespace reluva::stawayteam

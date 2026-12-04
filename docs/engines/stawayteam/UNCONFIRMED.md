@@ -23,6 +23,10 @@ None now.
 
 - **The original's saves:** the first officer chosen the one shown
   ([systems/menus.md](systems/menus.md#the-originals-saves)).
+- **The original's saves as Reluva writes them:** not yet loaded by the
+  program; the officers' parts, Banter Used's 14 and a queued action's
+  `Item` key as the retail saves have them, the picture's 129x96
+  ([systems/menus.md](systems/menus.md#writing-the-originals-saves)).
 - **Skipping a camera script:** the info line cleared, as Reluva reads
   `0x5c9d80`'s empty message
   ([systems/maps.md](systems/maps.md#in-reluva)).
@@ -39,7 +43,9 @@ None now.
 
 ## Guessed
 
-None now.
+- **Writing the original's saves:** the name `Crouch` for the crouching
+  move's speed, and a killed enemy's fields, which neither retail save
+  has ([systems/menus.md](systems/menus.md#writing-the-originals-saves)).
 
 ## Settled
 

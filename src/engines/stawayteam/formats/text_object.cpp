@@ -193,4 +193,45 @@ std::string writeTextObject(const TextObject &object) {
     return out;
 }
 
+void addValue(TextObject &o, const std::string &key, const std::string &value) {
+    TextField &f = o.fields.emplace_back();
+    f.key = key;
+    f.value = value;
+}
+
+TextObject &addObject(TextObject &o, const std::string &key, const std::string &className) {
+    TextField &f = o.fields.emplace_back();
+    f.key = key;
+    f.value = className;
+    f.object = std::make_unique<TextObject>();
+    f.object->className = className;
+    return *f.object;
+}
+
+void setValue(TextObject &o, const std::string &key, const std::string &value) {
+    for (TextField &f : o.fields)
+        if (f.key == key && !f.object) {
+            f.value = value;
+            return;
+        }
+    addValue(o, key, value);
+}
+
+std::unique_ptr<TextObject> copyTextObject(const TextObject &object,
+                                           std::map<const TextObject *, TextObject *> *copies) {
+    auto out = std::make_unique<TextObject>();
+    out->className = object.className;
+    out->fields.reserve(object.fields.size());
+    for (const TextField &f : object.fields) {
+        TextField &field = out->fields.emplace_back();
+        field.key = f.key;
+        field.value = f.value;
+        if (f.object)
+            field.object = copyTextObject(*f.object, copies);
+    }
+    if (copies)
+        (*copies)[&object] = out.get();
+    return out;
+}
+
 } // namespace reluva::stawayteam

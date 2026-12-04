@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <ctime>
@@ -94,9 +95,18 @@ SaveGameScreen::~SaveGameScreen() = default;
 
 void SaveGameScreen::refresh() {
     _saves = listSaveGames(_folder);
+    // The original's saves too, but those Reluva wrote as it saved its
+    // own (MainMenu::writeOriginal): the same name at the same moment.
+    const size_t own = _saves.size();
     if (_mode == Mode::kLoad && !_originals.empty())
-        for (auto &save : listOriginalSaves(_originals))
-            _saves.push_back(std::move(save));
+        for (auto &save : listOriginalSaves(_originals)) {
+            const auto same = std::find_if(_saves.begin(), _saves.begin() + std::ptrdiff_t(own), [&](const auto &s) {
+                return s.second.name == save.second.name &&
+                       std::abs(s.second.missionTime - save.second.missionTime) < 0.01f;
+            });
+            if (same == _saves.begin() + std::ptrdiff_t(own))
+                _saves.push_back(std::move(save));
+        }
     _selected = std::min(_selected, int(_saves.size()) - 1);
     if (_mode == Mode::kLoad && _selected < 0 && !_saves.empty())
         _selected = 0;

@@ -747,6 +747,40 @@ under their element's key, as in the game's files, and names none
 (`0x40f840`); references are written as numbers (`%s=0x%08X`, `Object
 ID`, `0x40d8f7`).
 
+### Writing the original's saves
+
+What a save must have for the program to read it, worked out from its
+two retail saves and the fields its reader registers, as Reluva writes
+one, not yet loaded by the program *(inferred)*:
+
+- **The `.sav`'s text** as above, compressed or not: the reader takes
+  either (`0x5c7fb4`); Reluva writes it as stored zlib blocks, with the
+  stream's Adler-32 at its end. Lines end in CR LF, fields indented a
+  tab a level.
+- **Each map** as the program's own save writes it: its `.zax`'s
+  `CLayerSaveData` with `Has Begin Been Called` 1, `View Position` and
+  `Int View Position` the camera, and its parts as they stand. Each
+  officer is a `CEntityStarTrekTeamMember` part of their own, its fields
+  in the order the retail saves have them: a `CPlayerAI` and a
+  `CBehaviorAI`'s `Idle AI`, its `Broadcaster`'s listeners the map's
+  `Monitor`, the `CPlayerListHolder` and the `CStarTrekSaveData`, an
+  entry in the map's `Monitor List`, and their items, each from its
+  definition's `Default Inventory Item` with its `Rounds`, `Current
+  Energy` and `Weapon Setting`. Their move as `Movement Speed`'s
+  `Walk`, `Run` and `Crouch`, the last named by guess.
+- **An enemy killed** is left on the map, its `CBorgAI` in `Dead`, its
+  sequence `Dead`, not collided with, its `Cur Damage` its whole hit
+  points, as neither retail save has one *(guessed)*.
+- **Object IDs:** every object something refers to has one, none the
+  same as one in the maps; a reference to nothing written is left empty,
+  and `Referenced Objects` lists, in order, every ID referred to.
+- **Banter Used:** 14 zeros, as both retail saves have it.
+- **The `.frm16`:** a raw frame ([frm16.md](../formats/frm16.md)) of
+  the map, 129x96 as the program's are, made from the screen by the
+  nearest pixel.
+- **The `.DSC`** last, so a save without it isn't listed: `Version` 2,
+  `Is In Game` 1, `Is Quick Save` 0.
+
 ## In Reluva
 
 - **Fonts:** `Font` (`ui/font.cpp`) reads one from `DATA.dat` and draws
@@ -857,8 +891,7 @@ ID`, `0x40d8f7`).
 - **The original's saves** (`game/original_save.cpp`): the load screen
   lists those in `Save Game` in the game's folder after Reluva's, by
   their `.DSC`s, their name its `Mission Desc`, mission time and picture
-  as above; DELETE GAME is off for them,
-  and Reluva never writes them. Loading one reads its `.sav`: the
+  as above; DELETE GAME is off for them. Loading one reads its `.sav`: the
   mission, score and items found from its `CStarTrekSaveData`, the time
   of the missions done as `Total Time`, the game's clock, less `Mission
   Time` *(inferred)*,
@@ -884,6 +917,13 @@ ID`, `0x40d8f7`).
   the officers chosen, the first by `Handle` the one shown
   *(inferred)*. Still afresh: an enemy's other AIs' progress; the
   noises, as the program saves none.
+- **Writing the original's saves** (`game/original_write.cpp`,
+  `ui/map_original.cpp`, `MainMenu::writeOriginal`): each of Reluva's
+  saves is written again for the program, as the first free
+  `SaveGameNN` in `Save Game`, as [above](#writing-the-originals-saves)
+  says; the load screen lists it once, Reluva's own beside it. Not
+  written: the officers' orders under way, whose AI's fields aren't
+  known, so they stand where they are.
 
 ## Sources and checks
 

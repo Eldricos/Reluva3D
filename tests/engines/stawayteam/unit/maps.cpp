@@ -5,6 +5,7 @@
 // the polygons laid on it, and the camera kept on the map.
 
 #include "audio/mixer.h"
+#include "common/zip.h"
 #include "engines/stawayteam/formats/text_object.h"
 #include "engines/stawayteam/game/ground_fractal.h"
 #include "engines/stawayteam/game/map.h"
@@ -17,6 +18,8 @@
 
 #include <cmath>
 #include <cstring>
+#include <fstream>
+#include <iterator>
 #include <functional>
 #include <string>
 #include <tuple>
@@ -1072,6 +1075,107 @@ void testSavedParts() {
     CHECK(o.muzzleForward == 26.0f && o.muzzleLateral == -5.5f);
     CHECK(!o.path.empty() && o.path.back().first == 700.0f && o.path.back().second == 640.0f);
     CHECK(screen.enemies().size() == 2 && screen.enemies()[0].health == 30.0f && screen.enemies()[1].health == 95.0f);
+}
+
+void testWrittenOriginal(const std::filesystem::path &tmp) {
+    // A map written as the original program saves one and read back as
+    // its saves are: the officer a part of their own, chosen and on the
+    // team's list, the enemy in its state, the times and the picture, the
+    // references' list where the holder says.
+    const std::string zax =
+        "CLayerSaveData\n{\n\tWidth=2000\n\tHeight=2000\n\tAction Queue=CActionQueue\n\t{\n\t\tItems=Array\n"
+        "\t\t{\n\t\t\tItem Count=0\n\t\t}\n\t}\n\tHas Begin Been Called=0\n"
+        "\tView Position=500.000000,500.000000\n\tPartial File Name=Mission 01/Test\n"
+        "\tMonitor=CUpdateMonitorList\n\t{\n\t\tMonitor List=Array\n\t\t{\n\t\t\tItem Count=0\n\t\t}\n\t}\n"
+        "\tTree List=CSortList2D\n\t{\n"
+        "\t\tLevel Part=CEntityWalking\n\t\t{\n\t\t\tName=Guard\n\t\t\tModel=Bodies/Body\n\t\t\tPosition X=900\n"
+        "\t\t\tPosition Y=900\n\t\t\tActivity=Array\n\t\t\t{\n\t\t\t\tItem Count=1\n"
+        "\t\t\t\tActivity=CBorgAI\n\t\t\t\t{\n\t\t\t\t\tCurrent State=Patrol\n\t\t\t\t}\n\t\t\t}\n\t\t}\n"
+        "\t}\n}\n";
+    MemoryArchive data;
+    data.files["Levels/Test.zax"] = std::vector<uint8_t>(zax.begin(), zax.end());
+    data.files["Cache/Models/Bodies/Body.mdl16"] = modelFile("Body", 1, 1, 95.0f);
+    TextObject rules;
+    CHECK(!readTextObject("CRules\n{\n\tCustom Rules=CCustomRules\n\t{\n\t\tScreen Pos=0,0\n"
+                          "\t\tScreen Size=200,200\n\t}\n}\n",
+                          rules));
+    GameOptions options;
+    TeamMember ann;
+    ann.id = "Ann";
+    ann.firstName = "Ann";
+    ann.bodyModel = "Bodies/Body";
+    GameMap map;
+    CHECK(!loadMap(data, "Levels/Test.zax", map));
+    MapScreen screen(data, rules, map, options, 0, {ann});
+
+    ObjectIds ids;
+    ids.avoid(*screen.map().object);
+    OriginalSaveOut out;
+    out.holderId = ids.next();
+    out.playersId = ids.next();
+    OriginalGameState state;
+    state.dataId = ids.next();
+    out.maps.push_back(screen.originalLayer(ids, 100.0, out.playersId, state.dataId, state.on));
+    CHECK(out.maps.back() != nullptr && state.on.count("Ann") == 1);
+    out.players.push_back(state.on["Ann"]);
+    state.roster = {ann};
+    state.team = {"Ann"};
+    state.chosen = {"Ann"};
+    state.mission = "Mission 01/Mission 01";
+    state.missionTime = 30.0f;
+    state.clock = 100.0;
+    state.campaign.score = 250;
+    state.discovered = {true, false};
+    out.data = originalGameData(state, ids);
+    out.description = "Ann's save";
+    out.mission = state.mission;
+    out.missionName = "Test";
+    out.missionTime = 30.0f;
+    out.clock = 100.0;
+    out.picture.w = 4;
+    out.picture.h = 3;
+    out.picture.rgba.assign(4 * 3 * 4, 255);
+    const std::filesystem::path dsc = freeOriginalSavePath(tmp);
+    CHECK(dsc.filename() == "SaveGame01.DSC");
+    CHECK(!writeOriginalGame(dsc, out));
+    CHECK(freeOriginalSavePath(tmp).filename() == "SaveGame02.DSC");
+
+    SaveGame save;
+    CHECK(!readOriginalSave(dsc, save));
+    CHECK(save.name == "Ann's save" && save.campaign.mission == 1 && std::abs(save.missionTime - 30.0f) < 0.01f &&
+          std::abs(save.campaign.time - 70.0f) < 0.01f && save.picture.w == 129 && save.picture.h == 96);
+    OriginalGame game;
+    CHECK(!readOriginalGame(dsc, game));
+    CHECK(game.maps.size() == 1 && game.data && game.data->integer("Score").value_or(0) == 250);
+    const TextObject &layer = *game.maps[0];
+    CHECK(layer.integer("Has Begin Been Called").value_or(0) == 1);
+    const TextObject *officer = nullptr;
+    const TextObject *guard = nullptr;
+    for (const TextField &f : layer.object("Tree List")->fields)
+        if (f.object && f.value == "CEntityStarTrekTeamMember")
+            officer = f.object.get();
+        else if (f.object)
+            guard = f.object.get();
+    CHECK(officer && officer->value("Team Member Info") && *officer->value("Team Member Info") == "Ann");
+    const std::vector<std::string> chosen = originalChosen(game);
+    CHECK(chosen.size() == 1 && chosen[0] == *officer->value("Object ID"));
+    CHECK(guard && guard->object("Activity")->items()[0]->object->value("Current State") &&
+          *guard->object("Activity")->items()[0]->object->value("Current State") == "Patrol");
+    CHECK(layer.object("Monitor")->object("Monitor List")->integer("Item Count").value_or(0) == 1);
+
+    // The references' list where the holder says, naming the officer's part.
+    std::ifstream in(std::filesystem::path(dsc).replace_extension(".sav"), std::ios::binary);
+    const std::string sav((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    std::vector<uint8_t> text;
+    CHECK(sav.size() > 8 && !inflateZlib(reinterpret_cast<const uint8_t *>(sav.data()) + 8, sav.size() - 8,
+                                         size_t(uint8_t(sav[4])) | size_t(uint8_t(sav[5])) << 8 |
+                                             size_t(uint8_t(sav[6])) << 16 | size_t(uint8_t(sav[7])) << 24,
+                                         text));
+    const std::string written(text.begin(), text.end());
+    const size_t at = written.find("Referenced Object List Location=");
+    const size_t list = std::strtoul(written.c_str() + at + 32, nullptr, 16);
+    CHECK(written.compare(list, 18, "Referenced Objects") == 0);
+    CHECK(written.find(*officer->value("Object ID"), list) != std::string::npos);
 }
 
 void testSavedUnderway() {
@@ -5161,6 +5265,7 @@ static const reluva::test::Suite
                {"patrol path", [](const std::filesystem::path &) { testPatrolPath(); }},
                {"saved parts", [](const std::filesystem::path &) { testSavedParts(); }},
                {"saved under way", [](const std::filesystem::path &) { testSavedUnderway(); }},
+               {"written original", [](const std::filesystem::path &tmp) { testWrittenOriginal(tmp); }},
                {"voice kept", [](const std::filesystem::path &) { testVoiceKept(); }},
                {"character dialog", [](const std::filesystem::path &) { testCharacterDialog(); }},
                {"own lines", [](const std::filesystem::path &) { testOwnLines(); }},

@@ -13,6 +13,7 @@
 #include "engines/stawayteam/game/particles.h"
 #include "engines/stawayteam/game/state_io.h"
 #include "engines/stawayteam/game/objectives.h"
+#include "engines/stawayteam/game/original_save.h"
 #include "engines/stawayteam/game/options.h"
 #include "engines/stawayteam/game/team.h"
 #include "engines/stawayteam/game/water_warp.h"
@@ -605,6 +606,18 @@ public:
      * chosen, `chosen` holding the Object IDs of their parts, in order.
      */
     void restoreUnderway(double clock, const std::vector<std::string> &chosen);
+
+    /**
+     * The map as it stands as the original program saves one: its object
+     * with what Reluva keeps of its parts written in, the team on it as
+     * parts of their own, and what's under way against the game's clock
+     * `clock`. The team's parts name `playersId` and `dataId` (the save's
+     * CPlayerListHolder and CStarTrekSaveData) among their listeners.
+     * @param teamParts Given a reference to each officer's part, by their id.
+     * @return nullptr if the map has no object.
+     */
+    std::unique_ptr<TextObject> originalLayer(ObjectIds &ids, double clock, const std::string &playersId,
+                                              const std::string &dataId, std::map<std::string, std::string> &teamParts);
     /** Officer `officer` leaves this map. */
     void depart(size_t officer);
     /** Where the part named `name` stands; false if there's none. */

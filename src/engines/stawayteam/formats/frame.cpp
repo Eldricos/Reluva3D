@@ -7,6 +7,7 @@
 
 #include "engines/stawayteam/formats/frame.h"
 
+#include <algorithm>
 #include <string>
 
 namespace reluva::stawayteam {
@@ -214,6 +215,40 @@ image::Image frameImage(const Frame &frame) {
         p[3] = frame.alpha[i];
     }
     return img;
+}
+
+std::vector<uint8_t> writeRawFrame(const image::Image &picture) {
+    const uint32_t w = uint32_t(std::max(0, picture.w));
+    const uint32_t h = uint32_t(std::max(0, picture.h));
+    std::vector<uint8_t> out;
+    const auto put16 = [&](uint32_t v) {
+        out.push_back(uint8_t(v));
+        out.push_back(uint8_t(v >> 8));
+    };
+    const auto put32 = [&](uint32_t v) {
+        put16(v & 0xffff);
+        put16(v >> 16);
+    };
+    // The header's bytes 10 and 11 are never read (0x4b3a30): 0 here.
+    out.push_back(0x2e);
+    out.push_back(16);
+    put16(0);
+    put16(0);
+    put16(w);
+    put16(h);
+    put16(0);
+    put32(0x20);
+    put32(w * h * 2);
+    put32(0);
+    put32(0);
+    for (uint32_t y = 0; y < h; ++y)
+        for (uint32_t x = 0; x < w; ++x) {
+            const uint8_t *p = picture.pixel(int(x), int(y));
+            put16(uint32_t(p[0] >> 3) << 11 | uint32_t(p[1] >> 2) << 5 | uint32_t(p[2] >> 3));
+        }
+    for (uint32_t y = 0; y < h; ++y)
+        put32(y * w * 2);
+    return out;
 }
 
 } // namespace reluva::stawayteam

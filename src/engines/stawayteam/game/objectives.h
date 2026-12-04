@@ -35,9 +35,10 @@ struct Objective {
     std::string line;
     int needed = 0; // a count objective's Count Before Success
     int count = 0;
-    std::string who;  // whom a protect or rescue objective is about ("$instigator", a part's name)
-    int officer = -1; // the officer it protects, once known
-    std::string item; // a need-item objective's Item Needed
+    std::string who;                    // whom a protect or rescue objective is about ("$instigator", a part's name)
+    int officer = -1;                   // the officer it protects, once known
+    std::string item;                   // a need-item objective's Item Needed
+    const TextObject *source = nullptr; // as written, for a save to write it back
 };
 
 /** Reads an objective; its actions point into `o`, which must outlive it. */

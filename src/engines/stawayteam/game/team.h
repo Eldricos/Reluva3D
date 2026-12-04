@@ -194,6 +194,9 @@ struct ItemDefinition {
     // Discharge Action, kept as written.
     std::shared_ptr<const TextObject> process;
     std::shared_ptr<const TextObject> discharge;
+    // Its Default Inventory Item: one held as a save writes it, its class
+    // the kind of item it is.
+    std::shared_ptr<const TextObject> heldItem;
     float energyUse = 0.0f;
     float energyRecharge = 0.0f;
     // How it's found (its Discovery): had from the start, or once the

@@ -29,6 +29,7 @@ reluva_add_engine(stawayteam
         ui/map_triggers.cpp
         ui/map_vision.cpp
         ui/map_state.cpp
+        ui/map_original.cpp
         ui/music.cpp
         ui/objectives_window.cpp
         ui/settings.cpp
@@ -50,6 +51,7 @@ reluva_add_engine(stawayteam
         game/state_io.cpp
         game/objectives.cpp
         game/original_save.cpp
+        game/original_write.cpp
         game/team.cpp
         game/water_warp.cpp
         ui/button.cpp
