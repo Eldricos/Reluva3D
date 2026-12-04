@@ -469,6 +469,15 @@ a previous operation reached that boundary; persistent receipts remain
 outstanding. Added positive, extra-entry, mutation and missing-output
 regressions. Execution pending.
 
+### Late save publication mutation
+
+Recheck the exact destination inventory after the pre-completion
+checkpoint and again after directory synchronization. A regression
+injects an additional file at that checkpoint and expects incomplete
+publication, preserving both source and destination evidence. These
+checks narrow an observation gap but do not replace writer exclusion.
+Execution pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
