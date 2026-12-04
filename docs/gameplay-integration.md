@@ -1071,6 +1071,11 @@ suites; the shared SDL suite failed 18 assertions across configurations.
 Legacy pedal reassignment tests now explicitly release controls before
 expecting the new mapping. Synthetic SDL wheel events populate the integer
 fields used by SDL 3, and synthetic keyboard/focus tests retry empty poll
-cycles without skipping unexpected delivered events. The backend also
-preserves horizontal wheel deltas and handles flipped wheel direction.
+cycles without skipping unexpected delivered events. The backend handles flipped vertical wheel direction. The shared Event API
+currently exposes only vertical wheel deltas; horizontal support is deferred.
 Verification requires a fresh CI run; formatting remains a separate gate.
+
+CI run 47426233416 identified a shared compilation regression caused by
+writing a nonexistent Event::wheelX member. The unsupported writes are
+removed while retaining vertical direction handling. The previous SDL test
+corrections still require execution after compilation succeeds.
