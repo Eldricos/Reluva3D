@@ -438,6 +438,17 @@ transaction or a hostile-writer containment mechanism. Regression
 assertions cover successful publication and repeat refusal. Execution
 pending.
 
+### Save publication synchronization and interruption coverage
+
+Save migration publication now flushes and synchronizes each exclusively
+created file before closing it, then rechecks all output bytes after
+the last file. Deterministic checkpoints exercise interruption after
+destination reservation and after a verified file. Partial output is
+retained and a repeat refuses the occupied destination. Directory
+durability and a persistent completion receipt remain outstanding;
+file synchronization alone is not a crash-durable transaction.
+Regression execution pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
