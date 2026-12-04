@@ -637,6 +637,21 @@ failure is not independently proven. No access-rule or link rejection
 is removed. Native execution of these corrections remains pending.
 Style formatting and member checks still failed; macOS was skipped.
 
+### CI 2382 functional baseline and style diagnosis
+
+CI 2382 on f6148af passed all 262 tests on both Linux and Windows,
+all 15 standalone engines, the template, docs and engine-list checks.
+The Windows security and quarantine corrections passed native tests.
+Formatting reported 22 of 1392 files needing clang-format 18.
+The formatting failure skipped clang-tidy, so the always-running
+member check could not find its compile database. Run clang-tidy
+even after a formatting failure, unless the job is cancelled; retain
+all existing check failure conditions. Formatting and actual member
+and tidy results remain open. Local Git DNS and the absence of
+clang-format 18 prevent local formatting and verification here.
+macOS and commit checks were skipped; SACL and R1 acceptance remain
+open. This evidence applies to f6148af, not subsequent commits.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
