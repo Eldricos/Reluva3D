@@ -73,6 +73,10 @@ void testTransfer(const std::filesystem::path &tmp) {
     std::vector<DraftModReference> draftReferences;
     CHECK(!inspectDraftModReferences(root, b, draftReferences));
     CHECK(draftReferences.size() == 1);
+    // A newly created draft has no previous generation. Missing backup
+    // is normal and must not poison the directory iterator error state.
+    CHECK(!inspectDraftModReferences(root, d, draftReferences));
+    CHECK(draftReferences.empty());
     bool referenced = false;
     CHECK(!inspectProfileAndDraftReferences(root, b, referenced));
     CHECK(referenced);
