@@ -2127,6 +2127,43 @@ void testRecovery(const std::filesystem::path &tmp) {
     CHECK(!backup.restoreBackup(path));
 }
 
+void testProfileLifecycle(const std::filesystem::path &tmp) {
+    const std::string targetId(32, 'a');
+    std::filesystem::create_directories(tmp / ("target-" + targetId));
+    StoredContentProfile first;
+    ContentProfile choices;
+    choices.enabledMods = {std::string(32, 'b')};
+    choices.nativeMod = choices.enabledMods.front();
+    choices.officialContent = {"patch"};
+    CHECK(!createStoredContentProfile(tmp, targetId, "First", choices, first));
+    StoredContentProfile duplicate;
+    CHECK(!duplicateStoredContentProfile(tmp, first, "Copy", duplicate));
+    CHECK(first.profileId != duplicate.profileId);
+    CHECK(duplicate.choices.enabledMods == choices.enabledMods);
+    std::vector<StoredContentProfile> profiles;
+    CHECK(!listStoredContentProfiles(tmp, targetId, profiles));
+    CHECK(profiles.size() == 2);
+    auto stale = first;
+    first.name = "Renamed";
+    CHECK(!writeStoredContentProfile(tmp, first));
+    CHECK(duplicateStoredContentProfile(tmp, stale, "Stale", duplicate));
+    Config config;
+    config.set("game", "content.target_id", targetId);
+    CHECK(inspectContentSelection(config, "game", tmp).state == ContentSelectionState::kFirstRun);
+    config.set("game", "content.active_profile", "");
+    CHECK(inspectContentSelection(config, "game", tmp).state == ContentSelectionState::kExplicitVanilla);
+    config.set("game", "content.active_profile", first.profileId);
+    const auto temporary = inspectContentSelection(config, "game", tmp, true);
+    CHECK(temporary.state == ContentSelectionState::kTemporaryVanilla);
+    CHECK(temporary.profile.choices.enabledMods.empty());
+    CHECK(temporary.profile.choices.nativeMod.empty());
+    CHECK(temporary.profile.choices.officialContent == choices.officialContent);
+    CHECK(config.get("game", "content.active_profile") == first.profileId);
+    CHECK(inspectContentSelection(config, "game", tmp).state == ContentSelectionState::kSelected);
+    config.set("game", "content.active_profile", std::string(32, 'c'));
+    CHECK(inspectContentSelection(config, "game", tmp, true).state == ContentSelectionState::kUnavailable);
+}
+
 void testStoredProfiles(const std::filesystem::path &tmp) {
     const auto root = std::filesystem::absolute(tmp);
     StoredContentProfile profile{"11111111111111111111111111111111", "33333333333333333333333333333333", "Enhanced", {{"44444444444444444444444444444444"}, {}, {}}};
@@ -2348,6 +2385,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"profile persistence", testProfiles},
     {"atomic profile persistence", testAtomic},
     {"dedicated profile persistence", testStoredProfiles},
+    {"profile lifecycle", testProfileLifecycle},
     {"explicit embedded profile migration", testMigration},
     {"strict managed INI", testStrictConfig},
     {"managed value encoding", testManagedEncoding},

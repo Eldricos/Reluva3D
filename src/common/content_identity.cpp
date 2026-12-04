@@ -375,8 +375,10 @@ ConfigSaveResult LocalModRegistry::saveDetailed(ConfigSaveFault fault) {
     // Refuse that migration rather than silently discard its value.
     if (config.get("registry", "schema") == "1") {
         for (const auto &record : _records)
-            if (config.has("mod:" + record.id, "associated_games"))
-                return {ConfigSaveState::kFailed, Error::fail("Registry association field conflicts with migration")};
+            for (const auto *key : {"associated_games", "last_display_name", "last_version",
+                                    "last_folder_name", "last_native_name"})
+                if (config.has("mod:" + record.id, key))
+                    return {ConfigSaveState::kFailed, Error::fail("Registry field conflicts with migration")};
     }
     config.set("registry", "schema", "2");
     for (const auto &record : _records) {
