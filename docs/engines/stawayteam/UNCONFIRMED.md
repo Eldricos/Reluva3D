@@ -47,6 +47,13 @@ None now.
 
 <!-- Items confirmed or corrected since: the date, and how. Once the page
 it belongs to says so, an item can go. -->
+- **December 2026, from Missions 10 to 18 of the recording, and traced
+  after:** the End Game Menu holds the game, Pause Time shown, as every
+  window over the map does (`0x5b9de1`), not going on under it as was
+  read; the dialog's typed out, 90 characters a second (`0x568d68`); a
+  relocation keeps who's chosen, the view going to the chooser's
+  (`0x5cad71`), not choosing no one
+  ([research/walkthrough-recording.md](research/walkthrough-recording.md)).
 - **December 2026, from a recording of the original:** Pause Time's
   strip and words along the view's bottom at `Pause Pos`, not its top;
   the pause button the mission's clock, at the strip's right end
@@ -101,9 +108,9 @@ it belongs to says so, an item can go. -->
   box takes those whose figure it touches (`0x56a2bd`); the officers are
   collideable and full height by their flags' defaults (`0x548860`); the
   part told of a stopped move is the nearest (`0x4ef720`); a
-  relocation shows its map with the view on the last placed and no one
-  chosen (`0x5cad46`), and a spawn point arrived at runs its Spawn
-  Action (`0x415c20`); a thrown thing's Bounce Sound is the ground's,
+  relocation shows its map with the view on the last placed
+  (`0x5cad46`; who's chosen corrected since, below), and a spawn point
+  arrived at runs its Spawn Action (`0x415c20`); a thrown thing's Bounce Sound is the ground's,
   not a wall's (`0x51fe28`); letting go of the Psychic Rack chooses
   Slovaak (`0x43bb8c`); a skip doesn't begin again a last step already
   playing (`0x478280`); particles' Tries To Collide, Collidable,

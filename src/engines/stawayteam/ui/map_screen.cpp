@@ -52,6 +52,8 @@ const char *const kStanding[] = {"Idle", "Idle", "IdleCrouch"};
 // (0x5c9e37; inferred for these), in seconds.
 constexpr float kDialogAfter = 0.25f;
 constexpr float kDialogWithoutVoice = 2.5f;
+// The dialog's characters typed out a second (0x568d68).
+constexpr float kDialogTypeSpeed = 90.0f;
 // A walk's speed for a model without one: the retail bodies' sideways,
 // 26 pixels in 10 frames at 14 a second.
 constexpr float kDefaultWalk = 36.4f;
@@ -622,6 +624,23 @@ int MapScreen::chooserOf(size_t officer) const {
     return -1;
 }
 
+void MapScreen::keepChosen(size_t officer, int player) {
+    if (officer >= _officers.size() || player < 0)
+        return;
+    if (player == _inPlace) {
+        _officers[officer].chosen = true;
+        if (_selected < 0)
+            _selected = int(officer);
+        return;
+    }
+    if (size_t(player) >= _views.size())
+        return;
+    std::vector<bool> &chosen = _views[size_t(player)].chosen;
+    if (chosen.size() <= officer)
+        chosen.resize(officer + 1, false);
+    chosen[officer] = true;
+}
+
 bool MapScreen::numberKey(int officer, int player) {
     // Not one fallen, nor one another player has chosen (0x5c67a1,
     // 0x5c67c1). The one chosen alone has the view brought to them; else
@@ -1077,6 +1096,7 @@ std::vector<std::pair<float, float>> MapScreen::route(float x0, float y0, float 
 void MapScreen::showDialog(const std::string &script, const std::string &line, const std::string &speaker,
                            const std::string &voicer) {
     _dialogText.clear();
+    _dialogTyped = 0.0f;
     std::vector<uint8_t> bytes;
     if (!_data.read("Levels/" + script + ".RDS", bytes)) {
         const RdsScript rds = readRdsScript(std::string(bytes.begin(), bytes.end()));
@@ -1349,12 +1369,14 @@ void MapScreen::update(uint64_t now) {
     // The water moves by the game's own clock, whatever's held or paused
     // (0x5f545e, moved on each frame step at 0x4d54b9).
     _waterTime += seconds;
-    // The objectives window and the escape menu hold the game still,
-    // counted on the program's holds (0x51ad9b, 0x5ba9f9); the End Game
-    // Menu only takes the map's input (0x5ca130), the game going on under
-    // it and its time counted (0x5b597f).
-    if (_objectivesWindow || _escape)
+    // Every window over the map holds the game still, its time too: each
+    // is counted on the program's holds as it's made and let go as it
+    // closes (0x5b9de1, 0x5b9f0e; 0x5b597f).
+    if (held())
         return;
+    // The dialog's typed out while the map takes input, time stopped or
+    // not (0x5b59a8).
+    _dialogTyped += seconds * kDialogTypeSpeed;
     // Time stopped, the view can still be moved (inferred).
     if (_paused) {
         scroll(seconds);
@@ -1947,7 +1969,8 @@ void MapScreen::drawDialog(Surface &screen) {
     blit16(screen, _dialogBackground, x, y);
     blit16(screen, _dialogIcon, x + ix, y + iy);
     if (_dialogFont.loaded())
-        _dialogFont.drawWrapped(screen, x + tx, y + ty, width, _dialogText, Font::Align::kLeft);
+        _dialogFont.drawWrapped(screen, x + tx, y + ty, width, _dialogText.substr(0, dialogTyped()),
+                                Font::Align::kLeft);
 }
 
 void MapScreen::draw(Surface &screen, uint64_t now) {
@@ -2284,8 +2307,9 @@ void MapScreen::draw(Surface &screen, uint64_t now) {
                 std::memcpy(to + x * 4, from + std::min(viewW - 1, int(float(x) / _zoom)) * 4, 4);
         }
     }
-    // Time stopped, shown on the view, under the interface (inferred).
-    if (_paused)
+    // Time stopped, shown on the view, under the interface (inferred); a
+    // hold shows it as the pause button does (0x5beeb0, 0x5ca750).
+    if (_paused || held())
         drawPause(screen, now);
     _hud->setMove(_selected >= 0 ? _officers[size_t(_selected)].move : 0);
     std::vector<bool> chosen;
@@ -2306,7 +2330,7 @@ void MapScreen::draw(Surface &screen, uint64_t now) {
     _hud->setHovered(inView && !_hud->mouseOver() ? officerAt(mapX(_mouseX), mapY(_mouseY)) : -1);
     _hud->setMissionTime(missionTime());
     _hud->setListening(_listening);
-    _hud->setPaused(_paused);
+    _hud->setPaused(_paused || held());
     if (_selected >= 0) {
         const Officer &chosen = _officers[size_t(_selected)];
         const bool stun = chosen.item >= 0 && chosen.items[size_t(chosen.item)].stun;

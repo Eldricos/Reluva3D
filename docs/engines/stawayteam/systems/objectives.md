@@ -134,10 +134,16 @@ the host's RESTART being both's (`0x50d11f`: the network object's byte
 joins, `0x512aa2`).
 
 It takes the map's input (`0x5ca130`: the count at the game's `+0x60c`
-that the map's keys and mouse look at, `0x5c8820`) but, unlike the
-objectives window, the escape menu, the save and load screens, isn't
-counted on the program's holds: the game goes on under it, its
-characters moving and its time counted (`0x5b597f`). Its buttons
+that the map's keys and mouse look at, `0x5c8820`), and holds the game
+still: it's built on the program's window for a player (`0x5dcc10`,
+`0x5b9d80`), which counts itself on the game's holds as it's made and
+lets go as it closes (`0x5b9de1`, `0x5b9f0e`; the game's `+0x50` and
+`+0x54`, `0x5beeb0`, `0x5bef00`), and while any are counted the
+game's time isn't (`0x5b597f`) and Pause Time shows (each player told,
+`0x5ca6e0`, `0x5ca750`, the game's `+0x370`). A recording shows it so:
+the menu, "Pause Time Activated" and the clock turned red in the same
+frame, the clock held till CONTINUE (Missions 04, 11 and 17), and the
+info bar and the item places empty meanwhile. Its buttons
 (`0x50d8a0`):
 
 - **CONTINUE** asks the game for its next step (`0x5c2a50`, step 4,
@@ -208,7 +214,10 @@ Rules.txt's `Debriefing Screen` (`CStarTrekDebriefingMenu`, made at
 
 - **Three panels** fading in over 0.75 seconds each, from 0.75, 1.25 and
   1.75 seconds (`0x48a898`), `Interface/Mission Debrief Fade.ogg` as each
-  starts (`0x4895ae`), and out again on leaving: each panel and what's on
+  starts (`0x4895ae`), and out again on leaving, over half a second
+  each, the text's at once, the objectives' half a second later and the
+  mission's a second later (`0x48ab86`), as a recording shows (Mission
+  18 at 1973.15–1974.65): each panel and what's on
   it drawn at the toolkit's level for it (`0x48977c`), 0 to 255
   (`0x44c4f0`). A recording shows the panels and their words faded in
   see-through, from nothing over the stars, the title's pixels only ever
@@ -274,8 +283,10 @@ Menu shows as a mission ends. Both open in the middle of the screen
 and `0x50d434`). The objectives window holds the game still while it's
 open: it counts itself on the program's holds (`0x51ad9b`, `0x4d53e0`),
 and while any are counted the frame doesn't run the map (`0x4f645c`).
-The End Game Menu takes the map's input away; the game goes on under
-it, as above. CONTINUE goes to the mission the triggers named next,
+The End Game Menu takes the map's input away and holds the game, as
+above; so do the windows Reluva opens over the map outside it, the
+settings, the keyboard's and the sound's, the save and load screens.
+CONTINUE goes to the mission the triggers named next,
 from its briefing, or after the last, the `EndGame` movie and the main
 menu (Reluva goes to the main menu after a mission naming none, which
 no retail mission is); RESTART starts the mission's map again with the
@@ -289,7 +300,8 @@ see-through by the toolkit's level; its first line, with its voice-over, is set 
 the text's panel ends its fading in, and nothing goes on before, as the
 program's, and they go on by themselves half a second after their
 voice-over, or at once without one; CONTINUE or Space shows a line
-whole, then the next, and after the last goes on; REPLAY starts the
+whole, then the next, and after the last fades the panels out as the
+program's and goes on; REPLAY starts the
 lines again. The text runs across the panel and its prompt is under
 it, as above; the rumble plays over and over, and the music is the
 menu's ([maps.md](maps.md#in-reluva)). The mission's time is counted while its map's played,

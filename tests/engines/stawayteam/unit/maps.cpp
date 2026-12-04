@@ -502,9 +502,10 @@ void testWeaponEnergy() {
     CHECK(MapScreen::hasShot(rifle, 0.0f));
 }
 
-void testEndGameGoesOn() {
-    // Under the End Game Menu the game goes on, its time counted: it only
-    // takes the map's input (0x5ca130).
+void testEndGameHolds() {
+    // The End Game Menu holds the game, as every window over the map does
+    // (0x5b9de1), its time too; so does one outside the map, and the game
+    // goes on as it closes.
     const std::string zax = "CLayerSaveData\n{\n\tWidth=1000\n\tHeight=1000\n\tView Position=100.000000,100.000000\n"
                             "\tTree List=CSortList2D\n\t{\n\t}\n}\n";
     MemoryArchive data;
@@ -528,8 +529,22 @@ void testEndGameGoesOn() {
     CHECK(screen.missionOver());
     const float x = screen.officers()[0].x;
     const float time = screen.missionTime();
+    CHECK(screen.held());
     screen.update(1500);
-    CHECK(screen.officers()[0].x > x && screen.missionTime() > time);
+    CHECK(screen.officers()[0].x == x && screen.missionTime() == time);
+
+    MapScreen other(data, rules, map, options, 0, {officer});
+    other.apply(Command::order(300.0f, 100.0f));
+    other.update(500);
+    other.setHeld(true);
+    other.update(1000);
+    const float held = other.officers()[0].x;
+    CHECK(other.held() && held < 300.0f);
+    other.update(1500);
+    CHECK(other.officers()[0].x == held);
+    other.setHeld(false);
+    other.update(2000);
+    CHECK(other.officers()[0].x > held);
 }
 
 void testSavedMap() {
@@ -1215,9 +1230,23 @@ void testCharacterDialog() {
     CHECK(screen.dialogText() == "Ann here, pinned down." && !spokeFor(22050 + 2205));
     screen.runAction(&dialog, 1);
     CHECK(screen.dialogText() == "We're pinned down." && spokeFor(22050 + 2205));
-    // Nobody's: the action's own line.
+    // Nobody's: the action's own line, typed out at 90 characters a
+    // second, time stopped or not, but not under a window (0x568d68,
+    // 0x5b59a8).
+    screen.update(1000);
     screen.runAction(&dialog, -1);
-    CHECK(screen.dialogText() == "We're pinned down.");
+    CHECK(screen.dialogText() == "We're pinned down." && screen.dialogTyped() == 0);
+    screen.update(1100);
+    CHECK(screen.dialogTyped() == 9);
+    screen.setPaused(true);
+    screen.update(1150);
+    CHECK(screen.dialogTyped() == 13);
+    screen.setHeld(true);
+    screen.update(1200);
+    CHECK(screen.dialogTyped() == 13);
+    screen.setHeld(false);
+    screen.update(1300);
+    CHECK(screen.dialogTyped() == 18);
 }
 
 void testOwnLines() {
@@ -2809,9 +2838,15 @@ void testMaps() {
     CHECK(first.arrivalPlace(1, "space1,space2", x, y) && x == 100.0f && y == 100.0f);
     // She leaves the first and arrives at the landing, as she was.
     CHECK(second.arrivalPlace(0, moves[0].location, x, y) && x == 700.0f && y == 600.0f);
+    first.apply(Command::choose(0));
+    const int chooser = first.chooserOf(0);
     second.arrive(0, first.officers()[0], x, y);
     first.depart(0);
     CHECK(!first.officers()[0].present && second.officers()[0].present && second.officers()[0].x == 700.0f);
+    // Chosen there still by the player who had her chosen (0x5cad71).
+    CHECK(chooser == 0 && !second.officers()[0].chosen);
+    second.keepChosen(0, chooser);
+    CHECK(second.officers()[0].chosen);
     // Chosen on the first map's team bar, she's on the other map.
     first.apply(Command::choose(0));
     CHECK(!first.officers()[0].chosen);
@@ -4875,7 +4910,7 @@ static const reluva::test::Suite
                {"triggers", [](const std::filesystem::path &) { testTriggers(); }},
                {"enemies", [](const std::filesystem::path &) { testEnemies(); }},
                {"saved map", [](const std::filesystem::path &) { testSavedMap(); }},
-               {"end game goes on", [](const std::filesystem::path &) { testEndGameGoesOn(); }},
+               {"end game holds", [](const std::filesystem::path &) { testEndGameHolds(); }},
                {"officer hurt", [](const std::filesystem::path &) { testOfficerHurt(); }},
                {"weapon energy", [](const std::filesystem::path &) { testWeaponEnergy(); }},
                {"closest", [](const std::filesystem::path &) { testClosest(); }},

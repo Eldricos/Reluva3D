@@ -796,7 +796,16 @@ void testDebriefing() {
     CHECK(screen.line() == 1);
     screen.draw(surface, 3500);
     CHECK(screen.typed());
-    CHECK(screen.handleEvent(space, 3500) == DebriefingScreen::Choice::kContinue);
+    CHECK(screen.handleEvent(space, 3500) == DebriefingScreen::Choice::kContinue && !screen.left());
+    // Leaving, the panels fade out over half a second each, the text's
+    // first, then the objectives', then the mission's (0x48ab86).
+    screen.draw(surface, 3750);
+    CHECK(screen.shown(2) == 0.5f && screen.shown(1) == 1.0f && screen.shown(0) == 1.0f);
+    screen.draw(surface, 4250);
+    CHECK(screen.shown(2) == 0.0f && screen.shown(1) == 0.5f && screen.shown(0) == 1.0f && !screen.left());
+    CHECK(screen.handleEvent(space, 4250) == DebriefingScreen::Choice::kNone);
+    screen.draw(surface, 5000);
+    CHECK(screen.shown(0) == 0.0f && screen.left());
 }
 void testOriginalSaves(const std::filesystem::path &tmp) {
     // The original's saves, as its writer writes them: a description, and

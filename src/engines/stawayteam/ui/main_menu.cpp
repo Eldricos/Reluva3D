@@ -339,8 +339,7 @@ bool MainMenu::run() {
                     _settings = std::make_unique<SettingsWindow>(_data, _options, _screen.w, _screen.h);
                 } else if (choice == MapScreen::Choice::kKeyboard) {
                     // The map's Ctrl+S: the keyboard's window over it, the
-                    // map's input held till it closes, its time going on
-                    // (0x5c8980, 0x5ca130).
+                    // game held till it closes (0x5c8980, 0x5b9de1).
                     openKeyConfig();
                 } else if (choice == MapScreen::Choice::kContinue) {
                     // Its debriefing, if it has one, then the mission the
@@ -376,11 +375,7 @@ bool MainMenu::run() {
                 continue;
             }
             if (_debriefing) {
-                if (_debriefing->handleEvent(ev, _sys.getMillis()) == DebriefingScreen::Choice::kContinue) {
-                    _debriefing.reset();
-                    if (!finishGame() && _nextMission > 0)
-                        nextMission(_nextMission);
-                }
+                (void)_debriefing->handleEvent(ev, _sys.getMillis());
                 continue;
             }
             if (_briefing) {
@@ -442,6 +437,12 @@ bool MainMenu::run() {
                 _settings = std::make_unique<SettingsWindow>(_data, _options, _screen.w, _screen.h);
             else if (chosen == int(kCreditsButton))
                 _credits = std::make_unique<CreditsWindow>(_data, _rules, _screen.w, _screen.h, _sys.getMillis());
+        }
+        // The debriefing left once its panels have faded out.
+        if (_debriefing && _debriefing->left()) {
+            _debriefing.reset();
+            if (!finishGame() && _nextMission > 0)
+                nextMission(_nextMission);
         }
         if (_fadeOutStart && _sys.getMillis() - *_fadeOutStart >= kFadeOutMs) {
             _fadeOutStart.reset();
@@ -600,7 +601,7 @@ void MainMenu::loadOriginal(const SaveGame &save) {
 namespace {
 
 // The version of what gameState writes.
-constexpr int kStateVersion = 7;
+constexpr int kStateVersion = 8;
 
 void stateOf(StateIo &s, Campaign &c) {
     s.io(c.mission);
@@ -919,8 +920,10 @@ void MainMenu::moveOfficers() {
             }
         float lastX = 0.0f;
         float lastY = 0.0f;
+        bool viewed = false;
         for (const auto &[from, officer] : going) {
             const MapScreen::Officer state = from->officers()[officer];
+            const int chooser = from->chooserOf(officer);
             if (from != to)
                 from->depart(officer);
             // One with nowhere to go stays where they stood (inferred).
@@ -932,13 +935,20 @@ void MainMenu::moveOfficers() {
                 to->arrive(officer, state, x, y);
                 to->arrivedAt(officer, at);
             }
-            lastX = x;
-            lastY = y;
+            // Chosen still by whoever had them chosen, as a recording
+            // shows, that player's view set on them (0x5cad71, 0x5cad98).
+            to->keepChosen(officer, chooser);
+            if (chooser == to->localPlayer()) {
+                viewed = true;
+                lastX = x;
+                lastY = y;
+            }
         }
-        // The map shown, its view on the last placed, each placing one
-        // setting it (0x5cad46, 0x5bfeb0); no one's chosen. Make This Map
-        // Active only tells the other players (0x5caac0).
-        if (!going.empty()) {
+        // The map shown the next frame, its view on the last of this
+        // player's chosen placed (0x5bfeb0); with none of theirs among
+        // them, where it was. Make This Map Active only tells the other
+        // players (0x5caac0).
+        if (viewed) {
             showMap(to);
             to->moveCamera(lastX, lastY);
         }
@@ -1014,10 +1024,15 @@ void MainMenu::draw() {
     const uint64_t now = _sys.getMillis();
     clearScreen(_screen);
     if (_mapScreen) {
-        // The mission's other maps go on meanwhile (inferred).
+        // The mission's other maps go on meanwhile (inferred). A window
+        // over the map holds the whole game, as the program's holds are
+        // the game's (0x5b9de1).
+        _mapScreen->setHeld(_settings || _soundOptions || _keyConfig || _difficultyWindow || _saveScreen || _dialog);
         for (auto &[name, map] : _maps)
-            if (map.get() != _mapScreen)
+            if (map.get() != _mapScreen) {
+                map->setHeld(_mapScreen->held());
                 map->update(now);
+            }
         _mapScreen->draw(_screen, now);
         moveOfficers();
         drawWindows(now);

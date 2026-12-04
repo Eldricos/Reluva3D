@@ -344,6 +344,7 @@ void MapScreen::state(StateIo &s) {
     s.io(_dialogText);
     s.io(_dialogSpeaker);
     s.io(_dialogLeft);
+    s.io(_dialogTyped);
     // The voice-over playing, as far as it's gone, in seconds; below 0 none.
     s.io(_dialogLine);
     s.io(_dialogVoicer);

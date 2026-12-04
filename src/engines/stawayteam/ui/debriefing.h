@@ -33,7 +33,10 @@ namespace reluva::stawayteam {
  */
 class DebriefingScreen {
 public:
-    /** What the player chose that leaves the screen. */
+    /**
+     * What the player chose: kContinue as CONTINUE's pressed after the
+     * last line, the panels then fading out till left().
+     */
     enum class Choice { kNone, kContinue };
 
     /**
@@ -54,6 +57,8 @@ public:
     bool typed() const { return _typed >= float(_text.size()); }
     /** How far each panel has faded in (0-1): the mission's, the objectives', the text's. */
     float shown(size_t panel) const;
+    /** Whether CONTINUE after the last line has faded the panels out: the screen's done. */
+    bool left() const;
 
 private:
     void showLine(size_t line);
@@ -90,6 +95,7 @@ private:
     bool _begun = false; // the first line set, as the text's panel came in
     std::string _text;
     float _typed = 0.0f;
+    float _leaving = -1.0f; // _time as CONTINUE left it; below 0 not yet
     uint64_t _last = 0;
 };
 

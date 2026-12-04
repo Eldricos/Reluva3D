@@ -5,8 +5,9 @@ was measured. The pages in `systems/` take from it what they rely on.
 
 The recording is a full walkthrough of the game posted on YouTube (video
 `VWmy7RBnV2Y`), split by its chapters, one a mission; Missions 01 to 09
-were looked at. It's 1280x720 at 59.94 frames a second: the game's
-640x480 stretched, so a game pixel is 2 across and 1.5 down. Most of what
+were looked at first, Missions 10 to 18 after. It's 1280x720 at 59.94
+frames a second: the game's 640x480 stretched, so a game pixel is 2
+across and 1.5 down. Most of what
 changes changes every second frame, the game drawing about 30 a second.
 Times below are seconds into a mission's chapter; places are in the
 game's pixels.
@@ -35,6 +36,14 @@ measurement could be off, and why.
   view) time stops in the next frame, and Data's line "One of your team
   members has been attacked. You are now in Pause Time…" comes at once.
   *seen*
+
+- With the End Game Menu, "Pause Time Activated" and the red clock come
+  in the frame the menu does, the clock held till CONTINUE (Mission 04
+  at 1490.5, `00:21:18`; Mission 11 at 779.43, `00:10:54`; Mission 17 at
+  1090.5–1093.2, `00:13:55`); the info bar and the item places are empty
+  meanwhile. *seen*; traced after: every window over the map holds the
+  game (`0x5b9de1`;
+  [systems/objectives.md](../systems/objectives.md#the-end-game-menu)).
 
 ## The team bar
 
@@ -98,6 +107,10 @@ measurement could be off, and why.
   in step with its picture. The program's quarter of a second
   (`0x5c9eb9`) and the voice files' own silent ends, 0.05 to 0.15
   seconds in Mission 01's, account for most of it.
+- A dialog line is typed out, about 80 characters a second, its 270
+  in about 3.4 s (Mission 17 at 1051.8–1055.2). *seen*; traced after:
+  90 a second (`0x568d68`;
+  [systems/maps.md](../systems/maps.md#noise), the info dialog).
 - Sight cones are filled with see-through blue, with no outline; noise
   arcs are thin blue arcs, two to a side. *seen*
 - An enemy's beam starts at its gun; the phaser's is orange, a Romulan's
@@ -107,3 +120,33 @@ measurement could be off, and why.
   Coming in, the title's pixels in Mission 04 (1493.15–1493.65) only
   ever get brighter than the stars under them, never darker. *seen*
 - The briefing's text types at about 26 characters a second. *seen*
+- A group relocation (Mission 18 at 1291.6) changes map in one frame;
+  the five officers chosen before are chosen after, their heads in
+  colour and their rings under them, the view on them. *seen*; traced
+  after (`0x5cad71`;
+  [systems/maps.md](../systems/maps.md#in-reluva)).
+- Beaming in (Mission 14 at 150.9, Mission 17 at 108.5): the sparkle
+  over each officer for about 0.8 s, the officers fading in under it
+  and solid about 1.4 s after it starts, all of them together. Beaming
+  out (Mission 11 at 775.3), each figure first goes nearly black for
+  0.13–0.2 s, then the sparkle, the figure gone by about 1.07 s.
+  *seen*; *uncertain*: the sparkle's faint start is hard to place, so
+  the lengths may be short of the warp's 1.75 s.
+- The remote mine's panel: "Remote Mine", "Number of Mines: N" counting
+  those put down (0 while she carries them, back to 0 as they go off),
+  and a red DETONATE (Mission 17 at 713–881). *seen*
+- The cloaking band on: no mark on the team bar or the item's place;
+  the panel's dot green above the percentage while it's off, red below
+  it while on; the wearer all but unseen, their ring shown (Mission 18
+  at 1760–1780). *seen*
+- The Psychic Rack: as an enemy's taken, Slovaak's head goes grey in
+  about 0.23 s and no one's chosen; the enemy's item is "Mind Meld,
+  Advanced", its panel the charge and BREAK CONTROL (Mission 18 at
+  383.3–386). *seen*
+- Leaving the debriefing, its panels fade out in the opposite order to
+  coming in, the text's first, each about 0.45–0.5 s (Mission 18 at
+  1973.15–1974.65). *seen*
+- Rescued hostages join the team bar at its bottom, one slot each
+  (Mission 13 at 110, 159 and 818). *seen*
+- Weapon Enhancement never used in Missions 10 to 18, so no
+  enhancement's mark seen. *not seen*

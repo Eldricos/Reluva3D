@@ -307,8 +307,11 @@ Around the view, each at its place in Rules.txt's Custom Rules (a
   `TimeWindow Pos` (`+0x1ec`) isn't read there. A recording shows the
   strip and clock at the view's bottom and the clock stopped while
   paused ([research/walkthrough-recording.md](../research/walkthrough-recording.md#pause-time)). Time stopped is the game's flag at
-  `+0x370` (`0x5ca750`); the map's mouse and keys look only at the input
-  lock (`+0x60c`, `0x5bf104`, `0x5c8820`), so orders are still taken.
+  `+0x370` (`0x5ca750`), set while any hold is counted (`0x5beeb0`): the
+  pause button's and every window's over the map, so the strip and the
+  red clock show under the escape menu, the objectives and the End Game
+  Menu too; the map's mouse and keys look only at the input lock
+  (`+0x60c`, `0x5bf104`, `0x5c8820`), so orders are still taken.
 
 ### The number keys
 
@@ -341,10 +344,11 @@ while a camera script plays; the handler's only checks are its own, the
 map shown and its input not held. Already open (`0x4eaf00`, the open
 one kept at `0x7205c0`), nothing. While it's open the map's input is
 held (`0x5ca130`, a count at `+0x60c` raised, lowered again as it
-closes, `0x5ca170`), but its time goes on; closing it marks the game's
-controls changed (`+0x300`, `0x4eaa20`) *(inferred)*. Reluva does the
-same: the window takes every event while it's open and the map goes on
-underneath.
+closes, `0x5ca170`), and the game too, Pause Time shown, as under
+every window over the map
+([objectives](objectives.md#the-end-game-menu)); closing it marks the
+game's controls changed (`+0x300`, `0x4eaa20`) *(inferred)*. Reluva
+does the same.
 
 In Reluva the keys whose own character is `1` to `6` do so, with Ctrl
 keeping a group and with Shift calling it back, whatever character
@@ -1426,7 +1430,12 @@ them) and shots are silent to the others; an action's noise
 The info dialog (`0x435db6`) is `Dialog Window/Background` at Rules.txt's
 `Dialog Pos`, the speaker's icon at `Dialog Icon Pos`, the line from its
 script in `Dialog Font` at `Dialog Text Pos`, wrapped to `Dialog Text
-Width`. Its voice-over plays with the options' voice-overs on; it's shown
+Width`, typed out: the mission's typed text (`+0xa0`, set afresh as a
+line's shown, `0x5b4f60`) goes on 90 characters a second (`0x568d68`,
+`0x568eb0`) each frame the map takes input, its time stopped or not,
+but not under a window (`0x5b59a8`), and what's typed so far is drawn,
+wrapped as it stands (`0x436079`). A recording shows it so, about 80 a
+second (Mission 17 at 1051.8–1055.2). Its voice-over plays with the options' voice-overs on; it's shown
 while that plays, or, with them off, for the voice-over's length
 (`0x4362f1`), and a quarter of a second more (`0x5c9eb9`; a recording
 shows about half a second after the voice is heard to end, the
@@ -1634,7 +1643,13 @@ camera scripts *(inferred)*. Names compare without regard to case
 under its noise ([items.md](items.md#in-reluva)), and the `Transporter
 Overlay`'s sparkle over them *(inferred)*. A line
 stays a quarter of a second after its voice-over, as the program's, and
-2.5 seconds without one, as its lines of plain text *(inferred)*. While
+2.5 seconds without one, as its lines of plain text *(inferred)*, typed
+out 90 characters a second as the program's, the typing held under a
+window over the map. Every window over the map (its own, the escape
+menu, the objectives, the End Game Menu, and those the main menu opens
+over it, the settings, keyboard, sound, save and load) holds the game
+and its time, the mission's other maps too, with Pause Time and the
+red clock shown, as the program's holds do. While
 the scripts play the view's scrolled and the clicks taken, as the
 game's update stops neither but for an in-game movie (`0x5bff1a`,
 `0x5c0139`), a script's pan setting the view after them. Without
@@ -1962,10 +1977,14 @@ while their process lasts. They leave their maps and arrive one by
 one at their places (`MapScreen::arrivalPlace`), as they were but with
 nothing under way, a spawn point's `CSpawnPointAI` turning them and
 running its Spawn Action as at the start; one with no place stays where
-they stood *(inferred)*. The map's shown, the view on the last placed,
-no one chosen: each placing sets this player's view, its map shown the
-next frame (`0x5cad46`, `0x5bfeb0`); `Make this map active` only tells
-the other players (`0x5caac0`), and `0x5bf6f0` only sets the map seen
+they stood *(inferred)*. Each stays chosen by the player who had them
+chosen, as a recording shows (Mission 18 at 1291.6, the five heads in
+colour and their rings on the new map), and each placed sets the view of
+the first player who has them chosen (`0x5cad46`, `0x5b8d30`,
+`0x5cad98`), its map shown the next frame (`0x5bfeb0`): the view on the
+last of theirs placed; a player with none of them chosen keeps the map
+and view they had. `Make this map active` only tells the other players
+(`0x5caac0`), and `0x5bf6f0` only sets the map seen
 (`0x4f7ee0`). An officer on another map is out of this one's:
 not drawn, chosen or seen. Their slot chosen on the team bar shows
 their map *(inferred)*. The mission's objectives, end and time are the

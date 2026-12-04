@@ -270,6 +270,8 @@ public:
     bool teamShown() const { return _teamShown; }
     /** The words of the info dialog shown; empty if none is. */
     const std::string &dialogText() const { return _dialogText; }
+    /** How many of its characters are typed out so far. */
+    size_t dialogTyped() const { return std::min(_dialogText.size(), size_t(std::max(0.0f, _dialogTyped))); }
 
     /** A part's state as the map's triggers change it. */
     struct PartState {
@@ -641,8 +643,19 @@ public:
     int visionState() const { return _vision; }
     /** The enemy whose sight is shown; -1 for none. */
     int visionEnemy() const { return _visionEnemy; }
+    /** The first player who has officer `officer` chosen; -1 for none (0x5b8d30). */
+    int chooserOf(size_t officer) const;
+    /** Officer `officer`, arrived from another map, chosen again by `player`, who had them so. */
+    void keepChosen(size_t officer, int player);
     /** Whether the escape menu's open. */
     bool escapeShown() const { return _escape != nullptr; }
+    /**
+     * Held still by a window over the map: its own (the escape menu, the
+     * objectives, the End Game Menu) or one `setHeld` tells it of.
+     */
+    bool held() const { return _held || _escape || _objectivesWindow || _endGame; }
+    /** A window outside the map over it, the keyboard's or the settings'. */
+    void setHeld(bool held) { _held = held; }
     /** Whether the team's noises are shown (the sound button). */
     bool listening() const { return _listening; }
     void setListening(bool on) { _listening = on; }
@@ -732,8 +745,6 @@ private:
     void choose(int officer, bool add = false);
     // As choose(), the officer saying a line to `player` if it's this copy's.
     void chooseSaying(int officer, bool add, int player);
-    // The first player who has officer `officer` chosen; -1 for none (0x5b8d30).
-    int chooserOf(size_t officer) const;
     // Officer `officer`'s number key, pressed by `player`; false if it did nothing.
     bool numberKey(int officer, int player);
     // The chosen kept as group `group` (0-5) of the player in place.
@@ -1263,6 +1274,7 @@ private:
     std::deque<Animation::Picture> _warpedPictures; // this frame's, kept while it's drawn
     // The info dialog.
     std::string _dialogText;
+    float _dialogTyped = 0.0f;  // characters of it typed out
     std::string _dialogSpeaker; // their icon's
     image::Image _dialogIcon;
     audio::SoundHandle _dialogVoice = audio::kNoSound;
@@ -1443,6 +1455,7 @@ private:
     std::vector<Noise> _noises; // the newest first
     bool _listening = false;
     bool _paused = false;
+    bool _held = false; // by a window outside the map
     int _vision = 0;
     int _visionEnemy = -1;
     std::unique_ptr<EscapeWindow> _escape;

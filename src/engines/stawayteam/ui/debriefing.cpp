@@ -21,6 +21,10 @@ namespace {
 // the objectives' from 1.25, the text's from 1.75 (0x48a898).
 constexpr float kFadeTime = 0.75f;
 constexpr std::array<float, 3> kFadeFrom = {0.75f, 1.25f, 1.75f};
+// Leaving, each fades out over half a second, the text's first, the
+// objectives' half a second later, the mission's a second (0x48ab86).
+constexpr float kLeaveTime = 0.5f;
+constexpr std::array<float, 3> kLeaveFrom = {1.0f, 0.5f, 0.0f};
 const char *const kFadeSound = "Interface/Mission Debrief Fade.ogg"; // 0x4895ae
 const char *const kAmbience = "Ambient/Bridge Rumble BG.wav";        // 0x48a7e6
 // The mission panel's fonts and words (0x48a434...).
@@ -103,7 +107,14 @@ void DebriefingScreen::stopSounds() {
 }
 
 float DebriefingScreen::shown(size_t panel) const {
-    return std::clamp((_time - kFadeFrom[panel]) / kFadeTime, 0.0f, 1.0f);
+    const float in = std::clamp((_time - kFadeFrom[panel]) / kFadeTime, 0.0f, 1.0f);
+    if (_leaving < 0.0f)
+        return in;
+    return std::min(in, std::clamp(1.0f - (_time - _leaving - kLeaveFrom[panel]) / kLeaveTime, 0.0f, 1.0f));
+}
+
+bool DebriefingScreen::left() const {
+    return _leaving >= 0.0f && _time - _leaving >= kLeaveFrom[0] + kLeaveTime;
 }
 
 void DebriefingScreen::showLine(size_t line) {
@@ -172,7 +183,7 @@ DebriefingScreen::Choice DebriefingScreen::handleEvent(const Event &ev, uint64_t
     int chosen = _buttons.handleEvent(ev, _mixer);
     if (ev.type == EventType::kKeyDown && ev.key == ' ')
         chosen = 0;
-    if (!_begun)
+    if (!_begun || _leaving >= 0.0f)
         return Choice::kNone;
     if (chosen == 1) {
         showLine(0);
@@ -181,8 +192,10 @@ DebriefingScreen::Choice DebriefingScreen::handleEvent(const Event &ev, uint64_t
             _typed = float(_text.size());
         else if (_line + 1 < _mission.debriefing.size())
             showLine(_line + 1);
-        else
+        else {
+            _leaving = _time;
             return Choice::kContinue;
+        }
     }
     return Choice::kNone;
 }
