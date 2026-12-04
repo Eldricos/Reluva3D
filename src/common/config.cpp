@@ -18,6 +18,9 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include <aclapi.h>
+#include <sddl.h>
+#include <cstring>
 #else
 #include <cerrno>
 #include <cstdlib>
@@ -28,6 +31,9 @@
 #include <unistd.h>
 #if defined(__linux__)
 #include <sys/syscall.h>
+#include <sys/xattr.h>
+#elif defined(__APPLE__)
+#include <sys/acl.h>
 #include <sys/xattr.h>
 #endif
 #endif
@@ -326,6 +332,216 @@ Error managementDirectoryIdentity(const std::filesystem::path &file, std::string
     return transactionDirectoryIdentity(parent, out);
 }
 
+#if defined(_WIN32)
+// The managed-file contract uses a protected DACL for newly created
+// evidence, not the possibly permissive inherited directory DACL.
+// Existing destinations keep their own DACL on replacement.
+class PrivateConfigSecurity {
+public:
+    PrivateConfigSecurity() = default;
+    PrivateConfigSecurity(const PrivateConfigSecurity &) = delete;
+    PrivateConfigSecurity &operator=(const PrivateConfigSecurity &) = delete;
+    ~PrivateConfigSecurity() {
+        const DWORD error = GetLastError();
+        if (_descriptor)
+            LocalFree(_descriptor);
+        SetLastError(error);
+    }
+
+    bool initialize() {
+        HANDLE token = nullptr;
+        if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
+            return false;
+        DWORD size = 0;
+        GetTokenInformation(token, TokenUser, nullptr, 0, &size);
+        if (size == 0) {
+            CloseHandle(token);
+            return false;
+        }
+        // Aligned storage is required by TOKEN_USER.
+        std::vector<uint64_t> storage((size + sizeof(uint64_t) - 1) / sizeof(uint64_t));
+        const bool read = GetTokenInformation(token, TokenUser, storage.data(), size, &size) != 0;
+        CloseHandle(token);
+        if (!read)
+            return false;
+        const auto *user = reinterpret_cast<const TOKEN_USER *>(storage.data());
+        LPWSTR sid = nullptr;
+        if (!ConvertSidToStringSidW(user->User.Sid, &sid))
+            return false;
+        std::wstring sddl = L"D:P(A;;FA;;;";
+        sddl += sid;
+        sddl += L")";
+        LocalFree(sid);
+        if (!IsWellKnownSid(user->User.Sid, WinLocalSystemSid))
+            sddl += L"(A;;FA;;;SY)";
+        if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                sddl.c_str(), SDDL_REVISION_1, &_descriptor, nullptr))
+            return false;
+        _attributes.nLength = sizeof(_attributes);
+        _attributes.lpSecurityDescriptor = _descriptor;
+        _attributes.bInheritHandle = FALSE;
+        return true;
+    }
+
+    SECURITY_ATTRIBUTES *attributes() { return &_attributes; }
+
+    bool matches(HANDLE handle) const {
+        DWORD flags = 0;
+        if (!GetVolumeInformationByHandleW(handle, nullptr, 0, nullptr, nullptr, &flags, nullptr, 0) ||
+            !(flags & FILE_PERSISTENT_ACLS))
+            return false;
+        PACL expected = nullptr;
+        BOOL present = FALSE;
+        BOOL defaulted = FALSE;
+        if (!GetSecurityDescriptorDacl(_descriptor, &present, &expected, &defaulted) ||
+            !present || !expected)
+            return false;
+        PSECURITY_DESCRIPTOR actual = nullptr;
+        PACL acl = nullptr;
+        if (GetSecurityInfo(handle, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION,
+                            nullptr, nullptr, &acl, nullptr, &actual) != ERROR_SUCCESS)
+            return false;
+        SECURITY_DESCRIPTOR_CONTROL control = 0;
+        DWORD revision = 0;
+        bool ok = GetSecurityDescriptorControl(actual, &control, &revision) &&
+                  (control & SE_DACL_PROTECTED) && acl && IsValidAcl(acl) &&
+                  acl->AceCount == expected->AceCount;
+        for (DWORD i = 0; ok && i < expected->AceCount; ++i) {
+            void *left = nullptr;
+            void *right = nullptr;
+            ok = GetAce(expected, i, &left) && GetAce(acl, i, &right);
+            if (ok) {
+                const auto size = static_cast<const ACE_HEADER *>(left)->AceSize;
+                ok = size == static_cast<const ACE_HEADER *>(right)->AceSize &&
+                     std::memcmp(left, right, size) == 0;
+            }
+        }
+        LocalFree(actual);
+        return ok;
+    }
+
+private:
+    PSECURITY_DESCRIPTOR _descriptor = nullptr;
+    SECURITY_ATTRIBUTES _attributes{};
+};
+
+HANDLE createPrivateConfigFile(const std::filesystem::path &path, DWORD access,
+                               DWORD share, DWORD disposition) {
+    PrivateConfigSecurity security;
+    if (!security.initialize()) {
+        SetLastError(ERROR_ACCESS_DENIED);
+        return INVALID_HANDLE_VALUE;
+    }
+    const HANDLE file = CreateFileW(path.c_str(), access | READ_CONTROL | FILE_READ_ATTRIBUTES, share,
+                                    security.attributes(), disposition,
+                                    FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    const DWORD result = GetLastError();
+    if (file == INVALID_HANDLE_VALUE)
+        return file;
+    // OPEN_ALWAYS may open an existing lock. Do not rewrite its security.
+    if ((disposition != OPEN_ALWAYS || result != ERROR_ALREADY_EXISTS) && !security.matches(file)) {
+        CloseHandle(file);
+        SetLastError(ERROR_ACCESS_DENIED);
+        return INVALID_HANDLE_VALUE;
+    }
+    SetLastError(result);
+    return file;
+}
+
+bool privateConfigFileMatches(const std::filesystem::path &path) {
+    PrivateConfigSecurity security;
+    if (!security.initialize())
+        return false;
+    const HANDLE file = CreateFileW(path.c_str(), READ_CONTROL | FILE_READ_ATTRIBUTES,
+                                    FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                    nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (file == INVALID_HANDLE_VALUE)
+        return false;
+    BY_HANDLE_FILE_INFORMATION info{};
+    const bool ok = GetFileType(file) == FILE_TYPE_DISK && GetFileInformationByHandle(file, &info) &&
+                    !(info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) &&
+                    info.nNumberOfLinks == 1 && security.matches(file);
+    CloseHandle(file);
+    return ok;
+}
+
+// Snapshot the existing discretionary access rules rather than assuming
+// a successful ReplaceFileW call proves that they were preserved.
+Error observeConfigDacl(const std::filesystem::path &path, std::string &out) {
+    const HANDLE file = CreateFileW(path.c_str(), READ_CONTROL | FILE_READ_ATTRIBUTES,
+                                    FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                    nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (file == INVALID_HANDLE_VALUE)
+        return Error::fail("Cannot inspect configuration DACL");
+    BY_HANDLE_FILE_INFORMATION info{};
+    DWORD flags = 0;
+    const bool safe = GetFileType(file) == FILE_TYPE_DISK && GetFileInformationByHandle(file, &info) &&
+                      !(info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) &&
+                      info.nNumberOfLinks == 1 &&
+                      GetVolumeInformationByHandleW(file, nullptr, 0, nullptr, nullptr, &flags, nullptr, 0) &&
+                      (flags & FILE_PERSISTENT_ACLS);
+    PSECURITY_DESCRIPTOR descriptor = nullptr;
+    PACL acl = nullptr;
+    const bool read = safe && GetSecurityInfo(file, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION,
+                                              nullptr, nullptr, &acl, nullptr, &descriptor) == ERROR_SUCCESS;
+    CloseHandle(file);
+    if (!read)
+        return Error::fail("Cannot read configuration DACL");
+    SECURITY_DESCRIPTOR_CONTROL control = 0;
+    DWORD revision = 0;
+    bool ok = GetSecurityDescriptorControl(descriptor, &control, &revision) &&
+              (control & SE_DACL_PRESENT) && acl && IsValidAcl(acl);
+    std::string next;
+    if (ok) {
+        // Ignore allocator slack and defaulted/auto-inherited bookkeeping;
+        // compare the actual ordered ACEs and inheritance protection.
+        next += (control & SE_DACL_PROTECTED) ? 'P' : 'I';
+        for (DWORD i = 0; ok && i < acl->AceCount; ++i) {
+            void *ace = nullptr;
+            ok = GetAce(acl, i, &ace) != 0;
+            if (ok)
+                next.append(static_cast<const char *>(ace), static_cast<const ACE_HEADER *>(ace)->AceSize);
+        }
+    }
+    LocalFree(descriptor);
+    if (!ok)
+        return Error::fail("Unsupported or unreadable configuration DACL");
+    out = std::move(next);
+    return Error::success();
+}
+
+Error checkPrivateRecoveryDirectory(const std::filesystem::path &path) {
+    PrivateConfigSecurity security;
+    if (!security.initialize())
+        return Error::fail("Cannot prepare recovery directory security");
+    const HANDLE directory = CreateFileW(path.c_str(), READ_CONTROL | FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                         nullptr, OPEN_EXISTING,
+                                         FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (directory == INVALID_HANDLE_VALUE)
+        return Error::fail("Cannot verify recovery directory security");
+    BY_HANDLE_FILE_INFORMATION info{};
+    const bool ok = GetFileInformationByHandle(directory, &info) &&
+                    (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+                    !(info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) && security.matches(directory);
+    CloseHandle(directory);
+    if (!ok)
+        return Error::fail("Recovery directory security could not be verified");
+    return Error::success();
+}
+
+Error createPrivateRecoveryDirectory(const std::filesystem::path &path, bool &collision) {
+    collision = false;
+    PrivateConfigSecurity security;
+    if (!security.initialize())
+        return Error::fail("Cannot prepare recovery directory security");
+    if (!CreateDirectoryW(path.c_str(), security.attributes())) {
+        collision = GetLastError() == ERROR_ALREADY_EXISTS;
+        return Error::fail("Cannot reserve quarantine directory");
+    }
+    return checkPrivateRecoveryDirectory(path);
+}
+#endif
+
 class ConfigWriterLock {
 public:
     ConfigWriterLock() = default;
@@ -383,9 +599,8 @@ public:
         if (!ec && std::filesystem::exists(status) && !plainContentFile(path, status))
             return Error::fail("Unsafe configuration writer lock");
 #if defined(_WIN32)
-        _file = CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE,
-                            FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS,
-                            FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        _file = createPrivateConfigFile(path, GENERIC_READ | GENERIC_WRITE,
+                                        FILE_SHARE_READ | FILE_SHARE_WRITE, OPEN_ALWAYS);
         if (_file == INVALID_HANDLE_VALUE)
             return Error::fail("Cannot open configuration writer lock");
         BY_HANDLE_FILE_INFORMATION info{};
@@ -492,17 +707,60 @@ Error verifyStagedBytes(const std::filesystem::path &path, std::string_view expe
     return Error::success();
 }
 
-#if defined(__linux__)
+#if defined(__linux__) || defined(__APPLE__)
 // Replacing an inode cannot preserve arbitrary extended attributes or ACLs.
 // Refuse unknown or unsupported metadata rather than silently dropping it.
 bool noExtendedMetadata(int fd) {
+#if defined(__APPLE__)
+    struct stat info{};
+    if (::fstat(fd, &info) != 0 || info.st_flags != 0 || ::flistxattr(fd, nullptr, 0, 0) != 0)
+        return false;
+    acl_t acl = ::acl_get_fd_np(fd, ACL_TYPE_EXTENDED);
+    if (!acl)
+        return errno == ENOENT; // Darwin reports an absent extended ACL this way.
+    acl_entry_t entry = nullptr;
+    const bool empty = ::acl_valid(acl) == 0 &&
+                       ::acl_get_entry(acl, ACL_FIRST_ENTRY, &entry) == -1 && errno == EINVAL;
+    ::acl_free(acl);
+    return empty;
+#else
     return ::flistxattr(fd, nullptr, 0) == 0;
+#endif
 }
 
 bool noExtendedMetadata(const std::filesystem::path &path) {
+#if defined(__APPLE__)
+    // Use a non-following descriptor for ACL, flags and attribute queries.
+    const int fd = ::open(path.c_str(), O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0)
+        return false;
+    const bool ok = noExtendedMetadata(fd);
+    ::close(fd);
+    return ok;
+#else
     return ::llistxattr(path.c_str(), nullptr, 0) == 0;
+#endif
 }
 #endif
+
+// Revalidate the reserved directory at each relocation boundary.
+Error checkRecoveryDirectorySecurity(const std::filesystem::path &path) {
+#if defined(_WIN32)
+    return checkPrivateRecoveryDirectory(path);
+#else
+    const int fd = ::open(path.c_str(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0)
+        return Error::fail("Cannot inspect recovery directory security");
+    struct stat info{};
+    bool safe = ::fstat(fd, &info) == 0 && info.st_uid == ::geteuid() &&
+                (info.st_mode & 07777) == 0700;
+#if defined(__linux__) || defined(__APPLE__)
+    safe = safe && noExtendedMetadata(fd);
+#endif
+    ::close(fd);
+    return safe ? Error::success() : Error::fail("Recovery directory security changed");
+#endif
+}
 
 // Preserve the observed bytes without replacing any existing file.
 // The path is assigned immediately after exclusive creation so that
@@ -519,8 +777,7 @@ Error preserveRecoveryBytes(const std::filesystem::path &primary, std::string_vi
         auto path = primary;
         path += ".recovery-" + id;
 #if defined(_WIN32)
-        const HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW,
-                                        FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        const HANDLE file = createPrivateConfigFile(path, GENERIC_WRITE, 0, CREATE_NEW);
         if (file == INVALID_HANDLE_VALUE) {
             const DWORD error = GetLastError();
             if (error == ERROR_FILE_EXISTS || error == ERROR_ALREADY_EXISTS)
@@ -553,7 +810,7 @@ Error preserveRecoveryBytes(const std::filesystem::path &primary, std::string_vi
         out = path;
         size_t offset = 0;
         bool ok = true;
-#if defined(__linux__)
+#if defined(__linux__) || defined(__APPLE__)
         ok = noExtendedMetadata(fd);
 #endif
         while (ok && offset < bytes.size()) {
@@ -582,7 +839,16 @@ Error preserveRecoveryBytes(const std::filesystem::path &primary, std::string_vi
             return e;
         if (inject(ConfigSavePoint::kPreserveDirectorySync))
             return Error::fail("Injected preservation directory synchronization failure");
-        return syncConfigurationDirectory(path);
+        if (Error e = syncConfigurationDirectory(path))
+            return e;
+#if defined(_WIN32)
+        if (!privateConfigFileMatches(path))
+            return Error::fail("Recovery preservation security changed");
+#elif defined(__linux__) || defined(__APPLE__)
+        if (!noExtendedMetadata(path))
+            return Error::fail("Recovery preservation metadata changed");
+#endif
+        return verifyStagedBytes(path, bytes);
     }
     return Error::fail("Recovery preservation name allocation exhausted");
 }
@@ -693,8 +959,7 @@ Error writeStageReceipt(const std::filesystem::path &path, std::string_view byte
     if (bytes.size() > kStageReceiptLimit)
         return Error::fail("Stage receipt exceeds limit");
 #if defined(_WIN32)
-    const HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW,
-                                    FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    const HANDLE file = createPrivateConfigFile(path, GENERIC_WRITE, 0, CREATE_NEW);
     if (file == INVALID_HANDLE_VALUE)
         return Error::fail("Cannot create exclusive stage receipt");
     DWORD written = 0;
@@ -707,7 +972,7 @@ Error writeStageReceipt(const std::filesystem::path &path, std::string_view byte
     if (fd < 0)
         return Error::fail("Cannot create exclusive stage receipt");
     bool identified = stagingObjectIdentity(fd, identity);
-#if defined(__linux__)
+#if defined(__linux__) || defined(__APPLE__)
     identified = identified && noExtendedMetadata(fd);
 #endif
     size_t offset = 0;
@@ -749,7 +1014,9 @@ struct PreparedAtomicFile {
     bool strict = false;
     bool replacing = false;
     bool owned = false;
-#if !defined(_WIN32)
+#if defined(_WIN32)
+    std::string originalDacl;
+#else
     struct stat original{};
 #endif
 
@@ -773,6 +1040,17 @@ struct PreparedAtomicFile {
                identity == stagingIdentity && size == bytes.size();
     }
 
+    bool cleanupMetadataMatches(const std::filesystem::path &path) const {
+#if defined(_WIN32)
+        return privateConfigFileMatches(path);
+#elif defined(__linux__) || defined(__APPLE__)
+        return !strict || noExtendedMetadata(path);
+#else
+        (void)path;
+        return true;
+#endif
+    }
+
     void removeReceipt() noexcept {
         try {
             if (receiptIdentity.empty())
@@ -781,7 +1059,7 @@ struct PreparedAtomicFile {
             std::string object, directory;
             if (!managementDirectoryIdentity(receipt, directory) && directory == directoryIdentity &&
                 stagingPathIdentity(receipt, object) && object == receiptIdentity &&
-                !verifyStagedBytes(receipt, receiptBytes)) {
+                !verifyStagedBytes(receipt, receiptBytes) && cleanupMetadataMatches(receipt)) {
                 std::error_code ec;
                 std::filesystem::remove(receipt, ec);
             }
@@ -794,7 +1072,8 @@ struct PreparedAtomicFile {
         // A partially written stage has no final observation yet. Once
         // sealed, retain any changed stage rather than deleting it.
         try {
-            if (owned && (stagingIdentity.empty() ? ownsPath() : stagingMatches())) {
+            if (owned && (stagingIdentity.empty() ? ownsPath() : stagingMatches()) &&
+                cleanupMetadataMatches(temporary)) {
                 std::error_code ec;
                 if (std::filesystem::remove(temporary, ec) && !ec)
                     removeReceipt();
@@ -844,6 +1123,9 @@ Error prepareAtomicBytes(const std::filesystem::path &path, std::string_view tex
     if (inject(ConfigSavePoint::kCreateTemporary))
         return Error::fail("Injected temporary creation failure");
 #if defined(_WIN32)
+    if (strict && replacing)
+        if (Error e = observeConfigDacl(destination, prepared.originalDacl))
+            return e;
     std::filesystem::path temporary;
     HANDLE file = INVALID_HANDLE_VALUE;
     for (unsigned attempt = 0; attempt < 16; ++attempt) {
@@ -858,8 +1140,7 @@ Error prepareAtomicBytes(const std::filesystem::path &path, std::string_view tex
             return Error::fail("Cannot allocate temporary configuration name");
         }
         temporary = destination.parent_path() / name;
-        file = CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW,
-                           FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        file = createPrivateConfigFile(temporary, GENERIC_WRITE, 0, CREATE_NEW);
         if (file != INVALID_HANDLE_VALUE)
             break;
         const DWORD error = GetLastError();
@@ -903,7 +1184,7 @@ Error prepareAtomicBytes(const std::filesystem::path &path, std::string_view tex
             return Error::fail("Cannot inspect managed configuration permissions");
         if (original.st_mode & (S_ISUID | S_ISGID | S_ISVTX))
             return Error::fail("Unsupported special permissions on managed configuration");
-#if defined(__linux__)
+#if defined(__linux__) || defined(__APPLE__)
         if (!noExtendedMetadata(destination))
             return Error::fail("Unsupported or unreadable extended metadata on managed configuration");
 #endif
@@ -919,7 +1200,7 @@ Error prepareAtomicBytes(const std::filesystem::path &path, std::string_view tex
     prepared.directoryIdentity = directoryIdentity;
     prepared.owned = stagingObjectIdentity(fd, prepared.objectIdentity);
     bool ok = prepared.owned && !inject(ConfigSavePoint::kWriteTemporary);
-#if defined(__linux__)
+#if defined(__linux__) || defined(__APPLE__)
     if (strict)
         ok = ok && noExtendedMetadata(fd);
 #endif
@@ -952,7 +1233,7 @@ Error prepareAtomicBytes(const std::filesystem::path &path, std::string_view tex
     }
     if (ok)
         ok = !inject(ConfigSavePoint::kSyncTemporary) && ::fsync(fd) == 0;
-#if defined(__linux__)
+#if defined(__linux__) || defined(__APPLE__)
     if (strict)
         ok = ok && noExtendedMetadata(fd);
 #endif
@@ -1025,7 +1306,17 @@ Error publishAtomicBytes(PreparedAtomicFile &prepared, const ConfigSaveFault &fa
             return e;
         if (exists != replacing || bytes != prepared.originalBytes)
             return Error::fail("Configuration destination changed during preparation");
-#if !defined(_WIN32)
+#if defined(_WIN32)
+        if (!privateConfigFileMatches(temporary))
+            return Error::fail("Configuration staging DACL changed");
+        if (replacing) {
+            std::string current;
+            if (Error e = observeConfigDacl(destination, current))
+                return e;
+            if (current != prepared.originalDacl)
+                return Error::fail("Configuration destination DACL changed");
+        }
+#else
         if (replacing) {
             struct stat latest{};
             const auto &original = prepared.original;
@@ -1035,7 +1326,7 @@ Error publishAtomicBytes(PreparedAtomicFile &prepared, const ConfigSaveFault &fa
                 latest.st_uid != original.st_uid || latest.st_gid != original.st_gid)
                 return Error::fail("Configuration destination metadata changed");
         }
-#if defined(__linux__)
+#if defined(__linux__) || defined(__APPLE__)
         if ((replacing && !noExtendedMetadata(destination)) || !noExtendedMetadata(temporary))
             return Error::fail("Unsupported or unreadable extended metadata before publication");
 #endif
@@ -1079,9 +1370,13 @@ Error publishAtomicBytes(PreparedAtomicFile &prepared, const ConfigSaveFault &fa
                            std::string(name.begin(), name.end()));
     }
     mark(AtomicPublication::kReplaced);
-    prepared.removeReceipt();
 #if defined(_WIN32)
     if (strict && replacing) {
+        std::string current;
+        if (Error e = observeConfigDacl(destination, current))
+            return e;
+        if (current != prepared.originalDacl)
+            return Error::fail("Published configuration DACL differs; recovery required");
         const HANDLE published = CreateFileW(destination.c_str(), GENERIC_WRITE, FILE_SHARE_READ,
                                              nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
         if (published == INVALID_HANDLE_VALUE)
@@ -1090,8 +1385,11 @@ Error publishAtomicBytes(PreparedAtomicFile &prepared, const ConfigSaveFault &fa
         const bool closed = CloseHandle(published) != 0;
         if (!flushed || !closed)
             return Error::fail("Replaced configuration synchronization uncertain");
+    } else if (strict && !privateConfigFileMatches(destination)) {
+        return Error::fail("New configuration DACL differs; recovery required");
     }
 #endif
+    prepared.removeReceipt();
     if (strict) {
         if (inject(ConfigSavePoint::kSyncDirectory))
             return Error::fail("Injected directory synchronization failure after replacement");
@@ -1270,7 +1568,10 @@ Error finishIntent(const std::filesystem::path &primary, uint64_t limit,
         return e;
     if (Error e = lock.check(primary))
         return e;
-#if defined(__linux__)
+#if defined(_WIN32)
+    if (!privateConfigFileMatches(transactionPath(primary)))
+        return Error::fail("Transaction intent security changed");
+#elif defined(__linux__) || defined(__APPLE__)
     if (!noExtendedMetadata(transactionPath(primary)))
         return Error::fail("Unsupported or unreadable extended metadata on transaction intent");
 #endif
@@ -1344,14 +1645,25 @@ Error quarantineDirectory(const std::filesystem::path &primary, std::filesystem:
         auto path = primary;
         path += ".quarantine-" + id;
 #if defined(_WIN32)
-        if (CreateDirectoryW(path.c_str(), nullptr)) {
+        bool collision = false;
+        if (Error e = createPrivateRecoveryDirectory(path, collision)) {
+            if (!collision)
+                return e;
+        } else {
             out = std::move(path);
             return Error::success();
         }
-        if (GetLastError() != ERROR_ALREADY_EXISTS)
-            return Error::fail("Cannot reserve quarantine directory");
 #else
         if (::mkdir(path.c_str(), 0700) == 0) {
+#if defined(__linux__) || defined(__APPLE__)
+            const int fd = ::open(path.c_str(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+            if (fd < 0)
+                return Error::fail("Cannot inspect quarantine directory metadata");
+            const bool safe = noExtendedMetadata(fd);
+            ::close(fd);
+            if (!safe)
+                return Error::fail("Unsupported or unreadable quarantine directory metadata");
+#endif
             out = std::move(path);
             return Error::success();
         }
@@ -2017,6 +2329,8 @@ ConfigRecoveryResult Config::confirmStageRecovery(ConfigStageRecovery &inspectio
     std::string currentIdentity;
     if (Error e = transactionDirectoryIdentity(directory, currentIdentity))
         return failed(std::move(e));
+    if (Error e = checkRecoveryDirectorySecurity(directory))
+        return failed(std::move(e));
     if (currentIdentity != reservedIdentity)
         return failed(Error::fail("Stage recovery directory changed before move"));
     const auto source = inspection._stage;
@@ -2048,6 +2362,8 @@ ConfigRecoveryResult Config::confirmStageRecovery(ConfigStageRecovery &inspectio
     if (Error e = lock.check(primary))
         return uncertain(std::move(e));
     if (Error e = transactionDirectoryIdentity(directory, currentIdentity))
+        return uncertain(std::move(e));
+    if (Error e = checkRecoveryDirectorySecurity(directory))
         return uncertain(std::move(e));
     std::string preservedObject;
     if (currentIdentity != reservedIdentity ||
@@ -2180,6 +2496,8 @@ ConfigRecoveryResult Config::confirmQuarantineDetailed(ConfigQuarantine &inspect
     std::string sourceObject;
     if (Error e = transactionDirectoryIdentity(directory, directoryIdentity))
         return failed(std::move(e));
+    if (Error e = checkRecoveryDirectorySecurity(directory))
+        return failed(std::move(e));
     if (directoryIdentity != reservedIdentity || !stagingPathIdentity(current._file, sourceObject))
         return failed(Error::fail("Quarantine directory or source identity changed"));
 #if defined(_WIN32)
@@ -2209,6 +2527,8 @@ ConfigRecoveryResult Config::confirmQuarantineDetailed(ConfigQuarantine &inspect
     if (Error e = lock.check(current._primary))
         return uncertain(std::move(e));
     if (Error e = transactionDirectoryIdentity(directory, directoryIdentity))
+        return uncertain(std::move(e));
+    if (Error e = checkRecoveryDirectorySecurity(directory))
         return uncertain(std::move(e));
     std::string preservedObject;
     std::string observation;

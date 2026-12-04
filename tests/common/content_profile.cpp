@@ -1272,6 +1272,63 @@ void testQuarantineDestinationVerification(const std::filesystem::path &tmp) {
     CHECK(Config::confirmQuarantineDetailed(inspection).state == ConfigSaveState::kFailed);
 }
 
+void testRecoverySecurityBoundaries(const std::filesystem::path &tmp) {
+#if !defined(_WIN32)
+    for (const bool afterMove : {false, true}) {
+        const auto directory = tmp / (afterMove ? "after" : "before");
+        std::filesystem::create_directory(directory);
+        const auto path = directory / "process.ini";
+        std::ofstream(path) << "invalid";
+        ConfigQuarantine inspection;
+        CHECK(!Config::inspectQuarantine(path, ConfigRecoveryFile::kPrimary, inspection));
+        bool changed = false;
+        const auto result = Config::confirmQuarantineDetailed(inspection, [&](ConfigSavePoint point) {
+            if (point == (afterMove ? ConfigSavePoint::kSyncDirectory : ConfigSavePoint::kReplaceDestination)) {
+                for (const auto &entry : std::filesystem::directory_iterator(directory)) {
+                    if (entry.is_directory()) {
+                        changed = ::chmod(entry.path().c_str(), 0755) == 0;
+                        break;
+                    }
+                }
+            }
+            return false;
+        });
+        CHECK(changed);
+        CHECK(result.state == (afterMove ? ConfigSaveState::kUncertain : ConfigSaveState::kFailed));
+        CHECK(std::filesystem::exists(path) != afterMove);
+        if (afterMove)
+            CHECK(std::filesystem::exists(result.preservedPath));
+    }
+#endif
+    const auto path = tmp / "restore.ini";
+    Config file;
+    CHECK(!file.loadStrict(path, true));
+    file.set("test", "value", "old");
+    CHECK(!file.saveRecoverable());
+    file.set("test", "value", "new");
+    CHECK(!file.saveRecoverable());
+    CHECK(!file.loadBackup(path));
+    bool changed = false;
+    const auto result = file.restoreBackupDetailed(path, {}, {}, true, [&](ConfigSavePoint point) {
+        if (point == ConfigSavePoint::kPreserveDirectorySync) {
+            for (const auto &entry : std::filesystem::directory_iterator(tmp)) {
+                if (entry.path().filename().string().starts_with("restore.ini.recovery-")) {
+                    std::ofstream(entry.path(), std::ios::app) << "changed";
+                    changed = true;
+                    break;
+                }
+            }
+        }
+        return false;
+    });
+    CHECK(changed);
+    CHECK(result.state == ConfigSaveState::kFailed);
+    CHECK(result.preservation == ConfigPreservationState::kIncomplete);
+    CHECK(std::filesystem::exists(result.preservedPath));
+    CHECK(!file.loadStrict(path));
+    CHECK(file.get("test", "value") == "new");
+}
+
 void testCrossGenerationPublication(const std::filesystem::path &tmp) {
     for (unsigned boundary = 1; boundary <= 3; ++boundary) {
         const auto directory = tmp / std::to_string(boundary);
@@ -2099,6 +2156,7 @@ static const reluva::test::Suite kSuite("common.unit.content_profile", {
     {"writer lock entry replacement", testLockEntryReplacement},
     {"quarantine destination verification", testQuarantineDestinationVerification},
     {"cross-generation publication recheck", testCrossGenerationPublication},
+    {"recovery security boundaries", testRecoverySecurityBoundaries},
     {"extended metadata refusal", testExtendedMetadataRefusal},
     {"persistence audit regressions", testPersistenceAudit},
     {"unexpected transaction changes", testUnexpectedTransactionChanges},
