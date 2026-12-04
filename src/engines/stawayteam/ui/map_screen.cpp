@@ -612,6 +612,68 @@ void MapScreen::chooseSaying(int officer, bool add, int player) {
         (void)sayOwnLine(size_t(officer), "Select", false);
 }
 
+int MapScreen::chooserOf(size_t officer) const {
+    for (size_t p = 0; p < std::max<size_t>(_views.size(), 1); ++p) {
+        const bool chosen = int(p) == _inPlace ? _officers[officer].chosen
+                                               : officer < _views[p].chosen.size() && _views[p].chosen[officer];
+        if (chosen)
+            return int(p);
+    }
+    return -1;
+}
+
+bool MapScreen::numberKey(int officer, int player) {
+    // Not one fallen, nor one another player has chosen (0x5c67a1,
+    // 0x5c67c1). The one chosen alone has the view brought to them; else
+    // they're chosen alone, saying a Select line (0x5c67e5, 0x5c6866).
+    if (officer < 0 || size_t(officer) >= _officers.size())
+        return false;
+    const Officer &o = _officers[size_t(officer)];
+    const int chooser = chooserOf(size_t(officer));
+    if (!o.alive() || !o.present || (chooser >= 0 && chooser != _inPlace))
+        return false;
+    const auto chosen = std::count_if(_officers.begin(), _officers.end(), [](const Officer &e) { return e.chosen; });
+    if (o.chosen && chosen == 1 && !_meldChosen) {
+        if (player == _localPlayer)
+            moveCamera(o.x, o.y);
+        return true;
+    }
+    chooseSaying(officer, false, player);
+    return true;
+}
+
+void MapScreen::storeGroup(int group) {
+    // The officers the player has chosen, in the team's order (0x5b7900).
+    if (group < 0 || group >= kGroups)
+        return;
+    Group &g = _groups[size_t(_inPlace) * kGroups + size_t(group)];
+    g.stored = true;
+    g.officers.clear();
+    for (size_t i = 0; i < _officers.size(); ++i)
+        if (_officers[i].chosen)
+            g.officers.push_back(int(i));
+}
+
+bool MapScreen::recallGroup(int group) {
+    // Never kept, nothing; else the player's choice cleared and each of
+    // the group added, those on another map, fallen or chosen by another
+    // player left out, none saying anything (0x5b7a70, 0x5c68a0,
+    // 0x5c67a1, 0x5c6853).
+    if (group < 0 || group >= kGroups)
+        return false;
+    const Group &g = _groups[size_t(_inPlace) * kGroups + size_t(group)];
+    if (!g.stored)
+        return false;
+    for (Officer &o : _officers)
+        o.chosen = false;
+    _meldChosen = false;
+    _selected = -1;
+    for (int i : g.officers)
+        if (size_t(i) < _officers.size() && !_officers[size_t(i)].chosen && chooserOf(size_t(i)) < 0)
+            choose(i, true);
+    return true;
+}
+
 void MapScreen::chooseIn(float x0, float y0, float x1, float y1, BoxMode mode) {
     // The team the box touches (the grid's search of it, 0x5c087f): by their
     // drawn figure, body and head, overlapping it (0x56a2bd, 0x492640);
@@ -1118,13 +1180,7 @@ audio::SoundHandle MapScreen::sayOwnLine(size_t officer, const std::string &set,
 void MapScreen::tellChooser(size_t officer, const std::string &file, const std::string &written) {
     // Only the first player who has the officer chosen hears it, nobody if
     // none has (0x5b8d30, 0x57c5d0, 0x57ce00).
-    int chooser = -1;
-    for (size_t p = 0; p < std::max<size_t>(_views.size(), 1) && chooser < 0; ++p) {
-        const bool chosen = int(p) == _inPlace ? _officers[officer].chosen
-                                               : officer < _views[p].chosen.size() && _views[p].chosen[officer];
-        if (chosen)
-            chooser = int(p);
-    }
+    const int chooser = chooserOf(officer);
     if (chooser < 0 || _following || file.empty())
         return;
     const TeamMember &member = _team[_officers[officer].member];
@@ -1586,6 +1642,24 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
             issue(Command::setMove(1));
         if (down && bound("Crouch"))
             issue(Command::setMove(2));
+        // The keys 1 to 6, as the program's typed characters (0x5c8800),
+        // though not while a camera script plays (0x5c8862): an officer by
+        // their place on the team; with Ctrl, the chosen kept as that
+        // group; shifted, the US layout's ! @ # $ % ^, the group called
+        // back (0x5c891e). Here the keys whose own character is the digit,
+        // the top row's on a US layout; not the keypad's.
+        if (down && !joystick && !middle && ev.key >= '1' && ev.key <= '6' && playing && _scripts.empty() &&
+            !(ev.mods & keymod::kAlt)) {
+            const int n = int(ev.key - '1');
+            if (ev.mods & keymod::kCtrl)
+                issue(Command::storeGroup(n));
+            else if (ev.mods & keymod::kShift)
+                issue(Command::recallGroup(n));
+            else if (size_t(n) < _officers.size() && !_officers[size_t(n)].present)
+                _switchTo = n;
+            else
+                issue(Command::numberKey(n));
+        }
         if (down && bound("Select Entire Team") && playing)
             issue(Command::chooseAll());
         // Pause stops time or starts it again; Cancel Orders presses its
@@ -1648,6 +1722,7 @@ void MapScreen::issue(const Command &command) {
 void MapScreen::setPlayers(int count, int local) {
     putInPlace(_localPlayer);
     _views.resize(size_t(std::max(1, count)));
+    _groups.resize(_views.size() * kGroups);
     _localPlayer = std::clamp(local, 0, int(_views.size()) - 1);
     putInPlace(_localPlayer);
 }
@@ -1838,6 +1913,13 @@ bool MapScreen::applyHere(const Command &c) {
         return true;
     case Kind::kSkip:
         return skipScript();
+    case Kind::kNumberKey:
+        return numberKey(c.a, c.player);
+    case Kind::kStoreGroup:
+        storeGroup(c.a);
+        return true;
+    case Kind::kRecallGroup:
+        return recallGroup(c.a);
     }
     return false;
 }

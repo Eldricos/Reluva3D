@@ -352,6 +352,10 @@ void MapScreen::state(StateIo &s) {
         if (const auto voice = voiceOver(_data, _dialogLine, _dialogVoicer); voice && voice->rate > 0)
             voiceAt = float(_mixer->position(_dialogVoice) / voice->rate);
     s.io(voiceAt);
+    s.list(_groups, [&](Group &g) {
+        s.io(g.stored);
+        s.io(g.officers);
+    });
     s.io(_spoken);
     s.list(_speeches, [&](Speech &each) {
         s.io(each.name);

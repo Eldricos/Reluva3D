@@ -1349,6 +1349,91 @@ void testInfoAndFailLines() {
     CHECK(quiet.dialogText() == "Not mine.");
 }
 
+void testNumberKeys() {
+    // The keys 1 to 6 (0x5c8800): 2 chooses Bo alone, again brings the
+    // view to him; Ctrl+1 keeps Ann and Bo as group 1, Shift+1 chooses it
+    // again, kept in a save, Shift+2 (never kept) does nothing; a camera
+    // script playing, nothing; nor for an officer another player has.
+    const std::string zax =
+        "CLayerSaveData\n{\n\tWidth=2000\n\tHeight=2000\n\tView Position=500.000000,500.000000\n"
+        "\tTree List=CSortList2D\n\t{\n"
+        "\t\tLevel Part=CEntityBase\n\t\t{\n\t\t\tName=Away Team Spawn Point 1\n\t\t\tPosition X=500\n"
+        "\t\t\tPosition Y=500\n\t\t}\n"
+        "\t\tLevel Part=CEntityBase\n\t\t{\n\t\t\tName=Away Team Spawn Point 2\n\t\t\tPosition X=900\n"
+        "\t\t\tPosition Y=800\n\t\t}\n\t}\n}\n";
+    MemoryArchive data;
+    data.files["Levels/Test.zax"] = std::vector<uint8_t>(zax.begin(), zax.end());
+    GameMap map;
+    CHECK(!loadMap(data, "Levels/Test.zax", map));
+    TextObject rules;
+    CHECK(!readTextObject("CRules\n{\n\tCustom Rules=CCustomRules\n\t{\n\t\tScreen Pos=0,0\n"
+                          "\t\tScreen Size=200,200\n\t}\n}\n",
+                          rules));
+    GameOptions options;
+    TeamMember ann;
+    ann.firstName = "Ann";
+    TeamMember bo = ann;
+    bo.firstName = "Bo";
+    MapScreen screen(data, rules, map, options, 0, {ann, bo});
+    const auto &o = screen.officers();
+    screen.moveCamera(500.0f, 500.0f);
+    const float start = screen.cameraX();
+    const auto press = [](MapScreen &on, uint32_t key, uint16_t mods) {
+        Event ev;
+        ev.type = EventType::kKeyDown;
+        ev.key = key;
+        ev.mods = mods;
+        on.handleEvent(ev, nullptr, 0);
+    };
+    CHECK(o[0].chosen && !o[1].chosen);
+    press(screen, '2', 0);
+    CHECK(!o[0].chosen && o[1].chosen && screen.cameraX() == start);
+    press(screen, '2', 0);
+    CHECK(o[1].chosen && screen.cameraX() != start);
+    screen.apply(Command::choose(0, true));
+    press(screen, '1', keymod::kCtrl);
+    screen.apply(Command::choose(0));
+    press(screen, '2', keymod::kShift);
+    CHECK(o[0].chosen && !o[1].chosen);
+    press(screen, '1', keymod::kShift);
+    CHECK(o[0].chosen && o[1].chosen);
+
+    StateIo saved;
+    screen.stateRoots("Test|", saved);
+    screen.state(saved);
+    MapScreen back(data, rules, map, options, 0, {ann, bo});
+    StateIo in(saved.data(), [&](const std::string &name) -> const TextObject * {
+        return name.starts_with("Test|") ? back.stateRoot(name.substr(5)) : nullptr;
+    });
+    back.state(in);
+    CHECK(!in.failed());
+    back.apply(Command::choose(1));
+    press(back, '1', keymod::kShift);
+    CHECK(back.officers()[0].chosen && back.officers()[1].chosen);
+
+    // A camera script playing.
+    screen.apply(Command::choose(0));
+    TextObject script;
+    CHECK(!readTextObject("CAddCameraScriptAction\n{\n\tScript=CCameraScriptManager\n\t{\n"
+                          "\tCamera Script Array=Array\n\t{\n\t\tArray Count=1\n"
+                          "\t\tArray Item=CCameraScript\n\t\t{\n\t\t\tWhere To Pan=Away Team Spawn Point 2\n"
+                          "\t\t\tTime To Pan=5\n\t\t\tTime To Wait=1\n\t\t}\n\t}\n\t}\n}\n",
+                          script));
+    screen.runAction(&script);
+    press(screen, '1', keymod::kShift);
+    press(screen, '2', 0);
+    CHECK(o[0].chosen && !o[1].chosen);
+    CHECK(screen.apply(Command::plain(Command::Kind::kSkip)));
+    // Another player's Bo: neither his key nor the group takes him.
+    screen.setPlayers(2, 0);
+    Command theirs = Command::choose(1);
+    theirs.player = 1;
+    screen.apply(theirs);
+    CHECK(!screen.apply(Command::numberKey(1)) && !o[1].chosen);
+    press(screen, '1', keymod::kShift);
+    CHECK(o[0].chosen && !o[1].chosen);
+}
+
 void testSpawnPoints() {
     // Ann, a scientist, at "science 1" before the away team's points,
     // which doesn't turn her (Set Facing Angle 0); Bob at Away Team Spawn
@@ -4846,4 +4931,5 @@ static const reluva::test::Suite
                {"character dialog", [](const std::filesystem::path &) { testCharacterDialog(); }},
                {"own lines", [](const std::filesystem::path &) { testOwnLines(); }},
                {"info and fail lines", [](const std::filesystem::path &) { testInfoAndFailLines(); }},
+               {"number keys", [](const std::filesystem::path &) { testNumberKeys(); }},
            });

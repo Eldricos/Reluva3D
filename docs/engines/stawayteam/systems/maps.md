@@ -230,7 +230,7 @@ Around the view, each at its place in Rules.txt's Custom Rules (a
   player who chose them alone, and only if they're chosen after it: not
   one taken away with Shift (`0x5bfba0`, `0x5e1de7`, `0x5b61b0`,
   `0x5c1e90`, `0x481820`). Chosen by a number key, `1` to `6`, the
-  same, Ctrl held doing something else (`0x5c88d3`); chosen with the
+  same (`0x5c88d3`, [the number keys](#the-number-keys)); chosen with the
   others of a group, or the first as the mission begins, they say
   nothing (`0x5b7ac2`, `0x5c75f5`). Each line's picked by the program's
   own generator (`0x54c120`, at `0x7706a0`) from what's in the folder
@@ -309,6 +309,39 @@ Around the view, each at its place in Rules.txt's Custom Rules (a
   paused ([research/walkthrough-recording.md](../research/walkthrough-recording.md#pause-time)). Time stopped is the game's flag at
   `+0x370` (`0x5ca750`); the map's mouse and keys look only at the input
   lock (`+0x60c`, `0x5bf104`, `0x5c8820`), so orders are still taken.
+
+### The number keys
+
+The map's typed characters go to their own handler (`0x5c8800`), which
+takes them only while the input isn't locked (`+0x60c`), no window over
+the map takes them (`+0x350`, its `+0x68`) and no camera script plays
+(the game's `+0xe0`, `0x5c8862`). By the character, US-layout:
+
+- **`1` to `6`:** the officer at that place on the team (`0x50f8f0`). One
+  fallen, or chosen by another player, isn't taken (`0x5c67a1`,
+  `0x5c67c1`). Already the one the player has chosen, the player's view
+  goes to them, to their map if it's another (`0x5c67e5`, `0x4fd4d0`,
+  shown by the game's update, `0x5bfeb0`); else they're chosen alone,
+  saying a `Select` line, the view going to their map if it's another
+  (`0x5c6866`, `0x5c64b9`). It goes to the host as a message
+  (`0x482940`, `0x4829e0`), its byte the place and four flags: the
+  line, Shift, Ctrl and the view (`0x482976`).
+- **Ctrl and `1` to `6`:** the officers the player has chosen kept, in
+  the team's order, as that group of the player's (`0x5c8899`,
+  `0x4827d0`, `0x5b7900`).
+- **`!` `@` `#` `$` `%` `^`** (Shift and `1` to `6` on a US layout):
+  that group chosen again (`0x5c891e`, `0x482850`, `0x5b7a70`). One
+  never kept does nothing; else the player's choice is cleared and each
+  of the group added, saying nothing, leaving out those fallen, chosen
+  by another player or on another map (`0x5c68a0`, `0x5c6853`).
+
+Ctrl and S (its character 19) opens a window of its own (`0x5c8980`)
+*(not traced further)*.
+
+In Reluva the keys whose own character is `1` to `6` do so, with Ctrl
+keeping a group and with Shift calling it back, whatever character
+Shift makes with them on the keyboard's layout; not the keypad's. The
+groups are kept in Reluva's saves.
 
 The keys press the box's buttons (`0x476b90`): Cancel Orders
 (Backspace) CANCEL ORDERS, Toggle Vision Cones (V) the vision button,

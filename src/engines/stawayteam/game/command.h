@@ -45,6 +45,9 @@ struct Command {
         kPause,       // time stopped or started again
         kListen,      // the sound cones shown or not
         kSkip,        // Skip In-game Movie: the camera script playing on to its end
+        kNumberKey,   // the number key for officer a: them chosen, or shown if they're the one chosen
+        kStoreGroup,  // the chosen kept as group a
+        kRecallGroup, // group a chosen again
     };
 
     Kind kind = Kind::kChooseAll;
@@ -78,6 +81,9 @@ struct Command {
     static Command chooseItem(int officer, int item) { return {Kind::kChooseItem, 0, officer, item, 0, 0, 0, 0, {}}; }
     static Command stepItem(int officer, int step) { return {Kind::kStepItem, 0, officer, step, 0, 0, 0, 0, {}}; }
     static Command itemKey(std::string item) { return {Kind::kItemKey, 0, 0, 0, 0, 0, 0, 0, std::move(item)}; }
+    static Command numberKey(int officer) { return {Kind::kNumberKey, 0, officer, 0, 0, 0, 0, 0, {}}; }
+    static Command storeGroup(int group) { return {Kind::kStoreGroup, 0, group, 0, 0, 0, 0, 0, {}}; }
+    static Command recallGroup(int group) { return {Kind::kRecallGroup, 0, group, 0, 0, 0, 0, 0, {}}; }
     static Command cycleVision(bool back) { return {Kind::kCycleVision, 0, back, 0, 0, 0, 0, 0, {}}; }
     /** One of the kinds that carry nothing: a switch, a button. */
     static Command plain(Kind kind) { return {kind, 0, 0, 0, 0, 0, 0, 0, {}}; }

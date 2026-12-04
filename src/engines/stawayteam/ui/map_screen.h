@@ -731,6 +731,21 @@ private:
     void choose(int officer, bool add = false);
     // As choose(), the officer saying a line to `player` if it's this copy's.
     void chooseSaying(int officer, bool add, int player);
+    // The first player who has officer `officer` chosen; -1 for none (0x5b8d30).
+    int chooserOf(size_t officer) const;
+    // Officer `officer`'s number key, pressed by `player`; false if it did nothing.
+    bool numberKey(int officer, int player);
+    // The chosen kept as group `group` (0-5) of the player in place.
+    void storeGroup(int group);
+    // That group chosen again; false if it was never kept.
+    bool recallGroup(int group);
+    // Each player's groups, kGroups for each in turn.
+    static constexpr int kGroups = 6;
+    struct Group {
+        bool stored = false;       // kept at all: one kept empty still clears the choice
+        std::vector<int> officers; // by their place on the team
+    };
+    std::vector<Group> _groups = std::vector<Group>(size_t(kGroups));
     /** Chooses the officers standing in the box between two points on the map, as `mode` says. */
     void chooseIn(float x0, float y0, float x1, float y1, BoxMode mode = BoxMode::kReplace);
     /** Chooses the whole team (Select Entire Team). */
