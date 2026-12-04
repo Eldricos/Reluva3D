@@ -449,6 +449,16 @@ durability and a persistent completion receipt remain outstanding;
 file synchronization alone is not a crash-durable transaction.
 Regression execution pending.
 
+### Save directory synchronization and completion boundary
+
+On POSIX, save publication now synchronizes each output directory
+bottom-up and the destination parent before reporting publication.
+Synchronization failures retain the new data and report incomplete.
+An additional synthetic checkpoint before completion exercises the
+case where every output file exists but publication is not confirmed.
+Windows directory durability and persistent completion evidence remain
+open; this does not claim a crash-atomic transaction. Execution pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
