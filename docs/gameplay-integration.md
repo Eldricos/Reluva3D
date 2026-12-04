@@ -856,3 +856,8 @@ input, sends an explicit focus-loss/recovery boundary before resumed gameplay,
 and blocks controller sampling until that boundary is delivered. If the game
 window is still unfocused, recovery waits for its real focus-gain event.
 Native message-box behaviour requires platform runtime verification.
+
+The shared adventure pointer adapter delivers its pending events before
+reading additional native events, ensuring that consecutive focus changes
+cannot erase queued releases. A synthetic SDL regression covers a native
+interface-key press followed by focus loss, release and focus gain.

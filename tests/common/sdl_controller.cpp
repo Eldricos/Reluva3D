@@ -7,6 +7,7 @@
 // with forces of its own. No window or real controller is needed.
 
 #include "backends/platform/sdl3/sdl_system.h"
+#include "common/adventure_pointer.h"
 #include "common/input_actions.h"
 #include "tests/support/test.h"
 
@@ -959,6 +960,31 @@ void testAuxiliaryPedalRemoval() {
 }
 
 // Focus events suspend polling even before the engine enters a blocking pause.
+void testAdventurePointerFocusOrder() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    DisplayOptions options;
+    options.pauseOnFocusLoss = false;
+    sys.setDisplayOptions(options);
+    input::AdventurePointer pointer;
+    pointer.configure(true, {});
+    SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+    SDL_Event keyboard{};
+    keyboard.type = SDL_EVENT_KEY_DOWN;
+    keyboard.key.key = SDLK_RETURN;
+    CHECK(SDL_PushEvent(&keyboard));
+    SDL_Event focus{};
+    focus.type = SDL_EVENT_WINDOW_FOCUS_LOST;
+    CHECK(SDL_PushEvent(&focus));
+    focus.type = SDL_EVENT_WINDOW_FOCUS_GAINED;
+    CHECK(SDL_PushEvent(&focus));
+    Event out{};
+    CHECK(pointer.poll(sys, out, 640, 480) && out.type == EventType::kKeyDown && out.key == key::kReturn);
+    CHECK(pointer.poll(sys, out, 640, 480) && out.type == EventType::kFocusLost);
+    CHECK(pointer.poll(sys, out, 640, 480) && out.type == EventType::kKeyUp && out.key == key::kReturn);
+    CHECK(pointer.poll(sys, out, 640, 480) && out.type == EventType::kFocusGained);
+}
+
 void testDeliveredModifiers() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
     SdlSystem sys;
@@ -1247,6 +1273,7 @@ static const reluva::test::Suite kSuite(
         {"primary replacement", [](const std::filesystem::path &) { testPrimaryReplacement(); }},
         {"auxiliary pedal reconnection", [](const std::filesystem::path &) { testAuxiliaryPedalRemoval(); }},
         {"manual pause", [](const std::filesystem::path &) { testManualPause(); }},
+        {"adventure pointer focus order", [](const std::filesystem::path &) { testAdventurePointerFocusOrder(); }},
         {"delivered modifiers", [](const std::filesystem::path &) { testDeliveredModifiers(); }},
         {"unfocused event queue", [](const std::filesystem::path &) { testUnfocusedEventQueue(); }},
         {"controller focus loss", [](const std::filesystem::path &) { testControllerFocusLoss(); }},

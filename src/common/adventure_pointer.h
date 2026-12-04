@@ -77,7 +77,10 @@ public:
         if (!_enabled)
             return sys.pollEvent(out);
         Event ev;
-        while (sys.pollEvent(ev)) {
+        // Deliver queued output before reading another native event. A
+        // later focus notification must not erase an earlier release or
+        // bypass the game's opportunity to change its input context.
+        while (_pending.empty() && sys.pollEvent(ev)) {
             if (ev.type == EventType::kFocusLost || ev.type == EventType::kFocusGained) {
                 _pending.clear();
                 _pending.push_back(ev);
