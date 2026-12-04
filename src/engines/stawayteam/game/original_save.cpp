@@ -95,8 +95,9 @@ Error readOriginalSave(const std::filesystem::path &dsc, SaveGame &out) {
     out.missionTime = float(description.number("Mission Time").value_or(0.0));
     out.missionName = text(description, "Mission Name");
     out.campaign.mission = originalMission(text(description, "Mission"));
-    // The total is the game's time with this mission's (0x5c7bc4,
-    // inferred); Reluva's campaign keeps the missions done.
+    // The total is the game's clock (0x5c7bc4), kept as each mission
+    // starts (0x5c3966) and so the missions before with this one's;
+    // Reluva's campaign keeps the missions done.
     out.campaign.time = std::max(0.0f, float(description.number("Total Time").value_or(0.0)) - out.missionTime);
     std::error_code ec;
     const auto written = std::filesystem::last_write_time(dsc, ec);

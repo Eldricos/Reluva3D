@@ -27,6 +27,25 @@ std::string lower(std::string s) {
     return s;
 }
 
+// Where an officer was ordered to: their CPlayerAI's CPlayerMoveToPos,
+// its Final Pos the place clicked (0x53b1d0, 0x5b7e50).
+bool savedOrder(const MapPart &p, float &x, float &y) {
+    for (const TextObject *activity : p.activities) {
+        const TextObject *ais = activity->object("AIs");
+        for (const TextField *ai : ais ? ais->items() : std::vector<const TextField *>{}) {
+            const std::string *to =
+                ai->object && ai->value == "CPlayerMoveToPos" ? ai->object->value("Final Pos") : nullptr;
+            const size_t comma = to ? to->find(',') : std::string::npos;
+            if (comma == std::string::npos)
+                continue;
+            x = std::strtof(to->c_str(), nullptr);
+            y = std::strtof(to->c_str() + comma + 1, nullptr);
+            return true;
+        }
+    }
+    return false;
+}
+
 } // namespace
 
 void MapScreen::arrive(size_t officer, const Officer &state, float x, float y) {
@@ -55,17 +74,17 @@ void MapScreen::restoreOfficer(Officer &o, const MapPart &p) {
     // As the saved game had them: their hit points (Cur Damage), their
     // facing, how long they've stood there (Updates Since Relocate), their
     // last shot's muzzle, and their items with their counts, charge and
-    // setting; their move the button's, Team Member Move State 0
-    // crouching, 1 walking, 2 running (inferred: the button's order,
-    // 0x51a600).
+    // setting; their move by Team Member Move State, 0 crouching, 1
+    // walking, 2 running and 3 run to with Ctrl (0x4aa000), the state
+    // before it unsaved, so they run on.
     o.settled = p.settled;
     o.muzzleForward = p.muzzleForward;
     o.muzzleLateral = p.muzzleLateral;
     if (p.hitPoints > 0.0f)
         o.health = std::min(o.maxHealth, p.hitPoints);
     o.direction = animation(p.model, "Idle").direction(p.angle);
-    if (p.moveState >= 0 && p.moveState <= 2)
-        o.move = p.moveState == 0 ? 2 : p.moveState - 1;
+    if (p.moveState >= 0 && p.moveState <= 3)
+        o.move = p.moveState == 0 ? 2 : p.moveState == 1 ? 0 : 1;
     if (!p.inventoryList)
         return;
     std::vector<Officer::Held> items;
@@ -105,6 +124,7 @@ int MapScreen::officerOfPart(size_t part) const {
 void MapScreen::restoreTeam() {
     _scripts.clear();
     _teamShown = true;
+    std::vector<int> partOf(_officers.size(), -1);
     for (size_t i = 0; i < _officers.size(); ++i) {
         Officer &o = _officers[i];
         for (size_t part = 0; part < _map.parts.size(); ++part) {
@@ -114,8 +134,16 @@ void MapScreen::restoreTeam() {
             o.present = true;
             _partStates[part].deleted = true;
             restoreOfficer(o, _map.parts[part]);
+            partOf[i] = int(part);
             break;
         }
+    }
+    // Their orders once all are in place, so each route goes round the rest.
+    for (size_t i = 0; i < _officers.size(); ++i) {
+        float x = 0.0f;
+        float y = 0.0f;
+        if (partOf[i] >= 0 && savedOrder(_map.parts[size_t(partOf[i])], x, y))
+            _officers[i].path = route(_officers[i], x, y);
     }
     // The view stays where the map saved it.
     for (size_t i = 0; i < _officers.size(); ++i)
@@ -207,8 +235,8 @@ void MapScreen::restoreUnderway(double clock, const std::vector<std::string> &ch
     });
 
     // A touching trigger's one in it (Touching LayerPart, 0x417460), and
-    // its Next Repeat Time, on the game's clock (0x4174d9; past it in
-    // every one of the saves that's been looked at, inferred).
+    // its Next Repeat Time, on the game's clock (0x4174d9, held against
+    // Simulation Time at 0x417797).
     for (Trigger &t : _triggers) {
         const int part = partOf(t.ai->value("Touching LayerPart"));
         if (part < 0)

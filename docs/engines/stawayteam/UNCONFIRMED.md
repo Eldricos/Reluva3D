@@ -21,9 +21,7 @@ None now.
 
 ## Inferred
 
-- **The original's saves:** the missions' time as the game's clock less
-  the mission's; a team member's move state's numbers; a trigger's Next
-  Repeat Time on the clock; the first officer chosen the one shown
+- **The original's saves:** the first officer chosen the one shown
   ([systems/menus.md](systems/menus.md#the-originals-saves)).
 - **Skipping a camera script:** the info line cleared, as Reluva reads
   `0x5c9d80`'s empty message
@@ -96,6 +94,14 @@ it belongs to says so, an item can go. -->
   first; a particle meeting something tells it, so a collide trigger
   Triggered By Anything acts (`0x4effe8`, `0x4efac9`), and a Collidable
   one stops others by its model's Bounds Poly, as Reluva's now does.
+- **December 2026, traced in the program:** in a save, the game's
+  clock runs on from one mission to the next, so `Total Time` less
+  `Mission Time` is the missions before (`0x5c3966`, `0x4f8540`,
+  `0x4f790e`); a team member's move state is 0 crouching, 1 walking, 2
+  running and 3 running as sent with Ctrl (`0x4aa000`); a trigger's
+  `Next Repeat Time` is on that clock (`0x417797`); and an officer's
+  order is a `CPlayerMoveToPos` whose `Final Pos` is the place clicked
+  (`0x53b1d0`, `0x5b7e50`), which Reluva now sends them on to.
 - **December 2026, traced in the program and the saves:** a save's
   `Total Time` is the game's clock, `Simulation Time`, the 0.017 a
   Mission 1 save has past its `Mission Time` (`0x5c7bc4`, `0x5b484d`);

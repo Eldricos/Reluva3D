@@ -713,23 +713,31 @@ object writer ([text-object.md](../formats/text-object.md)):
     `TargetPart` (`0x411b60`); the queue runs each as the clock reaches
     it (`0x4123e0`).
   - what each AI and action has under way, in its own fields: a
-    touching trigger's `Touching LayerPart` and `Next Repeat Time`
-    (`0x417460`, `0x4174d9`); a repeat timer's `Seconds Till Next
+    touching trigger's `Touching LayerPart` and `Next Repeat Time`, on
+    the game's clock (`0x417460`, `0x4174d9`, held against it at
+    `0x417797`); a repeat timer's `Seconds Till Next
     Execute`; a series action's `Next Action Index`; a `CSeriesAI`'s
-    `Current AI`; a `CLimitedTimeAI`'s `Time Left`; an officer's orders
-    in their `CPlayerAI`'s `AIs`, empty in both saves looked at.
+    `Current AI`; a `CLimitedTimeAI`'s `Time Left`; an officer's order
+    in their `CPlayerAI`'s `AIs`, a `CPlayerMoveToPos` whose `Final
+    Pos` is the place clicked (`0x53b1d0`, `0x5b7e50`), empty in both
+    saves looked at.
   - a map's characters as they stand: `Cur Damage`, their hit points
     (the model's `Hit Points` by another name, one field, `+0x88`,
     `0x4943b0`), their facing, their `Inventory` of items with their
     counts (`Rounds`), charge (`Current Energy`) and `Weapon Setting`, a
-    team member's `Team Member Move State`, an enemy's `CBorgAI` and its
+    team member's `Team Member Move State` (0 crouching, 1 walking, 2
+    running, 3 running as sent with Ctrl, `0x4aa000`), an enemy's `CBorgAI` and its
     `Current State`.
 - **`<name>.DSC`**, a `CSaveGameDescription` (`0x553cf0`, written by
   `0x40d7b0`): `Version`, `Mission Time`, `Total Time`, `Mission`,
   `Mission Name`, `Mission Desc`, `Is In Game`, `Is Quick Save`; its
   `Total Time` is the game's clock, `Simulation Time` (`0x5c7bc4` reads
   the same `+0x118`), so a Mission 1 save's is a moment past its
-  mission's time.
+  mission's time. The clock runs on from one mission to the next: Star
+  Trek Start New Game keeps it across the reset in Start New Game
+  (`0x5c3966`, `0x4f8540`), and only Read Save Game sets it to 0
+  before the save's is read (`0x4f790e`); so `Total Time` less
+  `Mission Time` is the time of the missions before.
 - **`<name>.frm16`**, the map's picture, as the screen's depth names it
   (`0x4b32a0`: `.frm`, `.frm16`, `.frm24`, `.frm32`; the game runs in 16
   bits).
@@ -864,18 +872,18 @@ ID`, `0x40d8f7`).
   time. What Reluva reads from a map's parts comes back as saved: where
   they are and whether they're there, the characters' hit points, the
   enemies' states, and each officer's facing, move and items with their
-  counts, charge and setting (`MapScreen::restoreOfficer`); a move state
-  of 0 taken as crouching, 1 walking and 2 running *(inferred)*, and how
-  long each has stood there. What was under way comes back too
+  counts, charge and setting (`MapScreen::restoreOfficer`); their move
+  state, 3 as running, the move it stood in for not being saved; how
+  long each has stood there; and the place each was ordered to, walked
+  on to once all are in place. What was under way comes back too
   (`MapScreen::restoreUnderway`), by the parts' `Object ID`s: the
   actions waiting in each map's queue, at their time less the clock's;
   each series action's next; a touching trigger's one in it and its next
-  repeat, on the clock, as every one looked at is past it *(inferred)*; an
+  repeat, on the clock; an
   enemy's `CSeriesAI` at its AI and a `CLimitedTimeAI`'s time gone; and
   the officers chosen, the first by `Handle` the one shown
-  *(inferred)*. Still afresh: the officers' orders, which neither save
-  has to read; an enemy's other AIs' progress; the noises, as the
-  program saves none.
+  *(inferred)*. Still afresh: an enemy's other AIs' progress; the
+  noises, as the program saves none.
 
 ## Sources and checks
 
@@ -900,7 +908,5 @@ ID`, `0x40d8f7`).
 
 ## Open questions
 
-- **The original's saves:** whether the game's clock runs on from one
-  mission to the next, so that it less `Mission Time` is the time of
-  the missions done; what the move states' numbers mean; and how an
-  officer's order under way is saved.
+- **The original's saves:** which of the officers chosen is the one
+  shown as a save is read, `Currently Selected`'s first taken.
