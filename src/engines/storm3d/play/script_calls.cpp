@@ -41,6 +41,17 @@ std::optional<size_t> MissionView::unitOfHandle(int32_t handle) const {
     return unit;
 }
 
+void MissionView::headFor(size_t unit, const gfx::Vec3 &point) {
+    // By the planner's way, as the player's ships go: the program's path
+    // order hands its path to 0x42c4d0 (0x426e78), which plans to its
+    // point (0x42c6b6). Assimilation's cubes, sent on from its opening, go
+    // round the Metreon gas, not through it.
+    Movement::Ship &ship = _ships[unit];
+    const std::vector<gfx::Vec3> way = Movement::plan(_terrain, ship.at, point);
+    ship.goal = way.empty() ? point : way.back();
+    ship.route.assign(way.begin(), way.empty() ? way.end() : way.end() - 1);
+}
+
 std::optional<gfx::Vec3> MissionView::placeOfHandle(int32_t handle) const {
     if (auto unit = unitOfHandle(handle))
         return *unit < _ships.size() ? _ships[*unit].at : _scene.units()[*unit].at;
@@ -161,9 +172,8 @@ std::optional<uint32_t> MissionView::scriptCall(const std::string &name, const M
             o.kind = ScriptOrder::Kind::kPath;
             o.path = args.text(1);
             _scriptOrders[*unit] = o;
-            Movement::Ship &ship = _ships[*unit];
-            ship.goal = it->second.front();
-            ship.waiting = Movement::kSetOff;
+            headFor(*unit, it->second.front());
+            _ships[*unit].waiting = Movement::kSetOff;
         } else if (auto at = placeOfHandle(args.integer(1))) {
             scriptOrder(*unit);
             // To a wormhole, or a point within 5 of one, is through it (0x425b7e).

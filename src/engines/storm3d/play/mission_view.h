@@ -881,6 +881,7 @@ private:
     void addFighter(const std::string &odf);
     void fight(double seconds);
     int liveUnitAt(const gfx::Mat4 &viewProj, int x, int y) const; // unitAt's, but not a destroyed one
+    void headFor(size_t unit, const gfx::Vec3 &point);             // a script's ship sent there, by the planner's way
     gfx::Mat4 pickingViewProj() const;                             // the camera's, as clicks are picked by
     // by: the slot of the player whose shot it was; selfDestruct: its radius, if it destroyed itself
     void destroy(size_t unit, int by, float selfDestruct = 0);
