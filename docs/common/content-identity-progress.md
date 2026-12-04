@@ -735,6 +735,21 @@ primary classification. No recovery or deletion is performed.
 Bounds are provisional common policy. Draft inventory and cross-file
 coordination remain separate work. Native checks pending.
 
+### Target-aware profile rename and duplication
+
+Add checked lifecycle entry points for ordinary inactive and selected
+profiles. Require a current main configuration snapshot, matching
+target identity, usable lifecycle inventory and exact profile revision.
+Refuse incomplete or retained migration profiles, preserve selection
+and choices on rename, and allocate a fresh identity on duplication.
+Detailed rename results retain persistence failure semantics and
+leave caller output unchanged unless committed. Fixtures cover stale
+main and profile snapshots, migration refusal, injected rename failure,
+stable selected identity and successful duplication. Low-level
+persistence helpers remain available to explicit recovery callers.
+The caller must coordinate main and profile writers; snapshot checks
+do not establish an atomic cross-file lock. Native checks pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

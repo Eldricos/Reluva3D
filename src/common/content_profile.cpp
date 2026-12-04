@@ -902,6 +902,61 @@ Error duplicateStoredContentProfile(const std::filesystem::path &root, const Sto
     return createStoredContentProfile(root, current.targetId, name, current.choices, out);
 }
 
+namespace {
+
+Error inspectMutableTargetProfile(const Config &config, const std::string &target,
+                                  const std::filesystem::path &root,
+                                  const StoredContentProfile &expected, StoredContentProfile &out) {
+    if (Error e = config.checkRecoverableSnapshot())
+        return e;
+    if (expected.revision.empty() || config.get(target, "content.target_id") != expected.targetId)
+        return Error::fail("Current target-owned profile revision required");
+    std::vector<ContentProfileInventoryEntry> inventory;
+    if (Error e = inspectContentProfileInventory(config, target, root, inventory))
+        return e;
+    for (const auto &entry : inventory) {
+        if (entry.profile.profileId != expected.profileId)
+            continue;
+        if (!entry.primaryUsable ||
+            (entry.state != ContentProfileLifecycle::kInactive &&
+             entry.state != ContentProfileLifecycle::kSelected))
+            return Error::fail("Profile lifecycle requires explicit recovery");
+        if (entry.profile.revision != expected.revision)
+            return Error::fail("Profile changed since inspection");
+        if (Error e = config.checkRecoverableSnapshot())
+            return e;
+        out = entry.profile;
+        return Error::success();
+    }
+    return Error::fail("Profile not found in target inventory");
+}
+
+} // namespace
+
+ConfigSaveResult renameTargetContentProfile(const Config &config, const std::string &target,
+                                           const std::filesystem::path &root,
+                                           const StoredContentProfile &expected, std::string_view name,
+                                           StoredContentProfile &out, ConfigSaveFault fault) {
+    StoredContentProfile next;
+    if (Error e = inspectMutableTargetProfile(config, target, root, expected, next))
+        return {ConfigSaveState::kFailed, std::move(e)};
+    next.name = name;
+    auto result = writeStoredContentProfileDetailed(root, next, std::move(fault));
+    if (result.state == ConfigSaveState::kCommitted)
+        out = std::move(next);
+    return result;
+}
+
+Error duplicateTargetContentProfile(const Config &config, const std::string &target,
+                                    const std::filesystem::path &root,
+                                    const StoredContentProfile &expected, std::string_view name,
+                                    StoredContentProfile &out) {
+    StoredContentProfile current;
+    if (Error e = inspectMutableTargetProfile(config, target, root, expected, current))
+        return e;
+    return duplicateStoredContentProfile(root, current, name, out);
+}
+
 Error migrateContentProfile(Config &config, const std::string &target, const std::string &legacyId,
                             const std::filesystem::path &root, const std::string &displayName,
                             const std::map<std::string, std::string> &localIds, StoredContentProfile &out,
