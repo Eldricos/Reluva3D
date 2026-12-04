@@ -1645,9 +1645,9 @@ void MissionView::think(double seconds) {
         if (def.load(e.type + ".odf", loader))
             continue;
         if (def.number("enginesHitPoints") > 0) {
-            // A ship: from a builder of its with nothing on order.
+            // A ship: from a crewed builder of its with nothing on order.
             for (size_t i = 0; i < units.size(); ++i) {
-                if (units[i].slot != c.slot || _dead[i] || !_queues[i].empty())
+                if (units[i].slot != c.slot || _dead[i] || disabled(i) || !_queues[i].empty())
                     continue;
                 const std::vector<std::string> items = buildItemsOf(units[i].odf);
                 if (std::find(items.begin(), items.end(), e.type) == items.end())
@@ -2396,10 +2396,11 @@ void MissionView::build(double seconds) {
         ++i;
     }
     // A ship is paid for as it starts; short, it waits *(inferred: what
-    // starts it again wasn't found)*.
+    // starts it again wasn't found)*. A derelict builder's systems are off
+    // (0x463410), so its work waits for a crew *(inferred)*.
     std::vector<std::pair<size_t, std::string>> done;
     for (auto &[builder, queue] : _queues) {
-        if (queue.empty())
+        if (queue.empty() || disabled(builder))
             continue;
         if (!queue.front().paid) {
             Hud::Resources *bank = builder < _scene.units().size() ? bankOf(_scene.units()[builder].slot) : nullptr;

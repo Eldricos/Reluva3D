@@ -235,6 +235,18 @@ these phases start from, is in [formats/install.md](formats/install.md).
    ships sent to attack decloaking, a move order ending a chase, the
    stations' taken cells worked out once and the game files read
    once were fixed on the way; its run in the original is left.
+   Resurrection (Borg 1) won in Reluva at about 5180 seconds: three
+   freighters, a shipyard and some twenty Spheres; the cloning
+   facility drained by two Assimilators' Auto-Assimilator and taken
+   by Transport once the turrets, yards and destroyers about it were
+   gone (taken earlier, the scripted arrivals shot it down, and
+   Spheres left near it before it was ours shot it to a wreck, which
+   loses); a cube from an Advanced Assembly Matrix brought within 200
+   for Locutus; then every Dominion unit not derelict destroyed, the
+   last battleship on its patrol loop met at its next point each
+   time, as a chase at its own speed never closes. A derelict
+   shipyard building ships was fixed on the way; its run in the
+   original is left.
    Left: the other missions played
    to their ends and set beside the original's, each wanting a script;
    the saves' records of stations, shots and effects checked on a save

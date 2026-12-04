@@ -170,7 +170,10 @@ the one being built, paid back whole if it was paid for. The computer's
 voice says each as the program does
 ([formats/events.md](../formats/events.md)), short once an item; what
 starts an item put off again isn't known: it's tried each frame. A computer player orders only what it can pay for at
-once.
+once. A derelict builder builds nothing, its work held till it has a
+crew again, and the computer orders nothing from one *(inferred: a
+derelict's systems are off, 0x463410)*: without this, Resurrection's
+Jem'Hadar yard, drained to no crew, kept sending out destroyers.
 
 A ship that moves places a station instead: the station's model at the
 pointer with the cells (`takenCellsOf`, `siteCellsOf`; a click on a
