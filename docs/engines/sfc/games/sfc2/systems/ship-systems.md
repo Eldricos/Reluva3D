@@ -7,8 +7,9 @@
 A ship's systems are made from its row in `shiplist.txt` when a battle
 starts ([shiplist.md](../formats/shiplist.md#in-a-battle)): each a count
 of boxes. This page says how they are kept, how damage reaches them
-through the shields and the damage chart, how they make power, and how
-the battle's display shows the shields. Repair isn't traced yet.
+through the shields and the damage chart, how they are repaired, how
+they make and store power, and how the battle's display shows the
+shields.
 
 ## How it works
 
@@ -64,49 +65,61 @@ it came from, the points and a type *(from the code)*:
    battle's random numbers (0x86a794) choose a row, 2-12; the row's
    column, kept for each row, chooses a system. If that system has a box
    left, it loses one; if not, the column moves on and the next is
-   tried. Past the thirteenth column the point goes to 0x4472aa, not
-   traced *(from the code)*.
+   tried. A point that runs past the thirteenth column is lost: the call
+   there (0x4472aa) only writes a line to a debug log, when one is open
+   (0x869e2d). Once ExcessDamage has no box left, the rest of the hit's
+   points are dropped (0x4461a6) *(from the code)*.
 
-Points that pass the shields are kept at +0x9a8. Hits of types 5 to 7
-first roll a single die, and on a 1 take a special result instead: a
-random heavy-weapon mount on a 10, others for 2, 3, 11 and 12 not
-traced (0x445dc2) *(from the code)*.
+Points that pass the shields are kept at +0x9a8.
+
+**Hits of types 5 to 7** never use the chart: the test meant to send
+some of them there (0x445c9a) lets none through. Each point rolls a die
+instead (0x445c59) *(from the code)*:
+
+| Die | Hits |
+|---|---|
+| 1 | Rolls 2d6: 2 or 12 the bridge, 3 Scanners, 11 Sensors; 4 a Torp mount and 7 a Phaser mount, either only one that can bear on the hit's direction (the weapon's +0x1ec); 10 a Drone mount; 5, 6, 8 and 9 nothing |
+| 2 | Rolls again: 1 Impulse, 2 APR, 3 or 4 a warp engine (by the hit's side, else the center), 5 or 6 nothing |
+| 3-6 | Nothing |
+
+What the types are isn't traced; in the battle watched, almost every
+hit was type 0.
 
 ### The damage chart
 
 At 0x7b2394 in 1.0: 11 rows of 13 entries, each the system's code in
 the low seven bits and a flag in 0x80 *(from the code)*. Each row's
-place is kept in 11 bytes at 0x869db8 and set back to the first column
+place is kept in 11 words at 0x869db8, shared by every ship, and set back to the first column
 when the time (0x86a7e8) passes the ship's +0x948, so a volley walks
-down a row and the next one starts it again *(from the code)*. A flagged
-entry (bold below) is passed over once it has been hit, so takes one
-box a volley, where an unflagged one is hit again by the next point on
-that row *(inferred)*.
+down a row and the next one starts it again. After a hit, a flagged
+entry (bold below) moves the row on, so it takes one box a volley; an
+unflagged one keeps the row's place, so the next point on that row
+hits it again (0x4461b1) *(from the code)*.
 
 | Roll | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 2 | **Bridge** | **Bridge** | **Sensor** | **Dam con** | **C hull** | L warp | Transp | Tractor | Shuttle | Lab | F hull | R warp | Excess |
-| 3 | **Heavy A** | **Phaser** | Impulse | L warp | R warp | C hull | Shuttle | **Dam con** | C warp | Lab | Battery | Phaser | Excess |
+| 3 | **Drone** | **Phaser** | Impulse | L warp | R warp | C hull | Shuttle | **Dam con** | C warp | Lab | Battery | Phaser | Excess |
 | 4 | **Phaser** | **Transp** | R warp | Impulse | F hull | C hull | L warp | APR | Lab | Transp | Probe | C warp | Excess |
-| 5 | **R warp** | C hull | Cargo | Battery | Shuttle | **Heavy B** | L warp | Impulse | R warp | Tractor | Probe | Weapon | Excess |
+| 5 | **R warp** | C hull | Cargo | Battery | Shuttle | **Torp** | L warp | Impulse | R warp | Tractor | Probe | Weapon | Excess |
 | 6 | F hull | Impulse | Lab | L warp | **Sensor** | Tractor | Shuttle | R warp | Phaser | Transp | Battery | Weapon | Excess |
 | 7 | Cargo | F hull | Battery | C warp | Shuttle | APR | Lab | Phaser | Warp | Probe | C hull | Weapon | Excess |
 | 8 | C hull | APR | Shuttle | R warp | **Scanner** | Tractor | Lab | L warp | Phaser | Transp | Battery | Weapon | Excess |
-| 9 | **L warp** | F hull | Cargo | Battery | Lab | **Heavy A** | R warp | Impulse | L warp | Tractor | Probe | Weapon | Excess |
+| 9 | **L warp** | F hull | Cargo | Battery | Lab | **Drone** | R warp | Impulse | L warp | Tractor | Probe | Weapon | Excess |
 | 10 | **Phaser** | **Tractor** | L warp | Impulse | C hull | F hull | R warp | APR | Lab | Transp | Probe | C warp | Excess |
-| 11 | **Heavy B** | **Phaser** | Impulse | R warp | L warp | F hull | Tractor | **Dam con** | C warp | Lab | Battery | Phaser | Excess |
+| 11 | **Torp** | **Phaser** | Impulse | R warp | L warp | F hull | Tractor | **Dam con** | C warp | Lab | Battery | Phaser | Excess |
 | 12 | **Bridge** | **Bridge** | **Scanner** | **Probe** | **F hull** | R warp | Transp | Shuttle | Tractor | Lab | C hull | L warp | Excess |
 
-What each code hits, by the code that applies it (0x4463f3)
-*(from the code)*:
+The names in the table are ours, for the codes. What each code hits,
+by the code that applies it (0x4463f3) *(from the code)*:
 
 | Code | In the table | Hits |
 |---|---|---|
 | 0-76 but 12 | Transp (13), Shuttle (16), Battery (24), Lab (25), Cargo (27), Probe (51) | The system in that slot, if it has a box |
 | 12 | Excess | Cargo while it has a box; then ExcessDamage, and four more of its boxes when 0x414539 gives under 10; never when the ship's +0x6b8 object gives 21 or 23 at +0x870, the hull types Planet and Star *(inferred)* |
-| 77 | Weapon | Rolls 2d6 again: 4-6 as Heavy B, 8-10 as Heavy A, else as Phaser |
-| 78 | Heavy A | The first of mounts 1-10, from a random one, whose weapon passes its +0x7c test |
-| 79 | Heavy B | The same, by its +0x78 test |
+| 77 | Weapon | Rolls 2d6 again: 4-6 as Torp, 8-10 as Drone, else as Phaser |
+| 78 | Drone | The first of mounts 1-10, from a random one, whose weapon passes its +0x7c test |
+| 79 | Torp | The same, by its +0x78 test |
 | 80 | Warp | A warp engine, chosen by the hit's side |
 | 81 | Phaser | One of mounts 11-25, from a random one |
 | 82 | F hull | Forward hull, else aft hull, else Barracks |
@@ -119,16 +132,71 @@ What each code hits, by the code that applies it (0x4463f3)
 | 96, 97 | Dam con | DamageControl, InternalRepair (97 not in the table) |
 | 99 | Tractor | The tractor group |
 
-What sets Heavy A's weapons apart from Heavy B's isn't traced: the
-board game's chart, which this one follows in shape, has a torpedo and a
-drone column *(guessed)*.
+The weapon's two tests read its number in the weapons list (+0xc, set
+by +0x2c at 0x504c20) *(from the code)*: Drone's (+0x7c, 0x44c7ca)
+passes the drone racks (DroA to DroVI, 21-30), the Hellbore (9) and the
+ESG (17); Torp's (+0x78, 0x44c7ae) passes every other weapon from 0 to
+20, the Shuttles and Fighters among them. Phaser mounts are 11-25
+whatever they hold.
+
+### Repair
+
+Each system that can be repaired keeps its health as 128 a box (+0x10,
+its most at +0x14) and its repair fields, by the names the game's own
+serializer gives them (0x4382f0) *(from the code)*:
+
+| Offset | Name | What |
+|---|---|---|
+| +0x58 | `fSubSystemToRepairID` | In a group, the member being repaired |
+| +0x5c | `fRepairMode` | Nonzero while it is being repaired (bit 0x10 alone doesn't count, 0x4316d6) |
+| +0x60 | `fExcessRepair` | Repair points given and not yet spent |
+| +0x6c | `fStandardRepairCostPerBox` | Points a box costs |
+| +0x70 | `fStandardRepairCostPerHealth` | The same for a 128th of a box |
+| +0x74 | `fRepairToThisHealth` | How far repair goes |
+| +0x78 | `fHowImportantAmIToRepair` | Its weight when a group chooses |
+
+- **Spending points** (+0x15c, 0x437f6f): points given add to
+  `fExcessRepair`; while it holds a 128th's cost and the health is short
+  of `fRepairToThisHealth`, a 128th is restored. A group passes them to
+  the member it is repairing, chosen at random, weighted by its missing
+  health times `fHowImportantAmIToRepair` (0x437e9b) *(from the code)*.
+- **What a box costs**, seen: a shield 1, APR 4, impulse 5, warp 10,
+  phasers 3 or 4. The weights seen: warp 2, phasers 12 or 30, the others
+  1 *(confirmed)*.
+- **Damage control** works each tick (vtable +0x98, 0x433bb0):
+  - **Shields:** a damaged facing is put under repair by itself (mode 4)
+    and given 0.5 points a second (0x433abd), so a box in 2 seconds. It
+    is 0.75 when the system in slot 25 has 4 or more (+0x24), and 0.5
+    more when the officer group's second officer is at level 5 (+0x188)
+    *(from the code)*; 0.5 seen *(confirmed)*.
+  - **Engines** under repair are given 3.2 points a second: a warp box
+    in about 3 seconds, impulse 1.6, APR 1.25 *(confirmed)*. For 3
+    seconds after 0x433d2c starts it, the first of them gets 32 a second
+    instead; what starts it isn't found *(from the code)*. If no engine
+    is under repair and one is damaged, it chooses one (0x433de6).
+- **Weapons:** a phaser bank was repaired 1 or 3 points a second, given
+  through the officer group's tick (0x4354d2) *(seen, not traced)*.
 
 ### Power
 
 The display's POWER is a point for each engine box: an F-FF's 15 is
 its two warp engines of 6 and impulse of 3, with no APR. SYSTEMS showed
-7.0 at speed 0 with the shields up *(confirmed)*. How the Battery
-stores it, and what each system draws, aren't traced.
+7.0 at speed 0 with the shields up *(confirmed)*.
+
+- **Sharing it** (0x445317, each tick): the systems' object keeps what
+  each use wants and gets, by its serializer's names (0x443caf):
+  `fPowerUsedForSpeed` (+0x79c), `fDesiredPowerForSpeed` (+0x7c0),
+  `fPowerUsedForShields` (+0x7e4), `fDesiredPowerForShields` (+0x808),
+  `fExcessPower` (+0x850), `fTotalDesiredPower` (+0x874),
+  `fTotalPowerUsed` (+0x898) and `fEnginePowerRatio` (+0x904). It
+  shares the power out in five passes (0x4454f0); what's left over
+  charges the Battery, and what's short is drawn from it (0x4455cc)
+  *(from the code)*. The order of the passes isn't followed.
+- **The Battery** holds at most a point a box: its boxes are its
+  capacity (+0x38), its charge at +0x3c. Charging (0x4317ab) adds up to
+  the capacity; drawing (0x431809) gives the asked amount times the
+  tick, at most the charge, and nothing while +0xc0 is 0
+  *(from the code)*.
 
 ### The shields on the display
 
@@ -160,21 +228,26 @@ them or plays a battle.
   (0x40943f) and the systems' object's methods (vtable 0x722030); the
   damage path from the ship's damage method (0x415e45) through the
   shields (0x43b76a) to the chart (0x7b2394) and the code applying its
-  entries (0x4463f3). 2.0.3.6's program for the ADD systems. The board
-  game's published chart only as a guide to what Heavy A and Heavy B
-  might be, marked *(guessed)*.
+  entries (0x4463f3); repair from the repairable systems' methods
+  (0x437e9b, 0x437f6f) and damage control's tick (0x433bb0); power from
+  the sharing code (0x445317) and the Battery's (0x4317ab, 0x431809).
+  The fields' names are the game's own, from its serializers. 2.0.3.6's
+  program for the ADD systems.
 - **How it was checked:** 1.0 hosted, `-fixed-clock`, from a campaign
   save to its first battle and some fire: the damage method watched (77
   hits of 1 to 9 points, mostly type 0, 29 passing the shields; armor
   never reached, as neither ship had any), the display's POWER and
-  SYSTEMS read, and the shield dots counted in screenshots.
+  SYSTEMS read, and the shield dots counted in screenshots. A second
+  run the same way to frame 20,720 watched repair: 8,792 grants of
+  points, each system's cost and weight read as it was repaired, and the
+  rates against the tick's length.
 
 ## Open questions
 
-- Repair: how DamageControl and InternalRepair restore boxes, and how
-  fast.
-- What happens to a point past the chart's last column (0x4472aa), and
-  the special results of types 5 to 7.
-- What tests +0x78 and +0x7c ask of a weapon, which tell Heavy A from
-  Heavy B.
-- How power is shared among the systems, and what the Battery holds.
+- What the damage types are, and so when types 5 to 7 apply.
+- What starts damage control's 32-a-second burst (0x433d2c), and what
+  the slot 25 system and the officer's level do in play.
+- How weapons' repair points are worked out (0x4354d2 on).
+- The order in which power is shared (0x4454f0), and how the display's
+  SYSTEMS figure comes from it.
+- What InternalRepair adds to DamageControl's work.
