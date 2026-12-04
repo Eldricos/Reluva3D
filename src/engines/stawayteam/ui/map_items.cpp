@@ -249,6 +249,11 @@ bool MapScreen::doTask(size_t officer) {
         o.direction = directionOf(o.taskX - o.x, o.taskY - o.y);
         const auto [mx, my] = placeFor(officer, def->deployModel, o.taskX, o.taskY);
         _mines.push_back({def, def->deployModel, mx, my, 0.0f, false, 0.0f, int(officer)});
+        // The audio decoy's panel's wave goes noisy as it's put down
+        // (0x445120; inferred for when).
+        if (_hud && int(officer) == _selected && def->infoRenderer &&
+            def->infoRenderer->className == "CAudioDecoyInfoRenderer")
+            _hud->noisePanel();
         return true;
     }
     if (o.task == Officer::Task::kThrow) {

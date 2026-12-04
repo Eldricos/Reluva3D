@@ -131,6 +131,8 @@ public:
     }
     /** What the chosen officer's weapons' damage is multiplied by: more while they're enhanced. */
     void setEnhancement(float factor) { _enhancement = factor; }
+    /** The audio decoy's panel's wave made noisy, fading back over 2 seconds (0x445120). */
+    void noisePanel() { _waveNoise = kWaveNoiseTime; }
     /** How long till the chosen item goes off, overloaded, in seconds; below 0 it isn't. */
     void setOverload(float secondsLeft) { _overload = secondsLeft; }
     /** A charged item's charge (0-100), and whether it's on. */
@@ -168,6 +170,10 @@ private:
     // The info bar's top on the screen at `now`: rising as it opens.
     int infoTop(uint64_t now);
     bool overInfoBar(int x, int y, uint64_t now);
+    // The audio decoy's panel's wave in its Sound Background.
+    void drawDecoyWave(Surface &screen, const TextObject *panel, int x, int y, uint64_t now);
+    // Whether (x, y) is on the chosen remote mine's DETONATE button.
+    bool overDetonate(int x, int y);
     const image::Image &picture(const std::string &name);
     // The chosen officer's chosen item, and its panel drawn at (x, y).
     const ItemDefinition *chosenItem() const;
@@ -218,6 +224,13 @@ private:
     // generic one's text types out from then.
     std::string _panelShown;
     uint64_t _panelSince = 0;
+    // The audio decoy's panel: its wave's phase, in seconds shown, and the
+    // seconds left of its noise; the time they were last moved on.
+    static constexpr float kWaveNoiseTime = 2.0f; // its noise's seconds (0x445120)
+    float _wavePhase = 0.0f;
+    float _waveNoise = 0.0f;
+    uint64_t _waveLast = 0;
+    uint32_t _waveRandom = 1;
     std::map<std::string, Animation> _sequences; // the panels', by name
     std::map<std::string, Font> _panelFonts;
     // The info bar's corner on the screen, the chosen item's panel's
@@ -232,7 +245,8 @@ private:
     // The points of interest's squares pulse: their size's phase, 0 to 4.
     float _pulse = 0.0f;
     uint64_t _pulseLast = 0;
-    bool _pinned = false; // the info bar raised by its open button
+    bool _pinned = false;       // the info bar raised by its open button
+    bool _detonateHeld = false; // the left button pressed on DETONATE and not let go
     bool _mouseOver = false;
     // Where each item shown is on the screen, and its place in _held.
     struct Slot {

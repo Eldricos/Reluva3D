@@ -242,6 +242,26 @@ officer shown (`0x5b6390`); OVERLOAD likewise goes as a command
 `Default Inventory Item`'s `Weapon Setting`); a map can set an enemy's
 to `Stun` (34 Borg guns).
 
+The remote mine's DETONATE is a toolkit button (`0x48bbb7`), so it
+goes off as the mouse is let go on it, pressed down on it before
+(`0x5ba0e0`); held there it shows `Detonate Press`, solid red without
+its words, as a recording shows it switching within a frame; it has no
+`Hover` picture.
+
+The audio decoy's `CAudioDecoyInfoRenderer` is a generic one, its text
+typed out, with a wave over it (`0x445000`): one green dot a column
+across `Sound Background` less 4 at each side, from the middle of its
+height less 8 (`0x444e60`). For u, 0 to 1 across, the dot's
+sin(u·2π·(n·6 + 4) + t·5) times a quarter of that half-height up, t
+the seconds it's been shown and n the noise left, then
+`Info Bar/Audio Decoy/Sound Background` over it at its `Sound
+Background Pos`. A noise of 2 seconds (`0x445120`) counts down; while
+it lasts, n is half what's left, and each dot's moved besides by a
+random amount within three quarters of the half-height, times
+sin(u·π) and cos((1 − n)·π/2). Reluva starts the noise as a decoy's
+put down by the officer shown *(inferred)*: what calls `0x445120` (the
+renderer's slot `0x6c`) wasn't found.
+
 ### Enhancement and overload
 
 **Weapon Enhancement** (Equipment Enhancement), an engineer's skill, is
@@ -474,8 +494,9 @@ phaser's power cut to its charge, as a recording shows it, its damage
 (`---` set to stun) and range, its overload's
 seconds left, and its STUN or KILL on the toolkit's toggle (`Inventory/Toggle Default` and
 `Press`), a click on it switching the chosen officer's phaser
-*(inferred)*, and OVERLOAD likewise, for a phaser that has it; the remote mine's DETONATE and its
-count; the tricorder's words; the band's charge, as a percentage
+*(inferred)*, and OVERLOAD likewise, for a phaser that has it; the remote mine's DETONATE, going off as
+it's let go, and its count; the audio decoy's wave and noise; the
+tricorder's words; the band's charge, as a percentage
 *(inferred)*, and its button. Each officer's phaser is set as it comes,
 and set to stun it stuns what it hits for its Stun Duration.
 
@@ -595,7 +616,12 @@ colour toward the noise's, b/4 (rounded down) 64ths of the way in
 green, and half that (rounded down) 32nds in red and blue, each rounded
 down, and its lowest bit is set (`0x564d45`). The noise is laid from the
 figure's origin over and over (`0x564c07`). At 1 the figure is all noise
-in its own shape (`0x564ee0`).
+in its own shape (`0x564ee0`). `Transporter Effect`'s last frame is
+black (its pixels average 0, 0, 0) and its middle ones teal (frame 10's
+25, 46, 50), so a figure beaming out is black for the first quarter,
+all noise at the last frame, and green-tinted as it goes, as recordings
+show
+([walkthrough-recording.md](../research/walkthrough-recording.md#elsewhere)).
 
 Reluva draws the noise so, on the parts beamed away and on the team,
 with the parts and the team shown as the behaviour says.

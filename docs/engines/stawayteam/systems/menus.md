@@ -106,6 +106,24 @@ names as `.ogg` (`0x4d515d`), and the sounds' loader likewise with the
 one it's handed (`0x56dc5a`). What's behind the
 buttons is the main menu's screen ([startup.md](startup.md#the-main-menus-screen)).
 
+### The loading screen
+
+As the world starts a mission, loads a save or opens a map, it shows
+`Interface/Loading` (640 by 480) at once and loads behind it
+(`0x5c5816`, `0x4f7921`, `0x4f85e8`). On it, made with the world
+(`0x5c5700`): LOADING (`0x649a48`, through the program's text lookup)
+in Placar Condensed, its right end at x 500 (the drawing's fifth
+argument 2, `0x4b1440`; 1 centres) and its bottom at y 363; and the
+`Loading Spinner` sequence (`Cache/Sequences/Interface`). Showing it
+(`0x4f7860`) draws the picture, then three times the spinner's frame at
+(515, 335) and the screen; the same drawing is the loader's callback
+till it's done (`0x40d5f0`, cleared at `0x4f78c0`). Each call steps the
+spinner a frame, no more, toward the one its time and frame rate give,
+at most once every 50 ms (`0x4f776b`, `0x4f77d1`). A recording shows it
+for about 0.23 s before Mission 16's map, the spinner by LOADING's
+right end
+([walkthrough-recording.md](../research/walkthrough-recording.md#elsewhere)).
+
 ### The confirm dialog
 
 Quit asks "Are you sure you want to exit the game?" (`0x640058`, through
@@ -732,6 +750,10 @@ ID`, `0x40d8f7`).
   its line drawn under it as above. Its states, fading and the label's
   brightness as above, the main menu's at 4 a second; a disabled
   button's shortcut plays nothing.
+- **The loading screen:** `LoadingScreen` (`ui/main_menu.cpp`), shown
+  as above as each map's loaded, the first time it's opened; the
+  spinner's frame by the time alone, the screen shown once a load, not
+  stepped during it, since Reluva's loading has no callback.
 - **The main menu:** `MainMenu` (`ui/main_menu.cpp`), its screen and its
   buttons as above; Enter and Esc press the focused (START NEW GAME to
   start with) and cancel buttons as above, the button's sound played,

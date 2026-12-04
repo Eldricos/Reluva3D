@@ -1531,17 +1531,22 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
     } else if (hud.select >= 0 && _scripts.empty()) {
         // The slots take no clicks while a camera script plays (0x5c3820,
         // 0x5e23c8).
-        if (!_officers[size_t(hud.select)].present) {
-            // One on another of the mission's maps: that map's shown
-            // (inferred).
-            _switchTo = hud.select;
+        const Officer &on = _officers[size_t(hud.select)];
+        const bool shift = (ev.mods & keymod::kShift) != 0;
+        const auto chosen =
+            std::count_if(_officers.begin(), _officers.end(), [](const Officer &o) { return o.chosen; });
+        if (!on.present) {
+            // One on another of the mission's maps: chosen, and the view
+            // set to their map at their place; with Shift, nothing
+            // (0x5c6790, 0x5c6410, 0x5bdfa0).
+            if (!shift)
+                _switchTo = hud.select;
+        } else if (on.chosen && chosen == 1 && !(ev.mods & keymod::kCtrl)) {
+            // The one chosen alone: the view moved to them (0x5c6806).
+            moveCamera(on.x, on.y);
         } else {
-            // A click on an officer's slot chooses them, with Shift adds
-            // them or takes them away; a double click shows them too
-            // (inferred).
-            issue(Command::choose(hud.select, (ev.mods & keymod::kShift) != 0));
-            if (ev.clicks >= 2)
-                moveCamera(_officers[size_t(_selected)].x, _officers[size_t(_selected)].y);
+            // Else they're chosen, with Shift added or taken away.
+            issue(Command::choose(hud.select, shift));
         }
     }
     if (hud.moveCamera)

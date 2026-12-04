@@ -124,7 +124,7 @@ MainMenu::MainMenu(System &sys, Surface &screen, const Archive &data, const std:
                    const TextObject &rules, GameOptions &options, audio::Mixer *mixer, int firstMission,
                    std::filesystem::path saves)
     : _sys(sys), _screen(screen), _data(data), _install(install), _rules(rules), _options(options), _mixer(mixer),
-      _music(data, mixer), _firstMission(firstMission), _saves(std::move(saves)) {
+      _loading(data), _music(data, mixer), _firstMission(firstMission), _saves(std::move(saves)) {
     (void)_pointer.loadFile(data, kPointer);
     const TextObject *menu = menuDefinition(rules, "Main Menu");
     const TextObject *nernies = menu ? menu->object("Nernie") : nullptr;
@@ -771,6 +771,7 @@ MapScreen *MainMenu::openMap(const std::string &name, bool arriving, std::shared
     if (const auto it = _maps.find(key); it != _maps.end())
         return it->second.get();
     const std::string base = "Levels/" + file;
+    showLoading();
     GameMap map;
     if (saved) {
         readMap(std::move(saved), map);
@@ -815,6 +816,29 @@ void MainMenu::showMap(MapScreen *map) {
     _mapScreen = map;
     for (auto &[name, each] : _maps)
         each->setActive(each.get() == map);
+}
+
+LoadingScreen::LoadingScreen(const Archive &data) : _picture(cachePicture(data, "Interface/Loading")) {
+    (void)_font.load(data, kMainFont);
+    (void)_spinner.loadFile(data, "Cache/Sequences/Interface/Loading Spinner.seq16");
+}
+
+void LoadingScreen::draw(Surface &screen, uint64_t now) const {
+    // The picture with LOADING on it, ending at x 500 with its bottom at
+    // y 363 (0x5c5700), then the spinner's frame at (515, 335) by the time
+    // (0x4f7740).
+    clearScreen(screen);
+    blit16(screen, _picture, 0, 0);
+    _font.drawWrapped(screen, 500, 363 - _font.height(), 0, "LOADING", Font::Align::kRight);
+    blitBy(screen, _spinner.at(now), 515, 335);
+}
+
+void MainMenu::showLoading() {
+    // Shown at once, the loading holding the game till it's done (0x4f7860).
+    if (!_loading.loaded())
+        return;
+    _loading.draw(_screen, _sys.getMillis());
+    _sys.updateScreen(_screen);
 }
 
 std::vector<uint8_t> MainMenu::writeWorld() {

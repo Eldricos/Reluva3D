@@ -1752,6 +1752,17 @@ void testSlotAction() {
     CHECK(a.items[0].count == 2 && std::hypot(a.x - b.x, a.y - b.y) <= 30.0f);
     mouse(EventType::kMouseDown, MouseButton::kLeft);
     CHECK(b.chosen && !a.chosen);
+    // Him chosen alone, his slot again moves the view to him (0x5c6806);
+    // with Ann chosen too, it chooses him alone and the view stays.
+    mouse(EventType::kMouseUp, MouseButton::kLeft);
+    screen.moveCamera(1200.0f, 1200.0f);
+    mouse(EventType::kMouseDown, MouseButton::kLeft);
+    mouse(EventType::kMouseUp, MouseButton::kLeft);
+    CHECK(screen.cameraX() == b.x && b.chosen);
+    screen.apply(Command::choose(0, true));
+    screen.moveCamera(1200.0f, 1200.0f);
+    mouse(EventType::kMouseDown, MouseButton::kLeft);
+    CHECK(screen.cameraX() == 1200.0f && b.chosen && !a.chosen);
 }
 
 void testClosest() {
@@ -2734,6 +2745,96 @@ void testFullInventory() {
     CHECK(hud.fullInventory());
     drawn(3600);
     CHECK(!hud.fullInventory());
+}
+
+void testDetonateButton() {
+    // The remote mine chosen, its panel on the bar at (0, 420): DETONATE at
+    // (140, 434), blue (Default) till pressed on, red (Press) while held
+    // over it, going off only as it's let go over it.
+    MemoryArchive data;
+    data.files["Cache/Interface/Screens/Info Bar/Remote Mine/Detonate Default.frm16"] = solidFrame(60, 20, 0x001f);
+    data.files["Cache/Interface/Screens/Info Bar/Remote Mine/Detonate Press.frm16"] = solidFrame(60, 20, 0xf800);
+    const std::string mine = "CStarTrekInventoryItemDefinition\n{\nDisplay In Inventory=1\n"
+                             "Info Renderer=CDetonateInfoRenderer\n{\nDetonate Button Pos=140,14\n}\n}\n";
+    data.files["Inventory/Item Definitions/Remote Mine.txt"] = std::vector<uint8_t>(mine.begin(), mine.end());
+    TextObject rules;
+    CHECK(!readTextObject("CRules\n{\nCustom Rules=CCustomRules\n{\nScreen Pos=0,0\nScreen Size=640,480\n"
+                          "Info Pos=0,480\n}\n}\n",
+                          rules));
+    TeamMember ann;
+    ann.firstName = "Ann";
+    GameHud hud(data, rules, {ann}, "", 1000, 1000);
+    hud.setInventory({{"Remote Mine", 2}}, {{0, 1, {0}}}, 0);
+    Surface s;
+    s.create(640, 480, PixelFormat::kRGBA32);
+    const auto red = [&] {
+        std::fill(s.pixels.begin(), s.pixels.end(), uint8_t(0));
+        hud.draw(s, 0, 0, 500.0f, 500.0f, 400, 400);
+        return s.row(440)[150 * 4] > 200 && s.row(440)[150 * 4 + 2] < 50;
+    };
+    const auto mouse = [&](EventType type, int x) {
+        Event ev;
+        ev.type = type;
+        ev.button = MouseButton::kLeft;
+        ev.mouseX = x;
+        ev.mouseY = 440;
+        return hud.handleEvent(ev, 0).detonate;
+    };
+    CHECK(!red());
+    CHECK(!mouse(EventType::kMouseMove, 150) && !red());
+    CHECK(!mouse(EventType::kMouseDown, 150) && red());
+    CHECK(!mouse(EventType::kMouseMove, 300) && !red());
+    CHECK(!mouse(EventType::kMouseUp, 300) && !red());
+    CHECK(!mouse(EventType::kMouseDown, 150));
+    CHECK(mouse(EventType::kMouseUp, 150) && !red());
+}
+
+void testDecoyWave() {
+    // The audio decoy chosen, its panel at the bar's corner (0, 420), its
+    // Sound Background, see-through, 40x20 at (10, 5) from it: a green dot
+    // a column across its 32 inside, within 1.5 of its middle row (435).
+    // Noisy for 2 seconds after it's put down, then smooth again.
+    MemoryArchive data;
+    const std::vector<std::vector<uint8_t>> clear(20, std::vector<uint8_t>{0x80 | 40});
+    data.files["Cache/Interface/Screens/Info Bar/Audio Decoy/Sound Background.frm16"] =
+        frameFile(40, 20, 0, 0, 0x2024, {clear});
+    const std::string decoy = "CStarTrekInventoryItemDefinition\n{\nDisplay In Inventory=1\n"
+                              "Info Renderer=CAudioDecoyInfoRenderer\n{\nSound Background Pos=10,5\n}\n}\n";
+    data.files["Inventory/Item Definitions/Audio Decoy.txt"] = std::vector<uint8_t>(decoy.begin(), decoy.end());
+    TextObject rules;
+    CHECK(!readTextObject("CRules\n{\nCustom Rules=CCustomRules\n{\nScreen Pos=0,0\nScreen Size=640,480\n"
+                          "Info Pos=0,480\n}\n}\n",
+                          rules));
+    TeamMember ann;
+    ann.firstName = "Ann";
+    GameHud hud(data, rules, {ann}, "", 1000, 1000);
+    hud.setInventory({{"Audio Decoy", 2}}, {{0, 1, {0}}}, 0);
+    Surface s;
+    s.create(640, 480, PixelFormat::kRGBA32);
+    // How far from the middle row the wave goes, -1 if a column hasn't one dot.
+    const auto spread = [&](uint64_t now) {
+        std::fill(s.pixels.begin(), s.pixels.end(), uint8_t(0));
+        hud.draw(s, now, 0, 500.0f, 500.0f, 400, 400);
+        int most = 0;
+        for (int x = 14; x < 46; ++x) {
+            int dots = 0;
+            for (int y = 420; y < 450; ++y)
+                if (s.row(y)[x * 4 + 1] == 255 && s.row(y)[x * 4] == 0) {
+                    ++dots;
+                    most = std::max(most, std::abs(y - 435));
+                }
+            if (dots != 1)
+                return -1;
+        }
+        return most;
+    };
+    CHECK(spread(1000) >= 1 && spread(1000) <= 2 && spread(1300) <= 2);
+    hud.noisePanel();
+    int noisy = 0;
+    for (uint64_t t = 1350; t < 1600; t += 50)
+        noisy = std::max(noisy, spread(t));
+    CHECK(noisy >= 3);
+    CHECK(spread(3300) <= 2);
 }
 
 void testMinePlace() {
@@ -4985,6 +5086,8 @@ static const reluva::test::Suite
                {"foes", [](const std::filesystem::path &) { testFoes(); }},
                {"hostage", [](const std::filesystem::path &) { testHostage(); }},
                {"slot action", [](const std::filesystem::path &) { testSlotAction(); }},
+               {"detonate button", [](const std::filesystem::path &) { testDetonateButton(); }},
+               {"decoy wave", [](const std::filesystem::path &) { testDecoyWave(); }},
                {"walk frames", [](const std::filesystem::path &) { testWalkFrames(); }},
                {"spawn points", [](const std::filesystem::path &) { testSpawnPoints(); }},
                {"commands", [](const std::filesystem::path &) { testCommands(); }},

@@ -152,10 +152,14 @@ measurement could be off, and why.
   empty a few frames, the sparkle about 0.85 s, the officers
   see-through and green-tinted under it and whole about 1.7 s after it
   starts. Beaming out (Mission 10 at 1443.8): all three black for about
-  0.05 s, then the sparkle, gone by about 1.5 s. *seen*
+  0.05 s, then the sparkle, gone by about 1.5 s. *seen*; traced after:
+  the warp's first quarter is all noise, and `Transporter Effect`'s
+  last frames are black, its middle ones teal
+  ([systems/items.md](../systems/items.md)).
 - Mission 16 shows a LOADING screen before its map, about 0.23 s: the
   logo, a yellow planet, LOADING by a blue oval. *seen*; *uncertain*:
-  the recording may be cut there.
+  the recording may be cut there. Traced after: the world shows it as
+  it loads ([systems/menus.md](../systems/menus.md#the-loading-screen)).
 - With the hypospray chosen, the pointer over another officer's slot on
   the team bar is the hypospray's cursor; a click there heals him, at
   once, with no walk, the two already together (Mission 15 at
@@ -164,11 +168,18 @@ measurement could be off, and why.
   `0x5c6640`; [systems/maps.md](../systems/maps.md#the-team-on-the-map)).
 - A click on the slot of an officer on another map shows that map,
   them in the middle of the view, about 0.27 s after it (Mission 10 at
-  174.1–174.4). *seen*
+  174.1–174.4). *seen*; traced after: it's chosen, and the view set to
+  their map at their place (`0x5c6410`, `0x5bdfa0`;
+  [systems/maps.md](../systems/maps.md#the-team-on-the-map)).
 - The remote mine's DETONATE under the pointer is solid bright red with
-  no words, `Detonate Press`'s look (Mission 15 at 1310–1319). *seen*
+  no words, `Detonate Press`'s look (Mission 15 at 1310–1319). *seen*;
+  traced after: a toolkit button, pressed while the mouse is held on it
+  and going off as it's let go there
+  ([systems/items.md](../systems/items.md#gadgets)).
 - The audio decoy's panel: a green trace in a framed box, now a smooth
   wave, now noise, changing every few frames (Mission 15 at 600).
-  *seen*
+  *seen*; traced after: a
+  wave over its noise, the noise as a decoy's put down
+  ([systems/items.md](../systems/items.md#gadgets)).
 - Weapon Enhancement never used in Missions 10 to 18, so no
   enhancement's mark seen. *not seen*

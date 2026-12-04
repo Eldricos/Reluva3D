@@ -76,6 +76,26 @@ private:
 };
 
 /**
+ * The screen shown as a map loads (0x5c5700, 0x4f7860): Interface/Loading,
+ * LOADING in Placar Condensed, and the Loading Spinner sequence turning.
+ */
+class LoadingScreen {
+public:
+    /** Its picture, font and spinner from `data`, which needn't outlive it. */
+    explicit LoadingScreen(const Archive &data);
+
+    /** Whether its picture's there to show. */
+    bool loaded() const { return _picture.w > 0; }
+    /** Draws it, the spinner as it is `now` ms in. */
+    void draw(Surface &screen, uint64_t now) const;
+
+private:
+    image::Image _picture;
+    Font _font;
+    Animation _spinner;
+};
+
+/**
  * The main menu: what Rules.txt's `Main Menu` puts on its screen (its
  * "nernies": movies, looping, and pictures, each at its position), the
  * startup song, and its six buttons. Start New Game asks the difficulty,
@@ -140,6 +160,8 @@ private:
     // Loads one of the original program's saves (game/original_save.h).
     void loadOriginal(const SaveGame &save);
     void showMap(MapScreen *map);
+    // The LOADING screen, shown at once as a map loads.
+    void showLoading();
     void endMaps();
     // Officers sent between the maps, the map shown for one chosen, and a
     // camera script gone on to another map.
@@ -173,7 +195,8 @@ private:
     // The mission's maps, by their names, and the one shown.
     std::map<std::string, std::unique_ptr<MapScreen>> _maps;
     MapScreen *_mapScreen = nullptr;
-    Animation _pointer;                               // Interface/Cursors' Pointer
+    Animation _pointer; // Interface/Cursors' Pointer
+    LoadingScreen _loading;
     const Animation::Picture *_cursorShown = nullptr; // the pointer as it was last set
     std::unique_ptr<DebriefingScreen> _debriefing;
     MusicQueue _music;

@@ -1143,6 +1143,39 @@ void testNotice() {
     CHECK(notice.handleEvent(enter, nullptr) == std::optional<bool>(false));
 }
 
+void testLoadingScreen() {
+    // The picture, LOADING over it ending at (500, 363), and the spinner's
+    // frame at (515, 335) by the time (0x5c5700, 0x4f7740).
+    MemoryArchive data;
+    CHECK(!LoadingScreen(data).loaded());
+    data.files["Cache/Interface/Loading.frm16"] = solidFrame(640, 480, 0x001f);
+    data.files["Cache/Fonts/Placar Condensed.seq16"] = fontFile({solidFrame(3, 5, 0xffff)}, 65);
+    data.files["Cache/Sequences/Interface/Loading Spinner.seq16"] =
+        sequenceFile({solidFrame(6, 6, 0xf800), solidFrame(6, 6, 0x07e0)}, 4.0f);
+    const LoadingScreen loading(data);
+    CHECK(loading.loaded());
+    const auto at = [](const Surface &s, int x, int y) {
+        const uint8_t *p = s.row(y) + x * 4;
+        return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16;
+    };
+    Surface first;
+    first.create(640, 480, PixelFormat::kRGBA32);
+    loading.draw(first, 0);
+    Surface later = first;
+    loading.draw(later, 300);
+    const uint32_t picture = at(first, 5, 5);
+    CHECK(picture != 0);
+    CHECK(at(first, 515, 335) != picture && at(later, 515, 335) != picture);
+    CHECK(at(first, 515, 335) != at(later, 515, 335));
+    bool text = false;
+    for (int y = 340; y < 363; ++y)
+        for (int x = 480; x < 510; ++x)
+            text = text || at(first, x, y) != picture;
+    CHECK(text);
+    for (int x = 480; x < 510; ++x)
+        CHECK(at(first, x, 364) == picture && at(first, x + 30, 350) == picture);
+}
+
 void testFocus() {
     // The escape menu's focus starts on RESUME, made last; Down goes round
     // to CONFIGURE, which Enter then presses (0x5bae31, 0x401e00).
@@ -1247,6 +1280,7 @@ static const reluva::test::Suite
                {"escape menu", [](const std::filesystem::path &) { testEscapeMenu(); }},
                {"music", [](const std::filesystem::path &) { testMusic(); }},
                {"focus", [](const std::filesystem::path &) { testFocus(); }},
+               {"loading screen", [](const std::filesystem::path &) { testLoadingScreen(); }},
                {"notice", [](const std::filesystem::path &) { testNotice(); }},
                {"end game window", [](const std::filesystem::path &) { testEndGameWindow(); }},
                {"campaign", [](const std::filesystem::path &tmp) { testCampaign(tmp); }},

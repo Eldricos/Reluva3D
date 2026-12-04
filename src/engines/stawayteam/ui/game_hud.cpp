@@ -22,6 +22,8 @@ constexpr int kTickHigh = 4;
 // A generic panel's text, characters a second (0x568d68).
 constexpr double kGenericTypeSpeed = 90.0;
 
+constexpr float kPi = 3.14159265f;
+
 // The button box's buttons: Rules.txt's key and the picture shown
 // (Button Box/<name>), as they are before anything's chosen (inferred).
 struct BoxButton {
@@ -155,6 +157,17 @@ bool GameHud::overInfoBar(int x, int y, uint64_t now) {
     return x >= ix && x < ix + bar.w && y >= top && y < iy;
 }
 
+bool GameHud::overDetonate(int x, int y) {
+    const ItemDefinition *item = chosenItem();
+    if (!item || !item->infoRenderer || item->infoRenderer->className != "CDetonateInfoRenderer")
+        return false;
+    int bx = 0;
+    int by = 0;
+    readPoint(item->infoRenderer.get(), "Detonate Button Pos", bx, by);
+    const image::Image &p = picture("Info Bar/Remote Mine/Detonate Default");
+    return x >= _barX + bx && y >= _barY + by && x < _barX + bx + p.w && y < _barY + by + p.h;
+}
+
 GameHud::Result GameHud::handleEvent(const Event &ev, uint64_t now) {
     Result r;
     if (ev.type != EventType::kMouseMove && ev.type != EventType::kMouseDown && ev.type != EventType::kMouseUp)
@@ -208,6 +221,14 @@ GameHud::Result GameHud::handleEvent(const Event &ev, uint64_t now) {
         r.slot = spacing > 0 ? officerInSlot((ev.mouseY - ty) / spacing) : -1;
     }
     _mouseOver = r.used;
+    // DETONATE is a toolkit button: pressed on, it goes off as the button's
+    // let go over it (0x48bbb7, 0x5ba0e0).
+    if (ev.button == MouseButton::kLeft && ev.type == EventType::kMouseDown)
+        _detonateHeld = overDetonate(ev.mouseX, ev.mouseY);
+    if (ev.button == MouseButton::kLeft && ev.type == EventType::kMouseUp) {
+        r.detonate = _detonateHeld && overDetonate(ev.mouseX, ev.mouseY);
+        _detonateHeld = false;
+    }
     r.pause = overPause && ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft;
     if (ev.type != EventType::kMouseDown || ev.button != MouseButton::kLeft)
         return r;
@@ -272,8 +293,6 @@ GameHud::Result GameHud::handleEvent(const Event &ev, uint64_t now) {
             r.breakMeld = onButton("Activate Button Pos", button);
             r.centreMeld = panel->value("Center Button Pos") && onButton("Center Button Pos", button);
         }
-        if (panel->className == "CDetonateInfoRenderer")
-            r.detonate = onButton("Detonate Button Pos", picture("Info Bar/Remote Mine/Detonate Default"));
     }
     if (overInventory) {
         // An item's icon chooses it, the Previous and Next buttons go along
@@ -770,6 +789,47 @@ const Font &GameHud::panelFont(const std::string &name) {
     return it->second;
 }
 
+void GameHud::drawDecoyWave(Surface &screen, const TextObject *panel, int x, int y, uint64_t now) {
+    // Its phase goes on a second a second while it's shown, its noise
+    // back down to none (0x4450e0).
+    const float seconds = float(now - std::min(now, _waveLast)) / 1000.0f;
+    _waveLast = now;
+    _wavePhase += seconds;
+    _waveNoise = std::max(0.0f, _waveNoise - seconds);
+    // A green dot a column inside its Sound Background, 4 in from each
+    // side (0x445000, 0x444e60): a sine a quarter of the half-height high,
+    // 4 waves across, moving 5 radians a second; with noise, more waves
+    // and a jitter of up to 0.75 of the half-height, most in the middle,
+    // both fading with it.
+    const image::Image &frame = picture("Info Bar/Audio Decoy/Sound Background");
+    int bx = 0;
+    int by = 0;
+    readPoint(panel, "Sound Background Pos", bx, by);
+    bx += x;
+    by += y;
+    const int w = frame.w - 8;
+    const float half = float(frame.h - 8) * 0.5f;
+    const float mid = float(by + 4) + half;
+    const float noise = _waveNoise / kWaveNoiseTime;
+    const float waves = noise * 6.0f + 4.0f;
+    const float fade = std::cos((1.0f - noise) * kPi / 2.0f);
+    for (int i = 0; i < w; ++i) {
+        _waveRandom = _waveRandom * 1103515245u + 12345u;
+        const float jitter = (float((_waveRandom >> 8) & 0xffff) / 65535.0f * 1.5f - 0.75f) * half;
+        const float u = float(i) / float(w);
+        const float wave = std::sin(u * 2.0f * kPi * waves + _wavePhase * 5.0f) * half * 0.25f;
+        const int py = int(std::lround(mid + wave + std::sin(u * kPi) * fade * jitter));
+        const int px = bx + 4 + i;
+        if (px >= 0 && py >= 0 && px < screen.w && py < screen.h) {
+            uint8_t *p = screen.row(py) + px * 4;
+            p[0] = 0;
+            p[1] = 255;
+            p[2] = 0;
+        }
+    }
+    blit16(screen, frame, bx, by);
+}
+
 void GameHud::drawItemPanel(Surface &screen, int x, int y, uint64_t now) {
     // The chosen item's Info Renderer: its Background Sequence, and what
     // its kind shows on it (0x534a70).
@@ -800,7 +860,7 @@ void GameHud::drawItemPanel(Surface &screen, int x, int y, uint64_t now) {
     int py = 0;
     const std::string &kind = panel->className;
     const Font &window = panelFont(readText(_custom, "Info Window Font"));
-    if (kind == "CGenericInfoRenderer") {
+    if (kind == "CGenericInfoRenderer" || kind == "CAudioDecoyInfoRenderer") {
         // Its Text, wrapped in its Text Size, typed out at 90 characters a
         // second from when it's shown (0x568d68, 0x4d6987).
         int w = 0;
@@ -812,6 +872,8 @@ void GameHud::drawItemPanel(Surface &screen, int x, int y, uint64_t now) {
         if (window.loaded())
             window.drawWrapped(screen, px, py, w, std::string_view(text).substr(0, std::min(typed, text.size())),
                                Font::Align::kLeft);
+        if (kind == "CAudioDecoyInfoRenderer")
+            drawDecoyWave(screen, panel, x, y, now);
     } else if (kind == "CPhaserInfoRenderer") {
         // Its power: the indicator cut to its energy's share of its width,
         // from the left, red ticks 4 high along its top a shot's Energy Use
@@ -882,9 +944,14 @@ void GameHud::drawItemPanel(Surface &screen, int x, int y, uint64_t now) {
                    "Overload Off Text", "Overload Off Font");
     } else if (kind == "CDetonateInfoRenderer") {
         // Its button, its words on it; and how many mines are left, beside
-        // its Count Text (inferred for the count's place after it).
+        // its Count Text (inferred for the count's place after it). Held
+        // down on, the button's Press picture, red as its words, which go
+        // into it; it has no Hover (a recording, Mission 15 at 1317).
         at("Detonate Button Pos", px, py);
-        blit16(screen, picture("Info Bar/Remote Mine/Detonate Default"), px, py);
+        const bool pressed = _detonateHeld && overDetonate(_mouseX, _mouseY);
+        blit16(screen,
+               picture(pressed ? "Info Bar/Remote Mine/Detonate Press" : "Info Bar/Remote Mine/Detonate Default"), px,
+               py);
         int tx = 0;
         int ty = 0;
         readPoint(panel, "Detonate Button Text Pos", tx, ty);

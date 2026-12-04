@@ -1665,7 +1665,12 @@ standing (`Idle`, by the time) or walking, in front of and behind the
 map's models as they stand; the one chosen has the selection's marker
 (`Interface/Selection`) under them, their slots lit. A click on an
 officer, or their slot on the team bar, chooses them alone, with Shift
-adds them or takes them away, a double click on the slot shows them; a
+adds them or takes them away. The slot goes by the number keys' rule
+(`0x5e1c90`, `0x5c6790`, with its view flag): a click on the one chosen
+alone, without Ctrl, moves the view to them (`0x5c6806`), so a double
+click chooses them and shows them; one on another map is chosen and
+the view set to their map at their place (`0x5c6410`, `0x5bdfa0`),
+with Shift nothing (`0x5c6853`). A
 slot takes no clicks while a camera script plays (`0x5c3820`,
 `0x5e23c8`). The pointer over a slot is over that officer for the
 cursor: the bar sends them as the player's officer under it
@@ -1998,7 +2003,7 @@ and view they had. `Make this map active` only tells the other players
 (`0x5caac0`), and `0x5bf6f0` only sets the map seen
 (`0x4f7ee0`). An officer on another map is out of this one's:
 not drawn, chosen or seen. Their slot chosen on the team bar shows
-their map *(inferred)*. The mission's objectives, end and time are the
+their map, them in the middle of the view, as above. The mission's objectives, end and time are the
 same on all its maps, the time counted while one's shown.
 
 The music (`MusicQueue`, `ui/music.cpp`, played by `MainMenu`): the
