@@ -61,7 +61,9 @@ void JoystickInput::event(const Event &ev) {
 JoystickInput::Frame JoystickInput::frame(const CvarStore &cvars, const std::vector<std::string> &reserved,
                                           const input::BindingAliases &aliases) {
     Frame out;
-    const float threshold = cvars.value("joy_threshold");
+    // Invalid configuration must not prevent neutral rearming or turn rest into movement.
+    const float configured = cvars.value("joy_threshold");
+    const float threshold = std::isfinite(configured) ? std::clamp(configured, 0.0f, 1.0f) : 0.15f;
     if (!_armed) {
         bool neutral = !_buttons && !_hat;
         for (const auto axis : _axes) {

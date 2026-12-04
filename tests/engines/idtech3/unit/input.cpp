@@ -237,6 +237,29 @@ static void testJoystickRearm() {
     CHECK(joy.frame(cvars).y == 127);
 }
 
+static void testJoystickThreshold() {
+    CvarStore cvars;
+    JoystickInput::registerCvars(cvars);
+    cvars.set("in_joystick", "1");
+    JoystickInput joy;
+    Event ev{};
+    ev.type = EventType::kJoyAxis;
+    ev.joyAxis = 1;
+    cvars.set("joy_threshold", "-1");
+    joy.rearm();
+    CHECK(joy.frame(cvars).keys.empty());
+    ev.joyValue = -32768;
+    joy.event(ev);
+    CHECK(joy.frame(cvars).y == 127);
+    cvars.set("joy_threshold", "2");
+    CHECK(joy.frame(cvars).y == 0);
+    cvars.set("joy_threshold", "0.15");
+    CHECK(joy.frame(cvars).y == 127);
+    ev.joyValue = 0;
+    joy.event(ev);
+    CHECK(joy.frame(cvars).y == 0);
+}
+
 void testKeyBindings() {
     using reluva::idtech3::KeyBindings;
     namespace q3key = reluva::idtech3::q3key;
@@ -312,6 +335,7 @@ static const reluva::test::Suite
     kSuite("idtech3.unit.input",
            {
                {"joystick", [](const std::filesystem::path &) { testJoystick(); }},
+               {"joystick threshold bounds", [](const std::filesystem::path &) { testJoystickThreshold(); }},
                {"joystick context rearming", [](const std::filesystem::path &) { testJoystickRearm(); }},
                {"joystick reservations", [](const std::filesystem::path &) { testJoystickReservations(); }},
                {"key bindings", [](const std::filesystem::path &) { testKeyBindings(); }},
