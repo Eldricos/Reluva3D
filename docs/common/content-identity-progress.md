@@ -193,6 +193,19 @@ enumerator. Inspection establishes file availability, not full evidence
 equivalence; resume still checks exact migration evidence. Explicit
 discard and retained-operation release remain open. Tests pending.
 
+### Explicit migration recovery transitions
+
+Retained and abandoned operations can be explicitly reopened after
+rechecking the exact observation and main configuration snapshot.
+Reopening does not activate or create anything. Empty reservations
+can be abandoned without releasing the identity or deleting any data;
+primary, previous, transaction and lock evidence blocks abandonment.
+Existing profiles must instead be retained. Regression coverage
+exercises retain, rejected automatic resume, explicit reopen and
+refusal to abandon a populated reservation. Empty-abandonment fixture
+and execution remain pending. Destructive profile deletion is not
+implemented by these operations.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

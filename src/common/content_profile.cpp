@@ -453,7 +453,7 @@ ContentMigrationObservation inspectContentMigration(const Config &config, const 
     result.evidence = config.get(target, operation + "evidence");
     const auto state = config.get(target, operation + "state");
     if (!validLocalContentId(result.targetId) || !validLocalContentId(result.profileId) ||
-        result.evidence.empty() || (state != "reserved" && state != "complete" && state != "retained"))
+        result.evidence.empty() || (state != "reserved" && state != "complete" && state != "retained" && state != "abandoned"))
         return blocked("Invalid migration reservation");
     for (const auto &other : config.targets())
         if (other != target && config.get(other, "content.target_id") == result.targetId)
@@ -477,6 +477,10 @@ ContentMigrationObservation inspectContentMigration(const Config &config, const 
         if (result.revision.empty())
             return blocked("Completed migration profile is missing");
         result.state = ContentMigrationState::kComplete;
+    } else if (state == "abandoned") {
+        if (!result.revision.empty())
+            return blocked("Abandoned migration unexpectedly has a profile");
+        result.state = ContentMigrationState::kAbandoned;
     } else if (state == "retained") {
         result.state = ContentMigrationState::kRetained;
     } else {
@@ -499,6 +503,58 @@ Error retainContentMigration(Config &config, const std::string &target,
         return Error::fail("Cannot retain a selected migration");
     Config next = config;
     next.set(target, "content.migration." + expected.legacyId + ".state", "retained");
+    if (Error e = next.saveRecoverable())
+        return e;
+    config = std::move(next);
+    return Error::success();
+}
+
+Error reopenContentMigration(Config &config, const std::string &target,
+    const std::filesystem::path &root, const ContentMigrationObservation &expected) {
+    if (Error e = config.checkRecoverableSnapshot())
+        return e;
+    if (expected.state != ContentMigrationState::kRetained &&
+        expected.state != ContentMigrationState::kAbandoned)
+        return Error::fail("Only retained or abandoned migrations can be reopened");
+    if (inspectContentMigration(config, target, expected.legacyId, root) != expected)
+        return Error::fail("Migration changed since inspection");
+    if (config.has(target, "content.active_profile"))
+        return Error::fail("Cannot reopen migration with an explicit selection");
+    Config next = config;
+    next.set(target, "content.migration." + expected.legacyId + ".state", "reserved");
+    if (Error e = next.saveRecoverable())
+        return e;
+    config = std::move(next);
+    return Error::success();
+}
+
+Error abandonEmptyContentMigration(Config &config, const std::string &target,
+    const std::filesystem::path &root, const ContentMigrationObservation &expected) {
+    if (Error e = config.checkRecoverableSnapshot())
+        return e;
+    if ((expected.state != ContentMigrationState::kReserved &&
+         expected.state != ContentMigrationState::kRetained) || !expected.revision.empty())
+        return Error::fail("Only empty migration reservations can be abandoned");
+    if (inspectContentMigration(config, target, expected.legacyId, root) != expected)
+        return Error::fail("Migration changed since inspection");
+    if (config.get(target, "content.active_profile") == expected.profileId)
+        return Error::fail("Cannot abandon a selected migration");
+    // Do not discard a previous generation or other recovery evidence.
+    std::filesystem::path path;
+    if (Error e = contentProfilePath(root, expected.targetId, expected.profileId, path))
+        return e;
+    for (const auto *suffix : {"", ".previous", ".transaction", ".lock"}) {
+        auto entry = path;
+        entry += suffix;
+        std::error_code ec;
+        const auto status = std::filesystem::symlink_status(entry, ec);
+        if (ec == std::errc::no_such_file_or_directory)
+            continue;
+        if (ec || std::filesystem::exists(status))
+            return Error::fail("Migration has recovery evidence; retain instead");
+    }
+    Config next = config;
+    next.set(target, "content.migration." + expected.legacyId + ".state", "abandoned");
     if (Error e = next.saveRecoverable())
         return e;
     config = std::move(next);

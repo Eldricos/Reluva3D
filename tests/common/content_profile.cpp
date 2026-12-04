@@ -2284,6 +2284,15 @@ void testMigration(const std::filesystem::path &tmp) {
     CHECK(operation.state == ContentMigrationState::kProfileReady);
     CHECK(operation.profileId == reserved);
     CHECK(activateStoredContentProfile(retry, "game", root, reserved, operation.revision));
+    CHECK(abandonEmptyContentMigration(retry, "game", root, operation));
+    CHECK(!retainContentMigration(retry, "game", root, operation));
+    const auto retained = inspectContentMigration(retry, "game", "old", root);
+    CHECK(retained.state == ContentMigrationState::kRetained);
+    CHECK(retained.profileId == reserved);
+    CHECK(retained.revision == operation.revision);
+    CHECK(migrateContentProfile(retry, "game", "old", root, "Migrated", mapping, migrated));
+    CHECK(!reopenContentMigration(retry, "game", root, retained));
+    CHECK(inspectContentMigration(retry, "game", "old", root).state == ContentMigrationState::kProfileReady);
     CHECK(migrateContentProfile(retry, "game", "old", root, "Changed", mapping, migrated));
     CHECK(!migrateContentProfile(retry, "game", "old", root, "Migrated", mapping, migrated));
     CHECK(migrated.profileId == reserved);
