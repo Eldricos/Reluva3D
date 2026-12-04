@@ -1417,15 +1417,22 @@ void LevelView::handleEvent(const Event &ev) {
         if (!_play->consoleKey(left ? 1 : 2, down))
             _play->pressKey(left ? "LeftMouse" : "RightMouse", down);
     } else if (ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft) {
-        _dragging = true;
+        _dragging = !gameplayInputActive() || !input::reservesNativeBinding(_inputReserved, "mouse:left", {});
         _lastX = ev.mouseX;
         _lastY = ev.mouseY;
     } else if (ev.type == EventType::kMouseUp && ev.button == MouseButton::kLeft) {
         _dragging = false;
     } else if (ev.type == EventType::kMouseMove && _dragging && _play && !_freeCam) {
         // Playing, the mouse's movement goes to the player's input.
-        _mouseDx += float(ev.mouseX - _lastX);
-        _mouseDy -= float(ev.mouseY - _lastY);
+        const float dx = float(ev.mouseX - _lastX);
+        const float dy = float(ev.mouseY - _lastY);
+        if (gameplayInputActive()) {
+            _mouseDx += input::unreservedMouseMotion(_inputReserved, 'x', dx);
+            _mouseDy -= input::unreservedMouseMotion(_inputReserved, 'y', dy);
+        } else {
+            _mouseDx += dx;
+            _mouseDy -= dy;
+        }
         _lastX = ev.mouseX;
         _lastY = ev.mouseY;
     } else if (ev.type == EventType::kMouseMove && _dragging) {

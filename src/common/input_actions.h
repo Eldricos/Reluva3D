@@ -53,6 +53,9 @@ bool reservesNativeBinding(const std::vector<std::string> &bindings, const std::
 /** Whether a physical key is reserved by a binding, including a modified chord. */
 bool reservesNativeKey(const std::vector<std::string> &bindings, uint32_t key);
 
+/** Preserve unclaimed mouse motion directions for native gameplay. */
+float unreservedMouseMotion(const std::vector<std::string> &bindings, char axis, float delta);
+
 /** Mask reserved native controls selected by the bit masks; leave source metadata intact. */
 void maskReservedController(GamepadState &state, const std::vector<std::string> &reserved,
                             const BindingAliases &eventAliases, uint32_t axisMask = 0x3f, uint32_t buttonMask = ~0u,

@@ -181,6 +181,17 @@ void testCombinedEventArbitration() {
     CHECK(resolver.value("event") == 1);
 }
 
+void testNativeMouseReservation() {
+    const std::vector<std::string> reserved = {"motion:x+", "motion:y", "mouse:left"};
+    CHECK(input::unreservedMouseMotion(reserved, 'x', 8) == 0);
+    CHECK(input::unreservedMouseMotion(reserved, 'x', -8) == -8);
+    CHECK(input::unreservedMouseMotion(reserved, 'y', 8) == 0);
+    CHECK(input::unreservedMouseMotion(reserved, 'y', -8) == 0);
+    CHECK(input::unreservedMouseMotion({}, 'x', 8) == 8);
+    CHECK(input::reservesNativeBinding(reserved, "mouse:left", {}));
+    CHECK(!input::reservesNativeBinding(reserved, "mouse:right", {}));
+}
+
 void testNativeKeyReservation() {
     const std::vector<std::string> reserved = {"key:Shift+W", "key:LeftCtrl", "pad:GamepadFaceDown"};
     CHECK(input::reservesNativeKey(reserved, 'w'));
@@ -898,6 +909,7 @@ static const reluva::test::Suite kSuite(
         {"stable position capture", [](const std::filesystem::path &) { testStablePosition(); }},
         {"direct gear selection", [](const std::filesystem::path &) { testGearSelection(); }},
         {"resolver state", [](const std::filesystem::path &) { testResolver(); }},
+        {"native mouse reservation", [](const std::filesystem::path &) { testNativeMouseReservation(); }},
         {"native key reservation", [](const std::filesystem::path &) { testNativeKeyReservation(); }},
         {"native controller reservation", [](const std::filesystem::path &) { testNativeControllerReservation(); }},
         {"combined event arbitration", [](const std::filesystem::path &) { testCombinedEventArbitration(); }},

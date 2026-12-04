@@ -790,3 +790,7 @@ Sith now reserves native virtual joystick sources claimed by explicit gameplay
 bindings across both players, respecting axis directions and confirmed aliases.
 Original controller samples remain available to the resolver; native menu
 outputs are unchanged. Shared native masking supports player-qualified tokens.
+
+Unreal gameplay reservations suppress native drag initiation for explicitly
+bound left mouse buttons and mask reserved motion directions before native
+mouse look. Menu mouse dispatch and free-camera dragging remain native.

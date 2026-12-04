@@ -219,6 +219,13 @@ bool reservesNativeKey(const std::vector<std::string> &bindings, uint32_t key) {
     });
 }
 
+float unreservedMouseMotion(const std::vector<std::string> &bindings, char axis, float delta) {
+    if (delta == 0 || (axis != 'x' && axis != 'y'))
+        return delta;
+    const auto token = std::string("motion:") + axis + (delta < 0 ? "-" : "+");
+    return reservesNativeBinding(bindings, token, {}) ? 0.0f : delta;
+}
+
 void maskReservedController(GamepadState &state, const std::vector<std::string> &reserved,
                             const BindingAliases &eventAliases, uint32_t axisMask, uint32_t buttonMask, int player) {
     if (reserved.empty() || player < 0 || player > 1)
