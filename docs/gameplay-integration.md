@@ -839,3 +839,8 @@ The SDL event loop discards keyboard, mouse and text input between focus-loss
 and focus-gain notifications even when automatic focus pause is disabled.
 Window and quit events continue to be processed. A synthetic event queue
 regression checks that input after focus gain remains deliverable.
+
+SDL tracks native key and mouse button presses delivered to the game. Focus
+loss, manual pause and launcher reset clear that ownership; orphan releases
+and keyboard repeats without a delivered press are discarded. Fresh presses,
+matching releases and subsequent native repeat remain available.

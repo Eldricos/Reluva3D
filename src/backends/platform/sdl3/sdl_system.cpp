@@ -238,6 +238,7 @@ void SdlSystem::resetForLauncher() {
     _focusLostPending = false;
     _manualPaused = false;
     _controllerFocusLost = false;
+    clearNativeInput();
     _frameDeadline = 0;
     _confinementAllowed = true;
     SDL_SetWindowMouseGrab(_window, false);
@@ -744,6 +745,7 @@ bool SdlSystem::pollEvent(Event &out) {
             if (_display.manualPause && ev.key.key == SDLK_PAUSE) {
                 if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && _focusPauseAllowed) {
                     _manualPaused = true;
+                    clearNativeInput();
                     suspendControllerInput();
                     _focusLostPending = true;
                     out.type = EventType::kFocusLost;
@@ -761,6 +763,13 @@ bool SdlSystem::pollEvent(Event &out) {
                 bool fs = SDL_GetWindowFlags(_window) & SDL_WINDOW_FULLSCREEN;
                 applyFullscreen(!fs, _gameW, _gameH);
                 updateGameWindowTitle();
+                continue;
+            }
+            if (ev.type == SDL_EVENT_KEY_DOWN) {
+                if (ev.key.repeat && !_deliveredKeys.count(ev.key.key))
+                    continue;
+                _deliveredKeys.insert(ev.key.key);
+            } else if (!_deliveredKeys.erase(ev.key.key)) {
                 continue;
             }
             out.type = ev.type == SDL_EVENT_KEY_DOWN ? EventType::kKeyDown : EventType::kKeyUp;
@@ -792,6 +801,10 @@ bool SdlSystem::pollEvent(Event &out) {
             return true;
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
         case SDL_EVENT_MOUSE_BUTTON_UP:
+            if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN)
+                _deliveredMouseButtons.insert(ev.button.button);
+            else if (!_deliveredMouseButtons.erase(ev.button.button))
+                continue;
             out.type = ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN ? EventType::kMouseDown : EventType::kMouseUp;
             out.button = translateButton(ev.button.button);
             out.mouseX = static_cast<int>(ev.button.x);
@@ -872,6 +885,7 @@ bool SdlSystem::pollEvent(Event &out) {
             return true;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
             _controllerFocusLost = true;
+            clearNativeInput();
             suspendControllerInput();
             SDL_SetWindowMouseGrab(_window, false);
             if (_display.pauseOnFocusLoss && _focusPauseAllowed)

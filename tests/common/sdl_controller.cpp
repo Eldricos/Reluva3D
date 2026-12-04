@@ -980,12 +980,33 @@ void testUnfocusedEventQueue() {
     SDL_Event gained{};
     gained.type = SDL_EVENT_WINDOW_FOCUS_GAINED;
     CHECK(SDL_PushEvent(&gained));
+    keyboard.key.repeat = true;
+    CHECK(SDL_PushEvent(&keyboard));
+    keyboard.type = SDL_EVENT_KEY_UP;
+    keyboard.key.repeat = false;
+    CHECK(SDL_PushEvent(&keyboard));
+    click.type = SDL_EVENT_MOUSE_BUTTON_UP;
+    CHECK(SDL_PushEvent(&click));
+    keyboard.type = SDL_EVENT_KEY_DOWN;
     keyboard.key.key = SDLK_RETURN;
     CHECK(SDL_PushEvent(&keyboard));
+    keyboard.key.repeat = true;
+    CHECK(SDL_PushEvent(&keyboard));
+    keyboard.type = SDL_EVENT_KEY_UP;
+    keyboard.key.repeat = false;
+    CHECK(SDL_PushEvent(&keyboard));
+    click.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    CHECK(SDL_PushEvent(&click));
+    click.type = SDL_EVENT_MOUSE_BUTTON_UP;
+    CHECK(SDL_PushEvent(&click));
     Event out{};
     CHECK(sys.pollEvent(out) && out.type == EventType::kFocusLost);
     CHECK(sys.pollEvent(out) && out.type == EventType::kFocusGained);
-    CHECK(sys.pollEvent(out) && out.type == EventType::kKeyDown && out.key == key::kReturn);
+    CHECK(sys.pollEvent(out) && out.type == EventType::kKeyDown && out.key == key::kReturn && !out.repeat);
+    CHECK(sys.pollEvent(out) && out.type == EventType::kKeyDown && out.key == key::kReturn && out.repeat);
+    CHECK(sys.pollEvent(out) && out.type == EventType::kKeyUp && out.key == key::kReturn);
+    CHECK(sys.pollEvent(out) && out.type == EventType::kMouseDown && out.button == MouseButton::kLeft);
+    CHECK(sys.pollEvent(out) && out.type == EventType::kMouseUp && out.button == MouseButton::kLeft);
 }
 
 void testControllerFocusLoss() {
