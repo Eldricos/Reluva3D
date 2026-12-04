@@ -542,6 +542,18 @@ publication and expects incomplete without recreating the destination.
 This is not a physical identity lock; coordinated writers remain
 required. Current-branch execution remains pending.
 
+### CI compilation correction
+
+CI 2346 on 31d3870 failed Linux and Windows compilation at
+content_transfer.cpp:542: the draft reconciliation caller supplied
+a fifth argument not accepted by Config::reconcileSaveTransactionDetailed.
+The same call was present at 451c894. Remove the extra revision-section
+argument, matching the profile and registry reconciliation callers.
+The domain decoder remains in place; the shared reconciliation function
+still checks the recorded generations. No persistence policy is relaxed.
+Local Git access failed DNS resolution; current build and regression
+results require CI or a working local checkout.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
