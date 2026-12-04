@@ -2208,8 +2208,14 @@ void testStoragePreparation(const std::filesystem::path &tmp) {
     CHECK(std::filesystem::exists(paths.saves / "save.dat"));
     ContentWritablePaths temporary;
     CHECK(!contentWritablePaths(roots, target, profile, "release", std::string(32, 'd'), true, temporary));
+    auto swapped = temporary;
+    std::swap(swapped.saves, swapped.cache);
+    CHECK(prepareContentWritablePaths(swapped, true, sources));
+    CHECK(!std::filesystem::exists(temporary.session));
     CHECK(!prepareContentWritablePaths(temporary, true, sources));
     CHECK(temporary.saves != paths.saves);
+    CHECK(!validContentStorageRoot(root / "trailing" / ""));
+    CHECK(validateContentWriteBoundary(source / "", sources));
     CHECK(contentStorageLifetime(ContentStoragePurpose::kSaves, false) == ContentStorageLifetime::kPersistent);
     CHECK(contentStorageLifetime(ContentStoragePurpose::kCache, false) == ContentStorageLifetime::kRebuildable);
     CHECK(contentStorageLifetime(ContentStoragePurpose::kSaves, true) == ContentStorageLifetime::kSession);

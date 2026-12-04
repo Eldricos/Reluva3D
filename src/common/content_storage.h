@@ -46,7 +46,7 @@ inline bool validContentStorageRoot(const std::filesystem::path &root) {
     if (!root.is_absolute() || root == root.root_path())
         return false;
     for (const auto &part : root.relative_path())
-        if (part == "." || part == "..")
+        if (part.empty() || part == "." || part == "..")
             return false;
     return true;
 }
@@ -236,8 +236,11 @@ inline Error validateContentWritablePaths(const ContentWritablePaths &paths, boo
         if (Error e = validateContentWriteBoundary(dir, sources))
             return e;
     for (size_t i = 0; i < dirs.size(); ++i) {
-        if (temporaryVanilla && i < 4 && dirs[i].parent_path() != paths.session)
-            return Error::fail("Temporary writable directory escapes its session");
+        if (temporaryVanilla && i < 4) {
+            constexpr const char *names[] = {"saves", "settings", "redirected", "cache"};
+            if (dirs[i] != paths.session / names[i])
+                return Error::fail("Temporary writable directory does not match its session purpose");
+        }
         for (size_t j = i + 1; j < dirs.size(); ++j) {
             if (temporaryVanilla && j == 4)
                 continue;
