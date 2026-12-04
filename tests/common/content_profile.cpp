@@ -829,6 +829,41 @@ void testStageRecovery(const std::filesystem::path &tmp) {
     CHECK(Config::confirmStageRecovery(inspection).state == ConfigSaveState::kFailed);
     CHECK(std::filesystem::exists(stage));
     std::filesystem::remove(pending);
+    // Substituting a receipt with identical bytes still invalidates confirmation.
+    std::ifstream receiptInput(receipt, std::ios::binary);
+    const std::string receiptBytes((std::istreambuf_iterator<char>(receiptInput)),
+                                   std::istreambuf_iterator<char>());
+    receiptInput.close();
+    const auto displacedReceipt = tmp / "displaced-receipt";
+    std::filesystem::rename(receipt, displacedReceipt);
+    std::ofstream(receipt, std::ios::binary) << receiptBytes;
+    CHECK(Config::confirmStageRecovery(inspection).state == ConfigSaveState::kFailed);
+    CHECK(std::filesystem::exists(stage));
+    CHECK(!Config::inspectStageRecovery(path, stage, inspection));
+#if !defined(_WIN32)
+    // A late substitution of the reserved directory must not redirect the move.
+    std::filesystem::path reserved;
+    const auto displaced = tmp / "displaced-recovery";
+    const auto redirected = Config::confirmStageRecovery(inspection, [&](ConfigSavePoint point) {
+        if (point != ConfigSavePoint::kReplaceDestination)
+            return false;
+        for (const auto &entry : std::filesystem::directory_iterator(tmp)) {
+            if (entry.is_directory() &&
+                entry.path().filename().string().starts_with("process.ini.quarantine-")) {
+                reserved = entry.path();
+                break;
+            }
+        }
+        if (!reserved.empty()) {
+            std::filesystem::rename(reserved, displaced);
+            std::filesystem::create_directory(reserved);
+        }
+        return false;
+    });
+    CHECK(!reserved.empty());
+    CHECK(redirected.state == ConfigSaveState::kFailed);
+    CHECK(std::filesystem::exists(stage));
+#endif
     const auto result = Config::confirmStageRecovery(inspection);
     CHECK(result.state == ConfigSaveState::kCommitted);
     CHECK(result.preservation == ConfigPreservationState::kVerified);
