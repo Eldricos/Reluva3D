@@ -2293,6 +2293,13 @@ void testStorageRetention(const std::filesystem::path &tmp) {
         observation, prepared, 64);
     CHECK(published.state == ContentSavePublicationState::kPublished);
     CHECK(std::filesystem::exists(root / "published" / "converted.dat"));
+#if !defined(_WIN32)
+    const auto privateMask = std::filesystem::perms::group_all | std::filesystem::perms::others_all;
+    CHECK((std::filesystem::status(root / "published").permissions() & privateMask) ==
+        std::filesystem::perms::none);
+    CHECK((std::filesystem::status(root / "published" / "converted.dat").permissions() & privateMask) ==
+        std::filesystem::perms::none);
+#endif
     CHECK(!inspectPublishedSaveMigration(root / "published", {}, prepared, 64));
     std::ofstream(root / "published" / "unexpected.dat") << "extra";
     CHECK(inspectPublishedSaveMigration(root / "published", {}, prepared, 64));

@@ -510,6 +510,17 @@ exact-budget empty-file publication and late source mutation.
 Direct Git synchronization in the local environment failed DNS
 resolution; current-branch execution remains pending.
 
+### Private POSIX save output
+
+New POSIX save destinations and nested output directories are restricted
+to owner access before file publication. Files use exclusive native
+creation with no-follow, close-on-exec and owner-only initial mode.
+Failures preserve incomplete data. Added permission assertions for
+new destinations and files. Windows continues to inherit destination
+ACLs; equivalent explicit private creation is not yet implemented.
+Local Git synchronization was attempted and failed DNS resolution;
+current-branch compilation remains outstanding.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
