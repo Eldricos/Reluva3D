@@ -614,10 +614,19 @@ inline ContentSavePublicationResult publishContentSaveMigration(
             return incomplete(Error::fail("Injected save file publication interruption"));
         if (Error e = validateContentWriteBoundary(destination, sources))
             return incomplete(std::move(e));
+        // Reservation must still exist; boundary validation by itself
+        // permits missing directories.
+        std::vector<std::filesystem::path> existing;
+        if (Error e = contentStorageDetail::observeDirectory(destination, existing))
+            return incomplete(std::move(e));
+        if (existing.empty() || existing.back() != destination)
+            return incomplete(Error::fail("Save destination reservation disappeared"));
         const auto file = destination / entry.relative;
         auto parent = destination;
         for (const auto &part : entry.relative.parent_path()) {
             parent /= part;
+            if (Error e = validateContentWriteBoundary(parent, sources))
+                return incomplete(std::move(e));
             ec.clear();
 #if defined(_WIN32)
             std::filesystem::create_directory(parent, ec);

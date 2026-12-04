@@ -2335,6 +2335,17 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     CHECK(reservedOnly.state == ContentSavePublicationState::kIncomplete);
     CHECK(std::filesystem::is_empty(root / "reserved"));
     CHECK(inspectPublishedSaveMigration(root / "reserved", {}, prepared, 64));
+    auto lostOutput = prepared;
+    lostOutput[0].relative = "nested/converted.dat";
+    const auto lostReservation = publishContentSaveMigration(paths.saves, root / "lost-reservation", {},
+        observation, lostOutput, 64, [&](ContentSavePublicationPoint point) {
+            if (point == ContentSavePublicationPoint::kReserved)
+                std::filesystem::rename(root / "lost-reservation", root / "retained-reservation");
+            return false;
+        });
+    CHECK(lostReservation.state == ContentSavePublicationState::kIncomplete);
+    CHECK(!std::filesystem::exists(root / "lost-reservation"));
+    CHECK(std::filesystem::is_empty(root / "retained-reservation"));
     const auto beforeCompletion = publishContentSaveMigration(paths.saves, root / "before-completion", {},
         observation, prepared, 64, [](ContentSavePublicationPoint point) {
             return point == ContentSavePublicationPoint::kBeforeCompletion;
