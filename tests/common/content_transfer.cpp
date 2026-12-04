@@ -34,6 +34,14 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK((candidates == std::vector<std::string>{a, b}));
     CHECK(!portableModCandidates(portable, 1, catalog, candidates));
     CHECK(candidates.empty());
+    std::vector<PortableMatchProposal> proposals;
+    CHECK(!proposePortableMatches(portable, catalog, proposals));
+    CHECK(proposals.size() == 2);
+    CHECK(proposals[0].state == PortableMatchState::kAmbiguous);
+    CHECK(proposals[1].state == PortableMatchState::kManifestless);
+    CHECK(!proposePortableMatches(portable, {}, proposals));
+    CHECK(proposals[0].state == PortableMatchState::kMissing);
+    portable.mods[1].lastKnown = true;
     portable.metadata["portable"]["meta.note"] = "  preserved text  ";
     portable.metadata["mod:0"]["meta.hint"] = "example";
     const auto path = tmp / "portable.ini";

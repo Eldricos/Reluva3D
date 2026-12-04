@@ -257,6 +257,20 @@ classification. Fixtures cover preflight refusal, repeat preparation,
 save preservation and temporary session isolation. Execution pending;
 hostile concurrent mutation is not excluded by path observations.
 
+### Portable export evidence and proposals
+
+R1.5 now supports registry-backed last-known export evidence for
+unavailable catalog entries, preserving ordered slots and native
+selection without exporting local paths or local IDs. Registry game
+association is required and does not establish compatibility. An
+optional evidence field round-trips the last-known flag; old files
+without it remain readable. Candidate proposals classify missing,
+unique, ambiguous and manifestless slots without granting activation.
+Regression assertions exercise classification and uncertainty
+round-trip; dedicated registry fallback testing remains outstanding.
+Persistent drafts and revision-checked resolution are still open.
+Execution pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

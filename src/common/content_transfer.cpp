@@ -102,6 +102,66 @@ Error exportContentProfile(const StoredContentProfile &profile, std::string_view
     return Error::success();
 }
 
+Error exportContentProfileWithRegistry(const StoredContentProfile &profile, std::string_view engine,
+    std::string_view game, const std::vector<PortableModCandidate> &catalog,
+    const LocalModRegistry &registry, PortableContentProfile &out) {
+    std::map<std::string, const PortableModCandidate *> indexed;
+    if (Error e = indexCatalog(catalog, indexed))
+        return e;
+    auto combined = catalog;
+    std::set<std::string> lastKnown;
+    for (const auto &id : profile.choices.enabledMods) {
+        if (indexed.contains(id))
+            continue;
+        const auto it = std::find_if(registry.records().begin(), registry.records().end(),
+            [&](const LocalModRecord &record) { return record.id == id; });
+        if (it == registry.records().end() || !it->associatedWith(game))
+            return Error::fail("Missing registry export evidence");
+        auto name = it->metadata.displayName;
+        if (name.empty())
+            name = it->metadata.folderName;
+        if (name.empty())
+            name = it->packageId;
+        if (name.empty())
+            name = "Unknown mod";
+        combined.push_back({id, it->packageId, it->metadata.version, name,
+                            std::string(engine), std::string(game)});
+        lastKnown.insert(id);
+    }
+    PortableContentProfile next;
+    if (Error e = exportContentProfile(profile, engine, game, combined, next))
+        return e;
+    for (size_t i = 0; i < next.mods.size(); ++i)
+        next.mods[i].lastKnown = lastKnown.contains(profile.choices.enabledMods[i]);
+    out = std::move(next);
+    return Error::success();
+}
+
+Error proposePortableMatches(const PortableContentProfile &profile,
+    const std::vector<PortableModCandidate> &catalog, std::vector<PortableMatchProposal> &out) {
+    if (Error e = validatePortable(profile))
+        return e;
+    std::map<std::string, const PortableModCandidate *> indexed;
+    if (Error e = indexCatalog(catalog, indexed))
+        return e;
+    std::vector<PortableMatchProposal> proposals;
+    for (const auto &reference : profile.mods) {
+        PortableMatchProposal proposal;
+        if (reference.packageId.empty()) {
+            proposal.state = PortableMatchState::kManifestless;
+        } else {
+            for (const auto &candidate : catalog)
+                if (compatible(profile, candidate) && matches(reference, candidate))
+                    proposal.candidates.push_back(candidate.localId);
+            proposal.state = proposal.candidates.empty() ? PortableMatchState::kMissing :
+                proposal.candidates.size() == 1 ? PortableMatchState::kUnique : PortableMatchState::kAmbiguous;
+        }
+        proposals.push_back(std::move(proposal));
+    }
+    out = std::move(proposals);
+    return Error::success();
+}
+
 Error portableModCandidates(const PortableContentProfile &profile, size_t index,
                             const std::vector<PortableModCandidate> &catalog, std::vector<std::string> &out) {
     if (Error e = validatePortable(profile))
@@ -182,8 +242,11 @@ Error readPortableContentProfile(const std::filesystem::path &path, PortableCont
         const auto section = "mod:" + std::to_string(i);
         if (!file.has(section, "package") || !file.has(section, "version"))
             return Error::fail("Incomplete portable mod reference");
+        const auto evidence = file.get(section, "evidence");
+        if (file.has(section, "evidence") && evidence != "last-known" && evidence != "observed")
+            return Error::fail("Invalid portable reference evidence");
         next.mods.push_back({file.get(section, "package"), file.get(section, "version"),
-                             file.get(section, "name")});
+                             file.get(section, "name"), evidence == "last-known"});
     }
     for (size_t i = 0; i < officialCount; ++i)
         next.officialContent.push_back(file.get("official:" + std::to_string(i), "id"));
@@ -220,6 +283,8 @@ Error writePortableContentProfile(const std::filesystem::path &path, const Porta
         file.set(section, "package", mod.packageId);
         file.set(section, "version", mod.version);
         file.set(section, "name", mod.name);
+        if (mod.lastKnown)
+            file.set(section, "evidence", "last-known");
     }
     for (size_t i = 0; i < profile.officialContent.size(); ++i)
         file.set("official:" + std::to_string(i), "id", profile.officialContent[i]);
