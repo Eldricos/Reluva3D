@@ -131,6 +131,57 @@ void testRawGamepadArming() {
     SDL_DetachVirtualJoystick(id);
 }
 
+// A calibrated wheel may have a shifted centre and endpoint-rest pedals.
+void testRawWheelArming() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_WHEEL;
+    desc.naxes = 3;
+    desc.nbuttons = 2;
+    desc.name = "Raw Arming Wheel";
+    const auto id = SDL_AttachVirtualJoystick(&desc);
+    CHECK(id != 0);
+    auto *joystick = SDL_OpenJoystick(id);
+    CHECK(joystick != nullptr);
+    std::string key;
+    for (const auto &[candidate, name] : SdlSystem::controllerDevices())
+        if (name.starts_with("Raw Arming Wheel"))
+            key = candidate;
+    CHECK(!key.empty());
+    settings::ControllerProfile profile;
+    profile.steeringCentre = .25f;
+    profile.acceleratorAxis = 1;
+    profile.acceleratorCalibrated = true;
+    profile.acceleratorRest = 1;
+    profile.acceleratorFull = -1;
+    sys.setControllerProfile(0, profile, key);
+    SDL_SetJoystickVirtualAxis(joystick, 0, 8192);
+    SDL_SetJoystickVirtualAxis(joystick, 1, -32768);
+    SDL_UpdateJoysticks();
+    Event ev{};
+    auto drain = [&]() {
+        bool axis = false;
+        for (int i = 0; i < 128 && sys.pollEvent(ev); ++i)
+            axis |= ev.type == EventType::kJoyAxis;
+        return axis;
+    };
+    CHECK(!drain());
+    SDL_SetJoystickVirtualAxis(joystick, 0, 24000);
+    SDL_SetJoystickVirtualAxis(joystick, 1, 32767);
+    SDL_UpdateJoysticks();
+    CHECK(!drain());
+    SDL_SetJoystickVirtualAxis(joystick, 0, 8192);
+    SDL_UpdateJoysticks();
+    CHECK(!drain());
+    SDL_SetJoystickVirtualAxis(joystick, 1, 0);
+    SDL_UpdateJoysticks();
+    CHECK(drain());
+    SDL_CloseJoystick(joystick);
+    SDL_DetachVirtualJoystick(id);
+}
+
 // Exercise SDL's actual mapping endpoints, not just synthetic float ranges.
 void testDirectionalMappings() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
@@ -866,6 +917,7 @@ static const reluva::test::Suite kSuite(
     "common.unit.sdl_controller",
     {
         {"wheel", [](const std::filesystem::path &) { testWheel(); }},
+        {"raw wheel neutral arming", [](const std::filesystem::path &) { testRawWheelArming(); }},
         {"raw gamepad neutral arming", [](const std::filesystem::path &) { testRawGamepadArming(); }},
         {"normalized event snapshot", [](const std::filesystem::path &) { testEventSampleSnapshot(); }},
         {"directional SDL mappings", [](const std::filesystem::path &) { testDirectionalMappings(); }},

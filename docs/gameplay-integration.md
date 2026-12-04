@@ -774,3 +774,9 @@ use direct event tokens in raw mode and confirmed normalized aliases when
 available. Menu and text contexts retain their existing native handling.
 The underlying held event state remains intact so removing a reservation can
 restore native input. Keyboard and mouse bindings are unchanged.
+
+Raw event arming now checks mapped gamepad axes and known wheel calibration.
+Wheel steering is checked against its configured centre and calibrated pedals
+against their recorded rest positions, within 15% of travel. Uncalibrated
+pedal axes and unknown legacy devices retain button/hat-only arming checks.
+Raw event values themselves are unchanged.

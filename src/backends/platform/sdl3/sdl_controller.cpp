@@ -339,7 +339,24 @@ void SdlSystem::armRawJoystick() {
             return;
     // SDL's mapped gamepad axes have known neutral positions, including
     // triggers whose underlying raw axis may rest at an endpoint.
-    if (SDL_IsGamepad(_joystickId)) {
+    if (SDL_GetJoystickType(_joystick) == SDL_JOYSTICK_TYPE_WHEEL) {
+        const auto &p = _controllerProfile[0];
+        const int count = SDL_GetNumJoystickAxes(_joystick);
+        const auto atRest = [&](int axis, float rest, float travel) {
+            if (axis < 0 || axis >= count)
+                return true; // No known physical axis to check.
+            const int raw = SDL_GetJoystickAxis(_joystick, axis);
+            const float value = raw / (raw < 0 ? 32768.0f : 32767.0f);
+            return std::abs(value - rest) <= .15f * std::abs(travel);
+        };
+        if (!atRest(p.steeringAxis, p.steeringCentre,
+                    std::min(p.steeringCentre - p.steeringLeft, p.steeringRight - p.steeringCentre)) ||
+            (p.acceleratorCalibrated && !atRest(p.acceleratorAxis, p.acceleratorRest,
+                                               p.acceleratorFull - p.acceleratorRest)) ||
+            (p.brakeCalibrated && !atRest(p.brakeAxis, p.brakeRest, p.brakeFull - p.brakeRest)) ||
+            (p.clutchCalibrated && !atRest(p.clutchAxis, p.clutchRest, p.clutchFull - p.clutchRest)))
+            return;
+    } else if (SDL_IsGamepad(_joystickId)) {
         auto *pad = SDL_OpenGamepad(_joystickId);
         if (!pad)
             return;
