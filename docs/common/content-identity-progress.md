@@ -54,7 +54,7 @@ is authorized by this checkpoint.
 | R11-06 | Style and Windows CI failure diagnosis | Open |
 | R11-07 | Complete R1.1 exit audit | Pending verification |
 | R12-01 | Consolidate bounded collision retries | Implemented; build/tests pending |
-| R12-02 | Registry associations, physical identity and migration | Physical index and diagnostics implemented; associations/migration pending |
+| R12-02 | Registry associations, physical identity and migration | Physical index, diagnostics and explicit associations implemented; verification pending |
 | R12-03 | Missing metadata, reference-aware removal and relocation | Pending dependency/interface review |
 
 R12-01 shares a 16-attempt allocator across target, installed copy,
@@ -87,6 +87,19 @@ missing, unsafe and unknown folders. These observations are not durable
 identity proofs or authorization. A regression covers missing and
 non-directory replacement records across save and reload. Build and
 native tests are pending; registry schema is unchanged.
+
+### Explicit game associations
+
+Registry schema 2 retains the installation game and adds a bounded,
+comma-separated list of additional canonical game IDs. Schema 1 loads
+with no additional associations; saving migrates it through the existing
+recoverable writer and preserves ordinary fields. A conflicting legacy
+extension with the newly reserved name blocks migration. Association
+is explicit, idempotent and does not infer compatibility or enablement.
+The existing registration API reuses an ID only for an associated game
+and matching package. Discovery and authorization integration remain
+separate work. Regression coverage checks migration, stable identity,
+ordinary metadata and missing-folder retention. Build and tests pending.
 
 ## Sources and checks
 

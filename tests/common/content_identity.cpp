@@ -83,13 +83,54 @@ void testRegistryDomainRecovery(const std::filesystem::path &tmp) {
     CHECK(!registry.load(path));
     ConfigQuarantine inspection;
     CHECK(LocalModRegistry::inspectQuarantine(path, ConfigRecoveryFile::kPrimary, inspection));
-    std::ofstream(path) << "[registry]\nschema=2\n";
+    std::ofstream(path) << "[registry]\nschema=999\n";
     CHECK(!LocalModRegistry::inspectQuarantine(path, ConfigRecoveryFile::kPrimary, inspection));
     std::filesystem::path preserved;
     CHECK(!Config::confirmQuarantine(inspection, preserved));
     CHECK(std::filesystem::exists(preserved));
     CHECK(!registry.recover(path));
     CHECK(registry.records().empty());
+}
+
+void testRegistryAssociations(const std::filesystem::path &tmp) {
+    const auto folder = tmp / "copy";
+    std::filesystem::create_directory(folder);
+    const auto path = tmp / "legacy.ini";
+    const std::string id(32, 'a');
+    const auto section = "mod:" + id;
+    Config legacy;
+    CHECK(!legacy.loadStrict(path, true));
+    legacy.set("registry", "schema", "1");
+    legacy.set(section, "game", "first");
+    legacy.set(section, "package", "package");
+    const auto encoded = std::filesystem::canonical(folder).generic_u8string();
+    legacy.set(section, "folder", std::string(encoded.begin(), encoded.end()));
+    legacy.set(section, "ordinary_extension", "retained");
+    CHECK(!legacy.saveStrictAtomic());
+    LocalModRegistry registry;
+    CHECK(!registry.load(path));
+    CHECK(registry.records().size() == 1);
+    CHECK(registry.records()[0].associatedWith("first"));
+    CHECK(!registry.records()[0].associatedWith("second"));
+    std::string observed;
+    CHECK(registry.registerFolder("second", folder, "package", observed));
+    CHECK(!registry.associateGame(id, "second"));
+    CHECK(!registry.associateGame(id, "second"));
+    CHECK(registry.associateGame(id, "Invalid"));
+    CHECK(!registry.registerFolder("second", folder, "package", observed));
+    CHECK(observed == id);
+    CHECK(registry.records().size() == 1);
+    CHECK(!registry.save());
+    CHECK(!registry.load(path));
+    CHECK(registry.records()[0].associatedGames == std::vector<std::string>{"second"});
+    Config migrated;
+    CHECK(!migrated.loadStrict(path, false, kRegistryIniLimit, IniValueEncoding::kManaged));
+    CHECK(migrated.get("registry", "schema") == "2");
+    CHECK(migrated.get(section, "ordinary_extension") == "retained");
+    CHECK(migrated.get(section, "associated_games") == "second");
+    std::filesystem::remove(folder);
+    CHECK(!registry.load(path));
+    CHECK(registry.records()[0].associatedWith("second"));
 }
 
 void testRegistryFolderDiagnostics(const std::filesystem::path &tmp) {
@@ -161,7 +202,7 @@ void testRegistry(const std::filesystem::path &tmp) {
     CHECK(first == again);
     CHECK(std::filesystem::is_regular_file(renamed / "asset"));
     CHECK(!std::filesystem::exists(renamed / "reluva.mod.ini"));
-    std::ofstream(path) << "[registry]\nschema=2\n";
+    std::ofstream(path) << "[registry]\nschema=999\n";
     CHECK(registry.load(path));
     CHECK(registry.records().size() == 2);
     CHECK(registry.save());
@@ -183,6 +224,7 @@ static const reluva::test::Suite kSuite("common.unit.content_identity", {
     {"bounded identity allocation", testBoundedIdentityAllocation},
     {"local mod registry", testRegistry},
     {"registry folder diagnostics", testRegistryFolderDiagnostics},
+    {"registry explicit game associations", testRegistryAssociations},
     {"registry domain quarantine and outcomes", testRegistryDomainRecovery},
     {"registry physical aliases", [](const std::filesystem::path &tmp) {
         const auto folder = tmp / "mod";
