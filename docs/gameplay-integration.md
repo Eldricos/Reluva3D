@@ -861,3 +861,7 @@ The shared adventure pointer adapter delivers its pending events before
 reading additional native events, ensuring that consecutive focus changes
 cannot erase queued releases. A synthetic SDL regression covers a native
 interface-key press followed by focus loss, release and focus gain.
+
+The SDL synthetic adventure pointer regression checks native/mapped Enter
+ownership in both release orders, mixed mouse/keyboard click ownership, and
+mapped key release when text entry begins. No retail game assets are needed.

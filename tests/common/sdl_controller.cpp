@@ -960,6 +960,84 @@ void testAuxiliaryPedalRemoval() {
 }
 
 // Focus events suspend polling even before the engine enters a blocking pause.
+// Native and mapped ownership must keep a shared output held until the
+// last source releases it, in either release order.
+void testAdventurePointerOwnership() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    input::AdventurePointer pointer;
+    pointer.configure(true, {{"binding.interface.enter", "key:A"},
+                             {"binding.interface.left_click", "key:B"}});
+    SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+    Event out{};
+    auto drain = [&] {
+        std::vector<Event> events;
+        for (int i = 0; i < 128 && pointer.poll(sys, out, 640, 480); ++i)
+            events.push_back(out);
+        return events;
+    };
+    auto keyEvent = [](SDL_EventType type, SDL_Keycode code) {
+        SDL_Event ev{};
+        ev.type = type;
+        ev.key.key = code;
+        CHECK(SDL_PushEvent(&ev));
+    };
+    auto mouseEvent = [](SDL_EventType type) {
+        SDL_Event ev{};
+        ev.type = type;
+        ev.button.button = SDL_BUTTON_LEFT;
+        ev.button.x = 100;
+        ev.button.y = 100;
+        CHECK(SDL_PushEvent(&ev));
+    };
+    auto step = [&] {
+        SDL_Delay(2);
+        return drain();
+    };
+    auto expect = [&](EventType type, uint32_t code) {
+        const auto events = step();
+        CHECK(events.size() == 1);
+        if (events.size() == 1)
+            CHECK(events[0].type == type && events[0].key == code);
+    };
+    step(); // establish neutral input
+    keyEvent(SDL_EVENT_KEY_DOWN, SDLK_RETURN);
+    expect(EventType::kKeyDown, key::kReturn);
+    keyEvent(SDL_EVENT_KEY_DOWN, SDLK_A);
+    CHECK(step().empty());
+    keyEvent(SDL_EVENT_KEY_UP, SDLK_RETURN);
+    CHECK(step().empty());
+    keyEvent(SDL_EVENT_KEY_UP, SDLK_A);
+    expect(EventType::kKeyUp, key::kReturn);
+
+    keyEvent(SDL_EVENT_KEY_DOWN, SDLK_A);
+    expect(EventType::kKeyDown, key::kReturn);
+    keyEvent(SDL_EVENT_KEY_DOWN, SDLK_RETURN);
+    CHECK(step().empty());
+    keyEvent(SDL_EVENT_KEY_UP, SDLK_A);
+    CHECK(step().empty());
+    keyEvent(SDL_EVENT_KEY_UP, SDLK_RETURN);
+    expect(EventType::kKeyUp, key::kReturn);
+
+    mouseEvent(SDL_EVENT_MOUSE_BUTTON_DOWN);
+    auto events = step();
+    CHECK(events.size() == 1 && events[0].type == EventType::kMouseDown);
+    keyEvent(SDL_EVENT_KEY_DOWN, SDLK_B);
+    CHECK(step().empty());
+    mouseEvent(SDL_EVENT_MOUSE_BUTTON_UP);
+    CHECK(step().empty());
+    keyEvent(SDL_EVENT_KEY_UP, SDLK_B);
+    events = step();
+    CHECK(events.size() == 1 && events[0].type == EventType::kMouseUp);
+
+    keyEvent(SDL_EVENT_KEY_DOWN, SDLK_A);
+    expect(EventType::kKeyDown, key::kReturn);
+    pointer.textInput(true);
+    expect(EventType::kKeyUp, key::kReturn);
+    keyEvent(SDL_EVENT_KEY_UP, SDLK_A);
+    expect(EventType::kKeyUp, 'a');
+}
+
 void testAdventurePointerFocusOrder() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
     SdlSystem sys;
@@ -1273,6 +1351,7 @@ static const reluva::test::Suite kSuite(
         {"primary replacement", [](const std::filesystem::path &) { testPrimaryReplacement(); }},
         {"auxiliary pedal reconnection", [](const std::filesystem::path &) { testAuxiliaryPedalRemoval(); }},
         {"manual pause", [](const std::filesystem::path &) { testManualPause(); }},
+        {"adventure pointer ownership", [](const std::filesystem::path &) { testAdventurePointerOwnership(); }},
         {"adventure pointer focus order", [](const std::filesystem::path &) { testAdventurePointerFocusOrder(); }},
         {"delivered modifiers", [](const std::filesystem::path &) { testDeliveredModifiers(); }},
         {"unfocused event queue", [](const std::filesystem::path &) { testUnfocusedEventQueue(); }},
