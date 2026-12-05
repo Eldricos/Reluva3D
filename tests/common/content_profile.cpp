@@ -1170,7 +1170,8 @@ void testReceiptOnlyEvidence(const std::filesystem::path &tmp) {
     std::ofstream(unrelatedReceipt, std::ios::binary) << "unrelated";
     for (unsigned pass = 0; pass < 2; ++pass) {
         CHECK(!Config::inspectStages(path, stages));
-        unsigned retained = 0, unrelated = 0;
+        unsigned retained = 0;
+        unsigned unrelated = 0;
         for (const auto &item : stages) {
             if (item.path == receipt) {
                 CHECK(item.state == ConfigStageState::kReceiptOnly);
@@ -1222,15 +1223,15 @@ void testRecoveryDirectoryInventory(const std::filesystem::path &tmp) {
 #if !defined(_WIN32)
     const auto linked = tmp / ("process.ini.quarantine-" + std::string(32, 'e'));
     std::filesystem::create_directory_symlink(populated, linked);
-    constexpr size_t expected = 4;
+    constexpr size_t kExpected = 4;
 #else
-    constexpr size_t expected = 3;
+    constexpr size_t kExpected = 3;
 #endif
     std::vector<ConfigRecoveryDirectoryObservation> observations;
     for (unsigned pass = 0; pass < 2; ++pass) {
         CHECK(!Config::inspectRecoveryDirectories(path, observations));
-        CHECK(observations.size() == expected);
-        if (observations.size() != expected)
+        CHECK(observations.size() == kExpected);
+        if (observations.size() != kExpected)
             continue;
         CHECK(observations[0].path == empty);
         CHECK(observations[0].safeDirectory && observations[0].entries.empty());
@@ -1254,7 +1255,7 @@ void testRecoveryDirectoryInventory(const std::filesystem::path &tmp) {
     for (unsigned i = 0; i < 4097; ++i)
         std::ofstream(crowded / std::to_string(i)).close();
     CHECK(Config::inspectRecoveryDirectories(path, observations));
-    CHECK(observations.size() == expected);
+    CHECK(observations.size() == kExpected);
 }
 
 void testLockEntryReplacement(const std::filesystem::path &tmp) {
@@ -1487,26 +1488,26 @@ void testExtendedMetadataRefusal(const std::filesystem::path &tmp) {
     CHECK(!file.loadStrict(path, true));
     file.set("test", "value", "old");
     CHECK(!file.saveRecoverable());
-    constexpr char attribute[] = "user.reluva-test";
+    constexpr char kAttribute[] = "user.reluva-test";
     const auto setAttribute = [&]() {
 #if defined(__APPLE__)
-        return ::setxattr(path.c_str(), attribute, "retain", 6, 0, 0);
+        return ::setxattr(path.c_str(), kAttribute, "retain", 6, 0, 0);
 #else
-        return ::setxattr(path.c_str(), attribute, "retain", 6, 0);
+        return ::setxattr(path.c_str(), kAttribute, "retain", 6, 0);
 #endif
     };
     const auto getAttribute = [&](char *value, size_t size) {
 #if defined(__APPLE__)
-        return ::getxattr(path.c_str(), attribute, value, size, 0, 0);
+        return ::getxattr(path.c_str(), kAttribute, value, size, 0, 0);
 #else
-        return ::getxattr(path.c_str(), attribute, value, size);
+        return ::getxattr(path.c_str(), kAttribute, value, size);
 #endif
     };
     const auto removeAttribute = [&]() {
 #if defined(__APPLE__)
-        return ::removexattr(path.c_str(), attribute, 0);
+        return ::removexattr(path.c_str(), kAttribute, 0);
 #else
-        return ::removexattr(path.c_str(), attribute);
+        return ::removexattr(path.c_str(), kAttribute);
 #endif
     };
     if (setAttribute() != 0) {
@@ -2220,7 +2221,9 @@ void testStorageBoundary(const std::filesystem::path &tmp) {
 void testStoragePreparation(const std::filesystem::path &tmp) {
     const auto root = std::filesystem::canonical(tmp);
     ContentStorageRoots roots{root / "data", root / "config", root / "cache", root / "state"};
-    const std::string target(32, 'a'), profile(32, 'b'), session(32, 'c');
+    const std::string target(32, 'a');
+    const std::string profile(32, 'b');
+    const std::string session(32, 'c');
     const auto source = root / "source";
     std::filesystem::create_directory(source);
     const std::vector<ProtectedContentRoot> sources{{source, ProtectedContentKind::kBaseGame}};
@@ -2626,7 +2629,10 @@ void testStorageLayout(const std::filesystem::path &tmp) {
     const std::string target(32, 'a');
     const std::string profile(32, 'b');
     const std::string session(32, 'c');
-    ContentWritablePaths saved, vanilla, temporary, other;
+    ContentWritablePaths saved;
+    ContentWritablePaths vanilla;
+    ContentWritablePaths temporary;
+    ContentWritablePaths other;
     CHECK(!contentWritablePaths(roots, target, profile, "release-1", session, false, saved));
     CHECK(!contentWritablePaths(roots, target, "", "release-1", session, false, vanilla));
     CHECK(!contentWritablePaths(roots, target, profile, "release-1", session, true, temporary));
