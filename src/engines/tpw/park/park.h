@@ -343,6 +343,7 @@ public:
         int learning = 0; // the ability chosen for them to learn in training; 0 for the park's choice
         int chasing = 0;  // a guard's: the visitor chased; 0 none
         uint64_t chaseUntil = 0;
+        std::string label; // a name the player gave them; empty for their name list's
     };
     const std::vector<StaffMember> &staff() const { return _staff; }
     /** What hiring came to. */
@@ -358,6 +359,15 @@ public:
     const StaffMember *staffMember(int id) const;
     /** Lets a member of staff go. */
     void fire(int id);
+    /** Names a member of staff as the player typed it; empty for their name list's again. */
+    void renameStaff(int id, std::string name);
+    /**
+     * Picks a member of staff up and puts them on a path cell, their
+     * errand dropped. Only those about the paths at their work can be.
+     * @return false if they couldn't be: the cell's not path, or they're
+     *         resting, training or the like
+     */
+    bool moveStaff(int id, const Cell &cell);
     /** Sets a member of staff's monthly wage, between AllStaffConstants' MinWage and MaxWage. */
     void setWage(int id, int wage);
     /** How the Staff Finance Controls change a kind's wages (UITEXT 262 to 264). */

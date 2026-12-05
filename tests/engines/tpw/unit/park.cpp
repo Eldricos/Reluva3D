@@ -1758,6 +1758,11 @@ void testSaving(const std::filesystem::path &tmp) {
     CHECK(q >= 0 && park.layQueue(q, Park::pathRun({2, 2}, {2, 4})) == 1);
     CHECK(park.hire(Park::StaffKind::kJanitor, 0) == Park::Hiring::kHired);
     park.rename(0, "Big Bot");
+    // The janitor named, and moved: onto the path, not the grass.
+    const int janitor = park.staff()[0].id;
+    park.renameStaff(janitor, "Mop Master");
+    CHECK(!park.moveStaff(janitor, {5, 0}) && park.moveStaff(janitor, {5, 4}));
+    CHECK((park.staff()[0].cell == Park::Cell{5, 4}) && park.staff()[0].label == "Mop Master");
     for (int t = 0; t < 300; ++t)
         park.advance(100);
     CHECK(park.visitors() > 0 && !park.objects().empty());
@@ -1770,6 +1775,7 @@ void testSaving(const std::filesystem::path &tmp) {
     CHECK(!again.restoreState(saved));
     CHECK(again.saveState() == saved);
     CHECK(again.objects().size() == 1 && again.objects()[0].name == "Big Bot" && again.staff().size() == 1);
+    CHECK(again.staff().size() == 1 && again.staff()[0].label == "Mop Master");
     CHECK(again.cash() == park.cash() && again.day() == park.day() && again.visitors() == park.visitors());
     for (int t = 0; t < 300; ++t) {
         park.advance(100);

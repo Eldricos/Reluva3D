@@ -53,6 +53,8 @@ public:
 
     /** A candidate's name, as their kind's names table has it. */
     std::string nameOf(Park::StaffKind kind, int name) const;
+    /** A member of staff's name: the one the player gave them, else their list's. */
+    std::string nameOf(const Park::StaffMember &m) const { return m.label.empty() ? nameOf(m.kind, m.name) : m.label; }
     /** A kind's sprite, for the park's staff; nullptr if it couldn't be read. */
     const LoadedSprite *spriteOf(Park::StaffKind kind) const;
 

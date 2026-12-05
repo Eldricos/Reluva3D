@@ -200,11 +200,29 @@ interface's pieces, their strings `UITEXT`'s *(guessed)*:
   the recording *(confirmed)* View activity details, Set (or Edit) patrol
   area, Clear patrol area, Send for training, Move, Fire, Follow, Hire
   another <kind> (602 to 611 for a janitor; 613 to 657 the other kinds',
-  without Edit). Reluva offers set or edit (603, 604), clear while they
-  patrol (605), training (606), fire (608) and hire another, which opens
-  the hiring window on their kind: each kind's own line for that, the
-  janitors' for the rest, which read the same. Training opens **Select Ability To Learn** (705): a list of
-  abilities, a row picked, OK and cancel.
+  without Edit). The recording's gardener shows the janitors' "Edit
+  patrol area" (604), which the gardeners' strings haven't: the game
+  takes the janitors' for every kind but the last *(inferred)*. Opened
+  from the window's menu button, it's without "Edit name" (609)
+  *(confirmed)*, as an attraction's is without its name; from a right
+  click, with it, in the strings' order *(inferred)*. Reluva's has them
+  all, the kind's own line for hiring another, and greys Clear patrol
+  area without one *(guessed)*. What they do in Reluva *(guessed)*:
+  - **View activity details** opens their window, which shows what
+    they're about.
+  - **Set** or **Edit patrol area** (603, 604), by whether they have
+    one, and **Clear patrol area** (605).
+  - **Send for training** (606) opens **Select Ability To Learn** (705):
+    a list of abilities, a row picked, OK and cancel.
+  - **Move** (607) picks them up: a click on a path puts them there, a
+    right click or Esc leaves them be. They drop the ride or plant they
+    were sent to, for another to be sent; only those about the paths at
+    their work can be moved.
+  - **Fire** (608); **Edit name** (609), typed as an attraction's, which
+    their window, list, menu and tooltip then show, and saves keep.
+  - **Follow** (610) keeps the camera over them till it's moved some
+    other way.
+  - **Hire another** opens the hiring window on their kind.
 - **List All Staff** (829), as the second recording's (`ch008` 4:12)
   *(confirmed)*: titled with the kind ("All Engineers", 245 to 250); a
   tab a kind; name, experience, monthly wage, ability, happiness, energy

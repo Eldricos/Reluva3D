@@ -147,6 +147,7 @@ void io(A &a, Park::StaffMember &m) {
     io(a, m.learning);
     io(a, m.chasing);
     io(a, m.chaseUntil);
+    io(a, m.label);
 }
 
 template<class A>

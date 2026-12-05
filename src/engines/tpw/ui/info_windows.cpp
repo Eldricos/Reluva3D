@@ -1481,7 +1481,7 @@ void ActivateRideWindow::draw(Surface &screen, const WindowKit &kit, const Park 
             kit.text(screen, kActivateColumns[1], y, known ? kit.ability(ability) : kit.ui(kUndiscoveredText));
             if (size_t(n) < staff[i].size())
                 if (const Park::StaffMember *m = park.staffMember(staff[i][size_t(n)]))
-                    kit.text(screen, kActivateColumns[2], y, names.nameOf(m->kind, m->name));
+                    kit.text(screen, kActivateColumns[2], y, names.nameOf(*m));
             y += WindowKit::kRowHeight;
         }
     }

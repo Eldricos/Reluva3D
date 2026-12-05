@@ -259,6 +259,42 @@ void Park::fire(int id) {
                  _staff.end());
 }
 
+void Park::renameStaff(int id, std::string name) {
+    for (StaffMember &m : _staff)
+        if (m.id == id)
+            m.label = std::move(name);
+}
+
+// Dropped where the player puts them, they let go of a ride they were
+// sent to mend or a plant to water, someone else to be sent (guessed).
+bool Park::moveStaff(int id, const Cell &cell) {
+    if (!isPath(cell))
+        return false;
+    for (StaffMember &m : _staff) {
+        if (m.id != id)
+            continue;
+        if (m.doing != StaffDoing::kWorking)
+            return false;
+        for (PlacedObject &o : _objects) {
+            if (o.engineer == id)
+                o.engineer = 0;
+            if (o.gardener == id)
+                o.gardener = 0;
+        }
+        const gfx::Vec3 at = cellCentre(cell);
+        m.x = at[0];
+        m.z = at[2];
+        m.cell = m.from = cell;
+        m.route.clear();
+        m.working = false;
+        m.target = -1;
+        m.chasing = 0;
+        m.headingX = m.headingZ = 0;
+        return true;
+    }
+    return false;
+}
+
 // A raise cheers them: their motivation and happiness up by its share of
 // what they had (guessed).
 void Park::setWage(int id, int wage) {

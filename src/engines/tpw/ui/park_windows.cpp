@@ -1384,7 +1384,7 @@ void StaffWindow::draw(Surface &screen, const WindowKit &kit, const Park &park, 
     if (!_open || !m)
         return;
     auto state = [&](Control c) { return _over == c ? WindowKit::kLit : WindowKit::kPlain; };
-    kit.window(screen, kStaffWindow, names.nameOf(m->kind, m->name));
+    kit.window(screen, kStaffWindow, names.nameOf(*m));
     kit.button(screen, WindowKit::Button::kClose, kStaffClose, state(Control::kClose));
     // Their sprite, turning.
     kit.frame(screen, kStaffPreview);
@@ -1535,7 +1535,7 @@ void StaffListWindow::draw(Surface &screen, const WindowKit &kit, const Park &pa
             const ScreenRect &r = kListColumnRects[column];
             kit.text(screen, r.x + (r.w - kit.textWidth(s)) / 2, row.y + 1, s);
         };
-        kit.text(screen, kListColumnRects[0].x, row.y + 1, names.nameOf(m->kind, m->name));
+        kit.text(screen, kListColumnRects[0].x, row.y + 1, names.nameOf(*m));
         bar(1, float(m->experience) / float(Park::kMostExperience));
         centred(2, money(m->wage));
         centred(3, m->ability ? kit.ability(m->ability) : kit.ui(kNoAbilityText));
@@ -1652,7 +1652,7 @@ void TrainingWindow::draw(Surface &screen, const WindowKit &kit, const Park &par
         const auto centred = [&](const ScreenRect &r, int w, const std::string &s) {
             kit.text(screen, r.x + (w - kit.textWidth(s)) / 2, y, s);
         };
-        kit.text(screen, boxes[0].x + 5, y, names.nameOf(m->kind, m->name));
+        kit.text(screen, boxes[0].x + 5, y, names.nameOf(*m));
         centred(boxes[1], boxes[1].w, kit.staffType(m->kind));
         centred(boxes[2], kTrainingArrow.x - boxes[2].x,
                 m->learning ? kit.ability(m->learning) : kit.ui(kNoAbilityText));
@@ -1884,7 +1884,7 @@ void WageDemandWindow::draw(Surface &screen, const WindowKit &kit, const Park &p
             drawSpriteFrame(screen, sprite->sheet, pose.frame, float(kDemandPortrait.x + kDemandPortrait.w / 2),
                             float(kDemandPortrait.y + kDemandPortrait.h - kInset), 1, pose.mirror);
         }
-        kit.text(screen, kDemandName.x + 5, kDemandName.y + 6, names.nameOf(m->kind, m->name));
+        kit.text(screen, kDemandName.x + 5, kDemandName.y + 6, names.nameOf(*m));
     }
     // What they say, each line centred.
     kit.frame(screen, kDemandTextFrame);
@@ -2182,7 +2182,7 @@ const Park::StaffMember *consultant(const Park &park, const Park::Project &p) {
 // "Consultant: {0}, {15}"); {17} unknown.
 std::map<int, std::string> consultantValues(const WindowKit &kit, const HireWindow &staffNames,
                                             const Park::StaffMember &m) {
-    return {{0, staffNames.nameOf(m.kind, m.name)}, {15, kit.staffType(m.kind)}, {17, ""}};
+    return {{0, staffNames.nameOf(m)}, {15, kit.staffType(m.kind)}, {17, ""}};
 }
 
 } // namespace
@@ -2541,7 +2541,7 @@ void AssignWindow::draw(Surface &screen, const WindowKit &kit, const Park &park,
             if (ids[i] == _chosen)
                 fill(screen, row, kChosenRow);
             if (const Park::StaffMember *m = park.staffMember(ids[i])) {
-                kit.text(screen, row.x + 2, row.y + 1, staffNames.nameOf(m->kind, m->name));
+                kit.text(screen, row.x + 2, row.y + 1, staffNames.nameOf(*m));
                 kit.bar(screen, list.x + kAssignBarX, row.y + 1, kAssignBarWidth,
                         float(m->experience) / float(Park::kMostExperience));
             }
@@ -3753,7 +3753,7 @@ void EmployeeWindow::draw(Surface &screen, const WindowKit &kit, const Park &par
         if (std::find(_chosen.begin(), _chosen.end(), m->id) != _chosen.end())
             fill(screen, r, kChosenRow);
         const int y = r.y + 1;
-        kit.text(screen, kEmployeeHeaders[0].x, y, names.nameOf(m->kind, m->name));
+        kit.text(screen, kEmployeeHeaders[0].x, y, names.nameOf(*m));
         kit.text(screen, kEmployeeHeaders[1].x, y, m->ability ? kit.ability(m->ability) : kit.ui(kNoAbilityText));
         kit.bar(screen, kEmployeeHeaders[2].x, y + 1, kEmployeeHeaders[2].w,
                 float(m->experience) / float(Park::kMostExperience));

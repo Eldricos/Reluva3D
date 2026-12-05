@@ -790,17 +790,29 @@ private:
     Control _over = Control::kNone;
 };
 
-/** Naming an attraction (Edit name): what's typed, Backspace, the tick or Return to keep it. */
+/**
+ * Naming an attraction or a member of staff (Edit name): what's typed,
+ * Backspace, the tick or Return to keep it.
+ */
 class RenameWindow {
 public:
     void open(size_t object, std::string name) {
         _open = true;
         _object = object;
+        _staff = 0;
+        _typed = std::move(name);
+    }
+    /** Opens it on a member of staff's name, by their number. */
+    void openStaff(int staff, std::string name) {
+        _open = true;
+        _staff = staff;
         _typed = std::move(name);
     }
     void close() { _open = false; }
     bool isOpen() const { return _open; }
     size_t object() const { return _object; }
+    /** The member of staff it names; 0 if it names an object. */
+    int staff() const { return _staff; }
     const std::string &typed() const { return _typed; }
     /** Takes typing and clicks: kChose once the name's kept. */
     WindowResult handle(const Event &ev);
@@ -810,6 +822,7 @@ public:
 private:
     bool _open = false;
     size_t _object = 0;
+    int _staff = 0;
     std::string _typed;
 };
 

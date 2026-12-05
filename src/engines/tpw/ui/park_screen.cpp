@@ -199,11 +199,15 @@ constexpr uint32_t kCancelGardenerItem = 584;
 constexpr uint32_t kEntryPriceItem = 597;
 constexpr uint32_t kOpenParkItem = 599;
 constexpr uint32_t kCloseParkItem = 600;
+constexpr uint32_t kActivityItem = 602;
 constexpr uint32_t kSetPatrolItem = 603;
 constexpr uint32_t kEditPatrolItem = 604;
 constexpr uint32_t kClearPatrolItem = 605;
 constexpr uint32_t kTrainItem = 606;
+constexpr uint32_t kMoveItem = 607;
 constexpr uint32_t kFireItem = 608;
+constexpr uint32_t kStaffNameItem = 609;
+constexpr uint32_t kFollowItem = 610;
 // "Hire another janitor" and the rest, by Park::StaffKind; the items above
 // are the janitors', which read the same as the other kinds'.
 constexpr std::array<uint32_t, Park::kStaffKinds> kHireAnotherItems{621, 611, 648, 639, 630, 657};
@@ -1622,7 +1626,7 @@ std::string ParkScreen::tipAt(const Park &park, const Camera &camera, int x, int
     }
     if (const int id = staffAt(park, camera, x, y))
         if (const Park::StaffMember *m = park.staffMember(id))
-            return tip.help(kStaffTip, {{0, _hire.nameOf(m->kind, m->name)}}) +
+            return tip.help(kStaffTip, {{0, _hire.nameOf(*m)}}) +
                    std::to_string(m->experience * 100 / Park::kMostExperience);
     if (const int id = visitorAt(park, camera, x, y))
         for (const Park::Visitor &v : park.visitorsAbout())
@@ -2195,18 +2199,26 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
     size_t promoteKiosk = 0; // the kiosk its menu's chooser is for
     int menuStaff = 0;
     std::optional<Park::Cell> menuLitter;
-    auto openStaffMenu = [&](int staff, int x, int y) {
+    // A member of staff's menu, in the strings' order, as the second
+    // recording's from their window's menu button (ch010 2:10), which is
+    // without Edit name, as an attraction's is; Clear patrol area greyed
+    // without one (guessed).
+    auto openStaffMenu = [&](int staff, int x, int y, bool fromWindow) {
         const Park::StaffMember *m = park.staffMember(staff);
         if (!m)
             return;
         menuStaff = staff;
         menuObject = -1;
         menuLitter.reset();
-        std::vector<uint32_t> items{m->patrolling ? kEditPatrolItem : kSetPatrolItem};
-        if (m->patrolling)
-            items.push_back(kClearPatrolItem);
-        items.insert(items.end(), {kTrainItem, kFireItem, kHireAnotherItems[size_t(m->kind)]});
-        screen.popup().open(screen.hireWindow().nameOf(m->kind, m->name), items, x, y);
+        std::vector<uint32_t> items{kActivityItem,    m->patrolling ? kEditPatrolItem : kSetPatrolItem,
+                                    kClearPatrolItem, kTrainItem,
+                                    kMoveItem,        kFireItem};
+        if (!fromWindow)
+            items.push_back(kStaffNameItem);
+        items.insert(items.end(), {kFollowItem, kHireAnotherItems[size_t(m->kind)]});
+        screen.popup().open(screen.hireWindow().nameOf(*m), items, x, y);
+        if (!m->patrolling)
+            screen.popup().setGreyed(2);
     };
     // What "Buy upgrade" offers, by its rows: the next level (0), the
     // photo kiosk (the kiosk's id) or a track add-on (its id), for the
@@ -2217,6 +2229,11 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
     size_t addOnRide = 0;
     // A patrol area being set: whose, and its first corner once clicked.
     int patrolling = 0;
+    // Whom Move has picked up, to be put on the path clicked; whom Follow
+    // keeps the camera on, and where it last put it.
+    int movingStaff = 0;
+    int following = 0;
+    gfx::Vec3 followedAt{};
     std::optional<Park::Cell> patrolCorner;
     // Whether "Select An Employee" is choosing whom to train, not the
     // obstacle's staff.
@@ -2418,7 +2435,10 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                     screen.attractionFinance().handle(ev, park);
                 } else if (screen.renameWindow().isOpen()) {
                     if (screen.renameWindow().handle(ev) == WindowResult::kChose) {
-                        park.rename(screen.renameWindow().object(), screen.renameWindow().typed());
+                        if (screen.renameWindow().staff())
+                            park.renameStaff(screen.renameWindow().staff(), screen.renameWindow().typed());
+                        else
+                            park.rename(screen.renameWindow().object(), screen.renameWindow().typed());
                         sys.setTextInput(false);
                     }
                 } else if (screen.wageDemand().isOpen()) {
@@ -2526,6 +2546,17 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                                 screen.chooseAbility(park, menuStaff);
                             } else if (item == kFireItem) {
                                 park.fire(menuStaff);
+                            } else if (m && item == kActivityItem) {
+                                // Their window, which shows what they're about (guessed).
+                                screen.staffWindow().open(m->id, m->wage);
+                            } else if (m && item == kStaffNameItem) {
+                                screen.renameWindow().openStaff(m->id, screen.hireWindow().nameOf(*m));
+                                sys.setTextInput(true);
+                            } else if (item == kMoveItem || item == kFollowItem) {
+                                // Their window out of the way of the park (guessed).
+                                screen.staffWindow().close();
+                                (item == kMoveItem ? movingStaff : following) = menuStaff;
+                                followedAt = camera.target;
                             } else if (m && std::find(kHireAnotherItems.begin(), kHireAnotherItems.end(), item) !=
                                                 kHireAnotherItems.end()) {
                                 screen.staffWindow().close();
@@ -2581,7 +2612,7 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                 } else if (screen.staffWindow().isOpen()) {
                     screen.staffWindow().handle(ev, park);
                     if (screen.staffWindow().takeMenu())
-                        openStaffMenu(screen.staffWindow().staff(), mouseX, mouseY);
+                        openStaffMenu(screen.staffWindow().staff(), mouseX, mouseY, true);
                 } else if (screen.staffList().isOpen()) {
                     if (screen.staffList().handle(ev, park) == WindowResult::kChose)
                         if (const Park::StaffMember *m = park.staffMember(screen.staffList().chosen()))
@@ -2683,6 +2714,20 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                     continue;
                 }
             }
+            // Move: a click on a path puts them there; a right click or Esc
+            // leaves them be (guessed).
+            if (movingStaff) {
+                if (ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft && onGround) {
+                    if (park.moveStaff(movingStaff, under))
+                        movingStaff = 0;
+                    continue;
+                }
+                if ((ev.type == EventType::kMouseDown && ev.button == MouseButton::kRight) ||
+                    (ev.type == EventType::kKeyDown && ev.key == key::kEscape)) {
+                    movingStaff = 0;
+                    continue;
+                }
+            }
             // A patrol area: two corners clicked on the ground; a right click or Esc drops it.
             if (patrolling) {
                 if (ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft && onGround) {
@@ -2781,7 +2826,7 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                 }
                 if (staff) {
                     if (!left)
-                        openStaffMenu(staff, mouseX, mouseY);
+                        openStaffMenu(staff, mouseX, mouseY, false);
                     else if (const Park::StaffMember *m = park.staffMember(staff))
                         screen.staffWindow().open(staff, m->wage);
                     continue;
@@ -3132,6 +3177,15 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
         const float sideways = (held.count(key::kRight) ? 1.0f : 0.0f) - (held.count(key::kLeft) ? 1.0f : 0.0f);
         camera.target[0] += pan * (forward * std::sin(camera.yaw) + sideways * std::cos(camera.yaw));
         camera.target[2] += pan * (forward * std::cos(camera.yaw) - sideways * std::sin(camera.yaw));
+        // Follow: the camera kept over them till it's moved some other way
+        // or they're gone (guessed).
+        if (following) {
+            const Park::StaffMember *m = park.staffMember(following);
+            if (!m || camera.target != followedAt)
+                following = 0;
+            else
+                camera.target = followedAt = {m->x, 0, m->z};
+        }
         // The compass's buttons as Q, E, Page Up and Page Down, while held.
         const ParkHud &hud = screen.hud();
         const bool turnLeft = held.count('q') || hud.held(ParkHud::CompassButton::kTurnLeft);
