@@ -898,7 +898,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
         });
     };
     const bool canLaunch = !_importRunning && !_maintenanceRunning && !_moveRunning && !_portableMigrationRunning &&
-                           !_pickInProgress && !_importPlan;
+                           !_pickState->pending && !_importPlan;
     if (_libraryView != "details") {
         sortTargets();
         if (ImGui::BeginChild("alternative_library", ImVec2(0, 0))) {
@@ -1099,7 +1099,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     const bool haveSelection = _config.hasSection(_selected) && _selected != Config::kGlobalSection;
 
     const bool busy = _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning ||
-                      _pickInProgress || _importPlan.has_value();
+                      _pickState->pending || _importPlan.has_value();
     const bool locating = haveSelection && !gameAvailable(_selected);
     if (haveSelection)
         ImGui::TextWrapped("%s", listLabel(_selected).c_str());
@@ -1151,16 +1151,16 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
 
     ImGui::BeginDisabled(busy);
     if (ImGui::Button("Add Game...", bsize)) {
-        _pickInProgress = true;
+        _pickState->pending = true;
         _pickFor = Pick::kAddGame;
-        SDL_ShowOpenFolderDialog(pickFolderCallback, this, _sys.window(), nullptr, false);
+        SDL_ShowOpenFolderDialog(pickFolderCallback, new std::shared_ptr<PickState>(_pickState), _sys.window(), nullptr, false);
     }
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Play a game from the folder it's in");
     if (ImGui::Button("Import Game...", bsize)) {
-        _pickInProgress = true;
+        _pickState->pending = true;
         _pickFor = Pick::kImportSource;
-        SDL_ShowOpenFolderDialog(pickFolderCallback, this, _sys.window(), nullptr, false);
+        SDL_ShowOpenFolderDialog(pickFolderCallback, new std::shared_ptr<PickState>(_pickState), _sys.window(), nullptr, false);
     }
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Copy a game's files from its CD or an install into a folder of Reluva's,\n"
@@ -1306,24 +1306,27 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
 }
 
 void SDLCALL Launcher::pickFolderCallback(void *userdata, const char *const *files, int) {
-    auto *self = static_cast<Launcher *>(userdata);
-    {
-        std::lock_guard lock(self->_pickMutex);
+    const std::unique_ptr<std::shared_ptr<PickState>> owner(static_cast<std::shared_ptr<PickState> *>(userdata));
+    const auto &state = *owner;
+    try {
+        std::lock_guard lock(state->mutex);
         if (!files)
-            self->_pickError = std::string("Folder dialog failed: ") + SDL_GetError();
+            state->error = std::string("Folder dialog failed: ") + SDL_GetError();
         else if (files[0])
-            self->_pickedFolder = files[0];
+            state->folder = files[0];
+    } catch (...) {
+        // Never allow an exception to cross SDL's callback boundary.
     }
-    self->_pickInProgress = false;
+    state->pending = false;
 }
 
 void Launcher::handlePickedFolder() {
     std::optional<std::string> folder;
     std::optional<std::string> error;
     {
-        std::lock_guard lock(_pickMutex);
-        folder.swap(_pickedFolder);
-        error.swap(_pickError);
+        std::lock_guard lock(_pickState->mutex);
+        folder.swap(_pickState->folder);
+        error.swap(_pickState->error);
     }
     if (error)
         _status = *error;
@@ -1416,13 +1419,13 @@ std::string Launcher::duplicateTarget(const DetectedGame &game, const std::strin
 }
 
 void Launcher::pickMaintenance(Pick purpose) {
-    if (_pickInProgress || _importRunning || _maintenanceRunning || _moveRunning || _importPlan)
+    if (_pickState->pending || _importRunning || _maintenanceRunning || _moveRunning || _importPlan)
         return;
     _pickFor = purpose;
     if (purpose == Pick::kBackupGame || purpose == Pick::kRestoreGame)
         _pickedGameTarget = _moreTarget;
-    _pickInProgress = true;
-    SDL_ShowOpenFolderDialog(pickFolderCallback, this, _sys.window(), nullptr, false);
+    _pickState->pending = true;
+    SDL_ShowOpenFolderDialog(pickFolderCallback, new std::shared_ptr<PickState>(_pickState), _sys.window(), nullptr, false);
 }
 
 void Launcher::openGameFolder(bool saves) {
@@ -1650,7 +1653,7 @@ void Launcher::handleMaintenancePick(const std::string &path) {
 
 void Launcher::drawMaintenance() {
     const bool busy =
-        _pickInProgress || _importRunning || _maintenanceRunning || _moveRunning || _importPlan.has_value();
+        _pickState->pending || _importRunning || _maintenanceRunning || _moveRunning || _importPlan.has_value();
     if (_moreOpen && !_config.hasSection(_moreTarget))
         _moreOpen = false;
     if (_moreOpen) {
@@ -4123,7 +4126,7 @@ void Launcher::drawGameContext(const std::string &target) {
         return;
     _selected = target;
     const bool busy = _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning ||
-                      _pickInProgress || _importPlan.has_value();
+                      _pickState->pending || _importPlan.has_value();
     ImGui::BeginDisabled(busy);
     if (ImGui::MenuItem("Game Settings...")) {
         _gameSettingsTarget = target;
@@ -4438,7 +4441,7 @@ void Launcher::drawSettingsWindow() {
     drawAppearanceSettings();
     drawDesktopSettings();
     ImGui::SeparatorText("Library transfer");
-    ImGui::BeginDisabled(_pickInProgress || _importRunning || _maintenanceRunning || _moveRunning ||
+    ImGui::BeginDisabled(_pickState->pending || _importRunning || _maintenanceRunning || _moveRunning ||
                          _portableMigrationRunning || _importPlan.has_value());
     if (ImGui::Button("Export Library..."))
         pickMaintenance(Pick::kExportLibrary);
@@ -4483,17 +4486,17 @@ void Launcher::pickPatch(Pick purpose) {
     if (purpose == Pick::kPatchForGame)
         _pickedGameTarget = _selected;
     static const SDL_DialogFileFilter kFilters[] = {{"Patch installers", "exe"}, {"All files", "*"}};
-    _pickInProgress = true;
+    _pickState->pending = true;
     _pickFor = purpose;
-    SDL_ShowOpenFileDialog(pickFolderCallback, this, _sys.window(), kFilters, 2, nullptr, false);
+    SDL_ShowOpenFileDialog(pickFolderCallback, new std::shared_ptr<PickState>(_pickState), _sys.window(), kFilters, 2, nullptr, false);
 }
 
 void Launcher::pickExpansion(Pick purpose) {
     if (purpose == Pick::kExpansionForGame)
         _pickedGameTarget = _selected;
-    _pickInProgress = true;
+    _pickState->pending = true;
     _pickFor = purpose;
-    SDL_ShowOpenFolderDialog(pickFolderCallback, this, _sys.window(), nullptr, false);
+    SDL_ShowOpenFolderDialog(pickFolderCallback, new std::shared_ptr<PickState>(_pickState), _sys.window(), nullptr, false);
 }
 
 void Launcher::setLibraryDir(std::filesystem::path dir) {
@@ -4547,7 +4550,7 @@ void Launcher::drawLibraryFolders() {
     if (ImGui::Begin("Library folders", &_libraryFoldersOpen)) {
         ImGui::TextWrapped("All registered games appear together. Choose the default for new imports.");
         const bool busy =
-            _pickInProgress || _importRunning || _maintenanceRunning || _moveRunning || _importPlan.has_value();
+            _pickState->pending || _importRunning || _maintenanceRunning || _moveRunning || _importPlan.has_value();
         ImGui::BeginDisabled(busy);
         int remove = -1;
         for (size_t i = 0; i < _libraryFolders.size(); ++i) {
@@ -5009,7 +5012,7 @@ void Launcher::drawRemoveConfirmation() {
     if (owned)
         ImGui::TextWrapped("Reluva imported this installation. You may also delete its installed files.");
     const bool busy = _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning ||
-                      _pickInProgress || _importPlan.has_value();
+                      _pickState->pending || _importPlan.has_value();
     ImGui::BeginDisabled(busy);
     const bool entryOnly = ImGui::Button("Remove from library only");
     bool uninstall = false;
@@ -5336,7 +5339,7 @@ bool Launcher::hideToTray() {
     if (_trayHidden)
         return true;
     // Do not hide the only way to cancel an ongoing file operation.
-    if (_pickInProgress || _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning ||
+    if (_pickState->pending || _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning ||
         _portableRestartRequired || _importPlan)
         return false;
     SDL_Surface *icon = SDL_CreateSurface(24, 24, SDL_PIXELFORMAT_RGBA32);
@@ -5390,7 +5393,7 @@ void Launcher::drawDesktopSettings() {
     if (!ImGui::CollapsingHeader("Desktop and updates"))
         return;
     bool portable = desktop::portableMode();
-    ImGui::BeginDisabled(_portableMigrationRunning || _portableRestartRequired || _pickInProgress || _importRunning ||
+    ImGui::BeginDisabled(_portableMigrationRunning || _portableRestartRequired || _pickState->pending || _importRunning ||
                          _maintenanceRunning || _moveRunning || _importPlan.has_value());
     if (ImGui::Checkbox("Portable mode (restart required)", &portable)) {
         if (portable && !_portableAtStartup)
@@ -5518,11 +5521,11 @@ void Launcher::drawImport() {
             _importCancel = true;
         ImGui::EndDisabled();
     } else {
-        ImGui::BeginDisabled(plan.files.empty() || _pickInProgress);
+        ImGui::BeginDisabled(plan.files.empty() || _pickState->pending);
         if (ImGui::Button(patching ? "Apply" : "Import"))
             startImport();
         ImGui::EndDisabled();
-        ImGui::BeginDisabled(_pickInProgress);
+        ImGui::BeginDisabled(_pickState->pending);
         if (!patching) {
             if (!plan.addPatchLabel.empty()) {
                 ImGui::SameLine();
@@ -5540,9 +5543,9 @@ void Launcher::drawImport() {
             }
             ImGui::SameLine();
             if (ImGui::Button("Change folder...")) {
-                _pickInProgress = true;
+                _pickState->pending = true;
                 _pickFor = Pick::kImportDestination;
-                SDL_ShowOpenFolderDialog(pickFolderCallback, this, _sys.window(), nullptr, false);
+                SDL_ShowOpenFolderDialog(pickFolderCallback, new std::shared_ptr<PickState>(_pickState), _sys.window(), nullptr, false);
             }
         }
         ImGui::EndDisabled();
