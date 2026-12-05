@@ -1725,6 +1725,24 @@ and cooperating-writer limits, and explicit owner approval. Commit
 history checks were skipped; do not describe them as passing.
 No R2 or Phase 2 work is authorized.
 
+### R1 compiler diagnostics and Unicode regression
+
+Corrected the five RMS warning locations identified in CI
+47482816030. Commits 24d3e8c and c12c88e explicitly initialize
+the omitted draft reservation, completion and profile revision
+fields without changing fixture values. Commit 25a393b replaces
+deprecated u8path with C++20 UTF-8 path construction, retaining
+the registry decoder's filesystem error handling.
+
+Commit 53bdbca adds a native Unicode folder round-trip fixture
+covering registration, persistence, reload and stable identity.
+This strengthens A1, A4, F4 and F5 evidence once executed.
+No warning suppression or acceptance relaxation is introduced.
+Build, formatting, tidy and regression execution for these changes
+remain pending. The prior passing CI applies only to its tested
+commit. macOS and privileged Windows security disposition remain
+open; no R2 work is authorized.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
