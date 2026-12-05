@@ -879,6 +879,24 @@ acquisition and blocked draft/profile creation, then successful
 operation after release. Native checks pending; no cross-file
 atomicity or hostile writer protection claimed.
 
+### Lifecycle recovery coordination and continuity
+
+Extend target locking to profile and draft transaction reconciliation,
+profile backup restoration, root-only duplication and explicit vanilla
+selection when the target directory exists. First-run vanilla without
+a prepared directory does not create a directory or lock. Refuse
+deselection of a missing selected-profile directory rather than assume
+the missing directory is safe. Root-only duplication now holds the
+outer lock across source read and allocation without nested acquisition.
+Recheck lock identity at migration reservation, profile publication
+and activation boundaries, and at draft reservation, publication,
+completion, update and disposition boundaries. Add contention fixtures
+for vanilla selection, duplication and both reconciliation paths.
+These are observational continuity checks, not guarantees against
+non-cooperating mutation between checks and publication. Generic main
+and profile persistence and quarantine still need external coordination.
+Native checks pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
