@@ -2860,6 +2860,13 @@ void testMigration(const std::filesystem::path &tmp) {
     CHECK(copied.profileId != edited.profileId);
     CHECK(copied.choices.enabledMods == edited.choices.enabledMods);
     CHECK(restored.get("game", "content.active_profile") == migrated.profileId);
+    CHECK(!migrateContentProfile(restored, "game", "old", root, "Migrated", mapping, migrated));
+    CHECK(migrated.name == "Selected rename");
+    Config duplicateOwner = restored;
+    duplicateOwner.set("game", "content.migration.second.id", reserved);
+    duplicateOwner.set("game", "content.migration.second.state", "complete");
+    duplicateOwner.set("game", "content.migration.second.evidence", operation.evidence);
+    CHECK(readSelectedContentProfile(duplicateOwner, "game", root, loaded));
 }
 
 void testResolution() {

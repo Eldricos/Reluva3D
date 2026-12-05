@@ -966,6 +966,23 @@ save deletion eligibility without file removal. Native verification
 pending. Actual destructive deletion remains a separately authorized
 operation, not part of continuation work.
 
+### R1.6 integration corrections: historical completion and retirement
+
+Correct embedded migration prefix parsing to derive the namespace
+length from its literal, including one-character legacy IDs. Validate
+framed migration evidence and duplicate reservations before named
+selection. Validate all explicit mapping entries before creating
+migration evidence. Completed migration retries read current profile
+choices instead of requiring the original display name and choices;
+retired identities refuse migration retry. Completed import evidence
+remains completed when the ordinary profile is explicitly retired.
+Unfinished imports cannot claim a retired identity. Completed retries
+check other draft evidence before reading the saved profile. Draft
+disposition reads report recovery-required for pending transactions.
+Fixtures exercise completed migration retry after rename, duplicate
+completed ownership, retired import inventory and checked update
+refusal. Native verification pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

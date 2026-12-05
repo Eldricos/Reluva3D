@@ -431,6 +431,11 @@ namespace {
 Error checkMigrationSelection(const Config &config, const std::string &target, std::string_view profileId) {
     if (config.has(target, "content.retired." + std::string(profileId)))
         return Error::fail("Profile is retired; explicit reopening required");
+    // Validate all operation keys and framed evidence before trusting a
+    // completion marker. Duplicate ownership is never a launch authority.
+    bool ignored = false;
+    if (Error e = inspectEmbeddedModReferences(config, profileId, ignored))
+        return e;
     for (const auto &[key, value] : config.values(target)) {
         if (!key.starts_with("content.migration.") || !key.ends_with(".id") || value != profileId)
             continue;
@@ -848,10 +853,11 @@ Error inspectEmbeddedModReferences(const Config &config, std::string_view localI
             if (split <= 7)
                 continue;
             const auto field = key.substr(split + 1);
-            if (key.starts_with("content.migration.")) {
-                if (split <= 18 || (field != "id" && field != "state" && field != "evidence"))
+            constexpr std::string_view migrationPrefix = "content.migration.";
+            if (key.starts_with(migrationPrefix)) {
+                if (split <= migrationPrefix.size() || (field != "id" && field != "state" && field != "evidence"))
                     return Error::fail("Invalid embedded migration key");
-                operations.insert(key.substr(18, split - 18));
+                operations.insert(key.substr(migrationPrefix.size(), split - migrationPrefix.size()));
             } else if (field == "schema" || field == "mods" || field == "official" || field == "native") {
                 profiles.insert(key.substr(8, split - 8));
             }
@@ -1330,6 +1336,8 @@ Error migrateContentProfile(Config &config, const std::string &target, const std
     append(joinList(choices.officialContent));
     append(choices.nativeMod);
     for (const auto &[legacy, local] : localIds) {
+        if (!validContentId(legacy) || !validLocalContentId(local))
+            return Error::fail("Invalid explicit migration mapping");
         append(legacy);
         append(local);
     }
@@ -1368,6 +1376,8 @@ Error migrateContentProfile(Config &config, const std::string &target, const std
         return e;
     if (draftReservations.contains(profile.profileId))
         return Error::fail("Migration profile identity belongs to an import draft");
+    if (config.has(target, "content.retired." + profile.profileId))
+        return Error::fail("Migration profile is retired; explicit reopening required");
     for (const auto &[key, value] : config.values(target))
         if (key.starts_with("content.migration.") && key.ends_with(".id") &&
             key != operation + "id" && value == profile.profileId)
@@ -1387,9 +1397,10 @@ Error migrateContentProfile(Config &config, const std::string &target, const std
         StoredContentProfile existing;
         if (Error e = readStoredContentProfile(root, profile.targetId, profile.profileId, existing))
             return e;
-        if (existing.name != profile.name || existing.choices.enabledMods != choices.enabledMods ||
-            existing.choices.officialContent != choices.officialContent ||
-            existing.choices.nativeMod != choices.nativeMod)
+        if (state != "complete" &&
+            (existing.name != profile.name || existing.choices.enabledMods != choices.enabledMods ||
+             existing.choices.officialContent != choices.officialContent ||
+             existing.choices.nativeMod != choices.nativeMod))
             return Error::fail("Reserved profile differs from migration evidence");
         profile = std::move(existing);
     } else {
