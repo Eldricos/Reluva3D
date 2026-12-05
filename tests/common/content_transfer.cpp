@@ -239,8 +239,7 @@ void testTransfer(const std::filesystem::path &tmp) {
     const auto removalRecord = removalRegistry.records().front();
     StoredContentProfile missingSource{target, a, "Missing", {{a, removalId}, {}, removalId}, b};
     PortableContentProfile missingExport;
-    CHECK(!exportContentProfileWithRegistry(missingSource, "engine", "game", catalog, removalRegistry,
-                                           missingExport));
+    CHECK(!exportContentProfileWithRegistry(missingSource, "engine", "game", catalog, removalRegistry, missingExport));
     CHECK(missingExport.mods.size() == 2 && missingExport.nativeIndex == 1);
     CHECK(!missingExport.mods[0].lastKnown && missingExport.mods[1].lastKnown);
     CHECK(missingExport.mods[1].packageId == "unused");
