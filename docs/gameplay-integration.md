@@ -135,7 +135,7 @@ Clue and Cluedo expose the initial board-camera action adapter. Its four
 camera actions accept keyboard, mouse, joystick events and polled controller
 bindings; native arrow repeat and Shift acceleration are retained. Note entry
 and modal menus suppress camera input. Board commands and native mouse
-interaction are unchanged. The adapter has not yet been compiled or tested.
+interaction are unchanged. The adapter has automated build and regression coverage; retail game acceptance remains open.
 AWE's Murder on the Orient Express exposes inventory, game menu, save/load
 menus and quick-save/load shortcuts in the adventure context. The adapter
 calls native handlers, keeps Escape and ordinary pointer interaction native,
@@ -1045,9 +1045,9 @@ pass. This is implementation coverage, not a claim of passing builds or
 hardware validation. Before marking Stage 3 complete, record the branch
 commit and results of the following checks:
 
-- [ ] All configured CI builds and automated tests pass at the same commit.
-- [ ] Shared resolver, SDL virtual controller and engine-specific regression
-  cases execute successfully; failures are fixed and rerun.
+- [x] All executed CI builds and automated tests pass at the same commit (macOS skipped; see acceptance record).
+- [x] Shared resolver, SDL virtual controller and engine-specific regression
+  cases execute successfully in the recorded CI baseline.
 - [ ] Verify native and remapped input in each engine group: movement or
   pointer, press/release, explicit unbinding, overlapping physical ownership,
   text/menu transitions, focus loss and return to launcher.
@@ -1079,3 +1079,92 @@ CI run 47426233416 identified a shared compilation regression caused by
 writing a nonexistent Event::wheelX member. The unsupported writes are
 removed while retaining vertical direction handling. The previous SDL test
 corrections still require execution after compilation succeeds.
+
+## Stage 3 acceptance record
+
+Implementation and automated verification are complete as of commit
+`83c55866a239426357db9775815a17d0ebad039e` on `launcher/library-details`.
+[CI run 47462338506](https://github.com/Eldricos/Reluva3D/actions/runs/47462338506)
+completed successfully: 19 jobs passed, including Windows and Linux full
+builds and tests, all 13 standalone engine jobs, new-engine template, code
+style, documentation and engine list. macOS (Metal) and Commits were skipped.
+The automated baseline is immutable evidence, not certification of physical
+devices or retail game compatibility. Changes after this baseline need fresh
+verification.
+
+### Manual acceptance procedure
+
+Use a build from the recorded baseline or a later passing commit. Back up
+launcher configuration and native game saves, record the game release,
+platform, device model, driver, connection type and assigned player/role.
+Use the launcher profile editor to create a disposable test profile; do not
+overwrite original game bindings. Repeat relevant cases on Windows and Linux;
+record macOS separately if available. For each case record PASS, FAIL,
+BLOCKED (with reason), or NOT RUN. A passing automated test is not a manual
+PASS. Capture actual behavior, reproduction steps and relevant logs for
+failures. Never leave a force-producing wheel unattended; start at low gain
+and stop immediately if force persists unexpectedly.
+
+### Shared hardware and lifecycle matrix
+
+| ID | Scenario and procedure | Expected result | Status |
+|---|---|---|---|
+| S01 | Launch with default keyboard/mouse and no controller | Native controls and launcher shortcuts behave as before | NOT RUN |
+| S02 | Assign a gamepad explicitly, capture buttons/axes, save and relaunch | Correct device, stable bindings and persistence | NOT RUN |
+| S03 | Bind two alternative sources; hold both, release each independently | One action remains active until its last source releases | NOT RUN |
+| S04 | Explicitly unbind an action, then reset to default | Unbound action is inactive; reset restores native/default behavior | NOT RUN |
+| S05 | Hold movement, button and mouse input; open menu or enter text; return | No carried gameplay action; fresh neutral input required | NOT RUN |
+| S06 | Hold controls through focus loss, pause, modal dialog and launcher return | Output and forces stop; no stale presses or modifier state | NOT RUN |
+| S07 | Unplug a held controller and reconnect; repeat with another device | Release on loss; no activation until neutral; explicit unavailable selection respected | NOT RUN |
+| S08 | Assign two distinct controllers and exercise both; duplicate an explicit assignment | Independent player states; conflicting assignment unavailable until resolved | NOT RUN |
+| S09 | Change automatic preference and primary/auxiliary role live | Only affected ownership is retired; no stale events or unrelated force stop | NOT RUN |
+| S10 | Calibrate steering endpoints/centre and each pedal, including reversed and endpoint-rest axes | Correct zero/rest, direction and full scale; settings survive restart | NOT RUN |
+| S11 | Test combined pedals, separate clutch and auxiliary shifter, then reassign pedal role | Correct independent outputs; unaffected shifter remains usable | NOT RUN |
+| S12 | Test force start/update/stop, focus loss, disconnect and reconnect at low gain | Forces stop at lifecycle boundaries; fresh intended output after rearm | NOT RUN |
+| S13 | Test key repeat, native global shortcuts, wheel direction and explicit mouse reservations | One correct shortcut per press, no orphan releases or duplicate mapped output | NOT RUN |
+
+### Engine-specific acceptance matrix
+
+Execute S01–S07 and S13 where applicable in each row; S08–S12 apply to
+engines with relevant device support. Use only owned, supported retail assets.
+Record each title separately even if it shares an adapter.
+
+| ID | Engine / title | Specific acceptance checks | Status |
+|---|---|---|---|
+| E01 | AGE / Midtown Madness 2 | Steering, pedals, handbrake, shift, horn, camera, replay and Keyboard Only | NOT RUN |
+| E02 | NFS / NFS II SE and NFS III | Virtual DirectInput axes/buttons/hat, combined pedals, shifter bindings and force cleanup | NOT RUN |
+| E03 | id Tech 3 / Elite Force single player and Holomatch | Movement, look, attack, jump/crouch, native cfg coexistence, overlapping JOY keys, menu/console transitions | NOT RUN |
+| E04 | Unreal | Movement, view, attack/jump/duck, native mouse arbitration and menu/focus recovery | NOT RUN |
+| E05 | AWE / Murder on the Orient Express | Inventory, menus, save/load shortcuts, dialogue, puzzles and locked scripts | NOT RUN |
+| E06 | Clue and Cluedo | Board camera, Shift/repeat, notes, modal windows and raw/polled recovery | NOT RUN |
+| E07 | Generations and Harbinger | Pointer, drag, native/mapped ownership, text entry, wheel/keys and deck map where supported; record separately | NOT RUN |
+| E08 | NetImmerse | Host-relative pointer, drag, buttons, wheel, keys and removal release ordering | NOT RUN |
+| E09 | Sith / Jedi Knight and Mysteries of the Sith | Native Setup, two virtual joystick contexts, enabled/disabled input and menu/gameplay transition | NOT RUN |
+| E10 | Birth of the Federation | Interface pointer/drag, accept/cancel, text fields and controller navigation | NOT RUN |
+
+AGE and NFS were earlier engine integrations and remain in the acceptance
+matrix alongside the subsequent Stage 3 integrations. The matrix enumerates
+actual adapters and titles rather than assuming that an engine group certifies
+every supported title.
+
+### Known limitations and sign-off
+
+- Native control menus do not universally synchronize launcher overrides;
+  id Tech 3 keeps native cfg authority for non-overridden commands.
+- Sith and NFS use virtual device outputs, not guessed retail action IDs.
+  NFS has no new H-pattern logic or analogue clutch output; Sith needs an
+  attached physical device for each advertised virtual joystick.
+- BOTF coverage is interface-only, not unimplemented strategy gameplay.
+  AWE's adapter excludes And Then There Were None.
+- Horizontal wheel deltas are not exposed by the current shared Event API.
+- Serial-less identical controllers can change identity/order on reconnect.
+  Hardware force features and rotation range depend on device/driver support.
+- macOS, physical controllers, force feedback and actual retail game sessions
+  remain unverified. No unavailable hardware or assets are counted as passes.
+
+Release decision: implementation complete and CI verified; manual acceptance
+open. Record tester, date, commit, platform/device/game release, case ID,
+result, evidence and defect reference for each executed case. Re-run affected
+cases following a fix. Close manual acceptance only after required cases pass
+or an explicit maintainer waiver records the residual risk and scope. Do not
+change the passing implementation solely to close a checklist.
