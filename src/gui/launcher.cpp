@@ -1527,6 +1527,8 @@ void Launcher::updateMaintenance() {
 }
 
 void Launcher::handleMaintenancePick(const std::string &path) {
+    stopResumeScan();
+    _resumeContext.reset();
     if (_pickFor == Pick::kAddLibraryFolder) {
         std::error_code ec;
         auto folder = std::filesystem::weakly_canonical(path, ec);
@@ -1748,6 +1750,8 @@ void Launcher::drawMaintenance() {
                                "The existing save directory will be retained beside the restored one.",
                                _config.get(_restoreTarget, "description", _restoreTarget).c_str());
             if (ImGui::Button("Restore")) {
+                stopResumeScan();
+                _resumeContext.reset();
                 const Error err = maintenance::restoreGame(_config, _restoreTarget,
                                                            _libraryDir.empty() ? std::filesystem::path{}
                                                                                : _libraryDir.parent_path() / "games",
@@ -4578,6 +4582,8 @@ static bool canDeleteInstallation(const Config &config, const std::string &targe
 }
 
 void Launcher::startMoveGame() {
+    stopResumeScan();
+    _resumeContext.reset();
     if (_moveRunning || _moveLibrary.empty() || !gameAvailable(_moveTarget) || !maintenance::safeTarget(_moveTarget))
         return;
     namespace fs = std::filesystem;
@@ -4947,6 +4953,8 @@ void Launcher::drawRemoveConfirmation() {
         uninstall = ImGui::Button("Uninstall game and remove from library");
     ImGui::EndDisabled();
     if (entryOnly || uninstall) {
+        stopResumeScan();
+        _resumeContext.reset();
         if (uninstall && !canDeleteInstallation(_config, target, path, _libraryDir, _libraryFolders)) {
             _status = "Installation ownership or directory safety changed. No files deleted.";
             ImGui::EndPopup();
@@ -5465,6 +5473,8 @@ void Launcher::drawImport() {
 }
 
 void Launcher::startImport() {
+    stopResumeScan();
+    _resumeContext.reset();
     std::error_code ec;
     if (_patchTarget.empty() && std::filesystem::exists(_importDest, ec) &&
         !std::filesystem::is_empty(_importDest, ec)) {

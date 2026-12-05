@@ -1413,3 +1413,11 @@ snapshot, discards superseded results and reports an explicit checking
 state. Worker completion is joined before leaving the launcher; the
 final user-requested revalidation is deliberately synchronous. A blocked
 filesystem read can therefore still delay shutdown or a requested launch.
+
+Additional offline discovery fixtures cover Unreal legacy save versions,
+truncated headers, unsupported versions and ordering, and Elite Force
+original/expansion discrimination, unknown formats and reserved slots.
+Elite Force discovery reads only the size observed before opening, rejecting
+files that change length during the read. Library import, relocation and
+backup restoration drain the discovery worker before modifying files.
+These fixtures check discovery, not full retail state restoration.

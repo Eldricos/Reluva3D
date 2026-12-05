@@ -6,6 +6,8 @@
 
 #include "common/fs.h"
 #include "engines/idtech3/client/bindings.h"
+#include "engines/idtech3/client/sp_play_page.h"
+#include <fstream>
 #include "engines/idtech3/client/joystick_input.h"
 #include "engines/idtech3/client/player_input.h"
 #include "engines/idtech3/botlib/aas.h"
@@ -434,6 +436,37 @@ static void testUiHost(const std::filesystem::path &tmp) {
     std::filesystem::remove_all(tmp);
 }
 
+static void testResumeDiscovery(const std::filesystem::path &tmp) {
+    using namespace reluva::idtech3;
+    std::filesystem::create_directories(tmp);
+    auto fixture = [&](const char *name, size_t clientSize) {
+        raven::SaveWriter writer;
+        eliteforce::SaveHeader header;
+        header.map = "fixture";
+        header.comment = "Fixture save";
+        CvarStore cvars;
+        eliteforce::writeSaveHeader(writer, cvars, header);
+        writer.add(raven::chunkId("GCLI"), std::vector<uint8_t>(clientSize, 0));
+        std::ofstream out(tmp / name, std::ios::binary);
+        out.write(reinterpret_cast<const char *>(writer.bytes().data()),
+                  static_cast<std::streamsize>(writer.bytes().size()));
+    };
+    fixture("original.sav", 2720);
+    fixture("expansion.sav", 3364);
+    fixture("unknown.sav", 1);
+    fixture("current.sav", 2720);
+    std::ofstream(tmp / "broken.sav") << "broken";
+    const auto original = SpPlayPage::localSavesIn(tmp, false);
+    const auto expansion = SpPlayPage::localSavesIn(tmp, true);
+    CHECK(original.size() == 1);
+    CHECK(expansion.size() == 1);
+    if (original.size() == 1)
+        CHECK(original[0].id == "original" && original[0].label == "Fixture save");
+    if (expansion.size() == 1)
+        CHECK(expansion[0].id == "expansion");
+    CHECK(SpPlayPage::localSavesIn(tmp / "missing", false).empty());
+}
+
 static const reluva::test::Suite
     kSuite("idtech3.unit.game-code",
            {
@@ -441,5 +474,6 @@ static const reluva::test::Suite
                {"client game", [](const std::filesystem::path &tmp) { testCgameHost(tmp / "cgame"); }},
                {"menus", [](const std::filesystem::path &tmp) { testUiHost(tmp / "ui"); }},
                {"save chunks", [](const std::filesystem::path &) { testSaveChunks(); }},
+               {"resume discovery", testResumeDiscovery},
                {"save kind", [](const std::filesystem::path &) { testSaveKind(); }},
            });

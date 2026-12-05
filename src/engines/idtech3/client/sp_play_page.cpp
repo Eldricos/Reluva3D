@@ -91,8 +91,9 @@ bool readLocalSave(const std::filesystem::path &folder, const std::string &name,
     std::ifstream in(file, std::ios::binary);
     if (!in)
         return false;
-    bytes.assign(std::istreambuf_iterator<char>(in), {});
-    return !in.bad() && bytes.size() == size;
+    bytes.resize(static_cast<size_t>(size));
+    return bool(in.read(reinterpret_cast<char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()))) &&
+           in.peek() == EOF;
 }
 } // namespace
 
@@ -114,7 +115,11 @@ std::vector<SavedGameInfo> SpPlayPage::localSaves(const GameTarget &target) {
     if (!dll)
         return out;
     const bool expansion = isExpansionDll(*dll);
-    const auto folder = expansion ? target.savePath / "expansion" / "saves" : target.savePath / "saves";
+    return localSavesIn(expansion ? target.savePath / "expansion" / "saves" : target.savePath / "saves", expansion);
+}
+
+std::vector<SavedGameInfo> SpPlayPage::localSavesIn(const std::filesystem::path &folder, bool expansion) {
+    std::vector<SavedGameInfo> out;
     std::error_code ec;
     if (!std::filesystem::is_directory(std::filesystem::symlink_status(folder, ec)) || ec)
         return out;

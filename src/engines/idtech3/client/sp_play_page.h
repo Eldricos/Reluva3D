@@ -47,6 +47,8 @@ public:
     void activate() override;
     /** Enumerate saves compatible with the selected installed single-player code. */
     static std::vector<SavedGameInfo> localSaves(const GameTarget &target);
+    /** Enumerate compatible native saves in a known original or expansion folder. */
+    static std::vector<SavedGameInfo> localSavesIn(const std::filesystem::path &folder, bool expansion);
     /** Select an exact local save before activation. */
     void setResumeSave(std::string id) { _resumeSave = std::move(id); }
     /** Result of a requested startup resume. */

@@ -6,6 +6,8 @@
 //   reluva-tests unreal.unit.script
 
 #include "tests/engines/unreal/support.h"
+#include "engines/unreal/vm/vm_level.h"
+#include <chrono>
 
 using namespace reluva;
 using namespace reluva::unreal;
@@ -254,11 +256,44 @@ void testSettings(const std::filesystem::path &tmp) {
     nowhere.saveSetting("User", "Engine.HUD", "Crosshair", "3"); // no folder: nothing written
     CHECK(!nowhere.configSetting("Engine.HUD", "Crosshair"));
 }
+void testResumeDiscovery(const std::filesystem::path &tmp) {
+    std::filesystem::create_directories(tmp);
+    auto fixture = [&](const char *name, const char *magic) {
+        std::ofstream out(tmp / name, std::ios::binary);
+        out.write(magic, 8);
+        auto string = [&](const std::string &value) {
+            const int32_t size = static_cast<int32_t>(value.size());
+            out.write(reinterpret_cast<const char *>(&size), 4);
+            out.write(value.data(), size);
+        };
+        string("FixtureMap");
+        string("Fixture save");
+        const int64_t time = 1700000000;
+        out.write(reinterpret_cast<const char *>(&time), 8);
+    };
+    fixture("older.dsa", "RLVSAVE2");
+    fixture("newer.dss", "RLVSAVE4");
+    fixture("future.dsa", "RLVSAVE9");
+    fixture("ignored.txt", "RLVSAVE4");
+    std::ofstream(tmp / "broken.dsa") << "RLVSAVE4";
+    const auto now = std::filesystem::file_time_type::clock::now();
+    std::filesystem::last_write_time(tmp / "older.dsa", now - std::chrono::hours(1));
+    std::filesystem::last_write_time(tmp / "newer.dss", now);
+    const auto saves = ScriptLevel::localResumeSaves(tmp);
+    CHECK(saves.size() == 2);
+    if (saves.size() == 2) {
+        CHECK(saves[0].file.filename() == "newer.dss");
+        CHECK(saves[1].file.filename() == "older.dsa");
+        CHECK(saves[0].description == "Fixture save");
+    }
+    CHECK(ScriptLevel::localResumeSaves(tmp / "missing").empty());
+}
 } // namespace
 
 static const reluva::test::Suite kSuite("unreal.unit.script",
                                         {
                                             {"script", [](const std::filesystem::path &) { testScript(); }},
                                             {"vm", [](const std::filesystem::path &) { testVm(); }},
+                                            {"resume discovery", testResumeDiscovery},
                                             {"settings", [](const std::filesystem::path &tmp) { testSettings(tmp); }},
                                         });
