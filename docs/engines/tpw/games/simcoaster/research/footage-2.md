@@ -77,6 +77,10 @@ checked on the frames where they change Reluva.
   screen, the worlds' challenges done, the current objective, the Park
   Map's bar with the facing world's name and arrows to turn it
   ([park-windows.md](../systems/park-windows.md#the-overview-map)).
+- **Shops** (`ch006` 5:55 to 6:15, `ch013` 31:30): Quality of goods,
+  Portion size and an ingredient (`INGREDIENT.str`), the cost of goods
+  following them; Value for money; a cross by the tick
+  ([building.md](../systems/building.md#a-shops-window)).
 - **Hiring** (`ch007` 0:52, `ch008` 2:11): nothing charged; the window
   closes and the new hire is dropped on the path by hand, which Reluva
   doesn't do yet ([staff.md](../systems/staff.md)).
@@ -91,9 +95,6 @@ first recording, which was at 640 × 480.
 
 Windows whose layout Reluva guessed, as they are:
 
-- **Shops** (`ch006` 5:55, `ch013` 31:30): Quality of goods, Portion size
-  and an ingredient (Amount of salt, fat, ice: `INGREDIENT.str`); Cost of
-  goods and Value for money.
 - **Opinion Summary - <name>** (`ch013` 65:20): opinions of the users,
   of the prices, reasons for dissatisfaction, users and those who walked
   away.

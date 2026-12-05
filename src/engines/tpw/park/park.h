@@ -757,6 +757,8 @@ public:
         // A ride's speed, capacity and duration as its window's sliders set
         // them (RideSetting's order); −1 for its level's own.
         std::array<int, 3> settings{-1, -1, -1};
+        // A shop's quality, portion and ingredient (ShopSetting's order).
+        std::array<int, 3> shop{50, 50, 50};
         // This month's users' opinions of its price: all, too high, too cheap.
         int opinions = 0;
         int pricey = 0;
@@ -812,6 +814,28 @@ public:
     std::optional<SettingRange> rideSetting(size_t object, RideSetting setting) const;
     /** Sets one, as far as it goes. */
     void setRideSetting(size_t object, RideSetting setting, int value);
+    /**
+     * A shop's sliders (UITEXT 134, 130, INGREDIENT.str): the quality of
+     * its goods, their portion size, and the amount of its ingredient.
+     */
+    enum class ShopSetting { kQuality, kPortion, kIngredient };
+    static constexpr size_t kShopSettings = 3;
+    static constexpr int kMostShopSetting = 100; // the slider's right end; a new shop's at the middle
+    /** A shop's setting, 0 to kMostShopSetting; −1 if it isn't a shop, or has no such ingredient. */
+    int shopSetting(size_t object, ShopSetting setting) const;
+    /** Sets one, as far as it goes. */
+    void setShopSetting(size_t object, ShopSetting setting, int value);
+    /**
+     * What a sale costs a shop: its InitCostOfGoods, half of it with both
+     * sliders at the middle, the portion moving it most (inferred from the
+     * recording; the measure guessed).
+     */
+    int costOfGoods(size_t object) const;
+    /**
+     * How good a buy its goods are, 0 to 1: quality and portion against
+     * its price and ExpectedPrice (guessed).
+     */
+    float valueForMoney(size_t object) const;
     /** Whether a ride's set past one of its red lines: it wears twice as fast (guessed). */
     bool pastRedLine(size_t object) const;
     /**
@@ -1020,6 +1044,7 @@ public:
     bool board(int queue, int id);
     /** A rider gets off, by the ride's exit, and makes for the path; false if they weren't on it. */
     bool letOff(int queue, int id);
+    void shopEffects(Visitor &v, const Attractions::Attraction &a, size_t object);
     /** Room in a queue: this many visitors to a cell (guessed). */
     static constexpr int kVisitorsPerQueueCell = 3;
 

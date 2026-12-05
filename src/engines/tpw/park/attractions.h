@@ -71,6 +71,12 @@ public:
         int appearance = 0;         // UsageInfo.AppearanceEffect: 1 a balloon, 2 a costume, 3 an umbrella
         int gender = 0;             // Info.GenderSpecific: 1 boys only, 2 girls only
         int rideType = -1;          // Info.RideTypeStringIndex: a sideshow's game, 19 to 23
+        // UsageInfo.SpecialIngredient: a shop's third slider, 1 fat, 2 salt,
+        // 3 ice, 4 sugar (INGREDIENT.str's order, one on); 0 none.
+        int ingredient = 0;
+        // Its FatEffect, SaltEffect, IceEffect or SugarEffect: what the
+        // ingredient at its most does to a buyer.
+        int ingredientEffect = 0;
 
         bool holdsLitter = false;      // UsageInfo.HoldsLitter: a bin
         bool indoors = false;          // UsageInfo.ISIndoors: shelter from the rain

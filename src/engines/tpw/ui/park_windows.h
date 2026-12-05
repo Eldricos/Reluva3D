@@ -122,6 +122,8 @@ public:
     std::string worldName(int theme) const { return _worlds.text(uint32_t(Park::themeName(theme))); }
     /** A mission's name, OPERATION.str's, by its number: 0 "Operation Expand!". */
     std::string operation(int mission) const { return _operations.text(uint32_t(mission)); }
+    /** A shop's ingredient slider's label, INGREDIENT.str's, by its SpecialIngredient: 1 "Amount of fat". */
+    std::string ingredient(int ingredient) const { return _ingredients.text(uint32_t(ingredient - 1)); }
     /** A rank, PROMOTIONLEVELS.str's: 1 "Assistant Manager". */
     std::string rank(int index) const { return _ranks.text(uint32_t(index)); }
 
@@ -145,6 +147,7 @@ private:
     StringTable _lenders;
     StringTable _ranks;
     StringTable _operations;
+    StringTable _ingredients;
     StringTable _objectiveLetters;
     StringTable _kidStates;
     StringTable _worlds;
@@ -205,7 +208,32 @@ private:
  */
 class AttractionWindow {
 public:
-    enum class Control { kNone, kMinus, kPlus, kDoor, kOk, kClose, kSpeed, kCapacity, kDuration, kApplyAll };
+    /**
+     * Its controls: a shop's slider, kQuality to kIngredient, sets it where
+     * clicked, and its − and + step it.
+     */
+    enum class Control {
+        kNone,
+        kMinus,
+        kPlus,
+        kDoor,
+        kOk,
+        kClose,
+        kSpeed,
+        kCapacity,
+        kDuration,
+        kApplyAll,
+        kCancel,
+        kQuality,
+        kPortion,
+        kIngredient,
+        kQualityMinus,
+        kPortionMinus,
+        kIngredientMinus,
+        kQualityPlus,
+        kPortionPlus,
+        kIngredientPlus
+    };
     void open(const Park &park, size_t object, std::string name, const LoadedModel *model);
     /**
      * Whether its price and opening go to every attraction of its kind
@@ -218,7 +246,9 @@ public:
     size_t object() const { return _object; }
     /**
      * Takes a mouse event, changing the park's price and opening as clicked,
-     * and a ride's speed, capacity and duration where its sliders are clicked.
+     * a ride's speed, capacity and duration and a shop's quality, portion
+     * and ingredient where their sliders are clicked; a shop's cross puts
+     * its price and sliders back as they were opened.
      */
     WindowResult handle(const Event &ev, Park &park);
     void advance(uint32_t ms) { _clock += ms; }
@@ -233,6 +263,10 @@ private:
     Control _over = Control::kNone;
     uint32_t _clock = 0;
     bool _applyAll = false;
+    void drawShop(Surface &screen, const WindowKit &kit, const Park &park) const;
+
+    int _openedFare = 0;
+    std::array<int, Park::kShopSettings> _openedShop{};
     mutable soft3d::Rasterizer _rasterizer;
 };
 

@@ -264,6 +264,8 @@ void io(A &a, Park::PlacedObject &o) {
     io(a, o.toldNoTrack);
     for (int &setting : o.settings)
         io(a, setting);
+    for (int &setting : o.shop)
+        io(a, setting);
     io(a, o.addOns);
     io(a, o.opinions);
     io(a, o.pricey);

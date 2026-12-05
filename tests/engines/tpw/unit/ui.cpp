@@ -570,9 +570,10 @@ void testWindowTipsAndAlike(const std::filesystem::path &tmp) {
     text(data / "levels" / "Standard.sam", "BankAccountInfo.InitialCash 10000\r\n");
     text(data / "missions" / "miss00.sam", "Info.Number 0\r\nCompletion.EndingTheme 1\r\n");
     const std::filesystem::path world = data / "levels" / "science";
-    text(world / "shops" / "Shops.sam", "Info.HasQueue 0\r\nInfo.IsChoosable 1\r\n");
+    text(world / "shops" / "Shops.sam", "Info.HasQueue 0\r\nInfo.IsChoosable 1\r\nUsageInfo.SaltEffect 50\r\n");
     text(world / "shops" / "balloon" / "balloon.sam",
-         "Info.Id 1209\r\nInfo.Shape\r\n---\r\n*2\r\n---\r\nUsageInfo.InitPricePerUse 10\r\n");
+         "Info.Id 1209\r\nInfo.Shape\r\n---\r\n*2\r\n---\r\nUsageInfo.InitPricePerUse 10\r\n"
+         "UsageInfo.InitCostOfGoods 10\r\nUsageInfo.SpecialIngredient 2\r\n");
     constexpr int kSide = 12;
     tpw::testing::Bytes tiles(size_t(kSide) * kSide, 0);
     test::writeFile(world / "terrain" / "base.map", tpw::testing::makeAttributeMap(kSide, kSide, tiles));
@@ -604,6 +605,21 @@ void testWindowTipsAndAlike(const std::filesystem::path &tmp) {
     CHECK(park.queues()[size_t(first)].fare == 12 && park.queues()[size_t(second)].fare == 12);
     click(tpw::AttractionWindow::Control::kDoor);
     CHECK(!park.objects()[0].open && !park.objects()[1].open);
+
+    // A shop's sliders: at the middle, half its cost of goods; − and +
+    // step them, for all of its kind while ticked; the cross puts this
+    // one's price and sliders back.
+    using Setting = tpw::Park::ShopSetting;
+    CHECK(park.shopSetting(0, Setting::kIngredient) == 50 && park.costOfGoods(0) == 5);
+    click(tpw::AttractionWindow::Control::kPortionPlus);
+    CHECK(park.shopSetting(0, Setting::kPortion) == 55 && park.shopSetting(1, Setting::kPortion) == 55);
+    click(tpw::AttractionWindow::Control::kQualityMinus);
+    CHECK(park.shopSetting(0, Setting::kQuality) == 45);
+    park.setShopSetting(0, Setting::kPortion, 200);
+    CHECK(park.shopSetting(0, Setting::kPortion) == 100 && park.costOfGoods(0) == 9);
+    click(tpw::AttractionWindow::Control::kCancel);
+    CHECK(!window.isOpen() && park.queues()[size_t(first)].fare == 10);
+    CHECK(park.shopSetting(0, Setting::kPortion) == 50 && park.shopSetting(0, Setting::kQuality) == 50);
 }
 
 // A member of staff's window: − and + change the wage, the cross puts

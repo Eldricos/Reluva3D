@@ -119,6 +119,13 @@ None yet.
   ([visitors.md](systems/visitors.md), [park.md](systems/park.md#visitors)).
   The game's own visitors, watched, would settle it.
 
+- **A shop's sliders**: the cost of goods by quality and portion, a
+  fifth and four fifths; what the portion, quality and ingredient do to
+  a buyer; value for money; customer satisfaction; and the cross putting
+  the sliders back ([building.md](systems/building.md#a-shops-window)).
+  The game's cost of goods read at the sliders' ends would settle the
+  first.
+
 - **The staff**: the candidates' experience and wages, the pools'
   refilling, the work's ranges and times by experience, an
   entertainer's cheer ([staff.md](systems/staff.md)). The game's hiring

@@ -38,6 +38,9 @@ constexpr float kNeedFloor = 30;
 constexpr int kHome = -2;
 // What a costume shop sells (UsageInfo.AppearanceEffect).
 constexpr int kCostume = 2;
+// A shop's quality away from the middle, for each point of its buyer's
+// happiness (guessed).
+constexpr float kQualityHappiness = 10;
 // An opinion of a price, 0 to 100, against happiness: this much a point.
 constexpr float kOpinionPerHappiness = 10;
 // Who comes of each generation, by the settings' numbering of people
@@ -308,17 +311,16 @@ bool Park::board(int queue, int id) {
                  fare);
             if (taker && taker->shopType >= 0 && size_t(taker->shopType) < _sold.size()) {
                 ++_sold[size_t(taker->shopType)];
-                _shopProfit[size_t(taker->shopType)] += fare - taker->costOfGoods;
+                _shopProfit[size_t(taker->shopType)] += fare - costOfGoods(size_t(q.object));
             }
             if (q.object >= 0) {
                 PlacedObject &o = _objects[size_t(q.object)];
                 ++_usesById[o.id];
                 ++o.users;
                 o.takings += fare;
-                if (const Attractions::Attraction *a = _attractions.find(o.id)) {
-                    o.goods += a->costOfGoods;
-                    book(Ledger::kRunning, a->costOfGoods);
-                }
+                const int goods = costOfGoods(size_t(q.object));
+                o.goods += goods;
+                book(Ledger::kRunning, goods);
                 wear(size_t(q.object));
             }
             if (const Attractions::Attraction *a =
@@ -329,6 +331,41 @@ bool Park::board(int queue, int id) {
             }
         }
     return true;
+}
+
+// A shop's sliders on its buyer, all guessed but the ingredients' own
+// effects (Shops.sam's comments): the portion as a share of what its
+// hunger and thirst effects take away, the quality to their happiness,
+// and the ingredient at its most adding FatEffect to the toilet,
+// SaltEffect or IceEffect to the thirst, or SugarEffect percent to their
+// pace.
+void Park::shopEffects(Visitor &v, const Attractions::Attraction &a, size_t object) {
+    const int portion = shopSetting(object, ShopSetting::kPortion);
+    const int quality = shopSetting(object, ShopSetting::kQuality);
+    if (portion < 0 || quality < 0)
+        return;
+    const float middle = float(kMostShopSetting) / 2;
+    const float more = (float(portion) - middle) / middle;
+    v.hunger -= float(a.hungerEffect) * more;
+    v.thirst -= float(a.thirstEffect) * more;
+    v.happiness += (float(quality) - middle) / kQualityHappiness;
+    const float amount = float(std::max(0, shopSetting(object, ShopSetting::kIngredient))) / kMostShopSetting;
+    const float effect = float(a.ingredientEffect) * amount;
+    switch (a.ingredient) {
+    case 1:
+        v.toilet += effect;
+        break;
+    case 2:
+    case 3:
+        v.thirst += effect;
+        break;
+    case 4:
+        if (size_t(v.type) < _visitorTypes.size())
+            v.speed = std::max(v.speed, _visitorTypes[size_t(v.type)].speed * (1 + effect / 100));
+        break;
+    default:
+        break;
+    }
 }
 
 // Off at the exit, or the entrance for one without, then to the path's
@@ -367,6 +404,8 @@ bool Park::letOff(int queue, int id) {
             v.hunger -= float(a->hungerEffect);
             v.thirst -= float(a->thirstEffect);
             v.toilet = a->relief ? 0 : v.toilet + float(a->toiletEffect);
+            if (a->kind == Attractions::Kind::kShop)
+                shopEffects(v, *a, size_t(q.object));
         }
         v.happiness = std::clamp(v.happiness, 0.0f, 100.0f);
         v.hunger = std::clamp(v.hunger, 0.0f, 100.0f);

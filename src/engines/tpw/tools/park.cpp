@@ -819,7 +819,7 @@ int cmdWindowShot(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool tpw window-shot <game folder> <world folder> <out.png> "
-            "<attraction|gates|upgrade|staff|list|training|finance|demand|menu|lab|projects|assign|summary|rename|stats|loans|owing|portfolio|prices|report|visitors|visitor|visitorlist|attractions|parkstats|awards|messages|gamemenu|map|map-layers|opinion|overview|advisor|save|load|options|options-sound|options-game|activate|ability|employee|newplayer> [seconds] [-mission <n>]\n");
+            "<attraction|shop|gates|upgrade|staff|list|training|finance|demand|menu|lab|projects|assign|summary|rename|stats|loans|owing|portfolio|prices|report|visitors|visitor|visitorlist|attractions|parkstats|awards|messages|gamemenu|map|map-layers|opinion|overview|advisor|save|load|options|options-sound|options-game|activate|ability|employee|newplayer> [seconds] [-mission <n>]\n");
         return 2;
     }
     reluva::SearchSet files;
@@ -861,7 +861,21 @@ int cmdWindowShot(int argc, char **argv) {
     for (size_t i = 0; i < park.objects().size(); ++i)
         if (park.queueOf(i) >= 0 && park.objects()[i].id == 1101)
             ride = i;
-    if (which == "attraction")
+    // A drinks shop where one fits: the recording's shop has its ice.
+    const auto placeShop = [&] {
+        for (const reluva::tpw::Attractions::Attraction &a : park.attractions().all())
+            if (a.kind == reluva::tpw::Attractions::Kind::kShop && a.ingredient == 3)
+                for (int y = 0; y < park.groundHeight(); ++y)
+                    for (int x = 0; x < park.groundWidth(); ++x)
+                        if (park.canPlace(reluva::tpw::Park::footprint(a.shape, {x, y}, 0))) {
+                            park.place(a.id, a.price, a.shape, a.hasQueue, {x, y}, 0);
+                            return park.objects().size() - 1;
+                        }
+        return ride;
+    };
+    if (which == "shop")
+        ride = placeShop();
+    if (which == "attraction" || which == "shop")
         screen.attractionWindow().open(park, ride, screen.nameOf(park, ride), screen.modelOf(park, ride));
     else if (which == "gates")
         screen.gateWindow().open();

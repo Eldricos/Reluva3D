@@ -266,9 +266,51 @@ window is titled for its ride, "Photo Kiosk - {4}". The track add-ons
 are in [tracks.md](tracks.md#add-ons).
 
 A shop's, sideshow's, toilet's or kiosk's window has a tick box under
-its price, "Apply settings to all shops of this type" and the like
-(`UITEXT` 70 to 74), laid out by guess: ticked, its price and opening
-go to every one of the same attraction *(guessed)*.
+its price, in a bar of its own, "Apply settings to all shops of this
+type" and the like (`UITEXT` 70 to 74), as the second recording's shop
+(`ch006` 5:55) *(confirmed)*: ticked, its price, opening and sliders go
+to every one of the same attraction *(guessed)*.
+
+#### A shop's window
+
+The second recording's shops (`ch006` 5:55 to 6:15, `ch013` 31:30)
+*(confirmed)*: the ratings and accounts "Customers last month" ("{1} of
+{2}", 968), "Customer satisfaction" (a bar), "Monthly running cost",
+"Scrap value", "Cost of goods", "Value for money" (a bar) (128, 132,
+131, 133, 129, 17); down the right, three sliders, each a `slideboxh`
+with − and + either side of its track, its knob `b_hscroller`, its
+label in the box's black strip: "Quality of goods", "Portion size"
+(134, 130) and the shop's ingredient, "Amount of fat", "salt", "ice" or
+"sugar" (`INGREDIENT.str`, by `UsageInfo.SpecialIngredient` 1 to 4,
+`Shops.sam`'s comment); a new shop's knobs at the middle; a cross by the
+tick. No "Not Upgraded" under the model.
+
+What the sliders do:
+
+- **Cost of goods**: the Rocket Fuel Depot (`InitCostOfGoods` 8) shows
+  § 4 with both knobs at the middle, § 5 with the quality at its most,
+  then § 5 to § 8 as the portion goes from the middle to near its most
+  and back *(confirmed)*. Half `InitCostOfGoods` at the middle, the
+  portion moving it most *(inferred)*; Reluva's measure, a fifth by the
+  quality and four fifths by the portion, fits the frames to a § 1
+  *(guessed)*.
+- **The ingredient**: at its most, fat adds `FatEffect` (50) to a buyer's
+  need of the toilet, salt `SaltEffect` (50) to their thirst, ice
+  `IceEffect` (30) back to their thirst, sugar `SugarEffect` (50) to
+  their pace (`Shops.sam`'s comments) *(inferred)*; Reluva scales each
+  by the knob *(guessed)*.
+- **The portion and quality on the buyer**: Reluva takes the portion as
+  a share of what the shop's hunger and thirst effects take away, none
+  at the left, twice at the right, and adds the quality's distance from
+  the middle, a tenth, to their happiness *(guessed)*.
+- **Value for money**: its bar grows with the quality, and as the price
+  is lowered *(confirmed)*; Reluva's is the quality and portion's
+  average by `ExpectedPrice` over the price *(guessed)*.
+
+"Customers last month" is its buyers of those who came, all of them in
+Reluva, where no one turns away *(guessed)*; "Customer satisfaction" the
+month's buyers not finding it dear *(guessed)*. The cross puts its
+price and sliders back as they were when it opened *(guessed)*.
 
 At a month's end, an attraction whose users' opinions of its price,
 ten or more, were mostly that it's too dear brings "Price Complaints"
@@ -278,8 +320,8 @@ Opportunity" (249); several of a kind, "some of your rides" (143 to
 151) *(guessed)*.
 
 What it brings in, a month's users and takings; what it costs, its
-level's `RunningCost` paid each month, its upgrades, and its
-`UsageInfo.InitCostOfGoods` paid for each sale *(guessed)*; its profit
+level's `RunningCost` paid each month, its upgrades, and its cost of
+goods paid for each sale *(guessed)*; its profit
 to date; and its scrap value, its price by
 `Upgrades[0].ScrapValueYear1` to `4` percent as it ages a year, are
 kept.

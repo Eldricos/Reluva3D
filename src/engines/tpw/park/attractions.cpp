@@ -9,6 +9,7 @@
 #include "engines/tpw/formats/sam.h"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <map>
 
@@ -162,6 +163,13 @@ Error Attractions::load(const SearchSet &files, const std::string &folder) {
             a.appearance = int(number("UsageInfo.AppearanceEffect", 0));
             a.gender = int(number("Info.GenderSpecific", 0));
             a.rideType = int(number("Info.RideTypeStringIndex", -1));
+            a.ingredient = int(number("UsageInfo.SpecialIngredient", 0));
+            if (a.ingredient >= 1 && a.ingredient <= 4) {
+                static constexpr std::array<const char *, 4> kEffects{"UsageInfo.FatEffect", "UsageInfo.SaltEffect",
+                                                                      "UsageInfo.IceEffect", "UsageInfo.SugarEffect"};
+                a.ingredientEffect = int(number(kEffects[size_t(a.ingredient - 1)], 0));
+            } else
+                a.ingredient = 0;
 
             a.holdsLitter = number("UsageInfo.HoldsLitter", 0) != 0;
             a.indoors = number("UsageInfo.ISIndoors", 0) != 0;

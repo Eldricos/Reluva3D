@@ -136,17 +136,53 @@ constexpr Color kSliderGreen{40, 170, 60};
 constexpr Color kSliderRed{190, 40, 30};
 constexpr Color kSliderMark{255, 255, 255};
 
+// A shop's window, as the second recording's (ch006 5:55): its stats
+// (UITEXT 128, 132, 131, 133, 129, 17), customers as "{1} of {2}" (968);
+// its sliders down the right, each a slideboxh with − and + either side
+// of its track, the knob b_hscroller, its label in the box's strip; a
+// cross by the tick.
+constexpr uint32_t kShopCustomersText = 128;
+constexpr uint32_t kShopSatisfactionText = 132;
+constexpr uint32_t kShopRunningText = 131;
+constexpr uint32_t kShopScrapText = 133;
+constexpr uint32_t kCostOfGoodsText = 129;
+constexpr uint32_t kValueForMoneyText = 17;
+constexpr uint32_t kOneOfTwoText = 968;
+constexpr uint32_t kQualityText = 134;
+constexpr uint32_t kPortionText = 130;
+constexpr ScreenRect kShopSlider{462, 104, 128, 56};
+constexpr int kShopSliderStep = 60;
+constexpr ScreenRect kShopSliderMinus{3, 5, 20, 20}; // within its box
+constexpr ScreenRect kShopSliderPlus{105, 5, 20, 20};
+constexpr int kKnobLeast = 31; // the knob's middle at either end, within its box
+constexpr int kKnobMost = 97;
+constexpr int kKnobW = 14;
+constexpr int kKnobH = 28;
+constexpr int kShopLabelY = 36;
+constexpr int kShopStep = 5; // what − and + move a slider (guessed)
+constexpr ScreenRect kAttractionCancel{561, 316, 28, 28};
+
+ScreenRect shopSlider(size_t setting) {
+    return {kShopSlider.x, kShopSlider.y + int(setting) * kShopSliderStep, kShopSlider.w, kShopSlider.h};
+}
+
+ScreenRect within(const ScreenRect &box, const ScreenRect &r) {
+    return {box.x + r.x, box.y + r.y, r.w, r.h};
+}
+
 // The tick box applying its settings to all of its kind, under its price
-// (laid out by guess), and its label by what it is.
-constexpr ScreenRect kApplyAllBox{290, 310, 16, 16};
-constexpr int kApplyAllLabelX = 312;
+// in a bar of its own, and its label by what it is (the second
+// recording's shop, ch006 5:55).
+constexpr ScreenRect kApplyAllBar{296, 303, 210, 30};
+constexpr ScreenRect kApplyAllBox{304, 310, 16, 16};
+constexpr int kApplyAllLabelX = 328;
 constexpr uint32_t kApplyShopsText = 70;
 constexpr uint32_t kApplySideshowsText = 71;
 constexpr uint32_t kApplyBathroomsText = 72;
 constexpr uint32_t kApplyInfoKiosksText = 73;
 constexpr uint32_t kApplyPhotoKiosksText = 74;
-constexpr size_t kTickEmpty = 0;
-constexpr size_t kTicked = 1;
+constexpr size_t kTickEmpty = 0; // checkbox2's
+constexpr size_t kTicked = 3;
 
 // 0 for a ride, which has none; an info kiosk is a facility whose ShopType is 0.
 uint32_t applyAllText(const Attractions::Attraction &a) {
@@ -164,6 +200,12 @@ uint32_t applyAllText(const Attractions::Attraction &a) {
     default:
         return 0;
     }
+}
+
+void applyAllBox(Surface &screen, const WindowKit &kit, bool ticked, const std::string &label) {
+    kit.piece(screen, "!f_plain", 0, kApplyAllBar);
+    kit.piece(screen, "checkbox2", ticked ? kTicked : kTickEmpty, kApplyAllBox);
+    kit.text(screen, kApplyAllLabelX, kApplyAllBox.y + 4, label);
 }
 
 ScreenRect sliderBar(size_t setting) {
@@ -394,6 +436,8 @@ Error WindowKit::load(const SearchSet &files) {
         return err;
     if (Error err = readStringTable(files, folder, "OPERATION", _characters, _operations))
         return err;
+    if (Error err = readStringTable(files, folder, "INGREDIENT", _characters, _ingredients))
+        return err;
     if (Error err = readStringTable(files, folder, "PROMOTIONLEVELS", _characters, _ranks))
         return err;
     if (Error err = readStringTable(files, folder, "OBJECTIVE_COMPLETE", _characters, _objectiveLetters))
@@ -414,7 +458,7 @@ Error WindowKit::load(const SearchSet &files) {
           "tab_afeatures", "tab_afacility", "b_goto",       "b_delete",    "i_boxtick",  "checkbox",    "slideboxh",
           "!slider",       "b_combo",       "staffinlay",   "thoughbox1",  "!tablist",   "!f_plain",    "mapgizmo",
           "mappad",        "comp_zoomin",   "comp_zoomout", "b_help",      "effortslid", "b_vscroller", "effort",
-          "atmapgizmo",    "comp_rotatel",  "comp_rotater"})
+          "atmapgizmo",    "comp_rotatel",  "comp_rotater", "b_hscroller", "checkbox2"})
         if (Error err = _pieces[name].load(files, std::string("ui/") + name + ".MD2"))
             return err;
     return readStringTable(files, folder, "THOUGHTS", _characters, _thoughts);
@@ -714,12 +758,15 @@ void PopupMenu::draw(Surface &screen, const WindowKit &kit) const {
 // The attraction's window.
 
 void AttractionWindow::open(const Park &park, size_t object, std::string name, const LoadedModel *model) {
-    (void)park;
     _open = true;
     _object = object;
     _name = std::move(name);
     _model = model;
     _applyAll = false;
+    const int queue = park.queueOf(object);
+    _openedFare = queue >= 0 ? park.queues()[size_t(queue)].fare : 0;
+    for (size_t s = 0; s < Park::kShopSettings; ++s)
+        _openedShop[s] = park.shopSetting(object, Park::ShopSetting(s));
 }
 
 ScreenRect AttractionWindow::placeOf(Control control) {
@@ -742,6 +789,22 @@ ScreenRect AttractionWindow::placeOf(Control control) {
     }
     case Control::kApplyAll:
         return kApplyAllBox;
+    case Control::kCancel:
+        return kAttractionCancel;
+    case Control::kQuality:
+    case Control::kPortion:
+    case Control::kIngredient: {
+        const ScreenRect box = shopSlider(size_t(control) - size_t(Control::kQuality));
+        return {box.x + kKnobLeast - kKnobW / 2, box.y + 1, kKnobMost - kKnobLeast + kKnobW, kKnobH};
+    }
+    case Control::kQualityMinus:
+    case Control::kPortionMinus:
+    case Control::kIngredientMinus:
+        return within(shopSlider(size_t(control) - size_t(Control::kQualityMinus)), kShopSliderMinus);
+    case Control::kQualityPlus:
+    case Control::kPortionPlus:
+    case Control::kIngredientPlus:
+        return within(shopSlider(size_t(control) - size_t(Control::kQualityPlus)), kShopSliderPlus);
     default:
         return {};
     }
@@ -750,9 +813,14 @@ ScreenRect AttractionWindow::placeOf(Control control) {
 WindowResult AttractionWindow::handle(const Event &ev, Park &park) {
     if (!_open || (ev.type != EventType::kMouseMove && ev.type != EventType::kMouseDown))
         return WindowResult::kNone;
+    const bool shop = park.shopSetting(_object, Park::ShopSetting::kQuality) >= 0;
     _over = under(ev, std::array{std::pair{Control::kMinus, kAttractionMinus},
                                  std::pair{Control::kPlus, kAttractionPlus}, std::pair{Control::kDoor, kAttractionDoor},
                                  std::pair{Control::kOk, kAttractionOk}, std::pair{Control::kClose, kAttractionClose}});
+    if (shop)
+        for (int c = int(Control::kCancel); c <= int(Control::kIngredientPlus); ++c)
+            if (placeOf(Control(c)).contains(ev.mouseX, ev.mouseY))
+                _over = Control(c);
     if (!isClick(ev) || _object >= park.objects().size())
         return WindowResult::kNone;
     // A slider set where it's clicked, its least at its left.
@@ -780,7 +848,27 @@ WindowResult AttractionWindow::handle(const Event &ev, Park &park) {
         _applyAll = !_applyAll;
         return WindowResult::kNone;
     }
+    if (_over >= Control::kQuality && _over <= Control::kIngredientPlus) {
+        const size_t n = (size_t(_over) - size_t(Control::kQuality)) % Park::kShopSettings;
+        const auto setting = Park::ShopSetting(n);
+        const int was = park.shopSetting(_object, setting);
+        int to = was;
+        if (_over <= Control::kIngredient) {
+            const ScreenRect box = shopSlider(n);
+            to = (ev.mouseX - box.x - kKnobLeast) * Park::kMostShopSetting / (kKnobMost - kKnobLeast);
+        } else
+            to += _over >= Control::kQualityPlus ? kShopStep : -kShopStep;
+        alike([&](size_t i) { park.setShopSetting(i, setting, to); });
+        return WindowResult::kNone;
+    }
     switch (_over) {
+    case Control::kCancel:
+        if (queue >= 0)
+            park.setFare(queue, _openedFare);
+        for (size_t n = 0; n < Park::kShopSettings; ++n)
+            park.setShopSetting(_object, Park::ShopSetting(n), _openedShop[n]);
+        _open = false;
+        return WindowResult::kClosed;
     case Control::kMinus:
     case Control::kPlus:
         if (queue >= 0) {
@@ -835,6 +923,10 @@ void AttractionWindow::draw(Surface &screen, const WindowKit &kit, const Park &p
         y += kStatLine;
     };
     const bool ride = a && a->kind == Attractions::Kind::kRide;
+    if (park.shopSetting(_object, Park::ShopSetting::kQuality) >= 0) {
+        drawShop(screen, kit, park);
+        return;
+    }
     line(ride ? kUsersText : kCustomersText, std::to_string(o.lastUsers));
     if (const int excitement = park.excitementOf(_object); excitement >= 0)
         rating(kExcitementText, float(excitement) / 100);
@@ -877,12 +969,64 @@ void AttractionWindow::draw(Surface &screen, const WindowKit &kit, const Park &p
         priceBox(screen, kit, kPriceBox, kAttractionMinus, kAttractionPlus, park.queues()[size_t(queue)].fare,
                  kit.ui(priceLabel(*a)), _over == Control::kMinus, _over == Control::kPlus);
     if (a && applyAllText(*a)) {
-        kit.piece(screen, "i_boxtick", _applyAll ? kTicked : kTickEmpty, kApplyAllBox);
-        kit.text(screen, kApplyAllLabelX, kApplyAllBox.y + 4, kit.ui(applyAllText(*a)));
+        applyAllBox(screen, kit, _applyAll, kit.ui(applyAllText(*a)));
     }
     kit.button(screen, WindowKit::Button::kDoor, kAttractionDoor, o.open ? WindowKit::kLit : WindowKit::kPlain);
     kit.button(screen, WindowKit::Button::kOk, kAttractionOk,
                _over == Control::kOk ? WindowKit::kLit : WindowKit::kPlain);
+}
+
+// Nobody turns away from a shop in Reluva: its customers are all who came.
+void AttractionWindow::drawShop(Surface &screen, const WindowKit &kit, const Park &park) const {
+    const Park::PlacedObject &o = park.objects()[_object];
+    const Attractions::Attraction *a = park.attractions().find(o.id);
+    int y = kStatY;
+    const auto line = [&](uint32_t label, const std::string &value) {
+        kit.text(screen, kStatX, y, kit.ui(label));
+        kit.text(screen, kValueX, y, value);
+        y += kStatLine;
+    };
+    const auto rating = [&](uint32_t label, float level) {
+        kit.text(screen, kStatX, y, kit.ui(label));
+        kit.bar(screen, kValueX, y + 1, kBarWidth, level);
+        y += kStatLine;
+    };
+    const std::string users = std::to_string(o.lastUsers);
+    line(kShopCustomersText, kit.ui(kOneOfTwoText, {{1, users}, {2, users}}));
+    rating(kShopSatisfactionText, o.opinions > 0 ? float(o.opinions - o.pricey) / float(o.opinions) : 0);
+    const Attractions::Attraction::Level *level = park.levelOf(_object);
+    line(kShopRunningText, money(level ? level->runningCost : 0));
+    line(kShopScrapText, money(park.scrapValue(_object)));
+    line(kCostOfGoodsText, money(park.costOfGoods(_object)));
+    rating(kValueForMoneyText, park.valueForMoney(_object));
+    for (size_t n = 0; n < Park::kShopSettings; ++n) {
+        const int value = park.shopSetting(_object, Park::ShopSetting(n));
+        if (value < 0)
+            continue;
+        const ScreenRect box = shopSlider(n);
+        kit.piece(screen, "slideboxh", 0, box);
+        const auto lit = [&](Control c) { return _over == c ? WindowKit::kLit : WindowKit::kPlain; };
+        kit.button(screen, WindowKit::Button::kMinus, within(box, kShopSliderMinus),
+                   lit(Control(size_t(Control::kQualityMinus) + n)));
+        kit.button(screen, WindowKit::Button::kPlus, within(box, kShopSliderPlus),
+                   lit(Control(size_t(Control::kQualityPlus) + n)));
+        const int knob = box.x + kKnobLeast + value * (kKnobMost - kKnobLeast) / Park::kMostShopSetting;
+        kit.piece(screen, "b_hscroller", 0, {knob - kKnobW / 2, box.y + 1, kKnobW, kKnobH});
+        const std::string label = n == 0   ? kit.ui(kQualityText)
+                                  : n == 1 ? kit.ui(kPortionText)
+                                           : kit.ingredient(a->ingredient);
+        kit.text(screen, box.x + (box.w - kit.textWidth(label)) / 2, box.y + kShopLabelY, label);
+    }
+    const int queue = park.queueOf(_object);
+    if (queue >= 0)
+        priceBox(screen, kit, kPriceBox, kAttractionMinus, kAttractionPlus, park.queues()[size_t(queue)].fare,
+                 kit.ui(priceLabel(*a)), _over == Control::kMinus, _over == Control::kPlus);
+    applyAllBox(screen, kit, _applyAll, kit.ui(applyAllText(*a)));
+    kit.button(screen, WindowKit::Button::kDoor, kAttractionDoor, o.open ? WindowKit::kLit : WindowKit::kPlain);
+    kit.button(screen, WindowKit::Button::kOk, kAttractionOk,
+               _over == Control::kOk ? WindowKit::kLit : WindowKit::kPlain);
+    kit.button(screen, WindowKit::Button::kCancel, kAttractionCancel,
+               _over == Control::kCancel ? WindowKit::kLit : WindowKit::kPlain);
 }
 
 // The gates' window.

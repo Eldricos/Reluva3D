@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// A ride's speed, capacity and duration, as its window's sliders set
-// them: docs/engines/tpw/games/simcoaster/systems/building.md#its-window-and-menu.
+// A ride's speed, capacity and duration, and a shop's quality, portion
+// and ingredient, as their windows' sliders set them:
+// docs/engines/tpw/games/simcoaster/systems/building.md#its-window-and-menu.
 
 #include "engines/tpw/park/park.h"
 
@@ -62,6 +63,49 @@ bool Park::pastRedLine(size_t object) const {
             if (r->value > r->redLine)
                 return true;
     return false;
+}
+
+int Park::shopSetting(size_t object, ShopSetting setting) const {
+    if (object >= _objects.size())
+        return -1;
+    const Attractions::Attraction *a = _attractions.find(_objects[object].id);
+    if (!a || a->kind != Attractions::Kind::kShop || (setting == ShopSetting::kIngredient && !a->ingredient))
+        return -1;
+    return _objects[object].shop[size_t(setting)];
+}
+
+void Park::setShopSetting(size_t object, ShopSetting setting, int value) {
+    if (shopSetting(object, setting) >= 0)
+        _objects[object].shop[size_t(setting)] = std::clamp(value, 0, kMostShopSetting);
+}
+
+// The recording's Rocket Fuel Depot (InitCostOfGoods 8): § 4 with both
+// at the middle, § 5 with the quality at its most, § 8 with the portion
+// near its most too. A fifth to the quality, four to the portion fits.
+int Park::costOfGoods(size_t object) const {
+    if (object >= _objects.size())
+        return 0;
+    const Attractions::Attraction *a = _attractions.find(_objects[object].id);
+    if (!a)
+        return 0;
+    const int quality = shopSetting(object, ShopSetting::kQuality);
+    if (quality < 0)
+        return a->costOfGoods;
+    const int portion = shopSetting(object, ShopSetting::kPortion);
+    return int(std::lround(float(a->costOfGoods) * float(quality + 4 * portion) / float(5 * kMostShopSetting)));
+}
+
+float Park::valueForMoney(size_t object) const {
+    const int quality = shopSetting(object, ShopSetting::kQuality);
+    const int queue = queueOf(object);
+    if (quality < 0 || queue < 0)
+        return 0;
+    const Attractions::Attraction *a = _attractions.find(_objects[object].id);
+    const int price = _queues[size_t(queue)].fare;
+    const float goods = float(quality + shopSetting(object, ShopSetting::kPortion)) / float(2 * kMostShopSetting);
+    if (price <= 0)
+        return 1;
+    return std::clamp(goods * float(a->expectedPrice) / float(price), 0.0f, 1.0f);
 }
 
 int Park::excitementOf(size_t object) const {
@@ -127,10 +171,10 @@ void Park::sellPhoto(Visitor &v, size_t ride) {
         v.happiness = std::clamp(v.happiness + float(a->happinessEffect), 0.0f, 100.0f);
         notePrice(k, priceOpinion(price, a->expectedPrice));
         book(Ledger::kShops, price);
-        book(Ledger::kRunning, a->costOfGoods);
+        book(Ledger::kRunning, costOfGoods(k));
         ++o.users;
         o.takings += price;
-        o.goods += a->costOfGoods;
+        o.goods += costOfGoods(k);
         ++_usesById[o.id];
         ++_photosById[_objects[ride].id];
         return;
