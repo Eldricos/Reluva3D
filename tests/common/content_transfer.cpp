@@ -117,6 +117,11 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(blockedRead.revision == beforeFailure);
     CHECK(materializeContentImportDraft(root, reopened, "engine", "game", catalog, imported));
     CHECK(writeContentImportDraftDetailed(root, reopened).state == ConfigSaveState::kRecoveryRequired);
+    {
+        ConfigOperationLock held;
+        CHECK(!acquireContentTargetLock(root, target, held));
+        CHECK(reconcileContentImportDraft(root, target, a).state == ConfigReconcileState::kBlocked);
+    }
     CHECK(reconcileContentImportDraft(root, target, a).state == ConfigReconcileState::kCompleted);
     CHECK(!readContentImportDraft(root, target, a, reopened));
     CHECK(reopened.selected[1] == d);

@@ -2143,6 +2143,15 @@ void testCheckedProfileActivation(const std::filesystem::path &tmp) {
     profile.name = "Changed";
     CHECK(!writeStoredContentProfile(tmp, profile));
     CHECK(activateStoredContentProfile(config, "game", tmp, profile.profileId, oldRevision));
+    {
+        ConfigOperationLock held;
+        CHECK(!acquireContentTargetLock(tmp, targetId, held));
+        CHECK(activateStoredContentProfile(config, "game", tmp, "", ""));
+        CHECK(config.get("game", "content.active_profile") == profile.profileId);
+        CHECK(reconcileStoredProfile(tmp, targetId, profile.profileId).state == ConfigReconcileState::kBlocked);
+        StoredContentProfile copy;
+        CHECK(duplicateStoredContentProfile(tmp, profile, "Blocked copy", copy));
+    }
     CHECK(!activateStoredContentProfile(config, "game", tmp, "", ""));
     CHECK(config.has("game", "content.active_profile"));
     CHECK(config.get("game", "content.active_profile").empty());

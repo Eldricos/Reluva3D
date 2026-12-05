@@ -547,6 +547,8 @@ Error materializeImportDraft(const std::filesystem::path &root, const ContentImp
                 return Error::success();
             }))
             return e;
+        if (Error e = lifecycle.check())
+            return e;
         auto reservation = saveImportDraftDetailed(root, current, DraftWrite::kReserve, std::move(reservationFault));
         if (reservation.state != ConfigSaveState::kCommitted)
             return reservation.error;
@@ -579,6 +581,8 @@ Error materializeImportDraft(const std::filesystem::path &root, const ContentImp
             return Error::fail("Reserved import profile differs from draft choices");
         candidate = std::move(existing);
     } else {
+        if (Error e = lifecycle.check())
+            return e;
         auto publication = writeStoredContentProfileDetailed(root, candidate, std::move(profileFault));
         if (publication.state != ConfigSaveState::kCommitted)
             return publication.error;
@@ -594,6 +598,8 @@ Error materializeImportDraft(const std::filesystem::path &root, const ContentImp
     if (config)
         if (Error e = checkImportTarget(*config, target, current, root))
             return e;
+    if (Error e = lifecycle.check())
+        return e;
     current.completedProfileRevision = verified.revision;
     const auto completion = saveImportDraftDetailed(root, current, DraftWrite::kComplete, std::move(completionFault));
     if (completion.state != ConfigSaveState::kCommitted)
@@ -673,6 +679,8 @@ ConfigSaveResult updateImportProfile(const std::filesystem::path &root, const Co
         if (Error e = config->checkRecoverableSnapshot())
             return failed(std::move(e));
     }
+    if (Error e = lifecycle.check())
+        return failed(std::move(e));
     existing.choices = std::move(candidate.choices);
     auto result = writeStoredContentProfileDetailed(root, existing, std::move(fault));
     if (result.state == ConfigSaveState::kCommitted)
@@ -746,6 +754,8 @@ ConfigSaveResult changeDraftDisposition(const std::filesystem::path &root,
         current.disposition == ContentDraftDisposition::kAbandoned)
         if (Error e = checkEmptyDraftReservation(root, current))
             return failed(std::move(e));
+    if (Error e = lifecycle.check())
+        return failed(std::move(e));
     current.disposition = disposition;
     auto result = saveImportDraftDetailed(root, current, DraftWrite::kDisposition, std::move(fault));
     if (result.state == ConfigSaveState::kCommitted)
@@ -777,6 +787,9 @@ ConfigReconcileResult reconcileContentImportDraft(const std::filesystem::path &r
                                                   std::string_view draftId) {
     std::filesystem::path path;
     if (Error e = draftPath(root, targetId, draftId, path))
+        return {ConfigReconcileState::kBlocked, std::move(e)};
+    ConfigOperationLock lifecycle;
+    if (Error e = acquireContentTargetLock(root, targetId, lifecycle))
         return {ConfigReconcileState::kBlocked, std::move(e)};
     return Config::reconcileSaveTransactionDetailed(path, kPortableIniLimit, IniValueEncoding::kManaged,
                                                     [&](const Config &file) {
