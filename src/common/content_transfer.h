@@ -124,6 +124,28 @@ Error updateProfileFromImportDraft(const std::filesystem::path &root, const Cont
 ConfigReconcileResult reconcileContentImportDraft(const std::filesystem::path &root, std::string_view targetId,
                                                   std::string_view draftId);
 
+/** Draft progress is distinct from saved profile activation. */
+enum class ContentDraftLifecycle { kUnresolved, kReady, kReserved, kMatchingProfile, kDivergent, kBlocked };
+
+struct ContentDraftInventoryEntry {
+    ContentImportDraft draft;
+    ContentDraftLifecycle state = ContentDraftLifecycle::kBlocked;
+    bool primaryUsable = false;
+    std::string diagnostic;
+};
+
+/** Read-only target inventory; matching profile output is not a launch authorization. */
+struct ContentTargetInventory {
+    std::vector<ContentProfileInventoryEntry> profiles;
+    std::vector<ContentDraftInventoryEntry> drafts;
+};
+
+/** Inspect profile and draft evidence under one target identity.
+ * Caller excludes concurrent writers. Output is unchanged on inventory failure.
+ */
+Error inspectContentTargetInventory(const Config &config, const std::string &target,
+                                    const std::filesystem::path &root, ContentTargetInventory &out);
+
 /** Reference evidence from a saved unresolved draft generation. */
 struct DraftModReference {
     std::string targetId;
