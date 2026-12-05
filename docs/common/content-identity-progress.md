@@ -1551,6 +1551,31 @@ decisions. Exact historical diff verification remains outstanding.
 The latest portable and budget regressions are not yet verified
 by the earlier CI 2449 result. No acceptance status is upgraded.
 
+### R1 historical diff verification: principal foundations
+
+Inspected actual added source and test lines in ten historical
+commits, supplementing the subject-based locator table.
+
+| Commit | Decisions | Observed implementation and regression additions |
+|---|---|---|
+| 9b82d7041be2 | A1 | randomKey identity generation, target identity assignment, registry registration; 32-character ID and rename checks |
+| a646ea0d50fa | A2 | shared allocateContentIdentity with occupancy callback; three-attempt success, sixteen-attempt exhaustion and unchanged output |
+| 6bb4cc773433 | B1, B3 | strict bounded INI read and strict atomic serialization; malformed input refusal and retained loaded value |
+| dee4b6967909 | C3 | LockFileEx and nonblocking flock; real native contention and release checks |
+| 91fb2694a534 | C2 | PreparedAtomicFile and checked preparation before publication; generation fault outcomes and preparation failure without pending transaction |
+| 1aad8c5f1c1f | B7, D4 | embedded migration writes dedicated profile before main save, preserves old record; explicit mapping and compatibility namespace checks |
+| c4dc3eb1f5dc | B7, B8 | persistent reserved operation ID and evidence validation; interrupted migration retry preserves ID and rejects changed evidence |
+| c64f06b2f928 | E1, E3, E4 | portable validation, compatibility and package matching; ordered export, round trip, exact candidate and wrong-game refusal |
+| 37bd43a4d5ab | E6, E8 | revision-checked draft persistence and materialization; unresolved and stale refusal, fresh profile identity |
+| 2241454a29dc | D6 | exclusive save destination reservation and explicit publication outcomes; successful converted output and repeat publication refusal |
+
+These observations verify concrete historical changes, not the
+entire contract at each old revision. Later corrections and the
+pinned current-source fixture review remain necessary. The other
+historical locator entries have not all received diff-level review.
+No new execution evidence is claimed; CI for the recent portable
+and metadata regression changes remains outstanding.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
