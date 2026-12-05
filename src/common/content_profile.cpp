@@ -355,8 +355,8 @@ ConfigRecoveryResult confirmContentProfileRecoveryDetailed(ContentProfileRecover
     if (inspection._path.empty())
         return {ConfigSaveState::kFailed, Error::fail("Profile recovery requires a current inspection"), {}};
     ConfigOperationLock lifecycle;
-    if (Error e = acquireContentTargetLock(inspection._path.parent_path().parent_path(),
-                                          inspection._profile.targetId, lifecycle))
+    if (Error e = acquireContentTargetLock(inspection._path.parent_path().parent_path(), inspection._profile.targetId,
+                                           lifecycle))
         return {ConfigSaveState::kFailed, std::move(e), {}};
     auto result = inspection._snapshot.restoreBackupDetailed(
         inspection._path, "profile", {}, preservePrimary, std::move(fault), [&](const Config &file) {
@@ -604,8 +604,7 @@ Error activateStoredContentProfile(Config &config, const std::string &target, co
         return e;
     std::error_code ec;
     const auto status = std::filesystem::symlink_status(sample.parent_path(), ec);
-    const bool absent = ec == std::errc::no_such_file_or_directory ||
-                        (!ec && !std::filesystem::exists(status));
+    const bool absent = ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(status));
     if (ec && !absent)
         return Error::fail("Cannot inspect target lifecycle directory");
     const bool coordinated = !absent || !profileId.empty();
@@ -671,8 +670,7 @@ Error listStoredContentProfiles(const std::filesystem::path &root, std::string_v
     return Error::success();
 }
 
-Error inspectContentProfileInventory(const Config &config, const std::string &target,
-                                     const std::filesystem::path &root,
+Error inspectContentProfileInventory(const Config &config, const std::string &target, const std::filesystem::path &root,
                                      std::vector<ContentProfileInventoryEntry> &out) {
     const auto targetId = config.get(target, "content.target_id");
     if (!validTarget(config, target, "inventory") || !validLocalContentId(targetId))
@@ -687,8 +685,7 @@ Error inspectContentProfileInventory(const Config &config, const std::string &ta
             continue;
         const auto suffix = key.find_last_of('.');
         if (suffix == std::string::npos || suffix <= prefix.size() ||
-            (key.substr(suffix) != ".id" && key.substr(suffix) != ".state" &&
-             key.substr(suffix) != ".evidence"))
+            (key.substr(suffix) != ".id" && key.substr(suffix) != ".state" && key.substr(suffix) != ".evidence"))
             return Error::fail("Invalid migration inventory key");
         const auto legacyId = key.substr(prefix.size(), suffix - prefix.size());
         if (!validContentId(legacyId))
@@ -787,8 +784,7 @@ Error inspectContentProfileInventory(const Config &config, const std::string &ta
         if (Error e = contentProfilePath(root, targetId, id, path))
             return e;
         const auto status = std::filesystem::symlink_status(path, ec);
-        const bool absent = ec == std::errc::no_such_file_or_directory ||
-                            (!ec && !std::filesystem::exists(status));
+        const bool absent = ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(status));
         if (!absent) {
             StoredContentProfile profile;
             if (Error e = readStoredContentProfile(root, targetId, id, profile))
@@ -818,8 +814,7 @@ Error inspectContentProfileInventory(const Config &config, const std::string &ta
             entry.state = id == selected ? ContentProfileLifecycle::kSelected : ContentProfileLifecycle::kInactive;
             if (operation != operations.end()) {
                 const auto &observed = operation->second;
-                if (observed.state == ContentMigrationState::kComplete &&
-                    observed.revision == entry.profile.revision) {
+                if (observed.state == ContentMigrationState::kComplete && observed.revision == entry.profile.revision) {
                     // Completed operations are ordinary saved profiles.
                 } else if (id == selected || observed.revision != entry.profile.revision) {
                     entry.state = ContentProfileLifecycle::kBlocked;
@@ -1061,8 +1056,8 @@ Error acquireContentTargetLock(const std::filesystem::path &root, std::string_vi
     return lock.acquire(directory / "content-lifecycle");
 }
 
-Error collectOccupiedProfileIds(const std::filesystem::path &root, std::string_view targetId,
-                                const Config *config, std::set<std::string> &out) {
+Error collectOccupiedProfileIds(const std::filesystem::path &root, std::string_view targetId, const Config *config,
+                                std::set<std::string> &out) {
     std::set<std::string> next;
     if (Error e = collectDraftProfileReservations(root, targetId, next))
         return e;
@@ -1103,8 +1098,7 @@ Error collectOccupiedProfileIds(const std::filesystem::path &root, std::string_v
                     next.insert(id);
                     continue;
                 }
-                if (key != "content.active_profile" &&
-                    !(key.starts_with("content.migration.") && key.ends_with(".id")))
+                if (key != "content.active_profile" && !(key.starts_with("content.migration.") && key.ends_with(".id")))
                     continue;
                 if (value.empty() && key == "content.active_profile")
                     continue;
@@ -1122,9 +1116,8 @@ Error collectOccupiedProfileIds(const std::filesystem::path &root, std::string_v
 
 namespace {
 
-Error createProfileWithReservations(const std::filesystem::path &root, std::string_view targetId,
-                                    std::string_view name, const ContentProfile &choices,
-                                    const Config *config, StoredContentProfile &out) {
+Error createProfileWithReservations(const std::filesystem::path &root, std::string_view targetId, std::string_view name,
+                                    const ContentProfile &choices, const Config *config, StoredContentProfile &out) {
     StoredContentProfile next;
     next.targetId = targetId;
     next.name = name;
@@ -1153,9 +1146,8 @@ Error createStoredContentProfile(const std::filesystem::path &root, std::string_
     return createProfileWithReservations(root, targetId, name, choices, nullptr, out);
 }
 
-Error createTargetContentProfile(const Config &config, const std::string &target,
-                                 const std::filesystem::path &root, std::string_view name,
-                                 const ContentProfile &choices, StoredContentProfile &out) {
+Error createTargetContentProfile(const Config &config, const std::string &target, const std::filesystem::path &root,
+                                 std::string_view name, const ContentProfile &choices, StoredContentProfile &out) {
     if (Error e = config.checkRecoverableSnapshot())
         return e;
     if (!validTarget(config, target, "profile"))
@@ -1193,8 +1185,7 @@ Error duplicateStoredContentProfile(const std::filesystem::path &root, const Sto
 
 namespace {
 
-Error inspectMutableTargetProfile(const Config &config, const std::string &target,
-                                  const std::filesystem::path &root,
+Error inspectMutableTargetProfile(const Config &config, const std::string &target, const std::filesystem::path &root,
                                   const StoredContentProfile &expected, StoredContentProfile &out) {
     if (Error e = config.checkRecoverableSnapshot())
         return e;
@@ -1209,8 +1200,7 @@ Error inspectMutableTargetProfile(const Config &config, const std::string &targe
         if (entry.profile.profileId != expected.profileId)
             continue;
         if (!entry.primaryUsable ||
-            (entry.state != ContentProfileLifecycle::kInactive &&
-             entry.state != ContentProfileLifecycle::kSelected))
+            (entry.state != ContentProfileLifecycle::kInactive && entry.state != ContentProfileLifecycle::kSelected))
             return Error::fail("Profile lifecycle requires explicit recovery");
         if (entry.profile.revision != expected.revision)
             return Error::fail("Profile changed since inspection");
@@ -1225,9 +1215,8 @@ Error inspectMutableTargetProfile(const Config &config, const std::string &targe
 } // namespace
 
 ConfigSaveResult renameTargetContentProfile(const Config &config, const std::string &target,
-                                           const std::filesystem::path &root,
-                                           const StoredContentProfile &expected, std::string_view name,
-                                           StoredContentProfile &out, ConfigSaveFault fault) {
+                                            const std::filesystem::path &root, const StoredContentProfile &expected,
+                                            std::string_view name, StoredContentProfile &out, ConfigSaveFault fault) {
     ConfigOperationLock lifecycle;
     if (Error e = acquireContentTargetLock(root, expected.targetId, lifecycle))
         return {ConfigSaveState::kFailed, std::move(e)};
@@ -1243,9 +1232,8 @@ ConfigSaveResult renameTargetContentProfile(const Config &config, const std::str
 
 namespace {
 
-ConfigSaveResult changeProfileRetirement(Config &config, const std::string &target,
-                                        const std::filesystem::path &root,
-                                        const StoredContentProfile &expected, bool retire, ConfigSaveFault fault) {
+ConfigSaveResult changeProfileRetirement(Config &config, const std::string &target, const std::filesystem::path &root,
+                                         const StoredContentProfile &expected, bool retire, ConfigSaveFault fault) {
     const auto failed = [](Error error) { return ConfigSaveResult{ConfigSaveState::kFailed, std::move(error)}; };
     ConfigOperationLock lifecycle;
     if (Error e = acquireContentTargetLock(root, expected.targetId, lifecycle))
@@ -1259,9 +1247,8 @@ ConfigSaveResult changeProfileRetirement(Config &config, const std::string &targ
     std::vector<ContentProfileInventoryEntry> inventory;
     if (Error e = inspectContentProfileInventory(config, target, root, inventory))
         return failed(std::move(e));
-    const auto entry = std::find_if(inventory.begin(), inventory.end(), [&](const auto &item) {
-        return item.profile.profileId == expected.profileId;
-    });
+    const auto entry = std::find_if(inventory.begin(), inventory.end(),
+                                    [&](const auto &item) { return item.profile.profileId == expected.profileId; });
     if (entry == inventory.end() || !entry->primaryUsable || entry->profile.revision != expected.revision ||
         entry->state != (retire ? ContentProfileLifecycle::kInactive : ContentProfileLifecycle::kRetired))
         return failed(Error::fail("Profile lifecycle or revision changed"));
@@ -1282,19 +1269,18 @@ ConfigSaveResult changeProfileRetirement(Config &config, const std::string &targ
 } // namespace
 
 ConfigSaveResult retireTargetContentProfile(Config &config, const std::string &target,
-                                            const std::filesystem::path &root,
-                                            const StoredContentProfile &expected, ConfigSaveFault fault) {
+                                            const std::filesystem::path &root, const StoredContentProfile &expected,
+                                            ConfigSaveFault fault) {
     return changeProfileRetirement(config, target, root, expected, true, std::move(fault));
 }
 
 ConfigSaveResult reopenRetiredContentProfile(Config &config, const std::string &target,
-                                             const std::filesystem::path &root,
-                                             const StoredContentProfile &expected, ConfigSaveFault fault) {
+                                             const std::filesystem::path &root, const StoredContentProfile &expected,
+                                             ConfigSaveFault fault) {
     return changeProfileRetirement(config, target, root, expected, false, std::move(fault));
 }
 
-Error duplicateTargetContentProfile(const Config &config, const std::string &target,
-                                    const std::filesystem::path &root,
+Error duplicateTargetContentProfile(const Config &config, const std::string &target, const std::filesystem::path &root,
                                     const StoredContentProfile &expected, std::string_view name,
                                     StoredContentProfile &out) {
     ConfigOperationLock lifecycle;
@@ -1400,8 +1386,8 @@ Error migrateContentProfile(Config &config, const std::string &target, const std
     if (config.has(target, "content.retired." + profile.profileId))
         return Error::fail("Migration profile is retired; explicit reopening required");
     for (const auto &[key, value] : config.values(target))
-        if (key.starts_with("content.migration.") && key.ends_with(".id") &&
-            key != operation + "id" && value == profile.profileId)
+        if (key.starts_with("content.migration.") && key.ends_with(".id") && key != operation + "id" &&
+            value == profile.profileId)
             return Error::fail("Ambiguous embedded migration reservation");
     if (Error e = lifecycle.check())
         return e;

@@ -1632,7 +1632,6 @@ Error ConfigOperationLock::check() const {
     return _state->lock.check(_state->anchor);
 }
 
-
 Error Config::loadStrict(const std::filesystem::path &path, bool allowMissing, uint64_t limit,
                          IniValueEncoding encoding) {
     if (limit == 0 || limit > kRegistryIniLimit)

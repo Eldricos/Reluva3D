@@ -91,8 +91,8 @@ struct ContentImportDraft {
     std::string draftId;
     std::string revision;
     PortableContentProfile portable;
-    std::vector<std::string> selected; // empty slots remain unresolved
-    std::string reservedProfileId;     // immutable after explicit finalization starts
+    std::vector<std::string> selected;    // empty slots remain unresolved
+    std::string reservedProfileId;        // immutable after explicit finalization starts
     std::string completedProfileRevision; // original committed revision, not current profile authorization
     ContentDraftDisposition disposition = ContentDraftDisposition::kOpen;
     bool operator==(const ContentImportDraft &) const = default;
@@ -145,29 +145,27 @@ Error updateProfileFromImportDraft(const std::filesystem::path &root, const Cont
  * Preserve its identity, name and selection. The caller coordinates writers.
  * Output changes only on committed publication.
  */
-ConfigSaveResult updateTargetProfileFromImportDraft(
-    const Config &config, const std::string &target, const std::filesystem::path &root,
-    const ContentImportDraft &draft, std::string_view engine, std::string_view game,
-    const std::vector<PortableModCandidate> &catalog, const StoredContentProfile &expected,
-    StoredContentProfile &out, ConfigSaveFault fault = {});
+ConfigSaveResult updateTargetProfileFromImportDraft(const Config &config, const std::string &target,
+                                                    const std::filesystem::path &root, const ContentImportDraft &draft,
+                                                    std::string_view engine, std::string_view game,
+                                                    const std::vector<PortableModCandidate> &catalog,
+                                                    const StoredContentProfile &expected, StoredContentProfile &out,
+                                                    ConfigSaveFault fault = {});
 
 /** Retain an unfinished draft without changing choices or deleting output.
  * Reopen explicitly before further editing or finalization.
  * All transitions require the exact saved draft and coordinated writers.
  */
-ConfigSaveResult retainContentImportDraft(const std::filesystem::path &root,
-                                          const ContentImportDraft &expected, ContentImportDraft &out,
-                                          ConfigSaveFault fault = {});
+ConfigSaveResult retainContentImportDraft(const std::filesystem::path &root, const ContentImportDraft &expected,
+                                          ContentImportDraft &out, ConfigSaveFault fault = {});
 /** Reopen a retained or abandoned draft; does not publish a profile. */
-ConfigSaveResult reopenContentImportDraft(const std::filesystem::path &root,
-                                          const ContentImportDraft &expected, ContentImportDraft &out,
-                                          ConfigSaveFault fault = {});
+ConfigSaveResult reopenContentImportDraft(const std::filesystem::path &root, const ContentImportDraft &expected,
+                                          ContentImportDraft &out, ConfigSaveFault fault = {});
 /** Abandon only an unfinished draft without reserved profile artifacts.
  * Retains the draft, all references and any reserved identity.
  */
-ConfigSaveResult abandonEmptyContentImportDraft(const std::filesystem::path &root,
-                                                const ContentImportDraft &expected, ContentImportDraft &out,
-                                                ConfigSaveFault fault = {});
+ConfigSaveResult abandonEmptyContentImportDraft(const std::filesystem::path &root, const ContentImportDraft &expected,
+                                                ContentImportDraft &out, ConfigSaveFault fault = {});
 
 /** Reconcile an interrupted draft save without activating or materializing it. */
 ConfigReconcileResult reconcileContentImportDraft(const std::filesystem::path &root, std::string_view targetId,
@@ -175,7 +173,15 @@ ConfigReconcileResult reconcileContentImportDraft(const std::filesystem::path &r
 
 /** Draft progress is distinct from saved profile activation. */
 enum class ContentDraftLifecycle {
-    kUnresolved, kReady, kReserved, kMatchingProfile, kDivergent, kBlocked, kCompleted, kRetained, kAbandoned
+    kUnresolved,
+    kReady,
+    kReserved,
+    kMatchingProfile,
+    kDivergent,
+    kBlocked,
+    kCompleted,
+    kRetained,
+    kAbandoned
 };
 
 struct ContentDraftInventoryEntry {
@@ -194,8 +200,8 @@ struct ContentTargetInventory {
 /** Inspect profile and draft evidence under one target identity.
  * Caller excludes concurrent writers. Output is unchanged on inventory failure.
  */
-Error inspectContentTargetInventory(const Config &config, const std::string &target,
-                                    const std::filesystem::path &root, ContentTargetInventory &out);
+Error inspectContentTargetInventory(const Config &config, const std::string &target, const std::filesystem::path &root,
+                                    ContentTargetInventory &out);
 
 /** Collect all observed draft reservations, including completed and abandoned ones.
  * Unreadable or ambiguous draft evidence blocks allocation.
@@ -206,8 +212,7 @@ Error collectDraftProfileReservations(const std::filesystem::path &root, std::st
 /** Refuse ordinary use of incomplete draft output or ambiguous draft evidence.
  * Caller coordinates writers; low-level persistence/recovery remains separate.
  */
-Error checkDraftProfileUse(const std::filesystem::path &root, std::string_view targetId,
-                           std::string_view profileId);
+Error checkDraftProfileUse(const std::filesystem::path &root, std::string_view targetId, std::string_view profileId);
 
 /** Reference evidence from a saved unresolved draft generation. */
 struct DraftModReference {
@@ -237,9 +242,8 @@ Error inspectManagedModReferences(const std::filesystem::path &main, const std::
  * directories and external reference writers. No mod files are deleted.
  */
 ConfigSaveResult removeUnreferencedLocalMod(const std::filesystem::path &registryPath,
-                                           const std::filesystem::path &main,
-                                           const std::filesystem::path &root,
-                                           const LocalModRecord &expected, ConfigSaveFault fault = {});
+                                            const std::filesystem::path &main, const std::filesystem::path &root,
+                                            const LocalModRecord &expected, ConfigSaveFault fault = {});
 
 /** Read a versioned portable INI. Failure leaves out unchanged. */
 Error readPortableContentProfile(const std::filesystem::path &path, PortableContentProfile &out);

@@ -74,8 +74,7 @@ inline bool validContentStorageRoot(const std::filesystem::path &root) {
  * state can share that platform root; their RMS logical subpaths differ.
  * No fallback to the working directory and no directory creation here.
  */
-inline Error contentStorageRootsFromPreference(const std::filesystem::path &preference,
-                                               ContentStorageRoots &out) {
+inline Error contentStorageRootsFromPreference(const std::filesystem::path &preference, ContentStorageRoots &out) {
     auto root = preference;
     while (root.has_relative_path() && root.filename().empty())
         root = root.parent_path();
@@ -389,20 +388,18 @@ struct ContentRetentionObservation {
  * Caller supplies all protected sources and excludes concurrent writers.
  */
 inline Error inspectContentRetention(const ContentStorageRoots &roots, std::string_view targetId,
-                                    std::string_view profileId, std::string_view compatibility,
-                                    const std::vector<ProtectedContentRoot> &sources,
-                                    ContentRetentionObservation &out) {
+                                     std::string_view profileId, std::string_view compatibility,
+                                     const std::vector<ProtectedContentRoot> &sources,
+                                     ContentRetentionObservation &out) {
     ContentWritablePaths paths;
-    if (Error e = contentWritablePaths(roots, targetId, profileId, compatibility, std::string(32, '0'),
-                                       false, paths))
+    if (Error e = contentWritablePaths(roots, targetId, profileId, compatibility, std::string(32, '0'), false, paths))
         return e;
     if (Error e = validateContentWritablePaths(paths, false, sources))
         return e;
     ContentRetentionObservation next{std::string(targetId), std::string(profileId), std::string(compatibility), {}};
-    for (const auto &[purpose, path] : {
-             std::pair{ContentStoragePurpose::kSaves, paths.saves},
-             std::pair{ContentStoragePurpose::kSettings, paths.settings},
-             std::pair{ContentStoragePurpose::kRedirected, paths.redirected}}) {
+    for (const auto &[purpose, path] : {std::pair{ContentStoragePurpose::kSaves, paths.saves},
+                                        std::pair{ContentStoragePurpose::kSettings, paths.settings},
+                                        std::pair{ContentStoragePurpose::kRedirected, paths.redirected}}) {
         ContentRetentionEntry entry{purpose, path};
         std::vector<std::filesystem::path> observed;
         if (Error e = contentStorageDetail::observeDirectory(path, observed))
@@ -420,12 +417,11 @@ inline Error inspectContentRetention(const ContentStorageRoots &roots, std::stri
 /** Confirm a reviewed keep-data decision, without modifying any files.
  * This does not certify unchanged file contents or authorize deletion.
  */
-inline Error confirmContentRetention(const ContentStorageRoots &roots,
-                                    const ContentRetentionObservation &expected,
-                                    const std::vector<ProtectedContentRoot> &sources) {
+inline Error confirmContentRetention(const ContentStorageRoots &roots, const ContentRetentionObservation &expected,
+                                     const std::vector<ProtectedContentRoot> &sources) {
     ContentRetentionObservation current;
-    if (Error e = inspectContentRetention(roots, expected.targetId, expected.profileId,
-                                        expected.compatibility, sources, current))
+    if (Error e = inspectContentRetention(roots, expected.targetId, expected.profileId, expected.compatibility, sources,
+                                          current))
         return e;
     if (current != expected)
         return Error::fail("Persistent storage changed since retention inspection");
@@ -436,18 +432,15 @@ inline Error confirmContentRetention(const ContentStorageRoots &roots,
  * The result is an eligibility observation only, never permission to
  * recursively delete or follow links. Engine/session authority is required.
  */
-inline Error inspectContentSaveDeletion(const ContentStorageRoots &roots,
-                                        const ContentRetentionObservation &expected,
+inline Error inspectContentSaveDeletion(const ContentStorageRoots &roots, const ContentRetentionObservation &expected,
                                         bool explicitlyConfirmed, bool sessionEnded,
-                                        const std::vector<ProtectedContentRoot> &sources,
-                                        ContentRetentionEntry &out) {
+                                        const std::vector<ProtectedContentRoot> &sources, ContentRetentionEntry &out) {
     if (!explicitlyConfirmed || !sessionEnded || expected.profileId.empty())
         return Error::fail("Persistent save deletion requires explicit confirmation and an inactive named profile");
     if (Error e = confirmContentRetention(roots, expected, sources))
         return e;
-    const auto entry = std::find_if(expected.entries.begin(), expected.entries.end(), [](const auto &item) {
-        return item.purpose == ContentStoragePurpose::kSaves;
-    });
+    const auto entry = std::find_if(expected.entries.begin(), expected.entries.end(),
+                                    [](const auto &item) { return item.purpose == ContentStoragePurpose::kSaves; });
     if (entry == expected.entries.end() || !entry->exists)
         return Error::fail("No inspected persistent save directory to delete");
     out = *entry;
@@ -458,14 +451,14 @@ inline Error inspectContentSaveDeletion(const ContentStorageRoots &roots,
  * exposing a persistent save deletion candidate. No data is removed.
  * The caller coordinates storage writers and active engine sessions.
  */
-inline Error inspectRetiredProfileSaveDeletion(
-    const Config &config, const std::string &target, const ContentStorageRoots &roots,
-    const ContentRetentionObservation &expected, bool explicitlyConfirmed, bool sessionEnded,
-    const std::vector<ProtectedContentRoot> &sources, ContentRetentionEntry &out) {
+inline Error inspectRetiredProfileSaveDeletion(const Config &config, const std::string &target,
+                                               const ContentStorageRoots &roots,
+                                               const ContentRetentionObservation &expected, bool explicitlyConfirmed,
+                                               bool sessionEnded, const std::vector<ProtectedContentRoot> &sources,
+                                               ContentRetentionEntry &out) {
     if (Error e = config.checkRecoverableSnapshot())
         return e;
-    if (config.get(target, "content.target_id") != expected.targetId ||
-        !validLocalContentId(expected.profileId))
+    if (config.get(target, "content.target_id") != expected.targetId || !validLocalContentId(expected.profileId))
         return Error::fail("Save retention does not belong to the target");
     ContentManagementPaths management;
     if (Error e = contentManagementPaths(roots, management))
@@ -476,11 +469,9 @@ inline Error inspectRetiredProfileSaveDeletion(
     std::vector<ContentProfileInventoryEntry> inventory;
     if (Error e = inspectContentProfileInventory(config, target, management.profiles, inventory))
         return e;
-    const auto profile = std::find_if(inventory.begin(), inventory.end(), [&](const auto &entry) {
-        return entry.profile.profileId == expected.profileId;
-    });
-    if (profile == inventory.end() || !profile->primaryUsable ||
-        profile->state != ContentProfileLifecycle::kRetired)
+    const auto profile = std::find_if(inventory.begin(), inventory.end(),
+                                      [&](const auto &entry) { return entry.profile.profileId == expected.profileId; });
+    if (profile == inventory.end() || !profile->primaryUsable || profile->state != ContentProfileLifecycle::kRetired)
         return Error::fail("Current retired profile required for save deletion review");
     ContentRetentionEntry next{};
     if (Error e = inspectContentSaveDeletion(roots, expected, explicitlyConfirmed, sessionEnded, sources, next))
@@ -921,10 +912,12 @@ inline std::string receiptHex(std::string_view bytes) {
  * from matching output alone. The caller retains the reviewed operation
  * and excludes competing writers throughout inspection and reconciliation.
  */
-inline ConfigReconcileResult reconcileSaveCompletionReceipt(
-    const ContentSaveReceipt &receipt, const std::filesystem::path &source,
-    const std::filesystem::path &destination, const std::vector<ProtectedContentRoot> &sources,
-    const std::vector<ContentSaveCopyEntry> &reviewed, uint64_t byteLimit) {
+inline ConfigReconcileResult reconcileSaveCompletionReceipt(const ContentSaveReceipt &receipt,
+                                                            const std::filesystem::path &source,
+                                                            const std::filesystem::path &destination,
+                                                            const std::vector<ProtectedContentRoot> &sources,
+                                                            const std::vector<ContentSaveCopyEntry> &reviewed,
+                                                            uint64_t byteLimit) {
     const auto blocked = [](Error error) {
         return ConfigReconcileResult{ConfigReconcileState::kBlocked, std::move(error)};
     };
@@ -951,8 +944,8 @@ inline ConfigReconcileResult reconcileSaveCompletionReceipt(
             return Error::fail("Receipt transaction destination identity changed");
         return inspectPublishedSaveMigration(destination, sources, reviewed, byteLimit);
     };
-    return Config::reconcileSaveTransactionDetailed(receipt.path, kSaveReceiptIniLimit,
-                                                     IniValueEncoding::kManaged, validate);
+    return Config::reconcileSaveTransactionDetailed(receipt.path, kSaveReceiptIniLimit, IniValueEncoding::kManaged,
+                                                    validate);
 }
 
 /** Verify a persisted receipt against exact reviewed bytes and current output.
@@ -996,11 +989,10 @@ namespace contentStorageDetail {
 #if defined(_WIN32)
 /** Verify protected discretionary access on a newly created plain entry. */
 inline bool privateSaveEntryMatches(const std::filesystem::path &path, bool directory,
-                                   const PrivateContentSecurity &security) {
+                                    const PrivateContentSecurity &security) {
     const HANDLE handle = CreateFileW(contentWindowsPath(path).c_str(), READ_CONTROL | FILE_READ_ATTRIBUTES,
-                                      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
-                                      OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS,
-                                      nullptr);
+                                      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+                                      FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, nullptr);
     if (handle == INVALID_HANDLE_VALUE)
         return false;
     BY_HANDLE_FILE_INFORMATION info{};
@@ -1032,12 +1024,13 @@ struct ContentSavePublicationResult {
  * exclude other writers and hostile mutation of the destination hierarchy.
  * Partial new files are retained for inspection, never silently deleted.
  */
-inline ContentSavePublicationResult publishContentSaveMigration(
-    const std::filesystem::path &source, const std::filesystem::path &destination,
-    const std::vector<ProtectedContentRoot> &sources, const std::vector<ContentSaveCopyEntry> &observed,
-    const std::vector<ContentSaveCopyEntry> &reviewed, uint64_t byteLimit,
-    const ContentSavePublicationFault &fault = {}, const ContentSaveReceipt *receipt = nullptr,
-    const ConfigSaveFault &receiptFault = {}) {
+inline ContentSavePublicationResult
+publishContentSaveMigration(const std::filesystem::path &source, const std::filesystem::path &destination,
+                            const std::vector<ProtectedContentRoot> &sources,
+                            const std::vector<ContentSaveCopyEntry> &observed,
+                            const std::vector<ContentSaveCopyEntry> &reviewed, uint64_t byteLimit,
+                            const ContentSavePublicationFault &fault = {}, const ContentSaveReceipt *receipt = nullptr,
+                            const ConfigSaveFault &receiptFault = {}) {
     const auto refused = [](Error e) {
         return ContentSavePublicationResult{ContentSavePublicationState::kRefused, std::move(e)};
     };
@@ -1167,9 +1160,8 @@ inline ContentSavePublicationResult publishContentSaveMigration(
             return incomplete(std::move(e));
 #if defined(_WIN32)
         const HANDLE handle = CreateFileW(contentWindowsPath(file).c_str(),
-                                          GENERIC_WRITE | READ_CONTROL | FILE_READ_ATTRIBUTES, 0,
-                                          security.attributes(), CREATE_NEW,
-                                          FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+                                          GENERIC_WRITE | READ_CONTROL | FILE_READ_ATTRIBUTES, 0, security.attributes(),
+                                          CREATE_NEW, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
         if (handle == INVALID_HANDLE_VALUE)
             return incomplete(Error::fail("Cannot exclusively create private save output file"));
         bool written = security.matches(handle);
@@ -1177,14 +1169,12 @@ inline ContentSavePublicationResult publishContentSaveMigration(
         while (written && offset < entry.bytes.size()) {
             const auto chunk = static_cast<DWORD>(std::min<size_t>(entry.bytes.size() - offset, 65536));
             DWORD count = 0;
-            written = WriteFile(handle, entry.bytes.data() + offset, chunk, &count, nullptr) != 0 &&
-                      count == chunk;
+            written = WriteFile(handle, entry.bytes.data() + offset, chunk, &count, nullptr) != 0 && count == chunk;
             offset += count;
         }
         const bool synced = written && FlushFileBuffers(handle) != 0;
         const bool closed = CloseHandle(handle) != 0;
-        if (!written || !synced || !closed ||
-            !contentStorageDetail::privateSaveEntryMatches(file, false, security))
+        if (!written || !synced || !closed || !contentStorageDetail::privateSaveEntryMatches(file, false, security))
             return incomplete(Error::fail("Cannot write complete private save output"));
 #else
         const int outputFd = ::open(file.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);

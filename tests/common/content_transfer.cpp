@@ -148,15 +148,13 @@ void testTransfer(const std::filesystem::path &tmp) {
     authority.set("game", "content.target_id", target);
     authority.set("game", "content.active_profile", reservedAfterFailure);
     CHECK(!authority.saveRecoverable());
-    CHECK(materializeTargetContentImportDraft(authority, "game", root, reopened, "engine", "game", catalog,
-                                              imported));
+    CHECK(materializeTargetContentImportDraft(authority, "game", root, reopened, "engine", "game", catalog, imported));
     authority.unset("game", "content.active_profile");
     authority.set("game", "content.migration.other.id", reservedAfterFailure);
     authority.set("game", "content.migration.other.state", "reserved");
     authority.set("game", "content.migration.other.evidence", "test");
     CHECK(!authority.saveRecoverable());
-    CHECK(materializeTargetContentImportDraft(authority, "game", root, reopened, "engine", "game", catalog,
-                                              imported));
+    CHECK(materializeTargetContentImportDraft(authority, "game", root, reopened, "engine", "game", catalog, imported));
     authority.unset("game", "content.migration.other.id");
     authority.unset("game", "content.migration.other.state");
     authority.unset("game", "content.migration.other.evidence");
@@ -173,8 +171,7 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(managedReference);
     legacy.set("game", "content.migration.old.id", reservedAfterFailure);
     legacy.set("game", "content.migration.old.state", "reserved");
-    legacy.set("game", "content.migration.old.evidence",
-               "4:Name32:" + c + "0:0:3:old32:" + c);
+    legacy.set("game", "content.migration.old.evidence", "4:Name32:" + c + "0:0:3:old32:" + c);
     CHECK(!inspectEmbeddedModReferences(legacy, c, managedReference));
     CHECK(managedReference);
     legacy.set("game", "content.migration.old.evidence", "99:short");
@@ -207,7 +204,8 @@ void testTransfer(const std::filesystem::path &tmp) {
         CHECK(removalRegistry.records().size() == 1);
     }
     CHECK(removeUnreferencedLocalMod(root / "registry.ini", root / "main.ini", root, removalRecord,
-                                     [](ConfigSavePoint point) { return point == ConfigSavePoint::kSerialize; }).error);
+                                     [](ConfigSavePoint point) { return point == ConfigSavePoint::kSerialize; })
+              .error);
     CHECK(!removalRegistry.load(root / "registry.ini"));
     CHECK(removalRegistry.records().size() == 1);
     CHECK(!removeUnreferencedLocalMod(root / "registry.ini", root / "main.ini", root, removalRecord).error);
@@ -265,8 +263,7 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(reconcileContentImportDraft(root, target, a).state == ConfigReconcileState::kCompleted);
     CHECK(!readContentImportDraft(root, target, a, reopened));
     CHECK(!reopened.completedProfileRevision.empty());
-    CHECK(!materializeTargetContentImportDraft(authority, "game", root, reopened, "engine", "game", catalog,
-                                               imported));
+    CHECK(!materializeTargetContentImportDraft(authority, "game", root, reopened, "engine", "game", catalog, imported));
     CHECK(imported.profileId == reservedAfterFailure);
     CHECK(!inspectContentTargetInventory(targetConfig, "game", root, inventory));
     CHECK(inventory.profiles.size() == 1);
@@ -292,15 +289,17 @@ void testTransfer(const std::filesystem::path &tmp) {
     const auto previous = imported;
     CHECK(updateProfileFromImportDraft(root, stale, "engine", "game", catalog, previous, imported));
     CHECK(updateTargetProfileFromImportDraft(staleAuthority, "game", root, reopened, "engine", "game", catalog,
-                                            previous, imported).error);
+                                             previous, imported)
+              .error);
     CHECK(imported.revision == previous.revision);
-    CHECK(updateTargetProfileFromImportDraft(authority, "game", root, reopened, "engine", "game", catalog,
-                                            previous, imported, [](ConfigSavePoint point) {
-                                                return point == ConfigSavePoint::kSerialize;
-                                            }).error);
+    CHECK(updateTargetProfileFromImportDraft(authority, "game", root, reopened, "engine", "game", catalog, previous,
+                                             imported,
+                                             [](ConfigSavePoint point) { return point == ConfigSavePoint::kSerialize; })
+              .error);
     CHECK(imported.revision == previous.revision);
-    CHECK(!updateTargetProfileFromImportDraft(authority, "game", root, reopened, "engine", "game", catalog,
-                                             previous, imported).error);
+    CHECK(!updateTargetProfileFromImportDraft(authority, "game", root, reopened, "engine", "game", catalog, previous,
+                                              imported)
+               .error);
     CHECK(!authority.has("game", "content.active_profile"));
     CHECK(imported.profileId == previous.profileId);
     CHECK(imported.name == previous.name);
@@ -331,8 +330,9 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(!retireTargetContentProfile(authority, "game", root, imported).error);
     CHECK(!inspectContentTargetInventory(authority, "game", root, inventory));
     CHECK(inventory.drafts[0].state == ContentDraftLifecycle::kCompleted);
-    CHECK(updateTargetProfileFromImportDraft(authority, "game", root, reopened, "engine", "game", catalog,
-                                             imported, imported).error);
+    CHECK(updateTargetProfileFromImportDraft(authority, "game", root, reopened, "engine", "game", catalog, imported,
+                                             imported)
+              .error);
     CHECK(!reopenRetiredContentProfile(authority, "game", root, imported).error);
     auto forged = reopened;
     forged.completedProfileRevision = b;
