@@ -1687,6 +1687,44 @@ run against its parent. The R1 acceptance gate remains open, including
 macOS, privileged Windows security, persistence verification and
 owner acceptance. No production behavior change is claimed here.
 
+### R1 verified candidate and exit audit
+
+[CI run 47482816030](https://github.com/Eldricos/Reluva3D/actions/runs/47482816030)
+passed on c9754a781c1319e823ee126ecf22a62cc6d6d6dc.
+Windows job 145557490933 and Linux job 145557491280 each passed
+262/262 CTest suites, including content identity, profile and transfer.
+Code style job 145557491238 passed formatting (zero of 1393 files),
+changed-file tidy, member splitting, comments and license checks.
+Docs, engine list, template and all 15 standalone engine jobs passed.
+Total: 21 successful jobs, two skipped (macOS and commits).
+
+| Batch | Exit audit disposition |
+|---|---|
+| R1.1 | Linux and Windows regression evidence current; native macOS and privileged metadata limits remain open |
+| R1.2 | Identity and registry regression suite passed; external reference and discovery integration remain later obligations |
+| R1.3 | Profile lifecycle and migration suite passed; caller coordination limitations remain |
+| R1.4 | Shared storage and retention fixtures passed within the profile suite; runtime containment and deletion authority remain separate |
+| R1.5 | Transfer suite passed including recent count and hint fixtures; no runtime authorization inferred |
+| R1.6 | Selected historical diff and fixture audit recorded; final platform and owner gates remain open |
+
+This is suite-level evidence, not exhaustive per-assertion proof.
+The earlier E5 hints, E1 exclusion, E2 retained metadata, E4 unique
+proposal and B2 budget correction checklist has implementation and
+current Linux/Windows suite evidence. Exact per-domain recovery
+coverage and exhaustive historical attribution are not established.
+
+The build logs also expose nonfatal RMS warnings: deprecated u8path
+in content_identity.cpp on both platforms and omitted aggregate
+initializers in content_profile.cpp and content_transfer.cpp tests
+on Linux. Track these as focused cleanup rather than suppressing
+diagnostics or treating the successful build as warning-free.
+
+Remaining acceptance work: review these warnings, native macOS
+verification, privileged Windows SACL disposition, residual filesystem
+and cooperating-writer limits, and explicit owner approval. Commit
+history checks were skipped; do not describe them as passing.
+No R2 or Phase 2 work is authorized.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
