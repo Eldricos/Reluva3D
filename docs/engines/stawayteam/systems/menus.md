@@ -779,9 +779,10 @@ one, not yet loaded by the program *(inferred)*:
   listener a `CTemporaryEntity` in the game data's `Temporary Entity
   Manager` (`Ref Count` 1, `Active Count` 0). The manager holds them in
   the order chosen: an officer's `Handle` in the `Selected List` is their
-  ring's place in it *(inferred)*, as in the retail save each Handle's
-  entry is the ring its officer made, and a save whose rings were in the
-  team's order showed the chosen officer without one. The program
+  ring's place in it. In the retail save each Handle's entry is the ring
+  its officer made; a save whose rings were in the team's order showed
+  the chosen officer without one, and one in the Handles' order showed
+  each chosen officer's ring under them, in the program. The program
   crashed loading a save with none, and with only seven empty manager
   entries, but loaded one with linked rings, and one whose rings named
   no officer. A ring for an officer not chosen stayed on the ground,
