@@ -54,6 +54,16 @@ void testTransfer(const std::filesystem::path &tmp) {
     StoredContentProfile unconfirmed;
     CHECK(importContentProfile(portable, "engine", "game", target, uniqueCatalog, {}, unconfirmed));
     CHECK(unconfirmed.profileId.empty());
+    auto excessive = portable;
+    excessive.mods.resize(10001, portable.mods.front());
+    CHECK(proposePortableMatches(excessive, catalog, proposals));
+    CHECK(proposals.size() == 2 && proposals[0].state == PortableMatchState::kUnique);
+    CHECK(writePortableContentProfile(tmp / "too-many-mods.ini", excessive));
+    CHECK(!std::filesystem::exists(tmp / "too-many-mods.ini"));
+    excessive = portable;
+    excessive.officialContent.resize(10001, "patch");
+    CHECK(writePortableContentProfile(tmp / "too-many-official.ini", excessive));
+    CHECK(!std::filesystem::exists(tmp / "too-many-official.ini"));
     CHECK(!proposePortableMatches(portable, {}, proposals));
     CHECK(proposals[0].state == PortableMatchState::kMissing);
     portable.mods[1].lastKnown = true;

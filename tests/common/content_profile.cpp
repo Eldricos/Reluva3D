@@ -205,6 +205,16 @@ void testManagedLimits(const std::filesystem::path &tmp) {
     CHECK(!limited.loadStrict(path, false, 96));
     CHECK(limited.get("test", "value") == "small");
     CHECK(limited.loadStrict(path, false, kRegistryIniLimit + 1));
+
+    // Exercise the actual format budgets, not only a small synthetic limit.
+    for (const auto limit : {kManifestIniLimit, kProfileIniLimit, kPortableIniLimit, kRegistryIniLimit}) {
+        const auto oversized = tmp / ("oversized-" + std::to_string(limit) + ".ini");
+        std::ofstream(oversized) << "[test]\nvalue=small\n";
+        std::filesystem::resize_file(oversized, limit + 1);
+        CHECK(limited.loadStrict(oversized, false, limit, IniValueEncoding::kManaged));
+        CHECK(limited.get("test", "value") == "small");
+        std::filesystem::remove(oversized);
+    }
 }
 
 void testSaveTransaction(const std::filesystem::path &tmp) {
