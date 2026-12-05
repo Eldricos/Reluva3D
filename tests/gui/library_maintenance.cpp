@@ -21,7 +21,8 @@ using namespace reluva;
 namespace fs = std::filesystem;
 
 void testLibraryLayout(const fs::path &) {
-    const float black[] = {0, 0, 0}, white[] = {1, 1, 1};
+    const float black[] = {0, 0, 0};
+    const float white[] = {1, 1, 1};
     CHECK(std::abs(layout::contrast(black, white) - 21.0f) < 0.001f);
     CHECK(layout::contrast(white, white) == 1.0f);
     CHECK(layout::dialogExtent(800, 600) == 584);
@@ -103,7 +104,8 @@ void testPauseGate(const fs::path &) {
     CHECK(!gate.suspend(1ms)); // no worker; request must be withdrawn
     CHECK(!gate.requested());
     std::atomic<bool> stop{false};
-    std::atomic<unsigned> freezes{0}, thaws{0};
+    std::atomic<unsigned> freezes{0};
+    std::atomic<unsigned> thaws{0};
     std::thread worker([&] {
         while (!stop) {
             gate.checkpoint([&] { ++freezes; }, [&] { ++thaws; });
@@ -344,7 +346,10 @@ public:
         return true;
     }
 
-    int handshakes = 0, pongs = 0, activities = 0, clears = 0;
+    int handshakes = 0;
+    int pongs = 0;
+    int activities = 0;
+    int clears = 0;
 
 private:
     std::atomic<bool> &_stop;
@@ -384,7 +389,8 @@ void testPresence() {
     CHECK(frame.size() == 11);
     CHECK(frame.substr(0, 8) == std::string("\1\0\0\0\3\0\0\0", 8));
     CHECK(frame.substr(8) == "abc");
-    uint32_t opcode = 0, length = 0;
+    uint32_t opcode = 0;
+    uint32_t length = 0;
     CHECK(discord::decodeHeader(frame.substr(0, 8), opcode, length));
     CHECK(opcode == 1 && length == 3);
     CHECK(!discord::decodeHeader(frame, opcode, length));

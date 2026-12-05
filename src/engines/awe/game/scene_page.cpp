@@ -3944,8 +3944,10 @@ void ScenePage::handleEvent(const Event &event) {
         handleAdventureInput(ev);
         if (_optionsMenu)
             _optionsMenu->dragging = 0;
-        if (_slots)
-            _slots->dragging = 0;
+        if (_slots) {
+            _slots->lastRow = -1;
+            _slots->sinceClick = 10;
+        }
         return;
     }
     if (handleAdventureInput(ev))

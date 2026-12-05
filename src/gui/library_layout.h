@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
 #pragma once
 #include <algorithm>
 #include <cmath>
@@ -20,7 +22,8 @@ inline float luminance(const float *rgb) {
 }
 /** Contrast ratio between two opaque colours. */
 inline float contrast(const float *a, const float *b) {
-    const auto x = luminance(a), y = luminance(b);
+    const auto x = luminance(a);
+    const auto y = luminance(b);
     return (std::max(x, y) + 0.05f) / (std::min(x, y) + 0.05f);
 }
 /** Clamp initial dialog dimensions to available viewport space. */
