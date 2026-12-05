@@ -2491,6 +2491,19 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     CHECK(!inspectSaveCompletionReceipt(pendingReceipt, paths.saves, root / "pending-receipt", {}, prepared, 64));
     CHECK(reconcileSaveCompletionReceipt(pendingReceipt, paths.saves, root / "pending-receipt", {}, prepared, 64)
               .state == ConfigReconcileState::kNoTransaction);
+    // The exact-evidence format accepts output beyond the former 1 MiB cap.
+    const ContentSaveReceipt largeReceipt{root / "receipts" / (std::string(32, 'a') + ".ini"),
+                                          std::string(32, 'a')};
+    auto largeOutput = prepared;
+    largeOutput[0].bytes.resize(1024 * 1024 + 1, 0x5a);
+    const uint64_t largeBudget = 2 * 1024 * 1024;
+    CHECK(publishContentSaveMigration(paths.saves, root / "large-receipt", {}, observation, largeOutput,
+                                      largeBudget, {}, &largeReceipt).state == ContentSavePublicationState::kPublished);
+    CHECK(!inspectSaveCompletionReceipt(largeReceipt, paths.saves, root / "large-receipt", {}, largeOutput,
+                                        largeBudget));
+    largeOutput[0].bytes.back() ^= 1;
+    CHECK(inspectSaveCompletionReceipt(largeReceipt, paths.saves, root / "large-receipt", {}, largeOutput,
+                                       largeBudget));
     const auto beforeCompletion = publishContentSaveMigration(
         paths.saves, root / "before-completion", {}, observation, prepared, 64,
         [](ContentSavePublicationPoint point) { return point == ContentSavePublicationPoint::kBeforeCompletion; });
