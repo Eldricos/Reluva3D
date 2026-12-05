@@ -1576,6 +1576,46 @@ historical locator entries have not all received diff-level review.
 No new execution evidence is claimed; CI for the recent portable
 and metadata regression changes remains outstanding.
 
+### R1 historical diff verification: remaining shared contracts
+
+A second pass inspected actual added source and test lines in twenty
+commits. The following supplements the ten foundation observations.
+
+| Commit | Decisions | Observed additions |
+|---|---|---|
+| 0936b735e485 | A3, A8 | Schema 2 associations, associatedWith, associateGame and schema 1 fixture |
+| 4ddd6a792206 | A4 | Native folder observation and available/missing/unsafe fixture |
+| aec811e6dd34 | A5, A6 | Expected-record removal with reference callback and relocation inspection |
+| 0979f0c82350 | A7 | Metadata reconciliation with explicit package change confirmation |
+| 48f402cc86bb | B2 | Format-specific constants and bounded registry, profile, portable and mod_catalog manifest reads |
+| e4e152ff63e5 | B4 | Managed encoding header, hex value decoding and padded/multiline fixtures |
+| 335f3a19c492 | B5 | Selection state inspection, creation and duplicate identity checks |
+| 56026ee68db2 | B6 | Checked active profile publication and stale revision refusal |
+| b2b97ee551b4 | C1 | Recoverable save and backup APIs, stale registry and generation fixtures |
+| 5162f2b64beb | C4, C5 | Fresh generation and domain recovery inspection/confirmation |
+| 5725530a3abb | C5 | Explicit preservation of observed primary bytes and sync |
+| 1415754311a2 | C6 | Native quarantine identity, oversized observation and fresh preparation |
+| 11682d0aa259 | C7 | Windows security descriptor checks and quarantine mutation outcomes |
+| 8f35aeb72524 | C8 | Versioned transaction intent and temporary write/sync faults; unrelated journal preservation |
+| 1caa4400e620 | D1, D4, D8 | Typed management and writable paths, vanilla and compatibility fixtures |
+| f367cd4bfdea | D2 | Directory observation and protected overlap checks |
+| ecc15a35bff0 | D3 | Platform-specific prefix and missing alias fixture; source change requires further inspection |
+| 4fee0fe68f04 | D5, D7 | Cleanup and save-copy preflight, persistent saves and live cache refusal |
+| ea8999f66969 | D8 | Temporary purpose names and swapped path refusal |
+| 4554585c50c2 | E2, E4 | Registry fallback, lastKnown flag and proposal classification |
+
+Correction to the B2 follow-up: 48f402cc86bb already applied the
+manifest limit to mod_catalog.cpp. R2 discovery integration is
+still later, but the existing manifest reader is not merely a
+reserved constant. Current reader enforcement should be checked
+before claiming final coverage.
+
+The tool call budget ended this batch after twenty successful
+historical fetches. E5 and E7 historical diff follow-up remains,
+as does the specific D3 source change inspection. These are
+selected diff observations rather than exhaustive historical proof.
+No functional changes or new CI execution evidence in this batch.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
