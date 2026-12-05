@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <charconv>
 #include <map>
+#include <memory>
 #include <set>
 
 namespace reluva {
@@ -1126,6 +1127,55 @@ ConfigSaveResult removeUnreferencedLocalMod(const std::filesystem::path &registr
                                            const std::filesystem::path &root,
                                            const LocalModRecord &expected, ConfigSaveFault fault) {
     const auto failed = [](Error e) { return ConfigSaveResult{ConfigSaveState::kFailed, std::move(e)}; };
+    // Hold every currently observed target lock across the reference scan
+    // and registry publication. Callers still exclude creation of new
+    // target directories and generic main/registry writers.
+    if (!root.is_absolute() || root == root.root_path())
+        return failed(Error::fail("Invalid managed reference root"));
+    auto ancestor = root.root_path();
+    for (const auto &part : root.relative_path()) {
+        if (part.empty() || part == "." || part == "..")
+            return failed(Error::fail("Invalid managed reference root spelling"));
+        ancestor /= part;
+        std::error_code ec;
+        const auto status = std::filesystem::symlink_status(ancestor, ec);
+        if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(ancestor, status))
+            return failed(Error::fail("Unsafe managed reference root"));
+    }
+    const auto enumerate = [&](std::set<std::string> &ids) -> Error {
+        std::set<std::string> next;
+        std::error_code ec;
+        std::filesystem::directory_iterator it(root, ec), end;
+        size_t scanned = 0;
+        for (; !ec && it != end; it.increment(ec)) {
+            if (++scanned > 65536)
+                return Error::fail("Target reference lock scan limit exceeded");
+            const auto raw = it->path().filename().u8string();
+            const std::string name(raw.begin(), raw.end());
+            if (!name.starts_with("target-"))
+                continue;
+            const auto id = name.substr(7);
+            const auto status = it->symlink_status(ec);
+            if (ec || !validLocalContentId(id) || !std::filesystem::is_directory(status) ||
+                !plainContentEntry(it->path(), status) || next.size() >= 10000)
+                return Error::fail("Invalid target directory in reference lock inventory");
+            next.insert(id);
+        }
+        if (ec)
+            return Error::fail("Cannot enumerate target reference locks");
+        ids = std::move(next);
+        return Error::success();
+    };
+    std::set<std::string> targets;
+    if (Error e = enumerate(targets))
+        return failed(std::move(e));
+    std::vector<std::unique_ptr<ConfigOperationLock>> locks;
+    for (const auto &id : targets) {
+        auto lock = std::make_unique<ConfigOperationLock>();
+        if (Error e = acquireContentTargetLock(root, id, *lock))
+            return failed(std::move(e));
+        locks.push_back(std::move(lock));
+    }
     LocalModRegistry registry;
     if (Error e = registry.load(registryPath))
         return failed(std::move(e));
@@ -1133,6 +1183,14 @@ ConfigSaveResult removeUnreferencedLocalMod(const std::filesystem::path &registr
             return inspectManagedModReferences(main, root, id, referenced);
         }))
         return failed(std::move(e));
+    std::set<std::string> currentTargets;
+    if (Error e = enumerate(currentTargets))
+        return failed(std::move(e));
+    if (currentTargets != targets)
+        return failed(Error::fail("Target reference inventory changed during removal"));
+    for (const auto &lock : locks)
+        if (Error e = lock->check())
+            return failed(std::move(e));
     return registry.saveDetailed(std::move(fault));
 }
 

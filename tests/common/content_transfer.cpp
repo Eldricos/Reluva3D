@@ -191,6 +191,13 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(!removalRegistry.registerFolder("game", root / "registered-copy", "unused", removalId));
     CHECK(!removalRegistry.save());
     const auto removalRecord = removalRegistry.records().front();
+    {
+        ConfigOperationLock held;
+        CHECK(!acquireContentTargetLock(root, target, held));
+        CHECK(removeUnreferencedLocalMod(root / "registry.ini", root / "main.ini", root, removalRecord).error);
+        CHECK(!removalRegistry.load(root / "registry.ini"));
+        CHECK(removalRegistry.records().size() == 1);
+    }
     CHECK(removeUnreferencedLocalMod(root / "registry.ini", root / "main.ini", root, removalRecord,
                                      [](ConfigSavePoint point) { return point == ConfigSavePoint::kSerialize; }).error);
     CHECK(!removalRegistry.load(root / "registry.ini"));

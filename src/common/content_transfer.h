@@ -232,8 +232,9 @@ Error inspectManagedModReferences(const std::filesystem::path &main, const std::
                                   std::string_view localId, bool &referenced);
 
 /** Commit registry-only removal after checking all managed reference generations.
- * Caller supplies trusted paths and excludes main, registry, profile, draft and
- * external reference writers for the entire operation. No mod files are deleted.
+ * Holds existing target lifecycle locks through publication. Caller still
+ * excludes generic main/registry/profile writers, creation of target
+ * directories and external reference writers. No mod files are deleted.
  */
 ConfigSaveResult removeUnreferencedLocalMod(const std::filesystem::path &registryPath,
                                            const std::filesystem::path &main,
