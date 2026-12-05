@@ -220,6 +220,11 @@ constexpr uint32_t kKioskOpenItem = 547;
 constexpr uint32_t kKioskCloseItem = 548;
 constexpr uint32_t kKioskFinanceItem = 549;
 constexpr uint32_t kKioskNameItem = 550;
+// An info kiosk's: "Select attraction to promote", open, close, name.
+constexpr uint32_t kPromoteItem = 567;
+constexpr uint32_t kInfoOpenItem = 568;
+constexpr uint32_t kInfoCloseItem = 569;
+constexpr uint32_t kInfoNameItem = 570;
 constexpr uint32_t kViewObjectivesItem = 591;
 constexpr uint32_t kProceedItem = 592;
 // What a solution refused says (UITEXT): "You need to research a
@@ -1544,6 +1549,11 @@ void ParkScreen::draw(Surface &screen, soft3d::Rasterizer &rasterizer, const Par
     if (_kitRead) {
         _kit.clearTips();
         _attractionWindow.draw(screen, _kit, park);
+        if (_kioskWindow.isOpen()) {
+            const int promoted = park.objects()[_kioskWindow.object()].promoted;
+            _kioskWindow.draw(screen, _kit, park, promoted >= 0 ? nameOf(park, size_t(promoted)) : std::string());
+        }
+        _promoteWindow.draw(screen, _kit);
         _gateWindow.draw(screen, _kit, park);
         _staffList.draw(screen, _kit, park, _hire);
         _trainingWindow.draw(screen, _kit, park, _hire);
@@ -1673,6 +1683,22 @@ bool ParkScreen::onBillboard(const Camera &camera, int x, int y) const {
 }
 
 // A photo kiosk's window is titled for its ride: "Photo Kiosk - {4}" (UITEXT 44).
+void ParkScreen::openAttraction(const Park &park, size_t object) {
+    const Attractions::Attraction *a = park.attractions().find(park.objects()[object].id);
+    if (a && a->infoDesk)
+        _kioskWindow.open(park, object, windowTitle(park, object), modelOf(park, object));
+    else
+        _attractionWindow.open(park, object, windowTitle(park, object), modelOf(park, object));
+}
+
+void ParkScreen::openPromote(const Park &park, size_t kiosk) {
+    std::vector<PromoteWindow::Entry> entries;
+    for (size_t i = 0; i < park.objects().size(); ++i)
+        if (park.promotable(i))
+            entries.push_back({i, nameOf(park, i)});
+    _promoteWindow.open(park, std::move(entries), park.objects()[kiosk].promoted);
+}
+
 std::string ParkScreen::windowTitle(const Park &park, size_t object) const {
     if (const int ride = park.photoRideOf(object); ride >= 0)
         return _kit.ui(kPhotoKioskItem, {{4, nameOf(park, size_t(ride))}});
@@ -1888,15 +1914,16 @@ Error ParkScreen::restoreState(const std::vector<uint8_t> &data) {
 }
 
 bool ParkScreen::windowOpen() const {
-    return _popup.isOpen() || _attractionWindow.isOpen() || _gateWindow.isOpen() || _staffWindow.isOpen() ||
-           _abilityWindow.isOpen() || _employeeWindow.isOpen() || _staffList.isOpen() || _trainingWindow.isOpen() ||
-           _staffFinance.isOpen() || _wageDemand.isOpen() || _researchLab.isOpen() || _projectWindow.isOpen() ||
-           _assignWindow.isOpen() || _financeSummary.isOpen() || _opinionSummary.isOpen() || _renameWindow.isOpen() ||
-           _financeStats.isOpen() || _loansWindow.isOpen() || _portfolio.isOpen() || _attractionFinance.isOpen() ||
-           _messageWindow.isOpen() || _visitorStats.isOpen() || _visitorWindow.isOpen() || _visitorList.isOpen() ||
-           _attractionList.isOpen() || _parkStats.isOpen() || _awards.isOpen() || _messageCenter.isOpen() ||
-           _gameMenu.isOpen() || _parkMap.isOpen() || _overviewMap.isOpen() || _activateRide.isOpen() ||
-           _saveLoad.isOpen() || _optionsWindow.isOpen() || _buyUpgrade.isOpen();
+    return _popup.isOpen() || _attractionWindow.isOpen() || _kioskWindow.isOpen() || _promoteWindow.isOpen() ||
+           _gateWindow.isOpen() || _staffWindow.isOpen() || _abilityWindow.isOpen() || _employeeWindow.isOpen() ||
+           _staffList.isOpen() || _trainingWindow.isOpen() || _staffFinance.isOpen() || _wageDemand.isOpen() ||
+           _researchLab.isOpen() || _projectWindow.isOpen() || _assignWindow.isOpen() || _financeSummary.isOpen() ||
+           _opinionSummary.isOpen() || _renameWindow.isOpen() || _financeStats.isOpen() || _loansWindow.isOpen() ||
+           _portfolio.isOpen() || _attractionFinance.isOpen() || _messageWindow.isOpen() || _visitorStats.isOpen() ||
+           _visitorWindow.isOpen() || _visitorList.isOpen() || _attractionList.isOpen() || _parkStats.isOpen() ||
+           _awards.isOpen() || _messageCenter.isOpen() || _gameMenu.isOpen() || _parkMap.isOpen() ||
+           _overviewMap.isOpen() || _activateRide.isOpen() || _saveLoad.isOpen() || _optionsWindow.isOpen() ||
+           _buyUpgrade.isOpen();
 }
 
 // Every message goes to the Message Center, unread; the president's
@@ -2049,6 +2076,7 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
     // What the right-click menu is of: an object, a member of staff, litter
     // on a cell, or the gates.
     int menuObject = -1;
+    size_t promoteKiosk = 0; // the kiosk its menu's chooser is for
     int menuStaff = 0;
     std::optional<Park::Cell> menuLitter;
     auto openStaffMenu = [&](int staff, int x, int y) {
@@ -2167,6 +2195,10 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
             items.push_back(kFinanceSummaryItem);
             items.push_back(kEditNameItem);
             items.push_back(kOpinionItem);
+        } else if (queue >= 0 && a && a->infoDesk) {
+            items.push_back(kPromoteItem);
+            items.push_back(o.open ? kInfoCloseItem : kInfoOpenItem);
+            items.push_back(kInfoNameItem);
         } else if (queue >= 0) {
             items.push_back(o.open ? kKioskCloseItem : kKioskOpenItem);
             items.push_back(kKioskFinanceItem);
@@ -2234,6 +2266,8 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                     screen.messageCenter().close();
                     screen.popup().close();
                     screen.attractionWindow().close();
+                    screen.kioskWindow().close();
+                    screen.promoteWindow().close();
                     screen.gateWindow().close();
                     screen.staffWindow().close();
                     screen.abilityWindow().close();
@@ -2274,8 +2308,7 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                     if (screen.attractionList().handle(ev, park) == WindowResult::kChose) {
                         const size_t object = size_t(screen.attractionList().chosen());
                         if (park.queueOf(object) >= 0)
-                            screen.attractionWindow().open(park, object, screen.windowTitle(park, object),
-                                                           screen.modelOf(park, object));
+                            screen.openAttraction(park, object);
                         else
                             camera.target = Park::cellCentre(park.objects()[object].at);
                     }
@@ -2346,9 +2379,13 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                             else if (item == kDeleteTrackItem)
                                 park.undoTrack(object);
                             else if (item == kOpenItem || item == kCloseItem || item == kKioskOpenItem ||
-                                     item == kKioskCloseItem)
-                                park.setOpen(object, item == kOpenItem || item == kKioskOpenItem);
-                            else if (item == kBuyUpgradeItem)
+                                     item == kKioskCloseItem || item == kInfoOpenItem || item == kInfoCloseItem)
+                                park.setOpen(object,
+                                             item == kOpenItem || item == kKioskOpenItem || item == kInfoOpenItem);
+                            else if (item == kPromoteItem) {
+                                promoteKiosk = object;
+                                screen.openPromote(park, object);
+                            } else if (item == kBuyUpgradeItem)
                                 openBuyUpgrade(object);
                             else if (item == kViewObjectivesItem)
                                 wantObjectives = true;
@@ -2371,7 +2408,7 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                                 screen.financeSummary().open(object, screen.nameOf(park, object));
                             else if (item == kOpinionItem || item == kKioskOpinionItem)
                                 screen.opinionSummary().open(object, screen.nameOf(park, object));
-                            else if (item == kEditNameItem || item == kKioskNameItem) {
+                            else if (item == kEditNameItem || item == kKioskNameItem || item == kInfoNameItem) {
                                 screen.renameWindow().open(object, screen.nameOf(park, object));
                                 sys.setTextInput(true);
                             } else if (item == kBuyAnotherItem) {
@@ -2475,6 +2512,17 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                     }
                 } else if (screen.staffFinance().isOpen()) {
                     screen.staffFinance().handle(ev, park);
+                } else if (screen.promoteWindow().isOpen()) {
+                    if (screen.promoteWindow().handle(ev) == WindowResult::kChose) {
+                        if (screen.kioskWindow().isOpen())
+                            screen.kioskWindow().promote(park, screen.promoteWindow().chosen());
+                        else
+                            park.promote(promoteKiosk, screen.promoteWindow().chosen());
+                    }
+                } else if (screen.kioskWindow().isOpen()) {
+                    screen.kioskWindow().handle(ev, park);
+                    if (screen.kioskWindow().takeChoose())
+                        screen.openPromote(park, screen.kioskWindow().object());
                 } else if (screen.attractionWindow().isOpen()) {
                     screen.attractionWindow().handle(ev, park);
                 } else if (screen.gateWindow().isOpen()) {
@@ -2663,8 +2711,7 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                 if (object >= 0) {
                     const std::vector<uint32_t> items = objectItems(size_t(object));
                     if (left && park.queueOf(size_t(object)) >= 0) {
-                        screen.attractionWindow().open(park, size_t(object), screen.windowTitle(park, size_t(object)),
-                                                       screen.modelOf(park, size_t(object)));
+                        screen.openAttraction(park, size_t(object));
                     } else if (!left && !items.empty()) {
                         menuObject = object;
                         const Park::PlacedObject &o = park.objects()[size_t(object)];
@@ -2805,6 +2852,7 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
         screen.buyWindow().advance(uint32_t(now - last));
         screen.hireWindow().advance(uint32_t(now - last));
         screen.attractionWindow().advance(uint32_t(now - last));
+        screen.kioskWindow().advance(uint32_t(now - last));
         screen.staffWindow().advance(uint32_t(now - last));
         screen.activateRide().advance(uint32_t(now - last));
         screen.wageDemand().advance(uint32_t(now - last));

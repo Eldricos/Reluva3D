@@ -202,10 +202,18 @@ uint32_t applyAllText(const Attractions::Attraction &a) {
     }
 }
 
-void applyAllBox(Surface &screen, const WindowKit &kit, bool ticked, const std::string &label) {
-    kit.piece(screen, "!f_plain", 0, kApplyAllBar);
-    kit.piece(screen, "checkbox2", ticked ? kTicked : kTickEmpty, kApplyAllBox);
-    kit.text(screen, kApplyAllLabelX, kApplyAllBox.y + 4, label);
+// The tick within its bar.
+ScreenRect tickIn(const ScreenRect &bar) {
+    return {bar.x + kApplyAllBox.x - kApplyAllBar.x, bar.y + kApplyAllBox.y - kApplyAllBar.y, kApplyAllBox.w,
+            kApplyAllBox.h};
+}
+
+void applyAllBox(Surface &screen, const WindowKit &kit, bool ticked, const std::string &label,
+                 const ScreenRect &bar = kApplyAllBar) {
+    kit.piece(screen, "!f_plain", 0, bar);
+    const ScreenRect box = tickIn(bar);
+    kit.piece(screen, "checkbox2", ticked ? kTicked : kTickEmpty, box);
+    kit.text(screen, box.x + kApplyAllLabelX - kApplyAllBox.x, box.y + 4, label);
 }
 
 ScreenRect sliderBar(size_t setting) {
@@ -458,7 +466,7 @@ Error WindowKit::load(const SearchSet &files) {
           "tab_afeatures", "tab_afacility", "b_goto",       "b_delete",    "i_boxtick",  "checkbox",    "slideboxh",
           "!slider",       "b_combo",       "staffinlay",   "thoughbox1",  "!tablist",   "!f_plain",    "mapgizmo",
           "mappad",        "comp_zoomin",   "comp_zoomout", "b_help",      "effortslid", "b_vscroller", "effort",
-          "atmapgizmo",    "comp_rotatel",  "comp_rotater", "b_hscroller", "checkbox2"})
+          "atmapgizmo",    "comp_rotatel",  "comp_rotater", "b_hscroller", "checkbox2",  "b_select"})
         if (Error err = _pieces[name].load(files, std::string("ui/") + name + ".MD2"))
             return err;
     return readStringTable(files, folder, "THOUGHTS", _characters, _thoughts);
@@ -2543,6 +2551,261 @@ void OpinionWindow::draw(Surface &screen, const WindowKit &kit, const Park &park
     }
     kit.button(screen, WindowKit::Button::kCancel, kOpinionCancel,
                _over == Control::kCancel ? WindowKit::kLit : WindowKit::kPlain);
+}
+
+// An info kiosk's window, as the second recording's (ch011 24:57): its
+// model, the attraction it promotes and its scrap value, b_select beside
+// them opening the chooser; the door, the tick box in its bar, the tick
+// and the cross.
+
+constexpr ScreenRect kKioskWindow{108, 92, 482, 236};
+constexpr ScreenRect kKioskClose{556, 94, 26, 26};
+constexpr ScreenRect kKioskPreview{128, 132, 125, 128};
+constexpr ScreenRect kKioskStats{278, 178, 252, 37};
+constexpr int kKioskLabelX = 284;
+constexpr int kKioskValueX = 406;
+constexpr ScreenRect kKioskPromote{540, 180, 32, 32};
+constexpr ScreenRect kKioskDoor{141, 280, 36, 36};
+constexpr ScreenRect kKioskApplyBar{300, 286, 205, 30};
+constexpr ScreenRect kKioskOk{512, 287, 28, 28};
+constexpr ScreenRect kKioskCancel{547, 287, 28, 28};
+constexpr uint32_t kPromotedText = 157;
+constexpr uint32_t kKioskScrapText = 156;
+
+void InfoKioskWindow::open(const Park &park, size_t object, std::string name, const LoadedModel *model) {
+    _open = true;
+    _object = object;
+    _name = std::move(name);
+    _model = model;
+    _applyAll = false;
+    _choose = false;
+    _openedPromoted = object < park.objects().size() ? park.objects()[object].promoted : -1;
+}
+
+ScreenRect InfoKioskWindow::placeOf(Control control) {
+    switch (control) {
+    case Control::kPromote:
+        return kKioskPromote;
+    case Control::kDoor:
+        return kKioskDoor;
+    case Control::kApplyAll:
+        return tickIn(kKioskApplyBar);
+    case Control::kOk:
+        return kKioskOk;
+    case Control::kCancel:
+        return kKioskCancel;
+    case Control::kClose:
+        return kKioskClose;
+    default:
+        return {};
+    }
+}
+
+void InfoKioskWindow::promote(Park &park, int object) const {
+    park.promote(_object, object);
+    if (_applyAll)
+        for (size_t i = 0; i < park.objects().size(); ++i)
+            if (park.objects()[i].id == park.objects()[_object].id)
+                park.promote(i, object);
+}
+
+WindowResult InfoKioskWindow::handle(const Event &ev, Park &park) {
+    if (!_open || (ev.type != EventType::kMouseMove && ev.type != EventType::kMouseDown))
+        return WindowResult::kNone;
+    _over = Control::kNone;
+    for (int c = int(Control::kPromote); c <= int(Control::kClose); ++c)
+        if (placeOf(Control(c)).contains(ev.mouseX, ev.mouseY))
+            _over = Control(c);
+    if (!isClick(ev) || _object >= park.objects().size())
+        return WindowResult::kNone;
+    switch (_over) {
+    case Control::kPromote:
+        _choose = true;
+        return WindowResult::kNone;
+    case Control::kDoor: {
+        const bool open = !park.objects()[_object].open;
+        park.setOpen(_object, open);
+        if (_applyAll)
+            for (size_t i = 0; i < park.objects().size(); ++i)
+                if (park.objects()[i].id == park.objects()[_object].id)
+                    park.setOpen(i, open);
+        return WindowResult::kNone;
+    }
+    case Control::kApplyAll:
+        _applyAll = !_applyAll;
+        if (_applyAll)
+            promote(park, park.objects()[_object].promoted);
+        return WindowResult::kNone;
+    case Control::kCancel:
+        park.promote(_object, _openedPromoted);
+        _open = false;
+        return WindowResult::kClosed;
+    case Control::kOk:
+    case Control::kClose:
+        _open = false;
+        return WindowResult::kClosed;
+    default:
+        return WindowResult::kNone;
+    }
+}
+
+void InfoKioskWindow::draw(Surface &screen, const WindowKit &kit, const Park &park, const std::string &promoted) const {
+    if (!_open || _object >= park.objects().size())
+        return;
+    const Park::PlacedObject &o = park.objects()[_object];
+    const auto lit = [&](Control c) { return _over == c ? WindowKit::kLit : WindowKit::kPlain; };
+    kit.window(screen, kKioskWindow, _name);
+    kit.button(screen, WindowKit::Button::kClose, kKioskClose, lit(Control::kClose));
+    kit.frame(screen, kKioskPreview);
+    if (_model) {
+        ModelView mv;
+        mv.yaw = float(_clock) / 1000 * kTurnPerSecond;
+        drawModelAt(screen, kKioskPreview.x + kInset, kKioskPreview.y + kInset, kKioskPreview.w - 2 * kInset,
+                    kKioskPreview.h - 2 * kInset, _rasterizer, *_model, mv);
+    }
+    kit.frame(screen, kKioskStats);
+    kit.text(screen, kKioskLabelX, kKioskStats.y + 6, kit.ui(kPromotedText));
+    kit.text(screen, kKioskValueX, kKioskStats.y + 6, o.promoted >= 0 ? promoted : kit.ui(kNoneText));
+    kit.text(screen, kKioskLabelX, kKioskStats.y + 22, kit.ui(kKioskScrapText));
+    kit.text(screen, kKioskValueX, kKioskStats.y + 22, money(park.scrapValue(_object)));
+    kit.piece(screen, "b_select", lit(Control::kPromote), kKioskPromote);
+    kit.button(screen, WindowKit::Button::kDoor, kKioskDoor, o.open ? WindowKit::kLit : WindowKit::kPlain);
+    applyAllBox(screen, kit, _applyAll, kit.ui(kApplyInfoKiosksText), kKioskApplyBar);
+    kit.button(screen, WindowKit::Button::kOk, kKioskOk, lit(Control::kOk));
+    kit.button(screen, WindowKit::Button::kCancel, kKioskCancel, lit(Control::kCancel));
+}
+
+// "Select Attraction to Promote", as the second recording's (ch011
+// 24:53): tabs for rides, sideshows and shops, their names a column under
+// "Name", in order of their names; the tick or the cross.
+
+constexpr ScreenRect kPromoteWindow{143, 60, 407, 300};
+constexpr ScreenRect kPromoteClose{512, 62, 26, 26};
+constexpr int kPromoteTabX = 209;
+constexpr int kPromoteTabY = 96;
+constexpr int kPromoteTabStep = 42;
+constexpr int kPromoteTabSide = 36;
+constexpr ScreenRect kPromotePanel{180, 140, 277, 210};
+constexpr ScreenRect kPromoteHeader{203, 156, 206, 32};
+constexpr ScreenRect kPromoteList{195, 193, 220, 143};
+constexpr int kPromoteRow = 12;
+constexpr ScreenRect kPromoteOk{474, 320, 28, 28};
+constexpr ScreenRect kPromoteCancel{509, 320, 28, 28};
+constexpr uint32_t kPromoteTitle = 46;
+constexpr uint32_t kNameHeaderText = 12;
+constexpr std::array<const char *, 3> kPromoteTabs{"tab_arides", "tab_asshows", "tab_ashops"};
+constexpr std::array<Attractions::Kind, 3> kPromoteKinds{Attractions::Kind::kRide, Attractions::Kind::kSideshow,
+                                                         Attractions::Kind::kShop};
+constexpr size_t kChosenPromoteTab = 5;
+constexpr Color kPromoteChosen{60, 100, 200};
+
+void PromoteWindow::open(const Park &park, std::vector<Entry> entries, int promoted) {
+    _open = true;
+    _entries = std::move(entries);
+    std::sort(_entries.begin(), _entries.end(), [](const Entry &a, const Entry &b) { return a.name < b.name; });
+    _chosen = promoted;
+    _tab = 0;
+    if (promoted >= 0 && size_t(promoted) < park.objects().size())
+        if (const Attractions::Attraction *a = park.attractions().find(park.objects()[size_t(promoted)].id))
+            for (size_t t = 0; t < kPromoteKinds.size(); ++t)
+                if (kPromoteKinds[t] == a->kind)
+                    _tab = t;
+    _kinds.clear();
+    for (const Entry &e : _entries) {
+        const Attractions::Attraction *a = park.attractions().find(park.objects()[e.object].id);
+        _kinds.push_back(a ? a->kind : Attractions::Kind::kRide);
+    }
+}
+
+std::vector<size_t> PromoteWindow::shown() const {
+    std::vector<size_t> out;
+    for (size_t i = 0; i < _entries.size(); ++i)
+        if (_kinds[i] == kPromoteKinds[_tab])
+            out.push_back(i);
+    return out;
+}
+
+ScreenRect PromoteWindow::placeOf(Control control, size_t index) {
+    switch (control) {
+    case Control::kTab:
+        return {kPromoteTabX + int(index) * kPromoteTabStep, kPromoteTabY, kPromoteTabSide, kPromoteTabSide};
+    case Control::kRow:
+        return {kPromoteList.x + 4, kPromoteList.y + 4 + int(index) * kPromoteRow, kPromoteList.w - 8, kPromoteRow};
+    case Control::kOk:
+        return kPromoteOk;
+    case Control::kCancel:
+        return kPromoteCancel;
+    case Control::kClose:
+        return kPromoteClose;
+    default:
+        return {};
+    }
+}
+
+WindowResult PromoteWindow::handle(const Event &ev) {
+    if (!_open || (ev.type != EventType::kMouseMove && ev.type != EventType::kMouseDown))
+        return WindowResult::kNone;
+    const std::vector<size_t> rows = shown();
+    _over = Control::kNone;
+    size_t index = 0;
+    for (size_t t = 0; t < kPromoteTabs.size(); ++t)
+        if (placeOf(Control::kTab, t).contains(ev.mouseX, ev.mouseY)) {
+            _over = Control::kTab;
+            index = t;
+        }
+    for (size_t r = 0; r < rows.size(); ++r)
+        if (placeOf(Control::kRow, r).contains(ev.mouseX, ev.mouseY)) {
+            _over = Control::kRow;
+            index = r;
+        }
+    for (Control c : {Control::kOk, Control::kCancel, Control::kClose})
+        if (placeOf(c).contains(ev.mouseX, ev.mouseY))
+            _over = c;
+    if (!isClick(ev))
+        return WindowResult::kNone;
+    switch (_over) {
+    case Control::kTab:
+        _tab = index;
+        return WindowResult::kNone;
+    case Control::kRow:
+        _chosen = int(_entries[rows[index]].object);
+        return WindowResult::kNone;
+    case Control::kOk:
+        _open = false;
+        return WindowResult::kChose;
+    case Control::kCancel:
+    case Control::kClose:
+        _open = false;
+        return WindowResult::kClosed;
+    default:
+        return WindowResult::kNone;
+    }
+}
+
+void PromoteWindow::draw(Surface &screen, const WindowKit &kit) const {
+    if (!_open)
+        return;
+    const auto lit = [&](Control c) { return _over == c ? WindowKit::kLit : WindowKit::kPlain; };
+    kit.window(screen, kPromoteWindow, kit.ui(kPromoteTitle));
+    kit.button(screen, WindowKit::Button::kClose, kPromoteClose, lit(Control::kClose));
+    for (size_t t = 0; t < kPromoteTabs.size(); ++t)
+        kit.piece(screen, kPromoteTabs[t], _tab == t ? kChosenPromoteTab : WindowKit::kPlain,
+                  placeOf(Control::kTab, t));
+    kit.piece(screen, "!f_plain", 0, kPromotePanel);
+    kit.header(screen, kPromoteHeader, kit.ui(kNameHeaderText));
+    kit.frame(screen, kPromoteList);
+    const std::vector<size_t> rows = shown();
+    for (size_t r = 0; r < rows.size(); ++r) {
+        const ScreenRect at = placeOf(Control::kRow, r);
+        if (at.y + at.h > kPromoteList.y + kPromoteList.h)
+            break;
+        const Entry &e = _entries[rows[r]];
+        if (int(e.object) == _chosen)
+            fillRect(screen, at, kPromoteChosen);
+        kit.text(screen, at.x + 2, at.y + 1, e.name);
+    }
+    kit.button(screen, WindowKit::Button::kOk, kPromoteOk, lit(Control::kOk));
+    kit.button(screen, WindowKit::Button::kCancel, kPromoteCancel, lit(Control::kCancel));
 }
 
 // Naming an attraction.

@@ -123,6 +123,11 @@ void Park::remove(size_t object, bool sell) {
             q.object = -1;
         else if (q.object > int(object))
             --q.object;
+    for (PlacedObject &o : _objects)
+        if (o.promoted == int(object))
+            o.promoted = -1;
+        else if (o.promoted > int(object))
+            --o.promoted;
     for (StaffMember &m : _staff)
         if (m.target == int(object)) {
             m.target = -1;

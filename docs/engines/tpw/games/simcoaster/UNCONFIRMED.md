@@ -126,6 +126,10 @@ None yet.
   The game's cost of goods read at the sliders' ends would settle the
   first.
 
+- **An info kiosk's promotion**: what it does to visitors, how far it
+  reaches, and what its notes button and arrows do
+  ([building.md](systems/building.md#an-info-kiosk)).
+
 - **The opinion survey**: how a user's opinion and their reasons come,
   who walks away, and how long the survey runs
   ([building.md](systems/building.md#opinion-summary)).

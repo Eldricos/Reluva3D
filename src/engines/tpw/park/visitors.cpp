@@ -38,6 +38,8 @@ constexpr float kNeedFloor = 30;
 constexpr int kHome = -2;
 // What a costume shop sells (UsageInfo.AppearanceEffect).
 constexpr int kCostume = 2;
+// How much more an attraction an info kiosk promotes is wanted (guessed).
+constexpr float kPromotedPull = 1.5f;
 // The survey's opinions, Very Good to Very Poor (UITEXT 433 to 437).
 constexpr int kOpinions = 5;
 constexpr int kOkay = 2;
@@ -601,6 +603,8 @@ void Park::chooseTarget(Visitor &v) {
             continue;
         if (score > 0 && q.fare > 0)
             score = score * float(_rules.priceOpinion[size_t(opinion)] + 50) / 100;
+        if (score > 0 && isPromoted(size_t(q.object)))
+            score *= kPromotedPull;
         // The weather and their generation make it more or less wanted
         // (its WeatherModifier and GenerationModifier percentages).
         if (score > 0)

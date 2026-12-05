@@ -123,6 +123,12 @@ public:
     const WindowKit &kit() const { return _kit; }
     PopupMenu &popup() { return _popup; }
     AttractionWindow &attractionWindow() { return _attractionWindow; }
+    InfoKioskWindow &kioskWindow() { return _kioskWindow; }
+    PromoteWindow &promoteWindow() { return _promoteWindow; }
+    /** Opens an attraction's window: an info kiosk's own, or the attraction window. */
+    void openAttraction(const Park &park, size_t object);
+    /** Opens "Select Attraction to Promote" for an info kiosk, on the one it promotes. */
+    void openPromote(const Park &park, size_t kiosk);
     GateWindow &gateWindow() { return _gateWindow; }
     StaffWindow &staffWindow() { return _staffWindow; }
     AbilityWindow &abilityWindow() { return _abilityWindow; }
@@ -359,6 +365,8 @@ private:
     bool _kitRead = false;
     PopupMenu _popup;
     AttractionWindow _attractionWindow;
+    InfoKioskWindow _kioskWindow;
+    PromoteWindow _promoteWindow;
     GateWindow _gateWindow;
     StaffWindow _staffWindow;
     AbilityWindow _abilityWindow;

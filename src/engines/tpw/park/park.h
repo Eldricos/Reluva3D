@@ -773,6 +773,7 @@ public:
         int poorQuality = 0;
         int walkedAway = 0;
         uint32_t surveyDay = 0;
+        int promoted = -1; // an info kiosk's: the object it promotes; −1 none
     };
     const std::vector<PlacedObject> &objects() const { return _objects; }
     /**
@@ -846,6 +847,15 @@ public:
      * its price and ExpectedPrice (guessed).
      */
     float valueForMoney(size_t object) const;
+    /**
+     * Has an info kiosk promote an attraction ("Attraction being
+     * promoted", UITEXT 157), by its place in objects(); −1 for none.
+     */
+    void promote(size_t kiosk, int object);
+    /** Whether an open info kiosk promotes it: visitors want it more (guessed). */
+    bool isPromoted(size_t object) const;
+    /** Whether visitors can be pointed to it: a ride, shop or sideshow, the chooser's three tabs. */
+    bool promotable(size_t object) const;
     /** Whether a ride's set past one of its red lines: it wears twice as fast (guessed). */
     bool pastRedLine(size_t object) const;
     /**

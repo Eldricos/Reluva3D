@@ -574,6 +574,8 @@ void testWindowTipsAndAlike(const std::filesystem::path &tmp) {
     text(world / "shops" / "balloon" / "balloon.sam",
          "Info.Id 1209\r\nInfo.Shape\r\n---\r\n*2\r\n---\r\nUsageInfo.InitPricePerUse 10\r\n"
          "UsageInfo.InitCostOfGoods 10\r\nUsageInfo.SpecialIngredient 2\r\n");
+    text(world / "facilities" / "info" / "info.sam",
+         "Info.Id 1200\r\nInfo.Shape\r\n---\r\n*2\r\n---\r\nUsageInfo.IsInfoDesk 1\r\n");
     constexpr int kSide = 12;
     tpw::testing::Bytes tiles(size_t(kSide) * kSide, 0);
     test::writeFile(world / "terrain" / "base.map", tpw::testing::makeAttributeMap(kSide, kSide, tiles));
@@ -631,6 +633,41 @@ void testWindowTipsAndAlike(const std::filesystem::path &tmp) {
         std::tie(ev.mouseX, ev.mouseY) = middle(tpw::OpinionWindow::placeOf(c));
         CHECK(opinions.handle(ev) == tpw::WindowResult::kClosed && !opinions.isOpen());
     }
+
+    // An info kiosk: the chooser lists the shops by name, its tick
+    // promotes the one chosen; the kiosk's cross puts back what it
+    // promoted; a promoted attraction removed is promoted no more.
+    CHECK(park.place(1200, 0, {"*2"}, false, {6, 2}, 0) != tpw::Park::kNotPlaced);
+    const size_t kiosk = park.objects().size() - 1;
+    CHECK(!park.promotable(kiosk) && park.promotable(1));
+    tpw::InfoKioskWindow kioskWindow;
+    kioskWindow.open(park, kiosk, "Info Kiosk", nullptr);
+    tpw::PromoteWindow chooser;
+    chooser.open(park, {{1, "Balloons B"}, {0, "Balloons A"}}, -1);
+    const auto press = [&](tpw::PromoteWindow::Control c, size_t index = 0) {
+        Event ev;
+        ev.type = EventType::kMouseDown;
+        ev.button = MouseButton::kLeft;
+        std::tie(ev.mouseX, ev.mouseY) = middle(tpw::PromoteWindow::placeOf(c, index));
+        return chooser.handle(ev);
+    };
+    press(tpw::PromoteWindow::Control::kTab, 2);
+    press(tpw::PromoteWindow::Control::kRow, 1);
+    CHECK(chooser.chosen() == 1);
+    CHECK(press(tpw::PromoteWindow::Control::kOk) == tpw::WindowResult::kChose);
+    kioskWindow.promote(park, chooser.chosen());
+    CHECK(park.objects()[kiosk].promoted == 1 && park.isPromoted(1) && !park.isPromoted(0));
+    Event cancel;
+    cancel.type = EventType::kMouseDown;
+    cancel.button = MouseButton::kLeft;
+    std::tie(cancel.mouseX, cancel.mouseY) =
+        middle(tpw::InfoKioskWindow::placeOf(tpw::InfoKioskWindow::Control::kCancel));
+    CHECK(kioskWindow.handle(cancel, park) == tpw::WindowResult::kClosed && park.objects()[kiosk].promoted == -1);
+    park.promote(kiosk, 1);
+    park.remove(0);
+    CHECK(park.objects()[kiosk - 1].promoted == 0);
+    park.remove(0);
+    CHECK(park.objects()[kiosk - 2].promoted == -1);
 }
 
 // A member of staff's window: − and + change the wage, the cross puts

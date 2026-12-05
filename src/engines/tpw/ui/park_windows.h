@@ -270,6 +270,74 @@ private:
     mutable soft3d::Rasterizer _rasterizer;
 };
 
+/**
+ * An info kiosk's window, as the second recording's: the attraction it
+ * promotes, chosen in PromoteWindow; its door; the tick box sending its
+ * promotion and opening to every kiosk; the cross puts back the
+ * attraction it was promoting when it opened.
+ */
+class InfoKioskWindow {
+public:
+    enum class Control { kNone, kPromote, kDoor, kApplyAll, kOk, kCancel, kClose };
+    void open(const Park &park, size_t object, std::string name, const LoadedModel *model);
+    void close() { _open = false; }
+    bool isOpen() const { return _open; }
+    size_t object() const { return _object; }
+    /** Whether its chooser was asked for, once: the screen opens PromoteWindow. */
+    bool takeChoose() { return std::exchange(_choose, false); }
+    /** Has it promote an attraction, and every kiosk while ticked. */
+    void promote(Park &park, int object) const;
+    WindowResult handle(const Event &ev, Park &park);
+    void advance(uint32_t ms) { _clock += ms; }
+    /** @param promoted the name of the attraction it promotes */
+    void draw(Surface &screen, const WindowKit &kit, const Park &park, const std::string &promoted) const;
+    static ScreenRect placeOf(Control control);
+
+private:
+    bool _open = false;
+    size_t _object = 0;
+    std::string _name;
+    const LoadedModel *_model = nullptr;
+    Control _over = Control::kNone;
+    uint32_t _clock = 0;
+    bool _applyAll = false;
+    bool _choose = false;
+    int _openedPromoted = -1;
+    mutable soft3d::Rasterizer _rasterizer;
+};
+
+/**
+ * "Select Attraction to Promote" (UITEXT 46), as the second recording's:
+ * the park's rides, sideshows and shops on three tabs, by name.
+ */
+class PromoteWindow {
+public:
+    enum class Control { kNone, kTab, kRow, kOk, kCancel, kClose };
+    /** An attraction to list: its place in the park's objects, and its shown name. */
+    struct Entry {
+        size_t object = 0;
+        std::string name;
+    };
+    /** Opens on the tab of the one promoted now, chosen; −1 for none. */
+    void open(const Park &park, std::vector<Entry> entries, int promoted);
+    void close() { _open = false; }
+    bool isOpen() const { return _open; }
+    /** The object chosen; −1 for none. */
+    int chosen() const { return _chosen; }
+    WindowResult handle(const Event &ev);
+    void draw(Surface &screen, const WindowKit &kit) const;
+    static ScreenRect placeOf(Control control, size_t index = 0);
+
+private:
+    std::vector<size_t> shown() const;
+    bool _open = false;
+    std::vector<Entry> _entries;
+    std::vector<Attractions::Kind> _kinds;
+    size_t _tab = 0;
+    int _chosen = -1;
+    Control _over = Control::kNone;
+};
+
 /** The gates' window: the park's entry price, and the door opening and closing the park. */
 class GateWindow {
 public:

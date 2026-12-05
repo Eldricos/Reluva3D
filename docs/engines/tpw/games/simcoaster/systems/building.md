@@ -305,6 +305,31 @@ as too dear *(guessed)*. The
 round button left of the cross is not worked out, and Reluva leaves it
 out.
 
+#### An info kiosk
+
+"Use an Info Kiosk to attract more visitors to a particular ride" (its
+Buy Facility description); § 800, researched first
+(`UsageInfo.IsInfoDesk` 1). The second recording's (`ch009` 1:55,
+`ch011` 24:47 to 24:57) *(confirmed)*:
+
+- **Its window**, smaller than an attraction's: its model; "Attraction
+  being promoted" (157), "None" (36) or the attraction's name, and
+  "Scrap value" (156), in a black frame; `b_select` beside them opens the
+  chooser; at the bottom the door, a notes button, the arrows, "Apply
+  settings to all info kiosks" (73) in its bar, the tick and the cross.
+- **"Select Attraction to Promote"** (46): tabs for rides, sideshows and
+  shops (`tab_arides`, `tab_asshows`, `tab_ashops`), the park's
+  attractions of the kind under "Name" (12), in order of their names; a
+  row chosen, the tick promotes it.
+- **Its menu**: "Select attraction to promote", "Open", "Close", "Edit
+  name" (567 to 570) *(inferred)*: the strings' group.
+
+Reluva has both windows, without the notes button and the arrows, which
+aren't worked out; ticked, the promotion and the door go to every
+kiosk, and the cross puts back what it promoted *(guessed)*. An open
+kiosk's attraction is wanted half as much again by visitors choosing
+where to go *(guessed)*.
+
 #### A shop's window
 
 The second recording's shops (`ch006` 5:55 to 6:15, `ch013` 31:30)

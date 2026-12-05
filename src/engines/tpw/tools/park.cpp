@@ -819,7 +819,7 @@ int cmdWindowShot(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool tpw window-shot <game folder> <world folder> <out.png> "
-            "<attraction|shop|gates|upgrade|staff|list|training|finance|demand|menu|lab|projects|assign|summary|rename|stats|loans|owing|portfolio|prices|report|visitors|visitor|visitorlist|attractions|parkstats|awards|messages|gamemenu|map|map-layers|opinion|opinions|overview|advisor|save|load|options|options-sound|options-game|activate|ability|employee|newplayer> [seconds] [-mission <n>]\n");
+            "<attraction|shop|kiosk|promote|gates|upgrade|staff|list|training|finance|demand|menu|lab|projects|assign|summary|rename|stats|loans|owing|portfolio|prices|report|visitors|visitor|visitorlist|attractions|parkstats|awards|messages|gamemenu|map|map-layers|opinion|opinions|overview|advisor|save|load|options|options-sound|options-game|activate|ability|employee|newplayer> [seconds] [-mission <n>]\n");
         return 2;
     }
     reluva::SearchSet files;
@@ -875,6 +875,21 @@ int cmdWindowShot(int argc, char **argv) {
     };
     if (which == "shop")
         ride = placeShop();
+    // An info kiosk where one fits, promoting the robot.
+    if (which == "kiosk" || which == "promote") {
+        const size_t robot = ride;
+        for (const reluva::tpw::Attractions::Attraction &a : park.attractions().all())
+            for (int y = 0; a.infoDesk && ride == robot && y < park.groundHeight(); ++y)
+                for (int x = 0; x < park.groundWidth() && ride == robot; ++x)
+                    if (park.canPlace(reluva::tpw::Park::footprint(a.shape, {x, y}, 0))) {
+                        park.place(a.id, a.price, a.shape, a.hasQueue, {x, y}, 0);
+                        ride = park.objects().size() - 1;
+                    }
+        park.promote(ride, int(robot));
+        screen.openAttraction(park, ride);
+        if (which == "promote")
+            screen.openPromote(park, ride);
+    }
     if (which == "attraction" || which == "shop")
         screen.attractionWindow().open(park, ride, screen.nameOf(park, ride), screen.modelOf(park, ride));
     else if (which == "gates")
@@ -1029,7 +1044,7 @@ int cmdWindowShot(int argc, char **argv) {
         for (const reluva::tpw::Park::Message &m : park.takeMessages())
             if (m.title == 262)
                 screen.messageWindow().open(m);
-    } else {
+    } else if (which != "kiosk" && which != "promote") {
         std::fprintf(stderr, "no %s to show\n", which.c_str());
         return 1;
     }

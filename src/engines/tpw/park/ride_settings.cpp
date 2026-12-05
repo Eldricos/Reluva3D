@@ -108,6 +108,30 @@ float Park::valueForMoney(size_t object) const {
     return std::clamp(goods * float(a->expectedPrice) / float(price), 0.0f, 1.0f);
 }
 
+void Park::promote(size_t kiosk, int object) {
+    if (kiosk >= _objects.size())
+        return;
+    const Attractions::Attraction *a = _attractions.find(_objects[kiosk].id);
+    if (a && a->infoDesk && (object < 0 || promotable(size_t(object))))
+        _objects[kiosk].promoted = std::max(-1, object);
+}
+
+bool Park::isPromoted(size_t object) const {
+    for (const PlacedObject &o : _objects)
+        if (o.promoted == int(object) && o.open)
+            return true;
+    return false;
+}
+
+bool Park::promotable(size_t object) const {
+    if (object >= _objects.size())
+        return false;
+    const Attractions::Attraction *a = _attractions.find(_objects[object].id);
+    return a && !a->photo &&
+           (a->kind == Attractions::Kind::kRide || a->kind == Attractions::Kind::kShop ||
+            a->kind == Attractions::Kind::kSideshow);
+}
+
 int Park::excitementOf(size_t object) const {
     if (object >= _objects.size())
         return -1;

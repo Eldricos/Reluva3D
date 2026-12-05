@@ -278,6 +278,7 @@ void io(A &a, Park::PlacedObject &o) {
     io(a, o.poorQuality);
     io(a, o.walkedAway);
     io(a, o.surveyDay);
+    io(a, o.promoted);
 }
 
 template<class A>

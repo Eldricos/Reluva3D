@@ -163,6 +163,7 @@ Error Attractions::load(const SearchSet &files, const std::string &folder) {
             a.appearance = int(number("UsageInfo.AppearanceEffect", 0));
             a.gender = int(number("Info.GenderSpecific", 0));
             a.rideType = int(number("Info.RideTypeStringIndex", -1));
+            a.infoDesk = number("UsageInfo.IsInfoDesk", 0) != 0;
             a.ingredient = int(number("UsageInfo.SpecialIngredient", 0));
             if (a.ingredient >= 1 && a.ingredient <= 4) {
                 static constexpr std::array<const char *, 4> kEffects{"UsageInfo.FatEffect", "UsageInfo.SaltEffect",
