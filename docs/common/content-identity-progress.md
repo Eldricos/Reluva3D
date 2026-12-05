@@ -2014,6 +2014,37 @@ verify_macos enabled. No attempt or successful macOS result is
 claimed. No owner disposition has been inferred from approval to
 perform this audit. R1 remains open.
 
+### R1 current fixture registration audit
+
+At verified 688009c, the three permanent suites register 63
+cases: identity 10, profile 52, transfer 1. All three suites
+passed on Linux and Windows in CI 47544563991. The physical
+alias case conditionally returns if symlink creation fails;
+suite success does not establish execution of that branch.
+
+The current source registration was checked against the prior
+decision index. Use function names rather than historical line
+numbers when locating fixtures after subsequent edits.
+
+| Decisions | Current registered fixture anchors |
+|---|---|
+| A1-A4 | testIdentity, testBoundedIdentityAllocation, testRegistryAssociations, testRegistryFolderDiagnostics, testRegistryUnicodeFolder |
+| A5-A8 | testRegistryRemovalAndRelocation, testRegistryMetadata, testRegistryAssociations, testMigration |
+| B1-B4 | testStrictConfig, testManagedLimits, testManagedEncoding, testRecoveryDomainValidation, testTransfer |
+| B5-B8 | testCheckedProfileActivation, testStoredProfiles, testProfileLifecycle, testMigration, testTransfer |
+| C1-C4 | testRecovery, testSaveTransaction, testSaveFaults, testGenerationFaults, testProcessInterruption, testLockEntryReplacement, testExactSnapshot, testUnifiedDomainRevision |
+| C5-C8 | testProfileDomainRecovery, testRegistryDomainRecovery, testRecoveryLimitsAndLateQuarantine, testOversizedPreviousGeneration, testWindowsManagedAccessSecurity, testExtendedMetadataRefusal, testStageRecoveryInterruption |
+| D1-D4 | testStorageLayout, testStorageBoundary, testStoragePreparation, testRegistryFolderDiagnostics |
+| D5-D8 | testStorageRetention, testProfileLifecycle, testCheckedProfileActivation, testStorageLayout |
+| E1-E8 | testTransfer, testRegistryMetadata, testProfileLifecycle, testCheckedProfileActivation |
+| F1-F8 | Correction ledger, decision index, registered failure fixtures, CI 47544563991, governing acceptance gate |
+
+This is a current registration reconciliation, not a fresh
+assertion-by-assertion production audit. Historical source
+and diff evidence remains in the preceding index. Conditional
+platform branches and real-data migration are not inferred
+from suite success. No owner disposition is changed.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
