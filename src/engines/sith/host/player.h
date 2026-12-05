@@ -159,10 +159,10 @@ private:
     int _frameY = 0;
     uint64_t _frameTaken = 0;
     bool _pointerShown = true;
-    FramePacer _flipPacer; // worker only: native virtual display cadence
-    bool _closing = false;                             // the game's window is to be closed (by the game's thread)
-    bool _closeSent = false;                           // and has been
-    bool _forced = false;                              // it didn't end, and was stopped
+    FramePacer _flipPacer;   // worker only: native virtual display cadence
+    bool _closing = false;   // the game's window is to be closed (by the game's thread)
+    bool _closeSent = false; // and has been
+    bool _forced = false;    // it didn't end, and was stopped
     bool _stopping = false;
     bool _finished = false;
     bool _ended = false;

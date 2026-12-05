@@ -1005,8 +1005,8 @@ void RaceScreen::handleEvent(const Event &ev) {
     struct PausePolicy {
         RaceScreen &race;
         ~PausePolicy() {
-            const bool local = !race._netGame && !race._netMenus && !race._garageForNet &&
-                               !(race._net && race._net->session());
+            const bool local =
+                !race._netGame && !race._netMenus && !race._garageForNet && !(race._net && race._net->session());
             race._ctx.sys.setFocusPauseAllowed(local);
             race._ctx.sys.setFrameLimitAllowed(local && !race._replaying);
         }

@@ -173,8 +173,8 @@ private:
     bool transfer(char *data, size_t length, bool writing, std::chrono::milliseconds timeout) {
         const auto deadline = std::chrono::steady_clock::now() + timeout;
         while (length) {
-            const auto remaining = std::chrono::duration_cast<std::chrono::milliseconds>(
-                deadline - std::chrono::steady_clock::now());
+            const auto remaining =
+                std::chrono::duration_cast<std::chrono::milliseconds>(deadline - std::chrono::steady_clock::now());
             if (remaining.count() <= 0)
                 return false;
 #ifdef _WIN32
@@ -258,7 +258,8 @@ void run(const std::string &game, int64_t started) {
         if (!connection.open()) {
             sessionStatus() = Status::kUnavailable;
         } else {
-            sessionStatus() = exchange(connection, applicationId(), processId(), game, started, stopping(), sessionStatus());
+            sessionStatus() =
+                exchange(connection, applicationId(), processId(), game, started, stopping(), sessionStatus());
         }
         connection.close();
         pauseWorker(5s);
@@ -342,8 +343,9 @@ private:
                     return false;
                 for (int i = 0; i < 4; ++i) {
                     const char digit = _body[_pos++];
-                    const auto index = std::string_view("0123456789abcdef").find(
-                        digit >= 'A' && digit <= 'F' ? static_cast<char>(digit + 'a' - 'A') : digit);
+                    const auto index =
+                        std::string_view("0123456789abcdef")
+                            .find(digit >= 'A' && digit <= 'F' ? static_cast<char>(digit + 'a' - 'A') : digit);
                     if (index == std::string_view::npos)
                         return false;
                     code = code * 16 + static_cast<unsigned>(index);
@@ -537,14 +539,22 @@ Status status() {
 
 const char *statusText() {
     switch (status()) {
-    case Status::kIdle: return "No game activity sent.";
-    case Status::kConnecting: return "Connecting to Discord.";
-    case Status::kUnavailable: return "Discord unavailable; retrying during gameplay.";
-    case Status::kAwaitingActivity: return "Waiting for Discord activity acknowledgement.";
-    case Status::kActive: return "Discord acknowledged game activity.";
-    case Status::kRejected: return "Discord rejected or did not acknowledge activity.";
-    case Status::kEnded: return "Discord acknowledged activity clearing.";
-    case Status::kClearUnconfirmed: return "Game ended; Discord activity clearing was not confirmed.";
+    case Status::kIdle:
+        return "No game activity sent.";
+    case Status::kConnecting:
+        return "Connecting to Discord.";
+    case Status::kUnavailable:
+        return "Discord unavailable; retrying during gameplay.";
+    case Status::kAwaitingActivity:
+        return "Waiting for Discord activity acknowledgement.";
+    case Status::kActive:
+        return "Discord acknowledged game activity.";
+    case Status::kRejected:
+        return "Discord rejected or did not acknowledge activity.";
+    case Status::kEnded:
+        return "Discord acknowledged activity clearing.";
+    case Status::kClearUnconfirmed:
+        return "Game ended; Discord activity clearing was not confirmed.";
     }
     return "Unknown status.";
 }
@@ -605,9 +615,11 @@ void begin(const std::string &game, bool elapsedTime) {
 #if defined(_WIN32) || defined(__linux__) || defined(__APPLE__)
     if (!available())
         return;
-    const auto started = elapsedTime ? std::chrono::duration_cast<std::chrono::seconds>(
-                                           std::chrono::system_clock::now().time_since_epoch()).count()
-                                     : 0;
+    const auto started =
+        elapsedTime
+            ? std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch())
+                  .count()
+            : 0;
     stopping() = false;
     try {
         worker() = std::thread([game, started] {

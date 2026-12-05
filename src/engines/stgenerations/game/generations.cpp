@@ -1554,11 +1554,12 @@ std::vector<SavedGameInfo> Generations::localSaves(const std::filesystem::path &
         const auto modified = std::filesystem::last_write_time(file, ec);
         if (ec)
             continue;
-        saves.push_back({id, description.empty() ? (slot == OptionsMenu::kAutoSaveSlot ? "Automatic save" : id)
-                                                : description,
-                         std::chrono::duration_cast<std::chrono::seconds>(
-                             (modified - std::filesystem::file_time_type::clock::now()) +
-                             std::chrono::system_clock::now().time_since_epoch()).count()});
+        saves.push_back(
+            {id, description.empty() ? (slot == OptionsMenu::kAutoSaveSlot ? "Automatic save" : id) : description,
+             std::chrono::duration_cast<std::chrono::seconds>(
+                 (modified - std::filesystem::file_time_type::clock::now()) +
+                 std::chrono::system_clock::now().time_since_epoch())
+                 .count()});
     }
     std::sort(saves.begin(), saves.end(), [](const auto &a, const auto &b) {
         return a.modified != b.modified ? a.modified > b.modified : a.id < b.id;

@@ -85,7 +85,7 @@ struct GameplayCapabilities {
     bool resume = false;
     bool actionBindings = false;
     bool manualPause = false;
-    int maximumSafeFps = 0; ///< Zero: do not expose a shared FPS override yet.
+    int maximumSafeFps = 0;  ///< Zero: do not expose a shared FPS override yet.
     int minimumSafeFps = 30; ///< Minimum supported explicit limit; zero remains engine default.
     JoystickEventMode joystickEventMode = JoystickEventMode::kUnspecified;
     int joystickEventPlayers = 1;

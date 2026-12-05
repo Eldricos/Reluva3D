@@ -28,9 +28,8 @@ public:
         return end >= _total ? end - _total : 0;
     }
     /** Total suspended time, including an active interval. */
-    uint64_t paused(uint64_t now) const {
-        return _total + (_stopped && now >= _start ? now - _start : 0);
-    }
+    uint64_t paused(uint64_t now) const { return _total + (_stopped && now >= _start ? now - _start : 0); }
+
 private:
     uint64_t _start = 0;
     uint64_t _total = 0;

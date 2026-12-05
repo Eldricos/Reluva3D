@@ -566,8 +566,7 @@ uint64_t Win32Process::elapsedGuestMillis() const {
 void Win32Process::suspensionCheckpoint() {
     if (_pauseGate->requested() && beforeSuspension)
         beforeSuspension();
-    _pauseGate->checkpoint([this] { _guestClock.suspend(steadyMs()); },
-                          [this] { _guestClock.resume(steadyMs()); });
+    _pauseGate->checkpoint([this] { _guestClock.suspend(steadyMs()); }, [this] { _guestClock.resume(steadyMs()); });
 }
 
 Error Win32Process::start(const Module &exe, uint32_t &exitCode) {

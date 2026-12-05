@@ -15,8 +15,8 @@ namespace reluva::maintenance {
 namespace fs = std::filesystem;
 
 std::string saveDateLabel(int64_t modified) {
-    if (modified <= 0 || static_cast<long double>(modified) >
-                             static_cast<long double>(std::numeric_limits<std::time_t>::max()))
+    if (modified <= 0 ||
+        static_cast<long double>(modified) > static_cast<long double>(std::numeric_limits<std::time_t>::max()))
         return "Unknown date";
     const auto time = static_cast<std::time_t>(modified);
     const auto *local = std::localtime(&time);
@@ -135,8 +135,7 @@ Error copyVerifiedInstall(const fs::path &source, const fs::path &destination, c
         if (ec)
             break;
         const auto relative = it->path().lexically_relative(source);
-        if (skipActiveLogs && fs::is_regular_file(st) &&
-            (relative == "reluva.log" || relative == "reluva-viewer.log"))
+        if (skipActiveLogs && fs::is_regular_file(st) && (relative == "reluva.log" || relative == "reluva-viewer.log"))
             continue;
         const auto dest = destination / relative;
         if (fs::is_directory(st)) {
@@ -184,8 +183,8 @@ bool safeTarget(const std::string &name) {
     // Windows reserves these names even when they are directory components.
     if (upper == "CON" || upper == "PRN" || upper == "AUX" || upper == "NUL")
         return false;
-    if (upper.size() == 4 && (upper.starts_with("COM") || upper.starts_with("LPT")) &&
-        upper[3] >= '0' && upper[3] <= '9')
+    if (upper.size() == 4 && (upper.starts_with("COM") || upper.starts_with("LPT")) && upper[3] >= '0' &&
+        upper[3] <= '9')
         return false;
     return true;
 }

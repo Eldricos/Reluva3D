@@ -335,8 +335,7 @@ BindingSyncPlan reconcileBindings(const std::vector<Action> &actions, const Bind
         const auto b = baseline.find(key);
         const auto l = launcher.find(key);
         const auto n = native.find(key);
-        if (l == launcher.end() || n == native.end() || !validBindingList(l->second) ||
-            !validBindingList(n->second)) {
+        if (l == launcher.end() || n == native.end() || !validBindingList(l->second) || !validBindingList(n->second)) {
             plan.unavailable.insert(key);
             continue;
         }
@@ -367,10 +366,8 @@ ScopedBinding scopedBinding(const Action &action, const BindingSettings &global,
                             const BindingSettings &target) {
     const auto key = bindingKey(action);
     ScopedBinding result;
-    for (const auto &[origin, settings] :
-         std::vector<std::pair<BindingOrigin, const BindingSettings *>>{{BindingOrigin::kTarget, &target},
-                                                                      {BindingOrigin::kEngine, &engine},
-                                                                      {BindingOrigin::kGlobal, &global}}) {
+    for (const auto &[origin, settings] : std::vector<std::pair<BindingOrigin, const BindingSettings *>>{
+             {BindingOrigin::kTarget, &target}, {BindingOrigin::kEngine, &engine}, {BindingOrigin::kGlobal, &global}}) {
         const auto it = settings->find(key);
         if (it == settings->end())
             continue;
@@ -415,7 +412,7 @@ BindingSnapshot acknowledgedBindings(const std::vector<Action> &actions, const B
 }
 
 std::set<std::string> newBindingConflicts(const std::vector<Action> &actions, const BindingSnapshot &before,
-                                         const BindingSnapshot &after, const BindingAliases &aliases) {
+                                          const BindingSnapshot &after, const BindingAliases &aliases) {
     std::set<std::string> result;
     for (size_t i = 0; i < actions.size(); ++i) {
         const auto a = bindingKey(actions[i]);
@@ -433,9 +430,10 @@ std::set<std::string> newBindingConflicts(const std::vector<Action> &actions, co
                 for (const auto &y : nextB->second) {
                     if (!bindingsConflict(x, y, aliases))
                         continue;
-                    const bool unchanged = oldA != before.end() && oldB != before.end() &&
-                                           std::find(oldA->second.begin(), oldA->second.end(), x) != oldA->second.end() &&
-                                           std::find(oldB->second.begin(), oldB->second.end(), y) != oldB->second.end();
+                    const bool unchanged =
+                        oldA != before.end() && oldB != before.end() &&
+                        std::find(oldA->second.begin(), oldA->second.end(), x) != oldA->second.end() &&
+                        std::find(oldB->second.begin(), oldB->second.end(), y) != oldB->second.end();
                     if (!unchanged) {
                         result.insert(a);
                         result.insert(b);
@@ -455,7 +453,7 @@ BindingSettings encodeBindingBaseline(const BindingSnapshot &snapshot) {
 }
 
 BindingSnapshot decodeBindingBaseline(const std::vector<Action> &actions, const BindingSettings &target,
-                                     std::set<std::string> &invalid) {
+                                      std::set<std::string> &invalid) {
     BindingSettings encoded;
     for (const auto &action : actions) {
         const auto key = bindingKey(action);
@@ -482,7 +480,8 @@ BindingSnapshot previousValues(const BindingSnapshot &snapshot, const BindingSna
 } // namespace
 
 ConfigBindingAdapter::ConfigBindingAdapter(Config &config, std::string target, std::vector<Action> actions)
-    : _config(config), _target(std::move(target)), _actions(std::move(actions)) {}
+    : _config(config), _target(std::move(target)), _actions(std::move(actions)) {
+}
 
 bool ConfigBindingAdapter::validTarget() const {
     return !_target.empty() && _target != Config::kGlobalSection && !Config::isEngineSection(_target) &&
@@ -580,8 +579,7 @@ BindingSnapshot bindingAuthorityBaseline(const std::vector<Action> &actions, con
         const auto key = bindingKey(action);
         const auto l = launcher.find(key);
         const auto n = native.find(key);
-        if (l == launcher.end() || n == native.end() || !validBindingList(l->second) ||
-            !validBindingList(n->second))
+        if (l == launcher.end() || n == native.end() || !validBindingList(l->second) || !validBindingList(n->second))
             continue;
         result.emplace(key, authority == BindingSyncAuthority::kNative ? l->second : n->second);
     }
@@ -589,9 +587,9 @@ BindingSnapshot bindingAuthorityBaseline(const std::vector<Action> &actions, con
 }
 
 BindingSyncResult BindingSyncCoordinator::synchronize(const std::vector<Action> &actions,
-                                                       const BindingSnapshot &baseline,
-                                                       LauncherBindingAdapter &launcher, NativeBindingAdapter &native,
-                                                       const BindingAliases &aliases, bool forceBaselineSave) {
+                                                      const BindingSnapshot &baseline, LauncherBindingAdapter &launcher,
+                                                      NativeBindingAdapter &native, const BindingAliases &aliases,
+                                                      bool forceBaselineSave) {
     BindingSyncResult result;
     if (_busy) {
         result.status = BindingSyncStatus::kBusy;
@@ -623,7 +621,8 @@ BindingSyncResult BindingSyncCoordinator::synchronize(const std::vector<Action> 
     auto rollback = [&] {
         bool restored = true;
         if (launcherWritten)
-            restored = launcher.rollbackBindings(nextLauncher, previousValues(oldLauncher, plan.toLauncher)) && restored;
+            restored =
+                launcher.rollbackBindings(nextLauncher, previousValues(oldLauncher, plan.toLauncher)) && restored;
         if (nativeWritten)
             restored = native.applyBindings(nextNative, previousValues(oldNative, plan.toNative)) && restored;
         result.status = restored && launcher.readBindings() == oldLauncher && native.readBindings() == oldNative

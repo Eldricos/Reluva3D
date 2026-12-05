@@ -114,8 +114,7 @@ class NativeKeyBindingAdapter : public input::NativeBindingAdapter {
 public:
     explicit NativeKeyBindingAdapter(KeyBindings &keys) : _keys(keys) {}
     input::BindingSnapshot readBindings() const override;
-    bool canApplyBindings(const input::BindingSnapshot &expected,
-                          const input::BindingSnapshot &changes) const override;
+    bool canApplyBindings(const input::BindingSnapshot &expected, const input::BindingSnapshot &changes) const override;
     bool applyBindings(const input::BindingSnapshot &expected, const input::BindingSnapshot &changes) override;
 
 private:
