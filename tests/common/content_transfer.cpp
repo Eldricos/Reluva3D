@@ -128,6 +128,20 @@ void testTransfer(const std::filesystem::path &tmp) {
     const auto reservedAfterFailure = reopened.reservedProfileId;
     CHECK(!inspectContentTargetInventory(targetConfig, "game", root, inventory));
     CHECK(inventory.drafts[0].state == ContentDraftLifecycle::kReserved);
+    ContentImportDraft disposition;
+    CHECK(!retainContentImportDraft(root, reopened, disposition).error);
+    CHECK(disposition.reservedProfileId == reservedAfterFailure);
+    CHECK(!inspectContentTargetInventory(targetConfig, "game", root, inventory));
+    CHECK(inventory.drafts[0].state == ContentDraftLifecycle::kRetained);
+    CHECK(materializeContentImportDraft(root, disposition, "engine", "game", catalog, imported));
+    CHECK(writeContentImportDraft(root, disposition));
+    CHECK(reopenContentImportDraft(root, reopened, disposition).error);
+    CHECK(!abandonEmptyContentImportDraft(root, disposition, disposition).error);
+    CHECK(!inspectContentTargetInventory(targetConfig, "game", root, inventory));
+    CHECK(inventory.drafts[0].state == ContentDraftLifecycle::kAbandoned);
+    CHECK(materializeContentImportDraft(root, disposition, "engine", "game", catalog, imported));
+    CHECK(!reopenContentImportDraft(root, disposition, reopened).error);
+    CHECK(reopened.reservedProfileId == reservedAfterFailure);
     // Interrupt publication of the reserved profile itself, then reconcile
     // using the profile recovery API and retry the original draft.
     CHECK(materializeContentImportDraft(root, reopened, "engine", "game", catalog, imported, {},
@@ -138,6 +152,9 @@ void testTransfer(const std::filesystem::path &tmp) {
                                         [](ConfigSavePoint point) { return point == ConfigSavePoint::kSerialize; }));
     CHECK(!inspectContentTargetInventory(targetConfig, "game", root, inventory));
     CHECK(inventory.drafts[0].state == ContentDraftLifecycle::kMatchingProfile);
+    CHECK(abandonEmptyContentImportDraft(root, reopened, disposition).error);
+    CHECK(!retainContentImportDraft(root, reopened, disposition).error);
+    CHECK(!reopenContentImportDraft(root, disposition, reopened).error);
     CHECK(materializeContentImportDraft(root, reopened, "engine", "game", catalog, imported, {}, {},
                                         [](ConfigSavePoint point) { return point == ConfigSavePoint::kFinalize; }));
     CHECK(reconcileContentImportDraft(root, target, a).state == ConfigReconcileState::kCompleted);
@@ -149,6 +166,8 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(inventory.profiles.size() == 1);
     CHECK(inventory.drafts[0].state == ContentDraftLifecycle::kCompleted);
     CHECK(reopened.completedProfileRevision == imported.revision);
+    CHECK(retainContentImportDraft(root, reopened, disposition).error);
+    CHECK(abandonEmptyContentImportDraft(root, reopened, disposition).error);
     CHECK(imported.choices.nativeMod == b);
     CHECK(imported.profileId != a);
     const auto reserved = imported.profileId;

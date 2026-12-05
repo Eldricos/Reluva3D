@@ -81,6 +81,9 @@ Error importContentProfile(const PortableContentProfile &profile, std::string_vi
                            std::string_view targetId, const std::vector<PortableModCandidate> &catalog,
                            const std::vector<std::string> &selected, StoredContentProfile &out);
 
+/** Explicit disposition of an unfinished draft; never releases an identity. */
+enum class ContentDraftDisposition { kOpen, kRetained, kAbandoned };
+
 /** A local-only unresolved import, never a launchable profile. */
 struct ContentImportDraft {
     std::string targetId;
@@ -90,6 +93,8 @@ struct ContentImportDraft {
     std::vector<std::string> selected; // empty slots remain unresolved
     std::string reservedProfileId;     // immutable after explicit finalization starts
     std::string completedProfileRevision; // original committed revision, not current profile authorization
+    ContentDraftDisposition disposition = ContentDraftDisposition::kOpen;
+    bool operator==(const ContentImportDraft &) const = default;
 };
 
 /** Read a draft from its dedicated identity-derived path. */
@@ -125,13 +130,31 @@ Error updateProfileFromImportDraft(const std::filesystem::path &root, const Cont
                                    const std::vector<PortableModCandidate> &catalog,
                                    const StoredContentProfile &expected, StoredContentProfile &out);
 
+/** Retain an unfinished draft without changing choices or deleting output.
+ * Reopen explicitly before further editing or finalization.
+ * All transitions require the exact saved draft and coordinated writers.
+ */
+ConfigSaveResult retainContentImportDraft(const std::filesystem::path &root,
+                                          const ContentImportDraft &expected, ContentImportDraft &out,
+                                          ConfigSaveFault fault = {});
+/** Reopen a retained or abandoned draft; does not publish a profile. */
+ConfigSaveResult reopenContentImportDraft(const std::filesystem::path &root,
+                                          const ContentImportDraft &expected, ContentImportDraft &out,
+                                          ConfigSaveFault fault = {});
+/** Abandon only an unfinished draft without reserved profile artifacts.
+ * Retains the draft, all references and any reserved identity.
+ */
+ConfigSaveResult abandonEmptyContentImportDraft(const std::filesystem::path &root,
+                                                const ContentImportDraft &expected, ContentImportDraft &out,
+                                                ConfigSaveFault fault = {});
+
 /** Reconcile an interrupted draft save without activating or materializing it. */
 ConfigReconcileResult reconcileContentImportDraft(const std::filesystem::path &root, std::string_view targetId,
                                                   std::string_view draftId);
 
 /** Draft progress is distinct from saved profile activation. */
 enum class ContentDraftLifecycle {
-    kUnresolved, kReady, kReserved, kMatchingProfile, kDivergent, kBlocked, kCompleted
+    kUnresolved, kReady, kReserved, kMatchingProfile, kDivergent, kBlocked, kCompleted, kRetained, kAbandoned
 };
 
 struct ContentDraftInventoryEntry {

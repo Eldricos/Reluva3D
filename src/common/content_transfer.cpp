@@ -308,6 +308,12 @@ Error validateDraft(const ContentImportDraft &draft) {
     if (!draft.completedProfileRevision.empty() &&
         (draft.reservedProfileId.empty() || !validLocalContentId(draft.completedProfileRevision)))
         return Error::fail("Invalid draft completion revision");
+    if (draft.disposition != ContentDraftDisposition::kOpen &&
+        draft.disposition != ContentDraftDisposition::kRetained &&
+        draft.disposition != ContentDraftDisposition::kAbandoned)
+        return Error::fail("Invalid draft disposition");
+    if (!draft.completedProfileRevision.empty() && draft.disposition != ContentDraftDisposition::kOpen)
+        return Error::fail("Completed draft cannot have an unfinished disposition");
     std::set<std::string> selected;
     for (const auto &id : draft.selected)
         if (!id.empty() && (!validLocalContentId(id) || !selected.insert(id).second))
@@ -317,10 +323,12 @@ Error validateDraft(const ContentImportDraft &draft) {
 
 Error decodeDraft(const Config &file, std::string_view targetId, std::string_view draftId, ContentImportDraft &out) {
     const auto schema = file.get("draft", "schema");
-    if ((schema != "1" && schema != "2") || file.get("draft", "target") != targetId ||
+    if ((schema != "1" && schema != "2" && schema != "3") || file.get("draft", "target") != targetId ||
         file.get("draft", "id") != draftId ||
         (schema == "1" && file.has("draft", "completed_revision")) ||
-        (schema == "2" && !file.has("draft", "completed_revision")))
+        (schema != "1" && !file.has("draft", "completed_revision")) ||
+        (schema != "3" && file.has("draft", "disposition")) ||
+        (schema == "3" && !file.has("draft", "disposition")))
         return Error::fail("Invalid draft identity");
     ContentImportDraft next;
     next.targetId = targetId;
@@ -328,6 +336,15 @@ Error decodeDraft(const Config &file, std::string_view targetId, std::string_vie
     next.revision = file.get("draft", "revision");
     next.reservedProfileId = file.get("draft", "reserved_profile");
     next.completedProfileRevision = file.get("draft", "completed_revision");
+    if (schema == "3") {
+        const auto disposition = file.get("draft", "disposition");
+        if (disposition == "retained")
+            next.disposition = ContentDraftDisposition::kRetained;
+        else if (disposition == "abandoned")
+            next.disposition = ContentDraftDisposition::kAbandoned;
+        else if (disposition != "open")
+            return Error::fail("Invalid saved draft disposition");
+    }
     if (!validLocalContentId(next.revision))
         return Error::fail("Invalid draft revision");
     if (Error e = decodePortable(file, next.portable, true))
@@ -382,7 +399,7 @@ Error readContentImportDraft(const std::filesystem::path &root, std::string_view
 
 namespace {
 
-enum class DraftWrite { kEdit, kReserve, kComplete };
+enum class DraftWrite { kEdit, kReserve, kComplete, kDisposition };
 
 ConfigSaveResult saveImportDraftDetailed(const std::filesystem::path &root, ContentImportDraft &draft, DraftWrite write,
                                          ConfigSaveFault fault = {}) {
@@ -406,6 +423,15 @@ ConfigSaveResult saveImportDraftDetailed(const std::filesystem::path &root, Cont
             return failed(std::move(e));
         if (current.revision != draft.revision || current.portable != draft.portable)
             return failed(Error::fail("Draft revision or original portable choices changed"));
+        if (write == DraftWrite::kDisposition) {
+            auto unchanged = draft;
+            unchanged.disposition = current.disposition;
+            if (unchanged != current || draft.disposition == current.disposition)
+                return failed(Error::fail("Disposition change must preserve draft evidence"));
+        } else if (current.disposition != ContentDraftDisposition::kOpen ||
+                   draft.disposition != current.disposition) {
+            return failed(Error::fail("Draft requires explicit reopening"));
+        }
         if (!current.reservedProfileId.empty() &&
             (current.reservedProfileId != draft.reservedProfileId || current.selected != draft.selected))
             return failed(Error::fail("Finalizing draft choices are immutable"));
@@ -419,10 +445,15 @@ ConfigSaveResult saveImportDraftDetailed(const std::filesystem::path &root, Cont
     } else if (!draft.revision.empty()) {
         return failed(Error::fail("Previously loaded draft is missing"));
     }
-    if (!file.loadedFile() && !draft.reservedProfileId.empty())
-        return failed(Error::fail("New draft cannot claim a profile reservation"));
+    if (!file.loadedFile() &&
+        (!draft.reservedProfileId.empty() || draft.disposition != ContentDraftDisposition::kOpen ||
+         write != DraftWrite::kEdit))
+        return failed(Error::fail("New draft cannot claim finalization or recovery state"));
     encodePortable(file, draft.portable);
-    file.set("draft", "schema", "2");
+    file.set("draft", "schema", "3");
+    file.set("draft", "disposition",
+             draft.disposition == ContentDraftDisposition::kRetained ? "retained" :
+             draft.disposition == ContentDraftDisposition::kAbandoned ? "abandoned" : "open");
     file.set("draft", "completed_revision", draft.completedProfileRevision);
     file.set("draft", "target", draft.targetId);
     file.set("draft", "id", draft.draftId);
@@ -462,8 +493,11 @@ Error materializeContentImportDraft(const std::filesystem::path &root, const Con
         return e;
     if (current.revision != draft.revision || current.portable != draft.portable ||
         current.selected != draft.selected || current.reservedProfileId != draft.reservedProfileId ||
-        current.completedProfileRevision != draft.completedProfileRevision)
+        current.completedProfileRevision != draft.completedProfileRevision ||
+        current.disposition != draft.disposition)
         return Error::fail("Draft changed since inspection");
+    if (current.disposition != ContentDraftDisposition::kOpen)
+        return Error::fail("Draft requires explicit reopening");
     if (engine != current.portable.engine || game != current.portable.game)
         return Error::fail("Draft belongs to a different engine or game");
     if (!current.completedProfileRevision.empty())
@@ -549,8 +583,11 @@ Error updateProfileFromImportDraft(const std::filesystem::path &root, const Cont
         return e;
     if (current.revision != draft.revision || current.portable != draft.portable ||
         current.selected != draft.selected || current.reservedProfileId != draft.reservedProfileId ||
-        current.completedProfileRevision != draft.completedProfileRevision)
+        current.completedProfileRevision != draft.completedProfileRevision ||
+        current.disposition != draft.disposition)
         return Error::fail("Draft changed since inspection");
+    if (current.disposition != ContentDraftDisposition::kOpen)
+        return Error::fail("Draft requires explicit reopening");
     StoredContentProfile candidate;
     if (Error e = importContentProfile(current.portable, engine, game, current.targetId, catalog, current.selected,
                                        candidate))
@@ -565,6 +602,79 @@ Error updateProfileFromImportDraft(const std::filesystem::path &root, const Cont
         return e;
     out = std::move(existing);
     return Error::success();
+}
+
+namespace {
+
+// Preserve all profile artifacts, including quarantine directories. Lock-only
+// evidence also prevents abandonment; do not infer that a lock is stale.
+Error checkEmptyDraftReservation(const std::filesystem::path &root, const ContentImportDraft &draft) {
+    if (draft.reservedProfileId.empty())
+        return Error::success();
+    std::filesystem::path path;
+    if (Error e = contentProfilePath(root, draft.targetId, draft.reservedProfileId, path))
+        return e;
+    const auto prefix = path.filename().u8string();
+    std::error_code ec;
+    std::filesystem::directory_iterator it(path.parent_path(), ec), end;
+    size_t scanned = 0;
+    for (; !ec && it != end; it.increment(ec)) {
+        if (++scanned > 65536)
+            return Error::fail("Draft reservation inspection limit exceeded");
+        const auto name = it->path().filename().u8string();
+        if (name == prefix || name.starts_with(prefix + u8"."))
+            return Error::fail("Reserved profile has artifacts; retain draft instead");
+        // Unbound staging evidence might belong to this reservation.
+        if (name.starts_with(u8".reluva-config-"))
+            return Error::fail("Unresolved staging evidence; retain draft instead");
+    }
+    if (ec)
+        return Error::fail("Cannot inspect reserved draft profile directory");
+    return Error::success();
+}
+
+ConfigSaveResult changeDraftDisposition(const std::filesystem::path &root,
+                                        const ContentImportDraft &expected, ContentDraftDisposition disposition,
+                                        ContentImportDraft &out, ConfigSaveFault fault) {
+    const auto failed = [](Error e) { return ConfigSaveResult{ConfigSaveState::kFailed, std::move(e)}; };
+    ContentImportDraft current;
+    if (Error e = readContentImportDraft(root, expected.targetId, expected.draftId, current))
+        return failed(std::move(e));
+    if (current != expected || !current.completedProfileRevision.empty())
+        return failed(Error::fail("Current unfinished draft observation required"));
+    if (disposition == current.disposition ||
+        (disposition == ContentDraftDisposition::kRetained && current.disposition != ContentDraftDisposition::kOpen) ||
+        (disposition == ContentDraftDisposition::kAbandoned && current.disposition == ContentDraftDisposition::kAbandoned))
+        return failed(Error::fail("Invalid draft disposition transition"));
+    if (disposition == ContentDraftDisposition::kAbandoned ||
+        current.disposition == ContentDraftDisposition::kAbandoned)
+        if (Error e = checkEmptyDraftReservation(root, current))
+            return failed(std::move(e));
+    current.disposition = disposition;
+    auto result = saveImportDraftDetailed(root, current, DraftWrite::kDisposition, std::move(fault));
+    if (result.state == ConfigSaveState::kCommitted)
+        out = std::move(current);
+    return result;
+}
+
+} // namespace
+
+ConfigSaveResult retainContentImportDraft(const std::filesystem::path &root,
+                                          const ContentImportDraft &expected, ContentImportDraft &out,
+                                          ConfigSaveFault fault) {
+    return changeDraftDisposition(root, expected, ContentDraftDisposition::kRetained, out, std::move(fault));
+}
+
+ConfigSaveResult reopenContentImportDraft(const std::filesystem::path &root,
+                                          const ContentImportDraft &expected, ContentImportDraft &out,
+                                          ConfigSaveFault fault) {
+    return changeDraftDisposition(root, expected, ContentDraftDisposition::kOpen, out, std::move(fault));
+}
+
+ConfigSaveResult abandonEmptyContentImportDraft(const std::filesystem::path &root,
+                                                const ContentImportDraft &expected, ContentImportDraft &out,
+                                                ConfigSaveFault fault) {
+    return changeDraftDisposition(root, expected, ContentDraftDisposition::kAbandoned, out, std::move(fault));
 }
 
 ConfigReconcileResult reconcileContentImportDraft(const std::filesystem::path &root, std::string_view targetId,
@@ -672,6 +782,17 @@ Error inspectContentTargetInventory(const Config &config, const std::string &tar
                     if (!matches)
                         entry.diagnostic = "Reserved profile differs from draft choices";
                 }
+            }
+        }
+        if (draft.disposition == ContentDraftDisposition::kRetained &&
+            entry.state != ContentDraftLifecycle::kBlocked)
+            entry.state = ContentDraftLifecycle::kRetained;
+        else if (draft.disposition == ContentDraftDisposition::kAbandoned) {
+            if (Error e = checkEmptyDraftReservation(root, draft)) {
+                entry.state = ContentDraftLifecycle::kBlocked;
+                entry.diagnostic = e.message;
+            } else if (entry.state != ContentDraftLifecycle::kBlocked) {
+                entry.state = ContentDraftLifecycle::kAbandoned;
             }
         }
         next.drafts.push_back(std::move(entry));

@@ -782,6 +782,22 @@ revision forgery refusal and post-completion rename. Caller writer
 coordination remains required; completion is not a cross-file
 transaction or launch authorization. Native checks pending.
 
+### Explicit import draft disposition transitions
+
+Draft schema 3 adds open, retained and abandoned disposition, with
+schema 1 and 2 reading retained and conflicting new keys rejected.
+Only revision-checked explicit transitions change disposition. Retain
+unfinished drafts without deleting output; reopen before editing,
+materializing or updating another profile. Abandon only when reserved
+profile artifacts and unbound staging evidence are absent; retain the
+identity and all references. Completed drafts cannot transition.
+Inventory exposes retained and abandoned states, and blocks abandoned
+reservations with later artifacts. Fixtures exercise stale observations,
+retry refusal, empty abandonment, reopening, populated abandonment
+refusal and completed-state refusal. Caller coordinates writers;
+no deletion, identity release or automatic activation is introduced.
+Native compilation, tests and style pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
