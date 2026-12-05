@@ -126,6 +126,13 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(!readContentImportDraft(root, target, a, reopened));
     CHECK(!reopened.reservedProfileId.empty());
     const auto reservedAfterFailure = reopened.reservedProfileId;
+    std::set<std::string> occupied;
+    CHECK(!collectOccupiedProfileIds(root, target, nullptr, occupied));
+    CHECK(occupied.contains(reservedAfterFailure));
+    targetConfig.set("game", "content.migration.other.id", c);
+    CHECK(!collectOccupiedProfileIds(root, target, &targetConfig, occupied));
+    CHECK(occupied.contains(c) && occupied.contains(reservedAfterFailure));
+    targetConfig.unset("game", "content.migration.other.id");
     CHECK(!inspectContentTargetInventory(targetConfig, "game", root, inventory));
     CHECK(inventory.drafts[0].state == ContentDraftLifecycle::kReserved);
     ContentImportDraft disposition;

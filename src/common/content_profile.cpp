@@ -866,28 +866,71 @@ Error inspectStoredModReferences(const std::filesystem::path &root, std::string_
     return Error::success();
 }
 
-Error createStoredContentProfile(const std::filesystem::path &root, std::string_view targetId, std::string_view name,
-                                 const ContentProfile &choices, StoredContentProfile &out) {
+Error collectOccupiedProfileIds(const std::filesystem::path &root, std::string_view targetId,
+                                const Config *config, std::set<std::string> &out) {
+    std::set<std::string> next;
+    if (Error e = collectDraftProfileReservations(root, targetId, next))
+        return e;
+    std::filesystem::path sample;
+    if (Error e = contentProfilePath(root, targetId, std::string(32, '0'), sample))
+        return e;
+    std::error_code ec;
+    std::filesystem::directory_iterator it(sample.parent_path(), ec), end;
+    size_t scanned = 0;
+    for (; !ec && it != end; it.increment(ec)) {
+        if (++scanned > 65536)
+            return Error::fail("Profile identity scan limit exceeded");
+        const auto raw = it->path().filename().u8string();
+        const std::string name(raw.begin(), raw.end());
+        if (!name.starts_with("profile-"))
+            continue;
+        const auto id = name.substr(8, 32);
+        if (!validLocalContentId(id))
+            return Error::fail("Invalid occupied profile identity");
+        next.insert(id);
+    }
+    if (ec)
+        return Error::fail("Cannot inspect occupied profile identities");
+    if (config) {
+        bool found = false;
+        for (const auto &target : config->targets()) {
+            if (config->get(target, "content.target_id") != targetId)
+                continue;
+            if (found)
+                return Error::fail("Duplicate target identity in reservation inventory");
+            found = true;
+            for (const auto &[key, value] : config->values(target)) {
+                if (key != "content.active_profile" &&
+                    !(key.starts_with("content.migration.") && key.ends_with(".id")))
+                    continue;
+                if (value.empty() && key == "content.active_profile")
+                    continue;
+                if (!validLocalContentId(value))
+                    return Error::fail("Invalid saved profile reservation identity");
+                next.insert(value);
+            }
+        }
+        if (!found)
+            return Error::fail("Target identity not found in reservation inventory");
+    }
+    out = std::move(next);
+    return Error::success();
+}
+
+namespace {
+
+Error createProfileWithReservations(const std::filesystem::path &root, std::string_view targetId,
+                                    std::string_view name, const ContentProfile &choices,
+                                    const Config *config, StoredContentProfile &out) {
     StoredContentProfile next;
     next.targetId = targetId;
     next.name = name;
     next.choices = choices;
+    std::set<std::string> ids;
+    if (Error e = collectOccupiedProfileIds(root, targetId, config, ids))
+        return e;
     if (Error e = allocateContentIdentity(next.profileId, [&](std::string_view candidate, bool &occupied) {
-            std::filesystem::path path;
-            if (Error error = contentProfilePath(root, targetId, candidate, path))
-                return error;
-            for (const auto *suffix : {"", ".previous", ".transaction", ".lock"}) {
-                auto entry = path;
-                entry += suffix;
-                std::error_code ec;
-                const auto status = std::filesystem::symlink_status(entry, ec);
-                if (ec && ec != std::errc::no_such_file_or_directory)
-                    return Error::fail("Cannot inspect profile identity occupancy");
-                if (!ec && std::filesystem::exists(status)) {
-                    occupied = true;
-                    break;
-                }
-            }
+            occupied = ids.contains(std::string(candidate));
             return Error::success();
         }))
         return e;
@@ -895,6 +938,13 @@ Error createStoredContentProfile(const std::filesystem::path &root, std::string_
         return e;
     out = std::move(next);
     return Error::success();
+}
+
+} // namespace
+
+Error createStoredContentProfile(const std::filesystem::path &root, std::string_view targetId, std::string_view name,
+                                 const ContentProfile &choices, StoredContentProfile &out) {
+    return createProfileWithReservations(root, targetId, name, choices, nullptr, out);
 }
 
 Error duplicateStoredContentProfile(const std::filesystem::path &root, const StoredContentProfile &source,
@@ -961,7 +1011,7 @@ Error duplicateTargetContentProfile(const Config &config, const std::string &tar
     StoredContentProfile current;
     if (Error e = inspectMutableTargetProfile(config, target, root, expected, current))
         return e;
-    return duplicateStoredContentProfile(root, current, name, out);
+    return createProfileWithReservations(root, current.targetId, name, current.choices, &config, out);
 }
 
 Error migrateContentProfile(Config &config, const std::string &target, const std::string &legacyId,
@@ -1019,24 +1069,11 @@ Error migrateContentProfile(Config &config, const std::string &target, const std
         !config.has(target, operation + "evidence")) {
         if (config.has(target, "content.active_profile"))
             return Error::fail("Migration cannot replace an existing explicit selection");
+        std::set<std::string> ids;
+        if (Error e = collectOccupiedProfileIds(root, profile.targetId, &config, ids))
+            return e;
         if (Error e = allocateContentIdentity(profile.profileId, [&](std::string_view candidate, bool &exists) {
-                std::filesystem::path path;
-                if (Error error = contentProfilePath(root, profile.targetId, candidate, path))
-                    return error;
-                for (const auto *suffix : {"", ".previous", ".transaction", ".lock"}) {
-                    auto observed = path;
-                    observed += suffix;
-                    std::error_code ec;
-                    const auto status = std::filesystem::symlink_status(observed, ec);
-                    if (ec == std::errc::no_such_file_or_directory)
-                        continue;
-                    if (ec)
-                        return Error::fail("Cannot inspect candidate profile identity");
-                    if (std::filesystem::exists(status)) {
-                        exists = true;
-                        return Error::success();
-                    }
-                }
+                exists = ids.contains(std::string(candidate));
                 return Error::success();
             }))
             return e;
@@ -1054,8 +1091,15 @@ Error migrateContentProfile(Config &config, const std::string &target, const std
         if (state == "reserved" && config.has(target, "content.active_profile"))
             return Error::fail("Selection changed during migration");
     }
-    if (Error e = checkDraftProfileUse(root, profile.targetId, profile.profileId))
+    std::set<std::string> draftReservations;
+    if (Error e = collectDraftProfileReservations(root, profile.targetId, draftReservations))
         return e;
+    if (draftReservations.contains(profile.profileId))
+        return Error::fail("Migration profile identity belongs to an import draft");
+    for (const auto &[key, value] : config.values(target))
+        if (key.starts_with("content.migration.") && key.ends_with(".id") &&
+            key != operation + "id" && value == profile.profileId)
+            return Error::fail("Ambiguous embedded migration reservation");
     profile.name = displayName;
     profile.choices = choices;
     std::filesystem::path path;

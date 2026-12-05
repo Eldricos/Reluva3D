@@ -7,6 +7,7 @@
 #include "common/content_identity.h"
 
 #include <optional>
+#include <set>
 
 namespace reluva {
 
@@ -175,6 +176,12 @@ struct ContentTargetInventory {
  */
 Error inspectContentTargetInventory(const Config &config, const std::string &target,
                                     const std::filesystem::path &root, ContentTargetInventory &out);
+
+/** Collect all observed draft reservations, including completed and abandoned ones.
+ * Unreadable or ambiguous draft evidence blocks allocation.
+ */
+Error collectDraftProfileReservations(const std::filesystem::path &root, std::string_view targetId,
+                                      std::set<std::string> &out, std::string_view exceptDraft = {});
 
 /** Refuse ordinary use of incomplete draft output or ambiguous draft evidence.
  * Caller coordinates writers; low-level persistence/recovery remains separate.

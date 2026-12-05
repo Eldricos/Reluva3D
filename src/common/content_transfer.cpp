@@ -507,24 +507,11 @@ Error materializeContentImportDraft(const std::filesystem::path &root, const Con
                                        candidate))
         return e;
     if (current.reservedProfileId.empty()) {
+        std::set<std::string> ids;
+        if (Error e = collectOccupiedProfileIds(root, current.targetId, nullptr, ids))
+            return e;
         if (Error e = allocateContentIdentity(current.reservedProfileId, [&](std::string_view id, bool &occupied) {
-                std::filesystem::path path;
-                if (Error error = contentProfilePath(root, current.targetId, id, path))
-                    return error;
-                for (const auto *suffix : {"", ".previous", ".transaction", ".lock"}) {
-                    auto entry = path;
-                    entry += suffix;
-                    std::error_code ec;
-                    const auto status = std::filesystem::symlink_status(entry, ec);
-                    if (ec == std::errc::no_such_file_or_directory)
-                        continue;
-                    if (ec)
-                        return Error::fail("Cannot inspect import reservation path");
-                    if (std::filesystem::exists(status)) {
-                        occupied = true;
-                        return Error::success();
-                    }
-                }
+                occupied = ids.contains(std::string(id));
                 return Error::success();
             }))
             return e;
@@ -532,6 +519,11 @@ Error materializeContentImportDraft(const std::filesystem::path &root, const Con
         if (reservation.state != ConfigSaveState::kCommitted)
             return reservation.error;
     }
+    std::set<std::string> otherReservations;
+    if (Error e = collectDraftProfileReservations(root, current.targetId, otherReservations, current.draftId))
+        return e;
+    if (otherReservations.contains(current.reservedProfileId))
+        return Error::fail("Ambiguous import profile reservation");
     candidate.profileId = current.reservedProfileId;
     std::filesystem::path path;
     if (Error e = contentProfilePath(root, current.targetId, candidate.profileId, path))
@@ -798,6 +790,24 @@ Error inspectContentTargetInventory(const Config &config, const std::string &tar
             }
         }
         next.drafts.push_back(std::move(entry));
+    }
+    out = std::move(next);
+    return Error::success();
+}
+
+Error collectDraftProfileReservations(const std::filesystem::path &root, std::string_view targetId,
+                                      std::set<std::string> &out, std::string_view exceptDraft) {
+    Config locator;
+    locator.set("target", "content.target_id", std::string(targetId));
+    ContentTargetInventory inventory;
+    if (Error e = inspectContentTargetInventory(locator, "target", root, inventory))
+        return e;
+    std::set<std::string> next;
+    for (const auto &entry : inventory.drafts) {
+        if (!entry.primaryUsable)
+            return Error::fail("Unresolved draft evidence blocks identity allocation");
+        if (entry.draft.draftId != exceptDraft && !entry.draft.reservedProfileId.empty())
+            next.insert(entry.draft.reservedProfileId);
     }
     out = std::move(next);
     return Error::success();
