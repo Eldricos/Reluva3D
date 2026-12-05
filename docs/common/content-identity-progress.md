@@ -2279,6 +2279,22 @@ and resolve or explicitly defer the platform and contract
 dispositions with the owner. No functional failure is observed
 in current CI, and no support claim is expanded.
 
+### R1 consolidated mechanical cleanup
+
+Guarded formatting workflow 47577062335 on d88e383 succeeded
+and published 7d5d4e83ea881447d2ca654dbafa1854fda5d8ed.
+The published diff was inspected: only the parameter wrapping
+of createProfileWithReservations in content_profile.cpp changed.
+Formatter, layout verification, diff checks and guarded
+publication succeeded. The deferred two-line formatting
+finding from CI 47570362152 is corrected.
+
+Normal CI on the post-format candidate is still required;
+the formatter bot push does not trigger it. This ledger update
+provides a normal branch push for verification. Native macOS,
+privileged metadata and the remaining owner dispositions are
+not waived. R1 remains open.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
