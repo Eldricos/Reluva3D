@@ -99,9 +99,6 @@ it, or on the way to a gate.
 
 ## Open questions
 
-- The light in the well the globe stands in: Reluva draws the well
-  ([md2-animation.md](../formats/md2-animation.md#vertices)), not its
-  glow.
 - What the game shows over a world under the pointer; what a click on a
   closed world does; how a world is chosen with more than one open; how
   it brings round a world that has just passed the camera. Neither

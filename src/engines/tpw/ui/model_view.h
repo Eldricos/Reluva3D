@@ -89,11 +89,12 @@ soft3d::Vec defaultLight();
  * How a triangle's texture is drawn, as its group and texture say
  * (md2.md): lit by its slope or at full brightness (a group's flag 1);
  * its texels whose alpha is under half left out, or blended by their
- * alpha (a texture's flag 2).
+ * alpha (a texture's flag 2); and whether its back is left out.
  */
 struct TriangleStyle {
     bool unlit = false;
     bool blended = false;
+    bool cullBack = false;
 };
 
 /**
@@ -112,11 +113,15 @@ void drawTexturedTriangle(soft3d::Rasterizer &rasterizer, const soft3d::OrbitCam
  * without; their positions `positions` (meshPositions') and texture
  * coordinates `texCoords` (meshTexCoords'), or their own. The groups with
  * blended textures go after the others.
+ * @param cullBack Leaves out the faces seen from behind, as the game does
+ *     for the front end's boardroom: its well shows the floor through the
+ *     near side of the beam's funnel (front-end.md). Not yet known for the
+ *     others, some of whose thin parts are faces on one side only.
  */
 void drawMeshes(soft3d::Rasterizer &rasterizer, const soft3d::OrbitCamera &camera, const LoadedModel &loaded,
                 bool textured, const soft3d::Vec &light, const std::vector<gfx::Mat4> *transforms = nullptr,
                 const std::vector<std::vector<gfx::Vec3>> *positions = nullptr,
-                const std::vector<TexCoords> *texCoords = nullptr);
+                const std::vector<TexCoords> *texCoords = nullptr, bool cullBack = false);
 
 /**
  * Draws the model into an RGBA32 surface, over what is there, lit from

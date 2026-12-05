@@ -12,6 +12,7 @@
 #include "engines/tpw/game_files.h"
 #include "engines/tpw/players.h"
 #include "engines/tpw/ui/loading_screen.h"
+#include "engines/tpw/ui/model_view.h"
 #include "engines/tpw/ui/advisor.h"
 #include "engines/tpw/ui/briefing.h"
 #include "engines/tpw/ui/buy_window.h"
@@ -277,6 +278,24 @@ void testParticles() {
     CHECK(particles.size() == 20);
     particles.forget(1000);
     CHECK(particles.size() == 0);
+}
+
+// A triangle across the camera's view, wound both ways: both drawn without
+// culling, one way only with it.
+void testCullBack() {
+    const soft3d::OrbitCamera camera({0, 0, 0}, 0, 0, 50, 64, 48);
+    soft3d::Rasterizer rasterizer;
+    auto lit = [&](std::array<soft3d::Vec, 3> corners, bool cull) {
+        Surface screen;
+        screen.create(64, 48, PixelFormat::kRGBA32);
+        rasterizer.begin(screen);
+        tpw::drawTexturedTriangle(rasterizer, camera, corners, {}, nullptr, tpw::defaultLight(), {true, false, cull});
+        return std::any_of(screen.pixels.begin(), screen.pixels.end(), [](uint8_t v) { return v > 0; });
+    };
+    const std::array<soft3d::Vec, 3> one{soft3d::Vec{-5, 0, -5}, soft3d::Vec{5, 0, -5}, soft3d::Vec{0, 0, 5}};
+    const std::array<soft3d::Vec, 3> other{one[0], one[2], one[1]};
+    CHECK(lit(one, false) && lit(other, false));
+    CHECK(lit(one, true) != lit(other, true));
 }
 
 // The front end's overlay: the advisor shown while he speaks, the button
@@ -1206,6 +1225,7 @@ static const reluva::test::Suite
                               {"personnel-file", [](const std::filesystem::path &) { testPersonnelFileControls(); }},
                               {"players", [](const std::filesystem::path &tmp) { testPlayers(tmp); }},
                               {"particles", [](const std::filesystem::path &) { testParticles(); }},
+                              {"cull-back", [](const std::filesystem::path &) { testCullBack(); }},
                               {"front-end-overlay", [](const std::filesystem::path &) { testFrontEndOverlay(); }},
                               {"front-end-audio", [](const std::filesystem::path &tmp) { testFrontEndAudio(tmp); }},
                               {"briefing", [](const std::filesystem::path &) { testBriefingControls(); }},

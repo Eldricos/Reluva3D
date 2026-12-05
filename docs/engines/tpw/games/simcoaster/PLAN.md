@@ -70,7 +70,7 @@ format or system worked out.
    show ([script-instructions.md](systems/script-instructions.md)), the
    stand-in keeping guests, timers and animations by them.
 8. **The front end** (done but for the open questions of its pages: the
-   particles' units and flares, the globe's well, what the music follows, the
+   particles' units, what the music follows, the
    opening's splash and the movie's colours): the start-up screens (`Data/Init/`:
    the loading screen put together as the recording shows it,
    [loading-screen.md](systems/loading-screen.md)); the front end's 3D

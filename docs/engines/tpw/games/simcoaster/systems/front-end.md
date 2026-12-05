@@ -83,6 +83,16 @@ yellow; from 36 s a white burst lights the well under the rising globe.
   `insidewood`. Their groups have flag 1, drawn unlit, and `BeamTop`'s
   texture flag 2, blended by its alpha, which fades the beam out at its
   top ([md2.md](../formats/md2.md#a-mesh)).
+- **The well's light** is the beam left standing in it: at the path's
+  end the two cylinders are a funnel 28 units across at the floor and
+  75 at the rim, `Cylinder02` its outside and `Cylinder04` its inside,
+  their faces turned so. Their textures are the floor's pale blue,
+  `BeamBot` whitening towards the floor, and the floor (`glowinside`)
+  is white. Seen from above, the funnel's near side shows its back and
+  isn't drawn: the white floor shows through it at the well's front,
+  and through the funnel's foot as a white glow under the globe, as at
+  36 to 40 s and over the globe in the recording *(inferred)*. So the
+  game leaves out faces seen from behind, here at least.
 - **The sparkles** are particles the script starts: `EVENT 2 <emitter>
   <effect>` starts a particle effect of the library
   ([plb.md](../formats/plb.md)) at one of the model's emitters. The
@@ -111,10 +121,15 @@ yellow; from 36 s a white burst lights the well under the rising globe.
   and speed say *(guessed)*: the words' units are set so the sparkles
   and the burst come out the recording's size.
 
-What Reluva doesn't match yet: the bright flares at the four emitters,
-which may be the follow-on effect word 45 names
-([plb.md](../formats/plb.md#an-effect)); the sparkles' colours, more
-mixed in the recording; and its particles' exact sizes and spread.
+- **The flares** at the four emitters are "LaserRing", effect 63, the
+  follow-on FW1explosion names ([plb.md](../formats/plb.md#an-effect)):
+  20 large stars fading in from black to white over a second, set off
+  with each burst, so they stay lit at the emitters while the bursts
+  go on, as in the recording *(guessed)*.
+
+What Reluva doesn't match yet: the sparkles' colours, more mixed in the
+recording; the flares' yellower tint; and the particles' exact sizes
+and spread.
 
 ### The sounds
 
@@ -316,8 +331,8 @@ screens, which the game-files test checks (`tpw.gamedata.frontend`).
 
 ## Open questions
 
-- The particles' other parameters and their units, and the flares at
-  the emitters ([plb.md](../formats/plb.md)).
+- The particles' other parameters and their units, and when a
+  follow-on effect goes off ([plb.md](../formats/plb.md)).
 - The script's `ADDOBJ 5 1 200 2` starts a lasting global sound, 200,
   the rides' `fireW000`, at emitter 1, and `FADEOBJ 2` fades it
   ([script-instructions.md](script-instructions.md#effects-particles-and-sounds)):

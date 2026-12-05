@@ -134,6 +134,16 @@ void drawTexturedTriangle(soft3d::Rasterizer &rasterizer, const soft3d::OrbitCam
         polygon.push_back(v);
     }
     polygon = soft3d::clipNear(polygon, camera.nearZ);
+    if (polygon.size() < 3)
+        return;
+    if (style.cullBack) {
+        // A face's front turns its corners clockwise on the screen, y down.
+        const soft3d::ScreenVertex a = camera.project(polygon[0]);
+        const soft3d::ScreenVertex b = camera.project(polygon[1]);
+        const soft3d::ScreenVertex c = camera.project(polygon[2]);
+        if ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) <= 0)
+            return;
+    }
     auto paint = [texture, style](float u, float v, float s, uint8_t *rgba) {
         static constexpr uint8_t kGrey[4] = {kUntextured, kUntextured, kUntextured, 255};
         const uint8_t *c = kGrey;
@@ -156,7 +166,8 @@ void drawTexturedTriangle(soft3d::Rasterizer &rasterizer, const soft3d::OrbitCam
 
 void drawMeshes(soft3d::Rasterizer &rasterizer, const soft3d::OrbitCamera &camera, const LoadedModel &loaded,
                 bool textured, const soft3d::Vec &light, const std::vector<gfx::Mat4> *transforms,
-                const std::vector<std::vector<gfx::Vec3>> *positions, const std::vector<TexCoords> *texCoords) {
+                const std::vector<std::vector<gfx::Vec3>> *positions, const std::vector<TexCoords> *texCoords,
+                bool cullBack) {
     struct MeshFaces {
         const Model::Mesh *mesh;
         const gfx::Mat4 *transform;
@@ -183,7 +194,7 @@ void drawMeshes(soft3d::Rasterizer &rasterizer, const soft3d::OrbitCamera &camer
             const bool blended =
                 g.texture < loaded.model.textures().size() && loaded.model.textures()[g.texture].flags & kAlphaTexture;
             std::fill_n(faceStyle.begin() + long(g.firstFace), g.faceCount,
-                        TriangleStyle{(g.flags & kUnlitGroup) != 0, blended});
+                        TriangleStyle{(g.flags & kUnlitGroup) != 0, blended, cullBack});
         }
         meshFaces.push_back({&mesh, &transform, &places, &uv, std::move(faceTexture), std::move(faceStyle)});
     }

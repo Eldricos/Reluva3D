@@ -285,6 +285,18 @@ None yet.
   walked ([sprites.md](formats/sprites.md#in-reluva)). A recording
   closer in, with the camera still, would settle it.
 
+- **The game leaves out faces seen from behind**, at least in the front
+  end's model, so its well shows the white floor through the beam's
+  funnel; and a face's front is the side its vertices turn clockwise
+  from ([md2.md](formats/md2.md#a-mesh),
+  [front-end.md](systems/front-end.md#the-effects)). The well seen in
+  the game from below its rim, or a model with one-sided parts seen
+  from behind, would settle it.
+
+- **The flares at the front end's emitters are LaserRing**, the
+  follow-on that FW1explosion's word 45 names, set off with each burst
+  ([plb.md](formats/plb.md#an-effect)).
+
 - **How the front end's particles fly and look**: the library's words 8,
   17 to 19, 23 and 30 read as size, spread, speed and count, in units
   set to the recording ([plb.md](formats/plb.md#an-effect),
