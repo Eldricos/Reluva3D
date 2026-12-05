@@ -2295,6 +2295,45 @@ provides a normal branch push for verification. Native macOS,
 privileged metadata and the remaining owner dispositions are
 not waived. R1 remains open.
 
+### R1 post-format acceptance evidence
+
+Normal CI 47577356466 on 2febdba8c33cf9020ebc1d6e5f7d32756c5148c2
+succeeded: 21 jobs passed, macOS and Commits skipped.
+Windows job 145853622660 and Linux job 145853622724 each
+reported zero failures out of 262 CTest entries. Content
+identity, profile and transfer suites passed on both.
+Code style, documentation, engine list, template and all
+15 standalone engines passed. This satisfies the normal
+functional and mechanical verification gate for the
+formatted candidate; commit-history compliance remains R7.
+
+#### Proposed final acceptance dispositions
+
+The following are pending owner decisions, not approvals:
+
+- F5: run native macOS verification or explicitly defer
+  without claiming native verification.
+- C7: limit security metadata guarantees to verified scope;
+  privileged Windows SACL preservation is unverified.
+- C2/C7: accept bounded interruption recovery evidence,
+  not a universal power-loss guarantee.
+- C3/C8: retain trusted directory and cooperating writer
+  requirements, including caller coordination.
+- D2/D3: require complete supplied protected inventory;
+  retain unresolved filesystem equivalence and R2/R5 duties.
+- D5/D6/D8: accept shared eligibility and evidence contracts;
+  retain engine authority and runtime enforcement duties.
+- F2: accept selected decision-level evidence, not exhaustive
+  assertion coverage.
+
+F6 current mechanical evidence is satisfied; F8 explicit
+owner closure remains pending. Previous Windows process
+crash cause and cleanup warnings remain unresolved, though
+the final normal CI passed. No additional functional defect
+is currently identified. Do not begin R2 on this evidence
+alone. Final acceptance must record actual owner decisions
+and any additional platform verification.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
