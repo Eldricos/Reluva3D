@@ -890,6 +890,20 @@ int cmdWindowShot(int argc, char **argv) {
         if (which == "promote")
             screen.openPromote(park, ride);
     }
+    // A photo kiosk where one fits near the robot, serving it.
+    if (which == "photo") {
+        const size_t robot = ride;
+        for (const reluva::tpw::Attractions::Attraction &a : park.attractions().all())
+            for (int y = 0; a.photo && ride == robot && y < park.groundHeight(); ++y)
+                for (int x = 0; x < park.groundWidth() && ride == robot; ++x) {
+                    const reluva::tpw::Park::Footprint f = reluva::tpw::Park::footprint(a.shape, {x, y}, 0);
+                    if (park.canPlace(f) && park.photoRideNear(f) == int(robot)) {
+                        park.place(a.id, a.price, a.shape, a.hasQueue, {x, y}, 0);
+                        ride = park.objects().size() - 1;
+                    }
+                }
+        screen.openAttraction(park, ride);
+    }
     if (which == "attraction" || which == "shop")
         screen.attractionWindow().open(park, ride, screen.nameOf(park, ride), screen.modelOf(park, ride));
     else if (which == "gates")
@@ -1044,7 +1058,7 @@ int cmdWindowShot(int argc, char **argv) {
         for (const reluva::tpw::Park::Message &m : park.takeMessages())
             if (m.title == 262)
                 screen.messageWindow().open(m);
-    } else if (which != "kiosk" && which != "promote") {
+    } else if (which != "kiosk" && which != "promote" && which != "photo") {
         std::fprintf(stderr, "no %s to show\n", which.c_str());
         return 1;
     }

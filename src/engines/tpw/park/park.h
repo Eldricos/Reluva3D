@@ -1076,6 +1076,7 @@ public:
     bool letOff(int queue, int id);
     void shopEffects(Visitor &v, const Attractions::Attraction &a, size_t object);
     void rateLetDown(PlacedObject &o, int miss, bool scarier);
+    void rateGoods(PlacedObject &o, int goods);
     /** Room in a queue: this many visitors to a cell (guessed). */
     static constexpr int kVisitorsPerQueueCell = 3;
 

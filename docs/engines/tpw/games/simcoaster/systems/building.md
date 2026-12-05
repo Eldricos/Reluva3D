@@ -279,9 +279,31 @@ kiosk is bought for no ride in particular, and is just "Photo Kiosk"
 *(guessed)*. It's placed as an attraction is, within 10 cells of a ride,
 and serves the nearest; a third of the riders coming off buy a photo,
 if they have the money *(guessed)*. Attraction Finance Controls' "Photo
-Sale Price" sets the kiosks' price ([finance.md](finance.md)). A kiosk's
-window is titled for its ride, "Photo Kiosk - {4}". The track add-ons
-are in [tracks.md](tracks.md#add-ons).
+Sale Price" sets the kiosks' price ([finance.md](finance.md)). The track
+add-ons are in [tracks.md](tracks.md#add-ons).
+
+A photo kiosk's window, as the second recording's (`ch013` 58:12, at
+640 × 480) *(confirmed)*: smaller than a shop's, (100, 71), 495 × 278,
+titled for its ride, "Photo Kiosk - {4}" (44); its model in a frame at
+(139, 112); a shop's stats in a frame at (299, 112), "Customers last
+month" "0 of 0" (968), customer satisfaction, running cost § 20, scrap
+value § 400, cost of goods § 9, value for money; its price in a
+`varibox` at (299, 235), "Sale price"; one slider beside it, "Quality of
+goods", at (437, 235), with no portion; along the foot the door, the
+notes button, the arrows, "Apply settings to all photo kiosks" (74) in
+its bar at (299, 305), the tick and the cross. As quality goes from the
+middle to three quarters to the most, the cost of goods goes § 9, 10,
+12 of its `InitCostOfGoods` 12, and the value-for-money bar 31 to 61
+percent at its § 40 price, which is its `ExpectedPrice`. Reluva's cost
+of goods is half its `InitCostOfGoods` at no quality and all of it at
+the most; its value for money 61 percent of the quality at the expected
+price, less as the price goes over it *(inferred)*: the recording shows
+the two points. Its customers are of its ride's riders last month, and
+a buyer's opinion is by its quality *(guessed)*.
+
+The kiosk isn't choosable (`Upgrades.sam`'s `Info.IsChoosable` 0), but
+it sells all the same, so it has a price and its kiosk's line as a
+shop does.
 
 A shop's, sideshow's, toilet's or kiosk's window has a tick box under
 its price, in a bar of its own, "Apply settings to all shops of this
@@ -400,7 +422,10 @@ level's `RunningCost` paid each month, its upgrades, and its cost of
 goods paid for each sale *(guessed)*; its profit
 to date; and its scrap value, its price by
 `Upgrades[0].ScrapValueYear1` to `4` percent as it ages a year, are
-kept.
+kept. On the day it's placed its scrap value is the whole price: the
+photo kiosk just built shows § 400 of 400 though its year 1 is 50
+percent *(confirmed)*; how long the game keeps that up isn't known, and
+Reluva's lasts the day *(guessed)*.
 
 ### Wear and breakdowns
 

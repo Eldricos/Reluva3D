@@ -268,13 +268,15 @@ public:
     WindowResult handle(const Event &ev, Park &park);
     void advance(uint32_t ms) { _clock += ms; }
     void draw(Surface &screen, const WindowKit &kit, const Park &park) const;
-    static ScreenRect placeOf(Control control);
+    /** @param photo a photo kiosk's window, smaller, its controls elsewhere */
+    static ScreenRect placeOf(Control control, bool photo = false);
 
 private:
     bool _open = false;
     size_t _object = 0;
     std::string _name;
     const LoadedModel *_model = nullptr;
+    bool _photo = false;
     Control _over = Control::kNone;
     uint32_t _clock = 0;
     bool _applyAll = false;

@@ -17,6 +17,7 @@
 #include "tests/support/zip_writer.h"
 
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -654,7 +655,8 @@ void testUpkeep(const std::filesystem::path &tmp) {
     CHECK(q >= 0 && park.layQueue(q, Park::pathRun({2, 2}, {2, 4})) == 1);
     CHECK(park.place(1401, 0, {"*"}, false, {5, 5}, 0) == -1);
     CHECK(park.place(1440, 0, {"*2"}, false, {5, 2}, 0) == -1);
-    CHECK(park.scrapValue(0) == 500);
+    // Its whole price back the day it's placed.
+    CHECK(park.scrapValue(0) == 1000);
 
     // Staff: two engineers and gardeners able to be trained; janitors not.
     CHECK(park.hire(Park::StaffKind::kEngineer, 0) == Park::Hiring::kHired);
@@ -922,7 +924,7 @@ void testFinance(const std::filesystem::path &tmp) {
 
     // Prices by kind: the entry fee set, the rides' raised half again.
     const int q = park.place(1101, 100, {"2N"}, true, {2, 2}, 0);
-    CHECK(q >= 0 && park.thisYear()[size_t(Park::Ledger::kBuilding)] == 100 && park.parkValue() == 50);
+    CHECK(q >= 0 && park.thisYear()[size_t(Park::Ledger::kBuilding)] == 100 && park.parkValue() == 100);
     park.setFare(q, 10);
     park.adjustPrices(Park::PriceKind::kEntry, Park::Adjustment::kSetTo, 30);
     park.adjustPrices(Park::PriceKind::kRide, Park::Adjustment::kPercent, 50);
@@ -1658,7 +1660,8 @@ void testRideExtras(const std::filesystem::path &tmp) {
     writeText(world / "upgrades" / "Upgrades.sam", "Info.IsChoosable 0\r\nResearch.Group 0\r\n");
     writeText(world / "upgrades" / "fotobth" / "fotobth.sam",
               "Info.Id 1500\r\nInfo.Shape\r\n---\r\n**\r\n*2\r\n---\r\nInfo.HasQueue 0\r\n"
-              "Info.IsPhotoBooth 1\r\nUsageInfo.InitPricePerUse 40\r\nUpgrades[0].CostOfUpgrade 400\r\n");
+              "Info.IsPhotoBooth 1\r\nUsageInfo.InitPricePerUse 40\r\nUsageInfo.InitCostOfGoods 12\r\n"
+              "Info.ExpectedPrice 40\r\nUpgrades[0].CostOfUpgrade 400\r\n");
     writeText(world / "upgrades" / "dr_jump" / "dr_jump.sam", "Info.Id 1501\r\nUpgrades[0].CostOfUpgrade 400\r\n");
     constexpr int kSide = 32;
     tpw::testing::Bytes tiles(size_t(kSide) * kSide, 0);
@@ -1692,6 +1695,14 @@ void testRideExtras(const std::filesystem::path &tmp) {
     CHECK(park.place(1500, 400, kiosk->shape, false, {25, 25}, 0) == Park::kNotPlaced);
     CHECK(park.place(1500, 400, kiosk->shape, false, {6, 2}, 0) != Park::kNotPlaced);
     CHECK(park.photoRideOf(1) == 0 && park.photoRideOf(0) == -1);
+
+    // It sells at its price; quality its one setting, its cost of goods
+    // half to all of 12 by it, its value for money as the recording's.
+    CHECK(park.queueOf(1) >= 0 && park.shopSetting(1, Park::ShopSetting::kPortion) == -1);
+    CHECK(park.costOfGoods(1) == 9 && std::abs(park.valueForMoney(1) - 0.305f) < 0.01f);
+    park.setShopSetting(1, Park::ShopSetting::kQuality, 100);
+    CHECK(park.costOfGoods(1) == 12 && std::abs(park.valueForMoney(1) - 0.61f) < 0.01f);
+    park.setShopSetting(1, Park::ShopSetting::kQuality, 50);
 
     // Price letters at the month's end: the ride, used enough and mostly
     // found too dear, "Price Complaints"; the kiosk, found cheap, "Pricing

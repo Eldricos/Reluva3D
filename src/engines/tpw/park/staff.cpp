@@ -526,6 +526,11 @@ int Park::scrapValue(size_t object) const {
     const Attractions::Attraction *a = _attractions.find(_objects[object].id);
     if (!a)
         return 0;
+    // Its whole price the day it's placed: the second recording's photo
+    // kiosk, just built, at § 400 of 400 (ch013 58:12); how long the
+    // game keeps that up isn't known.
+    if (day() == _objects[object].placedDay)
+        return a->price;
     const uint32_t years = (day() - _objects[object].placedDay) / 365;
     return a->price * a->scrapPercent[std::min<size_t>(years, a->scrapPercent.size() - 1)] / 100;
 }

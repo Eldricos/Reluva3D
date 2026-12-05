@@ -172,7 +172,8 @@ void Park::linkQueue(size_t object, const Footprint &footprint) {
         if (each.entrance == footprint.entrance)
             q = &each;
     if (!q) {
-        if (!a || a->hasQueue || !a->choosable)
+        // A photo kiosk, of the upgrades, isn't choosable but sells.
+        if (!a || a->hasQueue || (!a->choosable && !a->photo))
             return;
         _queues.emplace_back();
         q = &_queues.back();
@@ -348,6 +349,12 @@ void Park::rateLetDown(PlacedObject &o, int miss, bool scarier) {
     o.tooScary += scarier;
 }
 
+// A buyer's opinion by the goods, a fifth of the sliders' range a step
+// from Very Good down (guessed).
+void Park::rateGoods(PlacedObject &o, int goods) {
+    ++o.rated[size_t(std::clamp((kMostShopSetting - 1 - goods) * kOpinions / kMostShopSetting, 0, kOpinions - 1))];
+}
+
 // A shop's sliders on its buyer, all guessed but the ingredients' own
 // effects (Shops.sam's comments): the portion as a share of what its
 // hunger and thirst effects take away, the quality to their happiness,
@@ -364,12 +371,10 @@ void Park::shopEffects(Visitor &v, const Attractions::Attraction &a, size_t obje
     v.hunger -= float(a.hungerEffect) * more;
     v.thirst -= float(a.thirstEffect) * more;
     v.happiness += (float(quality) - middle) / kQualityHappiness;
-    // Their opinion by the goods, a fifth of the sliders' range a step
-    // from Very Good down; let down by a portion or quality below the
-    // middle, more of them the further below (guessed).
+    // Let down by a portion or quality below the middle, more of them the
+    // further below (guessed).
     PlacedObject &o = _objects[object];
-    const int goods = (quality + portion) / 2;
-    ++o.rated[size_t(std::clamp((kMostShopSetting - 1 - goods) * kOpinions / kMostShopSetting, 0, kOpinions - 1))];
+    rateGoods(o, (quality + portion) / 2);
     const int roll = int((uint32_t(v.id) * 2654435761u + uint32_t(o.users) * 40503u) >> 8) % kMostShopSetting;
     o.smallPortion += roll >= 2 * portion;
     o.poorQuality += roll >= 2 * quality;

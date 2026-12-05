@@ -91,6 +91,10 @@ checked on the frames where they change Reluva.
   weather it's wanted more or less in, speed and capacity with their
   red lines, cycles, arrows to the next of its kind
   ([building.md](../systems/building.md#its-window-and-menu)).
+- **A photo kiosk's window** (`ch013` 58:08 to 58:16): smaller than a
+  shop's, quality its one slider, its cost of goods and value for money
+  following it; the whole price back as scrap the day it's built
+  ([building.md](../systems/building.md#photo-kiosks)).
 - **Hiring** (`ch007` 0:52, `ch008` 2:11): nothing charged; the window
   closes and the new hire is dropped on the path by hand, which Reluva
   doesn't do yet ([staff.md](../systems/staff.md)).

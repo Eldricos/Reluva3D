@@ -194,7 +194,9 @@ None yet.
   thermometer shows the visitors' average happiness and its faces'
   steps; what speed, capacity and duration do to a ride; how the ride
   window's sliders step, what its customer satisfaction and remaining
-  life measure, where its arrows go and what its notes button does; how
+  life measure, where its arrows go and what its notes button does; a
+  photo kiosk's customers, its value for money past those two points,
+  how long a new attraction's scrap value is its whole price; how
   photo kiosks are bought and sold from
   ([park.md](systems/park.md#the-hud),
   [building.md](systems/building.md#its-window-and-menu)). A recording

@@ -17,6 +17,10 @@ namespace {
 
 // Of a ride's riders, the percent who buy their photo (guessed).
 constexpr uint32_t kPhotoBuyers = 33;
+// A photo's value for money at its best quality and expected price, of
+// the bar's length: the second recording's kiosk shows 31 and 61 percent
+// at the middle and most quality (inferred).
+constexpr float kPhotoValue = 0.61f;
 // A working life's length, in days (guessed).
 constexpr uint32_t kLifeDays = 3650;
 // What a track add-on adds to its ride's excitement (guessed).
@@ -71,7 +75,9 @@ int Park::shopSetting(size_t object, ShopSetting setting) const {
     if (object >= _objects.size())
         return -1;
     const Attractions::Attraction *a = _attractions.find(_objects[object].id);
-    if (!a || a->kind != Attractions::Kind::kShop || (setting == ShopSetting::kIngredient && !a->ingredient))
+    // A photo kiosk has quality alone (the second recording's, ch013 58:12).
+    if (!a || a->kind != Attractions::Kind::kShop || (setting == ShopSetting::kIngredient && !a->ingredient) ||
+        (setting == ShopSetting::kPortion && a->photo))
         return -1;
     return _objects[object].shop[size_t(setting)];
 }
@@ -93,6 +99,12 @@ int Park::costOfGoods(size_t object) const {
     const int quality = shopSetting(object, ShopSetting::kQuality);
     if (quality < 0)
         return a->costOfGoods;
+    // A photo's half its cost at no quality, all of it at the most: the
+    // recording's § 9, 10 and 12 of 12 at the middle, three quarters and
+    // most (inferred).
+    if (a->photo)
+        return int(
+            std::lround(float(a->costOfGoods) * float(kMostShopSetting + quality) / float(2 * kMostShopSetting)));
     const int portion = shopSetting(object, ShopSetting::kPortion);
     return int(std::lround(float(a->costOfGoods) * float(quality + 4 * portion) / float(5 * kMostShopSetting)));
 }
@@ -104,7 +116,9 @@ float Park::valueForMoney(size_t object) const {
         return 0;
     const Attractions::Attraction *a = _attractions.find(_objects[object].id);
     const int price = _queues[size_t(queue)].fare;
-    const float goods = float(quality + shopSetting(object, ShopSetting::kPortion)) / float(2 * kMostShopSetting);
+    const float goods = a->photo
+                            ? kPhotoValue * float(quality) / float(kMostShopSetting)
+                            : float(quality + shopSetting(object, ShopSetting::kPortion)) / float(2 * kMostShopSetting);
     if (price <= 0)
         return 1;
     return std::clamp(goods * float(a->expectedPrice) / float(price), 0.0f, 1.0f);
@@ -202,7 +216,8 @@ int Park::photoRideOf(size_t kiosk) const {
 
 // A rider coming off buys their photo from an open kiosk of the ride's,
 // a third of them, who have the money (guessed); its happiness effect
-// theirs, its takings and cost of goods the kiosk's.
+// theirs, their opinion by its quality, its takings and cost of goods
+// the kiosk's.
 void Park::sellPhoto(Visitor &v, size_t ride) {
     for (size_t k = 0; k < _objects.size(); ++k) {
         PlacedObject &o = _objects[k];
@@ -219,6 +234,7 @@ void Park::sellPhoto(Visitor &v, size_t ride) {
         ++v.purchases;
         v.happiness = std::clamp(v.happiness + float(a->happinessEffect), 0.0f, 100.0f);
         notePrice(k, priceOpinion(price, a->expectedPrice));
+        rateGoods(o, std::max(0, shopSetting(k, ShopSetting::kQuality)));
         book(Ledger::kShops, price);
         book(Ledger::kRunning, costOfGoods(k));
         ++o.users;
