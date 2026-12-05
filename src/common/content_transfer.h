@@ -60,7 +60,10 @@ struct PortableMatchProposal {
     std::vector<std::string> candidates;
 };
 
-/** Classify every ordered slot, preserving ambiguous and missing references. */
+/** Classify every ordered slot, preserving ambiguous and missing references.
+ * Manifestless candidates are descriptive exact display-name hints in catalog
+ * order, never exact package matches or automatic selections.
+ */
 Error proposePortableMatches(const PortableContentProfile &profile, const std::vector<PortableModCandidate> &catalog,
                              std::vector<PortableMatchProposal> &out);
 

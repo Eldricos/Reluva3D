@@ -1467,6 +1467,17 @@ a new design request. The exact descriptive matching rule remains
 an implementation choice to document and test. No source changes
 are made in this review commit.
 
+### R1 portable transfer correction batch
+
+E5 supplies exact display-name hints among engine/game-compatible
+catalog entries in catalog order while retaining kManifestless.
+Exact package matching and explicit selection remain unchanged.
+E4 adds unique proposal and unconfirmed import regressions; E2 adds
+registry fallback for a copy absent from the supplied catalog; E1
+adds typed field exclusion and invalid metadata key checks.
+Arbitrary inert metadata values are not a privacy scrubber.
+Native hints and fingerprints remain R2/R6. New assertions await CI.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
