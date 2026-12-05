@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "common/input_actions.h"
+#include "common/config.h"
 #include <algorithm>
 #include <charconv>
 #include <cmath>
@@ -480,6 +481,98 @@ BindingSnapshot previousValues(const BindingSnapshot &snapshot, const BindingSna
 }
 } // namespace
 
+ConfigBindingAdapter::ConfigBindingAdapter(Config &config, std::string target, std::vector<Action> actions)
+    : _config(config), _target(std::move(target)), _actions(std::move(actions)) {}
+
+bool ConfigBindingAdapter::validTarget() const {
+    return !_target.empty() && _target != Config::kGlobalSection && !Config::isEngineSection(_target) &&
+           _config.hasSection(_target) && !_config.get(_target, "engine").empty();
+}
+
+BindingSnapshot ConfigBindingAdapter::readBindings() const {
+    BindingSnapshot result;
+    if (!validTarget())
+        return result;
+    const auto global = _config.values(Config::kGlobalSection);
+    const auto engine = _config.values(Config::engineSection(_config.get(_target, "engine")));
+    const auto target = _config.values(_target);
+    for (const auto &action : _actions) {
+        const auto value = scopedBinding(action, global, engine, target);
+        if (value.valid)
+            result.emplace(bindingKey(action), value.tokens);
+    }
+    return result;
+}
+
+BindingSnapshot ConfigBindingAdapter::readBaseline(std::set<std::string> &invalid) const {
+    return decodeBindingBaseline(_actions, validTarget() ? _config.values(_target) : BindingSettings{}, invalid);
+}
+
+bool ConfigBindingAdapter::canApplyBindings(const BindingSnapshot &expected, const BindingSnapshot &changes) const {
+    if (!validTarget() || _pending || readBindings() != expected)
+        return false;
+    for (const auto &[key, tokens] : changes)
+        if (!expected.count(key) || !validBindingList(tokens) ||
+            std::none_of(_actions.begin(), _actions.end(), [&](const Action &a) { return bindingKey(a) == key; }))
+            return false;
+    return true;
+}
+
+bool ConfigBindingAdapter::applyBindings(const BindingSnapshot &expected, const BindingSnapshot &changes) {
+    if (!canApplyBindings(expected, changes))
+        return false;
+    Config next = _config;
+    for (const auto &[key, tokens] : changes)
+        next.set(_target, key, encodeBindings(tokens));
+    if (next.save())
+        return false;
+    _before = _config.values(_target);
+    _written = next.values(_target);
+    _config = std::move(next);
+    _pending = true;
+    return true;
+}
+
+bool ConfigBindingAdapter::rollbackBindings(const BindingSnapshot &expected, const BindingSnapshot &previous) {
+    if (!_pending || readBindings() != expected || _config.values(_target) != _written)
+        return false;
+    Config next = _config;
+    for (const auto &[key, tokens] : previous) {
+        const auto it = _before.find(key);
+        if (it == _before.end())
+            next.unset(_target, key);
+        else
+            next.set(_target, key, it->second);
+    }
+    if (next.save())
+        return false;
+    _config = std::move(next);
+    finishTransaction();
+    return true;
+}
+
+bool ConfigBindingAdapter::saveBaseline(const BindingSnapshot &baseline) {
+    if (!validTarget() || (_pending && _config.values(_target) != _written))
+        return false;
+    Config next = _config;
+    for (const auto &[key, tokens] : baseline) {
+        if (!validBindingList(tokens) ||
+            std::none_of(_actions.begin(), _actions.end(), [&](const Action &a) { return bindingKey(a) == key; }))
+            return false;
+        next.set(_target, "sync." + key, encodeBindings(tokens));
+    }
+    if (next.save())
+        return false;
+    _config = std::move(next);
+    return true;
+}
+
+void ConfigBindingAdapter::finishTransaction() {
+    _pending = false;
+    _before.clear();
+    _written.clear();
+}
+
 BindingSyncResult BindingSyncCoordinator::synchronize(const std::vector<Action> &actions,
                                                        const BindingSnapshot &baseline,
                                                        LauncherBindingAdapter &launcher, NativeBindingAdapter &native,
@@ -515,7 +608,7 @@ BindingSyncResult BindingSyncCoordinator::synchronize(const std::vector<Action> 
     auto rollback = [&] {
         bool restored = true;
         if (launcherWritten)
-            restored = launcher.applyBindings(nextLauncher, previousValues(oldLauncher, plan.toLauncher)) && restored;
+            restored = launcher.rollbackBindings(nextLauncher, previousValues(oldLauncher, plan.toLauncher)) && restored;
         if (nativeWritten)
             restored = native.applyBindings(nextNative, previousValues(oldNative, plan.toNative)) && restored;
         result.status = restored && launcher.readBindings() == oldLauncher && native.readBindings() == oldNative
@@ -547,6 +640,7 @@ BindingSyncResult BindingSyncCoordinator::synchronize(const std::vector<Action> 
         rollback();
         return result;
     }
+    launcher.finishTransaction();
     result.status = BindingSyncStatus::kApplied;
     return result;
 }

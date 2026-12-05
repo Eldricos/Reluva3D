@@ -1214,3 +1214,13 @@ make failed writes side-effect-free, and save baseline metadata atomically.
 This coordinator does not guarantee crash atomicity across independent files.
 Concrete launcher persistence and native adapters are still required before
 live synchronization can be enabled.
+
+The ConfigBindingAdapter connects the coordinator to the existing INI store.
+It saves a staged Config copy before replacing the live instance, writes only
+known target action keys, and restores the exact prior target-local value or
+absence on rollback. Baseline keys are saved in the target section and read
+without inheritance. Unrelated target and global settings are preserved.
+The adapter assumes exclusive ownership of the in-process Config during the
+transaction; external file edits and crash recovery require additional safety
+work. After a recovery-required result, discard the adapter and inspect both
+stores before retrying. No engine invokes this adapter yet.

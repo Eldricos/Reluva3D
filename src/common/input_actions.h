@@ -9,6 +9,10 @@
 #include <string>
 #include <vector>
 
+namespace reluva {
+class Config;
+}
+
 namespace reluva::input {
 
 /** Stable, backend-independent action declaration. */
@@ -130,6 +134,33 @@ class LauncherBindingAdapter : public NativeBindingAdapter {
 public:
     /** Save matching baseline metadata with the target settings, without changing binding values. */
     virtual bool saveBaseline(const BindingSnapshot &baseline) = 0;
+    /** Restore exact scoped state after a successful write in this transaction. */
+    virtual bool rollbackBindings(const BindingSnapshot &expected, const BindingSnapshot &previous) {
+        return applyBindings(expected, previous);
+    }
+    virtual void finishTransaction() {}
+};
+
+/** Target-local Config implementation. A transaction must own the config on the UI thread. */
+class ConfigBindingAdapter : public LauncherBindingAdapter {
+public:
+    ConfigBindingAdapter(Config &config, std::string target, std::vector<Action> actions);
+    BindingSnapshot readBindings() const override;
+    bool canApplyBindings(const BindingSnapshot &expected, const BindingSnapshot &changes) const override;
+    bool applyBindings(const BindingSnapshot &expected, const BindingSnapshot &changes) override;
+    bool rollbackBindings(const BindingSnapshot &expected, const BindingSnapshot &previous) override;
+    bool saveBaseline(const BindingSnapshot &baseline) override;
+    void finishTransaction() override;
+    BindingSnapshot readBaseline(std::set<std::string> &invalid) const;
+
+private:
+    bool validTarget() const;
+    Config &_config;
+    std::string _target;
+    std::vector<Action> _actions;
+    BindingSettings _before;
+    BindingSettings _written;
+    bool _pending = false;
 };
 
 enum class BindingSyncStatus { kApplied, kBusy, kConflict, kRejected, kFailed, kRecoveryRequired };

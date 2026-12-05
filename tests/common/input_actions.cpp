@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "common/input_actions.h"
+#include "common/config.h"
 #include "engines/unreal/render/gameplay_input.h"
 #include "common/settings.h"
 #include "tests/support/test.h"
@@ -42,6 +43,36 @@ public:
         return true;
     }
 };
+
+void testConfigBindingAdapter(const std::filesystem::path &dir) {
+    const std::vector<input::Action> actions = {{"move", "Move", "game", {"key:W"}, false}};
+    const auto move = input::bindingKey(actions[0]);
+    const auto path = dir / "binding-sync.ini";
+    Config config;
+    CHECK(!config.load(path));
+    config.set("game", "engine", "test");
+    config.set(Config::kGlobalSection, move, "key:A");
+    config.set("other", move, "key:B");
+    CHECK(!config.save());
+    input::ConfigBindingAdapter launcher(config, "game", actions);
+    const auto original = launcher.readBindings();
+    CHECK(original.at(move) == std::vector<std::string>({"key:A"}));
+    CHECK(launcher.applyBindings(original, {{move, {}}}));
+    CHECK(config.has("game", move) && config.get("game", move).empty());
+    CHECK(launcher.rollbackBindings(launcher.readBindings(), original));
+    CHECK(!config.has("game", move));
+    CHECK(config.get("other", move) == "key:B");
+    CHECK(launcher.saveBaseline(original));
+    Config reopened;
+    CHECK(!reopened.load(path));
+    input::ConfigBindingAdapter reader(reopened, "game", actions);
+    std::set<std::string> invalid;
+    CHECK(reader.readBaseline(invalid) == original && invalid.empty());
+    CHECK(!reopened.has("game", move));
+    input::ConfigBindingAdapter global(reopened, Config::kGlobalSection, actions);
+    CHECK(!global.canApplyBindings({}, {}));
+    std::filesystem::remove(path);
+}
 
 void testBindingSyncTransaction() {
     const std::vector<input::Action> actions = {{"move", "Move", "game", {"key:W"}, false},
@@ -1300,6 +1331,7 @@ void testCalibration() {
 static const reluva::test::Suite kSuite(
     "common.unit.input_actions",
     {
+        {"config binding adapter", [](const std::filesystem::path &dir) { testConfigBindingAdapter(dir); }},
         {"binding sync transaction", [](const std::filesystem::path &) { testBindingSyncTransaction(); }},
         {"binding sync safety", [](const std::filesystem::path &) { testBindingSyncSafety(); }},
         {"binding reconciliation", [](const std::filesystem::path &) { testBindingReconciliation(); }},
