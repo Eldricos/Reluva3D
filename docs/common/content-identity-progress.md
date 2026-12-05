@@ -1914,6 +1914,25 @@ Require a new Windows run; if it fails, isolate the failing case
 with case-level diagnostics before further speculative changes.
 No production recovery contract or acceptance gate is changed.
 
+### R1 native failure isolation tooling
+
+Commits 8a9ed97 and 1d75763 flush active case names before
+fixture setup, support exact --case= selection and reject
+unmatched or empty selectors. Commit aab7d2e reports fixture
+setup/cleanup errors and catches ordinary C++ case exceptions
+as test failures. Native fail-fast termination is not caught.
+These shared test-runner changes require compilation and execution
+verification; they do not change production persistence behavior.
+
+For focused reproduction, select common.unit.content_profile
+and pass "--case=oversized previous generation" (or the actual
+case identified by the failing log). Keep full-suite CI as the
+acceptance gate; focused execution is diagnostic only.
+
+CI 47538373357 on 1d75763 was queued at inspection. The Windows
+exception in 47487979008 remains unresolved pending new evidence.
+No platform or owner acceptance is inferred.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
