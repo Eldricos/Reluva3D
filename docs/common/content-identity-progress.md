@@ -1478,6 +1478,21 @@ adds typed field exclusion and invalid metadata key checks.
 Arbitrary inert metadata values are not a privacy scrubber.
 Native hints and fingerprints remain R2/R6. New assertions await CI.
 
+### R1 B2 format budget follow-up
+
+Source inspection confirms registry load, backup inspection, transaction
+reconciliation and quarantine use kRegistryIniLimit; dedicated profile
+load, save, backup, reconciliation and quarantine use kProfileIniLimit;
+portable and draft load/save/reconciliation use kPortableIniLimit.
+The manifest constant is reserved for R2 manifest integration.
+Profile list validation and parsing cap references at 10000; portable
+validation and decoding cap mod and official counts at 10000.
+Added actual-budget oversized strict-read regressions and portable
+over-count write/proposal refusal with unchanged output. These do not
+prove exact-limit acceptance or domain-specific oversized recovery
+for every format. New tests await CI. Historical attribution remains
+open; no change to metadata ceilings or engine resource budgets.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
