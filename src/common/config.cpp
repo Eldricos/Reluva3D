@@ -1604,6 +1604,35 @@ Error quarantineDirectory(const std::filesystem::path &primary, std::filesystem:
 
 } // namespace
 
+struct ConfigOperationLock::State {
+    ConfigWriterLock lock;
+    std::filesystem::path anchor;
+};
+
+ConfigOperationLock::ConfigOperationLock() = default;
+ConfigOperationLock::~ConfigOperationLock() = default;
+
+Error ConfigOperationLock::acquire(const std::filesystem::path &anchor) {
+    if (_state || anchor.empty() || !anchor.is_absolute() || anchor.filename().empty())
+        return Error::fail("Invalid operation lock acquisition");
+    for (const auto &part : anchor.relative_path())
+        if (part == "." || part == "..")
+            return Error::fail("Invalid operation lock path");
+    auto next = std::make_unique<State>();
+    next->anchor = anchor;
+    if (Error e = next->lock.acquire(anchor))
+        return e;
+    _state = std::move(next);
+    return Error::success();
+}
+
+Error ConfigOperationLock::check() const {
+    if (!_state)
+        return Error::fail("Operation lock is not held");
+    return _state->lock.check(_state->anchor);
+}
+
+
 Error Config::loadStrict(const std::filesystem::path &path, bool allowMissing, uint64_t limit,
                          IniValueEncoding encoding) {
     if (limit == 0 || limit > kRegistryIniLimit)

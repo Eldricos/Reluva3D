@@ -492,6 +492,9 @@ ContentMigrationObservation inspectContentMigration(const Config &config, const 
 
 Error retainContentMigration(Config &config, const std::string &target, const std::filesystem::path &root,
                              const ContentMigrationObservation &expected) {
+    ConfigOperationLock lifecycle;
+    if (Error e = acquireContentTargetLock(root, expected.targetId, lifecycle))
+        return e;
     if (Error e = config.checkRecoverableSnapshot())
         return e;
     if (expected.state != ContentMigrationState::kReserved && expected.state != ContentMigrationState::kProfileReady)
@@ -510,6 +513,9 @@ Error retainContentMigration(Config &config, const std::string &target, const st
 
 Error reopenContentMigration(Config &config, const std::string &target, const std::filesystem::path &root,
                              const ContentMigrationObservation &expected) {
+    ConfigOperationLock lifecycle;
+    if (Error e = acquireContentTargetLock(root, expected.targetId, lifecycle))
+        return e;
     if (Error e = config.checkRecoverableSnapshot())
         return e;
     if (expected.state != ContentMigrationState::kRetained && expected.state != ContentMigrationState::kAbandoned)
@@ -528,6 +534,9 @@ Error reopenContentMigration(Config &config, const std::string &target, const st
 
 Error abandonEmptyContentMigration(Config &config, const std::string &target, const std::filesystem::path &root,
                                    const ContentMigrationObservation &expected) {
+    ConfigOperationLock lifecycle;
+    if (Error e = acquireContentTargetLock(root, expected.targetId, lifecycle))
+        return e;
     if (Error e = config.checkRecoverableSnapshot())
         return e;
     if ((expected.state != ContentMigrationState::kReserved && expected.state != ContentMigrationState::kRetained) ||
@@ -567,7 +576,12 @@ Error activateStoredContentProfile(Config &config, const std::string &target, co
     std::string targetId;
     if (Error e = ensureContentTargetIdentity(next, target, targetId))
         return e;
+    ConfigOperationLock lifecycle;
     if (!profileId.empty()) {
+        if (Error e = acquireContentTargetLock(root, targetId, lifecycle))
+            return e;
+        if (Error e = config.checkRecoverableSnapshot())
+            return e;
         if (Error e = checkMigrationSelection(config, target, profileId))
             return e;
         if (Error e = checkDraftProfileUse(root, targetId, profileId))
@@ -866,6 +880,23 @@ Error inspectStoredModReferences(const std::filesystem::path &root, std::string_
     return Error::success();
 }
 
+Error acquireContentTargetLock(const std::filesystem::path &root, std::string_view targetId,
+                               ConfigOperationLock &lock) {
+    std::filesystem::path sample;
+    if (Error e = contentProfilePath(root, targetId, std::string(32, '0'), sample))
+        return e;
+    const auto directory = sample.parent_path();
+    auto ancestor = directory.root_path();
+    for (const auto &part : directory.relative_path()) {
+        ancestor /= part;
+        std::error_code ec;
+        const auto status = std::filesystem::symlink_status(ancestor, ec);
+        if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(ancestor, status))
+            return Error::fail("Unsafe target lifecycle lock directory");
+    }
+    return lock.acquire(directory / "content-lifecycle");
+}
+
 Error collectOccupiedProfileIds(const std::filesystem::path &root, std::string_view targetId,
                                 const Config *config, std::set<std::string> &out) {
     std::set<std::string> next;
@@ -944,6 +975,9 @@ Error createProfileWithReservations(const std::filesystem::path &root, std::stri
 
 Error createStoredContentProfile(const std::filesystem::path &root, std::string_view targetId, std::string_view name,
                                  const ContentProfile &choices, StoredContentProfile &out) {
+    ConfigOperationLock lifecycle;
+    if (Error e = acquireContentTargetLock(root, targetId, lifecycle))
+        return e;
     return createProfileWithReservations(root, targetId, name, choices, nullptr, out);
 }
 
@@ -957,6 +991,11 @@ Error createTargetContentProfile(const Config &config, const std::string &target
     const auto targetId = config.get(target, "content.target_id");
     if (!validLocalContentId(targetId))
         return Error::fail("Stable target identity required");
+    ConfigOperationLock lifecycle;
+    if (Error e = acquireContentTargetLock(root, targetId, lifecycle))
+        return e;
+    if (Error e = config.checkRecoverableSnapshot())
+        return e;
     std::vector<ContentProfileInventoryEntry> inventory;
     if (Error e = inspectContentProfileInventory(config, target, root, inventory))
         return e;
@@ -1010,6 +1049,9 @@ ConfigSaveResult renameTargetContentProfile(const Config &config, const std::str
                                            const std::filesystem::path &root,
                                            const StoredContentProfile &expected, std::string_view name,
                                            StoredContentProfile &out, ConfigSaveFault fault) {
+    ConfigOperationLock lifecycle;
+    if (Error e = acquireContentTargetLock(root, expected.targetId, lifecycle))
+        return {ConfigSaveState::kFailed, std::move(e)};
     StoredContentProfile next;
     if (Error e = inspectMutableTargetProfile(config, target, root, expected, next))
         return {ConfigSaveState::kFailed, std::move(e)};
@@ -1024,6 +1066,9 @@ Error duplicateTargetContentProfile(const Config &config, const std::string &tar
                                     const std::filesystem::path &root,
                                     const StoredContentProfile &expected, std::string_view name,
                                     StoredContentProfile &out) {
+    ConfigOperationLock lifecycle;
+    if (Error e = acquireContentTargetLock(root, expected.targetId, lifecycle))
+        return e;
     StoredContentProfile current;
     if (Error e = inspectMutableTargetProfile(config, target, root, expected, current))
         return e;
@@ -1063,6 +1108,11 @@ Error migrateContentProfile(Config &config, const std::string &target, const std
     Config next = config;
     StoredContentProfile profile;
     if (Error e = ensureContentTargetIdentity(next, target, profile.targetId))
+        return e;
+    ConfigOperationLock lifecycle;
+    if (Error e = acquireContentTargetLock(root, profile.targetId, lifecycle))
+        return e;
+    if (Error e = config.checkRecoverableSnapshot())
         return e;
     const auto operation = "content.migration." + legacyId + ".";
     // Length framing binds the exact ordered choices and explicit mapping.

@@ -480,6 +480,9 @@ Error writeContentImportDraft(const std::filesystem::path &root, ContentImportDr
 
 ConfigSaveResult writeContentImportDraftDetailed(const std::filesystem::path &root, ContentImportDraft &draft,
                                                  ConfigSaveFault fault) {
+    ConfigOperationLock lifecycle;
+    if (Error e = acquireContentTargetLock(root, draft.targetId, lifecycle))
+        return {ConfigSaveState::kFailed, std::move(e)};
     return saveImportDraftDetailed(root, draft, DraftWrite::kEdit, std::move(fault));
 }
 
@@ -511,6 +514,9 @@ Error materializeImportDraft(const std::filesystem::path &root, const ContentImp
                             ConfigSaveFault reservationFault, ConfigSaveFault profileFault,
                             ConfigSaveFault completionFault, const Config *config,
                             const std::string &target) {
+    ConfigOperationLock lifecycle;
+    if (Error e = acquireContentTargetLock(root, draft.targetId, lifecycle))
+        return e;
     ContentImportDraft current;
     if (Error e = readContentImportDraft(root, draft.targetId, draft.draftId, current))
         return e;
@@ -624,6 +630,9 @@ ConfigSaveResult updateImportProfile(const std::filesystem::path &root, const Co
                                    const std::vector<PortableModCandidate> &catalog,
                                    const StoredContentProfile &expected, StoredContentProfile &out,
                                    const Config *config, const std::string &target, ConfigSaveFault fault) {
+    ConfigOperationLock lifecycle;
+    if (Error e = acquireContentTargetLock(root, draft.targetId, lifecycle))
+        return {ConfigSaveState::kFailed, std::move(e)};
     const auto failed = [](Error e) { return ConfigSaveResult{ConfigSaveState::kFailed, std::move(e)}; };
     if (expected.targetId != draft.targetId || expected.revision.empty())
         return failed(Error::fail("Existing target-owned profile revision required"));
@@ -720,6 +729,9 @@ Error checkEmptyDraftReservation(const std::filesystem::path &root, const Conten
 ConfigSaveResult changeDraftDisposition(const std::filesystem::path &root,
                                         const ContentImportDraft &expected, ContentDraftDisposition disposition,
                                         ContentImportDraft &out, ConfigSaveFault fault) {
+    ConfigOperationLock lifecycle;
+    if (Error e = acquireContentTargetLock(root, expected.targetId, lifecycle))
+        return {ConfigSaveState::kFailed, std::move(e)};
     const auto failed = [](Error e) { return ConfigSaveResult{ConfigSaveState::kFailed, std::move(e)}; };
     ContentImportDraft current;
     if (Error e = readContentImportDraft(root, expected.targetId, expected.draftId, current))
