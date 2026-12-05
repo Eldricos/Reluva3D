@@ -138,7 +138,9 @@ std::vector<SavedGameInfo> SpPlayPage::localSaves(const GameTarget &target) {
         if (fileError)
             continue;
         out.push_back({name, header.comment.empty() ? name : header.comment,
-                       std::chrono::duration_cast<std::chrono::seconds>(when.time_since_epoch()).count()});
+                       std::chrono::duration_cast<std::chrono::seconds>(
+                             (when - std::filesystem::file_time_type::clock::now()) +
+                             std::chrono::system_clock::now().time_since_epoch()).count()});
     }
     std::sort(out.begin(), out.end(), [](const auto &a, const auto &b) {
         return a.modified != b.modified ? a.modified > b.modified : a.id < b.id;

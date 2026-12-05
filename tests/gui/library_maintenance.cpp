@@ -15,6 +15,9 @@ using namespace reluva;
 namespace fs = std::filesystem;
 
 void testResumeCache(const fs::path &tmp) {
+    CHECK(maintenance::saveDateLabel(0) == "Unknown date");
+    CHECK(maintenance::saveDateLabel(-1) == "Unknown date");
+    CHECK(maintenance::saveDateLabel(1700000000).starts_with("2023-11-"));
     GameTarget a;
     a.target = "game";
     a.gameId = "id";

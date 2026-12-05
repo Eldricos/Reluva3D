@@ -72,7 +72,7 @@ struct GameAddons {
 struct SavedGameInfo {
     std::string id;
     std::string label;
-    int64_t modified = 0;
+    int64_t modified = 0; ///< Unix seconds (UTC); zero means unknown.
 };
 
 /** An input action in a particular gameplay context, not a global key substitution. */

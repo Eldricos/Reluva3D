@@ -1405,3 +1405,11 @@ before launch, and the executable checks again before engine startup.
 Discovery exceptions and unsafe target names are reported. The list displays
 labels and IDs; calendar timestamps require normalization of the remaining
 engines' file clock values. Discovery is synchronous on cache refresh.
+
+Save modification timestamps now use Unix seconds across all six integrated
+engines and the picker displays local calendar dates. Selected-target
+background discovery uses a single worker with a copied target/settings
+snapshot, discards superseded results and reports an explicit checking
+state. Worker completion is joined before leaving the launcher; the
+final user-requested revalidation is deliberately synchronous. A blocked
+filesystem read can therefore still delay shutdown or a requested launch.

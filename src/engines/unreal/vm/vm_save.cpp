@@ -209,7 +209,8 @@ std::vector<ScriptLevel::SaveInfo> ScriptLevel::localResumeSaves(const std::file
         if (fileError)
             continue;
         info.time = std::chrono::duration_cast<std::chrono::seconds>(
-            std::chrono::file_clock::to_sys(when).time_since_epoch()).count();
+            (when - std::filesystem::file_time_type::clock::now()) +
+            std::chrono::system_clock::now().time_since_epoch()).count();
         out.push_back(std::move(info));
     }
     std::sort(out.begin(), out.end(), [](const SaveInfo &a, const SaveInfo &b) {

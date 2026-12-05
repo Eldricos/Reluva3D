@@ -6,11 +6,25 @@
 #include <SDL3/SDL.h>
 #include <fstream>
 #include <chrono>
+#include <ctime>
+#include <limits>
 #include <array>
 #include <algorithm>
 
 namespace reluva::maintenance {
 namespace fs = std::filesystem;
+
+std::string saveDateLabel(int64_t modified) {
+    if (modified <= 0 || static_cast<long double>(modified) >
+                             static_cast<long double>(std::numeric_limits<std::time_t>::max()))
+        return "Unknown date";
+    const auto time = static_cast<std::time_t>(modified);
+    const auto *local = std::localtime(&time);
+    char buffer[64] = {};
+    if (!local || !std::strftime(buffer, sizeof(buffer), "%Y-%m-%d %H:%M", local))
+        return "Unknown date";
+    return buffer;
+}
 
 bool sameSaveContext(const GameTarget &a, const GameTarget &b) {
     return a.target == b.target && a.engineId == b.engineId && a.gameId == b.gameId && a.path == b.path &&

@@ -76,9 +76,17 @@ public:
 private:
     void drawUi(std::optional<GameTarget> &launch, bool &quit);
     void refreshResumeSaves(const GameTarget &target, bool force);
+    void finishResumeScan();
+    void stopResumeScan();
     void drawResumePicker(std::optional<GameTarget> &launch, bool busy);
     bool launchResume(const GameTarget &target, const std::string &id, std::optional<GameTarget> &launch);
     std::optional<GameTarget> _resumeContext;
+    std::optional<GameTarget> _resumeScanContext;
+    std::thread _resumeThread;
+    std::atomic<bool> _resumeDone{false};
+    std::vector<SavedGameInfo> _resumeScanResult;
+    std::string _resumeScanError;
+    bool _resumePendingRefresh = false;
     std::vector<SavedGameInfo> _resumeSaves;
     std::chrono::steady_clock::time_point _resumeNextScan{};
     std::string _resumeError;

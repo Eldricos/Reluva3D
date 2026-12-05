@@ -12,6 +12,8 @@
 
 namespace reluva::maintenance {
 
+/** Format a save timestamp in local time, or return an unknown-date label. */
+std::string saveDateLabel(int64_t modified);
 /** Compare inputs that affect save discovery. */
 bool sameSaveContext(const GameTarget &a, const GameTarget &b);
 /** Sort newest first and discard empty or ambiguous identifiers. */

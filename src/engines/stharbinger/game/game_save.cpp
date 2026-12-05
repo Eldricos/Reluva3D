@@ -375,7 +375,9 @@ std::vector<SavedGameInfo> Game::localSaves(const std::filesystem::path &saveRoo
         if (statusError)
             continue;
         saves.push_back({id, description.empty() ? id : description,
-                         std::chrono::duration_cast<std::chrono::seconds>(time.time_since_epoch()).count()});
+                         std::chrono::duration_cast<std::chrono::seconds>(
+                             (time - std::filesystem::file_time_type::clock::now()) +
+                             std::chrono::system_clock::now().time_since_epoch()).count()});
     }
     std::sort(saves.begin(), saves.end(), [](const auto &a, const auto &b) {
         return a.modified != b.modified ? a.modified > b.modified : a.id < b.id;
