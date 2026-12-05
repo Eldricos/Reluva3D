@@ -28,6 +28,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <optional>
 #include <string>
@@ -438,6 +439,9 @@ int cmdHost(int argc, char **argv) {
     std::stable_sort(targets.begin(), targets.end(),
                      [](const Target &a, const Target &b) { return a.frame < b.frame; });
     size_t nextStep = 0;
+    // Tracing on, where an option asks for it: as the run starts, or as a
+    // snapshot's request is taken (its server ran untraced).
+    std::function<void()> traceIfAsked;
     std::optional<sfc::Pilot> pilot(std::in_place, cpu);
     const auto brief = [&] {
         pilot->escort(escort);
@@ -502,6 +506,7 @@ int cmdHost(int argc, char **argv) {
             std::stable_sort(targets.begin(), targets.end(),
                              [](const Target &a, const Target &b) { return a.frame < b.frame; });
             brief();
+            traceIfAsked();
         }
         if (stopAtInstructions && cpu.executed() >= stopAtInstructions) {
             std::printf("frame %llu: past %llu instructions, stopping\n", static_cast<unsigned long long>(frames),
@@ -656,15 +661,19 @@ int cmdHost(int argc, char **argv) {
     std::vector<bool> ran(newTo ? kImageEnd - kImageStart : 0);
     std::vector<uint32_t> firstRun;                 // in order, between the frames
     std::unordered_map<uint32_t, uint64_t> profile; // by address / 16
-    // Traced, the program runs an instruction at a time, without the
-    // decoded instructions kept or the JIT: only what asks for it.
-    const bool traced = traceCount > 0 || callsFrom || !watch.empty() || !writes.empty() || newTo || profileTo;
-    std::vector<uint32_t> recent(size_t(std::max(traceCount, 1)));
+    std::vector<uint32_t> recent(1);
     size_t recentAt = 0;
     // With -calls, each call into a stand-in from the moment the program
     // reaches an address, and the interface each QueryInterface asks for.
     bool logging = false;
-    if (traced)
+    // Traced, the program runs an instruction at a time, without the
+    // decoded instructions kept or the JIT: only what asks for it.
+    traceIfAsked = [&] {
+        if (!(traceCount > 0 || callsFrom || !watch.empty() || !writes.empty() || newTo || profileTo))
+            return;
+        recent.assign(size_t(std::max(traceCount, 1)), 0);
+        recentAt = 0;
+        ran.assign(newTo ? kImageEnd - kImageStart : 0, false);
         cpu.trace = [&](x86::Cpu &c) {
             // With -writes, each change to a watched word, after the
             // instruction before this one made it.
@@ -763,6 +772,8 @@ int cmdHost(int argc, char **argv) {
             }
             std::printf("\n");
         };
+    };
+    traceIfAsked();
     const auto start = std::chrono::steady_clock::now();
     uint32_t exitCode = 0;
     const Error err = game.run(exitCode);

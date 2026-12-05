@@ -1060,7 +1060,8 @@ has it ([directx.md](../../../../../common/x86/directx.md))
   own ([windows.md](../../../../../common/x86/windows.md#snapshots-servesnapshot)):
   `<name>.request` holds options, one argument a line, added to those
   the run began with (input from that frame on, `-pilot`, `-until`,
-  `-frame`; `-limit` counts from the start, looked at each frame), save
+  `-frame`, `-watch` and the others that trace, which run that request
+  traced; `-limit` counts from the start, looked at each frame), save
   the pilot and its orders (`-pilot`, `-hold`, `-via`, `-board` and the
   rest), which are the request's alone: given for the battle that led
   to the snapshot, carried on, a hold kept the pilot's hands off the
