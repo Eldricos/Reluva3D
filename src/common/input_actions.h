@@ -163,6 +163,13 @@ private:
     bool _pending = false;
 };
 
+/** Explicit authority for initial enrollment or conflict resolution. */
+enum class BindingSyncAuthority { kNative, kLauncher };
+
+/** Build a synthetic comparison baseline for an explicitly selected source. */
+BindingSnapshot bindingAuthorityBaseline(const std::vector<Action> &actions, const BindingSnapshot &launcher,
+                                         const BindingSnapshot &native, BindingSyncAuthority authority);
+
 enum class BindingSyncStatus { kApplied, kBusy, kConflict, kRejected, kFailed, kRecoveryRequired };
 
 struct BindingSyncResult {
@@ -175,7 +182,7 @@ class BindingSyncCoordinator {
 public:
     BindingSyncResult synchronize(const std::vector<Action> &actions, const BindingSnapshot &baseline,
                                   LauncherBindingAdapter &launcher, NativeBindingAdapter &native,
-                                  const BindingAliases &aliases);
+                                  const BindingAliases &aliases, bool forceBaselineSave = false);
 
 private:
     bool _busy = false;

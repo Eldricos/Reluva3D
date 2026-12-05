@@ -74,6 +74,27 @@ void testConfigBindingAdapter(const std::filesystem::path &dir) {
     std::filesystem::remove(path);
 }
 
+void testBindingAuthority() {
+    const std::vector<input::Action> actions = {{"move", "Move", "game", {}, false}};
+    const auto key = input::bindingKey(actions[0]);
+    TestSyncStore launcher;
+    TestSyncStore native;
+    launcher.values[key] = {"key:A"};
+    native.values[key] = {"key:B"};
+    const auto comparison = input::bindingAuthorityBaseline(actions, launcher.values, native.values,
+                                                            input::BindingSyncAuthority::kNative);
+    input::BindingSyncCoordinator sync;
+    CHECK(sync.synchronize(actions, comparison, launcher, native, {}, true).status ==
+          input::BindingSyncStatus::kApplied);
+    CHECK(launcher.values == native.values && launcher.saved == native.values);
+    const auto equal = input::bindingAuthorityBaseline(actions, launcher.values, native.values,
+                                                       input::BindingSyncAuthority::kLauncher);
+    launcher.saved.clear();
+    CHECK(sync.synchronize(actions, equal, launcher, native, {}, true).status == input::BindingSyncStatus::kApplied);
+    CHECK(launcher.saved == native.values);
+    CHECK(input::bindingAuthorityBaseline(actions, {}, native.values, input::BindingSyncAuthority::kNative).empty());
+}
+
 void testBindingSyncTransaction() {
     const std::vector<input::Action> actions = {{"move", "Move", "game", {"key:W"}, false},
                                                 {"fire", "Fire", "game", {"mouse:left"}, false}};
@@ -1332,6 +1353,7 @@ static const reluva::test::Suite kSuite(
     "common.unit.input_actions",
     {
         {"config binding adapter", [](const std::filesystem::path &dir) { testConfigBindingAdapter(dir); }},
+        {"binding authority", [](const std::filesystem::path &) { testBindingAuthority(); }},
         {"binding sync transaction", [](const std::filesystem::path &) { testBindingSyncTransaction(); }},
         {"binding sync safety", [](const std::filesystem::path &) { testBindingSyncSafety(); }},
         {"binding reconciliation", [](const std::filesystem::path &) { testBindingReconciliation(); }},

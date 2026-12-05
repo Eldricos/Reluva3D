@@ -3185,6 +3185,65 @@ void Launcher::drawInputBindings() {
             }
             ImGui::PopID();
         }
+        if (_config.get(_bindingsTarget, "engine") == "idtech3" && gameId == "stvef") {
+            ImGui::SeparatorText("Native controls (experimental)");
+            ImGui::TextWrapped("Synchronize supported base-game controls on launch and return. Mods and opaque native "
+                               "commands are excluded. Save pending binding edits before choosing an authority.");
+            const bool enabled = _config.get(_bindingsTarget, "native_binding_sync") == "1";
+            const auto request = _config.get(_bindingsTarget, "native_binding_sync_request");
+            if (!request.empty())
+                ImGui::TextWrapped("Pending next launch: %s", request.c_str());
+            auto requestSync = [&](const std::string &authority) {
+                const auto previous = _config;
+                _config.set(_bindingsTarget, "native_binding_sync", "1");
+                _config.set(_bindingsTarget, "native_binding_sync_request", authority);
+                if (Error err = _config.save()) {
+                    _config = previous;
+                    _bindingError = err.message;
+                } else {
+                    _inputBindingsOpen = false;
+                    cancelCapture();
+                }
+            };
+            if (ImGui::Button("Import native controls..."))
+                ImGui::OpenPopup("Confirm native controls");
+            if (ImGui::BeginPopupModal("Confirm native controls", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+                ImGui::TextWrapped("On next launch, prefer supported native bindings over saved launcher bindings. "
+                                   "Unsupported actions are preserved. Unsaved editor changes are discarded.");
+                if (ImGui::Button("Confirm import")) {
+                    requestSync("native");
+                    ImGui::CloseCurrentPopup();
+                }
+                ImGui::SameLine();
+                if (ImGui::Button("Cancel"))
+                    ImGui::CloseCurrentPopup();
+                ImGui::EndPopup();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Export launcher controls..."))
+                ImGui::OpenPopup("Confirm launcher controls");
+            if (ImGui::BeginPopupModal("Confirm launcher controls", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+                ImGui::TextWrapped("On next launch, prefer explicitly saved target bindings for supported actions. "
+                                   "Occupied or unsupported native keys cause rejection. Unsaved edits are discarded.");
+                if (ImGui::Button("Confirm export")) {
+                    requestSync("launcher");
+                    ImGui::CloseCurrentPopup();
+                }
+                ImGui::SameLine();
+                if (ImGui::Button("Cancel"))
+                    ImGui::CloseCurrentPopup();
+                ImGui::EndPopup();
+            }
+            if (enabled && ImGui::Button("Disable native synchronization")) {
+                const auto previous = _config;
+                _config.unset(_bindingsTarget, "native_binding_sync");
+                _config.unset(_bindingsTarget, "native_binding_sync_request");
+                if (Error err = _config.save()) {
+                    _config = previous;
+                    _bindingError = err.message;
+                }
+            }
+        }
         if (ImGui::Button("Reset all defaults")) {
             _pendingBindings.clear();
             cancelCapture();

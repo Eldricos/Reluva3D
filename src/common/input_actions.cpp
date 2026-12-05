@@ -573,10 +573,25 @@ void ConfigBindingAdapter::finishTransaction() {
     _written.clear();
 }
 
+BindingSnapshot bindingAuthorityBaseline(const std::vector<Action> &actions, const BindingSnapshot &launcher,
+                                         const BindingSnapshot &native, BindingSyncAuthority authority) {
+    BindingSnapshot result;
+    for (const auto &action : actions) {
+        const auto key = bindingKey(action);
+        const auto l = launcher.find(key);
+        const auto n = native.find(key);
+        if (l == launcher.end() || n == native.end() || !validBindingList(l->second) ||
+            !validBindingList(n->second))
+            continue;
+        result.emplace(key, authority == BindingSyncAuthority::kNative ? l->second : n->second);
+    }
+    return result;
+}
+
 BindingSyncResult BindingSyncCoordinator::synchronize(const std::vector<Action> &actions,
                                                        const BindingSnapshot &baseline,
                                                        LauncherBindingAdapter &launcher, NativeBindingAdapter &native,
-                                                       const BindingAliases &aliases) {
+                                                       const BindingAliases &aliases, bool forceBaselineSave) {
     BindingSyncResult result;
     if (_busy) {
         result.status = BindingSyncStatus::kBusy;
@@ -636,7 +651,7 @@ BindingSyncResult BindingSyncCoordinator::synchronize(const std::vector<Action> 
     auto acknowledged = baseline;
     for (const auto &[key, tokens] : acknowledgedBindings(actions, nextLauncher, nextNative))
         acknowledged[key] = tokens;
-    if (acknowledged != baseline && !launcher.saveBaseline(acknowledged)) {
+    if ((forceBaselineSave || acknowledged != baseline) && !launcher.saveBaseline(acknowledged)) {
         rollback();
         return result;
     }

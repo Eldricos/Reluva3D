@@ -1253,3 +1253,15 @@ Initial enrollment and explicit conflict resolution UI remain outstanding;
 no automatic first-run import or overwrite occurs. Cross-file crash recovery
 and external file change detection remain open. A failed native save prevents
 baseline advancement. The normal exit save is retained for other settings.
+
+Initial enrollment and explicit conflict resolution are now available in the
+Elite Force input editor through confirmed native import or launcher export
+requests. Requests apply at the next base-game launch and are consumed once,
+even if validation rejects the operation. Launcher export selects only
+explicit target-local overrides; native import selects complete translated
+actions. Existing unsupported bindings are not enrolled. Equal values can
+be acknowledged without rewriting either binding table. Disable stops future
+synchronization without deleting native controls or baseline metadata. The
+editor closes on confirmation; unsaved changes are discarded as disclosed.
+Detailed per-action resolution and user-visible result reporting are still
+required. Native commands continue to be protected by adapter preflight.

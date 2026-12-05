@@ -115,8 +115,6 @@ Error Session::run() {
         for (const auto &action : PlayerInput::inputActions())
             if (baseline.count(input::bindingKey(action)))
                 enrolled.push_back(action);
-        if (enrolled.empty())
-            return;
         class SavedNativeAdapter : public input::NativeBindingAdapter {
         public:
             explicit SavedNativeAdapter(PageContext &context) : _context(context) {}
@@ -144,8 +142,43 @@ Error Session::run() {
         private:
             PageContext &_context;
         } native(ctx);
+        auto comparison = baseline;
+        const auto request = _target.bindingConfig->get(_target.target, "native_binding_sync_request");
+        const bool explicitNative = request == "native";
+        const bool explicitLauncher = request == "launcher";
+        if (explicitNative || explicitLauncher) {
+            const auto actions = PlayerInput::inputActions();
+            const auto launcherValues = launcher.readBindings();
+            const auto nativeValues = native.readBindings();
+            // Only explicit launcher bindings are eligible when choosing
+            // launcher authority; missing keys mean native defaults.
+            enrolled.clear();
+            for (const auto &action : actions) {
+                const auto key = input::bindingKey(action);
+                if (nativeValues.count(key) && launcherValues.count(key) &&
+                    (explicitNative || _target.bindingConfig->has(_target.target, key)))
+                    enrolled.push_back(action);
+            }
+            const auto selected = input::bindingAuthorityBaseline(
+                enrolled, launcherValues, nativeValues,
+                explicitNative ? input::BindingSyncAuthority::kNative : input::BindingSyncAuthority::kLauncher);
+            for (const auto &[key, tokens] : selected)
+                comparison[key] = tokens;
+            // A request is one-shot even on failure; do not silently retry
+            // a destructive direction on a later launch or mod transition.
+            Config next = *_target.bindingConfig;
+            next.unset(_target.target, "native_binding_sync_request");
+            if (next.save()) {
+                log::warning("Cannot consume native binding synchronization request");
+                return;
+            }
+            *_target.bindingConfig = std::move(next);
+        }
+        if (enrolled.empty())
+            return;
         input::BindingSyncCoordinator coordinator;
-        const auto result = coordinator.synchronize(enrolled, baseline, launcher, native, {});
+        const auto result =
+            coordinator.synchronize(enrolled, comparison, launcher, native, {}, explicitNative || explicitLauncher);
         if (result.status != input::BindingSyncStatus::kApplied) {
             log::warning("Native binding synchronization did not complete");
             return;
