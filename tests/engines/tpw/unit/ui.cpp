@@ -254,19 +254,21 @@ void testPlayers(const std::filesystem::path &tmp) {
     CHECK(tpw::writePlayers({}, players));
 }
 
-// A burst of particles: 20 of them, drawn over a black screen in front
+// A burst of particles: as many as the effect says, drawn over a black screen in front
 // of the camera, gone once their life is over.
 void testParticles() {
     tpw::ParticleLibrary::Effect effect;
     effect.lifeMs = 1000;
     effect.colours.fill(0xffffffff);
+    effect.count = 20;
+    effect.size = 10;
     tpw::Particles particles;
     particles.burst(effect, {0, 0, 0}, 0);
     CHECK(particles.size() == 20);
     Surface screen;
     screen.create(64, 48, PixelFormat::kRGBA32);
     const soft3d::OrbitCamera camera({0, 0, 0}, 0, 0, 50, 64, 48);
-    particles.draw(screen, camera, 100);
+    particles.draw(screen, camera, 100, nullptr);
     bool lit = false;
     for (size_t i = 0; i < screen.pixels.size(); i += 4)
         lit = lit || screen.pixels[i] > 0;

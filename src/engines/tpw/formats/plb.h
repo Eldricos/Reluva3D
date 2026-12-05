@@ -27,6 +27,14 @@ public:
         /** A particle's colour over its life, first to last: A, R, G, B from the top byte down. */
         std::array<uint32_t, 16> colours{};
         uint32_t lifeMs = 0; // how long a particle lasts (word 29) *(inferred)*
+        /** Its particles' animation in the particle sprite (`Spr_pa`) and its frames (word 37's halves). */
+        int spriteAnimation = 0;
+        int spriteFrames = 0;
+        int count = 0; // particles a burst (word 30) *(guessed)*
+        int size = 0;  // a particle's size (word 8) *(guessed)*
+        int speed = 0; // how fast they fly off (word 23) *(guessed)*
+        /** How far apart they're born across x, y and z (words 17 to 19) *(guessed)*. */
+        std::array<int, 3> spread{};
         /** The record's words before its name, for what isn't worked out. */
         std::array<uint32_t, 70> words{};
     };

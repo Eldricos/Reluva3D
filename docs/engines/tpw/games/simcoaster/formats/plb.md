@@ -30,10 +30,27 @@ attractors, it seems *(guessed)*.
 
 | Offset | Size | Field |
 |---|---|---|
-| 0x00 | 4 × 54 | Its parameters: not worked out, but for word 29 |
+| 0x00 | 4 × 54 | Its parameters, by word: not all worked out; those that are below |
+| 0x20 | 4 | Word 8: a particle's size *(guessed)*: FW1explosion's small sparkles 6, Upgrade's large stars 30, BigSmokePuff 10 |
+| 0x44 | 4 × 3 | Words 17 to 19: how far apart its particles are born, across x, y and z *(guessed)*: FW1explosion 3 each way, Upgrade 873, LaserRing and GoldSparkles 312 and 310 across but little or none up |
+| 0x5C | 4 | Word 23: how fast they fly off *(guessed)*: FW1explosion 125, which bursts outwards in the recording; Upgrade 0, a cloud that stays |
 | 0x74 | 4 | Word 29: how long a particle lasts, in milliseconds *(inferred)*: the front end's sparkles, 3,000, last about 3 seconds in the recording |
+| 0x78 | 4 | Word 30: how many particles a burst *(guessed)*: never 0; FW1explosion 90, Upgrade 40, Notes 100 |
+| 0x94 | 4 | Word 37: the particles' animation in the particle sprite, low half, and its number of frames, high half *(confirmed)* |
+| 0x98 | 4 | Word 38: another effect's number, or -1 *(guessed)*: Twinkle's is 84, Twinkle2 |
+| 0xB4 | 4 | Word 45: another effect's number, or -1 *(guessed)*: FW1explosion's is 63, LaserRing; but Twinkle2's is 1 |
 | 0xD8 | 4 × 16 | A particle's colours over its life, first to last: A, R, G, B from the top byte down |
 | 0x118 | 40 | Its name, as "FW1explosion" |
+
+### Their pictures
+
+The particles are drawn from the sprite
+`esprites/Generic/Particles/Spr_pa` ([sprites.md](sprites.md)): word
+37 names its animation and how many frames it has, and every effect's
+frame count, in all 105, is that animation's own *(confirmed)*. Animation
+12, frames 70 to 85, is the four-pointed stars of the sparkles, Upgrade
+and the twinkles; 13 a blue icy splash; 14 a white flare; 11 smoke; 9
+and 5 fire.
 
 Effect 0 is "NULL"; 101 to 104 have no name. Among them: 1 "Sparks",
 19 "BeamUp", 36 "Notes", 60 "FW1explosion", 67 "GoldSparkles", 83
@@ -42,8 +59,9 @@ Effect 0 is "NULL"; 101 to 104 have no name. Among them: 1 "Sparks",
 ## In Reluva
 
 `ParticleLibrary` (`src/engines/tpw/formats/plb.cpp`) reads the effects'
-names, colours, the particles' lifetimes and their other words, for the
-front end's effects ([front-end.md](../systems/front-end.md#the-effects)).
+names, colours, the particles' lifetimes, sprites, numbers, sizes,
+speeds and spreads and their other words, for the front end's effects
+([front-end.md](../systems/front-end.md#the-effects)).
 The unit tests (`tpw.unit.formats`) read a library built in the test.
 
 ## Sources and checks
@@ -52,12 +70,15 @@ The unit tests (`tpw.unit.formats`) read a library built in the test.
   beside the scripts' `EVENT 2` instructions and the settings that name
   them (the speakers' 36 "Notes", the obstacles' 92 "BigSmokePuff").
 - **How it was checked:** the front end's sparkles drawn from it, set
-  beside the recording.
+  beside the recording; word 37's frame counts against `Spr_pa`'s
+  animations; the guessed words by which effects have large, small,
+  still or flying particles, and by Reluva's drawing set beside the
+  recording.
 
 ## Open questions
 
-- The parameters: how many particles, their speed, spread, size and
-  sprite; which words are which.
+- The other parameters, and the units of size, speed and spread:
+  Reluva's are set so the front end's particles look the recording's
+  size.
+- Whether words 38 and 45 start other effects, and when.
 - What the bytes after the records are.
-- Where the particles' pictures are, if they have any: no file in
-  `Data` looks like one.

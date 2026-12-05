@@ -284,10 +284,11 @@ None yet.
   walked ([sprites.md](formats/sprites.md#in-reluva)). A recording
   closer in, with the camera still, would settle it.
 
-- **How the front end's particles fly and look**: 20 a burst, small
-  stars, up to 6 units a second
-  ([front-end.md](systems/front-end.md#the-effects)).
-  Decoding the library's other parameters would settle it.
+- **How the front end's particles fly and look**: the library's words 8,
+  17 to 19, 23 and 30 read as size, spread, speed and count, in units
+  set to the recording ([plb.md](formats/plb.md#an-effect),
+  [front-end.md](systems/front-end.md#the-effects)). The game's own
+  particles drawn beside Reluva's at the same moment would settle it.
 
 - **How an effect picks its sound**: a group by the shares, a sound in
   it by a roll, at a volume between the group's two; the links not

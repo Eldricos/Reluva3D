@@ -11,26 +11,33 @@
 #include "engines/tpw/script/machine.h"
 #include "engines/tpw/sound_effects.h"
 #include "engines/tpw/ui/front_end.h"
+#include "engines/tpw/ui/sprites.h"
 #include "graphics/soft3d/view3d.h"
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace reluva::tpw {
 
 /**
- * Particles in flight: each from a burst of an effect, flying off at
- * random, its colour the effect's at its age, drawn as a small star
- * added onto the screen. See
+ * Particles in flight: each from a burst of an effect, born scattered
+ * about its point and flying off at random, drawn as the frame of the
+ * effect's sprite animation for its age, in the effect's colour for its
+ * age, added onto the screen. See
  * docs/engines/tpw/games/simcoaster/systems/front-end.md#the-effects.
  */
 class Particles {
 public:
     /** A burst of `effect`'s particles at a point of the game's space, at a time in milliseconds. */
     void burst(const ParticleLibrary::Effect &effect, const gfx::Vec3 &at, uint32_t now);
-    /** Draws the particles alive at `now` onto an RGBA32 surface, over what's there. */
-    void draw(Surface &screen, const soft3d::OrbitCamera &camera, uint32_t now) const;
+    /**
+     * Draws the particles alive at `now` onto an RGBA32 surface, over
+     * what's there, from the particle sprite (`Spr_pa`); a small cross
+     * each without it.
+     */
+    void draw(Surface &screen, const soft3d::OrbitCamera &camera, uint32_t now, const LoadedSprite *sprite) const;
     /** Lets go of the particles dead by `now`. */
     void forget(uint32_t now);
     size_t size() const { return _particles.size(); }
@@ -42,6 +49,8 @@ private:
         uint32_t born;
         uint32_t life;
         std::array<uint32_t, 16> colours;
+        int animation; // in the particle sprite
+        float size;    // units across
     };
     float random();
 
@@ -99,6 +108,7 @@ private:
     Script _script;
     std::unique_ptr<ScriptMachine> _machine;
     Particles _particles;
+    std::optional<LoadedSprite> _sprite;
     SoundEffects _sounds;
     audio::Mixer *_mixer = nullptr;
     std::vector<SoundStarted> _soundsStarted;

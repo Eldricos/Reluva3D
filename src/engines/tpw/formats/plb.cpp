@@ -17,6 +17,11 @@ constexpr size_t kWords = 70;
 constexpr size_t kNameSize = 40;
 constexpr size_t kColoursAt = 54; // in words: the last 16
 constexpr size_t kLifeAt = 29;
+constexpr size_t kSpriteAt = 37;
+constexpr size_t kCountAt = 30;
+constexpr size_t kSizeAt = 8;
+constexpr size_t kSpeedAt = 23;
+constexpr size_t kSpreadAt = 17;
 
 uint32_t u32(const std::vector<uint8_t> &d, size_t at) {
     return uint32_t(d[at]) | uint32_t(d[at + 1]) << 8 | uint32_t(d[at + 2]) << 16 | uint32_t(d[at + 3]) << 24;
@@ -41,6 +46,13 @@ Error ParticleLibrary::parse(const std::vector<uint8_t> &data) {
         for (size_t c = 0; c < e.colours.size(); ++c)
             e.colours[c] = e.words[kColoursAt + c];
         e.lifeMs = e.words[kLifeAt];
+        e.spriteAnimation = int(e.words[kSpriteAt] & 0xffff);
+        e.spriteFrames = int(e.words[kSpriteAt] >> 16);
+        e.count = int(e.words[kCountAt]);
+        e.size = int(e.words[kSizeAt]);
+        e.speed = int(e.words[kSpeedAt]);
+        for (size_t a = 0; a < 3; ++a)
+            e.spread[a] = int(e.words[kSpreadAt + a]);
         for (size_t c = 0; c < kNameSize && data[at + 4 * kWords + c]; ++c)
             e.name += char(data[at + 4 * kWords + c]);
         _effects.push_back(std::move(e));

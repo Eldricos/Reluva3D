@@ -92,19 +92,29 @@ yellow; from 36 s a white burst lights the well under the rising globe.
   ([md2.md](../formats/md2.md#the-nodes-uses)): 11 to 14 are the four
   helpers `Fx1` to `Fx4` round the star, under `Particle Pivot`, which
   the animation turns, so the sparkles trail round the octagon as in the
-  recording; 1 is `Dummy01`, 82 units over the well's middle
-  *(confirmed: the table's numbers)*.
+  recording; 1 is `Dummy01`, 82 units over the well's middle, by the
+  table's numbers *(confirmed)*.
 - **When:** the script's waits put its first sparkles 9.8 s after the
   game sets it going (`VAR_OBSTACLETRIG`); the recording has them 13.2 s
   after the path starts, so the game sets it about 3.4 s into the path
   *(inferred)*. The sparkles' 3-second lives, the library's, match how
   long the recording's linger after the last burst.
 
-What Reluva doesn't match yet: the particles' number, speed, size and
-look, which the library's other words must hold (it draws 20 a burst,
-small four-pointed stars, flying off at up to 6 units a second,
-*guessed*), and the bright flares at the emitters; the white burst in
-the well.
+- **The white burst** under the rising globe is the "Upgrade"
+  particles at `Dummy01`: in the recording, a cloud of large
+  white-blue four-pointed stars, drawn added onto the scene, as the
+  library's colours and its star animation draw them *(inferred)*.
+- **How they look:** each particle is a frame of the particle sprite's
+  animation the library names, by its age, tinted by the library's
+  colour for that age and added onto the scene; as many a burst as the
+  library says, born scattered and flying off as its words for spread
+  and speed say *(guessed)*: the words' units are set so the sparkles
+  and the burst come out the recording's size.
+
+What Reluva doesn't match yet: the bright flares at the four emitters,
+which may be the follow-on effect word 45 names
+([plb.md](../formats/plb.md#an-effect)); the sparkles' colours, more
+mixed in the recording; and its particles' exact sizes and spread.
 
 ### The sounds
 
@@ -306,10 +316,11 @@ screens, which the game-files test checks (`tpw.gamedata.frontend`).
 
 ## Open questions
 
-- The particles' parameters ([plb.md](../formats/plb.md)).
-- The white burst in the well. The script's `ADDOBJ 5 1 200 2` starts
-  a global sound, 200, the rides' `fireW000`, at emitter 1, and
-  `FADEOBJ 2` fades it ([script-instructions.md](script-instructions.md#effects-particles-and-sounds)):
+- The particles' other parameters and their units, and the flares at
+  the emitters ([plb.md](../formats/plb.md)).
+- The script's `ADDOBJ 5 1 200 2` starts a lasting global sound, 200,
+  the rides' `fireW000`, at emitter 1, and `FADEOBJ 2` fades it
+  ([script-instructions.md](script-instructions.md#effects-particles-and-sounds)):
   Reluva doesn't play lasting sounds yet.
 - When the game triggers the script, and what `VAR_SPEECHSTATUS` does;
   what makes the advisor say his lines when he does.

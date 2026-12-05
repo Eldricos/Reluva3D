@@ -77,9 +77,9 @@ None yet.
   saying seven of his lines, each once a park
   ([advisor.md](systems/advisor.md))
   ([PLAN.md](PLAN.md#phases), [park.md](systems/park.md)).
-- **The front end's opening**: its sparkles are drawn by guessed
-  numbers, size and speed, without the emitters' flares; the white burst
-  in the well isn't drawn; the advisor's portrait shows by the
+- **The front end's opening**: its sparkles and the white burst in the
+  well are drawn at guessed sizes, speeds and spreads, without the
+  emitters' flares; the advisor's portrait shows by the
   recording's times; the skip button jumps to the
   globe, a guess, and a key presses it too
   ([front-end.md](systems/front-end.md#the-portrait-and-the-button));

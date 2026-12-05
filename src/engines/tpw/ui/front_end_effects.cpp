@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// What the script asks for is the game's; how a particle flies and looks
-// isn't worked out from the library yet, and is sized to the recording:
+// What the script asks for is the game's, and a particle's sprite the
+// library's; how many, how big and how fast are guessed from the library's
+// words, set against the recording:
 // docs/engines/tpw/games/simcoaster/systems/front-end.md#the-effects.
 
 #include "engines/tpw/ui/front_end_effects.h"
@@ -18,6 +19,7 @@ namespace {
 
 constexpr const char *kScript = "levels/wIntro/obstacles/Camera/camera.RSE";
 constexpr const char *kLibrary = "Particle/Tp2.plb";
+constexpr const char *kSprite = "esprites/Generic/Particles/Spr_pa";
 constexpr const char *kTrigger = "VAR_OBSTACLETRIG";
 
 // The script's own waits put its first sparkles 9.8 s after it's set
@@ -30,13 +32,15 @@ constexpr int kParticleEvent = 2;
 constexpr int kSoundEvent = 5;
 constexpr const char *kSoundFolder = "global/sound";
 
-// A particle's flight and look *(guessed)*: so many units a second at
-// most, falling at so many a second each second, its star's arms so
-// long, as the recording's sparkles spread and look.
-constexpr float kSpeed = 6;
-constexpr float kFall = 3;
-constexpr float kArm = 1.2f;
-constexpr int kParticlesPerBurst = 20;
+// The library's units for a particle's size, speed and scatter
+// (guessed): set so the sparkles round the star and the burst in the
+// well come out the recording's size and spread.
+constexpr float kSizeUnit = 0.5f;
+constexpr float kSpeedUnit = 0.05f;
+constexpr float kSpreadUnit = 0.03f;
+// A particle's size spans this many of its sprite's pixels (guessed); the
+// stars' frames grow and shrink from 15 to 82 across.
+constexpr float kSpritePixels = 32;
 // Turns of the script a call: it gives way at each ENDSLICE and wait.
 constexpr int kMostTurns = 64;
 
@@ -57,17 +61,22 @@ float Particles::random() {
 }
 
 void Particles::burst(const ParticleLibrary::Effect &effect, const gfx::Vec3 &at, uint32_t now) {
-    for (int i = 0; i < kParticlesPerBurst; ++i) {
-        // A direction on the sphere, a speed up to kSpeed.
+    for (int i = 0; i < effect.count; ++i) {
+        gfx::Vec3 born = at;
+        for (size_t a = 0; a < 3; ++a)
+            born[a] += (random() - 0.5f) * float(effect.spread[a]) * kSpreadUnit;
+        // A direction on the sphere, a speed up to the effect's.
         const float z = 2 * random() - 1;
         const float turn = 6.2831853f * random();
         const float r = std::sqrt(std::max(0.0f, 1 - z * z));
-        const float speed = kSpeed * random();
-        _particles.push_back({at,
+        const float speed = float(effect.speed) * kSpeedUnit * random();
+        _particles.push_back({born,
                               {r * std::cos(turn) * speed, z * speed, r * std::sin(turn) * speed},
                               now,
                               std::max<uint32_t>(1, effect.lifeMs),
-                              effect.colours});
+                              effect.colours,
+                              effect.spriteAnimation,
+                              float(effect.size) * kSizeUnit});
     }
 }
 
@@ -75,29 +84,52 @@ void Particles::forget(uint32_t now) {
     std::erase_if(_particles, [now](const Particle &p) { return now >= p.born + p.life; });
 }
 
-void Particles::draw(Surface &screen, const soft3d::OrbitCamera &camera, uint32_t now) const {
+void Particles::draw(Surface &screen, const soft3d::OrbitCamera &camera, uint32_t now,
+                     const LoadedSprite *sprite) const {
     for (const Particle &p : _particles) {
         if (now < p.born || now >= p.born + p.life)
             continue;
         const float t = float(now - p.born) / 1000;
-        const gfx::Vec3 at{p.at[0] + p.velocity[0] * t, p.at[1] + p.velocity[1] * t - kFall * t * t / 2,
-                           p.at[2] + p.velocity[2] * t};
+        const gfx::Vec3 at{p.at[0] + p.velocity[0] * t, p.at[1] + p.velocity[1] * t, p.at[2] + p.velocity[2] * t};
         const soft3d::ViewVertex v = camera.toView(toViewerWorld(at));
         if (v.z < camera.nearZ)
             continue;
         const soft3d::ScreenVertex s = camera.project(v);
-        // Its colour along the ramp by its age.
-        const float age = float(now - p.born) / float(p.life) * float(p.colours.size() - 1);
-        const uint32_t colour = p.colours[std::min(p.colours.size() - 1, size_t(age))];
-        const int arm = std::max(1, int(kArm * camera.focal / v.z));
-        const int cx = int(s.x);
-        const int cy = int(s.y);
-        for (int d = -arm; d <= arm; ++d) {
-            const float weight = 1 - float(std::abs(d)) / float(arm + 1);
-            for (const auto &[x, y] : {std::pair{cx + d, cy}, std::pair{cx, cy + d}})
-                if (x >= 0 && y >= 0 && x < screen.w && y < screen.h && (d != 0 || x == cx))
-                    add(screen.row(y) + x * 4, colour, weight);
+        // Its colour along the ramp, and its frame along its animation, by its age.
+        const float age = float(now - p.born) / float(p.life);
+        const uint32_t colour = p.colours[std::min(p.colours.size() - 1, size_t(age * float(p.colours.size() - 1)))];
+        const float across = p.size * camera.focal / v.z;
+        const SpriteSet::Animation *animation = sprite && size_t(p.animation) < sprite->set.animations().size()
+                                                    ? &sprite->set.animations()[size_t(p.animation)]
+                                                    : nullptr;
+        if (!animation || animation->frames <= 0) {
+            const int arm = std::max(1, int(across / 2));
+            for (int d = -arm; d <= arm; ++d)
+                for (const auto &[x, y] : {std::pair{int(s.x) + d, int(s.y)}, std::pair{int(s.x), int(s.y) + d}})
+                    if (x >= 0 && y >= 0 && x < screen.w && y < screen.h)
+                        add(screen.row(y) + x * 4, colour, 1 - float(std::abs(d)) / float(arm + 1));
+            continue;
         }
+        const size_t frame =
+            size_t(animation->first + std::min(animation->frames - 1, int(age * float(animation->frames))));
+        if (frame >= sprite->sheet.frames().size())
+            continue;
+        const SpriteSheet::Frame &f = sprite->sheet.frames()[frame];
+        const float scale = across / kSpritePixels;
+        const int x0 = int(std::floor(s.x + float(f.left) * scale));
+        const int y0 = int(std::floor(s.y + float(f.top) * scale));
+        const int w = std::max(1, int(float(f.width) * scale));
+        const int h = std::max(1, int(float(f.height) * scale));
+        // The sprite's own light, tinted by the colour, added on.
+        for (int y = std::max(0, y0); y < std::min(screen.h, y0 + h); ++y)
+            for (int x = std::max(0, x0); x < std::min(screen.w, x0 + w); ++x) {
+                const int fx = std::min(f.width - 1, int(float(x - x0) / scale));
+                const int fy = std::min(f.height - 1, int(float(y - y0) / scale));
+                const SpriteSheet::Colour &c = sprite->sheet.palette()[f.pixels[size_t(fy * f.width + fx)]];
+                const float light = float(c.a) / 255 * float(std::max({c.r, c.g, c.b})) / 255;
+                if (light > 0)
+                    add(screen.row(y) + x * 4, colour, light);
+            }
     }
 }
 
@@ -115,6 +147,10 @@ Error FrontEndEffects::load(const SearchSet &files, const FrontEndScene &scene) 
         return err;
     if (Error err = _library.parse(data))
         return err;
+    _sprite.reset();
+    LoadedSprite sprite;
+    if (!sprite.load(files, kSprite))
+        _sprite = std::move(sprite);
     _sounds = SoundEffects();
     if (_sounds.load(files, kSoundFolder, SoundEffects::globalCategories()))
         _sounds = SoundEffects();
@@ -194,7 +230,7 @@ void FrontEndEffects::advance(uint32_t ms, float frame) {
 }
 
 void FrontEndEffects::draw(Surface &screen, const soft3d::OrbitCamera &camera, uint32_t ms) const {
-    _particles.draw(screen, camera, ms);
+    _particles.draw(screen, camera, ms, _sprite ? &*_sprite : nullptr);
 }
 
 } // namespace reluva::tpw

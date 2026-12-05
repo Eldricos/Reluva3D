@@ -801,6 +801,11 @@ void testParticleLibrary() {
     put32(b, 4, 320);
     const size_t second = 8 + 320;
     put32(b, second + 4 * 29, 3000);
+    put32(b, second + 4 * 37, 16u << 16 | 12);
+    put32(b, second + 4 * 30, 20);
+    put32(b, second + 4 * 8, 30);
+    put32(b, second + 4 * 23, 125);
+    put32(b, second + 4 * 18, 873);
     put32(b, second + 4 * 54, 0xa2f84400);
     put32(b, second + 4 * 69, 0xa0806bf0);
     const std::string name = "Twinkle";
@@ -810,6 +815,9 @@ void testParticleLibrary() {
     CHECK(library.effects().size() == 2 && library.effects()[1].name == "Twinkle");
     CHECK(library.effects()[1].lifeMs == 3000 && library.effects()[1].colours[0] == 0xa2f84400 &&
           library.effects()[1].colours[15] == 0xa0806bf0 && library.effects()[0].name.empty());
+    const ParticleLibrary::Effect &twinkle = library.effects()[1];
+    CHECK(twinkle.spriteAnimation == 12 && twinkle.spriteFrames == 16 && twinkle.count == 20 && twinkle.size == 30 &&
+          twinkle.speed == 125 && twinkle.spread[1] == 873 && twinkle.spread[0] == 0);
     CHECK(library.parse(Bytes(b.begin(), b.end() - 1)));
     Bytes size = b;
     put32(size, 4, 300);
