@@ -192,6 +192,7 @@ void testCopy(const fs::path &tmp) {
     const auto slot = tmp / "slot.sav";
     const std::vector<uint8_t> original{1, 2, 3};
     const std::vector<uint8_t> replacement{4, 5};
+    CHECK(!replaceSaveFile({}, original));
     CHECK(replaceSaveFile(slot, original));
     fs::create_directory(tmp / "slot.sav.part-0");
     std::ofstream(tmp / "slot.sav.part-0" / "data") << "recovery";
@@ -299,7 +300,7 @@ void testUpdateSchedule(const fs::path &tmp) {
     bool available = true;
     CHECK(desktop::checkUpdates(available, success, &cancelled) == "Update check cancelled.");
     CHECK(!available && !success);
-    desktop::recordUpdateCheck(config, now, "failure\nretry\t\x7f", false);
+    desktop::recordUpdateCheck(config, now, "failure\nretry\t\x7f end", false);
     CHECK(!desktop::updateCheckDue(config, now + 3599));
     CHECK(desktop::updateCheckDue(config, now + 3600));
     CHECK(desktop::updateCheckDue(config, now - 1));
@@ -307,7 +308,7 @@ void testUpdateSchedule(const fs::path &tmp) {
     Config reopened;
     CHECK(!reopened.load(tmp / "updates.ini"));
     CHECK(!desktop::updateCheckDue(reopened, now));
-    CHECK(reopened.get(Config::kGlobalSection, "update_check_result") == "failure retry  ");
+    CHECK(reopened.get(Config::kGlobalSection, "update_check_result") == "failure retry   end");
     reopened.set(Config::kGlobalSection, "update_checked_build", "different");
     CHECK(desktop::updateCheckDue(reopened, now));
     reopened.set(Config::kGlobalSection, "update_checked_build", desktop::version());

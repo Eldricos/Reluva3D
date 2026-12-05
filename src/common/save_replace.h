@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <span>
 #include <string>
 
@@ -17,6 +18,9 @@ namespace reluva {
 inline bool replaceSaveFile(const std::filesystem::path &file, std::span<const uint8_t> bytes,
                             std::span<const uint8_t> tail = {}) {
     namespace fs = std::filesystem;
+    const auto maxWrite = static_cast<uintmax_t>(std::numeric_limits<std::streamsize>::max());
+    if (file.empty() || file.filename().empty() || bytes.size() > maxWrite || tail.size() > maxWrite)
+        return false;
     std::error_code ec;
     if (!file.parent_path().empty())
         fs::create_directories(file.parent_path(), ec);
@@ -33,7 +37,8 @@ inline bool replaceSaveFile(const std::filesystem::path &file, std::span<const u
         }
         const auto partial = staging / "data";
         std::ofstream out(partial, std::ios::binary);
-        out.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
+        if (!bytes.empty())
+            out.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
         if (!tail.empty())
             out.write(reinterpret_cast<const char *>(tail.data()), std::streamsize(tail.size()));
         out.close();
