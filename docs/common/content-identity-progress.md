@@ -1493,6 +1493,64 @@ prove exact-limit acceptance or domain-specific oversized recovery
 for every format. New tests await CI. Historical attribution remains
 open; no change to metadata ceilings or engine resource budgets.
 
+### R1 historical implementation checkpoints
+
+The branch path histories for config.cpp, content_identity.cpp,
+content_profile.cpp, content_storage.h and content_transfer.cpp
+were inspected at df67a7c. The following commit IDs are actual
+path-history entries with relevant commit subjects. They supplement
+the pinned fixture index and recent correction checkpoints; they
+are not an exhaustive diff-level proof of first introduction.
+
+| Decision | Earlier implementation and correction checkpoints |
+|---|---|
+| A1 | 9b82d7041be2, 6c124079a19f, cc6597441da2 |
+| A2 | a646ea0d50fa, 004fa0ab30cb |
+| A3 | 0936b735e485 |
+| A4 | e48b4195a140, 4ddd6a792206 |
+| A5 | 0979f0c82350, aec811e6dd34, ea82c0b24b2a, c3c4b266f744 |
+| A6 | aec811e6dd34 |
+| A7 | 0979f0c82350, aec811e6dd34 |
+| A8 | 0936b735e485, 1aad8c5f1c1f |
+| B1 | 6bb4cc773433, 6c124079a19f |
+| B2 | 48f402cc86bb, 699138c767cd, 070499e37355, df67a7c |
+| B3 | 6bb4cc773433, cb2d5c11b4b7 |
+| B4 | e4e152ff63e5, cc6597441da2 |
+| B5 | 335f3a19c492, 56026ee68db2 |
+| B6 | 6c124079a19f, 56026ee68db2 |
+| B7 | 1aad8c5f1c1f, c4dc3eb1f5dc, 67028ecbf381 |
+| B8 | 0f84574e22de, 618919ce4ecf, 5fdfb1d5a2a3 |
+| C1 | b2b97ee551b4, 6674dc8b27dd |
+| C2 | 2bbd65686c04, 91fb2694a534, 4979f83b5284 |
+| C3 | dee4b6967909, 2a81c505ba80, f3bdc2ae31b1 |
+| C4 | 5162f2b64beb, c3a8fccc4def, a47e1ba855be |
+| C5 | 5725530a3abb, 911b927f25c7, a113393aae3e |
+| C6 | 1415754311a2, 182b208c85ed, d154d56b91d4 |
+| C7 | 6674dc8b27dd, 079ec7d7fc22, 11682d0aa259, f6148afea497 |
+| C8 | 8f35aeb72524, 0016230a6caa, 9d2e3453a638, 62bf6104e37e |
+| D1 | 1caa4400e620, f939e5518b1c |
+| D2 | f367cd4bfdea, 8f2c6a4975ab |
+| D3 | ea8999f66969, ecc15a35bff0, 98140bd6f4c1 |
+| D4 | 1aad8c5f1c1f, 1caa4400e620 |
+| D5 | 4fee0fe68f04, a6382d63f3a4, b3cc001bd40d |
+| D6 | ef3742b4cce8, a4bb31696f8d, 2241454a29dc, bb4415b744ec |
+| D7 | 1caa4400e620, 4fee0fe68f04 |
+| D8 | 335f3a19c492, ea8999f66969 |
+| E1 | c64f06b2f928, cb2d5c11b4b7, 0d8dc73805c1 |
+| E2 | 0979f0c82350, 4554585c50c2, 0d8dc73805c1 |
+| E3 | c64f06b2f928 |
+| E4 | c64f06b2f928, 0d8dc73805c1 |
+| E5 | c64f06b2f928, 0d8dc73805c1 |
+| E6 | 37bd43a4d5ab, 9711b88294a5, db976d2d5582 |
+| E7 | c64f06b2f928, 5c631dab6dcb, b3cc001bd40d |
+| E8 | 84c303ac768c, e8077d3503ce, 683b5e85e253, 7dac0e59a72a |
+
+Group F process evidence remains in the preceding Group F review.
+This completes a historical locator pass for all 40 implementation
+decisions. Exact historical diff verification remains outstanding.
+The latest portable and budget regressions are not yet verified
+by the earlier CI 2449 result. No acceptance status is upgraded.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
