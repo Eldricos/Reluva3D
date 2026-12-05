@@ -24,7 +24,14 @@ What Reluva does that hasn't been checked against the running original.
   Galak's shield (`npc spawn Galak_Mech` there, from
   `setviewpos -5788 -4296 1750 315`) matches a recording too: rings at
   its top, bands round its sides; only whole, as neither was hit hard
-  enough to bring it down.
+  enough to bring it down. In Reluva rockets bring it down, and it
+  comes back on `doom_shields`' flat floor once the player steps out of
+  its box. In the swamp it stays down: the game turns it back
+  on only when its 120-unit box (from 24 below his origin to 80 above)
+  starts clear of the world and bodies (`jk2gamex86.dll` 0x20063bd7)
+  *(from the code)*, and the ground there rises 10 to 16 units within
+  reach of where he stands. `notarget` doesn't stop it, but leaves him
+  standing where it fails. Not yet seen in the original.
   `give all` hands out the saber only after `developer 1` and
   `helpUsObi 1`; without them, `yavin_swamp` starts with one
   ([systems/sp-interface.md](systems/sp-interface.md),
