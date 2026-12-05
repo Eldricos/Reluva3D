@@ -354,10 +354,13 @@ std::vector<ObjectiveLine> MapScreen::objectiveLines() const {
 
 void MapScreen::addObjective(Objective o, int instigator) {
     // A protect or rescue objective's "$instigator" is the officer who set
-    // it off; else an officer by name (inferred).
-    if (lower(o.who) == "$instigator")
+    // it off, and becomes their name, as the original's saves have it
+    // (0x50c270); else an officer by name (inferred).
+    if (lower(o.who) == "$instigator") {
         o.officer = instigator;
-    else
+        if (instigator >= 0 && size_t(instigator) < _officers.size())
+            o.who = _team[_officers[size_t(instigator)].member].name();
+    } else
         for (const Officer &officer : _officers)
             if (_team[officer.member].name() == o.who || _team[officer.member].id == o.who)
                 o.officer = int(&officer - _officers.data());

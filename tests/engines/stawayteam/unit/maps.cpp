@@ -2071,7 +2071,8 @@ void testCombat() {
     CHECK(screen.selected() == -1);
     // Her spawn point's Spawn Action made an objective to protect her: it
     // has failed, and run its Fail Action.
-    CHECK(screen.objectives().size() == 1 && screen.objectives()[0].officer == 0);
+    CHECK(screen.objectives().size() == 1 && screen.objectives()[0].officer == 0 &&
+          screen.objectives()[0].who == "Ann");
     CHECK(screen.objectives()[0].status == ObjectiveStatus::kFailed && screen.partState(3).active);
     // With her down it goes back to its patrol. Bo, sent to shoot it
     // behind the wall, has it in reach (his phaser needs no sight) and
