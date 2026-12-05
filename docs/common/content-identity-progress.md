@@ -1073,6 +1073,20 @@ formatting and clang-tidy, including declaration and naming warnings.
 CI 2435 (c3c4b26) queued. Earlier runs 2420-2427 were cancelled, not
 verified. No new native test pass is claimed.
 
+### R1.6 target-bound storage and portable authority audit
+
+Add a target-aware persistent save deletion eligibility interface. It
+requires a current main snapshot, matching target identity, a usable
+retired profile in the derived management root, held target lifecycle
+lock and unchanged retention evidence. Reopening invalidates eligibility.
+No recursive deletion is performed. Existing lower-level observation
+remains available but is not authority to delete. Target-aware imports
+also reject mismatching configured engine/game identity where present.
+Managed reference inspection refuses unsupported required metadata.
+Add regressions for inactive/retired/reopened save eligibility and
+configured game mismatch. Native verification pending; CI 2430 still
+running, CI 2436 queued and intervening runs cancelled.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

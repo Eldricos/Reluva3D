@@ -495,6 +495,11 @@ Error checkImportTarget(const Config &config, const std::string &target, const C
         return e;
     if (config.get(target, "content.target_id") != draft.targetId || !validLocalContentId(draft.targetId))
         return Error::fail("Draft does not belong to the target");
+    const auto engine = config.get(target, "engine");
+    const auto game = config.get(target, "gameid");
+    if ((!engine.empty() && engine != draft.portable.engine) ||
+        (!game.empty() && game != draft.portable.game))
+        return Error::fail("Draft engine or game differs from target authority");
     std::vector<ContentProfileInventoryEntry> inventory;
     if (Error e = inspectContentProfileInventory(config, target, root, inventory))
         return e;
@@ -1083,6 +1088,8 @@ Error inspectManagedModReferences(const std::filesystem::path &main, const std::
         return Error::fail("Invalid main reference inventory request");
     Config current;
     if (Error e = current.loadStrict(main))
+        return e;
+    if (Error e = current.checkRequiredFeatures())
         return e;
     bool found = false;
     bool generation = false;

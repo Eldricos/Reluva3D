@@ -850,6 +850,8 @@ Error inspectContentProfileInventory(const Config &config, const std::string &ta
 Error inspectEmbeddedModReferences(const Config &config, std::string_view localId, bool &referenced) {
     if (!validLocalContentId(localId))
         return Error::fail("Invalid embedded reference identity");
+    if (Error e = config.checkRequiredFeatures())
+        return e;
     bool found = false;
     for (const auto &target : config.targets()) {
         std::set<std::string> profiles;
