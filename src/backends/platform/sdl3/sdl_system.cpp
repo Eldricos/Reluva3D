@@ -587,8 +587,8 @@ bool SdlSystem::waitForFocus(Event &out) {
            (_window && _display.pauseOnFocusLoss && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))) {
         if (!SDL_WaitEventTimeout(&ev, 50))
             continue;
-        if (ev.type == SDL_EVENT_QUIT ||
-            (ev.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && _window && ev.window.windowID == SDL_GetWindowID(_window))) {
+        if (ev.type == SDL_EVENT_QUIT || (ev.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && _window &&
+                                          ev.window.windowID == SDL_GetWindowID(_window))) {
             quit = true;
             break;
         }
