@@ -273,6 +273,11 @@ void MapScreen::state(StateIo &s) {
         s.io(e.beforeInactive);
         s.io(e.doTimer);
         s.io(e.recharge);
+        s.io(e.patrolLeft);
+        s.io(e.homing);
+        s.io(e.homeX);
+        s.io(e.homeY);
+        s.io(e.homeAngle);
         s.io(e.patrolAI);
         s.io(e.seenX);
         s.io(e.seenY);

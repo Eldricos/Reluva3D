@@ -4383,8 +4383,8 @@ void testProjectiles() {
 void testStates() {
     // Guards whose states' actions and transitions turn relays' arrows
     // on: one stunned (its Stun's transition), one with no Valid Targets,
-    // one that sees a body, one recharging, and one beamed out by its own
-    // alarm.
+    // one that sees a body, one recharging, one beamed out by its own
+    // alarm, and one going home to recharge.
     const auto bytesOf = [](const std::string &s) { return std::vector<uint8_t>(s.begin(), s.end()); };
     const auto guard = [](const std::string &name, int x, int y, float angle, const std::string &ai,
                           const std::string &more) {
@@ -4420,6 +4420,10 @@ void testStates() {
               "Current State=Recharge\nRecharge=CBorgStateRecharge\n{\nTime To Recharge=2\n}\n"
               "EndRecharge=CBorgStateEndRecharge\n{\nEnd Recharge AI=CGoForwardAI\n{\nDist to Move=50\n}\n}\n",
               "") +
+        guard("Homer", 500, 2500, 0.0f,
+              "Current State=Patrol\nPatrol=CBorgStatePatrol\n{\nTime to Patrol=1\n"
+              "Patrol AI=CGoForwardAI\n{\nDist to Move=60\n}\n}\n",
+              "") +
         lamp("Stun Start") + lamp("Stun Over") + lamp("Body Found") +
         "Level Part=CEntityBase\n{\nName=Away Team Spawn Point 1\nPosition X=300\nPosition Y=300\n}\n}\n}\n";
     MemoryArchive data;
@@ -4451,6 +4455,7 @@ void testStates() {
     // The prisoner, Ann beside it, doesn't take her for a target.
     run(1000);
     CHECK(enemies[1].state == "Patrol" && enemies[1].target < 0);
+    CHECK(enemies[5].state == "Patrol" && std::abs(enemies[5].x - 500.0f) > 20.0f);
     // Stunned by Ann: its Stun's Start Action; up again, the transition
     // from Stun and its Next State, Investigate, going to where she shot
     // from.
@@ -4469,6 +4474,10 @@ void testStates() {
     // The sleeper recharges its two seconds and patrols, its End Recharge
     // AI (going 50 forward) run only one update (0x426dc0).
     CHECK(enemies[4].state == "Patrol" && std::abs(enemies[4].x - 2500.0f) < 10.0f);
+    // The homer patrols its second away from home, then walks back, turns
+    // as it began and recharges (0x4297d0).
+    CHECK(enemies[5].state == "Recharge" && std::abs(enemies[5].x - 500.0f) < 1.0f &&
+          std::abs(enemies[5].y - 2500.0f) < 1.0f && enemies[5].angle == 0.0f);
     // Beamed out by an action naming it its instigator: gone once its warp
     // time's done.
     TextObject beam;

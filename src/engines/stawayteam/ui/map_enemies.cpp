@@ -14,6 +14,7 @@
 #include <array>
 #include <cctype>
 #include <cmath>
+#include <cstdio>
 #include <string_view>
 
 namespace reluva::stawayteam {
@@ -44,6 +45,8 @@ constexpr float kRetreatFarthest = 1.2f;
 constexpr float kTurnSpeed = 360.0f;
 // A walk's speed for a model without one, as the officers'.
 constexpr float kDefaultWalk = 36.4f;
+// How far before its home a Borg walks to, going to recharge (0x617320).
+constexpr float kBeforeHome = 38.0f;
 
 float number(const TextObject *o, const char *key, float fallback = 0.0f) {
     return o ? float(o->number(key).value_or(fallback)) : fallback;
@@ -95,6 +98,26 @@ void MapScreen::setupEnemies() {
                 e.y = p.y;
                 e.angle = p.angle;
                 e.state = stateKey(readText(ai, "Current State"));
+                // Home is where it began: a map's Start Position is 0, 0,
+                // set as the map begins (inferred).
+                const std::string start = readText(ai, "Start Position");
+                if (std::sscanf(start.c_str(), "%f,%f", &e.homeX, &e.homeY) != 2 ||
+                    (e.homeX == 0.0f && e.homeY == 0.0f)) {
+                    e.homeX = p.x;
+                    e.homeY = p.y;
+                }
+                e.homeAngle = number(p.object, "Start FacingAngle", p.angle);
+                // A map's patrol starts its count as it begins (inferred); a
+                // saved game's goes on with what was left, its How long have
+                // Patrolled counting down (0x429813).
+                const TextObject *patrol = ai->object("Patrol");
+                e.patrolLeft = number(patrol, _map.viewCorner ? "How long have Patrolled" : "Time to Patrol", -1.0f);
+                const TextObject *recharge = ai->object("Recharge");
+                // Its Current Recharge Time is what's left of its Time To
+                // Recharge (0x427e5a).
+                if (_map.viewCorner && number(recharge, "Time To Recharge", -1.0f) >= 0.0f)
+                    e.recharge = std::max(0.0f, number(recharge, "Time To Recharge") -
+                                                    number(recharge, "Current Recharge Time"));
                 // Killed before a save: lying dead, long past its fall.
                 if (e.state == stateKey("Dead"))
                     e.dead = kLongDead;
@@ -432,6 +455,53 @@ bool MapScreen::runAI(Enemy &e, const TextObject *ai, float seconds) {
     return true;
 }
 
+bool MapScreen::goHome(Enemy &e, float seconds) {
+    // Its Time to Patrol out, it walks to a spot before its home, steps
+    // onto it and turns as it began, then recharges (0x4297e3); with no
+    // way there it patrols on and tries again a second later (0x429932),
+    // and a way blocked on the walk puts it back on patrol likewise
+    // (0x429982). -1 patrols for good.
+    if (e.homing == 0) {
+        if (e.patrolLeft < 0.0f)
+            return false;
+        e.patrolLeft = std::max(0.0f, e.patrolLeft - seconds);
+        if (e.patrolLeft > 0.0f)
+            return false;
+        // 38 before it, the way it began facing (0x4297fa, 0x429885).
+        e.route =
+            route(e, e.homeX - std::cos(e.homeAngle) * kBeforeHome, e.homeY + std::sin(e.homeAngle) * kBeforeHome);
+        if (e.route.empty())
+            e.route = route(e, e.homeX, e.homeY);
+        if (e.route.empty() && std::hypot(e.homeX - e.x, e.homeY - e.y) >= 1.0f) {
+            e.patrolLeft = 1.0f;
+            return false;
+        }
+        e.homing = 1;
+    }
+    if (e.homing == 1 || e.homing == 2) {
+        if (!followRoute(e, seconds, false)) {
+            if (e.walking)
+                return true;
+            // Stopped by something in the way (inferred: 0x429982's flag).
+            e.route.clear();
+            e.homing = 0;
+            e.patrolLeft = 1.0f;
+            return false;
+        }
+        if (e.homing == 1) {
+            e.homing = 2;
+            e.route = {{e.homeX, e.homeY}};
+            return true;
+        }
+        e.homing = 3;
+    }
+    if (turnTo(e, e.homeAngle, kTurnSpeed, seconds)) {
+        e.homing = 0;
+        setState(e, "Recharge");
+    }
+    return true;
+}
+
 bool MapScreen::runs(const Enemy &e, const char *state) const {
     const TextObject *s = e.ai->object(state);
     return s && readText(s, "Move Mode") == "Run";
@@ -569,9 +639,14 @@ void MapScreen::setState(Enemy &e, const std::string &to) {
     }
     if (const TextObject *now = e.ai->object(next))
         runAction(now->object("Start Action"), itself, self);
-    // Patrol begins its Patrol AI again (0x429400, 0x42942a).
+    // Patrol begins its Patrol AI again and its Time to Patrol afresh
+    // (0x429400, 0x42942a, 0x42944d).
+    e.homing = 0;
+    if (next == "Recharge")
+        e.recharge = 0.0f;
     if (next == "Patrol") {
         const TextObject *patrol = e.ai->object("Patrol");
+        e.patrolLeft = number(patrol, "Time to Patrol", -1.0f);
         restartAI(e, e.patrolAI ? e.patrolAI : patrol ? patrol->object("Patrol AI") : nullptr);
     }
 }
@@ -955,6 +1030,8 @@ void MapScreen::updateEnemies(float seconds) {
             continue;
         }
         if (e.state == "Patrol") {
+            if (goHome(e, seconds))
+                continue;
             const TextObject *patrol = states->object("Patrol");
             runAI(e, e.patrolAI ? e.patrolAI : patrol ? patrol->object("Patrol AI") : nullptr, seconds);
             continue;

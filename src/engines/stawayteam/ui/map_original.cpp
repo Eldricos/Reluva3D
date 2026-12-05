@@ -100,8 +100,17 @@ std::unique_ptr<TextObject> MapScreen::originalLayer(ObjectIds &ids, double cloc
                                                 : e.maxHealth - e.health;
         setValue(*part, "Cur Damage", number(damage));
         setValue(*part, "Updates Since Relocate", std::to_string(e.settled));
-        if (TextObject *ai = copyOf(e.ai))
+        if (TextObject *ai = copyOf(e.ai)) {
             setValue(*ai, "Current State", e.alive() ? e.state : "Dead");
+            // Its home and its states' counts, which the program sets as
+            // the map begins and won't again in a saved one.
+            setValue(*ai, "Start Position", point(e.homeX, e.homeY));
+            if (TextObject *patrol = copyOf(e.ai->object("Patrol")))
+                setValue(*patrol, "How long have Patrolled", number(e.patrolLeft));
+            if (TextObject *recharge = copyOf(e.ai->object("Recharge")))
+                setValue(*recharge, "Current Recharge Time",
+                         number(std::max(0.0, recharge->number("Time To Recharge").value_or(-1.0) - e.recharge)));
+        }
         if (!e.alive()) {
             setValue(*part, "Cur Sequence", "Dead");
             setValue(*part, "Collideable", "0");

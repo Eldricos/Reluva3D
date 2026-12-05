@@ -1071,6 +1071,18 @@ and `End Action`, and `Current State` the one it starts in (`Patrol`).
   from its first only past its last or with `Restart Series Next Begin`
   (`0x55c9c0`), that AI begun again; a path at the corner nearest where
   the enemy stands, not the one it was making for.
+- **Going home to recharge** (`0x4297d0`): Patrol's `Time to Patrol`
+  (20 to 50 for Mission 13's Borg, -1 for good for most) is copied into
+  its `How long have Patrolled` as the state begins (`0x42944d`), which
+  counts it down, despite its name, to 0 (`0x429813`). Then it walks to
+  a spot 38 (`0x617320`) before where it began, the way it began facing
+  (the AI's `Start Position`, the part's `Start FacingAngle`), steps
+  onto its start, turns as it began, and goes to Recharge, state 1
+  (`0x429aa7`); its patrol isn't run meanwhile. With no way to either
+  spot it patrols on and tries again a second later (`0x429932`); the
+  walk stopped on the way, likewise (`0x429982`), the flag it tests
+  taken for the walk's being stopped *(inferred)*. A map's `Start
+  Position` is 0, 0, so set as it begins *(inferred)*.
 
 The program's AI code is traced only in part: how its state changes
 are made (below), its choice of a target ([The enemies](#the-enemies)'
@@ -1152,7 +1164,9 @@ In all the maps' 776 enemies:
   with no way there, anywhere round them, and with none, tries again a
   second on (`0x5530f0`, `0x5531a0`).
 - **Recharging** (`0x427e70`): its Recharge AI each frame, for its `Time
-  To Recharge` (none: for good), then End Recharge. A
+  To Recharge` (none: for good), then End Recharge; `Current Recharge
+  Time` is what's left of it, set from the Time To Recharge as it begins
+  (`0x427e5a`). A
   `CRechargeHealthAI` takes its `Hit Points` a second off the damage
   taken, to none (`0x43c610`); it's never done of itself.
 - **Their actions:** Start and End Actions on every state: the Alert's

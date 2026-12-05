@@ -308,14 +308,21 @@ public:
         // Whom it'll target, by their categories (its Targeting's Valid
         // Targets: Player, Team Member; none for a prisoner).
         std::string validTargets;
-        std::vector<size_t> bodiesSeen;       // the dead bodies it's looked at, not to again
-        float runAway = 0.0f;                 // seconds of running away left
-        float runRetry = 0.0f;                // seconds till it looks for a spot again; there, below 0
-        std::string onceSequence;             // played once and then held (Inactive's shutting down)
-        float onceTime = 0.0f;                // seconds into it
-        std::string beforeInactive;           // the state it goes back to, activated
-        float doTimer = -1.0f;                // DoSomething's repeat timer: seconds till it next acts
-        float recharge = 0.0f;                // seconds in Recharge, for its Time To Recharge
+        std::vector<size_t> bodiesSeen; // the dead bodies it's looked at, not to again
+        float runAway = 0.0f;           // seconds of running away left
+        float runRetry = 0.0f;          // seconds till it looks for a spot again; there, below 0
+        std::string onceSequence;       // played once and then held (Inactive's shutting down)
+        float onceTime = 0.0f;          // seconds into it
+        std::string beforeInactive;     // the state it goes back to, activated
+        float doTimer = -1.0f;          // DoSomething's repeat timer: seconds till it next acts
+        float recharge = 0.0f;          // seconds in Recharge, for its Time To Recharge
+        float patrolLeft = -1.0f;       // Patrol's seconds till it goes home to recharge; below 0 never
+        int homing = 0;                 // going home: 0 not, 1 to before its spot, 2 onto it, 3 turning
+        // Where it started, its home to recharge in (Debug/Start Position,
+        // Start FacingAngle).
+        float homeX = 0.0f;
+        float homeY = 0.0f;
+        float homeAngle = 0.0f;
         const TextObject *patrolAI = nullptr; // a CSetPatrolAIAction's, in place of its own
         // Where it last saw its target, to go after them.
         float seenX = 0.0f;
@@ -929,6 +936,9 @@ private:
     void attackOfficer(Enemy &e, int officer);
     // Walks `e` along its route; true once it's at its end.
     bool followRoute(Enemy &e, float seconds, bool running);
+    /** Takes a patrolling Borg home to recharge once its Time to Patrol is out.
+     * @return true while it's on its way, its patrol not run. */
+    bool goHome(Enemy &e, float seconds);
     // Whether an enemy's state moves it at a run (its Move Mode).
     bool runs(const Enemy &e, const char *state) const;
     // Sends `e` back to where its Retreat AI says, if it's hurt enough (its
