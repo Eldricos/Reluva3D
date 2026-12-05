@@ -639,8 +639,17 @@ void ShaderCache::draw(int material, const gfx::DrawCall &base, gfx::TextureId l
         case A::kPortal:
             call.fogDistance = d.portalRange;
             break; // see-through near, the stage's own far off
+        case A::kLightingSpecular:
+            // jk2sp.exe 0x47ba00: a model's own light, the level's from a
+            // fixed point (Quake III's).
+            call.alphaSource = gfx::ColorSource::kSpecular;
+            if (m.lighting != Lighting::kDiffuse) {
+                call.lightFromPoint = true;
+                call.lightDirection = {-960, 1980, 96};
+            }
+            break;
         default:
-            break; // identity, lightingSpecular: opaque
+            break; // identity: opaque
         }
 
         if (m.lighting == Lighting::kTwoD || m.lighting == Lighting::kTwoDMipmapped) {

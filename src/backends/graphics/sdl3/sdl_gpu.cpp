@@ -985,6 +985,7 @@ void SdlGpuRenderer::draw(const gfx::DrawCall &call) {
     put(vu.ambient, call.ambientLight);
     put(vu.directed, call.directedLight);
     put(vu.lightDir, call.lightDirection);
+    vu.lightDir[3] = call.lightFromPoint ? 1.0f : 0.0f;
     put(vu.eye, _eye);
     vu.eye[3] = call.time;
     put(vu.preRow0, call.preRow0);

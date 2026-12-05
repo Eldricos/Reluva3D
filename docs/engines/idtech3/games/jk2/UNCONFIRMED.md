@@ -21,7 +21,10 @@ What Reluva does that hasn't been checked against the running original.
   explosions, and the trails' shape and fade, match; so does the gun
   turning the flash's colour the one frame its light lasts (the
   blaster's red over barrel, scope and body, the disruptor's gold).
-  Galak's shield isn't compared yet.
+  Galak's shield (`npc spawn Galak_Mech` there, from
+  `setviewpos -5788 -4296 1750 315`) matches a recording too: rings at
+  its top, bands round its sides; only whole, as neither was hit hard
+  enough to bring it down.
   `give all` hands out the saber only after `developer 1` and
   `helpUsObi 1`; without them, `yavin_swamp` starts with one
   ([systems/sp-interface.md](systems/sp-interface.md),

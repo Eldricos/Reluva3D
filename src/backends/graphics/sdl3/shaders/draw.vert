@@ -46,7 +46,7 @@ layout(set = 1, binding = 0) uniform Draw {
     vec4 fogPlane; // xyz: normal out of the fog volume, w: its distance
     vec4 ambient;  // xyz: ambient light for the lighting colour source
     vec4 directed; // xyz: directed light
-    vec4 lightDir; // xyz: towards the light, world space
+    vec4 lightDir; // xyz: towards the light, world space; w 1: where the light is instead
     DeformData deforms[2];
 };
 
@@ -110,10 +110,18 @@ float noise4(vec4 p) {
     return mix(across[0], across[1], f.w);
 }
 
-vec4 source(float which, vec4 vertexColor, vec3 normal) {
+vec4 source(float which, vec4 vertexColor, vec3 normal, vec3 world) {
     int w = int(which + 0.5);
     if (w == 3)
         return vec4(clamp(ambient.rgb + directed.rgb * max(dot(normal, lightDir.xyz), 0.0), 0.0, 1.0), 1.0);
+    if (w == 4) {
+        // As a byte, cut down, as the original stores it.
+        vec3 toLight = lightDir.w > 0.5 ? normalize(lightDir.xyz - world) : lightDir.xyz;
+        vec3 reflected = normal * (2.0 * dot(normal, toLight)) - toLight;
+        float l = dot(reflected, normalize(eye.xyz - world));
+        l = max(l, 0.0);
+        return vec4(1.0, 1.0, 1.0, min(floor(l * l * l * l * 255.0), 255.0) / 255.0);
+    }
     return w == 1 ? vertexColor : (w == 2 ? vec4(1.0) - vertexColor : vec4(1.0));
 }
 
@@ -170,7 +178,7 @@ void main() {
     h = vec3(uv, 1.0);
     outUv = vec2(dot(postRow0.xyz, h), dot(postRow1.xyz, h));
 
-    outColor = vec4(source(mode.y, inColor, normal).rgb, source(mode.z, inColor, normal).a) * color;
+    outColor = vec4(source(mode.y, inColor, normal, world).rgb, source(mode.z, inColor, normal, world).a) * color;
     if (mode.w > 0.0)
         outColor = vec4(color.rgb, clamp(distance(world, eye.xyz) / mode.w, 0.0, 1.0));
     outWorld = world;

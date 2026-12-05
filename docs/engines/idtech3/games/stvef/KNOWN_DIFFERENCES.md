@@ -217,7 +217,7 @@ confirmed are in [UNCONFIRMED.md](UNCONFIRMED.md).
   ([rbsp.md](../../formats/rbsp.md),
   [shader.md](../../formats/shader.md)).
 - **Drawn approximately:** `rgbGen lightingDiffuse` uses vertex colours, and
-  `alphaGen portal`, `lightingSpecular` and `entity` are opaque. See
+  `alphaGen portal` and `entity` are opaque. See
   [shader.md](../../formats/shader.md).
 - **The console and its notify lines** (chat, messages at the top) are
   drawn in Reluva's own small font over a plain dark band, not in the

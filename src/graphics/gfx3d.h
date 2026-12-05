@@ -107,8 +107,11 @@ float evaluate(const Wave &wave, float time);
 enum class TexGen : uint8_t { kUv, kUv2, kEnvironment, kVector };
 // Where colour and alpha come from (times DrawCall::color). Lighting: the
 // draw call's ambient light, plus its directed light times how much the
-// normal faces the light's direction (alpha 1).
-enum class ColorSource : uint8_t { kConstant, kVertex, kOneMinusVertex, kLighting };
+// normal faces the light's direction (alpha 1). Specular (alpha only):
+// how straight the light reflects off the surface towards the camera, to
+// the 4th power; the light from lightDirection, or from the point it
+// holds when lightFromPoint.
+enum class ColorSource : uint8_t { kConstant, kVertex, kOneMinusVertex, kLighting, kSpecular };
 
 // Moves vertices on the GPU each frame.
 struct Deform {
@@ -174,6 +177,7 @@ struct DrawCall {
     Vec3 ambientLight{};
     Vec3 directedLight{};
     Vec3 lightDirection{0, 0, 1}; // towards the light, in world space
+    bool lightFromPoint = false;  // lightDirection is instead where it is
     // > 0: the fragment's alpha is instead clamp(distance from the camera
     // / fogDistance), for blending a fog colour over drawn geometry.
     float fogDistance = 0;
