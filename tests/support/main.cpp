@@ -73,15 +73,17 @@ int main(int argc, char **argv) {
     }
     std::vector<std::string> filters;
     std::string caseFilter;
+    bool filterCase = false;
     bool list = false;
     bool coveredBy = false;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         if (a == "--list")
             list = true;
-        else if (a.starts_with("--case="))
+        else if (a.starts_with("--case=")) {
+            filterCase = true;
             caseFilter = a.substr(7);
-        else if (a == "--covered-by")
+        } else if (a == "--covered-by")
             coveredBy = true;
         else if (a.rfind("--", 0) == 0)
             options().insert(a.substr(2));
@@ -123,7 +125,7 @@ int main(int argc, char **argv) {
         const int before = failures();
         size_t suiteCases = 0;
         for (const Case &c : s.cases) {
-            if (!caseFilter.empty() && c.first != caseFilter)
+            if (filterCase && c.first != caseFilter)
                 continue;
             ++suiteCases;
             ++casesRan;
@@ -145,7 +147,7 @@ int main(int argc, char **argv) {
                     suiteCases, static_cast<long long>(ms.count()));
         ++ran;
     }
-    if (!caseFilter.empty() && !casesRan) {
+    if (filterCase && !casesRan) {
         std::fprintf(stderr, "No case matches; reluva-tests --list lists them\n");
         return 1;
     }
