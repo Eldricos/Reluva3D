@@ -2055,23 +2055,43 @@ inspection remains an explicit limitation, not a claim of preservation.
 
 #### R1 acceptance gate
 
-- All 48 owner decisions recorded and accepted: complete.
+The preceding implementation checkpoints are historical observations,
+not the current outstanding-work register. The development ledger
+(content-identity-progress.md) records subsequent corrections,
+decision-level source and fixture evidence, and current CI results.
+
+- All 48 owner decisions recorded and accepted as design: complete.
 - Agreed R1 correction batches: candidate implemented; residual scope
   review required.
 - Later-package responsibilities assigned: recorded in traceability
   baseline and candidate review in the development ledger.
-- Post-correction consistency audit: candidate review recorded; exact
-  per-decision evidence attribution remains incomplete.
-- Required functional regression and failure-injection tests:
-  Linux and Windows suites passed at a9e8259, CI 2449.
-- Supported Windows/Linux/macOS verification: Linux and Windows passed;
-  macOS skipped, not verified.
+- Post-correction consistency audit: selected historical diff and
+  current fixture evidence indexed for A1-E8; F1-F8 process evidence
+  recorded. Exhaustive per-assertion attribution is not established.
+- Functional regression and failure-injection suites: Linux and
+  Windows each passed 262/262 at c9754a7, CI 47482816030.
+  This is suite-level evidence, not proof of every capability case.
+- Supported platform verification: Linux and Windows passed;
+  macOS skipped, not verified. Native privileged Windows SACL
+  preservation and universal power-loss durability are not established.
+- Mechanical checks: formatting, changed-file tidy, member splitting,
+  comments, license and docs passed at c9754a7; commits skipped.
 - Residual limitations and skips reviewed by owner: pending.
 - Explicit owner approval to close R1: pending.
 
-The source acceptance candidate is a9e82597629e1b63f62cb00066f5594d020929eb.
-CI 2449 passed all 21 executed jobs. Preserve that source checkpoint
-during acceptance review. R1 remains open; R2 and Phase 2 remain gated.
+The verified source candidate is c9754a781c1319e823ee126ecf22a62cc6d6d6dc.
+[CI 47482816030](https://github.com/Eldricos/Reluva3D/actions/runs/47482816030)
+passed all 21 executed jobs. Later warning corrections and the Unicode
+registry fixture through 7171b5123215a9fca4ce6ef88f3130d89f1213d6
+await their own verification. Preserve the verified checkpoint and
+do not attribute its results to later changes.
+
+Remaining owner dispositions concern native macOS verification,
+privileged Windows security metadata, filesystem and cooperating-writer
+limitations, inventory completeness and lifecycle authority boundaries.
+The ledger distinguishes these from later R2-R8 and engine obligations.
+An owner disposition cannot turn a skipped check into a passed check.
+R1 remains open; R2 and Phase 2 remain gated.
 
 ### Phase 2: integrated manager
 
