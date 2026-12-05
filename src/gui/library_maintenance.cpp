@@ -150,6 +150,16 @@ bool safeTarget(const std::string &name) {
     for (unsigned char c : name)
         if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_'))
             return false;
+    std::string upper = name;
+    for (char &c : upper)
+        if (c >= 'a' && c <= 'z')
+            c = static_cast<char>(c - 'a' + 'A');
+    // Windows reserves these names even when they are directory components.
+    if (upper == "CON" || upper == "PRN" || upper == "AUX" || upper == "NUL")
+        return false;
+    if (upper.size() == 4 && (upper.starts_with("COM") || upper.starts_with("LPT")) &&
+        upper[3] >= '0' && upper[3] <= '9')
+        return false;
     return true;
 }
 
@@ -226,6 +236,9 @@ Error backupGame(const Config &config, const std::string &target, const fs::path
 Error restoreGame(Config &config, const std::string &target, const fs::path &saveRoot, const fs::path &source) {
     if (!safeTarget(target) || !config.hasSection(target) || saveRoot.empty())
         return Error::fail("Invalid game target");
+    std::error_code sourceError;
+    if (!fs::is_directory(fs::symlink_status(source, sourceError)) || sourceError)
+        return failure("Invalid backup directory", source, sourceError);
     Config record;
     if (Error err = readRecord(source / "backup.ini", record))
         return err;
@@ -234,7 +247,7 @@ Error restoreGame(Config &config, const std::string &target, const fs::path &sav
         record.get("backup", "gameid") != config.get(target, "gameid"))
         return Error::fail("Backup belongs to a different game or has an unsupported format");
     std::error_code ec;
-    if (containsPath(saveRoot, source))
+    if (overlaps(saveRoot, source))
         return Error::fail("Choose a backup outside Reluva's saves directory");
     fs::create_directories(saveRoot, ec);
     if (ec)
@@ -246,6 +259,9 @@ Error restoreGame(Config &config, const std::string &target, const fs::path &sav
     const bool hasSaves = fs::exists(backupSaves, ec);
     if (ec)
         return failure("Cannot read backup", backupSaves, ec);
+    if (fs::is_symlink(fs::symlink_status(backupSaves, ec)))
+        return Error::fail("Backup saves must not be a symbolic link");
+    ec.clear();
     if (hasSaves) {
         if (Error err = copyTree(backupSaves, staged)) {
             removeStaging(staged);
@@ -319,6 +335,10 @@ Error exportLibrary(const Config &config, const fs::path &destination) {
 }
 
 Error importLibrary(Config &config, const fs::path &source, size_t &added, size_t &skipped) {
+    added = skipped = 0;
+    std::error_code sourceError;
+    if (!fs::is_directory(fs::symlink_status(source, sourceError)) || sourceError)
+        return failure("Invalid library export directory", source, sourceError);
     Config record;
     if (Error err = readRecord(source / "library.ini", record))
         return err;
