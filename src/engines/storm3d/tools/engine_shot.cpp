@@ -146,6 +146,14 @@ private:
                      : a.key == "space"     ? key::kSpace
                      : a.key == "enter"     ? key::kReturn
                      : a.key == "backspace" ? key::kBackspace
+                     : a.key == "left"      ? key::kLeft
+                     : a.key == "right"     ? key::kRight
+                     : a.key == "up"        ? key::kUp
+                     : a.key == "down"      ? key::kDown
+                     : a.key == "kp+"       ? key::kKpPlus
+                     : a.key == "kp-"       ? key::kKpMinus
+                     : a.key == "kp*"       ? key::kKpMultiply
+                     : a.key == "kp/"       ? key::kKpDivide
                                             : uint32_t(a.key[0]);
             break;
         }

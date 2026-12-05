@@ -563,7 +563,10 @@ return 0, so they go on as well.
   `showmethemoney` adds 2000 dilithium; the other cheats aren't
   followed. A line sent goes to the messages at the top left. In
   `engine-shot`'s scripts `key enter` presses Enter, and a letter typed
-  while text is taken is typed into it too.
+  while text is taken is typed into it too. `key left`, `right`, `up`
+  and `down` scroll, and `key kp+`, `kp-`, `kp*` and `kp/` zoom and turn
+  the camera, each press held a moment: turned round, a script reaches
+  units at the map's edge, where the camera stops short.
 
 ## Sources and checks
 

@@ -299,6 +299,21 @@ these phases start from, is in [formats/install.md](formats/install.md).
    once, but stood drained by Assimilators. Fixed on the way: a unit in
    a hiding nebula seen by every one of the player's ships in any such
    nebula, rather than only from as many nebulae deep within sight.
+   A Line in the Sand (finale1.bzn, the finale's second) was won: the
+   base held three Borg waves untouched; the Enterprise comes only once
+   the third wave's eight are all compromised (`start_rally_delay`),
+   which wanted its last battleship and cruiser hunted down, and arrives
+   alone beside a Borg group that kills it unless that group is cleared
+   first. Then the Borg went one group and base at a time, their
+   Diamonds first, as an Override on any of the five named ships loses
+   the mission, as the Avenger sent in with the fleet did; the yards'
+   Sovereigns made good the losses. After the last unit `have_we_won`,
+   the closing shots and SucceedMission followed. Units stop picking
+   their own targets past their weapons' reach, and the camera stops
+   short of the map's edge, so the last pod and mining station were
+   reached with the camera turned round. Still to check: during the
+   closing shots `attack_force3_target3` fired every pass, its force
+   long dead. Its run in the original is left.
    Left: the other missions played
    to their ends and set beside the original's, each wanting a script;
    the saves' records of stations, shots and effects checked on a save
