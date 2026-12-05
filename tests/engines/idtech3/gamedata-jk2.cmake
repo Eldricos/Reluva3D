@@ -180,7 +180,7 @@ elseif(STEP STREQUAL "jk2-sp-nar-shaddaa")
                -replay "${CMAKE_CURRENT_LIST_DIR}/data/routes/ns_streets.txt" -fixedclock -set helpUsObi 1 -next)
     record_run(ns_hideout "ran 100 frames" idtech3 sp-run "${base}" ns_hideout -saveload -tour 5000 -fixedclock -set helpUsObi 1
                -next)
-    record_run(ns_starpad "ran 100 frames" idtech3 sp-run "${base}" ns_starpad -saveload -tour 6000 -spare lando
+    record_run(ns_starpad "ran 100 frames" idtech3 sp-run "${base}" ns_starpad -saveload -tour 5000 -spare lando
                -spare cinematic20_kyle -spare cinematic20_lando
                -replay "${CMAKE_CURRENT_LIST_DIR}/data/routes/ns_starpad.txt" -fixedclock -set helpUsObi 1 -next)
 elseif(STEP STREQUAL "jk2-sp-bespin")

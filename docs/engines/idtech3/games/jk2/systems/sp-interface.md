@@ -401,10 +401,14 @@ neither the active force power nor lightning ran.
   name with its server flags and frame (how the panels were seen to
   take presses: not the first after a `setviewpos`). Two hidden
   cinematic actors that can't be hurt are spared by name, or the tour
-  fights them. `sp-run ns_starpad -tour 6000 -spare lando -spare
+  fights them. `sp-run ns_starpad -tour 5000 -spare lando -spare
   cinematic20_kyle -spare cinematic20_lando -replay
   tests/engines/idtech3/data/routes/ns_starpad.txt -set helpUsObi 1
-  -next` plays it to `maptransition bespin_undercity`.
+  -next` plays it to `maptransition bespin_undercity`. How the hangar
+  fight goes hangs on small things: with curved surfaces as solid as
+  the original's, a tour from 6000 leaves Lando shot dead at 126 s by
+  a Weequay it can't hit (from 7000 or 8000, also lost), while from
+  5000 or 9000 he lives.
 - **bespin_undercity:** opening the droid's door wakes an R5, whose
   death fails the mission (it's spared). It drives into the exit lift,
   presses the panel, backs up and switches on the lift's trigger; the
