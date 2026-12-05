@@ -2106,6 +2106,23 @@ platform branches are not inferred from suite success. The
 native macOS, privileged metadata, coordination and owner
 dispositions remain open; no R2 or Phase 2 gate is released.
 
+### R1 registry relocation consistency correction
+
+Commit d166e80 routes the immediate relocate API through
+inspectRelocation and confirmRelocation with existing package
+and metadata and no permission for metadata differences. This
+unifies missing-folder observation and replacement physical
+identity rechecking without changing the explicit caller
+coordination contract.
+
+CI 47555681995 on d166e80 passed 21 jobs; macOS and Commits
+were skipped. Linux job 145785246140 and Windows job
+145785246142 each reported zero failures out of 262 CTest
+entries, including identity, profile and transfer. Existing
+relocation fixtures passed; no new dedicated regression was
+added in this correction. CI 47552309181 on 615880c also passed.
+Remaining platform and owner dispositions are unchanged.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
