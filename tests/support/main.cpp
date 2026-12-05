@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstring>
+#include <exception>
 #include <set>
 
 namespace reluva::test {
@@ -134,13 +135,29 @@ int main(int argc, char **argv) {
             std::fflush(stderr);
             std::filesystem::path tmp = root / s.name / c.first;
             std::error_code ec;
-            std::filesystem::remove_all(tmp, ec);
-            std::filesystem::create_directories(tmp, ec);
             const int caseBefore = failures();
-            c.second(tmp);
+            std::filesystem::remove_all(tmp, ec);
+            if (ec) {
+                fail("Cannot clear test fixture: " + ec.message());
+                continue;
+            }
+            std::filesystem::create_directories(tmp, ec);
+            if (ec) {
+                fail("Cannot create test fixture: " + ec.message());
+                continue;
+            }
+            try {
+                c.second(tmp);
+            } catch (const std::exception &e) {
+                fail(std::string("Unhandled test exception: ") + e.what());
+            } catch (...) {
+                fail("Unhandled nonstandard test exception");
+            }
             if (failures() != caseBefore)
                 std::fprintf(stderr, "  in %s: %s\n", s.name.c_str(), c.first.c_str());
             std::filesystem::remove_all(tmp, ec);
+            if (ec)
+                fail("Cannot clean test fixture: " + ec.message());
         }
         const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
         std::printf("%s %s (%zu cases, %lld ms)\n", failures() == before ? "ok    " : "FAILED", s.name.c_str(),
