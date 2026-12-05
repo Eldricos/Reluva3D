@@ -17,6 +17,7 @@
 #include <deque>
 #include <fstream>
 #include <iterator>
+#include <limits>
 
 namespace {
 using namespace reluva;
@@ -40,6 +41,9 @@ void testLibraryLayout(const fs::path &) {
     CHECK(layout::gridColumns(432, 1) == 3);
     CHECK(layout::gridColumns(864, 2) == 3);
     CHECK(layout::gridColumns(100000, 1) == 32);
+    CHECK(layout::gridColumns(std::numeric_limits<float>::quiet_NaN(), 1) == 1);
+    CHECK(layout::gridColumns(432, std::numeric_limits<float>::infinity()) == 1);
+    CHECK(layout::dialogExtent(300, std::numeric_limits<float>::quiet_NaN()) == 1);
     CHECK(layout::actionHeight(20, 20, 13) == 1);
     CHECK(layout::actionHeight(400, 20, 13) == 260);
 }

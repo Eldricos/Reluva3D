@@ -28,6 +28,8 @@ inline float contrast(const float *a, const float *b) {
 }
 /** Clamp initial dialog dimensions to available viewport space. */
 inline float dialogExtent(float desired, float available) {
+    if (!std::isfinite(desired) || !std::isfinite(available))
+        return 1.0f;
     return std::max(1.0f, std::min(desired, available - 16.0f));
 }
 
@@ -37,6 +39,8 @@ inline bool narrow(float width, float scale) {
 }
 /** Keep grid column counts and tile dimensions within ImGui limits. */
 inline int gridColumns(float width, float scale) {
+    if (!std::isfinite(width) || !std::isfinite(scale))
+        return 1;
     return std::clamp(static_cast<int>(std::clamp(width / (144.0f * std::max(0.5f, scale)), 1.0f, 32.0f)), 1, 32);
 }
 /** Keep a visible details region while allowing the actions to scroll. */
