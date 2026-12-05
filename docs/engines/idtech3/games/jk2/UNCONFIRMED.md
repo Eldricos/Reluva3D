@@ -29,14 +29,18 @@ What Reluva does that hasn't been checked against the running original.
   Galak's shield (`npc spawn Galak_Mech` there, from
   `setviewpos -5788 -4296 1750 315`) matches a recording too: rings at
   its top, bands round its sides; only whole, as neither was hit hard
-  enough to bring it down. In Reluva rockets bring it down, and it
-  comes back on `doom_shields`' flat floor once the player steps out of
-  its box. In the swamp it stays down: the game turns it back
-  on only when its 120-unit box (from 24 below his origin to 80 above)
-  starts clear of the world and bodies (`jk2gamex86.dll` 0x20063bd7)
-  *(from the code)*, and the ground there rises 10 to 16 units within
-  reach of where he stands. `notarget` doesn't stop it, but leaves him
-  standing where it fails. Not yet seen in the original.
+  enough to bring it down. A recording on `doom_shields` (`npc spawn
+  Galak_Mech` from `setviewpos 2151 -1380 60 -135`, then shot from
+  `setviewpos 2280 -1256 60 -136`) shows it brought down, coming back,
+  and the generator destroyed; Reluva does the same there. Rockets take
+  100 each off the shield's 500, then hurt him; it comes back a few
+  seconds later, once its 120-unit box (from 24 below his origin to 80
+  above) starts clear of the world and bodies (`jk2gamex86.dll`
+  0x20063bd7). With it down, a rocket aimed about 4° above his torso hits
+  the antenna (`torso_antenna`, the generator): the generator explodes
+  and the shield never comes back. In the swamp it stays down, as the
+  ground rises 10 to 16 units within reach of his box. `notarget`
+  doesn't stop it, but leaves him standing where it fails.
   `give all` hands out the saber only after `developer 1` and
   `helpUsObi 1`; without them, `yavin_swamp` starts with one
   ([systems/sp-interface.md](systems/sp-interface.md),
