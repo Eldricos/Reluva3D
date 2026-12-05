@@ -2123,6 +2123,30 @@ relocation fixtures passed; no new dedicated regression was
 added in this correction. CI 47552309181 on 615880c also passed.
 Remaining platform and owner dispositions are unchanged.
 
+### R1 immediate relocation regression verification
+
+cfd670a extends the registry removal and relocation fixture with
+missing-destination and existing-source refusal, complete record
+preservation, metadata and game association retention across
+relocation and reload, and source asset retention after removal.
+CI 47559539028 exposed two Windows record comparison failures
+and two changed-file declaration readability findings. f0dc1d7
+uses the canonical destination path, matching folderPath, and
+isolates the declarations without relaxing the assertions.
+
+CI 47562717874 on f0dc1d7 passed 21 jobs, with macOS and Commits
+skipped. Windows job 145807472077 and Linux job 145807472154
+reported zero failures out of 262 CTest entries each, including
+identity, profile and transfer. Production code was unchanged
+in this regression correction.
+
+The import update and draft disposition review checked target
+locking, stale revision and draft checks, target-aware lifecycle
+authority, committed-only output adoption and refusal to abandon
+reservations with artifacts. Materialization internals and final
+acceptance reconciliation remain to be reviewed. Platform and
+owner dispositions remain open.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
