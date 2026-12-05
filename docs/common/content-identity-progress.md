@@ -2168,6 +2168,22 @@ production changes or acceptance waivers are made here.
 Profile lifecycle consistency and final decision reconciliation
 remain open.
 
+### R1 profile lifecycle publication authority
+
+Reviewed creation, duplication, rename, activation and retirement
+transitions. c32bc57 passes the held target lifecycle lock into
+the shared creation helper, checks the supplied main snapshot
+after occupied-ID collection and allocation, and checks the lock
+before profile publication. Rename now also checks its held lock
+before publication. Activation and retirement already check the
+lock before saving main configuration. ConfigOperationLock::check
+is const; all four creation helper callers were updated.
+
+These are additional observation checks, not atomic exclusion of
+non-cooperating writers. Fresh CI and targeted fault coverage
+remain necessary. Legacy migration publication internals and
+final decision reconciliation remain open.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
