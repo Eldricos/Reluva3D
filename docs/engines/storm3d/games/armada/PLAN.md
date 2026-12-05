@@ -288,6 +288,17 @@ these phases start from, is in [formats/install.md](formats/install.md).
    search's), a unit kept on a target no longer hostile (Locutus had
    chased the Enterprise into the Federation's base and died), and an
    inexhaustible moon (`mmooninf`) run dry like the others.
+   Once and Again (finale4.bzn, the finale's first) isn't won yet:
+   Spock's Galaxy (the map's `Vulcan`) and the Enterprise must reach the
+   Romulan starbase across the map, and the way the path planner takes,
+   west along the south, north at x 1900 past the nebula wall, then
+   round the asteroids' east end, has six scripted ambushes and
+   Diamonds whose Computer Override fails the mission on either ship:
+   `IsCompromised` reads the team the override gives it (0x436df0,
+   0x46e080), in the original too. Spock's ship reached 1168, 5357
+   once, but stood drained by Assimilators. Fixed on the way: a unit in
+   a hiding nebula seen by every one of the player's ships in any such
+   nebula, rather than only from as many nebulae deep within sight.
    Left: the other missions played
    to their ends and set beside the original's, each wanting a script;
    the saves' records of stations, shots and effects checked on a save
