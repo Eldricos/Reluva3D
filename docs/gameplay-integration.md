@@ -1539,3 +1539,9 @@ wraps the search toolbar in narrow panels, bounds grid column counts,
 and uses the same launch eligibility checks in all three library views.
 The Continue Game tooltip guards against a cleared save list after launch.
 Layout geometry has deterministic unit coverage; visual DPI testing remains.
+
+Appearance refinement adds consistent control rounding and spacing, custom
+palette contrast feedback (opaque text against four backgrounds), a scale
+reset, DPI-aware initial dialog sizes bounded by the viewport, and shared
+icon rendering across library views. Contrast feedback is advisory, not
+an accessibility certification. Visual and controller navigation tests remain.

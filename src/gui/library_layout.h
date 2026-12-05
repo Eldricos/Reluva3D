@@ -4,6 +4,24 @@
 #include <cmath>
 
 namespace reluva::layout {
+/** Relative luminance of an sRGB colour. */
+inline float luminance(const float *rgb) {
+    auto linear = [](float v) {
+        v = std::clamp(v, 0.0f, 1.0f);
+        return v <= 0.04045f ? v / 12.92f : std::pow((v + 0.055f) / 1.055f, 2.4f);
+    };
+    return 0.2126f * linear(rgb[0]) + 0.7152f * linear(rgb[1]) + 0.0722f * linear(rgb[2]);
+}
+/** Contrast ratio between two opaque colours. */
+inline float contrast(const float *a, const float *b) {
+    const auto x = luminance(a), y = luminance(b);
+    return (std::max(x, y) + 0.05f) / (std::min(x, y) + 0.05f);
+}
+/** Clamp initial dialog dimensions to available viewport space. */
+inline float dialogExtent(float desired, float available) {
+    return std::max(1.0f, std::min(desired, available - 16.0f));
+}
+
 /** Choose a single-pane layout when two usable panels cannot fit. */
 inline bool narrow(float width, float scale) {
     return width < 580.0f * std::max(0.5f, scale);

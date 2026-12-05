@@ -1018,29 +1018,9 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
             const std::string label = (isFavourite(_config, name) ? "* " : "") + cells.at(name)[kName];
-            // A small, deterministic game-specific tile when no artwork is bundled.
             const auto iconPos = ImGui::GetCursorScreenPos();
             const float iconSize = ImGui::GetTextLineHeight();
-            const auto gameId = _config.get(name, "gameid", name);
-            unsigned hash = 2166136261u;
-            for (unsigned char c : gameId)
-                hash = (hash ^ c) * 16777619u;
-            const ImU32 color = available
-                                    ? IM_COL32(70 + (hash & 63), 70 + ((hash >> 8) & 63), 90 + ((hash >> 16) & 63), 255)
-                                    : IM_COL32(75, 75, 75, 255);
-            if (auto *texture = gameIcon(name)) {
-                ImGui::GetWindowDrawList()->AddImage(
-                    (ImTextureID)(intptr_t)texture, iconPos, ImVec2(iconPos.x + iconSize, iconPos.y + iconSize),
-                    ImVec2(0, 0), ImVec2(1, 1), available ? IM_COL32_WHITE : IM_COL32(150, 150, 150, 130));
-            } else {
-                ImGui::GetWindowDrawList()->AddRectFilled(iconPos, ImVec2(iconPos.x + iconSize, iconPos.y + iconSize),
-                                                          color, 3);
-                const char initial[] = {
-                    label.empty() ? '?' : static_cast<char>(SDL_toupper(static_cast<unsigned char>(label[0]))), 0};
-                ImGui::GetWindowDrawList()->AddText(
-                    ImVec2(iconPos.x + (iconSize - ImGui::CalcTextSize(initial).x) * 0.5f, iconPos.y),
-                    ImGui::GetColorU32(ImGuiCol_Text), initial);
-            }
+            drawLibraryIcon(name, label, iconSize, available);
             ImGui::SetCursorScreenPos(ImVec2(iconPos.x + iconSize + ImGui::GetStyle().ItemInnerSpacing.x, iconPos.y));
             if (ImGui::Selectable((label + "##game").c_str(), _selected == name,
                                   ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick)) {
@@ -3839,7 +3819,8 @@ void Launcher::drawGameSettingsWindow() {
         return;
     }
     const float scale = ImGui::GetStyle().FontScaleDpi;
-    ImGui::SetNextWindowSize(ImVec2(460 * scale, 560 * scale), ImGuiCond_FirstUseEver);
+    const auto work = ImGui::GetMainViewport()->WorkSize;
+    ImGui::SetNextWindowSize(ImVec2(layout::dialogExtent(460 * scale, work.x), layout::dialogExtent(560 * scale, work.y)), ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Game Settings", &_gameSettingsOpen)) {
         ImGui::TextWrapped("%s", _config.get(_gameSettingsTarget, "description", _gameSettingsTarget).c_str());
         drawOptions();
@@ -4139,7 +4120,9 @@ void Launcher::drawGameContext(const std::string &target) {
 void Launcher::drawCollectionsWindow() {
     if (!_collectionsOpen)
         return;
-    ImGui::SetNextWindowSize(ImVec2(400, 340), ImGuiCond_FirstUseEver);
+    const auto work = ImGui::GetMainViewport()->WorkSize;
+    const float scale = ImGui::GetStyle().FontScaleDpi;
+    ImGui::SetNextWindowSize(ImVec2(layout::dialogExtent(400 * scale, work.x), layout::dialogExtent(340 * scale, work.y)), ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Collections", &_collectionsOpen)) {
         ImGui::TextWrapped("Create collections, then right-click games to add or remove them. "
                            "Deleting a collection never removes games.");
@@ -4259,17 +4242,19 @@ void Launcher::drawLibraryIcon(const std::string &target, const std::string &lab
                                : IM_COL32(75, 75, 75, 255);
         draw->AddRectFilled(pos, end, color, 3);
         const char initial[] = {
-            label.empty() ? '?' : static_cast<char>(SDL_toupper(static_cast<unsigned char>(label[0]))), 0};
+            label.empty() || static_cast<unsigned char>(label[0]) >= 128 ? '?' : static_cast<char>(SDL_toupper(static_cast<unsigned char>(label[0]))), 0};
         const auto text = ImGui::CalcTextSize(initial);
         draw->AddText(ImVec2(pos.x + (size - text.x) / 2, pos.y + (size - text.y) / 2),
-                      ImGui::GetColorU32(ImGuiCol_Text), initial);
+                      IM_COL32_WHITE, initial);
     }
 }
 
 void Launcher::drawColumnSettings() {
     if (!_columnsOpen)
         return;
-    ImGui::SetNextWindowSize(ImVec2(340, 420), ImGuiCond_FirstUseEver);
+    const auto work = ImGui::GetMainViewport()->WorkSize;
+    const float scale = ImGui::GetStyle().FontScaleDpi;
+    ImGui::SetNextWindowSize(ImVec2(layout::dialogExtent(340 * scale, work.x), layout::dialogExtent(420 * scale, work.y)), ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Library columns", &_columnsOpen)) {
         ImGui::TextWrapped("Choose the columns shown in the game list. Name is always visible.");
         for (int i = 0; i < kColumnCount; ++i) {
@@ -4394,7 +4379,7 @@ void Launcher::drawSettingsWindow() {
     drawAppearanceSettings();
     drawDesktopSettings();
     ImGui::BeginDisabled(_pickInProgress || _importRunning || _maintenanceRunning || _moveRunning ||
-                         _importPlan.has_value());
+                         _portableMigrationRunning || _importPlan.has_value());
     if (ImGui::Button("Export Library..."))
         pickMaintenance(Pick::kExportLibrary);
     ImGui::SameLine();
@@ -4492,7 +4477,9 @@ void Launcher::saveLibraryFolders() {
 void Launcher::drawLibraryFolders() {
     if (!_libraryFoldersOpen)
         return;
-    ImGui::SetNextWindowSize(ImVec2(540, 360), ImGuiCond_FirstUseEver);
+    const auto work = ImGui::GetMainViewport()->WorkSize;
+    const float scale = ImGui::GetStyle().FontScaleDpi;
+    ImGui::SetNextWindowSize(ImVec2(layout::dialogExtent(540 * scale, work.x), layout::dialogExtent(360 * scale, work.y)), ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Library folders", &_libraryFoldersOpen)) {
         ImGui::TextWrapped("All registered games appear together. Choose the default for new imports.");
         const bool busy =
@@ -5137,6 +5124,14 @@ void Launcher::applyAppearance() {
         c[ImGuiCol_TitleBg] = c[ImGuiCol_TitleBgActive] = color(_customPanel);
         c[ImGuiCol_SeparatorHovered] = c[ImGuiCol_SeparatorActive] = color(_customAccent);
     }
+    style.WindowRounding = 6;
+    style.ChildRounding = 4;
+    style.FrameRounding = 4;
+    style.PopupRounding = 5;
+    style.GrabRounding = 3;
+    style.ScrollbarRounding = 5;
+    style.ItemSpacing = ImVec2(8, 6);
+    style.FramePadding = ImVec2(8, 5);
     const float scale = _dpiScale * _interfaceScale;
     style.ScaleAllSizes(scale);
     style.FontScaleDpi = scale;
@@ -5161,6 +5156,13 @@ void Launcher::drawAppearanceSettings() {
     if (_theme == "custom") {
         for (const auto &[key, rgb] : palette)
             changed |= ImGui::ColorEdit3(key, rgb);
+        const float ratio = std::min({layout::contrast(_customText, _customBackground),
+                                      layout::contrast(_customText, _customPanel),
+                                      layout::contrast(_customText, _customButton),
+                                      layout::contrast(_customText, _customSelection)});
+        ImGui::Text("Minimum text contrast: %.2f:1", ratio);
+        if (ratio < 4.5f)
+            ImGui::TextWrapped("Some custom colours may be difficult to read. Aim for at least 4.5:1 contrast.");
         if (ImGui::Button("Reset custom colours")) {
             const float defaults[][3] = {{.26f, .52f, .85f}, {.08f, .09f, .11f}, {.94f, .94f, .94f},
                                          {.12f, .13f, .16f}, {.19f, .36f, .62f}, {.20f, .30f, .45f}};
@@ -5175,6 +5177,10 @@ void Launcher::drawAppearanceSettings() {
         changed = true;
     }
     ImGui::TextWrapped("Interface scale is relative to display DPI and does not change game resolution.");
+    if (ImGui::Button("Reset interface scale")) {
+        _interfaceScale = 1.0f;
+        changed = true;
+    }
     if (ImGui::Button("Reset sidebar width")) {
         _sidebarWidth = 240.0f;
         changed = true;

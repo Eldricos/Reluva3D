@@ -21,6 +21,12 @@ using namespace reluva;
 namespace fs = std::filesystem;
 
 void testLibraryLayout(const fs::path &) {
+    const float black[] = {0, 0, 0}, white[] = {1, 1, 1};
+    CHECK(std::abs(layout::contrast(black, white) - 21.0f) < 0.001f);
+    CHECK(layout::contrast(white, white) == 1.0f);
+    CHECK(layout::dialogExtent(800, 600) == 584);
+    CHECK(layout::dialogExtent(300, 600) == 300);
+    CHECK(layout::dialogExtent(300, 0) == 1);
     CHECK(layout::narrow(579, 1));
     CHECK(!layout::narrow(580, 1));
     CHECK(layout::narrow(1000, 2));
