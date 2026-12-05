@@ -18,10 +18,10 @@ What Reluva does that hasn't been checked against the running original.
   alternate fire, and the saber's blade, glow and trail, are compared
   with a recording of the original in `yavin_swamp` (from
   `setviewpos -5914 -4174 1750 315`): the flashes, bolts, charges and
-  explosions, and the trails' shape and fade, match. The frame a muzzle
-  flash lights, the disruptor's gun turns gold as in the original, but
-  the blaster's red lands on its scope where the original's falls on
-  its lower body; why isn't known. Galak's shield isn't compared yet.
+  explosions, and the trails' shape and fade, match; so does the gun
+  turning the flash's colour the one frame its light lasts (the
+  blaster's red over barrel, scope and body, the disruptor's gold).
+  Galak's shield isn't compared yet.
   `give all` hands out the saber only after `developer 1` and
   `helpUsObi 1`; without them, `yavin_swamp` starts with one
   ([systems/sp-interface.md](systems/sp-interface.md),

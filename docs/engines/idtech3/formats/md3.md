@@ -122,8 +122,9 @@ The sum isn't capped; only each vertex's light is, after the ambient and
 the directed light for its normal are added. So the frame a muzzle flash
 lights, the gun takes its colour: the blaster's red, the disruptor's
 gold. Jedi Outcast's renderers do this *(from the code: jk2sp.exe
-0x470464, jk2mp.exe 0x4806b4; seen against a recording of the original,
-the disruptor's gold matching)*; Elite Force's are taken to do the same,
+0x470464, jk2mp.exe 0x4806b4; seen matching a recording of the
+original, the blaster's red and the disruptor's gold on the same parts of
+the gun)*; Elite Force's are taken to do the same,
 as Quake III's do *(inferred)*.
 
 Players are three models in one folder: `lower.md3`, `upper.md3`,
