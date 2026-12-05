@@ -88,6 +88,10 @@ void RaceScreen::startNetGame() {
     _garageForNet = false;
     releaseDriveInput();
     _netGame = true;
+    _paused = false;
+    _results = false;
+    _replaying = false;
+    _replayAccum = 0;
     _chatting = false;
     _ctx.sys.setTextInput(false);
     _life.stop();
@@ -270,6 +274,9 @@ void RaceScreen::startNetGame() {
 void RaceScreen::endNetGame() {
     releaseDriveInput();
     _netGame = false;
+    _paused = false;
+    _results = false;
+    _lastMs = 0;
     _chatting = false;
     _ctx.sys.setTextInput(false);
     _life.stop();

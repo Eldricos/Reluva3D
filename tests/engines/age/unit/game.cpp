@@ -13,6 +13,8 @@
 #include "tests/engines/age/support.h"
 #include "tests/support/zip_writer.h"
 
+#include <limits>
+
 using namespace reluva;
 using namespace reluva::age;
 using namespace reluva::age::test_support;
@@ -425,6 +427,26 @@ void testReplays(const std::filesystem::path &tmp) {
     r.frames[8].clutch = 2;
     CHECK(decodeReplay(encodeReplay(r), back));
     r.frames[8].clutch = .812345f;
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    const float infinity = std::numeric_limits<float>::infinity();
+    for (float dt : {-0.01f, 0.101f, nan, infinity}) {
+        Replay invalid = r;
+        invalid.frames.front().dt = dt;
+        CHECK(decodeReplay(encodeReplay(invalid), back));
+        CHECK(back.frames.size() == r.frames.size() && back.frames.front().dt == r.frames.front().dt);
+    }
+    for (float dt : {0.0f, 0.1f}) {
+        Replay valid = r;
+        valid.frames.front().dt = dt;
+        CHECK(!decodeReplay(encodeReplay(valid), back));
+        CHECK(back.frames.front().dt == dt);
+    }
+    Replay invalid = r;
+    invalid.marks.front()[0] = infinity;
+    CHECK(decodeReplay(encodeReplay(invalid), back));
+    invalid = r;
+    invalid.steerRate = nan;
+    CHECK(decodeReplay(encodeReplay(invalid), back));
     std::vector<uint8_t> cut = encodeReplay(r);
     cut.resize(cut.size() / 2);
     CHECK(decodeReplay(cut, back) && decodeReplay({1, 2, 3}, back));
