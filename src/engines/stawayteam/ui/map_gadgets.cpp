@@ -330,6 +330,18 @@ bool MapScreen::runGadgetAction(const TextObject *action, int instigator, int tr
     } else if (kind == "CGiveOneInventoryItemAction" || kind == "CGiveInventoryItemDefinitionAction") {
         giveItem(whoNamed(readText(action, "Who to give it to"), instigator, trigger),
                  readText(action, "Inventory Item Definition"), int(action->integer("Count").value_or(1)));
+    } else if (kind == "CRemoveInventoryAction" || kind == "CRemoveInventoryItemAction") {
+        // All they carry taken, or what's of the one definition: Mission
+        // 13's captives left with what it gives them after, as the original
+        // shows Sheila Thatcher with a hypospray and a medical tricorder.
+        const int who = whoNamed(readText(action, "Target"), instigator, trigger);
+        if (who >= 0 && size_t(who) < _officers.size()) {
+            Officer &o = _officers[size_t(who)];
+            const std::string only = readText(action, "Inventory Definition");
+            for (size_t i = o.items.size(); i-- > 0;)
+                if (kind == "CRemoveInventoryAction" || o.items[i].name == only)
+                    removeItem(o, i);
+        }
     } else if (kind == "CGiveInventoryItemAction") {
         if (const TextObject *item = action->object("Inventory Item"))
             giveItem(whoNamed(readText(action, "Who to give it to"), instigator, trigger),

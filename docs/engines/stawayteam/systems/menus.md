@@ -805,7 +805,7 @@ one, not yet loaded by the program *(inferred)*:
   hostage out, playing `dead`) is in the place of the officer's own
   `CPlayerAI`, which it holds as its `Original AI` and gives back when
   it's done (`0x5edfb0`). With the two side by side, the hostages loaded
-  standing *(inferred: the officer's idle playing over the task's)*.
+  standing, the officer's idle playing over the task's *(inferred)*.
 - **The `Roster`** as its files have it: in both retail saves, each
   officer's items are their starting roster's list, those not yet found
   and those on the team too; what an officer carries is on their part.

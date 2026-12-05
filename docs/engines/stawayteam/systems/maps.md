@@ -1248,7 +1248,11 @@ They tell one another, by actions:
 - **Who has what:** a map's part's `Inventory`, its `Inventory List`'s
   items' `Definition Index` (30 of Mission 01's 32 enemies have a
   weapon); a model's `Default Entity` has one too; the officers have the
-  roster's.
+  roster's. A `CRemoveInventoryAction` takes all its `Target` carries,
+  a `CRemoveInventoryItemAction` what's of its `Inventory Definition`:
+  Mission 13's six captives' spawn points take theirs, then give them
+  what the mission means them to have (Sheila Thatcher a Hypospray and
+  a Medical Tricorder, as the original shows her) *(inferred)*.
 - **Health:** a model's `Hit Points` (the Romulan's 100) less a part's
   `Cur Damage` (`+0x88`), the hurt it's taken: a hurt adds to it, up to
   the Hit Points, and one whose hurt has reached them is dead and takes
