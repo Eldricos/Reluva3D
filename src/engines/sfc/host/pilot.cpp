@@ -206,8 +206,7 @@ constexpr int kCaptureY = 43;
 constexpr int kAllMarinesX = 88;
 constexpr int kAllMarinesY = 217;
 // Told to unshield it, the ship fires from the range given, kStandOff
-// either way: Cuckoo's Egg's freighter (FSPh), its shield facing 5
-// boxes, was destroyed by the battleship's fifteen phasers at range 4.
+// either way: a volley at range 4 halved Cuckoo's Egg's freighter (FSPh).
 constexpr float kStandOff = 2.0f;
 constexpr float kBoardInside = 2.0f;
 
@@ -537,15 +536,13 @@ std::vector<Pilot::Action> Pilot::boarding(uint64_t frame, const Battle::Object 
         _shieldDown = true;
     const bool unshielding = _unshieldFrom > 0 && !_shieldDown;
     // Seen down, it's closed on as if to 2, as closing on 4 itself slowed to
-    // the freighter's speed short of it: Cuckoo's Egg's freighter, its facing
-    // down 1,150 frames, was still at 5.2 when it was destroyed among the
-    // asteroids, unfired on.
+    // the freighter's speed short of it: Cuckoo's Egg's, its facing down
+    // 1,150 frames, was still at 5.2.
     const float station = unshielding ? _unshieldFrom : _shieldDown ? kBoardInside : kBoardReach;
     steer(frame, player, *prize, prize->speed + kCatchUp * (range - station), out);
     if (unshielding) {
-        // Not from closer: the volley that brings it down there destroys it.
-        // Nor while marines sent are at work: a volley as they were destroyed
-        // Cuckoo's Egg's freighter, its hull at 0.44.
+        // Not from closer, nor while marines sent are at work: they take
+        // only a ship that lives.
         if (std::fabs(range - station) <= kStandOff && frame >= _beamAgain)
             fire(frame, player, *prize, out);
     } else if (range <= kBoardReach && frame >= _beamAgain) {

@@ -698,6 +698,38 @@ lines (each script carries every empire's) give the orders:
   three and fighting the rest: "Congratulations. You were asked to
   capture at three ISC freighters and you complied", 225 prestige and
   a bonus of 360, at 23:25 ([battle.md](battle.md#the-pilot)).
+- **Cuckoo's Egg** (`Uni_X4M2ACuckoo`): offered after A Thief In The
+  Night once the two wingmen were traded in at the Federation base
+  (SUPPLY, TRADE IN) and the battleship USS Richards (F-BB) moved on
+  alone at 15,226 prestige; on the other moves tried it wasn't
+  *(seen, not traced)*. Its goals, from its text: a lent destroyer,
+  506 Pompey, lures the ISC cruiser CL-17 into the asteroids, where it
+  can't see; the player meets the freighter FSPh-122, brings its
+  shields down, beams an intrusion team aboard, beams it back once the
+  equipment is altered, and leaves the system; the cruiser destroyed,
+  disabled or captured, the freighter destroyed or the flagship seen
+  each end it ("Mission aborted"). The battleship starts near (-1430,
+  1110) going west, the freighter near (1060, 1160) going south at
+  about 85 a thousand frames, the asteroids between x -300 and 1100, y
+  -400 and 700. Run past (-400, 1600) it met the freighter unseen by
+  frame 88,400, the cruiser lured away. Taken by marines, the freighter
+  was captured ("Objective complete. Target Captured") and the mission
+  aborted at once ("Mission aborted.", the debriefing's "You had bad
+  luck"). Beamed over instead: once a volley of one bank of three
+  Phaser-1 had brought the facing down ([battle.md](battle.md#the-pilot)),
+  the transporters (N), BEAM OUT (50, 427) and ENERGIZE (62, 380) three
+  times at range 4 gave "The intrusion team is in place", "They've found
+  the equipment. The operation has begun" and, by frame 90,900,
+  "Operations complete. We can now retrieve the team and leave the
+  system". BEAM IN (148, 427) and ENERGIZE brought nobody back with the
+  facing up again at range 4.5 to 10; slowed to the freighter's speed
+  (A, eight times) and after another volley (Z) at range 4, "The team
+  has returned to the ship". Its target dropped (`\`) and the keypad's
+  * pressed again to let go of the follow, the battleship ran south at
+  full speed (S) and the battle ended at 98,190: "Congratulations. You
+  were asked to complete a difficult and tedious assignment, and you
+  did it well", 300 prestige, 15,526 after *(confirmed)*. The steps from
+  the boarding on were inputs fixed in advance, the pilot held.
 
 The enemies grow with the player's fleet: the mission matcher scores a
 mission by its enemies' BPV against the player's

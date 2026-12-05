@@ -170,23 +170,28 @@ frame left the speed at 1):
   showed 8, the transporters' count, and the 15 icons stayed
   *(confirmed)*. Told to unshield from a range (`-unshield <range>`), it
   sends no marines while the ship's shield facing it holds, but keeps
-  that range and fires on it from within 2 of it, as in a fight; once
-  that facing is seen down it closes without firing and boards at 4,
-  even if the shield comes back, firing again only once marines could
-  be sent again, 600 frames on: a volley while they were at work
-  destroyed the freighter, its hull at 0.44 ("We just destroyed the
-  freighter we were supposed to infiltrate") *(confirmed)*. It closes as if on 2: closing on 4 itself slowed to the
-  freighter's speed short of it, still at 5.2 after the facing had
-  been down 1,150 frames, when the freighter, among the asteroids,
-  was destroyed unfired on *(confirmed)*. Marines sent while it held didn't take Cuckoo's Egg's
-  freighter, every 600 frames for 15,000 frames; its facing of 5 boxes
-  brought down by the battleship's fifteen phasers at range 4, the
-  freighter was destroyed by the same volley. From range 15 a volley
-  brought it down and took a sixth of the hull; the facing was back to
-  3 boxes some 500 frames later *(confirmed)*. Not by default: firing
-  on A Thief In The Night's transports brought the debriefing some
-  20,000 frames later (the same win), and on the moves tried after,
-  Cuckoo's Egg wasn't offered *(seen, not traced)*.
+  that range and fires on it from within 2 of it, as in a fight. Once
+  that facing is seen down it closes without firing, as if on 2, and
+  boards at 4 even if the shield comes back, firing again only once
+  marines could be sent again, 600 frames on. Closing on 4 itself
+  slowed to the freighter's speed short of it: still at 5.2 after
+  Cuckoo's Egg's freighter had been unshielded 1,150 frames. Marines
+  sent while the shield held didn't take that freighter, every 600
+  frames for 15,000 frames; its facing of 5 boxes was back to 3 some
+  500 frames after a volley brought it down *(confirmed)*. Not by
+  default: firing on A Thief In The Night's transports brought the
+  debriefing some 20,000 frames later (the same win), and on the moves
+  tried after, Cuckoo's Egg wasn't offered *(seen, not traced)*.
+- The fire key fires the weapons chosen on the ship panel, all of them
+  (MULTIPLE) unless some are clicked, and the battleship's drone racks
+  with them: after volleys with all chosen, Cuckoo's Egg's freighter
+  lost hull in steps 400 to 1,300 frames on whatever the battleship
+  did (held still, its target changed, the freighter out of the
+  asteroids) until it was destroyed, and "Missile lost due to control
+  limit!" was shown. The photons set OFFLINE (64, 409) didn't stop it;
+  the missiles' panel has no OFFLINE. With only a bank of three
+  Phaser-1 chosen (clicked at (160, 267)), a volley from range 7 brought
+  the facing down and left the hull at 0.94 *(confirmed)*.
 
 What it did, played, as it was changed:
 
@@ -340,9 +345,7 @@ I-POLs.
 - How the AI's ships fight: the pilot's turns win against one raider,
   not yet against two, nor against Promises to Keep's police ships, nor
   a battleship against Nor Iron Bars A Cage's two ISC cruisers, which
-  kept astern of it out of its photons' arcs. Nor is it known whether
-  the fire key launches drones: the battleship's three racks held
-  nothing to show it.
+  kept astern of it out of its photons' arcs.
 - Promises to Keep's delivery: a battleship lived to the colony but
   never came inside the circle the freighter keeps, and running in from
   outside it was fatal. Whether the frigate's delivery worked because
