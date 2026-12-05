@@ -1674,10 +1674,9 @@ void Launcher::drawMaintenance() {
     if (_moreOpen && !_config.hasSection(_moreTarget))
         _moreOpen = false;
     if (_moreOpen) {
-        ImGui::SetNextWindowSize(
-            ImVec2(layout::dialogExtent(420, ImGui::GetMainViewport()->WorkSize.x),
-                   layout::dialogExtent(330, ImGui::GetMainViewport()->WorkSize.y)),
-            ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowSize(ImVec2(layout::dialogExtent(420, ImGui::GetMainViewport()->WorkSize.x),
+                                        layout::dialogExtent(330, ImGui::GetMainViewport()->WorkSize.y)),
+                                 ImGuiCond_FirstUseEver);
         if (ImGui::Begin("More", &_moreOpen)) {
             ImGui::TextWrapped("%s", _config.get(_moreTarget, "description", _moreTarget).c_str());
             ImGui::BeginDisabled(busy);
@@ -1737,10 +1736,9 @@ void Launcher::drawMaintenance() {
     }
     if (_scanOpen) {
         ImGui::OpenPopup("Scan results");
-        ImGui::SetNextWindowSize(
-            ImVec2(layout::dialogExtent(660, ImGui::GetMainViewport()->WorkSize.x),
-                   layout::dialogExtent(440, ImGui::GetMainViewport()->WorkSize.y)),
-            ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowSize(ImVec2(layout::dialogExtent(660, ImGui::GetMainViewport()->WorkSize.x),
+                                        layout::dialogExtent(440, ImGui::GetMainViewport()->WorkSize.y)),
+                                 ImGuiCond_FirstUseEver);
         if (ImGui::BeginPopupModal("Scan results", nullptr)) {
             ImGui::Text("%zu new game installations found", _scanResults.size());
             if (!_maintenanceResult.empty())
@@ -2058,10 +2056,9 @@ void Launcher::drawControllerProfiles() {
         _profilePreview = {};
         return;
     }
-    ImGui::SetNextWindowSize(
-            ImVec2(layout::dialogExtent(520, ImGui::GetMainViewport()->WorkSize.x),
-                   layout::dialogExtent(630, ImGui::GetMainViewport()->WorkSize.y)),
-            ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(layout::dialogExtent(520, ImGui::GetMainViewport()->WorkSize.x),
+                                    layout::dialogExtent(630, ImGui::GetMainViewport()->WorkSize.y)),
+                             ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Controller profiles", &_controllerProfilesOpen)) {
         auto names = decodeCollections(_config.get(Config::kGlobalSection, "controller_profiles"));
         ImGui::InputText("New profile", _newProfileName, sizeof(_newProfileName));
@@ -2761,10 +2758,9 @@ void Launcher::drawAssignedInputMonitor() {
     }
     if (!keys[0].empty() && keys[0] == keys[1] && keys[0] != "disabled")
         keys[1].clear();
-    ImGui::SetNextWindowSize(
-            ImVec2(layout::dialogExtent(560, ImGui::GetMainViewport()->WorkSize.x),
-                   layout::dialogExtent(650, ImGui::GetMainViewport()->WorkSize.y)),
-            ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(layout::dialogExtent(560, ImGui::GetMainViewport()->WorkSize.x),
+                                    layout::dialogExtent(650, ImGui::GetMainViewport()->WorkSize.y)),
+                             ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Assigned controller monitor", &_assignedMonitorOpen)) {
         ImGui::TextWrapped(
             "Saved game settings. Automatic selections are estimates. Reconnect readiness shows whether the current sample could arm; it is not live gameplay arming state. Force effects are not applied.");
@@ -3099,10 +3095,9 @@ void Launcher::drawInputBindings() {
         cancelCapture();
         _bindingError.clear();
     };
-    ImGui::SetNextWindowSize(
-            ImVec2(layout::dialogExtent(560, ImGui::GetMainViewport()->WorkSize.x),
-                   layout::dialogExtent(500, ImGui::GetMainViewport()->WorkSize.y)),
-            ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(layout::dialogExtent(560, ImGui::GetMainViewport()->WorkSize.x),
+                                    layout::dialogExtent(500, ImGui::GetMainViewport()->WorkSize.y)),
+                             ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Game controls", &_inputBindingsOpen)) {
         ImGui::TextWrapped(
             "Add alternative bindings with a key or controller button, or choose an input from the list. Escape cancels capture.");
@@ -4444,10 +4439,9 @@ void Launcher::drawSettingsWindow() {
     if (!_settingsOpen)
         return;
     const float scale = ImGui::GetStyle().FontScaleDpi;
-    ImGui::SetNextWindowSize(
-            ImVec2(layout::dialogExtent(460 * scale, ImGui::GetMainViewport()->WorkSize.x),
-                   layout::dialogExtent(560 * scale, ImGui::GetMainViewport()->WorkSize.y)),
-            ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(layout::dialogExtent(460 * scale, ImGui::GetMainViewport()->WorkSize.x),
+                                    layout::dialogExtent(560 * scale, ImGui::GetMainViewport()->WorkSize.y)),
+                             ImGuiCond_FirstUseEver);
     if (!ImGui::Begin("Settings", &_settingsOpen)) {
         ImGui::End();
         return;
@@ -4929,10 +4923,9 @@ void Launcher::drawScreenshotGallery() {
     namespace fs = std::filesystem;
     const auto folder = _libraryDir.parent_path() / "games" / _screenshotsTarget / "screenshots";
     const float scale = ImGui::GetStyle().FontScaleDpi;
-    ImGui::SetNextWindowSize(
-            ImVec2(layout::dialogExtent(720 * scale, ImGui::GetMainViewport()->WorkSize.x),
-                   layout::dialogExtent(480 * scale, ImGui::GetMainViewport()->WorkSize.y)),
-            ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(layout::dialogExtent(720 * scale, ImGui::GetMainViewport()->WorkSize.x),
+                                    layout::dialogExtent(480 * scale, ImGui::GetMainViewport()->WorkSize.y)),
+                             ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Screenshots", &_screenshotsOpen)) {
         ImGui::TextWrapped("%s", _config.get(_screenshotsTarget, "description", _screenshotsTarget).c_str());
         std::error_code ec;

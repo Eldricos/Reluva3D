@@ -40,8 +40,8 @@ fs::path markerPath() {
 std::string safeFilename(const std::string &description) {
     std::string name;
     for (unsigned char c : description) {
-        if (c < 32 || c == 127 || c == '<' || c == '>' || c == ':' || c == '"' || c == '/' || c == '\\' || c == '|' || c == '?' ||
-            c == '*')
+        if (c < 32 || c == 127 || c == '<' || c == '>' || c == ':' || c == '"' || c == '/' || c == '\\' || c == '|' ||
+            c == '?' || c == '*')
             name += '_';
         else
             name += static_cast<char>(c);
