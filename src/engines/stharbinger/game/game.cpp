@@ -55,7 +55,20 @@ int Game::run(int startScene) {
     std::error_code ec;
     bool firstRun = !base.empty() && !std::filesystem::exists(std::filesystem::path(base) / "dlas.ds9", ec);
     loadSettings();
-    if (startScene < 0 && firstRun && _vm->getOptions().original) {
+    const auto &resume = _vm->getOptions().resumeSave;
+    if (!resume.empty()) {
+        const auto saves = localSaves(base);
+        if (std::none_of(saves.begin(), saves.end(), [&](const auto &save) { return save.id == resume; }))
+            fatal("Requested Harbinger save is unavailable or incompatible");
+        draw::create(_screen, kScreenWidth, kScreenHeight);
+        draw::create(_cleanScreen, kScreenWidth, kScreenHeight);
+        draw::create(_background, kScreenWidth, kScreenHeight);
+        if (!_cursorsLoaded)
+            loadCursors();
+        applyPalette();
+        if (!loadGame(resume, true))
+            fatal("Cannot restore requested Harbinger save");
+    } else if (startScene < 0 && firstRun && _vm->getOptions().original) {
         int opening = _vm->findScene("OPENING");
         start(opening < 0 ? 0 : opening);
         saveSettings();

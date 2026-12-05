@@ -47,6 +47,7 @@ struct Options {
     // The viewer's one-video mode takes a video in DS9 here instead
     // (INTRO/VNM.SMK).
     std::string startScene;
+    std::string resumeSave; ///< Launcher-selected local save, mutually exclusive with developer starts.
     // Developer: keys and options that aren't part of the game (F2 hotspots,
     // F10 variables, the scene in the title bar).
     bool debug = false;

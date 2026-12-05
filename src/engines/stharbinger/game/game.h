@@ -11,6 +11,7 @@
 #include "engines/stharbinger/formats/resources.h"
 #include "engines/stharbinger/game/arcade.h"
 #include "engines/stharbinger/platform.h"
+#include "engines/engine.h"
 
 #include <deque>
 #include <map>
@@ -48,6 +49,8 @@ public:
      * as the original plays it, the intro on the very first run).
      */
     int run(int startScene);
+    /** Enumerate recognizable local native saves without creating directories. */
+    static std::vector<SavedGameInfo> localSaves(const std::filesystem::path &saveRoot);
 
     /** For tests and debugging: enters a scene (an index into Harbinger::getScenes()) without the real-time loop. */
     void start(int scene);
@@ -507,7 +510,7 @@ private:
     // Writes the game as DEEP.EXE does (savegame\NAME.ds9); `resumePc` is the
     // directive the script continues from.
     bool saveGame(const std::string &fileName, const std::string &description, uint32_t resumePc);
-    bool loadGame(const std::string &fileName);
+    bool loadGame(const std::string &fileName, bool strict = false);
     static bool readSaveInfo(const std::string &path, SaveInfo &info);
     uint32_t getResumePc() const;
     void startNewGame();

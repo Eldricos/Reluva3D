@@ -15,6 +15,7 @@
 #include "engines/engine.h"
 #include "engines/stharbinger/detection.h"
 #include "engines/stharbinger/harbinger.h"
+#include "engines/stharbinger/game/game.h"
 #include "engines/stharbinger/platform.h"
 
 #include <algorithm>
@@ -147,6 +148,11 @@ public:
         options.debug = kDeveloperKeys && flag(_target, kDebug);
         if (!text::equalsIgnoreCase(setting(_target, kStartMode), "video"))
             options.startScene = setting(_target, kStartScene);
+        if (!_target.resumeSave.empty()) {
+            if (!options.startScene.empty() || text::equalsIgnoreCase(setting(_target, kStartMode), "video"))
+                return Error::fail("Continue Game is unavailable with a developer start mode");
+            options.resumeSave = _target.resumeSave;
+        }
         log::setDebugLevel(options.debug ? std::atoi(setting(_target, kDebugLevel).c_str()) : 0);
 
         // The sound: the game's three kinds at the player's volumes.
@@ -287,9 +293,17 @@ public:
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.actionBindings = gameId == kGameId;
+        caps.resume = gameId == kGameId;
         if (caps.actionBindings)
             caps.joystickEventMode = JoystickEventMode::kRaw;
         return caps;
+    }
+
+    std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
+        if (target.gameId != kGameId || !setting(target, kStartScene).empty() ||
+            text::equalsIgnoreCase(setting(target, kStartMode), "video"))
+            return {};
+        return Game::localSaves(target.savePath);
     }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {

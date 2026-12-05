@@ -20,6 +20,7 @@
 #include "engines/awe/game/walk_grid.h"
 #include "engines/awe/ui/game_text.h"
 #include "engines/awe/ui/page.h"
+#include "engines/engine.h"
 #include "engines/awe/formats/gr2.h"
 #include "engines/awe/formats/model.h"
 #include "engines/awe/render/model_draw.h"
@@ -83,6 +84,12 @@ public:
     const char *name() const override { return "Game"; }
     size_t count() const override { return _names.size(); }
     void activate() override;
+    /** Select a local save before activating the game page. */
+    void setResumeSave(std::string id) { _resumeSave = std::move(id); }
+    /** Startup or asynchronous restore failure, if any. */
+    Error sessionError() const override { return _resumeError; }
+    /** Enumerate parsed local saves for Murder on the Orient Express. */
+    static std::vector<SavedGameInfo> localSaves(const GameTarget &target);
     void deactivate() override;
     void handleEvent(const Event &ev) override;
     /** Adventure shortcuts exposed to the launcher; mouse picking remains native. */
@@ -908,6 +915,9 @@ private:
     std::unique_ptr<Story> _story;
     bool _playing = false;
     std::string _gameTitle;
+    std::string _resumeSave;
+    Error _resumeError = Error::success();
+    bool _resumeInProgress = false;
     bool _titleRead = false;
     std::map<std::string, audio::SoundHandle> _music;
     std::map<std::string, std::array<float, 3>> _positions; // the player's x, z and heading, by scene file left

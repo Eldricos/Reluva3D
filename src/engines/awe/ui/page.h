@@ -73,6 +73,8 @@ public:
     ///@{
     virtual void activate() = 0;
     virtual void deactivate() {}
+    /** A fatal session error, including a requested save that cannot be restored. */
+    virtual Error sessionError() const { return Error::success(); }
     ///@}
     /** An event from the window, those runPages() doesn't take itself. */
     virtual void handleEvent(const Event &ev) = 0;

@@ -44,6 +44,7 @@ public:
             [&title, this](awe::ViewerContext &ctx) {
                 std::vector<std::unique_ptr<awe::Page>> pages;
                 auto page = std::make_unique<awe::ScenePage>(ctx, title);
+                page->setResumeSave(_target.resumeSave);
                 if (_target.gameId == "motoe")
                     page->configureInput(_target.settings);
                 pages.push_back(std::move(page));
@@ -73,9 +74,14 @@ public:
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.actionBindings = gameId == "motoe";
+        caps.resume = gameId == "motoe";
         if (caps.actionBindings)
             caps.joystickEventMode = JoystickEventMode::kRaw;
         return caps;
+    }
+
+    std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
+        return awe::ScenePage::localSaves(target);
     }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {

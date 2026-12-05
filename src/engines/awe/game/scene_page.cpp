@@ -153,6 +153,29 @@ void ScenePage::activate() {
         _renderer = nullptr, begin2D();
     applyAntiAliasing();
     makeOverlay();
+    if (!_resumeSave.empty()) {
+        const auto id = std::move(_resumeSave);
+        _resumeSave.clear();
+        GameTarget target;
+        target.gameId = _ctx.game ? _ctx.game->id : "";
+        target.savePath = _ctx.savePath;
+        const auto saves = localSaves(target);
+        if (std::none_of(saves.begin(), saves.end(), [&](const auto &save) { return save.id == id; }) ||
+            !preload(savesFolder() / id, false)) {
+            _resumeError = Error::fail("Requested Orient Express save is unavailable or damaged");
+            return;
+        }
+        const auto scene = normalizeArchiveName(_restoring->scene);
+        if (!_ctx.files.has(scene)) {
+            _resumeError = Error::fail("Saved scene is not present in this game installation");
+            return;
+        }
+        _playing = true;
+        _resumeInProgress = true;
+        _runner->clear();
+        _runner->run("load, fade in");
+        return;
+    }
     if (_playing)
         load();
     else

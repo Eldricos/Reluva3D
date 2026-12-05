@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cstdio>
 #include <ctime>
 #include <fstream>
@@ -46,6 +47,51 @@ std::string slotName(int slot) {
 }
 
 } // namespace
+
+std::vector<SavedGameInfo> ScenePage::localSaves(const GameTarget &target) {
+    std::vector<SavedGameInfo> saves;
+    if (target.gameId != "motoe" || target.savePath.empty())
+        return saves;
+    const auto *game = findGame(target.gameId);
+    if (!game)
+        return saves;
+    namespace disk = std::filesystem;
+    std::error_code ec;
+    const auto folder = target.savePath / "Saved.Games";
+    if (!disk::is_directory(disk::symlink_status(folder, ec)) || ec)
+        return saves;
+    for (disk::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+        const auto id = it->path().filename().string();
+        const auto lower = fs::toLower(id);
+        if (!lower.ends_with(".ac2"))
+            continue;
+        const auto stem = lower.substr(0, lower.size() - 4);
+        const bool slot = stem.starts_with("slot") && stem.size() > 4 && stem.size() <= 10 &&
+                          std::all_of(stem.begin() + 4, stem.end(), [](char c) { return c >= '0' && c <= '9'; });
+        if (!slot && stem != "quick" && (!game->saves.last || stem != game->saves.last))
+            continue;
+        std::error_code statusError;
+        if (!disk::is_regular_file(it->symlink_status(statusError)) || statusError)
+            continue;
+        const auto size = it->file_size(statusError);
+        if (statusError || size == 0 || size > 16 * 1024 * 1024)
+            continue;
+        std::vector<uint8_t> data;
+        SaveGame save;
+        if (!readAll(it->path(), data) || readSaveGame(data, save, game->saves.layout) ||
+            save.scene.empty() || save.location.empty())
+            continue;
+        const auto time = it->last_write_time(statusError);
+        if (statusError)
+            continue;
+        saves.push_back({id, save.description.empty() ? id : save.description,
+                         std::chrono::duration_cast<std::chrono::seconds>(time.time_since_epoch()).count()});
+    }
+    std::sort(saves.begin(), saves.end(), [](const auto &a, const auto &b) {
+        return a.modified != b.modified ? a.modified > b.modified : a.id < b.id;
+    });
+    return saves;
+}
 
 std::string ScenePage::saveExtension() const {
     return _ctx.game ? _ctx.game->saves.extension : ".ac2";
@@ -266,6 +312,11 @@ void ScenePage::finishRestore() {
     _restoring.reset();
     _dialogueAct = "-";
     loadDialogue();
+    if (_resumeInProgress) {
+        _resumeInProgress = false;
+        if (!_error.empty() || _state.scene != scene)
+            _resumeError = Error::fail("Could not restore saved scene: " + scene);
+    }
 }
 
 bool ScenePage::inMenuScene() const {

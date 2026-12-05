@@ -1361,3 +1361,12 @@ Discovery is structural, not full board-state validation. Network sessions
 are not resumed. Other engine capabilities remain disabled until their own
 startup paths and save validation are implemented. Retail game acceptance
 and CI execution remain outstanding.
+
+Murder on the Orient Express now enumerates parsed native local saves and
+starts the existing asynchronous preload/load sequence, checking the saved
+scene against the installed archive. Harbinger enumerates recognizable DS9
+save headers and starts through its native loader with stricter truncation,
+scene and script-position checks than menu recovery. Developer start modes
+are excluded. Neither engine falls back to a new game when a requested
+resume fails. Discovery tests use synthetic files; actual startup with retail
+assets, cross-release compatibility and full validation remain unverified.
