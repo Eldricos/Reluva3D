@@ -132,14 +132,12 @@ frame left the speed at 1):
   then targets and follows it, closing as an escort closes (at its
   speed, 0.5 more for each unit of range beyond 3), and within range 3
   engages the tractor beam: J, then the panel's ENGAGE at (57, 380).
-  First it fights the ship's guards, the enemies that move and aren't
-  of the ship's team, nearest first, within 40 of the ship or 15 of
-  itself: within 40 of the ship alone, a cruiser that chased the
-  battleship off dropped out of the count and the capture went on under
-  its fire; anywhere, it turned back to cruisers its fleet was holding
-  off. Once the beam holds, it fights no more and tows at its most
-  speed, the helm still following, which pushes the ship ahead of it:
-  at the ship's own speed the two hardly moved. It doesn't board: on
+  It doesn't stop to fight the ship's guards: Nor Iron Bars A Cage's
+  two cruisers wore a battleship down every time it did, and they're
+  slower than its tow (about 0.13 a frame, in the world's units, to
+  0.2). Once the beam holds it tows at its most speed, the helm still
+  following, which pushes the ship ahead of it: at the ship's own speed
+  the two hardly moved. It doesn't board: on
   Nor Iron Bars A Cage the prison freighter was destroyed every time it
   was boarded (see [hosting.md](hosting.md)). From 300 frames after the
   beam holds it steers the tow with the tractor panel's ROTATE: held to
@@ -175,6 +173,8 @@ What it did, played, as it was changed:
 | The same, by (0, -400), south of the cruisers' way | Not tried | Came up to the freighter unharmed and held it in the beam (frame 20,190), but towed at its speed it hardly moved, and when the CA-6 came back within 40 the pilot let it go to fight, phasers at 0 |
 | The same, held, towed at full speed and the alert looked at again | Not tried | Towed 1,440 west in 7,000 frames, the beam holding, the battleship at 0.99; but west was the asteroids round the fleet's start, where the freighter fell to 0.39 and was lost: "Devastating Defeat" at 7:37 |
 | The same, the tow turned by ROTATE toward the nearest side | Not tried | Won, "Victory" at 7:01 (225 prestige; the secondary goal, samples of ISC technology, not met): held at frame 19,850, turned left round to the east by frame 22,670, then straight across to the east side, out at x 1,500 by frame 25,850, the freighter whole: "Tractor beam is holding. We'll be able to board at our leisure. Primary objective accomplished." Player fleet losses 16 |
+| Nor Iron Bars A Cage, the battleship alone, by (0, -400), fighting what came within 15 | Not tried | The two cruisers (CA-9, CA-10) left the freighters for it; within 15 while it was 27 from the freighter, it turned to fight them and was worn down to 0.15 |
+| The same, not stopping to fight, the tow turned by ROTATE | Not tried | Won, "Victory" at 6:57 (225 prestige, no losses): held at frame 21,400, turned east by 23,800 and out of the east side by 27,000, the cruisers left behind; 123 damage taken, all on the shields. The fleet's run, played again the same way, won as before |
 | The same, ROTATE held right or left from frame 20,400 | Not tried | The two went round in circles about 150 across, right or left as held, the beam holding |
 | The same, the helm put to maneuvering to steer by clicks | Not tried | The beam let go at once, engaged before the change or after, the beam's strength full or at 60%; with nothing targeted (DeSelect) it let go too |
 
@@ -295,9 +295,6 @@ I-POLs.
   it was inside the circle, and what holds the freighter outside, isn't
   known; nor whether the alert state can be read, rather than judged
   by the phasers.
-- Nor Iron Bars A Cage won alone, without the fleet: the two cruisers
-  wore the battleship down each time. Whether going round them as the
-  fleet's run did, and towing out at once, would do.
 - The helm panel's arrows are high-energy turns (its hint: "Left High
   Energy Turn"), each lowering the "chance for HET" (100 to 69.4), so
   they aren't used to steer; the keys for them (`HetLeft`,

@@ -90,9 +90,6 @@ constexpr int kRotateY = 447;
 constexpr uint64_t kTowSettle = 300;
 constexpr float kTowOnCourse = 15.0f;
 constexpr uint64_t kTurnSettle = 60;
-// Its guards are the enemies within kGuarding of it or kThreat of the ship.
-constexpr float kGuarding = 40.0f;
-constexpr float kThreat = 15.0f;
 
 // It fires photons with the target within kFireArc degrees of the bow
 // (the frigate's tubes bear forward) and their reach, once a tube is
@@ -447,26 +444,8 @@ std::vector<Pilot::Action> Pilot::capturing(uint64_t frame, const Battle::Object
     const Battle::Object *prize = named(ships, _capture);
     if (!prize)
         return out;
-    // Its guards first: the nearest enemy that moves, isn't of its own team,
-    // and is near it or the ship. Near the prize alone lost Iron Cage's
-    // cruisers as they chased the battleship off; anywhere, it turned back
-    // to cruisers its fleet was holding off. Bases and satellites don't
-    // follow it.
-    const Battle::Object *guard = nullptr;
-    size_t guards = 0;
-    for (const Battle::Object &s : ships)
-        if (s.hostile() && s.slot != prize->slot && s.maxSpeed > 0 &&
-            (Battle::range(s, *prize) < kGuarding || Battle::range(s, player) < kThreat)) {
-            ++guards;
-            if (!guard || Battle::range(player, s) < Battle::range(player, *guard))
-                guard = &s;
-        }
-    // Held, it's towed off rather than let go for a fight.
-    if (guard && !_tractored) {
-        if (aim(frame, player, *guard, out))
-            return out;
-        return fight(frame, player, *guard, guards);
-    }
+    // It doesn't stop to fight the prize's guards: Iron Cage's two cruisers
+    // wore a battleship down each time it did, and are slower than its tow.
     if (aim(frame, player, *prize, out))
         return out;
     const float range = Battle::range(player, *prize);
