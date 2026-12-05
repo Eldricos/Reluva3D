@@ -2065,6 +2065,30 @@ CI 47546885467 on dd46c53 succeeded. CI 47549053239 on
 6c9724d was queued at inspection; the latest assertions are
 not yet executed. No platform or owner disposition is waived.
 
+### R1 recovery refusal and managed reference review
+
+Commit 4bc3679 adds original name and revision assertions after
+early and late domain recovery refusal. Commit a2eeff0 extends
+managed reference inspection and registry removal with oversized
+previous main generation refusal, retained output and registry
+record, preserved evidence size and successful inspection after
+restoring the original backup. This complements the earlier
+profile and draft previous-generation regressions for A5/B2/C8.
+
+Reviewed inspectManagedModReferences and removeUnreferencedLocalMod:
+main primary and previous embedded references are combined with
+profile and draft references, unresolved recovery evidence blocks
+inspection, and observed target locks remain held through registry
+publication. Generic writers, external reference authorities and
+new target creation still require caller coordination.
+
+CI 47549428333 on 4bc3679 was queued at inspection. Intermediate
+runs on 6c9724d, 3f0be74, edf53f5 and 9bcedc1 were cancelled.
+The latest confirmed green checkpoint remains dd46c53 (CI
+47546885467). Cancellation is not a pass or a functional failure.
+The accumulated regression changes require a completed candidate
+run before acceptance. No owner disposition is inferred.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
