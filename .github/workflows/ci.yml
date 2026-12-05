@@ -123,6 +123,13 @@ jobs:
         run: cmake --build build --config Release --parallel
       - name: Tests
         run: ctest --test-dir build -C Release --output-on-failure
+      - name: Profile failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-test-diagnostics
+          path: build/Testing/Temporary/
+          if-no-files-found: ignore
 
   engines:
     name: Engine list
