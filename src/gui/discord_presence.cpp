@@ -8,6 +8,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
+#include <mutex>
 #include <thread>
 #include <string_view>
 
@@ -232,9 +233,33 @@ std::atomic<bool> &stopping() {
     return value;
 }
 
-std::thread &worker() {
-    static std::thread value;
+struct WorkerLifetime {
+    std::mutex mutex;
+    std::thread thread;
+
+    ~WorkerLifetime() {
+        stopping() = true;
+        if (thread.joinable())
+            thread.join();
+    }
+};
+
+WorkerLifetime &worker() {
+    // These shared values must outlive the worker's shutdown at process exit.
+    (void)stopping();
+    (void)sessionStatus();
+    (void)requestCounter();
+    static WorkerLifetime value;
     return value;
+}
+
+void stopWorker(WorkerLifetime &state) {
+    stopping() = true;
+    if (state.thread.joinable()) {
+        state.thread.join();
+        if (sessionStatus() == Status::kActive || sessionStatus() == Status::kAwaitingActivity)
+            sessionStatus() = Status::kClearUnconfirmed;
+    }
 }
 
 uint32_t processId() {
@@ -611,8 +636,10 @@ const char *applicationId() {
 }
 
 void begin(const std::string &game, bool elapsedTime) {
-    end();
 #if defined(_WIN32) || defined(__linux__) || defined(__APPLE__)
+    auto &state = worker();
+    std::lock_guard lock(state.mutex);
+    stopWorker(state);
     if (!available())
         return;
     const auto started =
@@ -622,7 +649,7 @@ void begin(const std::string &game, bool elapsedTime) {
             : 0;
     stopping() = false;
     try {
-        worker() = std::thread([game, started] {
+        state.thread = std::thread([game, started] {
             try {
                 run(game, started);
             } catch (...) {
@@ -642,12 +669,9 @@ void begin(const std::string &game, bool elapsedTime) {
 
 void end() {
 #if defined(_WIN32) || defined(__linux__) || defined(__APPLE__)
-    stopping() = true;
-    if (worker().joinable()) {
-        worker().join();
-        if (sessionStatus() == Status::kActive || sessionStatus() == Status::kAwaitingActivity)
-            sessionStatus() = Status::kClearUnconfirmed;
-    }
+    auto &state = worker();
+    std::lock_guard lock(state.mutex);
+    stopWorker(state);
 #endif
 }
 

@@ -482,12 +482,17 @@ Launcher::Launcher(SdlSystem &system, Config &config, LauncherPurpose purpose)
 }
 
 Launcher::~Launcher() {
+    // Signal every cancellable worker before waiting for any of them.
+    _portableCancel = true;
+    _moveCancel = true;
+    _maintenanceCancel = true;
+    _sizeCancel = true;
+    _importCancel = true;
     stopResumeScan();
     _sys.stopForceTest();
     destroyTray();
     if (_screenshotPreview)
         SDL_DestroyTexture(_screenshotPreview);
-    _portableCancel = true;
     if (_portableThread.joinable())
         _portableThread.join();
     saveLibraryFilters();
@@ -496,19 +501,14 @@ Launcher::~Launcher() {
             _config.set(Config::kGlobalSection, "column_width_" + key, std::to_string(width));
         _config.save();
     }
-    _moveCancel = true;
     if (_moveThread.joinable())
         _moveThread.join();
     if (_updateThread.joinable())
         _updateThread.join();
-    _maintenanceCancel = true;
     if (_maintenanceThread.joinable())
         _maintenanceThread.join();
-    _sizeCancel = true;
     if (_sizeThread.joinable())
         _sizeThread.join();
-    // An import still copying stops first.
-    _importCancel = true;
     if (_importThread.joinable())
         _importThread.join();
     for (const auto &[name, texture] : _gameIcons) {
@@ -1459,34 +1459,41 @@ void Launcher::startLibraryScan(const std::filesystem::path &root) {
     _maintenanceRunning = true;
     // Detection is run once per directory, off the UI thread. Directory
     // symlinks are not followed, avoiding cycles and unrelated drives.
-    _maintenanceThread = std::thread([this, root] {
-        try {
-            auto check = [&](const std::filesystem::path &dir) {
-                for (const auto &game : detectGames(dir)) {
-                    if (_maintenanceCancel)
+    try {
+        _maintenanceThread = std::thread([this, root] {
+            try {
+                auto check = [&](const std::filesystem::path &dir) {
+                    for (const auto &game : detectGames(dir)) {
+                        if (_maintenanceCancel)
+                            break;
+                        _scanResults.emplace_back(game, dir.string());
+                    }
+                };
+                std::error_code ec;
+                check(root);
+                std::filesystem::recursive_directory_iterator it(
+                    root, std::filesystem::directory_options::skip_permission_denied, ec);
+                std::filesystem::recursive_directory_iterator end;
+                for (; !ec && it != end && !_maintenanceCancel; it.increment(ec)) {
+                    const auto st = it->symlink_status(ec);
+                    if (ec)
                         break;
-                    _scanResults.emplace_back(game, dir.string());
+                    if (std::filesystem::is_directory(st))
+                        check(it->path());
                 }
-            };
-            std::error_code ec;
-            check(root);
-            std::filesystem::recursive_directory_iterator it(
-                root, std::filesystem::directory_options::skip_permission_denied, ec);
-            std::filesystem::recursive_directory_iterator end;
-            for (; !ec && it != end && !_maintenanceCancel; it.increment(ec)) {
-                const auto st = it->symlink_status(ec);
                 if (ec)
-                    break;
-                if (std::filesystem::is_directory(st))
-                    check(it->path());
+                    _maintenanceResult = "Scan ended early: " + ec.message();
+            } catch (const std::exception &e) {
+                _maintenanceResult = std::string("Scan failed: ") + e.what();
+            } catch (...) {
+                _maintenanceResult = "Scan failed unexpectedly.";
             }
-            if (ec)
-                _maintenanceResult = "Scan ended early: " + ec.message();
-        } catch (const std::exception &e) {
-            _maintenanceResult = std::string("Scan failed: ") + e.what();
-        }
+            _maintenanceDone = true;
+        });
+    } catch (const std::exception &e) {
+        _maintenanceResult = e.what();
         _maintenanceDone = true;
-    });
+    }
 }
 
 void Launcher::startVerification() {
@@ -1500,21 +1507,28 @@ void Launcher::startVerification() {
     _maintenanceCancel = false;
     _maintenanceDone = false;
     _maintenanceRunning = true;
-    _maintenanceThread = std::thread([this, engine, game, path] {
-        try {
-            const auto *meta = findEngine(engine);
-            if (!meta)
-                _maintenanceResult = "This engine is not available in this build.";
-            else if (Error err = meta->verifyGameFiles(game, path))
-                _maintenanceResult = err.message;
-            else
-                _maintenanceResult = "The engine's supported file checks passed. "
-                                     "This does not guarantee that every original file is intact.";
-        } catch (const std::exception &e) {
-            _maintenanceResult = std::string("Verification failed: ") + e.what();
-        }
+    try {
+        _maintenanceThread = std::thread([this, engine, game, path] {
+            try {
+                const auto *meta = findEngine(engine);
+                if (!meta)
+                    _maintenanceResult = "This engine is not available in this build.";
+                else if (Error err = meta->verifyGameFiles(game, path))
+                    _maintenanceResult = err.message;
+                else
+                    _maintenanceResult = "The engine's supported file checks passed. "
+                                         "This does not guarantee that every original file is intact.";
+            } catch (const std::exception &e) {
+                _maintenanceResult = std::string("Verification failed: ") + e.what();
+            } catch (...) {
+                _maintenanceResult = "Verification failed unexpectedly.";
+            }
+            _maintenanceDone = true;
+        });
+    } catch (const std::exception &e) {
+        _maintenanceResult = e.what();
         _maintenanceDone = true;
-    });
+    }
 }
 
 void Launcher::updateMaintenance() {
@@ -4340,32 +4354,40 @@ void Launcher::startSizeScan() {
     _sizeCancel = false;
     _sizeDone = false;
     _sizeResults.clear();
-    _sizeThread = std::thread([this, paths = std::move(paths)] {
-        for (const auto &[name, path] : paths) {
-            if (_sizeCancel)
-                break;
-            std::error_code ec;
-            uint64_t total = 0;
-            std::filesystem::recursive_directory_iterator it(path, ec);
-            std::filesystem::recursive_directory_iterator end;
-            for (; !ec && it != end && !_sizeCancel; it.increment(ec)) {
-                const auto status = it->symlink_status(ec);
-                if (ec)
-                    break;
-                if (std::filesystem::is_regular_file(status)) {
-                    const auto bytes = it->file_size(ec);
-                    if (ec || bytes > std::numeric_limits<uint64_t>::max() - total) {
-                        ec = std::make_error_code(std::errc::value_too_large);
+    try {
+        _sizeThread = std::thread([this, paths = std::move(paths)] {
+            try {
+                for (const auto &[name, path] : paths) {
+                    if (_sizeCancel)
                         break;
+                    std::error_code ec;
+                    uint64_t total = 0;
+                    std::filesystem::recursive_directory_iterator it(path, ec);
+                    std::filesystem::recursive_directory_iterator end;
+                    for (; !ec && it != end && !_sizeCancel; it.increment(ec)) {
+                        const auto status = it->symlink_status(ec);
+                        if (ec)
+                            break;
+                        if (std::filesystem::is_regular_file(status)) {
+                            const auto bytes = it->file_size(ec);
+                            if (ec || bytes > std::numeric_limits<uint64_t>::max() - total) {
+                                ec = std::make_error_code(std::errc::value_too_large);
+                                break;
+                            }
+                            total += bytes;
+                        }
                     }
-                    total += bytes;
+                    if (!ec && !_sizeCancel)
+                        _sizeResults[name] = total;
                 }
+            } catch (...) {
+                _sizeResults.clear();
             }
-            if (!ec && !_sizeCancel)
-                _sizeResults[name] = total;
-        }
+            _sizeDone = true;
+        });
+    } catch (const std::exception &) {
         _sizeDone = true;
-    });
+    }
 }
 
 void Launcher::finishSizeScan() {
@@ -4715,6 +4737,8 @@ void Launcher::startMoveGame() {
                 }
             } catch (const std::exception &e) {
                 _moveError = e.what();
+            } catch (...) {
+                _moveError = "Move failed unexpectedly.";
             }
             _moveDone = true;
         });
@@ -4822,6 +4846,10 @@ void Launcher::startUpdateCheck(bool manual) {
                 _updateAvailable = false;
                 _updateSuccess = false;
                 _updateResult = e.what();
+            } catch (...) {
+                _updateAvailable = false;
+                _updateSuccess = false;
+                _updateResult = "Update check failed unexpectedly.";
             }
             _updateDone = true;
         });
@@ -5071,6 +5099,8 @@ void Launcher::drawPortableMigration(bool &quit) {
                                     _portableError = err.message;
                             } catch (const std::exception &e) {
                                 _portableError = e.what();
+                            } catch (...) {
+                                _portableError = "Portable migration failed unexpectedly.";
                             }
                             _portableDone = true;
                         });
@@ -5527,6 +5557,8 @@ void Launcher::drawImport() {
 }
 
 void Launcher::startImport() {
+    if (_importThread.joinable() || !_importPlan)
+        return;
     stopResumeScan();
     _resumeContext.reset();
     std::error_code ec;
@@ -5541,18 +5573,31 @@ void Launcher::startImport() {
     _importTotal = _importPlan->totalBytes();
     _importRunning = true;
     _status = "Importing " + _importPlan->game.description + "...";
-    _importThread = std::thread([this, plan = *_importPlan, dest = _importDest] {
-        Error err = runImport(plan, dest, [this](uint64_t done, uint64_t total) {
-            _importBytes = done;
-            _importTotal = total;
-            return !_importCancel;
+    try {
+        _importThread = std::thread([this, plan = *_importPlan, dest = _importDest] {
+            try {
+                Error err = runImport(plan, dest, [this](uint64_t done, uint64_t total) {
+                    _importBytes = done;
+                    _importTotal = total;
+                    return !_importCancel;
+                });
+                {
+                    std::lock_guard lock(_importMutex);
+                    _importError = err ? err.message : std::string();
+                }
+            } catch (const std::exception &e) {
+                std::lock_guard lock(_importMutex);
+                _importError = e.what();
+            } catch (...) {
+                std::lock_guard lock(_importMutex);
+                _importError = "Import failed unexpectedly.";
+            }
+            _importDone = true;
         });
-        {
-            std::lock_guard lock(_importMutex);
-            _importError = err ? err.message : std::string();
-        }
-        _importDone = true;
-    });
+    } catch (const std::exception &e) {
+        _importRunning = false;
+        _status = e.what();
+    }
 }
 
 void Launcher::finishImport() {
