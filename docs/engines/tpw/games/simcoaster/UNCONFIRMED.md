@@ -192,11 +192,14 @@ None yet.
 
 - **The park's mood, the sliders and photo kiosks**: that the
   thermometer shows the visitors' average happiness and its faces'
-  steps; what speed, capacity and duration do to a ride; how photo
-  kiosks are bought and sold from ([park.md](systems/park.md#the-hud),
-  [building.md](systems/building.md#photo-kiosks)). A recording of the
-  ride window's sliders and a photo kiosk being bought would settle most
-  of it.
+  steps; what speed, capacity and duration do to a ride; how the ride
+  window's sliders step, what its customer satisfaction and remaining
+  life measure, where its arrows go and what its notes button does; how
+  photo kiosks are bought and sold from
+  ([park.md](systems/park.md#the-hud),
+  [building.md](systems/building.md#its-window-and-menu)). A recording
+  of the sliders being moved and a photo kiosk being bought would settle
+  most of it.
 
 - **Go-kart and water tracks**: how the game lays them, from where by
   the station, on what grid, at what cost, and how their cars run; how

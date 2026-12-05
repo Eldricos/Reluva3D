@@ -856,6 +856,16 @@ public:
     bool isPromoted(size_t object) const;
     /** Whether visitors can be pointed to it: a ride, shop or sideshow, the chooser's three tabs. */
     bool promotable(size_t object) const;
+    /**
+     * Its users' satisfaction this month, 0 to 1: their survey's opinions,
+     * Very Good 1 to Very Poor 0 (guessed); −1 with none yet.
+     */
+    float satisfaction(size_t object) const;
+    /**
+     * Its remaining life, 0 to 1: its Info.WorkingLife, worn down over
+     * ten years (guessed); −1 for one without.
+     */
+    float remainingLife(size_t object) const;
     /** Whether a ride's set past one of its red lines: it wears twice as fast (guessed). */
     bool pastRedLine(size_t object) const;
     /**

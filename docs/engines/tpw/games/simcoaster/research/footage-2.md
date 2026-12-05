@@ -87,6 +87,10 @@ checked on the frames where they change Reluva.
 - **Info Kiosk** (`ch009` 1:55, `ch011` 24:47): § 800, promoting an
   attraction chosen in "Select Attraction to Promote"
   ([building.md](../systems/building.md#an-info-kiosk)).
+- **A ride's window** (`ch013` 31:00): its ratings all drawn, the
+  weather it's wanted more or less in, speed and capacity with their
+  red lines, cycles, arrows to the next of its kind
+  ([building.md](../systems/building.md#its-window-and-menu)).
 - **Hiring** (`ch007` 0:52, `ch008` 2:11): nothing charged; the window
   closes and the new hire is dropped on the path by hand, which Reluva
   doesn't do yet ([staff.md](../systems/staff.md)).

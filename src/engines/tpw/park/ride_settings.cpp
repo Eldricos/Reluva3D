@@ -17,6 +17,8 @@ namespace {
 
 // Of a ride's riders, the percent who buy their photo (guessed).
 constexpr uint32_t kPhotoBuyers = 33;
+// A working life's length, in days (guessed).
+constexpr uint32_t kLifeDays = 3650;
 // What a track add-on adds to its ride's excitement (guessed).
 constexpr int kAddOnExcitement = 10;
 
@@ -130,6 +132,29 @@ bool Park::promotable(size_t object) const {
     return a && !a->photo &&
            (a->kind == Attractions::Kind::kRide || a->kind == Attractions::Kind::kShop ||
             a->kind == Attractions::Kind::kSideshow);
+}
+
+float Park::satisfaction(size_t object) const {
+    if (object >= _objects.size())
+        return -1;
+    const PlacedObject &o = _objects[object];
+    int users = 0;
+    int points = 0;
+    for (size_t i = 0; i < o.rated.size(); ++i) {
+        users += o.rated[i];
+        points += o.rated[i] * int(o.rated.size() - 1 - i);
+    }
+    return users ? float(points) / float(users * int(o.rated.size() - 1)) : -1;
+}
+
+float Park::remainingLife(size_t object) const {
+    if (object >= _objects.size())
+        return -1;
+    const Attractions::Attraction *a = _attractions.find(_objects[object].id);
+    if (!a || a->workingLife < 0)
+        return -1;
+    const float age = float(day() - std::min(day(), _objects[object].placedDay)) / float(kLifeDays);
+    return float(a->workingLife) / 100 * std::max(0.0f, 1 - age);
 }
 
 int Park::excitementOf(size_t object) const {

@@ -203,38 +203,55 @@ A shop's and sideshow's menu has its own open, close, summary, name and
 opinion summary (547 to 551, 552 to 556); a plant's, call a gardener (583, 584); each, buy another
 and delete.
 
-The window (`!window_s`, (90, 62), 515 × 296; the name at (118, 69)):
-its model turning in a frame at (108, 104), "Not Upgraded" (37) or
-"Upgraded to level {3}" (38) under it;
-its ratings and accounts in a frame at (242, 104), a line every 16
-pixels, values at x 372: "Users last month", "Excitement rating",
-"Customer satisfaction", "Reliability", "State of repair", "Remaining
-life" (bars), "Monthly running cost", "Scrap value" (117 to 124); a
-shop's and sideshow's their own (128 to 143); the weather icons under
-the model; sliders for speed, capacity and duration at the right
-("Speed : {32}", "Capacity : {34}", "Duration : {35} secs", 932, 936,
-938; "Ride runs at optimum in the green zone", "Ride wears out quicker
-in the red zone", `UIHELPTEXT` 274, 275); and
-its price in a box at (286, 250): − and + about it, "Entry Price"
-(428), a shop's "Sale price", a sideshow's "Price of game"; the door, open
-or shut, at the bottom left; the tick. Reluva draws the model, the ratings
-it has (users last month, excitement, reliability as 1 less its
-`WearRate` tenths *(guessed)*, the state of repair, the running cost, the
-scrap value), the capacity, the price, which − and + change by § 1, and
-the door, which opens and closes it, and its level; not customer
-satisfaction, remaining life or the weather icons.
+The window, as the second recording's (`ch013` 31:00, Kinetic Energy;
+measured at 640 × 480) *(confirmed)*: `!window_s`, (90, 62), 515 × 296,
+its name at the top left and a close button at the top right; its model
+turning in a frame at (105, 103), 127 × 127, "Not Upgraded" (37) or
+"Upgraded to level {3}" (38) inside its foot; its ratings and accounts
+in a frame at (242, 104), a line every 16 pixels from y 112, values at
+x 372: "Users last month", "Excitement rating", "Customer satisfaction",
+"Reliability", "State of repair", "Remaining life" (bars), "Monthly
+running cost", "Scrap value" (117 to 124); a shop's and sideshow's their
+own (128 to 143). Under the model, a weather icon (`clim_sun`,
+`clim_rain`, `clim_storm`, `clim_snow`) for each weather it's wanted
+more in, with a +, or less, with a − (Steam Engine Splash's sun + and
+snow −), 71 pixels apart *(confirmed)*: Reluva's are those whose
+`WeatherPercent` isn't 100, above it a + *(inferred)*. Its price in a
+`varibox` at (285, 250), − and + at its sides, "Entry Price" (428), a
+shop's "Sale price", a sideshow's "Price of game"; along the foot the
+door, open or shut, the notes button (what it does isn't known: Reluva
+leaves it out), arrows to the one before and after, the tick and a
+cross.
 
-A ride's sliders, laid out by guess, each green to the level's red line
-and red past it, the value marked white: speed from `UsageInfo.MinSpeed`
-to `MaxSpeed` (1 to 100, percent), capacity from `MinCapacity` to
-`MaxCapacity`, duration from `MinDuration` to `MaxDuration`, each
-starting at its level's `InitSpeed`, `InitCapacity`, `InitDuration`,
-its red line `RedLineSpeed`, `RedLineCapacity`, `RedLineDuration`
-(`rides/Rides.sam`'s: 60, 75, 90 percent by level; 7, 8, 9 seconds). A
-click on one sets it. Its capacity and duration are its script's
-`VAR_CAPACITY` and `VAR_DURATION`; its excitement rating is its
-`ExcitementLevel` by its speed against its first level's; past any red
-line it wears twice as fast *(guessed)*.
+Reluva's bars *(guessed)*: excitement its rating over 100; customer
+satisfaction its users' opinions this month ("Very Good" all, "Very
+Poor" none: see Opinion Summary); reliability 1 less its `WearRate`
+tenths; repair its state of repair; remaining life its `WorkingLife`
+percent less its age over ten years. The arrows go round the park's
+others of its kind that have a line *(guessed)*; the cross puts its
+price and sliders back as they were when it opened *(guessed)*.
+
+A ride's sliders down the right *(confirmed)*: speed and capacity in a
+`slideboxh2` at (465, 101) and (465, 176), the red-line bar along its
+top green to the level's red line and red past it ("Ride runs at
+optimum in the green zone", "Ride wears out quicker in the red zone",
+`UIHELPTEXT` 274, 275), "Speed : {32}" (932: no percent sign) and
+"Capacity : {34}" (936) under the track; the third in a `slideboxh` at
+(465, 250), without a bar, "Cycles : {35}" (940) on the recording's
+rides. Their − and + step a twentieth of the range, and a click on the
+track sets it there *(guessed)*. The third reads cycles where its range
+is `Rides.sam`'s default 1 to 10, "Duration : {35} sec(s)" (937, 938)
+otherwise *(inferred)*.
+
+Speed runs from `UsageInfo.MinSpeed` to `MaxSpeed` (1 to 100), capacity
+from `MinCapacity` to `MaxCapacity`, duration from `MinDuration` to
+`MaxDuration`, each starting at its level's `InitSpeed`, `InitCapacity`,
+`InitDuration`, its red line `RedLineSpeed`, `RedLineCapacity`,
+`RedLineDuration` (`rides/Rides.sam`'s: 60, 75, 90 percent by level; 7,
+8, 9). Its capacity and duration are its script's `VAR_CAPACITY` and
+`VAR_DURATION`; its excitement rating is its `ExcitementLevel` by its
+speed against its first level's; past any red line it wears twice as
+fast *(guessed)*.
 
 ### Photo kiosks
 
@@ -367,8 +384,8 @@ What the sliders do:
   average by `ExpectedPrice` over the price *(guessed)*.
 
 "Customers last month" is its buyers of those who came, all of them in
-Reluva, where no one turns away *(guessed)*; "Customer satisfaction" the
-month's buyers not finding it dear *(guessed)*. The cross puts its
+Reluva, where no one turns away *(guessed)*; "Customer satisfaction" as
+a ride's, from its users' opinions *(guessed)*. The cross puts its
 price and sliders back as they were when it opened *(guessed)*.
 
 At a month's end, an attraction whose users' opinions of its price,

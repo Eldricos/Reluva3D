@@ -574,6 +574,13 @@ void testWindowTipsAndAlike(const std::filesystem::path &tmp) {
     text(world / "shops" / "balloon" / "balloon.sam",
          "Info.Id 1209\r\nInfo.Shape\r\n---\r\n*2\r\n---\r\nUsageInfo.InitPricePerUse 10\r\n"
          "UsageInfo.InitCostOfGoods 10\r\nUsageInfo.SpecialIngredient 2\r\n");
+    text(world / "rides" / "Rides.sam",
+         "Info.HasQueue 1\r\nInfo.IsChoosable 1\r\nUsageInfo.MinDuration 1\r\nUsageInfo.MaxDuration 10\r\n"
+         "UsageInfo.MinSpeed 1\r\nUsageInfo.MaxSpeed 100\r\nUpgrades[0].InitDuration 3\r\n"
+         "Upgrades[0].InitSpeed 60\r\nUpgrades[0].RedLineSpeed 60\r\n");
+    text(world / "rides" / "robot" / "robot.sam",
+         "Info.Id 1101\r\nInfo.Shape\r\n---\r\n2N\r\n---\r\nUsageInfo.MinCapacity 1\r\n"
+         "UsageInfo.MaxCapacity 16\r\nUpgrades[0].InitCapacity 8\r\n");
     text(world / "facilities" / "info" / "info.sam",
          "Info.Id 1200\r\nInfo.Shape\r\n---\r\n*2\r\n---\r\nUsageInfo.IsInfoDesk 1\r\n");
     constexpr int kSide = 12;
@@ -622,6 +629,24 @@ void testWindowTipsAndAlike(const std::filesystem::path &tmp) {
     click(tpw::AttractionWindow::Control::kCancel);
     CHECK(!window.isOpen() && park.queues()[size_t(first)].fare == 10);
     CHECK(park.shopSetting(0, Setting::kPortion) == 50 && park.shopSetting(0, Setting::kQuality) == 50);
+
+    // A ride's sliders: − and + step a twentieth of the range, the cross
+    // puts them back; the arrows ask for the next of its kind.
+    CHECK(park.place(1101, 0, {"2N"}, true, {8, 2}, 0) >= 0);
+    size_t ride = 0;
+    while (ride < park.objects().size() && park.objects()[ride].id != 1101)
+        ++ride;
+    using RideSetting = tpw::Park::RideSetting;
+    window.open(park, ride, "Dizzy Droid", nullptr);
+    click(tpw::AttractionWindow::Control::kSpeedPlus);
+    click(tpw::AttractionWindow::Control::kDurationMinus);
+    CHECK(park.rideSetting(ride, RideSetting::kSpeed)->value == 64);
+    CHECK(park.rideSetting(ride, RideSetting::kDuration)->value == 2);
+    click(tpw::AttractionWindow::Control::kNext);
+    CHECK(window.takeStep() == 1 && window.takeStep() == 0);
+    click(tpw::AttractionWindow::Control::kCancel);
+    CHECK(park.rideSetting(ride, RideSetting::kSpeed)->value == 60);
+    CHECK(park.rideSetting(ride, RideSetting::kDuration)->value == 3);
 
     // Its Opinion Summary: the cross or the close button shuts it.
     for (const auto c : {tpw::OpinionWindow::Control::kCancel, tpw::OpinionWindow::Control::kClose}) {

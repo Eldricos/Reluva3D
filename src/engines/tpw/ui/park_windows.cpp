@@ -44,6 +44,8 @@ constexpr uint32_t kUsersText = 117;
 constexpr uint32_t kExcitementText = 118;
 constexpr uint32_t kReliabilityText = 119;
 constexpr uint32_t kRepairText = 120;
+constexpr uint32_t kRemainingLifeText = 121;
+constexpr uint32_t kSatisfactionText = 122;
 constexpr uint32_t kRunningCostText = 123;
 constexpr uint32_t kScrapText = 124;
 constexpr uint32_t kCustomersText = 128;
@@ -101,40 +103,48 @@ constexpr int kMenuLine = 16;
 constexpr int kMenuIndent = 6;
 constexpr int kMenuTitleY = 6;
 
-// The attraction's window, as the recording's.
+// The attraction's window, as the second recording's (ch013 1:05:18,
+// ch011 25:03): its model turning, its level under it; its ratings and
+// accounts; a ride's sliders down the right, speed and capacity in a
+// slideboxh2 with a bar green to the level's red line and red past it,
+// cycles or duration in a slideboxh; its price in a varibox; the weather
+// it's more or less wanted in under the model; the door with its lights,
+// the arrows, the tick and the cross.
 constexpr ScreenRect kAttractionWindow{90, 62, 515, 296};
 constexpr int kTitleX = 118;
 constexpr int kTitleY = 69;
-constexpr ScreenRect kPreview{108, 104, 128, 122};
-constexpr ScreenRect kStats{242, 104, 210, 135};
+constexpr ScreenRect kPreview{105, 103, 127, 127};
+constexpr int kUpgradeLineY = 214;
+constexpr ScreenRect kStats{242, 104, 213, 138};
 constexpr int kStatX = 250;
 constexpr int kStatY = 112;
 constexpr int kStatLine = 16;
 constexpr int kValueX = 372;
 constexpr int kBarWidth = 75;
-constexpr ScreenRect kPriceBox{286, 250, 124, 50};
-// A ride's sliders: speed, capacity and duration (UITEXT 932, 936, 938
-// "Speed : {32}", "Capacity : {34}", "Duration : {35} secs", 937 for one
-// second), green to the level's red line and red past it, the value marked
-// white (guessed: the recording's window shows them only small).
-constexpr ScreenRect kSideBox{462, 104, 133, 148};
-constexpr int kSliderX = 470;
-constexpr int kSliderLabelY = 110;
-constexpr int kSliderStep = 40;
-constexpr int kSliderBarY = 126;
-constexpr int kSliderWidth = 117;
-constexpr int kSliderHeight = 10;
-constexpr int kSliderReach = 5; // above and below the bar, where a click still sets it
-constexpr int kUpgradeLineY = 232;
+constexpr ScreenRect kPriceBox{285, 250, 128, 56};
+constexpr int kPriceValueY = 13; // within the box: the blue field's text, and the label's in the strip below
+constexpr int kPriceLabelY = 36;
+constexpr std::array<ScreenRect, 3> kRideSliders{{{465, 101, 128, 62}, {465, 176, 128, 62}, {465, 250, 128, 56}}};
+constexpr ScreenRect kRedLineBar{8, 4, 106, 6}; // within a slideboxh2
+constexpr int kBarredTrackY = 25;               // the track's middle within a slideboxh2, and a slideboxh
+constexpr int kPlainTrackY = 15;
+constexpr int kBarredLabelY = 44;
+constexpr int kPlainLabelY = 36;
+constexpr ScreenRect kWeatherIcon{98, 234, 32, 32};
+constexpr int kWeatherStep = 71;
 constexpr uint32_t kSpeedText = 932;
 constexpr uint32_t kCapacityLineText = 936;
 constexpr uint32_t kSecondText = 937;
 constexpr uint32_t kSecondsText = 938;
+constexpr uint32_t kCyclesText = 940;
+// The most cycles a ride counts in: Rides.sam's MaxDuration, which the
+// recording's rides on its 1 to 10 show as "Cycles : 3" (inferred); the
+// others' durations in seconds.
+constexpr int kMostCycles = 10;
 constexpr uint32_t kGreenZoneTip = 274;
 constexpr uint32_t kRedZoneTip = 275;
 constexpr Color kSliderGreen{40, 170, 60};
 constexpr Color kSliderRed{190, 40, 30};
-constexpr Color kSliderMark{255, 255, 255};
 
 // A shop's window, as the second recording's (ch006 5:55): its stats
 // (UITEXT 128, 132, 131, 133, 129, 17), customers as "{1} of {2}" (968);
@@ -216,16 +226,24 @@ void applyAllBox(Surface &screen, const WindowKit &kit, bool ticked, const std::
     kit.text(screen, box.x + kApplyAllLabelX - kApplyAllBox.x, box.y + 4, label);
 }
 
-ScreenRect sliderBar(size_t setting) {
-    return {kSliderX, kSliderBarY + int(setting) * kSliderStep, kSliderWidth, kSliderHeight};
+// A ride's slider's box, its track's middle and its knob's place.
+ScreenRect rideSlider(size_t setting) {
+    return kRideSliders[setting];
 }
+
+int trackY(size_t setting) {
+    return rideSlider(setting).y + (setting < 2 ? kBarredTrackY : kPlainTrackY);
+}
+
 constexpr uint32_t kNotUpgradedText = 37;
 constexpr uint32_t kUpgradedText = 38;
-constexpr ScreenRect kAttractionMinus{290, 257, 18, 18};
-constexpr ScreenRect kAttractionPlus{388, 257, 18, 18};
-constexpr ScreenRect kAttractionDoor{128, 306, 36, 36};
+constexpr ScreenRect kAttractionMinus{288, 257, 20, 20};
+constexpr ScreenRect kAttractionPlus{389, 257, 20, 20};
+constexpr ScreenRect kAttractionDoor{106, 298, 64, 48}; // its lights within it
+constexpr ScreenRect kAttractionPrevious{214, 307, 32, 32};
+constexpr ScreenRect kAttractionNext{248, 307, 32, 32};
 constexpr ScreenRect kAttractionOk{526, 316, 28, 28};
-constexpr ScreenRect kAttractionClose{560, 64, 26, 26};
+constexpr ScreenRect kAttractionClose{568, 64, 26, 26};
 
 // The gates' window, the staff member's and the rest: in the attraction
 // window's style (guessed).
@@ -383,12 +401,12 @@ std::string money(int amount) {
 // A price box: its label under, the amount between − and +.
 void priceBox(Surface &screen, const WindowKit &kit, const ScreenRect &box, const ScreenRect &minus,
               const ScreenRect &plus, int amount, const std::string &label, bool minusLit, bool plusLit) {
-    kit.frame(screen, box);
+    kit.piece(screen, "varibox", 0, box);
     kit.button(screen, WindowKit::Button::kMinus, minus, minusLit ? WindowKit::kLit : WindowKit::kPlain);
     kit.button(screen, WindowKit::Button::kPlus, plus, plusLit ? WindowKit::kLit : WindowKit::kPlain);
     const std::string value = money(amount);
-    kit.text(screen, box.x + (box.w - kit.textWidth(value)) / 2, minus.y + 4, value);
-    kit.text(screen, box.x + (box.w - kit.textWidth(label)) / 2, box.y + box.h - 14, label);
+    kit.text(screen, box.x + (box.w - kit.textWidth(value)) / 2, box.y + kPriceValueY * box.h / kPriceBox.h, value);
+    kit.text(screen, box.x + (box.w - kit.textWidth(label)) / 2, box.y + kPriceLabelY * box.h / kPriceBox.h, label);
 }
 
 // The price's label by what it is.
@@ -466,7 +484,8 @@ Error WindowKit::load(const SearchSet &files) {
           "tab_afeatures", "tab_afacility", "b_goto",       "b_delete",    "i_boxtick",  "checkbox",    "slideboxh",
           "!slider",       "b_combo",       "staffinlay",   "thoughbox1",  "!tablist",   "!f_plain",    "mapgizmo",
           "mappad",        "comp_zoomin",   "comp_zoomout", "b_help",      "effortslid", "b_vscroller", "effort",
-          "atmapgizmo",    "comp_rotatel",  "comp_rotater", "b_hscroller", "checkbox2",  "b_select"})
+          "atmapgizmo",    "comp_rotatel",  "comp_rotater", "b_hscroller", "checkbox2",  "b_select",    "slideboxh2",
+          "varibox",       "clim_sun",      "clim_rain",    "clim_storm",  "clim_snow"})
         if (Error err = _pieces[name].load(files, std::string("ui/") + name + ".MD2"))
             return err;
     return readStringTable(files, folder, "THOUGHTS", _characters, _thoughts);
@@ -771,10 +790,15 @@ void AttractionWindow::open(const Park &park, size_t object, std::string name, c
     _name = std::move(name);
     _model = model;
     _applyAll = false;
+    _step = 0;
     const int queue = park.queueOf(object);
     _openedFare = queue >= 0 ? park.queues()[size_t(queue)].fare : 0;
     for (size_t s = 0; s < Park::kShopSettings; ++s)
         _openedShop[s] = park.shopSetting(object, Park::ShopSetting(s));
+    for (size_t n = 0; n < Park::kRideSettings; ++n) {
+        const std::optional<Park::SettingRange> r = park.rideSetting(object, Park::RideSetting(n));
+        _openedSettings[n] = r ? r->value : -1;
+    }
 }
 
 ScreenRect AttractionWindow::placeOf(Control control) {
@@ -792,9 +816,28 @@ ScreenRect AttractionWindow::placeOf(Control control) {
     case Control::kSpeed:
     case Control::kCapacity:
     case Control::kDuration: {
-        const ScreenRect bar = sliderBar(size_t(control) - size_t(Control::kSpeed));
-        return {bar.x, bar.y - kSliderReach, bar.w, bar.h + 2 * kSliderReach};
+        const size_t n = size_t(control) - size_t(Control::kSpeed);
+        const ScreenRect box = rideSlider(n);
+        return {box.x + kKnobLeast - kKnobW / 2, trackY(n) - kKnobH / 2, kKnobMost - kKnobLeast + kKnobW, kKnobH};
     }
+    case Control::kSpeedMinus:
+    case Control::kCapacityMinus:
+    case Control::kDurationMinus: {
+        const size_t n = size_t(control) - size_t(Control::kSpeedMinus);
+        return {rideSlider(n).x + kShopSliderMinus.x, trackY(n) - kShopSliderMinus.h / 2, kShopSliderMinus.w,
+                kShopSliderMinus.h};
+    }
+    case Control::kSpeedPlus:
+    case Control::kCapacityPlus:
+    case Control::kDurationPlus: {
+        const size_t n = size_t(control) - size_t(Control::kSpeedPlus);
+        return {rideSlider(n).x + kShopSliderPlus.x, trackY(n) - kShopSliderPlus.h / 2, kShopSliderPlus.w,
+                kShopSliderPlus.h};
+    }
+    case Control::kPrevious:
+        return kAttractionPrevious;
+    case Control::kNext:
+        return kAttractionNext;
     case Control::kApplyAll:
         return kApplyAllBox;
     case Control::kCancel:
@@ -818,32 +861,34 @@ ScreenRect AttractionWindow::placeOf(Control control) {
     }
 }
 
-WindowResult AttractionWindow::handle(const Event &ev, Park &park) {
-    if (!_open || (ev.type != EventType::kMouseMove && ev.type != EventType::kMouseDown))
-        return WindowResult::kNone;
-    const bool shop = park.shopSetting(_object, Park::ShopSetting::kQuality) >= 0;
-    _over = under(ev, std::array{std::pair{Control::kMinus, kAttractionMinus},
-                                 std::pair{Control::kPlus, kAttractionPlus}, std::pair{Control::kDoor, kAttractionDoor},
-                                 std::pair{Control::kOk, kAttractionOk}, std::pair{Control::kClose, kAttractionClose}});
-    if (shop)
-        for (int c = int(Control::kCancel); c <= int(Control::kIngredientPlus); ++c)
-            if (placeOf(Control(c)).contains(ev.mouseX, ev.mouseY))
-                _over = Control(c);
-    if (!isClick(ev) || _object >= park.objects().size())
-        return WindowResult::kNone;
-    // A slider set where it's clicked, its least at its left.
-    for (const Control c : {Control::kSpeed, Control::kCapacity, Control::kDuration}) {
-        const auto setting = Park::RideSetting(size_t(c) - size_t(Control::kSpeed));
-        const std::optional<Park::SettingRange> r = park.rideSetting(_object, setting);
-        const ScreenRect at = placeOf(c);
-        if (!r || !at.contains(ev.mouseX, ev.mouseY))
-            continue;
-        const float along = float(ev.mouseX - at.x) / float(std::max(1, at.w - 1));
-        park.setRideSetting(_object, setting, r->least + int(std::lround(along * float(r->most - r->least))));
-        return WindowResult::kNone;
-    }
-    const int queue = park.queueOf(_object);
+// Whether a control is in its window: a shop's sliders on a shop's, a
+// ride's on a ride's that has them, the tick box where it applies.
+bool AttractionWindow::shows(Control c, const Park &park) const {
     const Attractions::Attraction *a = park.attractions().find(park.objects()[_object].id);
+    if (c >= Control::kQuality && c <= Control::kIngredientPlus)
+        return park.shopSetting(_object, Park::ShopSetting::kQuality) >= 0;
+    if (c >= Control::kSpeed && c <= Control::kDuration)
+        return park.rideSetting(_object, Park::RideSetting(size_t(c) - size_t(Control::kSpeed))).has_value();
+    if (c >= Control::kSpeedMinus && c <= Control::kDurationMinus)
+        return shows(Control(size_t(Control::kSpeed) + size_t(c) - size_t(Control::kSpeedMinus)), park);
+    if (c >= Control::kSpeedPlus && c <= Control::kDurationPlus)
+        return shows(Control(size_t(Control::kSpeed) + size_t(c) - size_t(Control::kSpeedPlus)), park);
+    if (c == Control::kApplyAll)
+        return a && applyAllText(*a);
+    return c != Control::kNone;
+}
+
+WindowResult AttractionWindow::handle(const Event &ev, Park &park) {
+    if (!_open || (ev.type != EventType::kMouseMove && ev.type != EventType::kMouseDown) ||
+        _object >= park.objects().size())
+        return WindowResult::kNone;
+    _over = Control::kNone;
+    for (int c = int(Control::kMinus); c <= int(Control::kNext); ++c)
+        if (shows(Control(c), park) && placeOf(Control(c)).contains(ev.mouseX, ev.mouseY))
+            _over = Control(c);
+    if (!isClick(ev))
+        return WindowResult::kNone;
+    const int queue = park.queueOf(_object);
     // Those it's to go to as well: every one of its kind, ticked.
     const auto alike = [&](auto &&set) {
         set(_object);
@@ -852,15 +897,30 @@ WindowResult AttractionWindow::handle(const Event &ev, Park &park) {
                 if (i != _object && park.objects()[i].id == park.objects()[_object].id)
                     set(i);
     };
-    if (WindowKit::isClick(ev) && kApplyAllBox.contains(ev.mouseX, ev.mouseY) && a && applyAllText(*a)) {
-        _applyAll = !_applyAll;
+    // A ride's slider set where its track's clicked, or stepped a
+    // twentieth of its range by − and + (guessed).
+    if (_over >= Control::kSpeed && _over <= Control::kDurationPlus &&
+        (_over <= Control::kDuration || _over >= Control::kSpeedMinus)) {
+        const size_t n = _over <= Control::kDuration        ? size_t(_over) - size_t(Control::kSpeed)
+                         : _over <= Control::kDurationMinus ? size_t(_over) - size_t(Control::kSpeedMinus)
+                                                            : size_t(_over) - size_t(Control::kSpeedPlus);
+        const auto setting = Park::RideSetting(n);
+        const std::optional<Park::SettingRange> r = park.rideSetting(_object, setting);
+        if (!r)
+            return WindowResult::kNone;
+        int to = r->value;
+        if (_over <= Control::kDuration)
+            to =
+                r->least + (ev.mouseX - rideSlider(n).x - kKnobLeast) * (r->most - r->least) / (kKnobMost - kKnobLeast);
+        else
+            to += (_over >= Control::kSpeedPlus ? 1 : -1) * std::max(1, (r->most - r->least) / 20);
+        park.setRideSetting(_object, setting, to);
         return WindowResult::kNone;
     }
     if (_over >= Control::kQuality && _over <= Control::kIngredientPlus) {
         const size_t n = (size_t(_over) - size_t(Control::kQuality)) % Park::kShopSettings;
         const auto setting = Park::ShopSetting(n);
-        const int was = park.shopSetting(_object, setting);
-        int to = was;
+        int to = park.shopSetting(_object, setting);
         if (_over <= Control::kIngredient) {
             const ScreenRect box = shopSlider(n);
             to = (ev.mouseX - box.x - kKnobLeast) * Park::kMostShopSetting / (kKnobMost - kKnobLeast);
@@ -870,11 +930,21 @@ WindowResult AttractionWindow::handle(const Event &ev, Park &park) {
         return WindowResult::kNone;
     }
     switch (_over) {
+    case Control::kApplyAll:
+        _applyAll = !_applyAll;
+        return WindowResult::kNone;
+    case Control::kPrevious:
+    case Control::kNext:
+        _step = _over == Control::kNext ? 1 : -1;
+        return WindowResult::kNone;
     case Control::kCancel:
         if (queue >= 0)
             park.setFare(queue, _openedFare);
         for (size_t n = 0; n < Park::kShopSettings; ++n)
             park.setShopSetting(_object, Park::ShopSetting(n), _openedShop[n]);
+        for (size_t n = 0; n < Park::kRideSettings; ++n)
+            if (_openedSettings[n] >= 0)
+                park.setRideSetting(_object, Park::RideSetting(n), _openedSettings[n]);
         _open = false;
         return WindowResult::kClosed;
     case Control::kMinus:
@@ -906,82 +976,121 @@ void AttractionWindow::draw(Surface &screen, const WindowKit &kit, const Park &p
         return;
     const Park::PlacedObject &o = park.objects()[_object];
     const Attractions::Attraction *a = park.attractions().find(o.id);
+    const auto lit = [&](Control c) { return _over == c ? WindowKit::kLit : WindowKit::kPlain; };
     kit.window(screen, kAttractionWindow, _name);
-    kit.button(screen, WindowKit::Button::kClose, kAttractionClose,
-               _over == Control::kClose ? WindowKit::kLit : WindowKit::kPlain);
-    // Its model turning.
+    kit.button(screen, WindowKit::Button::kClose, kAttractionClose, lit(Control::kClose));
+    // Its model turning, its level under it.
     kit.frame(screen, kPreview);
     if (_model) {
         ModelView mv;
         mv.yaw = float(_clock) / 1000 * kTurnPerSecond;
-        drawModelAt(screen, kPreview.x + kInset, kPreview.y + kInset, kPreview.w - 2 * kInset, kPreview.h - 2 * kInset,
-                    _rasterizer, *_model, mv);
+        drawModelAt(screen, kPreview.x + kInset, kPreview.y + kInset, kPreview.w - 2 * kInset,
+                    kUpgradeLineY - kPreview.y - 2 * kInset, _rasterizer, *_model, mv);
+    }
+    const bool ride = a && a->kind == Attractions::Kind::kRide;
+    if (ride) {
+        const std::string upgraded =
+            o.level > 0 ? kit.ui(kUpgradedText, {{3, std::to_string(o.level + 1)}}) : kit.ui(kNotUpgradedText);
+        kit.text(screen, kPreview.x + (kPreview.w - kit.textWidth(upgraded)) / 2, kUpgradeLineY, upgraded);
+    }
+    // The weather it's wanted more (+) or less (−) in: a heatwave's sun,
+    // rain, a storm, snow (Park::Weather's order after fine).
+    if (a) {
+        static constexpr std::array<const char *, 4> kIcons{"clim_sun", "clim_rain", "clim_storm", "clim_snow"};
+        int x = kWeatherIcon.x;
+        for (size_t w = 1; w < a->weatherPercent.size(); ++w)
+            if (a->weatherPercent[w] != 100) {
+                kit.piece(screen, kIcons[w - 1], a->weatherPercent[w] > 100 ? 0 : 1,
+                          {x, kWeatherIcon.y, kWeatherIcon.w, kWeatherIcon.h});
+                x += kWeatherStep;
+            }
     }
     // Its ratings and accounts.
     kit.frame(screen, kStats);
+    if (park.shopSetting(_object, Park::ShopSetting::kQuality) >= 0)
+        drawShop(screen, kit, park);
+    else
+        drawRide(screen, kit, park);
+    kit.button(screen, WindowKit::Button::kDoor, kAttractionDoor, o.open ? WindowKit::kLit : WindowKit::kPlain);
+    kit.button(screen, WindowKit::Button::kLeft, kAttractionPrevious, lit(Control::kPrevious));
+    kit.button(screen, WindowKit::Button::kRight, kAttractionNext, lit(Control::kNext));
+    kit.button(screen, WindowKit::Button::kOk, kAttractionOk, lit(Control::kOk));
+    kit.button(screen, WindowKit::Button::kCancel, kAttractionCancel, lit(Control::kCancel));
+}
+
+// A ride's ratings, all of them as the recording's; a sideshow's,
+// toilet's or kiosk's those it has.
+void AttractionWindow::drawRide(Surface &screen, const WindowKit &kit, const Park &park) const {
+    const Park::PlacedObject &o = park.objects()[_object];
+    const Attractions::Attraction *a = park.attractions().find(o.id);
+    const bool ride = a && a->kind == Attractions::Kind::kRide;
     int y = kStatY;
-    auto line = [&](uint32_t label, const std::string &value) {
+    const auto line = [&](uint32_t label, const std::string &value) {
         kit.text(screen, kStatX, y, kit.ui(label));
         kit.text(screen, kValueX, y, value);
         y += kStatLine;
     };
-    auto rating = [&](uint32_t label, float level) {
+    const auto rating = [&](uint32_t label, float level) {
         kit.text(screen, kStatX, y, kit.ui(label));
         kit.bar(screen, kValueX, y + 1, kBarWidth, level);
         y += kStatLine;
     };
-    const bool ride = a && a->kind == Attractions::Kind::kRide;
-    if (park.shopSetting(_object, Park::ShopSetting::kQuality) >= 0) {
-        drawShop(screen, kit, park);
-        return;
-    }
     line(ride ? kUsersText : kCustomersText, std::to_string(o.lastUsers));
-    if (const int excitement = park.excitementOf(_object); excitement >= 0)
-        rating(kExcitementText, float(excitement) / 100);
-    if (a && a->wearRate > 0) {
-        rating(kReliabilityText, 1 - float(a->wearRate) / 10);
+    const int excitement = park.excitementOf(_object);
+    if (ride || excitement >= 0)
+        rating(kExcitementText, float(std::max(0, excitement)) / 100);
+    if (ride)
+        rating(kSatisfactionText, std::max(0.0f, park.satisfaction(_object)));
+    if (ride || (a && a->wearRate > 0)) {
+        rating(kReliabilityText, a ? 1 - float(a->wearRate) / 10 : 0);
         rating(kRepairText, o.repair / 100);
     }
+    if (ride)
+        rating(kRemainingLifeText, std::max(0.0f, park.remainingLife(_object)));
     const Attractions::Attraction::Level *level = park.levelOf(_object);
     line(kRunningCostText, money(level ? level->runningCost : 0));
     line(kScrapText, money(park.scrapValue(_object)));
-    if (a && a->capacity >= 0) {
-        kit.frame(screen, kSideBox);
-        for (size_t s = 0; s < Park::kRideSettings; ++s) {
-            const std::optional<Park::SettingRange> r = park.rideSetting(_object, Park::RideSetting(s));
-            if (!r)
-                continue;
-            const std::string value = std::to_string(r->value);
-            const std::string label = s == 0   ? kit.ui(kSpeedText, {{32, value + "%"}})
-                                      : s == 1 ? kit.ui(kCapacityLineText, {{34, value}})
-                                               : kit.ui(r->value == 1 ? kSecondText : kSecondsText, {{35, value}});
-            kit.text(screen, kSliderX, kSliderLabelY + int(s) * kSliderStep, label);
-            const ScreenRect bar = sliderBar(s);
-            const auto at = [&](int v) {
-                return bar.x + (r->most > r->least ? (v - r->least) * (bar.w - 1) / (r->most - r->least) : 0);
-            };
-            const int red = r->redLine > 0 ? std::clamp(at(r->redLine), bar.x, bar.x + bar.w) : bar.x + bar.w;
+    for (size_t n = 0; n < Park::kRideSettings; ++n) {
+        const std::optional<Park::SettingRange> r = park.rideSetting(_object, Park::RideSetting(n));
+        if (!r)
+            continue;
+        const ScreenRect box = rideSlider(n);
+        const bool barred = n < 2;
+        kit.piece(screen, barred ? "slideboxh2" : "slideboxh", 0, box);
+        if (barred) {
+            const ScreenRect bar = within(box, kRedLineBar);
+            const int red = r->redLine > 0 && r->redLine < r->most
+                                ? bar.x + (r->redLine - r->least) * bar.w / std::max(1, r->most - r->least)
+                                : bar.x + bar.w;
             fillRect(screen, {bar.x, bar.y, red - bar.x, bar.h}, kSliderGreen);
             fillRect(screen, {red, bar.y, bar.x + bar.w - red, bar.h}, kSliderRed);
-            fillRect(screen, {at(r->value) - 1, bar.y - 2, 3, bar.h + 4}, kSliderMark);
             kit.addTip({bar.x, bar.y, red - bar.x, bar.h}, kGreenZoneTip);
             kit.addTip({red, bar.y, bar.x + bar.w - red, bar.h}, kRedZoneTip);
         }
-        const std::string upgraded =
-            o.level > 0 ? kit.ui(kUpgradedText, {{3, std::to_string(o.level + 1)}}) : kit.ui(kNotUpgradedText);
-        kit.text(screen, kSideBox.x + (kSideBox.w - kit.textWidth(upgraded)) / 2, kUpgradeLineY, upgraded);
+        const auto state = [&](Control c) { return _over == c ? WindowKit::kLit : WindowKit::kPlain; };
+        kit.button(screen, WindowKit::Button::kMinus, placeOf(Control(size_t(Control::kSpeedMinus) + n)),
+                   state(Control(size_t(Control::kSpeedMinus) + n)));
+        kit.button(screen, WindowKit::Button::kPlus, placeOf(Control(size_t(Control::kSpeedPlus) + n)),
+                   state(Control(size_t(Control::kSpeedPlus) + n)));
+        const int knob =
+            box.x + kKnobLeast +
+            (r->most > r->least ? (r->value - r->least) * (kKnobMost - kKnobLeast) / (r->most - r->least) : 0);
+        kit.piece(screen, "b_hscroller", 0, {knob - kKnobW / 2, trackY(n) - kKnobH / 2, kKnobW, kKnobH});
+        const std::string value = std::to_string(r->value);
+        const std::string label = n == 0   ? kit.ui(kSpeedText, {{32, value}})
+                                  : n == 1 ? kit.ui(kCapacityLineText, {{34, value}})
+                                  : r->most <= kMostCycles
+                                      ? kit.ui(kCyclesText, {{35, value}})
+                                      : kit.ui(r->value == 1 ? kSecondText : kSecondsText, {{35, value}});
+        kit.text(screen, box.x + (box.w - kit.textWidth(label)) / 2, box.y + (barred ? kBarredLabelY : kPlainLabelY),
+                 label);
     }
-    // Its price, and the door: lit while it's open.
     const int queue = park.queueOf(_object);
     if (queue >= 0 && a)
         priceBox(screen, kit, kPriceBox, kAttractionMinus, kAttractionPlus, park.queues()[size_t(queue)].fare,
                  kit.ui(priceLabel(*a)), _over == Control::kMinus, _over == Control::kPlus);
-    if (a && applyAllText(*a)) {
+    if (a && applyAllText(*a))
         applyAllBox(screen, kit, _applyAll, kit.ui(applyAllText(*a)));
-    }
-    kit.button(screen, WindowKit::Button::kDoor, kAttractionDoor, o.open ? WindowKit::kLit : WindowKit::kPlain);
-    kit.button(screen, WindowKit::Button::kOk, kAttractionOk,
-               _over == Control::kOk ? WindowKit::kLit : WindowKit::kPlain);
 }
 
 // Nobody turns away from a shop in Reluva: its customers are all who came.
@@ -1001,7 +1110,7 @@ void AttractionWindow::drawShop(Surface &screen, const WindowKit &kit, const Par
     };
     const std::string users = std::to_string(o.lastUsers);
     line(kShopCustomersText, kit.ui(kOneOfTwoText, {{1, users}, {2, users}}));
-    rating(kShopSatisfactionText, o.opinions > 0 ? float(o.opinions - o.pricey) / float(o.opinions) : 0);
+    rating(kShopSatisfactionText, std::max(0.0f, park.satisfaction(_object)));
     const Attractions::Attraction::Level *level = park.levelOf(_object);
     line(kShopRunningText, money(level ? level->runningCost : 0));
     line(kShopScrapText, money(park.scrapValue(_object)));
@@ -1030,11 +1139,6 @@ void AttractionWindow::drawShop(Surface &screen, const WindowKit &kit, const Par
         priceBox(screen, kit, kPriceBox, kAttractionMinus, kAttractionPlus, park.queues()[size_t(queue)].fare,
                  kit.ui(priceLabel(*a)), _over == Control::kMinus, _over == Control::kPlus);
     applyAllBox(screen, kit, _applyAll, kit.ui(applyAllText(*a)));
-    kit.button(screen, WindowKit::Button::kDoor, kAttractionDoor, o.open ? WindowKit::kLit : WindowKit::kPlain);
-    kit.button(screen, WindowKit::Button::kOk, kAttractionOk,
-               _over == Control::kOk ? WindowKit::kLit : WindowKit::kPlain);
-    kit.button(screen, WindowKit::Button::kCancel, kAttractionCancel,
-               _over == Control::kCancel ? WindowKit::kLit : WindowKit::kPlain);
 }
 
 // The gates' window.

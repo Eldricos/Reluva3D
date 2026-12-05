@@ -209,8 +209,9 @@ private:
 class AttractionWindow {
 public:
     /**
-     * Its controls: a shop's slider, kQuality to kIngredient, sets it where
-     * clicked, and its − and + step it.
+     * Its controls: a ride's or shop's slider, kSpeed to kDuration and
+     * kQuality to kIngredient, sets it where clicked, and its − and + step
+     * it; kPrevious and kNext go to the one before or after of its kind.
      */
     enum class Control {
         kNone,
@@ -232,9 +233,23 @@ public:
         kIngredientMinus,
         kQualityPlus,
         kPortionPlus,
-        kIngredientPlus
+        kIngredientPlus,
+        kSpeedMinus,
+        kCapacityMinus,
+        kDurationMinus,
+        kSpeedPlus,
+        kCapacityPlus,
+        kDurationPlus,
+        kPrevious,
+        kNext
     };
     void open(const Park &park, size_t object, std::string name, const LoadedModel *model);
+    /**
+     * Whether its arrows were clicked, once: the screen opens the one
+     * before or after of its kind.
+     * @return -1 for the one before, 1 for the one after, 0 if neither
+     */
+    int takeStep() { return std::exchange(_step, 0); }
     /**
      * Whether its price and opening go to every attraction of its kind
      * too ("Apply settings to all shops of this type" and the like, UITEXT
@@ -247,8 +262,8 @@ public:
     /**
      * Takes a mouse event, changing the park's price and opening as clicked,
      * a ride's speed, capacity and duration and a shop's quality, portion
-     * and ingredient where their sliders are clicked; a shop's cross puts
-     * its price and sliders back as they were opened.
+     * and ingredient where their sliders are clicked; the cross puts its
+     * price and sliders back as they were opened.
      */
     WindowResult handle(const Event &ev, Park &park);
     void advance(uint32_t ms) { _clock += ms; }
@@ -263,10 +278,14 @@ private:
     Control _over = Control::kNone;
     uint32_t _clock = 0;
     bool _applyAll = false;
+    int _step = 0;
+    bool shows(Control c, const Park &park) const;
     void drawShop(Surface &screen, const WindowKit &kit, const Park &park) const;
+    void drawRide(Surface &screen, const WindowKit &kit, const Park &park) const;
 
     int _openedFare = 0;
     std::array<int, Park::kShopSettings> _openedShop{};
+    std::array<int, Park::kRideSettings> _openedSettings{};
     mutable soft3d::Rasterizer _rasterizer;
 };
 

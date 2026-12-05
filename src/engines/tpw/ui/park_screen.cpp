@@ -1691,6 +1691,25 @@ void ParkScreen::openAttraction(const Park &park, size_t object) {
         _attractionWindow.open(park, object, windowTitle(park, object), modelOf(park, object));
 }
 
+// The arrows go round the park's others of the same kind that are used
+// (those with a line), as the game's do (guessed).
+void ParkScreen::stepAttraction(const Park &park, int step) {
+    const size_t from = _attractionWindow.object();
+    const size_t count = park.objects().size();
+    if (from >= count)
+        return;
+    const Attractions::Attraction *a = park.attractions().find(park.objects()[from].id);
+    const auto n = std::ptrdiff_t(count);
+    for (std::ptrdiff_t k = 1; k < n; ++k) {
+        const auto i = size_t(((std::ptrdiff_t(from) + step * k) % n + n) % n);
+        const Attractions::Attraction *b = park.attractions().find(park.objects()[i].id);
+        if (a && b && b->kind == a->kind && !b->infoDesk && park.queueOf(i) >= 0) {
+            openAttraction(park, i);
+            return;
+        }
+    }
+}
+
 void ParkScreen::openPromote(const Park &park, size_t kiosk) {
     std::vector<PromoteWindow::Entry> entries;
     for (size_t i = 0; i < park.objects().size(); ++i)
@@ -2525,6 +2544,8 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                         screen.openPromote(park, screen.kioskWindow().object());
                 } else if (screen.attractionWindow().isOpen()) {
                     screen.attractionWindow().handle(ev, park);
+                    if (const int step = screen.attractionWindow().takeStep())
+                        screen.stepAttraction(park, step);
                 } else if (screen.gateWindow().isOpen()) {
                     screen.gateWindow().handle(ev, park);
                 }
