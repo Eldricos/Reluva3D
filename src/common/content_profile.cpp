@@ -12,6 +12,7 @@
 #include "common/fs.h"
 
 #include <algorithm>
+#include <charconv>
 #include <map>
 #include <set>
 
@@ -812,6 +813,88 @@ Error inspectContentProfileInventory(const Config &config, const std::string &ta
     return Error::success();
 }
 
+Error inspectEmbeddedModReferences(const Config &config, std::string_view localId, bool &referenced) {
+    if (!validLocalContentId(localId))
+        return Error::fail("Invalid embedded reference identity");
+    bool found = false;
+    for (const auto &target : config.targets()) {
+        std::set<std::string> profiles, operations;
+        for (const auto &[key, value] : config.values(target)) {
+            if (!key.starts_with("content."))
+                continue;
+            const auto split = key.rfind('.');
+            if (split <= 7)
+                continue;
+            const auto field = key.substr(split + 1);
+            if (key.starts_with("content.migration.")) {
+                if (split <= 18 || (field != "id" && field != "state" && field != "evidence"))
+                    return Error::fail("Invalid embedded migration key");
+                operations.insert(key.substr(18, split - 18));
+            } else if (field == "schema" || field == "mods" || field == "official" || field == "native") {
+                profiles.insert(key.substr(8, split - 8));
+            }
+        }
+        for (const auto &id : profiles) {
+            ContentProfile profile;
+            if (Error e = loadContentProfile(config, target, id, profile))
+                return e;
+            if (std::find(profile.enabledMods.begin(), profile.enabledMods.end(), localId) != profile.enabledMods.end())
+                found = true;
+        }
+        std::set<std::string> reservations;
+        for (const auto &id : operations) {
+            const auto key = "content.migration." + id + ".";
+            const auto reserved = config.get(target, key + "id");
+            const auto state = config.get(target, key + "state");
+            const auto evidence = config.get(target, key + "evidence");
+            if (!validContentId(id) || !validLocalContentId(reserved) || !reservations.insert(reserved).second ||
+                (state != "reserved" && state != "complete" && state != "retained" && state != "abandoned"))
+                return Error::fail("Invalid embedded migration reservation");
+            std::string_view remaining(evidence);
+            std::vector<std::string_view> fields;
+            while (!remaining.empty()) {
+                const auto colon = remaining.find(':');
+                if (colon == std::string_view::npos || colon == 0 || colon > 20 || fields.size() >= 20004)
+                    return Error::fail("Invalid migration reference framing");
+                size_t length = 0;
+                const auto parsed = std::from_chars(remaining.data(), remaining.data() + colon, length);
+                if (parsed.ec != std::errc{} || parsed.ptr != remaining.data() + colon ||
+                    length > remaining.size() - colon - 1)
+                    return Error::fail("Invalid migration reference length");
+                remaining.remove_prefix(colon + 1);
+                fields.push_back(remaining.substr(0, length));
+                remaining.remove_prefix(length);
+            }
+            if (fields.size() < 4 || (fields.size() - 4) % 2 != 0 || fields[0].empty())
+                return Error::fail("Incomplete migration reference evidence");
+            ContentProfile mapped;
+            if (Error e = parseList(fields[1], mapped.enabledMods))
+                return e;
+            if (Error e = parseList(fields[2], mapped.officialContent))
+                return e;
+            mapped.nativeMod = fields[3];
+            if (Error e = validateProfile(mapped))
+                return e;
+            for (const auto &mod : mapped.enabledMods) {
+                if (!validLocalContentId(mod))
+                    return Error::fail("Invalid mapped local identity");
+                if (mod == localId)
+                    found = true;
+            }
+            std::set<std::string_view> legacy;
+            for (size_t i = 4; i < fields.size(); i += 2) {
+                if (!validContentId(fields[i]) || !validLocalContentId(fields[i + 1]) ||
+                    !legacy.insert(fields[i]).second)
+                    return Error::fail("Invalid explicit migration mapping");
+                if (fields[i + 1] == localId)
+                    found = true;
+            }
+        }
+    }
+    referenced = found;
+    return Error::success();
+}
+
 Error inspectStoredModReferences(const std::filesystem::path &root, std::string_view localId,
                                  std::vector<StoredModReference> &out) {
     if (!validLocalContentId(localId) || !root.is_absolute())
@@ -831,7 +914,10 @@ Error inspectStoredModReferences(const std::filesystem::path &root, std::string_
     std::filesystem::directory_iterator targets(root, ec), end;
     if (ec)
         return Error::fail("Cannot enumerate profile inventory");
+    size_t scanned = 0;
     for (; targets != end; targets.increment(ec)) {
+        if (++scanned > 65536)
+            return Error::fail("Reference inventory scan limit exceeded");
         if (ec)
             return Error::fail("Cannot enumerate profile inventory");
         const auto raw = targets->path().filename().u8string();
@@ -848,16 +934,22 @@ Error inspectStoredModReferences(const std::filesystem::path &root, std::string_
         if (ec)
             return Error::fail("Cannot enumerate target reference inventory");
         for (; files != end; files.increment(ec)) {
+            if (++scanned > 65536)
+                return Error::fail("Reference inventory scan limit exceeded");
             if (ec)
                 return Error::fail("Cannot enumerate target reference inventory");
             const auto rawFile = files->path().filename().u8string();
             const std::string filename(rawFile.begin(), rawFile.end());
+            if (filename.starts_with(".reluva-config-"))
+                return Error::fail("Unresolved staging evidence blocks reference inventory");
             if (!filename.starts_with("profile-"))
                 continue;
             if (filename.ends_with(".ini.transaction") || filename.find(".quarantine-") != std::string::npos)
                 return Error::fail("Profile recovery evidence blocks reference inventory");
-            if (!filename.ends_with(".ini") && !filename.ends_with(".ini.previous"))
+            if (filename.ends_with(".ini.lock"))
                 continue;
+            if (!filename.ends_with(".ini") && !filename.ends_with(".ini.previous"))
+                return Error::fail("Unknown managed reference artifact");
             const auto id = filename.substr(8, 32);
             if (!validLocalContentId(id) ||
                 (filename != "profile-" + id + ".ini" && filename != "profile-" + id + ".ini.previous"))

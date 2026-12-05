@@ -966,7 +966,10 @@ Error inspectDraftModReferences(const std::filesystem::path &root, std::string_v
     std::filesystem::directory_iterator targets(root, ec), end;
     if (ec)
         return Error::fail("Cannot enumerate draft inventory");
+    size_t scanned = 0;
     for (; targets != end; targets.increment(ec)) {
+        if (++scanned > 65536)
+            return Error::fail("Reference inventory scan limit exceeded");
         if (ec)
             return Error::fail("Cannot enumerate draft inventory");
         const auto raw = targets->path().filename().u8string();
@@ -983,16 +986,22 @@ Error inspectDraftModReferences(const std::filesystem::path &root, std::string_v
         if (ec)
             return Error::fail("Cannot enumerate target drafts");
         for (; files != end; files.increment(ec)) {
+            if (++scanned > 65536)
+                return Error::fail("Reference inventory scan limit exceeded");
             if (ec)
                 return Error::fail("Cannot enumerate target drafts");
             const auto rawFile = files->path().filename().u8string();
             const std::string filename(rawFile.begin(), rawFile.end());
+            if (filename.starts_with(".reluva-config-"))
+                return Error::fail("Unresolved staging evidence blocks reference inventory");
             if (!filename.starts_with("draft-"))
                 continue;
             if (filename.ends_with(".ini.transaction") || filename.find(".quarantine-") != std::string::npos)
                 return Error::fail("Draft recovery evidence blocks reference inventory");
-            if (!filename.ends_with(".ini") && !filename.ends_with(".ini.previous"))
+            if (filename.ends_with(".ini.lock"))
                 continue;
+            if (!filename.ends_with(".ini") && !filename.ends_with(".ini.previous"))
+                return Error::fail("Unknown managed reference artifact");
             const auto id = filename.substr(6, 32);
             if (!validLocalContentId(id) ||
                 (filename != "draft-" + id + ".ini" && filename != "draft-" + id + ".ini.previous"))
@@ -1052,6 +1061,66 @@ Error inspectProfileAndDraftReferences(const std::filesystem::path &root, std::s
         return e;
     referenced = !profiles.empty() || !drafts.empty();
     return Error::success();
+}
+
+Error inspectManagedModReferences(const std::filesystem::path &main, const std::filesystem::path &root,
+                                  std::string_view localId, bool &referenced) {
+    if (!main.is_absolute() || !validLocalContentId(localId))
+        return Error::fail("Invalid main reference inventory request");
+    Config current;
+    if (Error e = current.loadStrict(main))
+        return e;
+    bool found = false, generation = false;
+    if (Error e = inspectEmbeddedModReferences(current, localId, found))
+        return e;
+    // Preserve unknown references in unresolved staging and quarantine.
+    std::error_code ec;
+    std::filesystem::directory_iterator it(main.parent_path(), ec), end;
+    const auto quarantine = main.filename().u8string() + u8".quarantine-";
+    size_t scanned = 0;
+    for (; !ec && it != end; it.increment(ec)) {
+        if (++scanned > 65536)
+            return Error::fail("Main reference inventory scan limit exceeded");
+        const auto name = it->path().filename().u8string();
+        if (name.starts_with(quarantine) || name.starts_with(u8".reluva-config-"))
+            return Error::fail("Main recovery evidence blocks reference inventory");
+    }
+    if (ec)
+        return Error::fail("Cannot enumerate main recovery evidence");
+    auto previous = main;
+    previous += ".previous";
+    const auto status = std::filesystem::symlink_status(previous, ec);
+    if (ec && ec != std::errc::no_such_file_or_directory)
+        return Error::fail("Cannot inspect previous main generation");
+    if (!ec && std::filesystem::exists(status)) {
+        Config backup;
+        if (Error e = backup.loadBackup(main))
+            return e;
+        if (Error e = inspectEmbeddedModReferences(backup, localId, generation))
+            return e;
+        found = found || generation;
+    }
+    if (Error e = inspectProfileAndDraftReferences(root, localId, generation))
+        return e;
+    if (Error e = current.checkRecoverableSnapshot())
+        return e;
+    referenced = found || generation;
+    return Error::success();
+}
+
+ConfigSaveResult removeUnreferencedLocalMod(const std::filesystem::path &registryPath,
+                                           const std::filesystem::path &main,
+                                           const std::filesystem::path &root,
+                                           const LocalModRecord &expected, ConfigSaveFault fault) {
+    const auto failed = [](Error e) { return ConfigSaveResult{ConfigSaveState::kFailed, std::move(e)}; };
+    LocalModRegistry registry;
+    if (Error e = registry.load(registryPath))
+        return failed(std::move(e));
+    if (Error e = registry.removeRecord(expected, [&](std::string_view id, bool &referenced) {
+            return inspectManagedModReferences(main, root, id, referenced);
+        }))
+        return failed(std::move(e));
+    return registry.saveDetailed(std::move(fault));
 }
 
 } // namespace reluva

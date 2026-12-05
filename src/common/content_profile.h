@@ -120,6 +120,11 @@ Error inspectContentProfileInventory(const Config &config, const std::string &ta
                                      const std::filesystem::path &root,
                                      std::vector<ContentProfileInventoryEntry> &out);
 
+/** Inspect embedded choices and framed migration mappings in one main generation.
+ * Invalid or incomplete evidence blocks reference removal.
+ */
+Error inspectEmbeddedModReferences(const Config &config, std::string_view localId, bool &referenced);
+
 /** One saved profile reference, including inactive and recovery generations. */
 struct StoredModReference {
     std::string targetId;
