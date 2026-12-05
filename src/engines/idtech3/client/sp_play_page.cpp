@@ -774,11 +774,16 @@ void SpPlayPage::saveGame(const std::string &name, bool autosave) {
     // Written as "current", then renamed, as the original's.
     std::error_code ec;
     std::filesystem::create_directories(_saveDir, ec);
+    if (ec) {
+        _lastCommand = "Couldn't create save directory: " + ec.message();
+        return;
+    }
     const std::filesystem::path file = _saveDir / (name + ".sav");
     const std::filesystem::path temp = _saveDir / "current.sav";
     {
         std::ofstream out(temp, std::ios::binary);
         out.write(reinterpret_cast<const char *>(w.bytes().data()), std::streamsize(w.bytes().size()));
+        out.close();
         if (!out) {
             _lastCommand = "Failed to create savegame " + temp.string();
             return;

@@ -36,9 +36,24 @@ bool readAll(const std::filesystem::path &file, std::vector<uint8_t> &out) {
 bool writeAll(const std::filesystem::path &file, const std::vector<uint8_t> &data) {
     std::error_code ec;
     std::filesystem::create_directories(file.parent_path(), ec);
-    std::ofstream out(file, std::ios::binary);
+    if (ec)
+        return false;
+    auto partial = file;
+    partial += ".part";
+    if (std::filesystem::exists(std::filesystem::symlink_status(partial, ec)))
+        return false;
+    std::ofstream out(partial, std::ios::binary);
     out.write(reinterpret_cast<const char *>(data.data()), std::streamsize(data.size()));
-    return bool(out);
+    out.close();
+    if (!out) {
+        std::filesystem::remove(partial, ec);
+        return false;
+    }
+    std::filesystem::rename(partial, file, ec);
+    if (!ec)
+        return true;
+    std::filesystem::remove(partial, ec);
+    return false;
 }
 
 // A slot's files.
@@ -549,7 +564,10 @@ void ScenePage::slotAction(const std::string &word, const std::string &second) {
             _yesNo->kind = 2;
             return;
         }
-        writeAll(file, writeSaveGame(captureSave(m.name), saveLayout()));
+        if (!writeAll(file, writeSaveGame(captureSave(m.name), saveLayout()))) {
+            logScript("  (save failed: " + slotName(slot) + ")");
+            return;
+        }
         if (_grab.w > 0) {
             // The thumbnail: the view as the menu was opened, shrunk.
             image::Image t;

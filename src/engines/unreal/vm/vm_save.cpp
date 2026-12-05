@@ -589,6 +589,7 @@ Error ScriptLevel::saveGame(const std::string &slot) {
         std::ofstream f(partial, std::ios::binary | std::ios::trunc);
         f.write(kMagic, 8);
         f.write(out.data().data(), std::streamsize(out.data().size()));
+        f.close();
         if (!f)
             return Error::fail(partial.string() + ": couldn't be written");
     }

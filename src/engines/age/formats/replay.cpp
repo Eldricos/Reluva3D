@@ -229,6 +229,7 @@ Error saveReplay(const std::filesystem::path &saveFolder, const Replay &replay) 
     std::ofstream out(file, std::ios::binary | std::ios::trunc);
     const std::vector<uint8_t> bytes = encodeReplay(replay);
     out.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
+    out.close();
     return out ? Error::success() : Error::fail("can't write " + file.string());
 }
 
