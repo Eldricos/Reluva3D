@@ -14,10 +14,13 @@ What Reluva does that hasn't been checked against the running original.
 - Single player's scene entity kinds are drawn as `jk2sp.exe`'s
   renderer does, read from its code; Ghoul2 models are seen drawn in
   `kejim_post`, electricity against a recording of force lightning, and
-  the cloud layers in `bespin_undercity`. The others (sprites, quads,
-  lines and sabers, cylinders and cones, Galak's shield) are not yet
-  compared with the original running; a saber couldn't be got out in
-  `kejim_post` or `yavin_trial` with `give all`
+  the cloud layers in `bespin_undercity`. Every weapon's primary and
+  alternate fire, and the saber's blade, glow and trail, are seen
+  drawing in `yavin_swamp` as their effects describe (sprites, lines,
+  the disruptor's beam, the DEMP2's charge, explosions and decals), but
+  none of them, nor Galak's shield, is yet compared with the original
+  running. `give all` hands out the saber only after `developer 1` and
+  `helpUsObi 1`; without them, `yavin_swamp` starts with one
   ([systems/sp-interface.md](systems/sp-interface.md),
   [efx.md](../../formats/efx.md)).
 - The network protocol's level changes, downloads and long matches, and
