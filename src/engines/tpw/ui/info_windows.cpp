@@ -1898,6 +1898,8 @@ ScreenRect OptionsWindow::placeOf(Control control, size_t index) const {
     }
     case Control::kAdvisor:
         return tickBox(kGameGroups[0], 0);
+    case Control::kTipOfTheDay:
+        return tickBox(kGameGroups[0], 4);
     case Control::kOk:
         return kOptionsOk;
     case Control::kCancel:
@@ -1931,7 +1933,7 @@ WindowResult OptionsWindow::handle(const Event &ev) {
     if (at(Control::kCancel) || at(Control::kClose)) {
         _open = false;
         const bool changed = _options.gameSpeed != _opened.gameSpeed || _options.volume != _opened.volume ||
-                             _options.advisor != _opened.advisor;
+                             _options.advisor != _opened.advisor || _options.tipOfTheDay != _opened.tipOfTheDay;
         _options = _opened;
         return changed ? WindowResult::kChose : WindowResult::kClosed;
     }
@@ -1961,6 +1963,10 @@ WindowResult OptionsWindow::handle(const Event &ev) {
     }
     if (_tab == Tab::kGame && at(Control::kAdvisor)) {
         _options.advisor = !_options.advisor;
+        return WindowResult::kChose;
+    }
+    if (_tab == Tab::kGame && at(Control::kTipOfTheDay)) {
+        _options.tipOfTheDay = !_options.tipOfTheDay;
         return WindowResult::kChose;
     }
     return WindowResult::kNone;
@@ -2026,13 +2032,13 @@ void OptionsWindow::draw(Surface &screen, const WindowKit &kit) const {
     case Tab::kGame: {
         for (const Group &g : kGameGroups)
             group(g);
-        // Reluva follows the advisor; it shows tooltips and asks before
-        // deleting, but doesn't animate its menus or show tips of the day.
+        // Reluva follows the advisor and the tip of the day; it shows
+        // tooltips and asks before deleting, but doesn't animate its menus.
         tick(kGameGroups[0], 0, _options.advisor, kit.ui(kAdvisorText), true);
         tick(kGameGroups[0], 1, true, kit.ui(kTooltipsText), false);
         tick(kGameGroups[0], 2, true, kit.ui(kConfirmationsText), false);
         tick(kGameGroups[0], 3, false, kit.ui(kAnimateMenusText), false);
-        tick(kGameGroups[0], 4, false, kit.ui(kTipOfTheDayText), false);
+        tick(kGameGroups[0], 4, _options.tipOfTheDay, kit.ui(kTipOfTheDayText), true);
         slider(0, _options.gameSpeed, percent(_options.gameSpeed), true);
         tick(kGameGroups[2], 0, true, kit.ui(kSmoothText), false);
         tick(kGameGroups[2], 1, false, kit.ui(kStepsText), false);

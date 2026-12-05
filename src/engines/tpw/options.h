@@ -14,7 +14,7 @@ namespace reluva::tpw {
 
 /**
  * The Options screen's settings that Reluva follows: the game's speed,
- * the sound's three volumes and the advisor, kept in `options.txt` in the
+ * the sound's three volumes, the advisor and the tip of the day, kept in `options.txt` in the
  * game's save folder. See docs/engines/tpw/games/simcoaster/systems/options.md.
  */
 struct GameOptions {
@@ -33,6 +33,8 @@ struct GameOptions {
     /** Each kind of sound's volume, percent: sound effects, speech, music. */
     std::array<int, 3> volume{100, 100, 100};
     bool advisor = true;
+    /** Show Tip of the Day: ticked in the second recording's options (ch013 6:23, 34:46). */
+    bool tipOfTheDay = true;
 };
 
 /**

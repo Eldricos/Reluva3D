@@ -1919,12 +1919,14 @@ void testSaving(const std::filesystem::path &tmp) {
     SearchSet withConfig;
     CHECK(!mountGame(withConfig, tmp / "game", warnings));
     tpw::GameOptions options = tpw::defaultOptions(withConfig);
-    CHECK(options.gameSpeed == 70 && (options.volume == std::array<int, 3>{80, 100, 60}) && options.advisor);
+    CHECK(options.gameSpeed == 70 && (options.volume == std::array<int, 3>{80, 100, 60}) && options.advisor &&
+          options.tipOfTheDay);
     options.gameSpeed = 40;
     options.advisor = false;
+    options.tipOfTheDay = false;
     CHECK(!tpw::writeOptions(tmp / "player", options));
     const tpw::GameOptions read2 = tpw::readOptions(tmp / "player", tpw::GameOptions{});
-    CHECK(read2.gameSpeed == 40 && !read2.advisor && read2.volume[2] == 60);
+    CHECK(read2.gameSpeed == 40 && !read2.advisor && !read2.tipOfTheDay && read2.volume[2] == 60);
     CHECK(tpw::readOptions(tmp / "nobody", options).gameSpeed == 40);
 
     // Cut short, or another version, it's refused.

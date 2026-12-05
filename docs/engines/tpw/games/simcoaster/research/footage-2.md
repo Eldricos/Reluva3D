@@ -136,6 +136,9 @@ checked on the frames where they change Reluva.
   are now; a new park starts closed, its gates opened from their window
   ([players.md](../systems/players.md#a-park-kept-per-world),
   [park.md](../systems/park.md)).
+- **The Tip of the Day** (`ch013` 55:00 to 55:08): shown on arriving at
+  a kept park, not after a briefing; the park paused under it
+  ([park-windows.md](../systems/park-windows.md#tip-of-the-day)).
 - **Hiring** (`ch007` 0:52, `ch008` 2:11): nothing charged; the window
   closes and the new hire is dropped on the path by hand, which Reluva
   doesn't do yet ([staff.md](../systems/staff.md)).

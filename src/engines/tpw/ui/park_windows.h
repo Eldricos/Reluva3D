@@ -59,6 +59,10 @@ public:
      * @return the y below its last line
      */
     int paragraph(Surface &screen, int x, int y, int width, const std::string &s) const;
+    /** The lines paragraph() breaks text into. */
+    std::vector<std::string> wrap(const std::string &s, int width) const;
+    /** A paragraph's lines' spacing. */
+    static constexpr int kLineHeight = 12;
     /** A rating as a bar, 0 to 1: the stat bars' picture's red to green. */
     void bar(Surface &screen, int x, int y, int width, float level) const;
     /** A button: minus, plus, the door, fire, train, OK, cancel, close, the arrows, a window's menu. */
@@ -100,6 +104,8 @@ public:
     /** A line in the big menus' font (MENUBIG), and its width. */
     void menuText(Surface &screen, int x, int y, const std::string &s, Color c) const;
     int menuTextWidth(const std::string &s) const;
+    /** A line in the small titles' font (TITLESMALL). */
+    void smallTitle(Surface &screen, int x, int y, const std::string &s, Color c) const;
     /** A rectangle filled with a colour. */
     static void fill(Surface &screen, const ScreenRect &r, Color c);
     /** Money as the windows show it: "$ 500", "-$ 500". */
@@ -126,6 +132,8 @@ public:
     std::string ingredient(int ingredient) const { return _ingredients.text(uint32_t(ingredient - 1)); }
     /** A rank, PROMOTIONLEVELS.str's: 1 "Assistant Manager". */
     std::string rank(int index) const { return _ranks.text(uint32_t(index)); }
+    /** TOTD.str's: the tips of the day, 0 to 91, then the window's own words. */
+    std::string totd(int index) const { return _totd.text(uint32_t(index)); }
 
 private:
     mutable std::vector<std::pair<ScreenRect, uint32_t>> _tips; // where tipAt() looks
@@ -153,7 +161,9 @@ private:
     StringTable _worlds;
     StringTable _challengeTitles;
     StringTable _abilities;
+    StringTable _totd;
     Font _menuFont;
+    Font _smallTitleFont;
     std::map<std::string, LoadedModel> _pieces;
     LoadedModel _panel;
 };
@@ -405,6 +415,40 @@ public:
 private:
     bool _open = false;
     std::string _name;
+    Control _over = Control::kNone;
+};
+
+/**
+ * Tip of the Day (TOTD 93), as the second recording's (ch013 55:00): a
+ * portrait, the tip centred in a black frame, "Disable Tip of the day" to
+ * tick, Next for another and the cross. Each tip is chosen at random, its
+ * portrait the president's or the advisor's. See
+ * docs/engines/tpw/games/simcoaster/systems/park-windows.md#tip-of-the-day.
+ */
+class TipWindow {
+public:
+    enum class Control { kNone, kDisable, kNext, kCancel, kClose };
+    /** The tips, TOTD 0 to 91. */
+    static constexpr int kTips = 92;
+    /** Opens on a tip; `seed` starts its random choices. */
+    void open(uint32_t seed);
+    void close() { _open = false; }
+    bool isOpen() const { return _open; }
+    /** The tip shown, in TOTD. */
+    int tip() const { return _tip; }
+    /** Whether "Disable Tip of the day" is ticked: the screen turns the option off as the window closes. */
+    bool disabled() const { return _disable; }
+    WindowResult handle(const Event &ev);
+    void draw(Surface &screen, const WindowKit &kit) const;
+    static ScreenRect placeOf(Control control);
+
+private:
+    void pick();
+    bool _open = false;
+    bool _disable = false;
+    int _tip = 0;
+    size_t _portrait = 0; // in ui/mugshot
+    uint32_t _random = 0;
     Control _over = Control::kNone;
 };
 

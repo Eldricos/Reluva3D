@@ -51,10 +51,13 @@ What Reluva follows:
 - **The volumes**, 0 to 100 percent in tens, for the sound effects,
   speech and music, from `sound.sam`'s levels.
 - **Advisor**: off, he says nothing more ([advisor.md](advisor.md)).
+- **Show Tip of the Day**, ticked at first as in the second recording
+  (`ch013` 6:23) *(confirmed)*: off, a park opens without its tip
+  ([park-windows.md](park-windows.md#tip-of-the-day)).
 
 The rest show as Reluva has them, grey: software rendering on the
 primary card, 640 × 480, the high detail textures; tooltips and
-confirmations ticked, animated menus and the tip of the day not; smooth
+confirmations ticked, animated menus not; smooth
 camera rotation and push scrolling. The cross, or the close button, puts
 back what the window opened with. The options are kept in `options.txt` in the game's save folder, the player's own
 for every player, and take effect at once.

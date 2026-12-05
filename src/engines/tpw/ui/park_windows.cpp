@@ -389,7 +389,6 @@ constexpr int kListSummaryBarWidth = 105;
 constexpr ScreenRect kListOk{556, 355, 30, 30};
 constexpr ScreenRect kListCancel{590, 355, 30, 30};
 constexpr int kRowHeight = 13;
-constexpr int kLineHeight = 12; // a paragraph's lines
 
 // The Training Room, as the second recording's at ch008 3:56 and 4:04.
 constexpr ScreenRect kTrainingWindow{83, 99, 527, 221};
@@ -563,7 +562,11 @@ Error WindowKit::load(const SearchSet &files) {
         return err;
     if (Error err = readStringTable(files, folder, "ABILITIES", _characters, _abilities))
         return err;
+    if (Error err = readStringTable(files, folder, "TOTD", _characters, _totd))
+        return err;
     if (Error err = readGameFont(files, folder, "MENUBIG", _menuFont))
+        return err;
+    if (Error err = readGameFont(files, folder, "TITLESMALL", _smallTitleFont))
         return err;
     // The other windows' tabs and buttons.
     for (const char *name :
@@ -573,7 +576,7 @@ Error WindowKit::load(const SearchSet &files) {
           "mappad",        "comp_zoomin",   "comp_zoomout", "b_help",      "effortslid", "b_vscroller", "effort",
           "atmapgizmo",    "comp_rotatel",  "comp_rotater", "b_hscroller", "checkbox2",  "b_select",    "slideboxh2",
           "varibox",       "clim_sun",      "clim_rain",    "clim_storm",  "clim_snow",  "chev",        "award",
-          "awardglow",     "gtick"})
+          "awardglow",     "gtick",         "mugshot"})
         if (Error err = _pieces[name].load(files, std::string("ui/") + name + ".MD2"))
             return err;
     return readStringTable(files, folder, "THOUGHTS", _characters, _thoughts);
@@ -609,6 +612,10 @@ void WindowKit::piece(Surface &screen, const std::string &name, size_t mesh, con
 
 void WindowKit::menuText(Surface &screen, int x, int y, const std::string &s, Color c) const {
     drawGameText(screen, _menuFont, _characters, x, y, s, c);
+}
+
+void WindowKit::smallTitle(Surface &screen, int x, int y, const std::string &s, Color c) const {
+    drawGameText(screen, _smallTitleFont, _characters, x, y, s, c);
 }
 
 int WindowKit::menuTextWidth(const std::string &s) const {
@@ -726,7 +733,8 @@ int WindowKit::titleWidth(const std::string &s) const {
     return gameTextWidth(_titleFont, _characters, s);
 }
 
-int WindowKit::paragraph(Surface &screen, int x, int y, int width, const std::string &s) const {
+std::vector<std::string> WindowKit::wrap(const std::string &s, int width) const {
+    std::vector<std::string> lines;
     size_t start = 0;
     while (start <= s.size()) {
         const size_t end = std::min(s.find('\n', start), s.size());
@@ -738,17 +746,23 @@ int WindowKit::paragraph(Surface &screen, int x, int y, int width, const std::st
             const std::string with =
                 line.empty() ? s.substr(word, next - word) : line + " " + s.substr(word, next - word);
             if (!line.empty() && textWidth(with) > width) {
-                text(screen, x, y, line);
-                y += kLineHeight;
+                lines.push_back(line);
                 line = s.substr(word, next - word);
             } else {
                 line = with;
             }
             word = next + 1;
         }
+        lines.push_back(line);
+        start = end + 1;
+    }
+    return lines;
+}
+
+int WindowKit::paragraph(Surface &screen, int x, int y, int width, const std::string &s) const {
+    for (const std::string &line : wrap(s, width)) {
         text(screen, x, y, line);
         y += kLineHeight;
-        start = end + 1;
     }
     return y;
 }
@@ -1342,6 +1356,112 @@ void GateWindow::draw(Surface &screen, const WindowKit &kit, const Park &park) c
              _over == Control::kMinus, _over == Control::kPlus);
     kit.button(screen, WindowKit::Button::kDoor, kGateDoor, park.parkOpen() ? WindowKit::kLit : WindowKit::kPlain);
     kit.button(screen, WindowKit::Button::kOk, kGateOk, _over == Control::kOk ? WindowKit::kLit : WindowKit::kPlain);
+}
+
+// Tip of the Day, as the second recording's (ch013 55:00 to 55:08): the
+// portrait's frame and the tip's beside it, the tick's bar under them, as
+// "apply to all"'s is, then Next (b_arright) and the cross.
+
+namespace {
+
+constexpr ScreenRect kTipWindow{143, 135, 411, 152};
+constexpr ScreenRect kTipClose{510, 135, 26, 26};
+constexpr ScreenRect kTipPortraitFrame{167, 174, 62, 63};
+constexpr ScreenRect kTipPortrait{170, 178, 56, 55};
+constexpr ScreenRect kTipFrame{236, 174, 294, 63};
+constexpr int kTipMargin = 10; // the tip's lines within its frame, each side
+constexpr ScreenRect kTipBar{165, 245, 210, 30};
+constexpr ScreenRect kTipNext{465, 244, 30, 30};
+constexpr ScreenRect kTipCancel{501, 244, 30, 30};
+constexpr int kTipTitle = 93;
+constexpr int kTipDisable = 92;
+// ui/mugshot's: the president, mugshot1, and the advisor, mugshot8, the
+// two the recording's tips show.
+constexpr std::array<size_t, 2> kTipPortraits{0, 7};
+
+} // namespace
+
+void TipWindow::open(uint32_t seed) {
+    _open = true;
+    _disable = false;
+    _random = seed;
+    _tip = -1;
+    pick();
+}
+
+// Another tip than the one shown, by a simple generator: the recording's
+// came in no order (76, 0, 14).
+void TipWindow::pick() {
+    const auto next = [this] {
+        _random = _random * 1664525u + 1013904223u;
+        return _random >> 8;
+    };
+    int tip = _tip;
+    while (tip == _tip)
+        tip = int(next() % uint32_t(kTips));
+    _tip = tip;
+    _portrait = kTipPortraits[next() % kTipPortraits.size()];
+}
+
+ScreenRect TipWindow::placeOf(Control control) {
+    switch (control) {
+    case Control::kDisable:
+        return tickIn(kTipBar);
+    case Control::kNext:
+        return kTipNext;
+    case Control::kCancel:
+        return kTipCancel;
+    case Control::kClose:
+        return kTipClose;
+    default:
+        return {};
+    }
+}
+
+WindowResult TipWindow::handle(const Event &ev) {
+    if (!_open || (ev.type != EventType::kMouseMove && ev.type != EventType::kMouseDown))
+        return WindowResult::kNone;
+    _over = under(ev, std::array{std::pair{Control::kDisable, tickIn(kTipBar)}, std::pair{Control::kNext, kTipNext},
+                                 std::pair{Control::kCancel, kTipCancel}, std::pair{Control::kClose, kTipClose}});
+    if (!isClick(ev))
+        return WindowResult::kNone;
+    switch (_over) {
+    case Control::kDisable:
+        _disable = !_disable;
+        return WindowResult::kNone;
+    case Control::kNext:
+        pick();
+        return WindowResult::kNone;
+    case Control::kCancel:
+    case Control::kClose:
+        _open = false;
+        return WindowResult::kClosed;
+    default:
+        return WindowResult::kNone;
+    }
+}
+
+void TipWindow::draw(Surface &screen, const WindowKit &kit) const {
+    if (!_open)
+        return;
+    const auto lit = [&](Control c) { return _over == c ? WindowKit::kLit : WindowKit::kPlain; };
+    // Titled smaller than the other windows (ch013 55:00).
+    kit.window(screen, kTipWindow, "");
+    kit.smallTitle(screen, kTipWindow.x + kTitleX - kAttractionWindow.x, kTipWindow.y + kTitleY - kAttractionWindow.y,
+                   kit.totd(kTipTitle), kWhite);
+    kit.button(screen, WindowKit::Button::kClose, kTipClose, lit(Control::kClose));
+    kit.frame(screen, kTipPortraitFrame);
+    kit.piece(screen, "mugshot", _portrait, kTipPortrait);
+    kit.frame(screen, kTipFrame);
+    const std::vector<std::string> lines = kit.wrap(kit.totd(_tip), kTipFrame.w - 2 * kTipMargin);
+    int y = kTipFrame.y + (kTipFrame.h - int(lines.size()) * WindowKit::kLineHeight) / 2;
+    for (const std::string &line : lines) {
+        kit.text(screen, kTipFrame.x + (kTipFrame.w - kit.textWidth(line)) / 2, y, line);
+        y += WindowKit::kLineHeight;
+    }
+    applyAllBox(screen, kit, _disable, kit.totd(kTipDisable), kTipBar);
+    kit.button(screen, WindowKit::Button::kRight, kTipNext, lit(Control::kNext));
+    kit.button(screen, WindowKit::Button::kCancel, kTipCancel, lit(Control::kCancel));
 }
 
 // A member of staff's window.
@@ -1951,10 +2071,10 @@ void WageDemandWindow::draw(Surface &screen, const WindowKit &kit, const Park &p
     if (!line.empty())
         lines.push_back(line);
     const bool choosing = _answer == kRefusedText;
-    int y = kDemandTextFrame.y + (choosing ? 8 : (kDemandTextFrame.h - int(lines.size()) * kLineHeight) / 2);
+    int y = kDemandTextFrame.y + (choosing ? 8 : (kDemandTextFrame.h - int(lines.size()) * WindowKit::kLineHeight) / 2);
     for (const std::string &l : lines) {
         kit.text(screen, kDemandTextFrame.x + (kDemandTextFrame.w - kit.textWidth(l)) / 2, y, l);
-        y += kLineHeight;
+        y += WindowKit::kLineHeight;
     }
     if (choosing) {
         kit.header(screen, kDemandAccept, kit.ui(kAcceptDemandText));
@@ -2606,7 +2726,8 @@ void AssignWindow::draw(Surface &screen, const WindowKit &kit, const Park &park,
         if (slot != _slot && park.projects()[slot])
             others += park.projects()[slot]->scientists.size();
     if (others)
-        kit.paragraph(screen, x, y + kLineHeight, width, kit.ui(kOthersAssignedText, {{14, std::to_string(others)}}));
+        kit.paragraph(screen, x, y + WindowKit::kLineHeight, width,
+                      kit.ui(kOthersAssignedText, {{14, std::to_string(others)}}));
     kit.button(screen, WindowKit::Button::kOk, kAssignOk, state(Control::kOk));
     kit.button(screen, WindowKit::Button::kCancel, kAssignCancel, state(Control::kCancel));
 }

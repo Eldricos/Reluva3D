@@ -183,6 +183,16 @@ public:
     void openOverviewMap(const Park &park);
     SaveLoadWindow &saveLoad() { return _saveLoad; }
     OptionsWindow &optionsWindow() { return _optionsWindow; }
+    TipWindow &tipWindow() { return _tipWindow; }
+    /**
+     * Has the Tip of the Day shown as the park opens, if the options want
+     * it: for a park opened without its briefing, kept or loaded.
+     */
+    void tipOnOpening() { _tipOnOpening = true; }
+    /** Whether the tip's wanted now, once. */
+    bool takeTipOnOpening() { return std::exchange(_tipOnOpening, false) && _options.tipOfTheDay; }
+    /** Closes the tip, turning the option off if its tick asks. */
+    void closeTip();
     /**
      * The options followed: the advisor on or off, the volumes on the
      * mixer (none for nullptr), the game's speed by playPark; kept in the
@@ -430,6 +440,8 @@ private:
     bool _overviewRead = false;
     SaveLoadWindow _saveLoad;
     OptionsWindow _optionsWindow;
+    TipWindow _tipWindow;
+    bool _tipOnOpening = false;
     GameOptions _options;
     std::filesystem::path _optionsFolder;
     audio::Mixer *_mixer = nullptr;

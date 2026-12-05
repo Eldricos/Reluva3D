@@ -1094,7 +1094,7 @@ void testParkWindows() {
     upgrade.open({{"Photo Kiosk", 400}});
     CHECK(buy(Upgrade::Control::kCancel) == tpw::WindowResult::kClosed && upgrade.chosen() == -1);
 
-    // Options: the volumes, the speed and the advisor change, the rest
+    // Options: the volumes, the speed, the advisor and the tips change, the rest
     // don't; the speed a percent a click, or where its track's clicked;
     // the cross puts back what it opened with.
     using Options = tpw::OptionsWindow;
@@ -1112,10 +1112,29 @@ void testParkWindows() {
     options.handle(at(EventType::kMouseDown, {track.x, track.y, 1, 1}));
     CHECK(options.options().gameSpeed == 10);
     CHECK(option(Options::Control::kAdvisor) == tpw::WindowResult::kChose && !options.options().advisor);
+    CHECK(option(Options::Control::kTipOfTheDay) == tpw::WindowResult::kChose && !options.options().tipOfTheDay);
     CHECK(option(Options::Control::kCancel) == tpw::WindowResult::kChose && !options.isOpen() &&
-          options.options().gameSpeed == 70 && options.options().advisor && options.options().volume[1] == 100);
+          options.options().gameSpeed == 70 && options.options().advisor && options.options().tipOfTheDay &&
+          options.options().volume[1] == 100);
     options.open(tpw::GameOptions{});
     CHECK(option(Options::Control::kOk) == tpw::WindowResult::kClosed && !options.isOpen());
+
+    // The tip of the day: a tip, another each Next; the tick toggles and
+    // stays till the window closes, by the cross or the corner's.
+    using Tip = tpw::TipWindow;
+    Tip tip;
+    tip.open(7);
+    const auto tipClick = [&](Tip::Control c) { return tip.handle(at(EventType::kMouseDown, Tip::placeOf(c))); };
+    for (int i = 0; i < 20; ++i) {
+        const int shown = tip.tip();
+        CHECK(shown >= 0 && shown < Tip::kTips);
+        CHECK(tipClick(Tip::Control::kNext) == tpw::WindowResult::kNone && tip.tip() != shown);
+    }
+    tipClick(Tip::Control::kDisable);
+    CHECK(tip.disabled() && tip.isOpen());
+    CHECK(tipClick(Tip::Control::kCancel) == tpw::WindowResult::kClosed && !tip.isOpen() && tip.disabled());
+    tip.open(8);
+    CHECK(!tip.disabled() && tipClick(Tip::Control::kClose) == tpw::WindowResult::kClosed && !tip.isOpen());
 
     // The Overview Map opens turned to the park's world; its arrows turn
     // the globe a world at a time, round; the cross closes it.

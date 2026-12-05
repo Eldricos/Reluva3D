@@ -186,12 +186,35 @@ the tick going ahead and the cross or Esc going back
 ([saving.md](saving.md)). "Go Online" and "Go to Coaster Design Kit"
 are grey.
 
+### Tip of the Day
+
+The second recording's `ch013` 55:00 to 55:08, on arriving at a kept
+park: a window at (143, 135), 411 × 152, titled "Tip of the Day"
+(`TOTD` 93) in `TITLESMALL`, smaller than the other windows' titles
+*(confirmed)*. On its left a portrait in a frame, `ui/mugshot` mesh 7
+(the advisor) or mesh 0 (the president); beside it a black frame with
+the tip, white and centred; below, "Disable Tip of the day" (92) ticked
+off in a bar, then Next (`b_arright`) and the cross *(confirmed)*. Next
+showed tips 76, 0 and 14 in turn, the portrait changing with them: in no
+order, so Reluva picks at random, a different tip each time, and either
+portrait *(guessed)*. `TOTD` 0 to 91 are the tips *(confirmed)*. The
+date and money stood still, so the park pauses while it's up
+*(confirmed)*.
+
+It wasn't shown after a new park's briefing, with "Show Tip of the
+Day" ticked in the options (`ch013` 6:15, 6:23) *(confirmed)*; Reluva
+shows it on a kept park's opening, and on a saved game's *(guessed)*,
+while that option is on. F1 opens it at any time, as tip 89 says
+*(confirmed)*. Closing it with the tick on turns the option off
+*(inferred)*.
+
 ## In Reluva
 
-The windows are in `src/engines/tpw/ui/info_windows.cpp`, drawn and
+The windows are in `src/engines/tpw/ui/info_windows.cpp`, the tip of
+the day's `TipWindow` in `park_windows.cpp`; they're drawn and
 fed events by `ParkScreen` and `playPark`. `reluva-tool tpw window-shot
 <game folder> <world folder> <out.png>
-<visitors|visitor|visitorlist|attractions|parkstats|awards|messages|gamemenu|map|map-layers|opinion|overview>`
+<visitors|visitor|visitorlist|attractions|parkstats|awards|messages|gamemenu|map|map-layers|opinion|overview|tip>`
 draws them; `messages` runs the park to its first annual report.
 `park-run` quits by the game's menu. The unit tests (`tpw.unit.ui`,
 `tpw.unit.park`) click the game's menu, the Message Center, the map and
@@ -204,7 +227,8 @@ the visitors' windows, and take up path.
   interface's models; the worlds' map pictures.
 - **How it was checked:** `window-shot` set beside the recording's frames
   at 7:22 (Visitor Statistics), 9:30 (a visitor), 20:10 (the Message
-  Center) and 4:20 (the game's menu): their pieces within a few pixels.
+  Center) and 4:20 (the game's menu), and the second recording's
+  `ch013` 55:00 (the tip of the day): their pieces within a few pixels.
   The map's fit to the park's cells was judged by eye.
 
 ## Open questions

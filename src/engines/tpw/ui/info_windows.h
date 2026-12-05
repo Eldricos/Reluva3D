@@ -446,14 +446,14 @@ private:
  * Options (UITEXT 783): its Graphics, Sound and Game tabs (784 to 786),
  * laid out as the second recording shows the Graphics and Game tabs:
  * framed groups of ticks and sliders. What Reluva follows can be changed:
- * the three volumes, the game's speed and the advisor; the rest show as
- * they are for Reluva, grey. See
+ * the three volumes, the game's speed, the advisor and the tip of the day;
+ * the rest show as they are for Reluva, grey. See
  * docs/engines/tpw/games/simcoaster/systems/options.md.
  */
 class OptionsWindow {
 public:
     enum class Tab { kGraphics, kSound, kGame };
-    enum class Control { kNone, kTab, kMinus, kPlus, kSlider, kAdvisor, kOk, kCancel, kClose };
+    enum class Control { kNone, kTab, kMinus, kPlus, kSlider, kAdvisor, kTipOfTheDay, kOk, kCancel, kClose };
     void open(const GameOptions &options) {
         _open = true;
         _options = _opened = options;

@@ -66,6 +66,8 @@ GameOptions readOptions(const std::filesystem::path &saveFolder, const GameOptio
             o.gameSpeed = std::clamp(value, 10, GameOptions::kFastestSpeed);
         else if (key == "advisor")
             o.advisor = value != 0;
+        else if (key == "tip-of-the-day")
+            o.tipOfTheDay = value != 0;
         for (size_t i = 0; i < kVolumeKeys.size(); ++i)
             if (key == kVolumeKeys[i])
                 o.volume[i] = clampPercent(value, 0);
@@ -83,6 +85,7 @@ Error writeOptions(const std::filesystem::path &saveFolder, const GameOptions &o
     for (size_t i = 0; i < kVolumeKeys.size(); ++i)
         out << kVolumeKeys[i] << " " << options.volume[i] << "\n";
     out << "advisor " << (options.advisor ? 1 : 0) << "\n";
+    out << "tip-of-the-day " << (options.tipOfTheDay ? 1 : 0) << "\n";
     if (!out)
         return Error::fail("can't write " + (saveFolder / kOptionsFile).string());
     return Error::success();

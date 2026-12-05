@@ -1681,6 +1681,7 @@ void ParkScreen::draw(Surface &screen, soft3d::Rasterizer &rasterizer, const Par
         _messageWindow.draw(screen, _kit);
         _wageDemand.draw(screen, _kit, park, _hire);
         _buyUpgrade.draw(screen, _kit);
+        _tipWindow.draw(screen, _kit);
         _popup.draw(screen, _kit);
         if (_notice && park.millis() < _noticeUntil)
             drawNotice(screen, _kit, _kit.ui(_notice));
@@ -2024,6 +2025,15 @@ void ParkScreen::setOptions(const GameOptions &options, std::filesystem::path sa
     _advisor.setEnabled(_options.advisor);
 }
 
+void ParkScreen::closeTip() {
+    _tipWindow.close();
+    if (_tipWindow.disabled() && _options.tipOfTheDay) {
+        GameOptions options = _options;
+        options.tipOfTheDay = false;
+        changeOptions(options);
+    }
+}
+
 void ParkScreen::changeOptions(const GameOptions &options) {
     _options = options;
     applyOptions(_options, _mixer);
@@ -2137,7 +2147,7 @@ bool ParkScreen::windowOpen() const {
            _visitorWindow.isOpen() || _visitorList.isOpen() || _attractionList.isOpen() || _parkStats.isOpen() ||
            _awards.isOpen() || _messageCenter.isOpen() || _gameMenu.isOpen() || _parkMap.isOpen() ||
            _overviewMap.isOpen() || _activateRide.isOpen() || _saveLoad.isOpen() || _optionsWindow.isOpen() ||
-           _buyUpgrade.isOpen();
+           _buyUpgrade.isOpen() || _tipWindow.isOpen();
 }
 
 // Every message goes to the Message Center, unread; the president's
@@ -2407,11 +2417,21 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
         menuStaff = 0;
         menuLitter.reset();
     };
+    // A park opened without its briefing shows a tip first (ch013 55:00).
+    if (screen.takeTipOnOpening())
+        screen.tipWindow().open(uint32_t(sys.getMillis()));
     for (;;) {
         Event ev;
         while (sys.pollEvent(ev)) {
             if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher)
                 return false;
+            // F1 shows a tip at any time (TOTD 89), but over the game's menu.
+            if (ev.type == EventType::kKeyDown && ev.key == key::kF1 && !screen.gameMenu().isOpen() &&
+                !screen.saveLoad().isOpen() && !screen.optionsWindow().isOpen()) {
+                if (!screen.tipWindow().isOpen())
+                    screen.tipWindow().open(uint32_t(sys.getMillis()));
+                continue;
+            }
             if (ev.type == EventType::kMouseMove || ev.type == EventType::kMouseDown) {
                 mouseX = ev.mouseX;
                 mouseY = ev.mouseY;
@@ -2436,6 +2456,10 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                 } else if (screen.optionsWindow().isOpen()) {
                     if (screen.optionsWindow().handle(ev) == WindowResult::kChose)
                         screen.changeOptions(screen.optionsWindow().options());
+                } else if (screen.tipWindow().isOpen()) {
+                    if (screen.tipWindow().handle(ev) == WindowResult::kClosed ||
+                        (ev.type == EventType::kKeyDown && ev.key == key::kEscape))
+                        screen.closeTip();
                 } else if (screen.saveLoad().isOpen()) {
                     // Saved, the game goes on; loaded, this park's left for the save's.
                     const WindowResult result = screen.saveLoad().handle(ev);
@@ -3176,8 +3200,11 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                 camera.target = {in[locatedVisitor]->x, 0, in[locatedVisitor]->z};
             }
         }
-        // The game's menu, and saving and loading from it, stop the park's clock.
-        park.setPaused(screen.gameMenu().isOpen() || screen.saveLoad().isOpen() || screen.optionsWindow().isOpen());
+        // The game's menu, and saving and loading from it, stop the park's
+        // clock; so does the tip, as the recording's date and money stand
+        // while it shows (ch013 55:00 to 55:08).
+        park.setPaused(screen.gameMenu().isOpen() || screen.saveLoad().isOpen() || screen.optionsWindow().isOpen() ||
+                       screen.tipWindow().isOpen());
         if (choice == kLocateStaffItem && !park.staff().empty()) {
             located = (located + 1) % park.staff().size();
             const Park::StaffMember &m = park.staff()[located];

@@ -174,6 +174,10 @@ private:
         // on its park (guessed), a kept one too (ch013 55:00).
         Briefing briefing;
         const bool briefed = !briefing.load(files);
+        // Opened so, without its briefing, it shows a tip of the day first:
+        // the recording's kept park (ch013 55:00); a saved game's (guessed).
+        if (loaded || resumed)
+            parkScreen.tipOnOpening();
         if (!loaded && !resumed) {
             FlyIn flyIn;
             if (!flyIn.load(files, folder.substr(0, folder.size() - 1)) && !playFlyIn(_sys, flyIn, parkScreen, park))
