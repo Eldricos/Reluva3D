@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "common/content_profile.h"
+#include "common/content_transfer.h"
 
 #include "common/config.h"
 
@@ -391,6 +392,8 @@ Error readSelectedContentProfile(const Config &config, const std::string &target
             return Error::fail("Duplicate content target identity");
     if (Error e = checkMigrationSelection(config, target, selected))
         return e;
+    if (Error e = checkDraftProfileUse(root, targetId, selected))
+        return e;
     return readStoredContentProfile(root, targetId, selected, out);
 }
 
@@ -566,6 +569,8 @@ Error activateStoredContentProfile(Config &config, const std::string &target, co
         return e;
     if (!profileId.empty()) {
         if (Error e = checkMigrationSelection(config, target, profileId))
+            return e;
+        if (Error e = checkDraftProfileUse(root, targetId, profileId))
             return e;
         StoredContentProfile selected;
         if (Error e = readStoredContentProfile(root, targetId, profileId, selected))
@@ -911,6 +916,8 @@ Error inspectMutableTargetProfile(const Config &config, const std::string &targe
         return e;
     if (expected.revision.empty() || config.get(target, "content.target_id") != expected.targetId)
         return Error::fail("Current target-owned profile revision required");
+    if (Error e = checkDraftProfileUse(root, expected.targetId, expected.profileId))
+        return e;
     std::vector<ContentProfileInventoryEntry> inventory;
     if (Error e = inspectContentProfileInventory(config, target, root, inventory))
         return e;
@@ -1047,6 +1054,8 @@ Error migrateContentProfile(Config &config, const std::string &target, const std
         if (state == "reserved" && config.has(target, "content.active_profile"))
             return Error::fail("Selection changed during migration");
     }
+    if (Error e = checkDraftProfileUse(root, profile.targetId, profile.profileId))
+        return e;
     profile.name = displayName;
     profile.choices = choices;
     std::filesystem::path path;
