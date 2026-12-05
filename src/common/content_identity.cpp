@@ -598,28 +598,14 @@ Error LocalModRegistry::confirmRelocation(LocalModRelocation &inspection, bool c
 }
 
 Error LocalModRegistry::relocate(std::string_view id, const std::filesystem::path &folder) {
-    auto it =
+    const auto it =
         std::find_if(_records.begin(), _records.end(), [id](const LocalModRecord &record) { return record.id == id; });
     if (it == _records.end())
         return Error::fail("Unknown local mod identity");
-    std::error_code ec;
-    const auto status = std::filesystem::symlink_status(it->folder, ec);
-    if (!(ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(status))))
-        return Error::fail("Original mod folder is not missing");
-    std::filesystem::path path;
-    if (Error e = folderPath(folder, path))
+    LocalModRelocation inspection;
+    if (Error e = inspectRelocation(id, folder, it->packageId, it->metadata, inspection))
         return e;
-    const LocalModRecord *existing = nullptr;
-    if (Error e = occupied(_records, path, id, existing))
-        return e;
-    if (existing)
-        return Error::fail("Replacement folder already registered");
-    auto next = *it;
-    next.folder = std::move(path);
-    if (!validRecord(next))
-        return Error::fail("Invalid replacement mod folder");
-    *it = std::move(next);
-    return Error::success();
+    return confirmRelocation(inspection, false);
 }
 
 } // namespace reluva
