@@ -798,6 +798,21 @@ refusal and completed-state refusal. Caller coordinates writers;
 no deletion, identity release or automatic activation is introduced.
 Native compilation, tests and style pending.
 
+### Guard ordinary use of import draft output
+
+Add a shared draft reservation check before selected-profile reads,
+activation, checked rename and duplication, import updates and
+embedded migration profile publication. An incomplete reservation
+blocks ordinary use even when its output matches exactly; completed
+drafts permit ordinary use. Unreadable draft evidence conservatively
+blocks all ordinary profile use for that target. Explicit vanilla
+selection and low-level profile recovery remain separate. Fixtures
+cover selected incomplete output refusal, update refusal, completed
+selection and damaged draft refusal. The check uses a bounded
+inventory and requires coordinated writers; it is not an atomic
+cross-file lock or a complete reservation allocator. Native checks
+remain pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

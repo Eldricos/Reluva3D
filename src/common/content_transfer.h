@@ -176,6 +176,12 @@ struct ContentTargetInventory {
 Error inspectContentTargetInventory(const Config &config, const std::string &target,
                                     const std::filesystem::path &root, ContentTargetInventory &out);
 
+/** Refuse ordinary use of incomplete draft output or ambiguous draft evidence.
+ * Caller coordinates writers; low-level persistence/recovery remains separate.
+ */
+Error checkDraftProfileUse(const std::filesystem::path &root, std::string_view targetId,
+                           std::string_view profileId);
+
 /** Reference evidence from a saved unresolved draft generation. */
 struct DraftModReference {
     std::string targetId;

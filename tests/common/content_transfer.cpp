@@ -152,6 +152,14 @@ void testTransfer(const std::filesystem::path &tmp) {
                                         [](ConfigSavePoint point) { return point == ConfigSavePoint::kSerialize; }));
     CHECK(!inspectContentTargetInventory(targetConfig, "game", root, inventory));
     CHECK(inventory.drafts[0].state == ContentDraftLifecycle::kMatchingProfile);
+    CHECK(checkDraftProfileUse(root, target, reservedAfterFailure));
+    Config selected = targetConfig;
+    selected.set("game", "content.active_profile", reservedAfterFailure);
+    StoredContentProfile unfinished;
+    CHECK(!readStoredContentProfile(root, target, reservedAfterFailure, unfinished));
+    CHECK(readSelectedContentProfile(selected, "game", root, imported));
+    CHECK(inspectContentSelection(selected, "game", root).state == ContentSelectionState::kUnavailable);
+    CHECK(updateProfileFromImportDraft(root, reopened, "engine", "game", catalog, unfinished, imported));
     CHECK(abandonEmptyContentImportDraft(root, reopened, disposition).error);
     CHECK(!retainContentImportDraft(root, reopened, disposition).error);
     CHECK(!reopenContentImportDraft(root, disposition, reopened).error);
@@ -165,6 +173,8 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(!inspectContentTargetInventory(targetConfig, "game", root, inventory));
     CHECK(inventory.profiles.size() == 1);
     CHECK(inventory.drafts[0].state == ContentDraftLifecycle::kCompleted);
+    CHECK(!checkDraftProfileUse(root, target, reservedAfterFailure));
+    CHECK(!readSelectedContentProfile(selected, "game", root, imported));
     CHECK(reopened.completedProfileRevision == imported.revision);
     CHECK(retainContentImportDraft(root, reopened, disposition).error);
     CHECK(abandonEmptyContentImportDraft(root, reopened, disposition).error);
@@ -203,6 +213,8 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(!inspectContentTargetInventory(targetConfig, "game", root, inventory));
     CHECK(inventory.drafts[0].state == ContentDraftLifecycle::kBlocked);
     CHECK(!inventory.drafts[0].primaryUsable);
+    CHECK(checkDraftProfileUse(root, target, reserved));
+    CHECK(readSelectedContentProfile(selected, "game", root, imported));
     Config edited;
     CHECK(!edited.loadStrict(path, false, kPortableIniLimit, IniValueEncoding::kManaged));
     edited.set("mod:0", "required_features", "future.feature");

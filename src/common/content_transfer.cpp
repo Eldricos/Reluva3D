@@ -578,6 +578,8 @@ Error updateProfileFromImportDraft(const std::filesystem::path &root, const Cont
                                    const StoredContentProfile &expected, StoredContentProfile &out) {
     if (expected.targetId != draft.targetId || expected.revision.empty())
         return Error::fail("Existing target-owned profile revision required");
+    if (Error e = checkDraftProfileUse(root, expected.targetId, expected.profileId))
+        return e;
     ContentImportDraft current;
     if (Error e = readContentImportDraft(root, draft.targetId, draft.draftId, current))
         return e;
@@ -798,6 +800,25 @@ Error inspectContentTargetInventory(const Config &config, const std::string &tar
         next.drafts.push_back(std::move(entry));
     }
     out = std::move(next);
+    return Error::success();
+}
+
+Error checkDraftProfileUse(const std::filesystem::path &root, std::string_view targetId,
+                           std::string_view profileId) {
+    if (!validLocalContentId(profileId))
+        return Error::fail("Invalid profile identity for draft check");
+    // The synthetic target is only an inventory locator, not selection authority.
+    Config locator;
+    locator.set("target", "content.target_id", std::string(targetId));
+    ContentTargetInventory inventory;
+    if (Error e = inspectContentTargetInventory(locator, "target", root, inventory))
+        return e;
+    for (const auto &entry : inventory.drafts) {
+        if (!entry.primaryUsable)
+            return Error::fail("Unresolved draft evidence blocks ordinary profile use");
+        if (entry.draft.reservedProfileId == profileId && entry.state != ContentDraftLifecycle::kCompleted)
+            return Error::fail("Profile belongs to an unfinished import draft");
+    }
     return Error::success();
 }
 
