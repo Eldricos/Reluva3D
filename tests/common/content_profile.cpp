@@ -2871,8 +2871,14 @@ void testMigration(const std::filesystem::path &tmp) {
     CHECK(migrateContentProfile(config, "game", "missing", root, "Missing", mapping, migrated));
     CHECK(migrateContentProfile(config, "game", "old", root, "Migrated", {}, migrated));
     CHECK(!config.has("game", "content.active_profile"));
+    const auto beforeActivation = migrated;
     CHECK(migrateContentProfile(config, "game", "old", root, "Migrated", mapping, migrated,
                                 [](ConfigSavePoint point) { return point == ConfigSavePoint::kSerialize; }));
+    CHECK(migrated.profileId == beforeActivation.profileId);
+    CHECK(migrated.revision == beforeActivation.revision);
+    CHECK(migrated.name == beforeActivation.name);
+    CHECK(!config.has("game", "content.active_profile"));
+    CHECK(config.get("game", "content.migration.old.state") == "reserved");
     Config retry;
     CHECK(!retry.loadStrict(main));
     const auto reserved = retry.get("game", "content.migration.old.id");
