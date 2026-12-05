@@ -222,6 +222,7 @@ public:
         GameplayCapabilities caps;
         caps.actionBindings = gameId == kGameId;
         caps.resume = caps.actionBindings;
+        caps.manualPause = caps.actionBindings;
         if (caps.actionBindings)
             caps.joystickEventMode = JoystickEventMode::kRaw;
         return caps;

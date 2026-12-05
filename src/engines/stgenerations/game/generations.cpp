@@ -187,6 +187,23 @@ void Generations::loadFont() {
 }
 
 void Generations::handleEvent(const Event &event) {
+    if (event.type == kEventFocusLost || event.type == kEventFocusGained) {
+        const bool lost = event.type == kEventFocusLost;
+        releaseWalkKeys();
+        _proceedPressed = false;
+        if (_combat)
+            _combat->cancelInput();
+        if (_bridge)
+            _bridge->cancelInput();
+        if (_menu)
+            _menu->cancelInput();
+        if (_focusSuspended != lost) {
+            _focusSuspended = lost;
+            pauseEngine(lost);
+        }
+        _dirty = true;
+        return;
+    }
     if (_menuOpen) {
         handleMenuEvent(event);
         return;
@@ -319,14 +336,6 @@ void Generations::handleEvent(const Event &event) {
         }
         if (event.type == kEventLbuttondown)
             click(event.mouse.x, event.mouse.y);
-        break;
-    case kEventFocusLost:
-        releaseWalkKeys();
-        pauseEngine(true);
-        break;
-    case kEventFocusGained:
-        pauseEngine(false);
-        _dirty = true;
         break;
     default:
         break;

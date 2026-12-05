@@ -9,6 +9,7 @@
 #include <SDL3/SDL.h>
 
 #include <atomic>
+#include <mutex>
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -162,7 +163,7 @@ public:
     void setFocusPauseScreen(FocusPauseScreen mode) override { _focusScreen = mode; }
     void setFocusPauseAllowed(bool allowed) override { _focusPauseAllowed = allowed; }
     uint64_t getMillis() const override;
-    uint64_t focusPausedMillis() const { return _pausedMillis.load(); }
+    uint64_t focusPausedMillis() const;
     void delayMillis(uint32_t ms) override;
     Error startAudio(AudioCallback callback) override;
     int audioDeviceChannels() const override;
@@ -300,8 +301,10 @@ private:
     // A cancelled native dialog is an input boundary even on platforms
     // that do not send window focus notifications for message boxes.
     int _modalRecovery = 0;
-    std::atomic<uint64_t> _pausedMillis{0};
-    std::atomic<uint64_t> _pauseStarted{0};
+    mutable std::mutex _pauseClockMutex;
+    uint64_t _pausedMillis = 0;
+    uint64_t _pauseStarted = 0;
+    bool _pauseClockStopped = false;
     std::string _titleName;
     std::string _titleExpansion;
     std::string _titleLanguage;

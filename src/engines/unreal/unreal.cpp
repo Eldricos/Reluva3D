@@ -146,6 +146,7 @@ public:
         GameplayCapabilities caps;
         caps.actionBindings = gameId == "ds9fallen";
         caps.resume = caps.actionBindings;
+        caps.manualPause = caps.actionBindings;
         if (caps.actionBindings)
             caps.joystickEventMode = JoystickEventMode::kRaw;
         return caps;

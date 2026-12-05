@@ -141,6 +141,7 @@ FrontEnd::FrontEnd(System &sys, Surface &screen, const GameData &data, audio::Mi
 }
 
 FrontEnd::~FrontEnd() {
+    _sys.setFocusPauseAllowed(true);
     stopMovie();
     stopMusic();
 }
@@ -280,6 +281,7 @@ void FrontEnd::go(Screen s) {
     if (_play)
         _play->clearInput();
     _at = s;
+    _sys.setFocusPauseAllowed(!_net);
     _flashClick = -1; // a new screen hides the lightning (Clue.exe 0x40C420)
     // The screens without the storm stop its thunder: the character picker
     // and the network's player setup as they open (Clue.exe 0x412F30,
@@ -845,8 +847,12 @@ Error FrontEnd::loadGame(int slot) {
 }
 
 void FrontEnd::handleEvent(const Event &ev) {
-    if (_play && _at != Screen::kGame && (ev.type == EventType::kFocusLost || ev.type == EventType::kFocusGained))
-        _play->handleEvent(ev);
+    if (ev.type == EventType::kFocusLost || ev.type == EventType::kFocusGained) {
+        _heldEvents.clear();
+        if (_play)
+            _play->handleEvent(ev);
+        return;
+    }
     if (ev.type == EventType::kMouseMove || ev.type == EventType::kMouseDown || ev.type == EventType::kMouseUp) {
         _mouseX = ev.mouseX;
         _mouseY = ev.mouseY;

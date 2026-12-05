@@ -234,7 +234,11 @@ void SdlSystem::resetForLauncher() {
     SDL_SetWindowMouseGrab(_window, false);
     _focusPauseAllowed = true;
     _focusScreen = FocusPauseScreen::kDimmed;
-    _pauseStarted = 0;
+    {
+        std::lock_guard lock(_pauseClockMutex);
+        _pauseStarted = 0;
+        _pauseClockStopped = false;
+    }
     // Keep the cumulative offset so getMillis never goes backwards across games.
     stopAudio();
     SDL_StopTextInput(_window);
@@ -389,7 +393,9 @@ void SdlSystem::updateGameWindowTitle() {
         title += " - " + _titleLanguage;
     if (_display.titleVersion && !_titleVersion.empty())
         title += " - Version " + _titleVersion;
-    if (_display.titleFps && _fpsReady && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_FULLSCREEN))
+    if (_focusPaused)
+        title += _manualPaused ? " - Paused (Pause/Break to resume)" : " - Paused (focus lost)";
+    if (!_focusPaused && _display.titleFps && _fpsReady && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_FULLSCREEN))
         title += " - " + std::to_string(_titleFps) + " FPS";
     if (title != _lastWindowTitle) {
         SDL_SetWindowTitle(_window, title.c_str());
@@ -521,8 +527,13 @@ void SdlSystem::presentPausedFrame() {
 bool SdlSystem::waitForFocus(Event &out) {
     // The engine already received FocusLost, so it can release held input.
     _focusLostPending = false;
-    _pauseStarted = SDL_GetTicks();
+    {
+        std::lock_guard lock(_pauseClockMutex);
+        _pauseStarted = SDL_GetTicks();
+        _pauseClockStopped = true;
+    }
     _focusPaused = true;
+    updateGameWindowTitle();
     if (_audioStream)
         SDL_PauseAudioStreamDevice(_audioStream);
     if (_window) {
@@ -532,6 +543,7 @@ bool SdlSystem::waitForFocus(Event &out) {
     suspendControllerInput();
     presentPausedFrame();
     bool quit = false;
+    bool returnToLauncher = false;
     SDL_Event ev;
     while (_manualPaused ||
            (_window && _display.pauseOnFocusLoss && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))) {
@@ -544,13 +556,23 @@ bool SdlSystem::waitForFocus(Event &out) {
         if (ev.type == SDL_EVENT_WINDOW_EXPOSED || ev.type == SDL_EVENT_WINDOW_RESIZED ||
             ev.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED || ev.type == SDL_EVENT_WINDOW_RESTORED)
             presentPausedFrame();
-        if (_manualPaused && ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && ev.key.key == SDLK_PAUSE)
+        if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && ev.key.key == SDLK_F5 &&
+            (ev.key.mod & SDL_KMOD_CTRL)) {
+            returnToLauncher = true;
+            break;
+        }
+        if (_manualPaused && ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && ev.key.key == SDLK_PAUSE) {
             _manualPaused = false;
+            updateGameWindowTitle();
+        }
         // Gameplay input is deliberately discarded while suspended.
     }
-    const auto start = _pauseStarted.load();
-    _pausedMillis += SDL_GetTicks() - start;
-    _pauseStarted = 0;
+    {
+        std::lock_guard lock(_pauseClockMutex);
+        _pausedMillis += SDL_GetTicks() - _pauseStarted;
+        _pauseStarted = 0;
+        _pauseClockStopped = false;
+    }
     _focusPaused = false;
     _manualPaused = false;
     _controllerFocusLost = _window && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS);
@@ -561,16 +583,18 @@ bool SdlSystem::waitForFocus(Event &out) {
     updateGameWindowTitle();
     if (_audioStream)
         SDL_ResumeAudioStreamDevice(_audioStream);
-    if (_window && _relativeMouse && !quit)
+    if (_window && _relativeMouse && !quit && !returnToLauncher && !_controllerFocusLost)
         SDL_SetWindowRelativeMouseMode(_window, true);
-    if (!quit)
+    if (!quit && !returnToLauncher && !_controllerFocusLost)
         refreshMouseConfinement();
     out = Event{};
     if (quit) {
         _quitRequested = true;
         out.type = EventType::kQuit;
+    } else if (returnToLauncher) {
+        out.type = EventType::kReturnToLauncher;
     } else {
-        out.type = EventType::kFocusGained;
+        out.type = _controllerFocusLost ? EventType::kFocusLost : EventType::kFocusGained;
     }
     return true;
 }
@@ -714,8 +738,16 @@ bool SdlSystem::pollEvent(Event &out) {
     if (_focusLostPending) {
         _focusLostPending = false;
         if (_focusPauseAllowed &&
-            (_manualPaused || (_display.pauseOnFocusLoss && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))))
+            (_manualPaused || (_display.pauseOnFocusLoss && _window && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))))
             return waitForFocus(out);
+        if (_manualPaused) {
+            _manualPaused = false;
+            if (!_controllerFocusLost) {
+                out = Event{};
+                out.type = EventType::kFocusGained;
+                return true;
+            }
+        }
     }
     // Configuration changes may have closed the raw source between polls.
     // Deliver its release before opening or forwarding input from a replacement.
@@ -1224,10 +1256,13 @@ void SdlSystem::recoverModalInput() {
 }
 
 uint64_t SdlSystem::getMillis() const {
-    const auto now = SDL_GetTicks();
-    const auto started = _pauseStarted.load();
-    const auto paused = _pausedMillis.load();
-    return (started ? started : now) - paused;
+    std::lock_guard lock(_pauseClockMutex);
+    return (_pauseClockStopped ? _pauseStarted : SDL_GetTicks()) - _pausedMillis;
+}
+
+uint64_t SdlSystem::focusPausedMillis() const {
+    std::lock_guard lock(_pauseClockMutex);
+    return _pausedMillis + (_pauseClockStopped ? SDL_GetTicks() - _pauseStarted : 0);
 }
 
 void SdlSystem::delayMillis(uint32_t ms) {

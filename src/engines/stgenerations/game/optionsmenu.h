@@ -116,6 +116,8 @@ public:
     void mouseDown(int x, int y, int button = 1);
     void mouseMove(int x, int y);
     void mouseUp(int x, int y);
+    /** Cancel a pressed control or slider drag without applying an action. */
+    void cancelInput() { _pressed = -1; _dragging = false; }
     void keyDown(const KeyState &key);
     ///@}
 

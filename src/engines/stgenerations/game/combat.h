@@ -74,6 +74,14 @@ public:
     ///@}
     /** Lets go of every flight key. */
     void releaseKeys();
+    /** Cancel held controls without activating a button on release. */
+    void cancelInput() {
+        releaseKeys();
+        _pressed = -1;
+        _dragging = nullptr;
+        _steering = false;
+        _mouseTurn[0] = _mouseTurn[1] = 0;
+    }
     /** The mouse on the screen: the console's buttons and sliders, or steering on the viewscreen. */
     ///@{
     void mouseMove(int x, int y);

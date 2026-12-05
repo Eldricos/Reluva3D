@@ -1421,3 +1421,12 @@ Elite Force discovery reads only the size observed before opening, rejecting
 files that change length during the read. Library import, relocation and
 backup restoration drain the discovery worker before modifying files.
 These fixtures check discovery, not full retail state restoration.
+
+Manual pause source-level support is enabled for local Clue/Cluedo, The
+Fallen and Generations sessions. Clue disables backend suspension while
+its network session exists, including lobbies. Generations cancels held
+mission, combat, bridge and menu input before handling focus transitions,
+with an idempotent focus pause contribution. The backend synchronizes
+clock snapshots, updates the paused window title and permits Ctrl+F5
+while paused. Actual SDL audio, rendering, network and retail gameplay
+acceptance remains required; other engines are not enabled by this batch.

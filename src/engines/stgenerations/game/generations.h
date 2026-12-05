@@ -332,6 +332,7 @@ protected:
     Mixer *_mixer = nullptr;
     Options _options;
     int _pauseLevel = 0;
+    bool _focusSuspended = false;
     // The menu's settings and the volumes, kept in kSettingsFile.
     std::map<std::string, std::string> _storedSettings;
     RandomSource _random;
