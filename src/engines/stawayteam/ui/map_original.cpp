@@ -129,6 +129,24 @@ std::unique_ptr<TextObject> MapScreen::originalLayer(ObjectIds &ids, double cloc
                 else if (ai->className == "CLimitedTimeAI")
                     setValue(*ai, "Time Left",
                              number(std::max(0.0, ai->number("Max Time").value_or(0.0) - progress.time)));
+                else if ((ai->className == "CPatrolPathAI" || ai->className == "CFollowPathAI") && progress.begun) {
+                    // The corner it's going to and its way along the path
+                    // now; its walk there begun again where it stands, as
+                    // when it's lost its way (0x532bb4, 0x532cf0), the walk
+                    // the map had it on being from the path's start.
+                    static constexpr const char *kOrders[] = {"Back and forth", "Forth and back", "Loop", "Random",
+                                                              "Go To End"};
+                    const bool ended = progress.index >= progress.points.size();
+                    setValue(*ai, "Target Point", ended ? "-1" : std::to_string(progress.index));
+                    if (progress.step >= 0 && progress.step < 5)
+                        setValue(*ai, "Order", kOrders[progress.step]);
+                    if (!ended) {
+                        const auto [x, y] = progress.points[progress.index];
+                        setValue(*ai, "Revise Point", point(x, y));
+                        setValue(*ai, "Revising Data", "1");
+                        setValue(*ai, "TimeBeforCanReviseData", "0");
+                    }
+                }
             }
     }
 

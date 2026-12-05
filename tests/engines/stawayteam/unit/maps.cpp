@@ -998,6 +998,20 @@ void testPatrolPath() {
     CHECK(screen.partState(2).active);
     // Turned about, on to (300, 100) again.
     CHECK(runUntil([&] { return guard.x > 120.0f; }, 60000) && std::abs(guard.y - 100.0f) < 2.0f);
+    // Saved for the original now, its path AI is for (300, 100), its way
+    // turned about, its walk to be begun again from where it stands.
+    {
+        ObjectIds ids;
+        ids.avoid(*screen.map().object);
+        OriginalGameState state;
+        const std::unique_ptr<TextObject> layer = screen.originalLayer(ids, 0.0, "0x1", "0x2", state.on, nullptr);
+        const TextObject *path = nullptr;
+        for (const TextField &f : layer->object("Tree List")->fields)
+            if (f.object && f.value == "CEntityWalking")
+                path = f.object->object("Activity")->items()[0]->object->object("Patrol")->object("Patrol AI");
+        CHECK(path && *path->value("Target Point") == "1" && *path->value("Order") == "Forth and back" &&
+              *path->value("Revising Data") == "1" && *path->value("Revise Point") == "300.000000,100.000000");
+    }
     // Put out and back in its Patrol past (180, 100) on its way on: it makes
     // for (100, 100) behind it, the nearest, not the one it was heading for.
     TextObject off;

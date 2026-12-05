@@ -790,6 +790,16 @@ one, not yet loaded by the program *(inferred)*:
   back to the officer, as the program loaded it. On patrol it looks
   again and is alerted by whom it sees *(inferred)*. One saved
   attacking attacked once the game went on.
+- **An enemy walking a path** (`CPatrolPathAI`, `CFollowPathAI`) has
+  its `Target Point` the corner it's making for and its `Order` its way
+  along the path now ("Forth and back" turned about is "Back and
+  forth"), with `Revising Data` 1, `Revise Point` that corner and
+  `TimeBeforCanReviseData` 0: as when it's lost its way, its first
+  update begins its walk there again from where it stands (`0x532bb4`,
+  `0x532cf0`), before looking at its `Moving`. Its `Moving` is still the
+  map's, a walk from the path's start: a Mission 13 Borg saved with the
+  map's `Target Point` 0 took up that walk from where it stood, its
+  path turned, and stuck on a wall.
 - **An enemy killed** is left on the map, its `Cur Damage` its whole Hit
   Points, as dying sets it (`0x495419`); its `CBorgAI` in `Dead`, its
   sequence `Dead`, not collided with, as neither retail save has one
