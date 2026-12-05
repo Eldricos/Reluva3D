@@ -96,8 +96,11 @@ private:
     std::vector<Action> fight(uint64_t frame, const Battle::Object &player, const Battle::Object &target,
                               size_t hostile);
     /** What to do now to capture the ship approached. */
+    /** Turns a tow toward the map's nearest side, its edges' two corners. */
+    void tow(uint64_t frame, const Battle::Object &player, const Battle::Object &prize,
+             const std::vector<Battle::Object> &edges, std::vector<Action> &out);
     std::vector<Action> capturing(uint64_t frame, const Battle::Object &player,
-                                  const std::vector<Battle::Object> &ships);
+                                  const std::vector<Battle::Object> &ships, const std::vector<Battle::Object> &edges);
     /** A click on the view to turn the ship this many degrees, positive to the right. */
     void head(uint64_t frame, float bearing, std::vector<Action> &out);
     /** Follow and speed, to come up to this object at this speed. */
@@ -130,6 +133,9 @@ private:
     bool _arrived = false;                       ///< it has come up to the ship to approach
     std::string _capture;
     bool _tractored = false; ///< J and ENGAGE pressed on the ship to capture
+    uint64_t _towFrom = 0;   ///< the frame the tow's turning begins
+    int _turning = 0;        ///< ROTATE held: 1 right, -1 left, 0 stopped
+    uint64_t _nextTurn = 0;
     std::string _escort;
     std::string _deliver;
     bool _attacked = false; ///< it or the ship it escorts has been hurt

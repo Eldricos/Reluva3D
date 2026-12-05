@@ -21,6 +21,7 @@ constexpr int kMaxObjects = 0x4000;
 // (seen in battles; numbered from 1024 there).
 constexpr uint32_t kShipKind = 0x71bd3c;
 constexpr uint32_t kAsteroidKind = 0x71acf8;
+constexpr uint32_t kEdgeKind = 0x71b664;
 // The mission's teams (0x8872d4, made at 0x4be5b5): the player's slot at
 // +0x6200 (0x4bf781). The table of how teams stand to each other
 // (0x86a758): a row for each of 20 slots from +0x54, each row's entries
@@ -72,6 +73,7 @@ Battle::Object Battle::object(int id) const {
     o.z = readFloat(a + 0x3c);
     o.ship = o.kind == kShipKind;
     o.asteroid = o.kind == kAsteroidKind;
+    o.edge = o.kind == kEdgeKind;
     if (o.ship) {
         for (uint32_t i = 0; i < 32; ++i) {
             const char ch = char(_cpu.read8(a + 0x13c + i));

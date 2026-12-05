@@ -276,6 +276,39 @@ void testCapture() {
     CHECK(tractor(fly(near, 200)) == std::make_pair(1, 1));
 }
 
+// A tow is turned toward the map's nearest side by ROTATE: with the map's
+// corners at (1500, -1400) and (-1400, 1500), the south, to the right of
+// a ship facing east; none before the beam has held a while.
+void testTow() {
+    Fixture f;
+    const uint32_t prize = f.cpu.read32(kWorld + 0x30 + 4 * 1026);
+    for (uint32_t i = 0; i < 9; ++i)
+        f.cpu.write8(prize + 0x13c + i, uint8_t("FSPh-126"[i]));
+    writeFloat(f.cpu, prize + 0x34, 20.0f);
+    writeFloat(f.cpu, prize + 0x38, -10.0f);
+    const float corners[2][2] = {{1500.0f, -1400.0f}, {-1400.0f, 1500.0f}};
+    for (uint32_t i = 0; i < 2; ++i) {
+        const uint32_t edge = f.allocate(0x100);
+        f.cpu.write32(edge, 0x71b664);
+        writeFloat(f.cpu, edge + 0x34, corners[i][0]);
+        writeFloat(f.cpu, edge + 0x38, corners[i][1]);
+        f.cpu.write32(kWorld + 0x30 + 4 * i, edge);
+    }
+    const auto turns = [](const std::vector<sfc::Pilot::Action> &actions, int x) {
+        int n = 0;
+        for (const auto &a : actions)
+            n += a.key == 0 && a.x == x && a.y == 447;
+        return n;
+    };
+    sfc::Pilot early(f.cpu);
+    early.capture("FSPh-126");
+    CHECK(turns(fly(early, 200), 181) == 0);
+    sfc::Pilot late(f.cpu);
+    late.capture("FSPh-126");
+    const auto got = fly(late, 800);
+    CHECK(turns(got, 181) == 1 && turns(got, 132) == 0);
+}
+
 // Red alert is pressed again when the phasers don't charge after it, as
 // when the mission began at red alert; not when they're full.
 void testRedAlertAgain() {
@@ -327,6 +360,7 @@ static const reluva::test::Suite
                                   {"astern", [](const std::filesystem::path &) { testAstern(); }},
                                   {"clear course", [](const std::filesystem::path &) { testClearCourse(); }},
                                   {"capture", [](const std::filesystem::path &) { testCapture(); }},
+                                  {"tow", [](const std::filesystem::path &) { testTow(); }},
                                   {"red alert again", [](const std::filesystem::path &) { testRedAlertAgain(); }},
                                   {"no battle", [](const std::filesystem::path &) { testNoBattle(); }},
                               });

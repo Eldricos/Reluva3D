@@ -78,6 +78,18 @@ constexpr float kArrived = 30.0f;
 constexpr int kEngageX = 57;
 constexpr int kEngageY = 380;
 constexpr float kTractorReach = 3.0f;
+// A tow is turned by the tractor panel's ROTATE: held to the right or
+// left, the ship and what it holds go round in circles that way (Nor Iron
+// Bars A Cage, some 150 across, a quarter turn in about 1,000 frames), its
+// middle stops them. Begun kTowSettle after the beam holds, it turns them
+// toward the map's nearest side until within kTowOnCourse of it.
+constexpr int kRotateLeftX = 132;
+constexpr int kRotateStopX = 165;
+constexpr int kRotateRightX = 181;
+constexpr int kRotateY = 447;
+constexpr uint64_t kTowSettle = 300;
+constexpr float kTowOnCourse = 15.0f;
+constexpr uint64_t kTurnSettle = 60;
 // Its guards are the enemies within kGuarding of it or kThreat of the ship.
 constexpr float kGuarding = 40.0f;
 constexpr float kThreat = 15.0f;
@@ -429,7 +441,8 @@ std::vector<Pilot::Action> Pilot::approaching(uint64_t frame, const Battle::Obje
 }
 
 std::vector<Pilot::Action> Pilot::capturing(uint64_t frame, const Battle::Object &player,
-                                            const std::vector<Battle::Object> &ships) {
+                                            const std::vector<Battle::Object> &ships,
+                                            const std::vector<Battle::Object> &edges) {
     std::vector<Action> out;
     const Battle::Object *prize = named(ships, _capture);
     if (!prize)
@@ -462,16 +475,54 @@ std::vector<Pilot::Action> Pilot::capturing(uint64_t frame, const Battle::Object
     steer(frame, player, *prize, _tractored ? player.maxSpeed : prize->speed + kCatchUp * (range - kTractorReach), out);
     if (range <= kTractorReach && !_tractored) {
         _tractored = true;
+        _towFrom = frame + kTowSettle;
         out.push_back(press(kTractor));
         out.push_back(click(kEngageX, kEngageY));
     }
+    if (_tractored && frame >= _towFrom)
+        tow(frame, player, *prize, edges, out);
     char line[200];
-    std::snprintf(line, sizeof line, "pilot: health %.2f, capturing %d (health %.2f) at range %.1f, %s, at %.0f %.0f",
+    std::snprintf(line, sizeof line,
+                  "pilot: health %.2f, capturing %d (health %.2f) at range %.1f, %s, at %.0f %.0f, turning %d",
                   double(player.health), prize->id, double(prize->health), double(range),
-                  _tractored ? "tractored" : "closing", double(player.x), double(player.y));
+                  _tractored ? "tractored" : "closing", double(player.x), double(player.y), _turning);
     if (_lastNote != line)
         _note = _lastNote = line;
     return out;
+}
+
+void Pilot::tow(uint64_t frame, const Battle::Object &player, const Battle::Object &prize,
+                const std::vector<Battle::Object> &edges, std::vector<Action> &out) {
+    if (edges.size() < 2)
+        return;
+    float west = edges[0].x;
+    float east = edges[0].x;
+    float south = edges[0].y;
+    float north = edges[0].y;
+    for (const Battle::Object &e : edges) {
+        west = std::min(west, e.x);
+        east = std::max(east, e.x);
+        south = std::min(south, e.y);
+        north = std::max(north, e.y);
+    }
+    // The nearest side, as a way to go.
+    const std::pair<float, std::pair<float, float>> sides[] = {{east - prize.x, {1.0f, 0.0f}},
+                                                               {prize.x - west, {-1.0f, 0.0f}},
+                                                               {north - prize.y, {0.0f, 1.0f}},
+                                                               {prize.y - south, {0.0f, -1.0f}}};
+    const auto nearest = *std::min_element(std::begin(sides), std::end(sides),
+                                           [](const auto &a, const auto &b) { return a.first < b.first; });
+    const auto [dx, dy] = nearest.second;
+    // Its bearing from the bow, positive to the right, as bearingOf has it.
+    const float ahead = dx * player.headingX + dy * player.headingY;
+    const float right = dx * player.headingY - dy * player.headingX;
+    const float off = std::atan2(right, ahead) * 57.29578f;
+    const int turning = off > kTowOnCourse ? 1 : off < -kTowOnCourse ? -1 : 0;
+    if (turning == _turning || frame < _nextTurn)
+        return;
+    _turning = turning;
+    _nextTurn = frame + kTurnSettle;
+    out.push_back(click(turning > 0 ? kRotateRightX : turning < 0 ? kRotateLeftX : kRotateStopX, kRotateY));
 }
 
 std::vector<Pilot::Action> Pilot::fight(uint64_t frame, const Battle::Object &player, const Battle::Object &target,
@@ -514,11 +565,14 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
     const int playerId = _battle.playerId();
     std::vector<Battle::Object> ships;
     std::vector<Battle::Object> asteroids;
+    std::vector<Battle::Object> edges;
     for (const Battle::Object &o : _battle.objects())
         if (o.ship)
             ships.push_back(o);
         else if (o.asteroid)
             asteroids.push_back(o);
+        else if (o.edge)
+            edges.push_back(o);
     const Battle::Object *player = nullptr;
     for (const Battle::Object &s : ships)
         if (s.id == playerId)
@@ -557,7 +611,7 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
     if (!_approach.empty() && !_arrived)
         return approaching(frame, *player, ships, asteroids);
     if (!_capture.empty())
-        return capturing(frame, *player, ships);
+        return capturing(frame, *player, ships, edges);
 
     // Each choice from what the ship sees: its target, how it bears, how
     // fast it goes, how strong its shields are and what its weapons reach.

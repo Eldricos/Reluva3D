@@ -141,8 +141,14 @@ frame left the speed at 1):
   speed, the helm still following, which pushes the ship ahead of it:
   at the ship's own speed the two hardly moved. It doesn't board: on
   Nor Iron Bars A Cage the prison freighter was destroyed every time it
-  was boarded (see [hosting.md](hosting.md)). Which way the tow goes
-  isn't steered yet (below).
+  was boarded (see [hosting.md](hosting.md)). From 300 frames after the
+  beam holds it steers the tow with the tractor panel's ROTATE: held to
+  the right (its arrow at (181, 446)) or left (132, 447), the ship and
+  what it holds go round in circles that way, about 150 across and a
+  quarter turn in some 1,000 frames, and its middle (165, 447) stops
+  them *(confirmed)*. It turns them toward the map's nearest side, from
+  the two edges' corners, until the ship's heading is within 15 degrees
+  of it, then stops.
 
 What it did, played, as it was changed:
 
@@ -168,6 +174,8 @@ What it did, played, as it was changed:
 | The same, the pilot capturing FSPh-120 straight | Not tried | Ran ahead of the fleet at speed 30 with its phasers at 0 (red alert pressed off), met the CA-6 and was lost; the game moved the player to each cruiser in turn |
 | The same, by (0, -400), south of the cruisers' way | Not tried | Came up to the freighter unharmed and held it in the beam (frame 20,190), but towed at its speed it hardly moved, and when the CA-6 came back within 40 the pilot let it go to fight, phasers at 0 |
 | The same, held, towed at full speed and the alert looked at again | Not tried | Towed 1,440 west in 7,000 frames, the beam holding, the battleship at 0.99; but west was the asteroids round the fleet's start, where the freighter fell to 0.39 and was lost: "Devastating Defeat" at 7:37 |
+| The same, the tow turned by ROTATE toward the nearest side | Not tried | Won, "Victory" at 7:01 (225 prestige; the secondary goal, samples of ISC technology, not met): held at frame 19,850, turned left round to the east by frame 22,670, then straight across to the east side, out at x 1,500 by frame 25,850, the freighter whole: "Tractor beam is holding. We'll be able to board at our leisure. Primary objective accomplished." Player fleet losses 16 |
+| The same, ROTATE held right or left from frame 20,400 | Not tried | The two went round in circles about 150 across, right or left as held, the beam holding |
 | The same, the helm put to maneuvering to steer by clicks | Not tried | The beam let go at once, engaged before the change or after, the beam's strength full or at 60%; with nothing targeted (DeSelect) it let go too |
 
 Towing, the clicks went wrong in two ways besides: with a target held
@@ -237,14 +245,15 @@ I-POLs.
   to that ship first ("pilot: health 1.00,
   approaching 1030 at range 158.1 bearing -35, steering -20, speed
   0.0"); `-capture <name>` to capture it ("pilot: health 0.77, capturing
-  1030 (health 1.00) at range 2.4, tractored, at 626 617", where it is
-  on the map last).
+  1030 (health 1.00) at range 2.4, tractored, at 626 617, turning 0",
+  where it is on the map, and ROTATE held: 1 right, -1 left, 0 not).
 - `sfc.unit.battle` lays a battle out in memory as the game does and
   checks the reading (the shields and mounts too) and the pilot's
   inputs: its first, the weaker shield, each weapon by its reach, an
   enemy close astern, the way round an asteroid ahead, red alert
   pressed again when the phasers don't charge (also later, begun full),
-  photons fired once armed, and a capture's tractor
+  photons fired once armed, a tow turned toward the nearest side, and a
+  capture's tractor
   beam engaged within range 3 and not before.
 
 ## Sources and checks
@@ -266,7 +275,8 @@ I-POLs.
   the map's edges (0x71b664, `tEntity_Astral_Edge_O_Space`: two, at
   (1500, -1400) and (-1400, 1500) on Nor Iron Bars A Cage, the west one
   where the tactical map (TAB) draws its red line, measured against the
-  asteroids it shows),
+  asteroids it shows; that they are the map's corners is *(inferred)*,
+  held by a tow that left it at x 1,500),
   and the relations other than 1, 2, 5 and 6 (3 is seen, on Nor Iron
   Bars A Cage's planet). How big an asteroid
   is isn't read: 70 is a guess that held.
@@ -285,14 +295,9 @@ I-POLs.
   it was inside the circle, and what holds the freighter outside, isn't
   known; nor whether the alert state can be read, rather than judged
   by the phasers.
-- Nor Iron Bars A Cage's rescue: the mission's script counts the prison
-  freighter rescued when it leaves the map in the player's tractor beam
-  ([hosting.md](hosting.md)), and the beam holds it and the following
-  ship pushes it, but how to steer the tow isn't known: following went
-  where the two turned, maneuvering lets the beam go. Whether the
-  tractor panel's ROTATE (its arrows at about (132, 447) and (181,
-  446)), HelmOrbit, or coming at the freighter from the side the tow
-  should go would do.
+- Nor Iron Bars A Cage won alone, without the fleet: the two cruisers
+  wore the battleship down each time. Whether going round them as the
+  fleet's run did, and towing out at once, would do.
 - The helm panel's arrows are high-energy turns (its hint: "Left High
   Energy Turn"), each lowering the "chance for HET" (100 to 69.4), so
   they aren't used to steer; the keys for them (`HetLeft`,

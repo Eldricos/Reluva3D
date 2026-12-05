@@ -11,7 +11,7 @@ files):
 | Suite | What it checks |
 |---|---|
 | `sfc.unit.detection` | The engine is registered; an empty folder isn't a game; the game's files with other contents are an unknown release, whatever their names' case |
-| `sfc.unit.battle` | A battle laid out in memory as the game keeps it: the player, a neutral and an enemy read with their sides, targets, range, health, speed and phasers' charge; the pilot's first inputs (red alert, speed, the nearest enemy, the helm's follow, the shield facing it, a shot); no shot at an enemy astern; photons fired once a tube is armed, not before; a capture's tractor beam engaged within range 3, not before; no battle, no input |
+| `sfc.unit.battle` | A battle laid out in memory as the game keeps it: the player, a neutral and an enemy read with their sides, targets, range, health, speed and phasers' charge; the pilot's first inputs (red alert, speed, the nearest enemy, the helm's follow, the shield facing it, a shot); no shot at an enemy astern; photons fired once a tube is armed, not before; a capture's tractor beam engaged within range 3, not before; a tow turned by ROTATE toward the map's nearest side; no battle, no input |
 | `sfc.unit.formats` | sprites.q3's images (16- and 8-bit, each kind of run, a name from the objects) and a run past a row's end; a .bft font, measured and drawn; a .mod model, and a triangle with a material that isn't there; a tab table with quotes and comments; a ship list read as the game reads it (a heading ending in a space never matched, names in any case, shields halved to two facings, a mount from its three cells, rows left out for an unknown race or class type, no End heading failing); a string table with continuation lines and a heading; the objects' records found, and each kind's fields read (a group, a button with its label, a text field, a scroll bar, a record a byte too long left bare), and a script's handler decoded by its event (an unknown code and a cut-off string failing); a settings file (comments, quotes, sections by path, a quote not closed, errors); a campaign map built in the test, and one cut short |
 
 ### The basic engine test
@@ -122,7 +122,7 @@ note the release, the screen or mission, and what each does.
    | 4 | Peace In Our Times (`Uni_1Peace`, the first story mission, offered from 800) | Defeat: the diplomat beamed down, the ship lost after | 1,025 |
    | 5 | Convoy Escort | Astounding Victory | 1,325 |
    | 6 | Promises to Keep (`Uni_2Promises`) | Devastating Defeat: the ship lost in the minefield | 1,250 |
-   | 7 | Nor Iron Bars A Cage (`Uni_3IronCage`) | Devastating Defeat | 1,175 |
+   | 7 | Nor Iron Bars A Cage (`Uni_3IronCage`) | Devastating Defeat (won later with a fleet, the pilot towing the prison freighter out) | 1,175 |
    | 8 | Convoy Escort | Draw | 1,325 |
    | 9 | Convoy Escort | Victory | 1,550 |
 
@@ -179,6 +179,7 @@ speed, and every 60 frames the backquote, the keypad's * and Z; DONE
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
 | 5 December 2026 | English retail 1.0 | Linux | Nor Iron Bars A Cage's capture with a battleship (F-BB), headless with `-fixed-clock`, `-capture`: boarding a freighter lost each time at 3:33, the prison freighter destroyed; the tractor beam held it, the helm following, and towed it to 83 from the map's side before the cruisers wore the battleship down (9:47); maneuvering let the beam go. The script's handlers read in its DLL, and its lines watched with `-watch` at the address the host loaded it (0xcc0000) |
+| 5 December 2026 | English retail 1.0 | Linux | Nor Iron Bars A Cage won with the fleet, headless with `-fixed-clock`, `-capture FSPh-120 -via 0 -400`: the prison freighter held in the tractor beam and the tow turned east by the panel's ROTATE, out of the map's east side at frame 25,850; "Primary objective accomplished", "Victory" at 7:01, 225 prestige. ROTATE held either way from a fixed frame went round in circles |
 | 5 December 2026 | English retail 1.0 | Linux | Nor Iron Bars A Cage with a fleet, headless with `-fixed-clock`: the save's prestige raised to 30,000, the battleship moved onto the Federation base beside it and two cruisers bought (F-GSC+, F-GSC), the game saved by hand; the mission offered after one move. The pilot by `-via 0 -400` to the prison freighter, held it in the beam and towed it 1,440 west before it was lost in the asteroids (7:37) |
 | 5 December 2026 | English retail 1.0 | Linux | The same, fighting the two ISC cruisers (I-CA) before the capture, five runs: lost each time in about 6,000 frames, the battleship 0.82 to nothing and the cruisers at 0.96 to 1.00 (90 damage done to 747 taken, the debriefing said). A survey of the battleship's photon tubes showed them arming and two held armed for 3,000 frames, the cruisers astern |
 | 4 December 2026 | English retail 1.0 | Linux | The same repair run read again for the engineering officer's work: a phaser bank repaired at 1 and at 3 points a second; damage types seen only 0 (138 hits) and 8 (5) |
