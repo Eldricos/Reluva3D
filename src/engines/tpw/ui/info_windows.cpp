@@ -1447,98 +1447,204 @@ namespace {
 
 constexpr uint32_t kOptionsText = 783;
 constexpr uint32_t kGraphicsTabText = 784; // then Sound, Game
-constexpr uint32_t kRenderingText = 787;
+constexpr uint32_t kRenderingText = 787;   // then the two ways, Video card, its two
+constexpr uint32_t kHardwareText = 788;
 constexpr uint32_t kSoftwareText = 789;
+constexpr uint32_t kVideoCardText = 790;
+constexpr uint32_t kPrimaryCardText = 791;
 constexpr uint32_t kResolutionText = 793;
 constexpr uint32_t k640Text = 795;
 constexpr uint32_t kQualityText = 800;
 constexpr uint32_t kHighText = 803;
 constexpr uint32_t kSoundEffectsText = 804; // then Speech, Music
 constexpr uint32_t kAudioQualityText = 807;
-constexpr uint32_t kVolumeText = 808;
 constexpr uint32_t kGeneralText = 812;
 constexpr uint32_t kAdvisorText = 813;
+constexpr uint32_t kTooltipsText = 814;
+constexpr uint32_t kConfirmationsText = 815;
+constexpr uint32_t kAnimateMenusText = 816;
+constexpr uint32_t kTipOfTheDayText = 68;
 constexpr uint32_t kGameSpeedText = 818;
 constexpr uint32_t kCameraRotationText = 820;
 constexpr uint32_t kSmoothText = 821;
+constexpr uint32_t kStepsText = 822;
 constexpr uint32_t kCameraScrollingText = 823;
+constexpr uint32_t kRightButtonText = 824;
 constexpr uint32_t kPushScrollText = 825;
-// Tooltips, Confirmations, Animate Menus, Auto-rotate and Right Mouse
-// Button Cancels: not followed.
-constexpr std::array<uint32_t, 5> kUnfollowed{814, 815, 816, 817, 819};
-constexpr ScreenRect kOptionsWindow{110, 60, 420, 360};
-constexpr ScreenRect kOptionsPage{125, 126, 390, 240};
-constexpr ScreenRect kOptionsOk{482, 378, 28, 28};
-constexpr int kOptionsTabX = 125;
-constexpr int kOptionsTabY = 98;
-constexpr int kOptionsTabW = 128;
-constexpr int kOptionsRow = 30;
-constexpr int kBarX = 290;
-constexpr int kBarW = 150;
-constexpr int kOptionStep = 10;
-constexpr Color kOptionGrey{150, 150, 150};
-// i_boxtick's meshes: an empty box, a ticked one (a starred one besides).
+// The window as the second recording shows it at 640 x 480: tabs over a
+// page of framed groups, each its header in a box over its top left
+// corner; ticks, and sliders in their panels with their values under.
+constexpr ScreenRect kOptionsWindow{118, 12, 446, 392};
+constexpr ScreenRect kOptionsPage{140, 78, 416, 282};
+constexpr ScreenRect kOptionsOk{490, 368, 28, 28};
+constexpr ScreenRect kOptionsCancel{525, 368, 28, 28};
+constexpr ScreenRect kOptionsClose{533, 14, 22, 22};
+constexpr int kOptionsTabX = 155;
+constexpr int kOptionsTabY = 52;
+constexpr int kOptionsTabW = 88;
+constexpr int kOptionsTabStep = 95;
+constexpr int kTickSize = 18;
+constexpr int kTickStep = 22;
+constexpr Color kGroupLine{150, 200, 235};
+constexpr Color kOptionGrey{150, 170, 190};
+// The groups: their frames, from their headers' middles down; the left
+// column's and the right's.
+constexpr int kLeftGroupX = 160;
+constexpr int kRightGroupX = 358;
+constexpr int kGroupW = 177;
+constexpr int kHeaderIn = 6;
+constexpr int kHeaderW = 142;
+constexpr int kHeaderH = 18;
+// A slider's panel (slideboxh), its minus and plus, its track and the box of its value.
+constexpr int kSliderPanelW = 126;
+constexpr int kSliderPanelH = 56;
+constexpr int kSliderPanelIn = 26;
+constexpr int kSliderTrackIn = 19; // from the panel's left
+constexpr int kSliderTrackW = 85;
+constexpr int kVolumeStep = 10;
+// The checkbox model's meshes: an empty box, then (from the fourth) a ticked one.
 constexpr size_t kEmptyBox = 0;
-constexpr size_t kTickedBox = 1;
+constexpr size_t kTickedBox = 3;
 
-// A bar's row's top: the volumes' from the page's top, the speed's below the game's ticks.
-int barY(size_t row) {
-    return row == OptionsWindow::kSpeedRow ? kOptionsPage.y + 10 + 7 * 22
-                                           : kOptionsPage.y + 10 + int(row) * kOptionsRow;
+struct Group {
+    int x;
+    int y; // its header's top
+    int h; // its frame's, from its header's middle
+    uint32_t title;
+};
+// Graphics: Rendering, Video card; Resolution, Graphics Quality.
+constexpr std::array<Group, 4> kGraphicsGroups{{
+    {kLeftGroupX, 116, 76, kRenderingText},
+    {kRightGroupX, 116, 76, kVideoCardText},
+    {kLeftGroupX, 213, 109, kResolutionText},
+    {kRightGroupX, 213, 109, kQualityText},
+}};
+// Sound, by Graphics' (guessed: the recording shows none of it):
+// Sound Effects, Speech; Music, Audio Quality.
+constexpr std::array<Group, 4> kSoundGroups{{
+    {kLeftGroupX, 116, 96, kSoundEffectsText},
+    {kRightGroupX, 116, 96, kSoundEffectsText + 1},
+    {kLeftGroupX, 233, 96, kSoundEffectsText + 2},
+    {kRightGroupX, 233, 96, kAudioQualityText},
+}};
+// Game: General, Game speed; Camera Rotation, Camera Scrolling.
+constexpr std::array<Group, 4> kGameGroups{{
+    {kLeftGroupX, 90, 145, kGeneralText},
+    {kLeftGroupX, 255, 91, kGameSpeedText},
+    {kRightGroupX, 134, 76, kCameraRotationText},
+    {kRightGroupX, 232, 74, kCameraScrollingText},
+}};
+
+// A group's slider's panel, under its header.
+ScreenRect sliderPanel(const Group &g) {
+    return {g.x + kSliderPanelIn, g.y + kHeaderH + 10, kSliderPanelW, kSliderPanelH};
+}
+
+// The sliders: Graphics' two (shown only), Sound's three volumes and its
+// quality (shown only), Game's speed.
+const Group &sliderGroup(OptionsWindow::Tab tab, size_t slider) {
+    if (tab == OptionsWindow::Tab::kGame)
+        return kGameGroups[1];
+    return tab == OptionsWindow::Tab::kSound ? kSoundGroups[slider] : kGraphicsGroups[2 + slider];
+}
+
+// The game's knob at 101 percent sits about a third along its track,
+// so its speeds run from 10 to about 300 (inferred).
+int sliderLeast(OptionsWindow::Tab tab) {
+    return tab == OptionsWindow::Tab::kGame ? 10 : 0;
+}
+int sliderMost(OptionsWindow::Tab tab) {
+    return tab == OptionsWindow::Tab::kGame ? GameOptions::kFastestSpeed : 100;
+}
+
+// A tick's row in a group: its box and its label beside it.
+ScreenRect tickBox(const Group &g, size_t row) {
+    const int first = g.title == kGeneralText ? 36 : 34;
+    return {g.x + 10, g.y + first + int(row) * kTickStep - kTickSize / 2, kTickSize, kTickSize};
 }
 
 } // namespace
 
-ScreenRect OptionsWindow::placeOf(Control control, size_t index) {
+ScreenRect OptionsWindow::placeOf(Control control, size_t index) const {
     switch (control) {
     case Control::kTab:
-        return {kOptionsTabX + int(index) * (kOptionsTabW + 2), kOptionsTabY, kOptionsTabW, 24};
+        return {kOptionsTabX + int(index) * kOptionsTabStep, kOptionsTabY, kOptionsTabW, 26};
     case Control::kMinus:
-        return {kBarX + kBarW + 8, barY(index) - 4, 22, 22};
     case Control::kPlus:
-        return {kBarX + kBarW + 34, barY(index) - 4, 22, 22};
+    case Control::kSlider: {
+        const ScreenRect p = sliderPanel(sliderGroup(_shownTab, index));
+        if (control == Control::kMinus)
+            return {p.x + 3, p.y + 8, 15, 15};
+        if (control == Control::kPlus)
+            return {p.x + p.w - 18, p.y + 8, 15, 15};
+        return {p.x + kSliderTrackIn, p.y + 6, kSliderTrackW, 20};
+    }
     case Control::kAdvisor:
-        return {kOptionsPage.x + 12, kOptionsPage.y + 32, 16, 16};
+        return tickBox(kGameGroups[0], 0);
     case Control::kOk:
         return kOptionsOk;
+    case Control::kCancel:
+        return kOptionsCancel;
+    case Control::kClose:
+        return kOptionsClose;
     case Control::kNone:
         break;
     }
     return {};
 }
 
+int *OptionsWindow::sliderValue(size_t slider) {
+    if (_tab == Tab::kGame)
+        return slider == 0 ? &_options.gameSpeed : nullptr;
+    if (_tab == Tab::kSound && slider < _options.volume.size())
+        return &_options.volume[slider];
+    return nullptr;
+}
+
 WindowResult OptionsWindow::handle(const Event &ev) {
     if (!_open || !WindowKit::isClick(ev))
         return WindowResult::kNone;
+    _shownTab = _tab;
     const auto at = [&](Control c, size_t i = 0) { return placeOf(c, i).contains(ev.mouseX, ev.mouseY); };
     if (at(Control::kOk)) {
         _open = false;
         return WindowResult::kClosed;
     }
+    // The cross and the close button put back what the window opened with.
+    if (at(Control::kCancel) || at(Control::kClose)) {
+        _open = false;
+        const bool changed = _options.gameSpeed != _opened.gameSpeed || _options.volume != _opened.volume ||
+                             _options.advisor != _opened.advisor;
+        _options = _opened;
+        return changed ? WindowResult::kChose : WindowResult::kClosed;
+    }
     for (size_t t = 0; t < 3; ++t)
         if (at(Control::kTab, t))
-            _tab = Tab(t);
-    auto step = [&](int &value, int least, int by) {
+            _tab = _shownTab = Tab(t);
+    const auto set = [&](int &value, int to) {
         const int was = value;
-        value = std::clamp(value + by, least, 100);
+        value = std::clamp(to, sliderLeast(_tab), sliderMost(_tab));
         return value != was ? WindowResult::kChose : WindowResult::kNone;
     };
-    if (_tab == Tab::kSound)
-        for (size_t row = 0; row < _options.volume.size(); ++row) {
-            if (at(Control::kMinus, row))
-                return step(_options.volume[row], 0, -kOptionStep);
-            if (at(Control::kPlus, row))
-                return step(_options.volume[row], 0, kOptionStep);
+    // The speed moves a percent a click, as the recording's; the volumes ten.
+    const int step = _tab == Tab::kGame ? 1 : kVolumeStep;
+    for (size_t slider = 0; slider < 4; ++slider) {
+        int *value = sliderValue(slider);
+        if (!value)
+            continue;
+        if (at(Control::kMinus, slider))
+            return set(*value, *value - step);
+        if (at(Control::kPlus, slider))
+            return set(*value, *value + step);
+        if (at(Control::kSlider, slider)) {
+            const ScreenRect track = placeOf(Control::kSlider, slider);
+            const float u = std::clamp(float(ev.mouseX - track.x) / float(track.w - 1), 0.0f, 1.0f);
+            return set(*value, sliderLeast(_tab) + int(std::lround(u * float(sliderMost(_tab) - sliderLeast(_tab)))));
         }
-    if (_tab == Tab::kGame) {
-        if (at(Control::kMinus, kSpeedRow))
-            return step(_options.gameSpeed, kOptionStep, -kOptionStep);
-        if (at(Control::kPlus, kSpeedRow))
-            return step(_options.gameSpeed, kOptionStep, kOptionStep);
-        if (at(Control::kAdvisor)) {
-            _options.advisor = !_options.advisor;
-            return WindowResult::kChose;
-        }
+    }
+    if (_tab == Tab::kGame && at(Control::kAdvisor)) {
+        _options.advisor = !_options.advisor;
+        return WindowResult::kChose;
     }
     return WindowResult::kNone;
 }
@@ -1546,63 +1652,80 @@ WindowResult OptionsWindow::handle(const Event &ev) {
 void OptionsWindow::draw(Surface &screen, const WindowKit &kit) const {
     if (!_open)
         return;
+    _shownTab = _tab;
     kit.window(screen, kOptionsWindow, kit.ui(kOptionsText));
+    kit.button(screen, Button::kClose, kOptionsClose, WindowKit::kPlain);
     for (size_t t = 0; t < 3; ++t)
         kit.header(screen, placeOf(Control::kTab, t), kit.ui(kGraphicsTabText + uint32_t(t)));
-    kit.frame(screen, kOptionsPage);
-    const int x = kOptionsPage.x + 12;
-    // A chosen setting ticked; one Reluva doesn't follow, grey.
-    const auto tick = [&](int tx, int ty, bool on, const std::string &label, bool followed) {
-        // The empty box is dark on the page's black: outlined, to be seen.
-        for (const ScreenRect &edge : {ScreenRect{tx, ty, 16, 1}, ScreenRect{tx, ty + 15, 16, 1},
-                                       ScreenRect{tx, ty, 1, 16}, ScreenRect{tx + 15, ty, 1, 16}})
-            WindowKit::fill(screen, edge, kOptionGrey);
-        kit.piece(screen, "i_boxtick", on ? kTickedBox : kEmptyBox, {tx, ty, 16, 16});
-        kit.text(screen, tx + 24, ty + 2, label, followed ? Color{255, 255, 255} : kOptionGrey);
+    kit.panel(screen, kOptionsPage);
+    const auto line = [&](int x, int y, int w, int h) { WindowKit::fill(screen, {x, y, w, h}, kGroupLine); };
+    const auto box = [&](int x, int y, int w, int h) {
+        line(x, y, w, 1);
+        line(x, y + h - 1, w, 1);
+        line(x, y, 1, h);
+        line(x + w - 1, y, 1, h);
     };
-    const auto bar = [&](size_t row, uint32_t label, int value) {
-        const int y = barY(row);
-        kit.text(screen, x, y, kit.ui(label));
-        kit.text(screen, kBarX - 60, y, kit.ui(kVolumeText));
-        kit.bar(screen, kBarX, y + 1, kBarW, float(value) / 100);
-        kit.button(screen, Button::kMinus, placeOf(Control::kMinus, row), WindowKit::kPlain);
-        kit.button(screen, Button::kPlus, placeOf(Control::kPlus, row), WindowKit::kPlain);
+    const auto group = [&](const Group &g) {
+        box(g.x, g.y + kHeaderH / 2, kGroupW, g.h);
+        box(g.x + kHeaderIn, g.y, kHeaderW, kHeaderH);
+        kit.text(screen, g.x + kHeaderIn + 4, g.y + 5, kit.ui(g.title));
     };
-    int y = kOptionsPage.y + 10;
+    // A setting ticked or not; one Reluva doesn't follow, its label grey.
+    const auto tick = [&](const Group &g, size_t row, bool on, const std::string &label, bool followed) {
+        const ScreenRect r = tickBox(g, row);
+        kit.piece(screen, "checkbox", on ? kTickedBox : kEmptyBox, r);
+        kit.text(screen, r.x + r.w + 6, r.y + 5, label, followed ? Color{255, 255, 255} : kOptionGrey);
+    };
+    const auto slider = [&](size_t index, int value, const std::string &shown, bool followed) {
+        const ScreenRect p = sliderPanel(sliderGroup(_tab, index));
+        kit.piece(screen, "slideboxh", 0, p);
+        kit.button(screen, Button::kMinus, placeOf(Control::kMinus, index), WindowKit::kPlain);
+        kit.button(screen, Button::kPlus, placeOf(Control::kPlus, index), WindowKit::kPlain);
+        const ScreenRect track = placeOf(Control::kSlider, index);
+        const float u = float(value - sliderLeast(_tab)) / float(sliderMost(_tab) - sliderLeast(_tab));
+        kit.piece(screen, "!slider", 0, {track.x + int(u * float(track.w - 8)), p.y + 4, 8, 24});
+        const int w = kit.textWidth(shown);
+        kit.text(screen, p.x + (p.w - w) / 2, p.y + p.h - 15, shown, followed ? Color{255, 255, 255} : kOptionGrey);
+    };
+    const auto percent = [](int v) { return std::to_string(v) + " %"; };
     switch (_tab) {
     case Tab::kGraphics:
-        for (const auto &[heading, choice] :
-             {std::pair{kRenderingText, kSoftwareText}, {kResolutionText, k640Text}, {kQualityText, kHighText}}) {
-            kit.text(screen, x, y, kit.ui(heading), kOptionGrey);
-            tick(x + 160, y - 2, true, kit.ui(choice), false);
-            y += kOptionsRow;
-        }
+        // As Reluva draws: in software, at 640 x 480, its best.
+        for (const Group &g : kGraphicsGroups)
+            group(g);
+        tick(kGraphicsGroups[0], 0, false, kit.ui(kHardwareText), false);
+        tick(kGraphicsGroups[0], 1, true, kit.ui(kSoftwareText), false);
+        tick(kGraphicsGroups[1], 0, true, kit.ui(kPrimaryCardText), false);
+        slider(0, 20, kit.ui(k640Text), false);
+        slider(1, 100, kit.ui(kHighText), false);
         break;
     case Tab::kSound:
-        for (size_t row = 0; row < _options.volume.size(); ++row)
-            bar(row, kSoundEffectsText + uint32_t(row), _options.volume[row]);
-        kit.text(screen, x, barY(3), kit.ui(kAudioQualityText), kOptionGrey);
+        for (const Group &g : kSoundGroups)
+            group(g);
+        for (size_t v = 0; v < _options.volume.size(); ++v)
+            slider(v, _options.volume[v], percent(_options.volume[v]), true);
+        slider(3, 100, kit.ui(kHighText), false);
         break;
     case Tab::kGame: {
-        kit.text(screen, x, y, kit.ui(kGeneralText));
-        y += 22;
-        tick(x, y, _options.advisor, kit.ui(kAdvisorText), true);
-        for (const uint32_t text : kUnfollowed) {
-            y += 22;
-            tick(x, y, false, kit.ui(text), false);
-        }
-        const int speedY = barY(kSpeedRow);
-        kit.text(screen, x, speedY, kit.ui(kGameSpeedText));
-        kit.bar(screen, kBarX, speedY + 1, kBarW, float(_options.gameSpeed) / 100);
-        kit.button(screen, Button::kMinus, placeOf(Control::kMinus, kSpeedRow), WindowKit::kPlain);
-        kit.button(screen, Button::kPlus, placeOf(Control::kPlus, kSpeedRow), WindowKit::kPlain);
-        kit.text(screen, x, speedY + 26, kit.ui(kCameraRotationText) + ": " + kit.ui(kSmoothText), kOptionGrey);
-        kit.text(screen, x + 190, speedY + 26, kit.ui(kCameraScrollingText) + ": " + kit.ui(kPushScrollText),
-                 kOptionGrey);
+        for (const Group &g : kGameGroups)
+            group(g);
+        // Reluva follows the advisor; it shows tooltips and asks before
+        // deleting, but doesn't animate its menus or show tips of the day.
+        tick(kGameGroups[0], 0, _options.advisor, kit.ui(kAdvisorText), true);
+        tick(kGameGroups[0], 1, true, kit.ui(kTooltipsText), false);
+        tick(kGameGroups[0], 2, true, kit.ui(kConfirmationsText), false);
+        tick(kGameGroups[0], 3, false, kit.ui(kAnimateMenusText), false);
+        tick(kGameGroups[0], 4, false, kit.ui(kTipOfTheDayText), false);
+        slider(0, _options.gameSpeed, percent(_options.gameSpeed), true);
+        tick(kGameGroups[2], 0, true, kit.ui(kSmoothText), false);
+        tick(kGameGroups[2], 1, false, kit.ui(kStepsText), false);
+        tick(kGameGroups[3], 0, false, kit.ui(kRightButtonText), false);
+        tick(kGameGroups[3], 1, true, kit.ui(kPushScrollText), false);
         break;
     }
     }
     kit.button(screen, Button::kOk, kOptionsOk, WindowKit::kPlain);
+    kit.button(screen, Button::kCancel, kOptionsCancel, WindowKit::kPlain);
 }
 
 } // namespace reluva::tpw

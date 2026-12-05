@@ -27,7 +27,9 @@ struct GameOptions {
      * seconds a day at 10.
      */
     static constexpr uint64_t kFullSpeedDayMillis = 4550;
-    int gameSpeed = kNormalSpeed; // percent, 10 to 100
+    /** The fastest the game's speed goes, percent (inferred: its knob a third along at 101). */
+    static constexpr int kFastestSpeed = 300;
+    int gameSpeed = kNormalSpeed; // percent, 10 to kFastestSpeed
     /** Each kind of sound's volume, percent: sound effects, speech, music. */
     std::array<int, 3> volume{100, 100, 100};
     bool advisor = true;

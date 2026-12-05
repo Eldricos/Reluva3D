@@ -393,36 +393,42 @@ private:
 };
 
 /**
- * Options (UITEXT 783): its Graphics, Sound and Game tabs (784 to 786).
- * What Reluva follows can be changed: the three volumes, the game's
- * speed and the advisor; the rest show as they are for Reluva, grey.
- * Laid out by guess: the recording opens none. See
+ * Options (UITEXT 783): its Graphics, Sound and Game tabs (784 to 786),
+ * laid out as the second recording shows the Graphics and Game tabs:
+ * framed groups of ticks and sliders. What Reluva follows can be changed:
+ * the three volumes, the game's speed and the advisor; the rest show as
+ * they are for Reluva, grey. See
  * docs/engines/tpw/games/simcoaster/systems/options.md.
  */
 class OptionsWindow {
 public:
     enum class Tab { kGraphics, kSound, kGame };
-    /** The volumes' rows, by GameOptions::volume's order, then the game's speed's. */
-    static constexpr size_t kSpeedRow = 3;
-    enum class Control { kNone, kTab, kMinus, kPlus, kAdvisor, kOk };
+    enum class Control { kNone, kTab, kMinus, kPlus, kSlider, kAdvisor, kOk, kCancel, kClose };
     void open(const GameOptions &options) {
         _open = true;
-        _options = options;
+        _options = _opened = options;
     }
     void close() { _open = false; }
     bool isOpen() const { return _open; }
-    /** kChose when an option's changed (options() has it), kClosed on the tick. */
+    /**
+     * kChose when an option's changed (options() has it), as also when the
+     * cross puts back what it opened with; kClosed on the tick.
+     */
     WindowResult handle(const Event &ev);
     const GameOptions &options() const { return _options; }
     Tab tab() const { return _tab; }
     void draw(Surface &screen, const WindowKit &kit) const;
-    /** Where a control is: a tab by its place, a bar's minus or plus by its row. */
-    static ScreenRect placeOf(Control control, size_t index = 0);
+    /** Where a control is on the tab shown: a tab by its place, a slider's parts by its number in the tab. */
+    ScreenRect placeOf(Control control, size_t index = 0) const;
 
 private:
+    int *sliderValue(size_t slider);
+
     bool _open = false;
     Tab _tab = Tab::kSound;
+    mutable Tab _shownTab = Tab::kSound;
     GameOptions _options;
+    GameOptions _opened;
 };
 
 /**

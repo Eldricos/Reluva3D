@@ -63,7 +63,7 @@ GameOptions readOptions(const std::filesystem::path &saveFolder, const GameOptio
         if (!(words >> key >> value))
             continue;
         if (key == "speed")
-            o.gameSpeed = clampPercent(value, 10);
+            o.gameSpeed = std::clamp(value, 10, GameOptions::kFastestSpeed);
         else if (key == "advisor")
             o.advisor = value != 0;
         for (size_t i = 0; i < kVolumeKeys.size(); ++i)

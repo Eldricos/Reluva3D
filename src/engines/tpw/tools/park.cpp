@@ -947,7 +947,7 @@ int cmdWindowShot(int argc, char **argv) {
         screen.optionsWindow().open(screen.options());
         const size_t tab = which == "options" ? 0 : which == "options-sound" ? 1 : 2;
         screen.optionsWindow().handle(
-            clickOn(reluva::tpw::OptionsWindow::placeOf(reluva::tpw::OptionsWindow::Control::kTab, tab)));
+            clickOn(screen.optionsWindow().placeOf(reluva::tpw::OptionsWindow::Control::kTab, tab)));
     } else if (which == "save" || which == "load") {
         // As a player with two saves would see it, the first chosen.
         screen.saveLoad().open(which == "save" ? reluva::tpw::SaveLoadWindow::Mode::kSave

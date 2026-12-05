@@ -861,20 +861,27 @@ void testParkWindows() {
               tpw::WindowResult::kChose &&
           employees.chosen() == std::vector<int>{6});
 
-    // Options: the volumes, the speed and the advisor change, the rest don't.
+    // Options: the volumes, the speed and the advisor change, the rest
+    // don't; the speed a percent a click, or where its track's clicked;
+    // the cross puts back what it opened with.
     using Options = tpw::OptionsWindow;
     Options options;
     options.open(tpw::GameOptions{});
     const auto option = [&](Options::Control c, size_t i = 0) {
-        return options.handle(at(EventType::kMouseDown, Options::placeOf(c, i)));
+        return options.handle(at(EventType::kMouseDown, options.placeOf(c, i)));
     };
     option(Options::Control::kTab, 1);
     CHECK(option(Options::Control::kMinus, 1) == tpw::WindowResult::kChose && options.options().volume[1] == 90);
     CHECK(option(Options::Control::kPlus, 0) == tpw::WindowResult::kNone && options.options().volume[0] == 100);
     option(Options::Control::kTab, 2);
-    CHECK(option(Options::Control::kPlus, Options::kSpeedRow) == tpw::WindowResult::kChose &&
-          options.options().gameSpeed == 80);
+    CHECK(option(Options::Control::kPlus) == tpw::WindowResult::kChose && options.options().gameSpeed == 71);
+    const tpw::ScreenRect track = options.placeOf(Options::Control::kSlider);
+    options.handle(at(EventType::kMouseDown, {track.x, track.y, 1, 1}));
+    CHECK(options.options().gameSpeed == 10);
     CHECK(option(Options::Control::kAdvisor) == tpw::WindowResult::kChose && !options.options().advisor);
+    CHECK(option(Options::Control::kCancel) == tpw::WindowResult::kChose && !options.isOpen() &&
+          options.options().gameSpeed == 70 && options.options().advisor && options.options().volume[1] == 100);
+    options.open(tpw::GameOptions{});
     CHECK(option(Options::Control::kOk) == tpw::WindowResult::kClosed && !options.isOpen());
 
     // The Overview Map goes to another open world, not a closed one or
