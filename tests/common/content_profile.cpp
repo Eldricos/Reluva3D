@@ -633,8 +633,7 @@ void testProfileDomainRecovery(const std::filesystem::path &tmp) {
     CHECK(previousResult.state == ConfigSaveState::kCommitted);
     CHECK(!std::filesystem::exists(previous));
 #if defined(_WIN32)
-    CHECK(std::filesystem::file_size(contentWindowsPath(previousResult.preservedPath)) ==
-          kProfileIniLimit + 1);
+    CHECK(std::filesystem::file_size(contentWindowsPath(previousResult.preservedPath)) == kProfileIniLimit + 1);
 #else
     CHECK(std::filesystem::file_size(previousResult.preservedPath) == kProfileIniLimit + 1);
 #endif
@@ -654,8 +653,7 @@ void testProfileDomainRecovery(const std::filesystem::path &tmp) {
     CHECK(oversizedResult.state == ConfigSaveState::kCommitted);
     CHECK(!std::filesystem::exists(path));
 #if defined(_WIN32)
-    CHECK(std::filesystem::file_size(contentWindowsPath(oversizedResult.preservedPath)) ==
-          kProfileIniLimit + 1);
+    CHECK(std::filesystem::file_size(contentWindowsPath(oversizedResult.preservedPath)) == kProfileIniLimit + 1);
 #else
     CHECK(std::filesystem::file_size(oversizedResult.preservedPath) == kProfileIniLimit + 1);
 #endif
