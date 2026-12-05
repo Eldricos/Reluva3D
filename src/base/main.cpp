@@ -254,7 +254,9 @@ int main(int argc, char **argv) {
         const bool presence =
             discord::available() && config.get(Config::kGlobalSection, "discord_presence", "0") == "1";
         if (presence)
-            discord::begin(title.name + (title.expansion.empty() ? "" : " - " + title.expansion),
+            discord::begin(config.get(Config::kGlobalSection, "discord_title", "1") == "1"
+                               ? title.name + (title.expansion.empty() ? "" : " - " + title.expansion)
+                               : "Playing a game",
                            config.get(Config::kGlobalSection, "discord_elapsed", "1") == "1");
         // Keep the presence lifetime bounded to gameplay even on an exception.
         struct PresenceScope {

@@ -5175,7 +5175,14 @@ void Launcher::drawDesktopSettings() {
         ImGui::TextWrapped("Discord activity requires a registered application ID and a supported build.");
     else {
         ImGui::TextWrapped("Shares the game title with the local Discord client while playing.");
+        if (presence)
+            ImGui::TextWrapped("%s", discord::statusText());
         ImGui::BeginDisabled(!presence);
+        bool showTitle = _config.get(Config::kGlobalSection, "discord_title", "1") == "1";
+        if (ImGui::Checkbox("Show game title", &showTitle)) {
+            _config.set(Config::kGlobalSection, "discord_title", showTitle ? "1" : "0");
+            _config.save();
+        }
         bool elapsed = _config.get(Config::kGlobalSection, "discord_elapsed", "1") == "1";
         if (ImGui::Checkbox("Show elapsed play time", &elapsed)) {
             _config.set(Config::kGlobalSection, "discord_elapsed", elapsed ? "1" : "0");

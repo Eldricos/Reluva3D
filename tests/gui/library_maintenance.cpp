@@ -125,6 +125,17 @@ void testPresence() {
     CHECK(discord::eventField(R"({"evt":"ERROR","data":{}})") == "ERROR");
     CHECK(discord::eventField(R"({"data":{"evt":"READY"}})").empty());
     CHECK(discord::eventField(R"({"evt":null})").empty());
+    CHECK(discord::activityReply(R"({"cmd":"SET_ACTIVITY","nonce":"7","evt":null})", "7") ==
+          discord::Reply::kAccepted);
+    CHECK(discord::activityReply(R"({"cmd":"SET_ACTIVITY","nonce":"8"})", "7") == discord::Reply::kUnrelated);
+    CHECK(discord::activityReply(R"({"cmd":"SET_ACTIVITY","evt":"ERROR","nonce":"7"})", "7") ==
+          discord::Reply::kRejected);
+    CHECK(discord::activityReply(R"({"data":{"nonce":"7"},"cmd":"SET_ACTIVITY"})", "7") ==
+          discord::Reply::kUnrelated);
+    CHECK(discord::activityPayload(42, "Game", 0, false, "7").find("\"nonce\":\"7\"") != std::string::npos);
+    discord::end();
+    discord::end();
+    CHECK(discord::status() == discord::Status::kIdle);
     CHECK(discord::encodeFrame(1, std::string(65537, 'x')).empty());
     const auto activity = discord::activityPayload(42, "Game \"A\"\n", 123, false);
     CHECK(activity.find("\"pid\":42") != std::string::npos);

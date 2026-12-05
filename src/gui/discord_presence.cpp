@@ -4,7 +4,7 @@
 #include "gui/discord_presence.h"
 
 #include <array>
-#include <vector>
+#include <mutex>
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
@@ -28,6 +28,8 @@ namespace reluva::discord {
 namespace {
 using namespace std::chrono_literals;
 constexpr size_t kMaxPayload = 65536;
+std::atomic<Status> sessionStatus{Status::kIdle};
+std::atomic<uint64_t> requestCounter{0};
 
 std::string quote(std::string_view text) {
     std::string result = "\"";
@@ -239,9 +241,11 @@ void pauseWorker(std::chrono::milliseconds duration) {
 
 void run(const std::string &game, int64_t started) {
     while (!stopping) {
+        sessionStatus = Status::kConnecting;
         Connection connection;
         if (!connection.open() ||
             !connection.sendFrame(0, "{\"v\":1,\"client_id\":" + quote(applicationId()) + "}")) {
+            sessionStatus = Status::kUnavailable;
             pauseWorker(5s);
             continue;
         }
@@ -265,13 +269,22 @@ void run(const std::string &game, int64_t started) {
                 break;
             }
         }
-        if (!ready || stopping || !connection.sendFrame(1, activityPayload(processId(), game, started, false))) {
+        const auto nonce = std::to_string(++requestCounter);
+        if (!ready || stopping || !connection.sendFrame(1, activityPayload(processId(), game, started, false, nonce))) {
+            sessionStatus = Status::kUnavailable;
             connection.close();
             pauseWorker(5s);
             continue;
         }
         bool connected = true;
+        bool acknowledged = false;
+        const auto ackDeadline = std::chrono::steady_clock::now() + 3s;
+        sessionStatus = Status::kAwaitingActivity;
         while (!stopping && connected) {
+            if (!acknowledged && std::chrono::steady_clock::now() >= ackDeadline) {
+                sessionStatus = Status::kRejected;
+                break;
+            }
             const auto state = connection.readable();
             if (state == Connection::Readiness::kIdle)
                 continue;
@@ -282,7 +295,14 @@ void run(const std::string &game, int64_t started) {
             } else if (opcode == 3) {
                 connected = connection.sendFrame(4, response);
             } else if (opcode == 1) {
-                connected = eventField(response) != "ERROR";
+                const auto reply = activityReply(response, nonce);
+                if (reply == Reply::kAccepted) {
+                    acknowledged = true;
+                    sessionStatus = Status::kActive;
+                } else if (reply == Reply::kRejected) {
+                    sessionStatus = Status::kRejected;
+                    connected = false;
+                }
             } else if (opcode != 4) {
                 connected = false;
             }
@@ -290,13 +310,15 @@ void run(const std::string &game, int64_t started) {
         if (stopping && connected)
             connection.sendFrame(1, activityPayload(processId(), "", 0, true));
         connection.close();
+        if (!stopping && sessionStatus != Status::kRejected)
+            sessionStatus = Status::kUnavailable;
         pauseWorker(5s);
     }
 }
 #endif
 } // namespace
 
-std::string eventField(const std::string &body) {
+static std::string envelopeField(const std::string &body, std::string_view field) {
     // The IPC envelope uses a top-level evt string. Ignore strings inside data.
     unsigned depth = 0;
     bool keyExpected = false;
@@ -328,7 +350,7 @@ std::string eventField(const std::string &body) {
             if (depth != 1 || !keyExpected)
                 continue;
             keyExpected = false;
-            if (escaped || body.substr(start, i - start) != "evt")
+            if (escaped || body.substr(start, i - start) != field)
                 continue;
             auto pos = body.find_first_not_of(" \t\r\n", i + 1);
             if (pos == std::string::npos || body[pos] != ':')
@@ -340,10 +362,40 @@ std::string eventField(const std::string &body) {
             if (end == std::string::npos)
                 return {};
             const auto value = body.substr(pos + 1, end - pos - 1);
-            return value == "READY" || value == "ERROR" ? value : std::string{};
+            return value;
         }
     }
     return {};
+}
+
+std::string eventField(const std::string &body) {
+    const auto value = envelopeField(body, "evt");
+    return value == "READY" || value == "ERROR" ? value : std::string{};
+}
+
+Reply activityReply(const std::string &body, const std::string &nonce) {
+    if (nonce.empty() || envelopeField(body, "nonce") != nonce)
+        return Reply::kUnrelated;
+    if (eventField(body) == "ERROR")
+        return Reply::kRejected;
+    return envelopeField(body, "cmd") == "SET_ACTIVITY" ? Reply::kAccepted : Reply::kUnrelated;
+}
+
+Status status() {
+    return sessionStatus.load();
+}
+
+const char *statusText() {
+    switch (status()) {
+    case Status::kIdle: return "No game activity sent.";
+    case Status::kConnecting: return "Connecting to Discord.";
+    case Status::kUnavailable: return "Discord unavailable; retrying during gameplay.";
+    case Status::kAwaitingActivity: return "Waiting for Discord activity acknowledgement.";
+    case Status::kActive: return "Discord acknowledged game activity.";
+    case Status::kRejected: return "Discord rejected or did not acknowledge activity.";
+    case Status::kEnded: return "Game activity ended.";
+    }
+    return "Unknown status.";
 }
 
 bool decodeHeader(const std::string &header, uint32_t &opcode, uint32_t &length) {
@@ -368,7 +420,8 @@ std::string encodeFrame(uint32_t opcode, const std::string &payload) {
     return frame + payload;
 }
 
-std::string activityPayload(uint32_t pid, const std::string &game, int64_t started, bool clear) {
+std::string activityPayload(uint32_t pid, const std::string &game, int64_t started, bool clear,
+                            const std::string &nonce) {
     std::string activity = "null";
     if (!clear) {
         activity = "{\"details\":" + quote(game.empty() ? "Playing a game" : game);
@@ -377,7 +430,7 @@ std::string activityPayload(uint32_t pid, const std::string &game, int64_t start
         activity += '}';
     }
     return "{\"cmd\":\"SET_ACTIVITY\",\"args\":{\"pid\":" + std::to_string(pid) + ",\"activity\":" + activity +
-           "},\"nonce\":\"" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + "\"}";
+           "},\"nonce\":" + quote(nonce.empty() ? std::to_string(++requestCounter) : nonce) + "}";
 }
 
 bool available() {
@@ -411,9 +464,11 @@ void begin(const std::string &game, bool elapsedTime) {
                 run(game, started);
             } catch (...) {
                 // Optional integration must never terminate the game.
+                sessionStatus = Status::kUnavailable;
             }
         });
     } catch (...) {
+        sessionStatus = Status::kUnavailable;
         stopping = true;
     }
 #else
@@ -425,8 +480,11 @@ void begin(const std::string &game, bool elapsedTime) {
 void end() {
 #if defined(_WIN32) || defined(__linux__) || defined(__APPLE__)
     stopping = true;
-    if (worker.joinable())
+    if (worker.joinable()) {
         worker.join();
+        if (sessionStatus == Status::kActive || sessionStatus == Status::kAwaitingActivity)
+            sessionStatus = Status::kEnded;
+    }
 #endif
 }
 

@@ -1326,3 +1326,10 @@ failures. Additional Linux sandbox endpoint candidates are checked. Header
 validation and top-level event selection have offline coverage. This is not
 a full JSON RPC implementation; nonce-matched acknowledgements and a mock
 server transport test remain outstanding.
+
+Activity requests now carry explicit nonces, and matching SET_ACTIVITY
+responses are required within three seconds before activity is considered
+acknowledged. The launcher exposes the last worker outcome and allows
+sharing a generic activity instead of the game title. Elapsed time remains
+independently optional. Acknowledgement is not proof of public visibility;
+Discord account privacy settings and client behavior determine visibility.
