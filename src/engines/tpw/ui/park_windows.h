@@ -211,7 +211,8 @@ public:
     /**
      * Its controls: a ride's or shop's slider, kSpeed to kDuration and
      * kQuality to kIngredient, sets it where clicked, and its − and + step
-     * it; kPrevious and kNext go to the one before or after of its kind.
+     * it; kPrevious and kNext go to the one before or after of its kind;
+     * kMenu, the notes button, opens its right-click menu.
      */
     enum class Control {
         kNone,
@@ -241,9 +242,12 @@ public:
         kCapacityPlus,
         kDurationPlus,
         kPrevious,
-        kNext
+        kNext,
+        kMenu
     };
     void open(const Park &park, size_t object, std::string name, const LoadedModel *model);
+    /** Whether its notes button was clicked, once: the screen opens its menu there. */
+    bool takeMenu() { return std::exchange(_menu, false); }
     /**
      * Whether its arrows were clicked, once: the screen opens the one
      * before or after of its kind.
@@ -281,6 +285,7 @@ private:
     uint32_t _clock = 0;
     bool _applyAll = false;
     int _step = 0;
+    bool _menu = false;
     bool shows(Control c, const Park &park) const;
     void drawShop(Surface &screen, const WindowKit &kit, const Park &park) const;
     void drawRide(Surface &screen, const WindowKit &kit, const Park &park) const;
@@ -293,19 +298,26 @@ private:
 
 /**
  * An info kiosk's window, as the second recording's: the attraction it
- * promotes, chosen in PromoteWindow; its door; the tick box sending its
- * promotion and opening to every kiosk; the cross puts back the
- * attraction it was promoting when it opened.
+ * promotes, chosen in PromoteWindow; its door, notes button and arrows;
+ * the tick box sending its promotion and opening to every kiosk; the
+ * cross puts back the attraction it was promoting when it opened.
  */
 class InfoKioskWindow {
 public:
-    enum class Control { kNone, kPromote, kDoor, kApplyAll, kOk, kCancel, kClose };
+    enum class Control { kNone, kPromote, kDoor, kApplyAll, kOk, kCancel, kClose, kMenu, kPrevious, kNext };
     void open(const Park &park, size_t object, std::string name, const LoadedModel *model);
     void close() { _open = false; }
     bool isOpen() const { return _open; }
     size_t object() const { return _object; }
     /** Whether its chooser was asked for, once: the screen opens PromoteWindow. */
     bool takeChoose() { return std::exchange(_choose, false); }
+    /** Whether its notes button was clicked, once: the screen opens its menu there. */
+    bool takeMenu() { return std::exchange(_menu, false); }
+    /**
+     * Whether its arrows were clicked, once.
+     * @return -1 for the kiosk before, 1 for the one after, 0 if neither
+     */
+    int takeStep() { return std::exchange(_step, 0); }
     /** Has it promote an attraction, and every kiosk while ticked. */
     void promote(Park &park, int object) const;
     WindowResult handle(const Event &ev, Park &park);
@@ -323,6 +335,8 @@ private:
     uint32_t _clock = 0;
     bool _applyAll = false;
     bool _choose = false;
+    bool _menu = false;
+    int _step = 0;
     int _openedPromoted = -1;
     mutable soft3d::Rasterizer _rasterizer;
 };

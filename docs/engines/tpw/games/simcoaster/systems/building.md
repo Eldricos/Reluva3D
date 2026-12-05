@@ -182,7 +182,10 @@ clicked, the attraction's name over its items): "Call engineer",
 "Cancel called engineer", "Build/Edit line", "Buy upgrade", "Close",
 "Delete (scrap value: $500)", "Ride", "View financial summary", "Edit
 name", "Buy another (cost: $1000)", "View opinion summary" (`UITEXT` 524
-to 535). Reluva's has them all:
+to 535). Opened low on the screen, from a window's notes button, it
+stands above the point instead, its foot there (`ch013` 1:07)
+*(confirmed)*; Reluva's does so wherever it won't fit below
+*(inferred)*. Reluva's has them all:
 
 - **Buy upgrade**, or cancel it while it's being made (127)
   ([research.md](research.md#upgrades)).
@@ -219,9 +222,12 @@ snow −), 71 pixels apart *(confirmed)*: Reluva's are those whose
 `WeatherPercent` isn't 100, above it a + *(inferred)*. Its price in a
 `varibox` at (285, 250), − and + at its sides, "Entry Price" (428), a
 shop's "Sale price", a sideshow's "Price of game"; along the foot the
-door, open or shut, the notes button (what it does isn't known: Reluva
-leaves it out), arrows to the one before and after, the tick and a
-cross.
+door, open or shut, the notes button, arrows to the one before and
+after, the tick and a cross. The notes button opens the attraction's
+menu, as its right click does, by the button (`ch013` 1:07, An Ounce of
+Bounce; 1:10, Timekeeper) *(confirmed)*; "Buy upgrade" chosen from it,
+its Buy upgrade window takes the attraction window's place
+*(confirmed)*. Reluva closes the window whatever's chosen *(guessed)*.
 
 Reluva's bars *(guessed)*: excitement its rating over 100; customer
 satisfaction its users' opinions this month ("Very Good" all, "Very
@@ -363,8 +369,9 @@ Buy Facility description); § 800, researched first
 - **Its menu**: "Select attraction to promote", "Open", "Close", "Edit
   name" (567 to 570) *(inferred)*: the strings' group.
 
-Reluva has both windows, without the notes button and the arrows, which
-aren't worked out; ticked, the promotion and the door go to every
+Reluva has both windows; the kiosk's notes button opens its menu, as an
+attraction's does, and its arrows go round the park's info kiosks
+*(guessed)*; ticked, the promotion and the door go to every
 kiosk, and the cross puts back what it promoted *(guessed)*. An open
 kiosk's attraction is wanted half as much again by visitors choosing
 where to go *(guessed)*.

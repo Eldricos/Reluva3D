@@ -127,8 +127,8 @@ public:
     PromoteWindow &promoteWindow() { return _promoteWindow; }
     /** Opens an attraction's window: an info kiosk's own, or the attraction window. */
     void openAttraction(const Park &park, size_t object);
-    /** Opens the attraction window's next (`step` 1) or previous (-1) of its kind. */
-    void stepAttraction(const Park &park, int step);
+    /** Opens the window of `from`'s next (`step` 1) or previous (-1) of its kind. */
+    void stepAttraction(const Park &park, size_t from, int step);
     /** Opens "Select Attraction to Promote" for an info kiosk, on the one it promotes. */
     void openPromote(const Park &park, size_t kiosk);
     GateWindow &gateWindow() { return _gateWindow; }

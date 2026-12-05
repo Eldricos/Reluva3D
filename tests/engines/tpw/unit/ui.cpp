@@ -644,6 +644,8 @@ void testWindowTipsAndAlike(const std::filesystem::path &tmp) {
     CHECK(park.rideSetting(ride, RideSetting::kDuration)->value == 2);
     click(tpw::AttractionWindow::Control::kNext);
     CHECK(window.takeStep() == 1 && window.takeStep() == 0);
+    click(tpw::AttractionWindow::Control::kMenu);
+    CHECK(window.takeMenu() && !window.takeMenu());
     click(tpw::AttractionWindow::Control::kCancel);
     CHECK(park.rideSetting(ride, RideSetting::kSpeed)->value == 60);
     CHECK(park.rideSetting(ride, RideSetting::kDuration)->value == 3);
@@ -682,6 +684,15 @@ void testWindowTipsAndAlike(const std::filesystem::path &tmp) {
     CHECK(press(tpw::PromoteWindow::Control::kOk) == tpw::WindowResult::kChose);
     kioskWindow.promote(park, chooser.chosen());
     CHECK(park.objects()[kiosk].promoted == 1 && park.isPromoted(1) && !park.isPromoted(0));
+    // Its notes button asks for its menu, its arrows for the next kiosk.
+    for (const auto c : {tpw::InfoKioskWindow::Control::kMenu, tpw::InfoKioskWindow::Control::kNext}) {
+        Event ev;
+        ev.type = EventType::kMouseDown;
+        ev.button = MouseButton::kLeft;
+        std::tie(ev.mouseX, ev.mouseY) = middle(tpw::InfoKioskWindow::placeOf(c));
+        kioskWindow.handle(ev, park);
+    }
+    CHECK(kioskWindow.takeMenu() && kioskWindow.takeStep() == 1 && kioskWindow.isOpen());
     Event cancel;
     cancel.type = EventType::kMouseDown;
     cancel.button = MouseButton::kLeft;
@@ -806,7 +817,11 @@ void testParkWindows() {
     CHECK(menu.handle(at(EventType::kMouseMove, menu.itemRect(1))) == tpw::WindowResult::kNone);
     CHECK(menu.handle(at(EventType::kMouseDown, menu.itemRect(1))) == tpw::WindowResult::kChose);
     CHECK(menu.chosen() == 526 && !menu.isOpen());
+    // Opened low, as from a window's notes button, it stands above the point.
+    menu.open("Dizzy Droid", {524, 525, 526, 527, 528, 529, 530, 531, 532}, 200, 330);
+    CHECK(menu.itemRect(8).y + menu.itemRect(8).h <= 330 && menu.itemRect(0).x == 200);
     menu.open("Dizzy Droid", {524}, 100, 100);
+    CHECK(menu.itemRect(0).y > 100);
     CHECK(menu.handle(at(EventType::kMouseDown, {0, 0, 2, 2})) == tpw::WindowResult::kClosed && !menu.isOpen());
 
     tpw::Park park;

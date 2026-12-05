@@ -236,8 +236,9 @@ constexpr uint32_t kUpgradedText = 38;
 constexpr ScreenRect kAttractionMinus{288, 257, 20, 20};
 constexpr ScreenRect kAttractionPlus{389, 257, 20, 20};
 constexpr ScreenRect kAttractionDoor{106, 298, 64, 48}; // its lights within it
-constexpr ScreenRect kAttractionPrevious{214, 307, 32, 32};
-constexpr ScreenRect kAttractionNext{248, 307, 32, 32};
+constexpr ScreenRect kAttractionMenu{176, 316, 32, 32}; // the notes button, opening its menu (ch013 1:07)
+constexpr ScreenRect kAttractionPrevious{214, 316, 32, 32};
+constexpr ScreenRect kAttractionNext{248, 316, 32, 32};
 constexpr ScreenRect kAttractionOk{526, 316, 28, 28};
 constexpr ScreenRect kAttractionClose{568, 64, 26, 26};
 
@@ -257,6 +258,7 @@ struct Layout {
     ScreenRect plus;
     ScreenRect slider;
     ScreenRect door;
+    ScreenRect menu;
     ScreenRect previous;
     ScreenRect next;
     ScreenRect ok;
@@ -277,6 +279,7 @@ constexpr Layout kAttractionLayout{
     .plus = kAttractionPlus,
     .slider = kShopSlider,
     .door = kAttractionDoor,
+    .menu = kAttractionMenu,
     .previous = kAttractionPrevious,
     .next = kAttractionNext,
     .ok = kAttractionOk,
@@ -296,6 +299,7 @@ constexpr Layout kPhotoLayout{
     .plus = {403, 242, 20, 20},
     .slider = {437, 235, 128, 56},
     .door = {115, 286, 64, 48},
+    .menu = {186, 303, 32, 32},
     .previous = {224, 303, 32, 32},
     .next = {258, 303, 32, 32},
     .ok = {515, 306, 28, 28},
@@ -811,7 +815,10 @@ void PopupMenu::open(std::string title, std::vector<uint32_t> items, int x, int 
 // At the point clicked, kept on the screen.
 ScreenRect PopupMenu::panel() const {
     const int h = kMenuHead + kMenuLine * int(_items.size()) + kMenuLine / 2;
-    return {std::clamp(_x, 0, 640 - kMenuWidth), std::clamp(_y, 0, 480 - h), kMenuWidth, h};
+    // Above the point where it won't fit under it: the second recording's
+    // opened from a window's notes button low on the screen (ch013 1:07).
+    const int y = _y + h > 480 ? _y - h : _y;
+    return {std::clamp(_x, 0, 640 - kMenuWidth), std::clamp(y, 0, 480 - h), kMenuWidth, h};
 }
 
 ScreenRect PopupMenu::itemRect(size_t item) const {
@@ -904,6 +911,8 @@ ScreenRect AttractionWindow::placeOf(Control control, bool photo) {
         return {rideSlider(n).x + kShopSliderPlus.x, trackY(n) - kShopSliderPlus.h / 2, kShopSliderPlus.w,
                 kShopSliderPlus.h};
     }
+    case Control::kMenu:
+        return l.menu;
     case Control::kPrevious:
         return l.previous;
     case Control::kNext:
@@ -954,7 +963,7 @@ WindowResult AttractionWindow::handle(const Event &ev, Park &park) {
         _object >= park.objects().size())
         return WindowResult::kNone;
     _over = Control::kNone;
-    for (int c = int(Control::kMinus); c <= int(Control::kNext); ++c)
+    for (int c = int(Control::kMinus); c <= int(Control::kMenu); ++c)
         if (shows(Control(c), park) && placeOf(Control(c), _photo).contains(ev.mouseX, ev.mouseY))
             _over = Control(c);
     if (!isClick(ev))
@@ -1007,6 +1016,9 @@ WindowResult AttractionWindow::handle(const Event &ev, Park &park) {
     case Control::kPrevious:
     case Control::kNext:
         _step = _over == Control::kNext ? 1 : -1;
+        return WindowResult::kNone;
+    case Control::kMenu:
+        _menu = true;
         return WindowResult::kNone;
     case Control::kCancel:
         if (queue >= 0)
@@ -1086,6 +1098,7 @@ void AttractionWindow::draw(Surface &screen, const WindowKit &kit, const Park &p
     else
         drawRide(screen, kit, park);
     kit.button(screen, WindowKit::Button::kDoor, l.door, o.open ? WindowKit::kLit : WindowKit::kPlain);
+    kit.button(screen, WindowKit::Button::kMenu, l.menu, lit(Control::kMenu));
     kit.button(screen, WindowKit::Button::kLeft, l.previous, lit(Control::kPrevious));
     kit.button(screen, WindowKit::Button::kRight, l.next, lit(Control::kNext));
     kit.button(screen, WindowKit::Button::kOk, l.ok, lit(Control::kOk));
@@ -2750,6 +2763,9 @@ constexpr int kKioskLabelX = 284;
 constexpr int kKioskValueX = 406;
 constexpr ScreenRect kKioskPromote{540, 180, 32, 32};
 constexpr ScreenRect kKioskDoor{141, 280, 36, 36};
+constexpr ScreenRect kKioskMenu{189, 285, 30, 30}; // the second recording's ch011 24:51
+constexpr ScreenRect kKioskPrevious{227, 285, 30, 30};
+constexpr ScreenRect kKioskNext{261, 285, 30, 30};
 constexpr ScreenRect kKioskApplyBar{300, 286, 205, 30};
 constexpr ScreenRect kKioskOk{512, 287, 28, 28};
 constexpr ScreenRect kKioskCancel{547, 287, 28, 28};
@@ -2780,6 +2796,12 @@ ScreenRect InfoKioskWindow::placeOf(Control control) {
         return kKioskCancel;
     case Control::kClose:
         return kKioskClose;
+    case Control::kMenu:
+        return kKioskMenu;
+    case Control::kPrevious:
+        return kKioskPrevious;
+    case Control::kNext:
+        return kKioskNext;
     default:
         return {};
     }
@@ -2797,7 +2819,7 @@ WindowResult InfoKioskWindow::handle(const Event &ev, Park &park) {
     if (!_open || (ev.type != EventType::kMouseMove && ev.type != EventType::kMouseDown))
         return WindowResult::kNone;
     _over = Control::kNone;
-    for (int c = int(Control::kPromote); c <= int(Control::kClose); ++c)
+    for (int c = int(Control::kPromote); c <= int(Control::kNext); ++c)
         if (placeOf(Control(c)).contains(ev.mouseX, ev.mouseY))
             _over = Control(c);
     if (!isClick(ev) || _object >= park.objects().size())
@@ -2805,6 +2827,13 @@ WindowResult InfoKioskWindow::handle(const Event &ev, Park &park) {
     switch (_over) {
     case Control::kPromote:
         _choose = true;
+        return WindowResult::kNone;
+    case Control::kMenu:
+        _menu = true;
+        return WindowResult::kNone;
+    case Control::kPrevious:
+    case Control::kNext:
+        _step = _over == Control::kNext ? 1 : -1;
         return WindowResult::kNone;
     case Control::kDoor: {
         const bool open = !park.objects()[_object].open;
@@ -2854,6 +2883,9 @@ void InfoKioskWindow::draw(Surface &screen, const WindowKit &kit, const Park &pa
     kit.text(screen, kKioskValueX, kKioskStats.y + 22, money(park.scrapValue(_object)));
     kit.piece(screen, "b_select", lit(Control::kPromote), kKioskPromote);
     kit.button(screen, WindowKit::Button::kDoor, kKioskDoor, o.open ? WindowKit::kLit : WindowKit::kPlain);
+    kit.button(screen, WindowKit::Button::kMenu, kKioskMenu, lit(Control::kMenu));
+    kit.button(screen, WindowKit::Button::kLeft, kKioskPrevious, lit(Control::kPrevious));
+    kit.button(screen, WindowKit::Button::kRight, kKioskNext, lit(Control::kNext));
     applyAllBox(screen, kit, _applyAll, kit.ui(kApplyInfoKiosksText), kKioskApplyBar);
     kit.button(screen, WindowKit::Button::kOk, kKioskOk, lit(Control::kOk));
     kit.button(screen, WindowKit::Button::kCancel, kKioskCancel, lit(Control::kCancel));
