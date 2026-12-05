@@ -95,8 +95,8 @@ private:
 /**
  * Choosing a world on the globe, after the Personnel File: the globe
  * turns on until an open world is clicked (`open`, by Globe::worlds()'
- * order), then turns that world to the camera, which flies down to its
- * gate, "- PLEASE WAIT -" over it.
+ * order), or at once if only one is open; then turns that world to the
+ * camera, which flies down to its gate, "- PLEASE WAIT -" over it.
  * @param onFrame Called once a screen, as for keeping music queued.
  * @return The world chosen, by Globe::worlds()' order; −1 if the window
  *     was closed (or the launcher asked for) meanwhile.

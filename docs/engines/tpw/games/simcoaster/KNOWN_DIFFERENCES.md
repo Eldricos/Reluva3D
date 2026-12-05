@@ -99,8 +99,10 @@ None yet.
     nothing; its tooltips, and most of the park's, shown by guessed rules
   ([park.md](systems/park.md#menus-and-tooltips)); the portrait always shows; its blue buttons are lighter than
   the game's ([personnel-file.md](systems/personnel-file.md#in-reluva)).
-- **On the globe**, a world under the pointer shows nothing, and the
-  chosen world turns to the camera the shorter way round, guesses
+- **On the globe**, a world under the pointer shows nothing, and a
+  chosen world turns to the camera the way the globe was going, however
+  far, guesses; the scene dims only under "- PLEASE WAIT -", as in the
+  first recording, not over the flight as in the second
   ([globe.md](systems/globe.md#in-reluva)).
 - **The opening's logo movie**'s colours are BT.601's, brighter than the
   game's; the splash after it stays the recording's 0.6 seconds, where

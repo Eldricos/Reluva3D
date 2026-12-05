@@ -24,17 +24,17 @@ namespace {
 
 constexpr float kPi = 3.14159265f;
 
-// The recording's timings: the camera reaches the close view about 4
-// seconds after the path ends; the globe turns 120 degrees in 4 seconds,
-// faster, about 75 degrees a second, to bring a chosen world round; holds
-// it 0.8 seconds; flies to its gate in 1.4; "- PLEASE WAIT -" shows 0.3
-// seconds before the loading screen.
+// The recordings' timings: the camera reaches the close view about 4
+// seconds after the path ends; the globe turns once in 8.95 seconds (both
+// recordings); brings a chosen world round in about 0.75, slowing to a
+// stop; holds it 0.7; flies to its gate in 1.3; "- PLEASE WAIT -" shows
+// 0.2 seconds before the loading screen, over the scene at half its light.
 constexpr float kApproachMillis = 4000;
-constexpr float kTurnPerSecond = 2 * kPi / 3 / 4;
-constexpr float kFacePerSecond = 1.3f;
-constexpr uint32_t kHoldMillis = 800;
-constexpr float kFlightMillis = 1400;
-constexpr uint32_t kWaitMillis = 300;
+constexpr float kTurnPerSecond = 2 * kPi / 8.95f;
+constexpr float kFaceMillis = 750;
+constexpr uint32_t kHoldMillis = 700;
+constexpr float kFlightMillis = 1300;
+constexpr uint32_t kWaitMillis = 200;
 constexpr uint32_t kFrameMillis = 40;
 
 // "- PLEASE WAIT -": the game's program draws it, not a string of its
@@ -286,6 +286,24 @@ void drawSpaced(Surface &screen, const Font &font, const CharacterSet &character
         x = drawGameText(screen, font, characters, x, y, std::string(1, c), Color{255, 255, 255}) + kPleaseWaitSpacing;
 }
 
+// How far on the globe turns to bring a world to face the camera: on the
+// way it was going, as both recordings turn it (guessed for a world past
+// the camera, which they don't show).
+float towards(float facing, float from) {
+    const float ahead = std::fmod(facing - from, 2 * kPi);
+    return ahead < 0 ? ahead + 2 * kPi : ahead;
+}
+
+// The scene at half its light, under "- PLEASE WAIT -" (the first recording).
+void darken(Surface &screen) {
+    for (int y = 0; y < screen.h; ++y) {
+        uint8_t *p = screen.row(y);
+        for (int x = 0; x < screen.w * 4; ++x)
+            if (x % 4 != 3)
+                p[x] = uint8_t(p[x] / 2);
+    }
+}
+
 } // namespace
 
 int chooseWorld(System &sys, const SearchSet &files, const GlobeTurning &turning,
@@ -321,24 +339,32 @@ int chooseWorld(System &sys, const SearchSet &files, const GlobeTurning &turning
                     chosen = w;
                     chosenAt = now;
                     from = turning.turn(now);
-                    // The shorter way round to the world facing the camera
-                    // (the recording shows only a short turn, the way it was
-                    // going).
-                    to = from + std::remainder(globe.facing(w) - from, 2 * kPi);
+                    to = from + towards(globe.facing(w), from);
                 }
             }
+        }
+        // With one world open, "Enter Game" chooses it: both recordings
+        // turn it round the moment the Personnel File closes, unclicked.
+        if (chosen < 0 && std::count(open.begin(), open.end(), true) == 1) {
+            chosen = int(std::find(open.begin(), open.end(), true) - open.begin());
+            chosenAt = now;
+            from = turning.turn(now);
+            to = from + towards(globe.facing(chosen), from);
         }
         if (chosen < 0) {
             turning.draw(screen, rasterizer, now);
         } else {
             const float since = float(now - chosenAt);
-            const float turnMillis = std::fabs(to - from) / kFacePerSecond * 1000;
-            const float turn = turnMillis > 0 ? from + (to - from) * std::min(1.0f, since / turnMillis) : to;
-            const float flight = (since - turnMillis - float(kHoldMillis)) / kFlightMillis;
+            // Slowing evenly to a stop, as both recordings do.
+            const float left = 1 - std::min(1.0f, since / kFaceMillis);
+            const float turn = to - (to - from) * left * left;
+            const float flight = (since - kFaceMillis - float(kHoldMillis)) / kFlightMillis;
             if (flight < 0) {
                 globe.draw(screen, rasterizer, globe.camera(1, screen.w, screen.h), turn);
             } else {
                 globe.draw(screen, rasterizer, globe.cameraToGate(chosen, to, flight, screen.w, screen.h), to);
+                if (flight >= 1)
+                    darken(screen);
                 if (flight >= 1 && wording)
                     drawSpaced(screen, font, characters, kPleaseWait, kPleaseWaitY);
                 if (flight >= 1 + float(kWaitMillis) / kFlightMillis) {

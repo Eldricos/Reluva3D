@@ -90,7 +90,8 @@ None yet.
 - **A particle effect's word 29 is its particles' lifetime**, and the
   front end's script is set going 3.4 s into the path
   ([front-end.md](systems/front-end.md#the-effects)).
-- **The globe's close view and timings**, measured on the recording
+- **The globe's close view and timings**, measured on the recordings,
+  and that "Enter Game" chooses the one world open
   ([globe.md](systems/globe.md#turning)).
 - **Which level folder is which world**: `science` Land of Invention,
   `water` Polar Zone, `wIntro` Intro World, `arabian` Arabian Nights, from

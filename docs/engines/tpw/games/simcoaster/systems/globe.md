@@ -1,6 +1,6 @@
 # SimCoaster: choosing a world on the globe
 
-> **Status:** partial · **Code:** `src/engines/tpw/ui/globe.cpp` · **Checked against:** a recording · **Confidence:** seen, not traced unless marked
+> **Status:** partial · **Code:** `src/engines/tpw/ui/globe.cpp` · **Checked against:** two recordings · **Confidence:** seen, not traced unless marked
 
 ## Overview
 
@@ -33,24 +33,35 @@ the same globe in small.
 
 ### Turning
 
-Measured on the recording:
+Measured on the recordings, the first's times unless marked:
 
 - From the path's end (42 s), the camera comes down to the globe over
   about 4 seconds, to a close view from the hall's side, steeply above
   it, the globe filling most of the screen.
 - The globe turns about its upright axis, Land of Invention facing the
-  camera as the path ends, the face moving to the left: 120° in 4
-  seconds, Polar Zone facing at about 52 s.
-- After "Enter Game" (1:22) the player points at Land of Invention; the
-  globe turns faster, about 75° a second, until it faces the camera
-  (1:23.2), holds it 0.8 seconds, then the camera flies down to its gate
-  in about 1.4 seconds, "- PLEASE WAIT -" over the screen for its last
-  0.3 (1:25.4), then the loading screen ([loading-screen.md](loading-screen.md)).
+  camera as the path ends, the face moving to the left: once round in
+  8.95 seconds, 40° a second, the same picture coming back after 8.95
+  seconds in both recordings *(confirmed)*.
+- When the Personnel File closes after "Enter Game" (about 1:22.7) the
+  globe turns on the way it was going, at first twice as fast, slowing
+  evenly to a stop with Land of Invention facing the camera, in about
+  0.7 seconds; holds it 0.7; then the camera flies down to its gate in
+  about 1.3 seconds; "- PLEASE WAIT -" over the scene, dimmed to half
+  its light, for 0.2 (1:25.4), then the loading screen
+  ([loading-screen.md](loading-screen.md)).
+- The second recording (`ch001`) is the same but for its end: the
+  globe starts round at 1.5 times its speed, stopping in about 0.8
+  seconds; the flight takes 0.7, the models darkening over it while the
+  well's light floor stays bright; then the screen is black and
+  "- PLEASE WAIT -" shows on it for 0.3. Its computer may have dropped
+  frames there.
 
-Which world is clicked isn't seen: Land of Invention, the only one open
-to a new player, is the one the globe brings round. "- PLEASE WAIT -"
-is in none of the game's files: its program draws it, in thin capitals
-like `MENUBIG`'s, spaced out, 336 pixels across at 640 × 480.
+No world is clicked: in both recordings the globe turns the moment the
+Personnel File closes, its pointer still at the button, Land of
+Invention the only world open to a new player. With one world open,
+"Enter Game" chooses it, it seems *(inferred)*. "- PLEASE WAIT -" is in
+none of the game's files: its program draws it, in thin capitals like
+`MENUBIG`'s, spaced out, 336 pixels across at 640 × 480.
 
 ## In Reluva
 
@@ -61,10 +72,11 @@ of the globe's radii away, aimed 0.3 radii below its middle, a lens of
 0.7 screen heights), a blend from the path's last camera to it, and the
 flight to a gate. A piece belongs to the world whose gate's direction
 from the axis is nearest its own. `GlobeTurning` turns it by the clock
-behind the Personnel File; `chooseWorld` takes a click: the world drawn
-under the pointer, if open, turns to the camera the shorter way round,
-then the flight and "- PLEASE WAIT -" (`MENUBIG`, 9 pixels between the
-letters). The world chosen isn't used yet: the loading screen follows,
+behind the Personnel File; `chooseWorld` takes the one open world at
+once, or else a click on the world drawn under the pointer, if open; it
+turns to the camera on the way the globe was going, slowing to a stop
+in 0.75 seconds; then the flight and "- PLEASE WAIT -" (`MENUBIG`, 9
+pixels between the letters) over the scene at half its light. The world chosen isn't used yet: the loading screen follows,
 and the park isn't built.
 
 `reluva-tool tpw globe-shot <game folder> <out.png> <degrees> [approach]
@@ -74,13 +86,16 @@ it, or on the way to a gate.
 ## Sources and checks
 
 - **Where the facts come from:** the camera path model's node and mesh
-  names and its pieces' places; the recording, 42 s to 1:25.7, every
-  half second.
+  names and its pieces' places; the first recording, 42 s to 1:25.7,
+  every half second; the second's `ch001`, 34 s to 1:18. The turning
+  speed by how long the picture takes to come round again, both
+  recordings; the turn to a world by how far the picture moves between
+  frames 50 ms apart.
 - **How it was checked:** `globe-shot` set beside the recording: at 0°,
   Land of Invention facing the camera as at 1:23.6, sand to its left
   and ice behind to its right; at 120°, Polar Zone facing as at 52 s.
-  `front-end-run` clicks the middle of the screen a second after "Enter
-  Game" and gets Land of Invention.
+  `front-end-run` presses "Enter Game" and gets Land of Invention, its
+  flight ending on "- PLEASE WAIT -".
 
 ## Open questions
 
@@ -88,6 +103,10 @@ it, or on the way to a gate.
   ([md2-animation.md](../formats/md2-animation.md#vertices)), not its
   glow.
 - What the game shows over a world under the pointer; what a click on a
-  closed world does; which way, and how fast, it turns a world round.
+  closed world does; how a world is chosen with more than one open; how
+  it brings round a world that has just passed the camera. Neither
+  recording has a second world open.
+- Whether the scene darkens over the flight (the second recording) or
+  only under "- PLEASE WAIT -" (the first).
 - The close view and the timings, measured rather than read from the
   files.

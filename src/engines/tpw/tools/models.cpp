@@ -721,7 +721,8 @@ int cmdFrontEndRun(int argc, char **argv) {
                 return true;
             }
             // The skip, then the rest a quarter of a second apart; the last
-            // click again and again until the globe turns an open world under it.
+            // click again and again until the globe turns an open world under it,
+            // when more than one is open.
             if (getMillis() < keyAt + uint64_t(sent) * 250)
                 return false;
             auto click = [&](int x, int y) {
