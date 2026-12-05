@@ -329,12 +329,20 @@ code)*:
   (0x465d80, 0x4626be).
 - **`disableCloak`** knocks a cloak out each pass; it may be turned on
   again, to be knocked out again (0x46dfd0).
-- **`hideContents`:** a unit inside is seen, and kept as a target, only
-  from inside such a field: the program sees by the field's own region
-  (0x444490), which Reluva takes as any unit in a hiding nebula
-  *(inferred)*. Others' weapons let it go (0x4e7729), but an attack
-  order keeps it, and the ship chases it still: a save of the original
-  had Vendetta's Klingons after a hidden Worf, through a wormhole.
+- **`hideContents`:** each such nebula counts one on every cell it takes
+  (0x43ce65), and a unit's sight marks, in a map of its own, only the
+  cells about it with the same count as its own cell's (0x444660): a
+  unit inside is seen, and kept as a target, only by a side with one
+  within its sensors' reach on a cell as many hiding nebulae take, so
+  never from outside. Reluva had shown every hidden unit while any of
+  the player's ships was in any hiding nebula: in Once and Again, two
+  ships in a Mutara Nebula far south let a click take a Diamond in a
+  Cerulean Nebula as a target, which no ship could reach or hit. Unseen,
+  others' weapons let it go (0x4e7729), but an attack order keeps it,
+  and the ship chases it still: a save of the original had Vendetta's
+  Klingons after a hidden Worf, through a wormhole. Sight is taken as
+  the distance to it within the unit's sensors' reach, where the program
+  marks cells *(inferred)*.
 - **`damageValue`** a second, give or take `damageVariance`, lands as a
   hit, with `damageThreshold` and the crew modifiers (0x449d60), whose
   critical destroys it as a weapon's does, being the same hit

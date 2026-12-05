@@ -554,6 +554,8 @@ private:
     std::vector<Nebula> _nebulae;
     std::vector<uint8_t> _nebulaKindsIn; // a unit's, a bit a kind, last pass
     std::vector<bool> _veiled;           // a unit hidden by a nebula this pass
+    std::vector<int> _veils;             // the hiding nebulae over its cell this pass
+    std::vector<uint32_t> _veiledSeenBy; // the slots that see it there, a bit a slot
     std::vector<float> _speedBy;         // its nebulae's least coefficient this pass
     std::vector<float> _speedMost;       // and least limit, negative none
     std::vector<std::string> _watch;     // the units whose state is written each second (setWatch)
@@ -561,7 +563,7 @@ private:
     void logWatched();
     void readNebulae(const BznMap &map);
     void runNebulae(double seconds);
-    /** Whether `unit` can see and fire on `target`: not one a nebula hides from it. */
+    /** Whether `unit`'s side can see and fire on `target`: not one a nebula hides from it. */
     bool notVeiled(size_t unit, size_t target) const;
     // A field a special weapon leaves on the map: an ion storm, a black
     // hole, a repulsion wave; what it hits a second, as it grows.

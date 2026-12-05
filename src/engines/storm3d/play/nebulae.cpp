@@ -67,10 +67,10 @@ void MissionView::readNebulae(const BznMap &map) {
 }
 
 bool MissionView::notVeiled(size_t unit, size_t target) const {
-    // A ship a nebula hides is seen, and fired on, only from inside one
-    // too *(inferred: the program sees by the hiding field's own region,
-    // 0x444490)*.
-    return target >= _veiled.size() || !_veiled[target] || (unit < _veiled.size() && _veiled[unit]);
+    if (target >= _veiled.size() || !_veiled[target])
+        return true;
+    const int slot = unit < _scene.units().size() ? _scene.units()[unit].slot : -1;
+    return slot >= 0 && slot < 32 && target < _veiledSeenBy.size() && (_veiledSeenBy[target] >> slot & 1u);
 }
 
 void MissionView::runNebulae(double seconds) {
@@ -78,6 +78,8 @@ void MissionView::runNebulae(double seconds) {
     const BznMap &map = _scene.map();
     const size_t n = units.size();
     _veiled.assign(n, false);
+    _veils.assign(n, 0);
+    _veiledSeenBy.assign(n, 0);
     _speedBy.assign(n, 1);
     _speedMost.assign(n, -1);
     _nebulaKindsIn.resize(n, 0);
@@ -92,6 +94,15 @@ void MissionView::runNebulae(double seconds) {
         return std::any_of(_nebulae.begin(), _nebulae.end(), [&](const Nebula &neb) {
             return neb.kind == kind && std::hypot(cx - neb.at[0], neb.at[1], cz - neb.at[2]) <= neb.radius;
         });
+    };
+    // Each hiding nebula counts one on every cell it takes (0x43ce65).
+    auto veilsOver = [&](const gfx::Vec3 &at) {
+        const float cx = map.area[0] + (std::floor((at[0] - map.area[0]) / kCell) + 0.5f) * kCell;
+        const float cz = map.area[4] + (std::floor((at[2] - map.area[4]) / kCell) + 0.5f) * kCell;
+        return int(std::count_if(_nebulae.begin(), _nebulae.end(), [&](const Nebula &neb) {
+            return _nebulaKinds[size_t(neb.kind)].hide &&
+                   std::hypot(cx - neb.at[0], neb.at[1], cz - neb.at[2]) <= neb.radius;
+        }));
     };
     // A critical its damage lands destroys it, as a weapon's does.
     std::vector<size_t> killed;
@@ -140,8 +151,10 @@ void MissionView::runNebulae(double seconds) {
                 _running.erase(std::pair{i, std::string("cloakingdevice")});
                 _running.erase(std::pair{i, std::string("phasecloakdevice")});
             }
-            if (k.hide)
+            if (k.hide) {
                 _veiled[i] = true;
+                _veils[i] = veilsOver(units[i].at);
+            }
             // Its damage a second, give or take its variance, as a hit
             // (0x449d60).
             if (k.damage != 0 && seconds > 0) {
@@ -164,14 +177,22 @@ void MissionView::runNebulae(double seconds) {
     for (size_t i : killed)
         if (!_dead[i])
             destroy(i, -1);
-    // Hidden from the player's sight unless one of its own is hidden too.
-    bool playerVeiled = false;
-    for (size_t i = 0; i < n; ++i)
-        if (_veiled[i] && units[i].slot == _slot)
-            playerVeiled = true;
+    // A hidden unit is seen by a side with one within its sensors' reach on
+    // a cell as many hiding nebulae take: a unit's sight marks the cells
+    // about it whose count is its own cell's (0x444660), and none where
+    // there's no nebula marks a cell where there is.
+    for (size_t t = 0; t < n; ++t) {
+        if (!_veiled[t])
+            continue;
+        for (size_t m = 0; m < n && m < _dead.size(); ++m)
+            if (!_dead[m] && units[m].slot >= 0 && units[m].slot < 32 && _veils[m] == _veils[t] &&
+                std::hypot(units[m].at[0] - units[t].at[0], units[m].at[2] - units[t].at[2]) <= scanOf(m))
+                _veiledSeenBy[t] |= 1u << units[m].slot;
+    }
     for (size_t i = 0; i < n && i < _cloaked.size(); ++i)
         if (units[i].slot != _slot && !allied(_slot, units[i].slot))
-            _scene.setCloaked(i, _cloaked[i] || (_veiled[i] && !playerVeiled));
+            _scene.setCloaked(i, _cloaked[i] ||
+                                     (_veiled[i] && !(_slot >= 0 && _slot < 32 && (_veiledSeenBy[i] >> _slot & 1u))));
 }
 
 } // namespace reluva::storm3d
