@@ -116,6 +116,12 @@ discover an ability with a mission's research, train a guard and a
 gardener in a boating lake's abilities, activate it and win its
 challenge's promotion.
 
+A special ride's script runs from the start, but loops its hoarding's
+animation till `VAR_SPECIAL` is set; the park sets it while the ride is
+activated *(inferred: all 15 special rides' scripts begin so, and no
+instruction sets it)*
+([script-instructions.md](script-instructions.md#in-reluva)).
+
 ## Sources and checks
 
 - **Where the facts come from:** the rides' and missions' settings;

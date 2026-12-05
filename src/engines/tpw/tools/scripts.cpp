@@ -170,6 +170,10 @@ int cmdRseRun(int argc, char **argv) {
     host.readSettings(argv[3]);
     host.setGuests(guests);
     ScriptMachine machine(script, host);
+    // A special ride run as if activated.
+    for (size_t i = 0; i < script.variables().size(); ++i)
+        if (script.variables()[i] == "VAR_SPECIAL")
+            machine.setVariable(i, 1);
     reluva::tpw::runFor(machine, host, seconds * 1000);
     for (const std::string &line : host.trace())
         std::printf("%s\n", line.c_str());

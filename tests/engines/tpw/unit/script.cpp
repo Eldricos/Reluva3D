@@ -340,6 +340,30 @@ void testOfferedGuests() {
     CHECK(m.variable(1) == 0 && m.state() == ScriptMachine::State::kEnded);
 }
 
+// A ride the game moves: the tour ride's car seated, sent off for its
+// run of TOUR 8's seconds, running while out, its rider taken off once
+// it's back.
+void testMovedRide() {
+    const Script script = build({kOp | 53, num(8),    num(2),   // 0 TOUR 8 2
+                                 kOp | 53, num(3),    num(7),   // 3 TOUR 3 7
+                                 kOp | 53, num(11),   num(0),   // 6 TOUR 11 0
+                                 kOp | 53, num(16),   kVar | 0, // 9 TOUR 16 V0
+                                 kOp | 44, num(1000),           // 12 WAIT 1000
+                                 kOp | 53, num(4),    kVar | 1, // 14 TOUR 4 V1
+                                 kOp | 44, num(1500),           // 17 WAIT 1500
+                                 kOp | 53, num(4),    kVar | 2, // 19 TOUR 4 V2
+                                 kOp | 53, num(16),   kVar | 3, // 22 TOUR 16 V3
+                                 kOp | 52},                     // 25 END
+                                4);
+    SearchSet files;
+    SimulatedHost host(files, "");
+    ScriptMachine m(script, host);
+    runFor(m, host, 4000);
+    CHECK(m.state() == ScriptMachine::State::kEnded);
+    CHECK(m.variable(0) == 1 && m.variable(1) == 0);
+    CHECK(m.variable(2) == 7 && m.variable(3) == 0);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -353,4 +377,5 @@ static const reluva::test::Suite
                                   {"compare", [](const std::filesystem::path &) { testCompareRandWaitAbs(); }},
                                   {"riders", [](const std::filesystem::path &) { testRiders(); }},
                                   {"offered", [](const std::filesystem::path &) { testOfferedGuests(); }},
+                                  {"moved ride", [](const std::filesystem::path &) { testMovedRide(); }},
                               });

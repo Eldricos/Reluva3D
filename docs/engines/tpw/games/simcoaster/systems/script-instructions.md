@@ -70,6 +70,67 @@ seems from its settings' `Upgrades[0].InitCapacity` and `InitDuration`:
 the duration is a count of laps (`COPY VAR_COUNT VAR_DURATION`, then
 `ADD VAR_COUNT -1; BRANCH_PV` round a lap).
 
+### The rides the game moves
+
+Thirty-one scripts use these: 18 coasters by `COAST`, the bumper cars,
+go-karts and water rides by `BUMP`, the three tour rides by `TOUR`. What
+each command does is worked out from where the scripts give it: what's
+set just before (`VAR_LETMEON`, `VAR_CAPACITY`), which variable it
+writes, which branch tests its answer, and whether it comes at the
+start, on each loop, or on a breakdown. All *(inferred)* unless marked.
+
+| `COAST` | Value | What it does |
+|---|---|---|
+| 1 | *g* | Seats a rider on the train |
+| 2 | | Answers whether there's room for another |
+| 3 | *v* | Takes a rider off, into *v* (`VAR_LETMEOFF`); 0 for none |
+| 4 | 0 or 1 | Broken down, or mended |
+| 5 | *n* | Closed or open |
+| 6 | capacity | The train's seats |
+| 7 | | Worn *(guessed)* |
+| 8 | 0 | Set up, once at the start |
+
+| `BUMP` | Value | What it does |
+|---|---|---|
+| 1 | *g* | Seats a rider |
+| 2 | *v* | Takes one off, into *v* |
+| 3 | | Starts the run: the bumper cars' and go-karts' |
+| 4 | | Adds a car: a go-kart to the grid after each seated, a boat launched on the water rides |
+| 5 | | Answers whether the track is whole |
+| 6 | | Closed |
+| 7 | | Lines the cars up: at the start, on each loop and on a breakdown |
+| 8 | *n* | Broken down, by `VAR_BREAKSTAT` |
+| 9 | *n* | Worn |
+| 10 | | The go-karts halt: the track not whole, or closed |
+| 11 | *v* | How many boats are out, into *v*: the water rides take no more past 64, and close only once it's 0 |
+| 12 | | After seating, on the bumper cars alone *(guessed)* |
+| 13 | seconds | The bumper cars' run (`InitDuration` 25) |
+| 14 | laps | The go-karts' race |
+| 16 | | Takes a car away |
+| 17 | 0 or 1 | The water rides hold the boats (1, closed or broken) or let them go |
+
+| `TOUR` | Value | What it does |
+|---|---|---|
+| 1 | 0 | Set up, at the start |
+| 3 | *g* | Seats a rider in the car at the station |
+| 4 | *v* | Takes one off, into *v* |
+| 5 | *n* | The number of cars: the capacity over 9, rounded up |
+| 8 | seconds | The run's length (`InitDuration` 40) |
+| 9 | 1 to 4 | The state: running, worn, broken, broken badly (`VAR_BREAKSTAT` 2) |
+| 10 | | Answers whether a car is in the station |
+| 11 | | Sends the car off |
+| 12 | 1 | Set once at the start *(guessed)* |
+| 14 | 0 or 1 | Open or closed |
+| 15 | | Tested after a breakdown *(guessed)* |
+| 16 | *v* | Whether a car is out, into *v* |
+
+The water rides launch a boat when it's full (`VAR_BOATCOUNT` counts
+down from the capacity) or ten seconds after the last rider got in. The
+Water World's script sets the count at the start; the Arabian and
+Science worlds' set it only at the first launch, so with a rider coming
+every turn, those never launch one: the gap never comes *(confirmed:
+both run with a guest each turn)*.
+
 ### Effects: particles and sounds
 
 | Instruction | Operands | What it does |
@@ -117,7 +178,7 @@ emitter is a helper of the model, numbered as the front end's are
 |---|---|---|
 | `SETTIMER` | milliseconds | Starts the script's countdown |
 | `GETTIMER` | *v* | What's left of it, into *v*, 0 once done: the rides let a rider off each 350 ms (`SETTIMER 350`, then `GETTIMER 0; BRANCH_NZ` till it's out) |
-| `TOUR`, `BUMP`, `COAST` | command, value | The ride's own motion, which the game moves (its models don't): the tour ride's cars, the bumper and go-kart cars, the coasters' trains. The commands' numbers: OpenTPW's pages name some (`TOUR 10`, a car in the station; `BUMP 5`, the track valid); some answer for the branch after them |
+| `TOUR`, `BUMP`, `COAST` | command, value | The ride's own motion, which the game moves (its models don't): the tour ride's cars, the bumper cars, go-karts and boats, the coasters' trains ([below](#the-rides-the-game-moves)) |
 | `FINDSCRIPTRAND` | name, *v* | Finds a running script by its `NAME` (one at random, if several) into *v*: the bus finds "Traffic Lights" |
 | `SETREMOTEVAR` | script, variable, value | Sets another script's variable: the bus turns the lights' variable 0 to 1 and back |
 | `SPAWNCHILD`, `REMOVECHILD` | file / | Starts a child script (the end feature's `AnimCtrl.rse`), or ends it |
@@ -129,9 +190,16 @@ these say on a stand-in for the park: guests in limbo, bouncing, on the
 ride and walking off (clear after a second); each script's timer and
 animation channels; the animations' lengths by their number and
 variant, from the model's files; the ride's capacity and duration from
-its settings. `TOUR`, `BUMP` and `COAST` answer only the checks above,
-`BUMP 5` false for a track ride whose track isn't whole
-([tracks.md](tracks.md));
+its settings. The rides the game moves carry their riders: seated, sent
+off for the run (`TOUR 8`'s or `BUMP 13`'s seconds, `BUMP 14`'s laps of
+20 seconds each, the ride's duration otherwise), and taken off once
+it's back; a boat, a kart or a coaster's train goes round in 20 seconds
+*(guessed)*. `BUMP 5` is false for a track ride whose track isn't whole
+([tracks.md](tracks.md)); the other commands are only traced. A special
+ride's script waits on `VAR_SPECIAL` before it starts: it's set while
+the ride is activated ([special-rides.md](special-rides.md))
+*(inferred: the 15 special rides' scripts loop their hoarding's
+animation till it's set)*;
 the effects, screams and music are only traced. `reluva-tool tpw rse-run
 <game folder> <script> [seconds] -guests` runs a ride so: Arabian
 Nights' `arabride.RSE` loads two riders, runs its three laps, lets them
@@ -155,7 +223,8 @@ bouncing are drawn at the model's helpers
 
 ## Open questions
 
-- The ride commands' numbers (`TOUR`, `BUMP`, `COAST`): what most do.
+- How long a boat, kart or train takes round, and what `COAST 7`,
+  `BUMP 12`, `TOUR 12` and `TOUR 15` do.
 - `WALKON`'s six numbers; `BOUNCESETBASE` and `BOUNCESETNODE`.
 - What tells particle kinds 1 and 2 apart, and sound kinds 5 and 8.
 - `GETANIM_CH`'s answer while a channel plays: a frame, or time left.

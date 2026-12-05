@@ -998,7 +998,8 @@ void ParkScreen::advance(Park &park) {
             if (const int waiting = park.waitingAt(queue))
                 host->offerGuest(waiting);
         }
-        // What the park tells the script: broken, or closed (its variables by their names).
+        // What the park tells the script: broken, or closed, or a special
+        // ride activated (its variables by their names).
         if (ScriptMachine *machine = run->machine(); machine && i < park.objects().size()) {
             const Park::PlacedObject &o = park.objects()[i];
             const auto &names = machine->script().variables();
@@ -1007,6 +1008,9 @@ void ParkScreen::advance(Park &park) {
                     machine->setVariable(v, o.broken ? 1 : 0);
                 if (names[v] == "VAR_RIDECLOSED")
                     machine->setVariable(v, o.open ? 0 : 1);
+                // Till then it loops its animation 11, as under its hoarding.
+                if (names[v] == "VAR_SPECIAL")
+                    machine->setVariable(v, o.active ? 1 : 0);
                 if (names[v] == "VAR_BROKEN" && !o.broken)
                     machine->setVariable(v, 0);
                 // As its sliders set them, its level's to begin with; without

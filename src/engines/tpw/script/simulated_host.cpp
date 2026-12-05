@@ -32,6 +32,7 @@ constexpr uint16_t kHop = 43;
 constexpr uint16_t kWait4Anim = 46;
 constexpr uint16_t kTour = 53;
 constexpr uint16_t kBump = 54;
+constexpr uint16_t kCoast = 55;
 constexpr uint16_t kAddHead = 56;
 constexpr uint16_t kDelHead = 57;
 constexpr uint16_t kLimbo = 58;
@@ -48,10 +49,38 @@ constexpr uint16_t kWalkGet = 78;
 constexpr uint16_t kFindScriptRand = 90;
 constexpr uint16_t kSetTimer = 95;
 constexpr uint16_t kGetTimer = 96;
-// The checks of a ride that answer yes here, by OpenTPW's lists of the
-// commands: TOUR 10, a car in the station; BUMP 5, the track valid.
+// The commands of TOUR, BUMP and COAST that carry riders, by how the 31
+// scripts that use them do (script-instructions.md#the-rides-the-game-moves).
+constexpr int kTourSeat = 3;
+constexpr int kTourTakeOff = 4;
+constexpr int kTourRunSeconds = 8;
 constexpr int kTourCarInStation = 10;
+constexpr int kTourSendOff = 11;
+constexpr int kTourRunning = 16;
+constexpr int kBumpSeat = 1;
+constexpr int kBumpTakeOff = 2;
+constexpr int kBumpStart = 3;
+constexpr int kBumpAddCar = 4;
 constexpr int kBumpTrackValid = 5;
+constexpr int kBumpOut = 11;
+constexpr int kBumpRunSeconds = 13;
+constexpr int kBumpLaps = 14;
+constexpr int kBumpRemoveCar = 16;
+constexpr int kCoastSeat = 1;
+constexpr int kCoastRoom = 2;
+constexpr int kCoastTakeOff = 3;
+constexpr int kCoastSeats = 6;
+// The commands whose answer goes into their second operand too: a rider
+// taken off (into VAR_LETMEOFF), the cars running or out.
+bool answersInto(uint16_t opcode, int command) {
+    return (opcode == kTour && (command == kTourTakeOff || command == kTourRunning)) ||
+           (opcode == kBump && (command == kBumpTakeOff || command == kBumpOut)) ||
+           (opcode == kCoast && command == kCoastTakeOff);
+}
+
+// A tour's or a bumper ride's run without a duration given: the tour
+// ride's settings' 40 (guessed).
+constexpr uint32_t kDefaultRunMs = 40000;
 // LIMBO's and BOUNCE's times are seconds: the shops' 5 and the arcades' 15
 // would be too short as milliseconds, as would the bouncy rides' durations of 3.
 constexpr uint32_t kMillisPerSecond = 1000;
@@ -214,11 +243,13 @@ HostResult SimulatedHost::perform(ScriptMachine &machine, const Script::Instruct
         break;
     }
     case kTour:
-        r.value = value(0) == kTourCarInStation;
-        break;
     case kBump:
-        r.value = value(0) == kBumpTrackValid && _trackValid;
+    case kCoast: {
+        r.value = moveRide(machine, instruction.opcode, value(0), value(1)).value;
+        if (answersInto(instruction.opcode, value(0)))
+            setResult(1, r.value);
         break;
+    }
     case kLimbo:
         // LIMBO guest time: the guest is inside for that long, in seconds.
         _limbo.emplace_back(value(0), _now + uint32_t(std::max(0, value(1))) * kMillisPerSecond);
@@ -306,6 +337,113 @@ HostResult SimulatedHost::perform(ScriptMachine &machine, const Script::Instruct
     // Trimmed in halves, so that the copying is rare.
     if (_traceLimit && _trace.size() >= 2 * _traceLimit)
         _trace.erase(_trace.begin(), _trace.end() - long(_traceLimit));
+    return r;
+}
+
+// The rides the game moves: the tour ride's cars from its station, the
+// bumper cars, go-karts and boats, the coasters' trains. A rider seated
+// waits for the run to start (a tour's car sent off, the bumpers' or
+// karts' BUMP 3, a boat launched by BUMP 4); a coaster's rides at once.
+HostResult SimulatedHost::moveRide(ScriptMachine &machine, uint16_t opcode, int command, int argument) {
+    HostResult r;
+    const auto sendOff = [&](uint32_t ms) {
+        for (int guest : _seated)
+            _riding.emplace_back(guest, _now + ms);
+        _seated.clear();
+    };
+    const auto runMs = [&] { return _runMs ? _runMs : _duration ? uint32_t(_duration) * 1000 : kDefaultRunMs; };
+    // The karts and bumpers time their runs (BUMP 13, 14) and start them
+    // with BUMP 3; the boats go each by BUMP 4 instead.
+    const auto timesRuns = [&] {
+        return std::any_of(machine.script().instructions().begin(), machine.script().instructions().end(),
+                           [](const Script::Instruction &i) {
+                               return i.opcode == kBump && !i.operands.empty() &&
+                                      (i.operands[0].value == kBumpRunSeconds || i.operands[0].value == kBumpLaps);
+                           });
+    };
+    const auto takeOff = [&] { return takeDue(_riding, _now, false); };
+    if (opcode == kTour) {
+        switch (command) {
+        case kTourSeat:
+            _seated.push_back(argument);
+            r.value = 1;
+            break;
+        case kTourTakeOff:
+            r.value = takeOff();
+            break;
+        case kTourRunSeconds:
+            _runMs = uint32_t(std::max(1, argument)) * 1000;
+            break;
+        case kTourCarInStation:
+            r.value = std::none_of(_riding.begin(), _riding.end(),
+                                   [&](const auto &g) { return int32_t(g.second - _now) > 0; });
+            break;
+        case kTourSendOff:
+            sendOff(runMs());
+            break;
+        case kTourRunning:
+            r.value = !_riding.empty();
+            break;
+        default:
+            break;
+        }
+    } else if (opcode == kBump) {
+        switch (command) {
+        case kBumpSeat:
+            _seated.push_back(argument);
+            r.value = 1;
+            break;
+        case kBumpTakeOff:
+            r.value = takeOff();
+            break;
+        case kBumpStart:
+            sendOff(runMs());
+            break;
+        case kBumpAddCar:
+            if (!timesRuns())
+                sendOff(kCircuitMs);
+            r.value = 1;
+            break;
+        case kBumpTrackValid:
+            r.value = _trackValid;
+            break;
+        case kBumpOut:
+            // Those sent off: the water rides take no more past 64, and
+            // wait for none before closing.
+            r.value = int(_riding.size());
+            break;
+        case kBumpRunSeconds:
+            _runMs = uint32_t(std::max(1, argument)) * 1000;
+            break;
+        case kBumpLaps:
+            _runMs = uint32_t(std::max(1, argument)) * kCircuitMs;
+            break;
+        case kBumpRemoveCar:
+            r.value = 1;
+            break;
+        default:
+            break;
+        }
+    } else {
+        switch (command) {
+        case kCoastSeat:
+            _seated.push_back(argument);
+            sendOff(kCircuitMs);
+            r.value = 1;
+            break;
+        case kCoastRoom:
+            r.value = int(_riding.size()) < std::max(1, _trainSeats ? _trainSeats : _capacity);
+            break;
+        case kCoastTakeOff:
+            r.value = takeOff();
+            break;
+        case kCoastSeats:
+            _trainSeats = argument;
+            break;
+        default:
+            break;
+        }
+    }
     return r;
 }
 

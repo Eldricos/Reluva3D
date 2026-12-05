@@ -26,8 +26,9 @@ namespace reluva::tpw {
  * bouncing (BOUNCE, UNBOUNCE, FORCEUNBOUNCE, BOUNCING), walking off
  * (WALKOFF, then WALKGET once they're clear). Each script has a timer
  * (SETTIMER, GETTIMER) and animation channels (TRIGANIM_CH, GETANIM_CH).
- * A ride's checks of itself (its track valid, a car in its station)
- * answer yes. Everything else answers 0. See
+ * The rides the game moves itself, by TOUR, BUMP and COAST, carry their
+ * riders: seated, sent off for a run and back, taken off once it's done.
+ * Everything else answers 0. See
  * docs/engines/tpw/games/simcoaster/systems/script-instructions.md.
  */
 class SimulatedHost : public ScriptHost {
@@ -36,6 +37,8 @@ public:
     static constexpr uint32_t kAnimationMs = 1000;
     /** How long a guest takes to walk off a ride here, in milliseconds: a stand-in. */
     static constexpr uint32_t kWalkOffMs = 1000;
+    /** A go-kart's lap, a boat's or a coaster train's way round, in milliseconds: a stand-in. */
+    static constexpr uint32_t kCircuitMs = 20000;
 
     /**
      * Reads the lengths of the animations of the model named as `script`
@@ -150,6 +153,13 @@ private:
     std::vector<std::pair<int, uint32_t>> _bouncing;   // as the limbo
     std::vector<int> _onRide;                          // HUSHed, in order
     std::vector<std::pair<int, uint32_t>> _walkingOff; // and when each is clear
+    // A ride the game moves: its riders seated and not yet sent off, those
+    // riding and when they're back, and how long a run lasts.
+    std::vector<int> _seated;
+    std::vector<std::pair<int, uint32_t>> _riding;
+    uint32_t _runMs = 0;
+    int _trainSeats = 0; // COAST 6's
+    HostResult moveRide(ScriptMachine &machine, uint16_t opcode, int command, int argument);
     std::map<const ScriptMachine *, uint32_t> _timerEnds;
     int _capacity = 0; // from readSettings; 0 for none
     int _duration = 0;
