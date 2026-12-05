@@ -85,8 +85,12 @@ size_t receive(char *data, size_t size, size_t count, void *userdata) {
     const auto bytes = size * count;
     if (bytes > 1024 * 1024 - body.size())
         return 0;
-    body.append(data, bytes);
-    return bytes;
+    try {
+        body.append(data, bytes);
+        return bytes;
+    } catch (...) {
+        return 0;
+    }
 }
 
 #endif
@@ -532,8 +536,9 @@ void recordUpdateCheck(Config &config, int64_t now, const std::string &message, 
     config.set(section, "update_checked_build", version());
     config.set(section, "update_check_success", success ? "1" : "0");
     auto safe = message.substr(0, 512);
-    std::replace(safe.begin(), safe.end(), '\n', ' ');
-    std::replace(safe.begin(), safe.end(), '\r', ' ');
+    for (char &c : safe)
+        if (static_cast<unsigned char>(c) < 32 || c == 127)
+            c = ' ';
     config.set(section, "update_check_result", safe);
 }
 
@@ -584,9 +589,11 @@ std::string checkUpdates(bool &available, bool &success) {
     if (status != 200)
         return "Update service returned HTTP " + std::to_string(status);
     std::string tag;
-    std::array<unsigned, 3> installed{}, latest{};
+    std::array<unsigned, 3> installed{};
+    std::array<unsigned, 3> latest{};
     success =
-        ReleaseResponse(body).read(tag) && parseVersion(RELUVA_BUILD_VERSION, installed) && parseVersion(tag, latest);
+        body.size() <= 1024 * 1024 && ReleaseResponse(body).read(tag) &&
+        parseVersion(RELUVA_BUILD_VERSION, installed) && parseVersion(tag, latest);
     return compareReleaseResponse(RELUVA_BUILD_VERSION, body, available);
 #endif
 }

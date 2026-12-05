@@ -8,6 +8,7 @@
 // (docs/engines/botf/systems/screens.md).
 
 #include "common/save_replace.h"
+#include "common/log.h"
 #include "common/zip.h"
 #include "common/input_actions.h"
 #include "engines/botf/interface_input.h"

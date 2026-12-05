@@ -299,6 +299,7 @@ public:
     explicit Envelope(std::string_view body) : _body(body) {}
 
     bool read(std::string_view field, std::string &value, bool *isNull = nullptr) {
+        value.clear();
         if (isNull)
             *isNull = false;
         if (!take('{'))
@@ -493,10 +494,14 @@ Status exchange(SessionTransport &channel, const std::string &appId, uint32_t pi
         if (opcode == 3) {
             if (!channel.sendFrame(4, response))
                 break;
-        } else if (opcode == 1 && readyReply(response)) {
-            ready = true;
-            break;
-        } else {
+        } else if (opcode == 1) {
+            if (readyReply(response)) {
+                ready = true;
+                break;
+            }
+            if (eventField(response) == "ERROR")
+                break;
+        } else if (opcode != 4) {
             break;
         }
     }
