@@ -1784,6 +1784,24 @@ CI 47485547974 on the preceding head was queued at inspection.
 The new tests are published but not yet executed. The last verified
 candidate remains c9754a7; no acceptance or platform gate is changed.
 
+### R1 portable and draft byte boundary regressions
+
+Commit f5e5dc5 extends the transfer fixture with oversized portable
+and persistent draft files at kPortableIniLimit plus one. Assertions
+cover read and overwrite refusal, unchanged loaded state and file
+size, blocked draft inventory, unusable primary and conservative
+profile-use checks. The existing malformed draft and portable schema
+regressions remain. This adds B2, C6 and F4 domain evidence once
+executed; it does not introduce draft quarantine or automatic repair.
+
+Together with 196d5c7 and 2b4ae9f, the new fixtures exercise profile,
+registry, portable and draft domain entry points rather than only
+the generic reader. Manifest discovery integration remains R2.
+Exact-limit domain acceptance, backup-specific oversized behavior
+and exact evidence bytes are not established by these new assertions.
+CI 47485749837 was queued at inspection. No new execution result
+or acceptance disposition is claimed.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
