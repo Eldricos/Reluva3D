@@ -125,4 +125,12 @@ void drawMeshes(soft3d::Rasterizer &rasterizer, const soft3d::OrbitCamera &camer
  */
 void drawModel(Surface &screen, soft3d::Rasterizer &rasterizer, const LoadedModel &loaded, const ModelView &view);
 
+/**
+ * Draws the model as drawModel does into the w by h box at (x, y) of an
+ * RGBA32 surface, as a window's preview shows it: what's left black is
+ * left as it was.
+ */
+void drawModelAt(Surface &screen, int x, int y, int w, int h, soft3d::Rasterizer &rasterizer, const LoadedModel &loaded,
+                 const ModelView &view);
+
 } // namespace reluva::tpw

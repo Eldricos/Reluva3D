@@ -258,23 +258,12 @@ void BuyWindow::drawPreview(Surface &screen) const {
             return;
         it = _models.emplace(a->id, std::move(model)).first;
     }
-    const ScreenRect inner{kPreview.x + kPreviewInset, kPreview.y + kPreviewInset, kPreview.w - 2 * kPreviewInset,
-                           kPreview.h - 2 * kPreviewInset};
-    Surface view;
-    view.create(inner.w, inner.h, PixelFormat::kRGBA32);
     ModelView mv;
     mv.yaw = float(_clock) / 1000 * kTurnPerSecond;
     mv.pitch = kPreviewPitch;
     mv.distance = kPreviewDistance;
-    drawModel(view, _rasterizer, it->second, mv);
-    for (int y = 0; y < inner.h; ++y)
-        for (int x = 0; x < inner.w; ++x) {
-            const uint8_t *src = view.row(y) + x * 4;
-            if (src[0] == 0 && src[1] == 0 && src[2] == 0)
-                continue;
-            uint8_t *p = screen.row(inner.y + y) + (inner.x + x) * 4;
-            std::copy(src, src + 3, p);
-        }
+    drawModelAt(screen, kPreview.x + kPreviewInset, kPreview.y + kPreviewInset, kPreview.w - 2 * kPreviewInset,
+                kPreview.h - 2 * kPreviewInset, _rasterizer, it->second, mv);
 }
 
 void BuyWindow::draw(Surface &screen) const {

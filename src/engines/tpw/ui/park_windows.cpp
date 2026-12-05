@@ -724,19 +724,10 @@ void AttractionWindow::draw(Surface &screen, const WindowKit &kit, const Park &p
     // Its model turning.
     kit.frame(screen, kPreview);
     if (_model) {
-        const ScreenRect inner{kPreview.x + kInset, kPreview.y + kInset, kPreview.w - 2 * kInset,
-                               kPreview.h - 2 * kInset};
-        Surface view;
-        view.create(inner.w, inner.h, PixelFormat::kRGBA32);
         ModelView mv;
         mv.yaw = float(_clock) / 1000 * kTurnPerSecond;
-        drawModel(view, _rasterizer, *_model, mv);
-        for (int y = 0; y < inner.h; ++y)
-            for (int x = 0; x < inner.w; ++x) {
-                const uint8_t *src = view.row(y) + x * 4;
-                if (src[0] || src[1] || src[2])
-                    std::copy(src, src + 3, screen.row(inner.y + y) + (inner.x + x) * 4);
-            }
+        drawModelAt(screen, kPreview.x + kInset, kPreview.y + kInset, kPreview.w - 2 * kInset, kPreview.h - 2 * kInset,
+                    _rasterizer, *_model, mv);
     }
     // Its ratings and accounts.
     kit.frame(screen, kStats);

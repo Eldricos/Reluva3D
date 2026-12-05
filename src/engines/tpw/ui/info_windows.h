@@ -191,30 +191,40 @@ private:
 };
 
 /**
- * Activating a special ride ("Activate Ride", UITEXT 984 to 987): the
- * staff its abilities need and those assigned, the golden tickets it
- * costs; the tick activates it once all's there.
+ * Activating a special ride, as the second recording's ("Special Ride:
+ * <name>", UITEXT 116): its model turning; a row for each member of staff
+ * its abilities need, with whoever's assigned; the golden tickets it
+ * costs; "Activate Ride" (984) activates it once all's there.
  */
 class ActivateRideWindow {
 public:
-    void open(size_t object, std::string name) {
+    void open(size_t object, std::string name, const LoadedModel *model) {
         _open = true;
         _object = object;
         _name = std::move(name);
+        _model = model;
+        _clock = 0;
     }
     void close() { _open = false; }
     bool isOpen() const { return _open; }
     size_t object() const { return _object; }
+    void advance(uint32_t ms) { _clock += ms; }
     /** kChose once it's activated. */
     WindowResult handle(const Event &ev, Park &park);
     void draw(Surface &screen, const WindowKit &kit, const Park &park, const HireWindow &names) const;
+    /** The "Activate Ride" button. */
     static ScreenRect okRect();
+    /** The red cross; the close button at the top does the same. */
     static ScreenRect cancelRect();
+    static ScreenRect closeRect();
 
 private:
     bool _open = false;
     size_t _object = 0;
     std::string _name;
+    const LoadedModel *_model = nullptr;
+    uint32_t _clock = 0;
+    mutable soft3d::Rasterizer _rasterizer;
 };
 
 /**

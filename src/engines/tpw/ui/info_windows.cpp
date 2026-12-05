@@ -1133,27 +1133,36 @@ void OverviewMapWindow::draw(Surface &screen, const WindowKit &kit) const {
     kit.button(screen, Button::kOk, kOverviewOk, WindowKit::kPlain);
 }
 
-// Activating a special ride, laid out by guess: the recording opens none.
+// Activating a special ride, as the second recording's at ch012 12:36.
 
 namespace {
 
 constexpr uint32_t kActivateRideText = 984;
-constexpr uint32_t kActivateNoteText = 985;
 constexpr uint32_t kOneTicketNeededText = 986;
 constexpr uint32_t kTicketsNeededText = 987;
-constexpr uint32_t kStaffTypeText = 982;
-constexpr uint32_t kAbilityText = 697;
+constexpr uint32_t kNameText = 12;
 constexpr uint32_t kAssignedText = 983;
 constexpr uint32_t kUndiscoveredText = 114;
 constexpr uint32_t kUndiscoveredNoteText = 115;
 constexpr uint32_t kSpecialRideText = 116;
-constexpr ScreenRect kActivateWindow{90, 60, 460, 350};
-constexpr ScreenRect kActivateNote{105, 98, 430, 62};
-constexpr std::array<ScreenRect, 3> kActivateHeaders{{{105, 168, 110, 30}, {217, 168, 140, 30}, {359, 168, 176, 30}}};
-constexpr ScreenRect kActivateList{105, 200, 430, 110};
-constexpr ScreenRect kActivateFoot{105, 316, 430, 50};
-constexpr ScreenRect kActivateOk{474, 372, 28, 28};
-constexpr ScreenRect kActivateCancel{508, 374, 26, 26};
+// No string table has "Training" as a column's label; STAFFSTATES' line
+// reads the same.
+constexpr uint32_t kTrainingState = 8;
+constexpr ScreenRect kActivateWindow{128, 72, 440, 278};
+constexpr ScreenRect kActivateClose{529, 74, 22, 22};
+constexpr ScreenRect kActivateModel{142, 112, 128, 127};
+constexpr int kActivateModelInset = 4;
+constexpr float kActivateTurnPerSecond = 0.6f;
+constexpr float kActivateModelPitch = 0.6f;
+constexpr float kActivateModelDistance = 2.2f;
+constexpr ScreenRect kActivateList{277, 113, 275, 182};
+// The columns' left edges, the labels' line and the rows' first.
+constexpr std::array<int, 3> kActivateColumns{283, 355, 465};
+constexpr int kActivateLabelY = 119;
+constexpr int kActivateRowsY = 134;
+constexpr int kActivateTicketsY = 225;
+constexpr ScreenRect kActivateOk{341, 305, 147, 34};
+constexpr ScreenRect kActivateCancel{523, 308, 30, 29};
 
 } // namespace
 
@@ -1163,11 +1172,14 @@ ScreenRect ActivateRideWindow::okRect() {
 ScreenRect ActivateRideWindow::cancelRect() {
     return kActivateCancel;
 }
+ScreenRect ActivateRideWindow::closeRect() {
+    return kActivateClose;
+}
 
 WindowResult ActivateRideWindow::handle(const Event &ev, Park &park) {
     if (!_open || !WindowKit::isClick(ev))
         return WindowResult::kNone;
-    if (kActivateCancel.contains(ev.mouseX, ev.mouseY)) {
+    if (kActivateCancel.contains(ev.mouseX, ev.mouseY) || kActivateClose.contains(ev.mouseX, ev.mouseY)) {
         _open = false;
         return WindowResult::kClosed;
     }
@@ -1184,17 +1196,24 @@ void ActivateRideWindow::draw(Surface &screen, const WindowKit &kit, const Park 
     if (!a)
         return;
     kit.window(screen, kActivateWindow, kit.ui(kSpecialRideText, {{0, _name}}));
-    kit.frame(screen, kActivateNote);
-    kit.paragraph(screen, kActivateNote.x + 6, kActivateNote.y + 6, kActivateNote.w - 12,
-                  kit.ui(kActivateRideText) + ": " + kit.ui(kActivateNoteText));
-    for (auto [rect, text] :
-         {std::pair{kActivateHeaders[0], kStaffTypeText}, std::pair{kActivateHeaders[1], kAbilityText},
-          std::pair{kActivateHeaders[2], kAssignedText}})
-        kit.header(screen, rect, kit.ui(text));
+    kit.button(screen, Button::kClose, kActivateClose, WindowKit::kPlain);
+    kit.frame(screen, kActivateModel);
+    if (_model) {
+        ModelView mv;
+        mv.yaw = float(_clock) / 1000 * kActivateTurnPerSecond;
+        mv.pitch = kActivateModelPitch;
+        mv.distance = kActivateModelDistance;
+        drawModelAt(screen, kActivateModel.x + kActivateModelInset, kActivateModel.y + kActivateModelInset,
+                    kActivateModel.w - 2 * kActivateModelInset, kActivateModel.h - 2 * kActivateModelInset, _rasterizer,
+                    *_model, mv);
+    }
     kit.frame(screen, kActivateList);
+    kit.text(screen, kActivateColumns[0], kActivateLabelY, kit.ui(kNameText));
+    kit.text(screen, kActivateColumns[1], kActivateLabelY, kit.staffStateText(kTrainingState));
+    kit.text(screen, kActivateColumns[2], kActivateLabelY, kit.ui(kAssignedText));
     // A row for each member of staff needed: their kind, the ability, who's assigned.
     const std::vector<std::vector<int>> staff = park.activationStaff(_object);
-    int y = kActivateList.y + 4;
+    int y = kActivateRowsY;
     bool undiscovered = false;
     for (size_t i = 0; i < a->skills.size(); ++i) {
         const auto [ability, count] = a->skills[i];
@@ -1202,26 +1221,26 @@ void ActivateRideWindow::draw(Surface &screen, const WindowKit &kit, const Park 
         const bool known = park.abilityDiscovered(ability);
         undiscovered = undiscovered || !known;
         for (int n = 0; n < count; ++n) {
-            if (y + WindowKit::kRowHeight > kActivateList.y + kActivateList.h)
+            if (y + WindowKit::kRowHeight > kActivateTicketsY)
                 break;
             if (kind)
-                kit.text(screen, kActivateHeaders[0].x + 4, y, kit.staffType(*kind));
-            kit.text(screen, kActivateHeaders[1].x + 4, y, known ? kit.ability(ability) : kit.ui(kUndiscoveredText));
+                kit.text(screen, kActivateColumns[0], y, kit.staffType(*kind));
+            kit.text(screen, kActivateColumns[1], y, known ? kit.ability(ability) : kit.ui(kUndiscoveredText));
             if (size_t(n) < staff[i].size())
                 if (const Park::StaffMember *m = park.staffMember(staff[i][size_t(n)]))
-                    kit.text(screen, kActivateHeaders[2].x + 4, y, names.nameOf(m->kind, m->name));
+                    kit.text(screen, kActivateColumns[2], y, names.nameOf(m->kind, m->name));
             y += WindowKit::kRowHeight;
         }
     }
-    kit.frame(screen, kActivateFoot);
-    y = kActivateFoot.y + 6;
+    const int width = kActivateList.x + kActivateList.w - 6 - kActivateColumns[0];
+    y = kActivateTicketsY;
     if (a->ticketCost > 0)
-        y = kit.paragraph(screen, kActivateFoot.x + 6, y, kActivateFoot.w - 12,
+        y = kit.paragraph(screen, kActivateColumns[0], y, width,
                           kit.ui(a->ticketCost == 1 ? kOneTicketNeededText : kTicketsNeededText,
                                  {{50, std::to_string(a->ticketCost)}, {51, std::to_string(park.goldenTickets())}}));
     if (undiscovered)
-        kit.paragraph(screen, kActivateFoot.x + 6, y, kActivateFoot.w - 12, kit.ui(kUndiscoveredNoteText));
-    kit.button(screen, Button::kOk, kActivateOk, WindowKit::kPlain);
+        kit.paragraph(screen, kActivateColumns[0], y + 4, width, kit.ui(kUndiscoveredNoteText));
+    kit.header(screen, kActivateOk, kit.ui(kActivateRideText));
     kit.button(screen, Button::kCancel, kActivateCancel, WindowKit::kPlain);
 }
 

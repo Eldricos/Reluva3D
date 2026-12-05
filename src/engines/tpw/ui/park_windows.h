@@ -86,6 +86,8 @@ public:
     std::string staffType(Park::StaffKind kind) const;
     /** What a member of staff is doing, as STAFFSTATES.str has it: "Resting". */
     std::string staffState(const Park::StaffMember &m) const;
+    /** STAFFSTATES.str's line: 8 "Training". */
+    std::string staffStateText(uint32_t index) const { return _staffStates.text(index); }
     /** TAG_SYSTEM.str's string, the park's messages, with its parameters filled. */
     std::string tag(uint32_t index, const std::map<int, std::string> &values = {}) const;
     /** A lender's name, LOANNAMES.str's: "Cash Unlimited". */

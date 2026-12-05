@@ -46,6 +46,10 @@ checked on the frames where they change Reluva.
 - **Loans** (`ch011` 6:18): the Loans window's repayments and totals are
   those of the formula worked out from the save
   ([finance.md](../systems/finance.md)).
+- **Options** and **Special Ride: <name>** windows (`ch006` 3:16,
+  `ch011` 15:04, `ch012` 12:36): laid out as the game's
+  ([options.md](../systems/options.md),
+  [special-rides.md](../systems/special-rides.md#activating)).
 - **Hiring** (`ch007` 0:52, `ch008` 2:11): nothing charged; the window
   closes and the new hire is dropped on the path by hand, which Reluva
   doesn't do yet ([staff.md](../systems/staff.md)).
@@ -54,17 +58,6 @@ checked on the frames where they change Reluva.
 
 Windows whose layout Reluva guessed, as they are:
 
-- **Options, Game tab** (`ch006` 3:16, `ch011` 15:04): General: Advisor,
-  Tooltips, Confirmations, Animate menus, Show Tip of the Day; Game
-  speed, a slider in single percent, past 100; Camera Rotation: Smooth,
-  90 degree steps; Camera Scrolling: Use Right Mouse Button, Use Push
-  Scroll. Graphics: Use hardware 3D card, Use software rendering, Use
-  primary card; Resolution, Graphics Quality as sliders.
-- **Special Ride: <name>** (`ch012` 12:36): the model turning in a frame;
-  "Name | Training | Employee Assigned", a row a member of staff needed;
-  "You also need 1 Golden Ticket (you currently have 3)."; an "Activate
-  Ride" button. Activating takes a ticket, no money; the hoarding goes
-  at once.
 - **A member of staff** (`ch007` 3:17, `ch010` 2:10): titled with their
   name; their sprite turning; the wage with − and +; Experience level,
   Employed for (days), Supplying agency, Special ability, Motivation,

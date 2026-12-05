@@ -976,7 +976,7 @@ int cmdWindowShot(int argc, char **argv) {
         // The first special ride waiting to be activated.
         for (size_t i = park.objects().size(); i-- > 0;)
             if (park.awaitsActivation(i))
-                screen.activateRide().open(i, screen.nameOf(park, i));
+                screen.activateRide().open(i, screen.nameOf(park, i), screen.modelOf(park, i));
     } else if (which == "report") {
         // On to the new year's first day, for its annual report.
         while (park.day() < 367)

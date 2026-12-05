@@ -1,6 +1,6 @@
 # SimCoaster: special rides
 
-> **Status:** partial · **Code:** `src/engines/tpw/park/special_rides.cpp`, `src/engines/tpw/ui/info_windows.cpp` · **Checked against:** the settings, the string tables · **Confidence:** guessed unless marked
+> **Status:** partial · **Code:** `src/engines/tpw/park/special_rides.cpp`, `src/engines/tpw/ui/info_windows.cpp` · **Checked against:** the settings, the string tables, the second recording · **Confidence:** guessed unless marked
 
 ## Overview
 
@@ -60,16 +60,22 @@ to be activated does, else ride upgrading for an engineer.
 ### Activating
 
 Clicking a special ride that's boarded up opens its window ("Special
-Ride: {0}", 116): "You will need staff trained in the following abilities
-to activate this ride. Suitable employees' names will appear in the
-'Assigned' column" (985), a row for each member of staff needed with
-their kind, the ability or "Undiscovered ability!", and the one assigned
-(982, 697, 983); "You also need {50} Golden Ticket (you currently have
-{51})" (986, 987); and the note that some abilities aren't discovered yet
-(115). The tick activates it, if all's there: its golden tickets are
-given up and it opens. Reluva assigns the first trained of each kind, as
-it does an obstacle's staff, and lays the window out by guess: the
-recording opens none. A special ride can't be opened from its menu
+Ride: {0}", 116), as the second recording shows it (`ch012` 12:36)
+*(confirmed)*: the ride's model turning in a frame on the left; on the
+right a list headed "Name", "Training" and "Employee Assigned", a row for
+each member of staff needed with their kind, the ability or
+"Undiscovered ability!" (114), and the one assigned; under the rows "You
+also need {50} Golden Ticket (you currently have {51})" (986, 987); below
+the list an "Activate Ride" button (984) and a red cross. The text 985
+("You will need staff trained in the following abilities...") isn't
+shown, nor the header buttons 982, 697. "Training" is in no string table;
+Reluva takes `STAFFSTATES.str`'s line 8, which reads the same
+*(guessed)*. The note that some abilities aren't discovered yet (115) is
+put under the tickets' line *(guessed)*: the recording's ride had them
+all. The button activates it, if all's there: its golden ticket is given
+up, no money, and the hoarding goes at once *(confirmed)*. Reluva assigns
+the first trained of each kind, as it does an obstacle's staff
+*(guessed)*. A special ride can't be opened from its menu
 before it's activated.
 
 The player's file keeps the special rides activated
@@ -117,8 +123,9 @@ challenge's promotion.
   `CHALLENGE_SPECIFIC.str`.
 - **How it was checked:** `window-shot activate -mission 2` read over:
   the boating lake's First Aid and two Landfill, the latter undiscovered
-  till Polar Zone's swamp is researched. None of it has been set against
-  the game.
+  till Polar Zone's swamp is researched. The window's layout set
+  against the second recording's frame at `ch012` 12:36, scaled to 640
+  by 480.
 
 ## Open questions
 

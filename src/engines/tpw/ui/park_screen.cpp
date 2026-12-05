@@ -2561,7 +2561,8 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                 // A special ride waiting to be activated: its window, by
                 // either click (guessed).
                 if (object >= 0 && park.awaitsActivation(size_t(object))) {
-                    screen.activateRide().open(size_t(object), screen.nameOf(park, size_t(object)));
+                    screen.activateRide().open(size_t(object), screen.nameOf(park, size_t(object)),
+                                               screen.modelOf(park, size_t(object)));
                     continue;
                 }
                 if (object >= 0) {
@@ -2711,6 +2712,7 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
         screen.hireWindow().advance(uint32_t(now - last));
         screen.attractionWindow().advance(uint32_t(now - last));
         screen.staffWindow().advance(uint32_t(now - last));
+        screen.activateRide().advance(uint32_t(now - last));
         last = now;
 
         const uint32_t choice = screen.hud().takeChoice();

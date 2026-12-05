@@ -286,4 +286,17 @@ void drawModel(Surface &screen, soft3d::Rasterizer &rasterizer, const LoadedMode
         drawHeights(screen, loaded, camera);
 }
 
+void drawModelAt(Surface &screen, int x, int y, int w, int h, soft3d::Rasterizer &rasterizer, const LoadedModel &loaded,
+                 const ModelView &view) {
+    Surface box;
+    box.create(w, h, PixelFormat::kRGBA32);
+    drawModel(box, rasterizer, loaded, view);
+    for (int row = 0; row < h; ++row)
+        for (int col = 0; col < w; ++col) {
+            const uint8_t *src = box.row(row) + col * 4;
+            if (src[0] || src[1] || src[2])
+                std::copy(src, src + 3, screen.row(y + row) + (x + col) * 4);
+        }
+}
+
 } // namespace reluva::tpw
