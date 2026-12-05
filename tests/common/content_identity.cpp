@@ -87,6 +87,16 @@ void testRegistryDomainRecovery(const std::filesystem::path &tmp) {
     CHECK(std::filesystem::exists(preserved));
     CHECK(!registry.recover(path));
     CHECK(registry.records().empty());
+    std::filesystem::resize_file(path, kRegistryIniLimit + 1);
+    CHECK(registry.load(path));
+    CHECK(registry.records().empty());
+    ConfigQuarantine oversized;
+    CHECK(!LocalModRegistry::inspectQuarantine(path, ConfigRecoveryFile::kPrimary, oversized));
+    CHECK(oversized.oversized());
+    CHECK(oversized.size() == kRegistryIniLimit + 1);
+    const auto result = Config::confirmQuarantineDetailed(oversized);
+    CHECK(result.state == ConfigSaveState::kCommitted);
+    CHECK(std::filesystem::file_size(result.preservedPath) == kRegistryIniLimit + 1);
 }
 
 void testRegistryRemovalAndRelocation(const std::filesystem::path &tmp) {
