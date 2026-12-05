@@ -32,9 +32,9 @@ constexpr Color kMenuTitle{236, 253, 255};
 constexpr Color kMenuItem{166, 193, 218};
 constexpr Color kMenuItemLit{255, 255, 255};
 
-constexpr std::array<const char *, 10> kButtonModels{
-    "ui/b_minus.MD2", "ui/b_plus.MD2",    "ui/b_door.MD2",  "ui/b_fire.MD2",   "ui/b_train.MD2",
-    "ui/b_okay.MD2",  "ui/mb_cancel.MD2", "ui/b_close.MD2", "ui/b_arleft.MD2", "ui/b_arright.MD2"};
+constexpr std::array<const char *, 11> kButtonModels{
+    "ui/b_minus.MD2",   "ui/b_plus.MD2",  "ui/b_door.MD2",   "ui/b_fire.MD2",    "ui/b_train.MD2",  "ui/b_okay.MD2",
+    "ui/mb_cancel.MD2", "ui/b_close.MD2", "ui/b_arleft.MD2", "ui/b_arright.MD2", "ui/b_options.MD2"};
 constexpr std::array<const char *, Park::kStaffKinds> kTabModels{"ui/tab_sengnr.MD2",    "ui/tab_scleaner.MD2",
                                                                  "ui/tab_sgardenr.MD2",  "ui/tab_sguard.MD2",
                                                                  "ui/tab_sentertnr.MD2", "ui/tab_sscientst.MD2"};
@@ -61,6 +61,10 @@ constexpr uint32_t kHappinessText = 195;
 constexpr uint32_t kMotivationText = 196;
 constexpr uint32_t kAgencyText = 197;
 constexpr uint32_t kFirstAgencyText = 110;
+constexpr uint32_t kSpecialAbilityText = 198;
+constexpr uint32_t kNoAbilityText = 36;
+constexpr uint32_t kOneDayText = 945;
+constexpr uint32_t kDaysText = 946;
 constexpr uint32_t kTrainingRoomText = 226;
 constexpr std::array<uint32_t, 4> kTrainingColumns{227, 228, 229, 230};
 constexpr uint32_t kNoneTrainingText = 231;
@@ -82,8 +86,6 @@ constexpr uint32_t kLetGoText = 259;
 constexpr uint32_t kFinanceTitle = 260;
 constexpr uint32_t kAdjustmentText = 261;
 constexpr uint32_t kSetToText = 262; // then $ change, % change
-constexpr uint32_t kNotExperiencedText = 232;
-constexpr uint32_t kNoTrainingRoomText = 233;
 constexpr uint32_t kStaffListTitle = 829;
 
 // The right-click menu: its title's line, then a line an item.
@@ -179,16 +181,28 @@ constexpr ScreenRect kGateDoor{196, 262, 36, 36};
 constexpr ScreenRect kGateOk{420, 268, 28, 28};
 constexpr ScreenRect kGateClose{440, 154, 26, 26};
 
-constexpr ScreenRect kStaffWindow{90, 62, 460, 290};
-constexpr ScreenRect kStaffPreview{108, 104, 110, 120};
-constexpr ScreenRect kStaffStats{232, 104, 300, 176};
-constexpr int kStaffValueX = 360;
-constexpr ScreenRect kStaffMinus{470, 129, 16, 16};
-constexpr ScreenRect kStaffPlus{490, 129, 16, 16};
-constexpr ScreenRect kStaffTrain{112, 290, 36, 36};
-constexpr ScreenRect kStaffFire{160, 290, 36, 36};
-constexpr ScreenRect kStaffOk{506, 312, 28, 28};
-constexpr ScreenRect kStaffClose{520, 66, 26, 26};
+// A member of staff's window, as the second recording's at ch010 2:10.
+constexpr ScreenRect kStaffWindow{137, 67, 422, 286};
+constexpr ScreenRect kStaffPreview{171, 108, 88, 79};
+constexpr ScreenRect kStaffWagePanel{150, 193, 127, 54};
+constexpr ScreenRect kStaffMinus{154, 201, 18, 18};
+constexpr ScreenRect kStaffWage{175, 203, 78, 14};
+constexpr ScreenRect kStaffPlus{256, 201, 18, 18};
+constexpr ScreenRect kStaffWageLabel{155, 227, 118, 14};
+constexpr Color kStaffWageColour{30, 100, 220};
+constexpr ScreenRect kStaffStats{285, 109, 258, 136};
+constexpr int kStaffLabelX = 291;
+constexpr int kStaffValueX = 435;
+constexpr int kStaffStatY = 116;
+constexpr int kStaffBarWidth = 103;
+constexpr ScreenRect kStaffThought{231, 260, 234, 39};
+constexpr ScreenRect kStaffThoughtBar{278, 270, 180, 17};
+constexpr ScreenRect kStaffMenu{152, 310, 30, 30};
+constexpr ScreenRect kStaffPrevious{190, 310, 30, 30};
+constexpr ScreenRect kStaffNext{223, 310, 30, 30};
+constexpr ScreenRect kStaffOk{480, 310, 30, 30};
+constexpr ScreenRect kStaffCancel{515, 310, 30, 30};
+constexpr ScreenRect kStaffClose{520, 69, 22, 22};
 
 constexpr ScreenRect kListWindow{70, 62, 500, 330};
 constexpr int kListTabX = 100;
@@ -335,7 +349,7 @@ Error WindowKit::load(const SearchSet &files) {
     // The other windows' tabs and buttons.
     for (const char *name : {"tab_vall", "tab_vchild", "tab_vadult", "tab_vsenior", "tab_arides", "tab_asshows",
                              "tab_ashops", "tab_afeatures", "tab_afacility", "b_goto", "b_delete", "i_boxtick",
-                             "checkbox", "slideboxh", "!slider", "b_combo"})
+                             "checkbox", "slideboxh", "!slider", "b_combo", "staffinlay", "thoughbox1"})
         if (Error err = _pieces[name].load(files, std::string("ui/") + name + ".MD2"))
             return err;
     return readStringTable(files, folder, "THOUGHTS", _characters, _thoughts);
@@ -520,7 +534,7 @@ void WindowKit::bar(Surface &screen, int x, int y, int width, float level) const
 // "Close", the arrows "Previous" and "Next", fire "Fire employee"; the
 // others' depend on their window.
 constexpr uint32_t kNoTip = UINT32_MAX;
-constexpr std::array<uint32_t, 10> kButtonTips{kNoTip, kNoTip, kNoTip, 14, kNoTip, 0, 3, 1, 5, 4};
+constexpr std::array<uint32_t, 11> kButtonTips{kNoTip, kNoTip, kNoTip, 14, kNoTip, 0, 3, 1, 5, 4, kNoTip};
 // The staff tabs': "Show engineers" to "Show scientists", by kind.
 constexpr uint32_t kStaffTabTips = 57;
 
@@ -857,12 +871,16 @@ ScreenRect StaffWindow::placeOf(Control control) {
         return kStaffMinus;
     case Control::kPlus:
         return kStaffPlus;
-    case Control::kTrain:
-        return kStaffTrain;
-    case Control::kFire:
-        return kStaffFire;
+    case Control::kMenu:
+        return kStaffMenu;
+    case Control::kPrevious:
+        return kStaffPrevious;
+    case Control::kNext:
+        return kStaffNext;
     case Control::kOk:
         return kStaffOk;
+    case Control::kCancel:
+        return kStaffCancel;
     case Control::kClose:
         return kStaffClose;
     default:
@@ -873,36 +891,44 @@ ScreenRect StaffWindow::placeOf(Control control) {
 WindowResult StaffWindow::handle(const Event &ev, Park &park) {
     if (!_open || (ev.type != EventType::kMouseMove && ev.type != EventType::kMouseDown))
         return WindowResult::kNone;
-    _over = under(ev, std::array{std::pair{Control::kMinus, kStaffMinus}, std::pair{Control::kPlus, kStaffPlus},
-                                 std::pair{Control::kTrain, kStaffTrain}, std::pair{Control::kFire, kStaffFire},
-                                 std::pair{Control::kOk, kStaffOk}, std::pair{Control::kClose, kStaffClose}});
     const Park::StaffMember *m = park.staffMember(_staff);
-    if (!isClick(ev) || !m)
+    // Fired from its menu.
+    if (!m) {
+        _open = false;
+        return WindowResult::kClosed;
+    }
+    _over = under(ev, std::array{std::pair{Control::kMinus, kStaffMinus}, std::pair{Control::kPlus, kStaffPlus},
+                                 std::pair{Control::kMenu, kStaffMenu}, std::pair{Control::kPrevious, kStaffPrevious},
+                                 std::pair{Control::kNext, kStaffNext}, std::pair{Control::kOk, kStaffOk},
+                                 std::pair{Control::kCancel, kStaffCancel}, std::pair{Control::kClose, kStaffClose}});
+    if (!isClick(ev))
         return WindowResult::kNone;
     switch (_over) {
     case Control::kMinus:
     case Control::kPlus:
         park.setWage(_staff, m->wage + (_over == Control::kPlus ? 1 : -1));
         return WindowResult::kNone;
-    case Control::kTrain:
-        switch (park.trainingCheck(_staff)) {
-        case Park::Training::kTooInexperienced:
-            _message = kNotExperiencedText;
-            break;
-        case Park::Training::kNoRoom:
-            _message = kNoTrainingRoomText;
-            break;
-        case Park::Training::kSent:
-            _message = 0;
-            _training = _staff;
-            break;
-        case Park::Training::kNotNow:
-            _message = 0;
-            break;
-        }
+    case Control::kMenu:
+        _menu = true;
         return WindowResult::kNone;
-    case Control::kFire:
-        park.fire(_staff);
+    case Control::kPrevious:
+    case Control::kNext: {
+        // On to the next of their kind, round from the last to the first.
+        std::vector<int> kind;
+        size_t at = 0;
+        for (const Park::StaffMember &other : park.staff())
+            if (other.kind == m->kind) {
+                if (other.id == _staff)
+                    at = kind.size();
+                kind.push_back(other.id);
+            }
+        const size_t step = _over == Control::kNext ? 1 : kind.size() - 1;
+        const int id = kind[(at + step) % kind.size()];
+        open(id, park.staffMember(id)->wage);
+        return WindowResult::kNone;
+    }
+    case Control::kCancel:
+        park.setWage(_staff, _openedWage);
         _open = false;
         return WindowResult::kClosed;
     case Control::kOk:
@@ -918,9 +944,9 @@ void StaffWindow::draw(Surface &screen, const WindowKit &kit, const Park &park, 
     const Park::StaffMember *m = park.staffMember(_staff);
     if (!_open || !m)
         return;
+    auto state = [&](Control c) { return _over == c ? WindowKit::kLit : WindowKit::kPlain; };
     kit.window(screen, kStaffWindow, names.nameOf(m->kind, m->name));
-    kit.button(screen, WindowKit::Button::kClose, kStaffClose,
-               _over == Control::kClose ? WindowKit::kLit : WindowKit::kPlain);
+    kit.button(screen, WindowKit::Button::kClose, kStaffClose, state(Control::kClose));
     // Their sprite, turning.
     kit.frame(screen, kStaffPreview);
     if (const LoadedSprite *sprite = names.spriteOf(m->kind)) {
@@ -929,39 +955,45 @@ void StaffWindow::draw(Surface &screen, const WindowKit &kit, const Park &park, 
         drawSpriteFrame(screen, sprite->sheet, pose.frame, float(kStaffPreview.x + kStaffPreview.w / 2),
                         float(kStaffPreview.y + kStaffPreview.h - kInset), 1, pose.mirror);
     }
+    // The wage, on its own panel.
+    kit.piece(screen, "staffinlay", 0, kStaffWagePanel);
+    kit.button(screen, WindowKit::Button::kMinus, kStaffMinus, state(Control::kMinus));
+    kit.button(screen, WindowKit::Button::kPlus, kStaffPlus, state(Control::kPlus));
+    WindowKit::fill(screen, kStaffWage, kStaffWageColour);
+    const std::string wage = money(m->wage);
+    kit.text(screen, kStaffWage.x + (kStaffWage.w - kit.textWidth(wage)) / 2, kStaffWage.y + 3, wage);
+    WindowKit::fill(screen, kStaffWageLabel, Color{0, 0, 0});
+    const std::string label = kit.ui(kWageText);
+    kit.text(screen, kStaffWageLabel.x + (kStaffWageLabel.w - kit.textWidth(label)) / 2, kStaffWageLabel.y + 3, label);
     kit.frame(screen, kStaffStats);
-    int y = kStatY;
-    const int x = kStaffStats.x + 8;
-    auto line = [&](uint32_t label, const std::string &value) {
-        kit.text(screen, x, y, kit.ui(label));
+    int y = kStaffStatY;
+    auto line = [&](uint32_t text, const std::string &value) {
+        kit.text(screen, kStaffLabelX, y, kit.ui(text));
         kit.text(screen, kStaffValueX, y, value);
         y += kStatLine;
     };
-    auto rating = [&](uint32_t label, float level) {
-        kit.text(screen, x, y, kit.ui(label));
-        kit.bar(screen, kStaffValueX, y + 1, kBarWidth, level);
+    auto rating = [&](uint32_t text, float level) {
+        kit.text(screen, kStaffLabelX, y, kit.ui(text));
+        kit.bar(screen, kStaffValueX, y + 1, kStaffBarWidth, level);
         y += kStatLine;
     };
-    // Employed since the day they were hired.
-    line(kEmployedText, kit.date(m->hiredDay));
-    line(kWageText, money(m->wage));
-    line(kStatusText, kit.staffState(*m));
+    const uint32_t days = park.day() - std::min(park.day(), m->hiredDay);
     rating(kExperienceText, float(m->experience) / float(Park::kMostExperience));
-    rating(kEnergyText, m->energy / 100);
-    rating(kHappinessText, m->happiness / 100);
-    rating(kMotivationText, m->motivation / 100);
+    line(kEmployedText, kit.ui(days == 1 ? kOneDayText : kDaysText, {{19, std::to_string(days)}}));
     line(kAgencyText, kit.ui(kFirstAgencyText + uint32_t(std::max(0, m->agency))));
-    kit.button(screen, WindowKit::Button::kMinus, kStaffMinus,
-               _over == Control::kMinus ? WindowKit::kLit : WindowKit::kPlain);
-    kit.button(screen, WindowKit::Button::kPlus, kStaffPlus,
-               _over == Control::kPlus ? WindowKit::kLit : WindowKit::kPlain);
-    kit.button(screen, WindowKit::Button::kTrain, kStaffTrain,
-               _over == Control::kTrain ? WindowKit::kLit : WindowKit::kPlain);
-    kit.button(screen, WindowKit::Button::kFire, kStaffFire,
-               _over == Control::kFire ? WindowKit::kLit : WindowKit::kPlain);
-    if (_message)
-        kit.text(screen, kStaffFire.x + kStaffFire.w + 10, kStaffFire.y + 12, kit.ui(_message));
-    kit.button(screen, WindowKit::Button::kOk, kStaffOk, _over == Control::kOk ? WindowKit::kLit : WindowKit::kPlain);
+    line(kSpecialAbilityText, m->ability ? kit.ability(m->ability) : kit.ui(kNoAbilityText));
+    rating(kMotivationText, m->motivation / 100);
+    rating(kHappinessText, m->happiness / 100);
+    rating(kEnergyText, m->energy / 100);
+    line(kStatusText, kit.staffState(*m));
+    // Their thought's bar, empty as the recording's.
+    kit.piece(screen, "thoughbox1", 0, kStaffThought);
+    WindowKit::fill(screen, kStaffThoughtBar, Color{0, 0, 0});
+    kit.button(screen, WindowKit::Button::kMenu, kStaffMenu, state(Control::kMenu));
+    kit.button(screen, WindowKit::Button::kLeft, kStaffPrevious, state(Control::kPrevious));
+    kit.button(screen, WindowKit::Button::kRight, kStaffNext, state(Control::kNext));
+    kit.button(screen, WindowKit::Button::kOk, kStaffOk, state(Control::kOk));
+    kit.button(screen, WindowKit::Button::kCancel, kStaffCancel, state(Control::kCancel));
 }
 
 // The staff list.

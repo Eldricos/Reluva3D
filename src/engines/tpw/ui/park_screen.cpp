@@ -191,9 +191,13 @@ constexpr uint32_t kEntryPriceItem = 597;
 constexpr uint32_t kOpenParkItem = 599;
 constexpr uint32_t kCloseParkItem = 600;
 constexpr uint32_t kSetPatrolItem = 603;
+constexpr uint32_t kEditPatrolItem = 604;
 constexpr uint32_t kClearPatrolItem = 605;
 constexpr uint32_t kTrainItem = 606;
 constexpr uint32_t kFireItem = 608;
+// "Hire another janitor" and the rest, by Park::StaffKind; the items above
+// are the janitors', which read the same as the other kinds'.
+constexpr std::array<uint32_t, Park::kStaffKinds> kHireAnotherItems{621, 611, 648, 639, 630, 657};
 constexpr uint32_t kBuyAnotherItem = 514;
 constexpr uint32_t kDeleteItem = 516;
 constexpr uint32_t kBuyUpgradeItem = 529;
@@ -2018,6 +2022,19 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
     int menuObject = -1;
     int menuStaff = 0;
     std::optional<Park::Cell> menuLitter;
+    auto openStaffMenu = [&](int staff, int x, int y) {
+        const Park::StaffMember *m = park.staffMember(staff);
+        if (!m)
+            return;
+        menuStaff = staff;
+        menuObject = -1;
+        menuLitter.reset();
+        std::vector<uint32_t> items{m->patrolling ? kEditPatrolItem : kSetPatrolItem};
+        if (m->patrolling)
+            items.push_back(kClearPatrolItem);
+        items.insert(items.end(), {kTrainItem, kFireItem, kHireAnotherItems[size_t(m->kind)]});
+        screen.popup().open(screen.hireWindow().nameOf(m->kind, m->name), items, x, y);
+    };
     // The track add-ons "Upgrade Ride" offers, by their places in it; one
     // chosen, to be placed over its ride's track, and its ride.
     std::vector<int> upgradeAddOns;
@@ -2313,7 +2330,8 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                                     --queueLaying;
                             }
                         } else if (menuStaff) {
-                            if (item == kSetPatrolItem) {
+                            const Park::StaffMember *m = park.staffMember(menuStaff);
+                            if (item == kSetPatrolItem || item == kEditPatrolItem) {
                                 patrolling = menuStaff;
                                 patrolCorner.reset();
                             } else if (item == kClearPatrolItem) {
@@ -2322,6 +2340,10 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                                 screen.chooseAbility(park, menuStaff);
                             } else if (item == kFireItem) {
                                 park.fire(menuStaff);
+                            } else if (m && std::find(kHireAnotherItems.begin(), kHireAnotherItems.end(), item) !=
+                                                kHireAnotherItems.end()) {
+                                screen.staffWindow().close();
+                                screen.hireWindow().open(park, m->kind);
                             }
                         } else if (item == kEntryPriceItem) {
                             screen.gateWindow().open();
@@ -2365,11 +2387,12 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                         }
                 } else if (screen.staffWindow().isOpen()) {
                     screen.staffWindow().handle(ev, park);
-                    if (const int staff = screen.staffWindow().takeTraining())
-                        screen.chooseAbility(park, staff);
+                    if (screen.staffWindow().takeMenu())
+                        openStaffMenu(screen.staffWindow().staff(), mouseX, mouseY);
                 } else if (screen.staffList().isOpen()) {
                     if (screen.staffList().handle(ev, park) == WindowResult::kChose)
-                        screen.staffWindow().open(screen.staffList().chosen());
+                        if (const Park::StaffMember *m = park.staffMember(screen.staffList().chosen()))
+                            screen.staffWindow().open(m->id, m->wage);
                 } else if (screen.trainingWindow().isOpen()) {
                     screen.trainingWindow().handle(ev);
                 } else if (screen.staffFinance().isOpen()) {
@@ -2536,16 +2559,10 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                     continue;
                 }
                 if (staff) {
-                    if (left) {
-                        screen.staffWindow().open(staff);
-                    } else {
-                        menuStaff = staff;
-                        const Park::StaffMember *m = park.staffMember(staff);
-                        screen.popup().open(
-                            m ? screen.hireWindow().nameOf(m->kind, m->name) : std::string(),
-                            {m && m->patrolling ? kClearPatrolItem : kSetPatrolItem, kTrainItem, kFireItem}, mouseX,
-                            mouseY);
-                    }
+                    if (!left)
+                        openStaffMenu(staff, mouseX, mouseY);
+                    else if (const Park::StaffMember *m = park.staffMember(staff))
+                        screen.staffWindow().open(staff, m->wage);
                     continue;
                 }
                 // "Hold the Ctrl key and click on an item to quickly buy

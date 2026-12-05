@@ -46,10 +46,11 @@ checked on the frames where they change Reluva.
 - **Loans** (`ch011` 6:18): the Loans window's repayments and totals are
   those of the formula worked out from the save
   ([finance.md](../systems/finance.md)).
-- **Options** and **Special Ride: <name>** windows (`ch006` 3:16,
-  `ch011` 15:04, `ch012` 12:36): laid out as the game's
-  ([options.md](../systems/options.md),
-  [special-rides.md](../systems/special-rides.md#activating)).
+- **Options**, **Special Ride: <name>** and **a member of staff's**
+  windows (`ch006` 3:16, `ch011` 15:04, `ch012` 12:36, `ch010` 2:10):
+  laid out as the game's ([options.md](../systems/options.md),
+  [special-rides.md](../systems/special-rides.md#activating),
+  [staff.md](../systems/staff.md#the-windows)).
 - **Hiring** (`ch007` 0:52, `ch008` 2:11): nothing charged; the window
   closes and the new hire is dropped on the path by hand, which Reluva
   doesn't do yet ([staff.md](../systems/staff.md)).
@@ -58,12 +59,6 @@ checked on the frames where they change Reluva.
 
 Windows whose layout Reluva guessed, as they are:
 
-- **A member of staff** (`ch007` 3:17, `ch010` 2:10): titled with their
-  name; their sprite turning; the wage with − and +; Experience level,
-  Employed for (days), Supplying agency, Special ability, Motivation,
-  Happiness, Energy, Current status; a bar with their thought; its menu
-  View activity details, Edit (or Set) patrol area, Clear patrol area,
-  Send for training, Move, Fire, Follow, Hire another <kind>.
 - **List All Staff** (`ch008` 3:48): "All Janitors"...; Name, Experience,
   Monthly Wage, Ability, Happiness, Energy; then Current status, the
   kind's happiness and all staff's.

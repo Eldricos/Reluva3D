@@ -864,7 +864,7 @@ int cmdWindowShot(int argc, char **argv) {
     else if (which == "gates")
         screen.gateWindow().open();
     else if (which == "staff" && !park.staff().empty())
-        screen.staffWindow().open(park.staff()[0].id);
+        screen.staffWindow().open(park.staff()[0].id, park.staff()[0].wage);
     else if (which == "list")
         screen.staffList().open(Kind::kJanitor);
     else if (which == "training")

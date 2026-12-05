@@ -173,23 +173,37 @@ month's first day the park pays their wages.
 
 ### The windows
 
-The recording opens no staff window but the hiring one; these are laid
-out in its and the attraction window's style, with the interface's
-pieces (`b_minus`, `b_plus`, `b_train`, `b_fire`, `b_arleft`,
-`b_arright`), their strings `UITEXT`'s *(guessed)*:
+The first recording opens no staff window but the hiring one; the
+second opens a member of staff's and their menu (`ch007` 3:17, `ch010`
+2:10). The others are laid out in the hiring window's style, with the
+interface's pieces, their strings `UITEXT`'s *(guessed)*:
 
-- **A member of staff's**, clicking them: their sprite turning; employed
-  since (190), monthly wage (191) with − and +, current status (192, the
-  states of `STAFFSTATES.str`: idle, looking for work, working, resting,
-  on strike, researching, training), experience, energy,
-  happiness and motivation as bars (193 to 196), their agency (197); train
-  and fire.
+- **A member of staff's**, clicking them, as the second recording's
+  *(confirmed)*: titled with their name; their sprite turning in a frame;
+  under it, on its own panel (`staffinlay`), the wage in a blue box
+  between − and +, "Monthly wage" (191) below; then experience level
+  (193, a bar), employed for (190, "{19} days", 945 and 946 *(guessed)*:
+  the recording's "218 days"), supplying agency (197), special ability
+  (198, or "None", 36 *(guessed)*), motivation, happiness and energy (196,
+  195, 194, bars) and current status (192, the states of
+  `STAFFSTATES.str`: idle, looking for work, working, resting, on strike,
+  researching, training); a bar for their thought (`thoughbox1`), empty in
+  the recording; at the foot the menu button (`b_options`), the arrows,
+  the tick and the cross. The menu button opens their menu; the arrows
+  step through the others of their kind *(guessed)*; the cross puts back
+  the wage the window opened with *(guessed)*. The recording's happiness
+  bar is blue to brown, not red to green.
 - **Litter's menu**, right-clicking trash, vomit or a stink bomb: "Call
   janitor" (517) sends the nearest janitor free to sweep it up, stink
   bombs too ([park.md](park.md#menus-and-tooltips)).
-- **Their menu**, right-clicking them: set or clear their patrol area
-  (603, 605), send for training (606), fire (608). Training, from here
-  or their window, opens **Select Ability To Learn** (705): a list of
+- **Their menu**, right-clicking them or their window's menu button: in
+  the recording *(confirmed)* View activity details, Set (or Edit) patrol
+  area, Clear patrol area, Send for training, Move, Fire, Follow, Hire
+  another <kind> (602 to 611 for a janitor; 613 to 657 the other kinds',
+  without Edit). Reluva offers set or edit (603, 604), clear while they
+  patrol (605), training (606), fire (608) and hire another, which opens
+  the hiring window on their kind: each kind's own line for that, the
+  janitors' for the rest, which read the same. Training opens **Select Ability To Learn** (705): a list of
   abilities, a row picked, OK and cancel.
 - **List All Staff** (829): a tab a kind; name, monthly wage, skill,
   happiness (234 to 237), the average happiness (238); a row chosen and
@@ -222,18 +236,21 @@ staff (`ability` a guard's abilities to learn, `employee` the obstacles'
 (`tpw.unit.park`) set the pools from settings built in the test, hire,
 pay, and have a janitor sweep up a kiosk's litter; break a ride for an
 engineer to mend, dry a plant for a gardener to water, train in a
-chosen ability, set
-patrols and wages, answer a wage demand, and strike; and see a
-scientist's experience grow by the month.
+chosen ability, set patrols and wages, answer a wage demand, and strike;
+and see a scientist's experience grow by the month. `tpw.unit.ui` clicks
+a member's window's wage, arrows and menu button.
 
 ## Sources and checks
 
 - **Where the facts come from:** the general settings and their
   comments; the string tables; the interface's models; the recording's
-  window at 11:06.
+  window at 11:06; the second recording's member of staff at `ch010`
+  2:10.
 - **How it was checked:** `hire-shot` beside the recording at 11:06: its
   pieces within a few pixels, the wages the same two sums; `park-shot`
-  with two janitors over 25 minutes: 3 litter left against 21 without.
+  with two janitors over 25 minutes: 3 litter left against 21 without;
+  `window-shot staff` beside the second recording's frame, scaled to 640
+  by 480.
 
 ## Open questions
 

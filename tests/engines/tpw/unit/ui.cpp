@@ -606,6 +606,71 @@ void testWindowTipsAndAlike(const std::filesystem::path &tmp) {
     CHECK(!park.objects()[0].open && !park.objects()[1].open);
 }
 
+// A member of staff's window: − and + change the wage, the cross puts
+// back the one it opened with; the arrows step round those of their kind;
+// the menu button asks for their menu.
+void testStaffWindow(const std::filesystem::path &tmp) {
+    const std::filesystem::path data = tmp / "game" / "Data";
+    const auto text = [](const std::filesystem::path &path, const std::string &s) {
+        test::writeFile(path, std::vector<uint8_t>(s.begin(), s.end()));
+    };
+    text(data / "levels" / "Standard.sam",
+         "BankAccountInfo.InitialCash 1000\r\nStaffPoolInfo.BeginningNumberOfHandymen 3\r\n"
+         "StaffPoolInfo.AvgExperienceOfHandymen 20000\r\nStaffPoolInfo.AvgWageDifference 0\r\n"
+         "StaffAgencies[0].RequiredPromotionLevel 0\r\nStaffAgencies[0].InitialWageModifier 10\r\n"
+         "StaffAgencies[0].InitialExperienceModifier 0\r\n");
+    text(data / "missions" / "miss00.sam", "Info.Number 0\r\n");
+    const std::filesystem::path world = data / "levels" / "science";
+    constexpr int kSide = 8;
+    tpw::testing::Bytes tiles(size_t(kSide) * kSide, 0);
+    for (int x = 0; x < 7; ++x)
+        tiles[size_t(x) * kSide + 4] = 8;
+    test::writeFile(world / "terrain" / "base.map", tpw::testing::makeAttributeMap(kSide, kSide, tiles));
+    SearchSet files;
+    std::vector<std::string> warnings;
+    CHECK(!tpw::mountGame(files, tmp / "game", warnings));
+    tpw::Park park;
+    CHECK(!park.load(files, "levels/science", 0));
+    for (int i = 0; i < 2; ++i)
+        CHECK(park.hire(tpw::Park::StaffKind::kJanitor, 0) == tpw::Park::Hiring::kHired);
+    if (park.staff().size() != 2)
+        return;
+    const int first = park.staff()[0].id;
+    const int second = park.staff()[1].id;
+    const int wage = park.staff()[0].wage;
+
+    using tpw::StaffWindow;
+    StaffWindow window;
+    window.open(first, wage);
+    auto click = [&](StaffWindow::Control c) {
+        Event ev;
+        ev.type = EventType::kMouseDown;
+        ev.button = MouseButton::kLeft;
+        const tpw::ScreenRect r = StaffWindow::placeOf(c);
+        ev.mouseX = r.x + r.w / 2;
+        ev.mouseY = r.y + r.h / 2;
+        return window.handle(ev, park);
+    };
+    click(StaffWindow::Control::kPlus);
+    click(StaffWindow::Control::kPlus);
+    CHECK(park.staffMember(first)->wage == wage + 2);
+    CHECK(click(StaffWindow::Control::kCancel) == tpw::WindowResult::kClosed && !window.isOpen());
+    CHECK(park.staffMember(first)->wage == wage);
+
+    window.open(first, wage);
+    click(StaffWindow::Control::kNext);
+    CHECK(window.staff() == second);
+    click(StaffWindow::Control::kNext);
+    CHECK(window.staff() == first);
+    click(StaffWindow::Control::kPrevious);
+    CHECK(window.staff() == second);
+    click(StaffWindow::Control::kMenu);
+    CHECK(window.takeMenu() && !window.takeMenu() && window.isOpen());
+    click(StaffWindow::Control::kMinus);
+    CHECK(click(StaffWindow::Control::kOk) == tpw::WindowResult::kClosed &&
+          park.staffMember(second)->wage == park.staffMember(first)->wage - 1);
+}
+
 // The Hire Staff window's clicks: an empty pool hires nobody; scientists
 // want a research room; its tabs change the kind; cancel closes it.
 void testHireWindow() {
@@ -941,5 +1006,6 @@ static const reluva::test::Suite
                               {"object-names", [](const std::filesystem::path &) { testObjectNames(); }},
                               {"window-tips", [](const std::filesystem::path &tmp) { testWindowTipsAndAlike(tmp); }},
                               {"hire-window", [](const std::filesystem::path &) { testHireWindow(); }},
+                              {"staff-window", [](const std::filesystem::path &tmp) { testStaffWindow(tmp); }},
                               {"park-windows", [](const std::filesystem::path &) { testParkWindows(); }},
                           });

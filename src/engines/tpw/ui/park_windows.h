@@ -60,8 +60,8 @@ public:
     int paragraph(Surface &screen, int x, int y, int width, const std::string &s) const;
     /** A rating as a bar, 0 to 1: the stat bars' picture's red to green. */
     void bar(Surface &screen, int x, int y, int width, float level) const;
-    /** A button: minus, plus, the door, fire, train, OK, cancel, close, the arrows. */
-    enum class Button { kMinus, kPlus, kDoor, kFire, kTrain, kOk, kCancel, kClose, kLeft, kRight };
+    /** A button: minus, plus, the door, fire, train, OK, cancel, close, the arrows, a window's menu. */
+    enum class Button { kMinus, kPlus, kDoor, kFire, kTrain, kOk, kCancel, kClose, kLeft, kRight, kMenu };
     void button(Surface &screen, Button b, const ScreenRect &r, size_t state) const;
     /** A column's header button with its label. */
     void header(Surface &screen, const ScreenRect &r, const std::string &label) const;
@@ -127,7 +127,7 @@ private:
     LoadedModel _window;
     LoadedModel _frame;
     LoadedModel _header;
-    std::array<LoadedModel, 10> _buttons;
+    std::array<LoadedModel, 11> _buttons;
     std::array<LoadedModel, Park::kStaffKinds> _tabs;
     image::Image _bar;
     CharacterSet _characters;
@@ -249,24 +249,26 @@ private:
 };
 
 /**
- * A member of staff's window: their ratings and wage, which − and +
- * change; train asks what they're to learn (takeTraining), if they may
- * go; fire lets them go.
+ * A member of staff's window, as the second recording's: their sprite
+ * turning, their wage with − and +, their ratings, a bar for their
+ * thought; the menu button opens the menu their right click does, the
+ * arrows step through the others of their kind, the tick keeps the wage
+ * and the cross puts it back.
  */
 class StaffWindow {
 public:
-    enum class Control { kNone, kMinus, kPlus, kTrain, kFire, kOk, kClose };
-    void open(int staff) {
+    enum class Control { kNone, kMinus, kPlus, kMenu, kPrevious, kNext, kOk, kCancel, kClose };
+    void open(int staff, int wage) {
         _open = true;
         _staff = staff;
-        _message = 0;
+        _openedWage = wage;
     }
     void close() { _open = false; }
     bool isOpen() const { return _open; }
     int staff() const { return _staff; }
     WindowResult handle(const Event &ev, Park &park);
-    /** The member of staff train was clicked for, once, if they may go for training; 0 for none. */
-    int takeTraining() { return std::exchange(_training, 0); }
+    /** Whether the menu button was clicked, once: the screen opens the member's menu. */
+    bool takeMenu() { return std::exchange(_menu, false); }
     void advance(uint32_t ms) { _clock += ms; }
     void draw(Surface &screen, const WindowKit &kit, const Park &park, const HireWindow &names) const;
     static ScreenRect placeOf(Control control);
@@ -274,8 +276,8 @@ public:
 private:
     bool _open = false;
     int _staff = 0;
-    uint32_t _message = 0; // a training refusal's, UITEXT's
-    int _training = 0;
+    int _openedWage = 0;
+    bool _menu = false;
     Control _over = Control::kNone;
     uint32_t _clock = 0;
 };
