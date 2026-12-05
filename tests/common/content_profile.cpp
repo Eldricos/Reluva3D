@@ -2493,6 +2493,10 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     CHECK(!inspectPublishedSaveMigration(root / "private-nested", {}, nestedOutput, 64));
 #endif
     CHECK(!inspectPublishedSaveMigration(root / "published", {}, prepared, 64));
+    auto sameSizeEvidence = prepared;
+    sameSizeEvidence[0].bytes[0] ^= 1;
+    CHECK(inspectPublishedSaveMigration(root / "published", {}, sameSizeEvidence, 64));
+    CHECK(!inspectPublishedSaveMigration(root / "published", {}, prepared, 64));
     ContentSaveInspection evidence;
     CHECK(!inspectSaveMigrationEvidence(root / "not-published", {}, prepared, 64, evidence));
     CHECK(evidence.state == ContentSaveInspectionState::kAbsent);
@@ -2605,6 +2609,9 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     auto differentEvidence = prepared;
     differentEvidence[0].bytes[0] ^= 1;
     CHECK(inspectSaveCompletionReceipt(receipt, paths.saves, root / "recorded", {}, differentEvidence, 64));
+    CHECK(inspectSaveCompletionReceipt(receipt, paths.saves, root / "recorded", {}, prepared, 7));
+    CHECK(inspectSaveCompletionReceipt(receipt, root / "other-source", root / "recorded", {}, prepared, 64));
+    CHECK(!inspectSaveCompletionReceipt(receipt, paths.saves, root / "recorded", {}, prepared, 64));
     CHECK(publishContentSaveMigration(paths.saves, root / "receipt-reuse", {}, observation, prepared, 64, {}, &receipt)
               .state == ContentSavePublicationState::kRefused);
     CHECK(!std::filesystem::exists(root / "receipt-reuse"));
