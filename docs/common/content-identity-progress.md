@@ -2204,6 +2204,81 @@ Fresh CI is required. Final decision reconciliation and
 platform/owner dispositions remain open. These targeted
 checks do not establish non-cooperating writer exclusion.
 
+### R1 consolidated decision reconciliation at 6eb3cea
+
+CI 47570362152 on 6eb3cea passed 20 jobs, failed Code style
+(two lines in content_profile.cpp), and skipped macOS and
+Commits. Windows 145831550617 and Linux 145831550631 each
+reported zero failures out of 262 CTest entries, including
+identity, profile and transfer. This verifies the accumulated
+3b4fe46, c32bc57, 7a7f5f0 and 9aa52bd changes. Formatting
+remains deferred, not waived.
+
+The following reconciles all 48 indexed decisions against
+the preceding selected source, fixture and correction evidence.
+"Reviewed" means targeted evidence exists and no new correction
+was identified in that review; it does not mean exhaustive
+coverage or owner acceptance. Residual obligations are explicit.
+
+| Decision | Current evidence and residual obligation |
+|---|---|
+| A1 | Reviewed stable identities; engine integration later |
+| A2 | Reviewed bounded allocation; c32bc57 final authority checks |
+| A3 | Reviewed explicit associations; R2-R4 integration |
+| A4 | Reviewed physical folder diagnostics; conditional alias coverage |
+| A5 | Reviewed removal and retained records; a2eeff0; caller coordination |
+| A6 | Reviewed relocation; d166e80 and f0dc1d7; R6 fingerprints |
+| A7 | Reviewed metadata reconciliation; R2 integration |
+| A8 | Reviewed schema and embedded conversion; real-data conversion conditional |
+| B1 | Reviewed strict managed INI |
+| B2 | Reviewed named limits and oversized generation refusal |
+| B3 | Selected schema and extension evidence; later capability semantics |
+| B4 | Reviewed managed encoding; host equivalence limits |
+| B5 | Reviewed selection states; R3 effective release |
+| B6 | Reviewed dedicated profiles; c32bc57; Phase 2 integration |
+| B7 | Reviewed migration; 7a7f5f0 and 9aa52bd |
+| B8 | Reviewed explicit lifecycle dispositions; Phase 2 UI |
+| C1 | Reviewed previous generation retention |
+| C2 | Reviewed interruption evidence; bounded durability disposition |
+| C3 | Reviewed native locks; macOS and coordination dispositions |
+| C4 | Reviewed stale snapshots and revisions; c32bc57 |
+| C5 | Reviewed inspection-bound recovery; 4bc3679 |
+| C6 | Reviewed quarantine and bounded oversized evidence |
+| C7 | Reviewed access metadata and sync; privileged SACL and durability dispositions |
+| C8 | Reviewed reservation and interruption; 3b4fe46 and 9aa52bd; coordination disposition |
+| D1 | Reviewed typed storage roots; integration later |
+| D2 | Reviewed protected boundaries; 6c9724d; complete inventory disposition |
+| D3 | Reviewed alias boundaries; full Unicode equivalence unresolved |
+| D4 | Reviewed compatibility namespace layout; engine semantics later |
+| D5 | Reviewed retention eligibility; deletion authority later |
+| D6 | Reviewed save evidence and receipts; 95b41dd; engine recognition later |
+| D7 | Reviewed lifetime classification; runtime cleanup later |
+| D8 | Reviewed temporary vanilla layout; runtime enforcement later |
+| E1 | Reviewed portable fields and exclusions; later feature semantics |
+| E2 | Reviewed last-known export and missing-copy evidence |
+| E3 | Reviewed exact candidate proposals; R3 compatibility |
+| E4 | Reviewed explicit resolution; Phase 2 confirmation UI |
+| E5 | Reviewed manifestless hints; R6 fingerprints |
+| E6 | Reviewed draft recovery and dispositions; 3b4fe46 |
+| E7 | Reviewed separation from activation; R3/R6 authorization |
+| E8 | Reviewed fresh import and checked update; caller coordination |
+| F1 | Correction scope maintained; no later-package release |
+| F2 | Selected decision and fixture mapping reconciled; owner evidence disposition |
+| F3 | Permanent failure injection evidence; bounded durability |
+| F4 | Three suites passed on current Linux/Windows candidate |
+| F5 | Linux/Windows verified; native macOS outstanding |
+| F6 | Mechanical formatting outstanding; R7 commit compliance retained |
+| F7 | R2/R8 and Phase 2 gates retained |
+| F8 | Explicit owner acceptance outstanding |
+
+This is a ledger reconciliation of prior targeted reviews, not
+a new exhaustive source audit. The earlier nine disposition
+groups remain applicable. Before requesting final acceptance,
+complete mechanical cleanup, verify the resulting candidate,
+and resolve or explicitly defer the platform and contract
+dispositions with the owner. No functional failure is observed
+in current CI, and no support claim is expanded.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
