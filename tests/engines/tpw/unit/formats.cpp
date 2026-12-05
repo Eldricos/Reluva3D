@@ -554,9 +554,9 @@ void testOmp() {
     CHECK(objects.objects().size() == 2 && objects.includes() == std::vector<std::string>{"par.h"});
     if (objects.objects().size() == 2) {
         const ObjectMap::Object &a = objects.objects()[0];
-        CHECK(a.kind == 1 && a.number == 3 && std::fabs(a.position[0] - 330.1f) < 1e-3f && a.radius == 35);
+        CHECK(a.kind == 1 && a.sound == 3 && std::fabs(a.position[0] - 330.1f) < 1e-3f && a.radius == 35);
         const ObjectMap::Object &c = objects.objects()[1];
-        CHECK(c.variant == 20 && c.position[1] == 17 && c.extra[1] == -66);
+        CHECK(c.particle == 20 && c.position[1] == 17 && c.extra[1] == -66);
     }
     CHECK(objects.parse(Bytes(b.begin(), b.begin() + 100)));
     CHECK(objects.parse(Bytes(b.begin(), b.end() - 3)));

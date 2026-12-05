@@ -14,20 +14,20 @@ namespace reluva::tpw {
 
 /**
  * A world's placed objects (`scape.omp`, "OBJ_"), as SimCoaster's
- * `Data/levels/arabian/scape.omp`: points in the world, each with a kind,
- * a number and a radius. Sound and particle emitters, it seems: see
- * docs/engines/tpw/games/simcoaster/formats/omp.md.
+ * `Data/levels/arabian/scape.omp`: the world's own sounds and particles,
+ * placed in it: the rivers' and the sea's sounds, the Polar Zone's
+ * waterfall. See docs/engines/tpw/games/simcoaster/formats/omp.md.
  */
 class ObjectMap {
 public:
     /** An object placed in the world. */
     struct Object {
-        uint32_t kind = 0;    // 1, 2 or 3: a sound at a point, particles, a sound at the entrance (inferred)
-        uint32_t variant = 0; // 0 or 1 for kinds 1 and 3; 20 for kind 2: not worked out
-        uint32_t number = 0;  // a sound or effect's, perhaps: 3, 7, 139...
-        gfx::Vec3 position{}; // in the models' units, from the park's corner
-        float radius = 0;     // in the models' units
-        /** Two more numbers, in thousandths as the others: 100 and -100 for most of kind 3. */
+        uint32_t kind = 0;     // 1 and 3 sounds (how they differ isn't known), 2 particles
+        uint32_t particle = 0; // an effect of Particle/Tp2.plb; 0 for none
+        uint32_t sound = 0;    // an effect of global/sound's ambient category; 0 for none
+        gfx::Vec3 position{};  // in the models' units, from the park's corner
+        float radius = 0;      // in the models' units
+        /** Two more numbers, in thousandths as the others: 100 and -100 for most of kind 3; not worked out. */
         float extra[2] = {};
     };
 

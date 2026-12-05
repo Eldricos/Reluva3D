@@ -11,7 +11,11 @@
 #include "engines/tpw/formats/attribute_map.h"
 #include "engines/tpw/formats/lnd.h"
 #include "engines/tpw/formats/omp.h"
+#include "engines/tpw/formats/plb.h"
+#include "engines/tpw/formats/sdt.h"
+#include "engines/tpw/formats/sound_map.h"
 #include "engines/tpw/game_files.h"
+#include "engines/tpw/sound_effects.h"
 #include "engines/tpw/ui/world_view.h"
 #include "image/image.h"
 
@@ -27,6 +31,46 @@ using namespace reluva::tool;
 using reluva::tpw::AttributeMap;
 using reluva::tpw::Land;
 using reluva::tpw::ObjectMap;
+
+constexpr const char *kAmbientFolder = "global/sound";
+
+// The names the objects' numbers stand for: the particle effects', and the
+// first sound of each of the global ambient category's effects.
+struct ObjectNames {
+    std::vector<std::string> particles;
+    reluva::tpw::SoundMap ambient;
+    std::vector<reluva::tpw::SoundBank> banks; // by the map's bank
+
+    void load(const reluva::SearchSet &files) {
+        std::vector<uint8_t> data;
+        reluva::tpw::ParticleLibrary library;
+        if (!files.read("Particle/Tp2.plb", data) && !library.parse(data))
+            for (const auto &e : library.effects())
+                particles.push_back(e.name);
+        std::vector<uint8_t> banksData;
+        if (files.read(std::string(kAmbientFolder) + "/cat_ambientSFX.map", data) ||
+            files.read(std::string(kAmbientFolder) + "/cat_ambientBANK.map", banksData) ||
+            ambient.parse(data, banksData))
+            return;
+        for (const std::string &bank : ambient.banks()) {
+            banks.emplace_back();
+            if (!files.read(reluva::tpw::soundBankFile(kAmbientFolder, bank), data))
+                (void)banks.back().parse(std::move(data));
+        }
+    }
+
+    std::string particle(uint32_t id) const { return id < particles.size() ? particles[id] : "?"; }
+
+    std::string sound(uint32_t id) const {
+        const auto *effect = ambient.find(id);
+        if (!effect || effect->groups.empty() || effect->groups[0].sounds.empty())
+            return "not an ambient sound";
+        const auto &first = effect->groups[0].sounds[0];
+        if (first.bank >= banks.size() || first.entry >= banks[first.bank].entries().size())
+            return "?";
+        return banks[first.bank].entries()[first.entry].name;
+    }
+};
 
 // Every world's ground, attribute map and placed objects read: their
 // sizes, each object, with a checksum of them all.
@@ -46,6 +90,8 @@ int cmdTerrainCheck(int argc, char **argv) {
     int grounds = 0;
     int maps = 0;
     int objectMaps = 0;
+    ObjectNames names;
+    names.load(files);
     for (const std::string &name : files.list()) {
         const std::string lower = reluva::fs::toLower(name);
         const bool isGround = lower.size() > 4 && lower.compare(lower.size() - 4, 4, ".lnd") == 0;
@@ -69,9 +115,11 @@ int cmdTerrainCheck(int argc, char **argv) {
             ++objectMaps;
             std::printf("%s: %zu objects\n", name.c_str(), objects.objects().size());
             for (const ObjectMap::Object &o : objects.objects()) {
-                std::printf("  kind %u, %u, number %u at %.1f %.1f %.1f, radius %.1f, %.1f %.1f\n", o.kind, o.variant,
-                            o.number, double(o.position[0]), double(o.position[1]), double(o.position[2]),
-                            double(o.radius), double(o.extra[0]), double(o.extra[1]));
+                std::printf("  kind %u, particle %u (%s), sound %u (%s) at %.1f %.1f %.1f, radius %.1f, %.1f %.1f\n",
+                            o.kind, o.particle, names.particle(o.particle).c_str(), o.sound,
+                            o.sound ? names.sound(o.sound).c_str() : "none", double(o.position[0]),
+                            double(o.position[1]), double(o.position[2]), double(o.radius), double(o.extra[0]),
+                            double(o.extra[1]));
                 all.update(&o, sizeof(o));
             }
             continue;

@@ -62,11 +62,11 @@ None yet.
   the Park Map opened on the rides' ratings, by guess; and what most of
   the Park Map's choices draw ([park-windows.md](systems/park-windows.md)).
 
-- **`scape.omp`'s objects are sound and particle emitters**: kind 1
-  runs along the rivers, kind 3 sits at the entrance, and the file names
-  a particle library's and the sound events' definitions
-  ([omp.md](formats/omp.md)). Hearing a world's river by its bank in
-  the running game would settle it.
+- **`scape.omp`'s numbers are particle and ambient sound effects**:
+  the Polar Zone's waterfall has the "WaterFall" particles and the
+  `watfall` sound side by side, the stream has running water, and the
+  rest fit where they stand ([omp.md](formats/omp.md)). Hearing a
+  world's river by its bank in the running game would settle it.
 - **Animations run 25 frames a second**: so the front end's camera path
   keeps time with the recording, its doors opening and its globe rising
   when the recording's do

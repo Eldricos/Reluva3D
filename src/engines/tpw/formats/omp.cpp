@@ -37,8 +37,8 @@ Error ObjectMap::parse(const std::vector<uint8_t> &data) {
         const size_t at = 12 + i * size;
         Object o;
         o.kind = le32(data, at);
-        o.variant = le32(data, at + 4);
-        o.number = le32(data, at + 8);
+        o.particle = le32(data, at + 4);
+        o.sound = le32(data, at + 8);
         o.position = {thousandths(data, at + 12), thousandths(data, at + 16), thousandths(data, at + 20)};
         o.radius = thousandths(data, at + 24);
         o.extra[0] = thousandths(data, at + 28);

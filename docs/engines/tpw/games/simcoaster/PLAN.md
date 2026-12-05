@@ -43,17 +43,17 @@ format or system worked out.
    [sound-maps.md](formats/sound-maps.md)), movies
    ([tgq.md](formats/tgq.md)) and files; the opening as a recording shows
    it ([opening.md](systems/opening.md)).
-6. **Models and the park** (done; the ground's real painting, the
-   placed objects' meaning and how the game draws its sky left
-   open): the models (`.MD2`, Bullfrog's own: read and drawn in the
+6. **Models and the park** (done; the ground's real painting and how
+   the game draws its sky left open): the models (`.MD2`, Bullfrog's
+   own: read and drawn in the
    viewer, [md2.md](formats/md2.md); their animations' moves of whole
    parts, vertices and texture coordinates played, [md2-animation.md](formats/md2-animation.md)) and their
    height maps (`.hmp`: read,
    [hmp.md](formats/hmp.md)); the worlds' terrain (the surroundings, the
    park's ground and attribute maps: read and drawn,
    [lnd.md](formats/lnd.md), the ground's painting guessed); the placed
-   objects (`scape.omp`, sound and particle emitters it seems: read and
-   drawn as markers, [omp.md](formats/omp.md)); and the skies (drawn by
+   objects (`scape.omp`, the world's ambient sounds and particles: read
+   and drawn as markers, [omp.md](formats/omp.md)); and the skies (drawn by
    a guess, [sky.md](systems/sky.md)): an empty park drawn in 3D in the
    viewer.
 7. **The ride scripts** (done; the ride commands' numbers, the time
@@ -104,12 +104,13 @@ format or system worked out.
 10. **Coasters:** the designer, riding them, the coaster files (`.cos`)
     and importing them.
 11. **Sound and the rest:** the parks' music, following their state; the
-    rides' and the park's sounds; the advisor's lip-sync (`lips.wad`);
-    QSound's 3D sound on Reluva's mixer, placed in the park; the park's
-    particles (`.plb`); the postcards. Done already: the front end's
-    music, speech and sounds (phase 8), the advisor's speech in the
-    park, the weather by guessed rolls ([weather.md](systems/weather.md))
-    and the postcard font (phase 3).
+    rides' and the park's sounds, the placed objects' among them; the
+    advisor's lip-sync (`lips.wad`); QSound's 3D sound on Reluva's
+    mixer, placed in the park; the park's particles (`.plb`); the
+    postcards. Done already: the front end's music, speech and sounds
+    (phase 8), the advisor's speech in the park, the weather by guessed
+    rolls ([weather.md](systems/weather.md)) and the postcard font
+    (phase 3).
 
 ## Decisions
 
