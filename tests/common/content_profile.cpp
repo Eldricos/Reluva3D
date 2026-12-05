@@ -2003,6 +2003,8 @@ void testRecoveryDomainValidation(const std::filesystem::path &tmp) {
     });
     CHECK(rejected.state == ConfigSaveState::kFailed);
     CHECK(rejected.preservedPath.empty());
+    CHECK(backup.get("profile", "name") == "old");
+    CHECK(backup.get("profile", "revision") == originalRevision);
     Config read;
     CHECK(!read.loadStrict(path));
     CHECK(read.get("profile", "name") == "new");
@@ -2017,6 +2019,8 @@ void testRecoveryDomainValidation(const std::filesystem::path &tmp) {
         [&](const Config &) { return permitted ? Error::success() : Error::fail("Synthetic domain change"); });
     CHECK(late.state == ConfigSaveState::kFailed);
     CHECK(late.preservation == ConfigPreservationState::kVerified);
+    CHECK(backup.get("profile", "name") == "old");
+    CHECK(backup.get("profile", "revision") == originalRevision);
     CHECK(!read.loadStrict(path));
     CHECK(read.get("profile", "name") == "new");
     CHECK(!backup.restoreBackup(path, "profile", {}));
