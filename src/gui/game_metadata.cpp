@@ -20,6 +20,9 @@ Record parse(const std::string &text) {
     while (std::getline(input, line)) {
         if (!line.empty() && line.back() == '\r')
             line.pop_back();
+        for (unsigned char c : line)
+            if ((c < 32 && c != '\t') || c == 127)
+                return {};
         const auto first = line.find_first_not_of(" \t");
         if (first == std::string::npos || line[first] == '#' || line[first] == ';')
             continue;

@@ -63,6 +63,8 @@ void testMetadata(const fs::path &) {
     CHECK(metadata::parse("[game]\r\ntitle=a=b\r\nlanguages=\r\n").at("title") == "a=b");
     CHECK(metadata::parse("[game]\ntitle=a\ntitle=b\n").empty());
     CHECK(metadata::parse("title=a\n").empty());
+    CHECK(metadata::parse("[game]\ntitle=a\x7f\n").empty());
+    CHECK(metadata::parse("[game]\ntitle=a\x01\n").empty());
     CHECK(metadata::parse("[game]\ninvalid line\n").empty());
     CHECK(metadata::parse("[game]\n[other]\ntitle=a\n").empty());
     CHECK(!metadata::valid(metadata::parse("[game]\ntitle=a\n")));
