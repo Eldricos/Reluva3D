@@ -692,7 +692,10 @@ object writer ([text-object.md](../formats/text-object.md)):
     each, its `Inventory` of `CStarTrekInventoryItemHolder`s, an item's
     `Count` -1 for none); `Mission Time`, `Current Mission` and `Next
     Mission` ("Mission 03/Mission 03"); `Current Objectives` (the
-    mission's objective manager as it stands); `Discovered Items`, an `Is
+    mission's objective manager as it stands, a protect's or rescue's
+    `$instigator` written as the officer's name, as a retail save has
+    `WhoToProtect=Marcus Refelian`; one saved as `$instigator` showed
+    "Rescue $instigator" in the program's list); `Discovered Items`, an `Is
     Discovered` for each item definition, in the order of their names
     with their folders under `Item Definitions` ("Enemy Weapons/Borg
     Gun"), a name that begins another first: a new game's 60 are each

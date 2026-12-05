@@ -1140,6 +1140,16 @@ void testWrittenOriginal(const std::filesystem::path &tmp) {
     state.clock = 100.0;
     state.campaign.score = 250;
     state.discovered = {true, false};
+    // A rescue of "$instigator", whom it's of named by then.
+    TextObject manager;
+    TextObject rescue;
+    CHECK(!readTextObject("CMissionObjectiveManager\n{\n}\n", manager));
+    CHECK(!readTextObject("CRescueMissionObjective\n{\nObjective Name=Rescue\nWhoToRescue=$instigator\n}\n", rescue));
+    state.objectiveManager = &manager;
+    Objective rescueAnn;
+    rescueAnn.source = &rescue;
+    rescueAnn.who = "Ann";
+    state.objectives = {rescueAnn};
     out.data = originalGameData(state, ids);
     out.description = "Ann's save";
     out.mission = state.mission;
@@ -1161,6 +1171,8 @@ void testWrittenOriginal(const std::filesystem::path &tmp) {
     OriginalGame game;
     CHECK(!readOriginalGame(dsc, game));
     CHECK(game.maps.size() == 1 && game.data && game.data->integer("Score").value_or(0) == 250);
+    const TextObject *goal = game.data->object("Current Objectives")->object("Objectives")->object("Objective");
+    CHECK(goal && *goal->value("WhoToRescue") == "Ann");
     const TextObject &layer = *game.maps[0];
     CHECK(layer.integer("Has Begin Been Called").value_or(0) == 1);
     const TextObject *officer = nullptr;

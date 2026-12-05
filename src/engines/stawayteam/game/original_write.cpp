@@ -364,6 +364,10 @@ std::unique_ptr<TextObject> originalGameData(const OriginalGameState &state, Obj
             setValue(*f.object, "Display Status", o.visible ? "Visible" : "Hidden");
             if (o.needed > 0)
                 setValue(*f.object, "Current Count", std::to_string(o.count));
+            // Whom by name, "$instigator" having been made one (0x50c270).
+            for (const char *key : {"WhoToProtect", "WhoToRescue"})
+                if (f.object->value(key) && !o.who.empty())
+                    setValue(*f.object, key, o.who);
             ++count;
         }
         list.fields.front().value = std::to_string(count);
