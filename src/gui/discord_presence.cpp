@@ -138,6 +138,7 @@ public:
     }
 
     bool receiveFrame(uint32_t &opcode, std::string &payload, std::chrono::milliseconds timeout) override {
+        const auto deadline = std::chrono::steady_clock::now() + timeout;
         std::array<char, 8> header{};
         if (!transfer(header.data(), header.size(), false, timeout))
             return false;
@@ -145,7 +146,9 @@ public:
         if (!decodeHeader(std::string(header.data(), header.size()), opcode, length))
             return false;
         payload.resize(length);
-        return payload.empty() || transfer(payload.data(), payload.size(), false, 500ms);
+        const auto remaining =
+            std::chrono::duration_cast<std::chrono::milliseconds>(deadline - std::chrono::steady_clock::now());
+        return payload.empty() || transfer(payload.data(), payload.size(), false, remaining);
     }
 
     // Wait for the first byte without consuming a partial frame on idle timeout.
@@ -506,7 +509,8 @@ Status exchange(SessionTransport &channel, const std::string &appId, uint32_t pi
         }
     }
     const auto nonce = std::to_string(++requestCounter());
-    if (!ready || stop || !channel.sendFrame(1, activityPayload(pid, game, started, false, nonce)))
+    if (!ready || stop || std::chrono::steady_clock::now() >= deadline ||
+        !channel.sendFrame(1, activityPayload(pid, game, started, false, nonce)))
         return Status::kUnavailable;
 
     bool acknowledged = false;
@@ -528,6 +532,8 @@ Status exchange(SessionTransport &channel, const std::string &appId, uint32_t pi
         } else if (opcode == 1) {
             const auto reply = activityReply(response, nonce);
             if (reply == Reply::kAccepted) {
+                if (!acknowledged && std::chrono::steady_clock::now() >= ackDeadline)
+                    return Status::kRejected;
                 acknowledged = true;
                 state = Status::kActive;
             } else if (reply == Reply::kRejected) {
@@ -555,7 +561,9 @@ Status exchange(SessionTransport &channel, const std::string &appId, uint32_t pi
         } else if (opcode == 1) {
             const auto reply = activityReply(response, clearNonce);
             if (reply != Reply::kUnrelated)
-                return reply == Reply::kAccepted ? Status::kEnded : Status::kClearUnconfirmed;
+                return reply == Reply::kAccepted && std::chrono::steady_clock::now() < clearDeadline
+                           ? Status::kEnded
+                           : Status::kClearUnconfirmed;
         } else if (opcode != 4) {
             break;
         }

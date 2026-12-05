@@ -260,7 +260,7 @@ void testVersions() {
     CHECK(desktop::compareReleaseVersion("2.0.0", "1.9.9", available) ==
           "Installed build is newer than the stable release.");
     CHECK(!available);
-    for (const auto *tag : {"", "v", "1", "1..2", "1.2.", "1.2.3.4", "1.2.3-rc1", "999999999999.2.3"}) {
+    for (const auto *tag : {"", "v", "1", "1..2", "1.2.", "1.2.3.4", "1.2.3-rc1", "999999999999.2.3", "1.+2", "1.2 ", " 1.2", "1.2.-1"}) {
         available = true;
         CHECK(desktop::compareReleaseVersion("1.0.0", tag, available) ==
               "Release version could not be compared; see the releases page.");
@@ -269,7 +269,10 @@ void testVersions() {
 }
 
 void testReleaseResponses() {
-    bool available = false;
+    bool available = true;
+    CHECK(desktop::compareReleaseResponse("1.0", std::string(1024 * 1024 + 1, ' '), available) ==
+          "Invalid release response; see the releases page.");
+    CHECK(!available);
     CHECK(desktop::compareReleaseResponse("1.0", R"({"assets":[{"tag_name":"9.9"}],"tag_name":"v1.1.0"})", available) ==
           "Reluva v1.1.0 is available.");
     CHECK(available);
@@ -293,10 +296,10 @@ void testUpdateSchedule(const fs::path &tmp) {
     CHECK(desktop::updateCheckDue(config, now + 86400));
     std::atomic<bool> cancelled{true};
     bool success = true;
-    available = true;
+    bool available = true;
     CHECK(desktop::checkUpdates(available, success, &cancelled) == "Update check cancelled.");
     CHECK(!available && !success);
-    desktop::recordUpdateCheck(config, now, "failure\nretry", false);
+    desktop::recordUpdateCheck(config, now, "failure\nretry\t\x7f", false);
     CHECK(!desktop::updateCheckDue(config, now + 3599));
     CHECK(desktop::updateCheckDue(config, now + 3600));
     CHECK(desktop::updateCheckDue(config, now - 1));
@@ -304,7 +307,7 @@ void testUpdateSchedule(const fs::path &tmp) {
     Config reopened;
     CHECK(!reopened.load(tmp / "updates.ini"));
     CHECK(!desktop::updateCheckDue(reopened, now));
-    CHECK(reopened.get(Config::kGlobalSection, "update_check_result") == "failure retry");
+    CHECK(reopened.get(Config::kGlobalSection, "update_check_result") == "failure retry  ");
     reopened.set(Config::kGlobalSection, "update_checked_build", "different");
     CHECK(desktop::updateCheckDue(reopened, now));
     reopened.set(Config::kGlobalSection, "update_checked_build", desktop::version());
