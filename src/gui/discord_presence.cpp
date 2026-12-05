@@ -28,8 +28,15 @@ namespace reluva::discord {
 namespace {
 using namespace std::chrono_literals;
 constexpr size_t kMaxPayload = 65536;
-std::atomic<Status> sessionStatus{Status::kIdle};
-std::atomic<uint64_t> requestCounter{0};
+std::atomic<Status> &sessionStatus() {
+    static std::atomic<Status> value{Status::kIdle};
+    return value;
+}
+
+std::atomic<uint64_t> &requestCounter() {
+    static std::atomic<uint64_t> value{0};
+    return value;
+}
 
 std::string quote(std::string_view text) {
     std::string result = "\"";
@@ -197,11 +204,11 @@ private:
             if (ready <= 0 || !(descriptor.revents & (writing ? POLLOUT : POLLIN)))
                 return false;
 #ifdef MSG_NOSIGNAL
-            constexpr int flags = MSG_NOSIGNAL;
+            constexpr int kFlags = MSG_NOSIGNAL;
 #else
-            constexpr int flags = 0;
+            constexpr int kFlags = 0;
 #endif
-            const auto count = writing ? send(_fd, data, length, flags) : recv(_fd, data, length, 0);
+            const auto count = writing ? send(_fd, data, length, kFlags) : recv(_fd, data, length, 0);
             if (count < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK))
                 continue;
             if (count <= 0)
@@ -220,8 +227,15 @@ private:
 #endif
 };
 
-std::atomic<bool> stopping{false};
-std::thread worker;
+std::atomic<bool> &stopping() {
+    static std::atomic<bool> value{false};
+    return value;
+}
+
+std::thread &worker() {
+    static std::thread value;
+    return value;
+}
 
 uint32_t processId() {
 #ifdef _WIN32
@@ -233,18 +247,18 @@ uint32_t processId() {
 
 void pauseWorker(std::chrono::milliseconds duration) {
     const auto until = std::chrono::steady_clock::now() + duration;
-    while (!stopping && std::chrono::steady_clock::now() < until)
+    while (!stopping() && std::chrono::steady_clock::now() < until)
         std::this_thread::sleep_for(100ms);
 }
 
 void run(const std::string &game, int64_t started) {
-    while (!stopping) {
-        sessionStatus = Status::kConnecting;
+    while (!stopping()) {
+        sessionStatus() = Status::kConnecting;
         Connection connection;
         if (!connection.open()) {
-            sessionStatus = Status::kUnavailable;
+            sessionStatus() = Status::kUnavailable;
         } else {
-            sessionStatus = exchange(connection, applicationId(), processId(), game, started, stopping, sessionStatus);
+            sessionStatus() = exchange(connection, applicationId(), processId(), game, started, stopping(), sessionStatus());
         }
         connection.close();
         pauseWorker(5s);
@@ -459,7 +473,7 @@ Status exchange(SessionTransport &channel, const std::string &appId, uint32_t pi
             break;
         }
     }
-    const auto nonce = std::to_string(++requestCounter);
+    const auto nonce = std::to_string(++requestCounter());
     if (!ready || stop || !channel.sendFrame(1, activityPayload(pid, game, started, false, nonce)))
         return Status::kUnavailable;
 
@@ -491,7 +505,7 @@ Status exchange(SessionTransport &channel, const std::string &appId, uint32_t pi
             return Status::kUnavailable;
         }
     }
-    const auto clearNonce = std::to_string(++requestCounter);
+    const auto clearNonce = std::to_string(++requestCounter());
     if (!channel.sendFrame(1, activityPayload(pid, "", 0, true, clearNonce)))
         return Status::kClearUnconfirmed;
     const auto clearDeadline = std::chrono::steady_clock::now() + 500ms;
@@ -518,7 +532,7 @@ Status exchange(SessionTransport &channel, const std::string &appId, uint32_t pi
 }
 
 Status status() {
-    return sessionStatus.load();
+    return sessionStatus().load();
 }
 
 const char *statusText() {
@@ -567,7 +581,7 @@ std::string activityPayload(uint32_t pid, const std::string &game, int64_t start
         activity += '}';
     }
     return "{\"cmd\":\"SET_ACTIVITY\",\"args\":{\"pid\":" + std::to_string(pid) + ",\"activity\":" + activity +
-           "},\"nonce\":" + quote(nonce.empty() ? std::to_string(++requestCounter) : nonce) + "}";
+           "},\"nonce\":" + quote(nonce.empty() ? std::to_string(++requestCounter()) : nonce) + "}";
 }
 
 bool available() {
@@ -594,19 +608,19 @@ void begin(const std::string &game, bool elapsedTime) {
     const auto started = elapsedTime ? std::chrono::duration_cast<std::chrono::seconds>(
                                            std::chrono::system_clock::now().time_since_epoch()).count()
                                      : 0;
-    stopping = false;
+    stopping() = false;
     try {
-        worker = std::thread([game, started] {
+        worker() = std::thread([game, started] {
             try {
                 run(game, started);
             } catch (...) {
                 // Optional integration must never terminate the game.
-                sessionStatus = Status::kUnavailable;
+                sessionStatus() = Status::kUnavailable;
             }
         });
     } catch (...) {
-        sessionStatus = Status::kUnavailable;
-        stopping = true;
+        sessionStatus() = Status::kUnavailable;
+        stopping() = true;
     }
 #else
     (void)game;
@@ -616,11 +630,11 @@ void begin(const std::string &game, bool elapsedTime) {
 
 void end() {
 #if defined(_WIN32) || defined(__linux__) || defined(__APPLE__)
-    stopping = true;
-    if (worker.joinable()) {
-        worker.join();
-        if (sessionStatus == Status::kActive || sessionStatus == Status::kAwaitingActivity)
-            sessionStatus = Status::kClearUnconfirmed;
+    stopping() = true;
+    if (worker().joinable()) {
+        worker().join();
+        if (sessionStatus() == Status::kActive || sessionStatus() == Status::kAwaitingActivity)
+            sessionStatus() = Status::kClearUnconfirmed;
     }
 #endif
 }

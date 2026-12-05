@@ -18,7 +18,7 @@ namespace {
 void testScript() {
     // An IntProperty "Count" and a function using it:
     //   Count = 5; if (true) { Lamp(0); native 0x9a(0, 1); } return;
-    PackageWriter w;
+    test_data::PackageWriter w;
     const int32_t intProp = w.addImport("Core", "Class", 0, "IntProperty");
     const int32_t function = w.addImport("Core", "Class", 0, "Function");
     Bytes prop;
@@ -90,7 +90,7 @@ void testVm() {
     // A class Counter: int Count, int Total (default 10); function
     // SetCount(int N) { Count = N; }; native function Wait(float S); and
     //   state Running { Begin: Count = 1; Wait(1); Count = 2; stop; }
-    PackageWriter w;
+    test_data::PackageWriter w;
     const int32_t classClass = 0;
     (void)classClass;
     const int32_t intProp = w.addImport("Core", "Class", 0, "IntProperty");
