@@ -5,6 +5,8 @@
 
 #include "audio/mixer.h"
 #include "common/log.h"
+#include "common/config.h"
+#include "engines/idtech3/client/player_input.h"
 #include "common/settings.h"
 #include "common/zip.h"
 #include "engines/idtech3/client/menu_page.h"
@@ -93,6 +95,66 @@ Error Session::run() {
     };
     ctx.actionSettings = _target.settings;
     startSettings(ctx);
+    // Opt in per target. Mods have separate native configuration and must
+    // not share a baseline with the unmodified game.
+    auto synchronize = [&] {
+        if (!_target.bindingConfig || !_target.bindingConfig->has(_target.target, "native_binding_sync") ||
+            _target.bindingConfig->get(_target.target, "native_binding_sync") != "1" || !ctx.gameDir.empty() ||
+            _target.gameId != "stvef" || ctx.savePath.empty())
+            return;
+        input::ConfigBindingAdapter launcher(*_target.bindingConfig, _target.target, PlayerInput::inputActions());
+        std::set<std::string> invalid;
+        const auto baseline = launcher.readBaseline(invalid);
+        if (!invalid.empty()) {
+            log::warning("Native binding synchronization: malformed baseline");
+            return;
+        }
+        // Only synchronize already enrolled actions. Initial enrollment
+        // requires explicit user selection of native or launcher authority.
+        std::vector<input::Action> enrolled;
+        for (const auto &action : PlayerInput::inputActions())
+            if (baseline.count(input::bindingKey(action)))
+                enrolled.push_back(action);
+        if (enrolled.empty())
+            return;
+        class SavedNativeAdapter : public input::NativeBindingAdapter {
+        public:
+            explicit SavedNativeAdapter(PageContext &context) : _context(context) {}
+            input::BindingSnapshot readBindings() const override {
+                NativeKeyBindingAdapter adapter(_context.bindings);
+                return adapter.readBindings();
+            }
+            bool canApplyBindings(const input::BindingSnapshot &expected,
+                                  const input::BindingSnapshot &changes) const override {
+                NativeKeyBindingAdapter adapter(_context.bindings);
+                return adapter.canApplyBindings(expected, changes);
+            }
+            bool applyBindings(const input::BindingSnapshot &expected,
+                               const input::BindingSnapshot &changes) override {
+                const auto before = _context.bindings;
+                NativeKeyBindingAdapter adapter(_context.bindings);
+                if (!adapter.applyBindings(expected, changes))
+                    return false;
+                if (saveConfig(_context))
+                    return true;
+                _context.bindings = before;
+                return false;
+            }
+
+        private:
+            PageContext &_context;
+        } native(ctx);
+        input::BindingSyncCoordinator coordinator;
+        const auto result = coordinator.synchronize(enrolled, baseline, launcher, native, {});
+        if (result.status != input::BindingSyncStatus::kApplied) {
+            log::warning("Native binding synchronization did not complete");
+            return;
+        }
+        ctx.actionSettings = _target.bindingConfig->settingsFor(_target.target);
+        const auto acknowledged = launcher.readBaseline(invalid);
+        useAcknowledgedNativeBindings(ctx.actionSettings, acknowledged, native.readBindings());
+    };
+    synchronize();
     struct SaveConfig { // keeps settings changed while running, however it ends
         PageContext &ctx;
         ~SaveConfig() { saveConfig(ctx); }
@@ -106,12 +168,16 @@ Error Session::run() {
         std::string switchedFrom;
         if (Error err = runPages(ctx, resumePage, switchedFrom))
             return err;
-        if (switchedFrom.empty())
+        if (switchedFrom.empty()) {
+            if (saveConfig(ctx))
+                synchronize();
             return Error::success();
+        }
         // fs_game changed and vid_restart run: the files mounted again
         // for the mod (or none), its own settings, and the menus over.
         const std::string next = modFolderName(ctx.cvars.string("fs_game"), _game.baseDir);
-        saveConfig(ctx);
+        if (saveConfig(ctx))
+            synchronize();
         warnings.clear();
         if (Error err = mountFiles(next, skip, warnings))
             return err;
@@ -120,7 +186,9 @@ Error Session::run() {
         ctx.savePath = modSavePath(_target.savePath, next);
         ctx.cvars = CvarStore();
         ctx.bindings = KeyBindings();
+        ctx.actionSettings = _target.settings;
         startSettings(ctx);
+        synchronize();
         resumePage = switchedFrom;
     }
 }

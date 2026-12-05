@@ -105,6 +105,10 @@ private:
     std::array<std::string, q3key::kCount> _commands;
 };
 
+/** Remove runtime overrides only for actions whose native values have been acknowledged. */
+void useAcknowledgedNativeBindings(input::BindingSettings &settings, const input::BindingSnapshot &baseline,
+                                   const input::BindingSnapshot &native);
+
 /** Lossless subset of native key bindings; opaque commands are never replaced. */
 class NativeKeyBindingAdapter : public input::NativeBindingAdapter {
 public:

@@ -33,6 +33,8 @@ struct GameTarget {
     // Config::settingsFor does: the most specific one set wins.
     std::map<std::string, std::string> settings;
     std::string resumeSave; ///< Empty starts normally; otherwise an engine-owned validated save ID.
+    // Optional frontend-owned configuration, valid only during this game session.
+    Config *bindingConfig = nullptr;
 };
 
 /**

@@ -1240,3 +1240,16 @@ was based on stale readback. Native ordering is preserved; alternative lists
 in a different order are rejected for now. This is a tested-in-source
 translation boundary, not yet connected to launch/menu/exit synchronization
 or native configuration persistence.
+
+The base frontend now supplies a session-scoped Config pointer for safe
+registered targets. Elite Force's unmodified-game session supports an opt-in
+native_binding_sync setting and already enrolled baseline actions. At launch
+and successful exit/mod transition it reconciles the enrolled actions; native
+writes use staged key tables and checked temporary-file replacement of
+reluva.cfg. Acknowledged native bindings no longer activate duplicate shared
+runtime overrides. Native menu edits then operate on the authoritative native
+table during the session. Mods retain Stage 3 behavior and separate configs.
+Initial enrollment and explicit conflict resolution UI remain outstanding;
+no automatic first-run import or overwrite occurs. Cross-file crash recovery
+and external file change detection remain open. A failed native save prevents
+baseline advancement. The normal exit save is retained for other settings.

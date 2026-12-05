@@ -102,6 +102,9 @@ static void testNativeBindingAdapter() {
     CHECK(adapter.applyBindings(adapter.readBindings(), {{forward, {}}}));
     CHECK(keys.get('s').empty() && adapter.readBindings().at(forward).empty());
     CHECK(keys.get('c') == "+movedown; echo crouch" && keys.get(185) == "+attack");
+    input::BindingSettings settings = {{forward, ""}, {"binding.gameplay.attack", "pad:GamepadFaceDown"}};
+    useAcknowledgedNativeBindings(settings, {{forward, {}}}, adapter.readBindings());
+    CHECK(!settings.count(forward) && settings.count("binding.gameplay.attack"));
 }
 
 static void testJoystick() {

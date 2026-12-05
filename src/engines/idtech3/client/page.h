@@ -105,7 +105,7 @@ void loadConfig(PageContext &ctx);
  * Writes the player's config file back with the bindings and the settings
  * to keep (Archive cvars), if any changed.
  */
-void saveConfig(PageContext &ctx);
+bool saveConfig(PageContext &ctx);
 /**
  * The brightness setting (r_gamma, the menus' brightness slider; 1 unless
  * set), which 3D pages show their frames with.

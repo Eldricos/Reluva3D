@@ -236,6 +236,8 @@ int main(int argc, char **argv) {
             system.setRawJoystickEvents(eventCapabilities.joystickEventMode == JoystickEventMode::kRaw);
             system.setJoystickEventPlayers(eventCapabilities.joystickEventPlayers);
         }
+        if (maintenance::safeTarget(target->target))
+            target->bindingConfig = &config;
         auto engine = meta->create(system, *target);
         const auto started = std::chrono::steady_clock::now();
         const auto pausedBefore = system.focusPausedMillis();

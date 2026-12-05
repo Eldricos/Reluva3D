@@ -13,6 +13,8 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <chrono>
+#include "common/log.h"
 
 namespace reluva::idtech3 {
 
@@ -117,7 +119,7 @@ void loadConfig(PageContext &ctx) {
             ctx.bindings.execute(text, ctx.cvars, nullptr, readFile);
         }
     }
-    if (ctx.bindings.empty()) {
+    if (ctx.bindings.empty() && text.empty()) {
         // No default.cfg: the usual keys, so there's something to play with.
         ctx.bindings.execute("bind w +forward; bind s +back; bind a +moveleft; bind d +moveright;"
                              "bind SPACE +moveup; bind c +movedown; bind MOUSE1 +attack; bind MOUSE2 +altattack;"
@@ -179,9 +181,9 @@ void applyVideoSettings(const VideoSettings &v, ShaderCache &shaders, WorldRende
         models->setLodBias(v.lodBias);
 }
 
-void saveConfig(PageContext &ctx) {
+bool saveConfig(PageContext &ctx) {
     if (ctx.savePath.empty())
-        return;
+        return false;
     std::string text = "// Reluva's settings for this game: key bindings and kept settings\n";
     text += ctx.bindings.write();
     for (const CvarStore::Cvar &cv : ctx.cvars.all())
@@ -189,9 +191,23 @@ void saveConfig(PageContext &ctx) {
             text += "seta " + cv.name + " \"" + (cv.hasLatched ? cv.latched : cv.value) + "\"\n";
     std::error_code ec;
     std::filesystem::create_directories(ctx.savePath, ec);
-    std::ofstream out(ctx.savePath / kConfigName, std::ios::binary);
+    if (ec)
+        return false;
+    const auto path = ctx.savePath / kConfigName;
+    const auto temp = path.string() + ".tmp-" +
+                      std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+    std::ofstream out(temp, std::ios::binary | std::ios::trunc);
     out << text;
+    out.close();
+    if (out)
+        std::filesystem::rename(temp, path, ec);
+    if (!out || ec) {
+        std::filesystem::remove(temp, ec);
+        log::warning("Cannot save id Tech 3 configuration");
+        return false;
+    }
     ctx.bindings.changed = false;
+    return true;
 }
 
 std::vector<uint32_t> decodeUtf8(const char *s) {

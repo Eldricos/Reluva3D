@@ -428,6 +428,17 @@ input::BindingSnapshot nativeSnapshot(const KeyBindings &keys) {
 
 } // namespace
 
+void useAcknowledgedNativeBindings(input::BindingSettings &settings, const input::BindingSnapshot &baseline,
+                                   const input::BindingSnapshot &native) {
+    for (const auto &[key, tokens] : baseline) {
+        const auto n = native.find(key);
+        const auto l = settings.find(key);
+        if (n != native.end() && n->second == tokens && l != settings.end() &&
+            l->second == input::encodeBindings(tokens))
+            settings.erase(l);
+    }
+}
+
 input::BindingSnapshot NativeKeyBindingAdapter::readBindings() const {
     return nativeSnapshot(_keys);
 }
