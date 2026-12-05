@@ -1559,9 +1559,7 @@ void ParkScreen::draw(Surface &screen, soft3d::Rasterizer &rasterizer, const Par
         _parkStats.draw(screen, _kit, park);
         _awards.draw(screen, _kit, park);
         _activateRide.draw(screen, _kit, park, _hire);
-        _parkMap.draw(screen, _kit, park,
-                      {int(std::floor(camera.target[0] / Park::kCellUnits)),
-                       int(std::floor(camera.target[2] / Park::kCellUnits))});
+        _parkMap.draw(screen, _kit, park);
         _overviewMap.draw(screen, _kit);
         _saveLoad.draw(screen, _kit);
         _optionsWindow.draw(screen, _kit);
@@ -2823,12 +2821,14 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
             screen.visitorList().open();
         if (choice == kParkStatisticsItem)
             screen.parkStats().open();
+        const Park::Cell cameraCell{int(std::floor(camera.target[0] / Park::kCellUnits)),
+                                    int(std::floor(camera.target[2] / Park::kCellUnits))};
         if (choice == kParkMapItem)
-            screen.parkMap().open();
+            screen.parkMap().open(cameraCell);
         if (choice == kOverviewMapItem)
             screen.overviewMap().open(screen.worlds(park), park.theme());
         if (choice == kVisitorOpinionItem)
-            screen.parkMap().open(ParkMapWindow::Mode::kOpinion);
+            screen.parkMap().open(cameraCell, ParkMapWindow::Mode::kOpinion);
         if (choice == kParkAwardsItem)
             screen.awards().open(screen.kit().worldName(park.theme()));
         if (choice == ParkHud::kMessageCenterItem) {

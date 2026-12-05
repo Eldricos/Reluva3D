@@ -42,7 +42,7 @@ Down the HUD's left (`UIHELPTEXT` 116 to 120):
 | Park: Park Awards (850) | "Park Awards - {20}", the world's name, and the eight awards (453 to 460), each held with its measure, else "None" ([park-awards.md](park-awards.md)) |
 | Maps: Park Map (852) | below |
 | Maps: Overview Map (853) | below |
-| Maps: Visitor Opinion (854) | the Park Map, titled "Visitor Opinion", each visitor's dot coloured by their happiness as Visitor Statistics colours its bars: happy, undecided, unhappy *(guessed)* |
+| Maps: Visitor Opinion (854) | the Park Map, opened on the visitors' happiness and the rides' ratings *(guessed)* |
 | The envelope | the Message Center (861), below |
 
 The Attractions' and Visitors' lists, Park Statistics and Awards are
@@ -97,28 +97,44 @@ done and the game's end show over the park as well *(guessed)*.
 
 ### The Park Map
 
-The world's map picture (`levels/science/2dmap.tga`, 512 × 512), in a
-frame at (165, 86), 310 across *(guessed)*; on it, each attraction's mark
-(`2dmap/map_ride.tga` and the others of its kind), the visitors as white
-dots and the camera's place as a red cross; a click on it takes the
-camera there. The land beyond the park's fence is darkened, by guess
-([land.md](land.md)).
+As the second recording's (`ch007` 4:17, `ch013` 43:04) *(confirmed)*:
+the whole screen black, the HUD gone, and on it the world's map picture
+(`levels/science/2dmap.tga`, 512 × 512) shown 322 pixels across, upside
+down from how it's stored: the entrance at the foot. Over its top a bar
+(`ui/mapgizmo`, at (13, 7), 620 × 80) with three drop-downs
+(`ui/b_combo`, at x 49, 222 and 396, y 46), each under its label:
+"Visitor Info" (`UITEXT` 488): Visitor Happiness, Sick, Hungry, Thirsty
+and Bored Visitors (473 to 477); "Staff To View" (489): Engineers,
+Entertainers, Guards, Gardeners, Scientists, Janitors (478 to 483);
+"Attraction Details" (490): Attraction State, Visitor Opinion, Upgrade
+Level, Attraction Type (484 to 487); each list ends "None" (472). It
+opens on Visitor Happiness, Engineers and Attraction State. A list drops
+as a pale blue panel under its box, a row every 18 pixels, its choices
+grey and the one under the mouse white. At the bar's end, the pad to
+move the map (`ui/mappad`), zoom in and out (`ui/comp_zoomin`,
+`comp_zoomout`), the zoom out greyed as it opens, and the cross.
 
-Its controls ("By displaying different things using the map controls,
-you can identify problem areas", `TOTD` 21) are not seen; the map's own
-pictures (`2dmap/`) suggest what they show: stars (`map_stars1` to `5`)
-and upgrades (`map_upgradel1`, `2`), a wrench, a skull, a no-entry sign,
-soft glows and dots (`ksprite`, `msprite`, `nsprite`, `gsprite`,
-`esprite`, `lsprite`, `ssprite`, `vsprite`). Reluva puts a row of
-buttons under the map, each turning a layer on and off, by guess:
-attractions (on), their details (a ride's stars, a fifth of its
-excitement each; an attraction's upgrades), visitors (on; "the
-mischievous people will be shown in red", `TOTD` 0: those being
-naughty), staff, problems (broken rides, closed attractions, litter's
-glow, stink bombs' skulls) and cover (the guards' patrol areas, three
-cells round each entertainer). The picture covers 96 cells across, the park's cell (0,
-0) at its left and 5.6 cells from its top, as Land of Invention's
-entrance (47, 17), fence (y 48) and river (x 60) lie on it *(inferred)*.
+On the map, from the same frames *(confirmed)*: the land beyond the
+park's fence dimmed; the paths peach; each attraction its footprint
+filled green and outlined; the visitors soft orange glows; a track as a
+thin pale green line. Two maps, one per world, each lie with the
+camera's place at the screen's middle, so Reluva opens it so
+*(inferred)*; zoom out can go no further than at first *(inferred)*.
+
+The rest is Reluva's guess *(guessed)*: an attraction closed is blue,
+broken red; Visitor Happiness glows each visitor from blue to orange by
+their happiness, the others glow only those sick, hungry, thirsty or
+bored; "the mischievous people will be shown in red" (`TOTD` 0); a kind
+of staff shows as rings (`2dmap/rsprite`), with the guards' patrol
+areas and three cells round each entertainer glowing; Visitor Opinion
+puts a ride's stars over it (`map_stars1` to `5`), a fifth of its
+excitement each; Upgrade Level its upgrades (`map_upgradel1`, `2`);
+Attraction Type its kind's mark (`map_ride` and the others). The pad
+moves the map 40 pixels a click, each zoom a half again bigger, four of
+them; a click on the map takes the camera there. Tracks aren't drawn.
+The picture covers 96 cells across, the park's cell (0, 0) at its left
+and 5.6 of its rows into it, as Land of Invention's entrance (47, 17),
+fence (y 48) and river (x 60) lie on it *(inferred)*.
 
 ### The Overview Map
 

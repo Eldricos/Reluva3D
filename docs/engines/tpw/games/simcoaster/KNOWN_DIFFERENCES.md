@@ -28,8 +28,8 @@ None yet.
   rules, drawn by their sprites at a guessed pace, under its HUD, the
   camera moved by Reluva's own keys and the compass; path can be laid, the
   bottom buttons' menus open, and all their items do something, the Overview
-  Map and Visitor Opinion by guess, the Park Map's layers too; the game's
-  menu loads, saves, chooses a new player, saving first, sets the
+  Map and Visitor Opinion by guess, what most of the Park Map's choices
+  draw too; the game's menu loads, saves, chooses a new player, saving first, sets the
   options Reluva follows (speed, volumes, advisor:
   [options.md](systems/options.md)), resumes and quits, nothing else; attractions', staff's and the gates' windows
   and menus have only some of their controls, and the windows the

@@ -832,23 +832,36 @@ void testParkWindows() {
               tpw::WindowResult::kClosed &&
           !center.isOpen());
 
-    // The Park Map: a cell's place on it is that cell's; a click there chooses it.
+    // The Park Map: opened with the camera's cell at the screen's middle;
+    // a click there chooses that cell, and the cross closes it.
     using Map = tpw::ParkMapWindow;
-    const tpw::Park::Cell cell{47, 17};
-    const Map::Spot spot = Map::placeOf(cell);
-    CHECK(Map::cellAt(spot.x, spot.y) == cell);
+    const tpw::Park::Cell cell{47, 30};
     Map map;
-    map.open();
+    map.open(cell);
+    const Map::Spot spot = map.placeOf(cell);
+    CHECK(std::abs(spot.x - 320) <= 2 && std::abs(spot.y - 240) <= 2 && map.cellAt(spot.x, spot.y) == cell);
     CHECK(map.handle(at(EventType::kMouseDown, {spot.x, spot.y, 1, 1})) == tpw::WindowResult::kChose &&
           map.target() == cell);
-    CHECK(map.handle(at(EventType::kMouseDown, Map::okRect())) == tpw::WindowResult::kClosed);
-    map.open(Map::Mode::kOpinion);
-    CHECK(map.isOpen() && map.mode() == Map::Mode::kOpinion);
-    // Its layers' buttons turn them on and off.
-    CHECK(map.shows(Map::Layer::kAttractions) && !map.shows(Map::Layer::kProblems));
-    map.handle(at(EventType::kMouseDown, Map::layerRect(Map::Layer::kProblems)));
-    map.handle(at(EventType::kMouseDown, Map::layerRect(Map::Layer::kAttractions)));
-    CHECK(!map.shows(Map::Layer::kAttractions) && map.shows(Map::Layer::kProblems) && map.isOpen());
+    // The pad moves it, zooming keeps the middle, out no further than at first.
+    map.handle(at(EventType::kMouseDown, map.placeOf(Map::Control::kLeft)));
+    CHECK(map.placeOf(cell).x > spot.x);
+    map.handle(at(EventType::kMouseDown, map.placeOf(Map::Control::kRight)));
+    const int side = map.mapSide();
+    map.handle(at(EventType::kMouseDown, map.placeOf(Map::Control::kZoomOut)));
+    CHECK(map.mapSide() == side);
+    map.handle(at(EventType::kMouseDown, map.placeOf(Map::Control::kZoomIn)));
+    CHECK(map.mapSide() > side && map.cellAt(320, 240) == cell);
+    // A drop-down: opened, a choice taken, shut.
+    CHECK(map.visitorInfo() == Map::VisitorInfo::kHappiness && map.staffView() == Map::StaffView::kEngineers &&
+          map.attractionDetails() == Map::AttractionDetails::kState);
+    map.handle(at(EventType::kMouseDown, map.placeOf(Map::Control::kList, 1)));
+    CHECK(map.dropped() == Map::List::kStaff);
+    map.handle(at(EventType::kMouseDown, map.placeOf(Map::Control::kItem, size_t(Map::StaffView::kGuards))));
+    CHECK(!map.dropped() && map.staffView() == Map::StaffView::kGuards);
+    CHECK(map.handle(at(EventType::kMouseDown, map.placeOf(Map::Control::kClose))) == tpw::WindowResult::kClosed);
+    map.open(cell, Map::Mode::kOpinion);
+    CHECK(map.isOpen() && map.mode() == Map::Mode::kOpinion &&
+          map.attractionDetails() == Map::AttractionDetails::kOpinion);
 
     // The advisor says each cue's line once, one after another.
     tpw::Advisor advisor;

@@ -53,13 +53,14 @@ None yet.
   set beside a park's building, over a recording, would settle it.
 
 - **The park's land**: the missions' fences counted from four cells
-  past the entrance, each adding to the land rather than replacing it,
-  the land beyond darkened on the Park Map ([land.md](systems/land.md)).
+  past the entrance, each adding to the land rather than replacing it
+  ([land.md](systems/land.md)).
   The game's park grown by a mission, beside Reluva's, would settle it.
 
 - **The Overview Map and Visitor Opinion**: the one a list of the
-  worlds to move between, the other the Park Map's visitors coloured by
-  happiness, both by guess ([park-windows.md](systems/park-windows.md)).
+  worlds to move between, the other the Park Map opened on the rides'
+  ratings, both by guess; and what most of the Park Map's choices draw
+  ([park-windows.md](systems/park-windows.md)).
 
 - **`scape.omp`'s objects are sound and particle emitters**: kind 1
   runs along the rivers, kind 3 sits at the entrance, and the file names

@@ -31,8 +31,8 @@ gates), Operation Plughole! (the lake to the west), and missions 8 and 9
 3, 11, 12 and 13; Arabian Nights' with 5, 6, 15 and 16, as the
 missions' letters place them.
 
-The Park Map darkens the land beyond the fence, by guess: the recording
-shows only a park that hasn't grown ([park-windows.md](park-windows.md)).
+The Park Map dims the land beyond the fence, as the second recording's
+*(confirmed)* ([park-windows.md](park-windows.md)).
 
 ## In Reluva
 

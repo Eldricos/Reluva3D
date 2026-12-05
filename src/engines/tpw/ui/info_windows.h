@@ -13,6 +13,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -228,72 +229,79 @@ private:
 };
 
 /**
- * The Park Map (UITEXT 852): the world's map picture (`2dmap.tga`), its
- * attractions' marks (`2dmap/map_ride.tga` and the like), the visitors as
- * dots and the camera's place; a click on it takes the camera there.
+ * The Park Map (UITEXT 852), as the second recording's (`ch007` 4:17,
+ * `ch013` 43:04): the whole screen black but for the world's map picture
+ * (`2dmap.tga`), and over it a bar (`ui/mapgizmo`) of three drop-downs,
+ * what's drawn of the visitors, the staff and the attractions, with a pad
+ * to move the map, zoom buttons and the cross. A click on the map takes
+ * the camera there.
  */
 class ParkMapWindow {
 public:
     /**
-     * The Park Map (852), or Visitor Opinion (854): the same map, each
-     * visitor's dot coloured by how happy they are, as Visitor Statistics
-     * colours its bars (guessed: the recording never opens it).
+     * The Park Map (852), or Visitor Opinion (854): the same map, opened
+     * on the visitors' happiness and the attractions' ratings (guessed:
+     * the recording never opens it).
      */
     enum class Mode { kPark, kOpinion };
-    /**
-     * What the map shows, each turned on and off by its button below it
-     * ("By displaying different things using the map controls, you can
-     * identify problem areas", TOTD 21), its marks the map's own pictures
-     * (`2dmap/`). Which shows what is guessed.
-     */
-    enum class Layer {
-        kAttractions, // each by its kind's mark
-        kDetails,     // a ride's stars by its excitement, an attraction's upgrades
-        kVisitors,    // dots, the misbehaving red (TOTD 0)
-        kStaff,       // rings
-        kProblems,    // broken rides, closed attractions, litter, stink bombs
-        kCoverage,    // the guards' patrol areas, the entertainers' reach
-    };
-    static constexpr size_t kLayers = 6;
-    bool shows(Layer layer) const { return _layers[size_t(layer)]; }
-    /** A layer's button, by its place. */
-    static ScreenRect layerRect(Layer layer);
-    /** Reads the world's map and the marks; without them it shows a bare frame. */
+    /** "Visitor Info"'s choices, in its list's order (UITEXT 473 to 477, and "None", 472). */
+    enum class VisitorInfo { kHappiness, kSick, kHungry, kThirsty, kBored, kNone };
+    /** "Staff To View"'s (478 to 483, 472). */
+    enum class StaffView { kEngineers, kEntertainers, kGuards, kGardeners, kScientists, kJanitors, kNone };
+    /** "Attraction Details"' (484 to 487, 472). */
+    enum class AttractionDetails { kState, kOpinion, kUpgrade, kType, kNone };
+    /** The drop-downs, left to right. */
+    enum class List { kVisitors, kStaff, kAttractions };
+    static constexpr size_t kLists = 3;
+    enum class Control { kNone, kList, kItem, kLeft, kRight, kUp, kDown, kZoomIn, kZoomOut, kClose, kMap };
+    /** A control's place; a list's by its index, an item of the open list's by its. */
+    ScreenRect placeOf(Control control, size_t index = 0) const;
+    /** Reads the world's map and the marks; without them it shows the bar on black. */
     void load(const SearchSet &files, const std::string &folder);
-    void open(Mode mode = Mode::kPark) {
-        _open = true;
-        _mode = mode;
-    }
+    /** Opens it on the defaults, as the recording's, or Visitor Opinion's; the camera's cell at the screen's middle. */
+    void open(const Park::Cell &camera, Mode mode = Mode::kPark);
     Mode mode() const { return _mode; }
     void close() { _open = false; }
     bool isOpen() const { return _open; }
-    /** kChose with the cell clicked in target(). */
+    VisitorInfo visitorInfo() const { return VisitorInfo(_chosen[size_t(List::kVisitors)]); }
+    StaffView staffView() const { return StaffView(_chosen[size_t(List::kStaff)]); }
+    AttractionDetails attractionDetails() const { return AttractionDetails(_chosen[size_t(List::kAttractions)]); }
+    /** The drop-down open, if any. */
+    std::optional<List> dropped() const { return _dropped; }
+    /** kChose with the cell clicked in target(); kClosed by the cross. */
     WindowResult handle(const Event &ev);
     Park::Cell target() const { return _target; }
-    void draw(Surface &screen, const WindowKit &kit, const Park &park, const Park::Cell &camera) const;
+    void draw(Surface &screen, const WindowKit &kit, const Park &park) const;
     /** A point of the screen. */
     struct Spot {
         int x = 0;
         int y = 0;
     };
-    /** Where a cell is on the screen, and the cell under a point of the map. */
-    static Spot placeOf(const Park::Cell &cell);
-    static Park::Cell cellAt(int x, int y);
-    static ScreenRect mapRect();
-    static ScreenRect okRect();
+    /** Where a cell's middle is on the screen as the map's moved and zoomed, and the cell under a point. */
+    Spot placeOf(const Park::Cell &cell) const;
+    Park::Cell cellAt(int x, int y) const;
+    /** The map picture's side on the screen, in pixels. */
+    int mapSide() const { return _side; }
 
 private:
     bool _open = false;
     Mode _mode = Mode::kPark;
     Park::Cell _target;
+    std::array<size_t, kLists> _chosen{};
+    std::optional<List> _dropped;
+    int _lit = -1; // the open list's item under the mouse
+    // Where the map picture's top left is on the screen, and its side.
+    int _left = 0;
+    int _top = 0;
+    int _side = 0;
+    int _zoom = 0; // zoomed in so many times
     image::Image _map;
     std::array<image::Image, Attractions::kKinds> _marks; // by Attractions::Kind
-    std::array<bool, kLayers> _layers{true, false, true, false, false, false};
-    // The layers' marks: stars (one to five), upgrades (one, two), and
-    // the dots, glows and signs, by kLayerMarks' order.
+    // The marks: stars (one to five), upgrades (one, two), and the dots,
+    // glows and signs, by kLayerMarks' order.
     std::array<image::Image, 5> _stars;
     std::array<image::Image, 2> _upgrades;
-    std::array<image::Image, 8> _layerMarks;
+    std::array<image::Image, 4> _layerMarks;
 };
 
 /**

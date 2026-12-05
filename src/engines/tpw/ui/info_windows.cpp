@@ -840,62 +840,99 @@ void MessageCenterWindow::draw(Surface &screen, const WindowKit &kit, const std:
 
 namespace {
 
-constexpr ScreenRect kMapWindow{150, 50, 340, 380};
-constexpr ScreenRect kMapFrame{165, 86, 310, 310};
-constexpr ScreenRect kMapOk{452, 398, 28, 28};
-constexpr uint32_t kParkMapText = 852;
-constexpr uint32_t kVisitorOpinionText = 854;
+// The bar, as the recording's: the drop-downs' boxes, their labels'
+// middles above them, the open list's panel below its box.
+constexpr int kMapScreenW = 640;
+constexpr int kMapScreenH = 480;
+constexpr ScreenRect kMapBar{13, 7, 620, 80};
+constexpr std::array<int, ParkMapWindow::kLists> kMapListX{49, 222, 396};
+constexpr int kMapListY = 46;
+constexpr int kMapListW = 139;
+constexpr int kMapListH = 26;
+constexpr int kMapLabelY = 31;
+constexpr std::array<uint32_t, ParkMapWindow::kLists> kMapLabels{488, 489, 490};
+// The lists' first choices' strings, each list's in order, then "None".
+constexpr std::array<uint32_t, ParkMapWindow::kLists> kMapFirstChoice{473, 478, 484};
+constexpr std::array<size_t, ParkMapWindow::kLists> kMapChoices{5, 6, 4};
+constexpr uint32_t kMapNoneText = 472;
+constexpr int kMapDropY = 80;
+constexpr int kMapDropRow = 18;
+// The box's black, left of its arrow, that its choice is centred in.
+constexpr int kMapListText = 116;
+constexpr Color kMapItem{170, 190, 215};
+constexpr Color kMapLabel{215, 230, 245};
+constexpr ScreenRect kMapPad{572, 18, 48, 48};
+constexpr ScreenRect kMapZoomIn{557, 50, 40, 40};
+constexpr ScreenRect kMapZoomOut{597, 50, 40, 40};
+constexpr ScreenRect kMapClose{605, 4, 30, 30};
+// The map picture's side at first, measured on the recording's frames;
+// each zoom a half again bigger, up to four times (guessed).
+constexpr int kMapSide = 322;
+constexpr int kMapZooms = 4;
+// How far the pad moves the map a click, in pixels (guessed).
+constexpr int kMapStep = 40;
 // The map picture's cells: 96 across its 512 pixels, the park's cell
-// (0, 0) at its left and 5.6 cells down, as Land of Invention's entrance
+// (0, 0) at its left and 5.6 rows into it, as Land of Invention's entrance
 // (47, 17), fence (y 48) and river (x 60) lie on it (inferred).
 constexpr float kMapCells = 96;
 constexpr float kMapTop = -5.6f;
-constexpr int kMarkSize = 10;
+// The recording's colours: paths, an attraction working, its outline,
+// the visitors' glow at its brightest.
+constexpr Color kMapPath{245, 192, 125};
+constexpr Color kMapWorking{115, 185, 0};
+constexpr Color kMapOutline{20, 50, 10};
+constexpr Color kMapHappy{255, 186, 18};
+// Those it doesn't show (guessed): an attraction closed or broken; an
+// unhappy visitor's glow, the happiness gauge's other end.
+constexpr Color kMapClosed{0, 14, 255};
+constexpr Color kMapBroken{232, 32, 32}; // and a mischievous visitor's glow
+constexpr Color kMapUnhappy{40, 90, 255};
 // The marks' pictures, by Attractions::Kind: ride, sideshow, shop, facility, feature.
 constexpr std::array<const char *, Attractions::kKinds> kMarks{"2dmap/map_ride.tga", "2dmap/map_sshow.tga",
                                                                "2dmap/map_shop.tga", "2dmap/map_facility.tga",
                                                                "2dmap/map_feature.tga"};
-constexpr Color kVisitorDot{255, 255, 255};
-constexpr Color kNaughtyDot{232, 32, 32};
-// The map's other pictures, for its layers.
-enum LayerMark : size_t { kWrench, kSkull, kNoEntry, kGuardGlow, kEntertainerGlow, kLitterGlow, kStaffDot, kDot };
-constexpr std::array<const char *, 8> kLayerMarks{"2dmap/ksprite.tga", "2dmap/msprite.tga", "2dmap/nsprite.tga",
-                                                  "2dmap/gsprite.tga", "2dmap/esprite.tga", "2dmap/lsprite.tga",
-                                                  "2dmap/ssprite.tga", "2dmap/vsprite.tga"};
-// The layers' buttons, below the map: each a square with its layer's mark.
-constexpr int kLayerButton = 26;
-constexpr int kLayerButtonsY = 400;
-constexpr Color kLayerOff{24, 40, 72};
+enum LayerMark : size_t { kGuardGlow, kEntertainerGlow, kStaffRing, kVisitorGlow };
+constexpr std::array<const char *, 4> kLayerMarks{"2dmap/gsprite.tga", "2dmap/esprite.tga", "2dmap/rsprite.tga",
+                                                  "2dmap/vsprite.tga"};
 // How far an entertainer's glow reaches, in cells (guessed).
 constexpr int kEntertainerReach = 3;
-constexpr Color kCameraMark{232, 32, 32};
 
-// A picture laid over what's there by its own alpha, nearest pixel: the
-// glows.
-void drawBlended(Surface &screen, const image::Image &picture, const ScreenRect &r, const ScreenRect &clip) {
+// A picture laid over what's there by its own alpha, nearest pixel,
+// tinted: the glows.
+void drawBlended(Surface &screen, const image::Image &picture, const ScreenRect &r, Color tint = Color{255, 255, 255}) {
     if (picture.w <= 0 || picture.h <= 0 || r.w <= 0 || r.h <= 0)
         return;
-    for (int y = std::max(clip.y, r.y); y < std::min(clip.y + clip.h, r.y + r.h); ++y)
-        for (int x = std::max(clip.x, r.x); x < std::min(clip.x + clip.w, r.x + r.w); ++x) {
+    const std::array<int, 3> by{tint.r, tint.g, tint.b};
+    for (int y = std::max(0, r.y); y < std::min(screen.h, r.y + r.h); ++y)
+        for (int x = std::max(0, r.x); x < std::min(screen.w, r.x + r.w); ++x) {
             const uint8_t *p = picture.pixel((x - r.x) * picture.w / r.w, (y - r.y) * picture.h / r.h);
+            // A glow's picture is grey, its alpha its brightness.
+            const int alpha = std::max<int>(p[3], p[0]) * (p[3] ? 1 : 0);
             uint8_t *q = screen.row(y) + x * 4;
             for (int i = 0; i < 3; ++i)
-                q[i] = uint8_t((q[i] * (255 - p[3]) + p[i] * p[3]) / 255);
+                q[i] = uint8_t((q[i] * (255 - alpha) + p[i] * by[size_t(i)] / 255 * alpha) / 255);
         }
 }
 
-// A picture drawn into a rectangle, nearest pixel, its clear pixels left.
-void drawScaled(Surface &screen, const image::Image &picture, const ScreenRect &r) {
+// A picture drawn into a rectangle, nearest pixel, its clear pixels
+// left; upside down for the map's.
+void drawScaled(Surface &screen, const image::Image &picture, const ScreenRect &r, bool flipped = false) {
     if (picture.w <= 0 || picture.h <= 0)
         return;
     for (int y = std::max(0, r.y); y < std::min(screen.h, r.y + r.h); ++y)
         for (int x = std::max(0, r.x); x < std::min(screen.w, r.x + r.w); ++x) {
-            const uint8_t *p = picture.pixel((x - r.x) * picture.w / r.w, (y - r.y) * picture.h / r.h);
+            const int row = (y - r.y) * picture.h / r.h;
+            const uint8_t *p = picture.pixel((x - r.x) * picture.w / r.w, flipped ? picture.h - 1 - row : row);
             if (p[3] < 128)
                 continue;
             uint8_t *q = screen.row(y) + x * 4;
             std::copy(p, p + 3, q);
         }
+}
+
+Color mix(Color a, Color b, float t) {
+    const auto at = [t](uint8_t x, uint8_t y) { return uint8_t(float(x) + (float(y) - float(x)) * t); };
+    return {at(a.r, b.r), at(a.g, b.g), at(a.b, b.b)};
 }
 
 } // namespace
@@ -917,158 +954,295 @@ void ParkMapWindow::load(const SearchSet &files, const std::string &folder) {
             _layerMarks[i] = {};
 }
 
-ScreenRect ParkMapWindow::layerRect(Layer layer) {
-    return {kMapFrame.x + int(layer) * (kLayerButton + 4), kLayerButtonsY, kLayerButton, kLayerButton};
+void ParkMapWindow::open(const Park::Cell &camera, Mode mode) {
+    _open = true;
+    _mode = mode;
+    _dropped.reset();
+    _lit = -1;
+    // Both recordings' maps open on these.
+    _chosen = {size_t(VisitorInfo::kHappiness), size_t(StaffView::kEngineers), size_t(AttractionDetails::kState)};
+    if (mode == Mode::kOpinion)
+        _chosen[size_t(List::kAttractions)] = size_t(AttractionDetails::kOpinion);
+    // The camera's place in the screen's middle, as the two recordings'
+    // maps lie (inferred).
+    _side = kMapSide;
+    _zoom = 0;
+    _left = 0;
+    _top = 0;
+    const Spot at = placeOf(camera);
+    _left = kMapScreenW / 2 - at.x;
+    _top = kMapScreenH / 2 - at.y;
 }
 
-ScreenRect ParkMapWindow::mapRect() {
-    return {kMapFrame.x + 5, kMapFrame.y + 5, kMapFrame.w - 10, kMapFrame.h - 10};
+ScreenRect ParkMapWindow::placeOf(Control control, size_t index) const {
+    switch (control) {
+    case Control::kList:
+        return {kMapListX[std::min(index, kLists - 1)], kMapListY, kMapListW, kMapListH};
+    case Control::kItem: {
+        const int x = kMapListX[size_t(_dropped.value_or(List::kVisitors))] - 2;
+        return {x, kMapDropY + 3 + int(index) * kMapDropRow, kMapListW + 4, kMapDropRow};
+    }
+    case Control::kLeft:
+        return {kMapPad.x, kMapPad.y + kMapPad.h / 3, kMapPad.w / 3, kMapPad.h / 3};
+    case Control::kRight:
+        return {kMapPad.x + kMapPad.w * 2 / 3, kMapPad.y + kMapPad.h / 3, kMapPad.w / 3, kMapPad.h / 3};
+    case Control::kUp:
+        return {kMapPad.x + kMapPad.w / 3, kMapPad.y, kMapPad.w / 3, kMapPad.h / 3};
+    case Control::kDown:
+        return {kMapPad.x + kMapPad.w / 3, kMapPad.y + kMapPad.h * 2 / 3, kMapPad.w / 3, kMapPad.h / 3};
+    case Control::kZoomIn:
+        return {kMapZoomIn.x + 4, kMapZoomIn.y + 6, kMapZoomIn.w - 10, kMapZoomIn.h - 12};
+    case Control::kZoomOut:
+        return {kMapZoomOut.x + 6, kMapZoomOut.y + 6, kMapZoomOut.w - 10, kMapZoomOut.h - 12};
+    case Control::kClose:
+        return kMapClose;
+    case Control::kMap:
+        return {0, kMapBar.y + kMapBar.h, kMapScreenW, kMapScreenH - kMapBar.y - kMapBar.h};
+    default:
+        return {};
+    }
 }
 
-ScreenRect ParkMapWindow::okRect() {
-    return kMapOk;
+ParkMapWindow::Spot ParkMapWindow::placeOf(const Park::Cell &cell) const {
+    const float perCell = float(_side) / kMapCells;
+    return {_left + int((float(cell.x) + 0.5f) * perCell),
+            _top + int((kMapCells - (float(cell.y) + 0.5f - kMapTop)) * perCell)};
 }
 
-ParkMapWindow::Spot ParkMapWindow::placeOf(const Park::Cell &cell) {
-    const ScreenRect m = mapRect();
-    return {m.x + int((float(cell.x) + 0.5f) * float(m.w) / kMapCells),
-            m.y + int((float(cell.y) + 0.5f - kMapTop) * float(m.h) / kMapCells)};
-}
-
-Park::Cell ParkMapWindow::cellAt(int x, int y) {
-    const ScreenRect m = mapRect();
-    return {int(std::floor(float(x - m.x) * kMapCells / float(m.w))),
-            int(std::floor(float(y - m.y) * kMapCells / float(m.h) + kMapTop))};
+Park::Cell ParkMapWindow::cellAt(int x, int y) const {
+    const float perCell = float(std::max(_side, 1)) / kMapCells;
+    return {int(std::floor(float(x - _left) / perCell)),
+            int(std::floor(kMapCells - float(y - _top) / perCell + kMapTop))};
 }
 
 WindowResult ParkMapWindow::handle(const Event &ev) {
-    if (!_open || !WindowKit::isClick(ev))
+    if (!_open)
         return WindowResult::kNone;
-    for (size_t l = 0; l < kLayers; ++l)
-        if (layerRect(Layer(l)).contains(ev.mouseX, ev.mouseY)) {
-            _layers[l] = !_layers[l];
+    const auto over = [&](Control c, size_t i = 0) { return placeOf(c, i).contains(ev.mouseX, ev.mouseY); };
+    if (ev.type == EventType::kMouseMove && _dropped) {
+        _lit = -1;
+        for (size_t i = 0; i <= kMapChoices[size_t(*_dropped)]; ++i)
+            if (over(Control::kItem, i))
+                _lit = int(i);
+        return WindowResult::kNone;
+    }
+    if (!WindowKit::isClick(ev))
+        return WindowResult::kNone;
+    // An open list takes the click: a choice, or anywhere else shuts it.
+    if (_dropped) {
+        const size_t list = size_t(*_dropped);
+        for (size_t i = 0; i <= kMapChoices[list]; ++i)
+            if (over(Control::kItem, i))
+                _chosen[list] = i;
+        _dropped.reset();
+        _lit = -1;
+        return WindowResult::kNone;
+    }
+    for (size_t l = 0; l < kLists; ++l)
+        if (over(Control::kList, l)) {
+            _dropped = List(l);
             return WindowResult::kNone;
         }
-    if (kMapOk.contains(ev.mouseX, ev.mouseY)) {
+    // The map moves under a still screen, so it's the picture's corner that moves the other way.
+    if (over(Control::kLeft))
+        _left += kMapStep;
+    else if (over(Control::kRight))
+        _left -= kMapStep;
+    else if (over(Control::kUp))
+        _top += kMapStep;
+    else if (over(Control::kDown))
+        _top -= kMapStep;
+    else if (over(Control::kZoomIn) || over(Control::kZoomOut)) {
+        const int zoom = std::clamp(_zoom + (over(Control::kZoomIn) ? 1 : -1), 0, kMapZooms);
+        const int side = int(std::lround(kMapSide * std::pow(1.5, zoom)));
+        // About the screen's middle.
+        _left = kMapScreenW / 2 - (kMapScreenW / 2 - _left) * side / _side;
+        _top = kMapScreenH / 2 - (kMapScreenH / 2 - _top) * side / _side;
+        _side = side;
+        _zoom = zoom;
+    } else if (over(Control::kClose)) {
         _open = false;
         return WindowResult::kClosed;
+    } else if (over(Control::kMap) && !kMapBar.contains(ev.mouseX, ev.mouseY)) {
+        _target = cellAt(ev.mouseX, ev.mouseY);
+        return WindowResult::kChose;
     }
-    if (!mapRect().contains(ev.mouseX, ev.mouseY))
-        return WindowResult::kNone;
-    _target = cellAt(ev.mouseX, ev.mouseY);
-    return WindowResult::kChose;
+    return WindowResult::kNone;
 }
 
-void ParkMapWindow::draw(Surface &screen, const WindowKit &kit, const Park &park, const Park::Cell &camera) const {
+void ParkMapWindow::draw(Surface &screen, const WindowKit &kit, const Park &park) const {
     if (!_open)
         return;
-    kit.window(screen, kMapWindow, kit.ui(_mode == Mode::kOpinion ? kVisitorOpinionText : kParkMapText));
-    kit.frame(screen, kMapFrame);
-    const ScreenRect m = mapRect();
-    drawScaled(screen, _map, m);
-    // Land beyond the park's fence darkened, by guess: the recording's map
-    // is of a park that hasn't grown.
-    for (int y = m.y; y < m.y + m.h; ++y)
-        for (int x = m.x; x < m.x + m.w; ++x) {
-            const Park::Cell c = cellAt(x, y);
-            if (c.x < 0 || c.y < 0 || c.x >= park.groundWidth() || c.y >= park.groundHeight() || park.owns(c))
+    WindowKit::fill(screen, {0, 0, screen.w, screen.h}, Color{0, 0, 0});
+    const ScreenRect m{_left, _top, _side, _side};
+    // Upside down, the entrance at the foot, as the recording's.
+    drawScaled(screen, _map, m, true);
+    const float perCell = float(_side) / kMapCells;
+    const auto cellRect = [&](const Park::Cell &c) {
+        const int x = _left + int(float(c.x) * perCell);
+        const int y = _top + int((kMapCells - (float(c.y + 1) - kMapTop)) * perCell);
+        return ScreenRect{x, y, _left + int(float(c.x + 1) * perCell) - x,
+                          _top + int((kMapCells - (float(c.y) - kMapTop)) * perCell) - y};
+    };
+    const auto onScreen = [&](const ScreenRect &r) {
+        return r.x + r.w > 0 && r.y + r.h > 0 && r.x < screen.w && r.y < screen.h;
+    };
+    // Land beyond the park's fence darkened, and its paths, as the recording's.
+    for (int cy = 0; cy < park.groundHeight(); ++cy)
+        for (int cx = 0; cx < park.groundWidth(); ++cx) {
+            const Park::Cell c{cx, cy};
+            const ScreenRect r = cellRect(c);
+            if (!onScreen(r))
                 continue;
-            uint8_t *q = screen.row(y) + x * 4;
-            for (int i = 0; i < 3; ++i)
-                q[i] = uint8_t(q[i] / 2);
+            if (park.isPath(c)) {
+                WindowKit::fill(screen, r, kMapPath);
+                continue;
+            }
+            if (park.owns(c))
+                continue;
+            for (int y = std::max(0, r.y); y < std::min(screen.h, r.y + r.h); ++y)
+                for (int x = std::max(0, r.x); x < std::min(screen.w, r.x + r.w); ++x) {
+                    uint8_t *q = screen.row(y) + x * 4;
+                    for (int i = 0; i < 3; ++i)
+                        q[i] = uint8_t(q[i] / 2);
+                }
         }
-    const auto inside = [&](const Spot &p) { return m.contains(p.x, p.y); };
     const auto cellOf = [](float x, float z) {
         return Park::Cell{int(std::floor(x / Park::kCellUnits)), int(std::floor(z / Park::kCellUnits))};
     };
-    // A mark of `size` pixels on a cell.
-    const auto mark = [&](const image::Image &picture, const Park::Cell &cell, int size, int dx = 0, int dy = 0) {
-        const Spot p = placeOf(cell);
-        if (inside(p))
-            drawScaled(screen, picture, {p.x - size / 2 + dx, p.y - size / 2 + dy, size, size});
+    // A mark or glow of so many cells across, on a cell's middle.
+    const auto around = [&](const Park::Cell &c, float cells) {
+        const Spot p = placeOf(c);
+        const int size = std::max(3, int(cells * perCell));
+        return ScreenRect{p.x - size / 2, p.y - size / 2, size, size};
     };
-    // A glow over the cells from one corner to the other.
-    const auto glow = [&](const image::Image &picture, const Park::Cell &from, const Park::Cell &to) {
-        const Spot a = placeOf(from);
-        const Spot b = placeOf({to.x + 1, to.y + 1});
-        drawBlended(screen, picture, {a.x, a.y, b.x - a.x, b.y - a.y}, m);
-    };
-    if (shows(Layer::kCoverage))
+    // Staff To View: the kind's members, guards' patrols and entertainers' reach.
+    if (staffView() != StaffView::kNone) {
+        // The list's order against Park::StaffKind's.
+        constexpr std::array<Park::StaffKind, 6> kKinds{Park::StaffKind::kEngineer,  Park::StaffKind::kEntertainer,
+                                                        Park::StaffKind::kGuard,     Park::StaffKind::kGardener,
+                                                        Park::StaffKind::kScientist, Park::StaffKind::kJanitor};
+        const Park::StaffKind kind = kKinds[size_t(staffView())];
         for (const Park::StaffMember &s : park.staff()) {
-            if (s.kind == Park::StaffKind::kGuard && s.patrolling)
-                glow(_layerMarks[kGuardGlow],
-                     {std::min(s.patrolFrom.x, s.patrolTo.x) - 1, std::min(s.patrolFrom.y, s.patrolTo.y) - 1},
-                     {std::max(s.patrolFrom.x, s.patrolTo.x) + 1, std::max(s.patrolFrom.y, s.patrolTo.y) + 1});
-            if (s.kind == Park::StaffKind::kEntertainer) {
-                const Park::Cell c = cellOf(s.x, s.z);
-                glow(_layerMarks[kEntertainerGlow], {c.x - kEntertainerReach, c.y - kEntertainerReach},
-                     {c.x + kEntertainerReach, c.y + kEntertainerReach});
-            }
-        }
-    if (shows(Layer::kProblems)) {
-        for (const Park::Litter &l : park.litter()) {
-            const Park::Cell c = cellOf(l.x, l.z);
-            glow(_layerMarks[kLitterGlow], {c.x - 1, c.y - 1}, {c.x + 1, c.y + 1});
-        }
-        for (const Park::StinkBomb &b : park.stinkBombs())
-            if (park.millis() < b.until)
-                mark(_layerMarks[kSkull], cellOf(b.x, b.z), kMarkSize);
-    }
-    for (const Park::PlacedObject &o : park.objects()) {
-        const Attractions::Attraction *a = park.attractions().find(o.id);
-        if (!a || a->obstacle)
-            continue;
-        if (shows(Layer::kAttractions))
-            mark(_marks[size_t(a->kind)], o.at, kMarkSize);
-        // Its stars over it, by its excitement, a fifth each; its upgrades by it.
-        if (shows(Layer::kDetails) && a->kind == Attractions::Kind::kRide && a->excitement >= 0)
-            mark(_stars[size_t(std::clamp(a->excitement / 20, 0, 4))], o.at, kMarkSize + 2, 0, -kMarkSize);
-        if (shows(Layer::kDetails) && o.level > 0)
-            mark(_upgrades[size_t(std::min(o.level, 2) - 1)], o.at, kMarkSize - 2, kMarkSize, 0);
-        if (shows(Layer::kProblems) && o.broken)
-            mark(_layerMarks[kWrench], o.at, kMarkSize, kMarkSize / 2, kMarkSize / 2);
-        else if (shows(Layer::kProblems) && !o.open)
-            mark(_layerMarks[kNoEntry], o.at, kMarkSize, kMarkSize / 2, kMarkSize / 2);
-    }
-    // Visitor Opinion shows them always, by their moods.
-    if (shows(Layer::kVisitors) || _mode == Mode::kOpinion)
-        for (const Park::Visitor &v : park.visitorsAbout()) {
-            const Spot p = placeOf(cellOf(v.x, v.z));
-            if (!v.inPark || !inside(p))
+            if (s.kind != kind)
                 continue;
-            const Color dot = _mode == Mode::kOpinion                ? (v.happiness >= kHappyFrom      ? kHappyBar
-                                                                        : v.happiness >= kUnhappyBelow ? kUndecidedBar
-                                                                                                       : kUnhappyBar)
-                              : v.thought == Park::Thought::kNaughty ? kNaughtyDot
-                                                                     : kVisitorDot;
-            WindowKit::fill(screen, {p.x, p.y, _mode == Mode::kPark ? 2 : 3, _mode == Mode::kPark ? 2 : 3}, dot);
+            const Park::Cell c = cellOf(s.x, s.z);
+            if (kind == Park::StaffKind::kGuard && s.patrolling) {
+                const ScreenRect from =
+                    cellRect({std::min(s.patrolFrom.x, s.patrolTo.x) - 1, std::min(s.patrolFrom.y, s.patrolTo.y) - 1});
+                const ScreenRect to =
+                    cellRect({std::max(s.patrolFrom.x, s.patrolTo.x) + 1, std::max(s.patrolFrom.y, s.patrolTo.y) + 1});
+                drawBlended(screen, _layerMarks[kGuardGlow],
+                            {from.x, from.y, to.x + to.w - from.x, to.y + to.h - from.y});
+            }
+            if (kind == Park::StaffKind::kEntertainer)
+                drawBlended(screen, _layerMarks[kEntertainerGlow], around(c, 2 * kEntertainerReach + 1));
+            drawBlended(screen, _layerMarks[kStaffRing], around(c, 1.5f), kMapOutline);
         }
-    if (shows(Layer::kStaff))
-        for (const Park::StaffMember &s : park.staff())
-            mark(_layerMarks[kStaffDot], cellOf(s.x, s.z), 5);
-    // The camera's place, a cross.
-    const Spot c = placeOf(camera);
-    if (inside(c)) {
-        WindowKit::fill(screen, {c.x - 4, c.y, 9, 1}, kCameraMark);
-        WindowKit::fill(screen, {c.x, c.y - 4, 1, 9}, kCameraMark);
     }
-    // The layers' buttons, lit while on, each with its layer's mark.
-    const std::array<const image::Image *, kLayers> icons{&_marks[0],
-                                                          &_stars[2],
-                                                          &_layerMarks[kDot],
-                                                          &_layerMarks[kStaffDot],
-                                                          &_layerMarks[kWrench],
-                                                          &_layerMarks[kGuardGlow]};
-    for (size_t l = 0; l < kLayers; ++l) {
-        const ScreenRect r = layerRect(Layer(l));
-        WindowKit::fill(screen, r, _layers[l] ? WindowKit::kChosenRow : kLayerOff);
-        const ScreenRect in{r.x + 4, r.y + 4, r.w - 8, r.h - 8};
-        if (l == size_t(Layer::kCoverage))
-            drawBlended(screen, *icons[l], in, in);
-        else
-            drawScaled(screen, *icons[l], in);
+    // Attraction Details.
+    const AttractionDetails details = attractionDetails();
+    for (size_t i = 0; i < park.objects().size(); ++i) {
+        const Park::PlacedObject &o = park.objects()[i];
+        const Attractions::Attraction *a = park.attractions().find(o.id);
+        // A special ride not yet activated is beyond the park, not on its map (inferred).
+        if (!a || a->obstacle || !o.active || details == AttractionDetails::kNone)
+            continue;
+        if (details == AttractionDetails::kState) {
+            // Its cells filled, outlined where they meet others.
+            const Park::Footprint f = Park::footprint(a->shape, o.at, o.angle);
+            const Color c = o.broken ? kMapBroken : !o.open ? kMapClosed : kMapWorking;
+            const auto in = [&](const Park::Cell &n) {
+                return std::find(f.cells.begin(), f.cells.end(), n) != f.cells.end();
+            };
+            for (const Park::Cell &cell : f.cells) {
+                const ScreenRect r = cellRect(cell);
+                if (!onScreen(r))
+                    continue;
+                WindowKit::fill(screen, r, c);
+                if (!in({cell.x - 1, cell.y}))
+                    WindowKit::fill(screen, {r.x, r.y, 1, r.h}, kMapOutline);
+                if (!in({cell.x + 1, cell.y}))
+                    WindowKit::fill(screen, {r.x + r.w - 1, r.y, 1, r.h}, kMapOutline);
+                if (!in({cell.x, cell.y - 1}))
+                    WindowKit::fill(screen, {r.x, r.y, r.w, 1}, kMapOutline);
+                if (!in({cell.x, cell.y + 1}))
+                    WindowKit::fill(screen, {r.x, r.y + r.h - 1, r.w, 1}, kMapOutline);
+            }
+        } else if (details == AttractionDetails::kOpinion) {
+            // A ride's stars by its excitement, a fifth each (guessed).
+            if (const int excitement = park.excitementOf(i); excitement >= 0)
+                drawScaled(screen, _stars[size_t(std::clamp(excitement / 20, 0, 4))], around(o.at, 4));
+        } else if (details == AttractionDetails::kUpgrade) {
+            if (o.level > 0)
+                drawScaled(screen, _upgrades[size_t(std::min(o.level, 2) - 1)], around(o.at, 4));
+        } else if (size_t(a->kind) < _marks.size()) {
+            drawScaled(screen, _marks[size_t(a->kind)], around(o.at, 3));
+        }
     }
-    kit.button(screen, Button::kOk, kMapOk, WindowKit::kPlain);
+    // Visitor Info: a glow on each, as the recording's orange; by
+    // happiness, from the gauge's blue (guessed).
+    if (visitorInfo() != VisitorInfo::kNone)
+        for (const Park::Visitor &v : park.visitorsAbout()) {
+            if (!v.inPark)
+                continue;
+            const Park::Thought t = park.mood(v);
+            bool shown = true;
+            switch (visitorInfo()) {
+            case VisitorInfo::kSick:
+                shown = t == Park::Thought::kSick;
+                break;
+            case VisitorInfo::kHungry:
+                shown = t == Park::Thought::kHungry || t == Park::Thought::kHungryAndThirsty;
+                break;
+            case VisitorInfo::kThirsty:
+                shown = t == Park::Thought::kThirsty || t == Park::Thought::kHungryAndThirsty;
+                break;
+            case VisitorInfo::kBored:
+                shown = t == Park::Thought::kBored;
+                break;
+            default:
+                break;
+            }
+            if (!shown)
+                continue;
+            // "The mischievous people will be shown in red" (TOTD 0).
+            const Color c = v.thought == Park::Thought::kNaughty ? kMapBroken
+                            : visitorInfo() == VisitorInfo::kHappiness
+                                ? mix(kMapUnhappy, kMapHappy, std::clamp(v.happiness / 100, 0.0f, 1.0f))
+                                : kMapHappy;
+            drawBlended(screen, _layerMarks[kVisitorGlow], around(cellOf(v.x, v.z), 2), c);
+        }
+    // The bar: its labels over the drop-downs, each its choice.
+    kit.piece(screen, "mapgizmo", 0, kMapBar);
+    const auto choiceText = [&](size_t list, size_t choice) {
+        return kit.ui(choice < kMapChoices[list] ? kMapFirstChoice[list] + uint32_t(choice) : kMapNoneText);
+    };
+    for (size_t l = 0; l < kLists; ++l) {
+        const ScreenRect box = placeOf(Control::kList, l);
+        const std::string label = kit.ui(kMapLabels[l]);
+        kit.text(screen, box.x + (box.w - kit.textWidth(label)) / 2, kMapLabelY, label, kMapLabel);
+        kit.piece(screen, "b_combo", _dropped && size_t(*_dropped) == l ? 5 : WindowKit::kPlain, box);
+        const std::string choice = choiceText(l, _chosen[l]);
+        kit.text(screen, box.x + (kMapListText - kit.textWidth(choice)) / 2, box.y + 8, choice);
+    }
+    kit.piece(screen, "mappad", 0, kMapPad);
+    // Greyed where it zooms no further, as the recording's zoom out at first.
+    kit.piece(screen, "comp_zoomin", _zoom == kMapZooms ? WindowKit::kGreyed : WindowKit::kPlain, kMapZoomIn);
+    kit.piece(screen, "comp_zoomout", _zoom == 0 ? WindowKit::kGreyed : WindowKit::kPlain, kMapZoomOut);
+    kit.button(screen, Button::kClose, kMapClose, WindowKit::kPlain);
+    // The open list: its choices on a panel, the one under the mouse lit.
+    if (_dropped) {
+        const size_t list = size_t(*_dropped);
+        const ScreenRect first = placeOf(Control::kItem, 0);
+        kit.piece(screen, "!f_plain", 0, {first.x, kMapDropY, first.w, int(kMapChoices[list] + 1) * kMapDropRow + 8});
+        for (size_t i = 0; i <= kMapChoices[list]; ++i) {
+            const ScreenRect r = placeOf(Control::kItem, i);
+            const std::string s = choiceText(list, i);
+            kit.text(screen, r.x + (r.w - kit.textWidth(s)) / 2, r.y + 4, s,
+                     _lit == int(i) ? Color{255, 255, 255} : kMapItem);
+        }
+    }
 }
 
 // The Overview Map.

@@ -56,7 +56,10 @@ checked on the frames where they change Reluva.
   [staff.md](../systems/staff.md#the-windows),
   [research.md](../systems/research.md),
   [building.md](../systems/building.md)). The game counts a ride as
-  bought as level 1, its first upgrade "Upgrade to level 2". Still to do: the demand
+  bought as level 1, its first upgrade "Upgrade to level 2".
+- **The Park Map** (`ch007` 4:17, `ch013` 43:04): full screen on black,
+  the map upside down from its stored picture, three drop-downs, its own
+  pad and zoom ([park-windows.md](../systems/park-windows.md#the-park-map)). Still to do: the demand
   a quarter of the wage, mid-month, after a message (`ch009` 0:41,
   `ch013` 68:48); training's two weeks.
 - **Hiring** (`ch007` 0:52, `ch008` 2:11): nothing charged; the window
@@ -67,9 +70,6 @@ checked on the frames where they change Reluva.
 
 Windows whose layout Reluva guessed, as they are:
 
-- **The Park Map** (`ch007` 4:17, `ch013` 43:04): the whole screen on
-  black, three drop-downs, Visitor Info, Staff To View, Attraction
-  Details (`UITEXT` 473 to 490), its own pad to pan and zoom.
 - **The Overview Map** (`ch013` 54:37): the globe, the worlds' challenges
   done and the current objective; a world clicked loads its park.
 - **Challenges tab** (`ch012` 2:30): its letter's page and its details'

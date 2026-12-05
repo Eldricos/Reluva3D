@@ -950,15 +950,19 @@ int cmdWindowShot(int argc, char **argv) {
         screen.gameMenu().open();
         if (which == "newplayer")
             screen.gameMenu().handle(clickOn(reluva::tpw::GameMenu::itemRect(2)));
-    } else if (which == "map")
-        screen.parkMap().open();
-    else if (which == "map-layers") {
-        // Every layer on.
-        screen.parkMap().open();
-        for (size_t l = 0; l < reluva::tpw::ParkMapWindow::kLayers; ++l)
-            if (!screen.parkMap().shows(reluva::tpw::ParkMapWindow::Layer(l)))
-                screen.parkMap().handle(
-                    clickOn(reluva::tpw::ParkMapWindow::layerRect(reluva::tpw::ParkMapWindow::Layer(l))));
+    } else if (which == "map" || which == "map-layers") {
+        // Over the camera's start; with Staff To View's list open, as the recording's at 43:04.
+        using Map = reluva::tpw::ParkMapWindow;
+        screen.parkMap().open(reluva::tpw::Park::Cell{47, 30});
+        if (which == "map-layers") {
+            screen.parkMap().handle(clickOn(screen.parkMap().placeOf(Map::Control::kList, 1)));
+            reluva::Event move;
+            move.type = reluva::EventType::kMouseMove;
+            const reluva::tpw::ScreenRect lit = screen.parkMap().placeOf(Map::Control::kItem, 1);
+            move.mouseX = lit.x + lit.w / 2;
+            move.mouseY = lit.y + lit.h / 2;
+            screen.parkMap().handle(move);
+        }
     } else if (which == "overview") {
         // As a player who's opened Polar Zone, too, would see it.
         screen.setWorld(2, true, 10);
@@ -981,7 +985,7 @@ int cmdWindowShot(int argc, char **argv) {
         screen.advisor().advance(500);
         std::printf("advisor says %u\n", screen.advisor().said().empty() ? 0 : screen.advisor().said().back());
     } else if (which == "opinion")
-        screen.parkMap().open(reluva::tpw::ParkMapWindow::Mode::kOpinion);
+        screen.parkMap().open(reluva::tpw::Park::Cell{47, 30}, reluva::tpw::ParkMapWindow::Mode::kOpinion);
     else if (which == "ability") {
         // The guard's abilities to learn, as if its training had begun.
         for (const reluva::tpw::Park::StaffMember &m : park.staff())
