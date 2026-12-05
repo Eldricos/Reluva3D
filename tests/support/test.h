@@ -16,7 +16,8 @@
 // CHECK(condition) counts a failure (and says where) without stopping the
 // case. `reluva-tests [name...]` runs the suites whose names are given,
 // or are under one (a whole area: `reluva-tests idtech3`); --list lists
-// them; options after the names (--update) are for the tests to read.
+// them; --case=<name> selects an exact case within the selected suites.
+// Other options after the names (--update) are for the tests to read.
 // Each engine's CMakeLists.txt names its suites for ctest
 // (reluva_add_engine_tests, cmake/ReluvaEngines.cmake).
 
@@ -33,7 +34,8 @@ namespace reluva::test {
 
 /**
  * A test case: its name, and the function that runs it. The function is
- * given an empty folder of its own, deleted again after it returns.
+ * given an empty folder of its own. Setup and cleanup failures count as
+ * test failures; ordinary exceptions from the case are reported as failures.
  */
 using Case = std::pair<std::string, std::function<void(const std::filesystem::path &tmp)>>;
 
