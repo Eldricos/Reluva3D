@@ -31,6 +31,25 @@ void testCopy(const fs::path &tmp) {
     CHECK(fs::exists(source / "nested" / "data"));
 }
 
+void testProfileCopy(const fs::path &tmp) {
+    const auto source = tmp / "profile";
+    const auto destination = tmp / "copy";
+    fs::create_directories(source / "games");
+    std::ofstream(source / "reluva.ini") << "[reluva]\n";
+    std::ofstream(source / "reluva.log") << "active";
+    std::ofstream(source / "reluva-viewer.log") << "active";
+    std::ofstream(source / "games" / "reluva.log") << "game data";
+    const std::atomic<bool> cancel{false};
+    CHECK(!maintenance::copyVerifiedInstall(source, destination, cancel, true));
+    CHECK(fs::exists(destination / "reluva.ini"));
+    CHECK(!fs::exists(destination / "reluva.log"));
+    CHECK(!fs::exists(destination / "reluva-viewer.log"));
+    CHECK(fs::exists(destination / "games" / "reluva.log"));
+    CHECK(fs::exists(source / "reluva.log"));
+    CHECK(maintenance::copyVerifiedInstall({}, tmp / "invalid", cancel));
+    CHECK(!fs::exists(tmp / "invalid"));
+}
+
 void testNames(const fs::path &tmp) {
     CHECK(maintenance::safeTarget("game-1_a"));
     CHECK(!maintenance::safeTarget(".."));
@@ -171,6 +190,7 @@ void testImport(const fs::path &tmp) {
 
 static const reluva::test::Suite kSuite("gui.unit.library_maintenance", {
     {"verified copy", testCopy},
+    {"profile copy", testProfileCopy},
     {"safe paths", testNames},
     {"backup and restore", testRestore},
     {"library import", testImport},

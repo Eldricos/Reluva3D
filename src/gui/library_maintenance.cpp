@@ -61,12 +61,20 @@ void removeStaging(const fs::path &path) {
 } // namespace
 
 bool overlaps(const fs::path &a, const fs::path &b) {
+    if (a.empty() || b.empty())
+        return true;
+    if (sameFolder(a, b))
+        return true;
     return containsPath(a, b) || containsPath(b, a);
 }
 
 Error copyVerifiedInstall(const fs::path &source, const fs::path &destination, const std::atomic<bool> &cancel,
                           bool skipActiveLogs) {
     std::error_code ec;
+    if (source.empty() || destination.empty())
+        return Error::fail("Source and destination must not be empty");
+    if (cancel)
+        return Error::fail("Move cancelled");
     if (overlaps(source, destination))
         return Error::fail("Source and destination overlap");
     if (!fs::is_directory(fs::symlink_status(source, ec)) || ec)
@@ -86,7 +94,8 @@ Error copyVerifiedInstall(const fs::path &source, const fs::path &destination, c
         if (ec)
             break;
         const auto relative = it->path().lexically_relative(source);
-        if (skipActiveLogs && (relative == "reluva.log" || relative == "reluva-viewer.log"))
+        if (skipActiveLogs && fs::is_regular_file(st) &&
+            (relative == "reluva.log" || relative == "reluva-viewer.log"))
             continue;
         const auto dest = destination / relative;
         if (fs::is_directory(st)) {

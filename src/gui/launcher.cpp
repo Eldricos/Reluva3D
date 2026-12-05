@@ -4341,7 +4341,8 @@ static bool canDeleteInstallation(const Config &config, const std::string &targe
                                   const auto &libraryFolders) {
     namespace fs = std::filesystem;
     std::error_code ec;
-    bool owned = !libraryDir.empty() && config.get(target, "import_owned") == "1" && maintenance::safeTarget(target) && !path.empty() &&
+    bool owned = !libraryDir.empty() && config.get(target, "import_owned") == "1" &&
+                 maintenance::safeTarget(target) && !path.empty() &&
                  fs::is_directory(fs::symlink_status(path, ec)) && !ec;
     if (owned) {
         const auto marker = path / ".reluva-install-owner";
@@ -4456,27 +4457,42 @@ void Launcher::startMoveGame() {
     const auto game = _config.get(_moveTarget, "gameid");
     try {
         _moveThread = std::thread([this, engine, game] {
-        try {
-            const auto error = maintenance::copyVerifiedInstall(_moveSource, _moveDestination, _moveCancel);
-            if (error)
-                _moveError = error.message;
-            else {
-                const auto *meta = findEngine(engine);
-                if (!meta)
-                    _moveError = "Engine unavailable; original files kept.";
-                else if (Error err = meta->verifyGameFiles(game, _moveDestination))
+            namespace fs = std::filesystem;
+            try {
+                const auto stage = _moveDestination.parent_path() /
+                                   (".reluva-move-" + std::to_string(
+                                       std::chrono::steady_clock::now().time_since_epoch().count()));
+                if (Error err = maintenance::copyVerifiedInstall(_moveSource, stage, _moveCancel)) {
                     _moveError = err.message;
-                if (_moveCancel)
-                    _moveError = "Move cancelled.";
-                if (!_moveError.empty()) {
-                    std::error_code cleanup;
-                    std::filesystem::remove_all(_moveDestination, cleanup);
+                } else {
+                    const auto *meta = findEngine(engine);
+                    if (!meta)
+                        _moveError = "Engine unavailable.";
+                    else if (Error err = meta->verifyGameFiles(game, stage))
+                        _moveError = err.message;
+                    if (_moveCancel)
+                        _moveError = "Move cancelled.";
+                    if (_moveError.empty()) {
+                        std::error_code ec;
+                        const auto status = fs::symlink_status(_moveDestination, ec);
+                        if ((ec && ec != std::errc::no_such_file_or_directory) || fs::exists(status)) {
+                            _moveError = "Destination appeared during copying.";
+                        } else {
+                            ec.clear();
+                            fs::rename(stage, _moveDestination, ec);
+                            if (ec)
+                                _moveError = "Cannot publish verified installation: " + ec.message();
+                        }
+                    }
+                    if (!_moveError.empty()) {
+                        // Keep a verified copy available for recovery instead of deleting it.
+                        _moveError += " Copy retained at " + stage.string();
+                    }
                 }
+            } catch (const std::exception &e) {
+                _moveError = e.what();
             }
-        } catch (const std::exception &e) {
-            _moveError = e.what();
-        }
-        _moveDone = true;
+            _moveDone = true;
         });
     } catch (const std::exception &e) {
         _moveRunning = false;
@@ -4494,7 +4510,8 @@ void Launcher::finishMoveGame() {
     _moveRunning = false;
     if (!_moveError.empty() || _moveCancel) {
         _maintenanceMessage =
-            (_moveError.empty() ? "Move cancelled." : _moveError) + " Original installation retained.";
+            (_moveError.empty() ? "Move cancelled; check the destination for a verified copy." : _moveError) +
+            " Original installation retained.";
     } else if (!_config.hasSection(_moveTarget) ||
                !maintenance::sameFolder(_config.get(_moveTarget, "path"), _moveSource)) {
         _maintenanceMessage = "Game location changed during copying. Both installations retained.";
@@ -4805,12 +4822,12 @@ void Launcher::drawPortableMigration(bool &quit) {
                     const auto source = _libraryDir.parent_path();
                     try {
                         _portableThread = std::thread([this, source] {
-                        try {
-                            if (Error err = desktop::migrateToPortable(source, _portableCancel))
-                                _portableError = err.message;
-                        } catch (const std::exception &e) {
-                            _portableError = e.what();
-                        }
+                            try {
+                                if (Error err = desktop::migrateToPortable(source, _portableCancel))
+                                    _portableError = err.message;
+                            } catch (const std::exception &e) {
+                                _portableError = e.what();
+                            }
                             _portableDone = true;
                         });
                         ImGui::CloseCurrentPopup();
