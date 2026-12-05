@@ -487,7 +487,8 @@ const char *version() {
 
 std::string compareReleaseVersion(const std::string &installedVersion, const std::string &tag, bool &available) {
     available = false;
-    std::array<unsigned, 3> installed{}, latest{};
+    std::array<unsigned, 3> installed{};
+    std::array<unsigned, 3> latest{};
     if (!parseVersion(installedVersion, installed) || !parseVersion(tag, latest))
         return "Release version could not be compared; see the releases page.";
     available = latest > installed;
