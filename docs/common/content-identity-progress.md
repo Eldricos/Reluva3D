@@ -1148,6 +1148,70 @@ candidate correction renames the two reported constexpr variables
 and removes consecutive blank lines in this ledger. No functional
 change is intended. A fresh CI run is required for final evidence.
 
+### R1 candidate acceptance report
+
+[CI 2449](https://github.com/Eldricos/Reluva3D/actions/runs/47469747643)
+on a9e82597629e1b63f62cb00066f5594d020929eb succeeded.
+Linux job 145515178701 and Windows job 145515178590 each reported
+262/262 tests passed. Code style job 145515178286 passed and reported
+zero of 1393 files requiring formatting. All 15 standalone engines,
+template, documentation and engine list passed. macOS and commit
+checks were skipped. These results apply to the source candidate,
+not future source changes.
+
+#### Decision review by group
+
+The original R1 owner register and traceability baseline govern the
+following review. All 48 decisions remain accepted as design decisions.
+Suite-level execution evidence is not proof of every individual
+contract. The earlier provisional index remains a locator, not a
+verified per-assertion attribution.
+
+| Group | Candidate evidence | Residual review |
+|---|---|---|
+| A1-A8 | Registry, identity, allocation, migration and reference fixtures | A3 cross-game eligibility and access later; A8 real-data conversion conditional |
+| B1-B8 | Managed INI, bounds, encoding, profile and draft fixtures | B3 capability semantics later; B5 effective official release later |
+| C1-C8 | Config recovery, locking, failure injection, lifecycle fixtures | C7 platform metadata limits; C8 caller coordination |
+| D1-D8 | Storage layout, protected paths, retention, copy and receipt fixtures | D2 complete source inventory integration; D3 alias policy; D5 deletion eligibility only; D8 runtime enforcement later |
+| E1-E8 | Portable transfer, draft reservation, resolution and update fixtures | E3 compatibility and E5 fingerprints later; E7 authorization later |
+| F1-F8 | Six correction batches, ledger, permanent tests and CI | F2 exact attribution incomplete; F5 macOS skip; F8 owner approval pending |
+
+#### Residual limitations requiring review
+
+- C7: no universal power-loss guarantee; Windows SACL and all
+  filesystem-specific access metadata are not verified.
+- C8: cooperating target locks do not exclude generic main or registry
+  writers, external reference authorities or creation of new target
+  directories. Callers must coordinate those operations.
+- D2-D3: protected inventory completeness depends on supplied source
+  inventory; operation-level containment is R5. Full Unicode filesystem
+  equivalence and all legitimate platform aliases are not established.
+- D5-D6: persistent save deletion is eligibility inspection only,
+  not recursive deletion. Engine session authority and storage writer
+  exclusion are caller responsibilities. Engine-specific save recognition
+  and migration remain integration work.
+- D8: temporary vanilla storage isolation is a shared contract;
+  actual runtime enforcement remains engine integration.
+- F2: provisional source and commit locators require exact per-decision
+  fixture and commit attribution before claiming complete traceability.
+- F5: macOS verification is unavailable in the executed CI matrix.
+  A skip is not a pass. Owner must decide whether to defer it explicitly.
+
+#### Later-package handoff
+
+R2 owns discovery, metadata and registered source inventory integration.
+R3 owns compatibility, effective release, dependency and eligibility
+resolution. R4 owns authorized virtual resource access. R5 owns
+operation-level write containment and engine resource limits. R6 owns
+fingerprints, integrity and capability authorization. R7 owns remaining
+mechanical and commit-history compliance. R8 owns final Phase 1
+acceptance. Phase 2 owns the manager UI and explicit lifecycle workflows.
+These assignments do not excuse unimplemented R1 shared contracts.
+
+Disposition: passing candidate, not unconditional R1 acceptance.
+Preserve the source checkpoint; review residual limitations and
+complete exact traceability before requesting explicit closure.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

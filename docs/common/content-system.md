@@ -2056,18 +2056,22 @@ inspection remains an explicit limitation, not a claim of preservation.
 #### R1 acceptance gate
 
 - All 48 owner decisions recorded and accepted: complete.
-- All agreed R1 correction batches: pending.
-- Later-package responsibilities assigned: baseline recorded; verify
-  handoff completeness during R1.6.
-- Post-correction consistency audit: pending.
-- Required functional regression and failure-injection tests: pending.
-- Supported Windows/Linux/macOS verification: pending.
+- Agreed R1 correction batches: candidate implemented; residual scope
+  review required.
+- Later-package responsibilities assigned: recorded in traceability
+  baseline and candidate review in the development ledger.
+- Post-correction consistency audit: candidate review recorded; exact
+  per-decision evidence attribution remains incomplete.
+- Required functional regression and failure-injection tests:
+  Linux and Windows suites passed at a9e8259, CI 2449.
+- Supported Windows/Linux/macOS verification: Linux and Windows passed;
+  macOS skipped, not verified.
 - Residual limitations and skips reviewed by owner: pending.
 - Explicit owner approval to close R1: pending.
 
-Current next implementation batch: R1.1 remaining C7 platform security
-policy and cross-platform verification. C2 and C5/C6 have local
-regression evidence; R1.1 and the overall acceptance gate remain open.
+The source acceptance candidate is a9e82597629e1b63f62cb00066f5594d020929eb.
+CI 2449 passed all 21 executed jobs. Preserve that source checkpoint
+during acceptance review. R1 remains open; R2 and Phase 2 remain gated.
 
 ### Phase 2: integrated manager
 
