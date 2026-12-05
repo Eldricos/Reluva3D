@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <memory>
 
 namespace reluva::stawayteam {
 
@@ -265,19 +266,34 @@ std::unique_ptr<TextObject> MapScreen::originalLayer(ObjectIds &ids, double cloc
             addValue(part, key, "0");
 
         // Their items, each as its definition's Default Inventory Item
-        // with its uses, charge and setting as they are.
+        // with its uses, charge and setting as they are; one without
+        // (Computer Systems, Terminal Repair) a plain item, as the retail
+        // save has Computer Systems.
         TextObject &inventory = addObject(part, "Inventory", "CInventory");
         ids.of(inventory);
         TextObject &held = array(inventory, "Inventory List", 0);
         size_t count = 0;
-        for (const Officer::Held &h : o.items) {
+        int focus = -1; // the chosen one's place in the list as written
+        for (size_t k = 0; k < o.items.size(); ++k) {
+            const Officer::Held &h = o.items[k];
             const auto it = _items.find(h.name);
-            if (it == _items.end() || !it->second.heldItem)
+            if (it == _items.end())
                 continue;
+            if (int(k) == o.item)
+                focus = int(count);
             TextField &f = held.fields.emplace_back();
             f.key = "Inventory Item";
-            f.value = it->second.heldItem->className;
-            f.object = copyTextObject(*it->second.heldItem);
+            if (it->second.heldItem) {
+                f.value = it->second.heldItem->className;
+                f.object = copyTextObject(*it->second.heldItem);
+            } else {
+                f.value = "CStarTrekInventoryItem";
+                f.object = std::make_unique<TextObject>();
+                f.object->className = f.value;
+                for (const char *key : {"Definition Index", "Current Delay", "Broadcaster", "Enhance Time"})
+                    addValue(*f.object, key, "0");
+                setValue(*f.object, "Broadcaster", "");
+            }
             ids.of(*f.object);
             setValue(*f.object, "Definition Index", h.name);
             if (f.object->value("Rounds") && h.count >= 0)
@@ -291,7 +307,12 @@ std::unique_ptr<TextObject> MapScreen::originalLayer(ObjectIds &ids, double cloc
         held.fields.front().value = std::to_string(count);
         array(inventory, "Discovered Items", 0);
         array(inventory, "Disposed Items", 0);
-        addValue(inventory, "Cur Focus Index", o.item >= 0 ? std::to_string(o.item) : "4294967295");
+        // None chosen only with nothing carried, as the program keeps it
+        // (0x4192d0); a chosen one past the list, or none with items,
+        // crashed it as a saved game loaded (inferred).
+        if (focus < 0 && count > 0)
+            focus = 0;
+        addValue(inventory, "Cur Focus Index", focus >= 0 ? std::to_string(focus) : "4294967295");
         addValue(part, "Home Pos X", "0");
         addValue(part, "Home Pos Y", "0");
         addValue(part, "Weapons Use Amo", "0");

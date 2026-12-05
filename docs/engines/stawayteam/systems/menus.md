@@ -769,7 +769,12 @@ one, not yet loaded by the program *(inferred)*:
   `Monitor`, the `CPlayerListHolder` and the `CStarTrekSaveData`, an
   entry in the map's `Monitor List`, and their items, each from its
   definition's `Default Inventory Item` with its `Rounds`, `Current
-  Energy` and `Weapon Setting`. Their move as `Movement Speed`'s
+  Energy` and `Weapon Setting`, or, with none (Computer Systems,
+  Terminal Repair), a plain `CStarTrekInventoryItem`, as a retail save
+  has Computer Systems. `Cur Focus Index` is the chosen one's place in
+  that list: never past it, and -1 only with it empty (`0x4192d0`). A
+  save with Sheila Thatcher's two items and -1 crashed the original as
+  it loaded, taken to be why *(inferred)*. Their move as `Movement Speed`'s
   `Walk`, `Run` and `Crouch`, the last named by guess.
 - **An enemy killed** is left on the map, its `Cur Damage` its whole Hit
   Points, as dying sets it (`0x495419`); its `CBorgAI` in `Dead`, its

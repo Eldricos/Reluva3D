@@ -1266,7 +1266,10 @@ They tell one another, by actions:
   a `CRemoveInventoryItemAction` what's of its `Inventory Definition`:
   Mission 13's six captives' spawn points take theirs, then give them
   what the mission means them to have (Sheila Thatcher a Hypospray and
-  a Medical Tricorder, as the original shows her) *(inferred)*.
+  a Medical Tricorder, as the original shows her) *(inferred)*. An item
+  added, not to one they had, becomes the chosen one (`Cur Focus Index`,
+  `0x4192a6`); the chosen one taken, the first is chosen (`0x4193b6`),
+  and none only once nothing's left (`0x4192d0`).
 - **Health:** a model's `Hit Points` (the Romulan's 100) less a part's
   `Cur Damage` (`+0x88`), the hurt it's taken: a hurt adds to it, up to
   the Hit Points, and one whose hurt has reached them is dead and takes

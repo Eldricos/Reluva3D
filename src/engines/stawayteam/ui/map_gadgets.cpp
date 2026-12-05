@@ -222,6 +222,8 @@ void MapScreen::giveItem(int officer, const std::string &item, int count) {
     const auto def = _items.find(item);
     const bool counted = def != _items.end() && def->second.rounds > 0;
     o.items.push_back({item, counted ? count : -1, def != _items.end() && def->second.stuns});
+    // One not added to what they had is the one chosen (0x4192a6).
+    o.item = int(o.items.size()) - 1;
 }
 
 void MapScreen::useUpItem(int officer, const std::string &item) {

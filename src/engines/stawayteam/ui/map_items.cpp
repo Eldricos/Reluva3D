@@ -379,9 +379,11 @@ bool MapScreen::inItemRange(const ItemDefinition &item, float fromX, float fromY
 }
 
 void MapScreen::removeItem(Officer &o, size_t index) {
+    // The chosen one gone, the first is chosen; none with nothing left
+    // (0x4193b6, 0x4192d7).
     o.items.erase(o.items.begin() + std::ptrdiff_t(index));
     if (o.item == int(index))
-        o.item = -1;
+        o.item = o.items.empty() ? -1 : 0;
     else if (o.item > int(index))
         --o.item;
     std::fill(o.shown.begin(), o.shown.end(), 0);
