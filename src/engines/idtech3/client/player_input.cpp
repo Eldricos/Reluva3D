@@ -96,9 +96,11 @@ void PlayerInput::actionEvent(const Event &ev, bool playing) {
     }
     if (ev.type == EventType::kFocusGained) {
         _actionsFocused = true;
-        releaseActions();
+        releaseAll();
         return;
     }
+    if (ev.type == EventType::kJoyRemoved && ev.joyPlayer == 0)
+        _joyX = _joyY = 0;
     if (_overridden.empty())
         return;
     if (!_actionsFocused)
