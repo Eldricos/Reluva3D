@@ -2147,6 +2147,27 @@ reservations with artifacts. Materialization internals and final
 acceptance reconciliation remain to be reviewed. Platform and
 owner dispositions remain open.
 
+### R1 import materialization publication review
+
+Reviewed materializeImportDraft: target lifecycle lock, current
+draft comparison, engine/game and optional target authority,
+durable identity reservation, conflicting reservation refusal,
+pending profile transaction refusal, matching existing profile
+adoption, revision and choices readback, and committed draft
+completion before caller output adoption. Completed drafts
+intentionally return the current profile, including later edits,
+as exercised by the existing renamed-after-import fixture.
+This is not a runtime authorization or non-cooperating writer
+exclusion guarantee.
+
+3b4fe46 adds caller profile ID, revision and name preservation
+assertions after interrupted profile finalization and failed
+draft completion serialization. Existing reconciliation and
+matching-profile checks remain. Fresh CI is required; no
+production changes or acceptance waivers are made here.
+Profile lifecycle consistency and final decision reconciliation
+remain open.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
