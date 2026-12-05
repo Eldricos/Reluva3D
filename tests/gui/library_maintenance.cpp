@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "gui/library_maintenance.h"
+#include "tests/support/test.h"
+
+#include <atomic>
+#include <fstream>
+
+namespace {
+using namespace reluva;
+namespace fs = std::filesystem;
+
+void testCopy(const fs::path &tmp) {
+    const auto source = tmp / "source";
+    const auto destination = tmp / "destination";
+    fs::create_directories(source / "nested");
+    std::ofstream(source / "nested" / "data", std::ios::binary) << "original";
+    std::ofstream(source / "empty");
+    std::atomic<bool> cancel{false};
+    CHECK(!maintenance::copyVerifiedInstall(source, destination, cancel));
+    CHECK(fs::file_size(destination / "nested" / "data") == 8);
+    CHECK(fs::file_size(destination / "empty") == 0);
+    CHECK(maintenance::copyVerifiedInstall(source, destination, cancel));
+    CHECK(fs::exists(destination / "nested" / "data"));
+    CHECK(maintenance::copyVerifiedInstall(source, source / "child", cancel));
+    CHECK(!fs::exists(source / "child"));
+    cancel = true;
+    CHECK(maintenance::copyVerifiedInstall(source, tmp / "cancelled", cancel));
+    CHECK(!fs::exists(tmp / "cancelled"));
+    CHECK(fs::exists(source / "nested" / "data"));
+}
+
+void testNames(const fs::path &tmp) {
+    CHECK(maintenance::safeTarget("game-1_a"));
+    CHECK(!maintenance::safeTarget(".."));
+    CHECK(!maintenance::safeTarget("a/b"));
+    CHECK(!maintenance::safeTarget("a\\b"));
+    CHECK(!maintenance::safeTarget("CoN"));
+    CHECK(!maintenance::safeTarget("lpt1"));
+    CHECK(!maintenance::safeTarget("reluva"));
+    CHECK(maintenance::overlaps(tmp, tmp / "child"));
+    CHECK(!maintenance::overlaps(tmp / "one", tmp / "two"));
+}
+
+void testRestore(const fs::path &tmp) {
+    const auto saves = tmp / "games";
+    const auto exports = tmp / "exports";
+    fs::create_directories(saves / "game");
+    fs::create_directory(exports);
+    std::ofstream(saves / "game" / "slot") << "old";
+    Config config;
+    CHECK(!config.load(tmp / "settings.ini"));
+    config.set("game", "engine", "test");
+    config.set("game", "gameid", "testgame");
+    config.set("game", "path", "/original");
+    config.set("game", "import_owned", "1");
+    config.set("game", "volume", "40");
+    CHECK(!config.save());
+    CHECK(!maintenance::backupGame(config, "game", saves, exports));
+    fs::path backup;
+    for (const auto &entry : fs::directory_iterator(exports))
+        backup = entry.path();
+    CHECK(!backup.empty());
+    if (backup.empty())
+        return;
+    std::ofstream(saves / "game" / "slot", std::ios::trunc) << "newer";
+    config.set("game", "volume", "80");
+    CHECK(!maintenance::restoreGame(config, "game", saves, backup));
+    CHECK(config.get("game", "volume") == "40");
+    CHECK(config.get("game", "path") == "/original");
+    CHECK(config.get("game", "import_owned") == "1");
+    CHECK(fs::file_size(saves / "game" / "slot") == 3);
+    bool recovered = false;
+    for (const auto &entry : fs::directory_iterator(saves)) {
+        const auto slot = entry.path() / "saves" / "slot";
+        if (fs::exists(slot))
+            recovered = fs::file_size(slot) == 5;
+    }
+    CHECK(recovered);
+    config.set("game", "gameid", "different");
+    CHECK(maintenance::restoreGame(config, "game", saves, backup));
+    CHECK(fs::file_size(saves / "game" / "slot") == 3);
+}
+
+void testImport(const fs::path &tmp) {
+    Config original;
+    CHECK(!original.load(tmp / "source.ini"));
+    original.set("game", "engine", "test");
+    original.set("game", "gameid", "testgame");
+    original.set("game", "path", (tmp / "install").string());
+    original.set("game", "import_owned", "1");
+    CHECK(!maintenance::exportLibrary(original, tmp));
+    fs::path folder;
+    for (const auto &entry : fs::directory_iterator(tmp))
+        if (entry.is_directory())
+            folder = entry.path();
+    CHECK(!folder.empty());
+    if (folder.empty())
+        return;
+    Config imported;
+    CHECK(!imported.load(tmp / "import.ini"));
+    size_t added = 99;
+    size_t skipped = 99;
+    CHECK(maintenance::importLibrary(imported, tmp / "missing", added, skipped));
+    CHECK(added == 0 && skipped == 0);
+    CHECK(!maintenance::importLibrary(imported, folder, added, skipped));
+    CHECK(added == 1 && skipped == 0);
+    CHECK(!imported.has("game", "import_owned"));
+    CHECK(!maintenance::importLibrary(imported, folder, added, skipped));
+    CHECK(added == 0 && skipped == 1);
+}
+} // namespace
+
+static const reluva::test::Suite kSuite("gui.unit.library_maintenance", {
+    {"verified copy", testCopy},
+    {"safe paths", testNames},
+    {"backup and restore", testRestore},
+    {"library import", testImport},
+});

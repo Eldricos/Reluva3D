@@ -194,7 +194,10 @@ reluva_add_tests(common
 reluva_add_tests(devtools
     SOURCES ${PROJECT_SOURCE_DIR}/tests/devtools/test_runs.cpp
     TOPICS unit.test_runs)
+reluva_add_tests(gui
+    SOURCES ${PROJECT_SOURCE_DIR}/tests/gui/library_maintenance.cpp
+    TOPICS unit.library_maintenance)
 reluva_finish_tests()
 if(RELUVA_BUILD_TESTS)
-    target_link_libraries(reluva-tests PRIVATE reluva_test_runs)
+    target_link_libraries(reluva-tests PRIVATE reluva_test_runs reluva_gui)
 endif()
