@@ -994,7 +994,6 @@ cooperating existing-target operations, not generic configuration writers
 or creation of a new target directory. Those remain caller requirements.
 Native verification pending.
 
-
 ### R1 decision evidence index (provisional)
 
 All 48 accepted decisions are indexed below. Source names are evidence
@@ -1132,6 +1131,22 @@ retains its non-forced publication and branch-head checks. Do not advance
 the branch while the formatting job is publishing. Native verification
 of the resulting candidate and full clang-tidy review remain required.
 The last confirmed functional baseline remains ea82c0b.
+
+### Acceptance candidate verification: CI 2442
+
+[CI 2442](https://github.com/Eldricos/Reluva3D/actions/runs/47466017583)
+on 82e4b26 passed Linux (job 145502892346) and Windows
+(job 145502892378), both 262/262 tests. All 15 standalone engines,
+the template and engine list passed. macOS and commit checks skipped.
+The workflow failed formatting, two constexpr naming findings and
+one Markdown multiple-blank-line finding.
+
+[RMS formatting 2](https://github.com/Eldricos/Reluva3D/actions/runs/47466017799)
+passed, reporting zero of 1393 files requiring formatting after
+formatting and verification, and published 791adff. The subsequent
+candidate correction renames the two reported constexpr variables
+and removes consecutive blank lines in this ledger. No functional
+change is intended. A fresh CI run is required for final evidence.
 
 ## Sources and checks
 
