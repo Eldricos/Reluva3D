@@ -47,7 +47,9 @@ up to `RTS_CFG.h`'s `cfgMaxDilithium` (999999); then again. With the
 movement rules ([movement.md](movement.md)), its rounds come each 44.6
 seconds, the first 33 after it comes out, as the original's. A moon
 holds its `maxHealth` of dilithium (20,000) *(inferred)* and, dry, the
-freighters go to the next nearest, `MoonDepleted` said. One mines a
+freighters go to the next nearest, `MoonDepleted` said. An inexhaustible
+one (`mmooninf`, with `infinite = 1`, on 26 maps, Finale 6's among
+them) never runs dry: Reluva had run it dry like the others. One mines a
 moon at a time, another waiting 30 further out, and one unloads at a
 station at a time, another waiting 70 off *(inferred: not in line
 behind the dock node, which isn't read)*. Stopped short of its spot,
@@ -75,13 +77,17 @@ dangerous or with three units or more within 125), saying
 else its side's nearest mining station; at a station they line up
 behind its `dock` node, from `dockingBuffer` (70) back a ship's width
 apart, and dock one at a time; unloading stops at the dilithium's most.
+A moon's definition's `infinite` is read with its others (0x44a3f7);
+where it's set, the moon's health is never changed (0x450730), so what's
+mined never lessens it, and its info panel shows the
+`GUI_SD_BAR_DLTH_INF` bar (0x4886c5).
 
 ## Sources and checks
 
 - **Where the facts come from:** the original's frames every second, the
   dilithium counter in them, and its draws every five seconds from 60 to
   265; the definitions (`ffreight`, `freight`, `gminebm`, `minebm`,
-  `fmining`, `mdmoon`).
+  `fmining`, `mdmoon`, `mmooninf`).
 - **How it was checked:** the unit tests (`storm3d.unit.play`) fly a
   freighter between the original's station and moon and check its
   deliveries' times and amounts; `engine-shot` placing the station as

@@ -2967,10 +2967,12 @@ Error MissionView::play(gfx::Renderer3D *renderer, const BznMap &parsed, const s
         if (kind != "planet_obj" && kind != "background_obj" && radius > 0 && !unitObjects.count(index))
             _siteBlockers.push_back({o.position[0], o.position[2], radius});
         // The dilithium moons are the map's scrap (mdmoon's classLabel).
-        // Each holds its maxHealth of dilithium *(inferred: mdmoon's 20,000)*.
+        // Each holds its maxHealth of dilithium *(inferred: mdmoon's 20,000)*;
+        // an `infinite` one never runs dry, its health left as it is (0x450730).
         if (text::equalsIgnoreCase(def.string("classLabel"), "scrap")) {
             _moons.push_back(o.position);
-            _moonsLeft.push_back(float(def.number("maxHealth", 20000)));
+            _moonsLeft.push_back(def.number("infinite") != 0 ? std::numeric_limits<float>::infinity()
+                                                             : float(def.number("maxHealth", 20000)));
         }
     }
     std::vector<std::string> myUnits;
