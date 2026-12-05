@@ -30,39 +30,15 @@ bool containsPath(const fs::path &parent, const fs::path &child) {
     return i == p.end();
 }
 
-// Copy only ordinary files and directories; never follow links in backup data.
+// Backup data gets the same exclusive destination and verification as installations.
 Error copyTree(const fs::path &from, const fs::path &to) {
-    std::error_code ec;
-    const auto root = fs::symlink_status(from, ec);
-    if (ec || !fs::is_directory(root))
-        return failure("Cannot read directory", from, ec);
-    if (containsPath(from, to) || containsPath(to, from))
-        return Error::fail("Source and destination overlap");
-    fs::create_directories(to, ec);
-    if (ec)
-        return failure("Cannot create directory", to, ec);
-    for (fs::recursive_directory_iterator it(from, ec), end; !ec && it != end; it.increment(ec)) {
-        const auto st = it->symlink_status(ec);
-        if (ec)
-            break;
-        const auto dest = to / it->path().lexically_relative(from);
-        if (fs::is_symlink(st))
-            return Error::fail("Backup contains a symbolic link: " + it->path().string());
-        if (fs::is_directory(st))
-            fs::create_directory(dest, ec);
-        else if (fs::is_regular_file(st))
-            fs::copy_file(it->path(), dest, fs::copy_options::none, ec);
-        else
-            return Error::fail("Unsupported file type: " + it->path().string());
-        if (ec)
-            return failure("Cannot copy", it->path(), ec);
-    }
-    return ec ? failure("Cannot read directory", from, ec) : Error::success();
+    const std::atomic<bool> cancel{false};
+    return copyVerifiedInstall(from, to, cancel);
 }
 
 bool identityKey(const std::string &key) {
     return key == "engine" || key == "gameid" || key == "path" || key == "description" || key == "language" ||
-           key == "platform" || key == "last_played" || key == "play_seconds" || key == "launch_count";
+           key == "platform" || key == "import_owned" || key == "last_played" || key == "play_seconds" || key == "launch_count";
 }
 
 fs::path uniqueChild(const fs::path &parent, const std::string &prefix) {
@@ -256,26 +232,31 @@ Error restoreGame(Config &config, const std::string &target, const fs::path &sav
     const auto staged = uniqueChild(saveRoot, ".restore-");
     const auto previous = uniqueChild(saveRoot, target + "-before-restore-");
     const auto backupSaves = source / "saves";
-    const bool hasSaves = fs::exists(backupSaves, ec);
-    if (ec)
+    const auto backupStatus = fs::symlink_status(backupSaves, ec);
+    if (ec && ec != std::errc::no_such_file_or_directory)
         return failure("Cannot read backup", backupSaves, ec);
-    if (fs::is_symlink(fs::symlink_status(backupSaves, ec)))
-        return Error::fail("Backup saves must not be a symbolic link");
     ec.clear();
+    const bool hasSaves = fs::exists(backupStatus);
+    if (hasSaves && !fs::is_directory(backupStatus))
+        return Error::fail("Backup saves must be an ordinary directory");
+    const auto currentStatus = fs::symlink_status(current, ec);
+    if (ec && ec != std::errc::no_such_file_or_directory)
+        return failure("Cannot read current saves", current, ec);
+    ec.clear();
+    const bool hadCurrent = hasSaves && fs::exists(currentStatus);
+    if (hadCurrent && !fs::is_directory(currentStatus))
+        return Error::fail("Current saves must be an ordinary directory");
     if (hasSaves) {
-        if (Error err = copyTree(backupSaves, staged)) {
-            removeStaging(staged);
+        if (Error err = copyTree(backupSaves, staged))
             return err;
-        }
     }
     const auto oldValues = config.values(target);
-    const bool hadCurrent = hasSaves && fs::exists(current, ec);
-    if (ec) {
-        removeStaging(staged);
-        return failure("Cannot read current saves", current, ec);
-    }
     if (hadCurrent) {
-        fs::rename(current, previous, ec);
+        if (!fs::create_directory(previous, ec)) {
+            removeStaging(staged);
+            return failure("Cannot reserve recovery directory", previous, ec);
+        }
+        fs::rename(current, previous / "saves", ec);
         if (ec) {
             removeStaging(staged);
             return failure("Cannot preserve current saves", current, ec);
@@ -286,7 +267,9 @@ Error restoreGame(Config &config, const std::string &target, const fs::path &sav
         if (ec) {
             if (hadCurrent) {
                 std::error_code rollback;
-                fs::rename(previous, current, rollback);
+                fs::rename(previous / "saves", current, rollback);
+                if (rollback)
+                    return Error::fail("Restore failed; recover original saves from " + (previous / "saves").string());
             }
             removeStaging(staged);
             return failure("Cannot activate restored saves; old saves preserved", current, ec);
@@ -302,12 +285,21 @@ Error restoreGame(Config &config, const std::string &target, const fs::path &sav
         config.removeSection(target);
         for (const auto &[key, value] : oldValues)
             config.set(target, key, value);
-        config.save();
+        const Error configRollback = config.save();
         if (hasSaves) {
-            removeStaging(current);
-            if (hadCurrent)
-                fs::rename(previous, current, ec);
+            // Keep the restored copy too if recovery fails.
+            fs::rename(current, staged, ec);
+            if (ec)
+                return failure("Cannot withdraw restored saves; recovery directory", previous, ec);
+            if (hadCurrent) {
+                fs::rename(previous / "saves", current, ec);
+                if (ec)
+                    return failure("Cannot recover original saves", previous / "saves", ec);
+            }
+            removeStaging(staged);
         }
+        if (configRollback)
+            return Error::fail(err.message + "; settings rollback failed: " + configRollback.message);
         return err;
     }
     return Error::success();
@@ -344,7 +336,6 @@ Error importLibrary(Config &config, const fs::path &source, size_t &added, size_
         return err;
     if (record.get(Config::kGlobalSection, "export_format") != "reluva-library-1")
         return Error::fail("Not a Reluva library export");
-    added = skipped = 0;
     std::vector<std::string> inserted;
     for (const auto &target : record.targets()) {
         const auto engine = record.get(target, "engine");
@@ -365,7 +356,8 @@ Error importLibrary(Config &config, const fs::path &source, size_t &added, size_
         for (int i = 2; config.hasSection(name); ++i)
             name = target + "-" + std::to_string(i);
         for (const auto &[key, value] : record.values(target))
-            config.set(name, key, value);
+            if (key != "import_owned")
+                config.set(name, key, value);
         inserted.push_back(name);
         ++added;
     }
