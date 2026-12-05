@@ -1313,6 +1313,55 @@ review. No new functional defect is established by a missing direct
 assertion alone. Do not weaken the acceptance gate or add unrelated
 features to close these evidence gaps.
 
+### R1 Groups A and B assertion-level review
+
+Pinned source a9e8259; I denotes tests/common/content_identity.cpp,
+P denotes tests/common/content_profile.cpp, T denotes
+tests/common/content_transfer.cpp. CI 2449 passed these suites on
+Linux and Windows. Ranges identify observed assertions, not
+exhaustive contract proof.
+
+| Decision | Fixture ranges | Direct evidence and remaining scope |
+|---|---|---|
+| A1 | I 54-69, 248-266; P 2674-2688 | Target rename, distinct copies, profile rename and stable IDs |
+| A2 | I 15-51; P 2629-2633, 2674-2677; T 218-222 | Collision retries, exhaustion, unchanged output, duplicate and reservation occupancy |
+| A3 | I 159-197 | Schema migration, explicit association, one copy ID across games; R2-R4 integration |
+| A4 | I 200-234, 248-261 | Available/missing/unsafe diagnostics and folder identity; inaccessible and alias platform coverage not exhaustive |
+| A5 | I 104-132, 220-234; T 164-214 | Retained missing records, reference refusal, explicit removal without source deletion; caller coordination |
+| A6 | I 114-132, 258-267 | Metadata difference confirmation, stale observation refusal and identity retention; R6 fingerprints |
+| A7 | I 135-156 | Package change confirmation, stale metadata refusal and retained ID |
+| A8 | I 159-197; P 2740-2754, 2851-2862 | Registry schema conversion, embedded migration and preserved legacy record; real-data conversion conditional |
+| B1 | P 116-183 | Strict managed INI, round trip and recovery |
+| B2 | P 186-207 | Configurable byte limits, failed oversized save and bounded recovery; per-format ceilings and reference bounds need separate evidence |
+| B3 | P 116-150, 153-183; I 191-194; T 348-355 | Malformed refusal, ordinary extension preservation and unchanged output; required feature semantics later |
+| B4 | P 124-131, 153-183, 2692-2693 | UTF-8 and lossless managed values, unsafe identity rejection; host path equivalence limits |
+| B5 | P 2650-2662, 2697-2713 | All five selection states, temporary vanilla retains official choices and saved selection; R3 effective release |
+| B6 | P 2133-2157, 2674-2708, 2755-2765 | Checked dedicated profile reference, stale revision refusal and no activation before migration completion |
+| B7 | P 2740-2826, 2851-2890 | Explicit mapping, reservation, retain/reopen, retry, preserved legacy and unrelated settings, stale main refusal |
+| B8 | P 2162-2171, 2767-2849; T 224-275 | Inactive/retired/incomplete/blocked distinctions, explicit disposition and incomplete selection refusal |
+
+Known correction checkpoints include 004fa0a (occupancy), 5c631da
+(target authority), 643a9d5 (checked rename/duplicate), c2f69fe
+(inventory), 67028ec (migration interactions), ea82c0b and c3c4b26
+(reference removal), a6382d6 (retirement), and 070499e (reference
+bounds). Historical attribution of earlier registry and config
+implementation remains incomplete.
+
+#### Group E source follow-up
+
+At a9e8259, exportContentProfileWithRegistry explicitly supplements
+missing catalog entries from associated registry records, preserves
+package/version/name evidence and marks lastKnown. E2 therefore has
+direct implementation evidence, but the transfer fixture does not
+exercise this fallback. proposePortableMatches explicitly distinguishes
+zero, one and multiple exact candidates; E4 unique proposal exists
+in source but lacks direct fixture assertion. E5 manifestless proposal
+currently only reports kManifestless with no candidates; explicit
+import accepts a compatible selected copy. Hint-based proposal
+generation is not implemented in this function. Determine whether
+the accepted R1.5 scope requires it now rather than treating all
+hint matching as R6 fingerprint work. E1 exclusion review remains open.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
