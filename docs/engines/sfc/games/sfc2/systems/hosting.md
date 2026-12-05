@@ -1058,8 +1058,11 @@ has it ([directx.md](../../../../../common/x86/directx.md))
   own ([windows.md](../../../../../common/x86/windows.md#snapshots-servesnapshot)):
   `<name>.request` holds options, one argument a line, added to those
   the run began with (input from that frame on, `-pilot`, `-until`,
-  `-frame`; `-limit` counts from the start, looked at each frame), the
-  output goes to `<name>.out`, and `<name>.done` follows; `quit` ends it.
+  `-frame`; `-limit` counts from the start, looked at each frame), save
+  `-hold`, which is the request's alone: a hold given for the battle
+  that led to the snapshot, carried on, kept the pilot's hands off the
+  next mission's. The output goes to `<name>.out`, and `<name>.done`
+  follows; `quit` ends it.
   The save folder is copied for each, so a campaign's saves stay apart.
   Without `-limit`, the run has none. The menus' 13,000 frames into
   Promises to Keep take 78 s of a whole run's 236 s, so a battle tried

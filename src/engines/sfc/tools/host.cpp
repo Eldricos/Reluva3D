@@ -477,6 +477,9 @@ int cmdHost(int argc, char **argv) {
             clockFile = saveFolder / "reluva-clock.txt";
             limitGiven = false;
             const size_t stepsBefore = steps.size();
+            // Holds are the request's own: one given for the battle that led to
+            // the snapshot would otherwise keep the pilot's hands off the next.
+            holds.clear();
             parse(request->args);
             if (limitGiven)
                 stopAtInstructions = limit;
