@@ -1784,8 +1784,15 @@ gfx::Mat4 MissionView::pickingViewProj() const {
     return MapScene::viewProjOf(camera(), kRange);
 }
 
-int MissionView::liveUnitAt(const gfx::Mat4 &viewProj, int x, int y) const {
-    const int unit = unitAt(_scene.units(), viewProj, camera(), x, y);
+int MissionView::liveUnitAt(const gfx::Mat4 &viewProj, int x, int y, bool target) const {
+    // A wormhole isn't fought (attack()), so a click aiming a weapon goes
+    // through it to what's behind: an open transwarp conduit sits on its
+    // gate.
+    std::vector<bool> wormholes;
+    if (target)
+        for (const std::string &c : _classes)
+            wormholes.push_back(c == "wormhole_obj");
+    const int unit = unitAt(_scene.units(), viewProj, camera(), x, y, target ? &wormholes : nullptr);
     return unit >= 0 && ((size_t(unit) < _dead.size() && _dead[size_t(unit)]) || !_scene.shown(size_t(unit))) ? -1
                                                                                                               : unit;
 }
@@ -3068,7 +3075,7 @@ void MissionView::runAlerts() {
 }
 
 int MissionView::unitAt(const std::vector<MapScene::Unit> &units, const gfx::Mat4 &viewProj,
-                        const MapScene::Camera &camera, int x, int y) {
+                        const MapScene::Camera &camera, int x, int y, const std::vector<bool> *passed) {
     int best = -1;
     float bestDistance = 0;
     // Right, in the game's left-handed coordinates: up × forward.
@@ -3076,6 +3083,8 @@ int MissionView::unitAt(const std::vector<MapScene::Unit> &units, const gfx::Mat
     const gfx::Vec3 &f = camera.forward;
     const gfx::Vec3 right{u[1] * f[2] - u[2] * f[1], u[2] * f[0] - u[0] * f[2], u[0] * f[1] - u[1] * f[0]};
     for (size_t i = 0; i < units.size(); ++i) {
+        if (passed && i < passed->size() && (*passed)[i])
+            continue;
         const gfx::Vec3 middle = units[i].middle();
         const float r = units[i].radius();
         const auto at = MapScene::project(viewProj, middle);
@@ -3700,7 +3709,7 @@ void MissionView::handleEvent(const Event &ev) {
         // button gives up.
         _targeting = false;
         if (ev.button == MouseButton::kLeft) {
-            const int t = liveUnitAt(pickingViewProj(), ev.mouseX, ev.mouseY);
+            const int t = liveUnitAt(pickingViewProj(), ev.mouseX, ev.mouseY, true);
             const bool point = std::any_of(_selection.begin(), _selection.end(), [this](int i) {
                 return size_t(i) < _specials.size() &&
                        std::any_of(

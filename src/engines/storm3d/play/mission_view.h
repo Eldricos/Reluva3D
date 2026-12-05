@@ -161,9 +161,10 @@ public:
      * The unit under a point of the screen, seen through `viewProj`: the
      * one whose middle is nearest it, of those whose box reaches it there;
      * -1 for none.
+     * @param passed units passed over, by index; none if null.
      */
     static int unitAt(const std::vector<MapScene::Unit> &units, const gfx::Mat4 &viewProj,
-                      const MapScene::Camera &camera, int x, int y);
+                      const MapScene::Camera &camera, int x, int y, const std::vector<bool> *passed = nullptr);
     /**
      * The units a box dragged from (x0, y0) to (x1, y1) selects: of
      * `slot`'s (-1: anyone's), those whose middle falls in it on the
@@ -882,9 +883,10 @@ private:
     void raise(const Site &site);                         // a station built
     void addFighter(const std::string &odf);
     void fight(double seconds);
-    int liveUnitAt(const gfx::Mat4 &viewProj, int x, int y) const; // unitAt's, but not a destroyed one
-    void headFor(size_t unit, const gfx::Vec3 &point);             // a script's ship sent there, by the planner's way
-    gfx::Mat4 pickingViewProj() const;                             // the camera's, as clicks are picked by
+    // unitAt's, but not a destroyed one; a target, not a wormhole either
+    int liveUnitAt(const gfx::Mat4 &viewProj, int x, int y, bool target = false) const;
+    void headFor(size_t unit, const gfx::Vec3 &point); // a script's ship sent there, by the planner's way
+    gfx::Mat4 pickingViewProj() const;                 // the camera's, as clicks are picked by
     // by: the slot of the player whose shot it was; selfDestruct: its radius, if it destroyed itself
     void destroy(size_t unit, int by, float selfDestruct = 0);
     void shake(double now, double seconds);      // the shockwaves' damage

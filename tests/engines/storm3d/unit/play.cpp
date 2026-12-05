@@ -120,7 +120,8 @@ void testCounters() {
 // with, seen from the overview's start: its bar spans its box on the
 // screen, 381 to 490 with its top at 104, as the original's draw; its ring
 // is as wide as its box's diagonal across (52.6 each side, placed back);
-// a click on it picks it, one beside it nothing.
+// a click on it picks it, one beside it nothing; a unit passed over, as a
+// conduit over a gate is when aiming, lets the click through to it.
 void testSelection() {
     reluva::storm3d::MapScene::Unit base;
     base.odf = "fbase";
@@ -140,6 +141,11 @@ void testSelection() {
     const std::vector<reluva::storm3d::MapScene::Unit> units = {base};
     CHECK(MissionView::unitAt(units, viewProj, camera, 430, 185) == 0);
     CHECK(MissionView::unitAt(units, viewProj, camera, 600, 300) == -1);
+    const std::vector<reluva::storm3d::MapScene::Unit> covered = {base, base};
+    const std::vector<bool> passed = {false, true};
+    CHECK(MissionView::unitAt(covered, viewProj, camera, 430, 185, &passed) == 0);
+    const std::vector<bool> first = {true, false};
+    CHECK(MissionView::unitAt(covered, viewProj, camera, 430, 185, &first) == 1);
 }
 
 // The display's facts from a definition, as the starbase and the

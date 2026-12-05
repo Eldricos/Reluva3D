@@ -408,7 +408,12 @@ From the same run's frames and draws:
   Reluva, Assimilation's Locutus couldn't hold, with no research
   station)*. A
   button pressed fires it from each selected unit that can, or, for
-  one that wants a target, at the next unit clicked. Made yet: the
+  one that wants a target, at the next unit clicked. That click passes
+  over a wormhole, as an attack does, to what's behind it *(inferred:
+  the program's `wormhole_obj` isn't a craft)*: an open transwarp
+  conduit sits on its gate, and Klingon commandos sent at Alpha and
+  Omega pt.1's gate boarded the conduit, its crew none, instead. Made
+  yet: the
   mines, each going for the nearest unit of another's, ship or station,
   in its sight and hitting it when within half its size *(guessed)*;
   the cannons and launchers whose ordnance does damage, as a shot; and
