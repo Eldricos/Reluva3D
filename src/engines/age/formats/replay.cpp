@@ -5,6 +5,7 @@
 // length byte and their bytes, numbers little-endian), the frames, the
 // marks.
 
+#include "common/save_replace.h"
 #include "engines/age/formats/replay.h"
 
 #include <algorithm>
@@ -54,8 +55,14 @@ public:
         }
         return data[at++];
     }
-    uint16_t u16() { return uint16_t(u8() | u8() << 8); }
-    uint32_t u32() { return uint32_t(u16()) | uint32_t(u16()) << 16; }
+    uint16_t u16() {
+        const auto low = u8();
+        return uint16_t(low | u8() << 8);
+    }
+    uint32_t u32() {
+        const auto low = u16();
+        return uint32_t(low) | uint32_t(u16()) << 16;
+    }
     float f32() {
         const uint32_t u = u32();
         float v;
@@ -155,6 +162,9 @@ Error decodeReplay(const std::vector<uint8_t> &data, Replay &out) {
         r.traffic = in.f32();
         r.peds = in.f32();
     }
+    if (!std::isfinite(r.steerRate) || !std::isfinite(r.pedestrians) || !std::isfinite(r.traffic) ||
+        !std::isfinite(r.peds))
+        return Error::fail("invalid replay conditions");
     const uint32_t frames = in.u32();
     const size_t frameSize = version >= 4 ? 20 : version >= 3 ? 11 : 8;
     if (!in.ok || frames > (data.size() - in.at) / frameSize)
@@ -162,6 +172,8 @@ Error decodeReplay(const std::vector<uint8_t> &data, Replay &out) {
     r.frames.resize(frames);
     for (ReplayFrame &f : r.frames) {
         f.dt = in.f32();
+        if (!std::isfinite(f.dt) || f.dt < 0 || f.dt > 0.1f)
+            return Error::fail("invalid replay frame duration");
         f.keys = in.u16();
         f.shift = int8_t(in.u8());
         f.flags = in.u8();
@@ -185,8 +197,11 @@ Error decodeReplay(const std::vector<uint8_t> &data, Replay &out) {
         return Error::fail("a replay cut short");
     r.marks.resize(marks);
     for (Vec3 &m : r.marks)
-        for (float &v : m)
+        for (float &v : m) {
             v = in.f32();
+            if (!std::isfinite(v))
+                return Error::fail("invalid replay position mark");
+        }
     if (!in.ok)
         return Error::fail("a replay cut short");
     out = std::move(r);
@@ -209,13 +224,9 @@ std::string replayFileName(const std::string &name) {
 Error saveReplay(const std::filesystem::path &saveFolder, const Replay &replay) {
     if (saveFolder.empty())
         return Error::fail("no save folder");
-    std::error_code ec;
-    std::filesystem::create_directories(replayFolder(saveFolder), ec);
-    const std::filesystem::path file = replayFolder(saveFolder) / replayFileName(replay.name);
-    std::ofstream out(file, std::ios::binary | std::ios::trunc);
-    const std::vector<uint8_t> bytes = encodeReplay(replay);
-    out.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
-    return out ? Error::success() : Error::fail("can't write " + file.string());
+    const auto file = replayFolder(saveFolder) / replayFileName(replay.name);
+    const auto bytes = encodeReplay(replay);
+    return replaceSaveFile(file, bytes) ? Error::success() : Error::fail("can't write " + file.string());
 }
 
 Error loadReplay(const std::filesystem::path &file, Replay &out) {
@@ -247,13 +258,18 @@ Error renameReplay(const std::filesystem::path &saveFolder, const ReplayEntry &e
     Replay r;
     if (Error err = loadReplay(entry.file, r))
         return err;
+    const auto destination = replayFolder(saveFolder) / replayFileName(name);
+    std::error_code ec;
+    if (destination != entry.file) {
+        const auto status = std::filesystem::symlink_status(destination, ec);
+        if (std::filesystem::exists(status) || (ec && ec != std::errc::no_such_file_or_directory))
+            return Error::fail("replay destination already exists or is unavailable");
+    }
     r.name = name;
     if (Error err = saveReplay(saveFolder, r))
         return err;
-    if (replayFolder(saveFolder) / replayFileName(name) != entry.file) {
-        std::error_code ec;
-        std::filesystem::remove(entry.file, ec);
-    }
+    if (destination != entry.file && !std::filesystem::remove(entry.file, ec))
+        return Error::fail("replay copied but original could not be removed");
     return Error::success();
 }
 

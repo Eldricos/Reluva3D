@@ -1309,15 +1309,25 @@ bool SdlSystem::readGamepad(int index, GamepadState &out) {
 }
 
 void SdlSystem::setGamepadForce(const GamepadForce &f) {
-    if (_controller && _controller->inputArmed && controllerInputAllowed())
+    if (!controllerInputAllowed()) {
+        suspendControllerInput();
+        return;
+    }
+    if (_controller && _controller->inputArmed)
         applyForce(*_controller, settings::calibrateForce(f, _controllerProfile[0], _controller->isWheel));
 }
 
 void SdlSystem::setGamepadForce(int index, const GamepadForce &f) {
     if (index == 0)
         setGamepadForce(f);
-    else if (index == 1 && _second && _second->inputArmed && controllerInputAllowed())
-        applyForce(*_second, settings::calibrateForce(f, _controllerProfile[1], _second->isWheel));
+    else if (index == 1) {
+        if (!controllerInputAllowed()) {
+            suspendControllerInput();
+            return;
+        }
+        if (_second && _second->inputArmed)
+            applyForce(*_second, settings::calibrateForce(f, _controllerProfile[1], _second->isWheel));
+    }
 }
 
 void SdlSystem::openForces(Controller &c) {
@@ -1396,15 +1406,25 @@ void SdlSystem::resendRumble(Controller &c) {
 
 void SdlSystem::stopForces(Controller &c) {
     if (c.haptic) {
-        if (!SDL_StopHapticEffects(c.haptic))
+        bool stopped = SDL_StopHapticEffects(c.haptic);
+        if (!stopped)
             forceWarning(c.forceWarnings, 256, c.deviceKey, "stop all haptics failed");
         for (int *id : {&c.constant, &c.spring, &c.damper, &c.periodic}) {
             if (*id >= 0)
                 SDL_DestroyHapticEffect(c.haptic, *id);
             *id = -1;
         }
-        if ((c.features & SDL_HAPTIC_AUTOCENTER) && !SDL_SetHapticAutocenter(c.haptic, 0))
+        if ((c.features & SDL_HAPTIC_AUTOCENTER) && !SDL_SetHapticAutocenter(c.haptic, 0)) {
             forceWarning(c.forceWarnings, 512, c.deviceKey, "stop automatic centring failed");
+            stopped = false;
+        }
+        if (!stopped) {
+            SDL_CloseHaptic(c.haptic);
+            c.haptic = nullptr;
+            c.features = 0;
+            c.hapticOpenPending = c.connected() && SDL_IsJoystickHaptic(c.joystick());
+            c.hapticReopenAfter = SDL_GetTicks() + 1000;
+        }
         c.autoCentre = false;
         c.appliedAutoCentre = -1;
     }

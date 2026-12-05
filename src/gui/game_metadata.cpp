@@ -6,10 +6,10 @@
 namespace reluva::metadata {
 namespace {
 const Record &records() {
-    static const Record data = {
+    static const Record kData = {
 #include "game_metadata.inc"
     };
-    return data;
+    return kData;
 }
 } // namespace
 Record parse(const std::string &text) {

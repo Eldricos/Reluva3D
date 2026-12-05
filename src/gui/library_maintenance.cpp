@@ -19,9 +19,16 @@ std::string saveDateLabel(int64_t modified) {
         static_cast<long double>(modified) > static_cast<long double>(std::numeric_limits<std::time_t>::max()))
         return "Unknown date";
     const auto time = static_cast<std::time_t>(modified);
-    const auto *local = std::localtime(&time);
+    std::tm local{};
+#ifdef _WIN32
+    if (localtime_s(&local, &time) != 0)
+        return "Unknown date";
+#else
+    if (!localtime_r(&time, &local))
+        return "Unknown date";
+#endif
     char buffer[64] = {};
-    if (!local || !std::strftime(buffer, sizeof(buffer), "%Y-%m-%d %H:%M", local))
+    if (!std::strftime(buffer, sizeof(buffer), "%Y-%m-%d %H:%M", &local))
         return "Unknown date";
     return buffer;
 }
@@ -35,7 +42,12 @@ std::vector<SavedGameInfo> normalizeSaves(std::vector<SavedGameInfo> saves) {
     std::map<std::string, size_t> counts;
     for (const auto &save : saves)
         ++counts[save.id];
-    std::erase_if(saves, [&](const auto &save) { return save.id.empty() || counts[save.id] != 1; });
+    std::erase_if(saves, [&](const auto &save) {
+        return save.id.empty() || save.id == "." || save.id == ".." ||
+               save.id.find_first_of("/\\\\:") != std::string::npos ||
+               std::any_of(save.id.begin(), save.id.end(), [](unsigned char c) { return c < 32 || c == 127; }) ||
+               counts[save.id] != 1;
+    });
     std::sort(saves.begin(), saves.end(), [](const auto &a, const auto &b) {
         return a.modified != b.modified ? a.modified > b.modified : a.id < b.id;
     });
@@ -139,11 +151,11 @@ Error copyVerifiedInstall(const fs::path &source, const fs::path &destination, c
             continue;
         const auto dest = destination / relative;
         if (fs::is_directory(st)) {
-            fs::create_directory(dest, ec);
+            if (!fs::create_directory(dest, ec))
+                return fail(failure("Cannot reserve copied directory", dest, ec));
         } else if (fs::is_regular_file(st)) {
-            fs::copy_file(it->path(), dest, fs::copy_options::none, ec);
-            if (ec)
-                break;
+            if (!fs::copy_file(it->path(), dest, fs::copy_options::none, ec))
+                return fail(failure("Cannot copy file", dest, ec));
             std::ifstream a(it->path(), std::ios::binary);
             std::ifstream b(dest, std::ios::binary);
             if (!a || !b)
@@ -181,12 +193,30 @@ bool safeTarget(const std::string &name) {
         if (c >= 'a' && c <= 'z')
             c = static_cast<char>(c - 'a' + 'A');
     // Windows reserves these names even when they are directory components.
-    if (upper == "CON" || upper == "PRN" || upper == "AUX" || upper == "NUL")
+    if (upper == "RELUVA" || upper == "CON" || upper == "PRN" || upper == "AUX" || upper == "NUL")
         return false;
     if (upper.size() == 4 && (upper.starts_with("COM") || upper.starts_with("LPT")) && upper[3] >= '0' &&
         upper[3] <= '9')
         return false;
     return true;
+}
+
+bool targetTaken(const Config &config, const std::string &name, bool includeRemoved) {
+    auto fold = [](std::string value) {
+        for (char &c : value)
+            if (c >= 'A' && c <= 'Z')
+                c = static_cast<char>(c - 'A' + 'a');
+        return value;
+    };
+    const auto key = fold(name);
+    for (const auto &target : config.targets())
+        if (fold(target) == key)
+            return true;
+    if (includeRemoved)
+        for (const auto &[target, record] : config.values(Config::engineSection("removed-targets")))
+            if (fold(target) == key)
+                return true;
+    return config.hasSection(name);
 }
 
 bool sameFolder(const fs::path &a, const fs::path &b) {
@@ -312,6 +342,8 @@ Error restoreGame(Config &config, const std::string &target, const fs::path &sav
         fs::rename(current, previous / "saves", ec);
         if (ec) {
             removeStaging(staged);
+            std::error_code cleanup;
+            fs::remove(previous, cleanup);
             return failure("Cannot preserve current saves", current, ec);
         }
     }
@@ -406,7 +438,7 @@ Error importLibrary(Config &config, const fs::path &source, size_t &added, size_
             continue;
         }
         std::string name = target;
-        for (int i = 2; config.hasSection(name); ++i)
+        for (int i = 2; targetTaken(config, name); ++i)
             name = target + "-" + std::to_string(i);
         for (const auto &[key, value] : record.values(target))
             if (key != "import_owned" && key != "portable_path")

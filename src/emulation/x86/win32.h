@@ -473,7 +473,10 @@ public:
      * From any thread: ends the process, as ExitProcess would; run() then
      * returns once every thread has unwound.
      */
-    void requestExit() { _exiting = true; }
+    void requestExit() {
+        _exiting = true;
+        closeSuspension();
+    }
     /**
      * Resets an event, then signals it as soon as `condition` holds (checked
      * whenever a thread waits on it), for overlapped I/O finishing.

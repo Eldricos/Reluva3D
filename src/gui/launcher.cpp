@@ -482,12 +482,18 @@ Launcher::Launcher(SdlSystem &system, Config &config, LauncherPurpose purpose)
 }
 
 Launcher::~Launcher() {
+    // Signal every cancellable worker before waiting for any of them.
+    _portableCancel = true;
+    _moveCancel = true;
+    _maintenanceCancel = true;
+    _sizeCancel = true;
+    _importCancel = true;
+    _updateCancel = true;
     stopResumeScan();
     _sys.stopForceTest();
     destroyTray();
     if (_screenshotPreview)
         SDL_DestroyTexture(_screenshotPreview);
-    _portableCancel = true;
     if (_portableThread.joinable())
         _portableThread.join();
     saveLibraryFilters();
@@ -496,19 +502,14 @@ Launcher::~Launcher() {
             _config.set(Config::kGlobalSection, "column_width_" + key, std::to_string(width));
         _config.save();
     }
-    _moveCancel = true;
     if (_moveThread.joinable())
         _moveThread.join();
     if (_updateThread.joinable())
         _updateThread.join();
-    _maintenanceCancel = true;
     if (_maintenanceThread.joinable())
         _maintenanceThread.join();
-    _sizeCancel = true;
     if (_sizeThread.joinable())
         _sizeThread.join();
-    // An import still copying stops first.
-    _importCancel = true;
     if (_importThread.joinable())
         _importThread.join();
     for (const auto &[name, texture] : _gameIcons) {
@@ -675,6 +676,7 @@ void Launcher::refreshResumeSaves(const GameTarget &target, bool force) {
     const bool changed = !_resumeContext || !maintenance::sameSaveContext(*_resumeContext, target);
     if (changed) {
         _resumeContext = target;
+        _resumeChoice.clear();
         _resumeSaves.clear();
         _resumeError.clear();
         _resumeNextScan = {};
@@ -711,8 +713,18 @@ void Launcher::refreshResumeSaves(const GameTarget &target, bool force) {
 
 bool Launcher::launchResume(const GameTarget &target, const std::string &id, std::optional<GameTarget> &launch) {
     const auto requested = id;
+    if (!maintenance::safeTarget(target.target) || !_config.hasSection(target.target) ||
+        !gameAvailable(target.target)) {
+        _status = "The selected game is no longer available.";
+        return false;
+    }
     auto current = launchTarget(target.target);
-    current.savePath = target.savePath;
+    current.savePath = _libraryDir.parent_path() / "games" / current.target;
+    if (!maintenance::sameSaveContext(current, target)) {
+        refreshResumeSaves(current, true);
+        _status = "Game settings changed. Select a save again after discovery completes.";
+        return false;
+    }
     stopResumeScan();
     std::vector<SavedGameInfo> fresh;
     _resumeError.clear();
@@ -722,6 +734,8 @@ bool Launcher::launchResume(const GameTarget &target, const std::string &id, std
             fresh = maintenance::normalizeSaves(meta->savedGames(current));
     } catch (const std::exception &err) {
         _resumeError = "Save discovery failed: " + std::string(err.what());
+    } catch (...) {
+        _resumeError = "Save discovery failed.";
     }
     _resumeContext = current;
     _resumeSaves = std::move(fresh);
@@ -898,7 +912,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
         });
     };
     const bool canLaunch = !_importRunning && !_maintenanceRunning && !_moveRunning && !_portableMigrationRunning &&
-                           !_pickInProgress && !_importPlan;
+                           !_pickState->pending && !_importPlan;
     if (_libraryView != "details") {
         sortTargets();
         if (ImGui::BeginChild("alternative_library", ImVec2(0, 0))) {
@@ -1099,7 +1113,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     const bool haveSelection = _config.hasSection(_selected) && _selected != Config::kGlobalSection;
 
     const bool busy = _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning ||
-                      _pickInProgress || _importPlan.has_value();
+                      _pickState->pending || _importPlan.has_value();
     const bool locating = haveSelection && !gameAvailable(_selected);
     if (haveSelection)
         ImGui::TextWrapped("%s", listLabel(_selected).c_str());
@@ -1151,16 +1165,16 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
 
     ImGui::BeginDisabled(busy);
     if (ImGui::Button("Add Game...", bsize)) {
-        _pickInProgress = true;
+        _pickState->pending = true;
         _pickFor = Pick::kAddGame;
-        SDL_ShowOpenFolderDialog(pickFolderCallback, this, _sys.window(), nullptr, false);
+        SDL_ShowOpenFolderDialog(pickFolderCallback, new std::shared_ptr<PickState>(_pickState), _sys.window(), nullptr, false);
     }
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Play a game from the folder it's in");
     if (ImGui::Button("Import Game...", bsize)) {
-        _pickInProgress = true;
+        _pickState->pending = true;
         _pickFor = Pick::kImportSource;
-        SDL_ShowOpenFolderDialog(pickFolderCallback, this, _sys.window(), nullptr, false);
+        SDL_ShowOpenFolderDialog(pickFolderCallback, new std::shared_ptr<PickState>(_pickState), _sys.window(), nullptr, false);
     }
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Copy a game's files from its CD or an install into a folder of Reluva's,\n"
@@ -1306,24 +1320,27 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
 }
 
 void SDLCALL Launcher::pickFolderCallback(void *userdata, const char *const *files, int) {
-    auto *self = static_cast<Launcher *>(userdata);
-    {
-        std::lock_guard lock(self->_pickMutex);
+    const std::unique_ptr<std::shared_ptr<PickState>> owner(static_cast<std::shared_ptr<PickState> *>(userdata));
+    const auto &state = *owner;
+    try {
+        std::lock_guard lock(state->mutex);
         if (!files)
-            self->_pickError = std::string("Folder dialog failed: ") + SDL_GetError();
+            state->error = std::string("Folder dialog failed: ") + SDL_GetError();
         else if (files[0])
-            self->_pickedFolder = files[0];
+            state->folder = files[0];
+    } catch (...) {
+        // Never allow an exception to cross SDL's callback boundary.
     }
-    self->_pickInProgress = false;
+    state->pending = false;
 }
 
 void Launcher::handlePickedFolder() {
     std::optional<std::string> folder;
     std::optional<std::string> error;
     {
-        std::lock_guard lock(_pickMutex);
-        folder.swap(_pickedFolder);
-        error.swap(_pickError);
+        std::lock_guard lock(_pickState->mutex);
+        folder.swap(_pickState->folder);
+        error.swap(_pickState->error);
     }
     if (error)
         _status = *error;
@@ -1416,13 +1433,13 @@ std::string Launcher::duplicateTarget(const DetectedGame &game, const std::strin
 }
 
 void Launcher::pickMaintenance(Pick purpose) {
-    if (_pickInProgress || _importRunning || _maintenanceRunning || _moveRunning || _importPlan)
+    if (_pickState->pending || _importRunning || _maintenanceRunning || _moveRunning || _importPlan)
         return;
     _pickFor = purpose;
     if (purpose == Pick::kBackupGame || purpose == Pick::kRestoreGame)
         _pickedGameTarget = _moreTarget;
-    _pickInProgress = true;
-    SDL_ShowOpenFolderDialog(pickFolderCallback, this, _sys.window(), nullptr, false);
+    _pickState->pending = true;
+    SDL_ShowOpenFolderDialog(pickFolderCallback, new std::shared_ptr<PickState>(_pickState), _sys.window(), nullptr, false);
 }
 
 void Launcher::openGameFolder(bool saves) {
@@ -1459,34 +1476,41 @@ void Launcher::startLibraryScan(const std::filesystem::path &root) {
     _maintenanceRunning = true;
     // Detection is run once per directory, off the UI thread. Directory
     // symlinks are not followed, avoiding cycles and unrelated drives.
-    _maintenanceThread = std::thread([this, root] {
-        try {
-            auto check = [&](const std::filesystem::path &dir) {
-                for (const auto &game : detectGames(dir)) {
-                    if (_maintenanceCancel)
+    try {
+        _maintenanceThread = std::thread([this, root] {
+            try {
+                auto check = [&](const std::filesystem::path &dir) {
+                    for (const auto &game : detectGames(dir)) {
+                        if (_maintenanceCancel)
+                            break;
+                        _scanResults.emplace_back(game, dir.string());
+                    }
+                };
+                std::error_code ec;
+                check(root);
+                std::filesystem::recursive_directory_iterator it(
+                    root, std::filesystem::directory_options::skip_permission_denied, ec);
+                std::filesystem::recursive_directory_iterator end;
+                for (; !ec && it != end && !_maintenanceCancel; it.increment(ec)) {
+                    const auto st = it->symlink_status(ec);
+                    if (ec)
                         break;
-                    _scanResults.emplace_back(game, dir.string());
+                    if (std::filesystem::is_directory(st))
+                        check(it->path());
                 }
-            };
-            std::error_code ec;
-            check(root);
-            std::filesystem::recursive_directory_iterator it(
-                root, std::filesystem::directory_options::skip_permission_denied, ec);
-            std::filesystem::recursive_directory_iterator end;
-            for (; !ec && it != end && !_maintenanceCancel; it.increment(ec)) {
-                const auto st = it->symlink_status(ec);
                 if (ec)
-                    break;
-                if (std::filesystem::is_directory(st))
-                    check(it->path());
+                    _maintenanceResult = "Scan ended early: " + ec.message();
+            } catch (const std::exception &e) {
+                _maintenanceResult = std::string("Scan failed: ") + e.what();
+            } catch (...) {
+                _maintenanceResult = "Scan failed unexpectedly.";
             }
-            if (ec)
-                _maintenanceResult = "Scan ended early: " + ec.message();
-        } catch (const std::exception &e) {
-            _maintenanceResult = std::string("Scan failed: ") + e.what();
-        }
+            _maintenanceDone = true;
+        });
+    } catch (const std::exception &e) {
+        _maintenanceResult = e.what();
         _maintenanceDone = true;
-    });
+    }
 }
 
 void Launcher::startVerification() {
@@ -1500,21 +1524,28 @@ void Launcher::startVerification() {
     _maintenanceCancel = false;
     _maintenanceDone = false;
     _maintenanceRunning = true;
-    _maintenanceThread = std::thread([this, engine, game, path] {
-        try {
-            const auto *meta = findEngine(engine);
-            if (!meta)
-                _maintenanceResult = "This engine is not available in this build.";
-            else if (Error err = meta->verifyGameFiles(game, path))
-                _maintenanceResult = err.message;
-            else
-                _maintenanceResult = "The engine's supported file checks passed. "
-                                     "This does not guarantee that every original file is intact.";
-        } catch (const std::exception &e) {
-            _maintenanceResult = std::string("Verification failed: ") + e.what();
-        }
+    try {
+        _maintenanceThread = std::thread([this, engine, game, path] {
+            try {
+                const auto *meta = findEngine(engine);
+                if (!meta)
+                    _maintenanceResult = "This engine is not available in this build.";
+                else if (Error err = meta->verifyGameFiles(game, path))
+                    _maintenanceResult = err.message;
+                else
+                    _maintenanceResult = "The engine's supported file checks passed. "
+                                         "This does not guarantee that every original file is intact.";
+            } catch (const std::exception &e) {
+                _maintenanceResult = std::string("Verification failed: ") + e.what();
+            } catch (...) {
+                _maintenanceResult = "Verification failed unexpectedly.";
+            }
+            _maintenanceDone = true;
+        });
+    } catch (const std::exception &e) {
+        _maintenanceResult = e.what();
         _maintenanceDone = true;
-    });
+    }
 }
 
 void Launcher::updateMaintenance() {
@@ -1636,7 +1667,7 @@ void Launcher::handleMaintenancePick(const std::string &path) {
 
 void Launcher::drawMaintenance() {
     const bool busy =
-        _pickInProgress || _importRunning || _maintenanceRunning || _moveRunning || _importPlan.has_value();
+        _pickState->pending || _importRunning || _maintenanceRunning || _moveRunning || _importPlan.has_value();
     if (_moreOpen && !_config.hasSection(_moreTarget))
         _moreOpen = false;
     if (_moreOpen) {
@@ -1801,11 +1832,12 @@ void Launcher::addGame(const DetectedGame &game, const std::string &path) {
         _duplicateTarget = existing;
         return;
     }
+    const auto before = _config;
     const auto removed = Config::engineSection("removed-targets");
     std::string name;
     for (const auto &[candidate, record] : _config.values(removed)) {
         const auto parts = decodeCollections(record);
-        if (maintenance::safeTarget(candidate) && !_config.hasSection(candidate) && parts.size() == 3 &&
+        if (maintenance::safeTarget(candidate) && !maintenance::targetTaken(_config, candidate, false) && parts.size() == 3 &&
             parts[0] == game.engineId && parts[1] == game.gameId && maintenance::sameFolder(parts[2], path)) {
             name = candidate;
             _config.unset(removed, candidate);
@@ -1813,9 +1845,10 @@ void Launcher::addGame(const DetectedGame &game, const std::string &path) {
         }
     }
     if (name.empty()) {
-        name = game.gameId;
-        for (int n = 2; _config.hasSection(name) || _config.has(removed, name); ++n)
-            name = game.gameId + "-" + std::to_string(n);
+        const auto base = maintenance::safeTarget(game.gameId) ? game.gameId : std::string("game");
+        name = base;
+        for (int n = 2; maintenance::targetTaken(_config, name); ++n)
+            name = base + "-" + std::to_string(n);
     }
 
     _config.set(name, "engine", game.engineId);
@@ -1824,10 +1857,12 @@ void Launcher::addGame(const DetectedGame &game, const std::string &path) {
     _config.set(name, "language", game.language);
     _config.set(name, "platform", game.platform);
     desktop::setInstallPath(_config, name, path, _libraryDir.parent_path());
-    if (Error err = _config.save())
+    if (Error err = _config.save()) {
+        _config = before;
         _status = err.message;
-    else
-        _status = "Added " + game.description;
+        return;
+    }
+    _status = "Added " + game.description;
     _selected = name;
     cacheGameIcon(name, path);
     _available[name] = true;
@@ -4109,7 +4144,7 @@ void Launcher::drawGameContext(const std::string &target) {
         return;
     _selected = target;
     const bool busy = _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning ||
-                      _pickInProgress || _importPlan.has_value();
+                      _pickState->pending || _importPlan.has_value();
     ImGui::BeginDisabled(busy);
     if (ImGui::MenuItem("Game Settings...")) {
         _gameSettingsTarget = target;
@@ -4340,32 +4375,40 @@ void Launcher::startSizeScan() {
     _sizeCancel = false;
     _sizeDone = false;
     _sizeResults.clear();
-    _sizeThread = std::thread([this, paths = std::move(paths)] {
-        for (const auto &[name, path] : paths) {
-            if (_sizeCancel)
-                break;
-            std::error_code ec;
-            uint64_t total = 0;
-            std::filesystem::recursive_directory_iterator it(path, ec);
-            std::filesystem::recursive_directory_iterator end;
-            for (; !ec && it != end && !_sizeCancel; it.increment(ec)) {
-                const auto status = it->symlink_status(ec);
-                if (ec)
-                    break;
-                if (std::filesystem::is_regular_file(status)) {
-                    const auto bytes = it->file_size(ec);
-                    if (ec || bytes > std::numeric_limits<uint64_t>::max() - total) {
-                        ec = std::make_error_code(std::errc::value_too_large);
+    try {
+        _sizeThread = std::thread([this, paths = std::move(paths)] {
+            try {
+                for (const auto &[name, path] : paths) {
+                    if (_sizeCancel)
                         break;
+                    std::error_code ec;
+                    uint64_t total = 0;
+                    std::filesystem::recursive_directory_iterator it(path, ec);
+                    std::filesystem::recursive_directory_iterator end;
+                    for (; !ec && it != end && !_sizeCancel; it.increment(ec)) {
+                        const auto status = it->symlink_status(ec);
+                        if (ec)
+                            break;
+                        if (std::filesystem::is_regular_file(status)) {
+                            const auto bytes = it->file_size(ec);
+                            if (ec || bytes > std::numeric_limits<uint64_t>::max() - total) {
+                                ec = std::make_error_code(std::errc::value_too_large);
+                                break;
+                            }
+                            total += bytes;
+                        }
                     }
-                    total += bytes;
+                    if (!ec && !_sizeCancel)
+                        _sizeResults[name] = total;
                 }
+            } catch (...) {
+                _sizeResults.clear();
             }
-            if (!ec && !_sizeCancel)
-                _sizeResults[name] = total;
-        }
+            _sizeDone = true;
+        });
+    } catch (const std::exception &) {
         _sizeDone = true;
-    });
+    }
 }
 
 void Launcher::finishSizeScan() {
@@ -4416,7 +4459,7 @@ void Launcher::drawSettingsWindow() {
     drawAppearanceSettings();
     drawDesktopSettings();
     ImGui::SeparatorText("Library transfer");
-    ImGui::BeginDisabled(_pickInProgress || _importRunning || _maintenanceRunning || _moveRunning ||
+    ImGui::BeginDisabled(_pickState->pending || _importRunning || _maintenanceRunning || _moveRunning ||
                          _portableMigrationRunning || _importPlan.has_value());
     if (ImGui::Button("Export Library..."))
         pickMaintenance(Pick::kExportLibrary);
@@ -4461,17 +4504,17 @@ void Launcher::pickPatch(Pick purpose) {
     if (purpose == Pick::kPatchForGame)
         _pickedGameTarget = _selected;
     static const SDL_DialogFileFilter kFilters[] = {{"Patch installers", "exe"}, {"All files", "*"}};
-    _pickInProgress = true;
+    _pickState->pending = true;
     _pickFor = purpose;
-    SDL_ShowOpenFileDialog(pickFolderCallback, this, _sys.window(), kFilters, 2, nullptr, false);
+    SDL_ShowOpenFileDialog(pickFolderCallback, new std::shared_ptr<PickState>(_pickState), _sys.window(), kFilters, 2, nullptr, false);
 }
 
 void Launcher::pickExpansion(Pick purpose) {
     if (purpose == Pick::kExpansionForGame)
         _pickedGameTarget = _selected;
-    _pickInProgress = true;
+    _pickState->pending = true;
     _pickFor = purpose;
-    SDL_ShowOpenFolderDialog(pickFolderCallback, this, _sys.window(), nullptr, false);
+    SDL_ShowOpenFolderDialog(pickFolderCallback, new std::shared_ptr<PickState>(_pickState), _sys.window(), nullptr, false);
 }
 
 void Launcher::setLibraryDir(std::filesystem::path dir) {
@@ -4525,7 +4568,7 @@ void Launcher::drawLibraryFolders() {
     if (ImGui::Begin("Library folders", &_libraryFoldersOpen)) {
         ImGui::TextWrapped("All registered games appear together. Choose the default for new imports.");
         const bool busy =
-            _pickInProgress || _importRunning || _maintenanceRunning || _moveRunning || _importPlan.has_value();
+            _pickState->pending || _importRunning || _maintenanceRunning || _moveRunning || _importPlan.has_value();
         ImGui::BeginDisabled(busy);
         int remove = -1;
         for (size_t i = 0; i < _libraryFolders.size(); ++i) {
@@ -4715,6 +4758,8 @@ void Launcher::startMoveGame() {
                 }
             } catch (const std::exception &e) {
                 _moveError = e.what();
+            } catch (...) {
+                _moveError = "Move failed unexpectedly.";
             }
             _moveDone = true;
         });
@@ -4813,15 +4858,20 @@ void Launcher::startUpdateCheck(bool manual) {
     _updateRunning = true;
     _updateSuccess = false;
     _updateManual = manual;
+    _updateCancel = false;
     _updateDone = false;
     try {
         _updateThread = std::thread([this] {
             try {
-                _updateResult = desktop::checkUpdates(_updateAvailable, _updateSuccess);
+                _updateResult = desktop::checkUpdates(_updateAvailable, _updateSuccess, &_updateCancel);
             } catch (const std::exception &e) {
                 _updateAvailable = false;
                 _updateSuccess = false;
                 _updateResult = e.what();
+            } catch (...) {
+                _updateAvailable = false;
+                _updateSuccess = false;
+                _updateResult = "Update check failed unexpectedly.";
             }
             _updateDone = true;
         });
@@ -4981,7 +5031,7 @@ void Launcher::drawRemoveConfirmation() {
     if (owned)
         ImGui::TextWrapped("Reluva imported this installation. You may also delete its installed files.");
     const bool busy = _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning ||
-                      _pickInProgress || _importPlan.has_value();
+                      _pickState->pending || _importPlan.has_value();
     ImGui::BeginDisabled(busy);
     const bool entryOnly = ImGui::Button("Remove from library only");
     bool uninstall = false;
@@ -4996,6 +5046,42 @@ void Launcher::drawRemoveConfirmation() {
             ImGui::EndPopup();
             return;
         }
+        fs::path recovery;
+        if (uninstall) {
+            // Reserve a sibling directory, then detach the installation before
+            // changing the library. No installed files have been deleted yet.
+            const auto absolute = fs::absolute(path, ec);
+            if (!ec) {
+                recovery = absolute.parent_path() /
+                           (".reluva-uninstall-" +
+                            std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+                if (!fs::create_directory(recovery, ec)) {
+                    _status = "Cannot reserve uninstall recovery directory.";
+                    ImGui::EndPopup();
+                    return;
+                }
+                // Leave a human-readable recovery record before detaching files.
+                std::ofstream record(recovery / "original-path.txt");
+                record << absolute.string() << '\n';
+                record.close();
+                if (!record) {
+                    fs::remove_all(recovery, ec);
+                    _status = "Cannot write uninstall recovery record.";
+                    ImGui::EndPopup();
+                    return;
+                }
+                fs::rename(absolute, recovery / "installation", ec);
+                if (ec) {
+                    std::error_code cleanup;
+                    fs::remove_all(recovery, cleanup);
+                }
+            }
+            if (ec) {
+                _status = "Cannot stage installation for removal: " + ec.message();
+                ImGui::EndPopup();
+                return;
+            }
+        }
         const auto before = _config;
         // Retain a non-library record for reattaching the saved target ID later.
         const auto section = Config::engineSection("removed-targets");
@@ -5005,19 +5091,22 @@ void Launcher::drawRemoveConfirmation() {
         if (Error err = _config.save()) {
             _config = before;
             _status = err.message;
+            if (uninstall) {
+                fs::rename(recovery / "installation", path, ec);
+                if (ec)
+                    _status += "; recover installation from " + recovery.string();
+                else
+                    fs::remove_all(recovery, ec);
+            }
         } else {
+            std::string cleanupWarning;
             if (uninstall) {
                 ec.clear();
-                fs::remove_all(path, ec);
-                if (ec) {
-                    _config = before;
-                    if (Error err = _config.save())
-                        _status = "Uninstall failed and library restoration failed: " + err.message;
-                    else
-                        _status = "Uninstall incomplete: " + ec.message();
-                    ImGui::EndPopup();
-                    return;
-                }
+                fs::remove_all(recovery / "installation", ec);
+                if (!ec)
+                    fs::remove_all(recovery, ec);
+                if (ec)
+                    cleanupWarning = " Uninstall cleanup incomplete; remaining files at " + recovery.string();
             }
             // Keep textures alive until the frame has finished; the target ID can be reused.
             _available.erase(target);
@@ -5033,6 +5122,7 @@ void Launcher::drawRemoveConfirmation() {
                 _lastSelected.clear();
             _status = uninstall ? "Game uninstalled. Saved games retained."
                                 : "Removed from library. Files and saves retained.";
+            _status += cleanupWarning;
             _removeTarget.clear();
             ImGui::CloseCurrentPopup();
         }
@@ -5071,6 +5161,8 @@ void Launcher::drawPortableMigration(bool &quit) {
                                     _portableError = err.message;
                             } catch (const std::exception &e) {
                                 _portableError = e.what();
+                            } catch (...) {
+                                _portableError = "Portable migration failed unexpectedly.";
                             }
                             _portableDone = true;
                         });
@@ -5306,7 +5398,7 @@ bool Launcher::hideToTray() {
     if (_trayHidden)
         return true;
     // Do not hide the only way to cancel an ongoing file operation.
-    if (_pickInProgress || _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning ||
+    if (_pickState->pending || _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning ||
         _portableRestartRequired || _importPlan)
         return false;
     SDL_Surface *icon = SDL_CreateSurface(24, 24, SDL_PIXELFORMAT_RGBA32);
@@ -5360,7 +5452,7 @@ void Launcher::drawDesktopSettings() {
     if (!ImGui::CollapsingHeader("Desktop and updates"))
         return;
     bool portable = desktop::portableMode();
-    ImGui::BeginDisabled(_portableMigrationRunning || _portableRestartRequired || _pickInProgress || _importRunning ||
+    ImGui::BeginDisabled(_portableMigrationRunning || _portableRestartRequired || _pickState->pending || _importRunning ||
                          _maintenanceRunning || _moveRunning || _importPlan.has_value());
     if (ImGui::Checkbox("Portable mode (restart required)", &portable)) {
         if (portable && !_portableAtStartup)
@@ -5488,11 +5580,11 @@ void Launcher::drawImport() {
             _importCancel = true;
         ImGui::EndDisabled();
     } else {
-        ImGui::BeginDisabled(plan.files.empty() || _pickInProgress);
+        ImGui::BeginDisabled(plan.files.empty() || _pickState->pending);
         if (ImGui::Button(patching ? "Apply" : "Import"))
             startImport();
         ImGui::EndDisabled();
-        ImGui::BeginDisabled(_pickInProgress);
+        ImGui::BeginDisabled(_pickState->pending);
         if (!patching) {
             if (!plan.addPatchLabel.empty()) {
                 ImGui::SameLine();
@@ -5510,9 +5602,9 @@ void Launcher::drawImport() {
             }
             ImGui::SameLine();
             if (ImGui::Button("Change folder...")) {
-                _pickInProgress = true;
+                _pickState->pending = true;
                 _pickFor = Pick::kImportDestination;
-                SDL_ShowOpenFolderDialog(pickFolderCallback, this, _sys.window(), nullptr, false);
+                SDL_ShowOpenFolderDialog(pickFolderCallback, new std::shared_ptr<PickState>(_pickState), _sys.window(), nullptr, false);
             }
         }
         ImGui::EndDisabled();
@@ -5527,6 +5619,8 @@ void Launcher::drawImport() {
 }
 
 void Launcher::startImport() {
+    if (_importThread.joinable() || !_importPlan)
+        return;
     stopResumeScan();
     _resumeContext.reset();
     std::error_code ec;
@@ -5541,18 +5635,31 @@ void Launcher::startImport() {
     _importTotal = _importPlan->totalBytes();
     _importRunning = true;
     _status = "Importing " + _importPlan->game.description + "...";
-    _importThread = std::thread([this, plan = *_importPlan, dest = _importDest] {
-        Error err = runImport(plan, dest, [this](uint64_t done, uint64_t total) {
-            _importBytes = done;
-            _importTotal = total;
-            return !_importCancel;
+    try {
+        _importThread = std::thread([this, plan = *_importPlan, dest = _importDest] {
+            try {
+                Error err = runImport(plan, dest, [this](uint64_t done, uint64_t total) {
+                    _importBytes = done;
+                    _importTotal = total;
+                    return !_importCancel;
+                });
+                {
+                    std::lock_guard lock(_importMutex);
+                    _importError = err ? err.message : std::string();
+                }
+            } catch (const std::exception &e) {
+                std::lock_guard lock(_importMutex);
+                _importError = e.what();
+            } catch (...) {
+                std::lock_guard lock(_importMutex);
+                _importError = "Import failed unexpectedly.";
+            }
+            _importDone = true;
         });
-        {
-            std::lock_guard lock(_importMutex);
-            _importError = err ? err.message : std::string();
-        }
-        _importDone = true;
-    });
+    } catch (const std::exception &e) {
+        _importRunning = false;
+        _status = e.what();
+    }
 }
 
 void Launcher::finishImport() {

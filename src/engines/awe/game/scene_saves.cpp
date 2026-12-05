@@ -6,6 +6,7 @@
 // screens, quick saves, and restoring a save. See
 // docs/engines/awe/games/motoe/systems/saves.md.
 
+#include "common/save_replace.h"
 #include "engines/awe/game/scene_page.h"
 
 #include "common/fs.h"
@@ -34,11 +35,7 @@ bool readAll(const std::filesystem::path &file, std::vector<uint8_t> &out) {
 }
 
 bool writeAll(const std::filesystem::path &file, const std::vector<uint8_t> &data) {
-    std::error_code ec;
-    std::filesystem::create_directories(file.parent_path(), ec);
-    std::ofstream out(file, std::ios::binary);
-    out.write(reinterpret_cast<const char *>(data.data()), std::streamsize(data.size()));
-    return bool(out);
+    return replaceSaveFile(file, data);
 }
 
 // A slot's files.
@@ -549,7 +546,10 @@ void ScenePage::slotAction(const std::string &word, const std::string &second) {
             _yesNo->kind = 2;
             return;
         }
-        writeAll(file, writeSaveGame(captureSave(m.name), saveLayout()));
+        if (!writeAll(file, writeSaveGame(captureSave(m.name), saveLayout()))) {
+            logScript("  (save failed: " + slotName(slot) + ")");
+            return;
+        }
         if (_grab.w > 0) {
             // The thumbnail: the view as the menu was opened, shrunk.
             image::Image t;

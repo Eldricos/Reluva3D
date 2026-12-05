@@ -7,6 +7,7 @@
 // slots by DS9.LDM, animations, hotspots and timers by the scene's lists, and
 // script positions as directive indexes.
 
+#include "common/save_replace.h"
 #include "engines/stharbinger/game/game.h"
 
 #include "common/fs.h"
@@ -124,7 +125,8 @@ void Game::saveSettings() {
     w.writeUint32LE(uint32_t(_arcadeDifficulty));
     w.writeUint32LE(_autosave ? 1 : 0);
     w.writeUint32LE(uint32_t(_lastSave));
-    writeFile((std::filesystem::path(dir) / kSettingsFile), w.data());
+    if (!replaceSaveFile(std::filesystem::path(dir) / kSettingsFile, w.data()))
+        log::warning("Cannot write save settings");
 }
 
 // Saving
@@ -305,7 +307,7 @@ bool Game::saveGame(const std::string &fileName, const std::string &description,
     }
 
     std::string path = (std::filesystem::path(dir) / fileName).string();
-    if (!writeFile(path, w.data())) {
+    if (!replaceSaveFile(path, w.data())) {
         log::warning("Cannot write %s", path.c_str());
         return false;
     }

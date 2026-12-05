@@ -11,6 +11,7 @@
 // dialogue). The HUD's load list (DrawLoadGameList, LoadByFileID,
 // DeleteByFileID) is here too. See docs/engines/unreal/games/ds9fallen/systems/saves.md.
 
+#include "common/save_replace.h"
 #include "engines/unreal/vm/vm_level.h"
 
 #include "engines/unreal/formats/game_save.h"
@@ -584,17 +585,10 @@ Error ScriptLevel::saveGame(const std::string &slot) {
             value(v);
     }
 
-    const std::filesystem::path partial = file.string() + ".part";
-    {
-        std::ofstream f(partial, std::ios::binary | std::ios::trunc);
-        f.write(kMagic, 8);
-        f.write(out.data().data(), std::streamsize(out.data().size()));
-        if (!f)
-            return Error::fail(partial.string() + ": couldn't be written");
-    }
-    std::filesystem::rename(partial, file, ec);
-    if (ec)
-        return Error::fail(file.string() + ": " + ec.message());
+    const auto magic = std::span(reinterpret_cast<const uint8_t *>(kMagic), size_t(8));
+    const auto payload = std::span(reinterpret_cast<const uint8_t *>(out.data().data()), out.data().size());
+    if (!replaceSaveFile(file, magic, payload))
+        return Error::fail(file.string() + ": couldn't be written");
     return Error::success();
 }
 

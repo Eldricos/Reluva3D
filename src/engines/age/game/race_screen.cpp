@@ -1851,7 +1851,7 @@ void RaceScreen::update(uint64_t nowMs) {
     const bool local = !_netGame && !_netMenus && !_garageForNet && !(_net && _net->session());
     _ctx.sys.setFocusPauseAllowed(local);
     _ctx.sys.setFrameLimitAllowed(local && !_replaying);
-    const float dt = _lastMs ? std::min(0.1f, float(nowMs - _lastMs) / 1000) : 0;
+    const float dt = _lastMs && nowMs >= _lastMs ? std::min(0.1f, float(nowMs - _lastMs) / 1000) : 0;
     _resultsTime = _results ? _resultsTime + dt : 0;
     _lastMs = nowMs;
 

@@ -351,6 +351,38 @@ static void testPlayerInputMouseFilterRecovery() {
     CHECK(input.yaw == suspended);
 }
 
+static void testInputReleaseBoundaries() {
+    CvarStore cvars;
+    const GameInfo game = eliteforce::gameInfo();
+    PlayerInput player;
+    player.setJoystick(0, -127);
+    Event ev{};
+    ev.type = EventType::kJoyRemoved;
+    ev.joyPlayer = 1;
+    player.actionEvent(ev, true);
+    CHECK(player.command(cvars, game).forward != 0);
+    ev.joyPlayer = 0;
+    player.actionEvent(ev, true);
+    CHECK(player.command(cvars, game).forward == 0);
+    player.runBinding("+forward", 'w', true, [](const std::string &) {});
+    ev.type = EventType::kFocusGained;
+    player.actionEvent(ev, true);
+    CHECK(!player.held("forward"));
+
+    JoystickInput::registerCvars(cvars);
+    cvars.set("in_joystick", "1");
+    JoystickInput joy;
+    ev.type = EventType::kJoyButtonDown;
+    ev.joyButton = 0;
+    joy.event(ev);
+    CHECK(joy.frame(cvars).keys.size() == 1);
+    ev.type = EventType::kFocusGained;
+    joy.event(ev);
+    const auto released = joy.frame(cvars);
+    CHECK(released.keys.size() == 1);
+    CHECK(!released.keys.front().second);
+}
+
 static void testPlayerInputSuspension() {
     PlayerInput input;
     input.configureActions({{"binding.gameplay.attack", "key:A"}});
@@ -538,6 +570,7 @@ static const reluva::test::Suite kSuite(
         {"player input reservations", [](const std::filesystem::path &) { testPlayerInputReservations(); }},
         {"player input mouse filter recovery",
          [](const std::filesystem::path &) { testPlayerInputMouseFilterRecovery(); }},
+        {"input release boundaries", [](const std::filesystem::path &) { testInputReleaseBoundaries(); }},
         {"player input suspension", [](const std::filesystem::path &) { testPlayerInputSuspension(); }},
         {"joystick shared key ownership", [](const std::filesystem::path &) { testJoystickSharedKeyOwnership(); }},
         {"joystick context batch", [](const std::filesystem::path &) { testJoystickContextBatch(); }},

@@ -8,6 +8,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
+#include <mutex>
 #include <thread>
 #include <string_view>
 
@@ -137,6 +138,7 @@ public:
     }
 
     bool receiveFrame(uint32_t &opcode, std::string &payload, std::chrono::milliseconds timeout) override {
+        const auto deadline = std::chrono::steady_clock::now() + timeout;
         std::array<char, 8> header{};
         if (!transfer(header.data(), header.size(), false, timeout))
             return false;
@@ -144,7 +146,9 @@ public:
         if (!decodeHeader(std::string(header.data(), header.size()), opcode, length))
             return false;
         payload.resize(length);
-        return payload.empty() || transfer(payload.data(), payload.size(), false, 500ms);
+        const auto remaining =
+            std::chrono::duration_cast<std::chrono::milliseconds>(deadline - std::chrono::steady_clock::now());
+        return payload.empty() || transfer(payload.data(), payload.size(), false, remaining);
     }
 
     // Wait for the first byte without consuming a partial frame on idle timeout.
@@ -232,9 +236,33 @@ std::atomic<bool> &stopping() {
     return value;
 }
 
-std::thread &worker() {
-    static std::thread value;
+struct WorkerLifetime {
+    std::mutex mutex;
+    std::thread thread;
+
+    ~WorkerLifetime() {
+        stopping() = true;
+        if (thread.joinable())
+            thread.join();
+    }
+};
+
+WorkerLifetime &worker() {
+    // These shared values must outlive the worker's shutdown at process exit.
+    (void)stopping();
+    (void)sessionStatus();
+    (void)requestCounter();
+    static WorkerLifetime value;
     return value;
+}
+
+void stopWorker(WorkerLifetime &state) {
+    stopping() = true;
+    if (state.thread.joinable()) {
+        state.thread.join();
+        if (sessionStatus() == Status::kActive || sessionStatus() == Status::kAwaitingActivity)
+            sessionStatus() = Status::kClearUnconfirmed;
+    }
 }
 
 uint32_t processId() {
@@ -274,6 +302,7 @@ public:
     explicit Envelope(std::string_view body) : _body(body) {}
 
     bool read(std::string_view field, std::string &value, bool *isNull = nullptr) {
+        value.clear();
         if (isNull)
             *isNull = false;
         if (!take('{'))
@@ -468,15 +497,20 @@ Status exchange(SessionTransport &channel, const std::string &appId, uint32_t pi
         if (opcode == 3) {
             if (!channel.sendFrame(4, response))
                 break;
-        } else if (opcode == 1 && readyReply(response)) {
-            ready = true;
-            break;
-        } else {
+        } else if (opcode == 1) {
+            if (readyReply(response)) {
+                ready = true;
+                break;
+            }
+            if (eventField(response) == "ERROR")
+                break;
+        } else if (opcode != 4) {
             break;
         }
     }
     const auto nonce = std::to_string(++requestCounter());
-    if (!ready || stop || !channel.sendFrame(1, activityPayload(pid, game, started, false, nonce)))
+    if (!ready || stop || std::chrono::steady_clock::now() >= deadline ||
+        !channel.sendFrame(1, activityPayload(pid, game, started, false, nonce)))
         return Status::kUnavailable;
 
     bool acknowledged = false;
@@ -498,6 +532,8 @@ Status exchange(SessionTransport &channel, const std::string &appId, uint32_t pi
         } else if (opcode == 1) {
             const auto reply = activityReply(response, nonce);
             if (reply == Reply::kAccepted) {
+                if (!acknowledged && std::chrono::steady_clock::now() >= ackDeadline)
+                    return Status::kRejected;
                 acknowledged = true;
                 state = Status::kActive;
             } else if (reply == Reply::kRejected) {
@@ -525,7 +561,9 @@ Status exchange(SessionTransport &channel, const std::string &appId, uint32_t pi
         } else if (opcode == 1) {
             const auto reply = activityReply(response, clearNonce);
             if (reply != Reply::kUnrelated)
-                return reply == Reply::kAccepted ? Status::kEnded : Status::kClearUnconfirmed;
+                return reply == Reply::kAccepted && std::chrono::steady_clock::now() < clearDeadline
+                           ? Status::kEnded
+                           : Status::kClearUnconfirmed;
         } else if (opcode != 4) {
             break;
         }
@@ -611,8 +649,10 @@ const char *applicationId() {
 }
 
 void begin(const std::string &game, bool elapsedTime) {
-    end();
 #if defined(_WIN32) || defined(__linux__) || defined(__APPLE__)
+    auto &state = worker();
+    std::lock_guard lock(state.mutex);
+    stopWorker(state);
     if (!available())
         return;
     const auto started =
@@ -622,7 +662,7 @@ void begin(const std::string &game, bool elapsedTime) {
             : 0;
     stopping() = false;
     try {
-        worker() = std::thread([game, started] {
+        state.thread = std::thread([game, started] {
             try {
                 run(game, started);
             } catch (...) {
@@ -642,12 +682,9 @@ void begin(const std::string &game, bool elapsedTime) {
 
 void end() {
 #if defined(_WIN32) || defined(__linux__) || defined(__APPLE__)
-    stopping() = true;
-    if (worker().joinable()) {
-        worker().join();
-        if (sessionStatus() == Status::kActive || sessionStatus() == Status::kAwaitingActivity)
-            sessionStatus() = Status::kClearUnconfirmed;
-    }
+    auto &state = worker();
+    std::lock_guard lock(state.mutex);
+    stopWorker(state);
 #endif
 }
 

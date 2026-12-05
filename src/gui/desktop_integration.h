@@ -40,7 +40,7 @@ bool updateCheckDue(const Config &config, int64_t now);
 /** Persist the result and timestamp in the supplied configuration; caller saves it. */
 void recordUpdateCheck(Config &config, int64_t now, const std::string &message, bool success);
 /** Check stable releases; success indicates a definitive response, including no published release. */
-std::string checkUpdates(bool &available, bool &success);
+std::string checkUpdates(bool &available, bool &success, const std::atomic<bool> *cancel = nullptr);
 /** Build version from CMake. */
 const char *version();
 

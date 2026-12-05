@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
+#include "common/save_replace.h"
 #include "gui/library_maintenance.h"
 #include "gui/library_layout.h"
 #include "gui/game_metadata.h"
@@ -178,13 +179,31 @@ void testResumeCache(const fs::path &tmp) {
                                                     {"a", "A", 2},
                                                     {"", "Empty", 5},
                                                     {"duplicate", "First", 9},
-                                                    {"duplicate", "Second", 10}});
+                                                    {"duplicate", "Second", 10},
+                                                    {"../slot", "Traversal", 11},
+                                                    {"..", "Parent", 12},
+                                                    {"a\\nb", "Control", 13}});
     CHECK(saves.size() == 3);
     if (saves.size() == 3)
         CHECK(saves[0].id == "a" && saves[1].id == "b" && saves[2].id == "older");
 }
 
 void testCopy(const fs::path &tmp) {
+    const auto slot = tmp / "slot.sav";
+    const std::vector<uint8_t> original{1, 2, 3};
+    const std::vector<uint8_t> replacement{4, 5};
+    CHECK(!replaceSaveFile({}, original));
+    CHECK(replaceSaveFile(slot, original));
+    fs::create_directory(tmp / "slot.sav.part-0");
+    std::ofstream(tmp / "slot.sav.part-0" / "data") << "recovery";
+    CHECK(replaceSaveFile(slot, replacement, original));
+    CHECK(fs::file_size(slot) == 5);
+    CHECK(fs::file_size(tmp / "slot.sav.part-0" / "data") == 8);
+    CHECK(!fs::exists(tmp / "slot.sav.part-1"));
+    fs::create_directory(tmp / "blocked.sav");
+    CHECK(!replaceSaveFile(tmp / "blocked.sav", original));
+    CHECK(fs::is_directory(tmp / "blocked.sav"));
+    CHECK(!fs::exists(tmp / "blocked.sav.part-0"));
     const auto source = tmp / "source";
     const auto destination = tmp / "destination";
     fs::create_directories(source / "nested");
@@ -202,6 +221,16 @@ void testCopy(const fs::path &tmp) {
     CHECK(maintenance::copyVerifiedInstall(source, tmp / "cancelled", cancel));
     CHECK(!fs::exists(tmp / "cancelled"));
     CHECK(fs::exists(source / "nested" / "data"));
+    cancel = false;
+    std::error_code ec;
+    fs::create_symlink(source / "empty", source / "link", ec);
+    if (!ec) {
+        CHECK(maintenance::copyVerifiedInstall(source, tmp / "linked-copy", cancel));
+        CHECK(!fs::exists(tmp / "linked-copy"));
+        CHECK(fs::is_symlink(source / "link"));
+    }
+    CHECK(!maintenance::safeTarget("RELUVA"));
+    CHECK(!maintenance::safeTarget("Reluva"));
 }
 
 void testProfileCopy(const fs::path &tmp) {
@@ -232,7 +261,7 @@ void testVersions() {
     CHECK(desktop::compareReleaseVersion("2.0.0", "1.9.9", available) ==
           "Installed build is newer than the stable release.");
     CHECK(!available);
-    for (const auto *tag : {"", "v", "1", "1..2", "1.2.", "1.2.3.4", "1.2.3-rc1", "999999999999.2.3"}) {
+    for (const auto *tag : {"", "v", "1", "1..2", "1.2.", "1.2.3.4", "1.2.3-rc1", "999999999999.2.3", "1.+2", "1.2 ", " 1.2", "1.2.-1"}) {
         available = true;
         CHECK(desktop::compareReleaseVersion("1.0.0", tag, available) ==
               "Release version could not be compared; see the releases page.");
@@ -241,7 +270,10 @@ void testVersions() {
 }
 
 void testReleaseResponses() {
-    bool available = false;
+    bool available = true;
+    CHECK(desktop::compareReleaseResponse("1.0", std::string(1024 * 1024 + 1, ' '), available) ==
+          "Invalid release response; see the releases page.");
+    CHECK(!available);
     CHECK(desktop::compareReleaseResponse("1.0", R"({"assets":[{"tag_name":"9.9"}],"tag_name":"v1.1.0"})", available) ==
           "Reluva v1.1.0 is available.");
     CHECK(available);
@@ -263,7 +295,12 @@ void testUpdateSchedule(const fs::path &tmp) {
     desktop::recordUpdateCheck(config, now, "OK", true);
     CHECK(!desktop::updateCheckDue(config, now + 86399));
     CHECK(desktop::updateCheckDue(config, now + 86400));
-    desktop::recordUpdateCheck(config, now, "failure\nretry", false);
+    std::atomic<bool> cancelled{true};
+    bool success = true;
+    bool available = true;
+    CHECK(desktop::checkUpdates(available, success, &cancelled) == "Update check cancelled.");
+    CHECK(!available && !success);
+    desktop::recordUpdateCheck(config, now, "failure\nretry\t\x7f end", false);
     CHECK(!desktop::updateCheckDue(config, now + 3599));
     CHECK(desktop::updateCheckDue(config, now + 3600));
     CHECK(desktop::updateCheckDue(config, now - 1));
@@ -271,7 +308,7 @@ void testUpdateSchedule(const fs::path &tmp) {
     Config reopened;
     CHECK(!reopened.load(tmp / "updates.ini"));
     CHECK(!desktop::updateCheckDue(reopened, now));
-    CHECK(reopened.get(Config::kGlobalSection, "update_check_result") == "failure retry");
+    CHECK(reopened.get(Config::kGlobalSection, "update_check_result") == "failure retry   end");
     reopened.set(Config::kGlobalSection, "update_checked_build", "different");
     CHECK(desktop::updateCheckDue(reopened, now));
     reopened.set(Config::kGlobalSection, "update_checked_build", desktop::version());
@@ -290,7 +327,11 @@ public:
             ++handshakes;
             CHECK(payload.find("\"client_id\":\"123\"") != std::string::npos);
             _incoming.emplace_back(3, "ping");
+            _incoming.emplace_back(4, "pong");
+            _incoming.emplace_back(1, R"({"cmd":"DISPATCH","evt":"OTHER"})");
             _incoming.emplace_back(1, _mode == Mode::kInvalidReady ? "{}" : R"({"cmd":"DISPATCH","evt":"READY"})");
+            if (_mode == Mode::kInvalidReady)
+                _closed = true;
             return true;
         }
         if (opcode == 4) {
@@ -443,6 +484,13 @@ void testNames(const fs::path &tmp) {
     CHECK(!maintenance::safeTarget("CoN"));
     CHECK(!maintenance::safeTarget("lpt1"));
     CHECK(!maintenance::safeTarget("reluva"));
+    Config config;
+    config.set("Mixed", "engine", "test");
+    config.set(Config::engineSection("removed-targets"), "Retired", "record");
+    CHECK(maintenance::targetTaken(config, "mixed"));
+    CHECK(maintenance::targetTaken(config, "RETIRED"));
+    CHECK(!maintenance::targetTaken(config, "RETIRED", false));
+    CHECK(!maintenance::targetTaken(config, "new-game"));
     CHECK(maintenance::overlaps(tmp, tmp / "child"));
     CHECK(!maintenance::overlaps(tmp / "one", tmp / "two"));
     fs::create_directory(tmp / "MixedCase");

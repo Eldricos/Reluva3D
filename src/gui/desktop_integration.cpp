@@ -78,6 +78,11 @@ std::string desktopExec(const std::string &value) {
 #endif
 
 #ifdef RELUVA_HAVE_CURL
+int updateProgress(void *userdata, curl_off_t, curl_off_t, curl_off_t, curl_off_t) {
+    const auto *cancel = static_cast<const std::atomic<bool> *>(userdata);
+    return cancel && cancel->load() ? 1 : 0;
+}
+
 size_t receive(char *data, size_t size, size_t count, void *userdata) {
     auto &body = *static_cast<std::string *>(userdata);
     if (size && count > 1024 * 1024 / size)
@@ -85,8 +90,12 @@ size_t receive(char *data, size_t size, size_t count, void *userdata) {
     const auto bytes = size * count;
     if (bytes > 1024 * 1024 - body.size())
         return 0;
-    body.append(data, bytes);
-    return bytes;
+    try {
+        body.append(data, bytes);
+        return bytes;
+    } catch (...) {
+        return 0;
+    }
 }
 
 #endif
@@ -487,7 +496,8 @@ const char *version() {
 
 std::string compareReleaseVersion(const std::string &installedVersion, const std::string &tag, bool &available) {
     available = false;
-    std::array<unsigned, 3> installed{}, latest{};
+    std::array<unsigned, 3> installed{};
+    std::array<unsigned, 3> latest{};
     if (!parseVersion(installedVersion, installed) || !parseVersion(tag, latest))
         return "Release version could not be compared; see the releases page.";
     available = latest > installed;
@@ -531,14 +541,17 @@ void recordUpdateCheck(Config &config, int64_t now, const std::string &message, 
     config.set(section, "update_checked_build", version());
     config.set(section, "update_check_success", success ? "1" : "0");
     auto safe = message.substr(0, 512);
-    std::replace(safe.begin(), safe.end(), '\n', ' ');
-    std::replace(safe.begin(), safe.end(), '\r', ' ');
+    for (char &c : safe)
+        if (static_cast<unsigned char>(c) < 32 || c == 127)
+            c = ' ';
     config.set(section, "update_check_result", safe);
 }
 
-std::string checkUpdates(bool &available, bool &success) {
+std::string checkUpdates(bool &available, bool &success, const std::atomic<bool> *cancel) {
     available = false;
     success = false;
+    if (cancel && cancel->load())
+        return "Update check cancelled.";
 #ifndef RELUVA_HAVE_CURL
     return "Automatic update checking is unavailable in this build. Open the releases page to check manually.";
 #else
@@ -555,6 +568,9 @@ std::string checkUpdates(bool &available, bool &success) {
     curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 4L);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 8L);
     curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+    curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+    curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, updateProgress);
+    curl_easy_setopt(curl, CURLOPT_XFERINFODATA, const_cast<std::atomic<bool> *>(cancel));
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, receive);
@@ -564,6 +580,8 @@ std::string checkUpdates(bool &available, bool &success) {
     curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
     curl_easy_cleanup(curl);
     curl_global_cleanup();
+    if (result == CURLE_ABORTED_BY_CALLBACK || (cancel && cancel->load()))
+        return "Update check cancelled.";
     if (result == CURLE_OPERATION_TIMEDOUT)
         return "Update check timed out.";
     if (result == CURLE_COULDNT_RESOLVE_HOST || result == CURLE_COULDNT_RESOLVE_PROXY)
@@ -583,9 +601,11 @@ std::string checkUpdates(bool &available, bool &success) {
     if (status != 200)
         return "Update service returned HTTP " + std::to_string(status);
     std::string tag;
-    std::array<unsigned, 3> installed{}, latest{};
+    std::array<unsigned, 3> installed{};
+    std::array<unsigned, 3> latest{};
     success =
-        ReleaseResponse(body).read(tag) && parseVersion(RELUVA_BUILD_VERSION, installed) && parseVersion(tag, latest);
+        body.size() <= 1024 * 1024 && ReleaseResponse(body).read(tag) &&
+        parseVersion(RELUVA_BUILD_VERSION, installed) && parseVersion(tag, latest);
     return compareReleaseResponse(RELUVA_BUILD_VERSION, body, available);
 #endif
 }

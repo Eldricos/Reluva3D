@@ -14,6 +14,7 @@
 #include <chrono>
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -205,6 +206,7 @@ private:
     std::string _moveError;
     std::thread _updateThread;
     std::atomic<bool> _updateDone{false};
+    std::atomic<bool> _updateCancel{false};
     bool _updateAvailable = false;
     bool _updateManual = false;
     bool _updateRunning = false;
@@ -252,11 +254,15 @@ private:
     std::string _selected;
     std::string _status;
 
-    // The folder dialog answers on another thread.
-    std::mutex _pickMutex;
-    std::optional<std::string> _pickedFolder;
-    std::optional<std::string> _pickError;
-    std::atomic<bool> _pickInProgress{false};
+    // SDL may answer after the launcher has been destroyed. The callback owns
+    // a separate reference to this state, never a pointer to the launcher.
+    struct PickState {
+        std::mutex mutex;
+        std::optional<std::string> folder;
+        std::optional<std::string> error;
+        std::atomic<bool> pending{false};
+    };
+    std::shared_ptr<PickState> _pickState = std::make_shared<PickState>();
 
     // Folder with several matches, waiting for the user to choose one.
     std::string _pendingPath;

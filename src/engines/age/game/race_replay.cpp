@@ -193,6 +193,8 @@ void RaceScreen::stepReplay(float dt) {
 }
 
 void RaceScreen::endReplay() {
+    releaseDriveInput();
+    _replayAccum = 0;
     _replayOfThisRace = false;
     _replayQuitting = false;
     if (_replayReturn == ReplayReturn::kMenu) {
@@ -227,6 +229,7 @@ void RaceScreen::replayButton(int which) {
         break;
     case kStep:
         _replayPaused = true;
+        _replayAccum = 0;
         playFrame();
         break;
     case kRew: {

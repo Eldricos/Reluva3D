@@ -20,6 +20,8 @@ bool sameSaveContext(const GameTarget &a, const GameTarget &b);
 std::vector<SavedGameInfo> normalizeSaves(std::vector<SavedGameInfo> saves);
 /** A target name safe to use as one directory component. */
 bool safeTarget(const std::string &name);
+/** Check portable target identity, including removed targets unless explicitly excluded. */
+bool targetTaken(const Config &config, const std::string &name, bool includeRemoved = true);
 /** Compare paths, resolving existing symlinks and redundant components. */
 bool sameFolder(const std::filesystem::path &a, const std::filesystem::path &b);
 /** Whether one path contains the other, including equality. */

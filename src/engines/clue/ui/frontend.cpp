@@ -180,7 +180,8 @@ std::vector<SavedGameInfo> localSaves(const std::filesystem::path &saveRoot) {
         if (ec || size > 1024 * 1024 || size == 0)
             continue;
         std::ifstream in(path, std::ios::binary);
-        std::string name, tag;
+        std::string name;
+        std::string tag;
         int version = 0;
         if (!readSaveHeader(in, name) || !(in >> tag >> version) || tag != "play" || version != 1)
             continue;
