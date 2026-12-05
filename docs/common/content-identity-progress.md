@@ -1362,6 +1362,59 @@ generation is not implemented in this function. Determine whether
 the accepted R1.5 scope requires it now rather than treating all
 hint matching as R6 fingerprint work. E1 exclusion review remains open.
 
+### R1 Groups C and D assertion-level review
+
+Pinned source a9e8259, tests/common/content_profile.cpp (P).
+CI 2449 passed the containing suite on Linux and Windows. Conditional
+native security assertions are platform-specific; macOS remains
+unverified. The following ranges are evidence locators, not proof
+of arbitrary filesystem or power-loss behaviour.
+
+| Decision | Fixture ranges | Direct evidence and remaining scope |
+|---|---|---|
+| C1 | P 357-443, 2070-2126 | Previous committed generation and recovery contents checked after faults |
+| C2 | P 210-304, 357-443, 1980-2067 | Preparation ownership, malformed intent refusal, publication states and retry-safe reconciliation |
+| C3 | P 794-825, 1238-1272, 2148-2153 | Process interruption releases OS lock; replacement and contention refusal; macOS pending |
+| C4 | P 329-346, 448-471, 1794-1819 | Exact snapshots, fresh generation and domain revision on restoration |
+| C5 | P 474-503, 1905-1940, 2722-2733 | Inspection-bound recovery, preservation and domain validation |
+| C6 | P 506-597, 1822-1869 | Fresh creation, oversized quarantine, unsafe entry refusal and backup limits |
+| C7 | P 639-692, 1082-1107, 1309-1657, 1943-1973 | Partial writes, access metadata checks, POSIX and Windows security; no universal durability |
+| C8 | P 794-825, 828-1078, 1115-1183, 2740-2826; T 139-275 | Interrupted intent and staging preservation, unrelated bytes retained, migration/import reservations; caller coordination |
+| D1 | P 2239-2241, 2600-2618 | Preference roots and typed paths; platform adapter at f939e55 |
+| D2 | P 2177-2219, 2279 | Protected source overlap and preparation refusal; complete source inventory integration later |
+| D3 | P 2177-2195, 2584-2587, 2616 | Traversal, alias and unsafe entry rejection; legitimate alias coverage not exhaustive |
+| D4 | P 2608-2616 | Distinct compatibility namespaces; engine chooses semantic namespace |
+| D5 | P 2254-2279, 2629-2633, 2683-2686 | Retention observation, explicit retirement eligibility, duplicate and rename identity; physical deletion not implemented |
+| D6 | P 2333-2597 | Non-overwriting publication, private output, exact evidence, interrupted receipts, changed source and substitution refusal; engine recognition later |
+| D7 | P 2198-2232, 2600-2618 | Separate storage purposes and lifetime classification; actual cleanup enforcement later |
+| D8 | P 2220-2232, 2608-2615, 2650-2662 | Temporary save isolation and saved choice preservation; runtime enforcement later |
+
+The save fault fixture at P 364-400 enumerates eleven fault points,
+including serialization, intent, primary, backup, finalization,
+temporary creation/write/sync/readback, replacement and directory
+sync. P 404-443 exercises six fault points across three generations
+(18 cases), checking reconciliation and exact primary/backup values.
+These are synthetic fault tests, not actual power-loss tests.
+Process interruption at P 794-825 separately covers intent, primary
+and backup boundaries. The Windows access-security fixture and
+POSIX permission branches must not be represented as having run
+identically on both platforms.
+
+Storage correction checkpoints: f939e55 (roots and retention),
+a6382d6 and b3cc001 (retirement and deletion eligibility),
+bb4415b (Windows private save output), 717120b (incomplete output
+inspection), 0443b29 (path index), 9464251 (nested publication),
+c975db6 (directory identity), c1ff155 (receipt binding),
+806939c (receipt reconciliation), a499c33 (receipt bounds).
+Lifecycle coordination checkpoints: f3bdc2a and 12a9885.
+Earlier config implementation commit attribution remains open.
+
+No new functional defect is established by this fixture review.
+C7 filesystem limits, C8 external coordination, D2-D3 inventory
+and alias limits, D5 deletion scope and D8 runtime enforcement
+remain explicit acceptance review items. Group F and the Group E
+evidence gaps remain open.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
