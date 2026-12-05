@@ -153,6 +153,21 @@ void testRegistryRemovalAndRelocation(const std::filesystem::path &tmp) {
     CHECK(registry.confirmRelocation(observation, true));
     CHECK(registry.records().front().id == id);
     CHECK(registry.records().front().metadata == metadata);
+    CHECK(!registry.associateGame(id, "other-game"));
+    const auto beforeImmediate = registry.records().front();
+    const auto finalFolder = tmp / "final";
+    CHECK(registry.relocate(id, finalFolder));
+    CHECK(registry.records().front() == beforeImmediate);
+    std::filesystem::rename(destination, finalFolder);
+    CHECK(registry.relocate(id, destination));
+    CHECK(registry.records().front() == beforeImmediate);
+    CHECK(!registry.relocate(id, finalFolder));
+    auto expected = beforeImmediate;
+    expected.folder = std::filesystem::absolute(finalFolder).lexically_normal();
+    CHECK(registry.records().front() == expected);
+    CHECK(!registry.save());
+    CHECK(!registry.load(path));
+    CHECK(registry.records().front() == expected);
     const auto updated = registry.records().front();
     const auto unreferenced = [](std::string_view, bool &referenced) {
         referenced = false;
@@ -163,7 +178,7 @@ void testRegistryRemovalAndRelocation(const std::filesystem::path &tmp) {
     CHECK(!registry.save());
     CHECK(!registry.load(path));
     CHECK(registry.records().empty());
-    CHECK(std::filesystem::is_regular_file(destination / "asset"));
+    CHECK(std::filesystem::is_regular_file(finalFolder / "asset"));
 }
 
 void testRegistryMetadata(const std::filesystem::path &tmp) {
