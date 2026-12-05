@@ -23,6 +23,8 @@ namespace {
 Error checkMigrationSelection(const Config &config, const std::string &target, std::string_view profileId);
 
 Error validateIds(const std::vector<std::string> &ids) {
+    if (ids.size() > 10000)
+        return Error::fail("Content reference count exceeds limit");
     std::set<std::string> seen;
     for (const auto &id : ids)
         if (!validContentId(id) || !seen.insert(id).second)
@@ -34,6 +36,8 @@ Error parseList(std::string_view text, std::vector<std::string> &out) {
     if (text.empty())
         return Error::success();
     while (true) {
+        if (out.size() >= 10000)
+            return Error::fail("Content reference count exceeds limit");
         const auto comma = text.find(',');
         out.emplace_back(text.substr(0, comma));
         if (comma == std::string_view::npos)
@@ -433,8 +437,11 @@ Error checkMigrationSelection(const Config &config, const std::string &target, s
         return Error::fail("Profile is retired; explicit reopening required");
     // Validate all operation keys and framed evidence before trusting a
     // completion marker. Duplicate ownership is never a launch authority.
+    Config targetEvidence;
+    for (const auto &[key, value] : config.values(target))
+        targetEvidence.set(target, key, value);
     bool ignored = false;
-    if (Error e = inspectEmbeddedModReferences(config, profileId, ignored))
+    if (Error e = inspectEmbeddedModReferences(targetEvidence, profileId, ignored))
         return e;
     for (const auto &[key, value] : config.values(target)) {
         if (!key.starts_with("content.migration.") || !key.ends_with(".id") || value != profileId)
@@ -845,23 +852,31 @@ Error inspectEmbeddedModReferences(const Config &config, std::string_view localI
         return Error::fail("Invalid embedded reference identity");
     bool found = false;
     for (const auto &target : config.targets()) {
-        std::set<std::string> profiles, operations;
+        std::set<std::string> profiles;
+        std::set<std::string> operations;
         for (const auto &[key, value] : config.values(target)) {
             if (!key.starts_with("content."))
                 continue;
             const auto split = key.rfind('.');
-            if (split <= 7)
+            if (split < 7)
                 continue;
             const auto field = key.substr(split + 1);
-            constexpr std::string_view migrationPrefix = "content.migration.";
-            if (key.starts_with(migrationPrefix)) {
-                if (split <= migrationPrefix.size() || (field != "id" && field != "state" && field != "evidence"))
+            if (split == 7) {
+                if (field == "schema" || field == "mods" || field == "official" || field == "native")
+                    return Error::fail("Embedded profile identity missing");
+                continue;
+            }
+            constexpr std::string_view kMigrationPrefix = "content.migration.";
+            if (key.starts_with(kMigrationPrefix)) {
+                if (split <= kMigrationPrefix.size() || (field != "id" && field != "state" && field != "evidence"))
                     return Error::fail("Invalid embedded migration key");
-                operations.insert(key.substr(migrationPrefix.size(), split - migrationPrefix.size()));
+                operations.insert(key.substr(kMigrationPrefix.size(), split - kMigrationPrefix.size()));
             } else if (field == "schema" || field == "mods" || field == "official" || field == "native") {
                 profiles.insert(key.substr(8, split - 8));
             }
         }
+        if (profiles.size() > 10000 || operations.size() > 10000)
+            return Error::fail("Embedded reference inventory exceeds limit");
         for (const auto &id : profiles) {
             ContentProfile profile;
             if (Error e = loadContentProfile(config, target, id, profile))

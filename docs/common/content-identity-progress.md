@@ -1054,6 +1054,25 @@ accepted solely on this inventory.
 | F7 | Dependency gates | content-system.md | R2/R8 gates retained |
 | F8 | Owner acceptance | content-system.md | Pending explicit approval |
 
+### R1.6 bounded reference and target-local selection audit
+
+Bound profile reference lists at 10000 entries both during parsing and
+validation; bound embedded profile and migration inventories. Reject
+embedded profile fields lacking an identity. Scope named selection
+migration validation to its own target rather than allowing unrelated
+target damage to prevent otherwise usable selection. Registry reference
+removal continues to inspect all targets. Add regression assertions for
+one-character migration identity, malformed embedded key and selection
+with unrelated damaged evidence. Correct several isolated declaration
+style findings opportunistically.
+
+CI 2430 (ea82c0b) was running when reviewed: Docs, Engine list,
+new engine template and eleven standalone engines passed; Linux and
+Windows remained running, macOS and commits skipped. Code style failed
+formatting and clang-tidy, including declaration and naming warnings.
+CI 2435 (c3c4b26) queued. Earlier runs 2420-2427 were cancelled, not
+verified. No new native test pass is claimed.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

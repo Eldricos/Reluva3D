@@ -179,6 +179,14 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(managedReference);
     legacy.set("game", "content.migration.old.evidence", "99:short");
     CHECK(inspectEmbeddedModReferences(legacy, c, managedReference));
+    Config shortId = authority;
+    shortId.set("game", "content.migration.x.id", reservedAfterFailure);
+    shortId.set("game", "content.migration.x.state", "reserved");
+    shortId.set("game", "content.migration.x.evidence", "4:Name32:" + c + "0:0:1:x32:" + c);
+    CHECK(!inspectEmbeddedModReferences(shortId, c, managedReference));
+    CHECK(managedReference);
+    shortId.set("game", "content.mods", c);
+    CHECK(inspectEmbeddedModReferences(shortId, c, managedReference));
     auto staleAuthority = authority;
     authority.set("game", "unrelated", "new");
     CHECK(!authority.saveRecoverable());
@@ -303,6 +311,11 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(!writeStoredContentProfile(root, imported));
     CHECK(!inspectContentTargetInventory(targetConfig, "game", root, inventory));
     CHECK(inventory.drafts[0].state == ContentDraftLifecycle::kCompleted);
+    // Damaged evidence on an unrelated target cannot silently alter the
+    // selected target's saved choices or prevent ordinary selection.
+    Config unrelated = selected;
+    unrelated.set("other", "content.migration.x.state", "broken");
+    CHECK(!readSelectedContentProfile(unrelated, "game", root, imported));
     CHECK(!materializeContentImportDraft(root, reopened, "engine", "game", {}, imported));
     CHECK(imported.name == "Renamed after import");
     StoredContentProfile fresh;
