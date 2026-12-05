@@ -1281,6 +1281,38 @@ historical introduction commits and assertion-level coverage remain
 to be audited where source-only locators or the combined transfer
 fixture are used. No additional platform pass is claimed.
 
+### R1 Group E assertion-level review
+
+Evidence is pinned to a9e8259, tests/common/content_transfer.cpp,
+testTransfer. CI 2449 ran common.unit.content_transfer (test 95),
+content_identity (96) and content_profile (99) successfully on both
+Linux and Windows. Line ranges below refer to the pinned source,
+not this documentation revision.
+
+| Decision | Assertions in transfer fixture | Direct evidence and remaining gap |
+|---|---|---|
+| E1 | 29-31, 44-52, 59-62, 348-355 | Ordered references, native index, metadata round trip, official choices, malformed input refusal. No direct serialized exclusion assertion for all forbidden fields. |
+| E2 | 29-31, 44-52 | Manifestless identity and manually marked last-known flag round trip. Does not establish export from a missing registry copy; inspect identity fixture and export implementation. |
+| E3 | 33-43, 54-64 | Exact-version candidates exclude newer copy; wrong game, differing version and missing catalog refused. R3 override policy remains later. |
+| E4 | 33-43, 54-62, 303-306 | Ambiguous candidates and explicit complete resolution; empty or duplicate selection refused; checked update does not activate. Unique proposal and explicit UI confirmation not directly established here. |
+| E5 | 35-41, 58-60 | Manifestless reference has no exact package candidate; explicit local selection succeeds. Hint ranking and fingerprints not demonstrated. |
+| E6 | 79-103, 109-145, 224-275, 339-346 | Unresolved persistence, failed and interrupted writes, recovery, reservation, dispositions, unfinished selection refusal, completion and damaged draft refusal. |
+| E7 | 54-64, 146-161, 250-273, 303-324, 326-336 | Game and target authority, unfinished selection refusal, explicit persistence without activation, retired update refusal. Executable/network authorization and trusted status remain later integration. |
+| E8 | 62, 215-222, 266-288, 290-324 | Fresh identity, reservation, retry, stale update refusal, unchanged revision on failure, same identity/name and new revision on success, rename preserved on retry. |
+
+Known correction checkpoints: 5fdfb1d (draft disposition), 683b5e8
+(completion revision), 004fa0a (reservation occupancy), db976d2
+(selection guard), 5c631da (target-bound import), 7dac0e5 (checked
+update), 67028ec (completion and retirement interaction), b3cc001
+(target game authority). These are correction locators, not a claim
+of exhaustive historical attribution.
+
+E2, E4 and E5 require additional source/fixture review before complete
+R1 coverage can be claimed. E1 forbidden-field exclusion also needs
+review. No new functional defect is established by a missing direct
+assertion alone. Do not weaken the acceptance gate or add unrelated
+features to close these evidence gaps.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
