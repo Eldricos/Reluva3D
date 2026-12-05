@@ -117,7 +117,9 @@ bool Animation::cycleWay(int direction, float &x, float &y) const {
     if (length <= 0.0f)
         return false;
     const auto &m = moves[size_t(((direction % rotations) + rotations) % rotations * perDirection())];
-    x = float(m[0]) / length;
+    // The frames count across leftward (the Generic Male Body's walk going
+    // left is 26 across), down as the map does.
+    x = -float(m[0]) / length;
     y = float(m[1]) / length;
     return true;
 }

@@ -1743,7 +1743,10 @@ the first frame's distance, `0x5511d0`) is added to their place
 (`0x44a044`), so they go the way their direction's frames go, at each
 frame's own pace: the movement's an x and a y, the frames' own
 (`0x5512e0`, a whole cycle's from the direction's first frame,
-`+0x40`). Reluva's walkers (`Animation::walk`) go as far as their frames
+`+0x40`), the x counted leftward (a walk going left is 26 across).
+Taken rightward, every walker went the mirror of its way across: Mission
+13's Borg walked off the map's edge, and a save with them there crashed
+the program as it loaded. Reluva's walkers (`Animation::walk`) go as far as their frames
 do in the time, enemies' at their Play Ratio as their play speed, the
 way their direction's cycle goes (`Animation::cycleWay`), turned toward
 where they're going again each update, the last step straight onto it

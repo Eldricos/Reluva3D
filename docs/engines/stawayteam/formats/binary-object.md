@@ -93,7 +93,8 @@ have one in these files:
   distance, across and down, and each other frame how far into it that
   frame is (`0x5511d0` takes frame 0 as 0 into the cycle and adds the
   first frame's for each whole cycle; the Generic Male Body's `Walk`
-  going left is 26, 0, then 3, 5, 8 ... 23; facing the viewer 0, 19; a
+  going left is 26, 0, then 3, 5, 8 ... 23; facing the viewer 0, 19:
+  across counts leftward, down as the map does; a
   standing `Idle`'s are all 0). The game moves whoever plays the
   sequence by it ([maps.md](../systems/maps.md#in-reluva)): the
   distance between two times, interpolated between frames
