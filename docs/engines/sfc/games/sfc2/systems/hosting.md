@@ -730,6 +730,48 @@ lines (each script carries every empire's) give the orders:
   were asked to complete a difficult and tedious assignment, and you
   did it well", 300 prestige, 15,526 after *(confirmed)*. The steps from
   the boarding on were inputs fixed in advance, the pilot held.
+- **All Doors Must Open** (`Uni_X4M3ADoors`): offered after Cuckoo's
+  Egg's win, after some moves on the map. Not won here. Its goals,
+  from its text: meet a rogue ISC admiral's heavy cruiser, Alcibiades
+  (I-CC), at the system's planet, hail it and hear its offer. The game
+  runs the script loaded at 0xcc0000 in that run, not where it asks
+  to be (0x10000000, OSSpecific98.dll's); its lines are numbered as in
+  its own string table. What the script does *(from the code)*:
+  - The cruiser is ordered to the planet and told to report coming
+    within 37 of it (0x10004f30), and once a timer finds the planet,
+    to orbit it (0x10004f90: 20 and 5, what they are not traced). The
+    player's ships are told to report within four times the map's
+    smaller side less 5 (0x10001500). Arrived, the player hears "We've
+    reached the planet. Now we have to wait for the ISC to arrive"
+    (line 0x6b); the cruiser's arrival is "The ISC ship has arrived at
+    the planet" (0x69), and only after it does a hail get anything
+    but "No response". "We can now hail the ISC on a secure channel"
+    (0x6a) needs the player within 20 of it as well (0x100014c9).
+  - Any hurt between the player's side and the cruiser's
+    (0x10002430, 0x10002480) starts a war unless a deal has been made
+    (0x10001550): the cruisers' timer is set for one unit (0x10001440),
+    and then "Seven ISC heavy cruisers have just entered the system"
+    (0x61). Captured, the cruiser gives the codes (0x59 to 0x5b);
+    destroyed uncaptured, "There goes our chance" (0x5c).
+- What was seen there *(seen, not traced)*: 37 counts as 370 in the
+  world's units (the cruiser's arrival came as it passed 370 to 368
+  from the planet's middle). Left alone, the cruiser comes in from
+  (1025, -472) and from about 467 out goes round a circle some 66
+  across its middle at (347, -274), every 3,000 frames, never nearer
+  the planet than 376: in 60,000 frames it never arrived. Fired on, it
+  left the circle and arrived at once, but the cruisers came some 800
+  to 1,000 frames later, and one boarding by the battleship's marines
+  didn't take it; the cruisers then destroyed it. Held by the tractor
+  beam it fired on the player (a war again). The panel's BEAM STRENGTH
+  bar fills only after ENGAGE, some 550 frames at strength 1, and the
+  beam held once it was full with the cruiser within about 4.3. Run
+  out of the system instead, the mission ended at 1:36: "Defeat. You
+  were supposed to reach the ship and hear its offer. You didn't show
+  enough patience to do that. Next time, try hailing the ship", no
+  prestige lost. The next move offered The Grim Resolve
+  (`Uni_4Resolve`). Whether the real game's cruiser comes within 370
+  on its own, and so whether its circle here is the game's or this
+  host's, isn't known.
 
 The enemies grow with the player's fleet: the mission matcher scores a
 mission by its enemies' BPV against the player's
