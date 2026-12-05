@@ -70,6 +70,12 @@ public:
     // unless it reads what's drawn. Off, a flip waits for its frame's
     // drawing and shows it at once, which tests and frame counts need.
     bool presentLate = false;
+    /**
+     * Finishes every draw and ends the threads drawing them, which start
+     * again with the next draw: before a fork(), which copies only the
+     * thread calling it.
+     */
+    void endDrawThreads();
 
     struct State;
 

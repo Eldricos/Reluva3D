@@ -341,6 +341,12 @@ public:
     OpenFile *file(uint32_t handle);
     /** Closes the file open with that handle; false if there's none. */
     bool closeFile(uint32_t handle);
+    /**
+     * Every file of this machine the program has open, by a handle (a
+     * mapping's too, while its handle is open) or the C library's FILE:
+     * for a fork()'s child to open its own (Snapshot).
+     */
+    std::vector<std::FILE *> hostFiles() const;
 
     // The exit code the program ended itself with (exit, ExitProcess), if it
     // did; its run then ends with an error saying so.

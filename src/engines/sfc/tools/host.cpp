@@ -10,6 +10,7 @@
 #include "common/pe.h"
 #include "devtools/tool.h"
 #include "emulation/x86/disasm.h"
+#include "emulation/x86/snapshot.h"
 #include "engines/sfc/host/battle.h"
 #include "engines/sfc/host/game_process.h"
 #include "engines/sfc/host/pilot.h"
@@ -121,7 +122,7 @@ int cmdHost(int argc, char **argv) {
     if (argc < 3) {
         std::fprintf(
             stderr,
-            "usage: reluva-tool sfc host <game folder> [-limit instructions] [-until frame|debriefing] [-trace count] "
+            "usage: reluva-tool sfc host <game folder> [-limit instructions] [-until frame|debriefing] [-snapshot frame folder] [-trace count] "
             "[-frame out.png] [-quiet] [-save folder] [-calls address] [-watch address]... "
             "[-type frame text] [-click frame x y] [-shot frame out.png]... [-sound folder] [-writes address]... "
             "[-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] [-key frame name[+name]]... [-down frame name] [-up frame name] "
@@ -130,6 +131,12 @@ int cmdHost(int argc, char **argv) {
         return 2;
     }
     uint64_t limit = 2000000000ull;
+    bool limitGiven = false;
+    // -snapshot: the frame at which the run waits for requests, each run on
+    // from there by a child process (x86::serveSnapshot), and the folder
+    // they come to.
+    uint64_t snapshotFrame = 0;
+    std::filesystem::path snapshotFolder;
     // -until: the frame to stop at (0: none), or the battle's end.
     uint64_t untilFrame = 0;
     bool untilDebriefing = false;
@@ -177,139 +184,155 @@ int cmdHost(int argc, char **argv) {
     uint64_t rateFrom = 0;
     uint64_t rateTo = 0;
     std::filesystem::path soundFolder; // each sample's sound, as WAVs
-    for (int a = 3; a < argc; ++a) {
-        const std::string arg = argv[a];
-        if (arg == "-limit" && a + 1 < argc)
-            limit = std::strtoull(argv[++a], nullptr, 0);
-        else if (arg == "-until" && a + 1 < argc) {
-            const std::string until = argv[++a];
-            if (until == "debriefing")
-                untilDebriefing = true;
-            else
-                untilFrame = std::strtoull(until.c_str(), nullptr, 0);
-        } else if (arg == "-trace" && a + 1 < argc)
-            traceCount = std::atoi(argv[++a]);
-        else if (arg == "-frame" && a + 1 < argc)
-            framePath = argv[++a];
-        else if (arg == "-quiet")
-            quiet = true;
-        else if (arg == "-save" && a + 1 < argc)
-            saveFolder = argv[++a];
-        else if (arg == "-calls" && a + 1 < argc)
-            callsFrom = uint32_t(std::strtoul(argv[++a], nullptr, 0));
-        else if ((arg == "-target" || arg == "-follow") && a + 2 < argc) {
-            targets.push_back({std::strtoull(argv[a + 1], nullptr, 0), argv[a + 2], arg == "-follow"});
-            a += 2;
-        } else if (arg == "-pilot" && a + 1 < argc)
-            pilotFrom = std::strtoull(argv[++a], nullptr, 0);
-        else if (arg == "-escort" && a + 1 < argc)
-            escort = argv[++a];
-        else if (arg == "-deliver" && a + 1 < argc)
-            deliver = argv[++a];
-        else if (arg == "-approach" && a + 1 < argc)
-            approach = argv[++a];
-        else if (arg == "-capture" && a + 1 < argc)
-            capture = argv[++a];
-        else if (arg == "-via" && a + 2 < argc) {
-            via = {std::strtof(argv[a + 1], nullptr), std::strtof(argv[a + 2], nullptr)};
-            a += 2;
-        } else if (arg == "-hold" && a + 2 < argc) {
-            holds.emplace_back(std::strtoull(argv[a + 1], nullptr, 0), std::strtoull(argv[a + 2], nullptr, 0));
-            a += 2;
-        } else if (arg == "-survey" && a + 1 < argc)
-            surveys.push_back(std::strtoull(argv[++a], nullptr, 0));
-        else if (arg == "-watch" && a + 1 < argc)
-            watch.push_back(uint32_t(std::strtoul(argv[++a], nullptr, 0)));
-        else if (arg == "-writes" && a + 1 < argc)
-            writes.emplace_back(uint32_t(std::strtoul(argv[++a], nullptr, 0)), 0);
-        else if (arg == "-fixed-clock")
-            fixedClock = true;
-        else if (arg == "-net")
-            network = true;
-        else if (arg == "-netlog")
-            netLog = true;
-        else if (arg == "-key" && a + 2 < argc) {
-            // Pressed at the frame, released at the next; keys joined by
-            // + (ctrl+3) are pressed a frame apart and released the other
-            // way round, as a hand holds a modifier around a key.
-            const uint64_t at = std::strtoull(argv[a + 1], nullptr, 0);
-            std::vector<uint32_t> keys;
-            const std::string names = argv[a + 2];
-            for (size_t from = 0;;) {
-                const size_t plus = names.find('+', from + 1);
-                const std::string name = names.substr(from, plus == std::string::npos ? plus : plus - from);
-                uint32_t k = keyByName(name);
-                if (!k && name.size() == 1)
-                    k = uint32_t(uint8_t(std::tolower(static_cast<unsigned char>(name[0]))));
-                if (!k)
-                    std::fprintf(stderr, "no key named %s\n", name.c_str());
+    // The options, from the command line and, for -snapshot, a request's.
+    const auto parse = [&](const std::vector<std::string> &args) {
+        const int n = int(args.size());
+        for (int a = 0; a < n; ++a) {
+            const std::string &arg = args[a];
+            if (arg == "-limit" && a + 1 < n) {
+                limit = std::strtoull(args[++a].c_str(), nullptr, 0);
+                limitGiven = true;
+            } else if (arg == "-snapshot" && a + 2 < n) {
+                snapshotFrame = std::strtoull(args[a + 1].c_str(), nullptr, 0);
+                snapshotFolder = args[a + 2];
+                a += 2;
+            } else if (arg == "-until" && a + 1 < n) {
+                const std::string until = args[++a].c_str();
+                if (until == "debriefing")
+                    untilDebriefing = true;
                 else
-                    keys.push_back(k);
-                if (plus == std::string::npos)
-                    break;
-                from = plus + 1;
-            }
-            uint64_t frame = at;
-            for (size_t i = 0; i < 2 * keys.size(); ++i) {
+                    untilFrame = std::strtoull(until.c_str(), nullptr, 0);
+            } else if (arg == "-trace" && a + 1 < n)
+                traceCount = std::atoi(args[++a].c_str());
+            else if (arg == "-frame" && a + 1 < n)
+                framePath = args[++a].c_str();
+            else if (arg == "-quiet")
+                quiet = true;
+            else if (arg == "-save" && a + 1 < n)
+                saveFolder = args[++a].c_str();
+            else if (arg == "-calls" && a + 1 < n)
+                callsFrom = uint32_t(std::strtoul(args[++a].c_str(), nullptr, 0));
+            else if ((arg == "-target" || arg == "-follow") && a + 2 < n) {
+                targets.push_back(
+                    {std::strtoull(args[a + 1].c_str(), nullptr, 0), args[a + 2].c_str(), arg == "-follow"});
+                a += 2;
+            } else if (arg == "-pilot" && a + 1 < n)
+                pilotFrom = std::strtoull(args[++a].c_str(), nullptr, 0);
+            else if (arg == "-escort" && a + 1 < n)
+                escort = args[++a].c_str();
+            else if (arg == "-deliver" && a + 1 < n)
+                deliver = args[++a].c_str();
+            else if (arg == "-approach" && a + 1 < n)
+                approach = args[++a].c_str();
+            else if (arg == "-capture" && a + 1 < n)
+                capture = args[++a].c_str();
+            else if (arg == "-via" && a + 2 < n) {
+                via = {std::strtof(args[a + 1].c_str(), nullptr), std::strtof(args[a + 2].c_str(), nullptr)};
+                a += 2;
+            } else if (arg == "-hold" && a + 2 < n) {
+                holds.emplace_back(std::strtoull(args[a + 1].c_str(), nullptr, 0),
+                                   std::strtoull(args[a + 2].c_str(), nullptr, 0));
+                a += 2;
+            } else if (arg == "-survey" && a + 1 < n)
+                surveys.push_back(std::strtoull(args[++a].c_str(), nullptr, 0));
+            else if (arg == "-watch" && a + 1 < n)
+                watch.push_back(uint32_t(std::strtoul(args[++a].c_str(), nullptr, 0)));
+            else if (arg == "-writes" && a + 1 < n)
+                writes.emplace_back(uint32_t(std::strtoul(args[++a].c_str(), nullptr, 0)), 0);
+            else if (arg == "-fixed-clock")
+                fixedClock = true;
+            else if (arg == "-net")
+                network = true;
+            else if (arg == "-netlog")
+                netLog = true;
+            else if (arg == "-key" && a + 2 < n) {
+                // Pressed at the frame, released at the next; keys joined by
+                // + (ctrl+3) are pressed a frame apart and released the other
+                // way round, as a hand holds a modifier around a key.
+                const uint64_t at = std::strtoull(args[a + 1].c_str(), nullptr, 0);
+                std::vector<uint32_t> keys;
+                const std::string names = args[a + 2].c_str();
+                for (size_t from = 0;;) {
+                    const size_t plus = names.find('+', from + 1);
+                    const std::string name = names.substr(from, plus == std::string::npos ? plus : plus - from);
+                    uint32_t k = keyByName(name);
+                    if (!k && name.size() == 1)
+                        k = uint32_t(uint8_t(std::tolower(static_cast<unsigned char>(name[0]))));
+                    if (!k)
+                        std::fprintf(stderr, "no key named %s\n", name.c_str());
+                    else
+                        keys.push_back(k);
+                    if (plus == std::string::npos)
+                        break;
+                    from = plus + 1;
+                }
+                uint64_t frame = at;
+                for (size_t i = 0; i < 2 * keys.size(); ++i) {
+                    Step s;
+                    s.frame = frame++;
+                    s.down = i < keys.size();
+                    s.key = s.down ? keys[i] : keys[2 * keys.size() - 1 - i];
+                    steps.push_back(s);
+                }
+                a += 2;
+            } else if ((arg == "-down" || arg == "-up") && a + 2 < n) {
+                // A key held from one frame to another: Shift around a click.
                 Step s;
-                s.frame = frame++;
-                s.down = i < keys.size();
-                s.key = s.down ? keys[i] : keys[2 * keys.size() - 1 - i];
+                s.frame = std::strtoull(args[a + 1].c_str(), nullptr, 0);
+                s.key = keyByName(args[a + 2].c_str());
+                s.down = arg == "-down";
+                if (s.key)
+                    steps.push_back(s);
+                else
+                    std::fprintf(stderr, "no key named %s\n", args[a + 2].c_str());
+                a += 2;
+            } else if (arg == "-rate" && a + 2 < n) {
+                rateFrom = std::strtoull(args[a + 1].c_str(), nullptr, 0);
+                rateTo = std::strtoull(args[a + 2].c_str(), nullptr, 0);
+                a += 2;
+            } else if (arg == "-profile" && a + 2 < n) {
+                profileFrom = std::strtoull(args[a + 1].c_str(), nullptr, 0);
+                profileTo = std::strtoull(args[a + 2].c_str(), nullptr, 0);
+                a += 2;
+            } else if (arg == "-newcode" && a + 2 < n) {
+                newFrom = std::strtoull(args[a + 1].c_str(), nullptr, 0);
+                newTo = std::strtoull(args[a + 2].c_str(), nullptr, 0);
+                a += 2;
+            } else if (arg == "-sound" && a + 1 < n)
+                soundFolder = args[++a].c_str();
+            else if (arg == "-type" && a + 2 < n) {
+                const uint64_t at = std::strtoull(args[a + 1].c_str(), nullptr, 0);
+                addTyping(steps, at, args[a + 2].c_str());
+                a += 2;
+            } else if (arg == "-click" && a + 3 < n) {
+                Step s;
+                s.frame = std::strtoull(args[a + 1].c_str(), nullptr, 0);
+                s.kind = Step::Kind::kMove;
+                s.x = std::atoi(args[a + 2].c_str()), s.y = std::atoi(args[a + 3].c_str());
                 steps.push_back(s);
+                s.kind = Step::Kind::kButton;
+                s.down = true;
+                ++s.frame;
+                steps.push_back(s);
+                s.down = false;
+                ++s.frame;
+                steps.push_back(s);
+                a += 3;
+            } else if (arg == "-shot" && a + 2 < n) {
+                Step s;
+                s.frame = std::strtoull(args[a + 1].c_str(), nullptr, 0);
+                s.kind = Step::Kind::kShot;
+                s.path = args[a + 2].c_str();
+                steps.push_back(s);
+                a += 2;
             }
-            a += 2;
-        } else if ((arg == "-down" || arg == "-up") && a + 2 < argc) {
-            // A key held from one frame to another: Shift around a click.
-            Step s;
-            s.frame = std::strtoull(argv[a + 1], nullptr, 0);
-            s.key = keyByName(argv[a + 2]);
-            s.down = arg == "-down";
-            if (s.key)
-                steps.push_back(s);
-            else
-                std::fprintf(stderr, "no key named %s\n", argv[a + 2]);
-            a += 2;
-        } else if (arg == "-rate" && a + 2 < argc) {
-            rateFrom = std::strtoull(argv[a + 1], nullptr, 0);
-            rateTo = std::strtoull(argv[a + 2], nullptr, 0);
-            a += 2;
-        } else if (arg == "-profile" && a + 2 < argc) {
-            profileFrom = std::strtoull(argv[a + 1], nullptr, 0);
-            profileTo = std::strtoull(argv[a + 2], nullptr, 0);
-            a += 2;
-        } else if (arg == "-newcode" && a + 2 < argc) {
-            newFrom = std::strtoull(argv[a + 1], nullptr, 0);
-            newTo = std::strtoull(argv[a + 2], nullptr, 0);
-            a += 2;
-        } else if (arg == "-sound" && a + 1 < argc)
-            soundFolder = argv[++a];
-        else if (arg == "-type" && a + 2 < argc) {
-            const uint64_t at = std::strtoull(argv[a + 1], nullptr, 0);
-            addTyping(steps, at, argv[a + 2]);
-            a += 2;
-        } else if (arg == "-click" && a + 3 < argc) {
-            Step s;
-            s.frame = std::strtoull(argv[a + 1], nullptr, 0);
-            s.kind = Step::Kind::kMove;
-            s.x = std::atoi(argv[a + 2]), s.y = std::atoi(argv[a + 3]);
-            steps.push_back(s);
-            s.kind = Step::Kind::kButton;
-            s.down = true;
-            ++s.frame;
-            steps.push_back(s);
-            s.down = false;
-            ++s.frame;
-            steps.push_back(s);
-            a += 3;
-        } else if (arg == "-shot" && a + 2 < argc) {
-            Step s;
-            s.frame = std::strtoull(argv[a + 1], nullptr, 0);
-            s.kind = Step::Kind::kShot;
-            s.path = argv[a + 2];
-            steps.push_back(s);
-            a += 2;
         }
-    }
+    };
+    parse(std::vector<std::string>(argv + 3, argv + argc));
+    // The children run on as far as they're asked, past any limit set at
+    // the start.
+    if (snapshotFrame && !limitGiven)
+        limit = 0;
     sfc::GameProcess game(argv[2], sfc::GameProcess::kMemoryMb);
     // Without -save, a folder of its own in the system's temporary folder.
     if (saveFolder.empty()) {
@@ -350,7 +373,7 @@ int cmdHost(int argc, char **argv) {
     // (docs/engines/sfc/games/sfc2/systems/hosting.md). A new folder starts
     // at 0, so a run with one shows the same frames each time.
     std::atomic<uint64_t> idleMs{0};
-    const std::filesystem::path clockFile = saveFolder / "reluva-clock.txt";
+    std::filesystem::path clockFile = saveFolder / "reluva-clock.txt";
     uint64_t clockStart = 0;
     if (fixedClock) {
         std::ifstream(clockFile) >> clockStart;
@@ -407,19 +430,59 @@ int cmdHost(int argc, char **argv) {
                      [](const Target &a, const Target &b) { return a.frame < b.frame; });
     size_t nextStep = 0;
     sfc::Pilot pilot(cpu);
-    pilot.escort(escort);
-    pilot.deliver(deliver);
-    pilot.approach(approach);
-    if (!capture.empty())
-        pilot.capture(capture);
-    if (via)
-        pilot.via(via->first, via->second);
+    const auto brief = [&] {
+        pilot.escort(escort);
+        pilot.deliver(deliver);
+        pilot.approach(approach);
+        if (!capture.empty())
+            pilot.capture(capture);
+        if (via)
+            pilot.via(via->first, via->second);
+    };
+    brief();
+    uint64_t stopAtInstructions = 0; // a snapshot request's -limit
+    // A snapshot's child: when its request came, and the instructions run by then.
+    std::optional<std::pair<std::chrono::steady_clock::time_point, uint64_t>> requested;
     std::optional<sfc::Pilot::Action> pilotHeld; // what the pilot pressed last frame, released this one
     constexpr uint64_t kBattleLook = 30;
     constexpr uint64_t kDebriefingDrawn = 300;
     bool battleSeen = false;
     uint64_t battleEnded = 0; // the frame it was seen gone
     game.directX().presented = [&](const x86::DirectX::Frame &f) {
+        if (snapshotFrame && frames == snapshotFrame) {
+            const auto request = x86::serveSnapshot(process, &game.directX(), snapshotFolder, saveFolder);
+            if (!request) {
+                std::printf("snapshots need fork(), which this system hasn't\n");
+                cpu.requestStop();
+                return;
+            }
+            // A child: its own save folder, and its options added to those
+            // the run began with, its input from this frame on.
+            std::printf("request %s, from frame %llu\n", request->name.c_str(),
+                        static_cast<unsigned long long>(frames));
+            requested = {std::chrono::steady_clock::now(), cpu.executed()};
+            saveFolder = request->writeFolder;
+            game.setSaveFolder(saveFolder);
+            clockFile = saveFolder / "reluva-clock.txt";
+            limitGiven = false;
+            const size_t stepsBefore = steps.size();
+            parse(request->args);
+            if (limitGiven)
+                stopAtInstructions = limit;
+            if (std::any_of(steps.begin() + std::ptrdiff_t(stepsBefore), steps.end(),
+                            [&](const Step &s) { return s.frame < frames; }))
+                std::printf("input before frame %llu is given at it\n", static_cast<unsigned long long>(frames));
+            std::stable_sort(steps.begin() + std::ptrdiff_t(nextStep), steps.end(),
+                             [](const Step &a, const Step &b) { return a.frame < b.frame; });
+            std::stable_sort(targets.begin(), targets.end(),
+                             [](const Target &a, const Target &b) { return a.frame < b.frame; });
+            brief();
+        }
+        if (stopAtInstructions && cpu.executed() >= stopAtInstructions) {
+            std::printf("frame %llu: past %llu instructions, stopping\n", static_cast<unsigned long long>(frames),
+                        static_cast<unsigned long long>(stopAtInstructions));
+            cpu.requestStop();
+        }
         if (frames == 0)
             std::printf("first frame: %dx%d after %llu instructions\n", f.width, f.height,
                         static_cast<unsigned long long>(cpu.executed()));
@@ -711,6 +774,12 @@ int cmdHost(int argc, char **argv) {
     std::printf("%llu instructions in %.2f s (%.1f million a second); %llu frames shown\n",
                 static_cast<unsigned long long>(executed), seconds,
                 seconds > 0 ? double(executed) / seconds / 1e6 : 0.0, static_cast<unsigned long long>(frames));
+    if (requested) {
+        const double since = std::chrono::duration<double>(std::chrono::steady_clock::now() - requested->first).count();
+        const double ran = double(executed - requested->second);
+        std::printf("from the snapshot: %.0f million instructions in %.2f s (%.1f million a second)\n", ran / 1e6,
+                    since, since > 0 ? ran / since / 1e6 : 0.0);
+    }
     if (recentAt) {
         std::printf("last instructions:");
         for (size_t i = recentAt > recent.size() ? recentAt - recent.size() : 0; i < recentAt; ++i)
@@ -842,7 +911,7 @@ const Commands kCommands(
     "sfc",
     {
         {"host",
-         "<game folder> [-limit n] [-until frame|debriefing] [-trace n] [-frame out.png] [-quiet] [-save folder] [-calls address] "
+         "<game folder> [-limit n] [-until frame|debriefing] [-snapshot frame folder] [-trace n] [-frame out.png] [-quiet] [-save folder] [-calls address] "
          "[-watch address]... [-type frame text] [-click frame x y] [-shot frame out.png]... [-sound folder] "
          "[-writes address]... [-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] "
          "[-key frame name]... "

@@ -664,4 +664,9 @@ void DirectX::State::finishDraws() {
         d->finishDraws();
 }
 
+void DirectX::endDrawThreads() {
+    for (dx::Device *d : _s->devices)
+        d->endDrawThreads();
+}
+
 } // namespace reluva::x86

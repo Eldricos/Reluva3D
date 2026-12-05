@@ -323,6 +323,11 @@ public:
      * another thread): before anything else reads or writes the surfaces.
      */
     void finishDraws();
+    /**
+     * Finishes the draws and ends the threads drawing them, which start
+     * again with the next draw: before a fork(), which copies no thread.
+     */
+    void endDrawThreads();
     /** The draws (and clears) queued so far, and waiting for the first so many to be drawn. */
     ///@{
     uint64_t drawsQueued();

@@ -304,6 +304,23 @@ multimedia timer (`timeSetEvent`), whose callbacks run on one timer
 thread of time-critical priority, as WINMM's do. `run` runs an
 executable's entry point on the main thread until it ends the process.
 
+### Snapshots (`serveSnapshot`)
+
+A program on fibers kept where it is, to go on from there as often as
+asked (`src/emulation/x86/snapshot.h`): a tool calls it at a point the
+program can go on from (a frame shown), and each request is served by a
+`fork()` of the process, which runs on with input of its own while the
+first waits for the next. Requests are files in a folder (`<name>.request`,
+its lines the arguments), the child's output goes to `<name>.out`, and
+`<name>.done` says how it ended. Before forking, the Direct3D stand-in's
+drawing threads are ended (`DirectX::endDrawThreads`; they start again
+with the next draw), and everything buffered is written out. Each child
+opens again the files the program has open (`hostFiles`), at the same
+place, as a forked process otherwise shares their offsets with the
+others; it gets a copy of the folder the program writes to, and opens
+those there from its copy. Sockets stay shared. POSIX only: Windows has
+no `fork()`, and there it returns nothing.
+
 ### Executables
 
 - an EXE is loaded at 0x400000, which is kept clear (`loadsExe`);

@@ -1089,6 +1089,21 @@ Win32Process::OpenFile *Win32Process::file(uint32_t handle) {
     return it == _files.end() ? nullptr : &it->second;
 }
 
+std::vector<std::FILE *> Win32Process::hostFiles() const {
+    std::vector<std::FILE *> files;
+    for (const auto &[handle, object] : _handles) {
+        if (const auto f = std::dynamic_pointer_cast<FileObject>(object); f && f->file)
+            files.push_back(f->file);
+        else if (const auto m = std::dynamic_pointer_cast<MappingObject>(object); m && m->file && m->file->file)
+            files.push_back(m->file->file);
+    }
+    for (const auto &[handle, f] : _files)
+        files.push_back(f.file);
+    std::sort(files.begin(), files.end());
+    files.erase(std::unique(files.begin(), files.end()), files.end());
+    return files;
+}
+
 bool Win32Process::closeFile(uint32_t handle) {
     auto it = _files.find(handle);
     if (it == _files.end())

@@ -1003,6 +1003,17 @@ has it ([directx.md](../../../../../common/x86/directx.md))
   battle, looked for every 30 frames), when the debriefing is drawn for
   `-frame`; `-limit` alone left runs going thousands of frames past the
   end, or stopped them short.
+  `-snapshot <frame> <folder>` keeps the run at that frame and waits for
+  requests in the folder, each run on from there by a process of its
+  own ([windows.md](../../../../../common/x86/windows.md#snapshots-servesnapshot)):
+  `<name>.request` holds options, one argument a line, added to those
+  the run began with (input from that frame on, `-pilot`, `-until`,
+  `-frame`; `-limit` counts from the start, looked at each frame), the
+  output goes to `<name>.out`, and `<name>.done` follows; `quit` ends it.
+  The save folder is copied for each, so a campaign's saves stay apart.
+  Without `-limit`, the run has none. The menus' 13,000 frames into
+  Promises to Keep take 78 s of a whole run's 236 s, so a battle tried
+  several ways is played from there each time, several at once.
 - **Multiplayer:** DirectPlay's TCP/IP between copies of Reluva
   ([dplay.md](../../../../../common/x86/dplay.md#the-network)); the
   engine gives it the system's sockets, the host tool `-net`; `-netlog`

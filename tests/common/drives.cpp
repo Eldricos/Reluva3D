@@ -3,12 +3,14 @@
 
 // The Windows emulator's drives (Win32Process::addDrive): folders of this
 // machine as drive letters, with writes kept apart, and a serial port the
-// host provides, read plainly and overlapped; and the fibers threads run on.
+// host provides, read plainly and overlapped; the fibers threads run on, and
+// snapshots by fork().
 //
 //   reluva-tests common.unit.drives
 
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/fiber.h"
+#include "emulation/x86/snapshot.h"
 #include "emulation/x86/win32.h"
 #include "tests/support/test.h"
 
@@ -19,6 +21,13 @@
 #include <memory>
 #include <string>
 #include <vector>
+
+#ifndef _WIN32
+#include <chrono>
+#include <sys/wait.h>
+#include <thread>
+#include <unistd.h>
+#endif
 
 using namespace reluva;
 
@@ -182,6 +191,71 @@ void testFibers() {
     CHECK(order == std::vector<int>({1, 2, 3}));
 }
 
+// A snapshot's child goes on reading a file where the program was, and
+// writes to its own copy of the write folder, not the program's.
+void testSnapshot() {
+#ifdef _WIN32
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    CHECK(!x86::serveSnapshot(process, nullptr, "requests", "writes"));
+#else
+    namespace stdfs = std::filesystem;
+    const stdfs::path root = stdfs::temp_directory_path() / "reluva_snapshot";
+    stdfs::remove_all(root);
+    stdfs::create_directories(root / "writes");
+    std::ofstream(root / "writes" / "a.txt", std::ios::binary) << "hello world";
+    std::fflush(nullptr);
+    const pid_t server = fork();
+    if (server == 0) {
+        x86::Cpu cpu(16u << 20);
+        x86::Win32Process process(cpu);
+        process.mapPath = [&](const std::string &, bool) -> std::optional<stdfs::path> {
+            return root / "writes" / "a.txt";
+        };
+        const uint32_t handle = process.openFile("C:\\A.TXT", "r+b");
+        char hello[6];
+        const size_t before = std::fread(hello, 1, 6, process.file(handle)->file);
+        // Its output to a file, not the tests'.
+        if (!std::freopen((root / "server.txt").string().c_str(), "w", stdout))
+            std::_Exit(1);
+        const auto request = x86::serveSnapshot(process, nullptr, root / "requests", root / "writes");
+        std::FILE *f = process.file(handle)->file;
+        char word[6] = {};
+        const size_t after = std::fread(word, 1, 5, f);
+        std::fseek(f, 0, SEEK_CUR);
+        std::fputs("!", f);
+        std::fflush(f);
+        std::printf("%s %s %zu %zu %zu\n", request->name.c_str(), word, request->args.size(), before, after);
+        std::fflush(stdout);
+        std::_Exit(0);
+    }
+    CHECK(server > 0);
+    const auto waitFor = [](const stdfs::path &path) {
+        std::error_code ec;
+        for (int i = 0; i < 400 && !stdfs::exists(path, ec); ++i)
+            std::this_thread::sleep_for(std::chrono::milliseconds(25));
+        return stdfs::exists(path, ec);
+    };
+    CHECK(waitFor(root / "requests"));
+    std::ofstream(root / "requests" / "r1.tmp") << "-one\n-two\n";
+    stdfs::rename(root / "requests" / "r1.tmp", root / "requests" / "r1.request");
+    CHECK(waitFor(root / "requests" / "r1.done"));
+    std::ofstream(root / "requests" / "quit").flush();
+    int status = 0;
+    CHECK(waitpid(server, &status, 0) == server && WIFEXITED(status) && WEXITSTATUS(status) == 0);
+    std::string line;
+    std::getline(std::ifstream(root / "requests" / "r1.out"), line);
+    CHECK(line == "r1 world 2 6 5");
+    std::string kept;
+    std::string own;
+    std::getline(std::ifstream(root / "writes" / "a.txt"), kept);
+    std::getline(std::ifstream(root / "requests" / "r1.save" / "a.txt"), own);
+    CHECK(kept == "hello world");
+    CHECK(own == "hello world!");
+    stdfs::remove_all(root);
+#endif
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -190,4 +264,5 @@ static const reluva::test::Suite
                                      {"serial port", [](const std::filesystem::path &) { testWin32SerialPort(); }},
                                      {"semaphores", [](const std::filesystem::path &) { testWin32Semaphores(); }},
                                      {"fibers", [](const std::filesystem::path &) { testFibers(); }},
+                                     {"snapshot", [](const std::filesystem::path &) { testSnapshot(); }},
                                  });

@@ -668,6 +668,11 @@ void Device::finishDraws() {
         _queue->finish();
 }
 
+void Device::endDrawThreads() {
+    finishDraws();
+    _queue.reset();
+}
+
 uint64_t Device::drawsQueued() {
     return _queue ? _queue->pushed() : 0;
 }
