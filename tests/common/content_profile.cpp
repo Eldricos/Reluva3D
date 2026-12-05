@@ -1902,7 +1902,7 @@ void testOversizedPreviousGeneration(const std::filesystem::path &tmp) {
     CHECK(!read.loadStrict(path, false, 128));
     CHECK(read.get("test", "value") == "new");
     ConfigQuarantine inspection;
-    CHECK(!Config::inspectQuarantine(path, ConfigRecoveryFile::kBackup, inspection, 128));
+    CHECK(!Config::inspectQuarantine(path, ConfigRecoveryFile::kPrevious, inspection, 128));
     CHECK(inspection.oversized());
     CHECK(inspection.size() == 129);
     const auto quarantined = Config::confirmQuarantineDetailed(inspection);
