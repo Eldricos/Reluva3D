@@ -179,6 +179,10 @@ std::map<std::string, std::string> gameDetails(const std::string &engine, const 
         if (eq != std::string::npos)
             result[line.substr(0, eq)] = line.substr(eq + 1);
     }
+    if (engine == "clue" && id == "clue-uk") {
+        result["title"] = "Cluedo";
+        result["alternative_title"] = "Clue";
+    }
     return result;
 }
 
@@ -222,7 +226,8 @@ void drawGameDetails(const Config &config, const std::string &target, bool avail
     if (!value("compatibility_notes").empty())
         ImGui::TextWrapped("%s", value("compatibility_notes").c_str());
     if (ImGui::CollapsingHeader("Game information", ImGuiTreeNodeFlags_DefaultOpen)) {
-        const std::pair<const char *, const char *> fields[] = {{"Developer", "developer"},
+        const std::pair<const char *, const char *> fields[] = {{"Original title", "title"},
+                                                                {"Developer", "developer"},
                                                                 {"Publisher", "publisher"},
                                                                 {"Release Year", "release_year"},
                                                                 {"Genre", "genre"},
@@ -232,6 +237,9 @@ void drawGameDetails(const Config &config, const std::string &target, bool avail
         for (const auto &[label, key] : fields)
             field(label, value(key));
     }
+    for (const auto &[label, key] : std::initializer_list<std::pair<const char *, const char *>>{{"Alternative title", "alternative_title"}, {"Edition", "edition"}, {"Base game", "base_game"}})
+        if (!value(key).empty())
+            field(label, value(key));
     if (ImGui::CollapsingHeader("Gameplay and platforms")) {
         const std::pair<const char *, const char *> fields[] = {{"Game modes", "game_modes"},
                                                                 {"Maximum players", "max_players"},
@@ -241,6 +249,12 @@ void drawGameDetails(const Config &config, const std::string &target, bool avail
         for (const auto &[label, key] : fields)
             field(label, value(key));
         ImGui::TextDisabled("Original game features; Reluva support may differ.");
+        if (const auto *meta = findEngine(config.get(target, "engine"))) {
+            const auto caps = meta->gameplayCapabilities(config.get(target, "gameid"));
+            field("Launcher Continue Game", caps.resume ? "Integrated; save availability varies" : "Not integrated");
+            field("Manual pause", caps.manualPause ? "Available in eligible modes" : "Not available");
+            field("Shared FPS cap", caps.maximumSafeFps > 0 ? std::to_string(caps.minimumSafeFps) + "–" + std::to_string(caps.maximumSafeFps) + " FPS (eligible modes)" : "Native pacing");
+        }
     }
     if (ImGui::CollapsingHeader("Game description")) {
         const auto description = value("description");
