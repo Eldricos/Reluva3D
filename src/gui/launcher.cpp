@@ -5172,7 +5172,17 @@ void Launcher::drawDesktopSettings() {
     }
     ImGui::EndDisabled();
     if (!discord::available())
-        ImGui::TextWrapped("Discord integration is inactive pending application registration and transport support.");
+        ImGui::TextWrapped("Discord activity requires a registered application ID and a supported build.");
+    else {
+        ImGui::TextWrapped("Shares the game title with the local Discord client while playing.");
+        ImGui::BeginDisabled(!presence);
+        bool elapsed = _config.get(Config::kGlobalSection, "discord_elapsed", "1") == "1";
+        if (ImGui::Checkbox("Show elapsed play time", &elapsed)) {
+            _config.set(Config::kGlobalSection, "discord_elapsed", elapsed ? "1" : "0");
+            _config.save();
+        }
+        ImGui::EndDisabled();
+    }
 }
 
 void Launcher::offerImport(std::vector<ImportPlan> plans, const std::string &source) {

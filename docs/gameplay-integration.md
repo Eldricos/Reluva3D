@@ -1306,3 +1306,15 @@ clock/history triggers a new check. The launcher polls eligibility once per
 minute while open; manual checks bypass the interval. The last result,
 build and Unix timestamp are saved in the global configuration. No check
 is performed automatically in the viewer or when the preference is disabled.
+
+## Stage 4 Discord activity
+
+Discord activity is opt-in and requires a registered application ID supplied
+as RELUVA_DISCORD_APP_ID at build time. The local IPC worker uses Windows
+named pipes or Unix domain sockets on Linux and macOS. It sends a game title
+and optional session start timestamp, not file paths, save data or account
+credentials. The worker retries unavailable connections without blocking
+normal gameplay and attempts to clear activity at session exit. Unregistered
+builds remain disabled. Protocol framing and payload construction are covered
+by offline tests; live client handshake, event handling, reconnect behavior
+and platform certification remain open.

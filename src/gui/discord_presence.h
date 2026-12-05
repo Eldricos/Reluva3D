@@ -4,6 +4,7 @@
 #pragma once
 
 #include <string>
+#include <cstdint>
 
 namespace reluva::discord {
 
@@ -11,7 +12,11 @@ namespace reluva::discord {
 bool available();
 /** Build-time application ID, empty in unregistered builds. */
 const char *applicationId();
-/** Start an opted-in game activity; no-op until transport is available. */
+/** Encode a bounded Discord IPC frame with a little-endian header. */
+std::string encodeFrame(uint32_t opcode, const std::string &payload);
+/** Construct a game activity or clear request; zero start time omits elapsed time. */
+std::string activityPayload(uint32_t pid, const std::string &game, int64_t started, bool clear);
+/** Start an opted-in game activity on a background worker. */
 void begin(const std::string &game, bool elapsedTime);
 /** Clear the current game activity. */
 void end();

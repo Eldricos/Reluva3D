@@ -3,6 +3,7 @@
 
 #include "gui/library_maintenance.h"
 #include "gui/desktop_integration.h"
+#include "gui/discord_presence.h"
 #include "tests/support/test.h"
 
 #include <atomic>
@@ -105,6 +106,20 @@ void testUpdateSchedule(const fs::path &tmp) {
     reopened.set(Config::kGlobalSection, "update_checked_build", desktop::version());
     reopened.set(Config::kGlobalSection, "update_checked_at", "invalid");
     CHECK(desktop::updateCheckDue(reopened, now));
+}
+
+void testPresence() {
+    const auto frame = discord::encodeFrame(1, "abc");
+    CHECK(frame.size() == 11);
+    CHECK(frame.substr(0, 8) == std::string("\1\0\0\0\3\0\0\0", 8));
+    CHECK(frame.substr(8) == "abc");
+    CHECK(discord::encodeFrame(1, std::string(65537, 'x')).empty());
+    const auto activity = discord::activityPayload(42, "Game \"A\"\n", 123, false);
+    CHECK(activity.find("\"pid\":42") != std::string::npos);
+    CHECK(activity.find("Game \\\"A\\\" ") != std::string::npos);
+    CHECK(activity.find("\"start\":123") != std::string::npos);
+    CHECK(discord::activityPayload(42, "Game", 0, false).find("timestamps") == std::string::npos);
+    CHECK(discord::activityPayload(42, "Game", 123, true).find("\"activity\":null") != std::string::npos);
 }
 
 void testNames(const fs::path &tmp) {
@@ -252,6 +267,7 @@ static const reluva::test::Suite kSuite("gui.unit.library_maintenance", {
     {"stable release versions", [](const fs::path &) { testVersions(); }},
     {"release responses", [](const fs::path &) { testReleaseResponses(); }},
     {"update scheduling", testUpdateSchedule},
+    {"Discord IPC payloads", [](const fs::path &) { testPresence(); }},
     {"backup and restore", testRestore},
     {"library import", testImport},
     {"symbolic links", testLinks},
