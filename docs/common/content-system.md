@@ -2061,37 +2061,37 @@ not the current outstanding-work register. The development ledger
 decision-level source and fixture evidence, and current CI results.
 
 - All 48 owner decisions recorded and accepted as design: complete.
-- Agreed R1 correction batches: candidate implemented; residual scope
-  review required.
-- Later-package responsibilities assigned: recorded in traceability
-  baseline and candidate review in the development ledger.
-- Post-correction consistency audit: selected historical diff and
-  current fixture evidence indexed for A1-E8; F1-F8 process evidence
-  recorded. Exhaustive per-assertion attribution is not established.
+- Agreed R1 correction batches: candidate implemented and targeted
+  consistency reviews recorded.
+- Later-package responsibilities assigned: recorded in the ledger.
+- Post-correction consistency audit: all 48 decisions reconciled
+  against selected source, fixture and process evidence. Exhaustive
+  per-assertion attribution is not established.
 - Functional regression and failure-injection suites: Linux and
   Windows each reported zero failures out of 262 CTest entries at
-  688009c, CI 47544563991.
-  This is suite-level evidence, not proof of every capability case.
+  6eb3cea, CI 47570362152. This is suite-level evidence.
 - Supported platform verification: Linux and Windows passed;
   macOS skipped, not verified. Native privileged Windows SACL
   preservation and universal power-loss durability are not established.
-- Mechanical checks: formatting, changed-file tidy, member splitting,
-  comments, license and docs passed at 688009c; commits skipped.
+- Mechanical checks: current formatting failure deferred by owner
+  direction until consolidated cleanup, not waived. Commits skipped.
 - Residual limitations and skips reviewed by owner: pending.
 - Explicit owner approval to close R1: pending.
 
-The verified source candidate is 688009c495a98f14f26c48cc54bbbeb1a19d03ff.
-[CI 47544563991](https://github.com/Eldricos/Reluva3D/actions/runs/47544563991)
-passed all 21 executed jobs, including the accumulated warning,
-Unicode, oversized recovery and reference-scan regressions.
+The functionally verified candidate is 6eb3cead32d747d5306bece293ae80db9bb52ed8.
+[CI 47570362152](https://github.com/Eldricos/Reluva3D/actions/runs/47570362152)
+passed 20 jobs, failed Code style and skipped macOS and Commits.
+The last fully green candidate was f0dc1d7 (CI 47562717874).
 Post-case fixture cleanup remains best effort with warnings;
 the prior Windows process exception did not recur, but its
-precise cause is not established. Subsequent documentation
-changes require their own mechanical checks.
+precise cause is not established. Subsequent changes require
+their own verification.
 
 Remaining owner dispositions concern native macOS verification,
 privileged Windows security metadata, filesystem and cooperating-writer
-limitations, inventory completeness and lifecycle authority boundaries.
+limitations, inventory completeness, lifecycle authority boundaries
+and the scope of selected traceability evidence. Complete mechanical
+cleanup and verify the resulting candidate before final acceptance.
 The ledger distinguishes these from later R2-R8 and engine obligations.
 An owner disposition cannot turn a skipped check into a passed check.
 R1 remains open; R2 and Phase 2 remain gated.
