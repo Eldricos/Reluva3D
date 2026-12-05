@@ -260,17 +260,22 @@ these phases start from, is in [formats/install.md](formats/install.md).
    and a Mother Entity could never die, as a downed system took its
    hit share back as soon as its repair began, not once whole. Its
    run in the original is left.
-   Assimilation (borg3.bzn) played in Reluva to its last objective:
-   the eight sites taken (the Klingon battleship by Transport, the
-   others destroyed or fought out among themselves), then the Romulan
+   Assimilation (borg3.bzn) played in Reluva to its end: the eight
+   sites taken (the Klingon battleship by Transport, the others
+   destroyed or fought out among themselves), then the Romulan
    starbase taken in two passes of Locutus's holding beam, about 2050
-   seconds in; the Romulans' last 33 units, turrets and stations
-   among them, are left for the win (CountUnits of player 4). Fixed
-   on the way: map objects for CountUnitsNearObject, a nebula's kills,
-   scripted moves planned round the Metreon gas, a transport kept
-   after another order, Locutus's beam held back for a pod's research
-   the tech tree doesn't ask, and a station keeping a target it could
-   never reach. Its run in the original is left.
+   seconds in; then the Romulans' last 33 units destroyed (CountUnits
+   of player 4) by Locutus alone, by about 4800 seconds: their fleet
+   one ship at a time beside the taken starbase, then the turrets and
+   stations one by one from the edges; the closing shots and
+   SucceedMission followed. Locutus sent into the whole fleet at once
+   was lost, which loses the mission. Fixed on the way: map objects
+   for CountUnitsNearObject, a nebula's kills, scripted moves planned
+   round the Metreon gas, a transport kept after another order,
+   Locutus's beam held back for a pod's research the tech tree
+   doesn't ask, a station keeping a target it could never reach, and
+   a destroyed station's cells kept from building. Its run in the
+   original is left.
    Left: the other missions played
    to their ends and set beside the original's, each wanting a script;
    the saves' records of stations, shots and effects checked on a save
