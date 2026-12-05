@@ -11,6 +11,7 @@
 #include "common/fs.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstring>
 #include <fstream>
 #include <iterator>
@@ -144,7 +145,56 @@ FrontEnd::~FrontEnd() {
     stopMusic();
 }
 
-Error FrontEnd::open() {
+int resumeSlot(const std::string &id) {
+    for (int slot = 0; slot < 8; ++slot)
+        if (id == "slot" + std::to_string(slot + 1) + ".sav")
+            return slot;
+    return -1;
+}
+
+namespace {
+bool readSaveHeader(std::istream &in, std::string &name) {
+    std::string tag;
+    int version = 0;
+    return (in >> tag >> version) && tag == "reluva-clue-save" && version == 1 && in.get() == '\n' &&
+           saveio::getString(in, name);
+}
+} // namespace
+
+std::vector<SavedGameInfo> localSaves(const std::filesystem::path &saveRoot) {
+    std::vector<SavedGameInfo> saves;
+    if (saveRoot.empty())
+        return saves;
+    std::error_code ec;
+    const auto folder = saveRoot / "saves";
+    if (!std::filesystem::is_directory(std::filesystem::symlink_status(folder, ec)) || ec)
+        return saves;
+    for (int slot = 0; slot < 8; ++slot) {
+        const auto id = "slot" + std::to_string(slot + 1) + ".sav";
+        const auto path = folder / id;
+        if (!std::filesystem::is_regular_file(std::filesystem::symlink_status(path, ec)) || ec)
+            continue;
+        const auto size = std::filesystem::file_size(path, ec);
+        if (ec || size > 1024 * 1024 || size == 0)
+            continue;
+        std::ifstream in(path, std::ios::binary);
+        std::string name, tag;
+        int version = 0;
+        if (!readSaveHeader(in, name) || !(in >> tag >> version) || tag != "play" || version != 1)
+            continue;
+        const auto modified = std::filesystem::last_write_time(path, ec);
+        if (ec)
+            continue;
+        const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(modified.time_since_epoch()).count();
+        saves.push_back({id, name.empty() ? "Game " + std::to_string(slot + 1) : name, seconds});
+    }
+    std::sort(saves.begin(), saves.end(), [](const auto &a, const auto &b) {
+        return a.modified != b.modified ? a.modified > b.modified : a.id < b.id;
+    });
+    return saves;
+}
+
+Error FrontEnd::open(const std::string &resume) {
     const std::filesystem::path *resi = _data.find("dialogInfo.res");
     if (!resi)
         return Error::fail("no dialogInfo.res");
@@ -161,7 +211,29 @@ Error FrontEnd::open() {
     applyVolumes();
     _sys.setWindowTitle(gameTitle(_data.language()));
     _sys.setMouseCursorVisible(false);
-    go(Screen::kIntro);
+    if (resume.empty()) {
+        go(Screen::kIntro);
+        return Error::success();
+    }
+    const int slot = resumeSlot(resume);
+    const auto saves = localSaves(_prefsFile.empty() ? std::filesystem::path() : _prefsFile.parent_path());
+    if (slot < 0 || std::none_of(saves.begin(), saves.end(), [&](const auto &save) { return save.id == resume; }))
+        return Error::fail("Requested Clue save is unavailable or incompatible");
+    _mansion = std::make_unique<Mansion>();
+    const auto *lvl = _data.find("clue.lvl");
+    if (!lvl || _levelFile.open(*lvl) || parseLevel(_levelFile, _level) || _mansion->build(_data, _level))
+        return Error::fail("Cannot initialize mansion for saved game");
+    _play = std::make_unique<Play>(_sys, _screen, _data, _mixer, _resi, *_fonts, *_mansion, _level);
+    if (_inputConfigured)
+        _play->configureInput(_inputSettings);
+    _play->setLook(playLook());
+    if (Error err = loadGame(slot)) {
+        _play.reset();
+        return err;
+    }
+    go(Screen::kGame);
+    _musicInGame = true;
+    playTrack(2);
     return Error::success();
 }
 
@@ -735,10 +807,8 @@ std::string FrontEnd::savedName(int slot) const {
     if (savesFolder().empty())
         return {};
     std::ifstream in(saveFile(slot), std::ios::binary);
-    std::string tag;
     std::string name;
-    int version = 0;
-    if (!(in >> tag >> version) || tag != "reluva-clue-save" || in.get() != '\n' || !saveio::getString(in, name))
+    if (!readSaveHeader(in, name))
         return {};
     return name.empty() ? "Game " + std::to_string(slot + 1) : name;
 }
@@ -766,11 +836,8 @@ Error FrontEnd::saveGame(int slot, const std::string &name) {
 
 Error FrontEnd::loadGame(int slot) {
     std::ifstream in(saveFile(slot), std::ios::binary);
-    std::string tag;
     std::string name;
-    int version = 0;
-    if (!(in >> tag >> version) || tag != "reluva-clue-save" || version != 1 || in.get() != '\n' ||
-        !saveio::getString(in, name))
+    if (!readSaveHeader(in, name))
         return Error::fail("not a saved game");
     return _play->load(in);
 }

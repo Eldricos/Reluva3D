@@ -65,7 +65,7 @@ public:
         clue::FrontEnd game(_sys, _screen, _data, audioOut ? &mixer : nullptr,
                             _target.savePath.empty() ? std::filesystem::path() : _target.savePath / "preferences.ini");
         game.configureInput(_target.settings);
-        if (Error err = game.open())
+        if (Error err = game.open(_target.resumeSave))
             return err;
 
         while (true) {
@@ -126,9 +126,15 @@ public:
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.actionBindings = gameId == "clue" || gameId == "clue-uk";
+        caps.resume = caps.actionBindings;
         if (caps.actionBindings)
             caps.joystickEventMode = JoystickEventMode::kRaw;
         return caps;
+    }
+
+    std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
+        return gameplayCapabilities(target.gameId).resume ? clue::localSaves(target.savePath)
+                                                          : std::vector<SavedGameInfo>{};
     }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {

@@ -1349,3 +1349,15 @@ normal clearing, rejection, disconnect, invalid handshake, failed write,
 unconfirmed clearing and cancellation before handshake. The mock does not
 exercise OS pipe/socket I/O or timed reconnect scheduling; those require
 separate transport and live-client checks.
+
+## Stage 4 Continue Game
+
+Clue and Cluedo now advertise local resume support. Discovery scans only the
+eight engine-owned save slots in the selected target's saves folder, checks
+the save and play format versions, excludes linked files and sorts by file
+modification time. The native Play loader validates the complete state at
+startup; a failed resume returns an error instead of starting a new game.
+Discovery is structural, not full board-state validation. Network sessions
+are not resumed. Other engine capabilities remain disabled until their own
+startup paths and save validation are implemented. Retail game acceptance
+and CI execution remain outstanding.

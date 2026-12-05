@@ -10,6 +10,7 @@
 #include "audio/mixer.h"
 #include "common/events.h"
 #include "common/system.h"
+#include "engines/engine.h"
 #include "engines/clue/game_data.h"
 #include "engines/clue/formats/level.h"
 #include "engines/clue/game/mansion.h"
@@ -27,6 +28,11 @@
 #include <vector>
 
 namespace reluva::clue {
+
+/** Enumerate structurally recognized local saves, newest first; full loading validates the board state. */
+std::vector<SavedGameInfo> localSaves(const std::filesystem::path &saveRoot);
+/** Convert an opaque launcher save identifier to a native zero-based slot, or -1. */
+int resumeSlot(const std::string &id);
 
 /** The six suspects, in the game's order (Miss Scarlet plays first). */
 constexpr int kSuspects = 6;
@@ -96,7 +102,7 @@ public:
      * Reads dialogInfo.res and the preferences (the original's Prefs.ini the
      * first time), and starts the intro; fails without dialogInfo.res.
      */
-    Error open();
+    Error open(const std::string &resume = {});
     /** Pass launcher input preferences to subsequently created board views. */
     void configureInput(const std::map<std::string, std::string> &settings) {
         _inputSettings = settings;
