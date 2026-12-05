@@ -4,6 +4,7 @@
 #pragma once
 
 #include "engines/idtech3/formats/bsp.h"
+#include "engines/idtech3/patch_collision.h"
 
 #include <array>
 #include <cstdint>
@@ -42,9 +43,8 @@ struct TraceResult {
 // along a line is stopped by the brushes it meets, each a convex volume
 // bounded by planes, found through the BSP tree. Brushes count when their
 // contents share a bit with the mask. Curved surfaces (patches) collide
-// too: each is cut into triangles once, each triangle a thin convex
-// volume (its plane both ways, its edges, and its bounding box), found
-// through the same leaves. See docs/engines/idtech3/formats/bsp.md.
+// too, as the original builds them (PatchShape), found through the same
+// leaves. See docs/engines/idtech3/formats/bsp.md.
 class CollisionWorld {
 public:
     explicit CollisionWorld(const Bsp &bsp);
@@ -109,16 +109,7 @@ private:
     int32_t brushContents(int brush) const;
     void buildPatches();
 
-    // A triangle of a patch, as planes bounding it.
-    // (Its planes kept in place: a trace near a curve tests many facets.)
-    struct Facet {
-        std::array<BspPlane, 11> planes{}; // its plane both ways, 3 edges, 6 box sides
-        int planeCount = 0;
-        Vec3f mins{};
-        Vec3f maxs{};
-        void add(const BspPlane &p) { planes[size_t(planeCount++)] = p; }
-    };
-    // Neighbouring facets (as tessellated, a run along a row) under one
+    // Neighbouring facets (as built, along a column of the grid) under one
     // box, and runs of those under another, so a trace skips most of a
     // big curve at once.
     struct FacetGroup {
@@ -132,14 +123,15 @@ private:
     struct PatchCollide {
         int32_t contents = 0;
         int32_t surfaceFlags = 0;
-        Vec3f mins{};
-        Vec3f maxs{};
-        size_t firstFacet = 0;
-        size_t numFacets = 0;
+        PatchShape shape;
+        size_t firstRun = 0; // in _runs, its facets' indices into shape.facets
         // outer groups, in _groups
         size_t firstGroup = 0;
         size_t numGroups = 0;
     };
+    void tracePatchPoint(Work &w, const PatchCollide &pc, const PatchShape::Facet &facet) const;
+    void tracePatchBox(Work &w, const PatchCollide &pc, const PatchShape::Facet &facet) const;
+    void testInPatch(Work &w, const PatchCollide &pc) const;
     std::vector<FacetGroup> _runs;   // facets, kFacetRun at most each
     std::vector<FacetGroup> _groups; // runs, kFacetRun at most each
 
@@ -147,8 +139,7 @@ private:
     mutable std::vector<uint32_t> _checked;        // per brush: the trace that last tested it
     mutable std::vector<uint32_t> _checkedPatches; // per surface, likewise
     mutable uint32_t _traceCount = 0;
-    int _areaCount = 0; // the highest area a leaf is in, + 1
-    std::vector<Facet> _facets;
+    int _areaCount = 0;        // the highest area a leaf is in, + 1
     std::vector<int> _patchOf; // per surface: its PatchCollide, -1 none
     std::vector<PatchCollide> _patches;
 };

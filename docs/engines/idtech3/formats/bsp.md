@@ -182,21 +182,80 @@ does. Jedi Outcast 1.02a's own code never asks for one: its game and
 client game call the capsule traces nowhere, and set `SVF_CAPSULE` on
 nothing.
 
+#### Curved surfaces
+
 Curved surfaces (patches) collide too, when their shader's contents
 share a bit with the mask. They are found through the leaves' surface
-lists, or a brush model's surfaces. Each patch is cut into triangles
-once, when the map loads. The more its control points bend, the finer it
-is cut: twice the square root of its largest bend in units, 2 to 16 cuts
-per 3×3 block, so the triangles stay within about a tenth of a unit of
-the curve. Each triangle collides like a thin brush, bounded by its own
-plane facing both ways (half a unit out on each side), its three edges
-(a tenth of a unit wide, which covers the thin wedge left between two
-triangles on the inside of a bend, while the ridge it leaves on the
-outside is about a hundredth of a unit) and its bounding box. A move starting inside one isn't held there, so nothing sticks to
-the patch it stands on. As a big curve has thousands of triangles, they
-are kept in runs of 16 (neighbours, as cut) under one box, and runs of
-16 runs under another, so a trace skips most of them at once. Reluva's
-own solution, not the original's code.
+lists, or a brush model's surfaces. Reluva builds and traces them as
+jk2sp.exe does (`patch_collision.cpp`), which is Quake III's later
+method *(from the code)*:
+
+1. **The grid.** When the map loads, a patch of 3 to 129 control points
+   each way (both odd) becomes a grid of points on the curve (0x40dca0).
+   Its columns first: a column whose first and last points are within a
+   tenth of a unit of each other in every row wraps round (0x40e090).
+   Each run of three, a point on the curve, a control point and a point
+   on the curve, is looked at in every row: where the curve's midpoint
+   is less than 16 units from the chord's in every row, the control
+   column is dropped; otherwise every row's curve is halved there (its
+   midpoint and the two new control points put in) and the first half
+   looked at again (0x40e130). Then a column the same as the one before
+   (within a tenth) is dropped (0x40e450). The grid is turned over
+   (0x40df20) and the same done to the rows. It stays turned over.
+2. **Planes.** Each grid cell is two triangles, (i,j), (i+1,j),
+   (i+1,j+1) and (i+1,j+1), (i,j+1), (i,j), each with its plane: normal
+   (c − a) × (b − a). One already made is used again when it faces the
+   same half of the way and the three points are within a tenth of it,
+   so neighbours in one plane share it (0x40e5b0).
+3. **Facets.** A cell whose triangles share a plane is one facet;
+   otherwise each triangle is one, bounded on the diagonal by the
+   other's plane. A facet's sides are bounded by the neighbouring
+   triangles' planes (across a wrapped edge too); where there's no
+   neighbour, or it's in the same plane, by an edge plane: through the
+   edge and a point 4 units out along the triangle's normal. A border
+   faces away from the facet unless the facet's points are all in front
+   of it (by a tenth); a border the facet lies flat in is dropped, and
+   so is the facet.
+4. **Checks and bevels.** A huge square on the facet's plane, cut by its
+   borders, must leave something inside the map's bounds (65535), or the
+   facet is dropped. From what's left: the axial planes of its bounds,
+   and planes along its slanting edges square to an axis that have the
+   whole facet behind them (by a tenth), are added as borders unless one
+   like it is there already (normals within 0.0001, distances within
+   0.02); and last, the facet's own plane turned round.
+
+A box or capsule is traced against each facet as against a thin brush
+(0x40f8f0): its plane and borders, each pushed out by the shape, and the
+same rules for entering and leaving (0x40f7b0) as a brush's, an eighth
+of a unit short. Unlike a brush, a facet doesn't hold what starts inside
+it, and one entered through its last border, the back of its plane,
+isn't hit: a patch stops only what comes at its front. A point (no box)
+is traced differently (0x40f4e0): it hits a facet where it crosses the
+facet's plane from the front while behind, or level with, every border.
+A trace that doesn't move (start and end the same) is in a facet when
+the box straddles the facet's plane and is on the facet's side of, or
+across, each border (0x40fdf0); then it is stuck (`startsolid` and
+`allsolid`), with the patch's contents. A trace that hits a patch takes
+its shader's surface flags and contents (0x412770).
+
+What this means in a game: the grid is only as fine as 16 units off
+the curve, so on a bump something stands up to that far below the drawn
+surface, and a small round patch can collide as a diamond; and a curve
+seen from behind lets everything through.
+
+Reluva keeps a patch's facets in runs of 16 (in grid order) under one
+box, and runs of 16 runs under another, so a trace skips most of a big
+curve at once; the original tests every facet of a patch whose bounds
+the trace reaches. The result is the same.
+
+Distances to planes, for brushes and patches alike, are worked out in
+double and rounded to a float once (the original's x87 code keeps them
+on its stack until then, 0x412843): a box exactly touching a slanted
+plane is then a ten-thousandth outside it rather than inside, and
+doesn't stick there *(from the code)*.
+
+Elite Force's engine is older; Reluva uses the same method for it
+without its code having been compared *(guessed)*.
 
 ### What the reader checks
 

@@ -2,7 +2,6 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/idtech3/collision.h"
-#include "engines/idtech3/render/patch.h"
 
 #include <algorithm>
 #include <cmath>
@@ -17,6 +16,14 @@ constexpr float kClipEpsilon = 0.125f;
 
 float dot(const Vec3f &a, const Vec3f &b) {
     return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+// How far a point is in front of a plane, as the original's x87 code works
+// it out (0x412843): in double, rounded to a float only at the end. A box
+// touching a slanted plane can be a ten-thousandth either side of it, and
+// that decides whether it's stuck.
+float planeDistance(const Vec3f &point, const Vec3f &n, double dist) {
+    return float(double(point[0]) * n[0] + double(point[1]) * n[1] + double(point[2]) * n[2] - dist);
 }
 
 // The upright capsule in a box of half-size `extents`: as the original
@@ -42,18 +49,21 @@ struct CollisionWorld::Work {
     Vec3f extents{}; // half the box's size
     Vec3f centre{};  // the box's centre relative to the traced point
     bool capsule = false;
-    float radius = 0;       // a capsule's
-    float sphereOffset = 0; // its spheres' centres above and below its middle
+    bool point = false;      // no size at all
+    bool stationary = false; // start and end the same: a test of where it is
+    float radius = 0;        // a capsule's
+    float sphereOffset = 0;  // its spheres' centres above and below its middle
     int32_t mask = 0;
     TraceResult result;
     uint32_t id = 0;
 
     // How far the shape reaches beyond its centre along a plane's normal:
     // a capsule its radius, past the sphere nearer the plane.
-    float offset(const Vec3f &n) const {
+    double offset(const Vec3f &n) const {
         if (capsule)
-            return radius + std::abs(n[2]) * sphereOffset;
-        return std::abs(n[0]) * extents[0] + std::abs(n[1]) * extents[1] + std::abs(n[2]) * extents[2];
+            return double(radius) + std::abs(double(n[2])) * sphereOffset;
+        return std::abs(double(n[0])) * extents[0] + std::abs(double(n[1])) * extents[1] +
+               std::abs(double(n[2])) * extents[2];
     }
 };
 
@@ -65,96 +75,21 @@ CollisionWorld::CollisionWorld(const Bsp &bsp)
 }
 
 void CollisionWorld::buildPatches() {
-    // Each solid patch (its shader's contents not empty) cut into
-    // triangles, finer the more its control points bend, each triangle
-    // kept as planes. A curve cut into n pieces strays from its chords by
-    // about its bend / (2 n^2): twice the square root of the largest bend
-    // in units (2 to 16 cuts per 3x3 block) keeps that under a tenth of a
-    // unit, so sliding along a pillar doesn't bump over its facets.
     _patchOf.assign(_bsp.surfaces.size(), -1);
-    auto sub = [](const Vec3f &a, const Vec3f &b) { return Vec3f{a[0] - b[0], a[1] - b[1], a[2] - b[2]}; };
-    auto cross = [](const Vec3f &a, const Vec3f &b) {
-        return Vec3f{a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
-    };
     for (size_t s = 0; s < _bsp.surfaces.size(); ++s) {
         const BspSurface &surf = _bsp.surfaces[s];
-        if (surf.type != SurfaceType::kPatch || surf.patchWidth < 3 || surf.patchHeight < 3)
+        if (surf.type != SurfaceType::kPatch)
             continue;
         if (surf.shader < 0 || size_t(surf.shader) >= _bsp.shaders.size())
             continue;
         const BspShader &shader = _bsp.shaders[size_t(surf.shader)];
         if (!shader.contentFlags)
             continue;
-        const BspVertex *control = &_bsp.vertices[size_t(surf.firstVertex)];
-        const int w = surf.patchWidth;
-        const int h = surf.patchHeight;
-        // Within a sixteenth of a unit of round (2 * sqrt(bend) cuts).
-        const int level = patchLevel(control, w, h, 0.125f);
-        std::vector<BspVertex> verts;
-        std::vector<uint32_t> indices;
-        tessellatePatch(control, w, h, level, verts, indices);
         PatchCollide pc;
+        if (!pc.shape.build(&_bsp.vertices[size_t(surf.firstVertex)], surf.patchWidth, surf.patchHeight))
+            continue;
         pc.contents = shader.contentFlags;
         pc.surfaceFlags = shader.surfaceFlags;
-        pc.firstFacet = _facets.size();
-        pc.mins = {1e9f, 1e9f, 1e9f};
-        pc.maxs = {-1e9f, -1e9f, -1e9f};
-        for (size_t i = 0; i + 2 < indices.size(); i += 3) {
-            const Vec3f p[3] = {verts[indices[i]].pos, verts[indices[i + 1]].pos, verts[indices[i + 2]].pos};
-            Vec3f n = cross(sub(p[1], p[0]), sub(p[2], p[0]));
-            const float len = std::sqrt(dot(n, n));
-            if (len < 1e-4f)
-                continue; // degenerate
-            for (float &c : n)
-                c /= len;
-            Facet f;
-            // Its plane both ways, half a unit thick, so even a point
-            // can't pass between them.
-            const float d = dot(n, p[0]);
-            f.add({n, d + 0.5f});
-            f.add({{-n[0], -n[1], -n[2]}, -d + 0.5f});
-            // Its edges, facing out, a tenth of a unit wide of them: the
-            // edge planes lean with the triangle, so where two meet at an
-            // angle a thin wedge would be left between them on the inside
-            // of the bend (half a unit deep, as the triangles are thick).
-            // Cut as finely as above, neighbours meet at small angles, so
-            // that covers it, and the ridge it leaves on the outside of a
-            // curve is about a hundredth of a unit: nothing to catch on.
-            for (int e = 0; e < 3; ++e) {
-                const Vec3f &a = p[e];
-                const Vec3f &b = p[(e + 1) % 3];
-                Vec3f en = cross(sub(b, a), n);
-                const float el = std::sqrt(dot(en, en));
-                if (el < 1e-6f)
-                    continue;
-                for (float &c : en)
-                    c /= el;
-                if (dot(en, p[(e + 2) % 3]) - dot(en, a) > 0)
-                    for (float &c : en)
-                        c = -c;
-                f.add({en, dot(en, a) + 0.1f});
-            }
-            // And its bounding box, so a box's corners don't get past
-            // its edges' planes.
-            for (int axis = 0; axis < 3; ++axis) {
-                const float lo = std::min({p[0][size_t(axis)], p[1][size_t(axis)], p[2][size_t(axis)]});
-                const float hi = std::max({p[0][size_t(axis)], p[1][size_t(axis)], p[2][size_t(axis)]});
-                f.mins[size_t(axis)] = lo - 0.5f;
-                f.maxs[size_t(axis)] = hi + 0.5f;
-                BspPlane up;
-                BspPlane down;
-                up.normal[size_t(axis)] = 1;
-                up.dist = hi + 0.5f;
-                down.normal[size_t(axis)] = -1;
-                down.dist = -(lo - 0.5f);
-                f.add(up);
-                f.add(down);
-                pc.mins[size_t(axis)] = std::min(pc.mins[size_t(axis)], f.mins[size_t(axis)]);
-                pc.maxs[size_t(axis)] = std::max(pc.maxs[size_t(axis)], f.maxs[size_t(axis)]);
-            }
-            _facets.push_back(std::move(f));
-        }
-        pc.numFacets = _facets.size() - pc.firstFacet;
         // The facets in runs under boxes, and the runs likewise.
         auto bound = [](FacetGroup &g, const Vec3f &mins, const Vec3f &maxs) {
             for (size_t k = 0; k < 3; ++k) {
@@ -162,25 +97,149 @@ void CollisionWorld::buildPatches() {
                 g.maxs[k] = std::max(g.maxs[k], maxs[k]);
             }
         };
-        const size_t firstRun = _runs.size();
-        for (size_t f = pc.firstFacet; f < pc.firstFacet + pc.numFacets; f += kFacetRun) {
-            FacetGroup run{
-                {1e9f, 1e9f, 1e9f}, {-1e9f, -1e9f, -1e9f}, f, std::min(kFacetRun, pc.firstFacet + pc.numFacets - f)};
+        const size_t numFacets = pc.shape.facets.size();
+        pc.firstRun = _runs.size();
+        for (size_t f = 0; f < numFacets; f += kFacetRun) {
+            FacetGroup run{{1e9f, 1e9f, 1e9f}, {-1e9f, -1e9f, -1e9f}, f, std::min(kFacetRun, numFacets - f)};
             for (size_t i = run.first; i < run.first + run.count; ++i)
-                bound(run, _facets[i].mins, _facets[i].maxs);
+                bound(run, pc.shape.facets[i].mins, pc.shape.facets[i].maxs);
             _runs.push_back(run);
         }
         pc.firstGroup = _groups.size();
-        for (size_t r = firstRun; r < _runs.size(); r += kFacetRun) {
+        for (size_t r = pc.firstRun; r < _runs.size(); r += kFacetRun) {
             FacetGroup group{{1e9f, 1e9f, 1e9f}, {-1e9f, -1e9f, -1e9f}, r, std::min(kFacetRun, _runs.size() - r)};
             for (size_t i = group.first; i < group.first + group.count; ++i)
                 bound(group, _runs[i].mins, _runs[i].maxs);
             _groups.push_back(group);
         }
         pc.numGroups = _groups.size() - pc.firstGroup;
-        if (pc.numFacets) {
-            _patchOf[s] = int(_patches.size());
-            _patches.push_back(pc);
+        _patchOf[s] = int(_patches.size());
+        _patches.push_back(std::move(pc));
+    }
+}
+
+namespace {
+
+// A plane of a facet against the swept shape (0x40f7b0): false if the
+// sweep stays in front of it; else the fractions where it enters and
+// leaves, with `hit` set if this plane is the one it enters latest by.
+bool checkFacetPlane(float d1, float d2, float &enter, float &leave, bool &hit) {
+    hit = false;
+    if (d1 > 0 && (d2 >= kClipEpsilon || d2 >= d1))
+        return false;
+    if (d1 <= 0 && d2 <= 0)
+        return true;
+    if (d1 > d2) {
+        const float f = std::max((d1 - kClipEpsilon) / (d1 - d2), 0.0f);
+        if (f > enter) {
+            enter = f;
+            hit = true;
+        }
+    } else {
+        leave = std::min(leave, std::min((d1 + kClipEpsilon) / (d1 - d2), 1.0f));
+    }
+    return true;
+}
+
+} // namespace
+
+void CollisionWorld::tracePatchBox(Work &w, const PatchCollide &pc, const PatchShape::Facet &facet) const {
+    // The facet as a thin brush: its plane, then its borders turned to face
+    // out, each pushed out by the shape (0x40f8f0).
+    float enter = -1;
+    float leave = 1;
+    bool hit = false;
+    BspPlane best;
+    const auto *planes = pc.shape.planes.data();
+    auto check = [&](const BspPlane &p) {
+        const float dist = float(p.dist + w.offset(p.normal));
+        const bool kept = checkFacetPlane(planeDistance(w.start, p.normal, dist), planeDistance(w.end, p.normal, dist),
+                                          enter, leave, hit);
+        if (hit)
+            best = {p.normal, dist};
+        return kept;
+    };
+    if (!check(planes[facet.surfacePlane]))
+        return;
+    int hitBorder = -1;
+    for (int k = 0; k < facet.numBorders; ++k) {
+        const PatchShape::Border &b = pc.shape.borders[size_t(facet.firstBorder + k)];
+        const BspPlane &p = planes[b.plane];
+        if (!check(b.inward ? BspPlane{{-p.normal[0], -p.normal[1], -p.normal[2]}, -p.dist} : p))
+            return;
+        if (hit)
+            hitBorder = k;
+    }
+    // Entering by the back of the surface: patches stop only from the front.
+    if (hitBorder == facet.numBorders - 1)
+        return;
+    if (enter < leave && enter >= 0 && enter < w.result.fraction) {
+        w.result.fraction = enter;
+        w.result.normal = best.normal;
+        w.result.dist = best.dist;
+    }
+}
+
+void CollisionWorld::tracePatchPoint(Work &w, const PatchCollide &pc, const PatchShape::Facet &facet) const {
+    // A point crosses the facet's plane from the front where it's behind
+    // (or level with) every border at that moment (0x40f4e0). A plane it
+    // doesn't cross going forward counts as crossed past any end.
+    constexpr float kNever = 131072;
+    const auto *planes = pc.shape.planes.data();
+    auto crossing = [&](const BspPlane &p, bool &front) {
+        const float d1 = planeDistance(w.start, p.normal, p.dist);
+        const float d2 = planeDistance(w.end, p.normal, p.dist);
+        front = d1 > 0;
+        if (d1 == d2)
+            return kNever;
+        const float f = d1 / (d1 - d2);
+        return f <= 0 ? kNever : f;
+    };
+    const BspPlane &surface = planes[facet.surfacePlane];
+    bool front = false;
+    const float at = crossing(surface, front);
+    if (!front || at > w.result.fraction)
+        return;
+    for (int k = 0; k < facet.numBorders; ++k) {
+        const PatchShape::Border &b = pc.shape.borders[size_t(facet.firstBorder + k)];
+        bool borderFront = false;
+        const float f = crossing(planes[b.plane], borderFront);
+        if (borderFront != b.inward ? f > at : f < at)
+            return;
+    }
+    const float d1 = planeDistance(w.start, surface.normal, surface.dist);
+    const float d2 = planeDistance(w.end, surface.normal, surface.dist);
+    w.result.fraction = std::max((d1 - kClipEpsilon) / (d1 - d2), 0.0f);
+    w.result.normal = surface.normal;
+    w.result.dist = surface.dist;
+}
+
+void CollisionWorld::testInPatch(Work &w, const PatchCollide &pc) const {
+    // A box not moving is in a facet when it straddles the facet's plane
+    // and is on the facet's side of, or across, every border (0x40fdf0).
+    std::vector<int8_t> sides(pc.shape.planes.size()); // -1 behind, 1 in front, 0 across
+    for (size_t i = 0; i < sides.size(); ++i) {
+        const BspPlane &p = pc.shape.planes[i];
+        const float d = planeDistance(w.start, p.normal, p.dist);
+        const float reach = std::abs(p.normal[0]) * w.extents[0] + std::abs(p.normal[1]) * w.extents[1] +
+                            std::abs(p.normal[2]) * w.extents[2];
+        sides[i] = d < -reach ? -1 : d > reach ? 1 : 0;
+    }
+    for (const PatchShape::Facet &facet : pc.shape.facets) {
+        if (sides[size_t(facet.surfacePlane)] != 0)
+            continue;
+        bool inside = true;
+        for (int k = 0; k < facet.numBorders && inside; ++k) {
+            const PatchShape::Border &b = pc.shape.borders[size_t(facet.firstBorder + k)];
+            const int side = sides[size_t(b.plane)];
+            inside = side == 0 || side == (b.inward ? 1 : -1);
+        }
+        if (inside) {
+            w.result.startSolid = true;
+            w.result.allSolid = true;
+            w.result.fraction = 0;
+            w.result.contents = pc.contents;
+            return;
         }
     }
 }
@@ -192,7 +251,7 @@ void CollisionWorld::tracePatch(Work &w, int surface) const {
     const PatchCollide &pc = _patches[size_t(index)];
     if (!(pc.contents & w.mask))
         return;
-    // The swept box's bounds, to skip what it can't reach.
+    // The swept shape's bounds, to skip what it can't reach.
     Vec3f lo{};
     Vec3f hi{};
     for (size_t i = 0; i < 3; ++i) {
@@ -205,46 +264,13 @@ void CollisionWorld::tracePatch(Work &w, int surface) const {
                 return true;
         return false;
     };
-    if (apart(pc.mins, pc.maxs))
+    if (apart(pc.shape.mins, pc.shape.maxs))
         return;
-    // Each facet as a brush's sides (traceBrush).
-    auto testFacet = [&](const Facet &facet) {
-        float enter = -1;
-        float leave = 1;
-        const BspPlane *hitPlane = nullptr;
-        bool startsOut = false;
-        for (int pi = 0; pi < facet.planeCount; ++pi) {
-            const BspPlane &p = facet.planes[size_t(pi)];
-            const float dist = p.dist + w.offset(p.normal);
-            const float d1 = dot(w.start, p.normal) - dist;
-            const float d2 = dot(w.end, p.normal) - dist;
-            startsOut |= d1 > 0;
-            if (d1 > 0 && (d2 >= kClipEpsilon || d2 >= d1))
-                return; // outside it all the way
-            if (d1 <= 0 && d2 <= 0)
-                continue;
-            if (d1 > d2) {
-                const float frac = (d1 - kClipEpsilon) / (d1 - d2);
-                if (frac > enter) {
-                    enter = frac;
-                    hitPlane = &p;
-                }
-            } else {
-                leave = std::min(leave, (d1 + kClipEpsilon) / (d1 - d2));
-            }
-        }
-        // Starting inside a patch (standing on one's edge): not held there,
-        // as the original's patches only stop what enters them.
-        if (!startsOut)
-            return;
-        if (enter < leave && enter > -1 && enter < w.result.fraction && hitPlane) {
-            w.result.fraction = std::max(enter, 0.0f);
-            w.result.normal = hitPlane->normal;
-            w.result.dist = hitPlane->dist;
-            w.result.surfaceFlags = pc.surfaceFlags;
-            w.result.contents = pc.contents;
-        }
-    };
+    if (w.stationary) {
+        testInPatch(w, pc);
+        return;
+    }
+    const float before = w.result.fraction;
     for (size_t g = pc.firstGroup; g < pc.firstGroup + pc.numGroups; ++g) {
         const FacetGroup &group = _groups[g];
         if (apart(group.mins, group.maxs))
@@ -253,10 +279,20 @@ void CollisionWorld::tracePatch(Work &w, int surface) const {
             const FacetGroup &run = _runs[r];
             if (apart(run.mins, run.maxs))
                 continue;
-            for (size_t f = run.first; f < run.first + run.count; ++f)
-                if (!apart(_facets[f].mins, _facets[f].maxs))
-                    testFacet(_facets[f]);
+            for (size_t f = run.first; f < run.first + run.count; ++f) {
+                const PatchShape::Facet &facet = pc.shape.facets[f];
+                if (apart(facet.mins, facet.maxs))
+                    continue;
+                if (w.point)
+                    tracePatchPoint(w, pc, facet);
+                else
+                    tracePatchBox(w, pc, facet);
+            }
         }
+    }
+    if (w.result.fraction < before) {
+        w.result.surfaceFlags = pc.surfaceFlags;
+        w.result.contents = pc.contents;
     }
 }
 
@@ -280,9 +316,9 @@ void CollisionWorld::traceBrush(Work &w, int brush) const {
     for (int s = 0; s < b.numSides; ++s) {
         const BspBrushSide &side = _bsp.brushSides[size_t(b.firstSide + s)];
         const BspPlane &p = _bsp.planes[size_t(side.plane)];
-        const float dist = p.dist + w.offset(p.normal);
-        const float d1 = dot(w.start, p.normal) - dist;
-        const float d2 = dot(w.end, p.normal) - dist;
+        const double dist = p.dist + w.offset(p.normal);
+        const float d1 = planeDistance(w.start, p.normal, dist);
+        const float d2 = planeDistance(w.end, p.normal, dist);
         startsOut |= d1 > 0;
         endsOut |= d2 > 0;
         // Wholly in front of this plane: outside the brush.
@@ -326,7 +362,7 @@ void CollisionWorld::traceNode(Work &w, int node) const {
     while (node >= 0) {
         const BspNode &n = _bsp.nodes[size_t(node)];
         const BspPlane &p = _bsp.planes[size_t(n.plane)];
-        const float offset = w.offset(p.normal) + 1; // a little more, for the clip epsilon
+        const float offset = float(w.offset(p.normal)) + 1; // a little more, for the clip epsilon
         const float d1 = dot(w.start, p.normal) - p.dist;
         const float d2 = dot(w.end, p.normal) - p.dist;
         if (d1 >= offset && d2 >= offset) {
@@ -360,6 +396,8 @@ void CollisionWorld::traceNode(Work &w, int node) const {
             continue;
         _checkedPatches[size_t(surface)] = w.id;
         tracePatch(w, surface);
+        if (w.result.allSolid)
+            return;
     }
 }
 
@@ -378,6 +416,8 @@ TraceResult CollisionWorld::trace(const Vec3f &start, const Vec3f &end, const Ve
         w.radius = c.radius;
         w.sphereOffset = c.offset;
     }
+    w.point = mins == Vec3f{} && maxs == Vec3f{};
+    w.stationary = start == end;
     w.mask = mask;
     w.id = ++_traceCount;
     if (w.id == 0) { // wrapped: forget what was tested

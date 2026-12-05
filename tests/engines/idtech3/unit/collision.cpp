@@ -226,14 +226,22 @@ static void testPatchCollision() {
         CollisionWorld world(bsp);
         const Vec3f mins{-15, -15, -24};
         const Vec3f maxs{15, 15, 32};
-        // Dropped onto its middle: stopped with the box's bottom on it.
+        // Dropped onto its middle: stopped with the box's bottom an eighth
+        // above it.
         TraceResult t = world.trace({0, 0, 200}, {0, 0, -200}, mins, maxs, 0, contents::kSolid);
         const float top = bent ? 32.0f : 0.0f; // the arch's height there: half the raised row's
-        CHECK(t.fraction < 1 && !t.startSolid && std::fabs(t.endPos[2] - (top + 24.5f)) < 1);
-        CHECK(t.normal[2] > 0.9f);
-        // From below, too: both sides stop.
-        t = world.trace({0, 0, -200}, {0, 0, 200}, {}, {}, 0, contents::kSolid);
-        CHECK(t.fraction < 1 && std::fabs(t.endPos[2] - (top - 0.5f)) < 1);
+        CHECK(t.fraction < 1 && !t.startSolid && std::fabs(t.endPos[2] - (top + 24.125f)) < 0.01f);
+        CHECK(t.normal[2] > 0.9f && t.contents == contents::kSolid);
+        // A point likewise (on the arch, an eighth from a sloping facet).
+        t = world.trace({0, 0, 200}, {0, 0, -200}, {}, {}, 0, contents::kSolid);
+        CHECK(t.fraction < 1 && std::fabs(t.endPos[2] - (top + 0.125f)) < 0.02f);
+        // From below, nothing: patches stop only what comes at their front.
+        CHECK(world.trace({0, 0, -200}, {0, 0, 200}, {}, {}, 0, contents::kSolid).fraction == 1);
+        CHECK(world.trace({0, 0, -200}, {0, 0, 200}, mins, maxs, 0, contents::kSolid).fraction == 1);
+        // A box standing across it is in it; one standing on it isn't.
+        t = world.trace({0, 0, top}, {0, 0, top}, mins, maxs, 0, contents::kSolid);
+        CHECK(t.startSolid && t.allSolid && t.fraction == 0);
+        CHECK(!world.trace({0, 0, top + 24.125f}, {0, 0, top + 24.125f}, mins, maxs, 0, contents::kSolid).startSolid);
         // A point passing beside it isn't stopped, nor other contents.
         CHECK(world.trace({100, 0, 200}, {100, 0, -200}, {}, {}, 0, contents::kSolid).fraction == 1);
         CHECK(world.trace({0, 0, 200}, {0, 0, -200}, {}, {}, 0, contents::kWater).fraction == 1);

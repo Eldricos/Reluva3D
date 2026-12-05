@@ -230,16 +230,6 @@ void testVideoSettings() {
     cvars.set("r_texturemode", "GL_NEAREST");
     v = videoSettings(cvars);
     CHECK(v.width == 1920 && v.height == 1080 && v.nearest && !v.mipmaps);
-
-    // A 3x3 patch: flat cuts once, a bend cuts finer for a smaller error.
-    BspVertex control[9];
-    for (int i = 0; i < 9; ++i)
-        control[i].pos = {float(i % 3) * 64, float(i / 3) * 64, 0};
-    CHECK(patchLevel(control, 3, 3, 4) == 1);
-    control[4].pos[2] = 64;
-    const int coarse = patchLevel(control, 3, 3, 4);
-    const int fine = patchLevel(control, 3, 3, 0.5f);
-    CHECK(coarse >= 2 && fine > coarse && fine <= 16);
 }
 
 static void testConsole() {

@@ -8,6 +8,7 @@ reluva_add_engine(idtech3
     SOURCES
         cinematic.cpp
         collision.cpp
+        patch_collision.cpp
         cvars.cpp
         filesystem.cpp
         games.cpp

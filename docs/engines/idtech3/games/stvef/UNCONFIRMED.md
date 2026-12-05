@@ -155,6 +155,12 @@ questions").
 
 ## Guessed
 
+### Collision
+
+- **Curved surfaces** collide as Jedi Outcast's engine builds and traces
+  them; Elite Force's own, older code hasn't been compared
+  ([bsp.md](../../formats/bsp.md)).
+
 ### Input
 
 - **Joystick:**

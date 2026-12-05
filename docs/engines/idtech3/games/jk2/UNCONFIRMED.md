@@ -4,6 +4,11 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Read from the code, not seen running
 
+- Curved surfaces collide as `jk2sp.exe` builds and traces them. Boxes
+  dropped onto every up-facing patch of the 41 maps in `assets0.pk3`
+  land on them as before, a little lower on bumps, where its grid is
+  coarser; none of it compared with the original running
+  ([bsp.md](../../formats/bsp.md)).
 - The replacing Ghoul2 angle override (0x4) follows the GPL renderer;
   no 1.02a multiplayer screen shows it ([ghoul2.md](../../formats/ghoul2.md)).
 - Surface sprites, light styles and the one-shot animMaps are drawn as

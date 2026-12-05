@@ -60,17 +60,6 @@ BspVertex toVertex(const Point &p) {
     return b;
 }
 
-// Quadratic Bezier: (1-t)^2 a + 2t(1-t) b + t^2 c.
-Point bezier(const Point &a, const Point &b, const Point &c, float t) {
-    const float wa = (1 - t) * (1 - t);
-    const float wb = 2 * t * (1 - t);
-    const float wc = t * t;
-    Point r;
-    for (int i = 0; i < Point::kValues; ++i)
-        r.v[i] = wa * a.v[i] + wb * b.v[i] + wc * c.v[i];
-    return r;
-}
-
 // The triangles of a grid of points (cols x rows of them, row by row,
 // from `base` in `vertices`), wound clockwise seen from where the normals
 // point: the geometric normal (right-hand rule) should face away from
@@ -111,72 +100,6 @@ void appendTriangles(uint32_t base, int cols, int rows, const std::vector<BspVer
                 indices.insert(indices.end(), {a, b, d, b, e, d});
         }
 }
-
-} // namespace
-
-void tessellatePatch(const BspVertex *control, int width, int height, int level, std::vector<BspVertex> &vertices,
-                     std::vector<uint32_t> &indices) {
-    if (width < 3 || height < 3 || level < 1)
-        return;
-    const int blocksX = (width - 1) / 2;
-    const int blocksY = (height - 1) / 2;
-    const int cols = blocksX * level + 1;
-    const int rows = blocksY * level + 1;
-    const uint32_t base = static_cast<uint32_t>(vertices.size());
-
-    for (int row = 0; row < rows; ++row) {
-        // Which block this row is in, and where in it; the last row belongs
-        // to the last block at t = 1.
-        const int by = std::min(row / level, blocksY - 1);
-        const float tv = float(row - by * level) / float(level);
-        for (int col = 0; col < cols; ++col) {
-            const int bx = std::min(col / level, blocksX - 1);
-            const float tu = float(col - bx * level) / float(level);
-            Point across[3];
-            for (int j = 0; j < 3; ++j) {
-                const BspVertex *r = control + (by * 2 + j) * width + bx * 2;
-                across[j] = bezier(toPoint(r[0]), toPoint(r[1]), toPoint(r[2]), tu);
-            }
-            vertices.push_back(toVertex(bezier(across[0], across[1], across[2], tv)));
-        }
-    }
-
-    appendTriangles(base, cols, rows, vertices, indices);
-}
-
-float patchBend(const BspVertex *control, int width, int height) {
-    auto off = [](const std::array<float, 3> &a, const std::array<float, 3> &m, const std::array<float, 3> &b) {
-        float d2 = 0;
-        for (size_t k = 0; k < 3; ++k) {
-            const float d = m[k] - (a[k] + b[k]) / 2;
-            d2 += d * d;
-        }
-        return std::sqrt(d2);
-    };
-    float bend = 0;
-    for (int y = 0; y < height; ++y)
-        for (int x = 0; x + 2 < width; x += 2)
-            bend = std::max(
-                bend, off(control[y * width + x].pos, control[y * width + x + 1].pos, control[y * width + x + 2].pos));
-    for (int x = 0; x < width; ++x)
-        for (int y = 0; y + 2 < height; y += 2)
-            bend = std::max(bend, off(control[y * width + x].pos, control[(y + 1) * width + x].pos,
-                                      control[(y + 2) * width + x].pos));
-    return bend;
-}
-
-int patchLevel(const BspVertex *control, int width, int height, float error) {
-    const float bend = patchBend(control, width, height);
-    if (bend < 0.5f)
-        return 1;
-    return std::clamp(int(std::ceil(std::sqrt(bend / (2 * std::max(error, 0.01f))))), 2, 16);
-}
-
-} // namespace reluva::idtech3
-
-namespace reluva::idtech3 {
-
-namespace {
 
 constexpr int kMaxGridPoints = 65; // each way, as the original's
 
