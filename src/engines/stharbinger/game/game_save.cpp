@@ -125,7 +125,8 @@ void Game::saveSettings() {
     w.writeUint32LE(uint32_t(_arcadeDifficulty));
     w.writeUint32LE(_autosave ? 1 : 0);
     w.writeUint32LE(uint32_t(_lastSave));
-    writeFile((std::filesystem::path(dir) / kSettingsFile), w.data());
+    if (!replaceSaveFile(std::filesystem::path(dir) / kSettingsFile, w.data()))
+        log::warning("Cannot write save settings");
 }
 
 // Saving

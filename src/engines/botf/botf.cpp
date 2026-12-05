@@ -7,6 +7,7 @@
 // saving, the Hall of Fame, multiplayer setup) and the start of a new game: the game setup screen, then the empire selection screen
 // (docs/engines/botf/systems/screens.md).
 
+#include "common/save_replace.h"
 #include "common/zip.h"
 #include "common/input_actions.h"
 #include "engines/botf/interface_input.h"
@@ -150,8 +151,11 @@ void writeStbofIni(const GameFiles &files, const std::map<std::string, std::stri
         text.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
     }
     const std::string updated = updateStbofIni(text, values);
-    if (updated != text)
-        std::ofstream(*files.iniPath(), std::ios::binary).write(updated.data(), std::streamsize(updated.size()));
+    if (updated != text) {
+        const auto bytes = std::span(reinterpret_cast<const uint8_t *>(updated.data()), updated.size());
+        if (!replaceSaveFile(*files.iniPath(), bytes))
+            log::warning("Could not update STBOF.INI");
+    }
 }
 
 // The settings the game setup screen and the options screen share: the

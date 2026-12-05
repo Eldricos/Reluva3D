@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
+#include "common/save_replace.h"
 #include "engines/stgenerations/platform.h"
 
 #include "common/text.h"
@@ -276,15 +277,7 @@ std::unique_ptr<SeekableReadStream> Platform::openForLoading(const std::string &
 bool Platform::saveFile(const std::string &name, const std::vector<uint8_t> &data) {
     if (_saveDir.empty())
         return false;
-    std::error_code ec;
-    std::filesystem::create_directories(_saveDir, ec);
-    // Written beside it first, so a failed write leaves the old one.
-    const std::filesystem::path path = _saveDir / name;
-    const std::filesystem::path part = _saveDir / (name + ".part");
-    if (!writeFile(part, data))
-        return false;
-    std::filesystem::rename(part, path, ec);
-    return !ec;
+    return replaceSaveFile(_saveDir / name, data);
 }
 
 bool Platform::removeFile(const std::string &name) {
