@@ -1009,7 +1009,7 @@ accepted solely on this inventory.
 | A2 | Bounded allocation and reservation inventory | 004fa0a; 5c631da | Collision and occupancy fixtures |
 | A3 | Explicit registry associations | content_identity.cpp | Schema 1/2 and association fixtures |
 | A4 | Physical folder index and diagnostics | content_identity.cpp | Alias/missing folder fixtures |
-| A5 | Missing record retention and reference-aware removal | ea82c0b | Registry and transfer fixtures |
+| A5 | Missing record retention and reference-aware removal | ea82c0b; c3c4b26 | Registry/transfer suites passed at ea82c0b; aggregated locks pending |
 | A6 | Explicit relocation evidence | content_identity.cpp | Relocation fixtures |
 | A7 | Controlled metadata reconciliation | content_identity.cpp | Metadata fixtures |
 | A8 | Schema migration and embedded conversion | content_identity.cpp; content_profile.cpp | Migration fixtures; real-user conversion review open |
@@ -1029,12 +1029,12 @@ accepted solely on this inventory.
 | C6 | Quarantine and fresh preparation | config.cpp | Damage/oversize fixtures |
 | C7 | Sync and access metadata | bb4415b; config.cpp | Platform security review open |
 | C8 | Durable intent and lifecycle reservation | 683b5e8; 12a9885 | Interruption fixtures; external coordination limits |
-| D1 | Platform preference roots and typed layout | f939e55 | Storage root fixtures |
+| D1 | Platform preference roots and typed layout | f939e55 | Build and storage root fixtures passed at ea82c0b on Linux/Windows |
 | D2 | Protected root checks | content_storage.h | Overlap fixtures; complete caller inventory open |
 | D3 | Physical alias and traversal checks | content_storage.h | Boundary fixtures |
 | D4 | Compatibility namespaces | content_storage.h | Namespace fixtures |
 | D5 | Retention and retirement contracts | a6382d6 | Retention fixtures; physical deletion not implemented |
-| D6 | Reviewed save migration and receipts | a499c33; 7dac0e5 | Receipt fixtures |
+| D6 | Reviewed save migration and receipts | a499c33; 7dac0e5 | Receipt fixtures passed in content_profile at ea82c0b on Linux/Windows |
 | D7 | Storage lifetime and cleanup eligibility | content_storage.h | Cleanup fixtures |
 | D8 | Temporary vanilla isolation | content_profile.cpp; content_storage.h | Temporary vanilla fixtures |
 | E1 | Portable INI and metadata | content_transfer.cpp | Round-trip fixtures |
@@ -1048,8 +1048,8 @@ accepted solely on this inventory.
 | F1 | Correction scope and execution protocol | content-identity-progress.md | Process |
 | F2 | Traceability inventory | this checkpoint | Commit/test mapping incomplete |
 | F3 | Failure injection and process exit | config.cpp; tests/common/content_profile.cpp | Native matrix pending |
-| F4 | Permanent regression suites | tests/common/content_profile.cpp; tests/common/content_transfer.cpp | Current execution pending |
-| F5 | Platform matrix | CI 2415; CI 2430 | 261/262 historical; current matrix pending |
+| F4 | Permanent regression suites | tests/common/content_profile.cpp; tests/common/content_transfer.cpp | Both suites passed on Linux/Windows at ea82c0b; later fixtures pending |
+| F5 | Platform matrix | CI 2430 on ea82c0b | Linux/Windows 262/262, 15 standalone engines and template passed; macOS skipped; later changes pending |
 | F6 | Separate functional from mechanical correction | content-identity-progress.md | Formatting/tidy outstanding |
 | F7 | Dependency gates | content-system.md | R2/R8 gates retained |
 | F8 | Owner acceptance | content-system.md | Pending explicit approval |
@@ -1086,6 +1086,41 @@ Managed reference inspection refuses unsupported required metadata.
 Add regressions for inactive/retired/reopened save eligibility and
 configured game mismatch. Native verification pending; CI 2430 still
 running, CI 2436 queued and intervening runs cancelled.
+
+### Verified functional baseline: CI 2430
+
+[CI 2430](https://github.com/Eldricos/Reluva3D/actions/runs/47462885983)
+on ea82c0b24b2a75dc177131f5707fad0e956efc49 completed the following
+functional jobs successfully:
+
+| Job | Result |
+|---|---|
+| Linux (Vulkan, lavapipe), 145492460192 | 262/262 tests, 37.18 s |
+| Windows (build and tests), 145492460055 | 262/262 tests, 69.07 s |
+| All 15 standalone engines | Passed |
+| New engine template | Passed |
+| Engine list and Docs | Passed |
+| Code style, 145492460028 | Failed formatting and clang-tidy |
+| macOS (Metal), Commits | Skipped |
+
+Both native logs explicitly report zero failures, including
+common.unit.content_profile and common.unit.content_transfer.
+This verifies the corrected receipt failure fixture, platform root
+adapter, larger receipt fixture and managed reference integration
+present at that commit. It does not verify later retirement,
+reference lock aggregation, migration parsing corrections,
+target-local selection or target-bound deletion review.
+
+CI 2437 on b3cc001 and 2436 on 070499e were queued when checked.
+CI 2431, 2433 and 2435 were cancelled. No macOS pass is claimed.
+
+For the next acceptance review, use ea82c0b as the known functional
+baseline, compare later source changes, and require a complete
+native run at the proposed acceptance head. Do not treat the
+overall failed workflow as green or weaken the style checks.
+The outstanding functional scope is now primarily verification
+of subsequent changes and review of explicit caller-coordination,
+platform metadata and deletion eligibility limitations.
 
 ## Sources and checks
 
