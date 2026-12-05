@@ -325,11 +325,9 @@ Error validateDraft(const ContentImportDraft &draft) {
 Error decodeDraft(const Config &file, std::string_view targetId, std::string_view draftId, ContentImportDraft &out) {
     const auto schema = file.get("draft", "schema");
     if ((schema != "1" && schema != "2" && schema != "3") || file.get("draft", "target") != targetId ||
-        file.get("draft", "id") != draftId ||
-        (schema == "1" && file.has("draft", "completed_revision")) ||
+        file.get("draft", "id") != draftId || (schema == "1" && file.has("draft", "completed_revision")) ||
         (schema != "1" && !file.has("draft", "completed_revision")) ||
-        (schema != "3" && file.has("draft", "disposition")) ||
-        (schema == "3" && !file.has("draft", "disposition")))
+        (schema != "3" && file.has("draft", "disposition")) || (schema == "3" && !file.has("draft", "disposition")))
         return Error::fail("Invalid draft identity");
     ContentImportDraft next;
     next.targetId = targetId;
@@ -429,8 +427,7 @@ ConfigSaveResult saveImportDraftDetailed(const std::filesystem::path &root, Cont
             unchanged.disposition = current.disposition;
             if (unchanged != current || draft.disposition == current.disposition)
                 return failed(Error::fail("Disposition change must preserve draft evidence"));
-        } else if (current.disposition != ContentDraftDisposition::kOpen ||
-                   draft.disposition != current.disposition) {
+        } else if (current.disposition != ContentDraftDisposition::kOpen || draft.disposition != current.disposition) {
             return failed(Error::fail("Draft requires explicit reopening"));
         }
         if (!current.reservedProfileId.empty() &&
@@ -446,15 +443,15 @@ ConfigSaveResult saveImportDraftDetailed(const std::filesystem::path &root, Cont
     } else if (!draft.revision.empty()) {
         return failed(Error::fail("Previously loaded draft is missing"));
     }
-    if (!file.loadedFile() &&
-        (!draft.reservedProfileId.empty() || draft.disposition != ContentDraftDisposition::kOpen ||
-         write != DraftWrite::kEdit))
+    if (!file.loadedFile() && (!draft.reservedProfileId.empty() ||
+                               draft.disposition != ContentDraftDisposition::kOpen || write != DraftWrite::kEdit))
         return failed(Error::fail("New draft cannot claim finalization or recovery state"));
     encodePortable(file, draft.portable);
     file.set("draft", "schema", "3");
     file.set("draft", "disposition",
-             draft.disposition == ContentDraftDisposition::kRetained ? "retained" :
-             draft.disposition == ContentDraftDisposition::kAbandoned ? "abandoned" : "open");
+             draft.disposition == ContentDraftDisposition::kRetained    ? "retained"
+             : draft.disposition == ContentDraftDisposition::kAbandoned ? "abandoned"
+                                                                        : "open");
     file.set("draft", "completed_revision", draft.completedProfileRevision);
     file.set("draft", "target", draft.targetId);
     file.set("draft", "id", draft.draftId);
@@ -497,15 +494,13 @@ Error checkImportTarget(const Config &config, const std::string &target, const C
         return Error::fail("Draft does not belong to the target");
     const auto engine = config.get(target, "engine");
     const auto game = config.get(target, "gameid");
-    if ((!engine.empty() && engine != draft.portable.engine) ||
-        (!game.empty() && game != draft.portable.game))
+    if ((!engine.empty() && engine != draft.portable.engine) || (!game.empty() && game != draft.portable.game))
         return Error::fail("Draft engine or game differs from target authority");
     std::vector<ContentProfileInventoryEntry> inventory;
     if (Error e = inspectContentProfileInventory(config, target, root, inventory))
         return e;
     if (!draft.reservedProfileId.empty()) {
-        if (config.has(target, "content.retired." + draft.reservedProfileId) &&
-            draft.completedProfileRevision.empty())
+        if (config.has(target, "content.retired." + draft.reservedProfileId) && draft.completedProfileRevision.empty())
             return Error::fail("Unfinished draft conflicts with retired profile identity");
         for (const auto &[key, value] : config.values(target))
             if (key.starts_with("content.migration.") && key.ends_with(".id") && value == draft.reservedProfileId)
@@ -518,11 +513,10 @@ Error checkImportTarget(const Config &config, const std::string &target, const C
 }
 
 Error materializeImportDraft(const std::filesystem::path &root, const ContentImportDraft &draft,
-                            std::string_view engine, std::string_view game,
-                            const std::vector<PortableModCandidate> &catalog, StoredContentProfile &out,
-                            ConfigSaveFault reservationFault, ConfigSaveFault profileFault,
-                            ConfigSaveFault completionFault, const Config *config,
-                            const std::string &target) {
+                             std::string_view engine, std::string_view game,
+                             const std::vector<PortableModCandidate> &catalog, StoredContentProfile &out,
+                             ConfigSaveFault reservationFault, ConfigSaveFault profileFault,
+                             ConfigSaveFault completionFault, const Config *config, const std::string &target) {
     ConfigOperationLock lifecycle;
     if (Error e = acquireContentTargetLock(root, draft.targetId, lifecycle))
         return e;
@@ -531,8 +525,7 @@ Error materializeImportDraft(const std::filesystem::path &root, const ContentImp
         return e;
     if (current.revision != draft.revision || current.portable != draft.portable ||
         current.selected != draft.selected || current.reservedProfileId != draft.reservedProfileId ||
-        current.completedProfileRevision != draft.completedProfileRevision ||
-        current.disposition != draft.disposition)
+        current.completedProfileRevision != draft.completedProfileRevision || current.disposition != draft.disposition)
         return Error::fail("Draft changed since inspection");
     if (current.disposition != ContentDraftDisposition::kOpen)
         return Error::fail("Draft requires explicit reopening");
@@ -644,10 +637,10 @@ Error materializeTargetContentImportDraft(const Config &config, const std::strin
 namespace {
 
 ConfigSaveResult updateImportProfile(const std::filesystem::path &root, const ContentImportDraft &draft,
-                                   std::string_view engine, std::string_view game,
-                                   const std::vector<PortableModCandidate> &catalog,
-                                   const StoredContentProfile &expected, StoredContentProfile &out,
-                                   const Config *config, const std::string &target, ConfigSaveFault fault) {
+                                     std::string_view engine, std::string_view game,
+                                     const std::vector<PortableModCandidate> &catalog,
+                                     const StoredContentProfile &expected, StoredContentProfile &out,
+                                     const Config *config, const std::string &target, ConfigSaveFault fault) {
     ConfigOperationLock lifecycle;
     if (Error e = acquireContentTargetLock(root, draft.targetId, lifecycle))
         return {ConfigSaveState::kFailed, std::move(e)};
@@ -661,8 +654,7 @@ ConfigSaveResult updateImportProfile(const std::filesystem::path &root, const Co
         return failed(std::move(e));
     if (current.revision != draft.revision || current.portable != draft.portable ||
         current.selected != draft.selected || current.reservedProfileId != draft.reservedProfileId ||
-        current.completedProfileRevision != draft.completedProfileRevision ||
-        current.disposition != draft.disposition)
+        current.completedProfileRevision != draft.completedProfileRevision || current.disposition != draft.disposition)
         return failed(Error::fail("Draft changed since inspection"));
     if (current.disposition != ContentDraftDisposition::kOpen)
         return failed(Error::fail("Draft requires explicit reopening"));
@@ -681,11 +673,11 @@ ConfigSaveResult updateImportProfile(const std::filesystem::path &root, const Co
         std::vector<ContentProfileInventoryEntry> inventory;
         if (Error e = inspectContentProfileInventory(*config, target, root, inventory))
             return failed(std::move(e));
-        const auto entry = std::find_if(inventory.begin(), inventory.end(), [&](const auto &item) {
-            return item.profile.profileId == existing.profileId;
-        });
+        const auto entry = std::find_if(inventory.begin(), inventory.end(),
+                                        [&](const auto &item) { return item.profile.profileId == existing.profileId; });
         if (entry == inventory.end() || !entry->primaryUsable ||
-            (entry->state != ContentProfileLifecycle::kInactive && entry->state != ContentProfileLifecycle::kSelected) ||
+            (entry->state != ContentProfileLifecycle::kInactive &&
+             entry->state != ContentProfileLifecycle::kSelected) ||
             entry->profile.revision != existing.revision)
             return failed(Error::fail("Destination profile requires lifecycle recovery"));
         if (Error e = config->checkRecoverableSnapshot())
@@ -709,11 +701,12 @@ Error updateProfileFromImportDraft(const std::filesystem::path &root, const Cont
     return updateImportProfile(root, draft, engine, game, catalog, expected, out, nullptr, {}, {}).error;
 }
 
-ConfigSaveResult updateTargetProfileFromImportDraft(
-    const Config &config, const std::string &target, const std::filesystem::path &root,
-    const ContentImportDraft &draft, std::string_view engine, std::string_view game,
-    const std::vector<PortableModCandidate> &catalog, const StoredContentProfile &expected,
-    StoredContentProfile &out, ConfigSaveFault fault) {
+ConfigSaveResult updateTargetProfileFromImportDraft(const Config &config, const std::string &target,
+                                                    const std::filesystem::path &root, const ContentImportDraft &draft,
+                                                    std::string_view engine, std::string_view game,
+                                                    const std::vector<PortableModCandidate> &catalog,
+                                                    const StoredContentProfile &expected, StoredContentProfile &out,
+                                                    ConfigSaveFault fault) {
     return updateImportProfile(root, draft, engine, game, catalog, expected, out, &config, target, std::move(fault));
 }
 
@@ -747,9 +740,9 @@ Error checkEmptyDraftReservation(const std::filesystem::path &root, const Conten
     return Error::success();
 }
 
-ConfigSaveResult changeDraftDisposition(const std::filesystem::path &root,
-                                        const ContentImportDraft &expected, ContentDraftDisposition disposition,
-                                        ContentImportDraft &out, ConfigSaveFault fault) {
+ConfigSaveResult changeDraftDisposition(const std::filesystem::path &root, const ContentImportDraft &expected,
+                                        ContentDraftDisposition disposition, ContentImportDraft &out,
+                                        ConfigSaveFault fault) {
     ConfigOperationLock lifecycle;
     if (Error e = acquireContentTargetLock(root, expected.targetId, lifecycle))
         return {ConfigSaveState::kFailed, std::move(e)};
@@ -766,7 +759,8 @@ ConfigSaveResult changeDraftDisposition(const std::filesystem::path &root,
         return failed(Error::fail("Current unfinished draft observation required"));
     if (disposition == current.disposition ||
         (disposition == ContentDraftDisposition::kRetained && current.disposition != ContentDraftDisposition::kOpen) ||
-        (disposition == ContentDraftDisposition::kAbandoned && current.disposition == ContentDraftDisposition::kAbandoned))
+        (disposition == ContentDraftDisposition::kAbandoned &&
+         current.disposition == ContentDraftDisposition::kAbandoned))
         return failed(Error::fail("Invalid draft disposition transition"));
     if (disposition == ContentDraftDisposition::kAbandoned ||
         current.disposition == ContentDraftDisposition::kAbandoned)
@@ -783,21 +777,18 @@ ConfigSaveResult changeDraftDisposition(const std::filesystem::path &root,
 
 } // namespace
 
-ConfigSaveResult retainContentImportDraft(const std::filesystem::path &root,
-                                          const ContentImportDraft &expected, ContentImportDraft &out,
-                                          ConfigSaveFault fault) {
+ConfigSaveResult retainContentImportDraft(const std::filesystem::path &root, const ContentImportDraft &expected,
+                                          ContentImportDraft &out, ConfigSaveFault fault) {
     return changeDraftDisposition(root, expected, ContentDraftDisposition::kRetained, out, std::move(fault));
 }
 
-ConfigSaveResult reopenContentImportDraft(const std::filesystem::path &root,
-                                          const ContentImportDraft &expected, ContentImportDraft &out,
-                                          ConfigSaveFault fault) {
+ConfigSaveResult reopenContentImportDraft(const std::filesystem::path &root, const ContentImportDraft &expected,
+                                          ContentImportDraft &out, ConfigSaveFault fault) {
     return changeDraftDisposition(root, expected, ContentDraftDisposition::kOpen, out, std::move(fault));
 }
 
-ConfigSaveResult abandonEmptyContentImportDraft(const std::filesystem::path &root,
-                                                const ContentImportDraft &expected, ContentImportDraft &out,
-                                                ConfigSaveFault fault) {
+ConfigSaveResult abandonEmptyContentImportDraft(const std::filesystem::path &root, const ContentImportDraft &expected,
+                                                ContentImportDraft &out, ConfigSaveFault fault) {
     return changeDraftDisposition(root, expected, ContentDraftDisposition::kAbandoned, out, std::move(fault));
 }
 
@@ -816,8 +807,8 @@ ConfigReconcileResult reconcileContentImportDraft(const std::filesystem::path &r
                                                     });
 }
 
-Error inspectContentTargetInventory(const Config &config, const std::string &target,
-                                    const std::filesystem::path &root, ContentTargetInventory &out) {
+Error inspectContentTargetInventory(const Config &config, const std::string &target, const std::filesystem::path &root,
+                                    ContentTargetInventory &out) {
     ContentTargetInventory next;
     if (Error e = inspectContentProfileInventory(config, target, root, next.profiles))
         return e;
@@ -893,29 +884,26 @@ Error inspectContentTargetInventory(const Config &config, const std::string &tar
                 const auto &profile = next.profiles[found->second];
                 const bool ordinary = profile.state == ContentProfileLifecycle::kInactive ||
                                       profile.state == ContentProfileLifecycle::kSelected;
-                const bool retiredComplete = profile.state == ContentProfileLifecycle::kRetired &&
-                                             !draft.completedProfileRevision.empty();
+                const bool retiredComplete =
+                    profile.state == ContentProfileLifecycle::kRetired && !draft.completedProfileRevision.empty();
                 if (!profile.primaryUsable || !profile.legacyId.empty() || (!ordinary && !retiredComplete)) {
                     entry.diagnostic = "Reserved draft profile requires lifecycle recovery";
                 } else if (!draft.completedProfileRevision.empty()) {
                     entry.state = ContentDraftLifecycle::kCompleted;
                 } else {
                     const auto &choices = profile.profile.choices;
-                    const auto native = draft.portable.nativeIndex
-                                            ? draft.selected[*draft.portable.nativeIndex] : std::string{};
-                    const bool matches = profile.profile.name == draft.portable.name &&
-                                         choices.enabledMods == draft.selected &&
-                                         choices.officialContent == draft.portable.officialContent &&
-                                         choices.nativeMod == native;
-                    entry.state = matches ? ContentDraftLifecycle::kMatchingProfile
-                                          : ContentDraftLifecycle::kDivergent;
+                    const auto native =
+                        draft.portable.nativeIndex ? draft.selected[*draft.portable.nativeIndex] : std::string{};
+                    const bool matches =
+                        profile.profile.name == draft.portable.name && choices.enabledMods == draft.selected &&
+                        choices.officialContent == draft.portable.officialContent && choices.nativeMod == native;
+                    entry.state = matches ? ContentDraftLifecycle::kMatchingProfile : ContentDraftLifecycle::kDivergent;
                     if (!matches)
                         entry.diagnostic = "Reserved profile differs from draft choices";
                 }
             }
         }
-        if (draft.disposition == ContentDraftDisposition::kRetained &&
-            entry.state != ContentDraftLifecycle::kBlocked)
+        if (draft.disposition == ContentDraftDisposition::kRetained && entry.state != ContentDraftLifecycle::kBlocked)
             entry.state = ContentDraftLifecycle::kRetained;
         else if (draft.disposition == ContentDraftDisposition::kAbandoned) {
             if (Error e = checkEmptyDraftReservation(root, draft)) {
@@ -949,8 +937,7 @@ Error collectDraftProfileReservations(const std::filesystem::path &root, std::st
     return Error::success();
 }
 
-Error checkDraftProfileUse(const std::filesystem::path &root, std::string_view targetId,
-                           std::string_view profileId) {
+Error checkDraftProfileUse(const std::filesystem::path &root, std::string_view targetId, std::string_view profileId) {
     if (!validLocalContentId(profileId))
         return Error::fail("Invalid profile identity for draft check");
     // The synthetic target is only an inventory locator, not selection authority.
@@ -1135,9 +1122,8 @@ Error inspectManagedModReferences(const std::filesystem::path &main, const std::
 }
 
 ConfigSaveResult removeUnreferencedLocalMod(const std::filesystem::path &registryPath,
-                                           const std::filesystem::path &main,
-                                           const std::filesystem::path &root,
-                                           const LocalModRecord &expected, ConfigSaveFault fault) {
+                                            const std::filesystem::path &main, const std::filesystem::path &root,
+                                            const LocalModRecord &expected, ConfigSaveFault fault) {
     const auto failed = [](Error e) { return ConfigSaveResult{ConfigSaveState::kFailed, std::move(e)}; };
     // Hold every currently observed target lock across the reference scan
     // and registry publication. Callers still exclude creation of new

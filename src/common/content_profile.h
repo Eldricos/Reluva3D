@@ -101,7 +101,14 @@ Error listStoredContentProfiles(const std::filesystem::path &root, std::string_v
 
 /** Saved profile lifecycle classification, independent of runtime compatibility. */
 enum class ContentProfileLifecycle {
-    kInactive, kSelected, kIncompleteMigration, kRetainedMigration, kBlocked, kReserved, kAbandoned, kRetired
+    kInactive,
+    kSelected,
+    kIncompleteMigration,
+    kRetainedMigration,
+    kBlocked,
+    kReserved,
+    kAbandoned,
+    kRetired
 };
 
 struct ContentProfileInventoryEntry {
@@ -116,8 +123,7 @@ struct ContentProfileInventoryEntry {
  * Unusable rows carry identity but no usable choices. Ambiguous operation
  * metadata blocks the inventory. Output is unchanged on error.
  */
-Error inspectContentProfileInventory(const Config &config, const std::string &target,
-                                     const std::filesystem::path &root,
+Error inspectContentProfileInventory(const Config &config, const std::string &target, const std::filesystem::path &root,
                                      std::vector<ContentProfileInventoryEntry> &out);
 
 /** Inspect embedded choices and framed migration mappings in one main generation.
@@ -142,15 +148,14 @@ Error inspectStoredModReferences(const std::filesystem::path &root, std::string_
 /** Acquire the shared target lifecycle lock before a multi-file operation.
  * Target directory must already exist. Cooperating callers must use the same root.
  */
-Error acquireContentTargetLock(const std::filesystem::path &root, std::string_view targetId,
-                               ConfigOperationLock &lock);
+Error acquireContentTargetLock(const std::filesystem::path &root, std::string_view targetId, ConfigOperationLock &lock);
 
 /** Collect occupied profile identities from filesystem and draft evidence.
  * The optional main snapshot also contributes embedded migration and selection IDs.
  * Callers exclude competing writers; this is not a reservation lock.
  */
-Error collectOccupiedProfileIds(const std::filesystem::path &root, std::string_view targetId,
-                                const Config *config, std::set<std::string> &out);
+Error collectOccupiedProfileIds(const std::filesystem::path &root, std::string_view targetId, const Config *config,
+                                std::set<std::string> &out);
 
 /** Create an inactive profile with a fresh ID, without changing selection. */
 Error createStoredContentProfile(const std::filesystem::path &root, std::string_view targetId, std::string_view name,
@@ -159,20 +164,19 @@ Error createStoredContentProfile(const std::filesystem::path &root, std::string_
 /** Create an inactive profile using current main configuration authority.
  * Caller coordinates main, profile and draft writers throughout.
  */
-Error createTargetContentProfile(const Config &config, const std::string &target,
-                                 const std::filesystem::path &root, std::string_view name,
-                                 const ContentProfile &choices, StoredContentProfile &out);
+Error createTargetContentProfile(const Config &config, const std::string &target, const std::filesystem::path &root,
+                                 std::string_view name, const ContentProfile &choices, StoredContentProfile &out);
 
 /** Retire an explicitly inspected inactive profile without deleting its
  * configuration, identity or persistent data. Reopening is explicit.
  * Caller excludes generic main/profile writers and active sessions.
  */
 ConfigSaveResult retireTargetContentProfile(Config &config, const std::string &target,
-                                            const std::filesystem::path &root,
-                                            const StoredContentProfile &expected, ConfigSaveFault fault = {});
+                                            const std::filesystem::path &root, const StoredContentProfile &expected,
+                                            ConfigSaveFault fault = {});
 ConfigSaveResult reopenRetiredContentProfile(Config &config, const std::string &target,
-                                             const std::filesystem::path &root,
-                                             const StoredContentProfile &expected, ConfigSaveFault fault = {});
+                                             const std::filesystem::path &root, const StoredContentProfile &expected,
+                                             ConfigSaveFault fault = {});
 
 /** Copy a current saved revision into a fresh inactive profile. */
 Error duplicateStoredContentProfile(const std::filesystem::path &root, const StoredContentProfile &source,
@@ -183,15 +187,14 @@ Error duplicateStoredContentProfile(const std::filesystem::path &root, const Sto
  * Output changes only after committed publication.
  */
 ConfigSaveResult renameTargetContentProfile(const Config &config, const std::string &target,
-                                           const std::filesystem::path &root,
-                                           const StoredContentProfile &expected, std::string_view name,
-                                           StoredContentProfile &out, ConfigSaveFault fault = {});
+                                            const std::filesystem::path &root, const StoredContentProfile &expected,
+                                            std::string_view name, StoredContentProfile &out,
+                                            ConfigSaveFault fault = {});
 
 /** Duplicate a current ordinary profile, refusing incomplete migration sources.
  * The caller coordinates other main/profile writers.
  */
-Error duplicateTargetContentProfile(const Config &config, const std::string &target,
-                                    const std::filesystem::path &root,
+Error duplicateTargetContentProfile(const Config &config, const std::string &target, const std::filesystem::path &root,
                                     const StoredContentProfile &expected, std::string_view name,
                                     StoredContentProfile &out);
 

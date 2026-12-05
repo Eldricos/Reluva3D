@@ -102,6 +102,5 @@ private:
     SECURITY_ATTRIBUTES _attributes{};
 };
 
-
 } // namespace reluva
 #endif

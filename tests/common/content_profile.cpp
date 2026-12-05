@@ -2156,8 +2156,8 @@ void testCheckedProfileActivation(const std::filesystem::path &tmp) {
     CHECK(config.has("game", "content.active_profile"));
     CHECK(config.get("game", "content.active_profile").empty());
     CHECK(retireTargetContentProfile(config, "game", tmp, profile, [](ConfigSavePoint point) {
-        return point == ConfigSavePoint::kSerialize;
-    }).error);
+              return point == ConfigSavePoint::kSerialize;
+          }).error);
     CHECK(!config.has("game", "content.retired." + profile.profileId));
     CHECK(!retireTargetContentProfile(config, "game", tmp, profile).error);
     CHECK(activateStoredContentProfile(config, "game", tmp, profile.profileId, profile.revision));
@@ -2383,8 +2383,8 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     CHECK(privateNested.state == ContentSavePublicationState::kPublished);
     CHECK(contentStorageDetail::privateSaveEntryMatches(root / "private-nested" / "nested", true, security));
     CHECK(contentStorageDetail::privateSaveEntryMatches(root / "private-nested" / "nested" / "deeper", true, security));
-    CHECK(contentStorageDetail::privateSaveEntryMatches(
-        root / "private-nested" / "nested" / "deeper" / "converted.dat", false, security));
+    CHECK(contentStorageDetail::privateSaveEntryMatches(root / "private-nested" / "nested" / "deeper" / "converted.dat",
+                                                        false, security));
 #else
     const auto privateMask = std::filesystem::perms::group_all | std::filesystem::perms::others_all;
     CHECK((std::filesystem::status(root / "published").permissions() & privateMask) == std::filesystem::perms::none);
@@ -2526,39 +2526,43 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     CHECK(unrecorded.state == ContentSavePublicationState::kIncomplete);
     CHECK(!std::filesystem::exists(interruptedReceipt.path));
     CHECK(inspectSaveCompletionReceipt(interruptedReceipt, paths.saves, root / "unrecorded", {}, prepared, 64));
-    CHECK(reconcileSaveCompletionReceipt(interruptedReceipt, paths.saves, root / "unrecorded", {}, prepared, 64)
-              .state == ConfigReconcileState::kNoTransaction);
+    CHECK(
+        reconcileSaveCompletionReceipt(interruptedReceipt, paths.saves, root / "unrecorded", {}, prepared, 64).state ==
+        ConfigReconcileState::kNoTransaction);
     CHECK(!std::filesystem::exists(interruptedReceipt.path));
-    const ContentSaveReceipt pendingReceipt{root / "receipts" / (std::string(32, 'f') + ".ini"),
-                                             std::string(32, 'f')};
+    const ContentSaveReceipt pendingReceipt{root / "receipts" / (std::string(32, 'f') + ".ini"), std::string(32, 'f')};
     const auto pendingPublication = publishContentSaveMigration(
         paths.saves, root / "pending-receipt", {}, observation, prepared, 64, {}, &pendingReceipt,
         [](ConfigSavePoint point) { return point == ConfigSavePoint::kFinalize; });
     CHECK(pendingPublication.state == ContentSavePublicationState::kIncomplete);
     CHECK(inspectSaveCompletionReceipt(pendingReceipt, paths.saves, root / "pending-receipt", {}, prepared, 64));
-    CHECK(reconcileSaveCompletionReceipt(pendingReceipt, paths.saves, root / "pending-receipt", {},
-                                         differentEvidence, 64).state == ConfigReconcileState::kBlocked);
+    CHECK(
+        reconcileSaveCompletionReceipt(pendingReceipt, paths.saves, root / "pending-receipt", {}, differentEvidence, 64)
+            .state == ConfigReconcileState::kBlocked);
     CHECK(publishContentSaveMigration(paths.saves, root / "pending-reuse", {}, observation, prepared, 64, {},
-                                      &pendingReceipt).state == ContentSavePublicationState::kRefused);
+                                      &pendingReceipt)
+              .state == ContentSavePublicationState::kRefused);
     CHECK(!std::filesystem::exists(root / "pending-reuse"));
-    CHECK(reconcileSaveCompletionReceipt(pendingReceipt, paths.saves, root / "pending-receipt", {}, prepared, 64)
-              .state == ConfigReconcileState::kCompleted);
+    CHECK(
+        reconcileSaveCompletionReceipt(pendingReceipt, paths.saves, root / "pending-receipt", {}, prepared, 64).state ==
+        ConfigReconcileState::kCompleted);
     CHECK(!inspectSaveCompletionReceipt(pendingReceipt, paths.saves, root / "pending-receipt", {}, prepared, 64));
-    CHECK(reconcileSaveCompletionReceipt(pendingReceipt, paths.saves, root / "pending-receipt", {}, prepared, 64)
-              .state == ConfigReconcileState::kNoTransaction);
+    CHECK(
+        reconcileSaveCompletionReceipt(pendingReceipt, paths.saves, root / "pending-receipt", {}, prepared, 64).state ==
+        ConfigReconcileState::kNoTransaction);
     // The exact-evidence format accepts output beyond the former 1 MiB cap.
-    const ContentSaveReceipt largeReceipt{root / "receipts" / (std::string(32, 'a') + ".ini"),
-                                          std::string(32, 'a')};
+    const ContentSaveReceipt largeReceipt{root / "receipts" / (std::string(32, 'a') + ".ini"), std::string(32, 'a')};
     auto largeOutput = prepared;
     largeOutput[0].bytes.resize(1024 * 1024 + 1, 0x5a);
     const uint64_t largeBudget = 2 * 1024 * 1024;
-    CHECK(publishContentSaveMigration(paths.saves, root / "large-receipt", {}, observation, largeOutput,
-                                      largeBudget, {}, &largeReceipt).state == ContentSavePublicationState::kPublished);
-    CHECK(!inspectSaveCompletionReceipt(largeReceipt, paths.saves, root / "large-receipt", {}, largeOutput,
-                                        largeBudget));
+    CHECK(publishContentSaveMigration(paths.saves, root / "large-receipt", {}, observation, largeOutput, largeBudget,
+                                      {}, &largeReceipt)
+              .state == ContentSavePublicationState::kPublished);
+    CHECK(
+        !inspectSaveCompletionReceipt(largeReceipt, paths.saves, root / "large-receipt", {}, largeOutput, largeBudget));
     largeOutput[0].bytes.back() ^= 1;
-    CHECK(inspectSaveCompletionReceipt(largeReceipt, paths.saves, root / "large-receipt", {}, largeOutput,
-                                       largeBudget));
+    CHECK(
+        inspectSaveCompletionReceipt(largeReceipt, paths.saves, root / "large-receipt", {}, largeOutput, largeBudget));
     const auto beforeCompletion = publishContentSaveMigration(
         paths.saves, root / "before-completion", {}, observation, prepared, 64,
         [](ContentSavePublicationPoint point) { return point == ContentSavePublicationPoint::kBeforeCompletion; });
@@ -2779,8 +2783,9 @@ void testMigration(const std::filesystem::path &tmp) {
     CHECK(duplicateTargetContentProfile(retry, "game", root, unfinished, "Forbidden", edited));
     CHECK(edited.profileId == ordinary.profileId && edited.name == ordinary.name);
     const auto originalOrdinary = ordinary;
-    CHECK(renameTargetContentProfile(retry, "game", root, ordinary, "Renamed", edited,
-        [](ConfigSavePoint point) { return point == ConfigSavePoint::kSerialize; }).error);
+    CHECK(renameTargetContentProfile(retry, "game", root, ordinary, "Renamed", edited, [](ConfigSavePoint point) {
+              return point == ConfigSavePoint::kSerialize;
+          }).error);
     CHECK(edited.revision == ordinary.revision);
     CHECK(!renameTargetContentProfile(retry, "game", root, ordinary, "Renamed", edited).error);
     CHECK(edited.profileId == ordinary.profileId && edited.revision != ordinary.revision);
