@@ -1879,6 +1879,25 @@ This supplements B2, C6, C8 and F4 evidence once executed.
 CI 47487490307 on 5c0ffaf was queued at inspection. No current
 candidate pass or owner disposition is claimed.
 
+### R1 reference and quarantine postconditions
+
+Commits 696d9f8 and 9c05a08 strengthen draft and profile
+reference inspection on oversized previous generations.
+The combined reference scan preserves both true and false caller
+sentinels on failure; draft reference identity and profile reference
+count are checked. Fixture restoration permits inspection again.
+
+Commits c57554b and 00d2ac1 require the original primary and
+previous paths to be absent after committed oversized quarantine.
+Preserved size and retained state checks remain. The profile
+reference fixture uses an explicit absolute path for path resolution.
+These are B2/C6/C8/F4 regression improvements, not production
+changes or new execution evidence.
+
+CI 47487722458 on 9c05a08 was queued at inspection.
+The verified baseline remains c9754a7. Do not infer current
+candidate success or owner acceptance from these additions.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
