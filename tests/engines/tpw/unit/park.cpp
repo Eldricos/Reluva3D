@@ -691,6 +691,7 @@ void testUpkeep(const std::filesystem::path &tmp) {
         waiting = park.waitingAt(q);
     }
     CHECK(waiting && park.board(q, waiting) && park.objects()[0].broken && park.objects()[0].users == 1);
+    CHECK(park.engineerJob(0).job == Park::EngineerJob::kRepair);
     CHECK(park.letOff(q, waiting));
     bool sent = false;
     for (int t = 0; t < 600 && park.objects()[0].broken; ++t) {
@@ -699,6 +700,7 @@ void testUpkeep(const std::filesystem::path &tmp) {
         CHECK(park.waitingAt(q) == 0 || !park.objects()[0].broken);
     }
     CHECK(sent && !park.objects()[0].broken && park.objects()[0].repair == 100 && !park.objects()[0].engineer);
+    CHECK(park.engineerJob(0).job == Park::EngineerJob::kNone);
 
     // Closed, none get on either.
     park.setOpen(0, false);
@@ -843,9 +845,17 @@ void testResearch(const std::filesystem::path &tmp) {
     const int before = park.cash();
     CHECK(park.upgrade(0) == Park::Upgrading::kStarted && park.cash() == before - 300);
     CHECK(park.upgrade(0) == Park::Upgrading::kBusy);
-    for (int t = 0; t < 100 && park.objects()[0].level == 0; ++t)
+    // The engineer's sent to it, and its days count from when they're there.
+    CHECK(park.objects()[0].upgrader == engineer && !park.objects()[0].upgradeBegun);
+    CHECK(park.engineerJob(0).job == Park::EngineerJob::kUpgrade &&
+          park.engineerJob(0).state == Park::JobState::kOnTheWay);
+    bool begun = false;
+    for (int t = 0; t < 100 && park.objects()[0].level == 0; ++t) {
         park.advance(1000);
-    CHECK(park.objects()[0].level == 1 && park.levelOf(0)->capacity == 12);
+        begun = begun || park.engineerJob(0).state == Park::JobState::kInProgress;
+    }
+    CHECK(begun && park.objects()[0].level == 1 && park.levelOf(0)->capacity == 12);
+    CHECK(park.engineerJob(0).job == Park::EngineerJob::kNone && !park.objects()[0].upgrader);
     CHECK(park.upgrade(0) == Park::Upgrading::kFullyUpgraded);
 
     // Months gone by: the scientist the more experienced by 600 a month.

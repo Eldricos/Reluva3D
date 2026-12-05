@@ -819,7 +819,7 @@ int cmdWindowShot(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool tpw window-shot <game folder> <world folder> <out.png> "
-            "<attraction|shop|kiosk|promote|gates|upgrade|staff|list|training|finance|demand|menu|lab|projects|assign|summary|rename|stats|loans|owing|portfolio|prices|report|visitors|visitor|visitorlist|attractions|parkstats|awards|messages|gamemenu|map|map-layers|opinion|opinions|overview|advisor|save|load|options|options-sound|options-game|activate|ability|employee|newplayer> [seconds] [-mission <n>]\n");
+            "<attraction|repair|shop|kiosk|promote|gates|upgrade|staff|list|training|finance|demand|menu|lab|projects|assign|summary|rename|stats|loans|owing|portfolio|prices|report|visitors|visitor|visitorlist|attractions|parkstats|awards|messages|gamemenu|map|map-layers|opinion|opinions|overview|advisor|save|load|options|options-sound|options-game|activate|ability|employee|newplayer> [seconds] [-mission <n>]\n");
         return 2;
     }
     reluva::SearchSet files;
@@ -904,7 +904,10 @@ int cmdWindowShot(int argc, char **argv) {
                 }
         screen.openAttraction(park, ride);
     }
-    if (which == "attraction" || which == "shop")
+    // An engineer called to the robot, on their way: the striped panel over its model.
+    if (which == "repair")
+        park.callEngineer(ride);
+    if (which == "attraction" || which == "repair" || which == "shop")
         screen.attractionWindow().open(park, ride, screen.nameOf(park, ride), screen.modelOf(park, ride));
     else if (which == "gates")
         screen.gateWindow().open();
@@ -1166,7 +1169,7 @@ const Commands kCommands(
          "draw the Hire Staff window over a new park, on a tab, a row chosen, to a PNG, and list the candidates",
          cmdHireShot},
         {"window-shot",
-         "<game folder> <world folder> <out.png> <attraction|gates|upgrade|staff|list|training|finance|demand|menu|lab|projects|assign|summary|rename|stats|loans|owing|portfolio|prices|report|visitors|visitor|visitorlist|attractions|parkstats|awards|messages|gamemenu|map|map-layers|opinion|opinions|overview|advisor|save|load|options|options-sound|options-game|activate|ability|employee|newplayer> [seconds] [-mission <n>]",
+         "<game folder> <world folder> <out.png> <attraction|repair|gates|upgrade|staff|list|training|finance|demand|menu|lab|projects|assign|summary|rename|stats|loans|owing|portfolio|prices|report|visitors|visitor|visitorlist|attractions|parkstats|awards|messages|gamemenu|map|map-layers|opinion|opinions|overview|advisor|save|load|options|options-sound|options-game|activate|ability|employee|newplayer> [seconds] [-mission <n>]",
          "draw one of the park's smaller windows over a new park, its staff one of each kind, run on, to a PNG",
          cmdWindowShot},
         {"sign-shot", "<game folder> <world folder> <out.png>",

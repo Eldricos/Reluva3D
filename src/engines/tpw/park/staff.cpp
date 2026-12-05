@@ -246,13 +246,20 @@ const Park::StaffMember *Park::staffMember(int id) const {
     return nullptr;
 }
 
-void Park::fire(int id) {
+// Their jobs on the attractions left for another to be sent to.
+void Park::letGo(int id) {
     for (PlacedObject &o : _objects) {
         if (o.engineer == id)
             o.engineer = 0;
         if (o.gardener == id)
             o.gardener = 0;
+        if (o.upgrader == id)
+            o.upgrader = 0;
     }
+}
+
+void Park::fire(int id) {
+    letGo(id);
     _demands.erase(std::remove_if(_demands.begin(), _demands.end(), [&](const WageDemand &d) { return d.staff == id; }),
                    _demands.end());
     _staff.erase(std::remove_if(_staff.begin(), _staff.end(), [&](const StaffMember &m) { return m.id == id; }),
@@ -275,12 +282,7 @@ bool Park::moveStaff(int id, const Cell &cell) {
             continue;
         if (m.doing != StaffDoing::kWorking)
             return false;
-        for (PlacedObject &o : _objects) {
-            if (o.engineer == id)
-                o.engineer = 0;
-            if (o.gardener == id)
-                o.gardener = 0;
-        }
+        letGo(id);
         const gfx::Vec3 at = cellCentre(cell);
         m.x = at[0];
         m.z = at[2];
@@ -481,11 +483,13 @@ Park::Cell Park::pathBeside(size_t object) const {
     return best;
 }
 
-int Park::nearestFree(StaffKind kind, const Cell &to) const {
+// Of those about their work, not sent anywhere; with an ability, of those who have it.
+int Park::nearestFree(StaffKind kind, const Cell &to, int ability) const {
     int best = 0;
     int nearest = INT_MAX;
     for (const StaffMember &m : _staff) {
-        if (m.kind != kind || m.doing != StaffDoing::kWorking || m.target >= 0 || m.working)
+        if (m.kind != kind || m.doing != StaffDoing::kWorking || m.target >= 0 || m.working ||
+            (ability && m.ability != ability))
             continue;
         const int d = std::abs(m.cell.x - to.x) + std::abs(m.cell.y - to.y);
         if (d < nearest) {
@@ -511,6 +515,40 @@ void Park::callEngineer(size_t object) {
             sendTo(m, int(object), StaffDoing::kWorking);
             _objects[object].engineer = id;
         }
+}
+
+// The recording's upgrade bought waits "for an available engineer", then
+// one "is on his way" (ch012 13:54, 14:17): one trained in Ride Upgrading,
+// as buying it asks (guessed).
+void Park::callUpgrader(size_t object) {
+    if (object >= _objects.size() || _objects[object].upgrader || _objects[object].upgradeBegun)
+        return;
+    const int id = nearestFree(StaffKind::kEngineer, pathBeside(object), kRideUpgrading);
+    for (StaffMember &m : _staff)
+        if (m.id == id) {
+            sendTo(m, int(object), StaffDoing::kWorking);
+            _objects[object].upgrader = id;
+        }
+}
+
+Park::JobNotice Park::engineerJob(size_t object) const {
+    if (object >= _objects.size())
+        return {};
+    const PlacedObject &o = _objects[object];
+    const bool upgrade = o.upgrading > 0;
+    if (!upgrade && !o.broken && !o.engineer)
+        return {};
+    const EngineerJob job = upgrade ? EngineerJob::kUpgrade : EngineerJob::kRepair;
+    if (upgrade && o.upgradeBegun)
+        return {job, JobState::kInProgress};
+    if (const StaffMember *m = staffMember(upgrade ? o.upgrader : o.engineer))
+        return {job, m->working && m->target == int(object) ? JobState::kInProgress : JobState::kOnTheWay};
+    if (striking(StaffKind::kEngineer))
+        return {job, JobState::kStrike};
+    const bool any = std::any_of(_staff.begin(), _staff.end(), [&](const StaffMember &m) {
+        return m.kind == StaffKind::kEngineer && (!upgrade || m.ability == kRideUpgrading);
+    });
+    return {job, any ? JobState::kWaiting : JobState::kNoEngineers};
 }
 
 bool Park::callJanitor(const Cell &cell) {
@@ -586,7 +624,8 @@ void Park::wear(size_t object) {
 
 // Each day: plants dry; a ride worn below RideBreakDown.Imminent ("call
 // engineer automatically when repairstate falls below this", its comment
-// says), or broken, has an engineer sent, if one's free.
+// says), or broken, has an engineer sent, if one's free; one with an
+// upgrade bought, an engineer trained to make it.
 void Park::objectsDay() {
     for (size_t i = 0; i < _objects.size(); ++i) {
         PlacedObject &o = _objects[i];
@@ -597,6 +636,8 @@ void Park::objectsDay() {
             o.water = std::max(0.0f, o.water - 100 / kDryingDays);
         if ((o.broken || (a->wearRate > 0 && o.repair < _constants.breakdownImminent)) && !o.engineer)
             callEngineer(i);
+        if (o.upgrading > 0)
+            callUpgrader(i);
     }
 }
 
@@ -722,7 +763,7 @@ void Park::staffWay(StaffMember &m) {
     m.cell = ways[mix(uint32_t(m.id) * 7919u + uint32_t(m.walked)) % count];
 }
 
-// A job done: litter swept, a ride mended, a plant watered.
+// A job done: litter swept, a ride mended, an upgrade begun, a plant watered.
 void Park::finishWork(StaffMember &m) {
     m.working = false;
     if (m.kind == StaffKind::kJanitor) {
@@ -742,6 +783,11 @@ void Park::finishWork(StaffMember &m) {
             o.repair = 100;
             o.broken = false;
             o.engineer = 0;
+            m.energy = std::max(0.0f, m.energy - kMendingEnergy);
+        }
+        if (m.kind == StaffKind::kEngineer && o.upgrader == m.id) {
+            o.upgrader = 0;
+            o.upgradeBegun = true;
             m.energy = std::max(0.0f, m.energy - kMendingEnergy);
         }
         if (m.kind == StaffKind::kGardener && o.gardener == m.id) {
@@ -985,12 +1031,7 @@ void Park::staffMonth() {
                     m.doing = StaffDoing::kStriking;
                     m.working = false;
                     m.route.clear();
-                    if (m.target >= 0 && size_t(m.target) < _objects.size()) {
-                        if (_objects[size_t(m.target)].engineer == m.id)
-                            _objects[size_t(m.target)].engineer = 0;
-                        if (_objects[size_t(m.target)].gardener == m.id)
-                            _objects[size_t(m.target)].gardener = 0;
-                    }
+                    letGo(m.id);
                     m.target = -1;
                     const Cell &from = _constants.strikeFrom;
                     const Cell &size = _constants.strikeSize;

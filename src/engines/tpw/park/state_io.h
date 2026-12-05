@@ -257,6 +257,8 @@ void io(A &a, Park::PlacedObject &o) {
     io(a, o.placedDay);
     io(a, o.level);
     io(a, o.upgrading);
+    io(a, o.upgrader);
+    io(a, o.upgradeBegun);
     io(a, o.name);
     io(a, o.prebuilt);
     io(a, o.active);

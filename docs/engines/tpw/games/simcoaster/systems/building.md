@@ -458,6 +458,32 @@ broken, an engineer is called ([staff.md](staff.md#their-work)), who
 mends it whole. Closed, none get on either, and its script is told in
 `VAR_RIDECLOSED`.
 
+### The striped panel
+
+While an engineer's job on a ride waits, the window covers its model
+with `ui/chev`, the game's own yellow-and-black striped panel, 165 ×
+58, at (86, 137) over the model's frame and the stats' box's edge, and
+says how the job stands in two lines of blue (about (80, 96, 184))
+centred on it *(confirmed)*:
+
+- the second recording's Wheel Deal, "UPGRADE: Waiting for an available
+  engineer" (`UITEXT` 880, `ch012` 13:54) and "UPGRADE: Engineer is on
+  his way" (879, 14:17);
+- its Pipworks Plunge, its state of repair near empty, "REPAIR: Engineer
+  is on his way" (891, `ch013` 1:19).
+
+The strings go on for each job, an upgrade from 879, a repair from 891:
+the engineer on his way, waiting for one, the engineers on strike, "You
+don't have any engineers!", and in progress (UITEXT 879 to 883, 891 to
+895) *(confirmed)*. When each shows is guessed. Reluva shows an upgrade's
+once it's bought, and in progress once its engineer is there. A repair's
+shows while the ride is broken or an engineer is called to it, and is in
+progress while they're at it. "You don't have any" means, for an
+upgrade, none trained in Ride Upgrading. The strings' cleaning panel
+(884 to 889), and those for a ride closed, broken down, condemned, its
+track or line unfinished, or closed in the weather (875 to 878, 896 to
+909), aren't shown: the recordings show none.
+
 ## In Reluva
 
 `Attractions` (`src/engines/tpw/park/attractions.cpp`) reads a world's

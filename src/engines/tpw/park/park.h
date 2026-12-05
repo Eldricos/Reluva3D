@@ -429,6 +429,22 @@ public:
      */
     bool callJanitor(const Cell &cell);
     void cancelEngineer(size_t object);
+
+    /** An engineer's job on an attraction, as the striped panel over its model says. */
+    enum class EngineerJob : uint8_t { kNone, kUpgrade, kRepair };
+    /** How far the job's got: UITEXT's order from 879 for an upgrade, 891 for a repair. */
+    enum class JobState : uint8_t { kOnTheWay, kWaiting, kStrike, kNoEngineers, kInProgress };
+    /** An attraction's engineer's job and how far it's got. */
+    struct JobNotice {
+        EngineerJob job = EngineerJob::kNone;
+        JobState state = JobState::kWaiting;
+    };
+    /**
+     * The job an attraction is waiting on: an upgrade bought, else a
+     * repair while it's broken or an engineer is called to it.
+     */
+    JobNotice engineerJob(size_t object) const;
+
     /** Sends the nearest gardener free to water a plant. */
     void callGardener(size_t object);
     /** Opens or closes an attraction to visitors. */
@@ -450,7 +466,8 @@ public:
     /**
      * Buys an object's next level: researched first where it costs
      * research, an engineer trained in Ride Upgrading in the park, its
-     * CostOfUpgrade paid; closed for its DurationOfUpgrade the while.
+     * CostOfUpgrade paid; closed till it's made. One trained so is sent
+     * to it, and its DurationOfUpgrade runs from when they get there.
      */
     Upgrading upgrade(size_t object);
     /** Stops an upgrade being made, its cost given back. */
@@ -751,11 +768,13 @@ public:
         int lastGoods = 0;
         int profit = 0; // to date: takings less costs and goods, its months closed
         uint32_t placedDay = 0;
-        int level = 0;         // its upgrades bought, 0 to 2
-        float upgrading = 0;   // days left of an upgrade being made; 0 for none
-        std::string name;      // the player's name for it; empty for its own
-        bool prebuilt = false; // the prebuilt park's, there as it opened
-        bool active = true;    // a special ride: activated, and so open
+        int level = 0;             // its upgrades bought, 0 to 2
+        float upgrading = 0;       // days left of an upgrade bought; 0 for none
+        int upgrader = 0;          // the engineer sent to make it; 0 for none
+        bool upgradeBegun = false; // they've got there, and its days count down
+        std::string name;          // the player's name for it; empty for its own
+        bool prebuilt = false;     // the prebuilt park's, there as it opened
+        bool active = true;        // a special ride: activated, and so open
         // A track ride's track: its blocks' first cells, from the one
         // beside it round; and whether they close the circuit.
         std::vector<Cell> track;
@@ -1340,7 +1359,9 @@ private:
     void objectsDay();
     void wear(size_t object);
     Cell pathBeside(size_t object) const;
-    int nearestFree(StaffKind kind, const Cell &to) const;
+    int nearestFree(StaffKind kind, const Cell &to, int ability = 0) const;
+    void callUpgrader(size_t object);
+    void letGo(int id);
     int findObject(bool (*what)(const Attractions::Attraction &)) const;
     void sendTo(StaffMember &m, int object, StaffDoing doing);
     void finishWork(StaffMember &m);

@@ -91,8 +91,14 @@ An attraction's levels are its `Upgrades[0]` to `[2]`, each with its own
 - the park has an engineer trained in Ride Upgrading (`UITEXT` 11);
   Reluva's engineers learn it from any training *(guessed)*.
 
-It's made over its `DurationOfUpgrade` (2 to 4) by 10 days *(guessed)*,
-and may be cancelled ("Cancel upgrade to level {3}", 127, in the Buy
+Bought, it waits "for an available engineer" (`UITEXT` 880), then one
+"is on his way" (879): the second recording's Wheel Deal, its upgrade
+bought at `ch012` 13:54, its engineer on his way at 14:17
+*(confirmed)*. Reluva sends the nearest engineer free who's trained in
+Ride Upgrading, the next day if none is free *(guessed)*, and the
+upgrade is made over its `DurationOfUpgrade` (2 to 4) by 10 days from
+when they get there *(guessed)*; the attraction is closed from when it's
+bought, as before. It may be cancelled ("Cancel upgrade to level {3}", 127, in the Buy
 upgrade window) for the money back. Then the attraction is
 at the level: its window says "Upgraded to level {3}" (38) where it said
 "Not Upgraded" (37), and its script gets the level's capacity and

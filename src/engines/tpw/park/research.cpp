@@ -63,6 +63,7 @@ Park::Upgrading Park::upgrade(size_t object) {
     book(Ledger::kBuilding, next->cost);
     o.costs += next->cost;
     o.upgrading = std::max(1.0f, float(next->days) * kUpgradeDays);
+    callUpgrader(object);
     return Upgrading::kStarted;
 }
 
@@ -75,6 +76,14 @@ void Park::cancelUpgrade(size_t object) {
         o.costs -= next->cost;
     }
     o.upgrading = 0;
+    o.upgradeBegun = false;
+    for (StaffMember &m : _staff)
+        if (m.id == o.upgrader && m.target == int(object)) {
+            m.target = -1;
+            m.route.clear();
+            m.working = false;
+        }
+    o.upgrader = 0;
 }
 
 // Its scrap value back; its cells bare; its queue's cells bare, those in
@@ -343,11 +352,12 @@ void Park::researchDay() {
         }
     }
     for (PlacedObject &o : _objects) {
-        if (o.upgrading <= 0)
+        if (o.upgrading <= 0 || !o.upgradeBegun)
             continue;
         o.upgrading -= 1;
         if (o.upgrading <= 0) {
             o.upgrading = 0;
+            o.upgradeBegun = false;
             ++o.level;
             o.repair = 100;
         }

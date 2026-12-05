@@ -102,6 +102,13 @@ checked on the frames where they change Reluva.
   item in the strings' order, the one of a pair that doesn't apply
   greyed; from the notes button, without Close and Edit name
   ([building.md](../systems/building.md#its-window-and-menu)).
+- **The striped panel** (`ch012` 13:54, 14:17, `ch013` 1:19): the
+  game's `ui/chev` over a ride's model while an engineer's job waits,
+  "UPGRADE: Waiting for an available engineer", "… Engineer is on his
+  way", "REPAIR: Engineer is on his way"; an upgrade bought waits for an
+  engineer to come and make it
+  ([building.md](../systems/building.md#the-striped-panel),
+  [research.md](../systems/research.md#upgrades)).
 - **Hiring** (`ch007` 0:52, `ch008` 2:11): nothing charged; the window
   closes and the new hire is dropped on the path by hand, which Reluva
   doesn't do yet ([staff.md](../systems/staff.md)).
@@ -125,9 +132,6 @@ Behaviours:
   ("CHRISTMAS COUNTRY", `ch013` 34:35).
 - Track add-ons are researched first ("Miniature Dreadnoughts Jump",
   § 50; "Tunnel", § 100), then bought from Buy upgrade at § 800.
-- A ride being upgraded or repaired shows a striped panel over its
-  model, "UPGRADE: Waiting for an available engineer", "REPAIR: Engineer
-  is on his way" (`UITEXT` 880 to 909).
 - An award won pops up as a rosette over the park (`ch012` 14:03); the
   Park Awards window shows the rosettes held.
 - The money turns pale yellow under about § 5,000 and orange under

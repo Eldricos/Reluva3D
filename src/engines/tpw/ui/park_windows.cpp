@@ -119,6 +119,15 @@ constexpr int kTitleX = 118;
 constexpr int kTitleY = 69;
 constexpr ScreenRect kPreview{105, 103, 127, 127};
 constexpr int kUpgradeLineY = 214;
+// An engineer's job, on the striped panel over the model (ch012 13:54,
+// 14:17): its two lines in blue, about its middle.
+constexpr int kJobPanelW = 165;
+constexpr int kJobPanelH = 58;
+constexpr int kJobLineY = 20; // within the panel
+constexpr int kJobLine = 12;
+constexpr Color kJobText{80, 96, 184};
+constexpr uint32_t kUpgradeJobText = 879; // then waiting, on strike, none, in progress
+constexpr uint32_t kRepairJobText = 891;
 constexpr ScreenRect kStats{242, 104, 213, 138};
 constexpr int kStatX = 250;
 constexpr int kStatY = 112;
@@ -559,7 +568,7 @@ Error WindowKit::load(const SearchSet &files) {
           "!slider",       "b_combo",       "staffinlay",   "thoughbox1",  "!tablist",   "!f_plain",    "mapgizmo",
           "mappad",        "comp_zoomin",   "comp_zoomout", "b_help",      "effortslid", "b_vscroller", "effort",
           "atmapgizmo",    "comp_rotatel",  "comp_rotater", "b_hscroller", "checkbox2",  "b_select",    "slideboxh2",
-          "varibox",       "clim_sun",      "clim_rain",    "clim_storm",  "clim_snow"})
+          "varibox",       "clim_sun",      "clim_rain",    "clim_storm",  "clim_snow",  "chev"})
         if (Error err = _pieces[name].load(files, std::string("ui/") + name + ".MD2"))
             return err;
     return readStringTable(files, folder, "THOUGHTS", _characters, _thoughts);
@@ -1115,6 +1124,21 @@ void AttractionWindow::draw(Surface &screen, const WindowKit &kit, const Park &p
     kit.button(screen, WindowKit::Button::kRight, l.next, lit(Control::kNext));
     kit.button(screen, WindowKit::Button::kOk, l.ok, lit(Control::kOk));
     kit.button(screen, WindowKit::Button::kCancel, l.cancel, lit(Control::kCancel));
+    // Over the stats' box's edge too, as the recording's.
+    if (const Park::JobNotice job = park.engineerJob(_object); job.job != Park::EngineerJob::kNone) {
+        const ScreenRect panel{l.preview.x + (l.preview.w - kJobPanelW) / 2,
+                               l.preview.y + (l.preview.h - kJobPanelH) / 2, kJobPanelW, kJobPanelH};
+        kit.piece(screen, "chev", 0, panel);
+        const uint32_t first = job.job == Park::EngineerJob::kUpgrade ? kUpgradeJobText : kRepairJobText;
+        const std::string s = kit.ui(first + uint32_t(job.state));
+        int y = panel.y + kJobLineY;
+        for (size_t start = 0; start <= s.size(); y += kJobLine) {
+            const size_t end = std::min(s.find('\n', start), s.size());
+            const std::string line = s.substr(start, end - start);
+            kit.text(screen, panel.x + (panel.w - kit.textWidth(line)) / 2, y, line, kJobText);
+            start = end + 1;
+        }
+    }
 }
 
 // A ride's ratings, all of them as the recording's; a sideshow's,
