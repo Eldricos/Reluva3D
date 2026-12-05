@@ -252,10 +252,26 @@ Distances to planes, for brushes and patches alike, are worked out in
 double and rounded to a float once (the original's x87 code keeps them
 on its stack until then, 0x412843): a box exactly touching a slanted
 plane is then a ten-thousandth outside it rather than inside, and
-doesn't stick there *(from the code)*.
+doesn't stick there. So are the fractions where a sweep crosses a plane:
+one entering is held at 0 and one leaving at 1, and each is compared
+with the fraction so far before it is rounded (0x412910); and the end
+point, the start plus the fraction of the way (*from the code*).
 
-Elite Force's engine is older; Reluva uses the same method for it
-without its code having been compared *(guessed)*.
+Elite Force's engine (stvoy.exe 1.2) builds and traces patches the same
+way, function for function: the grid, the planes, facets, bevels, the
+three traces and the rules for crossing a plane (0x40c310 to 0x40e890)
+match jk2sp.exe's but for where they are kept. Two sizes differ: each
+facet is cut from a square 8192 from its middle to each side, not 65535
+(0x40f360), and a facet wider than 4096 on any axis is dropped, with no
+check of where it lies (0x40e060). No retail map has a facet wider than
+1920, but the smaller square moves some bevel planes by a few
+thousandths, so Reluva builds Elite Force's maps (Quake III's format)
+with Elite Force's sizes and Jedi Outcast's (Raven's) with its own
+*(from the code)*. Elite Force also works out a triangle's plane through
+its cross product and normalising routines (0x40d7d0), each result
+rounded to a float, where jk2sp.exe keeps them on the x87 stack. Reluva
+works them in floats for both, so a plane can differ from either
+original's in its last bit *(from the code)*.
 
 ### What the reader checks
 

@@ -252,6 +252,31 @@ static void testPatchCollision() {
             CHECK(t.fraction < 1 && t.normal[1] < -0.3f);
         }
     }
+    // A flat patch 5000 units wide is one facet: too wide for Elite Force
+    // (whose maps are Quake III's format), which leaves it out; Jedi
+    // Outcast's (Raven's format) keeps it.
+    for (bool raven : {false, true}) {
+        Bsp bsp;
+        bsp.raven = raven;
+        bsp.shaders.push_back({"curve", 0, contents::kSolid});
+        for (int y = 0; y < 3; ++y)
+            for (int x = 0; x < 3; ++x) {
+                BspVertex v;
+                v.pos = {float(x - 1) * 2500, float(y - 1) * 2500, 0};
+                bsp.vertices.push_back(v);
+            }
+        BspSurface surf;
+        surf.type = SurfaceType::kPatch;
+        surf.numVertices = 9;
+        surf.patchWidth = surf.patchHeight = 3;
+        bsp.surfaces.push_back(surf);
+        BspModel model;
+        model.numSurfaces = 1;
+        bsp.models.push_back(model);
+        const CollisionWorld world(bsp);
+        const TraceResult t = world.trace({0, 0, 200}, {0, 0, -200}, {}, {}, 0, contents::kSolid);
+        CHECK(raven ? t.fraction < 1 : t.fraction == 1);
+    }
 }
 
 static void testCollision() {

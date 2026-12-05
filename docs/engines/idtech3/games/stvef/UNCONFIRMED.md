@@ -13,6 +13,16 @@ update the doc it comes from and remove it here.
 
 ## Read from the code, not seen running
 
+### Collision
+
+- **Curved surfaces** are built and traced as stvoy.exe 1.2's code does
+  ([bsp.md](../../formats/bsp.md)), but haven't been compared with the
+  running game. Built that way, stasis1's `waypoint_squadpath` t553
+  (-240 752 162) is reported in solid as the level starts: the game
+  drops it onto a sloping curve and, checking again from there, meets
+  that curve again a ten-millionth of the way before the end. Whether
+  the original prints it too isn't known.
+
 ### Single player
 
 - **Names.** The functions are named after Jedi Outcast's GPL source, by
@@ -154,12 +164,6 @@ questions").
   identical.
 
 ## Guessed
-
-### Collision
-
-- **Curved surfaces** collide as Jedi Outcast's engine builds and traces
-  them; Elite Force's own, older code hasn't been compared
-  ([bsp.md](../../formats/bsp.md)).
 
 ### Input
 

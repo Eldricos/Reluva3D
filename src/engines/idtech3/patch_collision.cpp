@@ -138,8 +138,8 @@ struct Grid {
 // A convex polygon on a plane, cut down by the facet's borders.
 using Winding = std::vector<Vec3>;
 
-// A square on the plane, as wide as a map can be.
-Winding baseWinding(const BspPlane &p) {
+// A square on the plane, `half` from its middle to each side.
+Winding baseWinding(const BspPlane &p, float half) {
     size_t major = 0;
     for (size_t k = 1; k < 3; ++k)
         if (std::abs(p.normal[k]) > std::abs(p.normal[major]))
@@ -154,8 +154,8 @@ Winding baseWinding(const BspPlane &p) {
     Winding w(4);
     for (size_t k = 0; k < 3; ++k) {
         const float org = p.normal[k] * p.dist;
-        const float u = up[k] * kMapBounds;
-        const float r = right[k] * kMapBounds;
+        const float u = up[k] * half;
+        const float r = right[k] * half;
         w[0][k] = org - r + u;
         w[1][k] = org + r + u;
         w[2][k] = org + r - u;
@@ -214,7 +214,7 @@ void chop(Winding &w, const BspPlane &p, float epsilon) {
 
 class Builder {
 public:
-    explicit Builder(PatchShape &shape) : _shape(shape) {}
+    Builder(PatchShape &shape, const PatchSizes &sizes) : _shape(shape), _sizes(sizes) {}
     void build(const Grid &grid);
 
 private:
@@ -288,6 +288,7 @@ private:
     void addFacet(const Grid &grid, int i, int j, int which, int surface, const std::array<int, 4> &borders, int count);
 
     PatchShape &_shape;
+    const PatchSizes &_sizes;
     std::vector<int> _gridPlanes = std::vector<int>(size_t(kMaxGrid) * kMaxGrid * 2, -1);
 };
 
@@ -370,7 +371,7 @@ void Builder::setBorderInward(PatchShape::Facet &facet, const Grid &grid, int i,
 bool Builder::validate(PatchShape::Facet &facet) {
     if (facet.surfacePlane == -1)
         return false;
-    Winding w = baseWinding(_shape.planes[size_t(facet.surfacePlane)]);
+    Winding w = baseWinding(_shape.planes[size_t(facet.surfacePlane)], _sizes.square);
     const PatchShape::Border *borders = bordersOf(facet);
     for (int k = 0; k < facet.numBorders; ++k) {
         if (borders[k].plane == -1)
@@ -387,7 +388,8 @@ bool Builder::validate(PatchShape::Facet &facet) {
             facet.maxs[k] = std::max(facet.maxs[k], v[k]);
         }
     for (size_t k = 0; k < 3; ++k)
-        if (facet.maxs[k] - facet.mins[k] > kMapBounds || facet.mins[k] >= kMapBounds || facet.maxs[k] <= -kMapBounds)
+        if (facet.maxs[k] - facet.mins[k] > _sizes.widest ||
+            (_sizes.onMap && (facet.mins[k] >= kMapBounds || facet.maxs[k] <= -kMapBounds)))
             return false;
     return true;
 }
@@ -398,7 +400,7 @@ bool Builder::validate(PatchShape::Facet &facet) {
 // facet's own plane turned round.
 void Builder::addBevels(PatchShape::Facet &facet) {
     const BspPlane &surface = _shape.planes[size_t(facet.surfacePlane)];
-    Winding w = baseWinding(surface);
+    Winding w = baseWinding(surface, _sizes.square);
     for (int k = 0; k < facet.numBorders; ++k) {
         const PatchShape::Border &b = bordersOf(facet)[k];
         if (b.plane != facet.surfacePlane)
@@ -547,7 +549,7 @@ void Builder::build(const Grid &grid) {
 
 } // namespace
 
-bool PatchShape::build(const BspVertex *control, int width, int height) {
+bool PatchShape::build(const BspVertex *control, int width, int height, const PatchSizes &sizes) {
     planes.clear();
     facets.clear();
     borders.clear();
@@ -576,7 +578,7 @@ bool PatchShape::build(const BspVertex *control, int width, int height) {
                 mins[k] = std::min(mins[k], grid.at(i, j)[k]);
                 maxs[k] = std::max(maxs[k], grid.at(i, j)[k]);
             }
-    Builder(*this).build(grid);
+    Builder(*this, sizes).build(grid);
     for (size_t k = 0; k < 3; ++k) {
         mins[k] -= 1;
         maxs[k] += 1;

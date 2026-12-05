@@ -26,6 +26,24 @@ float planeDistance(const Vec3f &point, const Vec3f &n, double dist) {
     return float(double(point[0]) * n[0] + double(point[1]) * n[1] + double(point[2]) * n[2] - dist);
 }
 
+// Where a sweep crosses a plane, an eighth short of it going in and past it
+// coming out, likewise worked in double; held to the sweep, and compared
+// before it's rounded to a float (0x412910).
+double enterFraction(float d1, float d2) {
+    return std::max((double(d1) - kClipEpsilon) / (double(d1) - d2), 0.0);
+}
+double leaveFraction(float d1, float d2) {
+    return std::min((double(d1) + kClipEpsilon) / (double(d1) - d2), 1.0);
+}
+
+// The point a fraction of the way along, in double then a float.
+Vec3f along(const Vec3f &start, const Vec3f &end, float fraction) {
+    Vec3f p;
+    for (size_t i = 0; i < 3; ++i)
+        p[i] = float(start[i] + double(fraction) * (double(end[i]) - start[i]));
+    return p;
+}
+
 // The upright capsule in a box of half-size `extents`: as the original
 // makes it, its radius the smaller of the x half-width and the
 // half-height, its spheres `offset` above and below the middle.
@@ -86,7 +104,9 @@ void CollisionWorld::buildPatches() {
         if (!shader.contentFlags)
             continue;
         PatchCollide pc;
-        if (!pc.shape.build(&_bsp.vertices[size_t(surf.firstVertex)], surf.patchWidth, surf.patchHeight))
+        // Raven's format is Jedi Outcast's; Elite Force reads only Quake III's.
+        const PatchSizes &sizes = _bsp.raven ? kJediOutcastPatches : kEliteForcePatches;
+        if (!pc.shape.build(&_bsp.vertices[size_t(surf.firstVertex)], surf.patchWidth, surf.patchHeight, sizes))
             continue;
         pc.contents = shader.contentFlags;
         pc.surfaceFlags = shader.surfaceFlags;
@@ -130,13 +150,15 @@ bool checkFacetPlane(float d1, float d2, float &enter, float &leave, bool &hit) 
     if (d1 <= 0 && d2 <= 0)
         return true;
     if (d1 > d2) {
-        const float f = std::max((d1 - kClipEpsilon) / (d1 - d2), 0.0f);
+        const double f = enterFraction(d1, d2);
         if (f > enter) {
-            enter = f;
+            enter = float(f);
             hit = true;
         }
     } else {
-        leave = std::min(leave, std::min((d1 + kClipEpsilon) / (d1 - d2), 1.0f));
+        const double f = leaveFraction(d1, d2);
+        if (f < leave)
+            leave = float(f);
     }
     return true;
 }
@@ -327,14 +349,15 @@ void CollisionWorld::traceBrush(Work &w, int brush) const {
         if (d1 <= 0 && d2 <= 0)
             continue;
         if (d1 > d2) { // entering
-            const float f = (d1 - kClipEpsilon) / (d1 - d2);
+            const double f = enterFraction(d1, d2);
             if (f > enter) {
-                enter = f;
+                enter = float(f);
                 hitSide = &side;
             }
         } else { // leaving
-            const float f = (d1 + kClipEpsilon) / (d1 - d2);
-            leave = std::min(leave, f);
+            const double f = leaveFraction(d1, d2);
+            if (f < leave)
+                leave = float(f);
         }
     }
     if (!startsOut) {
@@ -438,8 +461,7 @@ TraceResult CollisionWorld::trace(const Vec3f &start, const Vec3f &end, const Ve
         }
     }
     TraceResult r = w.result;
-    for (int i = 0; i < 3; ++i)
-        r.endPos[size_t(i)] = start[size_t(i)] + r.fraction * (end[size_t(i)] - start[size_t(i)]);
+    r.endPos = along(start, end, r.fraction);
     return r;
 }
 
@@ -466,8 +488,7 @@ TraceResult CollisionWorld::sweepBox(const Vec3f &start, const Vec3f &end, const
     // along it (its half size, or a capsule's reach).
     TraceResult r;
     auto finish = [&] {
-        for (int i = 0; i < 3; ++i)
-            r.endPos[size_t(i)] = start[size_t(i)] + r.fraction * (end[size_t(i)] - start[size_t(i)]);
+        r.endPos = along(start, end, r.fraction);
         return r;
     };
     if (boxContents == 0) // nothing to hit
@@ -559,8 +580,7 @@ TraceResult CollisionWorld::traceCapsule(const Vec3f &start, const Vec3f &end, c
     const float half = mover.offset + target.offset;
     TraceResult r;
     auto finish = [&] {
-        for (size_t i = 0; i < 3; ++i)
-            r.endPos[i] = start[i] + r.fraction * (end[i] - start[i]);
+        r.endPos = along(start, end, r.fraction);
         return r;
     };
     if (contents == 0)
@@ -787,8 +807,7 @@ TraceResult CollisionWorld::transformedTrace(const Vec3f &start, const Vec3f &en
     TraceResult t = trace(a, b, negHalf, half, model, mask, capsule);
     if (turn && t.fraction < 1)
         t.normal = outOfAxes(axes, t.normal);
-    for (size_t k = 0; k < 3; ++k)
-        t.endPos[k] = start[k] + t.fraction * (end[k] - start[k]);
+    t.endPos = along(start, end, t.fraction);
     return t;
 }
 

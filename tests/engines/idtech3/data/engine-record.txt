@@ -8,7 +8,7 @@ shaders: 2 0 warnings 09455a84720621e2
 map: 3 vertices, 3 indices, 2 leafs b45c63fb6f1d7210
 model: 2 frames 33579a037595c23c
 server.start: level time 150, 3 linked, configstrings 9712507dd018c034
-world.collision: 264 hits 3697b4a46fa2e1eb
+world.collision: 264 hits c068d6f1dcfd6cad
 world.game: a932c25b504898ef
 client.connect: 4 frames, configstrings 59c2f0e44c8b6dc5
 play.forward.server: 0ede17f2305b8f25
