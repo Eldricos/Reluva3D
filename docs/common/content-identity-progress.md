@@ -1122,6 +1122,17 @@ The outstanding functional scope is now primarily verification
 of subsequent changes and review of explicit caller-coordination,
 platform metadata and deletion eligibility limitations.
 
+### Acceptance candidate stabilization
+
+Resolve nine remaining multi-declarator directory iterator style findings
+in profile and transfer code without changing enumeration semantics.
+Refresh the existing branch-scoped formatting workflow to apply the
+repository formatter and verify layout-only changes. The workflow
+retains its non-forced publication and branch-head checks. Do not advance
+the branch while the formatting job is publishing. Native verification
+of the resulting candidate and full clang-tidy review remain required.
+The last confirmed functional baseline remains ea82c0b.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

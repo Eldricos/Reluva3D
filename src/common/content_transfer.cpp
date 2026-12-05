@@ -729,7 +729,8 @@ Error checkEmptyDraftReservation(const std::filesystem::path &root, const Conten
         return e;
     const auto prefix = path.filename().u8string();
     std::error_code ec;
-    std::filesystem::directory_iterator it(path.parent_path(), ec), end;
+    std::filesystem::directory_iterator it(path.parent_path(), ec);
+    std::filesystem::directory_iterator end;
     size_t scanned = 0;
     for (; !ec && it != end; it.increment(ec)) {
         if (++scanned > 65536)
@@ -834,7 +835,8 @@ Error inspectContentTargetInventory(const Config &config, const std::string &tar
         const auto status = std::filesystem::symlink_status(directory, ec);
         if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(directory, status))
             return Error::fail("Unsafe target draft directory");
-        std::filesystem::directory_iterator it(directory, ec), end;
+        std::filesystem::directory_iterator it(directory, ec);
+        std::filesystem::directory_iterator end;
         size_t scanned = 0;
         for (; !ec && it != end; it.increment(ec)) {
             if (++scanned > 65536)
@@ -982,7 +984,8 @@ Error inspectDraftModReferences(const std::filesystem::path &root, std::string_v
         if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(ancestor, status))
             return Error::fail("Unsafe draft inventory root ancestor");
     }
-    std::filesystem::directory_iterator targets(root, ec), end;
+    std::filesystem::directory_iterator targets(root, ec);
+    std::filesystem::directory_iterator end;
     if (ec)
         return Error::fail("Cannot enumerate draft inventory");
     size_t scanned = 0;
@@ -1097,7 +1100,8 @@ Error inspectManagedModReferences(const std::filesystem::path &main, const std::
         return e;
     // Preserve unknown references in unresolved staging and quarantine.
     std::error_code ec;
-    std::filesystem::directory_iterator it(main.parent_path(), ec), end;
+    std::filesystem::directory_iterator it(main.parent_path(), ec);
+    std::filesystem::directory_iterator end;
     const auto quarantine = main.filename().u8string() + u8".quarantine-";
     size_t scanned = 0;
     for (; !ec && it != end; it.increment(ec)) {
@@ -1153,7 +1157,8 @@ ConfigSaveResult removeUnreferencedLocalMod(const std::filesystem::path &registr
     const auto enumerate = [&](std::set<std::string> &ids) -> Error {
         std::set<std::string> next;
         std::error_code ec;
-        std::filesystem::directory_iterator it(root, ec), end;
+        std::filesystem::directory_iterator it(root, ec);
+        std::filesystem::directory_iterator end;
         size_t scanned = 0;
         for (; !ec && it != end; it.increment(ec)) {
             if (++scanned > 65536)
