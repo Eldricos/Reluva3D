@@ -549,9 +549,16 @@ bool SdlSystem::waitForFocus(Event &out) {
         // Cancel even a partially completed request before restoring input.
         if (_pauseHandshake) {
             try {
-                _pauseHandshake(false);
+                if (!_pauseHandshake(false)) {
+                    out = Event{};
+                    out.type = EventType::kReturnToLauncher;
+                    return true;
+                }
             } catch (...) {
                 SDL_Log("Could not cancel game suspension request");
+                out = Event{};
+                out.type = EventType::kReturnToLauncher;
+                return true;
             }
         }
         _pauseFailureUntil = SDL_GetTicks() + 3000;
@@ -592,6 +599,11 @@ bool SdlSystem::waitForFocus(Event &out) {
             quit = true;
             break;
         }
+        if (_window) {
+            const auto window = SDL_GetWindowFromEvent(&ev);
+            if (window && window != _window)
+                continue;
+        }
         if (ev.type == SDL_EVENT_WINDOW_EXPOSED || ev.type == SDL_EVENT_WINDOW_RESIZED ||
             ev.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED || ev.type == SDL_EVENT_WINDOW_RESTORED)
             presentPausedFrame();
@@ -621,7 +633,8 @@ bool SdlSystem::waitForFocus(Event &out) {
         SDL_ResumeAudioStreamDevice(_audioStream);
     if (_pauseHandshake) {
         try {
-            _pauseHandshake(false);
+            if (!_pauseHandshake(false))
+                returnToLauncher = true;
         } catch (...) {
             SDL_Log("Game worker failed to resume; returning to launcher");
             returnToLauncher = true;

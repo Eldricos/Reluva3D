@@ -1555,7 +1555,6 @@ game headings clarify context, and double-clicking the sidebar splitter resets
 its width. Settings are grouped by purpose. Stacked sizing reserves space at
 high scales and invalid DPI is ignored. Physical navigation tests remain.
 
-
 ## Stage 4 completion baseline and acceptance checklist
 
 The Windows and Linux builds, all 13 standalone engine jobs, documentation

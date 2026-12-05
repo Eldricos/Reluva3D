@@ -813,17 +813,15 @@ std::filesystem::path FrontEnd::saveFile(int slot) const {
 }
 
 std::string FrontEnd::savedName(int slot) const {
-    if (savesFolder().empty())
+    if (slot < 0 || slot >= 8 || savesFolder().empty())
         return {};
-    if (!_play || slot < 0 || slot >= 8 || savesFolder().empty())
-        return Error::fail("invalid save slot");
     const auto file = saveFile(slot);
     std::error_code ec;
     if (!std::filesystem::is_regular_file(std::filesystem::symlink_status(file, ec)) || ec)
-        return Error::fail("saved game is unavailable");
+        return {};
     const auto size = std::filesystem::file_size(file, ec);
     if (ec || size == 0 || size > 1024 * 1024)
-        return Error::fail("invalid saved game size");
+        return {};
     std::ifstream in(file, std::ios::binary);
     std::string name;
     if (!readSaveHeader(in, name))
@@ -851,7 +849,16 @@ Error FrontEnd::saveGame(int slot, const std::string &name) {
 }
 
 Error FrontEnd::loadGame(int slot) {
-    std::ifstream in(saveFile(slot), std::ios::binary);
+    if (!_play || slot < 0 || slot >= 8 || savesFolder().empty())
+        return Error::fail("invalid save slot");
+    const auto file = saveFile(slot);
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(std::filesystem::symlink_status(file, ec)) || ec)
+        return Error::fail("saved game is unavailable");
+    const auto size = std::filesystem::file_size(file, ec);
+    if (ec || size == 0 || size > 1024 * 1024)
+        return Error::fail("invalid saved game size");
+    std::ifstream in(file, std::ios::binary);
     std::string name;
     if (!readSaveHeader(in, name))
         return Error::fail("not a saved game");

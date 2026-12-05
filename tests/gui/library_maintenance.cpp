@@ -16,6 +16,7 @@
 #include <atomic>
 #include <deque>
 #include <fstream>
+#include <iterator>
 
 namespace {
 using namespace reluva;
@@ -198,6 +199,12 @@ void testCopy(const fs::path &tmp) {
     std::ofstream(tmp / "slot.sav.part-0" / "data") << "recovery";
     CHECK(replaceSaveFile(slot, replacement, original));
     CHECK(fs::file_size(slot) == 5);
+    {
+        std::ifstream in(slot, std::ios::binary);
+        const std::vector<uint8_t> actual{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+        const std::vector<uint8_t> expected{4, 5, 1, 2, 3};
+        CHECK(actual == expected);
+    }
     CHECK(fs::file_size(tmp / "slot.sav.part-0" / "data") == 8);
     CHECK(!fs::exists(tmp / "slot.sav.part-1"));
     fs::create_directory(tmp / "blocked.sav");
