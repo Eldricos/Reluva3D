@@ -608,6 +608,31 @@ lines (each script carries every empire's) give the orders:
   hex it was played in), but the freighter circled the colony for 20
   minutes and the battleship never got inside its circle; run in from
   outside it, it was lost in a minute *(seen, not traced)*.
+
+  Its other way is peace, and it wins. The communications panel (the
+  right column's icon at (183, 114)) offers Hail (85, 212) for the
+  target. Hailed, the freighter offers Disengage (85, 190) and Set
+  Course (85, 212), and Set Course "Course Def-Platform" (85, 190) and
+  "Course Mine Layer" (85, 212), with "Course Planet" once it's off
+  that course; the freighter answers "Setting course for ISC defense
+  platform". Disengaged, it says to get in front of it and warps out,
+  and a ship left behind is lost. Hailed, an ISC police ship offers
+  Offer Peace (85, 190) and Allow our Delivery (85, 212); Offer Peace
+  draws the terms: "head away from the planet, get within 50,000 km of
+  our defense platform, and go to green alert". Played so, with the
+  pilot escorting (`-hold` while CC-2 was targeted and hailed, the
+  freighter sent to the platform first), the police didn't fire on the
+  way; at the platform the helm followed it (`-follow`) and the alert
+  box's green light was clicked, and with the ship about 6 from it
+  (60,000 km if range 15 is 150,000; how near counts isn't traced) "The
+  ISC Captain is saying that
+  our compliance is accepted. We will be allowed to complete our
+  primary mission without interference." ended the mission as an
+  "Astounding Victory" at 10:30, "in a peaceful manner", 300 prestige
+  and no shot fired *(seen, not traced)*. The script reads the
+  first ship of the platform's slot (5) for the peace: offered after it was
+  destroyed, it faults on the null (0xC0000005 at `Uni_2Promises.scr`
+  +0x4617) and the game ends *(from the code)*.
 - **Nor Iron Bars A Cage** (`Uni_3IronCage`): two ISC freighters
   (FSPh-115, FSPh-116) with two police ships (POL-3, POL-12) make for
   the planet; one holds the prisoners. Its lines say the prison

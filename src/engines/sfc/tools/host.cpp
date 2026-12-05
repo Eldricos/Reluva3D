@@ -125,7 +125,7 @@ int cmdHost(int argc, char **argv) {
             "[-frame out.png] [-quiet] [-save folder] [-calls address] [-watch address]... "
             "[-type frame text] [-click frame x y] [-shot frame out.png]... [-sound folder] [-writes address]... "
             "[-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] [-key frame name[+name]]... [-down frame name] [-up frame name] "
-            "[-net] [-netlog] [-survey frame]... [-pilot frame] [-escort name] [-deliver name] "
+            "[-net] [-netlog] [-survey frame]... [-pilot frame] [-hold from to]... [-escort name] [-deliver name] "
             "[-approach name] [-capture name] [-via x y] [-target frame name]... [-follow frame name]...\n");
         return 2;
     }
@@ -135,9 +135,12 @@ int cmdHost(int argc, char **argv) {
     bool quiet = false;
     std::filesystem::path saveFolder; // where what the program writes goes
     uint32_t callsFrom = 0;
-    std::vector<uint32_t> watch;                // addresses at which to show the registers and the stack
-    std::vector<uint64_t> surveys;              // -survey: frames at which to list the battle's objects
-    uint64_t pilotFrom = 0;                     // -pilot: the frame from which the pilot flies in battles
+    std::vector<uint32_t> watch;   // addresses at which to show the registers and the stack
+    std::vector<uint64_t> surveys; // -survey: frames at which to list the battle's objects
+    uint64_t pilotFrom = 0;        // -pilot: the frame from which the pilot flies in battles
+    // -hold: frames the pilot leaves the controls alone, for the clicks and
+    // keys given here (a hail), which its own T would otherwise undo.
+    std::vector<std::pair<uint64_t, uint64_t>> holds;
     std::string escort;                         // -escort: the ship the pilot keeps by instead of fighting
     std::string deliver;                        // -deliver: what the pilot beams cargo to while escorting
     std::string approach;                       // -approach: the ship the pilot flies to first, round the asteroids
@@ -200,6 +203,9 @@ int cmdHost(int argc, char **argv) {
             capture = argv[++a];
         else if (arg == "-via" && a + 2 < argc) {
             via = {std::strtof(argv[a + 1], nullptr), std::strtof(argv[a + 2], nullptr)};
+            a += 2;
+        } else if (arg == "-hold" && a + 2 < argc) {
+            holds.emplace_back(std::strtoull(argv[a + 1], nullptr, 0), std::strtoull(argv[a + 2], nullptr, 0));
             a += 2;
         } else if (arg == "-survey" && a + 1 < argc)
             surveys.push_back(std::strtoull(argv[++a], nullptr, 0));
@@ -450,6 +456,9 @@ int cmdHost(int argc, char **argv) {
                 }
             }
         }
+        const bool pilotHolds = std::any_of(holds.begin(), holds.end(), [&](const std::pair<uint64_t, uint64_t> &h) {
+            return frames >= h.first && frames < h.second;
+        });
         if (pilotFrom && frames >= pilotFrom) {
             uint32_t vk = 0;
             uint32_t scan = 0;
@@ -459,7 +468,7 @@ int cmdHost(int argc, char **argv) {
                 else if (x86::windowsKey(pilotHeld->key, vk, scan))
                     process.key(vk, scan, false);
             }
-            pilotHeld = pilot.step(frames);
+            pilotHeld = pilotHolds ? std::nullopt : pilot.step(frames);
             if (pilotHeld) {
                 if (!pilotHeld->key) {
                     process.mouseMoveTo(pilotHeld->x, pilotHeld->y);
@@ -468,7 +477,7 @@ int cmdHost(int argc, char **argv) {
                     process.key(vk, scan, true);
                 }
             }
-            if (!pilot.note().empty())
+            if (!pilotHolds && !pilot.note().empty())
                 std::printf("frame %llu %s\n", static_cast<unsigned long long>(frames), pilot.note().c_str());
         }
         if (std::find(surveys.begin(), surveys.end(), frames) != surveys.end()) {
@@ -798,23 +807,22 @@ int cmdPatch(int argc, char **argv) {
     return exitCode == 0 ? 0 : 1;
 }
 
-const Commands
-    kCommands("sfc",
-              {
-                  {"host",
-                   "<game folder> [-limit n] [-trace n] [-frame out.png] [-quiet] [-save folder] [-calls address] "
-                   "[-watch address]... [-type frame text] [-click frame x y] [-shot frame out.png]... [-sound folder] "
-                   "[-writes address]... [-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] "
-                   "[-key frame name]... "
-                   "[-net] [-netlog] [-survey frame]... [-pilot frame] [-escort name] [-deliver name] "
-                   "[-approach name] [-capture name] [-via x y] [-target frame name]... [-follow frame name]...",
-                   "run StarFleet2.exe in the x86 emulator, headless, and say how far it gets; keys and clicks "
-                   "given at frames it shows",
-                   cmdHost},
-                  {"disasm", "<game folder or program> <start> <end>",
-                   "disassemble StarFleet2.exe (or another program) from one address to another", cmdDisasm},
-                  {"patch", "<game folder> <sfc2patch20022036.exe or its files> <out folder> [-calls]",
-                   "copy an install and apply the 2.0.3.6 patch to the copy, running its Patch.exe", cmdPatch},
-              });
+const Commands kCommands(
+    "sfc", {
+               {"host",
+                "<game folder> [-limit n] [-trace n] [-frame out.png] [-quiet] [-save folder] [-calls address] "
+                "[-watch address]... [-type frame text] [-click frame x y] [-shot frame out.png]... [-sound folder] "
+                "[-writes address]... [-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] "
+                "[-key frame name]... "
+                "[-net] [-netlog] [-survey frame]... [-pilot frame] [-hold from to]... [-escort name] [-deliver name] "
+                "[-approach name] [-capture name] [-via x y] [-target frame name]... [-follow frame name]...",
+                "run StarFleet2.exe in the x86 emulator, headless, and say how far it gets; keys and clicks "
+                "given at frames it shows",
+                cmdHost},
+               {"disasm", "<game folder or program> <start> <end>",
+                "disassemble StarFleet2.exe (or another program) from one address to another", cmdDisasm},
+               {"patch", "<game folder> <sfc2patch20022036.exe or its files> <out folder> [-calls]",
+                "copy an install and apply the 2.0.3.6 patch to the copy, running its Patch.exe", cmdPatch},
+           });
 
 } // namespace

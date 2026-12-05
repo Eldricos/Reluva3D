@@ -121,7 +121,7 @@ note the release, the screen or mission, and what each does.
    | 3 | Convoy Escort | Astounding Victory | 950 |
    | 4 | Peace In Our Times (`Uni_1Peace`, the first story mission, offered from 800) | Defeat: the diplomat beamed down, the ship lost after | 1,025 |
    | 5 | Convoy Escort | Astounding Victory | 1,325 |
-   | 6 | Promises to Keep (`Uni_2Promises`) | Devastating Defeat: the ship lost in the minefield | 1,250 |
+   | 6 | Promises to Keep (`Uni_2Promises`) | Devastating Defeat: the ship lost in the minefield (won later the peaceful way, the pilot escorting in a battleship) | 1,250 |
    | 7 | Nor Iron Bars A Cage (`Uni_3IronCage`) | Devastating Defeat (won later by the pilot towing the prison freighter out, with the battleship alone or a fleet) | 1,175 |
    | 8 | Convoy Escort | Draw | 1,325 |
    | 9 | Convoy Escort | Victory | 1,550 |
@@ -178,6 +178,7 @@ speed, and every 60 frames the backquote, the keypad's * and Z; DONE
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 5 December 2026 | English retail 1.0 | Linux | Promises to Keep won the peaceful way with a battleship (F-BB), headless with `-fixed-clock`, `-escort "Large Freighter"` and `-hold`: the freighter hailed and sent to the ISC defense platform, peace offered to the police ship CC-2, the helm following the platform and the alert box's green light clicked there; "Astounding Victory" at 10:30, 300 prestige, no damage done or taken, twice the same. Offering peace after the platform was destroyed crashed the game in the mission's script. R pressed from NORMAL raised red alert and pressed again left it |
 | 5 December 2026 | English retail 1.0 | Linux | Nor Iron Bars A Cage's capture with a battleship (F-BB), headless with `-fixed-clock`, `-capture`: boarding a freighter lost each time at 3:33, the prison freighter destroyed; the tractor beam held it, the helm following, and towed it to 83 from the map's side before the cruisers wore the battleship down (9:47); maneuvering let the beam go. The script's handlers read in its DLL, and its lines watched with `-watch` at the address the host loaded it (0xcc0000) |
 | 5 December 2026 | English retail 1.0 | Linux | Nor Iron Bars A Cage won with the battleship alone, headless with `-fixed-clock`, `-capture FSPh-126 -via 0 -400`, not stopping to fight the cruisers: the prison freighter towed out of the east side, "Victory" at 6:57, 225 prestige, no losses. The fleet's win played again the same, frame for frame |
 | 5 December 2026 | English retail 1.0 | Linux | Nor Iron Bars A Cage won with the fleet, headless with `-fixed-clock`, `-capture FSPh-120 -via 0 -400`: the prison freighter held in the tractor beam and the tow turned east by the panel's ROTATE, out of the map's east side at frame 25,850; "Primary objective accomplished", "Victory" at 7:01, 225 prestige. ROTATE held either way from a fixed frame went round in circles |

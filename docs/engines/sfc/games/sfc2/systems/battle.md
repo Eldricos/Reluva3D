@@ -73,14 +73,18 @@ frame left the speed at 1):
 
 - At the start of a battle, and whenever the game moves the player to
   another ship when theirs is lost, red alert and the game's nearest
-  enemy chosen (the backquote). Red alert is a toggle, and Promises to
-  Keep begins at it: there the press put the ship at ease, its phasers
-  at 0 of 18, its shields whole but taking nothing (the debriefing's
-  "shield efficiency 0%", all 507 damage internal). So when the phasers
-  haven't charged 150 frames after the press, and aren't full, it
-  presses again. Nor Iron Bars A Cage with a fleet begins at it with
-  the phasers full, which can't be told from at ease then: there the
-  press left them to drain to 0 of 18. So every 600 frames it looks
+  enemy chosen (the backquote). R raises red alert and doesn't lower
+  it: pressed from NORMAL the alert box turned red, and pressed twice
+  more it stayed red; the box's three lights set it (green NORMAL at
+  (647, 585), yellow at (657, 585), red at (668, 585)) *(seen, not
+  traced)*. Promises to Keep begins at NORMAL, and a run whose press
+  was lost stayed at ease, its phasers at 0 of 18, its shields whole
+  but taking nothing (the debriefing's "shield efficiency 0%", all 507
+  damage internal). So when the phasers haven't charged 150 frames
+  after the press, and aren't full, it presses again. Nor Iron Bars A
+  Cage with a fleet begins with the phasers full, and there they
+  drained to 0 of 18 after the press, for a reason not known. So every
+  600 frames it looks
   again, and presses when they're under two-fifths and haven't risen
   from their lowest since the last look. It chooses again when its target isn't
   an enemy, or when another enemy is under 0.7 of the target's range.
@@ -163,6 +167,8 @@ What it did, played, as it was changed:
 | Promises to Keep, a battleship (F-BB) escorting the freighter, red alert pressed once | Not tried | Lost at 9:01: at ease, its phasers never charged nor its shields took a hit; 507 damage taken, 79 done |
 | The same, red alert pressed again | Not tried | Lost at 37:57: through the minefield and two police cruisers (CC-2, CC-4) at health 0.99, one cruiser destroyed (enemy losses 220), 897 damage done; but the freighter circled the colony 32 out for 20 minutes and the escort never came inside it, so never ran in, until the police wore it down |
 | The same, running in once the freighter had circled 600 frames | Not tried | Lost at 7:36: from 37 out at speed 26, health 0.99 to 0.59 in 450 frames and lost before range 16, inside the circle the freighter keeps out of |
+| The same, the freighter's course set to the ISC defense platform | Not tried | Lost: no peace offered, the escort fought the police on the way and destroyed the platform (DefSat); Offer Peace then crashed the game in the mission's script, which reads the platform's ship and finds none (0xC0000005 at `Uni_2Promises.scr` +0x4617) |
+| The same, peace offered to CC-2 on the way (`-hold` while it was hailed), at the platform the helm following it and the green light clicked | Not tried | Won at 10:30 ("Astounding Victory", 300 prestige): the ISC didn't fire on the way; the helm following the platform at NORMAL, 6 to 11 from it at each survey, the ISC accepted as it came to about 6, and the debriefing praised a peaceful win; 0 damage taken or done |
 | Nor Iron Bars A Cage, the frigate approaching FSPh-115 | Lost among the asteroids at the start | Out of the ring of asteroids and across to the freighters at speed 31, health 0.98; then lost fighting the two police ships (POL-3, POL-12) there, no capture tried |
 | Nor Iron Bars A Cage, a battleship (F-BB) boarding the prison freighter (FSPh-126), with the tractor beam or without, its shield facing first brought down by phasers | Not tried | Lost at 3:33, three boardings in (the security officer's CAPTURE, its CONTROLLING RACE gauge's defenders 4 to 2): the freighter's health 0.78 to 0.39, then destroyed; the other freighter boarded the same way, the same |
 | The same, the tractor beam only, held | Not tried | Lost at 5:52: the freighter held at range 0.5 to 3, but the two ISC cruisers (I-CA) wore the battleship down from 0.77 to nothing |
@@ -241,7 +247,10 @@ I-POLs.
   escort's orders ("pilot: health 1.00, escorting 1028 at range 4.0,
   speed 15.0 of its 15.0; System 19x.2y colony at 36.6, waiting", with
   its shields, the enemy it would fight, its target and its phasers);
-  `-via <x> <y>` past a place on the way; `-approach <name>` sends it
+  `-via <x> <y>` past a place on the way; `-hold <from> <to>` keeps
+  its hands off the controls between those frames, for clicks and keys
+  given on the command line (its own T would take back a target chosen
+  for a hail); `-approach <name>` sends it
   to that ship first ("pilot: health 1.00,
   approaching 1030 at range 158.1 bearing -35, steering -20, speed
   0.0"); `-capture <name>` to capture it ("pilot: health 0.77, capturing
@@ -293,8 +302,9 @@ I-POLs.
   never came inside the circle the freighter keeps, and running in from
   outside it was fatal. Whether the frigate's delivery worked because
   it was inside the circle, and what holds the freighter outside, isn't
-  known; nor whether the alert state can be read, rather than judged
-  by the phasers.
+  known (the mission was won the peaceful way instead). Nor is where
+  the alert state is kept: the ship's +0x184 went from 4 to 6 as R
+  raised it, and was 5 and 7 at times in a fight, but isn't traced.
 - The helm panel's arrows are high-energy turns (its hint: "Left High
   Energy Turn"), each lowering the "chance for HET" (100 to 69.4), so
   they aren't used to steer; the keys for them (`HetLeft`,

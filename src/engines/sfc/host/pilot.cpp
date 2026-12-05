@@ -112,12 +112,12 @@ constexpr uint64_t kFireSettle = 30;
 constexpr uint64_t kSelectSettle = 4;
 constexpr uint64_t kFollowSettle = 60;
 constexpr uint64_t kSpeedSettle = 30;
-// Red alert is a toggle, and some missions begin at it (Promises to Keep):
-// phasers still uncharged kAlertCheck after the press mean it turned the
-// alert off, so it's pressed again. Begun at it with the phasers full
-// (Iron Cage with a fleet), that can't be told then, so it's looked at
-// again every kAlertEvery: phasers under kLeastVolley that haven't risen
-// from their lowest since aren't charging.
+// R raises red alert, and pressed again leaves it raised (only the alert
+// lights lower it), so pressing again is safe: phasers still uncharged
+// kAlertCheck after the press, or under kLeastVolley and not risen from
+// their lowest since the last look, every kAlertEvery, mean it isn't up.
+// Iron Cage with a fleet saw its full phasers drain after the press, for
+// a reason not known.
 constexpr uint64_t kAlertCheck = 150;
 constexpr uint64_t kAlertEvery = 600;
 // Follow is pressed again once the target is this far off the bow.
