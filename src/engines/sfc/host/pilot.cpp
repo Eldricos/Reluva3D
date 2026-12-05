@@ -78,6 +78,9 @@ constexpr float kArrived = 30.0f;
 constexpr int kEngageX = 57;
 constexpr int kEngageY = 380;
 constexpr float kTractorReach = 3.0f;
+// Its guards are the enemies within kGuarding of it or kThreat of the ship.
+constexpr float kGuarding = 40.0f;
+constexpr float kThreat = 15.0f;
 
 // It fires photons with the target within kFireArc degrees of the bow
 // (the frigate's tubes bear forward) and their reach, once a tube is
@@ -101,9 +104,13 @@ constexpr uint64_t kSelectSettle = 4;
 constexpr uint64_t kFollowSettle = 60;
 constexpr uint64_t kSpeedSettle = 30;
 // Red alert is a toggle, and some missions begin at it (Promises to Keep):
-// phasers still uncharged this long after the press mean it turned the
-// alert off, so it's pressed again.
+// phasers still uncharged kAlertCheck after the press mean it turned the
+// alert off, so it's pressed again. Begun at it with the phasers full
+// (Iron Cage with a fleet), that can't be told then, so it's looked at
+// again every kAlertEvery: phasers under kLeastVolley that haven't risen
+// from their lowest since aren't charging.
 constexpr uint64_t kAlertCheck = 150;
+constexpr uint64_t kAlertEvery = 600;
 // Follow is pressed again once the target is this far off the bow.
 constexpr float kOffCourse = 20.0f;
 // With the target nearer than kCloseIn and more than kTurnArc degrees off
@@ -388,8 +395,17 @@ std::vector<Pilot::Action> Pilot::approaching(uint64_t frame, const Battle::Obje
     const Battle::Object *to = named(ships, _approach);
     if (!to)
         return out;
+    Battle::Object place;
+    if (_via) {
+        place.x = _via->first;
+        place.y = _via->second;
+        if (Battle::range(player, place) < kArrived)
+            _via.reset();
+        else
+            to = &place;
+    }
     const float range = Battle::range(player, *to);
-    if (range < kArrived) {
+    if (range < kArrived && !_via) {
         _arrived = true;
         _nextSelect = frame + kSelectSettle;
         if (!_capture.empty())
@@ -418,18 +434,22 @@ std::vector<Pilot::Action> Pilot::capturing(uint64_t frame, const Battle::Object
     const Battle::Object *prize = named(ships, _capture);
     if (!prize)
         return out;
-    // Its guards first: the nearest enemy that moves and isn't of its own team.
-    // Within a range of the prize lost Iron Cage's cruisers as they chased the
-    // battleship off, and bases and satellites don't follow it.
+    // Its guards first: the nearest enemy that moves, isn't of its own team,
+    // and is near it or the ship. Near the prize alone lost Iron Cage's
+    // cruisers as they chased the battleship off; anywhere, it turned back
+    // to cruisers its fleet was holding off. Bases and satellites don't
+    // follow it.
     const Battle::Object *guard = nullptr;
     size_t guards = 0;
     for (const Battle::Object &s : ships)
-        if (s.hostile() && s.slot != prize->slot && s.maxSpeed > 0) {
+        if (s.hostile() && s.slot != prize->slot && s.maxSpeed > 0 &&
+            (Battle::range(s, *prize) < kGuarding || Battle::range(s, player) < kThreat)) {
             ++guards;
             if (!guard || Battle::range(player, s) < Battle::range(player, *guard))
                 guard = &s;
         }
-    if (guard) {
+    // Held, it's towed off rather than let go for a fight.
+    if (guard && !_tractored) {
         if (aim(frame, player, *guard, out))
             return out;
         return fight(frame, player, *guard, guards);
@@ -437,7 +457,9 @@ std::vector<Pilot::Action> Pilot::capturing(uint64_t frame, const Battle::Object
     if (aim(frame, player, *prize, out))
         return out;
     const float range = Battle::range(player, *prize);
-    steer(frame, player, *prize, prize->speed + kCatchUp * (range - kTractorReach), out);
+    // Towed at its most: at the freighter's own speed it hardly moved, at
+    // 19 to 28 a battleship towed it 800 toward the map's side.
+    steer(frame, player, *prize, _tractored ? player.maxSpeed : prize->speed + kCatchUp * (range - kTractorReach), out);
     if (range <= kTractorReach && !_tractored) {
         _tractored = true;
         out.push_back(press(kTractor));
@@ -515,13 +537,19 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
         _nextSelect = frame + kSelectSettle;
         _alertCheck = frame + kAlertCheck;
         _alertCharge = player->phaserCharge;
+        _alertFirst = true;
         if (!_escort.empty() || !_approach.empty())
             return {press(kRedAlert)};
         return {press(kRedAlert), press(kNearestEnemy)};
     }
-    if (_alertCheck && frame >= _alertCheck) {
-        _alertCheck = 0;
-        if (player->phaserCharge <= _alertCharge && player->phaserCharge < player->phaserCapacity)
+    _alertCharge = std::min(_alertCharge, player->phaserCharge);
+    if (frame >= _alertCheck) {
+        const bool idle = player->phaserCharge <= _alertCharge && player->phaserCharge < player->phaserCapacity &&
+                          (_alertFirst || player->phaserCharge < kLeastVolley * player->phaserCapacity);
+        _alertCheck = frame + kAlertEvery;
+        _alertCharge = player->phaserCharge;
+        _alertFirst = false;
+        if (idle)
             return {press(kRedAlert)};
     }
     if (!_escort.empty())

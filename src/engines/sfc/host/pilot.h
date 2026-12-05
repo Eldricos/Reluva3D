@@ -10,6 +10,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace reluva::sfc {
@@ -58,6 +59,8 @@ public:
      * way, steering by clicks on the view; then fights as usual.
      */
     void approach(const std::string &ship) { _approach = ship; }
+    /** Flies by this place, in the world's units, on the way to the ship to approach. */
+    void via(float x, float y) { _via = {x, y}; }
     /**
      * Approaches the ship of this name and holds it with the tractor beam,
      * following it.
@@ -118,11 +121,13 @@ private:
     float _peakCharge = 0;   ///< the phasers' most charge since they last fired
     uint64_t _peakSince = 0; ///< the frame that charge was reached
     int _followed = -1;
-    uint64_t _alertCheck = 0; ///< the frame to see whether red alert took; 0 once seen
-    float _alertCharge = 0;   ///< the phasers' charge when red alert was pressed
+    uint64_t _alertCheck = 0; ///< the next frame to see whether red alert is on
+    float _alertCharge = 0;   ///< the phasers' lowest charge since the last look
+    bool _alertFirst = false; ///< the next look is the first, after the press
     uint64_t _nextHelm = 0;
     std::string _approach;
-    bool _arrived = false; ///< it has come up to the ship to approach
+    std::optional<std::pair<float, float>> _via; ///< the place to pass first, till passed
+    bool _arrived = false;                       ///< it has come up to the ship to approach
     std::string _capture;
     bool _tractored = false; ///< J and ENGAGE pressed on the ship to capture
     std::string _escort;

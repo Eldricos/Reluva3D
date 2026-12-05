@@ -291,6 +291,20 @@ void testRedAlertAgain() {
     };
     CHECK(alerts(0.0f) == 2);
     CHECK(alerts(4.0f) == 1);
+    // Begun full, then low and not charging: pressed again at a later look.
+    Fixture f;
+    const uint32_t me = f.cpu.read32(kWorld + 0x30 + 4 * 1024);
+    const uint32_t charge = f.cpu.read32(me + 0xac8) + 0x6fc;
+    writeFloat(f.cpu, charge, 4.0f);
+    sfc::Pilot pilot(f.cpu);
+    int count = 0;
+    for (const auto &a : fly(pilot, 300))
+        count += a.key == 'r';
+    writeFloat(f.cpu, charge, 1.0f);
+    for (uint64_t frame = 301; frame <= 1200; ++frame)
+        if (const auto a = pilot.step(frame))
+            count += a->key == 'r';
+    CHECK(count == 2);
 }
 
 // Nothing to fly: no player's object, no input.

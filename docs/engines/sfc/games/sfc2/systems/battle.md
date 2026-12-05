@@ -78,7 +78,11 @@ frame left the speed at 1):
   at 0 of 18, its shields whole but taking nothing (the debriefing's
   "shield efficiency 0%", all 507 damage internal). So when the phasers
   haven't charged 150 frames after the press, and aren't full, it
-  presses again. It chooses again when its target isn't
+  presses again. Nor Iron Bars A Cage with a fleet begins at it with
+  the phasers full, which can't be told from at ease then: there the
+  press left them to drain to 0 of 18. So every 600 frames it looks
+  again, and presses when they're under two-fifths and haven't risen
+  from their lowest since the last look. It chooses again when its target isn't
   an enemy, or when another enemy is under 0.7 of the target's range.
 - It follows the target with the helm's own steering (the keypad's *),
   pressed again when the target changes or is more than 20 degrees off
@@ -122,19 +126,23 @@ frame left the speed at 1):
   within 5 degrees). The way it takes is the nearest to the ship's
   bearing, in steps of 15 degrees, along which no asteroid comes within
   70 for 250 ahead (the world's units; Nor Iron Bars A Cage's lie 100
-  apart).
+  apart). Told a place to pass (`-via x y`, in the world's units), it
+  flies there first, to within 30.
 - Told to capture a ship (`-capture`), it approaches it the same way,
   then targets and follows it, closing as an escort closes (at its
   speed, 0.5 more for each unit of range beyond 3), and within range 3
   engages the tractor beam: J, then the panel's ENGAGE at (57, 380).
   First it fights the ship's guards, the enemies that move and aren't
-  of the ship's team, nearest first, wherever they are: within 40 of
-  the freighter, a cruiser that chased the battleship off dropped out
-  of the count and the capture went on under its fire. It
-  holds it there, the helm still following. It doesn't board: on Nor
-  Iron Bars A Cage the prison freighter was destroyed every time it was
-  boarded (see [hosting.md](hosting.md)). Nor does it tow the ship away
-  yet: none of the ways tried both kept the beam and steered (below).
+  of the ship's team, nearest first, within 40 of the ship or 15 of
+  itself: within 40 of the ship alone, a cruiser that chased the
+  battleship off dropped out of the count and the capture went on under
+  its fire; anywhere, it turned back to cruisers its fleet was holding
+  off. Once the beam holds, it fights no more and tows at its most
+  speed, the helm still following, which pushes the ship ahead of it:
+  at the ship's own speed the two hardly moved. It doesn't board: on
+  Nor Iron Bars A Cage the prison freighter was destroyed every time it
+  was boarded (see [hosting.md](hosting.md)). Which way the tow goes
+  isn't steered yet (below).
 
 What it did, played, as it was changed:
 
@@ -156,6 +164,10 @@ What it did, played, as it was changed:
 | The same, the tractor beam only, held | Not tried | Lost at 5:52: the freighter held at range 0.5 to 3, but the two ISC cruisers (I-CA) wore the battleship down from 0.77 to nothing |
 | The same, towing it, the helm following it | Not tried | Lost at 9:47: towed at speed 19 to 28, the beam holding, to (-122, 1417), 83 short of the map's side, and worn down there. The clicks didn't steer it: clicked toward the east side, another run went south, toward the planet the freighter was bound for |
 | The same, fighting the two cruisers first | Not tried | Lost each time, five runs, in about 6,000 frames: the battleship from 0.82 to nothing, the cruisers at 0.96 to 1.00, astern of it most of the fight, 90 damage done to 747 taken. Slowing to close at the cruisers' speed (5 to 9) rather than full speed, firing phasers stalled at two-thirds charge, and photons as they armed made no difference |
+| Nor Iron Bars A Cage with a fleet: the F-BB and two cruisers bought (F-GSC+, F-GSC), the prison freighter FSPh-120 | Not tried | The ISC sent a CA-6 and a CA-12, which left the freighters and went for the fleet's start. With the pilot sitting still (it was told the wrong freighter), its cruisers destroyed both (enemy losses 370) and the mission was lost at 5:43, the prisoners not delivered |
+| The same, the pilot capturing FSPh-120 straight | Not tried | Ran ahead of the fleet at speed 30 with its phasers at 0 (red alert pressed off), met the CA-6 and was lost; the game moved the player to each cruiser in turn |
+| The same, by (0, -400), south of the cruisers' way | Not tried | Came up to the freighter unharmed and held it in the beam (frame 20,190), but towed at its speed it hardly moved, and when the CA-6 came back within 40 the pilot let it go to fight, phasers at 0 |
+| The same, held, towed at full speed and the alert looked at again | Not tried | Towed 1,440 west in 7,000 frames, the beam holding, the battleship at 0.99; but west was the asteroids round the fleet's start, where the freighter fell to 0.39 and was lost: "Devastating Defeat" at 7:37 |
 | The same, the helm put to maneuvering to steer by clicks | Not tried | The beam let go at once, engaged before the change or after, the beam's strength full or at 60%; with nothing targeted (DeSelect) it let go too |
 
 Towing, the clicks went wrong in two ways besides: with a target held
@@ -221,7 +233,8 @@ I-POLs.
   escort's orders ("pilot: health 1.00, escorting 1028 at range 4.0,
   speed 15.0 of its 15.0; System 19x.2y colony at 36.6, waiting", with
   its shields, the enemy it would fight, its target and its phasers);
-  `-approach <name>` sends it to that ship first ("pilot: health 1.00,
+  `-via <x> <y>` past a place on the way; `-approach <name>` sends it
+  to that ship first ("pilot: health 1.00,
   approaching 1030 at range 158.1 bearing -35, steering -20, speed
   0.0"); `-capture <name>` to capture it ("pilot: health 0.77, capturing
   1030 (health 1.00) at range 2.4, tractored, at 626 617", where it is
@@ -230,7 +243,8 @@ I-POLs.
   checks the reading (the shields and mounts too) and the pilot's
   inputs: its first, the weaker shield, each weapon by its reach, an
   enemy close astern, the way round an asteroid ahead, red alert
-  pressed again when the phasers don't charge, and a capture's tractor
+  pressed again when the phasers don't charge (also later, begun full),
+  photons fired once armed, and a capture's tractor
   beam engaged within range 3 and not before.
 
 ## Sources and checks
@@ -273,12 +287,12 @@ I-POLs.
   by the phasers.
 - Nor Iron Bars A Cage's rescue: the mission's script counts the prison
   freighter rescued when it leaves the map in the player's tractor beam
-  ([hosting.md](hosting.md)), and the beam holds it, but how to steer
-  while it does isn't known: following keeps the beam and drifts,
-  maneuvering lets it go. Whether HelmOrbit, the high-energy turns, or
-  coming at the freighter from the right side before the beam is
-  engaged would do. The cruisers can't be fought off yet (above), so a
-  tow would have to outrun them: they kept to speed 5 to 9.
+  ([hosting.md](hosting.md)), and the beam holds it and the following
+  ship pushes it, but how to steer the tow isn't known: following went
+  where the two turned, maneuvering lets the beam go. Whether the
+  tractor panel's ROTATE (its arrows at about (132, 447) and (181,
+  446)), HelmOrbit, or coming at the freighter from the side the tow
+  should go would do.
 - The helm panel's arrows are high-energy turns (its hint: "Left High
   Energy Turn"), each lowering the "chance for HET" (100 to 69.4), so
   they aren't used to steer; the keys for them (`HetLeft`,

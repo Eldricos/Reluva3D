@@ -31,6 +31,7 @@
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -125,7 +126,7 @@ int cmdHost(int argc, char **argv) {
             "[-type frame text] [-click frame x y] [-shot frame out.png]... [-sound folder] [-writes address]... "
             "[-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] [-key frame name[+name]]... [-down frame name] [-up frame name] "
             "[-net] [-netlog] [-survey frame]... [-pilot frame] [-escort name] [-deliver name] "
-            "[-approach name] [-capture name] [-target frame name]... [-follow frame name]...\n");
+            "[-approach name] [-capture name] [-via x y] [-target frame name]... [-follow frame name]...\n");
         return 2;
     }
     uint64_t limit = 2000000000ull;
@@ -134,13 +135,14 @@ int cmdHost(int argc, char **argv) {
     bool quiet = false;
     std::filesystem::path saveFolder; // where what the program writes goes
     uint32_t callsFrom = 0;
-    std::vector<uint32_t> watch;   // addresses at which to show the registers and the stack
-    std::vector<uint64_t> surveys; // -survey: frames at which to list the battle's objects
-    uint64_t pilotFrom = 0;        // -pilot: the frame from which the pilot flies in battles
-    std::string escort;            // -escort: the ship the pilot keeps by instead of fighting
-    std::string deliver;           // -deliver: what the pilot beams cargo to while escorting
-    std::string approach;          // -approach: the ship the pilot flies to first, round the asteroids
-    std::string capture;           // -capture: the ship the pilot approaches and captures
+    std::vector<uint32_t> watch;                // addresses at which to show the registers and the stack
+    std::vector<uint64_t> surveys;              // -survey: frames at which to list the battle's objects
+    uint64_t pilotFrom = 0;                     // -pilot: the frame from which the pilot flies in battles
+    std::string escort;                         // -escort: the ship the pilot keeps by instead of fighting
+    std::string deliver;                        // -deliver: what the pilot beams cargo to while escorting
+    std::string approach;                       // -approach: the ship the pilot flies to first, round the asteroids
+    std::string capture;                        // -capture: the ship the pilot approaches and captures
+    std::optional<std::pair<float, float>> via; // -via: the place the pilot passes on the way
     // -target and -follow: from each frame, T is pressed until the player
     // targets the object named, one after another by frame; for -follow,
     // the keypad's * then, the helm following it.
@@ -196,7 +198,10 @@ int cmdHost(int argc, char **argv) {
             approach = argv[++a];
         else if (arg == "-capture" && a + 1 < argc)
             capture = argv[++a];
-        else if (arg == "-survey" && a + 1 < argc)
+        else if (arg == "-via" && a + 2 < argc) {
+            via = {std::strtof(argv[a + 1], nullptr), std::strtof(argv[a + 2], nullptr)};
+            a += 2;
+        } else if (arg == "-survey" && a + 1 < argc)
             surveys.push_back(std::strtoull(argv[++a], nullptr, 0));
         else if (arg == "-watch" && a + 1 < argc)
             watch.push_back(uint32_t(std::strtoul(argv[++a], nullptr, 0)));
@@ -392,6 +397,8 @@ int cmdHost(int argc, char **argv) {
     pilot.approach(approach);
     if (!capture.empty())
         pilot.capture(capture);
+    if (via)
+        pilot.via(via->first, via->second);
     std::optional<sfc::Pilot::Action> pilotHeld; // what the pilot pressed last frame, released this one
     game.directX().presented = [&](const x86::DirectX::Frame &f) {
         if (frames == 0)
@@ -800,7 +807,7 @@ const Commands
                    "[-writes address]... [-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] "
                    "[-key frame name]... "
                    "[-net] [-netlog] [-survey frame]... [-pilot frame] [-escort name] [-deliver name] "
-                   "[-approach name] [-capture name] [-target frame name]... [-follow frame name]...",
+                   "[-approach name] [-capture name] [-via x y] [-target frame name]... [-follow frame name]...",
                    "run StarFleet2.exe in the x86 emulator, headless, and say how far it gets; keys and clicks "
                    "given at frames it shows",
                    cmdHost},
