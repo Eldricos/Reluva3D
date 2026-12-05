@@ -202,6 +202,16 @@ void testCopy(const fs::path &tmp) {
     CHECK(maintenance::copyVerifiedInstall(source, tmp / "cancelled", cancel));
     CHECK(!fs::exists(tmp / "cancelled"));
     CHECK(fs::exists(source / "nested" / "data"));
+    cancel = false;
+    std::error_code ec;
+    fs::create_symlink(source / "empty", source / "link", ec);
+    if (!ec) {
+        CHECK(maintenance::copyVerifiedInstall(source, tmp / "linked-copy", cancel));
+        CHECK(!fs::exists(tmp / "linked-copy"));
+        CHECK(fs::is_symlink(source / "link"));
+    }
+    CHECK(!maintenance::safeTarget("RELUVA"));
+    CHECK(!maintenance::safeTarget("Reluva"));
 }
 
 void testProfileCopy(const fs::path &tmp) {

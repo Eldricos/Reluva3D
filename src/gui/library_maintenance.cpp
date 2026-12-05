@@ -19,9 +19,16 @@ std::string saveDateLabel(int64_t modified) {
         static_cast<long double>(modified) > static_cast<long double>(std::numeric_limits<std::time_t>::max()))
         return "Unknown date";
     const auto time = static_cast<std::time_t>(modified);
-    const auto *local = std::localtime(&time);
+    std::tm local{};
+#ifdef _WIN32
+    if (localtime_s(&local, &time) != 0)
+        return "Unknown date";
+#else
+    if (!localtime_r(&time, &local))
+        return "Unknown date";
+#endif
     char buffer[64] = {};
-    if (!local || !std::strftime(buffer, sizeof(buffer), "%Y-%m-%d %H:%M", local))
+    if (!std::strftime(buffer, sizeof(buffer), "%Y-%m-%d %H:%M", &local))
         return "Unknown date";
     return buffer;
 }
@@ -139,11 +146,11 @@ Error copyVerifiedInstall(const fs::path &source, const fs::path &destination, c
             continue;
         const auto dest = destination / relative;
         if (fs::is_directory(st)) {
-            fs::create_directory(dest, ec);
+            if (!fs::create_directory(dest, ec))
+                return fail(failure("Cannot reserve copied directory", dest, ec));
         } else if (fs::is_regular_file(st)) {
-            fs::copy_file(it->path(), dest, fs::copy_options::none, ec);
-            if (ec)
-                break;
+            if (!fs::copy_file(it->path(), dest, fs::copy_options::none, ec))
+                return fail(failure("Cannot copy file", dest, ec));
             std::ifstream a(it->path(), std::ios::binary);
             std::ifstream b(dest, std::ios::binary);
             if (!a || !b)
@@ -181,7 +188,7 @@ bool safeTarget(const std::string &name) {
         if (c >= 'a' && c <= 'z')
             c = static_cast<char>(c - 'a' + 'A');
     // Windows reserves these names even when they are directory components.
-    if (upper == "CON" || upper == "PRN" || upper == "AUX" || upper == "NUL")
+    if (upper == "RELUVA" || upper == "CON" || upper == "PRN" || upper == "AUX" || upper == "NUL")
         return false;
     if (upper.size() == 4 && (upper.starts_with("COM") || upper.starts_with("LPT")) && upper[3] >= '0' &&
         upper[3] <= '9')
@@ -312,6 +319,8 @@ Error restoreGame(Config &config, const std::string &target, const fs::path &sav
         fs::rename(current, previous / "saves", ec);
         if (ec) {
             removeStaging(staged);
+            std::error_code cleanup;
+            fs::remove(previous, cleanup);
             return failure("Cannot preserve current saves", current, ec);
         }
     }
