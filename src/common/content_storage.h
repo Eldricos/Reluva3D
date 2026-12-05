@@ -68,6 +68,22 @@ inline bool validContentStorageRoot(const std::filesystem::path &root) {
     return true;
 }
 
+/** Adapt the application's platform preference directory to RMS roots.
+ * Existing Reluva configuration and data remain where they are. Cache and
+ * state can share that platform root; their RMS logical subpaths differ.
+ * No fallback to the working directory and no directory creation here.
+ */
+inline Error contentStorageRootsFromPreference(const std::filesystem::path &preference,
+                                               ContentStorageRoots &out) {
+    auto root = preference;
+    while (root.has_relative_path() && root.filename().empty())
+        root = root.parent_path();
+    if (!validContentStorageRoot(root))
+        return Error::fail("Absolute platform preference directory required for content storage");
+    out = {root, root, root, root};
+    return Error::success();
+}
+
 /** Derive management paths without moving any existing files. */
 inline Error contentManagementPaths(const ContentStorageRoots &roots, ContentManagementPaths &out) {
     if (!validContentStorageRoot(roots.data) || !validContentStorageRoot(roots.config) ||
@@ -345,6 +361,72 @@ inline Error prepareContentWritablePaths(const ContentWritablePaths &paths, bool
         if (Error e = validateContentWritablePaths(paths, temporaryVanilla, sources))
             return e;
     }
+    return Error::success();
+}
+
+/** Inspect persistent profile storage without authorizing deletion.
+ * A missing directory is evidence of absence, never a reason to create it.
+ */
+struct ContentRetentionEntry {
+    ContentStoragePurpose purpose;
+    std::filesystem::path path;
+    bool exists = false;
+    std::pair<uint64_t, uint64_t> identity{};
+    bool operator==(const ContentRetentionEntry &) const = default;
+};
+
+struct ContentRetentionObservation {
+    std::string targetId;
+    std::string profileId;
+    std::string compatibility;
+    std::vector<ContentRetentionEntry> entries;
+    bool operator==(const ContentRetentionObservation &) const = default;
+};
+
+/** Retention is independent of profile configuration deletion or selection.
+ * Caller supplies all protected sources and excludes concurrent writers.
+ */
+inline Error inspectContentRetention(const ContentStorageRoots &roots, std::string_view targetId,
+                                    std::string_view profileId, std::string_view compatibility,
+                                    const std::vector<ProtectedContentRoot> &sources,
+                                    ContentRetentionObservation &out) {
+    ContentWritablePaths paths;
+    if (Error e = contentWritablePaths(roots, targetId, profileId, compatibility, std::string(32, '0'),
+                                       false, paths))
+        return e;
+    if (Error e = validateContentWritablePaths(paths, false, sources))
+        return e;
+    ContentRetentionObservation next{std::string(targetId), std::string(profileId), std::string(compatibility), {}};
+    for (const auto &[purpose, path] : {
+             std::pair{ContentStoragePurpose::kSaves, paths.saves},
+             std::pair{ContentStoragePurpose::kSettings, paths.settings},
+             std::pair{ContentStoragePurpose::kRedirected, paths.redirected}}) {
+        ContentRetentionEntry entry{purpose, path};
+        std::vector<std::filesystem::path> observed;
+        if (Error e = contentStorageDetail::observeDirectory(path, observed))
+            return e;
+        entry.exists = !observed.empty() && observed.back() == path;
+        if (entry.exists)
+            if (Error e = contentStorageDetail::directoryIdentity(path, entry.identity))
+                return e;
+        next.entries.push_back(std::move(entry));
+    }
+    out = std::move(next);
+    return Error::success();
+}
+
+/** Confirm a reviewed keep-data decision, without modifying any files.
+ * This does not certify unchanged file contents or authorize deletion.
+ */
+inline Error confirmContentRetention(const ContentStorageRoots &roots,
+                                    const ContentRetentionObservation &expected,
+                                    const std::vector<ProtectedContentRoot> &sources) {
+    ContentRetentionObservation current;
+    if (Error e = inspectContentRetention(roots, expected.targetId, expected.profileId,
+                                        expected.compatibility, sources, current))
+        return e;
+    if (current != expected)
+        return Error::fail("Persistent storage changed since retention inspection");
     return Error::success();
 }
 

@@ -15,12 +15,12 @@ is authorized by this checkpoint.
 
 | Batch | Implementation | Verification and dependencies |
 |---|---|---|
-| R1.1 | C1-C6 and single-save C8 implemented; C7 incomplete | Native security, failure matrix and acceptance open |
-| R1.2 | Bounded identity allocation implemented; verification pending | Registry publication depends on R1.1 contracts |
-| R1.3 | Not started in this correction round | R1.1 and R1.2 |
-| R1.4 | Not started in this correction round | R1.1 through R1.3 |
-| R1.5 | Not started in this correction round | R1.1 through R1.4 |
-| R1.6 | Pending | All prior exits and owner review |
+| R1.1 | Recoverable persistence, revisions, locking and recovery implemented | Final platform matrix, metadata limits and audit open |
+| R1.2 | Registry schema 2, associations, identities, metadata and relocation contracts implemented | Reference authority integration and verification open |
+| R1.3 | Selection, lifecycle, migration, inventories and cooperative target locking implemented | Remaining generic writer coordination and verification open |
+| R1.4 | Typed storage, protected boundaries, preparation, save migration and receipts implemented; platform root adapter and retention observation added | Final retention/deletion policy integration and verification open |
+| R1.5 | Portable choices, matching, recoverable drafts, completion and checked updates implemented | Integration and verification open |
+| R1.6 | Implementation ledger and partial CI evidence available | Current matrix, decision traceability and owner acceptance pending |
 
 ## How it works
 
@@ -911,6 +911,26 @@ output above the old 1 MiB cap and rejects altered reviewed bytes.
 These are provisional resource limits, not streaming or unbounded
 large-save evidence. Exact bytes remain stored in private management
 files. Native tests and style pending.
+
+### Platform preference roots and persistent retention observation
+
+The base application now obtains its platform preference directory once,
+adapts it to centralized RMS roots and uses the same root for existing
+configuration, library, log and legacy game save paths. A preference
+lookup failure is explicit rather than silently writing to the working
+directory. RMS root derivation is read-only; no existing data moves and
+engine launch/save routing is unchanged. Sharing a platform root is
+permitted by D1; distinct logical subpaths remain in the common layout.
+
+Add explicit persistent storage retention inspection and confirmation
+for saves, settings and redirected writes. Bind reviewed target/profile
+and compatibility identity to derived paths and observed directory
+identities. Recheck protected boundaries; refuse changed observations.
+No deletion, recursive cleanup or claim of unchanged file bytes is
+introduced. Fixtures cover platform root validation, unchanged output
+on failure, no implicit creation, retained saves and protected or
+altered observations. Update the stale top-level implementation table.
+Native build, regression and style verification remain pending.
 
 ## Sources and checks
 
