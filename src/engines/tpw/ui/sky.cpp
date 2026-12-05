@@ -19,6 +19,10 @@ constexpr float kHalfPi = 1.5707963f;
 constexpr float kBandHeight = 0.44f;
 // How far the clouds' texture repeats over its plane: a guess.
 constexpr float kCloudScale = 0.16f;
+// How far out from the dome picture's middle the horizon lies, as a share
+// of its width: the Polar Zone's road in the second recording shows its
+// mid blue just above the band and never the orange rim outside 0.4.
+constexpr float kDomeReach = 0.3f;
 
 // Its sky_cyl holds the band twice, one above the other; the upper is used.
 const uint8_t *bandTexel(const image::Image &img, float u, float rise) {
@@ -80,27 +84,35 @@ void drawSky(Surface &screen, const soft3d::OrbitCamera &camera, const Sky &sky)
                 p[2] = sky.fog.b;
                 continue;
             }
-            float colour[3] = {255, 255, 255};
+            float colour[3] = {float(sky.fog.r), float(sky.fog.g), float(sky.fog.b)};
             // The dome: overhead at the picture's middle, the horizon at its edge.
             const float across = std::sqrt(ray.x * ray.x + ray.y * ray.y);
-            const float out = (1 - up / kHalfPi) * 0.5f;
+            const float out = (1 - up / kHalfPi) * kDomeReach;
             const float dx = across > 0 ? ray.x / across : 0;
             const float dy = across > 0 ? ray.y / across : 0;
+            float dome[3] = {255, 255, 255};
+            float domeAlpha = 1;
             if (sky.colours.w > 0) {
                 const uint8_t *c =
                     sky.colours.pixel(std::clamp(int((0.5f + dx * out) * float(sky.colours.w)), 0, sky.colours.w - 1),
                                       std::clamp(int((0.5f + dy * out) * float(sky.colours.h)), 0, sky.colours.h - 1));
                 for (int i = 0; i < 3; ++i)
-                    colour[i] = c[i];
+                    dome[i] = c[i];
+                domeAlpha = float(c[3]) / 255;
             }
-            // The clouds, on a plane overhead, tinting the colours.
+            // The clouds, on a plane overhead, tinting the dome.
             if (sky.clouds.w > 0) {
                 const float reach = 1 / std::max(std::tan(up), 0.05f);
                 const uint8_t *c =
                     wrapped(sky.clouds, 0.5f + dx * reach * kCloudScale, 0.5f + dy * reach * kCloudScale);
                 for (int i = 0; i < 3; ++i)
-                    colour[i] = colour[i] * float(c[i]) / 255;
+                    dome[i] = dome[i] * float(c[i]) / 255;
             }
+            // Land of Invention's dome is clear throughout, and the
+            // recordings show its sky a plain cyan with no clouds: so dome
+            // and clouds lie over the fog's colour as the dome's alpha says.
+            for (int i = 0; i < 3; ++i)
+                colour[i] = colour[i] * (1 - domeAlpha) + dome[i] * domeAlpha;
             // The band round the horizon, over both as its alpha says.
             if (sky.horizon.w > 0 && rise < kBandHeight / 2) {
                 const float around = std::atan2(ray.y, ray.x) / (4 * kHalfPi) + 0.5f;

@@ -356,9 +356,13 @@ None yet.
   running in the game, set beside a script's trace, would settle them.
 
 - **How a world's sky is drawn** from its three pictures: a dome
-  coloured by `sky_rgb.tga` and clouded by `sky.tga`, a band round the
-  horizon from `sky_cyl.tga`, fog below ([sky.md](systems/sky.md)). A
-  recording looking up at each world's sky would settle it.
+  coloured by `sky_rgb.tga` and clouded by `sky.tga`, over the fog's
+  colour as its alpha says, a band round the horizon from
+  `sky_cyl.tga`, fog below ([sky.md](systems/sky.md)). The recordings
+  match it for the Land of Invention and the Polar Zone, but how far
+  out the horizon lies in the dome picture, and the band's height, are
+  measured without the camera's view angle; the Arabian Nights' sky
+  isn't recorded.
 
 - **How the park's ground is painted** from its textures and masks:
   each layer's two textures mixed by its blend mask, the middle and top

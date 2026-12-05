@@ -108,7 +108,7 @@ std::vector<uint8_t> plainTga(uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
 
 // A world's sky: a red dome under clear clouds and band, its fog and light
 // from its settings over the levels' own; drawn, the sky overhead is the
-// dome's and the view down the fog's.
+// dome's, or the fog's where the dome is clear, and the view down the fog's.
 void testSky(const std::filesystem::path &tmp) {
     const std::filesystem::path data = tmp / "game" / "Data" / "levels";
     test::writeFile(data / "Standard.sam", test::toBytes("ThemeEngine.FogColour 255\r\nLightNormal.X 1\r\n"
@@ -133,6 +133,11 @@ void testSky(const std::filesystem::path &tmp) {
     tpw::drawSky(screen, soft3d::OrbitCamera({0, 0, 0}, 0, 1.5f, 10, 64, 64), sky);
     const uint8_t *down = screen.row(32) + 32 * 4;
     CHECK(down[0] == 0 && down[1] == 255 && down[2] == 0);
+    // A clear dome, as Land of Invention's, shows the fog's colour overhead.
+    test::writeFile(data / "test" / "sky" / "sky_rgb.tga", plainTga(255, 0, 0, 0));
+    CHECK(!sky.load(files, "levels/test"));
+    tpw::drawSky(screen, soft3d::OrbitCamera({0, 0, 0}, 0, -1.5f, 10, 64, 64), sky);
+    CHECK(up[0] == 0 && up[1] == 255 && up[2] == 0);
     CHECK(sky.load(files, "levels/none"));
 }
 

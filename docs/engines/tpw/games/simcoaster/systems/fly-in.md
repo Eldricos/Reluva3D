@@ -81,6 +81,4 @@ HUD. `reluva-tool tpw flyin-shot <game folder> <world folder> <out.png>
 
 - The camera's look between 1:38 and 1:40 drifts from the recording's,
   a little to the right; what else the game does with the path.
-- Why the recording's sky is black through the fly-in, as Reluva draws
-  it, the world lit by the sky's light all the same *(guessed)*.
 - Whether the fly-in can be skipped, and how.
