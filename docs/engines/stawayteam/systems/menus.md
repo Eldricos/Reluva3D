@@ -759,7 +759,10 @@ one, not yet loaded by the program *(inferred)*:
   tab a level.
 - **Each map** as the program's own save writes it: its `.zax`'s
   `CLayerSaveData` with `Has Begin Been Called` 1, `View Position` and
-  `Int View Position` the camera, and its parts as they stand. Each
+  `Int View Position` the view's top left corner on the map, not its
+  middle as in a `.zax` *(inferred)*: a retail save's thumbnail has its
+  team 268,264 pixels into the 565x423 view, and its `View Position`
+  278,242 up and left of them. Its parts as they stand. Each
   officer is a `CEntityStarTrekTeamMember` part of their own, its fields
   in the order the retail saves have them: a `CPlayerAI` and a
   `CBehaviorAI`'s `Idle AI`, its `Broadcaster`'s listeners the map's

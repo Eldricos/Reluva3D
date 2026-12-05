@@ -105,8 +105,9 @@ struct GameMap {
     int height = 0;
     float viewX = 0.0f; // where the camera starts
     float viewY = 0.0f;
-    std::string minimap; // of Cache/Levels
-    std::string song;    // of Music; the game never plays it
+    bool viewCorner = false; // viewX, viewY the view's corner, not its middle: a saved game's map
+    std::string minimap;     // of Cache/Levels
+    std::string song;        // of Music; the game never plays it
     GroundMap ground;
     std::vector<MapPart> parts;
     std::shared_ptr<const TextObject> object; // the whole map as read: what its scripts point into

@@ -50,8 +50,11 @@ std::unique_ptr<TextObject> MapScreen::originalLayer(ObjectIds &ids, double cloc
     ids.of(*layer);
     // Begun, or the program would begin it again as it's loaded.
     setValue(*layer, "Has Begin Been Called", "1");
-    setValue(*layer, "View Position", point(_cameraX, _cameraY));
-    setValue(*layer, "Int View Position", std::to_string(int(_cameraX)) + "," + std::to_string(int(_cameraY)));
+    // A saved game's view is its corner (GameMap::viewCorner).
+    const float cornerX = _cameraX - float(shownW()) / 2.0f;
+    const float cornerY = _cameraY - float(shownH()) / 2.0f;
+    setValue(*layer, "View Position", point(cornerX, cornerY));
+    setValue(*layer, "Int View Position", std::to_string(int(cornerX)) + "," + std::to_string(int(cornerY)));
 
     // Each part as it stands: shown, active, in the way; those gone, gone.
     TextObject *tree = nullptr;

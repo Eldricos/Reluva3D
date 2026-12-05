@@ -228,6 +228,9 @@ void readMap(std::shared_ptr<const TextObject> object, GameMap &out) {
     out.viewX = std::strtof(view.c_str(), nullptr);
     const size_t comma = view.find(',');
     out.viewY = comma == std::string::npos ? 0.0f : std::strtof(view.c_str() + comma + 1, nullptr);
+    // A saved game's is where the view's corner was, as its picture shows
+    // (inferred).
+    out.viewCorner = map.integer("Has Begin Been Called").value_or(0) != 0;
     if (const TextObject *custom = map.object("Custom Map Properties")) {
         out.minimap = text(*custom, "Minimap Image");
         out.song = text(*custom, "Map Song");

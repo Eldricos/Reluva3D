@@ -267,7 +267,10 @@ MapScreen::MapScreen(const Archive &data, const TextObject &rules, GameMap map, 
     }
     std::stable_sort(_standing.begin(), _standing.end(),
                      [&](size_t a, size_t b) { return _map.parts[a].y < _map.parts[b].y; });
-    moveCamera(_map.viewX, _map.viewY);
+    if (_map.viewCorner)
+        moveCamera(_map.viewX + float(shownW()) / 2.0f, _map.viewY + float(shownH()) / 2.0f);
+    else
+        moveCamera(_map.viewX, _map.viewY);
 
     // The team at the map's spawn points (0x5bc2b0): each at the part named
     // "<their name> Spawn Point" if there's one (Sheila Thatcher's in

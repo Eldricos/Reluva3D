@@ -22,7 +22,9 @@ At the top level of the `CLayerSaveData`:
 - **`Width`, `Height`:** its size in pixels (Mission 01's Klingon
   Outpost: 3500 x 2700).
 - **`View Position`:** where the camera is: the view's middle, its
-  corner half the view up and left (`0x4f9433`).
+  corner half the view up and left (`0x4f9433`). In a saved game's map
+  (`Has Begin Been Called` 1), the corner itself *(inferred)*
+  ([menus.md](menus.md)).
 - **`Custom Map Properties`** (`CStarTrekLayerSaveData`): `Minimap Image`
   (`Cache/Levels/<name>.frm16`), `Map Song`, and the camera's scripts
   played as the mission starts.
