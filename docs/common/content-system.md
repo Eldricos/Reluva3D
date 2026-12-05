@@ -2069,22 +2069,25 @@ decision-level source and fixture evidence, and current CI results.
   current fixture evidence indexed for A1-E8; F1-F8 process evidence
   recorded. Exhaustive per-assertion attribution is not established.
 - Functional regression and failure-injection suites: Linux and
-  Windows each passed 262/262 at c9754a7, CI 47482816030.
+  Windows each reported zero failures out of 262 CTest entries at
+  688009c, CI 47544563991.
   This is suite-level evidence, not proof of every capability case.
 - Supported platform verification: Linux and Windows passed;
   macOS skipped, not verified. Native privileged Windows SACL
   preservation and universal power-loss durability are not established.
 - Mechanical checks: formatting, changed-file tidy, member splitting,
-  comments, license and docs passed at c9754a7; commits skipped.
+  comments, license and docs passed at 688009c; commits skipped.
 - Residual limitations and skips reviewed by owner: pending.
 - Explicit owner approval to close R1: pending.
 
-The verified source candidate is c9754a781c1319e823ee126ecf22a62cc6d6d6dc.
-[CI 47482816030](https://github.com/Eldricos/Reluva3D/actions/runs/47482816030)
-passed all 21 executed jobs. Later warning corrections and the Unicode
-registry fixture through 7171b5123215a9fca4ce6ef88f3130d89f1213d6
-await their own verification. Preserve the verified checkpoint and
-do not attribute its results to later changes.
+The verified source candidate is 688009c495a98f14f26c48cc54bbbeb1a19d03ff.
+[CI 47544563991](https://github.com/Eldricos/Reluva3D/actions/runs/47544563991)
+passed all 21 executed jobs, including the accumulated warning,
+Unicode, oversized recovery and reference-scan regressions.
+Post-case fixture cleanup remains best effort with warnings;
+the prior Windows process exception did not recur, but its
+precise cause is not established. Subsequent documentation
+changes require their own mechanical checks.
 
 Remaining owner dispositions concern native macOS verification,
 privileged Windows security metadata, filesystem and cooperating-writer
