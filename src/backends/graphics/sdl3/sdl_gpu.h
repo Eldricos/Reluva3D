@@ -57,7 +57,6 @@ public:
     void clearDepth() override;
     bool hasStencil() const override { return _hasStencil; }
     void setStencilMode(StencilMode mode) override;
-    uint8_t stencilReference() const;
     void setStencilReference(uint8_t ref) override;
     void setMirrored(bool mirrored) override { _mirrored = mirrored; }
     void setGamma(float gamma) override { _gamma = gamma > 0.05f ? gamma : 1.0f; }
@@ -98,10 +97,15 @@ private:
 
     // Copies `size` bytes into a GPU buffer, `cycle`: into a fresh copy of
     // the buffer if frames still on the GPU use it. Kept till flush(),
-    // which sends all those waiting in one command buffer of their own
-    // (done before any draw and at the frame's end, so draws see them).
+    // done before any draw and at the frame's end, which records those
+    // waiting: in a frame, into its upload command buffer, sent before
+    // the frame's own; outside one, into a command buffer sent at once.
     bool upload(const void *data, uint32_t size, SDL_GPUBuffer *buffer, bool cycle = false);
     bool flush();
+    // The frame's uploads sent, ahead of its own commands.
+    void submitUploads();
+    // What the stencil mode set compares with (see the pipeline's state).
+    uint8_t stencilReference() const;
     struct PendingUpload {
         SDL_GPUBuffer *buffer;
         // in staging_
@@ -113,6 +117,9 @@ private:
     std::vector<uint8_t> _staging;
     SDL_GPUTransferBuffer *_transfer = nullptr;
     uint32_t _transferBytes = 0;
+    uint32_t _transferUsed = 0;                 // bytes the frame's uploads have written
+    SDL_GPUCommandBuffer *_uploadCmd = nullptr; // the frame's uploads, sent before it
+    SDL_GPUCopyPass *_uploadPass = nullptr;
     // Command buffers in flight are kept few. SDL's Vulkan backend gives
     // every command buffer a descriptor-set cache from a pool, and returns
     // it only once the buffer is known to be done (when a frame is shown

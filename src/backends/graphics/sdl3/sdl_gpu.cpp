@@ -103,6 +103,7 @@ uint32_t packState(const gfx::DrawState &s) {
 
 SdlGpuRenderer::~SdlGpuRenderer() {
     flush();
+    submitUploads();
     if (_cmd) {
         if (_pass)
             SDL_EndGPURenderPass(_pass);
@@ -462,46 +463,83 @@ bool SdlGpuRenderer::upload(const void *data, uint32_t size, SDL_GPUBuffer *buff
 bool SdlGpuRenderer::flush() {
     if (_pending.empty())
         return true;
+    // Within a frame, every upload goes in one command buffer sent just
+    // before the frame's, rather than one each: SDL gives each command
+    // buffer a descriptor-set cache of its own, which grows to the largest
+    // frame it has seen and is kept, so hundreds a frame (each effect and
+    // animated model) piled up without end. Recorded now, so a buffer
+    // cycled here is the one later draws bind.
+    const bool batch = _cmd != nullptr;
     const auto size = uint32_t(_staging.size());
-    if (!_transfer || _transferBytes < size) {
-        if (_transfer)
-            SDL_ReleaseGPUTransferBuffer(_device, _transfer);
-        SDL_GPUTransferBufferCreateInfo ti{};
-        ti.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-        ti.size = std::max(size + size / 2, uint32_t(1) << 20);
-        _transfer = SDL_CreateGPUTransferBuffer(_device, &ti);
-        _transferBytes = _transfer ? ti.size : 0;
+    uint32_t at = batch ? _transferUsed : 0;
+    if (!_transfer || _transferBytes - std::min(_transferBytes, at) < size) {
+        submitUploads(); // their copies read the transfer buffer as it is
+        at = 0;
+        if (!_transfer || _transferBytes < size) {
+            if (_transfer)
+                SDL_ReleaseGPUTransferBuffer(_device, _transfer);
+            SDL_GPUTransferBufferCreateInfo ti{};
+            ti.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+            ti.size = std::max(size + size / 2, uint32_t(1) << 20);
+            _transfer = SDL_CreateGPUTransferBuffer(_device, &ti);
+            _transferBytes = _transfer ? ti.size : 0;
+        }
     }
     bool ok = _transfer != nullptr;
-    // Cycled as it's mapped: the last frame's copies may still be reading it.
-    void *mapped = ok ? SDL_MapGPUTransferBuffer(_device, _transfer, true) : nullptr;
+    // Cycled when written from the start: the copies sent before may still
+    // be reading it. Later uploads in the frame write past them.
+    auto *mapped = ok ? static_cast<uint8_t *>(SDL_MapGPUTransferBuffer(_device, _transfer, at == 0)) : nullptr;
     ok = mapped != nullptr;
-    SDL_GPUCommandBuffer *cmd = ok ? SDL_AcquireGPUCommandBuffer(_device) : nullptr;
     if (mapped) {
-        std::memcpy(mapped, _staging.data(), size);
+        std::memcpy(mapped + at, _staging.data(), size);
         SDL_UnmapGPUTransferBuffer(_device, _transfer);
     }
-    if (cmd) {
-        SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
+    SDL_GPUCopyPass *copy = nullptr;
+    SDL_GPUCommandBuffer *cmd = nullptr;
+    if (ok && batch) {
+        if (!_uploadCmd) {
+            _uploadCmd = SDL_AcquireGPUCommandBuffer(_device);
+            _uploadPass = _uploadCmd ? SDL_BeginGPUCopyPass(_uploadCmd) : nullptr;
+        }
+        copy = _uploadPass;
+    } else if (ok) {
+        cmd = SDL_AcquireGPUCommandBuffer(_device);
+        copy = cmd ? SDL_BeginGPUCopyPass(cmd) : nullptr;
+    }
+    if (copy) {
         for (const PendingUpload &u : _pending) {
             SDL_GPUTransferBufferLocation src{};
             src.transfer_buffer = _transfer;
-            src.offset = u.offset;
+            src.offset = at + u.offset;
             SDL_GPUBufferRegion dst{};
             dst.buffer = u.buffer;
             dst.size = u.size;
             SDL_UploadToGPUBuffer(copy, &src, &dst, u.cycle);
         }
-        SDL_EndGPUCopyPass(copy);
-        ok = SDL_SubmitGPUCommandBuffer(cmd);
+        _transferUsed = batch ? at + size : 0;
     } else {
         ok = false;
+    }
+    if (cmd) {
+        if (copy)
+            SDL_EndGPUCopyPass(copy);
+        ok = SDL_SubmitGPUCommandBuffer(cmd) && ok;
     }
     _pending.clear();
     _staging.clear();
     // Bound buffers may have been cycled: bound again on the next draw.
     _boundMesh = 0;
     return ok;
+}
+
+void SdlGpuRenderer::submitUploads() {
+    if (!_uploadCmd)
+        return;
+    if (_uploadPass)
+        SDL_EndGPUCopyPass(_uploadPass);
+    SDL_SubmitGPUCommandBuffer(_uploadCmd);
+    _uploadCmd = nullptr;
+    _uploadPass = nullptr;
 }
 
 Error SdlGpuRenderer::createTexture(int width, int height, const uint8_t *rgba, const gfx::TextureParams &params,
@@ -862,6 +900,7 @@ void SdlGpuRenderer::beginFrame(const gfx::Mat4 &viewProj, const gfx::Vec3 &eye,
     // buffers, whose descriptor-set caches SDL keeps.
     waitAndRelease(_device, _frameFences[_frameIndex % kFramesInFlight]);
     _cmd = SDL_AcquireGPUCommandBuffer(_device);
+    _transferUsed = 0;
     if (!_cmd)
         return;
     if (_wantSamples != _samples)
@@ -1046,6 +1085,7 @@ void SdlGpuRenderer::capture(SDL_GPUTexture *frame) {
 
 void SdlGpuRenderer::endFrame(const Surface *overlay) {
     flush();
+    submitUploads();                   // before the frame's commands, which draw from them
     _stencilMode = StencilMode::kNone; // the brightness pass draws everything
     _mirrored = false;
     if (_pass) {
