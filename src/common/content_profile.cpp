@@ -1117,8 +1117,8 @@ Error collectOccupiedProfileIds(const std::filesystem::path &root, std::string_v
 namespace {
 
 Error createProfileWithReservations(const std::filesystem::path &root, std::string_view targetId, std::string_view name,
-                                    const ContentProfile &choices, const Config *config, const ConfigOperationLock &lifecycle,
-                                    StoredContentProfile &out) {
+                                    const ContentProfile &choices, const Config *config,
+                                    const ConfigOperationLock &lifecycle, StoredContentProfile &out) {
     StoredContentProfile next;
     next.targetId = targetId;
     next.name = name;
