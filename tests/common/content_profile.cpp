@@ -1901,6 +1901,18 @@ void testOversizedPreviousGeneration(const std::filesystem::path &tmp) {
     Config read;
     CHECK(!read.loadStrict(path, false, 128));
     CHECK(read.get("test", "value") == "new");
+    ConfigQuarantine inspection;
+    CHECK(!Config::inspectQuarantine(path, ConfigRecoveryFile::kBackup, inspection, 128));
+    CHECK(inspection.oversized());
+    CHECK(inspection.size() == 129);
+    const auto quarantined = Config::confirmQuarantineDetailed(inspection);
+    CHECK(quarantined.state == ConfigSaveState::kCommitted);
+    CHECK(!std::filesystem::exists(previous));
+    std::ifstream evidence(quarantined.preservedPath, std::ios::binary);
+    const std::string bytes((std::istreambuf_iterator<char>(evidence)), std::istreambuf_iterator<char>());
+    CHECK(bytes == std::string(129, 'x'));
+    CHECK(!read.loadStrict(path, false, 128));
+    CHECK(read.get("test", "value") == "new");
 }
 
 void testManagedWriteInterfaces(const std::filesystem::path &tmp) {
