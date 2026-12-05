@@ -18,8 +18,15 @@ namespace reluva::tpw {
  * game's save folder. See docs/engines/tpw/games/simcoaster/systems/options.md.
  */
 struct GameOptions {
-    /** The speed the park's clock runs at Reluva's own pace: Config.sam's default config's DefaultGameSpeed. */
+    /** The game's speed in a new player's options: Config.sam's default config's DefaultGameSpeed. */
     static constexpr int kNormalSpeed = 70;
+    /**
+     * How long a park's day lasts at 100 percent, in milliseconds; at other
+     * speeds in proportion, 10 percent ten times as long: the second
+     * recording's dates, 11 days in 50 seconds at 100 percent, about 47
+     * seconds a day at 10.
+     */
+    static constexpr uint64_t kFullSpeedDayMillis = 4550;
     int gameSpeed = kNormalSpeed; // percent, 10 to 100
     /** Each kind of sound's volume, percent: sound effects, speech, music. */
     std::array<int, 3> volume{100, 100, 100};

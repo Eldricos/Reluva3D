@@ -58,7 +58,10 @@ window's pieces ([building.md](building.md#the-buy-window)):
 | The list | `!frame` | (99, 241), 468 × 105; a row 13 pixels from y 243: the name at x 105, experience as a bar from x 220, 107 long, the wage right at x 399, the agency at x 450 |
 | Hire, cancel | `b_okay`, `mb_cancel` | (544, 368); (582, 371) |
 
-Its tick hires the chosen candidate, and it stays open for more. With
+Its tick hires the chosen candidate, and it stays open for more. The
+game's closes, and the new hire hangs from the pointer, to be dropped on
+the path by hand, as the second recording shows (a guard, two
+scientists), nothing charged; Reluva doesn't yet. With
 no candidates it says so (225); scientists want a research room
 (`UsageInfo.ThinkingSpace`) first (222).
 

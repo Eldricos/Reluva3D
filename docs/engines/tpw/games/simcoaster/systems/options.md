@@ -27,9 +27,10 @@ speed is 70 *(confirmed)*. `sound.sam` gives the sounds' levels
 
 What Reluva follows:
 
-- **Game Speed**, 10 to 100 percent in tens: the park's clock runs at
-  its speed over 70, the default config's, which is the pace Reluva's
-  clock was set to by the recording ([park.md](park.md)).
+- **Game Speed**, 10 to 100 percent in tens: a day lasts 455 seconds
+  over it, as the second recording's dates run ([park.md](park.md#time)).
+  The game's slider moves in single percent and past 100 (its knob a
+  quarter along at 101), which Reluva doesn't yet.
 - **The volumes**, 0 to 100 percent in tens, for the sound effects,
   speech and music, from `sound.sam`'s levels.
 - **Advisor**: off, he says nothing more ([advisor.md](advisor.md)).

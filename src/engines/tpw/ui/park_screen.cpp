@@ -2699,11 +2699,12 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
         }
         const uint64_t now = sys.getMillis();
         const float seconds = float(now - last) / 1000;
-        // The park's clock at the game's speed: Reluva's own pace at the
-        // normal speed, the rest of a millisecond carried on.
-        speedCarry += (now - last) * uint64_t(screen.options().gameSpeed);
-        park.advance(uint32_t(speedCarry / GameOptions::kNormalSpeed));
-        speedCarry %= GameOptions::kNormalSpeed;
+        // The park's clock at the game's speed, a day kFullSpeedDayMillis at
+        // 100 percent; the rest of a millisecond carried on.
+        constexpr uint64_t kPerParkMilli = 100 * GameOptions::kFullSpeedDayMillis;
+        speedCarry += (now - last) * uint64_t(screen.options().gameSpeed) * Park::kDayMillis;
+        park.advance(uint32_t(speedCarry / kPerParkMilli));
+        speedCarry %= kPerParkMilli;
         screen.advance(park);
         screen.hud().advance(uint32_t(now - last));
         screen.buyWindow().advance(uint32_t(now - last));

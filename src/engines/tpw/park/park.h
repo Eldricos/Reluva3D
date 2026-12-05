@@ -35,7 +35,10 @@ public:
     static constexpr float kCellUnits = 10;
     /** How far a security camera sees, in cells, deterring pranks and counting for Best Security (guessed). */
     static constexpr int kCameraCells = 6;
-    /** How long a day lasts at the game's own pace, in milliseconds (inferred from the recording). */
+    /**
+     * A day of the park's own time, in its milliseconds; how long that is
+     * on the clock follows the game's speed (GameOptions::kFullSpeedDayMillis).
+     */
     static constexpr uint32_t kDayMillis = 4000;
 
     struct Cell {

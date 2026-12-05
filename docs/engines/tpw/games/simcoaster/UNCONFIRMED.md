@@ -46,9 +46,6 @@ None yet.
 - **The logo movie is shown twice as wide as its frames**, 320 × 480 at
   640 × 480, as its ring is round in the recording
   ([tgq.md](formats/tgq.md#the-logo-tgq)).
-- **A day lasts 4 seconds, from 1 January 2000**: the recording's
-  dates read every few seconds ([park.md](systems/park.md#time)). A
-  recording at another speed would settle it.
 
 - **How visitors arrive**: as many as the park's points pay for, one
   every `TimeBetweenArrivals` seconds, walking from the bus stop through
@@ -141,8 +138,8 @@ None yet.
   are discovered, which are offered to learn, what the special
   rides' challenges measure ([special-rides.md](systems/special-rides.md)).
 
-- **Options and the Park Map's layers**: the game's speed of 70 as
-  Reluva's own pace; what each map layer shows, and the windows' looks
+- **Options and the Park Map's layers**: what each map layer shows, and
+  the windows' looks
   ([options.md](systems/options.md), [park-windows.md](systems/park-windows.md#the-park-map)).
 
 - **The fly-in**: its pace along the path, 26 ms a frame, the fixed

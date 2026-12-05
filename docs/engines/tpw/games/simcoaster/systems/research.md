@@ -6,7 +6,7 @@
 
 A park's scientists research what isn't on sale yet: attractions, and
 the upgrades of those that are. The work goes on in a Research Lab
-(`UsageInfo.ThinkingSpace`), which the Staff menu's Research Lab (834)
+(`UsageInfo.ThinkingSpace`), which the Attractions menu's Research Lab (834)
 opens once there is one. A project costs its research points, paid for in
 dollars as it goes, and when it's done its attraction is on sale, or its
 upgrade can be bought from the attraction's menu. In the recording the
@@ -31,8 +31,9 @@ Operation Plughole!, has them *(inferred)*:
   facilities, then features, as the recording's are;
 - each upgrade of an attraction on sale, `Upgrades[1]` and `[2]` with a
   `CostOfUpgrade`, whose `CostOfResearch` is past 0; its cost, that.
-  The recording's first ten rows show none; Reluva lists them last
-  *(guessed)*.
+    Listed last, "Ride upgrade", with no consultant, as the second
+  recording's are (Dizzy Droid, Rocking Rocket, InvenTiVe World, § 100
+  each) *(confirmed)*.
 
 The costs are scaled by `Research.CostScaleUp` (1). The list's columns are
 the project, its type (`UITEXT` 313 to 320: Ride, Sideshow, Shop,
@@ -73,7 +74,10 @@ percent, which the lab's slider changes) and `Research.SpeedScaleDown`
 (0.005). Reluva scales that so one scientist of ability 2 does the
 recording's § 100 project in about 30 days, as its window says ("Days
 to go: about 30") *(guessed)*. The points are paid for at a dollar each, as "Expenditure remaining:
-${14}" (297) suggests *(guessed)*. Assigned, a scientist
+${14}" (297) suggests, and as the second recording's lab counts it down
+(§ 100 at 0 percent, § 46 at 53, § 44 at 55) *(confirmed)*. There two
+scientists did the § 100 project about 7 points a day, and a third
+halved its "Days to go" at once. Assigned, a scientist
 walks to the lab and stays there till the project is done or they're
 taken off it.
 

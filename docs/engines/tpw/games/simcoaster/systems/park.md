@@ -76,6 +76,14 @@ days come slower, 4.6 seconds each (19 October at 24:00): the game
 stops its clock, it seems, while some windows are open. Reluva stops
 it while the briefing is open ([briefing.md](briefing.md)).
 
+The day's length follows the game's speed (Options, Game, "Game speed"):
+the second recording's player sets it to 100 percent, and its dates
+turn 11 times in 50 seconds (17 to 28 February 2001), 4.55 seconds a day;
+at 10 percent about 47 seconds a day *(confirmed)*: 455 seconds over the
+speed in percent. The first recording's 4.6 seconds a day is so 100
+percent. Reluva's clock keeps that, a day 4.55 seconds at 100 percent, 6.5
+at the default 70.
+
 ### Visitors
 
 The general settings say how visitors come (`Arrival`): `MinPeople` 1,
@@ -293,7 +301,7 @@ holds its compass's buttons and picks from its menus.
   game measures the park's mood, and whether a park is empty of it till
   its first visitors or its first attraction built; `compgiz`'s
   five meshes (the compass whole, in states), `gizmojoin`.
-- How fast the clock runs at each of the game's speeds, and when it
-  stops.
+- When the clock stops, and how fast the game's speeds past 100 percent
+  run it.
 - How the game turns its `Arrival` settings into visitors, and the
   way they walk in; what they do once in ([visitors.md](visitors.md)).
