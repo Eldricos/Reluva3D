@@ -88,6 +88,8 @@ int Game::run(int startScene) {
         while (_system->pollEvent(event))
             handleEvent(event);
 
+        if (_quit || _vm->shouldQuit())
+            break;
         uint32_t now = _system->getMillis();
         int steps = 0;
         while (int32_t(now - _nextStepTime) >= 0 && steps < 10) {
@@ -283,6 +285,10 @@ int Game::findHotspotAt(int x, int y) const {
 }
 
 void Game::handleEvent(const InputEvent &event) {
+    if (event.type == InputEvent::kFocusLost || event.type == InputEvent::kFocusGained) {
+        _arcadeLeft = _arcadeRight = false;
+        return;
+    }
     if (_credits.active) {
         // Esc ends the scroll.
         if (event.type == InputEvent::kQuit)

@@ -889,6 +889,14 @@ bool SpPlayPage::takesKey(const Event &ev) const {
 void SpPlayPage::handleEvent(const Event &ev) {
     _input.actionEvent(ev, _renderer && _game && _game->clientGameRunning() && !menusHaveKeys() && !_cinematic &&
                                !_textInput);
+    if (ev.type == EventType::kFocusLost || ev.type == EventType::kFocusGained) {
+        _input.releaseAll();
+        if (ev.type == EventType::kFocusLost)
+            _joystick.event(ev);
+        if (_ui)
+            _ui->keysDown.clear();
+        return;
+    }
     if (!_renderer)
         return;
     // The joystick, read once a frame (pollJoystick).

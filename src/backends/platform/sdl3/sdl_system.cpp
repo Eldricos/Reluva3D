@@ -594,7 +594,9 @@ bool SdlSystem::waitForFocus(Event &out) {
     } else if (returnToLauncher) {
         out.type = EventType::kReturnToLauncher;
     } else {
-        out.type = _controllerFocusLost ? EventType::kFocusLost : EventType::kFocusGained;
+        if (_controllerFocusLost)
+            return false;
+        out.type = EventType::kFocusGained;
     }
     return true;
 }

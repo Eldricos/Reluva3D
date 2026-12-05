@@ -75,6 +75,7 @@ public:
         GameplayCapabilities caps;
         caps.actionBindings = gameId == "motoe";
         caps.resume = gameId == "motoe";
+        caps.manualPause = caps.resume;
         if (caps.actionBindings)
             caps.joystickEventMode = JoystickEventMode::kRaw;
         return caps;

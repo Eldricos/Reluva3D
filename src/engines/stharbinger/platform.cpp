@@ -73,6 +73,12 @@ bool Platform::pollEvent(InputEvent &out) {
             _quit = true;
             out.type = InputEvent::kQuit;
             return true;
+        case EventType::kFocusLost:
+            out.type = InputEvent::kFocusLost;
+            return true;
+        case EventType::kFocusGained:
+            out.type = InputEvent::kFocusGained;
+            return true;
         case EventType::kKeyDown:
             out.type = InputEvent::kKeyDown;
             out.key = ev.key;

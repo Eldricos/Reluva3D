@@ -183,6 +183,7 @@ void ScenePage::activate() {
 }
 
 void ScenePage::deactivate() {
+    _ctx.sys.setFocusPauseAllowed(true);
     _adventureEvents.clear();
     _adventurePads.clear();
     _adventurePadEdges.clear();
@@ -1721,6 +1722,8 @@ const std::string &ScenePage::gameTitle() {
 }
 
 void ScenePage::update(uint64_t nowMs) {
+    // Puzzle-specific drag and timing rules are not yet certified for suspension.
+    _ctx.sys.setFocusPauseAllowed(!puzzleActive());
     struct Timed {
         std::chrono::steady_clock::time_point t = std::chrono::steady_clock::now();
         ~Timed() {
@@ -3934,6 +3937,14 @@ void ScenePage::handleEvent(const Event &event) {
     if (ev.type == EventType::kMouseMove || ev.type == EventType::kMouseDown || ev.type == EventType::kMouseUp) {
         _lastMouseX = ev.mouseX, _lastMouseY = ev.mouseY;
         _cursorMoved |= cursorShown();
+    }
+    if (ev.type == EventType::kFocusLost || ev.type == EventType::kFocusGained) {
+        handleAdventureInput(ev);
+        if (_optionsMenu)
+            _optionsMenu->dragging = 0;
+        if (_slots)
+            _slots->dragging = 0;
+        return;
     }
     if (handleAdventureInput(ev))
         return;

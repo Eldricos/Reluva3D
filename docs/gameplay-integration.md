@@ -1430,3 +1430,13 @@ with an idempotent focus pause contribution. The backend synchronizes
 clock snapshots, updates the paused window title and permits Ctrl+F5
 while paused. Actual SDL audio, rendering, network and retail gameplay
 acceptance remains required; other engines are not enabled by this batch.
+
+Manual pause is also enabled for Murder on the Orient Express, Harbinger
+and Elite Force. AWE currently excludes active puzzles from backend
+suspension pending puzzle-specific timing and drag certification. Harbinger
+forwards focus boundaries and clears pending arcade shots; its fixed-step
+clock uses the backend's suspended time. Elite Force limits suspension to
+the start and single-player pages and clears legacy joystick and UI keys on
+focus transitions. Holomatch pages are deliberately excluded, including
+offline bot matches, until finer network-state gating is verified. These
+are source-level integrations, not live gameplay certification.

@@ -310,6 +310,13 @@ Error Session::runPages(PageContext &ctx, const std::string &resume, std::string
         singlePlayer->setResumeSave(std::move(_target.resumeSave));
         _target.resumeSave.clear();
     }
+    // Only the start screen and single-player page permit backend suspension.
+    // Holomatch menus may discover servers; gameplay may host or join them.
+    struct RestorePausePolicy {
+        System &sys;
+        ~RestorePausePolicy() { sys.setFocusPauseAllowed(true); }
+    } restorePause{_sys};
+    _sys.setFocusPauseAllowed(page <= 1);
     pages[page]->activate();
     if (directResume) {
         if (Error err = singlePlayer->resumeError()) {
@@ -327,6 +334,7 @@ Error Session::runPages(PageContext &ctx, const std::string &resume, std::string
         const size_t from = page;
         page = next;
         switched(from, page);
+        _sys.setFocusPauseAllowed(page <= 1);
         pages[page]->activate();
         return Error::success();
     };
