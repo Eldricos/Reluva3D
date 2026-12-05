@@ -1802,6 +1802,17 @@ and exact evidence bytes are not established by these new assertions.
 CI 47485749837 was queued at inspection. No new execution result
 or acceptance disposition is claimed.
 
+### R1 oversized backup evidence regression
+
+Commit f0ad2b2 extends the existing oversized previous-generation
+fixture. After a refused publication, inspect the backup explicitly,
+confirm quarantine, verify removal from the original backup path,
+compare all 129 preserved bytes, and reload the unchanged primary.
+This is a bounded synthetic C2/C6/F4 regression, not a universal
+oversized-file digest guarantee. Domain-specific backup matrices,
+native security verification and execution of the new fixture remain
+open. No production behavior or acceptance gate changes.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
