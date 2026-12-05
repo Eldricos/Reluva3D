@@ -408,10 +408,10 @@ Error WindowKit::load(const SearchSet &files) {
         return err;
     // The other windows' tabs and buttons.
     for (const char *name :
-         {"tab_vall",   "tab_vchild",    "tab_vadult",    "tab_vsenior", "tab_arides",  "tab_asshows",
-          "tab_ashops", "tab_afeatures", "tab_afacility", "b_goto",      "b_delete",    "i_boxtick",
-          "checkbox",   "slideboxh",     "!slider",       "b_combo",     "staffinlay",  "thoughbox1",
-          "!tablist",   "!f_plain",      "mapgizmo",      "mappad",      "comp_zoomin", "comp_zoomout"})
+         {"tab_vall",      "tab_vchild",    "tab_vadult",   "tab_vsenior", "tab_arides", "tab_asshows", "tab_ashops",
+          "tab_afeatures", "tab_afacility", "b_goto",       "b_delete",    "i_boxtick",  "checkbox",    "slideboxh",
+          "!slider",       "b_combo",       "staffinlay",   "thoughbox1",  "!tablist",   "!f_plain",    "mapgizmo",
+          "mappad",        "comp_zoomin",   "comp_zoomout", "b_help",      "effortslid", "b_vscroller", "effort"})
         if (Error err = _pieces[name].load(files, std::string("ui/") + name + ".MD2"))
             return err;
     return readStringTable(files, folder, "THOUGHTS", _characters, _thoughts);
@@ -618,8 +618,17 @@ std::optional<uint32_t> WindowKit::tipAt(int x, int y) const {
 }
 
 // Its label centred, a line at a time where it breaks ("Users\nLast Month").
-void WindowKit::header(Surface &screen, const ScreenRect &r, const std::string &label) const {
+void WindowKit::header(Surface &screen, const ScreenRect &r, const std::string &label, bool greyed) const {
     drawUiMesh(screen, _header, 0, r);
+    // The button's blue as greys of its brightness, as the recording's:
+    // the model has no greyed mesh.
+    if (greyed)
+        for (int y = std::max(0, r.y); y < std::min(screen.h, r.y + r.h); ++y)
+            for (int x = std::max(0, r.x); x < std::min(screen.w, r.x + r.w); ++x) {
+                uint8_t *p = screen.row(y) + x * 4;
+                const uint8_t v = uint8_t((p[0] * 30 + p[1] * 59 + p[2] * 11) / 100);
+                p[0] = p[1] = p[2] = v;
+            }
     std::vector<std::string> lines;
     for (size_t at = 0;;) {
         const size_t end = label.find('\n', at);
@@ -1690,14 +1699,24 @@ constexpr ScreenRect kLabInfo{90, 103, 275, 88};
 constexpr ScreenRect kLabEdit{374, 118, 135, 22};
 constexpr ScreenRect kLabCancel{374, 152, 135, 22};
 constexpr ScreenRect kLabStart{228, 355, 145, 30};
-constexpr ScreenRect kLabRate{560, 86, 20, 150};
-constexpr ScreenRect kLabRateUp{561, 64, 18, 18};
-constexpr ScreenRect kLabRateDown{561, 240, 18, 18};
-constexpr ScreenRect kLabRateLabel{528, 320, 85, 22};
+// The work rate, as the second recording's (`ch008` 3:00, `ch009` 0:58):
+// a slider (effortslid), its + and − at its ends and a knob
+// (b_vscroller) on its track; under it a scientist's face (effort), calm
+// to frantic as the rate goes up.
+constexpr ScreenRect kLabSlider{558, 61, 32, 194};
+constexpr int kLabTrackTop = 85;
+constexpr int kLabTrackBottom = 235;
+constexpr ScreenRect kLabRate{562, kLabTrackTop - 6, 24, kLabTrackBottom - kLabTrackTop + 12};
+constexpr ScreenRect kLabRateUp{562, 62, 24, 14};
+constexpr ScreenRect kLabRateDown{562, 240, 24, 14};
+constexpr ScreenRect kLabFace{542, 256, 62, 62};
+constexpr size_t kLabFaces = 9;
+constexpr ScreenRect kLabRateLabel{532, 321, 82, 26};
 constexpr ScreenRect kLabOk{586, 357, 26, 26};
-constexpr ScreenRect kLabClose{597, 24, 26, 26};
+constexpr ScreenRect kLabHelp{560, 22, 26, 26};
+constexpr ScreenRect kLabClose{590, 22, 26, 26};
 constexpr int kRateStep = 5;
-constexpr Color kRateFill{90, 200, 90};
+constexpr Color kFinishedColour{240, 230, 100};
 
 // As the recording's at 14:42.
 constexpr ScreenRect kChooserWindow{65, 62, 563, 320};
@@ -1708,6 +1727,8 @@ constexpr int kChooserRowY = 157;
 constexpr ScreenRect kChooserMessage{85, 312, 452, 42};
 constexpr ScreenRect kChooserOk{546, 322, 28, 28};
 constexpr ScreenRect kChooserCancel{580, 324, 26, 26};
+constexpr ScreenRect kChooserHelp{560, 61, 26, 26};
+constexpr ScreenRect kChooserClose{590, 61, 26, 26};
 // The estimated time's bar is full at this cost (guessed).
 constexpr float kLongestProject = 1200;
 
@@ -1819,6 +1840,8 @@ ScreenRect ResearchLabWindow::placeOf(Control control, size_t slot) {
         return kLabOk;
     case Control::kClose:
         return kLabClose;
+    case Control::kRate:
+        return kLabRate;
     default:
         return {};
     }
@@ -1834,7 +1857,8 @@ ResearchLabWindow::Wants ResearchLabWindow::handle(const Event &ev, Park &park) 
                 _over = c;
                 _overSlot = slot;
             }
-    for (Control c : {Control::kStart, Control::kRateUp, Control::kRateDown, Control::kOk, Control::kClose})
+    for (Control c :
+         {Control::kStart, Control::kRate, Control::kRateUp, Control::kRateDown, Control::kOk, Control::kClose})
         if (placeOf(c).contains(ev.mouseX, ev.mouseY))
             _over = c;
     if (!isClick(ev))
@@ -1860,6 +1884,11 @@ ResearchLabWindow::Wants ResearchLabWindow::handle(const Event &ev, Park &park) 
     case Control::kRateDown:
         park.setWorkRate(park.workRate() + (_over == Control::kRateUp ? kRateStep : -kRateStep));
         return Wants::kNothing;
+    case Control::kRate:
+        // A click on the track puts the knob there (guessed).
+        park.setWorkRate(std::clamp(
+            (kLabTrackBottom - ev.mouseY) * 100 / (kLabTrackBottom - kLabTrackTop) / kRateStep * kRateStep, 0, 100));
+        return Wants::kNothing;
     case Control::kOk:
     case Control::kClose:
         _open = false;
@@ -1874,6 +1903,7 @@ void ResearchLabWindow::draw(Surface &screen, const WindowKit &kit, const Park &
     if (!_open)
         return;
     kit.window(screen, kLabWindow, kit.ui(kResearchLabText));
+    kit.piece(screen, "b_help", 0, kLabHelp);
     kit.button(screen, WindowKit::Button::kClose, kLabClose,
                _over == Control::kClose ? WindowKit::kLit : WindowKit::kPlain);
     for (size_t slot = 0; slot < Park::kProjectSlots; ++slot) {
@@ -1882,14 +1912,18 @@ void ResearchLabWindow::draw(Surface &screen, const WindowKit &kit, const Park &
         kit.panel(screen, {kLabSlot.x, kLabSlot.y + dy, kLabSlot.w, kLabSlot.h});
         kit.frame(screen, info);
         const std::optional<Park::Project> &p = park.projects()[slot];
-        kit.title(screen, kLabSlot.x + 8, kLabSlot.y + dy + 8,
-                  p ? "'" + projectName(park, *p, names) + "'" : kit.ui(kNoProjectText), kWhite);
+        // Its name in quotes as it's researched; done, "Facility : Info
+        // Kiosk", its type first, as the second recording's.
+        const std::string title = !p            ? kit.ui(kNoProjectText)
+                                  : p->finished ? kit.ui(typeText(park, *p)) + " : " + projectName(park, *p, names)
+                                                : "'" + projectName(park, *p, names) + "'";
+        kit.title(screen, kLabSlot.x + 8, kLabSlot.y + dy + 8, title, kWhite);
         int y = info.y + 22;
         auto line = [&](const std::string &text) { y = kit.paragraph(screen, info.x + 6, y, info.w - 12, text); };
         if (!p) {
             line(kit.ui(kNewProjectText));
         } else if (p->finished) {
-            line(kit.ui(kFinishedText));
+            kit.text(screen, info.x + 6, info.y + info.h / 2 - 4, kit.ui(kFinishedText), kFinishedColour);
         } else {
             const float perDay = park.researchPerDay(slot);
             const float left = float(p->cost) - p->done;
@@ -1905,21 +1939,21 @@ void ResearchLabWindow::draw(Surface &screen, const WindowKit &kit, const Park &
             if (const uint32_t held = park.projectHeldUp(slot))
                 line(kit.ui(held));
         }
-        kit.header(screen, placeOf(Control::kEdit, slot), kit.ui(kEditProjectText));
-        kit.header(screen, placeOf(Control::kCancel, slot), kit.ui(kCancelProjectText));
+        // Grey with nothing going on, as the recording's.
+        const bool idle = !p || p->finished;
+        kit.header(screen, placeOf(Control::kEdit, slot), kit.ui(kEditProjectText), idle);
+        kit.header(screen, placeOf(Control::kCancel, slot), kit.ui(kCancelProjectText), idle);
     }
     kit.header(screen, kLabStart, kit.ui(kStartProjectText));
-    // The work rate, a bar from the foot up.
-    kit.frame(screen, kLabRate);
-    const int filled = (kLabRate.h - 6) * park.workRate() / 100;
-    fill(screen, {kLabRate.x + 3, kLabRate.y + kLabRate.h - 3 - filled, kLabRate.w - 6, filled}, kRateFill);
-    kit.button(screen, WindowKit::Button::kPlus, kLabRateUp,
-               _over == Control::kRateUp ? WindowKit::kLit : WindowKit::kPlain);
-    kit.button(screen, WindowKit::Button::kMinus, kLabRateDown,
-               _over == Control::kRateDown ? WindowKit::kLit : WindowKit::kPlain);
+    kit.piece(screen, "effortslid", 0, kLabSlider);
+    const int knob = kLabTrackBottom - (kLabTrackBottom - kLabTrackTop) * std::clamp(park.workRate(), 0, 100) / 100;
+    kit.piece(screen, "b_vscroller", _over == Control::kRate ? WindowKit::kLit : WindowKit::kPlain,
+              {kLabSlider.x + kLabSlider.w / 2 - 15, knob - 12, 31, 25});
+    // A ninth of the rate a face (guessed).
+    kit.piece(screen, "effort", std::min<size_t>(kLabFaces - 1, size_t(park.workRate()) * kLabFaces / 101), kLabFace);
     kit.frame(screen, kLabRateLabel);
     const std::string rate = kit.ui(kWorkRateText);
-    kit.text(screen, kLabRateLabel.x + (kLabRateLabel.w - kit.textWidth(rate)) / 2, kLabRateLabel.y + 7, rate);
+    kit.text(screen, kLabRateLabel.x + (kLabRateLabel.w - kit.textWidth(rate)) / 2, kLabRateLabel.y + 9, rate);
     kit.button(screen, WindowKit::Button::kOk, kLabOk, _over == Control::kOk ? WindowKit::kLit : WindowKit::kPlain);
 }
 
@@ -1933,6 +1967,8 @@ ScreenRect ProjectWindow::placeOf(Control control, size_t row) {
         return kChooserOk;
     case Control::kCancel:
         return kChooserCancel;
+    case Control::kClose:
+        return kChooserClose;
     default:
         return {};
     }
@@ -1949,7 +1985,7 @@ WindowResult ProjectWindow::handle(const Event &ev, Park &park) {
             _over = Control::kRow;
             row = i;
         }
-    for (Control c : {Control::kOk, Control::kCancel})
+    for (Control c : {Control::kOk, Control::kCancel, Control::kClose})
         if (placeOf(c).contains(ev.mouseX, ev.mouseY))
             _over = c;
     if (!isClick(ev))
@@ -1978,6 +2014,7 @@ WindowResult ProjectWindow::handle(const Event &ev, Park &park) {
         _open = false;
         return WindowResult::kChose;
     case Control::kCancel:
+    case Control::kClose:
         _open = false;
         return WindowResult::kClosed;
     default:
@@ -1989,6 +2026,9 @@ void ProjectWindow::draw(Surface &screen, const WindowKit &kit, const Park &park
     if (!_open)
         return;
     kit.window(screen, kChooserWindow, kit.ui(kChooseText));
+    kit.piece(screen, "b_help", 0, kChooserHelp);
+    kit.button(screen, WindowKit::Button::kClose, kChooserClose,
+               _over == Control::kClose ? WindowKit::kLit : WindowKit::kPlain);
     for (size_t c = 0; c < kChooserHeaders.size(); ++c)
         kit.header(screen, kChooserHeaders[c], kit.ui(kChooserColumns[c]));
     kit.frame(screen, kChooserList);
@@ -2012,8 +2052,13 @@ void ProjectWindow::draw(Surface &screen, const WindowKit &kit, const Park &park
         kit.text(screen, kChooserHeaders[4].x + kChooserHeaders[4].w - 6 - kit.textWidth(cost), row.y + 1, cost);
     }
     kit.frame(screen, kChooserMessage);
-    if (_message)
-        kit.paragraph(screen, kChooserMessage.x + 8, kChooserMessage.y + 8, kChooserMessage.w - 16, kit.ui(_message));
+    // Why it can't start, else what the chosen one is: its Buy window's
+    // description, an upgrade's its ride's, as the second recording's.
+    std::string about = _message ? kit.ui(_message) : "";
+    if (!_message && _row < choices.size())
+        if (const Attractions::Attraction *a = park.attractions().find(choices[_row].id))
+            about = names.description(*a);
+    kit.paragraph(screen, kChooserMessage.x + 8, kChooserMessage.y + 8, kChooserMessage.w - 16, about);
     kit.button(screen, WindowKit::Button::kOk, kChooserOk, _over == Control::kOk ? WindowKit::kLit : WindowKit::kPlain);
     kit.button(screen, WindowKit::Button::kCancel, kChooserCancel,
                _over == Control::kCancel ? WindowKit::kLit : WindowKit::kPlain);

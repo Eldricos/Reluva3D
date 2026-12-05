@@ -64,8 +64,8 @@ public:
     /** A button: minus, plus, the door, fire, train, OK, cancel, close, the arrows, a window's menu. */
     enum class Button { kMinus, kPlus, kDoor, kFire, kTrain, kOk, kCancel, kClose, kLeft, kRight, kMenu };
     void button(Surface &screen, Button b, const ScreenRect &r, size_t state) const;
-    /** A column's header button with its label. */
-    void header(Surface &screen, const ScreenRect &r, const std::string &label) const;
+    /** A column's header button with its label; greyed, as the game shows one that does nothing now. */
+    void header(Surface &screen, const ScreenRect &r, const std::string &label, bool greyed = false) const;
     /** A tab of the staff's kinds. */
     void staffTab(Surface &screen, Park::StaffKind kind, const ScreenRect &r, size_t state) const;
     /**
@@ -513,7 +513,7 @@ private:
  */
 class ResearchLabWindow {
 public:
-    enum class Control { kNone, kEdit, kCancel, kStart, kRateDown, kRateUp, kOk, kClose };
+    enum class Control { kNone, kEdit, kCancel, kStart, kRateDown, kRateUp, kRate, kOk, kClose };
     void open() { _open = true; }
     void close() { _open = false; }
     bool isOpen() const { return _open; }
@@ -540,7 +540,7 @@ private:
  */
 class ProjectWindow {
 public:
-    enum class Control { kNone, kRow, kOk, kCancel };
+    enum class Control { kNone, kRow, kOk, kCancel, kClose };
     void open(size_t slot) {
         _open = true;
         _slot = slot;

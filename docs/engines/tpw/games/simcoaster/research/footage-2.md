@@ -68,6 +68,11 @@ checked on the frames where they change Reluva.
   ([challenges.md](../systems/challenges.md#the-challenges-tab)). Still
   to do: two challenges ran at once; won, a golden ticket flies to the
   HUD.
+- **Research Lab** and **Choose a project to research** (`ch008` 3:00,
+  `ch009` 0:58 to 1:02): a slider and a scientist's face for the work
+  rate; the project's name quoted while it's researched, "Facility :
+  Info Kiosk" once done; idle buttons grey; help buttons; the chosen
+  project's description ([research.md](../systems/research.md)).
 - **Hiring** (`ch007` 0:52, `ch008` 2:11): nothing charged; the window
   closes and the new hire is dropped on the path by hand, which Reluva
   doesn't do yet ([staff.md](../systems/staff.md)).
