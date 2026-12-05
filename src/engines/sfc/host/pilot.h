@@ -59,7 +59,7 @@ public:
      * way, steering by clicks on the view; then fights as usual.
      */
     void approach(const std::string &ship) { _approach = ship; }
-    /** Flies by this place, in the world's units, on the way to the ship to approach. */
+    /** Flies by this place, in the world's units, on the way to the ship to approach or board. */
     void via(float x, float y) { _via = {x, y}; }
     /**
      * Approaches the ship of this name and holds it with the tractor beam,
@@ -70,8 +70,8 @@ public:
         _capture = ship;
     }
     /**
-     * Boards the ship of this name, after any named before: closes on it,
-     * sends the marines across to capture it and goes on to the next once
+     * Boards the ship of this name, after any named before: closes on it
+     * (by the place to pass first, if one is given), sends the marines across to capture it and goes on to the next once
      * it's no longer the enemy's or gone; then fights as usual.
      */
     void board(const std::string &ship) { _board.push_back(ship); }
@@ -94,6 +94,12 @@ private:
     void fire(uint64_t frame, const Battle::Object &player, const Battle::Object &target, std::vector<Action> &out);
     /** T, until the player's target is this object; false once it is. */
     bool aim(uint64_t frame, const Battle::Object &player, const Battle::Object &object, std::vector<Action> &out);
+    /** Full speed along the clear way nearest this bearing, steering by clicks on the view; that way's bearing. */
+    float travel(uint64_t frame, const Battle::Object &player, const std::vector<Battle::Object> &asteroids,
+                 float bearing, std::vector<Action> &out);
+    /** On the way to the place to pass first; false once it's passed, or when there's none. */
+    bool passing(uint64_t frame, const Battle::Object &player, const std::vector<Battle::Object> &asteroids,
+                 std::vector<Action> &out);
     /** What to do now on the way to the ship to approach. */
     std::vector<Action> approaching(uint64_t frame, const Battle::Object &player,
                                     const std::vector<Battle::Object> &ships,
@@ -108,8 +114,8 @@ private:
     std::vector<Action> capturing(uint64_t frame, const Battle::Object &player,
                                   const std::vector<Battle::Object> &ships, const std::vector<Battle::Object> &edges);
     /** What to do now to board the first of the ships to board. */
-    std::vector<Action> boarding(uint64_t frame, const Battle::Object &player,
-                                 const std::vector<Battle::Object> &ships);
+    std::vector<Action> boarding(uint64_t frame, const Battle::Object &player, const std::vector<Battle::Object> &ships,
+                                 const std::vector<Battle::Object> &asteroids);
     /** A click on the view to turn the ship this many degrees, positive to the right. */
     void head(uint64_t frame, float bearing, std::vector<Action> &out);
     /** Follow and speed, to come up to this object at this speed. */

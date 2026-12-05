@@ -10,6 +10,7 @@
 
 #include "tests/support/test.h"
 
+#include <algorithm>
 #include <bit>
 #include <cmath>
 #include <utility>
@@ -302,6 +303,14 @@ void testBoard() {
     near.board("ISC Tr #1");
     near.board("ISC Tr #2");
     CHECK(sent(fly(near, 200)) == std::make_pair(1, 1));
+    // With a place to pass first, it steers for that, nothing targeted yet.
+    sfc::Pilot round(f.cpu);
+    round.board("ISC Tr #1");
+    round.via(0.0f, 3000.0f);
+    const auto steering = fly(round, 200);
+    CHECK(sent(steering) == std::make_pair(0, 0));
+    CHECK(std::none_of(steering.begin(), steering.end(), [](const auto &a) { return a.key == 't'; }));
+    CHECK(std::any_of(steering.begin(), steering.end(), [](const auto &a) { return a.key == 0; }));
     // Taken and gone: the second isn't there, so it fights on.
     f.cpu.write32(kWorld + 0x30 + 4 * 1026, 0);
     CHECK(sent(fly(near, 400)) == std::make_pair(0, 0));

@@ -412,24 +412,49 @@ void Pilot::head(uint64_t frame, float bearing, std::vector<Action> &out) {
                         kShipY - int(std::lround(kHelmReach * std::cos(a)))));
 }
 
+float Pilot::travel(uint64_t frame, const Battle::Object &player, const std::vector<Battle::Object> &asteroids,
+                    float bearing, std::vector<Action> &out) {
+    const float course = clearCourse(player, asteroids, bearing);
+    head(frame, course, out);
+    if (std::fabs(player.speed - player.maxSpeed) > 0.5f && frame >= _nextSpeed) {
+        _nextSpeed = frame + kSpeedSettle;
+        out.push_back(press(player.speed < player.maxSpeed ? kFaster : kSlower));
+    }
+    return course;
+}
+
+bool Pilot::passing(uint64_t frame, const Battle::Object &player, const std::vector<Battle::Object> &asteroids,
+                    std::vector<Action> &out) {
+    if (!_via)
+        return false;
+    Battle::Object place;
+    place.x = _via->first;
+    place.y = _via->second;
+    const float range = Battle::range(player, place);
+    if (range < kArrived) {
+        _via.reset();
+        return false;
+    }
+    const float bearing = bearingOf(player, place);
+    travel(frame, player, asteroids, bearing, out);
+    char line[200];
+    std::snprintf(line, sizeof line, "pilot: health %.2f, passing %.0f %.0f at range %.1f bearing %.0f, speed %.1f",
+                  double(player.health), double(place.x), double(place.y), double(range), double(bearing),
+                  double(player.speed));
+    if (_lastNote != line)
+        _note = _lastNote = line;
+    return true;
+}
+
 std::vector<Pilot::Action> Pilot::approaching(uint64_t frame, const Battle::Object &player,
                                               const std::vector<Battle::Object> &ships,
                                               const std::vector<Battle::Object> &asteroids) {
     std::vector<Action> out;
     const Battle::Object *to = named(ships, _approach);
-    if (!to)
+    if (!to || passing(frame, player, asteroids, out))
         return out;
-    Battle::Object place;
-    if (_via) {
-        place.x = _via->first;
-        place.y = _via->second;
-        if (Battle::range(player, place) < kArrived)
-            _via.reset();
-        else
-            to = &place;
-    }
     const float range = Battle::range(player, *to);
-    if (range < kArrived && !_via) {
+    if (range < kArrived) {
         _arrived = true;
         _nextSelect = frame + kSelectSettle;
         if (!_capture.empty())
@@ -437,12 +462,7 @@ std::vector<Pilot::Action> Pilot::approaching(uint64_t frame, const Battle::Obje
         return {press(kNearestEnemy)};
     }
     const float bearing = bearingOf(player, *to);
-    const float course = clearCourse(player, asteroids, bearing);
-    head(frame, course, out);
-    if (std::fabs(player.speed - player.maxSpeed) > 0.5f && frame >= _nextSpeed) {
-        _nextSpeed = frame + kSpeedSettle;
-        out.push_back(press(player.speed < player.maxSpeed ? kFaster : kSlower));
-    }
+    const float course = travel(frame, player, asteroids, bearing, out);
     char line[200];
     std::snprintf(line, sizeof line,
                   "pilot: health %.2f, approaching %d at range %.1f bearing %.0f, steering %.0f, speed %.1f",
@@ -486,7 +506,8 @@ std::vector<Pilot::Action> Pilot::capturing(uint64_t frame, const Battle::Object
 }
 
 std::vector<Pilot::Action> Pilot::boarding(uint64_t frame, const Battle::Object &player,
-                                           const std::vector<Battle::Object> &ships) {
+                                           const std::vector<Battle::Object> &ships,
+                                           const std::vector<Battle::Object> &asteroids) {
     std::vector<Action> out;
     const Battle::Object *prize = named(ships, _board.front());
     if (!prize || prize->friendly()) {
@@ -496,7 +517,9 @@ std::vector<Pilot::Action> Pilot::boarding(uint64_t frame, const Battle::Object 
         _beamAgain = 0;
         return out;
     }
-    if (aim(frame, player, *prize, out))
+    // Round by the place to pass before anything's targeted: the clicks
+    // that steer turn the ship as described only with no target.
+    if (passing(frame, player, asteroids, out) || aim(frame, player, *prize, out))
         return out;
     const float range = Battle::range(player, *prize);
     steer(frame, player, *prize, prize->speed + kCatchUp * (range - kBoardReach), out);
@@ -634,7 +657,7 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
     if (!_escort.empty())
         return escorting(frame, *player, ships);
     if (!_board.empty())
-        return boarding(frame, *player, ships);
+        return boarding(frame, *player, ships, asteroids);
     if (!_approach.empty() && !_arrived)
         return approaching(frame, *player, ships, asteroids);
     if (!_capture.empty())

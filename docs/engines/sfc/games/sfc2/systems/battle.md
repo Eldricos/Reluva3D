@@ -151,7 +151,10 @@ frame left the speed at 1):
   them *(confirmed)*. It turns them toward the map's nearest side, from
   the two edges' corners, until the ship's heading is within 15 degrees
   of it, then stops.
-- Told to board ships (`-board`, each one named in turn), it targets
+- Told to board ships (`-board`, each one named in turn), it first
+  flies by the place to pass, if one is given (`-via`), steering by
+  clicks as an approach does and with nothing targeted, since a target
+  moves the camera the clicks are reckoned from; then it targets
   and follows the first, closes as an escort closes to range 4, and
   sends marines across from the security officer's panel: the officers'
   strip at (183, 75), CAPTURE (45, 43), then ALL MARINES (88, 217),
@@ -265,7 +268,8 @@ I-POLs.
   escort's orders ("pilot: health 1.00, escorting 1028 at range 4.0,
   speed 15.0 of its 15.0; System 19x.2y colony at 36.6, waiting", with
   its shields, the enemy it would fight, its target and its phasers);
-  `-via <x> <y>` past a place on the way; `-hold <from> <to>` keeps
+  `-via <x> <y>` past a place on the way (its line "passing <x> <y>",
+  with the range, bearing and speed); `-hold <from> <to>` keeps
   its hands off the controls between those frames, for clicks and keys
   given on the command line (its own T would take back a target chosen
   for a hail); `-approach <name>` sends it
