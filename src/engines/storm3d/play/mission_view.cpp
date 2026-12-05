@@ -1522,9 +1522,19 @@ void MissionView::engage() {
     // (0x433360), not the alert's (0x42e660).
     const std::vector<MapScene::Unit> &units = _scene.units();
     for (size_t i = 0; i < units.size() && i < _targets.size(); ++i) {
+        // One it took up itself, no longer an enemy, is let go and another
+        // looked for, as the alert checks its own each time (0x42e070).
+        if (_targets[i] >= 0) {
+            auto picked = _picked.find(i);
+            if (_dead[i] || picked == _picked.end() || picked->second != _targets[i] ||
+                hostileTo(i, size_t(_targets[i])))
+                continue;
+            _targets[i] = -1;
+            _picked.erase(picked);
+        }
         // Green picks none; yellow only one firing at it (0x42e540).
         const int alert = alertOf(i);
-        if (_dead[i] || disabled(i) || _targets[i] >= 0 || _weapons[i].empty() || alert == kGreenAlert)
+        if (_dead[i] || disabled(i) || _weapons[i].empty() || alert == kGreenAlert)
             continue;
         const bool computer = std::any_of(_computers.begin(), _computers.end(),
                                           [&](const Computer &c) { return c.slot == units[i].slot; });

@@ -585,7 +585,11 @@ From the same run's frames and draws:
   as `AlertStatus` (0x424ea0): red, every unit's to start (none of the
   definitions sets `defaultGreenAlert`), takes the nearest enemy in its
   weapons' reach of itself; yellow only one firing at it; green none
-  (0x42e540). An order to attack works at every level. Yellow or green
+  (0x42e540). The target it took up is checked each time (0x42e070),
+  and one no longer an enemy (0x46a2d0) let go and another looked for:
+  without this, Locutus kept the Enterprise the Twilight Hour's escape
+  had made a friend, and chased it through the rift into the
+  Federation's base. An order to attack works at every level. Yellow or green
   drops what it was firing at (0x425ad4); a green ship standing still
   and hit goes to its player's nearest shipyard (0x428ba0), next to it,
   its ring's half and 50 short of its middle *(guessed)*. Stations
