@@ -4,6 +4,7 @@
 #include "common/content_identity.h"
 
 #include "common/config.h"
+#include "common/content_limits.h"
 #include "tests/support/test.h"
 
 #include <fstream>
