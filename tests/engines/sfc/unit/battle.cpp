@@ -12,6 +12,7 @@
 
 #include <bit>
 #include <cmath>
+#include <utility>
 #include <vector>
 
 using namespace reluva;
@@ -230,6 +231,32 @@ void testClearCourse() {
     CHECK(sfc::Pilot::clearCourse(me, {}, 40.0f) == 40.0f);
 }
 
+// A capture follows the ship named and engages the tractor beam (J, then
+// ENGAGE) once within range 3, not before, and only once.
+void testCapture() {
+    Fixture f;
+    const uint32_t prize = f.cpu.read32(kWorld + 0x30 + 4 * 1026);
+    for (uint32_t i = 0; i < 9; ++i)
+        f.cpu.write8(prize + 0x13c + i, uint8_t("FSPh-126"[i]));
+    const auto tractor = [](const std::vector<sfc::Pilot::Action> &actions) {
+        int presses = 0;
+        int engages = 0;
+        for (const auto &a : actions) {
+            presses += a.key == 'j';
+            engages += a.key == 0 && a.x == 57 && a.y == 380;
+        }
+        return std::make_pair(presses, engages);
+    };
+    sfc::Pilot far(f.cpu);
+    far.capture("FSPh-126");
+    CHECK(tractor(fly(far, 100)) == std::make_pair(0, 0));
+    writeFloat(f.cpu, prize + 0x34, 20.0f);
+    writeFloat(f.cpu, prize + 0x38, -10.0f);
+    sfc::Pilot near(f.cpu);
+    near.capture("FSPh-126");
+    CHECK(tractor(fly(near, 200)) == std::make_pair(1, 1));
+}
+
 // Red alert is pressed again when the phasers don't charge after it, as
 // when the mission began at red alert; not when they're full.
 void testRedAlertAgain() {
@@ -265,6 +292,7 @@ static const reluva::test::Suite
                                   {"reach", [](const std::filesystem::path &) { testReach(); }},
                                   {"astern", [](const std::filesystem::path &) { testAstern(); }},
                                   {"clear course", [](const std::filesystem::path &) { testClearCourse(); }},
+                                  {"capture", [](const std::filesystem::path &) { testCapture(); }},
                                   {"red alert again", [](const std::filesystem::path &) { testRedAlertAgain(); }},
                                   {"no battle", [](const std::filesystem::path &) { testNoBattle(); }},
                               });

@@ -627,6 +627,34 @@ lines (each script carries every empire's) give the orders:
   -1200) with two DefSats. Steered by clicks on the view round the
   asteroids ([battle.md](battle.md#the-pilot)), the frigate left the
   ring and reached the freighters unharmed *(seen, not traced)*.
+  The mission's script (`Assets/Scripts/Uni_3IronCage.scr`, a DLL;
+  addresses at its own base, 0x10000000) keeps its lines in a table of
+  strings (0x10055600, 16 bytes each, shown by 0x1000a5d0) and takes the
+  game's news of a ship through one dispatcher (0x10007c50), by a code:
+  1 to a handler whose lines are of ships destroyed (0x10002390), 2 to
+  one of ships captured (0x10002750), 4 to one of ships leaving the
+  system (0x100029f0), 8 to one with a single line (0x10003050). Each
+  tells the freighters apart by a number the script gives them (+0x190,
+  read at 0x1000e650): 400 the prisoners', 401 the supplies'. The prison
+  freighter destroyed is "Freighter destroyed. We have failed." and the
+  mission lost (0x10002615); captured, "We have control of the
+  prisoners. Let's escort them out of the system."; leaving the system
+  while the player's tractor beam holds it, "Tractor beam is holding.
+  We'll be able to board at our leisure. Primary objective
+  accomplished.", and once ours, "The prisoners have safely left the
+  system"; code 8 for it, "They've transported the freighter down to
+  the planet" and the mission lost *(from the code)*. What codes 1, 2, 4 and 8
+  are in the game is judged from these lines, not traced in the
+  program. Played with a battleship, the boarded freighter's health
+  fell to 0.39 after three boardings and the script took the destroyed
+  branch for the prison freighter (watched at 0x10002625 in one run;
+  each boarding run, of either freighter, lost the same way), though
+  the debriefing told of a trial *(confirmed)*. Which freighter holds the
+  prisoners, and what destroys it, isn't known. Held by the tractor
+  beam alone it isn't hurt, but the two ISC cruisers wore the
+  battleship down while it held it ([battle.md](battle.md#the-pilot)).
+  The freighters' names change from one save to another (FSPh-115 and
+  FSPh-116, FSPh-126 and FSPh-115) *(seen, not traced)*.
 
 The enemies grow with the player's fleet: the mission matcher scores a
 mission by its enemies' BPV against the player's

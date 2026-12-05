@@ -125,7 +125,7 @@ int cmdHost(int argc, char **argv) {
             "[-type frame text] [-click frame x y] [-shot frame out.png]... [-sound folder] [-writes address]... "
             "[-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] [-key frame name[+name]]... [-down frame name] [-up frame name] "
             "[-net] [-netlog] [-survey frame]... [-pilot frame] [-escort name] [-deliver name] "
-            "[-approach name] [-target frame name]... [-follow frame name]...\n");
+            "[-approach name] [-capture name] [-target frame name]... [-follow frame name]...\n");
         return 2;
     }
     uint64_t limit = 2000000000ull;
@@ -140,6 +140,7 @@ int cmdHost(int argc, char **argv) {
     std::string escort;            // -escort: the ship the pilot keeps by instead of fighting
     std::string deliver;           // -deliver: what the pilot beams cargo to while escorting
     std::string approach;          // -approach: the ship the pilot flies to first, round the asteroids
+    std::string capture;           // -capture: the ship the pilot approaches and captures
     // -target and -follow: from each frame, T is pressed until the player
     // targets the object named, one after another by frame; for -follow,
     // the keypad's * then, the helm following it.
@@ -193,6 +194,8 @@ int cmdHost(int argc, char **argv) {
             deliver = argv[++a];
         else if (arg == "-approach" && a + 1 < argc)
             approach = argv[++a];
+        else if (arg == "-capture" && a + 1 < argc)
+            capture = argv[++a];
         else if (arg == "-survey" && a + 1 < argc)
             surveys.push_back(std::strtoull(argv[++a], nullptr, 0));
         else if (arg == "-watch" && a + 1 < argc)
@@ -387,6 +390,8 @@ int cmdHost(int argc, char **argv) {
     pilot.escort(escort);
     pilot.deliver(deliver);
     pilot.approach(approach);
+    if (!capture.empty())
+        pilot.capture(capture);
     std::optional<sfc::Pilot::Action> pilotHeld; // what the pilot pressed last frame, released this one
     game.directX().presented = [&](const x86::DirectX::Frame &f) {
         if (frames == 0)
@@ -795,7 +800,7 @@ const Commands
                    "[-writes address]... [-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] "
                    "[-key frame name]... "
                    "[-net] [-netlog] [-survey frame]... [-pilot frame] [-escort name] [-deliver name] "
-                   "[-approach name] [-target frame name]... [-follow frame name]...",
+                   "[-approach name] [-capture name] [-target frame name]... [-follow frame name]...",
                    "run StarFleet2.exe in the x86 emulator, headless, and say how far it gets; keys and clicks "
                    "given at frames it shows",
                    cmdHost},

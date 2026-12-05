@@ -121,6 +121,14 @@ frame left the speed at 1):
   bearing, in steps of 15 degrees, along which no asteroid comes within
   70 for 250 ahead (the world's units; Nor Iron Bars A Cage's lie 100
   apart).
+- Told to capture a ship (`-capture`), it approaches it the same way,
+  then targets and follows it, closing as an escort closes (at its
+  speed, 0.5 more for each unit of range beyond 3), and within range 3
+  engages the tractor beam: J, then the panel's ENGAGE at (57, 380). It
+  holds it there, the helm still following. It doesn't board: on Nor
+  Iron Bars A Cage the prison freighter was destroyed every time it was
+  boarded (see [hosting.md](hosting.md)). Nor does it tow the ship away
+  yet: none of the ways tried both kept the beam and steered (below).
 
 What it did, played, as it was changed:
 
@@ -138,6 +146,15 @@ What it did, played, as it was changed:
 | The same, red alert pressed again | Not tried | Lost at 37:57: through the minefield and two police cruisers (CC-2, CC-4) at health 0.99, one cruiser destroyed (enemy losses 220), 897 damage done; but the freighter circled the colony 32 out for 20 minutes and the escort never came inside it, so never ran in, until the police wore it down |
 | The same, running in once the freighter had circled 600 frames | Not tried | Lost at 7:36: from 37 out at speed 26, health 0.99 to 0.59 in 450 frames and lost before range 16, inside the circle the freighter keeps out of |
 | Nor Iron Bars A Cage, the frigate approaching FSPh-115 | Lost among the asteroids at the start | Out of the ring of asteroids and across to the freighters at speed 31, health 0.98; then lost fighting the two police ships (POL-3, POL-12) there, no capture tried |
+| Nor Iron Bars A Cage, a battleship (F-BB) boarding the prison freighter (FSPh-126), with the tractor beam or without, its shield facing first brought down by phasers | Not tried | Lost at 3:33, three boardings in (the security officer's CAPTURE, its CONTROLLING RACE gauge's defenders 4 to 2): the freighter's health 0.78 to 0.39, then destroyed; the other freighter boarded the same way, the same |
+| The same, the tractor beam only, held | Not tried | Lost at 5:52: the freighter held at range 0.5 to 3, but the two ISC cruisers (I-CA) wore the battleship down from 0.77 to nothing |
+| The same, towing it, the helm following it | Not tried | Lost at 9:47: towed at speed 19 to 28, the beam holding, to (-122, 1417), 83 short of the map's side, and worn down there. The clicks didn't steer it: clicked toward the east side, another run went south, toward the planet the freighter was bound for |
+| The same, the helm put to maneuvering to steer by clicks | Not tried | The beam let go at once, engaged before the change or after, the beam's strength full or at 60%; with nothing targeted (DeSelect) it let go too |
+
+Towing, the clicks went wrong in two ways besides: with a target held
+the camera looks along the ship's line to it, and the freighter beside
+the ship is drawn where the clicks fall, so a click 100 pixels out
+targeted it instead.
 
 What didn't help: breaking off when hurt (raiders are faster, and
 followed), steering itself rather than by the helm (raiders sat off the
@@ -199,12 +216,15 @@ I-POLs.
   its shields, the enemy it would fight, its target and its phasers);
   `-approach <name>` sends it to that ship first ("pilot: health 1.00,
   approaching 1030 at range 158.1 bearing -35, steering -20, speed
-  0.0").
+  0.0"); `-capture <name>` to capture it ("pilot: health 0.77, capturing
+  1030 (health 1.00) at range 2.4, tractored, at 626 617", where it is
+  on the map last).
 - `sfc.unit.battle` lays a battle out in memory as the game does and
   checks the reading (the shields and mounts too) and the pilot's
   inputs: its first, the weaker shield, each weapon by its reach, an
-  enemy close astern, the way round an asteroid ahead, and red alert
-  pressed again when the phasers don't charge.
+  enemy close astern, the way round an asteroid ahead, red alert
+  pressed again when the phasers don't charge, and a capture's tractor
+  beam engaged within range 3 and not before.
 
 ## Sources and checks
 
@@ -221,7 +241,11 @@ I-POLs.
   against the HUD's.
 - **Not checked:** the meaning of the classes below 1024 other than
   the asteroids (0x71acf8, `tEntityAsteroid` by the program's type
-  information) and their dust clouds (0x71b8b4, `tEntity_DustCloud`),
+  information), their dust clouds (0x71b8b4, `tEntity_DustCloud`) and
+  the map's edges (0x71b664, `tEntity_Astral_Edge_O_Space`: two, at
+  (1500, -1400) and (-1400, 1500) on Nor Iron Bars A Cage, the west one
+  where the tactical map (TAB) draws its red line, measured against the
+  asteroids it shows),
   and the relations other than 1, 2, 5 and 6 (3 is seen, on Nor Iron
   Bars A Cage's planet). How big an asteroid
   is isn't read: 70 is a guess that held.
@@ -239,9 +263,14 @@ I-POLs.
   it was inside the circle, and what holds the freighter outside, isn't
   known; nor whether the alert state can be read, rather than judged
   by the phasers.
-- Nor Iron Bars A Cage's capture: the freighters are reached, but the
-  tractor (the J panel) and boarding are untried, and the police there
-  beat the frigate.
+- Nor Iron Bars A Cage's rescue: the mission's script counts the prison
+  freighter rescued when it leaves the map in the player's tractor beam
+  ([hosting.md](hosting.md)), and the beam holds it, but how to steer
+  while it does isn't known: following keeps the beam and drifts,
+  maneuvering lets it go. Whether HelmOrbit, the high-energy turns, or
+  coming at the freighter from the right side before the beam is
+  engaged would do; and whether the cruisers have to be fought first,
+  as they wore a battleship down in five minutes.
 - The helm panel's arrows are high-energy turns (its hint: "Left High
   Energy Turn"), each lowering the "chance for HET" (100 to 69.4), so
   they aren't used to steer; the keys for them (`HetLeft`,

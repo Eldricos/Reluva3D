@@ -27,6 +27,7 @@ constexpr uint32_t kFire = 'z';
 constexpr uint32_t kNearestEnemy = '`';
 constexpr uint32_t kNextTarget = 't';
 constexpr uint32_t kTransporters = 'n';
+constexpr uint32_t kTractor = 'j';
 // On the transporters' panel: the first icon under BEAM OUT, and ENERGIZE
 // (docs/engines/sfc/games/sfc2/systems/hosting.md).
 constexpr int kBeamOutX = 50;
@@ -66,6 +67,17 @@ constexpr float kClearance = 70.0f;
 constexpr float kLookAhead = 250.0f;
 constexpr float kCourseStep = 15.0f;
 constexpr float kArrived = 30.0f;
+
+// A capture (Nor Iron Bars A Cage): the ship to capture targeted and
+// followed, closed to kTractorReach as an escort closes (at its speed and
+// kCatchUp more for each unit of range beyond: run in at full speed, a
+// battleship rammed a freighter and destroyed it), and held there by the
+// tractor beam (J, then its panel's ENGAGE), the helm still following it:
+// put to maneuvering (HelmManeuver), the beam let go. Not boarded: the
+// prison freighter was destroyed each time it was, and the mission lost.
+constexpr int kEngageX = 57;
+constexpr int kEngageY = 380;
+constexpr float kTractorReach = 3.0f;
 
 // It fires photons with the target within kFireArc degrees of the bow
 // (the frigate's tubes bear forward) and their reach, every kPhotonEvery
@@ -371,6 +383,8 @@ std::vector<Pilot::Action> Pilot::approaching(uint64_t frame, const Battle::Obje
     if (range < kArrived) {
         _arrived = true;
         _nextSelect = frame + kSelectSettle;
+        if (!_capture.empty())
+            return out;
         return {press(kNearestEnemy)};
     }
     const float bearing = bearingOf(player, *to);
@@ -384,6 +398,30 @@ std::vector<Pilot::Action> Pilot::approaching(uint64_t frame, const Battle::Obje
     std::snprintf(line, sizeof line,
                   "pilot: health %.2f, approaching %d at range %.1f bearing %.0f, steering %.0f, speed %.1f",
                   double(player.health), to->id, double(range), double(bearing), double(course), double(player.speed));
+    if (_lastNote != line)
+        _note = _lastNote = line;
+    return out;
+}
+
+std::vector<Pilot::Action> Pilot::capturing(uint64_t frame, const Battle::Object &player,
+                                            const std::vector<Battle::Object> &ships) {
+    std::vector<Action> out;
+    const Battle::Object *prize = named(ships, _capture);
+    if (!prize)
+        return out;
+    if (aim(frame, player, *prize, out))
+        return out;
+    const float range = Battle::range(player, *prize);
+    steer(frame, player, *prize, prize->speed + kCatchUp * (range - kTractorReach), out);
+    if (range <= kTractorReach && !_tractored) {
+        _tractored = true;
+        out.push_back(press(kTractor));
+        out.push_back(click(kEngageX, kEngageY));
+    }
+    char line[200];
+    std::snprintf(line, sizeof line, "pilot: health %.2f, capturing %d (health %.2f) at range %.1f, %s, at %.0f %.0f",
+                  double(player.health), prize->id, double(prize->health), double(range),
+                  _tractored ? "tractored" : "closing", double(player.x), double(player.y));
     if (_lastNote != line)
         _note = _lastNote = line;
     return out;
@@ -433,6 +471,8 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
         return escorting(frame, *player, ships);
     if (!_approach.empty() && !_arrived)
         return approaching(frame, *player, ships, asteroids);
+    if (!_capture.empty())
+        return capturing(frame, *player, ships);
 
     // Each choice from what the ship sees: its target, how it bears, how
     // fast it goes, how strong its shields are and what its weapons reach.

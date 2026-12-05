@@ -59,6 +59,14 @@ public:
      */
     void approach(const std::string &ship) { _approach = ship; }
     /**
+     * Approaches the ship of this name and holds it with the tractor beam,
+     * following it.
+     */
+    void capture(const std::string &ship) {
+        _approach = ship;
+        _capture = ship;
+    }
+    /**
      * The bearing nearest this one, in degrees from the bow and positive
      * to the right, along which the ship's way ahead misses the asteroids
      * given; this one when every way is blocked.
@@ -81,6 +89,9 @@ private:
     std::vector<Action> approaching(uint64_t frame, const Battle::Object &player,
                                     const std::vector<Battle::Object> &ships,
                                     const std::vector<Battle::Object> &asteroids);
+    /** What to do now to capture the ship approached. */
+    std::vector<Action> capturing(uint64_t frame, const Battle::Object &player,
+                                  const std::vector<Battle::Object> &ships);
     /** A click on the view to turn the ship this many degrees, positive to the right. */
     void head(uint64_t frame, float bearing, std::vector<Action> &out);
     /** Follow and speed, to come up to this object at this speed. */
@@ -108,6 +119,8 @@ private:
     uint64_t _nextHelm = 0;
     std::string _approach;
     bool _arrived = false; ///< it has come up to the ship to approach
+    std::string _capture;
+    bool _tractored = false; ///< J and ENGAGE pressed on the ship to capture
     std::string _escort;
     std::string _deliver;
     bool _attacked = false; ///< it or the ship it escorts has been hurt
