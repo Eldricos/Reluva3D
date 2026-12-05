@@ -29,7 +29,7 @@ All numbers little-endian.
 | 0x00 | 8 | `RSSEQ`, then 0F 01 00 |
 | 0x08 | 4 | How many variables |
 | 0x0C | 4 | The stack's size: `#setstack` |
-| 0x10 | 4 | 50 in all: a time slice, OpenTPW's page says *(inferred)* |
+| 0x10 | 4 | 50 in all: the time slice, in instructions, as the scripts' never-ending loops show ([scripts.md](../systems/scripts.md#turns)) *(inferred)* |
 | 0x14 | 4 | The limbo's size: `#setlimbo` |
 | 0x18 | 4 | The bounce's size: `#setbounce` |
 | 0x1C | 4 | The walk's size: `#setwalk` |
@@ -226,5 +226,5 @@ as source.
 ## Open questions
 
 - What most instructions do, and their operands: the interpreter's work.
-- The header's 0F 01 00 and its time slice.
+- The header's 0F 01 00.
 - The 34 opcodes no script uses, `SETLV`'s operands among them.

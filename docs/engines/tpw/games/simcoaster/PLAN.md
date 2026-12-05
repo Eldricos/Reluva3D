@@ -54,10 +54,10 @@ format or system worked out.
    [lnd.md](formats/lnd.md), the ground's painting guessed); the placed
    objects (`scape.omp`, the world's ambient sounds and particles: read
    and drawn as markers, [omp.md](formats/omp.md)); and the skies (drawn by
-   a guess, [sky.md](systems/sky.md)): an empty park drawn in 3D in the
+   a guess set beside the recordings, [sky.md](systems/sky.md)): an empty park drawn in 3D in the
    viewer.
-7. **The ride scripts** (done; the ride commands' numbers, the time
-   slice and how the game interleaves turns wait for the park, phase 9):
+7. **The ride scripts** (done; the ride commands' numbers and the order
+   the game runs scripts' turns in wait for the park, phase 9):
    the rides' and shops' behaviour is
    in compiled scripts (`RSSE`, `.rse`, 288 of them): read and written
    out as source, checked against the five sources the game ships

@@ -33,7 +33,31 @@ have their turn:
 - An instruction that waits for its animation (`WAITANIM`) gives way
   until it ends.
 - A script that runs its time slice of instructions gives way: the
-  header's 50 *(guessed)*.
+  header's 50 instructions *(inferred)*. A slice in time couldn't be
+  it: 134 of the 288 scripts have loops that never give way, every
+  ride's and shop's loading loop and the shops' `TEST VAR_LETMEOFF;
+  BRANCH_NZ` spin among them, and the Intro World's cash machine ends
+  in a bare `NOP; BRANCH` back to itself. Each would hold the game for
+  its whole slice every turn if the slice were 50 milliseconds, a
+  park's dozens of them stopping it; counted in instructions, a loop
+  costs each turn only its 50.
+
+How often the turns come, the front end's script shows
+([front-end.md](front-end.md#the-sounds)), its sounds heard in the
+first recording against its waits:
+
+- A wait ends at a turn, not between them: while the sparkles flew,
+  each of 22 `WAIT 200`s lasted about 377 ms, and the game still drew
+  about 45 different frames a second. So the script's clock fell
+  behind the clock on the wall under the load, though the frames
+  didn't; a turn a frame, the waits counting the game's own time, would
+  do that *(inferred)*.
+- Once the sparkles were gone the waits ran over by 0 to 40 ms, about
+  one or two frames: turns come at least that often *(confirmed)*.
+
+Which order the scripts take their turns in, and whether a turn is a
+frame or the park's own tick, isn't known; a child runs after its
+parent ([below](#calls-the-stack-and-children)).
 
 `CRIT_LOCK` and `CRIT_UNLOCK` don't keep the turn: the shops spin
 inside one (`.a27 TEST VAR_LETMEOFF; BRANCH_NZ a27`, waiting for the
@@ -124,14 +148,17 @@ Models page runs a model by its script with R, posed by the animation
 the script last started (`WAITANIM`, `TRIGANIM`, `TRIGWAITANIM`,
 `LOOPANIM`; `FLUSHANIM` stops it, `WAIT4ANIM` waits for what is left
 of it). The unit
-tests (`tpw.unit.script`) run scripts built in the test.
+tests (`tpw.unit.script`) run scripts built in the test. Reluva's
+pages and tools give the scripts a turn every 20 ms of their clock.
 
 ## Sources and checks
 
 - **Where the facts come from:** the five shipped sources and their
   comments; the 288 scripts' code (which operands are numbers, which
-  instructions come before branches); OpenTPW's written pages, for
-  `CMP` and the ride commands' numbers. Each rule above says which.
+  instructions come before branches, which loops never give way);
+  OpenTPW's written pages, for `CMP` and the ride commands' numbers;
+  the front end's sounds and frames in the first recording, for the
+  turns. Each rule above says which.
 - **How it was checked:** every script run for a simulated minute. The
   first rules tried stopped 20 of them, each a wrong guess the scripts
   corrected: the shops' spin inside a critical section, the bus's and
@@ -141,10 +168,10 @@ tests (`tpw.unit.script`) run scripts built in the test.
 
 ## Open questions
 
-- The time slice: instructions, milliseconds or something else.
 - What `WAITABS`'s "absolute" means, if anything but `WAIT`; `PUSH` and
   `POP`, which no script uses.
-- How the game runs a script's turns against its own: how often, in
-  which order.
+- The order the game runs scripts' turns in, and whether a turn is a
+  drawn frame or a tick of the park's own; what the game's clock does
+  when a computer can't keep up.
 - The game's instructions still open
   ([script-instructions.md](script-instructions.md#open-questions)).
