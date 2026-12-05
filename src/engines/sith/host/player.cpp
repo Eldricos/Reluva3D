@@ -279,6 +279,7 @@ void Player::drain() {
     for (const Event &ev : events) {
         switch (ev.type) {
         case EventType::kFocusLost:
+        case EventType::kFocusGained:
             for (const auto &[vk, scan] : _heldGuestKeys)
                 p.key(vk, scan, false);
             _heldGuestKeys.clear();

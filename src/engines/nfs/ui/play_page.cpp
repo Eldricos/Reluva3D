@@ -618,10 +618,7 @@ void PlayPage::handleEvent(const Event &ev) {
     }
     if (ev.type == EventType::kFocusGained) {
         _inputFocused = true;
-        _inputArmed = false;
-        _gearSelector.reset();
-        _acceptedGear = {};
-        _drivingInput.clear();
+        releaseInput();
         return;
     }
     if (!_host || !_running || !_inputFocused)

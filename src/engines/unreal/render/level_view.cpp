@@ -1197,12 +1197,12 @@ void LevelView::applyGameplayInput(ScriptLevel::Controls &c) {
 }
 
 void LevelView::handleEvent(const Event &ev) {
-    if (_inputConfigured && (ev.type == EventType::kFocusLost || ev.type == EventType::kFocusGained)) {
+    if (ev.type == EventType::kFocusLost || ev.type == EventType::kFocusGained) {
         _inputFocused = ev.type == EventType::kFocusGained;
         releaseGameplayInput();
         return;
     }
-    if (_inputConfigured && !_inputFocused)
+    if (!_inputFocused)
         return;
     if (!_renderer || _names.empty())
         return;
