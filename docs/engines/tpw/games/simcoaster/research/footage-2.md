@@ -58,7 +58,9 @@ checked on the frames where they change Reluva.
   [building.md](../systems/building.md)). The game counts a ride as
   bought as level 1, its first upgrade "Upgrade to level 2". Still to
   do: the demand a quarter of the wage, mid-month, after a message
-  (`ch009` 0:41, `ch013` 68:48); training's two weeks.
+  (`ch009` 0:41, `ch013` 68:48). Training takes two weeks in the room,
+  as the recording's engineer's 4% on 9 June and done on 22 June
+  ([staff.md](../systems/staff.md#the-windows)).
 - **The Park Map** (`ch007` 4:17, `ch013` 43:04): full screen on black,
   the map upside down from its stored picture, three drop-downs, its own
   pad and zoom ([park-windows.md](../systems/park-windows.md#the-park-map)).
@@ -109,6 +111,9 @@ checked on the frames where they change Reluva.
   engineer to come and make it
   ([building.md](../systems/building.md#the-striped-panel),
   [research.md](../systems/research.md#upgrades)).
+- **The money's colour** (`ch011` 4:16, 4:47, `ch012` 16:30 to 19:30):
+  pale yellow under § 4,000, orange under § 3,000
+  ([park.md](../systems/park.md#the-hud)).
 - **Hiring** (`ch007` 0:52, `ch008` 2:11): nothing charged; the window
   closes and the new hire is dropped on the path by hand, which Reluva
   doesn't do yet ([staff.md](../systems/staff.md)).
@@ -134,8 +139,6 @@ Behaviours:
   § 50; "Tunnel", § 100), then bought from Buy upgrade at § 800.
 - An award won pops up as a rosette over the park (`ch012` 14:03); the
   Park Awards window shows the rosettes held.
-- The money turns pale yellow under about § 5,000 and orange under
-  § 3,000 (`ch011` 4:16, 4:47).
 - Land of Invention rained from 1 March to about 1 June 2003 without a
   break.
 - The Annual Report is from Mr Banks to All Managers on 1 January, with

@@ -55,6 +55,13 @@ constexpr uint32_t kFrameMillis = 40;
 constexpr int kCashX = 65;
 constexpr int kCashY = 5;
 constexpr Color kHudText{255, 255, 255};
+// The money pale yellow under § 4,000 and orange under § 3,000: the second
+// recording's § 4,056 white, § 3,993 pale, § 3,130 pale, § 2,953 orange
+// (ch012 16:30 to 19:30, ch011 4:16, 4:47).
+constexpr int kLowCash = 4000;
+constexpr int kVeryLowCash = 3000;
+constexpr Color kLowCashText{255, 255, 155};
+constexpr Color kVeryLowCashText{255, 198, 0};
 // The money's shadow, down and right of it.
 constexpr Color kHudShadow{0, 0, 0};
 constexpr int kShadow = 2;
@@ -1506,7 +1513,10 @@ void ParkScreen::draw(Surface &screen, soft3d::Rasterizer &rasterizer, const Par
     // The money font's "$" is the game's currency sign, drawn like a "§".
     const std::string cash = (park.cash() < 0 ? "-$ " : "$ ") + std::to_string(std::abs(park.cash()));
     drawGameText(screen, _cashFont, _characters, kCashX + kShadow, kCashY + kShadow, cash, kHudShadow);
-    drawGameText(screen, _cashFont, _characters, kCashX, kCashY, cash, kHudText);
+    const Color cashColour = park.cash() < kVeryLowCash ? kVeryLowCashText
+                             : park.cash() < kLowCash   ? kLowCashText
+                                                        : kHudText;
+    drawGameText(screen, _cashFont, _characters, kCashX, kCashY, cash, cashColour);
     if (_placementPrice >= 0) {
         // The price of what's being placed, under the money, its right
         // edge by the money's.

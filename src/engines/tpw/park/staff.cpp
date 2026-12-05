@@ -51,8 +51,10 @@ constexpr float kMendingEnergy = 5;
 constexpr float kRestPerRate = 10;
 // Tired staff lose happiness, so much a day.
 constexpr float kTiredUnhappiness = 1;
-// How long training takes, in days (guessed).
-constexpr float kTrainingDays = 30;
+// How long training takes, in days: the second recording's engineer,
+// in the room by 9 June, "4% complete", was trained on 22 June (ch008
+// 4:04, ch009 0:58).
+constexpr float kTrainingDays = 14;
 // The staff room is the one object without a mark of its own: its number.
 constexpr int kStaffRoom = 1400;
 // A plant dries a little each day: from full to dry over this many (guessed).

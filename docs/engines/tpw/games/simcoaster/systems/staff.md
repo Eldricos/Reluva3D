@@ -147,7 +147,7 @@ and at 80 and 80 *(guessed)*:
   signs, and none of the kind can be hired (224). The strike ends, checked
   daily, when their averages are back above.
 - **Training**: sent to the training room (`UsageInfo.TrainingRoom`),
-  for 30 days *(guessed)*, they come out `TrainingExtraExperience` (5,000)
+  for 14 days *(inferred)*, they come out `TrainingExtraExperience` (5,000)
   more experienced, by their agency's `TrainingExperienceGainModifier`
   (tenths). They need `MinExperienceForTraining` (30,000) first (232), and
     the park a training room (233). They learn the ability the player
@@ -244,8 +244,11 @@ interface's pieces, their strings `UITEXT`'s *(guessed)*:
   unlearned, and the foot's button opens "Select An Employee" to send
   more, as many as are chosen, each to learn nothing till one's picked
   *(guessed)*. With no one in it, "There are currently no staff in the
-  training room." (231). Training took about two weeks in the recording
-  (sent about 3 July, done 17 July).
+  training room." (231). Training takes about two weeks: the second
+  recording's engineer Mike Cooper, sent on 7 June, was "4% complete" on
+  9 June (`ch008` 4:04) and his "Training Completed" message is of 22
+  June (`ch009` 0:58) *(confirmed)*. Reluva's take 14 days in the room, the way there
+  not counted *(inferred)*.
 - **Select An Employee** (695), as the second recording's (`ch008` 4:00)
   *(confirmed)*: a tab a kind, those with no one offered greyed; "Name",
   "Ability", "Experience", "Happiness", "Current Status" (696 to 700) over

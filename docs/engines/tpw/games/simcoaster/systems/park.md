@@ -150,6 +150,14 @@ A button shows its states as the models name them: the tool chosen as
 `hilite`, the zoom-out button `disabled`, greyed, with the camera as far
 out as it goes (2:38).
 
+The money turns pale yellow, about (255, 255, 155), under § 4,000, and
+orange, about (255, 198, 0), under § 3,000 *(confirmed)*: the second
+recording's § 4,056 to 4,156 white and § 3,901 to 3,993 pale yellow;
+§ 3,101 to 3,553 pale yellow and § 2,913 to 2,996 orange (`ch011` 4:16,
+4:47, `ch012` 16:30 to 19:30). Whether the boundaries are those amounts
+or follow something else, such as the starting money, isn't known; the
+colours are the frames' brightest, the video's blur aside.
+
 ### Menus and tooltips
 
 A click on one of the bottom buttons opens its menu over it: a panel
