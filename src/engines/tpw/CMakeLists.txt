@@ -36,6 +36,7 @@ reluva_add_engine(tpw
         ui/front_end.cpp
         ui/fly_in.cpp
         ui/advisor.cpp
+        ui/prize_show.cpp
         ui/hire_window.cpp
         ui/front_end_audio.cpp
         ui/front_end_effects.cpp

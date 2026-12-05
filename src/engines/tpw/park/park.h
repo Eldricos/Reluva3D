@@ -1261,7 +1261,7 @@ public:
     };
     /** This world's challenges (its ChallengesInThisLevel), in their order. */
     const std::vector<ChallengeState> &challenges() const { return _challenges; }
-    /** Takes up an available challenge, by its place in challenges(); false if it isn't, or another's under way. */
+    /** Takes up an available challenge, by its place in challenges(), beside any under way; false if it isn't available. */
     bool acceptChallenge(size_t index);
     /** Where a challenge's measure stands: what's sold, used, kept; the lowest of what's watched. */
     int challengeValue(size_t index) const;

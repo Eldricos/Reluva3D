@@ -58,6 +58,8 @@ constexpr Color kHudText{255, 255, 255};
 // The money pale yellow under § 4,000 and orange under § 3,000: the second
 // recording's § 4,056 white, § 3,993 pale, § 3,130 pale, § 2,953 orange
 // (ch012 16:30 to 19:30, ch011 4:16, 4:47).
+// "Challenge Won!" (TAG_SYSTEM).
+constexpr uint32_t kChallengeWonTitle = 46;
 constexpr int kLowCash = 4000;
 constexpr int kVeryLowCash = 3000;
 constexpr Color kLowCashText{255, 255, 155};
@@ -318,6 +320,10 @@ constexpr int kPriceY = 57;
 constexpr int kPriceRightIn = 4; // its right edge, left of the money's
 constexpr int kPriceDrawn = 48;  // the money font's rows drawn, before halving
 constexpr Color kPriceColour{255, 222, 0};
+// The golden tickets' count (ch012 6:18): the ticket's 32 × 32, "x 1" right of it.
+constexpr ScreenRect kTicketIcon{62, 59, 32, 32};
+constexpr int kTicketCountX = 97;
+constexpr int kTicketCountY = kPriceY + 3; // its foot a little below the price's
 // The queue's models, by the pieces they draw.
 const std::array<std::pair<Park::QueueModel, const char *>, 7> kQueueModels{{
     {Park::QueueModel::kStraight, "questra.MD2"},
@@ -534,6 +540,10 @@ Error ParkScreen::load(const SearchSet &files, const Park &park) {
     _runs.clear();
     _fixedRuns.clear();
     _lettingOff = true;
+    _prizes = PrizeShow();
+    _awardsJudged = false;
+    _awardsDay = -1;
+    _newestAward = -1;
     _runIds.clear();
     _ranTo = park.millis();
     _unscripted.clear();
@@ -887,6 +897,21 @@ void ParkScreen::advance(Park &park) {
     const uint32_t ms = uint32_t(park.millis() - std::min(park.millis(), _ranTo));
     _ranTo = park.millis();
     _advisor.advance(ms);
+    _prizes.advance(ms, _advisor);
+    // An award held today that wasn't yesterday flies its rosette; those
+    // held as the park's put up are only noted.
+    if (park.day() != _awardsDay) {
+        _awardsDay = park.day();
+        const std::array<Park::AwardStanding, Park::kAwardCount> standing = park.awards();
+        for (size_t i = 0; i < standing.size(); ++i) {
+            if (standing[i].held && !_awardsHeld[i] && _awardsJudged) {
+                _prizes.award(i);
+                _newestAward = int(i);
+            }
+            _awardsHeld[i] = standing[i].held;
+        }
+        _awardsJudged = true;
+    }
     for (const auto &[object, queue] : park.takeRemovals())
         removed(object, queue);
     // A saved park's riders: their rides' scripts start afresh, without
@@ -1515,6 +1540,34 @@ void ParkScreen::drawWeather(Surface &screen, const Park &park) const {
     }
 }
 
+// In the money's font at half its size: the recording's is half as wide as
+// the same text in it (guessed: no font of the game's is that size).
+void ParkScreen::drawHalfCashText(Surface &screen, int left, int top, const std::string &s, Color colour) const {
+    const int wide = gameTextWidth(_cashFont, _characters, s);
+    Surface text;
+    text.create(wide + 2, kPriceDrawn, PixelFormat::kRGBA32);
+    drawGameText(text, _cashFont, _characters, 0, 0, s, colour);
+    const int full = std::max({int(colour.r), int(colour.g), int(colour.b), 1});
+    for (int y = std::max(0, -top); y < kPriceDrawn / 2 && top + y < screen.h; ++y)
+        for (int x = 0; x < wide / 2 && left + x < screen.w; ++x) {
+            int sum[3] = {0, 0, 0};
+            for (int dy = 0; dy < 2; ++dy)
+                for (int dx = 0; dx < 2; ++dx) {
+                    const uint8_t *q = text.row(2 * y + dy) + (2 * x + dx) * 4;
+                    for (int i = 0; i < 3; ++i)
+                        sum[i] += q[i];
+                }
+            // The colour on black: how bright it is, how much it covers.
+            const int alpha = std::min(255, std::max({sum[0], sum[1], sum[2]}) / 4 * 255 / full);
+            if (alpha == 0 || left + x < 0)
+                continue;
+            uint8_t *p = screen.row(top + y) + (left + x) * 4;
+            const uint8_t c[3] = {colour.r, colour.g, colour.b};
+            for (int i = 0; i < 3; ++i)
+                p[i] = uint8_t((p[i] * (255 - alpha) + c[i] * alpha) / 255);
+        }
+}
+
 void ParkScreen::draw(Surface &screen, soft3d::Rasterizer &rasterizer, const Park &park, const Camera &camera) const {
     std::fill(screen.pixels.begin(), screen.pixels.end(), uint8_t(0));
     WorldView view = viewOf(camera);
@@ -1564,34 +1617,17 @@ void ParkScreen::draw(Surface &screen, soft3d::Rasterizer &rasterizer, const Par
     if (_placementPrice >= 0) {
         // The price of what's being placed, under the money, its right
         // edge by the money's.
-        // In the money's font at half its size: the recording's is half as
-        // wide as the same text in it (guessed: no font of the game's is
-        // that size).
         const std::string price = "$ " + std::to_string(_placementPrice);
         const int right = kCashX + gameTextWidth(_cashFont, _characters, cash);
         const int wide = gameTextWidth(_cashFont, _characters, price);
-        Surface text;
-        text.create(wide + 2, kPriceDrawn, PixelFormat::kRGBA32);
-        drawGameText(text, _cashFont, _characters, 0, 0, price, kPriceColour);
-        const int x0 = right - kPriceRightIn - wide / 2;
-        for (int y = 0; y < kPriceDrawn / 2 && kPriceY + y < screen.h; ++y)
-            for (int x = 0; x < wide / 2 && x0 + x < screen.w; ++x) {
-                int sum[3] = {0, 0, 0};
-                for (int dy = 0; dy < 2; ++dy)
-                    for (int dx = 0; dx < 2; ++dx) {
-                        const uint8_t *q = text.row(2 * y + dy) + (2 * x + dx) * 4;
-                        for (int i = 0; i < 3; ++i)
-                            sum[i] += q[i];
-                    }
-                // Yellow on black: how bright it is, how much it covers.
-                const int alpha = std::min(255, std::max({sum[0], sum[1], sum[2]}) / 4 * 255 / kPriceColour.r);
-                if (alpha == 0 || x0 + x < 0)
-                    continue;
-                uint8_t *p = screen.row(kPriceY + y) + (x0 + x) * 4;
-                const uint8_t c[3] = {kPriceColour.r, kPriceColour.g, kPriceColour.b};
-                for (int i = 0; i < 3; ++i)
-                    p[i] = uint8_t((p[i] * (255 - alpha) + c[i] * alpha) / 255);
-            }
+        drawHalfCashText(screen, right - kPriceRightIn - wide / 2, kPriceY, price, kPriceColour);
+    }
+    // The golden tickets held, once there's one: the ticket and "x 1" under
+    // the money, as the second recording's (ch012 6:18), the count as small
+    // as the price beside it (inferred).
+    if (park.goldenTickets() > 0) {
+        _kit.piece(screen, "gtick", 0, kTicketIcon);
+        drawHalfCashText(screen, kTicketCountX, kTicketCountY, "x " + std::to_string(park.goldenTickets()), kHudText);
     }
     const ScreenRect field = ParkHud::dateField();
     if (!_furnitureRead)
@@ -1600,6 +1636,7 @@ void ParkScreen::draw(Surface &screen, soft3d::Rasterizer &rasterizer, const Par
     const int w = gameTextWidth(_dateFont, _characters, date);
     drawGameText(screen, _dateFont, _characters, field.x + (field.w - w) / 2, field.y + 3, date, kHudText);
     _advisor.draw(screen);
+    _prizes.draw(screen, _advisor);
     if (_buyRead)
         _buy.draw(screen);
     if (_hireRead)
@@ -1634,7 +1671,7 @@ void ParkScreen::draw(Surface &screen, soft3d::Rasterizer &rasterizer, const Par
         _visitorWindow.draw(screen, _kit, park);
         _attractionList.draw(screen, _kit, park, _buy.names());
         _parkStats.draw(screen, _kit, park);
-        _awards.draw(screen, _kit, park);
+        _awards.draw(screen, _kit, _awardsHeld);
         _activateRide.draw(screen, _kit, park, _hire);
         _parkMap.draw(screen, _kit, park);
         _overviewMap.draw(screen, _kit);
@@ -2080,6 +2117,9 @@ Error ParkScreen::restoreState(const std::vector<uint8_t> &data) {
     if (!r.ok() || version != kScreenStateVersion || !r.atEnd())
         return Error::fail("a saved screen of another version, or cut short");
     _inbox = std::move(inbox);
+    // The awards the saved park holds aren't news.
+    _awardsJudged = false;
+    _awardsDay = -1;
     std::set<Advisor::Cue> cues;
     for (const int c : cued)
         cues.insert(Advisor::Cue(c));
@@ -2110,6 +2150,10 @@ void ParkScreen::takeMessages(Park &park) {
         const bool shown = std::find(kShown.begin(), kShown.end(), m.title) != kShown.end();
         if (m.title == kShown[0])
             _advisor.cue(Advisor::Cue::kMissionDone);
+        // Every challenge won pays at least a golden ticket ("This has a
+        // minimum value of 1").
+        if (m.challenge && m.title == kChallengeWonTitle)
+            _prizes.ticket();
         if (const Park::StaffMember *s = park.staffMember(m.staff))
             m.values[8] = _hire.nameOf(*s);
         _inbox.push_back({m, park.day(), shown});
@@ -3058,6 +3102,7 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
         screen.hud().advance(uint32_t(now - last));
         screen.buyWindow().advance(uint32_t(now - last));
         screen.hireWindow().advance(uint32_t(now - last));
+        screen.awards().advance(uint32_t(now - last));
         screen.attractionWindow().advance(uint32_t(now - last));
         screen.kioskWindow().advance(uint32_t(now - last));
         screen.staffWindow().advance(uint32_t(now - last));
@@ -3114,7 +3159,7 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
         if (choice == kVisitorOpinionItem)
             screen.parkMap().open(cameraCell, ParkMapWindow::Mode::kOpinion);
         if (choice == kParkAwardsItem)
-            screen.awards().open(screen.parkName(park));
+            screen.awards().open(screen.parkName(park), screen.takeNewestAward());
         if (choice == ParkHud::kMessageCenterItem) {
             screen.messageCenter().open();
             screen.markRead();

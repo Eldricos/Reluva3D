@@ -1227,24 +1227,27 @@ void testChallenges(const std::filesystem::path &tmp) {
     CHECK(status(0) == Park::ChallengeStatus::kNotYet && park.challenges()[0].failures == 1 &&
           park.challengesFailed() == 1 && park.shares().price == price * 90 / 100 && park.failuresLeft() == 1);
 
-    // A hot dog stand sets the hot dog challenge off; taken up, its two
-    // sales win it: a director's letter, cash, two tickets, shares.
+    // A hot dog stand sets the hot dog challenge off, and the Safety
+    // Review is offered after it; both taken up, to run at once. The hot
+    // dogs' two sales win theirs: a director's letter, cash, two tickets,
+    // shares. The Safety Review, its rides never worn, is won at its end:
+    // its ticket and a promotion to Manager, which does the mission
+    // waiting for it the day after.
     CHECK(park.place(1207, 0, {"*2"}, false, {4, 3}, 0) == -1);
     CHECK(until([&] { return status(1) == Park::ChallengeStatus::kAvailable; }, 12));
+    CHECK(until([&] { return status(2) == Park::ChallengeStatus::kAvailable; }, 12));
     const int cash = park.cash();
     CHECK(park.acceptChallenge(1) && status(1) == Park::ChallengeStatus::kActive);
-    CHECK(until([&] { return status(1) == Park::ChallengeStatus::kComplete; }, 40));
-    CHECK(park.goldenTickets() == 2 && park.shares().owned == 1100 && park.cash() >= cash + 500);
+    CHECK(park.acceptChallenge(2) && status(2) == Park::ChallengeStatus::kPreparing);
+    CHECK(until(
+        [&] { return status(1) == Park::ChallengeStatus::kComplete && status(2) == Park::ChallengeStatus::kComplete; },
+        40));
+    CHECK(park.goldenTickets() == 3 && park.shares().owned == 1100 && park.cash() >= cash + 500);
     CHECK(std::any_of(messages.begin(), messages.end(),
                       [](const Park::Message &m) { return m.title == 46 && m.text == 55 && m.sender == 177; }));
-    CHECK(park.challengesWon() == std::vector<int>{2} && park.challengesWonIn(1) == 1 && park.challengesWonIn(2) == 0);
-
-    // The Safety Review, its rides never worn: won at its end, a
-    // promotion to Manager, which does the mission waiting for it the
-    // day after.
-    CHECK(until([&] { return status(2) == Park::ChallengeStatus::kAvailable; }, 12));
-    CHECK(park.acceptChallenge(2));
-    CHECK(until([&] { return status(2) == Park::ChallengeStatus::kComplete; }, 10));
+    std::vector<int> won = park.challengesWon();
+    std::sort(won.begin(), won.end());
+    CHECK((won == std::vector<int>{2, 14}) && park.challengesWonIn(1) == 2 && park.challengesWonIn(2) == 0);
     CHECK(park.rank() == 2);
     CHECK(until([&] { return park.progress() == 1; }, 2));
     CHECK(std::any_of(messages.begin(), messages.end(),

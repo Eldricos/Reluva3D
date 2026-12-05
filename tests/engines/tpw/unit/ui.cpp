@@ -26,6 +26,7 @@
 #include "engines/tpw/ui/opening.h"
 #include "engines/tpw/ui/park_hud.h"
 #include "engines/tpw/ui/personnel_file.h"
+#include "engines/tpw/ui/prize_show.h"
 #include "engines/tpw/ui/sky.h"
 #include "engines/tpw/ui/ui_model.h"
 #include "image/image.h"
@@ -843,6 +844,29 @@ void testParkWindows() {
     CHECK(gates.handle(at(EventType::kMouseDown, tpw::GateWindow::placeOf(tpw::GateWindow::Control::kOk)), park) ==
               tpw::WindowResult::kClosed &&
           !gates.isOpen());
+
+    // Park Awards: shut by the title's cross or the red one.
+    tpw::AwardsWindow awards;
+    awards.open("SCIENTIFIC Summit", 2);
+    CHECK(awards.handle(at(EventType::kMouseDown, {0, 0, 2, 2})) == tpw::WindowResult::kNone && awards.isOpen());
+    using AwardsControl = tpw::AwardsWindow::Control;
+    for (AwardsControl c : {AwardsControl::kClose, AwardsControl::kCancel}) {
+        awards.open("SCIENTIFIC Summit");
+        CHECK(awards.handle(at(EventType::kMouseDown, tpw::AwardsWindow::placeOf(c))) == tpw::WindowResult::kClosed &&
+              !awards.isOpen());
+    }
+
+    // Prizes won fly one after another: a rosette, then a ticket.
+    tpw::PrizeShow prizes;
+    tpw::Advisor presenter;
+    prizes.award(2);
+    prizes.ticket();
+    prizes.advance(tpw::PrizeShow::kAwardMillis - 1, presenter);
+    CHECK(prizes.showing());
+    prizes.advance(tpw::PrizeShow::kTicketMillis, presenter);
+    CHECK(prizes.showing());
+    prizes.advance(1, presenter);
+    CHECK(!prizes.showing());
 
     // The Research Lab: + raises the work rate; Start New Project wants a
     // project chosen for the first slot; the tick closes it.

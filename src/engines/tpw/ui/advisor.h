@@ -52,8 +52,24 @@ public:
     /** Brings him on by `ms`: his line said, the next begun. */
     void advance(uint32_t ms);
     bool talking() const { return _line != 0; }
-    /** Draws him while he talks. */
+    /**
+     * Shows him for `ms` holding one of his props (`Award_ribbon03`,
+     * `Ticket`), saying nothing, as he holds an award's ribbon before
+     * it flies off (the second recording's `ch012` 14:01).
+     */
+    void present(const std::string &prop, uint32_t ms);
+    /** Whether he's showing a prop. */
+    bool presenting() const { return _prop >= 0 && _clock < _presentUntil; }
+    /** Draws him while he talks or holds a prop. */
     void draw(Surface &screen) const;
+    /**
+     * Draws one of his props alone, facing us, over what's there: its
+     * middle at (x, y), `height` pixels from its foot to its top, turned
+     * about its upright by `turn` and over in the screen's plane by `roll`
+     * (radians, anticlockwise). Nothing if he has no such prop.
+     */
+    void drawProp(Surface &screen, const std::string &prop, int x, int y, int height, float turn = 0,
+                  float roll = 0) const;
     /** The lines he has begun, by their numbers in the speech category, in order. */
     const std::vector<uint32_t> &said() const { return _said; }
     /** The cues he's had, and so won't say again; set as a saved game left them. */
@@ -64,10 +80,13 @@ public:
 
 private:
     void start(uint32_t line);
+    int meshNamed(const std::string &name) const;
 
     LoadedModel _model;
     bool _loaded = false;
     std::vector<bool> _shown; // by the model's meshes: his body, not his props
+    int _prop = -1;           // the mesh he holds out; -1 none
+    uint32_t _presentUntil = 0;
     int _talkAnimation = -1;
     SoundEffects _speech;
     bool _speechLoaded = false;

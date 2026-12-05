@@ -120,8 +120,23 @@ void Advisor::advance(uint32_t ms) {
 
 // Drawn into his corner over what's there; the model stands along its z,
 // as the gates do, and faces its −y.
+int Advisor::meshNamed(const std::string &name) const {
+    const std::vector<Model::Mesh> &meshes = _model.model.meshes();
+    for (size_t m = 0; m < meshes.size(); ++m)
+        if (meshes[m].name == name)
+            return int(m);
+    return -1;
+}
+
+void Advisor::present(const std::string &prop, uint32_t ms) {
+    if (!_loaded)
+        return;
+    _prop = meshNamed(prop);
+    _presentUntil = _clock + ms;
+}
+
 void Advisor::draw(Surface &screen) const {
-    if (!_loaded || !_line)
+    if (!_loaded || (!_line && !presenting()))
         return;
     Surface view;
     view.create(kPlace.w, kPlace.h, PixelFormat::kRGBA32);
@@ -132,7 +147,8 @@ void Advisor::draw(Surface &screen) const {
     std::vector<gfx::Mat4> transforms = meshTransforms(_model, _talkAnimation, frame);
     const gfx::Mat4 upright{1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1};
     for (size_t m = 0; m < transforms.size(); ++m)
-        transforms[m] = _shown[m] ? gfx::multiply(upright, transforms[m]) : gfx::Mat4{};
+        transforms[m] =
+            _shown[m] || (presenting() && int(m) == _prop) ? gfx::multiply(upright, transforms[m]) : gfx::Mat4{};
     const std::vector<std::vector<gfx::Vec3>> positions = meshPositions(_model, _talkAnimation, frame);
     const soft3d::OrbitCamera camera({0, 0, kLookAtHeight}, 0, kPitch, kDistance, view.w, view.h);
     _rasterizer.begin(view);
@@ -144,6 +160,61 @@ void Advisor::draw(Surface &screen) const {
             if (src[0] == 0 && src[1] == 0 && src[2] == 0)
                 continue;
             std::copy(src, src + 3, screen.row(kPlace.y + y) + (kPlace.x + x) * 4);
+        }
+}
+
+// The prop is moved to the middle of its box and stood as he holds it,
+// its thinnest side to us; the camera's distance sizes it.
+void Advisor::drawProp(Surface &screen, const std::string &prop, int x, int y, int height, float turn,
+                       float roll) const {
+    const int m = _loaded && height > 0 ? meshNamed(prop) : -1;
+    if (m < 0)
+        return;
+    const std::vector<gfx::Mat4> rest = meshTransforms(_model, -1, 0);
+    const gfx::Mat4 upright{1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1};
+    const gfx::Mat4 held = gfx::multiply(upright, rest[size_t(m)]);
+    gfx::Vec3 low{1e9f, 1e9f, 1e9f};
+    gfx::Vec3 high{-1e9f, -1e9f, -1e9f};
+    for (const gfx::Vec3 &p : _model.model.meshes()[size_t(m)].positions) {
+        const gfx::Vec3 q = gfx::transformPoint(held, p);
+        for (size_t i = 0; i < 3; ++i) {
+            low[i] = std::min(low[i], q[i]);
+            high[i] = std::max(high[i], q[i]);
+        }
+    }
+    // Upright here is the model's y, which the viewer's world takes as its z.
+    const float tall = high[1] - low[1];
+    if (tall <= 0)
+        return;
+    const size_t facing = high[0] - low[0] < high[2] - low[2] ? 0 : 2;
+    const float c = std::cos(roll);
+    const float s = std::sin(roll);
+    // Rolled about the axis it faces along, after its middle's put at 0.
+    gfx::Mat4 rolled = facing == 0 ? gfx::Mat4{1, 0, 0, 0, 0, c, -s, 0, 0, s, c, 0, 0, 0, 0, 1}
+                                   : gfx::Mat4{c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    const gfx::Mat4 centred{
+        1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -(low[0] + high[0]) / 2, -(low[1] + high[1]) / 2, -(low[2] + high[2]) / 2,
+        1};
+    std::vector<gfx::Mat4> transforms(rest.size(), gfx::Mat4{});
+    transforms[size_t(m)] = gfx::multiply(rolled, gfx::multiply(centred, held));
+    // Room for it turned and rolled: its height twice over each way.
+    const int side = height * 2;
+    Surface view;
+    view.create(side, side, PixelFormat::kRGBA32);
+    const float distance = float(side) * 1.2f * tall / float(height);
+    const float facingYaw = facing == 0 ? -1.5707963f : 0;
+    const soft3d::OrbitCamera camera({0, 0, 0}, facingYaw + turn, 0, distance, side, side);
+    _rasterizer.begin(view);
+    // Lit from where we look, as the recording's are bright face on.
+    drawMeshes(_rasterizer, camera, _model, true, camera.forward, &transforms);
+    const int left = x - side / 2;
+    const int top = y - side / 2;
+    for (int row = std::max(0, -top); row < side && top + row < screen.h; ++row)
+        for (int col = std::max(0, -left); col < side && left + col < screen.w; ++col) {
+            const uint8_t *src = view.row(row) + col * 4;
+            if (src[0] == 0 && src[1] == 0 && src[2] == 0)
+                continue;
+            std::copy(src, src + 3, screen.row(top + row) + (left + col) * 4);
         }
 }
 

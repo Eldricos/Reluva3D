@@ -12,6 +12,7 @@
 #include "engines/tpw/park/park.h"
 #include "engines/tpw/park/path_tiles.h"
 #include "engines/tpw/ui/advisor.h"
+#include "engines/tpw/ui/prize_show.h"
 #include "engines/tpw/ui/buy_window.h"
 #include "engines/tpw/ui/hire_window.h"
 #include "engines/tpw/ui/info_windows.h"
@@ -218,6 +219,10 @@ public:
     bool newPlayerRequested() const { return _newPlayer; }
     Advisor &advisor() { return _advisor; }
     const Advisor &advisor() const { return _advisor; }
+    /** The rosettes and golden tickets flown over the park as they're won. */
+    PrizeShow &prizes() { return _prizes; }
+    /** The award last won, by its place in Park::Award, to glow once in the Park Awards window; -1 none. */
+    int takeNewestAward() { return std::exchange(_newestAward, -1); }
     ActivateRideWindow &activateRide() { return _activateRide; }
     /** The messages received, oldest first; marks them all read. */
     std::vector<MessageCenterWindow::Received> &inbox() { return _inbox; }
@@ -344,6 +349,7 @@ private:
                     const soft3d::Vec &light) const;
     // Its name on its sign, if it has one.
     void letterSign(int id, const std::string &path, LoadedModel &model) const;
+    void drawHalfCashText(Surface &screen, int left, int top, const std::string &s, Color colour) const;
 
     LoadedWorld _world;
     CharacterSet _characters;
@@ -433,6 +439,13 @@ private:
     std::filesystem::path _loadRequest;
     bool _newPlayer = false;
     Advisor _advisor;
+    PrizeShow _prizes;
+    // The awards held as last judged, once a day, so a new one shows; the
+    // last won, which glows as the Park Awards window first shows it.
+    std::array<bool, Park::kAwardCount> _awardsHeld{};
+    bool _awardsJudged = false;
+    int _awardsDay = -1;
+    int _newestAward = -1;
     std::array<bool, 3> _worldOpen{};
     std::array<int, 3> _worldChallenges{10, 10, 10}; // ChallengesInThisLevel's ten each
     int _travel = -1;

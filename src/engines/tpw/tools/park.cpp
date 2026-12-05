@@ -819,7 +819,7 @@ int cmdWindowShot(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool tpw window-shot <game folder> <world folder> <out.png> "
-            "<attraction|repair|shop|kiosk|promote|gates|upgrade|staff|list|training|finance|demand|menu|lab|projects|assign|summary|rename|stats|loans|owing|portfolio|prices|report|visitors|visitor|visitorlist|attractions|parkstats|awards|messages|gamemenu|map|map-layers|opinion|opinions|overview|advisor|save|load|options|options-sound|options-game|activate|ability|employee|newplayer> [seconds] [-mission <n>]\n");
+            "<attraction|repair|shop|kiosk|promote|gates|upgrade|staff|list|training|finance|demand|menu|lab|projects|assign|summary|rename|stats|loans|owing|portfolio|prices|report|visitors|visitor|visitorlist|attractions|parkstats|awards|rosette|ticket|messages|gamemenu|map|map-layers|opinion|opinions|overview|advisor|save|load|options|options-sound|options-game|activate|ability|employee|newplayer> [seconds] [-mission <n>] [-at <ms>]\n");
         return 2;
     }
     reluva::SearchSet files;
@@ -985,10 +985,27 @@ int cmdWindowShot(int argc, char **argv) {
     else if (which == "parkstats")
         screen.parkStats().open();
     else if (which == "awards") {
-        screen.awards().open(screen.kit().worldName(park.theme()));
+        screen.awards().open(screen.parkName(park));
         for (const reluva::tpw::Park::AwardStanding &a : park.awards())
             std::printf("%s %d of %d%s\n", a.measured ? "measured" : "unmeasured", a.value, a.needed,
                         a.held ? " held" : "");
+    } else if (which == "rosette" || which == "ticket") {
+        // Cleanest Park's rosette, or a ticket, part way: -at its milliseconds in.
+        if (which == "rosette")
+            screen.prizes().award(size_t(reluva::tpw::Park::Award::kCleanestPark));
+        else {
+            screen.prizes().ticket();
+            park.setPlayer(2, park.rank()); // the HUD's count as the recording's at 14:00
+        }
+        uint32_t at = 2000;
+        for (int i = 6; i + 1 < argc; ++i)
+            if (std::string(argv[i]) == "-at")
+                at = uint32_t(std::atoi(argv[i + 1]));
+        screen.advance(park);
+        for (uint32_t t = 0; t < at; t += 50) {
+            park.advance(50);
+            screen.advance(park);
+        }
     } else if (which == "messages") {
         // Messages to read: the park's own, to its first annual report.
         while (park.day() < 367)
@@ -1072,6 +1089,17 @@ int cmdWindowShot(int argc, char **argv) {
     surface.create(640, 480, reluva::PixelFormat::kRGBA32);
     reluva::soft3d::Rasterizer rasterizer;
     screen.draw(surface, rasterizer, park, screen.startCamera(park));
+    if (which == "awards") {
+        // Again with the recording's held (ch012 14:34): Cleanest Park, just
+        // won and glowing, Best Security and Fastest Go-kart Track.
+        using Award = reluva::tpw::Park::Award;
+        std::array<bool, reluva::tpw::Park::kAwardCount> held{};
+        for (Award a : {Award::kCleanestPark, Award::kBestSecurity, Award::kFastestGokart})
+            held[size_t(a)] = true;
+        screen.awards().open("SCIENTIFIC Summit", int(Award::kCleanestPark));
+        screen.awards().advance(500);
+        screen.awards().draw(surface, screen.kit(), held);
+    }
     writePng(surface, argv[4]);
     return 0;
 }
@@ -1172,7 +1200,7 @@ const Commands kCommands(
          "draw the Hire Staff window over a new park, on a tab, a row chosen, to a PNG, and list the candidates",
          cmdHireShot},
         {"window-shot",
-         "<game folder> <world folder> <out.png> <attraction|repair|gates|upgrade|staff|list|training|finance|demand|menu|lab|projects|assign|summary|rename|stats|loans|owing|portfolio|prices|report|visitors|visitor|visitorlist|attractions|parkstats|awards|messages|gamemenu|map|map-layers|opinion|opinions|overview|advisor|save|load|options|options-sound|options-game|activate|ability|employee|newplayer> [seconds] [-mission <n>]",
+         "<game folder> <world folder> <out.png> <attraction|repair|gates|upgrade|staff|list|training|finance|demand|menu|lab|projects|assign|summary|rename|stats|loans|owing|portfolio|prices|report|visitors|visitor|visitorlist|attractions|parkstats|awards|rosette|ticket|messages|gamemenu|map|map-layers|opinion|opinions|overview|advisor|save|load|options|options-sound|options-game|activate|ability|employee|newplayer> [seconds] [-mission <n>]",
          "draw one of the park's smaller windows over a new park, its staff one of each kind, run on, to a PNG",
          cmdWindowShot},
         {"sign-shot", "<game folder> <world folder> <out.png>",

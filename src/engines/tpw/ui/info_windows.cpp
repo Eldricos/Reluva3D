@@ -51,7 +51,6 @@ constexpr uint32_t kTotalVisitorsText = 426;
 constexpr uint32_t kParkAwardsText = 452;
 constexpr uint32_t kFirstAwardText = 453;
 constexpr size_t kAwards = Park::kAwardCount;
-constexpr uint32_t kNoneText = 472;
 constexpr uint32_t kMessageCenterText = 861;
 constexpr uint32_t kSubjectText = 209;
 constexpr uint32_t kReceivedText = 210;
@@ -119,9 +118,26 @@ constexpr ScreenRect kListOk{528, 376, 28, 28};
 constexpr ScreenRect kSmallWindow{170, 120, 300, 220};
 constexpr ScreenRect kSmallFrame{185, 158, 270, 130};
 constexpr ScreenRect kSmallOk{432, 300, 28, 28};
-constexpr ScreenRect kAwardsWindow{150, 90, 340, 270};
-constexpr ScreenRect kAwardsFrame{165, 128, 310, 172};
-constexpr ScreenRect kAwardsOk{452, 316, 28, 28};
+// As the second recording's at ch012 14:34: the black within the frame
+// from (135, 120) to (562, 328), a column 107 wide, the names' rows 104
+// apart, each rosette 14 below its name.
+constexpr ScreenRect kAwardsWindow{112, 72, 509, 287};
+constexpr ScreenRect kAwardsFrame{129, 114, 440, 221};
+constexpr ScreenRect kAwardsHelp{547, 74, 26, 26};
+constexpr ScreenRect kAwardsClose{577, 74, 26, 26};
+constexpr ScreenRect kAwardsCancel{576, 303, 28, 28};
+constexpr int kAwardsColumn = 107;
+constexpr int kAwardsFirstMiddle = 188;
+constexpr int kAwardsNameY = 132;
+constexpr int kAwardsRow = 104;
+constexpr int kAwardsRosetteBelow = 14;
+constexpr ScreenRect kRosette{0, 0, 48, 72};
+constexpr ScreenRect kRosetteGlow{0, 0, 128, 128};
+constexpr int kRosetteMedallion = 22; // its middle, below its top
+// The glow pulses through its three pictures, about one and a third
+// seconds round, for its first four seconds shown (the recording's).
+constexpr uint32_t kGlowMillis = 4000;
+constexpr uint32_t kGlowFrameMillis = 444;
 
 // The Message Center at 20:10.
 constexpr ScreenRect kCenterWindow{65, 12, 560, 388};
@@ -714,33 +730,52 @@ void ParkStatsWindow::draw(Surface &screen, const WindowKit &kit, const Park &pa
 
 // Park Awards.
 
-ScreenRect AwardsWindow::okRect() {
-    return kAwardsOk;
+ScreenRect AwardsWindow::placeOf(Control control) {
+    switch (control) {
+    case Control::kClose:
+        return kAwardsClose;
+    case Control::kCancel:
+        return kAwardsCancel;
+    default:
+        return {};
+    }
 }
 
 WindowResult AwardsWindow::handle(const Event &ev) {
-    if (!_open || !WindowKit::isClick(ev) || !kAwardsOk.contains(ev.mouseX, ev.mouseY))
+    if (!_open || (ev.type != EventType::kMouseMove && ev.type != EventType::kMouseDown))
+        return WindowResult::kNone;
+    _over = Control::kNone;
+    for (Control c : {Control::kClose, Control::kCancel})
+        if (placeOf(c).contains(ev.mouseX, ev.mouseY))
+            _over = c;
+    if (!WindowKit::isClick(ev) || _over == Control::kNone)
         return WindowResult::kNone;
     _open = false;
     return WindowResult::kClosed;
 }
 
-// A held award's measure is shown as a percent, by guess: the recording
-// never opens the window.
-void AwardsWindow::draw(Surface &screen, const WindowKit &kit, const Park &park) const {
+void AwardsWindow::draw(Surface &screen, const WindowKit &kit, const std::array<bool, Park::kAwardCount> &held) const {
     if (!_open)
         return;
     kit.window(screen, kAwardsWindow, kit.ui(kParkAwardsText, {{20, _park}}));
+    kit.piece(screen, "b_help", 0, kAwardsHelp);
+    kit.button(screen, Button::kClose, kAwardsClose, _over == Control::kClose ? WindowKit::kLit : WindowKit::kPlain);
     kit.frame(screen, kAwardsFrame);
-    int y = kAwardsFrame.y + 10;
-    const std::array<Park::AwardStanding, Park::kAwardCount> standing = park.awards();
     for (size_t i = 0; i < kAwards; ++i) {
-        kit.text(screen, kAwardsFrame.x + 8, y, kit.ui(kFirstAwardText + uint32_t(i)));
-        const std::string held = standing[i].held ? std::to_string(standing[i].value) + "%" : kit.ui(kNoneText);
-        kit.text(screen, kAwardsFrame.x + kAwardsFrame.w - 10 - kit.textWidth(held), y, held);
-        y += 20;
+        const int middle = kAwardsFirstMiddle + int(i % 4) * kAwardsColumn;
+        const int nameY = kAwardsNameY + int(i / 4) * kAwardsRow;
+        const std::string name = kit.ui(kFirstAwardText + uint32_t(i));
+        kit.text(screen, middle - kit.textWidth(name) / 2, nameY, name);
+        if (!held[i])
+            continue;
+        const int top = nameY + kAwardsRosetteBelow;
+        kit.piece(screen, "award", i, {middle - kRosette.w / 2, top, kRosette.w, kRosette.h});
+        if (int(i) == _newest && _shownFor < kGlowMillis)
+            kit.piece(screen, "awardglow", (_shownFor / kGlowFrameMillis) % 3,
+                      {middle - kRosetteGlow.w / 2, top + kRosetteMedallion - kRosetteGlow.h / 2, kRosetteGlow.w,
+                       kRosetteGlow.h});
     }
-    kit.button(screen, Button::kOk, kAwardsOk, WindowKit::kPlain);
+    kit.button(screen, Button::kCancel, kAwardsCancel, _over == Control::kCancel ? WindowKit::kLit : WindowKit::kPlain);
 }
 
 // The Message Center.

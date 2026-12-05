@@ -69,9 +69,15 @@ checked on the frames where they change Reluva.
 - **Challenges tab** (`ch012` 2:30 to 2:40): the one chosen as a letter
   from its sender, with their portrait, turned to its prizes and status
   by "Go to Details"; an "Accept" button
-  ([challenges.md](../systems/challenges.md#the-challenges-tab)). Still
-  to do: two challenges ran at once; won, a golden ticket flies to the
-  HUD.
+  ([challenges.md](../systems/challenges.md#the-challenges-tab)). Two
+  run at once (3:20 to 3:30); won, the tickets' count shows under the
+  money and a golden ticket waves in the middle and breaks into
+  sparkles (6:17 to 6:23;
+  [challenges.md](../systems/challenges.md#a-golden-ticket-won)).
+- **Park Awards** (`ch012` 14:01 to 14:37): a rosette won flies from
+  the advisor's hand to hang at the top left; the window shows the
+  rosettes held in a 4 × 2 grid, the newest glowing
+  ([park-awards.md](../systems/park-awards.md#won)).
 - **Research Lab** and **Choose a project to research** (`ch008` 3:00,
   `ch009` 0:58 to 1:02): a slider and a scientist's face for the work
   rate; the project's name quoted while it's researched, "Facility :
@@ -137,8 +143,6 @@ Behaviours:
   gates' window.
 - Track add-ons are researched first ("Miniature Dreadnoughts Jump",
   § 50; "Tunnel", § 100), then bought from Buy upgrade at § 800.
-- An award won pops up as a rosette over the park (`ch012` 14:03); the
-  Park Awards window shows the rosettes held.
 - Land of Invention rained from 1 March to about 1 June 2003 without a
   break.
 - The Annual Report is from Mr Banks to All Managers on 1 January, with

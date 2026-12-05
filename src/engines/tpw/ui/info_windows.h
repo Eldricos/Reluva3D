@@ -141,24 +141,36 @@ private:
 };
 
 /**
- * Park Awards ("Park Awards - {20}", 452): the awards (453 to 460), each
- * held with its measure, else "None" (472).
+ * Park Awards ("Park Awards - {20}", 452), as the second recording shows
+ * it (`ch012` 14:32): the awards (453 to 460) four to a row, each held one
+ * its rosette under its name, the others nothing; the one last won glowing
+ * as the window first shows it.
  */
 class AwardsWindow {
 public:
-    void open(std::string park) {
+    enum class Control { kNone, kClose, kCancel };
+    /** Opened with the park's name, and the award last won, by its place in Park::Award, to glow (-1 none). */
+    void open(std::string park, int newest = -1) {
         _open = true;
         _park = std::move(park);
+        _newest = newest;
+        _shownFor = 0;
     }
     void close() { _open = false; }
     bool isOpen() const { return _open; }
+    /** The glow's pulse, by the screen's clock. */
+    void advance(uint32_t ms) { _shownFor += ms; }
     WindowResult handle(const Event &ev);
-    void draw(Surface &screen, const WindowKit &kit, const Park &park) const;
-    static ScreenRect okRect();
+    /** Draws it with the awards held, by their places in Park::Award. */
+    void draw(Surface &screen, const WindowKit &kit, const std::array<bool, Park::kAwardCount> &held) const;
+    static ScreenRect placeOf(Control control);
 
 private:
     bool _open = false;
     std::string _park;
+    int _newest = -1;
+    uint32_t _shownFor = 0; // since opened
+    Control _over = Control::kNone;
 };
 
 /**

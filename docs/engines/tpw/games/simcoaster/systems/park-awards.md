@@ -1,6 +1,6 @@
 # SimCoaster: park awards
 
-> **Status:** partial · **Code:** `src/engines/tpw/park/awards.cpp`, `src/engines/tpw/ui/info_windows.cpp` · **Checked against:** the settings, the string tables · **Confidence:** guessed unless marked
+> **Status:** partial · **Code:** `src/engines/tpw/park/awards.cpp`, `src/engines/tpw/ui/info_windows.cpp`, `src/engines/tpw/ui/prize_show.cpp` · **Checked against:** the settings, the string tables, the second recording · **Confidence:** guessed unless marked
 
 ## Overview
 
@@ -11,7 +11,8 @@ the fastest go-kart track and the longest water ride (`UITEXT` 453 to
 452), each the park's or "None" (472). The last mission, Operation Boss!,
 asks for six of them ("Win {0} park awards", `STAT_TITLES` 5; "Park
 awards currently held: {0}", 6; [missions.md](missions.md)). The
-recording never opens the window.
+first recording never opens the window; the second does, after its
+park wins Cleanest Park (`ch012` 14:03 to 14:37).
 
 ## How it works
 
@@ -35,8 +36,7 @@ with the makers' comments:
 ### Held
 
 An award is held while the park measures up to its mark, counted afresh
-whenever it's asked for *(guessed)*; nothing in the string tables
-announces one won or lost. Reluva measures them so:
+whenever it's asked for *(guessed)*. Reluva measures them so:
 
 - **Cleanest Park:** the path and queue cells with no litter on them, a
   percentage of all of them, once `HygieneMinParkSize` cells are covered
@@ -60,15 +60,47 @@ announces one won or lost. Reluva measures them so:
   held, and Operation Boss! asks for six of eight: it can be done only
   with the rest.
 
-The Park Awards window shows a held award's measure as a percent, and
-"None" for the others, laid out by guess.
+### Won
+
+Nothing in the string tables announces an award won, but the second
+recording shows it *(confirmed)*: the advisor pops up holding its ribbon
+(`ch012` 14:01), throws it up to the left, turning as it grows, to hang
+large there, about 155 pixels tall at (205, 190) of the 640 × 480
+screen, swaying (14:02.2 to 14:05); then it flies off the top, shrinking
+(to 14:05.6). The ribbon is his model's, one for each award in the
+awards' order (`Award_ribbon01` to `08`, textures `awardtexture1` and
+`2` on, a gold "1" on a rosette of red, yellow, cyan, orange, white,
+green, magenta, blue), Cleanest Park's the third, cyan, as the
+recording's is. How long he holds it before it's thrown is *(inferred)*
+from one sighting. Reluva judges the awards once a day and flies the
+rosette of each newly held; those held as a park is put up or loaded
+aren't news. Whether one lost is announced isn't known; Reluva says
+nothing.
+
+### The window
+
+As the second recording shows it at 640 × 480 (`ch012` 14:32 to 14:37)
+*(confirmed)*: titled "Park Awards - " and the park's name ("SCIENTIFIC
+Summit", which the player gave it), a help button and a cross in its
+title bar, a red cross at the bottom right. In a frame, black from (135,
+120) to (562, 328), the eight names four to a row, each centred in a
+column 107 pixels wide, the rows 104 apart; under each held award its
+rosette (`ui/award.MD2`, 48 × 72, one picture an award), and nothing
+under the rest: no "None". The award last won glows (`ui/awardglow.MD2`,
+its three pictures in turn, about a second and a third round) for the
+first four seconds the window shows it; Reluva has it glow only the first
+time the window's opened after it's won *(guessed)*.
 
 ## In Reluva
 
 `Park::awards()` and `awardsHeld()` (`src/engines/tpw/park/awards.cpp`);
-a mission's statistic 6 is `awardsHeld()`. `AwardsWindow` draws the
-window. `reluva-tool tpw window-shot <game folder> <world folder>
-<out.png> awards` draws it and prints each award's measure. The unit
+a mission's statistic 6 is `awardsHeld()`. `ParkScreen` judges them
+daily; `PrizeShow` flies the rosettes, drawn by `Advisor::drawProp`;
+`AwardsWindow` draws the window. `reluva-tool tpw window-shot <game
+folder> <world folder> <out.png> awards` draws it over the park with the
+recording's three held, and prints each award's measure; `window-shot
+... rosette -at <ms>` draws Cleanest Park's rosette so far into its
+flight. The unit
 tests (`tpw.unit.park`) win the decoration, security, hygiene and
 training awards on a world built in the test, and lose decoration as the
 park grows.
@@ -76,11 +108,17 @@ park grows.
 ## Sources and checks
 
 - **Where the facts come from:** the general settings and their
-  comments; `UITEXT.str`, `STAT_TITLES.str`; the missions' settings.
+  comments; `UITEXT.str`, `STAT_TITLES.str`; the missions' settings;
+  the advisor's model and the UI's pieces; the second recording's frames
+  at `ch012` 14:01 to 14:07 (8 a second) and 14:30 to 14:38 (3 a
+  second).
 - **How it was checked:** `window-shot awards` over Land of Invention's
   prebuilt park: its paths all clean, but too few cells covered to
-  qualify; ten percent of them features. None of it has been set against
-  the game.
+  qualify; ten percent of them features. `window-shot awards` beside the
+  recording's frame at `ch012` 14:34: the window's edges, the names and
+  the rosettes within 3 pixels; `window-shot rosette` beside 14:04, the
+  rosette's place and size. The measures haven't been set against the
+  game.
 
 ## Open questions
 
@@ -90,4 +128,5 @@ park grows.
 - What `MinCellsOwned` and `MinCellsCovered` limit.
 - How the coasters' height and speed, the go-kart tracks' speed and the
   water rides' length are measured.
-- Whether winning or losing an award is announced.
+- Whether losing an award is announced, and whether one won, lost and
+  won again flies its rosette again.

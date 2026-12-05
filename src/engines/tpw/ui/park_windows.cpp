@@ -568,7 +568,8 @@ Error WindowKit::load(const SearchSet &files) {
           "!slider",       "b_combo",       "staffinlay",   "thoughbox1",  "!tablist",   "!f_plain",    "mapgizmo",
           "mappad",        "comp_zoomin",   "comp_zoomout", "b_help",      "effortslid", "b_vscroller", "effort",
           "atmapgizmo",    "comp_rotatel",  "comp_rotater", "b_hscroller", "checkbox2",  "b_select",    "slideboxh2",
-          "varibox",       "clim_sun",      "clim_rain",    "clim_storm",  "clim_snow",  "chev"})
+          "varibox",       "clim_sun",      "clim_rain",    "clim_storm",  "clim_snow",  "chev",        "award",
+          "awardglow",     "gtick"})
         if (Error err = _pieces[name].load(files, std::string("ui/") + name + ".MD2"))
             return err;
     return readStringTable(files, folder, "THOUGHTS", _characters, _thoughts);

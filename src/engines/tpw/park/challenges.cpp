@@ -204,11 +204,10 @@ int Park::failuresLeft() const {
 }
 
 bool Park::acceptChallenge(size_t index) {
+    // Another may be under way: the second recording takes one up while
+    // one's active (ch012 3:20 to 3:30).
     if (index >= _challenges.size() || _challenges[index].status != ChallengeStatus::kAvailable)
         return false;
-    for (const ChallengeState &s : _challenges)
-        if (s.status == ChallengeStatus::kPreparing || s.status == ChallengeStatus::kActive)
-            return false;
     ChallengeState &state = _challenges[index];
     const Challenge &c = state.challenge;
     state.warned = false;

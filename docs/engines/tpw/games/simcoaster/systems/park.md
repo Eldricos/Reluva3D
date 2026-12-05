@@ -139,6 +139,7 @@ picture matched against its frames:
 | The thermometer of the park's mood | `happyguage` | (14, 5), 36 × 96 |
 | Its face | `face`: six, unhappiest first, the last a red no-entry sign | (17, 69), 30 × 30 |
 | The money | in `CASHMED`, white with a black shadow 2 pixels down and right; "$ 50025", the font's "$" drawn like a "§", no separators | its first digit at (108, 13) |
+| The golden tickets held, once there's one (the second recording's `ch012` 6:18) | `gtick`, a ticket; "x 1" in white, as small as a placed attraction's price | (62, 59), 32 square; "x 1" from (98, 67) ([challenges.md](challenges.md#a-golden-ticket-won)) |
 | The compass | `comp`, a clover-shaped plate; `comp_rotatel`, `comp_rotater` (above), `comp_zoomin`, `comp_zoomout` (below) in its corners; the dial `compgizn` over its middle | (553, 7), 80 square; the buttons 40 square; the dial (569, 23), 48 |
 | The date | `datebox`; the date in `DATESMALL`, "30.Jan.00", the month's name from `MONTHS.str` | (554, 89), 80 × 32 |
 | The tools down the left | `toolbox`, a bar; on it `tb_pointer`, `tb_path` (a hand), `tb_delete` (a bulldozer), `tb_camera`, `tb_postcard` (a newspaper) | the bar (7, 249), 48 × 218; the tools at x 12, y 253, 296, 339, 381 and 424, 38 square |

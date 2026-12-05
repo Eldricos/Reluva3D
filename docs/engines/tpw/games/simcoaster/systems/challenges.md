@@ -1,6 +1,6 @@
 # SimCoaster: challenges
 
-> **Status:** partial · **Code:** `src/engines/tpw/park/challenges.cpp`, `src/engines/tpw/ui/briefing.cpp` · **Checked against:** the settings, the string tables, the recording · **Confidence:** inferred where marked, guessed elsewhere
+> **Status:** partial · **Code:** `src/engines/tpw/park/challenges.cpp`, `src/engines/tpw/ui/briefing.cpp`, `src/engines/tpw/ui/prize_show.cpp` · **Checked against:** the settings, the string tables, the recording · **Confidence:** inferred where marked, guessed elsewhere
 
 ## Overview
 
@@ -88,12 +88,16 @@ Checked each day:
    ending with its title, as the recording's at 24:00 is from Miss Moody,
    Human Resources, sender 5 *(confirmed)*. It arrives in the Message
    Center.
-3. The player takes it up in the Challenges tab, one at a time
-   *(guessed)*: prepared for its `GracePeriodLimit` days, if any, then
-   run for its `TargetTime` days. "Challenge Progress" (44) says it's
+3. The player takes it up in the Challenges tab, beside any under way
+   *(confirmed)*: the second recording takes up Staff Happiness Drive
+   while Hot Dog Overstock Problem is active (`ch012` 3:20 to 3:30).
+   It's prepared for its `GracePeriodLimit` days, if any, then run for
+   its `TargetTime` days. "Challenge Progress" (44) says it's
    begun; "Time Warning" (50) when a fifth of its time is left.
 4. Won ("Challenge Won!", 46): its prizes; a promotion, "Promotion to
-   {4}" (169, 170). Failed ("Challenge Failed", 48): the share price
+   {4}" (169, 170). The prize money comes first, then the golden
+   tickets' count under the money, then the ticket's flight
+   ([below](#a-golden-ticket-won)). Failed ("Challenge Failed", 48): the share price
    falls, and it can be offered again. With `FiringLineForRank` failures,
    the player's fired: "You've failed too many challenges" (167), and
    the park ends.
@@ -132,25 +136,48 @@ Objectives tab has Proceed, takes up the one chosen; it's greyed, as
 Proceed is, for one that isn't available *(guessed)*. The
 Park menu's Challenges (849) opens the window on this tab.
 
+### A golden ticket won
+
+As the second recording shows a challenge won (`ch012` 6:17 to 6:23, 8
+frames a second) *(confirmed)*: the cash prize lands at 6:17.25. At
+6:18.5 a ticket (`ui/gtick.MD2`, 32 × 32, at (62, 59)) and "x 1" appear
+under the money, where nothing was before the first; the count is as
+small as a placed attraction's price, its foot a little below the
+price's ([park.md](park.md)). At 6:19.0 a golden ticket, the advisor's
+`Ticket`, rises from the bottom right at (510, 374), about 60 pixels
+wide, growing and turning to face us as it comes to the middle, about
+300 wide at (385, 245), by 6:19.75. It waves there, tilted up to the
+right, until 6:21.9, then shrinks away up and to the left as it breaks
+into gold sparkles that fall, gone by 6:22.75. Its waving and the
+sparkles are Reluva's own likeness of the recording's *(inferred)*.
+The recording's ticket reads "SimCoaster"; the advisor's ticket in the
+game's files here (`Gold_Ticket`) reads "theme PARK Inc.", and its other
+(`Gold_Ticger`) "theme PARK MANAGER", so Reluva shows the first.
+
 ## In Reluva
 
 `Park` keeps this world's challenges (`Park::challenges`,
 `acceptChallenge`, `challengeValue`) and runs them daily
 (`src/engines/tpw/park/challenges.cpp`); the player's challenges won and
 failed are kept in their file ([players.md](players.md)), with their
-rank and golden tickets. `Briefing` draws the tab. `reluva-tool tpw
+rank and golden tickets. `Briefing` draws the tab; `ParkScreen` draws
+the tickets' count and starts a ticket's flight on a "Challenge Won!",
+which `PrizeShow` flies. `reluva-tool tpw
 briefing-shot <game folder> <world folder> <out.png> Tester -challenges
 [-mission <n>]` runs a park 60 days and draws the tab, the first offered
 chosen, and prints the list and its letter; `-challenge-details` turns
-the letter to its details. The unit tests (`tpw.unit.park`) offer,
-fail, win and promote on a world built in the test.
+the letter to its details. `window-shot <game folder> <world folder>
+<out.png> ticket -at <ms>` draws a ticket so far into its flight, two
+tickets held. The unit tests (`tpw.unit.park`) offer, fail, win two at
+once and promote on a world built in the test.
 
 ## Sources and checks
 
 - **Where the facts come from:** `Challenges.sam` and its notes; the
   worlds' and the general settings; `CHALLENGE_TITLES.str`,
   `CHALLENGE_GENERIC.str`, `CHALLENGE_SPECIFIC.str`, `TAG_SYSTEM.str`; the
-  recording at 2:30 and 24:00; the second recording's `ch012` 2:30.
+  recording at 2:30 and 24:00; the second recording's `ch012` 2:30,
+  3:20 to 3:30 and 6:17 to 6:23.
 - **How it was checked:** `briefing-shot -challenges` beside the
   recording at 2:30: the same list, statuses and firing line, the pieces
   within a few pixels; Operation Manager!'s offers read over; the letter
@@ -161,7 +188,9 @@ fail, win and promote on a world built in the test.
 
 - The coaster's loops (type 51), which Reluva never offers.
 - What each `TriggerData` means where its comment doesn't say; whether
-  offers wait while one is under way; whether one may be declined.
+  one may be declined.
+- Whether the recording's "SimCoaster" ticket is a texture of another
+  release of the game.
 - Whether a kept measure fails at once or only at the end
   (`CheckAtEndOnly`); customer satisfaction, which Reluva doesn't keep.
 - Whether a failed challenge is offered again, and when.

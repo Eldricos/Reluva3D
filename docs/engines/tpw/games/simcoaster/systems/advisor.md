@@ -24,7 +24,10 @@ Hat`, `Research Hat`, `Garden hat`, `Bowler Hat`, a hard hat and
 others), a mouth for each sound (`Mouth - Aah`, `Eee`, `Ooh`, `Sss`, for
 the lip-sync of `global/Speech/lips.wad`), shut eyes, a golden ticket, a
 letter, award ribbons. No animation hides any: the game chooses what
-shows. The recording shows him bare most often, in a mortarboard, a
+shows. The second recording has him hold up an award's ribbon as it's
+won, then it flies off on its own; a golden ticket flies alone
+([park-awards.md](park-awards.md#won),
+[challenges.md](challenges.md#a-golden-ticket-won)). The recording shows him bare most often, in a mortarboard, a
 police cap or an army cap at times.
 
 He stands along his model's z, as the gates do ([fly-in.md](fly-in.md#the-fixed-items)),
@@ -62,7 +65,9 @@ right while he talks, his first animation playing, his body only, and
 says a line once a park for each of the Buy window, the Challenges tab,
 Visitor Statistics, the Research Lab, the path tool, placing an
 attraction and the mission done, one after another; aloud with the
-game's sound, else timed as 6 seconds. `reluva-tool tpw window-shot
+game's sound, else timed as 6 seconds. `Advisor::present` shows him
+holding a prop, silent; `drawProp` draws one prop alone anywhere on the
+screen, lit from the front. `reluva-tool tpw window-shot
 <game folder> <world folder> <out.png> advisor` draws him. The unit
 tests (`tpw.unit.ui`) cue him.
 
