@@ -17,9 +17,10 @@ namespace reluva::tpw {
 
 namespace {
 
-// How long the splash stays without a key or a click: the recording shows
-// it for 0.6 s, probably cut short by a click (guessed).
-constexpr uint64_t kSplashMillis = 3000;
+// How long the splash stays: the recording's 0.6 s. Its player let the
+// movie run to its end, so likely didn't click this away either; the game
+// may show it for as long as its front end takes to load (guessed).
+constexpr uint64_t kSplashMillis = 600;
 
 // The EA GAMES logo: bf.tgq and bfSim.tgq are the same file, so which the
 // game plays doesn't matter.

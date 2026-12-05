@@ -71,7 +71,7 @@ format or system worked out.
    stand-in keeping guests, timers and animations by them.
 8. **The front end** (done but for the open questions of its pages: the
    particles' settings, the globe's well, what the music follows, the
-   opening's timings): the start-up screens (`Data/Init/`:
+   opening's splash and the movie's colours): the start-up screens (`Data/Init/`:
    the loading screen put together as the recording shows it,
    [loading-screen.md](systems/loading-screen.md)); the front end's 3D
    opening, the Intro World's camera path model seen through its camera

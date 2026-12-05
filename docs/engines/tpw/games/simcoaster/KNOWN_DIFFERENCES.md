@@ -102,10 +102,10 @@ None yet.
 - **On the globe**, a world under the pointer shows nothing, and the
   chosen world turns to the camera the shorter way round, guesses
   ([globe.md](systems/globe.md#in-reluva)).
-- **The opening's logo movie** plays to its last frame (5.4 s, its last
-  2 s silent), where the game may stop it with its sound; its colours
-  are BT.601's, brighter than the game's; the splash after it stays 3
-  seconds unless skipped, a guess ([opening.md](systems/opening.md#in-reluva)).
+- **The opening's logo movie**'s colours are BT.601's, brighter than the
+  game's; the splash after it stays the recording's 0.6 seconds, where
+  the game may keep it while its front end loads
+  ([opening.md](systems/opening.md#in-reluva)).
 
 ## Additions outside the game
 

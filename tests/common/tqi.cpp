@@ -90,6 +90,8 @@ void testMovie() {
     reluva::audio::Sound sound;
     CHECK(movie.sound().segments().size() == 1 && !movie.sound().decode(0, sound));
     CHECK(sound.channels == 2 && (sound.samples == std::vector<int16_t>{1, -1, 2, -2}));
+    // A frame for each of its sound's samples, at 22,050 a second.
+    CHECK(movie.framesPerSecond() == 22050);
 
     // Not a movie; one without pictures; a chunk running past the end.
     CHECK(!reluva::video::EaMovie::looksLike(Bytes{'R', 'I', 'F', 'F', 0, 0, 0, 0}));
@@ -128,7 +130,8 @@ void testPlay(const std::filesystem::path &tmp) {
         return p[0] == 0 && p[1] == 0 && p[2] == 0;
     };
     CHECK(grey(sys.last, 20, 2, 98) && grey(sys.last, 35, 17, 98) && black(3, 2) && black(36, 2) && black(20, 1));
-    CHECK(sys.getMillis() >= 66); // the second frame is due at 1/15 s
+    // Timed by its sound, a sample a frame: not held 1/15 s a frame.
+    CHECK(sys.getMillis() < 66);
 }
 
 } // namespace

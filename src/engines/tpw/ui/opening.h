@@ -18,8 +18,8 @@ constexpr int kOpeningHeight = 480;
 /**
  * The game's opening, as a recording of it shows it
  * (docs/engines/tpw/games/simcoaster/research/footage.md): the EA GAMES
- * movie, stretched to the screen, with its sound; then the Bullfrog
- * splash picture, until a key or a click or 3 seconds. Either is left out
+ * movie, stretched to the screen, with its sound, 25 frames a second;
+ * then the Bullfrog splash picture, until a key or a click or 0.6 seconds. Either is left out
  * if its file isn't there or can't be read.
  * @param mixer The sound's; nullptr to play the movie silently.
  * @return False if the window was closed (or the launcher asked for) meanwhile.

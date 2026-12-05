@@ -353,11 +353,11 @@ None yet.
   recordings', but a close recording of one patch of ground would
   settle the recipe.
 
-- **How long the opening's splash stays**: 3 seconds, unless a key or a
-  click skips it; the recording shows it for 0.6 s, probably clicked
-  past ([opening.md](systems/opening.md#open-questions)). A recording of
-  the opening left alone would settle it, and whether the logo movie
-  stops with its sound.
+- **How long the opening's splash stays**: 0.6 seconds, the recording's,
+  unless a key or a click skips it; the game may keep it while its front
+  end loads ([opening.md](systems/opening.md#open-questions)). Another
+  recording of the opening, on a slower or faster computer, would settle
+  it.
 - **`stexture` folders hold a lower detail setting's textures**, smaller
   copies of their `textures` folders' ([fsh.md](formats/fsh.md#overview)).
   The game's detail options, seen running, would settle which it uses.

@@ -81,11 +81,11 @@ void testOpening(const std::filesystem::path &tmp) {
     CHECK(!tpw::mountGame(files, tmp / "game", warnings) && tpw::languageOf(files) == "American");
     Screen sys;
     CHECK(tpw::playOpening(sys, nullptr, tmp / "game", files));
-    // The movie, at 640x480, then the splash, held for 3 seconds.
+    // The movie, at 640x480, then the splash, held for 0.6 seconds.
     CHECK(sys.width() == tpw::kOpeningWidth && sys.height() == tpw::kOpeningHeight && sys.last.w == 640);
     const uint8_t *p = sys.last.row(0);
     CHECK(p[0] == 255 && p[1] == 0 && p[2] == 0 && sys.last.row(479)[639 * 4 + 1] == 255);
-    CHECK(sys.getMillis() >= 3000 + 66 && sys.shown >= 3);
+    CHECK(sys.getMillis() >= 600 && sys.getMillis() < 3000 && sys.shown >= 3);
 
     // Without the movie or the splash, nothing to show.
     makeInstall(tmp / "bare", false, false);

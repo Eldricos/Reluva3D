@@ -20,15 +20,28 @@ From 3.73 s to 7.22 s: the EA GAMES movie (`Data/movies/bfSim.tgq`, or
 on light grey, with its sound, filling the 4:3 screen. Its pictures, 320
 × 480, are shown at the screen's width *(inferred)*.
 
-The recording cuts away from it at about its 45th to 50th frame of 81,
-about when its sound (3.24 s) ends.
+It plays at 25 frames a second, each frame as long as its block of
+sound *(confirmed)*: set beside the movie's own frames, the recording
+shows its 8th at 4.05 s and its 41st at 5.37 s, 33 frames in 1.32 s,
+which puts its first at 3.73 s, when it appears. From its 43rd the ring
+has stopped and the frames are all alike, so its end can't be seen, but
+at 25 a second its 81 frames end at 6.97 s, with its sound. Its last
+picture stays a quarter of a second more, till the splash at 7.22 s.
+
+Its colours are darker than BT.601's: fitted over a still frame, the
+recording's are about 0.81 × BT.601's + 11 in each of red, green and
+blue (2 to 3 levels off, the recording's compression), its white 219
+where BT.601's is 255. That is near the picture's luma shown as it is,
+without BT.601's stretch, and a little darker *(guessed)*.
 
 ### The Bullfrog splash
 
 From 7.22 s to 7.83 s: `Data/Init/<width>/Splash_<language>.png`
 (`Splash_American.png` for the US release, a picture the screen's own
 size, 640 × 480 in `Init/640/`) as it is: the Bullfrog logo, black on
-white. Only 0.6 s, perhaps cut short by a click.
+white. Only 0.6 s: the player let the movie run to its end, so likely
+didn't click this away either. It may stay as long as the front end
+takes to load *(guessed)*.
 
 ### The front end
 
@@ -49,9 +62,10 @@ engine runs it first, then the front end's opening
 Done differently, for now (also in
 [KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#not-yet-as-the-original)):
 
-- the movie plays to its last frame, 5.4 s, its last 2 s without sound;
-- its colours are BT.601's, so its white is brighter than the game's;
-- the splash stays 3 seconds, or until a key or a click *(guessed)*;
+- the movie's colours are BT.601's, so its white is brighter than the
+  game's;
+- the splash follows the movie straight away, and stays 0.6 seconds,
+  the recording's, or until a key or a click;
 - the screen is 640 × 480, the splash's `Init/640/` picture.
 
 ## Sources and checks
@@ -61,21 +75,16 @@ Done differently, for now (also in
   splash by its picture, pixel for pixel in the recording (its white is
   255 there).
 - **How it was checked:** `tpw.unit.ui` plays an opening built in the
-  test headless: the movie, then the splash held 3 seconds. On the US
+  test headless: the movie, then the splash held 0.6 seconds. On the US
   release, `reluva-tool tpw opening-run` shows 83 screens (a black one,
-  the movie's 81 frames, the splash) and ends at 8.3 s
+  the movie's 81 frames, the splash) and ends at 3.8 s
   (`tpw.gamedata.opening`).
 
 ## Open questions
 
-- **How long the movie plays.** The recording leaves it at about frame
-  45-50 of 81, near the end of its 3.24 s of sound: the game may stop it
-  with its sound, or the player clicked.
-- **The movie's colours.** In the recording its background is about
-  (218, 215, 219), where BT.601's conversion of its luma (233) gives 253;
-  a fit over a frame isn't clean enough to give the game's formula. The
-  splash's white is 255 in the recording, so the recording's levels are
-  true.
-- **How long the splash stays**, left alone.
+- **The movie's colours**: the game's formula. The fit above is near
+  the luma shown as it is, but not close enough to say.
+- **How long the splash stays**, left alone, and whether it's the front
+  end's loading that ends it.
 - **Which screen size the game picks**, and so which `Init/<width>/`
   picture it shows.

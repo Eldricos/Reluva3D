@@ -91,7 +91,7 @@ Error openEa(std::vector<uint8_t> data, const std::string &name, Source &out) {
         return Error::fail(name + ": " + err.message);
     out.width = decoder->width();
     out.height = decoder->height();
-    out.framesPerSecond = EaMovie::kFramesPerSecond;
+    out.framesPerSecond = movie->framesPerSecond();
     out.frameCount = movie->frameCount();
     auto track = std::make_shared<audio::Sound>();
     for (size_t s = 0; s < movie->sound().segments().size(); ++s) {

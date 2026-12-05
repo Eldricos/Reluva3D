@@ -57,8 +57,8 @@ reluva::Error checkMovie(const std::string &name, std::vector<uint8_t> data, rel
         all.update(sound.samples.data(), sound.samples.size() * sizeof(sound.samples[0]));
         samples += sound.samples.size() / size_t(sound.channels);
     }
-    std::printf("%s: %zu frames, %dx%d, %d a second; sound %zu samples\n", name.c_str(), movie.frameCount(),
-                decoder.width(), decoder.height(), reluva::video::EaMovie::kFramesPerSecond, samples);
+    std::printf("%s: %zu frames, %dx%d, %.2f a second; sound %zu samples\n", name.c_str(), movie.frameCount(),
+                decoder.width(), decoder.height(), movie.framesPerSecond(), samples);
     return reluva::Error::success();
 }
 

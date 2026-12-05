@@ -19,8 +19,10 @@ An EA movie, as the shared page describes it
 ([tqi.md](../../../../../common/video/tqi.md)): one sound segment,
 `SCHl` (stereo EA-XA at 22,050 Hz, 71,432 samples: 3.24 s), `SCCl`, 81
 `SCDl` blocks and `SCEl`, with 81 `pIQT` frames among them, each with
-its sound block. The frames are 320 × 480 at quantiser 99, 15 a second:
-5.4 s, longer than the sound.
+its sound block. The frames are 320 × 480 at quantiser 99, each as long
+as its sound block (896 and 868 samples in turn, 882 on average): 25 a
+second, 3.24 s with the sound. The recording shows its frames so
+([opening.md](../systems/opening.md#the-ea-games-logo)) *(confirmed)*.
 
 The pictures are half as wide as they're shown: at 640 × 480 the logo's
 ring is round, as the recording shows it

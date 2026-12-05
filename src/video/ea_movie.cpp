@@ -29,4 +29,16 @@ Error EaMovie::open(std::vector<uint8_t> data) {
     return _sound.open(std::move(data));
 }
 
+double EaMovie::framesPerSecond() const {
+    uint64_t samples = 0;
+    int rate = 0;
+    for (const audio::EaSoundStream::Segment &segment : _sound.segments()) {
+        samples += segment.header.samples;
+        rate = segment.header.rate;
+    }
+    if (samples == 0 || rate <= 0)
+        return kDefaultFramesPerSecond;
+    return double(rate) * double(_frames.size()) / double(samples);
+}
+
 } // namespace reluva::video

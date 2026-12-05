@@ -14,8 +14,8 @@ namespace reluva::video {
 
 /**
  * An EA movie (`.tgq`): an EA sound stream with its pictures' chunks
- * (`pIQT`, TQI video) between the sound's, at 15 frames a second, as
- * docs/common/video/tqi.md describes.
+ * (`pIQT`, TQI video) between the sound's, a frame to each of its blocks,
+ * as docs/common/video/tqi.md describes.
  */
 class EaMovie {
 public:
@@ -31,8 +31,14 @@ public:
     const uint8_t *frame(size_t i) const { return _data.data() + _frames[i].first; }
     size_t frameSize(size_t i) const { return _frames[i].second; }
     ///@}
-    /** Frames a second: TQI's are always 15. */
-    static constexpr int kFramesPerSecond = 15;
+    /** Frames a second for a movie without sound to time it by. */
+    static constexpr int kDefaultFramesPerSecond = 15;
+    /**
+     * Frames a second: as many as its sound has blocks a second, each
+     * frame lasting as long as its block (SimCoaster's logo 25), or the
+     * default without sound.
+     */
+    double framesPerSecond() const;
     /** The sound, its segments one after another; empty if it has none. */
     const audio::EaSoundStream &sound() const { return _sound; }
 

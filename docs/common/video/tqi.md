@@ -26,8 +26,12 @@ sound, as it plays AVIs.
 
 Chunks, each a 4-character tag and a u32 size, little-endian, the 8 bytes
 included: an EA sound stream's (`SCHl` with its PT header, `SCCl`,
-`SCDl`, `SCEl`), with a `pIQT` chunk for each frame among them. Frames
-are shown at 15 a second.
+`SCDl`, `SCEl`), with a `pIQT` chunk for each frame among them. Each
+frame comes with a block of sound and lasts as long as it: SimCoaster's
+logo has 81 frames and 81 blocks, 882 samples each on average at 22,050
+a second, so 25 frames a second, as a recording of the game shows it
+*(confirmed)*. A movie without sound is shown at 15 a second, as
+MultimediaWiki gives for TQI.
 
 ### A frame (`pIQT`)
 
@@ -67,7 +71,7 @@ Each block is coded as an MPEG-1 intra block (ISO/IEC 11172-2):
 
 - **Where the facts come from:** MultimediaWiki's pages on EA's formats
   ("Electronic Arts TQI", "Electronic Arts TGQ"): the frame's header, the
-  macroblocks, the frame rate, the scale's formula and the matrix (as a
+  macroblocks, the frame rate without sound, the scale's formula and the matrix (as a
   table: MPEG-1's), and that the coefficients are MPEG-1's codes. The
   rest was worked out on SimCoaster's EA GAMES logo (`Data/movies/bf.tgq`,
   81 frames, 320 × 480): reading MPEG-1's codes from byte 8, the first
