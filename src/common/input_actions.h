@@ -61,6 +61,27 @@ void maskReservedController(GamepadState &state, const std::vector<std::string> 
                             const BindingAliases &eventAliases, uint32_t axisMask = 0x3f, uint32_t buttonMask = ~0u,
                             int player = 0);
 
+/** A complete, losslessly translated native action; absent entries are not supported or not readable. */
+using BindingSnapshot = std::map<std::string, std::vector<std::string>>;
+
+/** Reconciliation never writes either store; adapters must validate and commit the proposed changes. */
+struct BindingSyncPlan {
+    BindingSnapshot toNative;
+    BindingSnapshot toLauncher;
+    std::set<std::string> conflicts;
+    std::set<std::string> unavailable;
+};
+
+/** Stable setting key shared by the resolver, launcher and native adapters. */
+std::string bindingKey(const Action &action);
+
+/** Three-way reconciliation against the last acknowledged common snapshot. */
+BindingSyncPlan reconcileBindings(const std::vector<Action> &actions, const BindingSnapshot &baseline,
+                                  const BindingSnapshot &launcher, const BindingSnapshot &native);
+
+/** Validate complete alternatives without silently dropping malformed or excess tokens. */
+bool validBindingList(const std::vector<std::string> &tokens);
+
 /** Action state owned by an engine. Feed events and calibrated controller samples once per tick. */
 class Resolver {
 public:

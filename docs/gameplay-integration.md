@@ -1168,3 +1168,24 @@ result, evidence and defect reference for each executed case. Re-run affected
 cases following a fix. Close manual acceptance only after required cases pass
 or an explicit maintainer waiver records the residual risk and scope. Do not
 change the passing implementation solely to close a checklist.
+
+## Stage 4 native binding synchronization
+
+The shared reconciliation planner in common/input_actions.h uses complete
+snapshots keyed by bindingKey(action). A missing entry means unavailable or
+not representable, whereas an empty vector is an explicit unbinding. Adapters
+must omit actions containing unsupported or compound native commands rather
+than return a partial translation. Keep the last acknowledged common snapshot
+per target; without a baseline, differing values require explicit resolution.
+A one-sided change proposes an update to the other store; divergent edits
+are conflicts, and identical values require no write. Invalid or oversized
+binding lists are unavailable, never silently converted to empty bindings.
+The planner is pure and does not modify settings or native configuration.
+Adapters must check cross-action conflicts, inherited setting provenance,
+reserved keys and native representability before applying a plan. Advance the
+baseline only after successful writes and readback. Unknown native commands
+remain untouched. Engines without a lossless adapter retain Stage 3 behavior.
+
+This is the initial shared planner, not a live synchronization service.
+Persistence, adapter transactions, conflict resolution UI and native menu
+integration remain to be implemented and verified.

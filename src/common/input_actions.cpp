@@ -312,12 +312,55 @@ void addPedalAliases(BindingAliases &aliases, const std::string &standard, const
         aliases.emplace_back(standard, raw + "-");
 }
 
+std::string bindingKey(const Action &action) {
+    return "binding." + action.context + "." + action.id;
+}
+
+bool validBindingList(const std::vector<std::string> &tokens) {
+    if (tokens.size() > 32)
+        return false;
+    std::set<std::string> seen;
+    for (const auto &token : tokens)
+        if (!validBinding(token) || !seen.insert(token).second)
+            return false;
+    return true;
+}
+
+BindingSyncPlan reconcileBindings(const std::vector<Action> &actions, const BindingSnapshot &baseline,
+                                  const BindingSnapshot &launcher, const BindingSnapshot &native) {
+    BindingSyncPlan plan;
+    for (const auto &action : actions) {
+        const auto key = bindingKey(action);
+        const auto b = baseline.find(key);
+        const auto l = launcher.find(key);
+        const auto n = native.find(key);
+        if (l == launcher.end() || n == native.end() || !validBindingList(l->second) ||
+            !validBindingList(n->second)) {
+            plan.unavailable.insert(key);
+            continue;
+        }
+        if (l->second == n->second)
+            continue;
+        if (b == baseline.end() || !validBindingList(b->second)) {
+            plan.conflicts.insert(key);
+            continue;
+        }
+        if (l->second == b->second)
+            plan.toLauncher.emplace(key, n->second);
+        else if (n->second == b->second)
+            plan.toNative.emplace(key, l->second);
+        else
+            plan.conflicts.insert(key);
+    }
+    return plan;
+}
+
 void Resolver::configure(const std::vector<Action> &actions, const std::map<std::string, std::string> &settings) {
     clear();
     _actions.clear();
     _aliases.clear();
     for (const auto &a : actions) {
-        const auto it = settings.find("binding." + a.context + "." + a.id);
+        const auto it = settings.find(bindingKey(a));
         _actions.push_back(
             {a, it == settings.end() ? bindings(encodeBindings(a.defaultBindings)) : bindings(it->second)});
     }

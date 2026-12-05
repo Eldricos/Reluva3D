@@ -16,6 +16,40 @@ bool near(float a, float b) {
     return std::abs(a - b) < .001f;
 }
 
+void testBindingReconciliation() {
+    const std::vector<input::Action> actions = {{"move", "Move", "game", {"key:W"}, false},
+                                                {"fire", "Fire", "game", {"mouse:left"}, false}};
+    const auto move = input::bindingKey(actions[0]);
+    const auto fire = input::bindingKey(actions[1]);
+    const input::BindingSnapshot base = {{move, {"key:W"}}, {fire, {"mouse:left"}}};
+    auto launcher = base;
+    auto native = base;
+    launcher[move] = {"key:UpArrow"};
+    native[fire] = {};
+    auto plan = input::reconcileBindings(actions, base, launcher, native);
+    CHECK(plan.toNative == input::BindingSnapshot({{move, {"key:UpArrow"}}}));
+    CHECK(plan.toLauncher == input::BindingSnapshot({{fire, {}}}));
+    CHECK(plan.conflicts.empty() && plan.unavailable.empty());
+    native[move] = {"key:S"};
+    plan = input::reconcileBindings(actions, base, launcher, native);
+    CHECK(plan.conflicts.count(move) == 1 && plan.toNative.empty());
+    native.erase(fire);
+    plan = input::reconcileBindings(actions, base, launcher, native);
+    CHECK(plan.unavailable.count(fire) == 1 && plan.toLauncher.empty());
+    native[move] = {"invalid"};
+    plan = input::reconcileBindings(actions, base, launcher, native);
+    CHECK(plan.unavailable.count(move) == 1 && plan.conflicts.empty());
+    native = launcher;
+    plan = input::reconcileBindings(actions, {}, launcher, native);
+    CHECK(plan.conflicts.empty() && plan.toNative.empty() && plan.toLauncher.empty());
+    native[move] = {"key:S"};
+    plan = input::reconcileBindings(actions, {}, launcher, native);
+    CHECK(plan.conflicts.count(move) == 1);
+    CHECK(!input::validBindingList({"key:A", "key:A"}));
+    CHECK(!input::validBindingList(std::vector<std::string>(33, "key:A")));
+    CHECK(input::validBindingList({}));
+}
+
 void testCameraNeutralGate() {
     // Action defaults are separate tokens; raw and polled axes are distinct.
     const std::vector<input::Action> cameraActions = {
@@ -1167,6 +1201,7 @@ void testCalibration() {
 static const reluva::test::Suite kSuite(
     "common.unit.input_actions",
     {
+        {"binding reconciliation", [](const std::filesystem::path &) { testBindingReconciliation(); }},
         {"camera neutral gate", [](const std::filesystem::path &) { testCameraNeutralGate(); }},
         {"cross source action edge", [](const std::filesystem::path &) { testCrossSourceActionEdge(); }},
         {"adventure action edges", [](const std::filesystem::path &) { testAdventureActionEdges(); }},
