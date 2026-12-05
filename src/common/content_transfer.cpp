@@ -617,38 +617,75 @@ Error materializeTargetContentImportDraft(const Config &config, const std::strin
                                   std::move(profileFault), std::move(completionFault), &config, target);
 }
 
-Error updateProfileFromImportDraft(const std::filesystem::path &root, const ContentImportDraft &draft,
+namespace {
+
+ConfigSaveResult updateImportProfile(const std::filesystem::path &root, const ContentImportDraft &draft,
                                    std::string_view engine, std::string_view game,
                                    const std::vector<PortableModCandidate> &catalog,
-                                   const StoredContentProfile &expected, StoredContentProfile &out) {
+                                   const StoredContentProfile &expected, StoredContentProfile &out,
+                                   const Config *config, const std::string &target, ConfigSaveFault fault) {
+    const auto failed = [](Error e) { return ConfigSaveResult{ConfigSaveState::kFailed, std::move(e)}; };
     if (expected.targetId != draft.targetId || expected.revision.empty())
-        return Error::fail("Existing target-owned profile revision required");
+        return failed(Error::fail("Existing target-owned profile revision required"));
     if (Error e = checkDraftProfileUse(root, expected.targetId, expected.profileId))
-        return e;
+        return failed(std::move(e));
     ContentImportDraft current;
     if (Error e = readContentImportDraft(root, draft.targetId, draft.draftId, current))
-        return e;
+        return failed(std::move(e));
     if (current.revision != draft.revision || current.portable != draft.portable ||
         current.selected != draft.selected || current.reservedProfileId != draft.reservedProfileId ||
         current.completedProfileRevision != draft.completedProfileRevision ||
         current.disposition != draft.disposition)
-        return Error::fail("Draft changed since inspection");
+        return failed(Error::fail("Draft changed since inspection"));
     if (current.disposition != ContentDraftDisposition::kOpen)
-        return Error::fail("Draft requires explicit reopening");
+        return failed(Error::fail("Draft requires explicit reopening"));
     StoredContentProfile candidate;
     if (Error e = importContentProfile(current.portable, engine, game, current.targetId, catalog, current.selected,
                                        candidate))
-        return e;
+        return failed(std::move(e));
     StoredContentProfile existing;
     if (Error e = readStoredContentProfile(root, expected.targetId, expected.profileId, existing))
-        return e;
+        return failed(std::move(e));
     if (existing.revision != expected.revision)
-        return Error::fail("Destination profile changed since inspection");
+        return failed(Error::fail("Destination profile changed since inspection"));
+    if (config) {
+        if (Error e = checkImportTarget(*config, target, current, root))
+            return failed(std::move(e));
+        std::vector<ContentProfileInventoryEntry> inventory;
+        if (Error e = inspectContentProfileInventory(*config, target, root, inventory))
+            return failed(std::move(e));
+        const auto entry = std::find_if(inventory.begin(), inventory.end(), [&](const auto &item) {
+            return item.profile.profileId == existing.profileId;
+        });
+        if (entry == inventory.end() || !entry->primaryUsable ||
+            (entry->state != ContentProfileLifecycle::kInactive && entry->state != ContentProfileLifecycle::kSelected) ||
+            entry->profile.revision != existing.revision)
+            return failed(Error::fail("Destination profile requires lifecycle recovery"));
+        if (Error e = config->checkRecoverableSnapshot())
+            return failed(std::move(e));
+    }
     existing.choices = std::move(candidate.choices);
-    if (Error e = writeStoredContentProfile(root, existing))
-        return e;
-    out = std::move(existing);
-    return Error::success();
+    auto result = writeStoredContentProfileDetailed(root, existing, std::move(fault));
+    if (result.state == ConfigSaveState::kCommitted)
+        out = std::move(existing);
+    return result;
+}
+
+} // namespace
+
+Error updateProfileFromImportDraft(const std::filesystem::path &root, const ContentImportDraft &draft,
+                                   std::string_view engine, std::string_view game,
+                                   const std::vector<PortableModCandidate> &catalog,
+                                   const StoredContentProfile &expected, StoredContentProfile &out) {
+    return updateImportProfile(root, draft, engine, game, catalog, expected, out, nullptr, {}, {}).error;
+}
+
+ConfigSaveResult updateTargetProfileFromImportDraft(
+    const Config &config, const std::string &target, const std::filesystem::path &root,
+    const ContentImportDraft &draft, std::string_view engine, std::string_view game,
+    const std::vector<PortableModCandidate> &catalog, const StoredContentProfile &expected,
+    StoredContentProfile &out, ConfigSaveFault fault) {
+    return updateImportProfile(root, draft, engine, game, catalog, expected, out, &config, target, std::move(fault));
 }
 
 namespace {

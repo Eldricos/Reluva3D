@@ -843,6 +843,24 @@ and inactive creation. Caller must exclude competing writers; the
 snapshot checks do not supply an atomic multi-file lock. Native
 compilation, tests and style remain pending.
 
+### Target-authorized existing profile import update and receipt fixture correction
+
+Add a detailed target-aware import update API. Validate current main
+authority and ordinary destination lifecycle, preserve profile ID,
+name and selection, and publish through the existing detailed profile
+writer. Keep root-only compatibility entry point. Fixtures cover stale
+main snapshots, injected serialization failure and committed update.
+Cross-file writer exclusion remains a caller requirement.
+
+CI 2415 on 683b5e8 compiled on Linux and Windows; both passed 261
+of 262 suites. The common profile suite failed three receipt assertions
+on both platforms. The fixture injected kBackup on a first publication
+with no old primary, so the checkpoint cannot execute. Switch to
+kFinalize, which follows primary publication even for a new receipt.
+This corrects the test setup without weakening its reconciliation
+expectations. Code style also failed formatting and clang-tidy; native
+verification of this new commit remains pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

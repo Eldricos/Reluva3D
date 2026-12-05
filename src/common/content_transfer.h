@@ -141,6 +141,16 @@ Error updateProfileFromImportDraft(const std::filesystem::path &root, const Cont
                                    const std::vector<PortableModCandidate> &catalog,
                                    const StoredContentProfile &expected, StoredContentProfile &out);
 
+/** Update an ordinary existing profile under current main target authority.
+ * Preserve its identity, name and selection. The caller coordinates writers.
+ * Output changes only on committed publication.
+ */
+ConfigSaveResult updateTargetProfileFromImportDraft(
+    const Config &config, const std::string &target, const std::filesystem::path &root,
+    const ContentImportDraft &draft, std::string_view engine, std::string_view game,
+    const std::vector<PortableModCandidate> &catalog, const StoredContentProfile &expected,
+    StoredContentProfile &out, ConfigSaveFault fault = {});
+
 /** Retain an unfinished draft without changing choices or deleting output.
  * Reopen explicitly before further editing or finalization.
  * All transitions require the exact saved draft and coordinated writers.
