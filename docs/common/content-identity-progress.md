@@ -1743,6 +1743,31 @@ remain pending. The prior passing CI applies only to its tested
 commit. macOS and privileged Windows security disposition remain
 open; no R2 work is authorized.
 
+### R1 owner disposition register
+
+The governing plan's acceptance gate is reconciled with the verified
+candidate c9754a7. Earlier checkpoints remain historical evidence.
+The warning cleanup and Unicode regression through 7171b51 were
+queued in CI 47485354398 when inspected, not verified.
+
+| Gate | Evidence and proposed disposition | Status |
+|---|---|---|
+| F5 native macOS | Obtain native build and regression results; otherwise seek explicit deferral with no macOS support claim | Open |
+| C7 privileged Windows security | Owner/group/DACL checks have native suite evidence; SACL preservation is not established. Require privileged verification or explicitly limit the supported metadata contract | Open |
+| C2/C7 durability | Generation preparation, synchronization and interruption regressions have suite evidence; no universal power-loss guarantee | Owner review |
+| C3/C8 coordination | Require trusted management directories and cooperating writers; external authorities and cross-file operations need caller coordination | Owner review |
+| D2/D3 inventory and aliases | Require complete supplied inventory; discovery integration R2 and operation-level containment R5; full filesystem Unicode equivalence not established | Owner review |
+| D5/D6/D8 lifecycle | Eligibility inspection only, no recursive deletion; engine session authority and runtime enforcement remain later obligations | Owner review |
+| F2 traceability | Selected historical diffs and current fixture index available; exhaustive per-assertion attribution not established | Review |
+| F6 compliance | Current style and docs passed at c9754a7; commit checks skipped, remaining history compliance R7 | Review |
+| F8 closure | Explicit owner acceptance after required corrections and verification or agreed limitations | Open |
+
+These are proposed dispositions, not owner decisions. Do not close
+R1 by treating a skip as a pass, by assuming acceptance of a
+limitation, or by assigning an unimplemented shared contract to a
+later package. The next candidate must include the warning fixes
+and Unicode regression and pass its own checks.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
