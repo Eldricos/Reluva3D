@@ -88,13 +88,12 @@ yellow; from 36 s a white burst lights the well under the rising globe.
   ([plb.md](../formats/plb.md)) at one of the model's emitters. The
   script sets off effect 60, "FW1explosion", at emitters 11 to 14 every
   200 ms, 4 seconds and more; then 89, "Upgrade", at emitter 1, six
-  times. 11 to 14 are the four helpers `Fx1` to `Fx4` round the star,
-  under `Particle Pivot`, which the animation turns: the sparkles trail
-  round the octagon as in the recording. How emitters are numbered in
-  general isn't worked out: the swamp's script names its 73 "snow
-  particle" helpers 30 to 102, the speakers' their one helper
-  `Particle` 1 *(guessed: Reluva takes 11 to 14 for `Fx1` to `Fx4`, 1
-  for `Particle Pivot`)*.
+  times. The model's table of uses numbers its emitters
+  ([md2.md](../formats/md2.md#the-nodes-uses)): 11 to 14 are the four
+  helpers `Fx1` to `Fx4` round the star, under `Particle Pivot`, which
+  the animation turns, so the sparkles trail round the octagon as in the
+  recording; 1 is `Dummy01`, 82 units over the well's middle
+  *(confirmed: the table's numbers)*.
 - **When:** the script's waits put its first sparkles 9.8 s after the
   game sets it going (`VAR_OBSTACLETRIG`); the recording has them 13.2 s
   after the path starts, so the game sets it about 3.4 s into the path
@@ -307,8 +306,7 @@ screens, which the game-files test checks (`tpw.gamedata.frontend`).
 
 ## Open questions
 
-- The particles' parameters ([plb.md](../formats/plb.md)), and how a
-  model's emitters are numbered.
+- The particles' parameters ([plb.md](../formats/plb.md)).
 - The white burst in the well. The script's `ADDOBJ 5 1 200 2` starts
   a global sound, 200, the rides' `fireW000`, at emitter 1, and
   `FADEOBJ 2` fades it ([script-instructions.md](script-instructions.md#effects-particles-and-sounds)):

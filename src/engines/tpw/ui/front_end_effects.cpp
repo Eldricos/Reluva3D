@@ -30,11 +30,6 @@ constexpr int kParticleEvent = 2;
 constexpr int kSoundEvent = 5;
 constexpr const char *kSoundFolder = "global/sound";
 
-// The emitters the script names: 11 to 14 the four Fx helpers round the
-// star, which it always sets off together; 1 the well's middle.
-constexpr int kFirstFx = 11;
-constexpr int kWellEmitter = 1;
-
 // A particle's flight and look *(guessed)*: so many units a second at
 // most, falling at so many a second each second, its star's arms so
 // long, as the recording's sparkles spread and look.
@@ -145,15 +140,8 @@ Error FrontEndEffects::loadScript(const ScriptMachine &, const std::string &name
 }
 
 int FrontEndEffects::emitterNode(int emitter) const {
-    const std::string name = emitter == kWellEmitter ? "Particle Pivot"
-                             : emitter >= kFirstFx && emitter < kFirstFx + 4
-                                 ? "Fx" + std::to_string(emitter - kFirstFx + 1)
-                                 : std::string();
-    const auto &nodes = _scene->model().model.nodes();
-    for (size_t i = 0; i < nodes.size() && !name.empty(); ++i)
-        if (nodes[i].name == name)
-            return int(i);
-    return -1;
+    const size_t node = _scene->model().model.nodeFor(Model::kParticleEmitter, emitter);
+    return node == Model::kNoNode ? -1 : int(node);
 }
 
 HostResult FrontEndEffects::perform(ScriptMachine &, const Script::Instruction &instruction,

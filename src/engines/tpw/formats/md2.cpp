@@ -213,7 +213,7 @@ Error Model::parse(const std::vector<uint8_t> &data) {
         _bounds[i] = r.f32(0x80 + 4 * i);
     const size_t textures = r.u16(0x36);
     const size_t textureTable = r.u32(0x50);
-    const size_t root = r.u32(0x70);
+    const size_t root = r.u32(0x78);
     if (textureTable == 0) {
         _kind = _flags & kAnimationFlag ? Kind::kAnimation : Kind::kSummary;
         return Error::success();
@@ -299,7 +299,37 @@ Error Model::parse(const std::vector<uint8_t> &data) {
     if (Error err = walk(walk, root, gfx::identity(), -1, 0))
         return err;
     numberForAnimations(offsets);
+    readUses(data);
     return Error::success();
+}
+
+// The table of uses: 20 bytes for each of a run of nodes, numbered as an
+// animation numbers them, from the header's 0x46 (0xffff for none) for
+// 0x48 of them, at 0x7c: its use's bits, its number, then 0 mostly.
+void Model::readUses(const std::vector<uint8_t> &data) {
+    constexpr size_t kUseSize = 20;
+    constexpr uint16_t kNoUses = 0xffff;
+    const Reader r(data);
+    const uint16_t first = r.u16(0x46);
+    const size_t count = r.u16(0x48);
+    const size_t at = r.u32(0x7c);
+    if (first == kNoUses || at == 0 || !r.has(at, count * kUseSize))
+        return;
+    for (size_t k = 0; k < count; ++k) {
+        const size_t number = first + k;
+        if (number >= _animationOrder.size() || _animationOrder[number] == kNoNode)
+            continue;
+        Node &node = _nodes[_animationOrder[number]];
+        node.use = r.u32(at + kUseSize * k);
+        node.useNumber = int(r.u32(at + kUseSize * k + 4));
+    }
+}
+
+size_t Model::nodeFor(Use use, int number) const {
+    for (size_t i = 0; i < _nodes.size(); ++i)
+        if ((_nodes[i].use & use) && _nodes[i].useNumber == number)
+            return i;
+    return kNoNode;
 }
 
 // An animation numbers the nodes by their records' places in the file: the

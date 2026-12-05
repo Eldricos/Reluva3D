@@ -285,8 +285,8 @@ None yet.
   closer in, with the camera still, would settle it.
 
 - **How the front end's particles fly and look**: 20 a burst, small
-  stars, up to 6 units a second; emitters 11 to 14 the `Fx` helpers, 1
-  the well's middle ([front-end.md](systems/front-end.md#the-effects)).
+  stars, up to 6 units a second
+  ([front-end.md](systems/front-end.md#the-effects)).
   Decoding the library's other parameters would settle it.
 
 - **How an effect picks its sound**: a group by the shares, a sound in

@@ -1,1 +1,1 @@
-models: f72ab4670cd00a26 | 2 failed, 698 models, 7262 meshes, 404123 faces, 646 of them fill their header's box, md5 824eedc38625f255f00919e5df5ef2cd
+models: d472d9f5b29c3706 | 2 failed, 698 models, 7641 meshes, 415599 faces, 695 of them fill their header's box, md5 400543712bcbe024189350fede36cea0

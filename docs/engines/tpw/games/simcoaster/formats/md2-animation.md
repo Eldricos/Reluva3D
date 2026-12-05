@@ -63,7 +63,7 @@ for 60 moves `sidewallright` from its rest position, the 61st mesh
 record but the 65th node of the tree, and its 145 to 157 move
 `CAMERA1`, `Particle Pivot`, `baseobject`, `Dummyx` and `Dummyx01` from
 theirs, numbered as their records lie, with `superparent`, out of the
-tree, among them. Numbered so, 2,823 of the 6,058 tracks that move
+tree, among them. Numbered so, 3,215 of the 6,058 tracks that move
 whole nodes start at their node's rest pose, against 2,077 numbering
 the meshes, then the other nodes, in the tree's order.
 
@@ -246,10 +246,6 @@ game-files test runs it (`tpw.gamedata.animations`).
 - The vertex track's first word (1 or 3), and the two numbers past the
   mesh's positions in each first run: the mesh's box, perhaps
   *(guessed)*.
-- 444 tracks name nodes past their model's count, all of them the end
-  feature's (`endm1` to `endm3`, 111 in each world): perhaps they move a
-  model other than `end.MD2`, as the rides' supplementary meshes
-  (`SupplementalMeshes`, `wr_ring.md2`).
 - The numbers 3, 4, 6, 7 and the other endings.
 - The rotation keys' second word.
 - The root's other words and its list.

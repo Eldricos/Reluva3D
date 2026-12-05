@@ -35,12 +35,12 @@ floats are 32-bit.
 | 0x04 | 4 | The version: 221 (24 for the two arrows) |
 | 0x08 | 4 | 203: not worked out |
 | 0x0C | 8 | Not worked out: differ from file to file |
-| 0x14 | 4 | Not worked out: a date, perhaps *(guessed)* |
+| 0x14 | 4 | When the file was saved, as a Unix time: all 1,980 between 9 September 1998 and 14 December 2000 *(inferred)* |
 | 0x18 | 20 | The file's name, as `atmdesk.MD2` |
 | 0x2C | 4 | Near the file's size: up to 18 bytes short. Not worked out |
 | 0x30 | 4 | Flags: 0x20 an animation; 1, 9, 13, 0, 3 and 5 for the others, not worked out |
-| 0x34 | 2 × 12 | Counts for the whole file: at 0x36 the textures; 0x38 the blocks of positions (below); 0x3A the vertices, in fours; 0x3C the groups; 0x3E the faces; 0x44 the meshes; 0x4A the normals. The rest not worked out |
-| 0x50 | 4 × 12 | Where tables start: at 0x50 the textures; 0x58 the first mesh's positions; 0x70 the first node. 0 in all of them for an animation or a header alone. The rest name the first mesh's tables again, and some not worked out |
+| 0x34 | 2 × 12 | Counts for the whole file: at 0x36 the textures; 0x38 the blocks of positions (below); 0x3A the vertices, in fours; 0x3C the groups; 0x3E the faces; 0x40 the splines (16 of 16); 0x42 the nodes' records, in the tree or not (698 of 698); 0x44 the meshes; 0x46 the first node the table of uses describes, 0xFFFF for none, and 0x48 how many ([below](#the-nodes-uses)); 0x4A the normals. 0x34 is 0 in all |
+| 0x50 | 4 × 12 | Where tables start: at 0x50 the textures; 0x58 the first mesh's positions; 0x70 the first node's record; 0x74 the other nodes' records (372 of 372 that have any); 0x78 the tree's root (no parent in all 698); 0x7C the table of uses. 0 in all of them for an animation or a header alone. The rest name the first mesh's tables again; 0x6C, set in 8, is not worked out |
 | 0x80 | 24 | The whole model's box: least x, y, z, then most |
 
 The header's counts are the sums of the meshes' own: its faces and
@@ -106,8 +106,8 @@ its own lack it *(inferred)*; the counts above are from before it did.
 
 ### The nodes
 
-The models are made of a tree of nodes, from the one at the header's
-0x70. Each starts:
+The models are made of a tree of nodes, from its root at the header's
+0x78. Each starts:
 
 | Offset | Size | Field |
 |---|---|---|
@@ -139,16 +139,19 @@ same and drawn: the front end's hall has its right wall so
 The nodes' records lie in two arrays: the meshes' (0xA0 bytes each),
 then the others' (0x58 bytes each), every node of the 698 models on its
 array's stride. The animations number the nodes by their places in these
-([md2-animation.md](md2-animation.md#a-tracks-record)). Not every record
-is in the tree: the front end's model has a helper, `superparent`, that
-its root nodes name as their parent but no node links to.
+([md2-animation.md](md2-animation.md#a-tracks-record)). The first
+record (0x70) is the tree's root in 598 models; in the other 100 it's
+a node lower down, and the tree read from it left out the rest: 379
+meshes in all. The Land of Invention's end feature was one plane of its
+air show's seven, its gates lay flat without their sign, and 444 tracks
+of the end feature's animations named nodes past its count. Read from
+the root (0x78), every node is in the tree and every track finds its
+node.
 
 A mesh's place in the model is its matrix times its parent's, and so on
-up the tree: placed so, the meshes of 646 of the 698 models fill the
+up the tree: placed so, the meshes of 695 of the 698 models fill the
 header's box to within 1% of its size, against 343 placed by their own
-matrices alone. Of the
-others, some boxes have their axes swapped (`levels/science/features/water/water.MD2`)
-and some are slightly off; what makes them differ is not worked out.
+matrices alone. What makes the other three differ isn't worked out.
 
 ### A spline
 
@@ -222,7 +225,37 @@ After its 0x50 bytes of node, a mesh has, from the node's start:
   (`pbobsl.MD2`'s `Loft01`) cover fewer than its faces.
 
 A few meshes have texture coordinates that can't be meant (not numbers,
-or millions): 3 of the 7,262.
+or millions): 3 of the 7,641.
+
+### The nodes' uses
+
+What the game uses a node for: an emitter of particles or sounds, a
+seat, a place to stand. At the header's 0x7C, 20 bytes for each of
+0x48 nodes in a row, from the node 0x46, numbered as the animations
+number them: its use's bits (4 bytes), its number among those of its
+use (4 bytes), then 0 in most (1, 4 or 16 in 85 of the 2,783). 389 models have the
+table, every record on a node of the file *(confirmed)*; what the bits
+mean is *(inferred)* by the names of the nodes they're on, over all of
+them:
+
+| Bit | Records | Seen as |
+|---|---|---|
+| 0x100 | 1,076 | A particle emitter: `smoke`, `dust`, `snow particle`, `Fx1` |
+| 0x200 | 140 | A sound emitter: `sound`, `sound emitter`, `helisound` |
+| 0x400 | 275 | On a helper, `Destroy`: where a building's destruction is set off; on 87 meshes (the staff's hats, hands) not worked out |
+| 0x800 | 450 | Where a rider stands or walks on: `sprite pos01`, `entrance01`, `exit01` |
+| 0x80 | 417 | A seat: `Head01`, `SpriteHead01` |
+| 0x1000 | 132 | A camera: `camera`, `first_person` |
+| 0x400000 | 134 | A track piece's join: `enter track`, `exit track`, `mid track`, told apart by 0x1000000 and 0x2000000 |
+| 0x100000 | 36 | A stack's height: `stackheightnode` |
+| 0x10000000 | 65 | A vehicle's mesh: `car`, `logcar`; 0x20000000 (19) its detailed one, `cockpit`, `carhi` |
+| 0x1 | all 2,783 | Every record; 0x10 on 2,552, nearly all helpers |
+
+The number is what a script names it by: the front end's `Fx1` to
+`Fx4` are particle emitters 11, 12, 13 and 14, which its script sets
+off together, and `Dummy01`, over the well, is 1
+([front-end.md](../systems/front-end.md)); the water ride's six
+`waterfx` helpers are 20 to 25, its entrances and exits 1 to 4.
 
 ## In Reluva
 
@@ -270,11 +303,13 @@ right way round ([front-end.md](../systems/front-end.md)). `reluva-tool tpw md2-
 ## Open questions
 
 - The animations' tracks of textures ([md2-animation.md](md2-animation.md)).
-- The header's fields not named above, and its flags.
+- The header's words at 0x08 (203), 0x0C, 0x10, 0x2C (near the file's
+  size) and 0x6C, and its flags.
+- The uses' third word, and the bits not in the table above.
 - The textures' flags, and the groups'.
 - The node types other than meshes and helpers, and what type 0x401's
   0x400 says.
-- Why some models' meshes don't fill the header's box.
+- Why three models' meshes don't fill the header's box.
 - Where the game finds the textures Reluva doesn't.
 - What the headers alone are for: a model's size before it loads,
   perhaps *(guessed)*.

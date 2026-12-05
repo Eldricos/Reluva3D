@@ -81,6 +81,20 @@ public:
         gfx::Mat4 local{}; // in its parent's space
         int mesh = -1;     // in meshes(), or -1
         std::string name;  // a mesh's or a helper's: "Camera01"
+        /** What the game uses it for, by the bits of Use; 0 for a node the model's table leaves out. */
+        uint32_t use = 0;
+        /** Its number among those of its use: a script's emitter, a seat's. */
+        int useNumber = 0;
+    };
+
+    /** The bits of a node's use, from the model's table of them: worked out from their nodes' names. */
+    enum Use : uint32_t {
+        kParticleEmitter = 0x100, // "smoke01", "dust", "Fx1": EVENT 2's emitters
+        kSoundEmitter = 0x200,    // "sound01": the sounds'
+        kDestroyPoint = 0x400,    // "Destroy"
+        kStandingPlace = 0x800,   // "sprite pos01", "entrance01", "exit01"
+        kCamera = 0x1000,         // the ride's view
+        kSeat = 0x80,             // "Head01": a rider's head
     };
 
     /**
@@ -118,8 +132,12 @@ public:
 
     static constexpr size_t kNoNode = SIZE_MAX;
 
+    /** The node with a use and number, as a script names an emitter (`EVENT 2 1 60`); kNoNode for none. */
+    size_t nodeFor(Use use, int number) const;
+
 private:
     void numberForAnimations(const std::vector<size_t> &offsets);
+    void readUses(const std::vector<uint8_t> &data);
 
     Kind _kind = Kind::kModel;
     std::string _name;

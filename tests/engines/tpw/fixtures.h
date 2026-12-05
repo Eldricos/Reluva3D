@@ -311,7 +311,9 @@ inline Bytes makeModel(bool animated = false, bool spline = false) {
     put32(b, m + 0x20, uint32_t(faces));
     put32(b, m + 0x44, uint32_t(map));
     b.resize(mesh + 0xa0);
+    // The first node's record and the tree's root: the same node here.
     put32(b, 0x70, uint32_t(root));
+    put32(b, 0x78, uint32_t(root));
     return b;
 }
 

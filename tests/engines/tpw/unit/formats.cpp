@@ -343,6 +343,24 @@ void testMd2() {
     CHECK(mesh.groups[1].texture == Model::Group::kNoTexture && mesh.groups[1].firstFace == 1 &&
           mesh.groups[1].flags == 1);
     CHECK(model.spline().empty());
+    CHECK(model.nodeFor(Model::kParticleEmitter, 1) == Model::kNoNode);
+
+    // The table of uses, for a run of nodes as an animation numbers them:
+    // the helper, after the mesh, a particle emitter numbered 11.
+    Bytes uses = data;
+    const uint32_t usesAt = uint32_t(uses.size());
+    uses.resize(uses.size() + 20);
+    put32(uses, usesAt, 0x111);
+    put32(uses, usesAt + 4, 11);
+    put16(uses, 0x46, 1);
+    put16(uses, 0x48, 1);
+    put32(uses, 0x7c, usesAt);
+    CHECK(!model.parse(uses));
+    const size_t emitter = model.nodeFor(Model::kParticleEmitter, 11);
+    CHECK(emitter != Model::kNoNode && model.nodes()[emitter].mesh < 0 && model.nodes()[emitter].use == 0x111);
+    CHECK(model.nodeFor(Model::kSoundEmitter, 11) == Model::kNoNode);
+    put16(uses, 0x46, 0xffff); // none
+    CHECK(!model.parse(uses) && model.nodeFor(Model::kParticleEmitter, 11) == Model::kNoNode);
 
     // A camera path's spline, its points after the names; a record that
     // doesn't agree with them gives none.
