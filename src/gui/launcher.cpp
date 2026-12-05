@@ -5027,6 +5027,32 @@ void Launcher::drawRemoveConfirmation() {
             ImGui::EndPopup();
             return;
         }
+        fs::path recovery;
+        if (uninstall) {
+            // Reserve a sibling directory, then detach the installation before
+            // changing the library. No installed files have been deleted yet.
+            const auto absolute = fs::absolute(path, ec);
+            if (!ec) {
+                recovery = absolute.parent_path() /
+                           (".reluva-uninstall-" +
+                            std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+                if (!fs::create_directory(recovery, ec)) {
+                    _status = "Cannot reserve uninstall recovery directory.";
+                    ImGui::EndPopup();
+                    return;
+                }
+                fs::rename(absolute, recovery / "installation", ec);
+                if (ec) {
+                    std::error_code cleanup;
+                    fs::remove(recovery, cleanup);
+                }
+            }
+            if (ec) {
+                _status = "Cannot stage installation for removal: " + ec.message();
+                ImGui::EndPopup();
+                return;
+            }
+        }
         const auto before = _config;
         // Retain a non-library record for reattaching the saved target ID later.
         const auto section = Config::engineSection("removed-targets");
@@ -5036,19 +5062,22 @@ void Launcher::drawRemoveConfirmation() {
         if (Error err = _config.save()) {
             _config = before;
             _status = err.message;
+            if (uninstall) {
+                fs::rename(recovery / "installation", path, ec);
+                if (ec)
+                    _status += "; recover installation from " + recovery.string();
+                else
+                    fs::remove(recovery, ec);
+            }
         } else {
+            std::string cleanupWarning;
             if (uninstall) {
                 ec.clear();
-                fs::remove_all(path, ec);
-                if (ec) {
-                    _config = before;
-                    if (Error err = _config.save())
-                        _status = "Uninstall failed and library restoration failed: " + err.message;
-                    else
-                        _status = "Uninstall incomplete: " + ec.message();
-                    ImGui::EndPopup();
-                    return;
-                }
+                fs::remove_all(recovery / "installation", ec);
+                if (!ec)
+                    fs::remove(recovery, ec);
+                if (ec)
+                    cleanupWarning = " Uninstall cleanup incomplete; remaining files at " + recovery.string();
             }
             // Keep textures alive until the frame has finished; the target ID can be reused.
             _available.erase(target);
@@ -5064,6 +5093,7 @@ void Launcher::drawRemoveConfirmation() {
                 _lastSelected.clear();
             _status = uninstall ? "Game uninstalled. Saved games retained."
                                 : "Removed from library. Files and saves retained.";
+            _status += cleanupWarning;
             _removeTarget.clear();
             ImGui::CloseCurrentPopup();
         }
