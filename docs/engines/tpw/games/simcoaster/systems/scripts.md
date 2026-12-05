@@ -46,18 +46,30 @@ How often the turns come, the front end's script shows
 ([front-end.md](front-end.md#the-sounds)), its sounds heard in the
 first recording against its waits:
 
-- A wait ends at a turn, not between them: while the sparkles flew,
-  each of 22 `WAIT 200`s lasted about 377 ms, and the game still drew
-  about 45 different frames a second. So the script's clock fell
-  behind the clock on the wall under the load, though the frames
-  didn't; a turn a frame, the waits counting the game's own time, would
-  do that *(inferred)*.
-- Once the sparkles were gone the waits ran over by 0 to 40 ms, about
-  one or two frames: turns come at least that often *(confirmed)*.
+- While the sparkles flew, each of 22 `WAIT 200`s lasted about 377 ms
+  *(confirmed)*. The game drew 41 to 49 different frames every second
+  of it, as before and after, and the camera kept the clock on the
+  wall. Were a turn a drawn frame and a wait counted by the wall's
+  clock, a wait would run over by a frame at most. So the scripts'
+  time is the park's own, run in ticks apart from the drawing, and the
+  ticks fell behind under the particles while the frames didn't
+  *(inferred)*. The settings agree that the park's time stands apart
+  from the frame rate: `Config.sam` starts the game at a "Percentage
+  game speed" of 50 to 90 by the computer's speed, and turns "hectic
+  things" off when the frame rate falls under its `FPSClip`, 10.
+- The park's time doesn't catch up: the first sound heard came 3.9 s
+  late, while the sparkles flew; from their end on every sound came
+  4.7 s late *(confirmed)*. A tick that falls behind is lost, not
+  run twice.
+- Once the sparkles were gone the waits ran over by 0 to 40 ms: the
+  ticks come at least that often on a computer that keeps up
+  *(confirmed)*.
 
-Which order the scripts take their turns in, and whether a turn is a
-frame or the park's own tick, isn't known; a child runs after its
-parent ([below](#calls-the-stack-and-children)).
+Which order the scripts take their turns in within a tick can't be
+seen: a tick's turns all happen between two frames, and the order
+shows only where one script reads what another wrote in the same tick.
+A child runs after its parent
+([below](#calls-the-stack-and-children)).
 
 `CRIT_LOCK` and `CRIT_UNLOCK` don't keep the turn: the shops spin
 inside one (`.a27 TEST VAR_LETMEOFF; BRANCH_NZ a27`, waiting for the
@@ -170,8 +182,7 @@ pages and tools give the scripts a turn every 20 ms of their clock.
 
 - What `WAITABS`'s "absolute" means, if anything but `WAIT`; `PUSH` and
   `POP`, which no script uses.
-- The order the game runs scripts' turns in, and whether a turn is a
-  drawn frame or a tick of the park's own; what the game's clock does
-  when a computer can't keep up.
+- The order the game runs scripts' turns in within a tick, and how
+  long a tick is: no more than 40 ms, the recording says.
 - The game's instructions still open
   ([script-instructions.md](script-instructions.md#open-questions)).

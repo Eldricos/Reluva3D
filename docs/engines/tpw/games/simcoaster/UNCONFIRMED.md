@@ -350,7 +350,8 @@ None yet.
 
 - **How the script machine runs** beyond what the sources show: turns
   ending after the header's 50 instructions, critical sections not
-  keeping the turn ([scripts.md](systems/scripts.md)); what the game's
+  keeping the turn, turns coming on the park's ticks rather than drawn
+  frames ([scripts.md](systems/scripts.md)); what the game's
   instructions do, from how the scripts use them
   ([script-instructions.md](systems/script-instructions.md)). Rides seen
   running in the game, set beside a script's trace, would settle them.

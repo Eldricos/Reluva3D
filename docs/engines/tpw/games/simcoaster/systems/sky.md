@@ -80,7 +80,10 @@ lights the terrain by the world's light (K turns both off). Its guess
   second recording, from the ground and from rides *(confirmed)*. The
   fog's 0x48D8F8 and the band's (75, 211, 255) are both near it. Its
   dome is clear, so the sky shows what lies behind the dome, and the
-  clouds go with the dome *(inferred)*; Reluva shows the fog's colour.
+  clouds go with the dome *(inferred)*. Reluva shows the fog's colour
+  there. Whether the game shows the fog's, the band's or the screen
+  cleared to its own cyan can't be told: they differ by under 8 levels
+  a channel, less than the recording's colours can be trusted to.
 - **Polar Zone, from its road:** from the horizon up, a dark blue, a
   thin pinkish orange, then a mid blue, (0, 137, 232), deepening to
   (0, 97, 209) at the top of the view *(confirmed)*. That is the band's
@@ -92,7 +95,12 @@ lights the terrain by the world's light (K turns both off). Its guess
   *(guessed)*.
 - **Polar Zone, looking up from a ride:** a deep blue, a little mottled,
   and the band crossing the view in orange and blue when the car tilts
-  *(confirmed)*: the clouds over the dome, faintly.
+  *(confirmed)*: the clouds over the dome, faintly. The mottling
+  overhead, measured as the blue's and green's spread about their
+  local average, is 1 to 4 levels; Reluva's clouds, multiplied in at
+  full strength, give the same, as the Polar Zone's clouds are nearly
+  white *(inferred)*. The camera moves throughout, so whether the
+  clouds drift can't be told.
 - **Intro World:** the first recording's fly-in shows a black sky,
   which its opaque black pictures give *(inferred)*.
 
@@ -112,11 +120,11 @@ world's sky and settings built in the test and draw it.
 
 ## Open questions
 
-- How the game draws the sky: the dome's shape and the pictures'
-  exact mapping, how many cloud layers move and how, and the band's
-  exact height.
-- What lies behind a clear dome: the fog's colour, the band's, or the
-  screen cleared to some colour; all are near the recording's cyan.
+- The dome's shape and the pictures' exact mapping, and the band's
+  exact height: the recordings fit Reluva's, but without the camera's
+  view angle they can't pin them.
+- Whether the clouds drift, and how many layers of them the
+  `SKYQUALITY` setting draws.
 - Whether the moons are shown outside the online parks.
 - `skytop.tga` in `Data/Sky/`, dark clouds, used by no world's folder:
   for storms, perhaps *(guessed)*.
