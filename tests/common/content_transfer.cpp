@@ -161,9 +161,44 @@ void testTransfer(const std::filesystem::path &tmp) {
     authority.unset("game", "content.migration.other.state");
     authority.unset("game", "content.migration.other.evidence");
     CHECK(!authority.saveRecoverable());
+    // Previous main generations retain migration mapping references.
+    bool managedReference = false;
+    CHECK(inspectManagedModReferences(root / "main.ini", root, b, managedReference));
+    Config legacy = authority;
+    legacy.set("game", "content.old.schema", "1");
+    legacy.set("game", "content.old.mods", c);
+    legacy.set("game", "content.old.official", "");
+    legacy.set("game", "content.old.native", "");
+    CHECK(!inspectEmbeddedModReferences(legacy, c, managedReference));
+    CHECK(managedReference);
+    legacy.set("game", "content.migration.old.id", reservedAfterFailure);
+    legacy.set("game", "content.migration.old.state", "reserved");
+    legacy.set("game", "content.migration.old.evidence",
+               "4:Name32:" + c + "0:0:3:old32:" + c);
+    CHECK(!inspectEmbeddedModReferences(legacy, c, managedReference));
+    CHECK(managedReference);
+    legacy.set("game", "content.migration.old.evidence", "99:short");
+    CHECK(inspectEmbeddedModReferences(legacy, c, managedReference));
     auto staleAuthority = authority;
     authority.set("game", "unrelated", "new");
     CHECK(!authority.saveRecoverable());
+    CHECK(!inspectManagedModReferences(root / "main.ini", root, b, managedReference));
+    CHECK(managedReference);
+    std::filesystem::create_directory(root / "registered-copy");
+    LocalModRegistry removalRegistry;
+    CHECK(!removalRegistry.load(root / "registry.ini"));
+    std::string removalId;
+    CHECK(!removalRegistry.registerFolder("game", root / "registered-copy", "unused", removalId));
+    CHECK(!removalRegistry.save());
+    const auto removalRecord = removalRegistry.records().front();
+    CHECK(removeUnreferencedLocalMod(root / "registry.ini", root / "main.ini", root, removalRecord,
+                                     [](ConfigSavePoint point) { return point == ConfigSavePoint::kSerialize; }).error);
+    CHECK(!removalRegistry.load(root / "registry.ini"));
+    CHECK(removalRegistry.records().size() == 1);
+    CHECK(!removeUnreferencedLocalMod(root / "registry.ini", root / "main.ini", root, removalRecord).error);
+    CHECK(!removalRegistry.load(root / "registry.ini"));
+    CHECK(removalRegistry.records().empty());
+    CHECK(std::filesystem::exists(root / "registered-copy"));
     CHECK(materializeTargetContentImportDraft(staleAuthority, "game", root, reopened, "engine", "game", catalog,
                                               imported));
     std::set<std::string> occupied;

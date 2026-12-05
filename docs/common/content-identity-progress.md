@@ -932,6 +932,22 @@ on failure, no implicit creation, retained saves and protected or
 altered observations. Update the stale top-level implementation table.
 Native build, regression and style verification remain pending.
 
+### Managed registry removal reference authority
+
+Combine current and previous main configuration embedded profiles and
+length-framed migration mappings with stored profile and draft reference
+inventories. Reject malformed migration evidence, duplicate reservation
+identities, pending transactions, unknown managed artifacts and unresolved
+staging/quarantine evidence. Bound directory enumeration. Add a checked
+registry-only removal entry point that loads the current registry, checks
+the exact inspected record and managed references, then commits through
+recoverable registry persistence. No mod folder is removed. Tests cover
+embedded references, malformed mappings, previous main recovery evidence,
+failed publication and successful removal of an unreferenced copy.
+The caller must exclude competing reference writers and account for
+external reference authorities; this is not yet a global cross-file
+reference lock. Native verification pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

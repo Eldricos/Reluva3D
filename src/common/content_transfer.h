@@ -225,6 +225,21 @@ Error inspectDraftModReferences(const std::filesystem::path &root, std::string_v
  */
 Error inspectProfileAndDraftReferences(const std::filesystem::path &root, std::string_view localId, bool &referenced);
 
+/** Check main primary/previous embedded evidence plus all stored profiles and drafts.
+ * Caller must exclude all reference writers, including external authorities.
+ */
+Error inspectManagedModReferences(const std::filesystem::path &main, const std::filesystem::path &root,
+                                  std::string_view localId, bool &referenced);
+
+/** Commit registry-only removal after checking all managed reference generations.
+ * Caller supplies trusted paths and excludes main, registry, profile, draft and
+ * external reference writers for the entire operation. No mod files are deleted.
+ */
+ConfigSaveResult removeUnreferencedLocalMod(const std::filesystem::path &registryPath,
+                                           const std::filesystem::path &main,
+                                           const std::filesystem::path &root,
+                                           const LocalModRecord &expected, ConfigSaveFault fault = {});
+
 /** Read a versioned portable INI. Failure leaves out unchanged. */
 Error readPortableContentProfile(const std::filesystem::path &path, PortableContentProfile &out);
 
