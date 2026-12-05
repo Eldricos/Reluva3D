@@ -1341,3 +1341,11 @@ nonce and a short acknowledgement window; the launcher distinguishes a
 confirmed clear from an unconfirmed one. Offline tests cover malformed
 handshakes and acknowledgements. Transport tests with a mock endpoint and
 live registered-client certification are still required.
+
+The connected Discord session exchange is now independent of platform socket
+setup. Production transports and a scripted in-memory mock use the same
+handshake, ping, activity acknowledgement and clear logic. Tests exercise
+normal clearing, rejection, disconnect, invalid handshake, failed write,
+unconfirmed clearing and cancellation before handshake. The mock does not
+exercise OS pipe/socket I/O or timed reconnect scheduling; those require
+separate transport and live-client checks.

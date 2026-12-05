@@ -5,6 +5,8 @@
 
 #include <string>
 #include <cstdint>
+#include <atomic>
+#include <chrono>
 
 namespace reluva::discord {
 
@@ -26,6 +28,23 @@ enum class Reply { kUnrelated, kAccepted, kRejected };
 Reply activityReply(const std::string &body, const std::string &nonce);
 /** Latest activity worker state, safe to query on the launcher thread. */
 enum class Status { kIdle, kConnecting, kUnavailable, kAwaitingActivity, kActive, kRejected, kEnded, kClearUnconfirmed };
+/** Injectable IPC channel for a single connected session. */
+class SessionTransport {
+public:
+    enum class Readiness { kIdle, kReady, kClosed };
+    virtual ~SessionTransport() = default;
+    /** Send one complete frame. */
+    virtual bool sendFrame(uint32_t opcode, const std::string &payload) = 0;
+    /** Poll for input, distinguishing idle from closed. */
+    virtual Readiness readable() = 0;
+    /** Receive one complete frame within bounded transport time. */
+    virtual bool receiveFrame(uint32_t &opcode, std::string &payload, std::chrono::milliseconds timeout) = 0;
+};
+/** Run a connected IPC session, including handshake, activity and clearing.
+ * Return the final outcome; the caller owns connection setup and retry.
+ */
+Status exchange(SessionTransport &channel, const std::string &appId, uint32_t pid, const std::string &game,
+                int64_t started, const std::atomic<bool> &stop, std::atomic<Status> &state);
 /** Read the latest activity state. */
 Status status();
 /** Human-readable activity state. */

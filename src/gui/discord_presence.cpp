@@ -4,7 +4,7 @@
 #include "gui/discord_presence.h"
 
 #include <array>
-#include <mutex>
+
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
@@ -57,10 +57,10 @@ uint32_t wordAt(const char *bytes) {
 }
 
 #if defined(_WIN32) || defined(__linux__) || defined(__APPLE__)
-class Connection {
+class Connection final : public SessionTransport {
 public:
     Connection() = default;
-    ~Connection() { close(); }
+    ~Connection() override { close(); }
     Connection(const Connection &) = delete;
     Connection &operator=(const Connection &) = delete;
 
@@ -124,12 +124,12 @@ public:
 #endif
     }
 
-    bool sendFrame(uint32_t opcode, const std::string &payload) {
+    bool sendFrame(uint32_t opcode, const std::string &payload) override {
         auto frame = encodeFrame(opcode, payload);
         return !frame.empty() && transfer(frame.data(), frame.size(), true, 500ms);
     }
 
-    bool receiveFrame(uint32_t &opcode, std::string &payload, std::chrono::milliseconds timeout) {
+    bool receiveFrame(uint32_t &opcode, std::string &payload, std::chrono::milliseconds timeout) override {
         std::array<char, 8> header{};
         if (!transfer(header.data(), header.size(), false, timeout))
             return false;
@@ -142,9 +142,7 @@ public:
 
     // Wait for the first byte without consuming a partial frame on idle timeout.
     // A readable but incomplete frame is a protocol/transport failure.
-    enum class Readiness { kIdle, kReady, kClosed };
-
-    Readiness readable() {
+    Readiness readable() override {
 #ifdef _WIN32
         DWORD count = 0;
         if (!PeekNamedPipe(_pipe, nullptr, 0, nullptr, &count, nullptr))
@@ -243,102 +241,12 @@ void run(const std::string &game, int64_t started) {
     while (!stopping) {
         sessionStatus = Status::kConnecting;
         Connection connection;
-        if (!connection.open() ||
-            !connection.sendFrame(0, "{\"v\":1,\"client_id\":" + quote(applicationId()) + "}")) {
+        if (!connection.open()) {
             sessionStatus = Status::kUnavailable;
-            pauseWorker(5s);
-            continue;
-        }
-        bool ready = false;
-        const auto deadline = std::chrono::steady_clock::now() + 3s;
-        while (!stopping && std::chrono::steady_clock::now() < deadline) {
-            const auto state = connection.readable();
-            if (state == Connection::Readiness::kIdle)
-                continue;
-            uint32_t opcode = 0;
-            std::string response;
-            if (state == Connection::Readiness::kClosed || !connection.receiveFrame(opcode, response, 500ms))
-                break;
-            if (opcode == 3) {
-                if (!connection.sendFrame(4, response))
-                    break;
-            } else if (opcode == 1 && readyReply(response)) {
-                ready = true;
-                break;
-            } else {
-                break;
-            }
-        }
-        const auto nonce = std::to_string(++requestCounter);
-        if (!ready || stopping || !connection.sendFrame(1, activityPayload(processId(), game, started, false, nonce))) {
-            sessionStatus = Status::kUnavailable;
-            connection.close();
-            pauseWorker(5s);
-            continue;
-        }
-        bool connected = true;
-        bool acknowledged = false;
-        const auto ackDeadline = std::chrono::steady_clock::now() + 3s;
-        sessionStatus = Status::kAwaitingActivity;
-        while (!stopping && connected) {
-            if (!acknowledged && std::chrono::steady_clock::now() >= ackDeadline) {
-                sessionStatus = Status::kRejected;
-                break;
-            }
-            const auto state = connection.readable();
-            if (state == Connection::Readiness::kIdle)
-                continue;
-            uint32_t opcode = 0;
-            std::string response;
-            if (state == Connection::Readiness::kClosed || !connection.receiveFrame(opcode, response, 500ms)) {
-                connected = false;
-            } else if (opcode == 3) {
-                connected = connection.sendFrame(4, response);
-            } else if (opcode == 1) {
-                const auto reply = activityReply(response, nonce);
-                if (reply == Reply::kAccepted) {
-                    acknowledged = true;
-                    sessionStatus = Status::kActive;
-                } else if (reply == Reply::kRejected) {
-                    sessionStatus = Status::kRejected;
-                    connected = false;
-                }
-            } else if (opcode != 4) {
-                connected = false;
-            }
-        }
-        if (stopping && connected) {
-            const auto clearNonce = std::to_string(++requestCounter);
-            bool cleared = false;
-            if (connection.sendFrame(1, activityPayload(processId(), "", 0, true, clearNonce))) {
-                const auto clearDeadline = std::chrono::steady_clock::now() + 500ms;
-                while (std::chrono::steady_clock::now() < clearDeadline) {
-                    const auto state = connection.readable();
-                    if (state == Connection::Readiness::kIdle)
-                        continue;
-                    uint32_t opcode = 0;
-                    std::string response;
-                    if (state == Connection::Readiness::kClosed || !connection.receiveFrame(opcode, response, 200ms))
-                        break;
-                    if (opcode == 3) {
-                        if (!connection.sendFrame(4, response))
-                            break;
-                    } else if (opcode == 1) {
-                        const auto reply = activityReply(response, clearNonce);
-                        if (reply != Reply::kUnrelated) {
-                            cleared = reply == Reply::kAccepted;
-                            break;
-                        }
-                    } else if (opcode != 4) {
-                        break;
-                    }
-                }
-            }
-            sessionStatus = cleared ? Status::kEnded : Status::kClearUnconfirmed;
+        } else {
+            sessionStatus = exchange(connection, applicationId(), processId(), game, started, stopping, sessionStatus);
         }
         connection.close();
-        if (!stopping && sessionStatus != Status::kRejected)
-            sessionStatus = Status::kUnavailable;
         pauseWorker(5s);
     }
 }
@@ -511,6 +419,90 @@ Reply activityReply(const std::string &body, const std::string &nonce) {
     if (eventField(body) == "ERROR")
         return Reply::kRejected;
     return envelopeField(body, "cmd") == "SET_ACTIVITY" ? Reply::kAccepted : Reply::kUnrelated;
+}
+
+Status exchange(SessionTransport &channel, const std::string &appId, uint32_t pid, const std::string &game,
+                int64_t started, const std::atomic<bool> &stop, std::atomic<Status> &state) {
+    using Readiness = SessionTransport::Readiness;
+    state = Status::kConnecting;
+    if (stop || !channel.sendFrame(0, "{\"v\":1,\"client_id\":" + quote(appId) + "}"))
+        return Status::kUnavailable;
+    bool ready = false;
+    const auto deadline = std::chrono::steady_clock::now() + 3s;
+    while (!stop && std::chrono::steady_clock::now() < deadline) {
+        const auto input = channel.readable();
+        if (input == Readiness::kIdle)
+            continue;
+        uint32_t opcode = 0;
+        std::string response;
+        if (input == Readiness::kClosed || !channel.receiveFrame(opcode, response, 500ms))
+            break;
+        if (opcode == 3) {
+            if (!channel.sendFrame(4, response))
+                break;
+        } else if (opcode == 1 && readyReply(response)) {
+            ready = true;
+            break;
+        } else {
+            break;
+        }
+    }
+    const auto nonce = std::to_string(++requestCounter);
+    if (!ready || stop || !channel.sendFrame(1, activityPayload(pid, game, started, false, nonce)))
+        return Status::kUnavailable;
+
+    bool acknowledged = false;
+    const auto ackDeadline = std::chrono::steady_clock::now() + 3s;
+    state = Status::kAwaitingActivity;
+    while (!stop) {
+        if (!acknowledged && std::chrono::steady_clock::now() >= ackDeadline)
+            return Status::kRejected;
+        const auto input = channel.readable();
+        if (input == Readiness::kIdle)
+            continue;
+        uint32_t opcode = 0;
+        std::string response;
+        if (input == Readiness::kClosed || !channel.receiveFrame(opcode, response, 500ms))
+            return Status::kUnavailable;
+        if (opcode == 3) {
+            if (!channel.sendFrame(4, response))
+                return Status::kUnavailable;
+        } else if (opcode == 1) {
+            const auto reply = activityReply(response, nonce);
+            if (reply == Reply::kAccepted) {
+                acknowledged = true;
+                state = Status::kActive;
+            } else if (reply == Reply::kRejected) {
+                return Status::kRejected;
+            }
+        } else if (opcode != 4) {
+            return Status::kUnavailable;
+        }
+    }
+    const auto clearNonce = std::to_string(++requestCounter);
+    if (!channel.sendFrame(1, activityPayload(pid, "", 0, true, clearNonce)))
+        return Status::kClearUnconfirmed;
+    const auto clearDeadline = std::chrono::steady_clock::now() + 500ms;
+    while (std::chrono::steady_clock::now() < clearDeadline) {
+        const auto input = channel.readable();
+        if (input == Readiness::kIdle)
+            continue;
+        uint32_t opcode = 0;
+        std::string response;
+        if (input == Readiness::kClosed || !channel.receiveFrame(opcode, response, 200ms))
+            break;
+        if (opcode == 3) {
+            if (!channel.sendFrame(4, response))
+                break;
+        } else if (opcode == 1) {
+            const auto reply = activityReply(response, clearNonce);
+            if (reply != Reply::kUnrelated)
+                return reply == Reply::kAccepted ? Status::kEnded : Status::kClearUnconfirmed;
+        } else if (opcode != 4) {
+            break;
+        }
+    }
+    return Status::kClearUnconfirmed;
 }
 
 Status status() {

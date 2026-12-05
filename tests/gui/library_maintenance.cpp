@@ -7,6 +7,7 @@
 #include "tests/support/test.h"
 
 #include <atomic>
+#include <deque>
 #include <fstream>
 
 namespace {
@@ -106,6 +107,111 @@ void testUpdateSchedule(const fs::path &tmp) {
     reopened.set(Config::kGlobalSection, "update_checked_build", desktop::version());
     reopened.set(Config::kGlobalSection, "update_checked_at", "invalid");
     CHECK(desktop::updateCheckDue(reopened, now));
+}
+
+class MockDiscord final : public discord::SessionTransport {
+public:
+    enum class Mode { kNormal, kReject, kDisconnect, kInvalidReady, kNoClear, kWriteFailure };
+    MockDiscord(std::atomic<bool> &stop, std::atomic<discord::Status> &state, Mode mode)
+        : _stop(stop), _state(state), _mode(mode) {}
+
+    bool sendFrame(uint32_t opcode, const std::string &payload) override {
+        if (opcode == 0) {
+            ++handshakes;
+            CHECK(payload.find("\"client_id\":\"123\"") != std::string::npos);
+            _incoming.emplace_back(3, "ping");
+            _incoming.emplace_back(1, _mode == Mode::kInvalidReady ? "{}" : R"({"cmd":"DISPATCH","evt":"READY"})");
+            return true;
+        }
+        if (opcode == 4) {
+            CHECK(payload == "ping");
+            ++pongs;
+            return true;
+        }
+        CHECK(opcode == 1);
+        const auto start = payload.find("\"nonce\":\"");
+        if (start == std::string::npos)
+            return false;
+        const auto end = payload.find('"', start + 9);
+        if (end == std::string::npos)
+            return false;
+        const auto nonce = payload.substr(start + 9, end - start - 9);
+        const auto ack = "{\"cmd\":\"SET_ACTIVITY\",\"nonce\":\"" + nonce + "\"";
+        if (payload.find("\"activity\":null") != std::string::npos) {
+            ++clears;
+            if (_mode == Mode::kNoClear)
+                _closed = true;
+            else
+                _incoming.emplace_back(1, ack + ",\"evt\":null}");
+            return true;
+        }
+        ++activities;
+        CHECK(payload.find("\"pid\":42") != std::string::npos);
+        CHECK(payload.find("Fixture game") != std::string::npos);
+        CHECK(payload.find("\"start\":123") != std::string::npos);
+        if (_mode == Mode::kWriteFailure)
+            return false;
+        if (_mode == Mode::kDisconnect) {
+            _closed = true;
+            return true;
+        }
+        _incoming.emplace_back(1, R"({"cmd":"SET_ACTIVITY","nonce":"unrelated"})");
+        _incoming.emplace_back(1, ack + (_mode == Mode::kReject ? ",\"evt\":\"ERROR\"}" : ",\"evt\":null}"));
+        return true;
+    }
+
+    Readiness readable() override {
+        if (!_incoming.empty())
+            return Readiness::kReady;
+        if (_closed)
+            return Readiness::kClosed;
+        if (_state == discord::Status::kActive)
+            _stop = true;
+        return Readiness::kIdle;
+    }
+
+    bool receiveFrame(uint32_t &opcode, std::string &payload, std::chrono::milliseconds) override {
+        if (_incoming.empty())
+            return false;
+        opcode = _incoming.front().first;
+        payload = _incoming.front().second;
+        _incoming.pop_front();
+        return true;
+    }
+
+    int handshakes = 0, pongs = 0, activities = 0, clears = 0;
+
+private:
+    std::atomic<bool> &_stop;
+    std::atomic<discord::Status> &_state;
+    Mode _mode;
+    bool _closed = false;
+    std::deque<std::pair<uint32_t, std::string>> _incoming;
+};
+
+void testDiscordSession() {
+    using Mode = MockDiscord::Mode;
+    using Status = discord::Status;
+    for (const auto &[mode, expected] : {
+             std::pair{Mode::kNormal, Status::kEnded},
+             std::pair{Mode::kReject, Status::kRejected},
+             std::pair{Mode::kDisconnect, Status::kUnavailable},
+             std::pair{Mode::kInvalidReady, Status::kUnavailable},
+             std::pair{Mode::kNoClear, Status::kClearUnconfirmed},
+             std::pair{Mode::kWriteFailure, Status::kUnavailable}}) {
+        std::atomic<bool> stop{false};
+        std::atomic<Status> state{Status::kIdle};
+        MockDiscord mock(stop, state, mode);
+        CHECK(discord::exchange(mock, "123", 42, "Fixture game", 123, stop, state) == expected);
+        CHECK(mock.handshakes == 1 && mock.pongs == 1);
+        CHECK(mock.activities == (mode == Mode::kInvalidReady ? 0 : 1));
+        CHECK(mock.clears == (mode == Mode::kNormal || mode == Mode::kNoClear ? 1 : 0));
+    }
+    std::atomic<bool> stop{true};
+    std::atomic<Status> state{Status::kIdle};
+    MockDiscord mock(stop, state, Mode::kNormal);
+    CHECK(discord::exchange(mock, "123", 42, "Fixture game", 123, stop, state) == Status::kUnavailable);
+    CHECK(mock.handshakes == 0);
 }
 
 void testPresence() {
@@ -300,6 +406,7 @@ static const reluva::test::Suite kSuite("gui.unit.library_maintenance", {
     {"release responses", [](const fs::path &) { testReleaseResponses(); }},
     {"update scheduling", testUpdateSchedule},
     {"Discord IPC payloads", [](const fs::path &) { testPresence(); }},
+    {"Discord session exchange", [](const fs::path &) { testDiscordSession(); }},
     {"backup and restore", testRestore},
     {"library import", testImport},
     {"symbolic links", testLinks},
