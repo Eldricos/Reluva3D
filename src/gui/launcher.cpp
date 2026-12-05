@@ -4336,12 +4336,75 @@ void Launcher::drawLibraryFolders() {
     ImGui::End();
 }
 
+static bool canDeleteInstallation(const Config &config, const std::string &target,
+                                  const std::filesystem::path &path, const std::filesystem::path &libraryDir,
+                                  const auto &libraryFolders) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    bool owned = !libraryDir.empty() && config.get(target, "import_owned") == "1" && maintenance::safeTarget(target) && !path.empty() &&
+                 fs::is_directory(fs::symlink_status(path, ec)) && !ec;
+    if (owned) {
+        const auto marker = path / ".reluva-install-owner";
+        std::string recorded;
+        if (fs::is_regular_file(fs::symlink_status(marker, ec)) && !ec) {
+            std::ifstream in(marker);
+            std::getline(in, recorded);
+        }
+        owned = recorded == target;
+    }
+    if (owned) {
+        const auto canonical = fs::weakly_canonical(path, ec);
+        owned = !ec && canonical != canonical.root_path() &&
+                !maintenance::overlaps(path, libraryDir.parent_path() / "games") &&
+                !maintenance::overlaps(path, libraryDir.parent_path() / "icons") &&
+                !maintenance::overlaps(path, libraryDir.parent_path() / "reluva.ini") &&
+                !maintenance::sameFolder(path, libraryDir);
+        for (const auto &folder : libraryFolders) {
+            auto root = fs::weakly_canonical(folder, ec);
+            if (ec) {
+                owned = false;
+                break;
+            }
+            while (!root.empty()) {
+                if (maintenance::sameFolder(path, root)) {
+                    owned = false;
+                    break;
+                }
+                if (root == root.root_path())
+                    break;
+                root = root.parent_path();
+            }
+        }
+        for (const auto &other : config.targets())
+            if (other != target && maintenance::overlaps(path, config.get(other, "path")))
+                owned = false;
+        // Reject links and special files rather than risk deleting outside the installation.
+        if (owned) {
+            for (fs::recursive_directory_iterator it(path, ec), end; !ec && it != end; it.increment(ec)) {
+                const auto st = it->symlink_status(ec);
+                if (ec || (!fs::is_regular_file(st) && !fs::is_directory(st))) {
+                    owned = false;
+                    break;
+                }
+            }
+            if (ec)
+                owned = false;
+        }
+    }
+    return owned;
+}
+
 void Launcher::startMoveGame() {
     if (_moveRunning || _moveLibrary.empty() || !gameAvailable(_moveTarget) || !maintenance::safeTarget(_moveTarget))
         return;
     namespace fs = std::filesystem;
     std::error_code ec;
-    _moveSource = fs::weakly_canonical(_config.get(_moveTarget, "path"), ec);
+    const fs::path configuredSource = _config.get(_moveTarget, "path");
+    if (!fs::is_directory(fs::symlink_status(configuredSource, ec)) || ec) {
+        _status = "Source must be an ordinary directory.";
+        return;
+    }
+    _moveSource = fs::weakly_canonical(configuredSource, ec);
     if (ec || _moveSource.empty() || _moveSource == _moveSource.root_path()) {
         _status = "Invalid source directory.";
         return;
@@ -4361,7 +4424,11 @@ void Launcher::startMoveGame() {
     _moveDestination = root / _moveSource.filename();
     if (maintenance::overlaps(_moveSource, _moveDestination) ||
         maintenance::overlaps(_moveSource, _libraryDir.parent_path() / "games") ||
-        maintenance::overlaps(_moveSource, _libraryDir.parent_path() / "icons")) {
+        maintenance::overlaps(_moveSource, _libraryDir.parent_path() / "icons") ||
+        maintenance::overlaps(_moveSource, _libraryDir.parent_path() / "reluva.ini") ||
+        maintenance::overlaps(_moveDestination, _libraryDir.parent_path() / "games") ||
+        maintenance::overlaps(_moveDestination, _libraryDir.parent_path() / "icons") ||
+        maintenance::overlaps(_moveDestination, _libraryDir.parent_path() / "reluva.ini")) {
         _status = "Source and destination or personal data overlap.";
         return;
     }
@@ -4387,7 +4454,8 @@ void Launcher::startMoveGame() {
     _moveOpen = false;
     const auto engine = _config.get(_moveTarget, "engine");
     const auto game = _config.get(_moveTarget, "gameid");
-    _moveThread = std::thread([this, engine, game] {
+    try {
+        _moveThread = std::thread([this, engine, game] {
         try {
             const auto error = maintenance::copyVerifiedInstall(_moveSource, _moveDestination, _moveCancel);
             if (error)
@@ -4409,7 +4477,12 @@ void Launcher::startMoveGame() {
             _moveError = e.what();
         }
         _moveDone = true;
-    });
+        });
+    } catch (const std::exception &e) {
+        _moveRunning = false;
+        _moveOpen = true;
+        _status = e.what();
+    }
 }
 
 void Launcher::finishMoveGame() {
@@ -4422,8 +4495,14 @@ void Launcher::finishMoveGame() {
     if (!_moveError.empty() || _moveCancel) {
         _maintenanceMessage =
             (_moveError.empty() ? "Move cancelled." : _moveError) + " Original installation retained.";
+    } else if (!_config.hasSection(_moveTarget) ||
+               !maintenance::sameFolder(_config.get(_moveTarget, "path"), _moveSource)) {
+        _maintenanceMessage = "Game location changed during copying. Both installations retained.";
     } else {
         const auto old = _config.values(_moveTarget);
+        const bool owned = canDeleteInstallation(_config, _moveTarget, _moveSource, _libraryDir, _libraryFolders);
+        if (!owned)
+            _config.unset(_moveTarget, "import_owned");
         desktop::setInstallPath(_config, _moveTarget, _moveDestination, _libraryDir.parent_path());
         if (Error err = _config.save()) {
             _config.removeSection(_moveTarget);
@@ -4431,11 +4510,8 @@ void Launcher::finishMoveGame() {
                 _config.set(_moveTarget, key, value);
             _maintenanceMessage = "Could not save new location: " + err.message + ". Both copies retained.";
         } else {
-            // Only after the verified destination is recorded may the old copy be removed.
-            std::error_code ec;
-            std::filesystem::remove_all(_moveSource, ec);
-            _maintenanceMessage = ec ? "Game moved; some original files remain at " + _moveSource.string()
-                                     : "Game moved successfully. Saves, settings and history retained.";
+            // A source can change while copying; never delete files based on a stale verification.
+            _maintenanceMessage = "Game location updated. Original files retained at " + _moveSource.string();
             _listOptions.erase(_moveTarget);
             _optionsFor.clear();
             _installSizes.erase(_moveTarget);
@@ -4452,7 +4528,7 @@ void Launcher::drawMoveGame() {
         if (ImGui::BeginPopupModal("Move game", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
             ImGui::TextWrapped("Move %s to another library?",
                                _config.get(_moveTarget, "description", _moveTarget).c_str());
-            ImGui::TextWrapped("The destination will be copied and verified before the original is removed.");
+            ImGui::TextWrapped("The destination will be copied and verified. Original files will be retained.");
             if (ImGui::BeginCombo("Destination", _moveLibrary.empty() ? "Choose library" : _moveLibrary.c_str())) {
                 for (const auto &folder : _libraryFolders)
                     if (ImGui::Selectable(folder.c_str(), folder == _moveLibrary))
@@ -4637,42 +4713,7 @@ void Launcher::drawRemoveConfirmation() {
     const auto target = _removeTarget;
     const fs::path path = _config.get(target, "path");
     std::error_code ec;
-    bool owned = _config.get(target, "import_owned") == "1" && maintenance::safeTarget(target) && !path.empty() &&
-                 fs::is_directory(fs::symlink_status(path, ec)) && !ec;
-    if (owned) {
-        const auto marker = path / ".reluva-install-owner";
-        std::string recorded;
-        if (fs::is_regular_file(fs::symlink_status(marker, ec)) && !ec) {
-            std::ifstream in(marker);
-            std::getline(in, recorded);
-        }
-        owned = recorded == target;
-    }
-    if (owned) {
-        const auto canonical = fs::weakly_canonical(path, ec);
-        owned = !ec && canonical != canonical.root_path() &&
-                !maintenance::overlaps(path, _libraryDir.parent_path() / "games") &&
-                !maintenance::overlaps(path, _libraryDir.parent_path() / "icons") &&
-                !maintenance::overlaps(path, _libraryDir.parent_path() / "reluva.ini");
-        for (const auto &folder : _libraryFolders)
-            if (maintenance::sameFolder(path, folder))
-                owned = false;
-        for (const auto &other : _config.targets())
-            if (other != target && maintenance::overlaps(path, _config.get(other, "path")))
-                owned = false;
-        // Reject links and special files rather than risk deleting outside the installation.
-        if (owned) {
-            for (fs::recursive_directory_iterator it(path, ec), end; !ec && it != end; it.increment(ec)) {
-                const auto st = it->symlink_status(ec);
-                if (ec || (!fs::is_regular_file(st) && !fs::is_directory(st))) {
-                    owned = false;
-                    break;
-                }
-            }
-            if (ec)
-                owned = false;
-        }
-    }
+    const bool owned = canDeleteInstallation(_config, target, path, _libraryDir, _libraryFolders);
     ImGui::OpenPopup("Remove game?");
     if (!ImGui::BeginPopupModal("Remove game?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
         return;
@@ -4689,6 +4730,11 @@ void Launcher::drawRemoveConfirmation() {
         uninstall = ImGui::Button("Uninstall game and remove from library");
     ImGui::EndDisabled();
     if (entryOnly || uninstall) {
+        if (uninstall && !canDeleteInstallation(_config, target, path, _libraryDir, _libraryFolders)) {
+            _status = "Installation ownership or directory safety changed. No files deleted.";
+            ImGui::EndPopup();
+            return;
+        }
         const auto before = _config;
         // Retain a non-library record for reattaching the saved target ID later.
         const auto section = Config::engineSection("removed-targets");
