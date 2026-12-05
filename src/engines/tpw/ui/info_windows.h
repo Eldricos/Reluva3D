@@ -164,7 +164,9 @@ private:
 /**
  * The Message Center (UITEXT 861), as the recording shows it at 20:10:
  * the messages received, newest first, with their dates; the one chosen
- * in full; deleting it.
+ * in full; deleting it. A message about a member of staff has a button
+ * (`b_goto`) in its foot, as the second recording's wage demand
+ * (`ch009` 0:41).
  */
 class MessageCenterWindow {
 public:
@@ -174,14 +176,19 @@ public:
         uint32_t day = 0;
         bool read = false;
     };
-    enum class Control { kNone, kRow, kDelete, kOk, kClose };
+    enum class Control { kNone, kRow, kDelete, kOk, kClose, kGoTo };
     void open() {
         _open = true;
         _chosen = 0;
     }
     void close() { _open = false; }
     bool isOpen() const { return _open; }
+    /** kChose when the chosen message's button is clicked. */
     WindowResult handle(const Event &ev, std::vector<Received> &inbox);
+    /** The message chosen; nullptr for none. */
+    const Received *chosen(const std::vector<Received> &inbox) const {
+        return _chosen < inbox.size() ? &inbox[inbox.size() - 1 - _chosen] : nullptr;
+    }
     /** Draws the inbox, its chosen message to `player`, its dates as `date` writes a day. */
     void draw(Surface &screen, const WindowKit &kit, const std::vector<Received> &inbox, const std::string &player,
               const std::function<std::string(uint32_t)> &date) const;

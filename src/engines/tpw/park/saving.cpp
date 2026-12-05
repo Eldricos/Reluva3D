@@ -13,7 +13,7 @@ namespace reluva::tpw {
 namespace {
 
 // The state's own version: a save of another is refused.
-constexpr uint32_t kStateVersion = 11;
+constexpr uint32_t kStateVersion = 12;
 
 } // namespace
 
@@ -76,6 +76,7 @@ void Park::ioState(A &a) {
     io(a, _strikes);
     io(a, _demands);
     io(a, _parkOpen);
+    io(a, _name);
     io(a, _pool);
     io(a, _staff);
     io(a, _candidatesMade);

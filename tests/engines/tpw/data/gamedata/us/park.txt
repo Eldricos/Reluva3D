@@ -2,5 +2,5 @@ park: 4d945dfa40c03ae5 | park: 1130 screens shown, left at 45200 ms, 7.Jan.00, c
 signs: b9711d1bcc81162e | 26 signs lettered
 signs.png: 232fb4239b2367ad
 flyin: 27329cff96fb04dd | frame 330 of 500: eye 477.8, 31.3, 11.3, looking -0.00, 1.00, -0.07
-saving: e3499cb3f818db0b | saved: levels/science, day 15, 37243 bytes of park, 12 of screen, the same as saved, the same 60 s on, 4 visitors, 14 objects, cash 50110, md5 abaed5b1ad4541509b08411c0a4e05fa
+saving: 1698cde96393bdf1 | saved: levels/science, day 15, 37247 bytes of park, 12 of screen, the same as saved, the same 60 s on, 4 visitors, 14 objects, cash 50110, md5 a9313688cd2f7a4bf2f5662cb4dadf55
 flyin.png: 2d7a9e4c9d2609a7

@@ -631,6 +631,8 @@ std::vector<std::string> WindowKit::messageText(const Park::Message &m) const {
         out.push_back(tag(line.text, line.values) + (line.suffix ? tag(line.suffix, line.values) : ""));
     if (m.challenge > 0)
         out.push_back(challengeTitle(m.challenge));
+    if (m.signature && m.sender)
+        out.push_back("\n" + tag(m.sender) + "\n" + tag(m.sender + 1));
     return out;
 }
 
@@ -1317,7 +1319,7 @@ WindowResult GateWindow::handle(const Event &ev, Park &park) {
 void GateWindow::draw(Surface &screen, const WindowKit &kit, const Park &park) const {
     if (!_open)
         return;
-    kit.window(screen, kGateWindow, kit.ui(kParkEntryText));
+    kit.window(screen, kGateWindow, _name);
     kit.button(screen, WindowKit::Button::kClose, kGateClose,
                _over == Control::kClose ? WindowKit::kLit : WindowKit::kPlain);
     priceBox(screen, kit, kGatePriceBox, kGateMinus, kGatePlus, park.admissionFee(), kit.ui(kParkEntryText),

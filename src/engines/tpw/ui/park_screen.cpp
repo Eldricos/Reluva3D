@@ -204,6 +204,7 @@ constexpr uint32_t kCloseItem = 531;
 constexpr uint32_t kCallGardenerItem = 583;
 constexpr uint32_t kCancelGardenerItem = 584;
 constexpr uint32_t kEntryPriceItem = 597;
+constexpr uint32_t kParkNameItem = 598;
 constexpr uint32_t kOpenParkItem = 599;
 constexpr uint32_t kCloseParkItem = 600;
 constexpr uint32_t kActivityItem = 602;
@@ -528,6 +529,7 @@ Error ParkScreen::load(const SearchSet &files, const Park &park) {
     _advisor = Advisor();
     if (_advisor.load(files, park.folder()))
         _advisor = Advisor();
+    _gatesName = park.name();
     loadObjects(files, park);
     _runs.clear();
     _fixedRuns.clear();
@@ -681,10 +683,52 @@ void ParkScreen::loadObjects(const SearchSet &files, const Park &park) {
         }
 }
 
+std::string ParkScreen::parkName(const Park &park) const {
+    return park.name().empty() ? _kit.worldName(park.theme()) : park.name();
+}
+
+namespace {
+
+// Every world's gates are its features/Gates object.
+bool isGates(const std::string &path) {
+    static const std::string kGates = "/features/gates/gates.md2";
+    if (path.size() < kGates.size())
+        return false;
+    std::string end = path.substr(path.size() - kGates.size());
+    std::transform(end.begin(), end.end(), end.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+    return end == kGates;
+}
+
+} // namespace
+
+void ParkScreen::letterGates(const Park &park) {
+    _gatesName = park.name();
+    if (!_files)
+        return;
+    for (const auto &[id, path] : _objectPaths) {
+        if (!isGates(path))
+            continue;
+        LoadedModel model;
+        if (model.load(*_files, path))
+            return;
+        letterSign(id, path, model);
+        _objectModels[id] = std::move(model);
+        return;
+    }
+}
+
+// A park's name goes over the gates' two lines at its first space, as an
+// attraction's does.
 void ParkScreen::letterSign(int id, const std::string &path, LoadedModel &model) const {
     const Attractions::Attraction *a = _attractions.find(id);
-    if (_files && a && _buyRead)
-        _signs.letter(*_files, path, _buy.names().lines(*a), model);
+    if (!_files || !a || !_buyRead)
+        return;
+    std::array<std::string, 2> lines = _buy.names().lines(*a);
+    if (!_gatesName.empty() && isGates(path)) {
+        const size_t space = _gatesName.find(' ');
+        lines = {_gatesName.substr(0, space), space == std::string::npos ? "" : _gatesName.substr(space + 1)};
+    }
+    _signs.letter(*_files, path, lines, model);
 }
 
 // One placed since the park opened is read as it's first wanted.
@@ -1892,7 +1936,7 @@ void ParkScreen::drawScene(Surface &screen, soft3d::Rasterizer &rasterizer, cons
 namespace {
 
 // The screen's state's own version.
-constexpr uint32_t kScreenStateVersion = 1;
+constexpr uint32_t kScreenStateVersion = 2;
 
 template<class A>
 void ioReceived(A &a, MessageCenterWindow::Received &r) {
@@ -2066,6 +2110,8 @@ void ParkScreen::takeMessages(Park &park) {
         const bool shown = std::find(kShown.begin(), kShown.end(), m.title) != kShown.end();
         if (m.title == kShown[0])
             _advisor.cue(Advisor::Cue::kMissionDone);
+        if (const Park::StaffMember *s = park.staffMember(m.staff))
+            m.values[8] = _hire.nameOf(*s);
         _inbox.push_back({m, park.day(), shown});
         if (shown)
             _messages.push_back(std::move(m));
@@ -2399,7 +2445,17 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                 } else if (screen.messageWindow().isOpen()) {
                     screen.messageWindow().handle(ev);
                 } else if (screen.messageCenter().isOpen()) {
-                    screen.messageCenter().handle(ev, screen.inbox());
+                    // A wage demand's button answers it; another's about
+                    // staff takes the camera to them (guessed).
+                    if (screen.messageCenter().handle(ev, screen.inbox()) == WindowResult::kChose)
+                        if (const auto *m = screen.messageCenter().chosen(screen.inbox()))
+                            if (const Park::StaffMember *s = park.staffMember(m->message.staff)) {
+                                screen.messageCenter().close();
+                                if (park.answerFirst(s->id))
+                                    screen.wageDemand().open(park.wageDemand()->raise);
+                                else
+                                    camera.target = {s->x, 0, s->z};
+                            }
                 } else if (screen.visitorWindow().isOpen()) {
                     // Its left button takes the camera to them.
                     if (screen.visitorWindow().handle(ev, park) == WindowResult::kChose)
@@ -2445,7 +2501,10 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                     screen.attractionFinance().handle(ev, park);
                 } else if (screen.renameWindow().isOpen()) {
                     if (screen.renameWindow().handle(ev) == WindowResult::kChose) {
-                        if (screen.renameWindow().staff())
+                        if (screen.renameWindow().park()) {
+                            park.renamePark(screen.renameWindow().typed());
+                            screen.letterGates(park);
+                        } else if (screen.renameWindow().staff())
                             park.renameStaff(screen.renameWindow().staff(), screen.renameWindow().typed());
                         else
                             park.rename(screen.renameWindow().object(), screen.renameWindow().typed());
@@ -2573,7 +2632,10 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                                 screen.hireWindow().open(park, m->kind);
                             }
                         } else if (item == kEntryPriceItem) {
-                            screen.gateWindow().open();
+                            screen.gateWindow().open(screen.parkName(park));
+                        } else if (item == kParkNameItem) {
+                            screen.renameWindow().openPark(screen.parkName(park));
+                            sys.setTextInput(true);
                         } else if (item == kOpenParkItem || item == kCloseParkItem) {
                             park.setParkOpen(item == kOpenParkItem);
                         }
@@ -2899,11 +2961,12 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                 }
                 if (onGround && onGates(under)) {
                     if (left)
-                        screen.gateWindow().open();
+                        screen.gateWindow().open(screen.parkName(park));
                     else
-                        screen.popup().open(screen.kit().ui(kParkGatesItem),
-                                            {kEntryPriceItem, park.parkOpen() ? kCloseParkItem : kOpenParkItem}, mouseX,
-                                            mouseY);
+                        screen.popup().open(
+                            screen.kit().ui(kParkGatesItem),
+                            {kEntryPriceItem, kParkNameItem, park.parkOpen() ? kCloseParkItem : kOpenParkItem}, mouseX,
+                            mouseY);
                     continue;
                 }
             }
@@ -3014,7 +3077,7 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
         if (choice == kStaffFinanceItem)
             screen.staffFinance().open();
         if (choice == kParkGatesItem)
-            screen.gateWindow().open();
+            screen.gateWindow().open(screen.parkName(park));
         if (choice == ParkHud::kResearchLabMenuItem)
             screen.researchLab().open();
         if (choice == kFinancialStatisticsItem)
@@ -3051,7 +3114,7 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
         if (choice == kVisitorOpinionItem)
             screen.parkMap().open(cameraCell, ParkMapWindow::Mode::kOpinion);
         if (choice == kParkAwardsItem)
-            screen.awards().open(screen.kit().worldName(park.theme()));
+            screen.awards().open(screen.parkName(park));
         if (choice == ParkHud::kMessageCenterItem) {
             screen.messageCenter().open();
             screen.markRead();
@@ -3074,9 +3137,6 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
             const Park::StaffMember &m = park.staff()[located];
             camera.target = {m.x, 0, m.z};
         }
-        // A wage demand comes up of itself.
-        if (const Park::WageDemand *demand = park.wageDemand(); demand && !screen.wageDemand().isOpen())
-            screen.wageDemand().open(demand->raise);
         // A new mission's briefing shows of itself, once the messages are read.
         if (park.mission().number != shownMission && !screen.messagesWaiting()) {
             shownMission = park.mission().number;

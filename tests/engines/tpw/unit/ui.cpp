@@ -834,7 +834,7 @@ void testParkWindows() {
 
     tpw::Park park;
     tpw::GateWindow gates;
-    gates.open();
+    gates.open("Land of Invention");
     const int fee = park.admissionFee();
     gates.handle(at(EventType::kMouseDown, tpw::GateWindow::placeOf(tpw::GateWindow::Control::kPlus)), park);
     CHECK(park.admissionFee() == fee + 1);

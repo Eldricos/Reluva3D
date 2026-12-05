@@ -272,9 +272,24 @@ interface's pieces, their strings `UITEXT`'s *(guessed)*:
   Results" (254) with the answer (255 to 257); refused, "Accept the
   demand" and "Let them leave" (258, 259) under it *(guessed)*. The cross
   lets them go *(guessed)*; what the staff button does isn't known, and
-  Reluva leaves it out. The recording's demand came first as a message,
-  "Urgent Wage Demand" from Miss Moody, Human Resources Director, which
-  Reluva doesn't send: the window opens at once.
+  Reluva leaves it out.
+- **The demand's letter** *(confirmed)*: the demand comes first as a
+  message, "Urgent Wage Demand" (`TAG_SYSTEM` 251) from Miss Moody,
+  Human Resources Director (183, 184), signed with her name and title
+  under it. Its text names the member of staff and the raise, with a
+  strike threatened for a kind that can strike (252) or poor work
+  otherwise (253) *(inferred)*. The go-to button at its bottom right
+  (`b_goto`) opens the Wage Demand window (`ch009` 0:41). Reluva sends
+  it as the demand is made and opens the window from its button only;
+  a member of staff's other messages, by the same button, show them.
+  The recordings' two demands were § 12 on a wage of § 48 (Dan McDonald,
+  21 June 2000, `ch009` 0:41) and § 20 on § 40 (Drew Cattanach, 1177
+  days employed, about 6 May 2003, `ch013` 68:40). Both came
+  mid-month, with the staff's motivation and happiness bars high, and
+  both make § 60. Neither is a quarter of the wage, nor the
+  difference Reluva asks, nor on the first of a month, so the rule for
+  when and how much is still not known; Reluva keeps the one above
+  *(guessed)*.
 
 ## In Reluva
 

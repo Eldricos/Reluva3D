@@ -293,6 +293,14 @@ public:
     void setTip(std::string text, int x, int y, uint64_t now);
     /** The camcorder's view (the tool's): at a visitor's eye height over a cell, turned as `from`. */
     Camera groundCamera(const Park::Cell &cell, const Camera &from) const;
+    /** The park's name: the player's for it, else its world's. */
+    std::string parkName(const Park &park) const;
+    /**
+     * Letters the gates' sign again with the park's name, as the second
+     * recording's renamed park's ("CHRISTMAS COUNTRY", `ch013` 34:35); with
+     * none, the world's own.
+     */
+    void letterGates(const Park &park);
     /** An object's name as the game shows it, and its model; nullptr if it hasn't one. */
     std::string nameOf(const Park &park, size_t object) const;
     /** An attraction's window's title: its name, or a photo kiosk's "Photo Kiosk - " its ride's. */
@@ -361,6 +369,8 @@ private:
     mutable std::map<std::pair<int, int>, std::unique_ptr<LoadedModel>> _vehicleModels;
     mutable std::map<int, std::string> _objectPaths; // their models' names
     mutable SignPainter _signs;
+    // The player's name for the park, on its gates; empty, the world's own sign.
+    std::string _gatesName;
     std::vector<std::unique_ptr<RideRun>> _runs;      // by the park's objects: their scripts, those that have one
     std::vector<int> _runIds;                         // the objects they're of
     std::vector<std::unique_ptr<RideRun>> _fixedRuns; // by Park::fixedObjects()

@@ -133,6 +133,7 @@ constexpr ScreenRect kCenterList{88, 128, 188, 220};
 constexpr ScreenRect kCenterDetails{325, 82, 286, 270};
 constexpr ScreenRect kCenterDelete{76, 366, 28, 28};
 constexpr ScreenRect kCenterOk{588, 366, 28, 28};
+constexpr ScreenRect kCenterGoTo{332, 315, 31, 31}; // in the details' foot
 constexpr int kCenterValueX = 406;
 
 // The game's menu at 4:20: its lines, centred, 46 pixels apart, in
@@ -755,6 +756,8 @@ ScreenRect MessageCenterWindow::placeOf(Control control, size_t index) {
         return kCenterOk;
     case Control::kClose:
         return kCenterClose;
+    case Control::kGoTo:
+        return kCenterGoTo;
     default:
         return {};
     }
@@ -773,6 +776,8 @@ WindowResult MessageCenterWindow::handle(const Event &ev, std::vector<Received> 
     for (Control c : {Control::kDelete, Control::kOk, Control::kClose})
         if (placeOf(c).contains(ev.mouseX, ev.mouseY))
             _over = c;
+    if (const Received *m = chosen(inbox); m && m->message.staff && kCenterGoTo.contains(ev.mouseX, ev.mouseY))
+        _over = Control::kGoTo;
     if (!WindowKit::isClick(ev))
         return WindowResult::kNone;
     // Listed newest first: row i is the inbox's from its end.
@@ -790,6 +795,8 @@ WindowResult MessageCenterWindow::handle(const Event &ev, std::vector<Received> 
     case Control::kClose:
         _open = false;
         return WindowResult::kClosed;
+    case Control::kGoTo:
+        return WindowResult::kChose;
     default:
         return WindowResult::kNone;
     }
@@ -831,6 +838,8 @@ void MessageCenterWindow::draw(Surface &screen, const WindowKit &kit, const std:
         y += 6;
         for (const std::string &text : kit.messageText(m))
             y = kit.paragraph(screen, kCenterDetails.x + 6, y, kCenterDetails.w - 12, text);
+        if (m.staff)
+            kit.piece(screen, "b_goto", _over == Control::kGoTo ? WindowKit::kLit : WindowKit::kPlain, kCenterGoTo);
     }
     kit.piece(screen, "b_delete", _over == Control::kDelete ? WindowKit::kLit : WindowKit::kPlain, kCenterDelete);
     kit.button(screen, Button::kOk, kCenterOk, _over == Control::kOk ? WindowKit::kLit : WindowKit::kPlain);

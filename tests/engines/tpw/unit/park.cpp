@@ -722,13 +722,19 @@ void testUpkeep(const std::filesystem::path &tmp) {
     park.fire(gardener);
     CHECK(!park.staffMember(gardener) && park.staff().size() == 3);
 
-    // Underpaid a year, staff demand a raise; refused at too little, taken
-    // at the whole.
+    // Underpaid a year, staff demand a raise, by Miss Moody's signed
+    // letter naming them; refused at too little, taken at the whole.
+    park.takeMessages();
     for (int t = 0; t < 4000 && !park.wageDemand(); ++t)
         park.advance(1000);
     const Park::WageDemand *demand = park.wageDemand();
     CHECK(demand != nullptr);
     if (demand) {
+        bool letter = false;
+        for (const Park::Message &m : park.takeMessages())
+            letter = letter || (m.title == 251 && m.staff == demand->staff && m.signature && m.sender == 183);
+        CHECK(letter);
+        CHECK(park.answerFirst(demand->staff) && !park.answerFirst(-1));
         const int who = demand->staff;
         const int raise = demand->raise;
         const int was = park.staffMember(who)->wage;
@@ -1768,6 +1774,7 @@ void testSaving(const std::filesystem::path &tmp) {
     CHECK(q >= 0 && park.layQueue(q, Park::pathRun({2, 2}, {2, 4})) == 1);
     CHECK(park.hire(Park::StaffKind::kJanitor, 0) == Park::Hiring::kHired);
     park.rename(0, "Big Bot");
+    park.renamePark("CHRISTMAS Country");
     // The janitor named, and moved: onto the path, not the grass.
     const int janitor = park.staff()[0].id;
     park.renameStaff(janitor, "Mop Master");
@@ -1786,6 +1793,7 @@ void testSaving(const std::filesystem::path &tmp) {
     CHECK(again.saveState() == saved);
     CHECK(again.objects().size() == 1 && again.objects()[0].name == "Big Bot" && again.staff().size() == 1);
     CHECK(again.staff().size() == 1 && again.staff()[0].label == "Mop Master");
+    CHECK(again.name() == "CHRISTMAS Country");
     CHECK(again.cash() == park.cash() && again.day() == park.day() && again.visitors() == park.visitors());
     for (int t = 0; t < 300; ++t) {
         park.advance(100);

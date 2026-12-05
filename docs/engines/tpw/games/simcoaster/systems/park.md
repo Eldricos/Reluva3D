@@ -267,8 +267,15 @@ and Challenges, do something ([staff.md](staff.md),
 [research.md](research.md), [finance.md](finance.md),
 [park-windows.md](park-windows.md)). The park's messages arrive in the
 Message Center. Clicking the gates opens their window,
-right-clicking them their menu: "View entry price details", "Open park"
-or "Close park" (`UITEXT` 597, 599, 600); closed, no visitors come. The
+right-clicking them their menu: "View entry price details", "Edit park
+name", "Open park" or "Close park" (`UITEXT` 597 to 600); closed, no
+visitors come. The name is typed as a ride's is
+([park-windows.md](park-windows.md)), then shown as the gates' window's
+title ("CHRISTMAS Country", `ch013` 34:48) and lettered on the gates'
+sign, split over its two lines at the first space ("CHRISTMAS COUNTRY",
+34:35) *(confirmed)*; the sign's font is the world's, so not every
+world's is in capitals *(inferred)*. With none given, Reluva gives it
+its world's name *(guessed)*. The
 park is set up as the player's missions done leave it, their objective
 played if it's in this world ([missions.md](missions.md)).
 

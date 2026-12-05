@@ -909,9 +909,12 @@ int cmdWindowShot(int argc, char **argv) {
         park.callEngineer(ride);
     if (which == "attraction" || which == "repair" || which == "shop")
         screen.attractionWindow().open(park, ride, screen.nameOf(park, ride), screen.modelOf(park, ride));
-    else if (which == "gates")
-        screen.gateWindow().open();
-    else if (which == "upgrade") {
+    else if (which == "gates") {
+        // Renamed as the second recording's park was, on its sign and the window's title.
+        park.renamePark("CHRISTMAS Country");
+        screen.letterGates(park);
+        screen.gateWindow().open(screen.parkName(park));
+    } else if (which == "upgrade") {
         // The robot's: each photo kiosk, then its next level, if any, as the
         // game numbers it.
         std::vector<reluva::tpw::BuyUpgradeWindow::Offer> offers;

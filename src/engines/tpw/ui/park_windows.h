@@ -384,11 +384,18 @@ private:
     Control _over = Control::kNone;
 };
 
-/** The gates' window: the park's entry price, and the door opening and closing the park. */
+/**
+ * The gates' window, titled with the park's name as the second
+ * recording's ("CHRISTMAS Country", `ch013` 34:48): the park's entry
+ * price, and the door opening and closing the park.
+ */
 class GateWindow {
 public:
     enum class Control { kNone, kMinus, kPlus, kDoor, kOk, kClose };
-    void open() { _open = true; }
+    void open(std::string name) {
+        _open = true;
+        _name = std::move(name);
+    }
     void close() { _open = false; }
     bool isOpen() const { return _open; }
     WindowResult handle(const Event &ev, Park &park);
@@ -397,6 +404,7 @@ public:
 
 private:
     bool _open = false;
+    std::string _name;
     Control _over = Control::kNone;
 };
 
@@ -800,14 +808,25 @@ public:
         _open = true;
         _object = object;
         _staff = 0;
+        _park = false;
         _typed = std::move(name);
     }
     /** Opens it on a member of staff's name, by their number. */
     void openStaff(int staff, std::string name) {
         _open = true;
         _staff = staff;
+        _park = false;
         _typed = std::move(name);
     }
+    /** Opens it on the park's name. */
+    void openPark(std::string name) {
+        _open = true;
+        _staff = 0;
+        _park = true;
+        _typed = std::move(name);
+    }
+    /** Whether it names the park. */
+    bool park() const { return _park; }
     void close() { _open = false; }
     bool isOpen() const { return _open; }
     size_t object() const { return _object; }
@@ -823,6 +842,7 @@ private:
     bool _open = false;
     size_t _object = 0;
     int _staff = 0;
+    bool _park = false;
     std::string _typed;
 };
 

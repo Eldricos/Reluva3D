@@ -409,6 +409,8 @@ public:
         int raise = 0;
     };
     const WageDemand *wageDemand() const { return _demands.empty() ? nullptr : &_demands.front(); }
+    /** Puts a member of staff's demand first, to be answered. @return Whether they have one. */
+    bool answerFirst(int staff);
     /** How an offer was taken (UITEXT 255 to 257). */
     enum class Offer { kAccepted, kStays, kRefused };
     /**
@@ -514,6 +516,9 @@ public:
 
     /** Opens or closes the park's gates: closed, none come in. */
     void setParkOpen(bool open) { _parkOpen = open; }
+    /** The name the player gave the park ("Edit park name", UITEXT 598); empty for its world's. */
+    const std::string &name() const { return _name; }
+    void renamePark(std::string name) { _name = std::move(name); }
     bool parkOpen() const { return _parkOpen; }
 
     /** Those to be hired of a kind. */
@@ -1213,6 +1218,8 @@ public:
         int challenge = 0;            // a challenge whose title (CHALLENGE_TITLES.str) follows it
         uint32_t sender = 0;          // its sender's name in TAG_SYSTEM; 0 the president
         int rank = 0;                 // a rank to name in its {4} (PROMOTIONLEVELS.str); 0 none
+        int staff = 0;                // a member of staff it's about, named in its {8}; 0 none
+        bool signature = false;       // signed with its sender's name and, after it in TAG_SYSTEM, title
     };
     /** The messages since last asked, oldest first. */
     std::vector<Message> takeMessages() { return std::exchange(_messages, {}); }
@@ -1583,6 +1590,7 @@ private:
     std::array<bool, kStaffKinds> _strikes{};
     std::vector<WageDemand> _demands;
     bool _parkOpen = true;
+    std::string _name;
     std::vector<Agency> _agencies;
     int _minExperience = 1000;
     int _experienceSpread = 15000;

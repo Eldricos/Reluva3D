@@ -334,6 +334,8 @@ void io(A &a, Park::Message &m) {
     io(a, m.challenge);
     io(a, m.sender);
     io(a, m.rank);
+    io(a, m.staff);
+    io(a, m.signature);
 }
 
 // A challenge's own settings come from Challenges.sam; its standing is

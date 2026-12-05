@@ -56,9 +56,11 @@ checked on the frames where they change Reluva.
   [staff.md](../systems/staff.md#the-windows),
   [research.md](../systems/research.md),
   [building.md](../systems/building.md)). The game counts a ride as
-  bought as level 1, its first upgrade "Upgrade to level 2". Still to
-  do: the demand a quarter of the wage, mid-month, after a message
-  (`ch009` 0:41, `ch013` 68:48). Training takes two weeks in the room,
+  bought as level 1, its first upgrade "Upgrade to level 2". A wage
+  demand comes as Miss Moody's letter first, its button opening the
+  window; the two seen ask § 12 on § 48 and § 20 on § 40, mid-month
+  (`ch009` 0:41, `ch013` 68:40;
+  [staff.md](../systems/staff.md#the-windows)). Training takes two weeks in the room,
   as the recording's engineer's 4% on 9 June and done on 22 June
   ([staff.md](../systems/staff.md#the-windows)).
 - **The Park Map** (`ch007` 4:17, `ch013` 43:04): full screen on black,
@@ -133,8 +135,6 @@ Behaviours:
 - Each world's park is kept with its own money, clock and inbox (`ch013`
   5:20 to 55:00); a new park starts closed, its gate opened from the
   gates' window.
-- The gates are lettered with the park's name as the player renames it
-  ("CHRISTMAS COUNTRY", `ch013` 34:35).
 - Track add-ons are researched first ("Miniature Dreadnoughts Jump",
   § 50; "Tunnel", § 100), then bought from Buy upgrade at § 800.
 - An award won pops up as a rosette over the park (`ch012` 14:03); the

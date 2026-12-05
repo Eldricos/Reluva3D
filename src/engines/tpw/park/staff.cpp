@@ -51,6 +51,12 @@ constexpr float kMendingEnergy = 5;
 constexpr float kRestPerRate = 10;
 // Tired staff lose happiness, so much a day.
 constexpr float kTiredUnhappiness = 1;
+// Miss Moody's "Urgent Wage Demand" (TAG_SYSTEM 251, 183), and its texts:
+// they won't work well, or they'll strike.
+constexpr uint32_t kWageDemandTitle = 251;
+constexpr uint32_t kStrikeDemandText = 252;
+constexpr uint32_t kWageDemandText = 253;
+constexpr uint32_t kMissMoody = 183;
 // How long training takes, in days: the second recording's engineer,
 // in the room by 9 June, "4% complete", was trained on 22 June (ch008
 // 4:04, ch009 0:58).
@@ -412,6 +418,15 @@ Park::Offer Park::offer(int raise) {
             m.motivation = whole ? 100 : 50;
         }
     return whole ? Offer::kAccepted : Offer::kStays;
+}
+
+bool Park::answerFirst(int staff) {
+    const auto d =
+        std::find_if(_demands.begin(), _demands.end(), [&](const WageDemand &w) { return w.staff == staff; });
+    if (d == _demands.end())
+        return false;
+    std::rotate(_demands.begin(), d, d + 1);
+    return true;
 }
 
 void Park::refuseDemand() {
@@ -1017,8 +1032,19 @@ void Park::staffMonth() {
         m.happiness = std::clamp(m.happiness + change, 0.0f, 100.0f);
         const bool asked =
             std::any_of(_demands.begin(), _demands.end(), [&](const WageDemand &d) { return d.staff == m.id; });
-        if (m.motivation < float(_constants.lowestWageHappiness) && !asked)
+        if (m.motivation < float(_constants.lowestWageHappiness) && !asked) {
             _demands.push_back({m.id, std::max(1, expected - m.wage)});
+            // Miss Moody's letter, its button opening the demand (ch009 0:41);
+            // the strike's threat when their kind is near one (guessed).
+            Message letter;
+            letter.title = kWageDemandTitle;
+            letter.text = wantsToStrike(m.kind) ? kStrikeDemandText : kWageDemandText;
+            letter.values[9] = std::to_string(_demands.back().raise);
+            letter.sender = kMissMoody;
+            letter.staff = m.id;
+            letter.signature = true;
+            _messages.push_back(std::move(letter));
+        }
     }
     const Date d = dateOf(_lastDay);
     const int months = (d.year - 2000) * 12 + d.month;
