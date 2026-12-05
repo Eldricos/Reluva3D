@@ -65,10 +65,10 @@ struct Fixture {
         writeFloat(cpu, a + 0xa0, 0.0f);
         cpu.write32(kWorld + 0x30 + 4 * uint32_t(id), a);
     }
-    // The player's shields, nine boxes a facing, and weapons on its mounts,
-    // the photon tubes holding what a shot takes or nothing.
-    void arm(const int (&shield)[6], const std::vector<int> &weapons, bool armed = true) {
-        const uint32_t systems = cpu.read32(cpu.read32(kWorld + 0x30 + 4 * 1024) + 0xac8);
+    // A ship's shields (the player's by default), nine boxes a facing, and
+    // weapons on its mounts, the photon tubes holding what a shot takes or nothing.
+    void arm(const int (&shield)[6], const std::vector<int> &weapons, bool armed = true, uint32_t id = 1024) {
+        const uint32_t systems = cpu.read32(cpu.read32(kWorld + 0x30 + 4 * id) + 0xac8);
         const uint32_t group = allocate(0x80);
         cpu.write32(systems + 0x584 + 4 * 28, group);
         for (uint32_t i = 0; i < 6; ++i) {
@@ -311,6 +311,29 @@ void testBoard() {
     CHECK(sent(steering) == std::make_pair(0, 0));
     CHECK(std::none_of(steering.begin(), steering.end(), [](const auto &a) { return a.key == 't'; }));
     CHECK(std::any_of(steering.begin(), steering.end(), [](const auto &a) { return a.key == 0; }));
+    // Its shield up, the marines sent again 600 frames on; told to unshield
+    // it, fired on instead, and none sent while the shield holds.
+    const int up[6] = {9 * 128, 9 * 128, 9 * 128, 9 * 128, 9 * 128, 9 * 128};
+    f.arm(up, {}, true, 1026);
+    sfc::Pilot again(f.cpu);
+    again.board("ISC Tr #1");
+    const auto sentAgain = fly(again, 1000);
+    CHECK(sent(sentAgain) == std::make_pair(2, 2) && !pressed(sentAgain, 'z'));
+    sfc::Pilot unshield(f.cpu);
+    unshield.board("ISC Tr #1");
+    unshield.unshield(4.0f);
+    const auto fired = fly(unshield, 1000);
+    CHECK(sent(fired) == std::make_pair(0, 0) && pressed(fired, 'z'));
+    // Seen down once while out of reach, it's closed on and boarded though
+    // the shield's back up, unfired on.
+    const int down[6] = {};
+    f.arm(down, {}, true, 1026);
+    writeFloat(f.cpu, prize + 0x34, 100.0f);
+    fly(unshield, 1);
+    f.arm(up, {}, true, 1026);
+    writeFloat(f.cpu, prize + 0x34, 20.0f);
+    const auto closed = fly(unshield, 200);
+    CHECK(sent(closed) == std::make_pair(1, 1) && !pressed(closed, 'z'));
     // Taken and gone: the second isn't there, so it fights on.
     f.cpu.write32(kWorld + 0x30 + 4 * 1026, 0);
     CHECK(sent(fly(near, 400)) == std::make_pair(0, 0));

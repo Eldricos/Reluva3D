@@ -168,7 +168,20 @@ frame left the speed at 1):
   it out of the system"), its relation turning to the player's and the
   freighter moving off; the gauge's left number, the marines aboard,
   showed 8, the transporters' count, and the 15 icons stayed
-  *(confirmed)*.
+  *(confirmed)*. Told to unshield from a range (`-unshield <range>`), it
+  sends no marines while the ship's shield facing it holds, but keeps
+  that range and fires on it from within 2 of it, as in a fight; once
+  that facing is seen down it closes to 4 without firing and boards,
+  even if the shield comes back, firing again only after marines have
+  gone. Marines sent while it held didn't take Cuckoo's Egg's
+  freighter, every 600 frames for 15,000 frames; its facing of 5 boxes
+  brought down by the battleship's fifteen phasers at range 4, the
+  freighter was destroyed by the same volley. From range 15 a volley
+  brought it down and took a sixth of the hull; the facing was back to
+  3 boxes some 500 frames later *(confirmed)*. Not by default: firing
+  on A Thief In The Night's transports brought the debriefing some
+  20,000 frames later (the same win), and on the moves tried after,
+  Cuckoo's Egg wasn't offered *(seen, not traced)*.
 
 What it did, played, as it was changed:
 
@@ -278,9 +291,11 @@ I-POLs.
   0.0"); `-capture <name>` to capture it ("pilot: health 0.77, capturing
   1030 (health 1.00) at range 2.4, tractored, at 626 617, turning 0",
   where it is on the map, and ROTATE held: 1 right, -1 left, 0 not);
-  `-board <name>`, given once for each ship, to board them in turn
-  ("pilot: health 0.99, boarding 1027 "ISC Transport #1" (relation 3)
-  at range 3.9, speed 21.4, marines sent yes").
+  `-board <name>`, given once for each ship, to board them in turn,
+  with `-unshield <range>` to bring its shield down first ("pilot:
+  health 1.00, boarding 1027 "FSPh-122" (relation 6, health 0.83,
+  shield toward it 3) at range 12.4, speed 12.0, marines sent no": its
+  health, and the boxes of its shield facing the player).
 - `sfc.unit.battle` lays a battle out in memory as the game does and
   checks the reading (the shields and mounts too) and the pilot's
   inputs: its first, the weaker shield, each weapon by its reach, an

@@ -205,6 +205,10 @@ constexpr int kCaptureX = 45;
 constexpr int kCaptureY = 43;
 constexpr int kAllMarinesX = 88;
 constexpr int kAllMarinesY = 217;
+// Told to unshield it, the ship fires from the range given, kStandOff
+// either way: Cuckoo's Egg's freighter (FSPh), its shield facing 5
+// boxes, was destroyed by the battleship's fifteen phasers at range 4.
+constexpr float kStandOff = 2.0f;
 
 Action click(int x, int y) {
     return Action{0, x, y};
@@ -515,6 +519,7 @@ std::vector<Pilot::Action> Pilot::boarding(uint64_t frame, const Battle::Object 
         _note = "pilot: boarded " + _board.front();
         _board.pop_front();
         _beamAgain = 0;
+        _shieldDown = false;
         return out;
     }
     // Round by the place to pass before anything's targeted: the clicks
@@ -522,18 +527,33 @@ std::vector<Pilot::Action> Pilot::boarding(uint64_t frame, const Battle::Object 
     if (passing(frame, player, asteroids, out) || aim(frame, player, *prize, out))
         return out;
     const float range = Battle::range(player, *prize);
-    steer(frame, player, *prize, prize->speed + kCatchUp * (range - kBoardReach), out);
-    if (range <= kBoardReach && frame >= _beamAgain) {
+    // Its facing toward the player, as the player's toward a target.
+    const int facing = static_cast<int>(std::floor((bearingOf(*prize, player) + 360.0f) / 60.0f + 0.5f)) % 6;
+    // Once seen down it's closed on without firing again till marines go:
+    // the facing came back 3 boxes within some 500 frames, and turning back
+    // to fire each time kept Cuckoo's Egg's freighter out of reach.
+    if (_unshieldFrom > 0 && prize->shield[facing] == 0)
+        _shieldDown = true;
+    const bool unshielding = _unshieldFrom > 0 && !_shieldDown;
+    const float station = unshielding ? _unshieldFrom : kBoardReach;
+    steer(frame, player, *prize, prize->speed + kCatchUp * (range - station), out);
+    if (unshielding) {
+        // Not from closer: the volley that brings it down there destroys it.
+        if (std::fabs(range - station) <= kStandOff)
+            fire(frame, player, *prize, out);
+    } else if (range <= kBoardReach && frame >= _beamAgain) {
         _beamAgain = frame + kBoardRetry;
+        _shieldDown = false;
         out.push_back(click(kSecurityX, kSecurityY));
         out.push_back(click(kCaptureX, kCaptureY));
         out.push_back(click(kAllMarinesX, kAllMarinesY));
     }
     char line[200];
     std::snprintf(line, sizeof line,
-                  "pilot: health %.2f, boarding %d \"%s\" (relation %d) at range %.1f, speed %.1f, marines sent %s",
-                  double(player.health), prize->id, prize->name.c_str(), prize->relation, double(range),
-                  double(player.speed), _beamAgain ? "yes" : "no");
+                  "pilot: health %.2f, boarding %d \"%s\" (relation %d, health %.2f, shield toward it %d) at range "
+                  "%.1f, speed %.1f, marines sent %s",
+                  double(player.health), prize->id, prize->name.c_str(), prize->relation, double(prize->health),
+                  prize->shield[facing] / 128, double(range), double(player.speed), _beamAgain ? "yes" : "no");
     if (_lastNote != line)
         _note = _lastNote = line;
     return out;

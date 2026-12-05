@@ -76,6 +76,14 @@ public:
      */
     void board(const std::string &ship) { _board.push_back(ship); }
     /**
+     * Brings down the shield facing it of each ship it boards before
+     * sending marines: holds off at this range and fires till it's down,
+     * as a ship is destroyed by the phasers' full weight close in. Not by
+     * default: A Thief In The Night's transports were taken by sending the
+     * marines again, and firing on them changed what the campaign offered after.
+     */
+    void unshield(float range) { _unshieldFrom = range; }
+    /**
      * The bearing nearest this one, in degrees from the bow and positive
      * to the right, along which the ship's way ahead misses the asteroids
      * given; this one when every way is blocked.
@@ -154,6 +162,8 @@ private:
     std::string _escort;
     std::string _deliver;
     std::deque<std::string> _board; ///< the ships still to board, the first now
+    float _unshieldFrom = 0;        ///< the range to bring down a boarded ship's shield from; 0 not to
+    bool _shieldDown = false;       ///< the first's shield facing the player was seen down since marines last went
     uint64_t _beamAgain = 0;        ///< the frame marines may be sent to the first again; 0 before they first are
     bool _attacked = false;         ///< it or the ship it escorts has been hurt
     /** Where a delivery stands: not begun, running in, beamed and going back, done. */
