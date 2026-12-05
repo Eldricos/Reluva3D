@@ -134,6 +134,12 @@ struct StoredModReference {
 Error inspectStoredModReferences(const std::filesystem::path &root, std::string_view localId,
                                  std::vector<StoredModReference> &out);
 
+/** Acquire the shared target lifecycle lock before a multi-file operation.
+ * Target directory must already exist. Cooperating callers must use the same root.
+ */
+Error acquireContentTargetLock(const std::filesystem::path &root, std::string_view targetId,
+                               ConfigOperationLock &lock);
+
 /** Collect occupied profile identities from filesystem and draft evidence.
  * The optional main snapshot also contributes embedded migration and selection IDs.
  * Callers exclude competing writers; this is not a reservation lock.

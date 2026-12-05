@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -23,6 +24,24 @@ namespace reluva {
  * game's settings are all three merged, the most specific one set winning
  * (settingsFor).
  */
+/** Nonblocking cooperating operation lock, independent of per-file save locks.
+ * A lock file is persistent evidence; releasing a lock never deletes it.
+ * Acquire once per outer operation, not again in nested persistence helpers.
+ */
+class ConfigOperationLock {
+public:
+    ConfigOperationLock();
+    ~ConfigOperationLock();
+    ConfigOperationLock(const ConfigOperationLock &) = delete;
+    ConfigOperationLock &operator=(const ConfigOperationLock &) = delete;
+    Error acquire(const std::filesystem::path &anchor);
+    Error check() const;
+
+private:
+    struct State;
+    std::unique_ptr<State> _state;
+};
+
 /** Managed value encoding; legacy main INI remains plain. */
 enum class IniValueEncoding { kPlain, kManaged };
 

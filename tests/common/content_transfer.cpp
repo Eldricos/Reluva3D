@@ -65,6 +65,17 @@ void testTransfer(const std::filesystem::path &tmp) {
     const auto root = std::filesystem::canonical(tmp);
     std::filesystem::create_directory(root / ("target-" + target));
     ContentImportDraft draft{target, a, "", loaded, {b, ""}};
+    {
+        ConfigOperationLock held;
+        CHECK(!acquireContentTargetLock(root, target, held));
+        CHECK(!held.check());
+        ConfigOperationLock contender;
+        CHECK(acquireContentTargetLock(root, target, contender));
+        CHECK(writeContentImportDraft(root, draft));
+        StoredContentProfile blocked;
+        CHECK(createStoredContentProfile(root, target, "Blocked", {}, blocked));
+        CHECK(blocked.profileId.empty());
+    }
     CHECK(!writeContentImportDraft(root, draft));
     ContentImportDraft reopened;
     CHECK(!readContentImportDraft(root, target, a, reopened));

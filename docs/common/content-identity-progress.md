@@ -861,6 +861,24 @@ This corrects the test setup without weakening its reconciliation
 expectations. Code style also failed formatting and clang-tidy; native
 verification of this new commit remains pending.
 
+### Cooperative target lifecycle locking
+
+Expose a non-copyable RAII operation lock using the existing native
+configuration writer lock implementation and a distinct anchor.
+Target lifecycle operations share content-lifecycle.lock in the
+prepared target directory. Profile creation, checked rename and
+duplication, non-vanilla activation, embedded migration and its
+disposition transitions, draft edits, finalization, import updates
+and draft disposition transitions acquire it before mutation.
+Nested per-file persistence remains independently locked. Explicit
+vanilla selection, main configuration edits, low-level profile
+writers and recovery helpers are not all covered by this lock;
+external coordination is still required for those paths. Lock files
+are retained, not removed. Contention fixture checks independent
+acquisition and blocked draft/profile creation, then successful
+operation after release. Native checks pending; no cross-file
+atomicity or hostile writer protection claimed.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
