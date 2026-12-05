@@ -56,7 +56,8 @@ void testIdentity(const std::filesystem::path &) {
     Config config;
     config.set("old name", "engine", "test");
     config.set("other", "engine", "test");
-    std::string first, second;
+    std::string first;
+    std::string second;
     CHECK(!ensureContentTargetIdentity(config, "old name", first));
     CHECK(first.size() == 32);
     CHECK(!ensureContentTargetIdentity(config, "other", second));
@@ -163,7 +164,7 @@ void testRegistryRemovalAndRelocation(const std::filesystem::path &tmp) {
     CHECK(registry.records().front() == beforeImmediate);
     CHECK(!registry.relocate(id, finalFolder));
     auto expected = beforeImmediate;
-    expected.folder = std::filesystem::absolute(finalFolder).lexically_normal();
+    expected.folder = std::filesystem::canonical(finalFolder);
     CHECK(registry.records().front() == expected);
     CHECK(!registry.save());
     CHECK(!registry.load(path));
@@ -310,7 +311,9 @@ void testRegistry(const std::filesystem::path &tmp) {
     const auto path = tmp / "registry.ini";
     LocalModRegistry registry;
     CHECK(!registry.load(path));
-    std::string first, second, again;
+    std::string first;
+    std::string second;
+    std::string again;
     CHECK(!registry.registerFolder("game", a, "package", first));
     CHECK(!registry.registerFolder("game", b, "package", second));
     CHECK(first != second);
