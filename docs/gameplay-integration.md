@@ -1378,3 +1378,21 @@ saves matching the installed original/expansion DLL, validates native header
 chunks, skips save relocation and input recording truncation on launcher
 resume, and returns startup errors. Modded and unclassified saves are
 excluded for now. Native engine loading remains the definitive validation.
+
+Star Trek: Generations now supports launcher resume for its nine manual
+slots and automatic slot. Only local campaign saves with bridge-capable
+supported format versions are listed; resource viewer positions, developer
+story/combat starts and unsafe identifiers are excluded. Resume initializes
+the existing campaign and bridge before calling the native state loader,
+without the intro or main menu. Header discovery is not complete validation.
+
+Remaining engine applicability review: AGE has persistent driver records
+and replays rather than a resumable live race; NetImmerse persists Game.txt
+progress through the retail program; NFS persists retail game settings and
+progress. No verified direct resume entry point was found for those engines.
+Sith runs the retail executable and has a configurable command line, but a
+verified saved-game startup argument and compatible save validation are
+still needed. Birth of the Federation can read save summaries but its
+playable load path is explicitly unimplemented. New Worlds is viewer-only
+and Testbed has no game state. These engines keep resume disabled rather
+than offering a button that only opens their normal menu.

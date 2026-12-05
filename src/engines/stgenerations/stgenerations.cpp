@@ -101,6 +101,7 @@ Options optionsFor(const GameTarget &target) {
     o.cd2 = cd2;
     o.story = setting(target, kStory);
     o.combat = std::atoi(setting(target, kCombat).c_str());
+    o.resumeSave = target.resumeSave;
     o.fixedSaveDate = setting(target, kFixedSaveDate);
     // Percent to the game's 0..256 volumes.
     o.musicVolume = percent(target, kMusicVolume, 75) * 256 / 100;
@@ -220,9 +221,17 @@ public:
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.actionBindings = gameId == kGameId;
+        caps.resume = caps.actionBindings;
         if (caps.actionBindings)
             caps.joystickEventMode = JoystickEventMode::kRaw;
         return caps;
+    }
+
+    std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
+        if (target.gameId != kGameId || !setting(target, kStory).empty() ||
+            std::atoi(setting(target, kCombat).c_str()) > 0)
+            return {};
+        return Generations::localSaves(target.savePath);
     }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {

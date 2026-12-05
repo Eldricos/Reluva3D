@@ -65,6 +65,18 @@ Error Generations::startFrontEnd() {
     _frontEnd = true;
     loadSettings();
 
+    if (!_options.resumeSave.empty()) {
+        if (!_options.story.empty() || _options.combat > 0)
+            return Error::fail("Continue Game cannot be combined with a developer start");
+        const int slot = resumeSlot(_options.resumeSave);
+        const auto saves = localSaves(_system->saveDir());
+        if (slot < 0 || std::none_of(saves.begin(), saves.end(), [&](const auto &save) {
+                return save.id == _options.resumeSave;
+            }))
+            return Error::fail("Requested Generations save is unavailable or incompatible");
+        return loadGameState(slot);
+    }
+
     // For testing: straight into a space combat (--combat=n), or the story
     // from any section (--story=Amargosa2; --story=list names them).
     std::string story = _options.story;

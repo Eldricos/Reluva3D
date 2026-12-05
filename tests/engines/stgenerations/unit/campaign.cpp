@@ -12,6 +12,8 @@
 #include "common/serializer.h"
 #include "engines/stgenerations/game/campaign.h"
 #include "engines/stgenerations/game/optionsmenu.h"
+#include "engines/stgenerations/game/generations.h"
+#include <fstream>
 
 using namespace reluva;
 using namespace reluva::stgenerations;
@@ -336,10 +338,45 @@ static void campaignSavedInACombatStartsItAgain() {
     CHECK_EQUAL(n, 2);
 }
 
+static void resumeDiscovery(const std::filesystem::path &tmp) {
+    CHECK(Generations::localSaves(tmp).empty());
+    CHECK(Generations::resumeSlot("stg.s00") == 0);
+    CHECK(Generations::resumeSlot("stg.s09") == OptionsMenu::kAutoSaveSlot);
+    CHECK(Generations::resumeSlot("../stg.s00") == -1);
+    CHECK(Generations::resumeSlot("stg.s10") == -1);
+    auto fixture = [&](int slot, uint32_t version, bool campaign) {
+        std::ofstream out(tmp / Generations::getSaveFileName(slot), std::ios::binary);
+        out.write("STGS", 4);
+        auto number = [&](uint32_t n, unsigned bytes) {
+            for (unsigned i = 0; i < bytes; ++i)
+                out.put(char(n >> (8 * i)));
+        };
+        number(version, 4);
+        number(4, 2);
+        out.write("Test", 4);
+        number(0, 2);
+        number(0, 4);
+        number(0, 4);
+        out.put(campaign ? 1 : 0);
+        out.put(0);
+    };
+    fixture(0, kSaveVersion, true);
+    fixture(1, kSaveVersion + 1, true);
+    fixture(2, kSaveVersion, false);
+    fixture(3, kFirstBridgeSaveVersion - 1, true);
+    fixture(9, kSaveVersion, true);
+    std::ofstream(tmp / "stg.s04") << "STGS";
+    const auto saves = Generations::localSaves(tmp);
+    CHECK(saves.size() == 2);
+    for (const auto &save : saves)
+        CHECK((save.id == "stg.s00" || save.id == "stg.s09") && save.label == "Test");
+}
+
 static const reluva::test::Suite
     kSuite("stgenerations.unit.campaign",
            {
                {"campaign runs the script", [](const std::filesystem::path &) { campaignRunsTheScript(); }},
+               {"resume discovery", resumeDiscovery},
                {"options menu panels", [](const std::filesystem::path &) { optionsMenuPanels(); }},
                {"key maps", [](const std::filesystem::path &) { keyMaps(); }},
                {"options menu controls", [](const std::filesystem::path &) { optionsMenuControls(); }},

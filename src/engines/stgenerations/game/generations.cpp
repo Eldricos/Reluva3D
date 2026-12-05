@@ -9,6 +9,8 @@
 #include <cctype>
 #include <cmath>
 #include <cstring>
+#include <chrono>
+#include <fstream>
 
 #include "engines/stgenerations/audio.h"
 #include "engines/stgenerations/debug.h"
@@ -1489,6 +1491,68 @@ bool Generations::playMovie(const std::string &name) {
 
 std::string Generations::getSaveFileName(int slot) {
     return text::format("stg.s%02d", slot);
+}
+
+int Generations::resumeSlot(const std::string &id) {
+    for (int slot = 0; slot <= OptionsMenu::kAutoSaveSlot; ++slot)
+        if (getSaveFileName(slot) == id)
+            return slot;
+    return -1;
+}
+
+std::vector<SavedGameInfo> Generations::localSaves(const std::filesystem::path &root) {
+    std::vector<SavedGameInfo> saves;
+    std::error_code ec;
+    if (root.empty() || !std::filesystem::is_directory(std::filesystem::symlink_status(root, ec)) || ec)
+        return saves;
+    for (int slot = 0; slot <= OptionsMenu::kAutoSaveSlot; ++slot) {
+        const auto id = getSaveFileName(slot);
+        const auto file = root / id;
+        if (!std::filesystem::is_regular_file(std::filesystem::symlink_status(file, ec)) || ec)
+            continue;
+        const auto size = std::filesystem::file_size(file, ec);
+        if (ec || size < 24 || size > 64 * 1024 * 1024)
+            continue;
+        std::ifstream in(file, std::ios::binary);
+        if (!in)
+            continue;
+        // Only read the bounded metadata prefix; full state validation happens on load.
+        auto number = [&](unsigned bytes) {
+            uint32_t value = 0;
+            for (unsigned i = 0; i < bytes; ++i) {
+                const int c = in.get();
+                if (c == EOF)
+                    return uint32_t(0);
+                value |= uint32_t(c) << (8 * i);
+            }
+            return value;
+        };
+        char magic[4] = {};
+        if (!in.read(magic, 4) || std::memcmp(magic, "STGS", 4) != 0)
+            continue;
+        const auto version = number(4);
+        if (version < kFirstBridgeSaveVersion || version > kSaveVersion)
+            continue;
+        const auto length = number(2);
+        std::string description(length, '\0');
+        if (!in.read(description.data(), length))
+            continue;
+        const auto dateLength = number(2);
+        in.ignore(dateLength);
+        in.ignore(8); // image and sound indices
+        if (!in || in.get() != 1 || in.peek() == EOF)
+            continue; // exclude resource-viewer positions and incomplete headers
+        const auto modified = std::filesystem::last_write_time(file, ec);
+        if (ec)
+            continue;
+        saves.push_back({id, description.empty() ? (slot == OptionsMenu::kAutoSaveSlot ? "Automatic save" : id)
+                                                : description,
+                         std::chrono::duration_cast<std::chrono::seconds>(modified.time_since_epoch()).count()});
+    }
+    std::sort(saves.begin(), saves.end(), [](const auto &a, const auto &b) {
+        return a.modified != b.modified ? a.modified > b.modified : a.id < b.id;
+    });
+    return saves;
 }
 
 Error Generations::saveGameState(int slot, const std::string &description) {

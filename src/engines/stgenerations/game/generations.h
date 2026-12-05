@@ -11,6 +11,7 @@
 
 #include "engines/stgenerations/audio.h"
 #include "common/bytes.h"
+#include "engines/engine.h"
 #include "engines/stgenerations/platform.h"
 #include "engines/stgenerations/game/random.h"
 #include "engines/stgenerations/game/bridge.h"
@@ -63,6 +64,7 @@ struct Options {
     // space combat n.
     std::string story;
     int combat = 0;
+    std::string resumeSave; ///< Local launcher save identifier; not a developer start.
     // The settings' defaults, when the game's own settings file has none
     // (its menu keeps them there): 0..256 volumes, difficulty 0..2.
     int musicVolume = 192;
@@ -126,6 +128,10 @@ public:
     static constexpr const char *kSettingsFile = "settings.ini";
     /** A save slot's file, in the game's folder: "stg.s00" and on. */
     static std::string getSaveFileName(int slot);
+    /** Resolve only the ten native slot identifiers, or return -1. */
+    static int resumeSlot(const std::string &id);
+    /** Enumerate local campaign save headers without starting the game. */
+    static std::vector<SavedGameInfo> localSaves(const std::filesystem::path &root);
 
 protected:
     // The palette with nothing of the game's up: black, a grey ramp (the
