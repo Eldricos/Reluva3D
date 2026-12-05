@@ -4,6 +4,12 @@
 #include <cmath>
 
 namespace reluva::layout {
+/** Reserve room for both panels even at high interface scaling. */
+inline float stackedLibraryHeight(float height, float scale) {
+    const float available = std::max(1.0f, height);
+    return std::min(available * 0.55f, std::max(80.0f * scale, available * 0.45f));
+}
+
 /** Relative luminance of an sRGB colour. */
 inline float luminance(const float *rgb) {
     auto linear = [](float v) {

@@ -389,7 +389,7 @@ Launcher::Launcher(SdlSystem &system, Config &config, LauncherPurpose purpose)
     io.IniFilename = nullptr; // our layout is fixed; don't litter imgui.ini
 
     float scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
-    if (scale <= 0)
+    if (!std::isfinite(scale) || scale <= 0)
         scale = 1.0f;
     _dpiScale = scale;
     const auto section = Config::kGlobalSection;
@@ -563,7 +563,7 @@ std::optional<GameTarget> Launcher::run() {
         }
         rememberLauncherWindow();
         const float dpi = SDL_GetWindowDisplayScale(_sys.window());
-        if (dpi > 0 && std::abs(dpi - _dpiScale) > 0.01f) {
+        if (std::isfinite(dpi) && dpi > 0 && std::abs(dpi - _dpiScale) > 0.01f) {
             _dpiScale = dpi;
             _appearanceDirty = true;
         }
@@ -812,7 +812,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
 
     const bool narrow = layout::narrow(availableWidth, scale);
     // On narrow windows stack the two independently scrollable panels.
-    const float libraryHeight = narrow ? std::max(80.0f * scale, (ImGui::GetContentRegionAvail().y - footer) * 0.45f) : -footer;
+    const float libraryHeight = narrow ? layout::stackedLibraryHeight(ImGui::GetContentRegionAvail().y - footer, scale) : -footer;
     // Game list
     ImGui::BeginChild("games", ImVec2(narrow ? 0.0f : -buttonsWidth - splitterWidth - 2 * ImGui::GetStyle().ItemSpacing.x, libraryHeight),
                       ImGuiChildFlags_Borders);
@@ -828,6 +828,9 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
         _selected.clear();
     if (_selected.empty() && std::find(targets.begin(), targets.end(), _lastSelected) != targets.end())
         _selected = _lastSelected;
+    if (_selected.empty() && targets.size() == 1)
+        _selected = targets.front();
+    ImGui::TextDisabled("%zu matching games", targets.size());
     // A stable user ID keeps sorting independent of the visible column order.
     std::vector<int> visible;
     float tableWidth = 0;
@@ -906,6 +909,8 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
                         if (available && canLaunch && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
                             launch = launchTarget(name);
                     }
+                    if (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible)
+                        _selected = name;
                     drawGameContext(name);
                     const auto after = ImGui::GetCursorScreenPos();
                     ImGui::SetCursorScreenPos(pos);
@@ -934,6 +939,8 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
                         }
                         if (ImGui::IsItemHovered())
                             ImGui::SetTooltip("%s", label.c_str());
+                        if (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible)
+                            _selected = name;
                         drawGameContext(name);
                         const auto after = ImGui::GetCursorScreenPos();
                         ImGui::SetCursorScreenPos(
@@ -1031,6 +1038,8 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
             if (ImGui::IsItemHovered())
                 ImGui::SetTooltip("%s%s", available ? "" : "Game files missing or not recognized.\n",
                                   _config.get(name, "path").c_str());
+            if (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible)
+                _selected = name;
             drawGameContext(name);
             for (size_t i = 1; i < visible.size(); ++i) {
                 if (!ImGui::TableSetColumnIndex(static_cast<int>(i)))
@@ -1053,13 +1062,16 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     ImGui::InvisibleButton("sidebar_splitter", ImVec2(splitterWidth, splitterHeight));
     if (ImGui::IsItemHovered() || ImGui::IsItemActive())
         ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
-    if (ImGui::IsItemActive())
+    if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
+        _sidebarWidth = 240.0f;
+        saveLauncherSession();
+    } else if (ImGui::IsItemActive())
         _sidebarWidth =
             std::clamp((buttonsWidth - ImGui::GetIO().MouseDelta.x) / scale, minSidebar / scale, maxSidebar / scale);
     if (ImGui::IsItemDeactivated())
         saveLauncherSession();
     if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Drag to resize Game Details");
+        ImGui::SetTooltip("Drag to resize Game Details; double-click to reset");
     ImGui::GetWindowDrawList()->AddRectFilled(
         ImGui::GetItemRectMin(), ImGui::GetItemRectMax(),
         ImGui::GetColorU32(ImGui::IsItemActive() ? ImGuiCol_SeparatorActive : ImGuiCol_Separator));
@@ -1079,6 +1091,10 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     const bool busy = _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning ||
                       _pickInProgress || _importPlan.has_value();
     const bool locating = haveSelection && !gameAvailable(_selected);
+    if (haveSelection)
+        ImGui::TextWrapped("%s", listLabel(_selected).c_str());
+    else
+        ImGui::TextDisabled("Select a game to see available actions.");
     ImGui::BeginDisabled(!haveSelection || busy);
     if (ImGui::Button(locating ? "Locate Game..." : viewing ? "View" : "Start", bsize)) {
         if (locating) {
@@ -4368,6 +4384,7 @@ void Launcher::drawSettingsWindow() {
         }
         ImGui::EndCombo();
     }
+    ImGui::SeparatorText("Library preferences");
     if (ImGui::Checkbox("Remember active filters", &_rememberFilters))
         saveLibraryFilters();
     if (ImGui::Button("Customize library columns..."))
@@ -4376,17 +4393,20 @@ void Launcher::drawSettingsWindow() {
         _collectionsOpen = true;
     if (ImGui::Button("Manage library folders..."))
         _libraryFoldersOpen = true;
+    ImGui::SeparatorText("Launcher preferences");
     drawAppearanceSettings();
     drawDesktopSettings();
+    ImGui::SeparatorText("Library transfer");
     ImGui::BeginDisabled(_pickInProgress || _importRunning || _maintenanceRunning || _moveRunning ||
                          _portableMigrationRunning || _importPlan.has_value());
     if (ImGui::Button("Export Library..."))
         pickMaintenance(Pick::kExportLibrary);
-    ImGui::SameLine();
+    if (ImGui::GetContentRegionAvail().x > 150 * scale)
+        ImGui::SameLine();
     if (ImGui::Button("Import Library..."))
         pickMaintenance(Pick::kImportLibrary);
     ImGui::EndDisabled();
-    ImGui::TextDisabled("For individual games, select a game and open Game Settings...");
+    ImGui::TextWrapped("For individual games, select a game and open Game Settings. Use Tab or controller navigation to move between controls; activate Start to launch.");
     ImGui::Separator();
     const std::string section = engine ? Config::engineSection(engine->id()) : Config::kGlobalSection;
     if (engine) {

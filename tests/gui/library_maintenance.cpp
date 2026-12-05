@@ -27,6 +27,9 @@ void testLibraryLayout(const fs::path &) {
     CHECK(layout::dialogExtent(800, 600) == 584);
     CHECK(layout::dialogExtent(300, 600) == 300);
     CHECK(layout::dialogExtent(300, 0) == 1);
+    CHECK(layout::stackedLibraryHeight(400, 1) == 180);
+    CHECK(layout::stackedLibraryHeight(100, 2) <= 55.1f);
+    CHECK(layout::stackedLibraryHeight(0, 1) > 0);
     CHECK(layout::narrow(579, 1));
     CHECK(!layout::narrow(580, 1));
     CHECK(layout::narrow(1000, 2));

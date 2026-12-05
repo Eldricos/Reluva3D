@@ -1545,3 +1545,10 @@ palette contrast feedback (opaque text against four backgrounds), a scale
 reset, DPI-aware initial dialog sizes bounded by the viewport, and shared
 icon rendering across library views. Contrast feedback is advisory, not
 an accessibility certification. Visual and controller navigation tests remain.
+
+Library navigation follows focused rows and tiles when ImGui navigation is
+visible; launching still requires explicit Start activation or mouse double
+click. Single-result filters select their result, matching counts and selected
+game headings clarify context, and double-clicking the sidebar splitter resets
+its width. Settings are grouped by purpose. Stacked sizing reserves space at
+high scales and invalid DPI is ignored. Physical navigation tests remain.
