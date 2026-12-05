@@ -133,11 +133,22 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(materializeContentImportDraft(root, reopened, "engine", "game", catalog, imported, {},
                                         [](ConfigSavePoint point) { return point == ConfigSavePoint::kFinalize; }));
     CHECK(reconcileStoredProfile(root, target, reservedAfterFailure).state == ConfigReconcileState::kCompleted);
+    // A matching profile is not yet a completed draft if recording fails.
+    CHECK(materializeContentImportDraft(root, reopened, "engine", "game", catalog, imported, {}, {},
+                                        [](ConfigSavePoint point) { return point == ConfigSavePoint::kSerialize; }));
+    CHECK(!inspectContentTargetInventory(targetConfig, "game", root, inventory));
+    CHECK(inventory.drafts[0].state == ContentDraftLifecycle::kMatchingProfile);
+    CHECK(materializeContentImportDraft(root, reopened, "engine", "game", catalog, imported, {}, {},
+                                        [](ConfigSavePoint point) { return point == ConfigSavePoint::kFinalize; }));
+    CHECK(reconcileContentImportDraft(root, target, a).state == ConfigReconcileState::kCompleted);
+    CHECK(!readContentImportDraft(root, target, a, reopened));
+    CHECK(!reopened.completedProfileRevision.empty());
     CHECK(!materializeContentImportDraft(root, reopened, "engine", "game", catalog, imported));
     CHECK(imported.profileId == reservedAfterFailure);
     CHECK(!inspectContentTargetInventory(targetConfig, "game", root, inventory));
     CHECK(inventory.profiles.size() == 1);
-    CHECK(inventory.drafts[0].state == ContentDraftLifecycle::kMatchingProfile);
+    CHECK(inventory.drafts[0].state == ContentDraftLifecycle::kCompleted);
+    CHECK(reopened.completedProfileRevision == imported.revision);
     CHECK(imported.choices.nativeMod == b);
     CHECK(imported.profileId != a);
     const auto reserved = imported.profileId;
@@ -162,7 +173,12 @@ void testTransfer(const std::filesystem::path &tmp) {
     imported.name = "Renamed after import";
     CHECK(!writeStoredContentProfile(root, imported));
     CHECK(!inspectContentTargetInventory(targetConfig, "game", root, inventory));
-    CHECK(inventory.drafts[0].state == ContentDraftLifecycle::kDivergent);
+    CHECK(inventory.drafts[0].state == ContentDraftLifecycle::kCompleted);
+    CHECK(!materializeContentImportDraft(root, reopened, "engine", "game", {}, imported));
+    CHECK(imported.name == "Renamed after import");
+    auto forged = reopened;
+    forged.completedProfileRevision = b;
+    CHECK(writeContentImportDraft(root, forged));
     const auto draftFile = root / ("target-" + target) / ("draft-" + a + ".ini");
     std::ofstream(draftFile) << "invalid draft";
     CHECK(!inspectContentTargetInventory(targetConfig, "game", root, inventory));

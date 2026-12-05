@@ -89,6 +89,7 @@ struct ContentImportDraft {
     PortableContentProfile portable;
     std::vector<std::string> selected; // empty slots remain unresolved
     std::string reservedProfileId;     // immutable after explicit finalization starts
+    std::string completedProfileRevision; // original committed revision, not current profile authorization
 };
 
 /** Read a draft from its dedicated identity-derived path. */
@@ -104,12 +105,16 @@ ConfigSaveResult writeContentImportDraftDetailed(const std::filesystem::path &ro
 
 /** Resolve a saved draft against the current catalog and publish a fresh inactive profile.
  * Reserves a persistent profile ID before publication; retries reuse it.
+ * Records the original profile revision after publication; reload the draft
+ * after completion or uncertain persistence. Completed retries read the
+ * current profile without restoring old choices. Caller coordinates writers.
  * Does not delete the draft or activate the resulting profile.
  */
 Error materializeContentImportDraft(const std::filesystem::path &root, const ContentImportDraft &draft,
                                     std::string_view engine, std::string_view game,
                                     const std::vector<PortableModCandidate> &catalog, StoredContentProfile &out,
-                                    ConfigSaveFault reservationFault = {}, ConfigSaveFault profileFault = {});
+                                    ConfigSaveFault reservationFault = {}, ConfigSaveFault profileFault = {},
+                                    ConfigSaveFault completionFault = {});
 
 /** Explicitly replace the choices of an inspected existing profile.
  * Revalidate draft and profile revisions; preserve the existing profile name
@@ -125,7 +130,9 @@ ConfigReconcileResult reconcileContentImportDraft(const std::filesystem::path &r
                                                   std::string_view draftId);
 
 /** Draft progress is distinct from saved profile activation. */
-enum class ContentDraftLifecycle { kUnresolved, kReady, kReserved, kMatchingProfile, kDivergent, kBlocked };
+enum class ContentDraftLifecycle {
+    kUnresolved, kReady, kReserved, kMatchingProfile, kDivergent, kBlocked, kCompleted
+};
 
 struct ContentDraftInventoryEntry {
     ContentImportDraft draft;

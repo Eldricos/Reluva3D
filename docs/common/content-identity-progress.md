@@ -765,6 +765,23 @@ sequence, later rename and damaged draft. Caller coordination is
 still required; no automatic repair, activation or deletion occurs.
 Native build, regression and style verification pending.
 
+### Persistent draft completion revision
+
+R1.5 draft schema 2 records the original verified profile revision
+after publication and readback. Schema 1 remains readable without
+completion evidence; a conflicting reserved completion key fails
+closed. Only explicit finalization can establish the immutable
+completion field. Record it through the recoverable draft writer and
+expose a completion fault hook. Matching unrecorded output remains
+separate from completed output. Completed retries load the current
+profile, without restoring old choices or requiring the original
+catalog; later legitimate edits do not erase completion history.
+A missing or damaged completed profile remains blocked. Fixtures
+cover failed and interrupted completion publication, reconciliation,
+revision forgery refusal and post-completion rename. Caller writer
+coordination remains required; completion is not a cross-file
+transaction or launch authorization. Native checks pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

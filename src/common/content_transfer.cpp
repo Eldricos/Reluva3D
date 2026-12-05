@@ -305,6 +305,9 @@ Error validateDraft(const ContentImportDraft &draft) {
         (!validLocalContentId(draft.reservedProfileId) ||
          std::find(draft.selected.begin(), draft.selected.end(), "") != draft.selected.end()))
         return Error::fail("Invalid draft finalization reservation");
+    if (!draft.completedProfileRevision.empty() &&
+        (draft.reservedProfileId.empty() || !validLocalContentId(draft.completedProfileRevision)))
+        return Error::fail("Invalid draft completion revision");
     std::set<std::string> selected;
     for (const auto &id : draft.selected)
         if (!id.empty() && (!validLocalContentId(id) || !selected.insert(id).second))
@@ -313,14 +316,18 @@ Error validateDraft(const ContentImportDraft &draft) {
 }
 
 Error decodeDraft(const Config &file, std::string_view targetId, std::string_view draftId, ContentImportDraft &out) {
-    if (file.get("draft", "schema") != "1" || file.get("draft", "target") != targetId ||
-        file.get("draft", "id") != draftId)
+    const auto schema = file.get("draft", "schema");
+    if ((schema != "1" && schema != "2") || file.get("draft", "target") != targetId ||
+        file.get("draft", "id") != draftId ||
+        (schema == "1" && file.has("draft", "completed_revision")) ||
+        (schema == "2" && !file.has("draft", "completed_revision")))
         return Error::fail("Invalid draft identity");
     ContentImportDraft next;
     next.targetId = targetId;
     next.draftId = draftId;
     next.revision = file.get("draft", "revision");
     next.reservedProfileId = file.get("draft", "reserved_profile");
+    next.completedProfileRevision = file.get("draft", "completed_revision");
     if (!validLocalContentId(next.revision))
         return Error::fail("Invalid draft revision");
     if (Error e = decodePortable(file, next.portable, true))
@@ -375,7 +382,9 @@ Error readContentImportDraft(const std::filesystem::path &root, std::string_view
 
 namespace {
 
-ConfigSaveResult saveImportDraftDetailed(const std::filesystem::path &root, ContentImportDraft &draft, bool reserve,
+enum class DraftWrite { kEdit, kReserve, kComplete };
+
+ConfigSaveResult saveImportDraftDetailed(const std::filesystem::path &root, ContentImportDraft &draft, DraftWrite write,
                                          ConfigSaveFault fault = {}) {
     const auto failed = [](Error e) { return ConfigSaveResult{ConfigSaveState::kFailed, std::move(e)}; };
     if (Error e = validateDraft(draft))
@@ -401,15 +410,20 @@ ConfigSaveResult saveImportDraftDetailed(const std::filesystem::path &root, Cont
             (current.reservedProfileId != draft.reservedProfileId || current.selected != draft.selected))
             return failed(Error::fail("Finalizing draft choices are immutable"));
         if (current.reservedProfileId != draft.reservedProfileId &&
-            (!reserve || !current.reservedProfileId.empty() || draft.reservedProfileId.empty()))
+            (write != DraftWrite::kReserve || !current.reservedProfileId.empty() || draft.reservedProfileId.empty()))
             return failed(Error::fail("Draft reservation requires explicit finalization"));
+        if (current.completedProfileRevision != draft.completedProfileRevision &&
+            (write != DraftWrite::kComplete || !current.completedProfileRevision.empty() ||
+             draft.completedProfileRevision.empty() || current.reservedProfileId.empty()))
+            return failed(Error::fail("Draft completion requires explicit finalization"));
     } else if (!draft.revision.empty()) {
         return failed(Error::fail("Previously loaded draft is missing"));
     }
     if (!file.loadedFile() && !draft.reservedProfileId.empty())
         return failed(Error::fail("New draft cannot claim a profile reservation"));
     encodePortable(file, draft.portable);
-    file.set("draft", "schema", "1");
+    file.set("draft", "schema", "2");
+    file.set("draft", "completed_revision", draft.completedProfileRevision);
     file.set("draft", "target", draft.targetId);
     file.set("draft", "id", draft.draftId);
     file.set("draft", "reserved_profile", draft.reservedProfileId);
@@ -435,19 +449,25 @@ Error writeContentImportDraft(const std::filesystem::path &root, ContentImportDr
 
 ConfigSaveResult writeContentImportDraftDetailed(const std::filesystem::path &root, ContentImportDraft &draft,
                                                  ConfigSaveFault fault) {
-    return saveImportDraftDetailed(root, draft, false, std::move(fault));
+    return saveImportDraftDetailed(root, draft, DraftWrite::kEdit, std::move(fault));
 }
 
 Error materializeContentImportDraft(const std::filesystem::path &root, const ContentImportDraft &draft,
                                     std::string_view engine, std::string_view game,
                                     const std::vector<PortableModCandidate> &catalog, StoredContentProfile &out,
-                                    ConfigSaveFault reservationFault, ConfigSaveFault profileFault) {
+                                    ConfigSaveFault reservationFault, ConfigSaveFault profileFault,
+                                    ConfigSaveFault completionFault) {
     ContentImportDraft current;
     if (Error e = readContentImportDraft(root, draft.targetId, draft.draftId, current))
         return e;
     if (current.revision != draft.revision || current.portable != draft.portable ||
-        current.selected != draft.selected || current.reservedProfileId != draft.reservedProfileId)
+        current.selected != draft.selected || current.reservedProfileId != draft.reservedProfileId ||
+        current.completedProfileRevision != draft.completedProfileRevision)
         return Error::fail("Draft changed since inspection");
+    if (engine != current.portable.engine || game != current.portable.game)
+        return Error::fail("Draft belongs to a different engine or game");
+    if (!current.completedProfileRevision.empty())
+        return readStoredContentProfile(root, current.targetId, current.reservedProfileId, out);
     StoredContentProfile candidate;
     if (Error e = importContentProfile(current.portable, engine, game, current.targetId, catalog, current.selected,
                                        candidate))
@@ -474,7 +494,7 @@ Error materializeContentImportDraft(const std::filesystem::path &root, const Con
                 return Error::success();
             }))
             return e;
-        auto reservation = saveImportDraftDetailed(root, current, true, std::move(reservationFault));
+        auto reservation = saveImportDraftDetailed(root, current, DraftWrite::kReserve, std::move(reservationFault));
         if (reservation.state != ConfigSaveState::kCommitted)
             return reservation.error;
     }
@@ -496,13 +516,25 @@ Error materializeContentImportDraft(const std::filesystem::path &root, const Con
             existing.choices.officialContent != candidate.choices.officialContent ||
             existing.choices.nativeMod != candidate.choices.nativeMod)
             return Error::fail("Reserved import profile differs from draft choices");
-        out = std::move(existing);
-        return Error::success();
+        candidate = std::move(existing);
+    } else {
+        auto publication = writeStoredContentProfileDetailed(root, candidate, std::move(profileFault));
+        if (publication.state != ConfigSaveState::kCommitted)
+            return publication.error;
     }
-    auto publication = writeStoredContentProfileDetailed(root, candidate, std::move(profileFault));
-    if (publication.state != ConfigSaveState::kCommitted)
-        return publication.error;
-    out = std::move(candidate);
+    StoredContentProfile verified;
+    if (Error e = readStoredContentProfile(root, candidate.targetId, candidate.profileId, verified))
+        return e;
+    if (verified.revision != candidate.revision || verified.name != candidate.name ||
+        verified.choices.enabledMods != candidate.choices.enabledMods ||
+        verified.choices.officialContent != candidate.choices.officialContent ||
+        verified.choices.nativeMod != candidate.choices.nativeMod)
+        return Error::fail("Import profile changed before completion");
+    current.completedProfileRevision = verified.revision;
+    const auto completion = saveImportDraftDetailed(root, current, DraftWrite::kComplete, std::move(completionFault));
+    if (completion.state != ConfigSaveState::kCommitted)
+        return completion.error;
+    out = std::move(verified);
     return Error::success();
 }
 
@@ -516,7 +548,8 @@ Error updateProfileFromImportDraft(const std::filesystem::path &root, const Cont
     if (Error e = readContentImportDraft(root, draft.targetId, draft.draftId, current))
         return e;
     if (current.revision != draft.revision || current.portable != draft.portable ||
-        current.selected != draft.selected || current.reservedProfileId != draft.reservedProfileId)
+        current.selected != draft.selected || current.reservedProfileId != draft.reservedProfileId ||
+        current.completedProfileRevision != draft.completedProfileRevision)
         return Error::fail("Draft changed since inspection");
     StoredContentProfile candidate;
     if (Error e = importContentProfile(current.portable, engine, game, current.targetId, catalog, current.selected,
@@ -614,13 +647,18 @@ Error inspectContentTargetInventory(const Config &config, const std::string &tar
                 return Error::fail("Ambiguous draft profile reservation");
             const auto found = profiles.find(draft.reservedProfileId);
             if (found == profiles.end()) {
-                entry.state = ContentDraftLifecycle::kReserved;
+                if (draft.completedProfileRevision.empty())
+                    entry.state = ContentDraftLifecycle::kReserved;
+                else
+                    entry.diagnostic = "Completed draft profile is missing";
             } else {
                 const auto &profile = next.profiles[found->second];
                 if (!profile.primaryUsable || !profile.legacyId.empty() ||
                     (profile.state != ContentProfileLifecycle::kInactive &&
                      profile.state != ContentProfileLifecycle::kSelected)) {
                     entry.diagnostic = "Reserved draft profile requires lifecycle recovery";
+                } else if (!draft.completedProfileRevision.empty()) {
+                    entry.state = ContentDraftLifecycle::kCompleted;
                 } else {
                     const auto &choices = profile.profile.choices;
                     const auto native = draft.portable.nativeIndex
