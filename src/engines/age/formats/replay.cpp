@@ -5,6 +5,7 @@
 // length byte and their bytes, numbers little-endian), the frames, the
 // marks.
 
+#include "common/save_replace.h"
 #include "engines/age/formats/replay.h"
 
 #include <algorithm>
@@ -223,14 +224,9 @@ std::string replayFileName(const std::string &name) {
 Error saveReplay(const std::filesystem::path &saveFolder, const Replay &replay) {
     if (saveFolder.empty())
         return Error::fail("no save folder");
-    std::error_code ec;
-    std::filesystem::create_directories(replayFolder(saveFolder), ec);
-    const std::filesystem::path file = replayFolder(saveFolder) / replayFileName(replay.name);
-    std::ofstream out(file, std::ios::binary | std::ios::trunc);
-    const std::vector<uint8_t> bytes = encodeReplay(replay);
-    out.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
-    out.close();
-    return out ? Error::success() : Error::fail("can't write " + file.string());
+    const auto file = replayFolder(saveFolder) / replayFileName(replay.name);
+    const auto bytes = encodeReplay(replay);
+    return replaceSaveFile(file, bytes) ? Error::success() : Error::fail("can't write " + file.string());
 }
 
 Error loadReplay(const std::filesystem::path &file, Replay &out) {

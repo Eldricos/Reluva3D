@@ -7,6 +7,7 @@
 // slots by DS9.LDM, animations, hotspots and timers by the scene's lists, and
 // script positions as directive indexes.
 
+#include "common/save_replace.h"
 #include "engines/stharbinger/game/game.h"
 
 #include "common/fs.h"
@@ -305,7 +306,7 @@ bool Game::saveGame(const std::string &fileName, const std::string &description,
     }
 
     std::string path = (std::filesystem::path(dir) / fileName).string();
-    if (!writeFile(path, w.data())) {
+    if (!replaceSaveFile(path, w.data())) {
         log::warning("Cannot write %s", path.c_str());
         return false;
     }

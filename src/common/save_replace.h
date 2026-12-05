@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include <filesystem>
+#include <fstream>
+#include <span>
+#include <cstdint>
+
+namespace reluva {
+
+/** Stage a complete write in an exclusively reserved sibling directory.
+ * Never truncate the destination before the replacement is ready.
+ */
+inline bool replaceSaveFile(const std::filesystem::path &file, std::span<const uint8_t> bytes) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    if (!file.parent_path().empty())
+        fs::create_directories(file.parent_path(), ec);
+    if (ec)
+        return false;
+    for (unsigned i = 0; i < 100; ++i) {
+        auto staging = file;
+        staging += ".part-" + std::to_string(i);
+        ec.clear();
+        if (!fs::create_directory(staging, ec)) {
+            if (!ec || ec == std::errc::file_exists)
+                continue;
+            return false;
+        }
+        const auto partial = staging / "data";
+        std::ofstream out(partial, std::ios::binary);
+        out.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
+        out.close();
+        bool success = false;
+        if (out) {
+            fs::rename(partial, file, ec);
+            success = !ec;
+        }
+        fs::remove(partial, ec);
+        fs::remove(staging, ec);
+        return success;
+    }
+    return false;
+}
+
+} // namespace reluva

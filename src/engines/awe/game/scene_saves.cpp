@@ -6,6 +6,7 @@
 // screens, quick saves, and restoring a save. See
 // docs/engines/awe/games/motoe/systems/saves.md.
 
+#include "common/save_replace.h"
 #include "engines/awe/game/scene_page.h"
 
 #include "common/fs.h"
@@ -34,26 +35,7 @@ bool readAll(const std::filesystem::path &file, std::vector<uint8_t> &out) {
 }
 
 bool writeAll(const std::filesystem::path &file, const std::vector<uint8_t> &data) {
-    std::error_code ec;
-    std::filesystem::create_directories(file.parent_path(), ec);
-    if (ec)
-        return false;
-    auto partial = file;
-    partial += ".part";
-    if (std::filesystem::exists(std::filesystem::symlink_status(partial, ec)))
-        return false;
-    std::ofstream out(partial, std::ios::binary);
-    out.write(reinterpret_cast<const char *>(data.data()), std::streamsize(data.size()));
-    out.close();
-    if (!out) {
-        std::filesystem::remove(partial, ec);
-        return false;
-    }
-    std::filesystem::rename(partial, file, ec);
-    if (!ec)
-        return true;
-    std::filesystem::remove(partial, ec);
-    return false;
+    return replaceSaveFile(file, data);
 }
 
 // A slot's files.
