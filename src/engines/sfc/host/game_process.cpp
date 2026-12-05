@@ -42,8 +42,8 @@ GameProcess::GameProcess(std::filesystem::path install, uint32_t memoryMb) : _di
     _process->setProgram(kProgram, kInstallFolder);
     _process->timeStampFromClock();
     // Its threads wait on each other (events, mutexes, the multimedia
-    // timer): each runs on a host thread of its own.
-    _process->useHostThreads();
+    // timer): each runs on a fiber of its own.
+    _process->useFibers();
     // The date and time it's told, as a tool may fix it.
     _process->wallClockMicros = [this] { return wallClockMicros(); };
     // The install is the program's folder. What the program writes there

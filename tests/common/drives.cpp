@@ -3,15 +3,17 @@
 
 // The Windows emulator's drives (Win32Process::addDrive): folders of this
 // machine as drive letters, with writes kept apart, and a serial port the
-// host provides, read plainly and overlapped.
+// host provides, read plainly and overlapped; and the fibers threads run on.
 //
 //   reluva-tests common.unit.drives
 
 #include "emulation/x86/cpu.h"
+#include "emulation/x86/fiber.h"
 #include "emulation/x86/win32.h"
 #include "tests/support/test.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -85,11 +87,11 @@ void testWin32SerialPort() {
     x86::Cpu cpu(16u << 20);
     x86::Win32Process process(cpu);
     // A drive, as devices are opened by the drives' stand-ins (CreateFileA),
-    // and host threads, which signal the overlapped reads' events.
+    // and fibers, which signal the overlapped reads' events.
     x86::Win32Process::Drive c;
     c.root = std::filesystem::temp_directory_path();
     process.addDrive(c);
-    process.useHostThreads();
+    process.useFibers();
     auto port = std::make_shared<Port>();
     int opened = 0;
     process.openSerialPort = [&](int n) -> std::shared_ptr<x86::DeviceObject> {
@@ -130,12 +132,12 @@ void testWin32SerialPort() {
     CHECK(call("CloseHandle", {h}) == 1);
 }
 
-// Semaphores, with host threads: signalled while their count is above 0,
+// Semaphores, with fibers: signalled while their count is above 0,
 // each wait taking one, released up to their maximum.
 void testWin32Semaphores() {
     x86::Cpu cpu(16u << 20);
     x86::Win32Process process(cpu);
-    process.useHostThreads();
+    process.useFibers();
     auto call = [&](const char *name, const std::vector<uint32_t> &args) {
         uint32_t r = 0;
         CHECK(!cpu.call(process.standIn("KERNEL32.dll", name), args, r));
@@ -153,6 +155,33 @@ void testWin32Semaphores() {
     CHECK(call("WaitForSingleObject", {s, 0}) == 0x102);
 }
 
+// Fibers: each runs from where it last switched away, on its own stack.
+void testFibers() {
+    auto main = x86::Fiber::ofThisThread();
+    std::vector<int> order;
+    std::unique_ptr<x86::Fiber> a;
+    std::unique_ptr<x86::Fiber> b;
+    a = x86::Fiber::make(
+        [&] {
+            int onStack = 1; // must keep its value across switches
+            order.push_back(onStack);
+            a->switchTo(*b);
+            order.push_back(onStack + 2);
+            a->switchTo(*main);
+            std::abort();
+        },
+        size_t(256) << 10);
+    b = x86::Fiber::make(
+        [&] {
+            order.push_back(2);
+            b->switchTo(*a);
+            std::abort();
+        },
+        size_t(256) << 10);
+    main->switchTo(*a);
+    CHECK(order == std::vector<int>({1, 2, 3}));
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -160,4 +189,5 @@ static const reluva::test::Suite
                                      {"files", [](const std::filesystem::path &) { testWin32Files(); }},
                                      {"serial port", [](const std::filesystem::path &) { testWin32SerialPort(); }},
                                      {"semaphores", [](const std::filesystem::path &) { testWin32Semaphores(); }},
+                                     {"fibers", [](const std::filesystem::path &) { testFibers(); }},
                                  });

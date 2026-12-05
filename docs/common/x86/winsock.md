@@ -51,7 +51,7 @@ Sockets 2, `WS2_32.dll`, built on it, for programs run in the
   `WSAWaitForMultipleEvents`, KERNEL32's events and waits, as Windows
   has them), `WSAEventSelect` and `WSAEnumNetworkEvents` (`FD_READ`,
   `FD_WRITE`, `FD_ACCEPT`, `FD_CONNECT`, `FD_CLOSE`, the event set while
-  one is due, with host threads), and addresses as text
+  one is due, with fibers), and addresses as text
   (`WSAStringToAddressA`, `WSAAddressToStringA`, IPv4). An overlapped
   call is done before it returns, its event set, as Windows may do one;
   a completion routine, `WSAIoctl` and `WSAJoinLeaf` are refused

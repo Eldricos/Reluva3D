@@ -6,11 +6,11 @@
 #include "common/pe.h"
 #include "common/types.h"
 #include "emulation/x86/cpu.h"
+#include "emulation/x86/fiber.h"
 
 #include <array>
 #include <chrono>
 #include <atomic>
-#include <condition_variable>
 #include <cstdio>
 #include <filesystem>
 #include <functional>
@@ -20,7 +20,6 @@
 #include <optional>
 #include <set>
 #include <string>
-#include <thread>
 #include <vector>
 
 namespace reluva::x86 {
@@ -280,7 +279,7 @@ public:
     // Handles.
 
     /**
-     * Kernel objects by handle, for the stand-ins of drives and host threads
+     * Kernel objects by handle, for the stand-ins of drives and threads
      * (below) and the engine's own (a serial port, say): a handle added,
      * its object as a T (null if it isn't one, or there's none), and the
      * handle closed (false if there was none).
@@ -356,7 +355,7 @@ public:
      * read from there first. Types: 3 a fixed disk, 5 a CD-ROM. The first
      * drive added puts the stand-ins for files, folders and drives of their
      * own in place of those above, with handles (addHandle); and devices
-     * (openSerialPort) and overlapped reads, which need host threads.
+     * (openSerialPort) and overlapped reads, which need useFibers().
      */
     struct Drive {
         char letter = 'C';
@@ -400,15 +399,15 @@ public:
     /**
      * For a whole program whose threads wait on each other (events,
      * mutexes, the multimedia timer), instead of the turns below: each of
-     * its threads runs on a host thread of its own, one at a time, and
+     * its threads runs on a fiber of its own, one at a time, and
      * they change over when one waits and every `slice` instructions
-     * (Cpu::setSlice). useHostThreads() puts their stand-ins (threads,
+     * (Cpu::setSlice). useFibers() puts their stand-ins (threads,
      * waits, events, mutexes, critical sections, TLS, Sleep, timeSetEvent,
      * ExitProcess) in place of the others; run() then runs the program.
      */
     ///@{
-    void useHostThreads();
-    bool hostThreads() const { return _hostThreads; }
+    void useFibers();
+    bool fibers() const { return _fibers; }
     ///@}
     /**
      * Runs an executable's start-up (its entry point, which never returns)
@@ -416,14 +415,14 @@ public:
      * threads it starts: its exit code if it did, else why it stopped.
      */
     Error run(const Module &exe, uint32_t &exitCode);
-    /** A thread of the program, on a host thread of its own. */
+    /** A thread of the program, on a fiber of its own. */
     struct Thread : KernelObject {
         uint32_t id = 0;
         uint32_t stackTop = 0;
         uint32_t tib = 0;
         Cpu::Context context;
-        std::function<uint32_t()> body; // runs on its host thread
-        std::thread host;
+        std::function<uint32_t()> body; // runs on its fiber
+        std::unique_ptr<Fiber> fiber;
         bool started = false;
         bool finished = false;
         // TerminateThread, ExitThread
@@ -438,9 +437,6 @@ public:
         uint64_t waitUntil = 0;
         std::string name;
         uint64_t instructions = 0; // run on it, up to its last turn's end
-        // Notified when its turn comes (one each, so a change of thread
-        // wakes only the host thread whose turn it is).
-        std::condition_variable turn;
     };
     /**
      * A thread running `body` (which calls into the emulated code), with a
@@ -451,7 +447,7 @@ public:
     std::shared_ptr<Thread> createThread(std::function<uint32_t()> body, bool suspended, std::string name);
     /** Takes one from the thread's suspend count. */
     void resumeThread(Thread &t);
-    /** The thread running, or null if none runs on a host thread. */
+    /** The thread running, or null if none runs on a fiber. */
     Thread *currentThread() const { return _running; }
     /**
      * From the running thread: waits until `ready` is true or `timeoutMs`
@@ -764,12 +760,13 @@ private:
     std::map<uint32_t, PendingRead> _pendingReads;
 
     // Host threads (win32_threads.cpp).
-    bool _hostThreads = false;
+    bool _fibers = false;
     bool setHostEvent(uint32_t handle); // an event of theirs (setEvent)
     void addThreadStandIns();
     // Hands the processor to the next thread that can run (or keeps it).
     bool schedule(std::unique_lock<std::mutex> &lock);
-    void runThread(std::shared_ptr<Thread> t);
+    void runThread(Thread &t);
+    void switchFiber(std::unique_lock<std::mutex> &lock, Thread &from, Thread &to);
     void exitAll(std::unique_lock<std::mutex> &lock);
     uint32_t allocTib(uint32_t stackTop, uint32_t stackBottom, uint32_t id);
     std::vector<std::shared_ptr<Thread>> _threads;

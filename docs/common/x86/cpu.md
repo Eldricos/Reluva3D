@@ -77,7 +77,7 @@ for the cache's blocks is [jit.md](jit.md).
   Windows 95 and 98 allow: its reads give 0, its writes still fault. A
   read there in the cache's native code is run again by the interpreter.
 - **Threads switched at any instruction** (`Cpu::setSlice`,
-  `saveContext`, `loadContext`): for host threads (windows.md), every
+  `saveContext`, `loadContext`): for fibers (windows.md), every
   `slice` instructions the run calls back between two instructions,
   where another thread may take the processor; the context saved holds
   the registers, the x87 and MMX state, the segment selectors and where

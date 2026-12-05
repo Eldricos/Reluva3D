@@ -1648,7 +1648,7 @@ for a branch made before it:
   exact FILD/FISTP (kept through the cache's FXCH and FST by
   `Cpu::exactX87`), the readable first page, threads switched at any
   instruction; and, as modes the game turns on, drives
-  (`Win32Process::addDrive`) and host threads (`useHostThreads`), so the
+  (`Win32Process::addDrive`) and fibers (`useFibers`), so the
   other engines' programs see the stand-ins they had
   ([docs/common/x86/](../../../../common/x86/README.md)).
 - **What changed for the game.** The x87 unit's transcendental

@@ -1687,7 +1687,7 @@ static void testMoreStandIns(const std::filesystem::path &tmp) {
 static void testWinsock2() {
     x86::Cpu cpu(32u << 20);
     x86::Win32Process process(cpu);
-    process.useHostThreads();
+    process.useFibers();
     x86::Winsock::Options options;
     options.sockets = net::systemSockets();
     x86::Winsock winsock(process, options);

@@ -115,7 +115,7 @@ Error Patcher::run(uint32_t &exitCode) {
     std::filesystem::copy_file(*rtp, _scratch / "SFC2.RTP", std::filesystem::copy_options::overwrite_existing, ec);
     process.setCommandLine("patch.exe C:\\ D:\\SFC2.RTP");
     // Its waits and mutexes, as the game's.
-    process.useHostThreads();
+    process.useFibers();
     process.output = [this](const std::string &text) {
         if (output)
             output(text);

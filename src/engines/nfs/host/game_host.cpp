@@ -61,9 +61,9 @@ GameHost::GameHost(GameFolders folders, Options options) : _folders(std::move(fo
     _cpu->reportMmx = _options.mmx;
     _cpu->exactX87 = true; // its memcpy copies 8 bytes at a time through FILD and FISTP
     // An EXE is loaded (0x400000 kept clear for it); its threads wait on
-    // each other, so they run on host threads of their own.
+    // each other, so they run on fibers of their own.
     _process = std::make_unique<x86::Win32Process>(*_cpu, "nfs3.exe", true);
-    _process->useHostThreads();
+    _process->useFibers();
     _process->output = [this](const std::string &s) { say("[program] " + s); };
     if (_options.instructionsPerMs) {
         const uint64_t perMs = _options.instructionsPerMs;

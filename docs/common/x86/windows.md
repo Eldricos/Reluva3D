@@ -279,13 +279,16 @@ a host folder:
   nothing there is left pending, its event signalled when there is, the
   bytes taken by `GetOverlappedResult`.
 
-### Host threads (`useHostThreads`)
+### Fibers (`useFibers`)
 
 For a whole program whose threads wait on each other, instead of the
 turns above. The program's threads take turns on the one processor. Each
-runs on a host thread of its own, with its own stack and information
-block; only the one holding the turn runs, and the processor's context
-(`Cpu::saveContext`) changes with it. As on Windows:
+runs on a fiber of its own (`src/emulation/x86/fiber.h`: ucontext on
+Linux and macOS, Windows' own fibers there), with its own stack and
+information block, all on the caller's host thread; only the one holding
+the turn runs, and the processor's context (`Cpu::saveContext`) changes
+with it. Being on one host thread, the whole program is copied by a
+`fork()`. As on Windows:
 
 - the runnable thread of highest priority runs, in turn with those of
   the same priority;
@@ -294,7 +297,7 @@ block; only the one holding the turn runs, and the processor's context
   instructions (`slice`), so that a thread polling a variable lets the
   others run.
 
-`useHostThreads` puts their stand-ins in place: threads, events, mutexes,
+`useFibers` puts their stand-ins in place: threads, events, mutexes,
 semaphores, critical sections, the waits, thread-local storage (the TLS array at the
 block's 0xE10, as Windows 95's), `Sleep`, `ExitProcess`, and the
 multimedia timer (`timeSetEvent`), whose callbacks run on one timer

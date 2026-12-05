@@ -920,8 +920,8 @@ has it ([directx.md](../../../../../common/x86/directx.md))
   title gives the frames the game shows a second, counted each second.
   Closing the window or Ctrl+F5 asks first, then stops the program.
 - **`GameProcess`** (`src/engines/sfc/host/game_process.h`): a
-  `Win32Process` with the install as `C:\SFC2\`, read-only; host threads
-  (`useHostThreads`); the shared DirectDraw, Direct3D 7 and DirectInput
+  `Win32Process` with the install as `C:\SFC2\`, read-only; its threads on fibers
+  (`useFibers`); the shared DirectDraw, Direct3D 7 and DirectInput
   stand-ins, the rest of Windows the game asks for among them (global
   memory, locales, INI files, menus, GDI's text:
   [windows.md](../../../../../common/x86/windows.md)), which the

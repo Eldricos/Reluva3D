@@ -356,9 +356,9 @@ public:
 
     /**
      * Everything a thread of the program has of its own, for running
-     * several on the one processor, each on a host thread of its own, one
-     * at a time, the context swapped when they change over (Win32Process's
-     * host threads). Natives that wait swap it themselves; the others
+     * several on the one processor, each on a fiber of its own, one at a
+     * time, the context swapped when they change over (Win32Process's
+     * fibers). Natives that wait swap it themselves; the others
      * change over between two instructions, every `length` instructions:
      * `fn` is called there, and returning false ends the run with
      * stopMessage.

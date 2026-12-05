@@ -2,16 +2,17 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Threads, waiting and the multimedia timer. The program's threads take
-// turns on the one processor: each runs on a host thread of its own, and
-// only the one holding the turn runs. They change over when one waits (a
-// wait, Sleep, an event), and every few thousand instructions, so that a
-// thread polling a variable lets the others on. From the behaviour
-// Microsoft documents for these functions.
+// turns on the one processor: each runs on a fiber of its own, on the
+// caller's host thread, and only the one holding the turn runs. They change
+// over when one waits (a wait, Sleep, an event), and every few thousand
+// instructions, so that a thread polling a variable lets the others on.
+// From the behaviour Microsoft documents for these functions.
 
 #include "emulation/x86/win32.h"
 
 #include <algorithm>
 #include <chrono>
+#include <thread>
 
 namespace reluva::x86 {
 
@@ -23,6 +24,9 @@ constexpr uint32_t kCurrentProcess = 0xffffffffu;
 constexpr uint32_t kWaitTimeout = 0x102;
 constexpr uint32_t kWaitFailed = 0xffffffffu;
 constexpr uint32_t kThreadStack = 1u << 20;
+// The host's stack under each thread's: what the stand-ins and the
+// processor's nested calls use.
+constexpr size_t kFiberStack = size_t(8) << 20;
 
 struct EventObject : KernelObject {
     bool manualReset = false;
@@ -46,10 +50,10 @@ uint64_t Win32Process::now() const {
     return milliseconds();
 }
 
-void Win32Process::useHostThreads() {
-    if (_hostThreads)
+void Win32Process::useFibers() {
+    if (_fibers)
         return;
-    _hostThreads = true;
+    _fibers = true;
     _cpu.write32(_tib + 0x2c, _tib + 0xe10); // the TLS array (as Windows 95's)
     addThreadStandIns();
 }
@@ -98,11 +102,11 @@ bool Win32Process::setHostEvent(uint32_t handle) {
 
 std::shared_ptr<Win32Process::Thread> Win32Process::createThread(std::function<uint32_t()> body, bool suspended,
                                                                  std::string name) {
-    // Threads that have ended give back their host thread and memory.
+    // Threads that have ended give back their fiber and memory.
     for (auto it = _threads.begin(); it != _threads.end();) {
         Thread &old = **it;
-        if (old.finished && old.host.joinable()) {
-            old.host.join();
+        if (old.finished && old.fiber && &old != _running) {
+            old.fiber.reset();
             _arena->free(old.stackTop - kThreadStack);
             _arena->free(old.tib);
             it = _threads.erase(it);
@@ -122,7 +126,8 @@ std::shared_ptr<Win32Process::Thread> Win32Process::createThread(std::function<u
     t->context.fsBase = t->tib;
     t->context.sreg = _cpu.sreg;
     _threads.push_back(t);
-    t->host = std::thread([this, t] { runThread(t); });
+    // The thread owns its fiber, which so holds it by pointer.
+    t->fiber = Fiber::make([this, self = t.get()] { runThread(*self); }, kFiberStack);
     return t;
 }
 
@@ -131,21 +136,22 @@ void Win32Process::resumeThread(Thread &t) {
         --t.suspendCount;
 }
 
-void Win32Process::runThread(std::shared_ptr<Thread> t) {
+void Win32Process::runThread(Thread &t) {
+    // First switched to when its turn comes.
     std::unique_lock<std::mutex> lock(_mutex);
-    t->turn.wait(lock, [&] { return _running == t.get(); });
-    _cpu.loadContext(t->context);
-    t->started = true;
+    _cpu.loadContext(t.context);
+    t.started = true;
     uint32_t code = 0;
-    if (!_exiting && !t->terminate) {
+    if (!_exiting && !t.terminate) {
         lock.unlock();
-        code = t->body();
+        code = t.body();
         lock.lock();
     }
-    t->finished = true;
-    if (!t->exitRequested)
-        t->exitCode = code;
-    schedule(lock);
+    t.finished = true;
+    if (!t.exitRequested)
+        t.exitCode = code;
+    schedule(lock); // never comes back: the main thread is always there to switch to
+    std::abort();
 }
 
 bool Win32Process::schedule(std::unique_lock<std::mutex> &lock) {
@@ -197,12 +203,17 @@ bool Win32Process::schedule(std::unique_lock<std::mutex> &lock) {
     self->instructions += _cpu.executed() - _turnStart;
     _turnStart = _cpu.executed();
     _running = next;
-    next->turn.notify_one();
-    if (self->finished)
-        return false;
-    self->turn.wait(lock, [&] { return _running == self; });
+    switchFiber(lock, *self, *next);
     _cpu.loadContext(self->context);
     return true;
+}
+
+void Win32Process::switchFiber(std::unique_lock<std::mutex> &lock, Thread &from, Thread &to) {
+    // Unlocked across the switch, as the one switched to locks it again
+    // where it left off.
+    lock.unlock();
+    from.fiber->switchTo(*to.fiber);
+    lock.lock();
 }
 
 bool Win32Process::wait(const std::function<bool()> &ready, uint32_t timeoutMs) {
@@ -262,8 +273,7 @@ void Win32Process::exitAll(std::unique_lock<std::mutex> &lock) {
         Thread *self = _running;
         self->context = _cpu.saveContext();
         _running = t.get();
-        t->turn.notify_one();
-        self->turn.wait(lock, [&] { return _running == self; });
+        switchFiber(lock, *self, *t);
         _cpu.loadContext(self->context);
     }
 }
@@ -279,6 +289,7 @@ Error Win32Process::run(const Module &exe, uint32_t &exitCode) {
     main->tib = _tib;
     main->started = true;
     main->name = "main";
+    main->fiber = Fiber::ofThisThread();
     _threads.insert(_threads.begin(), main);
     _running = main.get();
     _cpu.setSlice(slice, [this](Cpu &c) {
@@ -302,9 +313,7 @@ Error Win32Process::run(const Module &exe, uint32_t &exitCode) {
         if (!_failure.empty())
             e = Error::fail(_failure);
     }
-    for (auto &t : _threads)
-        if (t->host.joinable())
-            t->host.join();
+    _threads.clear();
     _cpu.setSlice(0, nullptr);
     _running = nullptr;
     exitCode = _exitCode;
