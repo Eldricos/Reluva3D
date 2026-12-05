@@ -3,6 +3,9 @@
 
 #pragma once
 
+#include "common/pause_clock.h"
+#include "emulation/x86/pause_gate.h"
+
 #include "common/pe.h"
 #include "common/types.h"
 #include "emulation/x86/cpu.h"
@@ -211,6 +214,16 @@ public:
     std::function<void(const std::string &text)> output;
     // Milliseconds for timeGetTime and GetTickCount (default: since start).
     std::function<uint32_t()> milliseconds;
+    /** Request cooperative suspension of guest execution (controller thread).
+     * Only valid after the worker starts; resume or close before joining it.
+     */
+    bool suspendExecution(std::chrono::milliseconds timeout) { return _pauseGate.suspend(timeout); }
+    /** Release a suspension request. */
+    void resumeExecution() { _pauseGate.resume(); }
+    /** Permanently release suspension waits before stopping the worker. */
+    void closeSuspension() { _pauseGate.close(); }
+    /** Worker-only safe execution boundary. */
+    void suspensionCheckpoint();
     /**
      * The milliseconds the main thread has asked to Sleep, in all. It
      * doesn't wait (the other threads run meanwhile, and it goes on), so a
@@ -715,6 +728,8 @@ private:
     uint32_t _heapHandle = 0x7ffe0000; // HeapCreate's handles: never dereferenced
     uint32_t _exceptionFilter = 0;
     uint64_t _startMs = 0;
+    PauseClock _guestClock;
+    PauseGate _pauseGate;
     void addStandIns();
     void addFileStandIns();
     void addSystemStandIns();

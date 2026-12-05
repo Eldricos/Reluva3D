@@ -1449,3 +1449,12 @@ on independent workers: backend-only suspension is explicitly disabled
 until a cooperative virtual-machine pause and virtual-clock contract is
 implemented. The shared pause clock is extracted for deterministic tests
 covering tick zero, repeated requests and consecutive suspension intervals.
+
+The x86 layer now contains a cooperative pause gate with bounded controller
+acknowledgement, cancellation of timed-out requests and shutdown release.
+Win32 execution checks it at instruction slices and scheduler idle boundaries;
+the default virtual Windows clock excludes acknowledged suspension time.
+This is infrastructure only: retail player hosts do not yet invoke the gate,
+custom deterministic/scaled clocks are not yet coordinated, and audio,
+network and native-call wait boundaries require further integration. The
+three retail engines therefore retain their existing pause prohibition.

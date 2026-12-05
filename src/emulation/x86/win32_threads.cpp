@@ -154,6 +154,13 @@ bool Win32Process::schedule(std::unique_lock<std::mutex> &lock) {
             at = i;
     Thread *next = nullptr;
     while (!next) {
+        // Only the current guest thread owns the CPU. Park without the
+        // scheduler lock, including when all guest threads are waiting.
+        if (_pauseGate.requested()) {
+            lock.unlock();
+            suspensionCheckpoint();
+            lock.lock();
+        }
         for (size_t i = 1; i <= _threads.size(); ++i) {
             Thread *t = _threads[(at + i) % _threads.size()].get();
             if (runnable(*t) && (!next || t->priority > next->priority))
@@ -289,6 +296,7 @@ Error Win32Process::run(const Module &exe, uint32_t &exitCode) {
     _threads.insert(_threads.begin(), main);
     _running = main.get();
     _cpu.setSlice(slice, [this](Cpu &c) {
+        suspensionCheckpoint();
         if (onSlice)
             onSlice(c);
         yield();
@@ -313,6 +321,7 @@ Error Win32Process::run(const Module &exe, uint32_t &exitCode) {
         if (t->host.joinable())
             t->host.join();
     _cpu.setSlice(0, nullptr);
+    closeSuspension();
     _running = nullptr;
     exitCode = _exitCode;
     return e;

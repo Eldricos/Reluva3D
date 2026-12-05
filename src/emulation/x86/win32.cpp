@@ -185,7 +185,7 @@ Win32Process::Win32Process(Cpu &cpu, std::string exeName, bool loadsExe, bool st
     : _cpu(cpu), _exeName(std::move(exeName)), _loadsExe(loadsExe) {
     _arena = std::make_unique<Arena>(cpu, 0x10000, cpu.nativeBase() & ~0xfffu);
     _startMs = steadyMs();
-    milliseconds = [this] { return uint32_t(steadyMs() - _startMs); };
+    milliseconds = [this] { return uint32_t(_guestClock.time(steadyMs()) - _startMs); };
 
     // The thread: its stack, and its information block (which FS points
     // at): the exception handler chain's head, the stack's bounds, its own
@@ -559,11 +559,23 @@ Error Win32Process::load(const std::string &name, const std::vector<uint8_t> &fi
     return Error::success();
 }
 
+void Win32Process::suspensionCheckpoint() {
+    _pauseGate.checkpoint([this] { _guestClock.suspend(steadyMs()); },
+                          [this] { _guestClock.resume(steadyMs()); });
+}
+
 Error Win32Process::start(const Module &exe, uint32_t &exitCode) {
     exitCode = 0;
     if (!exe.entry)
         return Error::fail(exe.name + " has no entry point");
-    if (Error e = _cpu.call(exe.entry, {}, exitCode); e)
+    _cpu.setSlice(10000, [this](Cpu &) {
+        suspensionCheckpoint();
+        return true;
+    });
+    const Error e = _cpu.call(exe.entry, {}, exitCode);
+    _cpu.setSlice(0, nullptr);
+    closeSuspension();
+    if (e)
         return Error::fail(exe.name + ": " + e.message);
     return Error::success();
 }

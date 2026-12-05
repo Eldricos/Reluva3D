@@ -3,6 +3,8 @@
 
 #include "gui/library_maintenance.h"
 #include "common/pause_clock.h"
+#include "emulation/x86/pause_gate.h"
+#include <thread>
 #include "gui/desktop_integration.h"
 #include "gui/discord_presence.h"
 #include "tests/support/test.h"
@@ -14,6 +16,31 @@
 namespace {
 using namespace reluva;
 namespace fs = std::filesystem;
+
+void testPauseGate(const fs::path &) {
+    using namespace std::chrono_literals;
+    x86::PauseGate gate;
+    CHECK(!gate.suspend(1ms)); // no worker; request must be withdrawn
+    CHECK(!gate.requested());
+    std::atomic<bool> stop{false};
+    std::atomic<unsigned> freezes{0}, thaws{0};
+    std::thread worker([&] {
+        while (!stop) {
+            gate.checkpoint([&] { ++freezes; }, [&] { ++thaws; });
+            std::this_thread::yield();
+        }
+    });
+    const bool parked = gate.suspend(2s);
+    CHECK(parked);
+    CHECK(freezes == 1 && thaws == 0);
+    gate.resume();
+    // Close must wake a parked worker and reject all later requests.
+    stop = true;
+    gate.close();
+    worker.join();
+    CHECK(freezes == thaws);
+    CHECK(!gate.suspend(1ms));
+}
 
 void testPauseClock(const fs::path &) {
     PauseClock clock;
@@ -445,6 +472,7 @@ void testImport(const fs::path &tmp) {
 static const reluva::test::Suite kSuite("gui.unit.library_maintenance", {
     {"verified copy", testCopy},
     {"pause clock intervals", testPauseClock},
+    {"cooperative pause gate", testPauseGate},
     {"resume cache inputs and ordering", testResumeCache},
     {"profile copy", testProfileCopy},
     {"safe paths", testNames},
