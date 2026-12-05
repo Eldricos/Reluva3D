@@ -619,8 +619,8 @@ void MainMenu::writeOriginal(const SaveGame &save) {
     OriginalGameState state;
     state.dataId = ids.next();
     for (const auto &[name, map] : _maps) {
-        std::unique_ptr<TextObject> layer =
-            map->originalLayer(ids, clock, out.playersId, state.dataId, state.on, state.rings);
+        std::unique_ptr<TextObject> layer = map->originalLayer(ids, clock, out.playersId, state.dataId, state.on,
+                                                               map.get() == _mapScreen ? &state.rings : nullptr);
         if (!layer)
             continue;
         if (map.get() == _mapScreen)

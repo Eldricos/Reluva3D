@@ -412,8 +412,15 @@ std::unique_ptr<TextObject> originalGameData(const OriginalGameState &state, Obj
     }
     TextObject &temporary = addObject(*data, "Temporary Entity Manager", "CTemporaryEntityManager");
     ids.of(temporary);
-    TextObject &rings = array(temporary, "Temporary Entities", state.rings.size());
-    for (const OriginalRing &ring : state.rings) {
+    // In the order chosen: a chosen officer's Handle is their ring's place.
+    std::vector<const OriginalRing *> held;
+    for (const std::string &member : state.chosen)
+        for (const OriginalRing &ring : state.rings)
+            if (ring.member == member)
+                held.push_back(&ring);
+    TextObject &rings = array(temporary, "Temporary Entities", held.size());
+    for (const OriginalRing *ringOf : held) {
+        const OriginalRing &ring = *ringOf;
         TextObject &entity = addObject(rings, "Temporary Entity", "CTemporaryEntity");
         addValue(entity, "Object ID", ring.id);
         addValue(entity, "Temporary Part", ring.part);

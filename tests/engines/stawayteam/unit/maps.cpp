@@ -1128,7 +1128,7 @@ void testWrittenOriginal(const std::filesystem::path &tmp) {
     out.playersId = ids.next();
     OriginalGameState state;
     state.dataId = ids.next();
-    out.maps.push_back(screen.originalLayer(ids, 100.0, out.playersId, state.dataId, state.on, state.rings));
+    out.maps.push_back(screen.originalLayer(ids, 100.0, out.playersId, state.dataId, state.on, &state.rings));
     CHECK(out.maps.back() != nullptr && state.on.count("Ann") == 1 && state.rings.size() == 1);
     out.players.push_back(state.on["Ann"]);
     state.roster = {ann};

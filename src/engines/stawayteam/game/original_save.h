@@ -118,12 +118,14 @@ Error writeOriginalGame(const std::filesystem::path &dsc, OriginalSaveOut &save)
 std::filesystem::path freeOriginalSavePath(const std::filesystem::path &folder);
 
 /**
- * An officer's selection ring as the program keeps one: a part of its own
- * on the map, held by the game data's Temporary Entity Manager.
+ * A chosen officer's selection ring as the program keeps one: a part of
+ * its own on the map, held by the game data's Temporary Entity Manager at
+ * the officer's Handle.
  */
 struct OriginalRing {
-    std::string id;   // the manager's CTemporaryEntity's Object ID
-    std::string part; // a reference to the ring's part
+    std::string member; // the officer's team member id
+    std::string id;     // the manager's CTemporaryEntity's Object ID
+    std::string part;   // a reference to the ring's part
 };
 
 /** What a save's CStarTrekSaveData is made from (originalGameData). */
@@ -132,7 +134,7 @@ struct OriginalGameState {
     std::vector<TeamMember> roster;        // the game's officers, in the roster's order
     std::vector<std::string> team;         // the team's, by their ids, in the team's order
     std::map<std::string, std::string> on; // a team member's id: the reference to their part
-    std::vector<OriginalRing> rings;       // the officers' on the maps
+    std::vector<OriginalRing> rings;       // those chosen
     std::vector<std::string> chosen;       // ids of those chosen
     Campaign campaign;
     std::string mission;     // "Mission 03/Mission 03"

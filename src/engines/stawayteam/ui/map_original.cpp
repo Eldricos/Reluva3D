@@ -38,7 +38,7 @@ constexpr float kTurn = 6.28318531f;
 std::unique_ptr<TextObject> MapScreen::originalLayer(ObjectIds &ids, double clock, const std::string &playersId,
                                                      const std::string &dataId,
                                                      std::map<std::string, std::string> &teamParts,
-                                                     std::vector<OriginalRing> &rings) {
+                                                     std::vector<OriginalRing> *rings) {
     if (!_map.object)
         return nullptr;
     std::map<const TextObject *, TextObject *> copies;
@@ -64,7 +64,7 @@ std::unique_ptr<TextObject> MapScreen::originalLayer(ObjectIds &ids, double cloc
         if (!part)
             continue;
         // The program's temporary parts (an officer's selection ring) go
-        // too: each officer's is written anew with them.
+        // too: each chosen officer's is written anew with them.
         const PartState &state = _partStates[i];
         if (state.deleted || _map.parts[i].name == "Temporary Entity") {
             gone.push_back(part);
@@ -254,54 +254,57 @@ std::unique_ptr<TextObject> MapScreen::originalLayer(ObjectIds &ids, double cloc
         addValue(part, "Replacement Model", "!Unknown Model");
         addValue(part, "Old Model", "!Unknown Model");
         addValue(part, "Group Name", o.group);
-        // Their selection ring, which the program can't load an officer
-        // without, as it makes one: listening to them, and they to it.
-        TextObject &ring = addObject(*tree, "Level Part", "CEntityAnimatedClient");
-        ids.of(ring);
-        addValue(ring, "Name", "Temporary Entity");
-        addValue(ring, "Child List", "");
-        addValue(ring, "Visible", "1");
-        addValue(ring, "Collideable", "0");
-        addValue(ring, "Half Height", "0");
-        addValue(ring, "Full Height", "1");
-        for (const char *key : {"Tries To Collide", "Has Hit Points", "Stationary"})
-            addValue(ring, key, "0");
-        addValue(ring, "Active", "1");
-        for (const char *key : {"Is Temporarily Excluded", "Is Marked For Deletion", "Occludes Sound"})
-            addValue(ring, key, "0");
-        addValue(ring, "AI", "");
-        array(ring, "Activity", 0);
-        addValue(ring, "Category", "");
-        addValue(ring, "Current Target", "");
-        addValue(ring, "Targeting Point", point(0.0f, 0.0f));
-        TextObject &ringBroadcaster = addObject(ring, "Broadcaster", "CBroadcaster");
-        ids.of(ringBroadcaster);
-        const OriginalRing &kept = rings.emplace_back(OriginalRing{ids.next(), ids.ref(ring)});
-        addValue(array(ringBroadcaster, "Listener", 1), "Listener", kept.id + " (CTemporaryEntity)");
-        addValue(ring, "Model", "Interface/Selection");
-        addValue(ring, "Position X", number(o.x));
-        addValue(ring, "Position Y", number(o.y));
-        addValue(ring, "Rendering Height", "0");
-        addValue(ring, "Rendering Height Float", "0");
-        addValue(ring, "Cur Sequence", "Walk");
-        addValue(ring, "Cur Damage", "0");
-        addValue(ring, "Destroyed Action", "");
-        addValue(ring, "Default Death Type", "!None");
-        addValue(ring, "Show Health If Player", "1");
-        for (const char *key :
-             {"Play Ratio", "Facing Angle", "Start FacingAngle", "Updates Since Relocate", "Current Frame"})
-            addValue(ring, key, "0");
-        addValue(ring, "Created By", ids.ref(part));
-        TextObject &ringBehaviors = addObject(ring, "BehaviorStack", "CEntityBehaviorStack");
-        ids.of(ringBehaviors);
-        addValue(ringBehaviors, "InProcess", "0");
-        addValue(ringBehaviors, "Blocking Priority", "Idle");
-        array(ringBehaviors, "BehaviorList", 0);
-        addValue(ring, "Has Seperate Upper Body", "0");
-        array(ring, "Render Effect List", 0);
-        addValue(ring, "Remote Player Model", "Interface/Remote Player Selection");
-        addValue(listening, "Listener", ids.ref(ring));
-        listening.fields.front().value = std::to_string(listening.items().size());
+        // Their selection ring, if chosen, as the program makes one:
+        // listening to them, and they to it. It can't load a chosen
+        // officer without one.
+        if (o.chosen && rings) {
+            TextObject &ring = addObject(*tree, "Level Part", "CEntityAnimatedClient");
+            ids.of(ring);
+            addValue(ring, "Name", "Temporary Entity");
+            addValue(ring, "Child List", "");
+            addValue(ring, "Visible", "1");
+            addValue(ring, "Collideable", "0");
+            addValue(ring, "Half Height", "0");
+            addValue(ring, "Full Height", "1");
+            for (const char *key : {"Tries To Collide", "Has Hit Points", "Stationary"})
+                addValue(ring, key, "0");
+            addValue(ring, "Active", "1");
+            for (const char *key : {"Is Temporarily Excluded", "Is Marked For Deletion", "Occludes Sound"})
+                addValue(ring, key, "0");
+            addValue(ring, "AI", "");
+            array(ring, "Activity", 0);
+            addValue(ring, "Category", "");
+            addValue(ring, "Current Target", "");
+            addValue(ring, "Targeting Point", point(0.0f, 0.0f));
+            TextObject &ringBroadcaster = addObject(ring, "Broadcaster", "CBroadcaster");
+            ids.of(ringBroadcaster);
+            const OriginalRing &kept = rings->emplace_back(OriginalRing{m.id, ids.next(), ids.ref(ring)});
+            addValue(array(ringBroadcaster, "Listener", 1), "Listener", kept.id + " (CTemporaryEntity)");
+            addValue(ring, "Model", "Interface/Selection");
+            addValue(ring, "Position X", number(o.x));
+            addValue(ring, "Position Y", number(o.y));
+            addValue(ring, "Rendering Height", "0");
+            addValue(ring, "Rendering Height Float", "0");
+            addValue(ring, "Cur Sequence", "Walk");
+            addValue(ring, "Cur Damage", "0");
+            addValue(ring, "Destroyed Action", "");
+            addValue(ring, "Default Death Type", "!None");
+            addValue(ring, "Show Health If Player", "1");
+            for (const char *key :
+                 {"Play Ratio", "Facing Angle", "Start FacingAngle", "Updates Since Relocate", "Current Frame"})
+                addValue(ring, key, "0");
+            addValue(ring, "Created By", ids.ref(part));
+            TextObject &ringBehaviors = addObject(ring, "BehaviorStack", "CEntityBehaviorStack");
+            ids.of(ringBehaviors);
+            addValue(ringBehaviors, "InProcess", "0");
+            addValue(ringBehaviors, "Blocking Priority", "Idle");
+            array(ringBehaviors, "BehaviorList", 0);
+            addValue(ring, "Has Seperate Upper Body", "0");
+            array(ring, "Render Effect List", 0);
+            addValue(ring, "Remote Player Model", "Interface/Remote Player Selection");
+            addValue(listening, "Listener", ids.ref(ring));
+            listening.fields.front().value = std::to_string(listening.items().size());
+        }
 
         teamParts[m.id] = ids.ref(part);
         officerParts[i] = &part;

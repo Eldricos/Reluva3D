@@ -772,15 +772,21 @@ one, not yet loaded by the program *(inferred)*:
   Points, as dying sets it (`0x495419`); its `CBorgAI` in `Dead`, its
   sequence `Dead`, not collided with, as neither retail save has one
   *(guessed)*.
-- **Each officer's selection ring**, as the retail save has one for
-  each officer on a map: a `CEntityAnimatedClient` named `Temporary
-  Entity` (model `Interface/Selection`, sequence `Walk`) where they
-  stand, `Created By` them and among their listeners, its own listener a
-  `CTemporaryEntity` in the game data's `Temporary Entity Manager` (`Ref
-  Count` 1, `Active Count` 0). The program crashed loading a save with
-  none, and with only seven empty manager entries, but loaded one with
-  linked rings, and one whose rings named no officer. A map's rings as
-  read are left out, and Reluva makes its own.
+- **Each chosen officer's selection ring**, as the retail save has one
+  for each of the four chosen: a `CEntityAnimatedClient` named
+  `Temporary Entity` (model `Interface/Selection`, sequence `Walk`)
+  where they stand, `Created By` them and among their listeners, its own
+  listener a `CTemporaryEntity` in the game data's `Temporary Entity
+  Manager` (`Ref Count` 1, `Active Count` 0). The manager holds them in
+  the order chosen: an officer's `Handle` in the `Selected List` is their
+  ring's place in it *(inferred)*, as in the retail save each Handle's
+  entry is the ring its officer made, and a save whose rings were in the
+  team's order showed the chosen officer without one. The program
+  crashed loading a save with none, and with only seven empty manager
+  entries, but loaded one with linked rings, and one whose rings named
+  no officer. A ring for an officer not chosen stayed on the ground,
+  ownerless. A map's rings as read are left out, and Reluva makes its
+  own.
 - **The `Roster`** as its files have it: in both retail saves, each
   officer's items are their starting roster's list, those not yet found
   and those on the team too; what an officer carries is on their part.
