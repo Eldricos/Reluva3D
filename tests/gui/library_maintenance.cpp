@@ -414,6 +414,14 @@ void testPresence() {
     CHECK(discord::activityReply(R"({"cmd":"SET_ACTIVITY","nonce":"7","evt":null})", "7") ==
           discord::Reply::kAccepted);
     CHECK(discord::activityReply(R"({"cmd":"SET_ACTIVITY","nonce":"8"})", "7") == discord::Reply::kUnrelated);
+    CHECK(discord::activityReply(R"({"cmd":"SET_ACTIVITY","nonce":"7","evt":"READY"})", "7") ==
+          discord::Reply::kUnrelated);
+    CHECK(discord::activityReply(R"({"cmd":"SET_ACTIVITY","nonce":"7","evt":false})", "7") ==
+          discord::Reply::kUnrelated);
+    CHECK(discord::activityReply(R"({"cmd":"SET_ACTIVITY","nonce":"7","evt":null,"evt":null})", "7") ==
+          discord::Reply::kUnrelated);
+    CHECK(discord::activityReply(R"({"cmd":"OTHER","nonce":"7","evt":"ERROR"})", "7") ==
+          discord::Reply::kUnrelated);
     CHECK(discord::activityReply(R"({"cmd":"SET_ACTIVITY","evt":"ERROR","nonce":"7"})", "7") ==
           discord::Reply::kRejected);
     CHECK(discord::activityReply(R"({"data":{"nonce":"7"},"cmd":"SET_ACTIVITY"})", "7") ==

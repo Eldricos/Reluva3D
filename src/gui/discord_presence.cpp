@@ -258,7 +258,9 @@ class Envelope {
 public:
     explicit Envelope(std::string_view body) : _body(body) {}
 
-    bool read(std::string_view field, std::string &value) {
+    bool read(std::string_view field, std::string &value, bool *isNull = nullptr) {
+        if (isNull)
+            *isNull = false;
         if (!take('{'))
             return false;
         bool found = false;
@@ -275,8 +277,12 @@ public:
                 if (peek() == '"') {
                     if (!string(value))
                         return false;
-                } else if (!skip(0)) {
-                    return false;
+                } else {
+                    const bool nullValue = peek() == 'n' && _body.substr(_pos).starts_with("null");
+                    if (!skip(0))
+                        return false;
+                    if (isNull)
+                        *isNull = nullValue;
                 }
             } else if (!skip(0)) {
                 return false;
@@ -416,9 +422,15 @@ bool readyReply(const std::string &body) {
 Reply activityReply(const std::string &body, const std::string &nonce) {
     if (nonce.empty() || envelopeField(body, "nonce") != nonce)
         return Reply::kUnrelated;
-    if (eventField(body) == "ERROR")
+    if (envelopeField(body, "cmd") != "SET_ACTIVITY")
+        return Reply::kUnrelated;
+    std::string event;
+    bool isNull = false;
+    if (!Envelope(body).read("evt", event, &isNull))
+        return Reply::kUnrelated;
+    if (event == "ERROR")
         return Reply::kRejected;
-    return envelopeField(body, "cmd") == "SET_ACTIVITY" ? Reply::kAccepted : Reply::kUnrelated;
+    return isNull ? Reply::kAccepted : Reply::kUnrelated;
 }
 
 Status exchange(SessionTransport &channel, const std::string &appId, uint32_t pid, const std::string &game,
