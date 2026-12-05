@@ -897,6 +897,21 @@ non-cooperating mutation between checks and publication. Generic main
 and profile persistence and quarantine still need external coordination.
 Native checks pending.
 
+### Larger bounded exact save completion evidence
+
+Raise the separate receipt evidence budget from 1 MiB to 12 MiB and
+managed receipt INI budget to 32 MiB, within the existing Config upper
+limit. Preserve the v1 length-framed exact bytes and hexadecimal
+encoding, rather than substitute a weak digest or introduce an
+unreviewed cryptographic implementation. Apply the same limits to
+publication, inspection and reconciliation; compute reconciliation
+hex evidence once. Repeat output directory identity and receipt
+snapshot checks after inspection. Fixture publishes and verifies
+output above the old 1 MiB cap and rejects altered reviewed bytes.
+These are provisional resource limits, not streaming or unbounded
+large-save evidence. Exact bytes remain stored in private management
+files. Native tests and style pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

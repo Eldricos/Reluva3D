@@ -697,13 +697,14 @@ struct ContentSaveReceipt {
 namespace contentStorageDetail {
 
 // Store exact bytes rather than treating a weak digest as identity evidence.
-// The optional receipt has a separate, deliberately small resource budget.
+// The separate evidence budget leaves room for hexadecimal encoding and INI
+// framing within the managed receipt limit. Format v1 remains unchanged.
 inline Error encodeSaveReceipt(const ContentSaveReceipt &receipt, const std::filesystem::path &source,
                                const std::filesystem::path &destination,
                                const std::vector<ContentSaveCopyEntry> &reviewed, std::string &out) {
     if (!validLocalContentId(receipt.operationId) || reviewed.empty() || reviewed.size() > 10000)
         return Error::fail("Invalid save completion receipt request");
-    constexpr size_t limit = 1024 * 1024;
+    constexpr size_t limit = kSaveReceiptEvidenceLimit;
     std::string next = "reluva-save-completion-v1\n";
     const auto append = [&](std::string_view value) {
         if (value.size() > limit || next.size() > limit - value.size() || limit - next.size() - value.size() < 32)
@@ -792,8 +793,9 @@ inline ConfigReconcileResult reconcileSaveCompletionReceipt(
         return blocked(std::move(e));
     if (Error e = inspectPublishedSaveMigration(destination, sources, reviewed, byteLimit))
         return blocked(std::move(e));
+    const auto encoded = contentStorageDetail::receiptHex(evidence);
     const auto validate = [&](const Config &file) -> Error {
-        if (file.get("completion", "evidence") != contentStorageDetail::receiptHex(evidence) ||
+        if (file.get("completion", "evidence") != encoded ||
             file.get("completion", "volume") != std::to_string(identity.first) ||
             file.get("completion", "object") != std::to_string(identity.second))
             return Error::fail("Receipt transaction does not match reviewed operation");
@@ -804,7 +806,7 @@ inline ConfigReconcileResult reconcileSaveCompletionReceipt(
             return Error::fail("Receipt transaction destination identity changed");
         return inspectPublishedSaveMigration(destination, sources, reviewed, byteLimit);
     };
-    return Config::reconcileSaveTransactionDetailed(receipt.path, kProfileIniLimit,
+    return Config::reconcileSaveTransactionDetailed(receipt.path, kSaveReceiptIniLimit,
                                                      IniValueEncoding::kManaged, validate);
 }
 
@@ -823,7 +825,7 @@ inline Error inspectSaveCompletionReceipt(const ContentSaveReceipt &receipt, con
     Config file;
     if (Error e = Config::checkNoPendingTransaction(receipt.path))
         return e;
-    if (Error e = file.loadStrict(receipt.path, false, kProfileIniLimit, IniValueEncoding::kManaged))
+    if (Error e = file.loadStrict(receipt.path, false, kSaveReceiptIniLimit, IniValueEncoding::kManaged))
         return e;
     if (Error e = file.checkRecoverableSnapshot())
         return e;
@@ -834,7 +836,14 @@ inline Error inspectSaveCompletionReceipt(const ContentSaveReceipt &receipt, con
         file.get("completion", "volume") != std::to_string(identity.first) ||
         file.get("completion", "object") != std::to_string(identity.second))
         return Error::fail("Save completion receipt does not match reviewed operation");
-    return inspectPublishedSaveMigration(destination, sources, reviewed, byteLimit);
+    if (Error e = inspectPublishedSaveMigration(destination, sources, reviewed, byteLimit))
+        return e;
+    std::pair<uint64_t, uint64_t> current;
+    if (Error e = contentStorageDetail::directoryIdentity(destination, current))
+        return e;
+    if (current != identity)
+        return Error::fail("Receipt destination changed during inspection");
+    return file.checkRecoverableSnapshot();
 }
 
 namespace contentStorageDetail {
@@ -910,7 +919,7 @@ inline ContentSavePublicationResult publishContentSaveMigration(
             return refused(std::move(e));
         if (Error e = Config::checkNoPendingTransaction(receipt->path))
             return refused(std::move(e));
-        if (Error e = completion.loadStrict(receipt->path, true, kProfileIniLimit, IniValueEncoding::kManaged))
+        if (Error e = completion.loadStrict(receipt->path, true, kSaveReceiptIniLimit, IniValueEncoding::kManaged))
             return refused(std::move(e));
         if (completion.loadedFile())
             return refused(Error::fail("Save completion receipt already exists"));
