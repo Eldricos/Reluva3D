@@ -182,10 +182,16 @@ std::optional<std::array<std::string, 2>> ObjectNames::find(const Attractions::A
 // "InvenTiVe World", whose old name is "Mad Worlds Of Invention"; its log
 // flume's settings add "Flume" to the old "Hammer Fluge Log Ride"
 // (inferred). By world ("" any) and the settings' name, lower case.
-constexpr std::array<std::array<const char *, 3>, 3> kOldNames{{
+// The gates are lettered with the park's name, its world's, as both
+// recordings show them ("LAND OF" over "Invention"): the pairs just before
+// each world's "Bus".
+constexpr std::array<std::array<const char *, 3>, 6> kOldNames{{
     {"", "chips shop", "fries shop"},
     {"science", "tv sim", "mad worlds of invention"},
     {"", "hammer fluge log flume ride", "hammer fluge log ride"},
+    {"science", "gates", "land of invention"},
+    {"water", "gates", "polar zone"},
+    {"arabian", "gates", "arabian nights"},
 }};
 
 // The photo kiosks' settings name them "Bellow Photo" and "Photo Booth",
@@ -193,6 +199,14 @@ constexpr std::array<std::array<const char *, 3>, 3> kOldNames{{
 // OBJECT_NAMES' string 2.
 std::array<std::string, 2> ObjectNames::lines(const Attractions::Attraction &a) const {
     std::string own = a.photo ? "photo kiosk" : lower(a.name);
+    // The toilets' and the bins' settings name them otherwise ("Small
+    // Toilet", "Time Tunnel Litter Bin"); the game's Buy Facility list
+    // shows "Bathroom - Female", "Bathroom - Male" and "Trash Bin", the
+    // pairs whose old names are these.
+    if (a.relief && a.gender)
+        own = a.gender == 2 ? "female bathroom" : "male bathroom";
+    else if (a.holdsLitter)
+        own = "trash bin";
     if (has(own, "speaker"))
         return split(a.name);
     const size_t at = a.folder.find('/');

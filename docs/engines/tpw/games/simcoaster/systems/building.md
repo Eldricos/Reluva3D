@@ -77,7 +77,15 @@ recording as "InvenTiVe World" *(confirmed)*, whose old name is "Mad
 Worlds Of Invention"; its log flume's settings, "Hammer Fluge Log Flume
 Ride", add "Flume" to the old "Hammer Fluge" "Log Ride", Splashomatic
 *(inferred)*. The recording's Fries Shop is Land of Invention's "Chips
-Shop" *(confirmed)*, the old "Fries" "Shop", in every world. A few others
+Shop" *(confirmed)*, the old "Fries" "Shop", in every world. The second
+recording's Buy Facility list shows the toilets as "Bathroom - Female"
+and "Bathroom - Male" and the bin as "Trash Bin" *(confirmed)*, whose
+settings name them "Small Toilet" (by `Info.GenderSpecific`, 2 a girls',
+1 a boys') and "Time Tunnel Litter Bin": the pairs whose old names are
+"Female" "Bathroom", "Male" "Bathroom" and "Trash Bin". And the gates
+are lettered with the park's name, the pair before each world's "Bus":
+"LAND OF" over "Invention", "POLAR" "Zone", "ARABIAN" "Nights", as both
+recordings show Land of Invention's *(confirmed)*. A few others
 match none and keep their settings' names. The four
 loudspeakers of a world all have the settings' name "Loudspeaker",
 and the tunes' names ("Loudspeaker:" "Desert Nights") can't be told
@@ -277,9 +285,14 @@ mends it whole. Closed, none get on either, and its script is told in
 `Attractions` (`src/engines/tpw/park/attractions.cpp`) reads a world's
 attractions as above. `BuyWindow` (`src/engines/tpw/ui/buy_window.cpp`)
 draws the window and takes its clicks; the Attractions menu's Build
-Attraction, or a right click on its button, opens it. Its tick starts
-placing: the footprint follows the pointer, blue where all its cells
-are bare land and the money's there, red where not; `<` and `>` (or
+Attraction, or a right click on its button, opens it, its list in each
+tab in the names' order, as the game's *(confirmed)*. Its tick starts
+placing: the footprint follows the pointer, see-through dark blue where
+all its cells are bare land and the money's there, red where not, its
+entrance marked by a green arrow pointing in and its exit by an orange
+one pointing out, as the second recording shows them (`generic/dynamic/`
+`garrow` and `rarrow`, models of a version Reluva can't read, drawn as
+flat arrows), its price under the money; `<` and `>` (or
 `,` and `.`) turn it; a click places it (`Park::place`), its price
 paid, its cells taken, its model drawn; a ride's queue is then laid
 from its entrance, as the path tool lays one. A right click or Esc

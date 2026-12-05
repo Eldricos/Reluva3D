@@ -80,7 +80,7 @@ int cmdParkShot(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool tpw park-shot <game folder> <world folder> <out.png> [seconds] [yaw "
-            "pitch distance [x y]] [-place <id>] [-weather <fine|heatwave|rain|storm|snow>] [-hire <kind> <n>] [-mission <n>]\n");
+            "pitch distance [x y]] [-place <id>] [-footprint <id>] [-weather <fine|heatwave|rain|storm|snow>] [-hire <kind> <n>] [-mission <n>]\n");
         return 2;
     }
     reluva::SearchSet files;
@@ -89,9 +89,11 @@ int cmdParkShot(int argc, char **argv) {
     if (!newPark(argv[2], argv[3], missionArgument(argc, argv), files, park, screen))
         return 1;
     // -place <id>: that attraction placed first, where it fits nearest the
-    // entrance with its entrance by the path.
+    // entrance with its entrance by the path; -footprint <id>: shown there
+    // being placed instead, its price under the money.
     for (int i = 5; i + 1 < argc; ++i) {
-        if (std::string(argv[i]) != "-place")
+        const bool showing = std::string(argv[i]) == "-footprint";
+        if (std::string(argv[i]) != "-place" && !showing)
             continue;
         const reluva::tpw::Attractions::Attraction *a = park.attractions().find(std::atoi(argv[i + 1]));
         if (!a) {
@@ -118,6 +120,11 @@ int cmdParkShot(int argc, char **argv) {
                         angle = turn;
                     }
                 }
+        if (showing && best >= 0) {
+            screen.setPlacement(reluva::tpw::Park::footprint(a->shape, at, angle), true, a->price);
+            std::printf("showing %d at %d, %d, %d degrees\n", a->id, at.x, at.y, angle);
+            continue;
+        }
         const int queue =
             best < 0 ? reluva::tpw::Park::kNotPlaced : park.place(a->id, a->price, a->shape, a->hasQueue, at, angle);
         if (queue == reluva::tpw::Park::kNotPlaced) {
@@ -1103,7 +1110,7 @@ const Commands kCommands(
          "-objects) and its world",
          cmdTpwsCheck},
         {"park-shot",
-         "<game folder> <world folder> <out.png> [seconds] [yaw pitch distance [x y]] [-place <id>] [-weather <w>] [-hire <kind> <n>] [-mission <n>]",
+         "<game folder> <world folder> <out.png> [seconds] [yaw pitch distance [x y]] [-place <id>] [-footprint <id>] [-weather <w>] [-hire <kind> <n>] [-mission <n>]",
          "set up a new park in a world, as a -mission leaves it, -place an attraction by its entrance's path, "
          "set the -weather, -hire staff, run it on "
          "and draw it, "

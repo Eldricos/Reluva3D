@@ -270,10 +270,17 @@ constexpr float kUnitsPerWalkFrame = 1;
 // sprites 50 to 60 pixels tall.
 constexpr float kSpritePixelUnits = 0.1f;
 constexpr Color kBlockedColour{230, 40, 40}; // a cell the path being laid can't cross
-// An attraction's footprint being placed, see-through blue, as the
-// recording's at 2:55.
-constexpr Color kPlacingColour{40, 110, 230};
+// An attraction's footprint being placed, and path or a line being laid,
+// see-through dark blue: the colour that, so blended, gives the second
+// recording's (19, 63, 63) over its grass's (12, 78, 21).
+constexpr Color kPlacingColour{28, 43, 119};
 constexpr int kPlacingAlpha = 110;
+// The entrance's and exit's arrows on a footprint being placed: a cell's
+// length and half its width, as the second recording's.
+constexpr Color kEntranceArrowColour{30, 150, 40};
+constexpr Color kExitArrowColour{220, 100, 20};
+constexpr float kArrowLength = 0.6f;
+constexpr float kArrowWidth = 0.5f;
 // What it costs, under the money: the recording's at 2:55, yellow, smaller.
 constexpr int kPriceY = 57;
 constexpr int kPriceRightIn = 4; // its right edge, left of the money's
@@ -346,6 +353,31 @@ void mark(Surface &screen, const soft3d::OrbitCamera &camera, const gfx::Vec3 &a
     const soft3d::ScreenVertex s = camera.project(v);
     const int size = std::max(1, int(units * camera.focal / v.z / 2));
     fillRect(screen, {int(s.x) - size, int(s.y) - size, 2 * size, 2 * size}, c);
+}
+
+// A flat triangle on the screen, filled, clipped.
+void fillTriangle(Surface &screen, const std::array<soft3d::ScreenVertex, 3> &p, Color c) {
+    const float top = std::min({p[0].y, p[1].y, p[2].y});
+    const float bottom = std::max({p[0].y, p[1].y, p[2].y});
+    for (int y = std::max(0, int(std::ceil(top))); y < std::min(screen.h, int(std::ceil(bottom))); ++y) {
+        float left = 1e9f;
+        float right = -1e9f;
+        for (size_t i = 0; i < 3; ++i) {
+            const auto &a = p[i];
+            const auto &b = p[(i + 1) % 3];
+            if ((a.y <= float(y) && b.y > float(y)) || (b.y <= float(y) && a.y > float(y))) {
+                const float x = a.x + (float(y) - a.y) / (b.y - a.y) * (b.x - a.x);
+                left = std::min(left, x);
+                right = std::max(right, x);
+            }
+        }
+        for (int x = std::max(0, int(std::ceil(left))); x < std::min(screen.w, int(std::ceil(right))); ++x) {
+            uint8_t *q = screen.row(y) + x * 4;
+            q[0] = c.r;
+            q[1] = c.g;
+            q[2] = c.b;
+        }
+    }
 }
 
 void mark(Surface &screen, const soft3d::OrbitCamera &camera, const Park::Cell &cell, Color c) {
@@ -951,12 +983,10 @@ void ParkScreen::drawObjects(soft3d::Rasterizer &rasterizer, const soft3d::Orbit
             drawPiece(rasterizer, eye, model->second, piece.at, piece.angle, light);
     }
     drawTracks(rasterizer, eye, park, light);
-    // The queue being laid drawn as it would be, in its own's place.
     for (const Park::Queue &queue : park.queues()) {
         if (queue.kiosk)
             continue;
-        const bool laying = _queuePreview && _queuePreview->entrance == queue.entrance;
-        for (const Park::QueuePiece &q : Park::queuePieces(laying ? *_queuePreview : queue)) {
+        for (const Park::QueuePiece &q : Park::queuePieces(queue)) {
             const auto model = _queueModels.find(int(q.model));
             if (model != _queueModels.end())
                 drawPlaced(rasterizer, eye, model->second, q.at, q.angle, light);
@@ -968,8 +998,51 @@ void ParkScreen::drawObjects(soft3d::Rasterizer &rasterizer, const soft3d::Orbit
 void ParkScreen::drawPlacement(Surface &screen, const soft3d::OrbitCamera &eye) const {
     if (!_placement)
         return;
-    const Color c = _placementFits ? kPlacingColour : kBlockedColour;
-    for (const Park::Cell &cell : _placement->cells) {
+    shadeCells(screen, eye, _placement->cells, _placementFits ? kPlacingColour : kBlockedColour);
+    // Its entrance and exit marked by flat arrows on their cells, green
+    // pointing in and orange pointing out, along the side open to the
+    // path, as the second recording shows them (its generic/dynamic
+    // garrow and rarrow models, which Reluva can't read, drawn so).
+    const Park::Footprint &f = *_placement;
+    auto inside = [&](int x, int y) {
+        return std::any_of(f.cells.begin(), f.cells.end(), [&](const Park::Cell &c) { return c.x == x && c.y == y; });
+    };
+    auto arrow = [&](const Park::Cell &cell, bool in, Color c) {
+        constexpr std::array<std::array<int, 2>, 4> kWays{{{0, 1}, {0, -1}, {1, 0}, {-1, 0}}};
+        for (const auto &w : kWays) {
+            if (inside(cell.x + w[0], cell.y + w[1]))
+                continue;
+            // Out of the footprint along w; an entrance's points back in.
+            const float dx = in ? -float(w[0]) : float(w[0]);
+            const float dz = in ? -float(w[1]) : float(w[1]);
+            const gfx::Vec3 mid = Park::cellCentre(cell);
+            const float tip = Park::kCellUnits * kArrowLength / 2;
+            const float wide = Park::kCellUnits * kArrowWidth / 2;
+            const std::array<gfx::Vec3, 3> points{{
+                {mid[0] + dx * tip, kObjectLift, mid[2] + dz * tip},
+                {mid[0] - dx * tip - dz * wide, kObjectLift, mid[2] - dz * tip + dx * wide},
+                {mid[0] - dx * tip + dz * wide, kObjectLift, mid[2] - dz * tip - dx * wide},
+            }};
+            std::array<soft3d::ScreenVertex, 3> on;
+            for (size_t i = 0; i < 3; ++i) {
+                const soft3d::ViewVertex v = eye.toView(toViewerWorld(points[i]));
+                if (v.z < eye.nearZ)
+                    return;
+                on[i] = eye.project(v);
+            }
+            fillTriangle(screen, on, c);
+            return;
+        }
+    };
+    if (f.hasEntrance)
+        arrow(f.entrance, true, kEntranceArrowColour);
+    if (f.hasExit)
+        arrow(f.exit, false, kExitArrowColour);
+}
+
+void ParkScreen::shadeCells(Surface &screen, const soft3d::OrbitCamera &eye, const std::vector<Park::Cell> &cells,
+                            Color c) const {
+    for (const Park::Cell &cell : cells) {
         std::array<soft3d::ScreenVertex, 4> corner;
         bool seen = true;
         const std::array<std::array<int, 2>, 4> at{{{0, 0}, {1, 0}, {1, 1}, {0, 1}}};
@@ -1035,9 +1108,6 @@ void ParkScreen::drawPaths(soft3d::Rasterizer &rasterizer, const soft3d::OrbitCa
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x)
             laid[size_t(y) * size_t(w) + size_t(x)] = park.pathLaid({x, y});
-    for (const Park::Cell &c : _preview)
-        if (park.ground(c) != Park::Ground::kOutside)
-            laid[size_t(c.y) * size_t(w) + size_t(c.x)] = 1;
     auto pathAt = [&](int x, int y) {
         return x >= 0 && y >= 0 && x < w && y < h && laid[size_t(y) * size_t(w) + size_t(x)];
     };
@@ -1374,9 +1444,22 @@ void ParkScreen::draw(Surface &screen, soft3d::Rasterizer &rasterizer, const Par
     drawPaths(rasterizer, eye, park);
     drawObjects(rasterizer, eye, park);
     drawPlacement(screen, eye);
+    // Path or a line being laid: its cells shaded, not drawn as path or
+    // queue yet, as the second recording shows them laid.
+    std::vector<Park::Cell> laying;
     for (const Park::Cell &c : _preview)
         if (park.ground(c) == Park::Ground::kOutside)
             mark(screen, eye, c, kBlockedColour);
+        else
+            laying.push_back(c);
+    if (_queuePreview)
+        for (const Park::Queue &q : park.queues())
+            if (q.entrance.x == _queuePreview->entrance.x && q.entrance.y == _queuePreview->entrance.y)
+                laying.insert(laying.end(),
+                              _queuePreview->cells.begin() +
+                                  long(std::min(q.cells.size(), _queuePreview->cells.size())),
+                              _queuePreview->cells.end());
+    shadeCells(screen, eye, laying, kPlacingColour);
 
     drawVisitors(screen, rasterizer, eye, park, camera);
     drawWeather(screen, park);
@@ -1395,7 +1478,7 @@ void ParkScreen::draw(Surface &screen, soft3d::Rasterizer &rasterizer, const Par
     const std::string cash = (park.cash() < 0 ? "-$ " : "$ ") + std::to_string(std::abs(park.cash()));
     drawGameText(screen, _cashFont, _characters, kCashX + kShadow, kCashY + kShadow, cash, kHudShadow);
     drawGameText(screen, _cashFont, _characters, kCashX, kCashY, cash, kHudText);
-    if (_placementPrice > 0) {
+    if (_placementPrice >= 0) {
         // The price of what's being placed, under the money, its right
         // edge by the money's.
         // In the money's font at half its size: the recording's is half as
@@ -2751,7 +2834,7 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
             footprint = std::move(area);
             fits = true;
         }
-        screen.setPlacement(std::move(footprint), fits, placing ? placing->price : 0);
+        screen.setPlacement(std::move(footprint), fits, placing ? placing->price : -1);
         std::vector<Park::Cell> preview;
         std::optional<Park::Queue> queuePreview;
         if (!placing && (screen.hud().tool() == ParkHud::Tool::kPath || queueLaying >= 0) &&
@@ -2760,6 +2843,19 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                 queuePreview = park.queueWith(queueLaying, Park::pathRun(queueEnd(queueLaying), under));
             else
                 preview = pathStart ? Park::pathRun(*pathStart, under) : std::vector<Park::Cell>{under};
+        }
+        // What the length being laid would cost, under the money, as for
+        // something placed: its new cells' (the second recording's § 10 a
+        // cell of path, § 25 of a line, § 0 over path already laid).
+        if (queuePreview) {
+            const Park::Queue &now = park.queues()[size_t(queueLaying)];
+            screen.setPrice(int(queuePreview->cells.size() - std::min(queuePreview->cells.size(), now.cells.size())) *
+                            park.queueCost());
+        } else if (!preview.empty()) {
+            const auto fresh = std::count_if(preview.begin(), preview.end(), [&](const Park::Cell &c) {
+                return park.ground(c) == Park::Ground::kOpen;
+            });
+            screen.setPrice(int(fresh) * park.pathCost());
         }
         screen.setPathPreview(std::move(preview));
         // A tooltip: a window's button or tab under the pointer; else, over

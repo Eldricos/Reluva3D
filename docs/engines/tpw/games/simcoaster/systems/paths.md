@@ -128,10 +128,12 @@ the attribute map (bare, path, or not the park's), lays lengths
 way each path cell opens. `readPathTextures` reads the world's table and
 `pathTileFor` (`src/engines/tpw/park/path_tiles.cpp`) picks each cell's
 texture and turn; `ParkScreen` draws the path a twentieth of a unit over the ground,
-and, while the path tool is chosen, the length that would be laid, the
-cells it can't cross marked red, and finds the cell under the mouse.
-`playPark` takes the tool's clicks, and lays queues as above, the line
-being laid drawn as it would be. "When building paths, lines, tracks
+and, while the path tool is chosen, the length that would be laid
+shaded see-through dark blue, not drawn as path, the cells it can't
+cross marked red, and what it would cost under the money, § 10 a new
+cell, as the second recording shows them *(confirmed)*; and finds the
+cell under the mouse. `playPark` takes the tool's clicks, and lays
+queues as above, the line being laid shaded so too, § 25 a cell. "When building paths, lines, tracks
 and track supports, you can press the Backspace key to undo sections
 which you have already placed" (`TOTD` 4): Backspace takes up the
 lengths of path laid while the path tool's chosen, the last first, and

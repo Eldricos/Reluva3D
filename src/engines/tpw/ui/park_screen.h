@@ -85,6 +85,8 @@ public:
      * is laying; those it can't build on drawn marked red.
      */
     void setPathPreview(std::vector<Park::Cell> cells) { _preview = std::move(cells); }
+    /** What's being laid would cost, under the money, as setPlacement's price (−1 for none). */
+    void setPrice(int price) { _placementPrice = price; }
     /** A queue drawn as it would be with the length being laid, in place of the park's of its entrance. */
     void setQueuePreview(std::optional<Park::Queue> queue) { _queuePreview = std::move(queue); }
 
@@ -95,7 +97,7 @@ public:
     /**
      * The footprint of an attraction being placed, drawn on the ground,
      * blue where it fits, red where it doesn't; and its price under the
-     * money (0 for none).
+     * money (−1 for none).
      */
     void setPlacement(std::optional<Park::Footprint> footprint, bool fits, int price) {
         _placement = std::move(footprint);
@@ -295,6 +297,9 @@ private:
     void drawPaths(soft3d::Rasterizer &rasterizer, const soft3d::OrbitCamera &eye, const Park &park) const;
     void drawObjects(soft3d::Rasterizer &rasterizer, const soft3d::OrbitCamera &eye, const Park &park) const;
     void drawPlacement(Surface &screen, const soft3d::OrbitCamera &eye) const;
+    /** Cells shaded on the ground in a colour, see-through, over what's drawn. */
+    void shadeCells(Surface &screen, const soft3d::OrbitCamera &eye, const std::vector<Park::Cell> &cells,
+                    Color c) const;
     void loadObjects(const SearchSet &files, const Park &park);
     const LoadedModel *objectModel(int id) const;
     /**
@@ -401,7 +406,7 @@ private:
     uint64_t _noticeUntil = 0; // the park's time
     std::optional<Park::Footprint> _placement;
     bool _placementFits = false;
-    int _placementPrice = 0;
+    int _placementPrice = -1; // −1 for none
     std::optional<Park::Queue> _queuePreview;
     std::map<int, LoadedModel> _queueModels; // by Park::QueueModel, those read
     std::map<int, LoadedModel> _fenceModels; // by Park::FenceModel and look, as fenceKey makes them
