@@ -632,7 +632,12 @@ void testProfileDomainRecovery(const std::filesystem::path &tmp) {
     const auto previousResult = Config::confirmQuarantineDetailed(previousInspection);
     CHECK(previousResult.state == ConfigSaveState::kCommitted);
     CHECK(!std::filesystem::exists(previous));
+#if defined(_WIN32)
+    CHECK(std::filesystem::file_size(contentWindowsPath(previousResult.preservedPath)) ==
+          kProfileIniLimit + 1);
+#else
     CHECK(std::filesystem::file_size(previousResult.preservedPath) == kProfileIniLimit + 1);
+#endif
     CHECK(!readStoredContentProfile(root, profile.targetId, profile.profileId, profile));
     CHECK(profile.name == "Recovered and updated");
     CHECK(profile.revision == updatedRevision);
@@ -648,7 +653,12 @@ void testProfileDomainRecovery(const std::filesystem::path &tmp) {
     const auto oversizedResult = Config::confirmQuarantineDetailed(oversized);
     CHECK(oversizedResult.state == ConfigSaveState::kCommitted);
     CHECK(!std::filesystem::exists(path));
+#if defined(_WIN32)
+    CHECK(std::filesystem::file_size(contentWindowsPath(oversizedResult.preservedPath)) ==
+          kProfileIniLimit + 1);
+#else
     CHECK(std::filesystem::file_size(oversizedResult.preservedPath) == kProfileIniLimit + 1);
+#endif
 }
 
 void testDetailedRecovery(const std::filesystem::path &tmp) {
@@ -1899,7 +1909,11 @@ void testRecoveryLimitsAndLateQuarantine(const std::filesystem::path &tmp) {
     CHECK(!Config::inspectQuarantine(path, ConfigRecoveryFile::kPrimary, quarantine, 128));
     const auto moved = Config::confirmQuarantineDetailed(quarantine);
     CHECK(moved.state == ConfigSaveState::kCommitted);
+#if defined(_WIN32)
+    CHECK(std::filesystem::file_size(contentWindowsPath(moved.preservedPath)) == 130);
+#else
     CHECK(std::filesystem::file_size(moved.preservedPath) == 130);
+#endif
     CHECK(!inspection.loadBackup(path, 128));
     CHECK(!inspection.restoreBackup(path));
 }
@@ -1929,7 +1943,11 @@ void testOversizedPreviousGeneration(const std::filesystem::path &tmp) {
     const auto quarantined = Config::confirmQuarantineDetailed(inspection);
     CHECK(quarantined.state == ConfigSaveState::kCommitted);
     CHECK(!std::filesystem::exists(previous));
+#if defined(_WIN32)
+    std::ifstream evidence(contentWindowsPath(quarantined.preservedPath), std::ios::binary);
+#else
     std::ifstream evidence(quarantined.preservedPath, std::ios::binary);
+#endif
     const std::string bytes((std::istreambuf_iterator<char>(evidence)), std::istreambuf_iterator<char>());
     CHECK(bytes == std::string(129, 'x'));
     CHECK(!read.loadStrict(path, false, 128));
