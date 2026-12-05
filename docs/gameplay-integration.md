@@ -1525,3 +1525,11 @@ Compiled game metadata is now parsed by a shared validator. Duplicate keys,
 malformed sections and missing required descriptive fields are rejected.
 Tests cover all compiled records, regional aliases and malformed inputs.
 Unknown historical values remain blank rather than inferred.
+
+Metadata distinguishes viewer-only engines and diagnostic utilities from
+retail gameplay. New Worlds cannot launch through the normal player;
+experimental missions remain accessible through its optional viewer build.
+Testbed has its own non-retail record. Original features and current engine
+capabilities have separate sections, including action remapping and FPS
+restrictions. Player-count syntax is validated, but unknown historical
+counts, release dates and languages are intentionally not invented.

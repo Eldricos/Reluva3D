@@ -191,12 +191,19 @@ void drawGameDetails(const Config &config, const std::string &target, bool avail
         colour = ImVec4(0.95f, 0.52f, 0.26f, 1);
     } else if (compatibility == "detection_only") {
         status = "Detection only";
+    } else if (compatibility == "viewer_only") {
+        status = "Viewer only";
+    } else if (compatibility == "diagnostic") {
+        status = "Diagnostic utility";
     }
     ImGui::TextWrapped("%s", config.get(target, "description", target).c_str());
     ImGui::TextColored(colour, "%s", status);
     if (!value("compatibility_notes").empty())
         ImGui::TextWrapped("%s", value("compatibility_notes").c_str());
-    if (ImGui::CollapsingHeader("Game information", ImGuiTreeNodeFlags_DefaultOpen)) {
+    if (details.empty())
+        ImGui::TextDisabled("No validated metadata record is available.");
+    const bool diagnostic = compatibility == "diagnostic";
+    if (!diagnostic && ImGui::CollapsingHeader("Game information", ImGuiTreeNodeFlags_DefaultOpen)) {
         const std::pair<const char *, const char *> fields[] = {{"Original title", "title"},
                                                                 {"Developer", "developer"},
                                                                 {"Publisher", "publisher"},
@@ -219,11 +226,19 @@ void drawGameDetails(const Config &config, const std::string &target, bool avail
                                                                 {"Original platforms", "original_platforms"}};
         for (const auto &[label, key] : fields)
             field(label, value(key));
-        ImGui::TextDisabled("Original game features; Reluva support may differ.");
+        if (!diagnostic)
+            ImGui::TextDisabled("Original game features; Reluva support may differ.");
+        if (!value("feature_notes").empty())
+            ImGui::TextWrapped("%s", value("feature_notes").c_str());
+    }
+    if (ImGui::CollapsingHeader("Reluva capabilities", ImGuiTreeNodeFlags_DefaultOpen)) {
         if (const auto *meta = findEngine(config.get(target, "engine"))) {
             const auto caps = meta->gameplayCapabilities(config.get(target, "gameid"));
             field("Launcher Continue Game", caps.resume ? "Integrated; save availability varies" : "Not integrated");
             field("Manual pause", caps.manualPause ? "Available in eligible modes" : "Not available");
+            field("Action remapping", caps.actionBindings ? "Integrated" : "Not integrated");
+            if (!caps.fpsRestriction.empty())
+                ImGui::TextWrapped("%s", caps.fpsRestriction.c_str());
             field("Shared FPS cap", caps.maximumSafeFps > 0 ? std::to_string(caps.minimumSafeFps) + "–" + std::to_string(caps.maximumSafeFps) + " FPS (eligible modes)" : "Native pacing");
         }
     }
@@ -231,7 +246,9 @@ void drawGameDetails(const Config &config, const std::string &target, bool avail
         const auto description = value("description");
         ImGui::TextWrapped("%s", description.empty() ? "No description available." : description.c_str());
     }
-    if (ImGui::CollapsingHeader("Installation", ImGuiTreeNodeFlags_DefaultOpen)) {
+    if (diagnostic) {
+        ImGui::TextDisabled("No retail installation required.");
+    } else if (ImGui::CollapsingHeader("Installation", ImGuiTreeNodeFlags_DefaultOpen)) {
         if (!available) {
             ImGui::TextWrapped("Files missing or unrecognized. Installed add-ons cannot be checked.");
         } else {

@@ -21,6 +21,16 @@ namespace fs = std::filesystem;
 
 void testMetadata(const fs::path &) {
     CHECK(metadata::invalidRecords().empty());
+    CHECK(metadata::lookup("testbed", "testbed").at("compatibility") == "diagnostic");
+    CHECK(metadata::lookup("testbed", "").at("title") == "Reluva Testbed");
+    CHECK(metadata::lookup("newworlds", "newworlds").at("compatibility") == "viewer_only");
+    auto invalid = metadata::lookup("clue", "clue");
+    invalid["max_players"] = "-1";
+    CHECK(!metadata::valid(invalid));
+    invalid["max_players"] = "0";
+    CHECK(!metadata::valid(invalid));
+    invalid["max_players"] = "6";
+    CHECK(metadata::valid(invalid));
     CHECK(metadata::lookup("clue", "clue").at("title") == "Clue");
     CHECK(metadata::lookup("clue", "clue-uk").at("title") == "Cluedo");
     CHECK(metadata::lookup("age", "mm2").at("description").find("San Francisco") != std::string::npos);

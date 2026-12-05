@@ -47,7 +47,12 @@ bool valid(const Record &record) {
     }
     const auto &status = record.at("compatibility");
     if (status != "complete" && status != "playable" && status != "partial" &&
-        status != "experimental" && status != "detection_only")
+        status != "experimental" && status != "detection_only" && status != "diagnostic" && status != "viewer_only")
+        return false;
+    const auto players = record.find("max_players");
+    if (players != record.end() && !players->second.empty() &&
+        (players->second.size() > 4 || players->second.front() == '0' ||
+         players->second.find_first_not_of("0123456789") != std::string::npos))
         return false;
     const auto year = record.find("release_year");
     if (year != record.end() && !year->second.empty() &&
@@ -57,7 +62,7 @@ bool valid(const Record &record) {
 }
 Record lookup(const std::string &engine, const std::string &id) {
     const bool uk = engine == "clue" && id == "clue-uk";
-    const auto it = records().find(engine + "/" + (uk ? "clue" : id));
+    const auto it = records().find(engine + "/" + (uk ? "clue" : engine == "testbed" && id.empty() ? "testbed" : id));
     if (it == records().end())
         return {};
     auto result = parse(it->second);
