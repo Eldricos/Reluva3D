@@ -221,8 +221,8 @@ interface's pieces, their strings `UITEXT`'s *(guessed)*:
   drop-down arrow (`b_combo`), "En route to training" or "4% complete"
   (933, 934); a grey cross a row; the menu button at the foot and the red
   cross. The arrow opens "Ability" (706) over the room, what the kind can
-  learn; one clicked is what they learn. The recording's room held three
-  *(inferred: no more rows)*. The row's cross calls them back to work,
+  learn; one clicked is what they learn. The recording's room has three rows,
+  and no more *(inferred)*. The row's cross calls them back to work,
   unlearned, and the foot's button opens "Select An Employee" to send
   more, as many as are chosen, each to learn nothing till one's picked
   *(guessed)*. With no one in it, "There are currently no staff in the

@@ -48,11 +48,15 @@ checked on the frames where they change Reluva.
   ([finance.md](../systems/finance.md)).
 - **Options**, **Special Ride: <name>**, **a member of staff's**, **List
   All Staff**, **Training Room**, **Select An Employee** and **Wage
-  Demand** windows (`ch006` 3:16, `ch011` 15:04, `ch012` 12:36, `ch010`
-  2:10, `ch008` 3:56 to 4:12, `ch009` 0:42): laid out as the game's
+  Demand**, **Assign staff** and **Buy upgrade** windows (`ch006` 3:16,
+  `ch011` 15:04, `ch012` 12:36, `ch010` 2:10, `ch008` 3:56 to 4:12,
+  `ch009` 0:42 to 1:08, `ch013` 58:04): laid out as the game's
   ([options.md](../systems/options.md),
   [special-rides.md](../systems/special-rides.md#activating),
-  [staff.md](../systems/staff.md#the-windows)). Still to do: the demand
+  [staff.md](../systems/staff.md#the-windows),
+  [research.md](../systems/research.md),
+  [building.md](../systems/building.md)). The game counts a ride as
+  bought as level 1, its first upgrade "Upgrade to level 2". Still to do: the demand
   a quarter of the wage, mid-month, after a message (`ch009` 0:41,
   `ch013` 68:48); training's two weeks.
 - **Hiring** (`ch007` 0:52, `ch008` 2:11): nothing charged; the window
@@ -63,10 +67,6 @@ checked on the frames where they change Reluva.
 
 Windows whose layout Reluva guessed, as they are:
 
-- **Assign staff: <project>** (`ch008` 2:21): "Scientists available to
-  this project", "Scientists assigned to this project", arrows between;
-  the consultant chosen by the game, or "This project does not need a
-  consultant".
 - **The Park Map** (`ch007` 4:17, `ch013` 43:04): the whole screen on
   black, three drop-downs, Visitor Info, Staff To View, Attraction
   Details (`UITEXT` 473 to 490), its own pad to pan and zoom.
@@ -75,9 +75,6 @@ Windows whose layout Reluva guessed, as they are:
 - **Challenges tab** (`ch012` 2:30): its letter's page and its details'
   page, "Go to Details", "Go to Briefing"; an "Accept" button. Two
   challenges ran at once; won, a golden ticket flies to the HUD.
-- **Buy upgrade** (`ch009` 1:06, `ch013` 58:04): "Name", "Price": "Photo
-  Kiosk § 400", "Upgrade to level 2 § 250", the ride's add-ons § 800; a
-  chosen upgrade's row "Cancel upgrade to level 2".
 - **Shops** (`ch006` 5:55, `ch013` 31:30): Quality of goods, Portion size
   and an ingredient (Amount of salt, fat, ice: `INGREDIENT.str`); Cost of
   goods and Value for money.

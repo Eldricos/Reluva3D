@@ -444,6 +444,39 @@ private:
 };
 
 /**
+ * "Buy upgrade" (UITEXT 529), as the second recording's: what a ride can
+ * have, its next level, a photo kiosk, its track's add-ons, by name and
+ * price (12, 277); a row clicked is chosen, the tick buys it.
+ */
+class BuyUpgradeWindow {
+public:
+    enum class Control { kNone, kRow, kOk, kCancel, kClose };
+    /** A row: its name, and its price, 0 for none shown. */
+    struct Offer {
+        std::string name;
+        int price = 0;
+    };
+    void open(std::vector<Offer> offers) {
+        _open = true;
+        _offers = std::move(offers);
+        _chosen = -1;
+    }
+    void close() { _open = false; }
+    bool isOpen() const { return _open; }
+    /** kChose on the tick with a row chosen, with chosen(); kClosed on the cross. */
+    WindowResult handle(const Event &ev);
+    /** The row chosen, by its place; -1 for none. */
+    int chosen() const { return _chosen; }
+    void draw(Surface &screen, const WindowKit &kit) const;
+    static ScreenRect placeOf(Control control, size_t row = 0);
+
+private:
+    bool _open = false;
+    std::vector<Offer> _offers;
+    int _chosen = -1;
+};
+
+/**
  * A wage demand (UITEXT 251 to 259), as the second recording's: who, what
  * they say, their numbers, the player's offer, which − and + change, and
  * how it's taken; refused, accept the demand or let them go. The cross
@@ -529,13 +562,14 @@ private:
 };
 
 /**
- * Assigning scientists to a project (UITEXT 321): those available and
- * those assigned, a row chosen moved across by the arrows; its
- * consultant, or none needed.
+ * Assigning scientists to a project (UITEXT 321), as the second
+ * recording's: those available and those assigned, with their
+ * experience, a row chosen moved across by the arrows; its consultant, or
+ * none needed; how many work on the other project, if any.
  */
 class AssignWindow {
 public:
-    enum class Control { kNone, kAvailableRow, kAssignedRow, kAssign, kUnassign, kOk };
+    enum class Control { kNone, kAvailableRow, kAssignedRow, kAssign, kUnassign, kOk, kCancel, kClose };
     void open(size_t slot) {
         _open = true;
         _slot = slot;

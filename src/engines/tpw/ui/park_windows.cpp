@@ -244,7 +244,8 @@ constexpr ScreenRect kTrainingPage{100, 140, 497, 130};
 // rows' boxes.
 constexpr std::array<int, 4> kTrainingLabelX{159, 264, 387, 510};
 constexpr int kTrainingLabelY = 150;
-constexpr Color kTrainingLabel{236, 253, 255};
+// The Training Room's column labels, in the titles' font.
+constexpr Color kPanelLabel{236, 253, 255};
 constexpr std::array<ScreenRect, 4> kTrainingBoxes{
     {{107, 175, 103, 22}, {214, 175, 102, 22}, {320, 175, 137, 22}, {459, 175, 103, 22}}};
 constexpr ScreenRect kTrainingArrow{434, 177, 21, 19};
@@ -268,6 +269,19 @@ constexpr ScreenRect kFinanceOk{456, 324, 28, 28};
 constexpr ScreenRect kFinanceWageFrame{140, 178, 360, 30};
 constexpr ScreenRect kFinanceAdjustFrame{140, 206, 360, 56};
 constexpr ScreenRect kFinanceClose{490, 94, 26, 26};
+
+// Buy upgrade, as the second recording's at ch009 1:08.
+constexpr ScreenRect kUpgradeWindow{170, 85, 353, 251};
+constexpr ScreenRect kUpgradeClose{485, 88, 22, 22};
+constexpr ScreenRect kUpgradePage{193, 123, 308, 162};
+constexpr ScreenRect kUpgradeNameHeader{204, 133, 181, 32};
+constexpr ScreenRect kUpgradePriceHeader{389, 133, 70, 32};
+constexpr ScreenRect kUpgradeList{200, 172, 262, 107};
+constexpr ScreenRect kUpgradeOk{438, 292, 30, 30};
+constexpr ScreenRect kUpgradeCancel{473, 292, 30, 30};
+constexpr uint32_t kBuyUpgradeText = 529;
+constexpr uint32_t kUpgradeNameText = 12;
+constexpr uint32_t kUpgradePriceText = 277;
 
 // A wage demand, as the second recording's at ch009 0:42.
 constexpr ScreenRect kDemandWindow{142, 59, 411, 301};
@@ -841,7 +855,7 @@ void AttractionWindow::draw(Surface &screen, const WindowKit &kit, const Park &p
             kit.addTip({red, bar.y, bar.x + bar.w - red, bar.h}, kRedZoneTip);
         }
         const std::string upgraded =
-            o.level > 0 ? kit.ui(kUpgradedText, {{3, std::to_string(o.level)}}) : kit.ui(kNotUpgradedText);
+            o.level > 0 ? kit.ui(kUpgradedText, {{3, std::to_string(o.level + 1)}}) : kit.ui(kNotUpgradedText);
         kit.text(screen, kSideBox.x + (kSideBox.w - kit.textWidth(upgraded)) / 2, kUpgradeLineY, upgraded);
     }
     // Its price, and the door: lit while it's open.
@@ -1247,7 +1261,7 @@ void TrainingWindow::draw(Surface &screen, const WindowKit &kit, const Park &par
     kit.piece(screen, "!f_plain", 0, kTrainingPage);
     for (size_t c = 0; c < kTrainingColumns.size(); ++c) {
         const std::string label = kit.ui(kTrainingColumns[c]);
-        kit.title(screen, kTrainingLabelX[c] - kit.titleWidth(label) / 2, kTrainingLabelY, label, kTrainingLabel);
+        kit.title(screen, kTrainingLabelX[c] - kit.titleWidth(label) / 2, kTrainingLabelY, label, kPanelLabel);
     }
     const std::vector<int> ids = trainees(park);
     if (ids.empty())
@@ -1568,6 +1582,68 @@ void WageDemandWindow::draw(Surface &screen, const WindowKit &kit, const Park &p
     kit.button(screen, WindowKit::Button::kCancel, kDemandCancel, state(Control::kCancel));
 }
 
+// Buy upgrade.
+
+ScreenRect BuyUpgradeWindow::placeOf(Control control, size_t row) {
+    switch (control) {
+    case Control::kRow:
+        return {kUpgradeList.x + 2, kUpgradeList.y + 3 + int(row) * kRowHeight, kUpgradeList.w - 4, kRowHeight};
+    case Control::kOk:
+        return kUpgradeOk;
+    case Control::kCancel:
+        return kUpgradeCancel;
+    case Control::kClose:
+        return kUpgradeClose;
+    case Control::kNone:
+        break;
+    }
+    return {};
+}
+
+WindowResult BuyUpgradeWindow::handle(const Event &ev) {
+    if (!_open || !isClick(ev))
+        return WindowResult::kNone;
+    const auto hit = [&](Control c, size_t i = 0) { return placeOf(c, i).contains(ev.mouseX, ev.mouseY); };
+    for (size_t i = 0; i < _offers.size(); ++i)
+        if (hit(Control::kRow, i))
+            _chosen = int(i);
+    if (hit(Control::kOk) && _chosen >= 0) {
+        _open = false;
+        return WindowResult::kChose;
+    }
+    if (hit(Control::kCancel) || hit(Control::kClose)) {
+        _open = false;
+        return WindowResult::kClosed;
+    }
+    return WindowResult::kNone;
+}
+
+void BuyUpgradeWindow::draw(Surface &screen, const WindowKit &kit) const {
+    if (!_open)
+        return;
+    kit.window(screen, kUpgradeWindow, kit.ui(kBuyUpgradeText));
+    kit.button(screen, WindowKit::Button::kClose, kUpgradeClose, WindowKit::kPlain);
+    kit.piece(screen, "!f_plain", 0, kUpgradePage);
+    kit.header(screen, kUpgradeNameHeader, kit.ui(kUpgradeNameText));
+    kit.header(screen, kUpgradePriceHeader, kit.ui(kUpgradePriceText));
+    kit.frame(screen, kUpgradeList);
+    for (size_t i = 0; i < _offers.size(); ++i) {
+        const ScreenRect row = placeOf(Control::kRow, i);
+        if (row.y + row.h > kUpgradeList.y + kUpgradeList.h)
+            break;
+        if (int(i) == _chosen)
+            fill(screen, row, kChosenRow);
+        kit.text(screen, row.x + 2, row.y + 1, _offers[i].name);
+        // The price to the right, under its header's right edge.
+        if (_offers[i].price > 0) {
+            const std::string price = money(_offers[i].price);
+            kit.text(screen, kUpgradePriceHeader.x + kUpgradePriceHeader.w - kit.textWidth(price), row.y + 1, price);
+        }
+    }
+    kit.button(screen, WindowKit::Button::kOk, kUpgradeOk, WindowKit::kPlain);
+    kit.button(screen, WindowKit::Button::kCancel, kUpgradeCancel, WindowKit::kPlain);
+}
+
 // The Research Lab.
 
 namespace {
@@ -1595,9 +1671,9 @@ constexpr uint32_t kAssignedListText = 323;
 constexpr uint32_t kNoConsultantNeededText = 293;
 constexpr uint32_t kConsultantText = 299;
 constexpr uint32_t kConsultingText = 324;
-constexpr uint32_t kNoneConsultingText = 325;
+constexpr uint32_t kAssignNameText = 696;
+constexpr uint32_t kAssignExperienceText = 193;
 constexpr uint32_t kOthersAssignedText = 326;
-constexpr uint32_t kNoOthersAssignedText = 327;
 constexpr uint32_t kNoScientistsText = 329;
 constexpr uint32_t kNoConsultantText = 331;
 constexpr uint32_t kNoneText = 36;
@@ -1634,13 +1710,26 @@ constexpr ScreenRect kChooserCancel{580, 324, 26, 26};
 // The estimated time's bar is full at this cost (guessed).
 constexpr float kLongestProject = 1200;
 
-constexpr ScreenRect kAssignWindow{110, 90, 420, 300};
-constexpr ScreenRect kAvailableList{125, 150, 170, 120};
-constexpr ScreenRect kAssignedList{345, 150, 170, 120};
-constexpr ScreenRect kAssignArrow{306, 180, 28, 28};
-constexpr ScreenRect kUnassignArrow{306, 220, 28, 28};
-constexpr ScreenRect kAssignNote{125, 280, 390, 56};
-constexpr ScreenRect kAssignOk{484, 346, 28, 28};
+// Assign staff, as the second recording's at ch009 1:00.
+constexpr ScreenRect kAssignWindow{108, 38, 479, 345};
+constexpr ScreenRect kAssignClose{546, 42, 22, 22};
+constexpr int kAssignLabelY = 81;
+// Each side's panel, its headers (name, experience) and list.
+constexpr std::array<ScreenRect, 2> kAssignPanels{{{127, 100, 199, 159}, {371, 100, 199, 159}}};
+constexpr ScreenRect kAvailableList{134, 149, 151, 103};
+constexpr ScreenRect kAssignedList{378, 149, 151, 103};
+constexpr int kAssignHeaderY = 111;
+constexpr int kAssignNameWidth = 79;
+constexpr int kAssignExperienceX = 84; // from the panel's header's left
+constexpr int kAssignExperienceWidth = 58;
+constexpr int kAssignBarX = 87; // from the list's left
+constexpr int kAssignBarWidth = 61;
+constexpr int kAssignRow = 10;
+constexpr ScreenRect kAssignArrow{334, 140, 30, 30};
+constexpr ScreenRect kUnassignArrow{334, 188, 30, 30};
+constexpr ScreenRect kAssignNote{130, 288, 337, 79};
+constexpr ScreenRect kAssignOk{512, 338, 30, 30};
+constexpr ScreenRect kAssignCancel{546, 338, 30, 30};
 
 constexpr ScreenRect kSummaryWindow{150, 110, 340, 230};
 constexpr ScreenRect kSummaryFrame{165, 150, 310, 120};
@@ -1934,15 +2023,19 @@ void ProjectWindow::draw(Surface &screen, const WindowKit &kit, const Park &park
 ScreenRect AssignWindow::placeOf(Control control, size_t row) {
     switch (control) {
     case Control::kAvailableRow:
-        return {kAvailableList.x + 2, kAvailableList.y + 3 + int(row) * kRowHeight, kAvailableList.w - 4, kRowHeight};
+        return {kAvailableList.x + 2, kAvailableList.y + 3 + int(row) * kAssignRow, kAvailableList.w - 4, kAssignRow};
     case Control::kAssignedRow:
-        return {kAssignedList.x + 2, kAssignedList.y + 3 + int(row) * kRowHeight, kAssignedList.w - 4, kRowHeight};
+        return {kAssignedList.x + 2, kAssignedList.y + 3 + int(row) * kAssignRow, kAssignedList.w - 4, kAssignRow};
     case Control::kAssign:
         return kAssignArrow;
     case Control::kUnassign:
         return kUnassignArrow;
     case Control::kOk:
         return kAssignOk;
+    case Control::kCancel:
+        return kAssignCancel;
+    case Control::kClose:
+        return kAssignClose;
     default:
         return {};
     }
@@ -1979,7 +2072,7 @@ WindowResult AssignWindow::handle(const Event &ev, Park &park) {
             _over = Control::kAssignedRow;
             under = right[i];
         }
-    for (Control c : {Control::kAssign, Control::kUnassign, Control::kOk})
+    for (Control c : {Control::kAssign, Control::kUnassign, Control::kOk, Control::kCancel, Control::kClose})
         if (placeOf(c).contains(ev.mouseX, ev.mouseY))
             _over = c;
     if (!isClick(ev))
@@ -1998,6 +2091,8 @@ WindowResult AssignWindow::handle(const Event &ev, Park &park) {
             park.unassign(_slot, _chosen);
         return WindowResult::kNone;
     case Control::kOk:
+    case Control::kCancel:
+    case Control::kClose:
         _open = false;
         return WindowResult::kClosed;
     default:
@@ -2010,39 +2105,57 @@ void AssignWindow::draw(Surface &screen, const WindowKit &kit, const Park &park,
     const std::optional<Park::Project> &p = park.projects()[_slot];
     if (!_open || !p)
         return;
-    kit.window(screen, kAssignWindow, kit.ui(kAssignTitle, {{16, "'" + projectName(park, *p, names) + "'"}}));
-    for (auto [list, label, ids, control] :
-         {std::tuple{kAvailableList, kAvailableText, available(park), Control::kAvailableRow},
-          std::tuple{kAssignedList, kAssignedListText, assigned(park), Control::kAssignedRow}}) {
-        kit.text(screen, list.x, list.y - 14, kit.ui(label));
+    auto state = [&](Control c) { return _over == c ? WindowKit::kLit : WindowKit::kPlain; };
+    kit.window(screen, kAssignWindow, kit.ui(kAssignTitle, {{16, projectName(park, *p, names)}}));
+    kit.button(screen, WindowKit::Button::kClose, kAssignClose, state(Control::kClose));
+    for (size_t side = 0; side < 2; ++side) {
+        const ScreenRect &panel = kAssignPanels[side];
+        const ScreenRect &list = side ? kAssignedList : kAvailableList;
+        const std::string label = kit.ui(side ? kAssignedListText : kAvailableText);
+        kit.text(screen, panel.x + (panel.w - kit.textWidth(label)) / 2, kAssignLabelY, label);
+        kit.piece(screen, "!f_plain", 0, panel);
+        const int headerX = list.x + 4;
+        kit.header(screen, {headerX, kAssignHeaderY, kAssignNameWidth, 31}, kit.ui(kAssignNameText));
+        // "Experience level" broken at its space, as the recording's header has it.
+        std::string experience = kit.ui(kAssignExperienceText);
+        if (const size_t space = experience.find(' '); space != std::string::npos)
+            experience[space] = '\n';
+        kit.header(screen, {headerX + kAssignExperienceX, kAssignHeaderY, kAssignExperienceWidth, 31}, experience);
         kit.frame(screen, list);
+        const std::vector<int> ids = side ? assigned(park) : available(park);
+        const Control control = side ? Control::kAssignedRow : Control::kAvailableRow;
         for (size_t i = 0; i < ids.size(); ++i) {
             const ScreenRect row = placeOf(control, i);
+            if (row.y + row.h > list.y + list.h)
+                break;
             if (ids[i] == _chosen)
                 fill(screen, row, kChosenRow);
-            if (const Park::StaffMember *m = park.staffMember(ids[i]))
+            if (const Park::StaffMember *m = park.staffMember(ids[i])) {
                 kit.text(screen, row.x + 2, row.y + 1, staffNames.nameOf(m->kind, m->name));
+                kit.bar(screen, list.x + kAssignBarX, row.y + 1, kAssignBarWidth,
+                        float(m->experience) / float(Park::kMostExperience));
+            }
         }
     }
-    kit.button(screen, WindowKit::Button::kRight, kAssignArrow,
-               _over == Control::kAssign ? WindowKit::kLit : WindowKit::kPlain);
-    kit.button(screen, WindowKit::Button::kLeft, kUnassignArrow,
-               _over == Control::kUnassign ? WindowKit::kLit : WindowKit::kPlain);
+    kit.button(screen, WindowKit::Button::kRight, kAssignArrow, state(Control::kAssign));
+    kit.button(screen, WindowKit::Button::kLeft, kUnassignArrow, state(Control::kUnassign));
     kit.frame(screen, kAssignNote);
-    int y = kAssignNote.y + 6;
-    const Park::StaffMember *adviser = consultant(park, *p);
-    if (adviser)
-        y = kit.paragraph(screen, kAssignNote.x + 6, y, kAssignNote.w - 12,
-                          kit.ui(kConsultingText, consultantValues(kit, staffNames, *adviser)));
+    const int x = kAssignNote.x + 6;
+    const int width = kAssignNote.w - 12;
+    int y = kAssignNote.y + 14;
+    if (const Park::StaffMember *adviser = consultant(park, *p))
+        y = kit.paragraph(screen, x, y, width, kit.ui(kConsultingText, consultantValues(kit, staffNames, *adviser)));
     else if (!consultantKind(park, *p))
-        y = kit.paragraph(screen, kAssignNote.x + 6, y, kAssignNote.w - 12, kit.ui(kNoneConsultingText));
+        y = kit.paragraph(screen, x, y, width, kit.ui(kNoConsultantNeededText));
+    // Only when others are assigned elsewhere, as the recording's.
     size_t others = 0;
     for (size_t slot = 0; slot < Park::kProjectSlots; ++slot)
         if (slot != _slot && park.projects()[slot])
             others += park.projects()[slot]->scientists.size();
-    kit.paragraph(screen, kAssignNote.x + 6, y, kAssignNote.w - 12,
-                  others ? kit.ui(kOthersAssignedText, {{14, std::to_string(others)}}) : kit.ui(kNoOthersAssignedText));
-    kit.button(screen, WindowKit::Button::kOk, kAssignOk, _over == Control::kOk ? WindowKit::kLit : WindowKit::kPlain);
+    if (others)
+        kit.paragraph(screen, x, y + kLineHeight, width, kit.ui(kOthersAssignedText, {{14, std::to_string(others)}}));
+    kit.button(screen, WindowKit::Button::kOk, kAssignOk, state(Control::kOk));
+    kit.button(screen, WindowKit::Button::kCancel, kAssignCancel, state(Control::kCancel));
 }
 
 // An attraction's financial summary.

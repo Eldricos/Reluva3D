@@ -92,7 +92,8 @@ An attraction's levels are its `Upgrades[0]` to `[2]`, each with its own
   Reluva's engineers learn it from any training *(guessed)*.
 
 It's made over its `DurationOfUpgrade` (2 to 4) by 10 days *(guessed)*,
-and may be cancelled (127) for the money back. Then the attraction is
+and may be cancelled ("Cancel upgrade to level {3}", 127, in the Buy
+upgrade window) for the money back. Then the attraction is
 at the level: its window says "Upgraded to level {3}" (38) where it said
 "Not Upgraded" (37), and its script gets the level's capacity and
 duration in `VAR_CAPACITY` and `VAR_DURATION` *(inferred)*. Fully
@@ -106,7 +107,7 @@ At 640 × 480, as the recording shows them:
 |---|---|
 | The Research Lab (14:52) | `!window_s` at (65, 20), 563 × 378, "Research Lab" (285). Two slots, (83, 66) and 145 lower, each with the project's name or "*** No Project ***" (291), a frame at (90, 103), 275 × 88, of its progress, days to go, expenditure and scientists assigned (295 to 298), its consultant (299) or none needed (293), what holds it up; Edit Project (286) at (374, 118) and Cancel Project (288) at (374, 152), 135 × 22. Start New Project (290) at (228, 355), 145 × 30. The work rate as a bar from (556, 66) to 250, + and − at its ends, "Work rate" (294) at (528, 320). The tick at (586, 357) |
 | Choose a project (14:42) | `!window_s` at (65, 62), 563 wide, "Choose a project to research" (307). Its column buttons at y 118, 30 high: Project (95, 130 wide), Type (231, 78), Consultant (315, 105), Est. Time (426, 73), Cost (505, 67) (308 to 312). The list in a frame at (88, 153), 488 × 145, a row 13 pixels; a message frame at (85, 312), 452 × 42; the tick at (546, 322), cancel at (580, 322) |
-| Assign staff | not in the recording: "Assign staff: {16}" (321), those available and those assigned (322, 323) with arrows between, the consultant (324, 325) and the other project's scientists (326, 327) *(guessed)* |
+| Assign staff | the second recording's (`ch009` 1:00): "Assign staff: {16}" (321), the project's name unquoted; "Scientists available to this project" and "Scientists assigned to this project" (322, 323) over panels each with "Name" and "Experience level" headers and a list, a bar for experience; arrows between; below, the consultant (324) or "This project does not need a consultant" (293), and "Note: You have {14} scientists assigned to your other research project!" (326) if any are; the tick and the cross *(confirmed)*. Reluva leaves out 327 when there are none, as the recording does *(inferred)* |
 
 ## In Reluva
 

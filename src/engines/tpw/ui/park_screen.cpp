@@ -145,14 +145,12 @@ constexpr uint32_t kCallEngineerItem = 524;
 constexpr uint32_t kCancelEngineerItem = 525;
 constexpr uint32_t kEditLineItem = 526;
 constexpr uint32_t kEditTrackItem = 527;
-// A ride's "Buy upgrade" asks which ("Upgrade Ride", UITEXT 10, by
-// guess): its next level ("Upgrade to level {3}", or "This ride is fully
-// upgraded") or a photo kiosk ("Photo Kiosk - {4}", the ride's name).
-constexpr uint32_t kUpgradeRideText = 10;
+// A ride's "Buy upgrade" window's rows: the upgrade being made ("Cancel
+// upgrade to level {3}"), a photo kiosk, its next level ("Upgrade to level
+// {3}"), its track's add-ons, in the second recording's order.
 constexpr uint32_t kUpgradeLevelItem = 126;
+// A ride's photo kiosk's name: "Photo Kiosk - {4}", the ride's.
 constexpr uint32_t kPhotoKioskItem = 44;
-// A track add-on's line in it: "{0}", its name.
-constexpr uint32_t kAddOnItem = 915;
 // UIHELPTEXT's tooltips for what's in the park: an attraction ("{0}\nClick
 // to view details\nRight-click for options"), a closed one, a special
 // ride not yet activated; a member of staff, a visitor ("... Experience:
@@ -1570,6 +1568,7 @@ void ParkScreen::draw(Surface &screen, soft3d::Rasterizer &rasterizer, const Par
         _messageCenter.draw(screen, _kit, _inbox, _playerName, [&](uint32_t day) { return dateText(day); });
         _messageWindow.draw(screen, _kit);
         _wageDemand.draw(screen, _kit, park, _hire);
+        _buyUpgrade.draw(screen, _kit);
         _popup.draw(screen, _kit);
         if (_notice && park.millis() < _noticeUntil)
             drawNotice(screen, _kit, _kit.ui(_notice));
@@ -1877,7 +1876,7 @@ bool ParkScreen::windowOpen() const {
            _visitorStats.isOpen() || _visitorWindow.isOpen() || _visitorList.isOpen() || _attractionList.isOpen() ||
            _parkStats.isOpen() || _awards.isOpen() || _messageCenter.isOpen() || _gameMenu.isOpen() ||
            _parkMap.isOpen() || _overviewMap.isOpen() || _activateRide.isOpen() || _saveLoad.isOpen() ||
-           _optionsWindow.isOpen();
+           _optionsWindow.isOpen() || _buyUpgrade.isOpen();
 }
 
 // Every message goes to the Message Center, unread; the president's
@@ -2045,10 +2044,11 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
         items.insert(items.end(), {kTrainItem, kFireItem, kHireAnotherItems[size_t(m->kind)]});
         screen.popup().open(screen.hireWindow().nameOf(m->kind, m->name), items, x, y);
     };
-    // The track add-ons "Upgrade Ride" offers, by their places in it; one
-    // chosen, to be placed over its ride's track, and its ride.
-    std::vector<int> upgradeAddOns;
-    size_t upgradeAddOnsFrom = 0;
+    // What "Buy upgrade" offers, by its rows: the next level (0), the
+    // photo kiosk (the kiosk's id) or a track add-on (its id), for the
+    // ride; an add-on chosen, to be placed over its ride's track.
+    std::vector<int> upgradeRows;
+    size_t upgradeRide = 0;
     int addOnPlacing = 0;
     size_t addOnRide = 0;
     // A patrol area being set: whose, and its first corner once clicked.
@@ -2072,6 +2072,51 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
     for (const Attractions::Attraction &a : park.attractions().all())
         if (a.photo && a.price > 0)
             photoKiosk = &a;
+    auto upgradeLevel = [&](size_t object) {
+        switch (park.upgrade(object)) {
+        case Park::Upgrading::kFullyUpgraded:
+            screen.notify(park, kFullyUpgradedText);
+            break;
+        case Park::Upgrading::kNeedsEngineer:
+            screen.notify(park, kNeedEngineersText);
+            break;
+        case Park::Upgrading::kNotResearched:
+            screen.notify(park, kNeedResearchText);
+            break;
+        default:
+            break;
+        }
+    };
+    auto openBuyUpgrade = [&](size_t object) {
+        std::vector<BuyUpgradeWindow::Offer> offers;
+        upgradeRows.clear();
+        upgradeRide = object;
+        // The game counts the ride as bought as level 1, its first upgrade
+        // level 2; Reluva's levels from 0.
+        const Park::PlacedObject &o = park.objects()[object];
+        const std::string next = std::to_string(o.level + 2);
+        if (o.upgrading > 0) {
+            offers.push_back({screen.kit().ui(kCancelUpgradeItem, {{3, next}}), 0});
+            upgradeRows.push_back(-1);
+        }
+        if (photoKiosk) {
+            offers.push_back({screen.buyWindow().names().shown(*photoKiosk), photoKiosk->price});
+            upgradeRows.push_back(int(photoKiosk->id));
+        }
+        if (const Attractions::Attraction::Level *level = park.levelOf(object, o.level + 1);
+            level && level->cost > 0 && o.upgrading <= 0) {
+            offers.push_back({screen.kit().ui(kUpgradeLevelItem, {{3, next}}), level->cost});
+            upgradeRows.push_back(0);
+        }
+        for (const Attractions::Attraction *a : park.addOnsFor(object)) {
+            offers.push_back({screen.buyWindow().names().shown(*a), a->price});
+            upgradeRows.push_back(int(a->id));
+        }
+        if (offers.empty())
+            screen.notify(park, kFullyUpgradedText);
+        else
+            screen.buyUpgrade().open(std::move(offers));
+    };
     auto objectItems = [&](size_t object) {
         std::vector<uint32_t> items;
         const Park::PlacedObject &o = park.objects()[object];
@@ -2095,8 +2140,8 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                 if (!park.objects()[object].track.empty())
                     items.push_back(kDeleteTrackItem);
             }
-            if (park.levelOf(object, o.level + 1) || photoKiosk || !park.addOnsFor(object).empty())
-                items.push_back(o.upgrading > 0 ? kCancelUpgradeItem : kBuyUpgradeItem);
+            if (park.levelOf(object, o.level + 1) || o.upgrading > 0 || photoKiosk || !park.addOnsFor(object).empty())
+                items.push_back(kBuyUpgradeItem);
             items.push_back(o.open ? kCloseItem : kOpenItem);
             items.push_back(kRideItem);
             items.push_back(kFinanceSummaryItem);
@@ -2163,6 +2208,7 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                     screen.parkMap().close();
                     screen.overviewMap().close();
                     screen.activateRide().close();
+                    screen.buyUpgrade().close();
                     screen.messageCenter().close();
                     screen.popup().close();
                     screen.attractionWindow().close();
@@ -2241,6 +2287,22 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                     }
                 } else if (screen.wageDemand().isOpen()) {
                     screen.wageDemand().handle(ev, park);
+                } else if (screen.buyUpgrade().isOpen()) {
+                    if (screen.buyUpgrade().handle(ev) == WindowResult::kChose &&
+                        size_t(screen.buyUpgrade().chosen()) < upgradeRows.size()) {
+                        const int row = upgradeRows[size_t(screen.buyUpgrade().chosen())];
+                        if (row == 0) {
+                            upgradeLevel(upgradeRide);
+                        } else if (row < 0) {
+                            park.cancelUpgrade(upgradeRide);
+                        } else if (photoKiosk && row == int(photoKiosk->id)) {
+                            placing = photoKiosk;
+                            placingAngle = 0;
+                        } else {
+                            addOnPlacing = row;
+                            addOnRide = upgradeRide;
+                        }
+                    }
                 } else if (screen.popup().isOpen()) {
                     if (screen.popup().handle(ev) == WindowResult::kChose) {
                         const uint32_t item = screen.popup().chosen();
@@ -2263,49 +2325,8 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                             else if (item == kOpenItem || item == kCloseItem || item == kKioskOpenItem ||
                                      item == kKioskCloseItem)
                                 park.setOpen(object, item == kOpenItem || item == kKioskOpenItem);
-                            else if (item == kBuyUpgradeItem && (photoKiosk || !park.addOnsFor(object).empty())) {
-                                std::vector<uint32_t> items{park.levelOf(object, park.objects()[object].level + 1)
-                                                                ? kUpgradeLevelItem
-                                                                : kFullyUpgradedText};
-                                if (photoKiosk)
-                                    items.push_back(kPhotoKioskItem);
-                                upgradeAddOns.clear();
-                                upgradeAddOnsFrom = items.size();
-                                for (const Attractions::Attraction *a : park.addOnsFor(object)) {
-                                    upgradeAddOns.push_back(a->id);
-                                    items.push_back(kAddOnItem);
-                                }
-                                screen.popup().open(screen.kit().ui(kUpgradeRideText), items, mouseX, mouseY,
-                                                    {{3, std::to_string(park.objects()[object].level + 1)},
-                                                     {4, screen.nameOf(park, object)}});
-                                for (size_t k = 0; k < upgradeAddOns.size(); ++k)
-                                    if (const Attractions::Attraction *a = park.attractions().find(upgradeAddOns[k]))
-                                        screen.popup().setLabel(upgradeAddOnsFrom + k,
-                                                                screen.buyWindow().names().shown(*a) + " (" +
-                                                                    WindowKit::money(a->price) + ")");
-                            } else if (item == kAddOnItem &&
-                                       screen.popup().chosenIndex() - upgradeAddOnsFrom < upgradeAddOns.size()) {
-                                addOnPlacing = upgradeAddOns[screen.popup().chosenIndex() - upgradeAddOnsFrom];
-                                addOnRide = object;
-                            } else if (item == kPhotoKioskItem && photoKiosk) {
-                                placing = photoKiosk;
-                                placingAngle = 0;
-                            } else if (item == kBuyUpgradeItem || item == kUpgradeLevelItem)
-                                switch (park.upgrade(object)) {
-                                case Park::Upgrading::kFullyUpgraded:
-                                    screen.notify(park, kFullyUpgradedText);
-                                    break;
-                                case Park::Upgrading::kNeedsEngineer:
-                                    screen.notify(park, kNeedEngineersText);
-                                    break;
-                                case Park::Upgrading::kNotResearched:
-                                    screen.notify(park, kNeedResearchText);
-                                    break;
-                                default:
-                                    break;
-                                }
-                            else if (item == kCancelUpgradeItem)
-                                park.cancelUpgrade(object);
+                            else if (item == kBuyUpgradeItem)
+                                openBuyUpgrade(object);
                             else if (item == kViewObjectivesItem)
                                 wantObjectives = true;
                             else if (item == kProceedItem) {
@@ -2622,8 +2643,7 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                         const Park::PlacedObject &o = park.objects()[size_t(object)];
                         const Attractions::Attraction *a = park.attractions().find(o.id);
                         screen.popup().open(screen.nameOf(park, size_t(object)), items, mouseX, mouseY,
-                                            {{3, std::to_string(o.level + 1)},
-                                             {25, std::to_string(a ? a->price : 0)},
+                                            {{25, std::to_string(a ? a->price : 0)},
                                              {27, std::to_string(park.scrapValue(size_t(object)))}});
                     }
                     if (left || !items.empty())

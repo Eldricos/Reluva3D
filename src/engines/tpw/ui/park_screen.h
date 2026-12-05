@@ -136,6 +136,7 @@ public:
     TrainingWindow &trainingWindow() { return _trainingWindow; }
     StaffFinanceWindow &staffFinance() { return _staffFinance; }
     WageDemandWindow &wageDemand() { return _wageDemand; }
+    BuyUpgradeWindow &buyUpgrade() { return _buyUpgrade; }
     ResearchLabWindow &researchLab() { return _researchLab; }
     ProjectWindow &projectWindow() { return _projectWindow; }
     AssignWindow &assignWindow() { return _assignWindow; }
@@ -363,6 +364,7 @@ private:
     TrainingWindow _trainingWindow;
     StaffFinanceWindow _staffFinance;
     WageDemandWindow _wageDemand;
+    BuyUpgradeWindow _buyUpgrade;
     ResearchLabWindow _researchLab;
     ProjectWindow _projectWindow;
     AssignWindow _assignWindow;

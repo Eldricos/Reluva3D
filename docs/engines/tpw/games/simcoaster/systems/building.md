@@ -249,9 +249,15 @@ Invention, 600 in Polar Zone, 800 in Arabian Nights,
 `AddOn.UpgradesAnyRide` 1, `UpgradeDistance` "4 - 10 cells distance
 from main object". The recording's Buy window doesn't list it.
 
-Reluva buys one from a ride's "Buy upgrade", which asks "Upgrade Ride"
-(`UITEXT` 10): its next level ("Upgrade to level {3}", 126, or "This ride
-is fully upgraded", 125) or "Photo Kiosk - {4}" with the ride's name
+A ride's "Buy upgrade" (529) opens a window of that name, as the second
+recording's (`ch009` 1:08, `ch013` 58:04) *(confirmed)*: "Name" and
+"Price" (12, 277) over what the ride can have: the photo kiosk (§ 400),
+its next level ("Upgrade to level 2", 126, § 250 for the Great Lake),
+its track's add-ons (§ 800); a row chosen, the tick buys it. An upgrade
+being made shows as "Cancel upgrade to level 2" (127), first, which
+cancels it. The game counts a ride as bought as level 1: its window's
+"Upgraded to level {3}" (38) counts the same way *(inferred)*. A photo
+kiosk is bought for no ride in particular, and is just "Photo Kiosk"
 *(guessed)*. It's placed as an attraction is, within 10 cells of a ride,
 and serves the nearest; a third of the riders coming off buy a photo,
 if they have the money *(guessed)*. Attraction Finance Controls' "Photo

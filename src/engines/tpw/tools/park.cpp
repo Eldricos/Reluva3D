@@ -817,7 +817,7 @@ int cmdWindowShot(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool tpw window-shot <game folder> <world folder> <out.png> "
-            "<attraction|gates|staff|list|training|finance|demand|menu|lab|projects|assign|summary|rename|stats|loans|owing|portfolio|prices|report|visitors|visitor|visitorlist|attractions|parkstats|awards|messages|gamemenu|map|map-layers|opinion|overview|advisor|save|load|options|options-sound|options-game|activate|ability|employee|newplayer> [seconds] [-mission <n>]\n");
+            "<attraction|gates|upgrade|staff|list|training|finance|demand|menu|lab|projects|assign|summary|rename|stats|loans|owing|portfolio|prices|report|visitors|visitor|visitorlist|attractions|parkstats|awards|messages|gamemenu|map|map-layers|opinion|overview|advisor|save|load|options|options-sound|options-game|activate|ability|employee|newplayer> [seconds] [-mission <n>]\n");
         return 2;
     }
     reluva::SearchSet files;
@@ -863,7 +863,18 @@ int cmdWindowShot(int argc, char **argv) {
         screen.attractionWindow().open(park, ride, screen.nameOf(park, ride), screen.modelOf(park, ride));
     else if (which == "gates")
         screen.gateWindow().open();
-    else if (which == "staff" && !park.staff().empty())
+    else if (which == "upgrade") {
+        // The robot's: each photo kiosk, then its next level, if any, as the
+        // game numbers it.
+        std::vector<reluva::tpw::BuyUpgradeWindow::Offer> offers;
+        for (const reluva::tpw::Attractions::Attraction &a : park.attractions().all())
+            if (a.photo && a.price > 0)
+                offers.push_back({screen.buyWindow().names().shown(a), a.price});
+        const int next = park.objects()[ride].level + 1;
+        if (const auto *level = park.levelOf(ride, next); level && level->cost > 0)
+            offers.push_back({screen.kit().ui(126, {{3, std::to_string(next + 1)}}), level->cost});
+        screen.buyUpgrade().open(std::move(offers));
+    } else if (which == "staff" && !park.staff().empty())
         screen.staffWindow().open(park.staff()[0].id, park.staff()[0].wage);
     else if (which == "list")
         screen.staffList().open(Kind::kJanitor);
@@ -1106,7 +1117,7 @@ const Commands kCommands(
          "draw the Hire Staff window over a new park, on a tab, a row chosen, to a PNG, and list the candidates",
          cmdHireShot},
         {"window-shot",
-         "<game folder> <world folder> <out.png> <attraction|gates|staff|list|training|finance|demand|menu|lab|projects|assign|summary|rename|stats|loans|owing|portfolio|prices|report|visitors|visitor|visitorlist|attractions|parkstats|awards|messages|gamemenu|map|map-layers|opinion|overview|advisor|save|load|options|options-sound|options-game|activate|ability|employee|newplayer> [seconds] [-mission <n>]",
+         "<game folder> <world folder> <out.png> <attraction|gates|upgrade|staff|list|training|finance|demand|menu|lab|projects|assign|summary|rename|stats|loans|owing|portfolio|prices|report|visitors|visitor|visitorlist|attractions|parkstats|awards|messages|gamemenu|map|map-layers|opinion|overview|advisor|save|load|options|options-sound|options-game|activate|ability|employee|newplayer> [seconds] [-mission <n>]",
          "draw one of the park's smaller windows over a new park, its staff one of each kind, run on, to a PNG",
          cmdWindowShot},
         {"sign-shot", "<game folder> <world folder> <out.png>",

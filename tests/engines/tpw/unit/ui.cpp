@@ -930,6 +930,19 @@ void testParkWindows() {
               tpw::WindowResult::kChose &&
           employees.chosen() == (std::vector<int>{6, 7}));
 
+    // Buy upgrade: the tick does nothing till a row's chosen.
+    using Upgrade = tpw::BuyUpgradeWindow;
+    Upgrade upgrade;
+    upgrade.open({{"Upgrade to level 2", 250}, {"Photo Kiosk", 400}});
+    const auto buy = [&](Upgrade::Control c, size_t i = 0) {
+        return upgrade.handle(at(EventType::kMouseDown, Upgrade::placeOf(c, i)));
+    };
+    CHECK(buy(Upgrade::Control::kOk) == tpw::WindowResult::kNone && upgrade.isOpen());
+    buy(Upgrade::Control::kRow, 1);
+    CHECK(buy(Upgrade::Control::kOk) == tpw::WindowResult::kChose && upgrade.chosen() == 1 && !upgrade.isOpen());
+    upgrade.open({{"Photo Kiosk", 400}});
+    CHECK(buy(Upgrade::Control::kCancel) == tpw::WindowResult::kClosed && upgrade.chosen() == -1);
+
     // Options: the volumes, the speed and the advisor change, the rest
     // don't; the speed a percent a click, or where its track's clicked;
     // the cross puts back what it opened with.

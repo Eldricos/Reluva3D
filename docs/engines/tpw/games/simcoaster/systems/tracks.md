@@ -112,7 +112,7 @@ ride's drop (`mg_drop`), Polar Zone's `ll_jump`, `ll_tun` and `ic_berg`,
 Arabian Nights' `gk_jump`, `gk_tun` and `wr_cats`; § 800 each,
 `CostOfResearch` 50, or 100 in Arabian Nights. Each is four cells square (`*++*`), its model
 holding two blocks of track down its middle. Reluva offers them in the
-ride's "Upgrade Ride" (`UITEXT` 10, by their names), placed over two
+ride's "Buy upgrade" window, by their names, placed over two
 blocks of straight track where the player clicks, the track going on
 straight either side, not over a crossing, a bridge or another add-on;
 drawn in place of those blocks, each adds 10 to its ride's excitement
