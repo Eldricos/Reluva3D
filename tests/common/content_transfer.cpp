@@ -303,6 +303,12 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(!createTargetContentProfile(authority, "game", root, "Fresh", {}, fresh));
     CHECK(fresh.profileId != reserved && fresh.targetId == target);
     CHECK(!authority.has("game", "content.active_profile"));
+    CHECK(!retireTargetContentProfile(authority, "game", root, imported).error);
+    CHECK(!inspectContentTargetInventory(authority, "game", root, inventory));
+    CHECK(inventory.drafts[0].state == ContentDraftLifecycle::kCompleted);
+    CHECK(updateTargetProfileFromImportDraft(authority, "game", root, reopened, "engine", "game", catalog,
+                                             imported, imported).error);
+    CHECK(!reopenRetiredContentProfile(authority, "game", root, imported).error);
     auto forged = reopened;
     forged.completedProfileRevision = b;
     CHECK(writeContentImportDraft(root, forged));

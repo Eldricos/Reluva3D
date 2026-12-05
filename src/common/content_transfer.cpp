@@ -498,6 +498,9 @@ Error checkImportTarget(const Config &config, const std::string &target, const C
     if (Error e = inspectContentProfileInventory(config, target, root, inventory))
         return e;
     if (!draft.reservedProfileId.empty()) {
+        if (config.has(target, "content.retired." + draft.reservedProfileId) &&
+            draft.completedProfileRevision.empty())
+            return Error::fail("Unfinished draft conflicts with retired profile identity");
         for (const auto &[key, value] : config.values(target))
             if (key.starts_with("content.migration.") && key.ends_with(".id") && value == draft.reservedProfileId)
                 return Error::fail("Draft reservation conflicts with embedded migration");
@@ -532,8 +535,11 @@ Error materializeImportDraft(const std::filesystem::path &root, const ContentImp
     if (config)
         if (Error e = checkImportTarget(*config, target, current, root))
             return e;
-    if (!current.completedProfileRevision.empty())
+    if (!current.completedProfileRevision.empty()) {
+        if (Error e = checkDraftProfileUse(root, current.targetId, current.reservedProfileId))
+            return e;
         return readStoredContentProfile(root, current.targetId, current.reservedProfileId, out);
+    }
     StoredContentProfile candidate;
     if (Error e = importContentProfile(current.portable, engine, game, current.targetId, catalog, current.selected,
                                        candidate))
@@ -742,8 +748,13 @@ ConfigSaveResult changeDraftDisposition(const std::filesystem::path &root,
         return {ConfigSaveState::kFailed, std::move(e)};
     const auto failed = [](Error e) { return ConfigSaveResult{ConfigSaveState::kFailed, std::move(e)}; };
     ContentImportDraft current;
-    if (Error e = readContentImportDraft(root, expected.targetId, expected.draftId, current))
+    if (Error e = readContentImportDraft(root, expected.targetId, expected.draftId, current)) {
+        std::filesystem::path path;
+        if (!draftPath(root, expected.targetId, expected.draftId, path))
+            if (Error pending = Config::checkNoPendingTransaction(path))
+                return {ConfigSaveState::kRecoveryRequired, std::move(pending)};
         return failed(std::move(e));
+    }
     if (current != expected || !current.completedProfileRevision.empty())
         return failed(Error::fail("Current unfinished draft observation required"));
     if (disposition == current.disposition ||
@@ -872,9 +883,11 @@ Error inspectContentTargetInventory(const Config &config, const std::string &tar
                     entry.diagnostic = "Completed draft profile is missing";
             } else {
                 const auto &profile = next.profiles[found->second];
-                if (!profile.primaryUsable || !profile.legacyId.empty() ||
-                    (profile.state != ContentProfileLifecycle::kInactive &&
-                     profile.state != ContentProfileLifecycle::kSelected)) {
+                const bool ordinary = profile.state == ContentProfileLifecycle::kInactive ||
+                                      profile.state == ContentProfileLifecycle::kSelected;
+                const bool retiredComplete = profile.state == ContentProfileLifecycle::kRetired &&
+                                             !draft.completedProfileRevision.empty();
+                if (!profile.primaryUsable || !profile.legacyId.empty() || (!ordinary && !retiredComplete)) {
                     entry.diagnostic = "Reserved draft profile requires lifecycle recovery";
                 } else if (!draft.completedProfileRevision.empty()) {
                     entry.state = ContentDraftLifecycle::kCompleted;
