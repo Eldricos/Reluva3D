@@ -1654,6 +1654,20 @@ a duplicate-ID confound. These are generic strict-reader and
 portable proposal boundary tests, not per-domain recovery proof.
 No production changes. Await CI before claiming execution.
 
+### R1 candidate CI 47478268896
+
+At 9a960212ae312739a3334e268a827a93a1b7561d, Windows and Linux
+build/test jobs succeeded, as did docs, engine list, template and
+all fourteen executed standalone engine jobs. macOS and commits
+were skipped. Code style failed: one of 1393 files needs formatting
+(tests/common/content_transfer.cpp, 169 lines), and five clang-tidy
+findings in content_profile.cpp (three isolate-declaration, two
+constexpr naming). Member splitting, comments and license checks
+reported zero findings. Corrected the five reported tidy findings
+and requested the existing guarded formatter workflow by updating
+its trigger comment. Formatter publication and subsequent CI remain
+unverified. No production behavior changes.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
