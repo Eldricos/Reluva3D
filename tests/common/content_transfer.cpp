@@ -322,16 +322,23 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(materializeContentImportDraft(root, disposition, "engine", "game", catalog, imported));
     CHECK(!reopenContentImportDraft(root, disposition, reopened).error);
     CHECK(reopened.reservedProfileId == reservedAfterFailure);
+    const auto outputBeforeInterruption = imported;
     // Interrupt publication of the reserved profile itself, then reconcile
     // using the profile recovery API and retry the original draft.
     CHECK(materializeContentImportDraft(root, reopened, "engine", "game", catalog, imported, {},
                                         [](ConfigSavePoint point) { return point == ConfigSavePoint::kFinalize; }));
+    CHECK(imported.profileId == outputBeforeInterruption.profileId);
+    CHECK(imported.revision == outputBeforeInterruption.revision);
+    CHECK(imported.name == outputBeforeInterruption.name);
     CHECK(reconcileStoredProfile(root, target, reservedAfterFailure).state == ConfigReconcileState::kCompleted);
     // A matching profile is not yet a completed draft if recording fails.
     CHECK(materializeContentImportDraft(root, reopened, "engine", "game", catalog, imported, {}, {},
                                         [](ConfigSavePoint point) { return point == ConfigSavePoint::kSerialize; }));
     CHECK(!inspectContentTargetInventory(targetConfig, "game", root, inventory));
     CHECK(inventory.drafts[0].state == ContentDraftLifecycle::kMatchingProfile);
+    CHECK(imported.profileId == outputBeforeInterruption.profileId);
+    CHECK(imported.revision == outputBeforeInterruption.revision);
+    CHECK(imported.name == outputBeforeInterruption.name);
     CHECK(checkDraftProfileUse(root, target, reservedAfterFailure));
     Config selected = targetConfig;
     selected.set("game", "content.active_profile", reservedAfterFailure);
