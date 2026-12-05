@@ -234,6 +234,23 @@ void testRegistryFolderDiagnostics(const std::filesystem::path &tmp) {
     CHECK(registry.records().size() == 3);
 }
 
+void testRegistryUnicodeFolder(const std::filesystem::path &tmp) {
+    const auto folder = tmp / std::filesystem::path(u8"mod-\u00e9-\u6c34");
+    std::filesystem::create_directory(folder);
+    const auto path = tmp / "unicode-registry.ini";
+    LocalModRegistry registry;
+    CHECK(!registry.load(path));
+    std::string id;
+    CHECK(!registry.registerFolder("game", folder, "package", id));
+    CHECK(!registry.save());
+    LocalModRegistry restored;
+    CHECK(!restored.load(path));
+    CHECK(restored.records().size() == 1);
+    std::string observed;
+    CHECK(!restored.registerFolder("game", folder, "package", observed));
+    CHECK(observed == id);
+}
+
 void testRegistry(const std::filesystem::path &tmp) {
     const auto a = tmp / "mod-a";
     const auto b = tmp / "mod-b";
@@ -289,6 +306,7 @@ static const reluva::test::Suite
                {"stable target identity", testIdentity},
                {"bounded identity allocation", testBoundedIdentityAllocation},
                {"local mod registry", testRegistry},
+               {"registry Unicode folder round trip", testRegistryUnicodeFolder},
                {"registry folder diagnostics", testRegistryFolderDiagnostics},
                {"registry explicit game associations", testRegistryAssociations},
                {"registry last-known metadata", testRegistryMetadata},
