@@ -1278,9 +1278,10 @@ void testSpecialRides(const std::filesystem::path &tmp) {
     const std::filesystem::path world = data / "levels" / "science";
     writeText(world / "Standard.sam", "ChallengesInThisLevel[0].ChallengeType 20\r\n");
     writeText(world / "rides" / "Rides.sam", "Info.HasQueue 1\r\nInfo.IsChoosable 1\r\nResearch.Group 0\r\n");
+    // SkillSet[n] asks for ability n + 1: First Aid (9) and Landfill (11).
     writeText(world / "rides" / "vict_hs" / "vict_hs.sam",
-              "Info.Id 1110\r\nInfo.IsSpecial 1\r\nUsageInfo.GoldenTicketCost 1\r\nSkillSet[9].Num 1\r\n"
-              "SkillSet[11].Num 1\r\nUsageInfo.ExcitementLevel 40\r\nInfo.Shape\r\n---\r\n2N\r\n---\r\n"
+              "Info.Id 1110\r\nInfo.IsSpecial 1\r\nUsageInfo.GoldenTicketCost 1\r\nSkillSet[8].Num 1\r\n"
+              "SkillSet[10].Num 1\r\nUsageInfo.ExcitementLevel 40\r\nInfo.Shape\r\n---\r\n2N\r\n---\r\n"
               "Info.Hoarding\r\n---\r\nF7\r\n---\r\n");
     writeText(world / "Facilities" / "train_rm" / "train_rm.sam",
               "Info.Id 1440\r\nUsageInfo.TrainingRoom 1\r\nInfo.Shape\r\n---\r\n*2\r\n---\r\n");

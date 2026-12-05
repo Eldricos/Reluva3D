@@ -24,12 +24,12 @@ A special ride's own settings (`rides/vict_hs/vict_hs.sam`):
 |---|---|
 | `Info.IsSpecial` | 1 |
 | `UsageInfo.GoldenTicketCost` | "Golden Tickets required to open" (1 each) |
-| `SkillSet[n].Num` | "skill and number of staff required": so many staff with ability n (`ABILITIES.str`); where it's given twice the last counts |
+| `SkillSet[n].Num` | "skill and number of staff required": so many staff with ability n + 1 (`ABILITIES.str`), the settings' numbers being "from the defines … minus 1" (`FIRST_AID 8`, `WATER_DRAINAGE 9`) *(confirmed)*: the second recording's waterwheel, `SkillSet[9]`, asks for a gardener with Water/Drainage (10); where it's given twice the last counts |
 | `Info.Hoarding` | the hoarding round it till it's activated, a grid of its shape's size ([hoardings.md](../formats/hoardings.md#a-special-rides-hoarding)) |
 
-Land of Invention's need First Aid (9) and Landfill (11) for the
-boating lake, First Aid for the waterwheel, Excavation (13) and Ride
-Upgrading (1) for the Meka Bird, Excavation and Demolition (4) for the
+Land of Invention's need Water/Drainage (10) and Landscaping (12) for
+the boating lake, Water/Drainage for the waterwheel, Logging (14) and
+Construction (2) for the Meka Bird, Logging and Tunnelling (5) for the
 log mill. The tour rides of Polar Zone and Arabian Nights cost a ticket
 and no staff, and aren't marked special; Reluva takes a golden-ticket
 cost as making a ride special.

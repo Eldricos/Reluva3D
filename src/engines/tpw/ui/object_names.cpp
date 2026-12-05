@@ -194,6 +194,23 @@ constexpr std::array<std::array<const char *, 3>, 6> kOldNames{{
     {"arabian", "gates", "arabian nights"},
 }};
 
+// The special rides' old names are "<the ride> Special Ride", which their
+// settings don't give ("Giant Waterwheel"; "Meka Bird" for both the tour
+// ride and the boating lake): by their numbers. The second recording shows
+// the waterwheel as "Wheel Deal", that pair (inferred for the rest).
+constexpr std::array<std::pair<int, const char *>, 10> kSpecialRides{{
+    {1110, "changing hut special ride"},
+    {1160, "waterwheel special ride"},
+    {1170, "mechanical bird special"},
+    {1180, "log mill special ride"},
+    {2103, "diving bell special ride"},
+    {2194, "sleigh swing special ride"},
+    {3109, "genie spinner special ride"},
+    {3140, "scorpion bump special ride"},
+    {3150, "scarab beetles special ride"},
+    {3180, "palace coaster special ride"},
+}};
+
 // The photo kiosks' settings name them "Bellow Photo" and "Photo Booth",
 // as other objects; the game calls them "Photo Kiosk" (UITEXT 44),
 // OBJECT_NAMES' string 2.
@@ -203,6 +220,9 @@ std::array<std::string, 2> ObjectNames::lines(const Attractions::Attraction &a) 
     // Toilet", "Time Tunnel Litter Bin"); the game's Buy Facility list
     // shows "Bathroom - Female", "Bathroom - Male" and "Trash Bin", the
     // pairs whose old names are these.
+    for (const auto &[id, name] : kSpecialRides)
+        if (a.id == id)
+            own = name;
     if (a.relief && a.gender)
         own = a.gender == 2 ? "female bathroom" : "male bathroom";
     else if (a.holdsLitter)

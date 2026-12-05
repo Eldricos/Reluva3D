@@ -115,8 +115,13 @@ Error Attractions::load(const SearchSet &files, const std::string &folder) {
             a.shopType = int(number("UsageInfo.ShopType", -1));
             a.ticketCost = int(own.number("UsageInfo.GoldenTicketCost", 0));
             a.special = own.number("Info.IsSpecial", 0) != 0 || a.ticketCost > 0;
-            for (int ability = 0; ability < kAbilities; ++ability)
-                if (const int count = int(own.number("SkillSet[" + std::to_string(ability) + "].Num", 0)); count > 0)
+            // SkillSet's numbers are the abilities' "minus 1", as the
+            // settings' comment says: the waterwheel's SkillSet[9] is
+            // Water/Drainage (ABILITIES 10), as the second recording's
+            // activation window asks of a gardener.
+            for (int ability = 1; ability < kAbilities; ++ability)
+                if (const int count = int(own.number("SkillSet[" + std::to_string(ability - 1) + "].Num", 0));
+                    count > 0)
                     a.skills.emplace_back(ability, count);
             a.photo = number("Info.IsPhotoBooth", 0) != 0;
             if (parts[0] == "upgrades" && !a.photo) {
