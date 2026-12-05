@@ -54,8 +54,14 @@ public:
         }
         return data[at++];
     }
-    uint16_t u16() { return uint16_t(u8() | u8() << 8); }
-    uint32_t u32() { return uint32_t(u16()) | uint32_t(u16()) << 16; }
+    uint16_t u16() {
+        const auto low = u8();
+        return uint16_t(low | u8() << 8);
+    }
+    uint32_t u32() {
+        const auto low = u16();
+        return uint32_t(low) | uint32_t(u16()) << 16;
+    }
     float f32() {
         const uint32_t u = u32();
         float v;
@@ -155,6 +161,9 @@ Error decodeReplay(const std::vector<uint8_t> &data, Replay &out) {
         r.traffic = in.f32();
         r.peds = in.f32();
     }
+    if (!std::isfinite(r.steerRate) || !std::isfinite(r.pedestrians) || !std::isfinite(r.traffic) ||
+        !std::isfinite(r.peds))
+        return Error::fail("invalid replay conditions");
     const uint32_t frames = in.u32();
     const size_t frameSize = version >= 4 ? 20 : version >= 3 ? 11 : 8;
     if (!in.ok || frames > (data.size() - in.at) / frameSize)
@@ -162,6 +171,8 @@ Error decodeReplay(const std::vector<uint8_t> &data, Replay &out) {
     r.frames.resize(frames);
     for (ReplayFrame &f : r.frames) {
         f.dt = in.f32();
+        if (!std::isfinite(f.dt) || f.dt < 0 || f.dt > 0.1f)
+            return Error::fail("invalid replay frame duration");
         f.keys = in.u16();
         f.shift = int8_t(in.u8());
         f.flags = in.u8();
@@ -185,8 +196,11 @@ Error decodeReplay(const std::vector<uint8_t> &data, Replay &out) {
         return Error::fail("a replay cut short");
     r.marks.resize(marks);
     for (Vec3 &m : r.marks)
-        for (float &v : m)
+        for (float &v : m) {
             v = in.f32();
+            if (!std::isfinite(v))
+                return Error::fail("invalid replay position mark");
+        }
     if (!in.ok)
         return Error::fail("a replay cut short");
     out = std::move(r);
