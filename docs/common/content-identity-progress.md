@@ -2045,6 +2045,26 @@ and diff evidence remains in the preceding index. Conditional
 platform branches and real-data migration are not inferred
 from suite success. No owner disposition is changed.
 
+### R1 storage and save evidence consistency review
+
+Commit 6c9724d exercises refusal to create a missing ancestor
+of an unavailable protected registry source during writable
+directory preparation. Commit 95b41dd adds same-size byte
+divergence, receipt source binding and insufficient inspection
+budget checks, followed by successful reinspection of the
+original receipt. These supplement D2/D3/D6 and C2/C7 evidence.
+
+Reviewed storage path derivation, physical ancestor comparison,
+preparation, retention, bounded save observation, adapter result
+validation, exact output inspection and receipt reconciliation.
+Matching output alone does not manufacture a receipt. These
+contracts require complete source inventory and coordinated
+writers; they are not runtime containment or authentication.
+
+CI 47546885467 on dd46c53 succeeded. CI 47549053239 on
+6c9724d was queued at inspection; the latest assertions are
+not yet executed. No platform or owner disposition is waived.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
