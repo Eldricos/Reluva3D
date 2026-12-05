@@ -617,6 +617,20 @@ void testProfileDomainRecovery(const std::filesystem::path &tmp) {
 #endif
     CHECK(!recoverStoredContentProfile(root, profile.targetId, profile.profileId, profile));
     CHECK(profile.name == "Original");
+    auto previous = path;
+    previous += ".previous";
+    CHECK(!writeStoredContentProfile(root, profile));
+    std::filesystem::resize_file(previous, kProfileIniLimit + 1);
+    ConfigQuarantine previousInspection;
+    CHECK(!inspectStoredProfileQuarantine(root, profile.targetId, profile.profileId, ConfigRecoveryFile::kPrevious,
+                                          previousInspection));
+    CHECK(previousInspection.oversized());
+    CHECK(previousInspection.size() == kProfileIniLimit + 1);
+    const auto previousResult = Config::confirmQuarantineDetailed(previousInspection);
+    CHECK(previousResult.state == ConfigSaveState::kCommitted);
+    CHECK(std::filesystem::file_size(previousResult.preservedPath) == kProfileIniLimit + 1);
+    CHECK(!readStoredContentProfile(root, profile.targetId, profile.profileId, profile));
+    CHECK(profile.name == "Original");
     std::filesystem::resize_file(path, kProfileIniLimit + 1);
     CHECK(readStoredContentProfile(root, profile.targetId, profile.profileId, profile));
     CHECK(profile.name == "Original");
