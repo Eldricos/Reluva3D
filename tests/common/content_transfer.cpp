@@ -61,7 +61,12 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(writePortableContentProfile(tmp / "too-many-mods.ini", excessive));
     CHECK(!std::filesystem::exists(tmp / "too-many-mods.ini"));
     excessive = portable;
-    excessive.officialContent.resize(10001, "patch");
+    excessive.officialContent.clear();
+    for (size_t i = 0; i < 10000; ++i)
+        excessive.officialContent.push_back("patch-" + std::to_string(i));
+    CHECK(!proposePortableMatches(excessive, uniqueCatalog, proposals));
+    excessive.officialContent.push_back("patch-over-limit");
+    CHECK(proposePortableMatches(excessive, uniqueCatalog, proposals));
     CHECK(writePortableContentProfile(tmp / "too-many-official.ini", excessive));
     CHECK(!std::filesystem::exists(tmp / "too-many-official.ini"));
     CHECK(!proposePortableMatches(portable, {}, proposals));
