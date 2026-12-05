@@ -18,9 +18,6 @@ None yet.
 
 ## Not yet as the original
 
-- **The postcard font's packed glyphs aren't read** (`POSTCARD.bf4`, 160
-  of its 250): their boxes are, not their pixels
-  ([bf4.md](formats/bf4.md#the-pixels)).
 - **Little of the game runs yet:** Reluva recognises the install, plays
   its opening and its front end to a world chosen, shows its loading
   screen, then the new park: its world, money and date, its clock

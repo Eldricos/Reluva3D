@@ -242,34 +242,46 @@ void putGlyph(Bytes &b, char32_t c, uint32_t storage, int w, int h, int left, in
     b.insert(b.end(), px.begin(), px.end());
 }
 
-// Three glyphs: an 'L' at 1 bit a pixel (3x3), a dot at 4 bits (2x2) a
-// pixel left of the pen, and one of the storage not read.
+// Four glyphs: an 'L' at 1 bit a pixel (3x3), a dot at 4 bits (2x2) a
+// pixel left of the pen, a stroke packed (3x2), and one of a storage not
+// known.
 Bytes makeFont() {
-    Bytes b = {'F', '4', 'F', 'B', 1, 13, 3, 0};
-    b.resize(8 + 12);
+    Bytes b = {'F', '4', 'F', 'B', 1, 13, 4, 0};
+    b.resize(8 + 16);
     put32(b, 8, uint32_t(b.size()));
     // 100 100 111, then padding: 1001 0011 1000 0000.
     putGlyph(b, U'L', 2, 3, 3, 1, 6, 5, {0x93, 0x80, 0, 0, 0, 0, 0, 0});
     put32(b, 12, uint32_t(b.size()));
     putGlyph(b, U'.', 0, 2, 2, -1, 7, 3, {0x0f, 0x84, 0, 0, 0, 0, 0, 0});
     put32(b, 16, uint32_t(b.size()));
-    putGlyph(b, U'?', 1, 2, 2, 0, 0, 3, {0x05, 0x01, 0x63, 0x0d, 0, 0, 0, 0});
+    // Packed: a blank, 9, three 15s run, then blanks run one past the end.
+    putGlyph(b, U'/', 1, 3, 2, 0, 0, 4, {0x01, 0x09, 0x03, 0xf0, 0x20, 0, 0, 0});
+    put32(b, 20, uint32_t(b.size()));
+    putGlyph(b, U'?', 3, 2, 2, 0, 0, 3, {0x05, 0x01, 0x63, 0x0d, 0, 0, 0, 0});
     return b;
 }
 
 void testBf4() {
     Font font;
     CHECK(!font.parse(makeFont()));
-    CHECK(font.glyphs().size() == 3 && font.kind() == 1 && font.size() == 13);
+    CHECK(font.glyphs().size() == 4 && font.kind() == 1 && font.size() == 13);
     const Font::Glyph *l = font.glyph(1);
     CHECK(l && l->character == U'L' && l->width == 3 && l->height == 3 && l->left == 1 && l->top == 6 &&
           l->advance == 5);
     CHECK(l && (l->coverage == Bytes{15, 0, 0, 15, 0, 0, 15, 15, 15}));
     const Font::Glyph *dot = font.glyph(2);
     CHECK(dot && dot->readable && dot->left == -1 && (dot->coverage == Bytes{0, 15, 8, 4}));
-    const Font::Glyph *odd = font.glyph(3);
+    const Font::Glyph *packed = font.glyph(3);
+    CHECK(packed && packed->readable && (packed->coverage == Bytes{0, 9, 15, 15, 15, 0}));
+    const Font::Glyph *odd = font.glyph(4);
     CHECK(odd && !odd->readable && odd->coverage.empty() && odd->width == 2);
-    CHECK(!font.glyph(0) && !font.glyph(4));
+    CHECK(!font.glyph(0) && !font.glyph(5));
+
+    // Packed pixels that end before the glyph does.
+    Bytes shortRun = makeFont();
+    const size_t packedAt = shortRun[16] | size_t(shortRun[17]) << 8;
+    shortRun[packedAt + 4] = 2;
+    CHECK(font.parse(shortRun));
 
     // Cut short; not a font.
     Bytes cut = makeFont();

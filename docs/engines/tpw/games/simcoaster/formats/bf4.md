@@ -1,6 +1,6 @@
 # SimCoaster: fonts (`.bf4`)
 
-> **Status:** partial · **Code:** `src/engines/tpw/formats/bf4.cpp` · **Checked on:** the US release's 35 fonts · **Confidence:** confirmed unless marked
+> **Status:** decoded · **Code:** `src/engines/tpw/formats/bf4.cpp` · **Checked on:** the US release's 35 fonts · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -58,24 +58,21 @@ bytes:
   `PERSONNELFILE*` fonts are all of this kind, the others in part.
 - **1 bit a pixel** (storage 2): set or not, the top bit of each byte
   first. Most glyphs of the other fonts, even those named `AA`.
-- **Storage 1**, in `POSTCARD.bf4` only (160 of its glyphs): fewer bytes
-  than its 4-bit size, so packed in some way, not worked out. Only the
-  larger glyphs are (the digits, the accented letters); the small ones
-  stay at 4 bits, as if packing were used where it saves room. They
-  take 2 to 2.7 bits a pixel. Their first byte is near the blank pixels
-  before the ink starts (9 for the slanted `1`, 5 for the `7`), and
-  their bytes read as nibbles look like runs of zeros, a 0 then a count,
-  between pixels' values; but no plain run-length scheme gives a glyph's
-  width × height from exactly its bytes: zero and literal counts as
-  nibbles or bytes, biased 0 to 2, in either order and nibble order;
-  runs over the 4-bit image's bytes; or a flag bit a pixel. No other
-  font has the same glyphs to set them against.
+- **Storage 1**, packed, in `POSTCARD.bf4` only (160 of its glyphs:
+  the larger ones, digits, accented letters and most capitals; the small
+  ones stay at 4 bits, as if packing were used where it saves room):
+  nibbles, the high half of each byte first. A nibble from 1 to 15 is a
+  pixel's coverage; a 0 starts a run, its next two nibbles how many
+  pixels (1 to 15) and their coverage, 0 for blanks or 15 for a stroke's
+  middle. The last run of blanks may reach a pixel past the glyph's end,
+  in 39 of the 160 *(confirmed)*.
 
 ## In Reluva
 
 `Font` (`src/engines/tpw/formats/bf4.cpp`) reads a font into its glyphs,
-each with its box and its pixels' coverage from 0 to 15; a glyph of
-storage 1 keeps its box but not its pixels, and says so. `reluva-tool
+each with its box and its pixels' coverage from 0 to 15, whichever of
+the three storages it's in; a glyph of another would keep its box but
+not its pixels, and say so. `reluva-tool
 tpw bf4-check <game folder>` reads every font; `reluva-tool tpw bf4-show
 <game folder> <font> <text>` draws text in one, a character a pixel. The
 game-files test runs the first (`tpw.gamedata.fonts`).
@@ -92,11 +89,17 @@ game-files test runs the first (`tpw.gamedata.fonts`).
   when 253 to 255 are taken as −3 to −1.
 - **How it was checked:** all 35 fonts read with `reluva-tool tpw
   bf4-check`; text drawn in several with `bf4-show` sits on its baseline,
-  descenders below it. The unit tests (`tpw.unit.formats`) read a font
-  built in the test, of both storages and the one not read.
+  descenders below it. Storage 1 was worked out from `POSTCARD.bf4`'s
+  bytes: its digit `1`'s slanted stem reads as rows of two or three
+  pixels whose edges' coverages add up alike (`b e`, `3 f 6`, `c d`, …),
+  eight blanks apart, each run `0 8 0`; the accented letters share their
+  letter's bytes after the accent. Read so, all 160 glyphs come out the
+  size their boxes say, with nothing but blanks after, and drawn they
+  make a handwritten script's letters, digits and signs. The unit tests
+  (`tpw.unit.formats`) read a font built in the test, of the three
+  storages and one not known.
 
 ## Open questions
 
-- Storage 1, `POSTCARD.bf4`'s.
 - The header's bytes 4 and 5.
 - How far apart the game sets its lines: perhaps byte 5 *(guessed)*.

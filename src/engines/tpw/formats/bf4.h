@@ -27,7 +27,8 @@ public:
         int advance = 0; // to the next character's pen
         /**
          * Each pixel's coverage, 0 (none) to 15 (whole), row by row; empty
-         * for a glyph of a storage Reluva doesn't read yet (`readable` false).
+         * for a glyph of a storage not known (`readable` false), which none
+         * of SimCoaster's fonts has.
          */
         std::vector<uint8_t> coverage;
         bool readable = true;
