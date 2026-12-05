@@ -7,6 +7,7 @@
 #include "common/config.h"
 #include <filesystem>
 #include <atomic>
+#include <cstdint>
 #include <string>
 
 namespace reluva::desktop {
@@ -34,8 +35,12 @@ std::string compareReleaseVersion(const std::string &installedVersion, const std
 std::string compareReleaseResponse(const std::string &installed, const std::string &body, bool &available);
 /** Whether this build has the HTTPS update transport. */
 bool updateCheckAvailable();
-/** Check the installed build's version against stable GitHub releases, if HTTPS is available. */
-std::string checkUpdates(bool &available);
+/** Whether an automatic check is due given persisted Unix seconds and the current build. */
+bool updateCheckDue(const Config &config, int64_t now);
+/** Persist the result and timestamp in the supplied configuration; caller saves it. */
+void recordUpdateCheck(Config &config, int64_t now, const std::string &message, bool success);
+/** Check stable releases; success indicates a definitive response, including no published release. */
+std::string checkUpdates(bool &available, bool &success);
 /** Build version from CMake. */
 const char *version();
 

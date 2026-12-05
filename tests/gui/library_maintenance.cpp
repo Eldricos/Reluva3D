@@ -83,6 +83,30 @@ void testReleaseResponses() {
     }
 }
 
+void testUpdateSchedule(const fs::path &tmp) {
+    Config config;
+    CHECK(!config.load(tmp / "updates.ini"));
+    const int64_t now = 1700000000;
+    CHECK(desktop::updateCheckDue(config, now));
+    desktop::recordUpdateCheck(config, now, "OK", true);
+    CHECK(!desktop::updateCheckDue(config, now + 86399));
+    CHECK(desktop::updateCheckDue(config, now + 86400));
+    desktop::recordUpdateCheck(config, now, "failure\nretry", false);
+    CHECK(!desktop::updateCheckDue(config, now + 3599));
+    CHECK(desktop::updateCheckDue(config, now + 3600));
+    CHECK(desktop::updateCheckDue(config, now - 1));
+    CHECK(!config.save());
+    Config reopened;
+    CHECK(!reopened.load(tmp / "updates.ini"));
+    CHECK(!desktop::updateCheckDue(reopened, now));
+    CHECK(reopened.get(Config::kGlobalSection, "update_check_result") == "failure retry");
+    reopened.set(Config::kGlobalSection, "update_checked_build", "different");
+    CHECK(desktop::updateCheckDue(reopened, now));
+    reopened.set(Config::kGlobalSection, "update_checked_build", desktop::version());
+    reopened.set(Config::kGlobalSection, "update_checked_at", "invalid");
+    CHECK(desktop::updateCheckDue(reopened, now));
+}
+
 void testNames(const fs::path &tmp) {
     CHECK(maintenance::safeTarget("game-1_a"));
     CHECK(!maintenance::safeTarget(".."));
@@ -227,6 +251,7 @@ static const reluva::test::Suite kSuite("gui.unit.library_maintenance", {
     {"safe paths", testNames},
     {"stable release versions", [](const fs::path &) { testVersions(); }},
     {"release responses", [](const fs::path &) { testReleaseResponses(); }},
+    {"update scheduling", testUpdateSchedule},
     {"backup and restore", testRestore},
     {"library import", testImport},
     {"symbolic links", testLinks},

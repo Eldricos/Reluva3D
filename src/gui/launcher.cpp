@@ -516,9 +516,7 @@ Launcher::~Launcher() {
 std::optional<GameTarget> Launcher::run() {
     _sys.resetForLauncher();
     restoreLauncherWindow();
-    if (!_updateStarted && desktop::updateCheckAvailable() && _purpose == LauncherPurpose::kPlay &&
-        _config.get(Config::kGlobalSection, "check_updates", "1") == "1")
-        startUpdateCheck(false);
+    _nextUpdatePoll = {};
     _nextAvailabilityCheck = {};
     SDL_Renderer *renderer = _sys.renderer();
 
@@ -571,6 +569,15 @@ std::optional<GameTarget> Launcher::run() {
         finishImport();
         finishMoveGame();
         finishUpdateCheck();
+        if (std::chrono::steady_clock::now() >= _nextUpdatePoll) {
+            _nextUpdatePoll = std::chrono::steady_clock::now() + std::chrono::minutes(1);
+            const auto now = std::chrono::duration_cast<std::chrono::seconds>(
+                std::chrono::system_clock::now().time_since_epoch()).count();
+            if (!_updateRunning && !_updateNotice && desktop::updateCheckAvailable() &&
+                _purpose == LauncherPurpose::kPlay && _config.get(Config::kGlobalSection, "check_updates", "1") == "1" &&
+                desktop::updateCheckDue(_config, now))
+                startUpdateCheck(false);
+        }
         updateMaintenance();
         finishSizeScan();
         if (_columnVisible["install_size"] && !_sizeThread.joinable() && !_importRunning &&
@@ -4586,24 +4593,26 @@ void Launcher::drawMoveGame() {
 void Launcher::startUpdateCheck(bool manual) {
     if (_updateRunning)
         return;
-    _updateStarted = true;
     _updateRunning = true;
+    _updateSuccess = false;
     _updateManual = manual;
     _updateDone = false;
     try {
         _updateThread = std::thread([this] {
             try {
-                _updateResult = desktop::checkUpdates(_updateAvailable);
+                _updateResult = desktop::checkUpdates(_updateAvailable, _updateSuccess);
             } catch (const std::exception &e) {
                 _updateAvailable = false;
+                _updateSuccess = false;
                 _updateResult = e.what();
             }
             _updateDone = true;
         });
     } catch (const std::exception &e) {
-        _updateRunning = false;
-        _updateMessage = e.what();
-        _updateNotice = manual;
+        _updateResult = e.what();
+        _updateAvailable = false;
+        _updateDone = true;
+        finishUpdateCheck();
     }
 }
 
@@ -4616,6 +4625,11 @@ void Launcher::finishUpdateCheck() {
     _updateRunning = false;
     _updateMessage = _updateResult;
     _updateNotice = _updateManual || _updateAvailable;
+    const auto now = std::chrono::duration_cast<std::chrono::seconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count();
+    desktop::recordUpdateCheck(_config, now, _updateMessage, _updateSuccess);
+    if (Error err = _config.save())
+        _status = "Could not save update history: " + err.message;
 }
 
 void Launcher::drawScreenshotGallery() {
@@ -5143,8 +5157,13 @@ void Launcher::drawDesktopSettings() {
         ImGui::TextDisabled("Checking...");
     else if (!desktop::updateCheckAvailable())
         ImGui::TextWrapped("HTTPS update checking is unavailable in this build.");
-    else if (!_updateMessage.empty())
-        ImGui::TextWrapped("Last check: %s", _updateMessage.c_str());
+    else {
+        const auto last = _updateMessage.empty() ? _config.get(Config::kGlobalSection, "update_check_result")
+                                                 : _updateMessage;
+        if (!last.empty())
+            ImGui::TextWrapped("Last check: %s", last.c_str());
+        ImGui::TextDisabled("Automatic checks: daily; retry after one hour on failure.");
+    }
     bool presence = _config.get(Config::kGlobalSection, "discord_presence", "0") == "1" && discord::available();
     ImGui::BeginDisabled(!discord::available());
     if (ImGui::Checkbox("Discord Rich Presence", &presence)) {

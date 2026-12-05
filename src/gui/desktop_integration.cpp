@@ -510,8 +510,33 @@ bool updateCheckAvailable() {
 #endif
 }
 
-std::string checkUpdates(bool &available) {
+bool updateCheckDue(const Config &config, int64_t now) {
+    const auto section = Config::kGlobalSection;
+    if (config.get(section, "update_checked_build") != version())
+        return true;
+    const auto timestamp = config.get(section, "update_checked_at");
+    int64_t previous = 0;
+    const auto [end, error] = std::from_chars(timestamp.data(), timestamp.data() + timestamp.size(), previous);
+    if (error != std::errc() || end != timestamp.data() + timestamp.size() || previous <= 0 || previous > now)
+        return true;
+    const int64_t interval = config.get(section, "update_check_success") == "1" ? 86400 : 3600;
+    return now - previous >= interval;
+}
+
+void recordUpdateCheck(Config &config, int64_t now, const std::string &message, bool success) {
+    const auto section = Config::kGlobalSection;
+    config.set(section, "update_checked_at", std::to_string(now));
+    config.set(section, "update_checked_build", version());
+    config.set(section, "update_check_success", success ? "1" : "0");
+    auto safe = message.substr(0, 512);
+    std::replace(safe.begin(), safe.end(), '\n', ' ');
+    std::replace(safe.begin(), safe.end(), '\r', ' ');
+    config.set(section, "update_check_result", safe);
+}
+
+std::string checkUpdates(bool &available, bool &success) {
     available = false;
+    success = false;
 #ifndef RELUVA_HAVE_CURL
     return "Automatic update checking is unavailable in this build. Open the releases page to check manually.";
 #else
@@ -537,14 +562,28 @@ std::string checkUpdates(bool &available) {
     curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
     curl_easy_cleanup(curl);
     curl_global_cleanup();
+    if (result == CURLE_OPERATION_TIMEDOUT)
+        return "Update check timed out.";
+    if (result == CURLE_COULDNT_RESOLVE_HOST || result == CURLE_COULDNT_RESOLVE_PROXY)
+        return "Could not resolve the update service.";
+    if (result == CURLE_PEER_FAILED_VERIFICATION || result == CURLE_SSL_CONNECT_ERROR)
+        return "Could not establish a trusted HTTPS connection to the update service.";
+    if (result == CURLE_WRITE_ERROR)
+        return "Update response exceeded the size limit or could not be received.";
     if (result != CURLE_OK)
         return "Could not reach the update service.";
-    if (status == 404)
+    if (status == 404) {
+        success = true;
         return "No stable release is published.";
+    }
     if (status == 403 || status == 429)
         return "Update service access denied or rate limited. Check the releases page manually.";
     if (status != 200)
         return "Update service returned HTTP " + std::to_string(status);
+    std::string tag;
+    std::array<unsigned, 3> installed{}, latest{};
+    success = ReleaseResponse(body).read(tag) && parseVersion(RELUVA_BUILD_VERSION, installed) &&
+              parseVersion(tag, latest);
     return compareReleaseResponse(RELUVA_BUILD_VERSION, body, available);
 #endif
 }

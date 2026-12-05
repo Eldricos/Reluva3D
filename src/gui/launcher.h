@@ -190,7 +190,8 @@ private:
     bool _updateAvailable = false;
     bool _updateManual = false;
     bool _updateRunning = false;
-    bool _updateStarted = false;
+    bool _updateSuccess = false;
+    std::chrono::steady_clock::time_point _nextUpdatePoll{};
     bool _updateNotice = false;
     std::string _updateResult;
     std::string _updateMessage;

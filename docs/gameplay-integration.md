@@ -1299,3 +1299,10 @@ checks the surrounding JSON structure and bounds nesting and response size.
 The launcher displays the most recent check result for the current session,
 recovers worker failures, and disables HTTPS controls in builds without curl.
 Manual release-page access remains available in all builds.
+
+Automatic update checks are due once per 24 hours after definitive results
+and once per hour following failures. A changed installed build or invalid
+clock/history triggers a new check. The launcher polls eligibility once per
+minute while open; manual checks bypass the interval. The last result,
+build and Unix timestamp are saved in the global configuration. No check
+is performed automatically in the viewer or when the preference is disabled.
