@@ -1489,3 +1489,13 @@ SDL reports a failed handshake in the window title for three seconds and
 attempts to cancel partially completed requests. Native long-running waits
 still may time out; actual retail audio and network certification remain
 pending. No claim is made of full gameplay support for unfinished engines.
+
+Shared FPS pacing now uses a monotonic presentation boundary for both 2D
+and 3D submission. Time already spent rendering or waiting for VSync counts
+toward the next interval; late frames do not create catch-up bursts. Reset
+pacing on graphics recreation, display settings changes and pause resume.
+Explicit limits below the engine minimum revert to native defaults; limits
+above its maximum are clamped. Only Testbed (15–360) and the implemented
+BOTF menus (30–60) opt in initially. These are source-level conservative
+ranges, not measured runtime certification. All other games keep native
+pacing pending their individual simulation and network review.

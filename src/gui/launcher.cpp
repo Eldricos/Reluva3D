@@ -3813,11 +3813,11 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
     if (capabilities->maximumSafeFps >= 15) {
         GameOption fps{settings::kFpsLimit,
                        "Maximum FPS",
-                       "Frame pacing within the game's verified range.",
+                       "Presentation cap within the supported range; VSync and native pacing may run slower.",
                        true,
                        {{"0", "Engine default"}}};
         for (int rate : {15, 30, 45, 60, 90, 120, 144, 165, 240, 360})
-            if (rate <= capabilities->maximumSafeFps)
+            if (rate >= capabilities->minimumSafeFps && rate <= capabilities->maximumSafeFps)
                 fps.choices.emplace_back(std::to_string(rate), std::to_string(rate) + " FPS");
         drawSetting(section, engineId, fps);
     }

@@ -3,6 +3,7 @@
 
 #include "gui/library_maintenance.h"
 #include "common/pause_clock.h"
+#include "common/frame_pacer.h"
 #include "emulation/x86/pause_gate.h"
 #include <thread>
 #include "gui/desktop_integration.h"
@@ -16,6 +17,28 @@
 namespace {
 using namespace reluva;
 namespace fs = std::filesystem;
+
+void testFramePacer(const fs::path &) {
+    FramePacer pacer;
+    CHECK(pacer.wait(0, 60) == 0);
+    pacer.submitted(0);
+    CHECK(pacer.wait(0, 60) == 16666667);
+    CHECK(pacer.wait(10000000, 60) == 6666667);
+    CHECK(pacer.wait(20000000, 60) == 0);
+    pacer.submitted(20000000);
+    CHECK(pacer.wait(20000000, 60) == 16666667);
+    CHECK(pacer.wait(20000000, 0) == 0);
+    CHECK(pacer.wait(20000000, 361) == 0);
+    CHECK(pacer.wait(100, 60) == 0);
+    pacer.reset();
+    CHECK(pacer.wait(20000000, 60) == 0);
+    CHECK(supportedFps(0, 30, 60) == 0);
+    CHECK(supportedFps(15, 30, 60) == 0);
+    CHECK(supportedFps(30, 30, 60) == 30);
+    CHECK(supportedFps(120, 30, 60) == 60);
+    CHECK(supportedFps(60, 30, 0) == 0);
+    CHECK(supportedFps(361, 15, 360) == 0);
+}
 
 void testPauseGate(const fs::path &) {
     using namespace std::chrono_literals;
@@ -486,6 +509,7 @@ void testImport(const fs::path &tmp) {
 static const reluva::test::Suite kSuite("gui.unit.library_maintenance", {
     {"verified copy", testCopy},
     {"pause clock intervals", testPauseClock},
+    {"frame pacing and supported ranges", testFramePacer},
     {"cooperative pause gate", testPauseGate},
     {"resume cache inputs and ordering", testResumeCache},
     {"profile copy", testProfileCopy},

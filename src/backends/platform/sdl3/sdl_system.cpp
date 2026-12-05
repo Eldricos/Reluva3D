@@ -181,6 +181,7 @@ Error SdlSystem::init3D(int width, int height, gfx::Renderer3D *&out) {
     auto r = std::make_unique<SdlGpuRenderer>(_gpu, _renderer);
     if (Error err = r->init(width, height))
         return err;
+    _framePacer.reset();
     _renderer3d = std::move(r);
     _renderer3d->setBeforePresent([this] {
         if (_focusPaused)
@@ -231,7 +232,7 @@ void SdlSystem::resetForLauncher() {
     _modalRecovery = 0;
     _controllerFocusLost = false;
     clearNativeInput();
-    _frameDeadline = 0;
+    _framePacer.reset();
     _confinementAllowed = true;
     SDL_SetWindowMouseGrab(_window, false);
     _focusPauseAllowed = true;
@@ -271,6 +272,7 @@ void SdlSystem::resetForLauncher() {
 }
 
 Error SdlSystem::initGraphics(int width, int height, PixelFormat format) {
+    _framePacer.reset();
     release3D();
     if (_gameTexture)
         SDL_DestroyTexture(_gameTexture);
@@ -327,7 +329,7 @@ void SdlSystem::applyPresentation(int width, int height) {
 
 void SdlSystem::setDisplayOptions(const DisplayOptions &options) {
     _display = options;
-    _frameDeadline = 0;
+    _framePacer.reset();
     refreshMouseConfinement();
     if (_renderer)
         SDL_SetRenderVSync(_renderer, options.vsync ? 1 : 0);
@@ -363,9 +365,9 @@ void SdlSystem::updateScreen(const Surface &surface) {
     SDL_RenderTexture(_renderer, _gameTexture, nullptr, nullptr);
     drawSoftwareCursor();
     captureRequestedFrame();
+    recordPresentedFrame();
     SDL_RenderPresent(_renderer);
     _lastPresent = SDL_GetTicks();
-    recordPresentedFrame();
 }
 
 void SdlSystem::setWindowTitle(const std::string &title) {
@@ -478,12 +480,10 @@ void SdlSystem::captureRequestedFrame() {
 
 void SdlSystem::recordPresentedFrame() {
     if (!_focusPaused && _display.fpsLimit > 0) {
-        const uint64_t interval = 1000000000ULL / static_cast<unsigned>(_display.fpsLimit);
-        const uint64_t now = SDL_GetTicksNS();
-        if (_frameDeadline > now)
-            SDL_DelayPrecise(_frameDeadline - now);
-        const uint64_t after = SDL_GetTicksNS();
-        _frameDeadline = after + interval;
+        const auto wait = _framePacer.wait(SDL_GetTicksNS(), _display.fpsLimit);
+        if (wait)
+            SDL_DelayPrecise(wait);
+        _framePacer.submitted(SDL_GetTicksNS());
     }
     if (_titleName.empty() || !_display.titleFps || _focusPaused)
         return;
@@ -611,7 +611,7 @@ bool SdlSystem::waitForFocus(Event &out) {
     _focusPaused = false;
     _manualPaused = false;
     _controllerFocusLost = _window && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS);
-    _frameDeadline = 0;
+    _framePacer.reset();
     _fpsSampleStart = SDL_GetTicks();
     _fpsFrames = 0;
     _fpsReady = false;

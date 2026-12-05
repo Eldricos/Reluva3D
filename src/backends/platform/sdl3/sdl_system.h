@@ -3,6 +3,7 @@
 
 #pragma once
 #include "common/pause_clock.h"
+#include "common/frame_pacer.h"
 
 #include "common/system.h"
 #include "common/settings.h"
@@ -216,7 +217,7 @@ private:
     void closeAuxiliary();
     bool _confinementAllowed = true;
     bool _manualPaused = false;
-    uint64_t _frameDeadline = 0;
+    FramePacer _framePacer;
     void presentPausedFrame();
     bool waitForFocus(Event &out);
 

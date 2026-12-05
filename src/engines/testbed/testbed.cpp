@@ -174,6 +174,8 @@ public:
     GameplayCapabilities gameplayCapabilities(const std::string &) const override {
         GameplayCapabilities caps;
         caps.manualPause = true;
+        caps.minimumSafeFps = 15;
+        caps.maximumSafeFps = 360; // diagnostic, wall-clock animation only
         return caps;
     }
 

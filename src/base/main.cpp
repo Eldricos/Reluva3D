@@ -8,6 +8,7 @@
 #include "common/fs.h"
 #include "common/log.h"
 #include "common/settings.h"
+#include "common/frame_pacer.h"
 #include "engines/registry.h"
 #include "gui/launcher.h"
 #include "gui/library_maintenance.h"
@@ -136,8 +137,7 @@ int main(int argc, char **argv) {
         auto display = settings::display(target->settings);
         const auto capabilities = meta->gameplayCapabilities(target->gameId);
         display.manualPause = display.manualPause && capabilities.manualPause;
-        display.fpsLimit =
-            capabilities.maximumSafeFps >= 15 ? std::min(display.fpsLimit, capabilities.maximumSafeFps) : 0;
+        display.fpsLimit = supportedFps(display.fpsLimit, capabilities.minimumSafeFps, capabilities.maximumSafeFps);
         if (!target->resumeSave.empty()) {
             std::vector<SavedGameInfo> saves;
             try {
