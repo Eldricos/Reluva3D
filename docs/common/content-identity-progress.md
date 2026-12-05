@@ -1768,6 +1768,22 @@ limitation, or by assigning an unimplemented shared contract to a
 later package. The next candidate must include the warning fixes
 and Unicode regression and pass its own checks.
 
+### R1 domain-specific oversized recovery regressions
+
+Commits 196d5c7 and 2b4ae9f extend the profile and registry domain
+recovery fixtures. Each resizes a recovered primary to its domain
+byte ceiling plus one, checks load refusal and retained in-memory
+state, inspects oversized quarantine evidence, and checks committed
+quarantine and preserved file size. This supplements generic exact
+byte boundary coverage for B2 and domain recovery coverage for C6.
+File size preservation is not a content digest or power-loss proof.
+Portable draft recovery and other domain-specific boundary evidence
+remain separate review items.
+
+CI 47485547974 on the preceding head was queued at inspection.
+The new tests are published but not yet executed. The last verified
+candidate remains c9754a7; no acceptance or platform gate is changed.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
