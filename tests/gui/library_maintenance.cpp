@@ -83,6 +83,41 @@ void testRestore(const fs::path &tmp) {
     CHECK(fs::file_size(saves / "game" / "slot") == 3);
 }
 
+void testLinks(const fs::path &tmp) {
+    const auto source = tmp / "source";
+    fs::create_directory(source);
+    std::ofstream(tmp / "outside") << "keep";
+    std::error_code ec;
+    fs::create_symlink(tmp / "outside", source / "link", ec);
+    // Windows may require developer mode or elevated privileges for symlinks.
+    if (ec)
+        return;
+    const std::atomic<bool> cancel{false};
+    CHECK(maintenance::copyVerifiedInstall(source, tmp / "destination", cancel));
+    CHECK(!fs::exists(tmp / "destination"));
+    CHECK(fs::file_size(tmp / "outside") == 4);
+}
+
+void testRestoreWriteFailure(const fs::path &tmp) {
+    const auto saves = tmp / "games";
+    const auto backup = tmp / "backup";
+    fs::create_directories(saves / "game");
+    fs::create_directories(backup / "saves");
+    std::ofstream(saves / "game" / "slot") << "original";
+    std::ofstream(backup / "saves" / "slot") << "replacement";
+    std::ofstream(backup / "backup.ini")
+        << "[backup]\nformat=reluva-game-backup-1\nengine=test\ngameid=testgame\n[settings]\nvolume=10\n";
+    Config config;
+    CHECK(!config.load(tmp / "missing-parent" / "settings.ini"));
+    config.set("game", "engine", "test");
+    config.set("game", "gameid", "testgame");
+    config.set("game", "volume", "80");
+    CHECK(maintenance::restoreGame(config, "game", saves, backup));
+    CHECK(config.get("game", "volume") == "80");
+    CHECK(fs::file_size(saves / "game" / "slot") == 8);
+    CHECK(fs::file_size(backup / "saves" / "slot") == 11);
+}
+
 void testImport(const fs::path &tmp) {
     Config original;
     CHECK(!original.load(tmp / "source.ini"));
@@ -117,4 +152,6 @@ static const reluva::test::Suite kSuite("gui.unit.library_maintenance", {
     {"safe paths", testNames},
     {"backup and restore", testRestore},
     {"library import", testImport},
+    {"symbolic links", testLinks},
+    {"restore write failure", testRestoreWriteFailure},
 });

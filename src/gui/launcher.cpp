@@ -4803,16 +4803,22 @@ void Launcher::drawPortableMigration(bool &quit) {
                     _portableDone = false;
                     _portableError.clear();
                     const auto source = _libraryDir.parent_path();
-                    _portableThread = std::thread([this, source] {
+                    try {
+                        _portableThread = std::thread([this, source] {
                         try {
                             if (Error err = desktop::migrateToPortable(source, _portableCancel))
                                 _portableError = err.message;
                         } catch (const std::exception &e) {
                             _portableError = e.what();
                         }
-                        _portableDone = true;
-                    });
-                    ImGui::CloseCurrentPopup();
+                            _portableDone = true;
+                        });
+                        ImGui::CloseCurrentPopup();
+                    } catch (const std::exception &e) {
+                        _portableMigrationRunning = false;
+                        _portableChoiceOpen = true;
+                        _status = e.what();
+                    }
                 }
             }
             if (ImGui::Button("Use portable data without migration")) {

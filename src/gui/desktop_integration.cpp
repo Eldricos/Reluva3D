@@ -121,23 +121,34 @@ void setInstallPath(Config &config, const std::string &target, const fs::path &p
 }
 
 void resolvePortablePaths(Config &config, const fs::path &root) {
-    if (!portableMode())
+    if (!portableMode() || root.empty())
         return;
     for (const auto &target : config.targets()) {
         const fs::path relative = config.get(target, "portable_path");
         if (relative.empty() || relative.is_absolute() || relative.has_root_name())
             continue;
         const auto normalized = relative.lexically_normal();
-        if (normalized.empty() || *normalized.begin() == "..")
+        if (normalized.empty() || normalized == "." || *normalized.begin() == "..")
             continue;
-        config.set(target, "path", (root / normalized).string());
+        const auto candidate = root / normalized;
+        std::error_code ec;
+        const auto canonicalRoot = fs::weakly_canonical(root, ec);
+        if (ec)
+            continue;
+        const auto canonicalCandidate = fs::weakly_canonical(candidate, ec);
+        if (ec)
+            continue;
+        const auto inside = canonicalCandidate.lexically_relative(canonicalRoot);
+        if (inside.empty() || inside == "." || inside.is_absolute() || *inside.begin() == "..")
+            continue;
+        config.set(target, "path", candidate.string());
     }
 }
 
 bool portableMode() {
     const auto marker = markerPath();
     std::error_code ec;
-    return !marker.empty() && fs::is_regular_file(marker, ec);
+    return !marker.empty() && fs::is_regular_file(fs::symlink_status(marker, ec)) && !ec;
 }
 
 fs::path dataDir() {
@@ -161,7 +172,20 @@ Error setPortableMode(bool enabled) {
         return Error::fail("Cannot locate Reluva's executable directory");
     std::error_code ec;
     if (enabled) {
-        fs::create_directories(baseDir() / "reluva-data", ec);
+        const auto markerStatus = fs::symlink_status(marker, ec);
+        if (ec && ec != std::errc::no_such_file_or_directory)
+            return Error::fail("Cannot inspect portable.flag: " + ec.message());
+        if (fs::exists(markerStatus) && !fs::is_regular_file(markerStatus))
+            return Error::fail("Portable marker must be an ordinary file");
+        ec.clear();
+        const auto data = baseDir() / "reluva-data";
+        const auto dataStatus = fs::symlink_status(data, ec);
+        if (ec && ec != std::errc::no_such_file_or_directory)
+            return Error::fail("Cannot inspect portable data: " + ec.message());
+        if (fs::exists(dataStatus) && !fs::is_directory(dataStatus))
+            return Error::fail("Portable data must be an ordinary directory");
+        ec.clear();
+        fs::create_directories(data, ec);
         if (ec)
             return Error::fail("Cannot create portable data directory: " + ec.message());
         std::ofstream out(marker);
@@ -203,6 +227,8 @@ Error migrateToPortable(const fs::path &source, const std::atomic<bool> &cancel)
         fs::remove_all(stage, ignored);
         return Error::fail(message);
     };
+    if (!fs::is_regular_file(fs::symlink_status(stage / "reluva.ini", ec)) || ec)
+        return fail("Migrated profile has no readable configuration file");
     Config migrated;
     if (Error err = migrated.load(stage / "reluva.ini"))
         return fail(err.message);
@@ -223,8 +249,16 @@ Error migrateToPortable(const fs::path &source, const std::atomic<bool> &cancel)
         return fail(err.message);
     if (cancel)
         return fail("Migration cancelled");
-    if (existed && (!fs::remove(destination, ec) || ec))
-        return fail("Portable data directory is no longer empty or cannot be removed.");
+    const auto finalStatus = fs::symlink_status(destination, ec);
+    if (ec && ec != std::errc::no_such_file_or_directory)
+        return fail("Cannot recheck portable destination: " + ec.message());
+    ec.clear();
+    if (fs::exists(finalStatus)) {
+        if (!existed || !fs::is_directory(finalStatus) || !fs::is_empty(destination, ec) || ec)
+            return fail("Portable destination changed during migration.");
+        if (!fs::remove(destination, ec) || ec)
+            return fail("Portable data directory is no longer empty or cannot be removed.");
+    }
     fs::rename(stage, destination, ec);
     if (ec)
         return fail("Cannot publish portable copy: " + ec.message());
