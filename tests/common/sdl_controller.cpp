@@ -331,7 +331,8 @@ void testIndependentProfileChange() {
     CHECK(firstId && secondId);
     auto *second = SDL_OpenJoystick(secondId);
     CHECK(second != nullptr);
-    std::string firstKey, secondKey;
+    std::string firstKey;
+    std::string secondKey;
     for (const auto &[key, name] : SdlSystem::controllerDevices()) {
         if (name.starts_with("Profile Change First"))
             firstKey = key;
@@ -1005,7 +1006,8 @@ void testAutomaticPreferenceRecovery() {
     desc.name = "Preference Second";
     const auto second = SDL_AttachVirtualJoystick(&desc);
     CHECK(first && second);
-    std::string a, b;
+    std::string a;
+    std::string b;
     for (const auto &[key, name] : SdlSystem::controllerDevices()) {
         if (name.starts_with("Preference First"))
             a = key;

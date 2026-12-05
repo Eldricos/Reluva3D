@@ -21,12 +21,14 @@ void testCameraNeutralGate() {
     const std::vector<input::Action> cameraActions = {
         {"camera_left", "Left", "board", {"joyaxis:0-", "axis:0-"}, false},
         {"camera_right", "Right", "board", {"joyaxis:0+", "axis:0+"}, false}};
-    input::Resolver raw, polled;
+    input::Resolver raw;
+    input::Resolver polled;
     raw.configure(cameraActions, {});
     polled.configure(cameraActions, {});
     raw.setContext("board");
     polled.setContext("board");
-    input::ActionEdges eventGate, padGate;
+    input::ActionEdges eventGate;
+    input::ActionEdges padGate;
     Event axis{};
     axis.type = EventType::kJoyAxis;
     axis.joyAxis = 0;

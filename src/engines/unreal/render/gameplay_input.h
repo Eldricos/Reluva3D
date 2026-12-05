@@ -107,7 +107,9 @@ public:
 
 private:
     input::Resolver _resolver;
-    std::set<std::string> _overrides, _held, _pulses;
+    std::set<std::string> _overrides;
+    std::set<std::string> _held;
+    std::set<std::string> _pulses;
     std::vector<std::string> _reserved;
     bool _armed = false;
 };

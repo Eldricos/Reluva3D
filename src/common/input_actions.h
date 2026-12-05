@@ -135,7 +135,8 @@ public:
         }
     }
     std::set<std::string> observe(const Resolver &resolver, const std::vector<Action> &actions) {
-        std::set<std::string> held, pressed;
+        std::set<std::string> held;
+        std::set<std::string> pressed;
         for (const auto &action : actions) {
             if (resolver.value(action.id) == 0)
                 continue;
