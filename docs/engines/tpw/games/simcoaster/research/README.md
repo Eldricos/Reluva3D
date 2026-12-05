@@ -11,3 +11,4 @@ in its first minute.
 | File | Contents |
 |---|---|
 | [footage.md](footage.md) | What a recording of the game shows: the opening, the start-up screens, the front end, the first minutes of play |
+| [footage-2.md](footage-2.md) | What a longer playthrough shows: three game years of Land of Invention, the windows, the clock's speed, special rides, research, staff |

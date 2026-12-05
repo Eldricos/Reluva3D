@@ -182,16 +182,21 @@ std::optional<std::array<std::string, 2>> ObjectNames::find(const Attractions::A
 // "InvenTiVe World", whose old name is "Mad Worlds Of Invention"; its log
 // flume's settings add "Flume" to the old "Hammer Fluge Log Ride"
 // (inferred). By world ("" any) and the settings' name, lower case.
+// Polar Zone's "Jack Frost Swinger" and "Alpine Coaster" have the old
+// names "Jack Frost Spinner" and "Alpine Chalet": the second recording's
+// "Sub-Zero" and "Alpine Ace".
 // The gates are lettered with the park's name, its world's, as both
 // recordings show them ("LAND OF" over "Invention"): the pairs just before
 // each world's "Bus".
-constexpr std::array<std::array<const char *, 3>, 6> kOldNames{{
+constexpr std::array<std::array<const char *, 3>, 8> kOldNames{{
     {"", "chips shop", "fries shop"},
     {"science", "tv sim", "mad worlds of invention"},
     {"", "hammer fluge log flume ride", "hammer fluge log ride"},
     {"science", "gates", "land of invention"},
     {"water", "gates", "polar zone"},
     {"arabian", "gates", "arabian nights"},
+    {"water", "jack frost swinger", "jack frost spinner"},
+    {"water", "alpine coaster", "alpine chalet"},
 }};
 
 // The special rides' old names are "<the ride> Special Ride", which their

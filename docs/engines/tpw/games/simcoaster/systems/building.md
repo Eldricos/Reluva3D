@@ -91,7 +91,10 @@ which their settings don't give ("Giant Waterwheel", and "Meka Bird"
 for both the tour ride and the boating lake); Reluva matches them by
 their numbers: Land of Invention's "Wheel Deal" (the second recording's
 waterwheel *(confirmed)*), "The Great Lake", "High Flyer" and "The
-Thrill Mill", and the other worlds' likewise *(inferred)*. A few others
+Thrill Mill", and the other worlds' likewise *(inferred)*. Polar Zone's
+"Jack Frost Swinger" and "Alpine Coaster" are the old "Jack Frost"
+"Spinner" and "Alpine Chalet": the second recording's "Sub-Zero" and
+"Alpine Ace" *(confirmed)*. A few others
 match none and keep their settings' names. The four
 loudspeakers of a world all have the settings' name "Loudspeaker",
 and the tunes' names ("Loudspeaker:" "Desert Nights") can't be told
