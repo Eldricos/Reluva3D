@@ -1829,6 +1829,23 @@ macOS and privileged Windows security disposition, residual owner
 review and explicit approval. Do not interpret the accumulated
 unexecuted fixtures as a passing acceptance matrix.
 
+### R1 native verification dispatch readiness
+
+Commit 6f6a8fc adds an opt-in verify_macos boolean to the existing
+CI workflow dispatch. Automatic push and pull request macOS jobs
+remain disabled because runner allocation previously failed.
+An authorized operator can select the content-mod-system branch
+in Actions, CI, Run workflow and enable verify_macos when runner
+access is available. This does not provision a runner or waive
+native verification; no dispatch was initiated in this round.
+
+CI 47486817781 on f51cdfa was queued at inspection. A fresh local
+git ls-remote attempt failed DNS resolution, and no checkout or
+clang-format executable was available in the current container.
+The latest candidate remains unverified. Preserve c9754a7 as the
+last verified baseline. Prioritize current candidate execution and
+owner disposition rather than accumulating unverified fixtures.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
