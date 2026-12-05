@@ -678,16 +678,16 @@ Error inspectContentProfileInventory(const Config &config, const std::string &ta
     for (const auto &other : config.targets())
         if (other != target && config.get(other, "content.target_id") == targetId)
             return Error::fail("Duplicate profile inventory target identity");
-    constexpr std::string_view prefix = "content.migration.";
+    constexpr std::string_view kPrefix = "content.migration.";
     std::set<std::string> legacyIds;
     for (const auto &[key, value] : config.values(target)) {
-        if (!key.starts_with(prefix))
+        if (!key.starts_with(kPrefix))
             continue;
         const auto suffix = key.find_last_of('.');
-        if (suffix == std::string::npos || suffix <= prefix.size() ||
+        if (suffix == std::string::npos || suffix <= kPrefix.size() ||
             (key.substr(suffix) != ".id" && key.substr(suffix) != ".state" && key.substr(suffix) != ".evidence"))
             return Error::fail("Invalid migration inventory key");
-        const auto legacyId = key.substr(prefix.size(), suffix - prefix.size());
+        const auto legacyId = key.substr(kPrefix.size(), suffix - kPrefix.size());
         if (!validContentId(legacyId))
             return Error::fail("Invalid migration inventory identity");
         legacyIds.insert(legacyId);
@@ -730,11 +730,11 @@ Error inspectContentProfileInventory(const Config &config, const std::string &ta
         ids.insert(selected);
     }
     std::map<std::string, std::string> retired;
-    constexpr std::string_view retirementPrefix = "content.retired.";
+    constexpr std::string_view kRetirementPrefix = "content.retired.";
     for (const auto &[key, value] : config.values(target)) {
-        if (!key.starts_with(retirementPrefix))
+        if (!key.starts_with(kRetirementPrefix))
             continue;
-        const auto id = key.substr(retirementPrefix.size());
+        const auto id = key.substr(kRetirementPrefix.size());
         if (!validLocalContentId(id) || !validLocalContentId(value))
             return Error::fail("Invalid retired profile identity or revision");
         retired.emplace(id, value);
