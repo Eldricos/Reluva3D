@@ -150,6 +150,9 @@ Error proposePortableMatches(const PortableContentProfile &profile, const std::v
         PortableMatchProposal proposal;
         if (reference.packageId.empty()) {
             proposal.state = PortableMatchState::kManifestless;
+            for (const auto &candidate : catalog)
+                if (compatible(profile, candidate) && reference.name == candidate.name)
+                    proposal.candidates.push_back(candidate.localId);
         } else {
             for (const auto &candidate : catalog)
                 if (compatible(profile, candidate) && matches(reference, candidate))

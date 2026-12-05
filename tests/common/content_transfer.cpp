@@ -39,6 +39,21 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(proposals.size() == 2);
     CHECK(proposals[0].state == PortableMatchState::kAmbiguous);
     CHECK(proposals[1].state == PortableMatchState::kManifestless);
+    CHECK((proposals[1].candidates == std::vector<std::string>{d}));
+    auto hintCatalog = catalog;
+    hintCatalog[1].name = "Legacy";
+    hintCatalog[2].name = "Legacy";
+    hintCatalog[2].game = "other";
+    CHECK(!proposePortableMatches(portable, hintCatalog, proposals));
+    CHECK(proposals[1].state == PortableMatchState::kManifestless);
+    CHECK((proposals[1].candidates == std::vector<std::string>{b, d}));
+    const std::vector<PortableModCandidate> uniqueCatalog{catalog[0], catalog[3]};
+    CHECK(!proposePortableMatches(portable, uniqueCatalog, proposals));
+    CHECK(proposals[0].state == PortableMatchState::kUnique);
+    CHECK((proposals[0].candidates == std::vector<std::string>{a}));
+    StoredContentProfile unconfirmed;
+    CHECK(importContentProfile(portable, "engine", "game", target, uniqueCatalog, {}, unconfirmed));
+    CHECK(unconfirmed.profileId.empty());
     CHECK(!proposePortableMatches(portable, {}, proposals));
     CHECK(proposals[0].state == PortableMatchState::kMissing);
     portable.mods[1].lastKnown = true;
@@ -50,6 +65,17 @@ void testTransfer(const std::filesystem::path &tmp) {
     PortableContentProfile loaded;
     CHECK(!readPortableContentProfile(path, loaded));
     CHECK(loaded == portable);
+    Config exported;
+    CHECK(!exported.loadStrict(path, false, kProfileIniLimit, IniValueEncoding::kManaged));
+    CHECK(!exported.has("portable", "target_id"));
+    CHECK(!exported.has("portable", "profile_id"));
+    CHECK(!exported.has("mod:0", "local_id"));
+    CHECK(!exported.has("mod:0", "path"));
+    CHECK(!exported.has("mod:0", "permissions"));
+    auto prohibited = portable;
+    prohibited.metadata["mod:0"]["local_id"] = a;
+    CHECK(writePortableContentProfile(tmp / "prohibited.ini", prohibited));
+    CHECK(!std::filesystem::exists(tmp / "prohibited.ini"));
     StoredContentProfile imported;
     CHECK(importContentProfile(loaded, "engine", "other", target, catalog, {b, d}, imported));
     CHECK(importContentProfile(loaded, "engine", "game", target, catalog, {}, imported));
@@ -196,6 +222,13 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(!removalRegistry.registerFolder("game", root / "registered-copy", "unused", removalId));
     CHECK(!removalRegistry.save());
     const auto removalRecord = removalRegistry.records().front();
+    StoredContentProfile missingSource{target, a, "Missing", {{a, removalId}, {}, removalId}, b};
+    PortableContentProfile missingExport;
+    CHECK(!exportContentProfileWithRegistry(missingSource, "engine", "game", catalog, removalRegistry,
+                                           missingExport));
+    CHECK(missingExport.mods.size() == 2 && missingExport.nativeIndex == 1);
+    CHECK(!missingExport.mods[0].lastKnown && missingExport.mods[1].lastKnown);
+    CHECK(missingExport.mods[1].packageId == "unused");
     {
         ConfigOperationLock held;
         CHECK(!acquireContentTargetLock(root, target, held));
