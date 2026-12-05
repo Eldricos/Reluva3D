@@ -1813,6 +1813,22 @@ oversized-file digest guarantee. Domain-specific backup matrices,
 native security verification and execution of the new fixture remain
 open. No production behavior or acceptance gate changes.
 
+### R1 previous-generation domain coverage and source correction
+
+Commit ff1eea6 corrects the generic backup fixture's selector to
+the declared ConfigRecoveryFile::kPrevious enumerator. Commits
+15291fc and 2bf4123 extend registry and profile domain fixtures
+with oversized previous-generation inspection, explicit quarantine,
+preserved size and continued primary readability. These supplement
+the primary-generation tests for B2/C6/F4. They are not executed
+evidence. CI 47486461105 and preceding candidate runs were queued
+at inspection; c9754a7 remains the last verified baseline.
+
+R1 closure still requires current candidate verification, native
+macOS and privileged Windows security disposition, residual owner
+review and explicit approval. Do not interpret the accumulated
+unexecuted fixtures as a passing acceptance matrix.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
