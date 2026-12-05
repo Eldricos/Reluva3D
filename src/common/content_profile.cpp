@@ -1117,7 +1117,8 @@ Error collectOccupiedProfileIds(const std::filesystem::path &root, std::string_v
 namespace {
 
 Error createProfileWithReservations(const std::filesystem::path &root, std::string_view targetId, std::string_view name,
-                                    const ContentProfile &choices, const Config *config, StoredContentProfile &out) {
+                                    const ContentProfile &choices, const Config *config, const ConfigOperationLock &lifecycle,
+                                    StoredContentProfile &out) {
     StoredContentProfile next;
     next.targetId = targetId;
     next.name = name;
@@ -1129,6 +1130,11 @@ Error createProfileWithReservations(const std::filesystem::path &root, std::stri
             occupied = ids.contains(std::string(candidate));
             return Error::success();
         }))
+        return e;
+    if (config)
+        if (Error e = config->checkRecoverableSnapshot())
+            return e;
+    if (Error e = lifecycle.check())
         return e;
     if (Error e = writeStoredContentProfile(root, next))
         return e;
@@ -1143,7 +1149,7 @@ Error createStoredContentProfile(const std::filesystem::path &root, std::string_
     ConfigOperationLock lifecycle;
     if (Error e = acquireContentTargetLock(root, targetId, lifecycle))
         return e;
-    return createProfileWithReservations(root, targetId, name, choices, nullptr, out);
+    return createProfileWithReservations(root, targetId, name, choices, nullptr, lifecycle, out);
 }
 
 Error createTargetContentProfile(const Config &config, const std::string &target, const std::filesystem::path &root,
@@ -1163,7 +1169,7 @@ Error createTargetContentProfile(const Config &config, const std::string &target
     std::vector<ContentProfileInventoryEntry> inventory;
     if (Error e = inspectContentProfileInventory(config, target, root, inventory))
         return e;
-    return createProfileWithReservations(root, targetId, name, choices, &config, out);
+    return createProfileWithReservations(root, targetId, name, choices, &config, lifecycle, out);
 }
 
 Error duplicateStoredContentProfile(const std::filesystem::path &root, const StoredContentProfile &source,
@@ -1180,7 +1186,7 @@ Error duplicateStoredContentProfile(const std::filesystem::path &root, const Sto
         return Error::fail("Source profile changed since load");
     if (Error e = lifecycle.check())
         return e;
-    return createProfileWithReservations(root, current.targetId, name, current.choices, nullptr, out);
+    return createProfileWithReservations(root, current.targetId, name, current.choices, nullptr, lifecycle, out);
 }
 
 namespace {
@@ -1224,6 +1230,8 @@ ConfigSaveResult renameTargetContentProfile(const Config &config, const std::str
     if (Error e = inspectMutableTargetProfile(config, target, root, expected, next))
         return {ConfigSaveState::kFailed, std::move(e)};
     next.name = name;
+    if (Error e = lifecycle.check())
+        return {ConfigSaveState::kFailed, std::move(e)};
     auto result = writeStoredContentProfileDetailed(root, next, std::move(fault));
     if (result.state == ConfigSaveState::kCommitted)
         out = std::move(next);
@@ -1289,7 +1297,7 @@ Error duplicateTargetContentProfile(const Config &config, const std::string &tar
     StoredContentProfile current;
     if (Error e = inspectMutableTargetProfile(config, target, root, expected, current))
         return e;
-    return createProfileWithReservations(root, current.targetId, name, current.choices, &config, out);
+    return createProfileWithReservations(root, current.targetId, name, current.choices, &config, lifecycle, out);
 }
 
 Error migrateContentProfile(Config &config, const std::string &target, const std::string &legacyId,
