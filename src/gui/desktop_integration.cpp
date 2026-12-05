@@ -78,6 +78,11 @@ std::string desktopExec(const std::string &value) {
 #endif
 
 #ifdef RELUVA_HAVE_CURL
+int updateProgress(void *userdata, curl_off_t, curl_off_t, curl_off_t, curl_off_t) {
+    const auto *cancel = static_cast<const std::atomic<bool> *>(userdata);
+    return cancel && cancel->load() ? 1 : 0;
+}
+
 size_t receive(char *data, size_t size, size_t count, void *userdata) {
     auto &body = *static_cast<std::string *>(userdata);
     if (size && count > 1024 * 1024 / size)
@@ -542,9 +547,11 @@ void recordUpdateCheck(Config &config, int64_t now, const std::string &message, 
     config.set(section, "update_check_result", safe);
 }
 
-std::string checkUpdates(bool &available, bool &success) {
+std::string checkUpdates(bool &available, bool &success, const std::atomic<bool> *cancel) {
     available = false;
     success = false;
+    if (cancel && cancel->load())
+        return "Update check cancelled.";
 #ifndef RELUVA_HAVE_CURL
     return "Automatic update checking is unavailable in this build. Open the releases page to check manually.";
 #else
@@ -561,6 +568,9 @@ std::string checkUpdates(bool &available, bool &success) {
     curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 4L);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 8L);
     curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+    curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+    curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, updateProgress);
+    curl_easy_setopt(curl, CURLOPT_XFERINFODATA, cancel);
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, receive);
@@ -570,6 +580,8 @@ std::string checkUpdates(bool &available, bool &success) {
     curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
     curl_easy_cleanup(curl);
     curl_global_cleanup();
+    if (result == CURLE_ABORTED_BY_CALLBACK || (cancel && cancel->load()))
+        return "Update check cancelled.";
     if (result == CURLE_OPERATION_TIMEDOUT)
         return "Update check timed out.";
     if (result == CURLE_COULDNT_RESOLVE_HOST || result == CURLE_COULDNT_RESOLVE_PROXY)

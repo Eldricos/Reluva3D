@@ -206,6 +206,7 @@ private:
     std::string _moveError;
     std::thread _updateThread;
     std::atomic<bool> _updateDone{false};
+    std::atomic<bool> _updateCancel{false};
     bool _updateAvailable = false;
     bool _updateManual = false;
     bool _updateRunning = false;

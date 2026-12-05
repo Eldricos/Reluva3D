@@ -488,6 +488,7 @@ Launcher::~Launcher() {
     _maintenanceCancel = true;
     _sizeCancel = true;
     _importCancel = true;
+    _updateCancel = true;
     stopResumeScan();
     _sys.stopForceTest();
     destroyTray();
@@ -4857,11 +4858,12 @@ void Launcher::startUpdateCheck(bool manual) {
     _updateRunning = true;
     _updateSuccess = false;
     _updateManual = manual;
+    _updateCancel = false;
     _updateDone = false;
     try {
         _updateThread = std::thread([this] {
             try {
-                _updateResult = desktop::checkUpdates(_updateAvailable, _updateSuccess);
+                _updateResult = desktop::checkUpdates(_updateAvailable, _updateSuccess, &_updateCancel);
             } catch (const std::exception &e) {
                 _updateAvailable = false;
                 _updateSuccess = false;

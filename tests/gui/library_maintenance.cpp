@@ -291,6 +291,11 @@ void testUpdateSchedule(const fs::path &tmp) {
     desktop::recordUpdateCheck(config, now, "OK", true);
     CHECK(!desktop::updateCheckDue(config, now + 86399));
     CHECK(desktop::updateCheckDue(config, now + 86400));
+    std::atomic<bool> cancelled{true};
+    bool success = true;
+    available = true;
+    CHECK(desktop::checkUpdates(available, success, &cancelled) == "Update check cancelled.");
+    CHECK(!available && !success);
     desktop::recordUpdateCheck(config, now, "failure\nretry", false);
     CHECK(!desktop::updateCheckDue(config, now + 3599));
     CHECK(desktop::updateCheckDue(config, now + 3600));
@@ -318,7 +323,11 @@ public:
             ++handshakes;
             CHECK(payload.find("\"client_id\":\"123\"") != std::string::npos);
             _incoming.emplace_back(3, "ping");
+            _incoming.emplace_back(4, "pong");
+            _incoming.emplace_back(1, R"({"cmd":"DISPATCH","evt":"OTHER"})");
             _incoming.emplace_back(1, _mode == Mode::kInvalidReady ? "{}" : R"({"cmd":"DISPATCH","evt":"READY"})");
+            if (_mode == Mode::kInvalidReady)
+                _closed = true;
             return true;
         }
         if (opcode == 4) {
