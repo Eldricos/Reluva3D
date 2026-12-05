@@ -1200,3 +1200,17 @@ conflict checking. Persist acknowledged snapshots only after both stores
 have been read back; retain unresolved baseline entries separately. Native
 adapters must implement atomicity themselves; the interface does not provide
 file transactions or a launcher persistence service.
+
+The transaction coordinator now preflights both stores, rejects divergent
+edits and newly introduced conflicts, applies native then launcher changes,
+verifies complete readback and saves the acknowledged baseline. On failure it
+attempts compare-and-apply rollback in reverse order; a failed rollback or
+unexpected readback requires explicit recovery. The coordinator rejects
+reentrant calls on the same instance; it is not a cross-thread lock. Baseline
+metadata uses target-local sync.binding.* keys; do not read these through
+merged settings or export them as ordinary bindings. Store implementations
+must preserve exact scoped settings during rollback (including inheritance),
+make failed writes side-effect-free, and save baseline metadata atomically.
+This coordinator does not guarantee crash atomicity across independent files.
+Concrete launcher persistence and native adapters are still required before
+live synchronization can be enabled.

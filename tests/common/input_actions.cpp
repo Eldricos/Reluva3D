@@ -16,6 +16,72 @@ bool near(float a, float b) {
     return std::abs(a - b) < .001f;
 }
 
+class TestSyncStore : public input::LauncherBindingAdapter {
+public:
+    input::BindingSnapshot values;
+    input::BindingSnapshot saved;
+    bool reject = false;
+    bool failWrite = false;
+    bool failBaseline = false;
+
+    input::BindingSnapshot readBindings() const override { return values; }
+    bool canApplyBindings(const input::BindingSnapshot &expected, const input::BindingSnapshot &) const override {
+        return !reject && values == expected;
+    }
+    bool applyBindings(const input::BindingSnapshot &expected, const input::BindingSnapshot &changes) override {
+        if (failWrite || !canApplyBindings(expected, changes))
+            return false;
+        for (const auto &[key, tokens] : changes)
+            values[key] = tokens;
+        return true;
+    }
+    bool saveBaseline(const input::BindingSnapshot &baseline) override {
+        if (failBaseline)
+            return false;
+        saved = baseline;
+        return true;
+    }
+};
+
+void testBindingSyncTransaction() {
+    const std::vector<input::Action> actions = {{"move", "Move", "game", {"key:W"}, false},
+                                                {"fire", "Fire", "game", {"mouse:left"}, false}};
+    const auto move = input::bindingKey(actions[0]);
+    const auto fire = input::bindingKey(actions[1]);
+    const input::BindingSnapshot baseline = {{move, {"key:W"}}, {fire, {"mouse:left"}}};
+    TestSyncStore launcher;
+    TestSyncStore native;
+    launcher.values = baseline;
+    native.values = baseline;
+    launcher.values[move] = {"key:S"};
+    native.values[fire] = {};
+    const auto oldLauncher = launcher.values;
+    const auto oldNative = native.values;
+    input::BindingSyncCoordinator sync;
+    launcher.reject = true;
+    CHECK(sync.synchronize(actions, baseline, launcher, native, {}).status == input::BindingSyncStatus::kRejected);
+    CHECK(native.values == oldNative && launcher.values == oldLauncher);
+    launcher.reject = false;
+    launcher.failWrite = true;
+    CHECK(sync.synchronize(actions, baseline, launcher, native, {}).status == input::BindingSyncStatus::kFailed);
+    CHECK(native.values == oldNative && launcher.values == oldLauncher);
+    launcher.failWrite = false;
+    launcher.failBaseline = true;
+    CHECK(sync.synchronize(actions, baseline, launcher, native, {}).status == input::BindingSyncStatus::kFailed);
+    CHECK(native.values == oldNative && launcher.values == oldLauncher);
+    launcher.failBaseline = false;
+    CHECK(sync.synchronize(actions, baseline, launcher, native, {}).status == input::BindingSyncStatus::kApplied);
+    CHECK(native.values == launcher.values && launcher.saved == launcher.values);
+    auto encoded = input::encodeBindingBaseline(launcher.saved);
+    encoded[move] = "key:A";
+    std::set<std::string> invalid;
+    CHECK(input::decodeBindingBaseline(actions, encoded, invalid) == launcher.saved);
+    CHECK(invalid.empty());
+    encoded["sync." + fire] = "invalid";
+    CHECK(input::decodeBindingBaseline(actions, encoded, invalid).count(fire) == 0);
+    CHECK(invalid.count(fire) == 1);
+}
+
 void testBindingSyncSafety() {
     const std::vector<input::Action> actions = {{"move", "Move", "game", {"key:W"}, false},
                                                 {"fire", "Fire", "game", {"mouse:left"}, false}};
@@ -1234,6 +1300,7 @@ void testCalibration() {
 static const reluva::test::Suite kSuite(
     "common.unit.input_actions",
     {
+        {"binding sync transaction", [](const std::filesystem::path &) { testBindingSyncTransaction(); }},
         {"binding sync safety", [](const std::filesystem::path &) { testBindingSyncSafety(); }},
         {"binding reconciliation", [](const std::filesystem::path &) { testBindingReconciliation(); }},
         {"camera neutral gate", [](const std::filesystem::path &) { testCameraNeutralGate(); }},

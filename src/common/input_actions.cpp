@@ -445,6 +445,112 @@ std::set<std::string> newBindingConflicts(const std::vector<Action> &actions, co
     return result;
 }
 
+BindingSettings encodeBindingBaseline(const BindingSnapshot &snapshot) {
+    BindingSettings result;
+    for (const auto &[key, tokens] : snapshot)
+        if (key.starts_with("binding.") && validBindingList(tokens))
+            result.emplace("sync." + key, encodeBindings(tokens));
+    return result;
+}
+
+BindingSnapshot decodeBindingBaseline(const std::vector<Action> &actions, const BindingSettings &target,
+                                     std::set<std::string> &invalid) {
+    BindingSettings encoded;
+    for (const auto &action : actions) {
+        const auto key = bindingKey(action);
+        const auto it = target.find("sync." + key);
+        if (it != target.end())
+            encoded.emplace(key, it->second);
+    }
+    return decodeBindingSnapshot(actions, encoded, invalid);
+}
+
+namespace {
+BindingSnapshot withChanges(BindingSnapshot snapshot, const BindingSnapshot &changes) {
+    for (const auto &[key, tokens] : changes)
+        snapshot[key] = tokens;
+    return snapshot;
+}
+
+BindingSnapshot previousValues(const BindingSnapshot &snapshot, const BindingSnapshot &changes) {
+    BindingSnapshot result;
+    for (const auto &[key, tokens] : changes)
+        result.emplace(key, snapshot.at(key));
+    return result;
+}
+} // namespace
+
+BindingSyncResult BindingSyncCoordinator::synchronize(const std::vector<Action> &actions,
+                                                       const BindingSnapshot &baseline,
+                                                       LauncherBindingAdapter &launcher, NativeBindingAdapter &native,
+                                                       const BindingAliases &aliases) {
+    BindingSyncResult result;
+    if (_busy) {
+        result.status = BindingSyncStatus::kBusy;
+        return result;
+    }
+    _busy = true;
+    struct BusyGuard {
+        bool &busy;
+        ~BusyGuard() { busy = false; }
+    } guard{_busy};
+
+    const auto oldLauncher = launcher.readBindings();
+    const auto oldNative = native.readBindings();
+    result.plan = reconcileBindings(actions, baseline, oldLauncher, oldNative);
+    const auto &plan = result.plan;
+    const auto nextLauncher = withChanges(oldLauncher, plan.toLauncher);
+    const auto nextNative = withChanges(oldNative, plan.toNative);
+    if (!plan.conflicts.empty() || !newBindingConflicts(actions, oldLauncher, nextLauncher, aliases).empty() ||
+        !newBindingConflicts(actions, oldNative, nextNative, aliases).empty()) {
+        result.status = BindingSyncStatus::kConflict;
+        return result;
+    }
+    if ((!plan.toLauncher.empty() && !launcher.canApplyBindings(oldLauncher, plan.toLauncher)) ||
+        (!plan.toNative.empty() && !native.canApplyBindings(oldNative, plan.toNative)))
+        return result;
+
+    bool nativeWritten = false;
+    bool launcherWritten = false;
+    auto rollback = [&] {
+        bool restored = true;
+        if (launcherWritten)
+            restored = launcher.applyBindings(nextLauncher, previousValues(oldLauncher, plan.toLauncher)) && restored;
+        if (nativeWritten)
+            restored = native.applyBindings(nextNative, previousValues(oldNative, plan.toNative)) && restored;
+        result.status = restored && launcher.readBindings() == oldLauncher && native.readBindings() == oldNative
+                            ? BindingSyncStatus::kFailed
+                            : BindingSyncStatus::kRecoveryRequired;
+    };
+    if (!plan.toNative.empty()) {
+        if (!native.applyBindings(oldNative, plan.toNative)) {
+            rollback();
+            return result;
+        }
+        nativeWritten = true;
+    }
+    if (!plan.toLauncher.empty()) {
+        if (!launcher.applyBindings(oldLauncher, plan.toLauncher)) {
+            rollback();
+            return result;
+        }
+        launcherWritten = true;
+    }
+    if (launcher.readBindings() != nextLauncher || native.readBindings() != nextNative) {
+        rollback();
+        return result;
+    }
+    auto acknowledged = baseline;
+    for (const auto &[key, tokens] : acknowledgedBindings(actions, nextLauncher, nextNative))
+        acknowledged[key] = tokens;
+    if (acknowledged != baseline && !launcher.saveBaseline(acknowledged)) {
+        rollback();
+        return result;
+    }
+    result.status = BindingSyncStatus::kApplied;
+    return result;
+}
+
 void Resolver::configure(const std::vector<Action> &actions, const std::map<std::string, std::string> &settings) {
     clear();
     _actions.clear();

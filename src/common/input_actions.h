@@ -120,6 +120,36 @@ public:
     virtual bool applyBindings(const BindingSnapshot &expected, const BindingSnapshot &changes) = 0;
 };
 
+/** Store baseline metadata in the existing target section, never in inherited settings. */
+BindingSettings encodeBindingBaseline(const BindingSnapshot &snapshot);
+BindingSnapshot decodeBindingBaseline(const std::vector<Action> &actions, const BindingSettings &target,
+                                     std::set<std::string> &invalid);
+
+/** Launcher adapter writes only the target's explicitly authorized binding changes. */
+class LauncherBindingAdapter : public NativeBindingAdapter {
+public:
+    /** Save matching baseline metadata with the target settings, without changing binding values. */
+    virtual bool saveBaseline(const BindingSnapshot &baseline) = 0;
+};
+
+enum class BindingSyncStatus { kApplied, kBusy, kConflict, kRejected, kFailed, kRecoveryRequired };
+
+struct BindingSyncResult {
+    BindingSyncStatus status = BindingSyncStatus::kRejected;
+    BindingSyncPlan plan;
+};
+
+/** A single target's synchronous transaction coordinator; use on the owning UI thread. */
+class BindingSyncCoordinator {
+public:
+    BindingSyncResult synchronize(const std::vector<Action> &actions, const BindingSnapshot &baseline,
+                                  LauncherBindingAdapter &launcher, NativeBindingAdapter &native,
+                                  const BindingAliases &aliases);
+
+private:
+    bool _busy = false;
+};
+
 /** Action state owned by an engine. Feed events and calibrated controller samples once per tick. */
 class Resolver {
 public:
