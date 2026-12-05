@@ -6,16 +6,16 @@ import.plan: 9 files 9d9be86c7307b69b +disc2
 detect.library: ds9harbinger Star Trek: Deep Space Nine - Harbinger
 run.result: ok
 run.size: 640x480
-run.screens: 151 5041b1268201f7b8
+run.screens: 150 a6e5f8615140ac85
 run.palettes: 12 19f137b7941ffbe5
-run.sound: 132388 frames, peak 11520 31ac724f823323cd
+run.sound: 132300 frames, peak 11520 27ae1a644c06fc4d
 run.titles: Reluva - Star Trek: Deep Space Nine - Harbinger
 run.files: (none)
 run.videomode.result: ok
 run.videomode.size: 640x480
-run.videomode.screens: 51 8470589427676325
+run.videomode.screens: 50 70f0e229a201a325
 run.videomode.palettes: 1 7023a78db9182d1a
-run.videomode.sound: 44188 frames, peak 0 6e88e79cc5ae63e5
+run.videomode.sound: 44100 frames, peak 0 52dd209c5f3bb865
 run.videomode.titles: Reluva - Star Trek: Deep Space Nine - Harbinger
 viewer.result: ok
 viewer.size: 640x480
