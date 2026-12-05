@@ -518,6 +518,9 @@ std::optional<GameTarget> Launcher::run() {
     restoreLauncherWindow();
     _nextUpdatePoll = {};
     _nextAvailabilityCheck = {};
+    _resumeContext.reset();
+    _resumePickerTarget.clear();
+    _resumePickerOpen = false;
     SDL_Renderer *renderer = _sys.renderer();
 
     std::optional<GameTarget> launch;
@@ -626,6 +629,89 @@ std::optional<GameTarget> Launcher::run() {
         _config.save();
     }
     return launch;
+}
+
+void Launcher::refreshResumeSaves(const GameTarget &target, bool force) {
+    const auto now = std::chrono::steady_clock::now();
+    if (!force && _resumeContext && maintenance::sameSaveContext(*_resumeContext, target) && now < _resumeNextScan)
+        return;
+    _resumeContext = target;
+    _resumeNextScan = now + std::chrono::seconds(10);
+    _resumeSaves.clear();
+    _resumeError.clear();
+    try {
+        const auto *meta = findEngine(target.engineId);
+        if (meta && meta->gameplayCapabilities(target.gameId).resume)
+            _resumeSaves = maintenance::normalizeSaves(meta->savedGames(target));
+    } catch (const std::exception &err) {
+        _resumeError = "Save discovery failed: " + std::string(err.what());
+    }
+}
+
+bool Launcher::launchResume(const GameTarget &target, const std::string &id, std::optional<GameTarget> &launch) {
+    const auto requested = id;
+    auto current = launchTarget(target.target);
+    current.savePath = target.savePath;
+    refreshResumeSaves(current, true);
+    if (!_resumeError.empty() || std::none_of(_resumeSaves.begin(), _resumeSaves.end(),
+                                             [&](const auto &save) { return save.id == requested; })) {
+        _status = _resumeError.empty() ? "The selected save is no longer available or compatible." : _resumeError;
+        return false;
+    }
+    current.resumeSave = requested;
+    launch = std::move(current);
+    return true;
+}
+
+void Launcher::drawResumePicker(std::optional<GameTarget> &launch, bool busy) {
+    if (_resumePickerOpen) {
+        ImGui::OpenPopup("Saved games");
+        _resumePickerOpen = false;
+    }
+    ImGui::SetNextWindowSize(ImVec2(480, 360), ImGuiCond_Appearing);
+    if (!ImGui::BeginPopupModal("Saved games", nullptr))
+        return;
+    const bool eligible = !busy && _config.hasSection(_resumePickerTarget) &&
+                          maintenance::safeTarget(_resumePickerTarget) && gameAvailable(_resumePickerTarget);
+    if (eligible) {
+        auto target = targetFromConfig(_resumePickerTarget);
+        target.savePath = _libraryDir.parent_path() / "games" / target.target;
+        refreshResumeSaves(target, false);
+        ImGui::TextWrapped("%s", target.description.c_str());
+        if (ImGui::Button("Refresh"))
+            refreshResumeSaves(target, true);
+        ImGui::SameLine();
+        ImGui::TextDisabled("%zu compatible saves", _resumeSaves.size());
+        if (!_resumeError.empty())
+            ImGui::TextWrapped("%s", _resumeError.c_str());
+        else if (_resumeSaves.empty())
+            ImGui::TextWrapped("No compatible local saves found for these game settings.");
+        ImGui::BeginChild("save_list", ImVec2(0, -2 * ImGui::GetFrameHeightWithSpacing()));
+        for (size_t i = 0; i < _resumeSaves.size(); ++i) {
+            const auto &save = _resumeSaves[i];
+            ImGui::PushID(static_cast<int>(i));
+            auto label = save.label.empty() ? save.id : save.label;
+            std::replace(label.begin(), label.end(), '#', ' ');
+            label += "###save";
+            if (ImGui::Selectable(label.c_str(), _resumeChoice == save.id))
+                _resumeChoice = save.id;
+            ImGui::TextDisabled("%s", save.id.c_str());
+            ImGui::PopID();
+        }
+        ImGui::EndChild();
+        const bool selected = std::any_of(_resumeSaves.begin(), _resumeSaves.end(),
+                                          [&](const auto &save) { return save.id == _resumeChoice; });
+        ImGui::BeginDisabled(!selected || !_resumeError.empty());
+        if (ImGui::Button("Load selected") && launchResume(target, _resumeChoice, launch))
+            ImGui::CloseCurrentPopup();
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+    } else {
+        ImGui::TextWrapped("The selected game is unavailable or the library is busy.");
+    }
+    if (ImGui::Button("Close"))
+        ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
 }
 
 void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
@@ -949,19 +1035,34 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
         }
     }
     ImGui::EndDisabled();
-    if (!viewing && haveSelection && !busy && gameAvailable(_selected)) {
-        auto resumeTarget = targetFromConfig(_selected);
-        const auto *meta = findEngine(resumeTarget.engineId);
-        if (meta && meta->gameplayCapabilities(resumeTarget.gameId).resume) {
-            resumeTarget.savePath = _libraryDir.parent_path() / "games" / resumeTarget.target;
-            const auto saves = meta->savedGames(resumeTarget);
-            const auto latest = std::max_element(saves.begin(), saves.end(),
-                                                 [](const auto &a, const auto &b) { return a.modified < b.modified; });
-            if (latest != saves.end() && !latest->id.empty() && ImGui::Button("Continue Game", bsize)) {
-                resumeTarget.resumeSave = latest->id;
-                launch = std::move(resumeTarget);
-            }
+    if (!viewing && haveSelection) {
+        auto target = targetFromConfig(_selected);
+        const auto *meta = findEngine(target.engineId);
+        const bool supported = meta && meta->gameplayCapabilities(target.gameId).resume;
+        const bool eligible = supported && !busy && gameAvailable(_selected) && maintenance::safeTarget(target.target);
+        if (eligible) {
+            target.savePath = _libraryDir.parent_path() / "games" / target.target;
+            refreshResumeSaves(target, false);
         }
+        const bool ready = eligible && !_resumeSaves.empty() && _resumeError.empty();
+        ImGui::BeginDisabled(!ready);
+        if (ImGui::Button("Continue Game", bsize))
+            launchResume(target, _resumeSaves.front().id, launch);
+        ImGui::EndDisabled();
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("%s", !supported ? "This game has no supported direct save restoration."
+                                    : !eligible ? "Game unavailable or library operation in progress."
+                                    : !_resumeError.empty() ? _resumeError.c_str()
+                                    : !ready ? "No compatible local saved games found."
+                                    : _resumeSaves.front().label.c_str());
+        ImGui::BeginDisabled(!eligible);
+        if (ImGui::Button("Saved Games...", bsize)) {
+            _resumePickerTarget = _selected;
+            _resumeChoice.clear();
+            _resumePickerOpen = true;
+            refreshResumeSaves(target, true);
+        }
+        ImGui::EndDisabled();
     }
 
     ImGui::BeginDisabled(busy);
@@ -1062,6 +1163,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     ImGui::Separator();
     ImGui::TextUnformatted(_status.empty() ? "Ready." : _status.c_str());
 
+    drawResumePicker(launch, busy);
     drawImport();
     drawSettingsWindow();
     drawColumnSettings();

@@ -1396,3 +1396,12 @@ still needed. Birth of the Federation can read save summaries but its
 playable load path is explicitly unimplemented. New Worlds is viewer-only
 and Testbed has no game state. These engines keep resume disabled rather
 than offering a button that only opens their normal menu.
+
+The launcher caches discovery for the selected target for ten seconds and
+invalidates on target, install/save path or settings changes and on return
+from gameplay. Continue Game picks the latest unique identifier; Saved Games
+allows explicit selection and refresh. Both paths revalidate immediately
+before launch, and the executable checks again before engine startup.
+Discovery exceptions and unsafe target names are reported. The list displays
+labels and IDs; calendar timestamps require normalization of the remaining
+engines' file clock values. Discovery is synchronous on cache refresh.

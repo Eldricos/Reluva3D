@@ -11,6 +11,23 @@
 
 namespace reluva::maintenance {
 namespace fs = std::filesystem;
+
+bool sameSaveContext(const GameTarget &a, const GameTarget &b) {
+    return a.target == b.target && a.engineId == b.engineId && a.gameId == b.gameId && a.path == b.path &&
+           a.savePath == b.savePath && a.settings == b.settings;
+}
+
+std::vector<SavedGameInfo> normalizeSaves(std::vector<SavedGameInfo> saves) {
+    std::map<std::string, size_t> counts;
+    for (const auto &save : saves)
+        ++counts[save.id];
+    std::erase_if(saves, [&](const auto &save) { return save.id.empty() || counts[save.id] != 1; });
+    std::sort(saves.begin(), saves.end(), [](const auto &a, const auto &b) {
+        return a.modified != b.modified ? a.modified > b.modified : a.id < b.id;
+    });
+    return saves;
+}
+
 namespace {
 Error failure(const char *what, const fs::path &path, const std::error_code &ec) {
     return Error::fail(std::string(what) + ": " + path.string() + (ec ? " (" + ec.message() + ")" : ""));

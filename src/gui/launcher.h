@@ -75,6 +75,16 @@ public:
 
 private:
     void drawUi(std::optional<GameTarget> &launch, bool &quit);
+    void refreshResumeSaves(const GameTarget &target, bool force);
+    void drawResumePicker(std::optional<GameTarget> &launch, bool busy);
+    bool launchResume(const GameTarget &target, const std::string &id, std::optional<GameTarget> &launch);
+    std::optional<GameTarget> _resumeContext;
+    std::vector<SavedGameInfo> _resumeSaves;
+    std::chrono::steady_clock::time_point _resumeNextScan{};
+    std::string _resumeError;
+    std::string _resumePickerTarget;
+    std::string _resumeChoice;
+    bool _resumePickerOpen = false;
     void handlePickedFolder();
     void addGame(const DetectedGame &game, const std::string &path);
     GameTarget targetFromConfig(const std::string &name) const;

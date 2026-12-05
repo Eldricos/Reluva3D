@@ -124,6 +124,12 @@ int main(int argc, char **argv) {
         }
 
         // Each game's own files (settings, saves) go in a folder named after its target.
+        if (!maintenance::safeTarget(target->target)) {
+            launcher.setStatus("Unsafe game target name; cannot open its save directory.");
+            if (direct)
+                return 1;
+            continue;
+        }
         target->savePath = dataDir() / "games" / target->target;
         // How the picture is shown: the player's display settings for it
         // (Reluva's own where none are set); the launcher puts its own back.
@@ -133,7 +139,16 @@ int main(int argc, char **argv) {
         display.fpsLimit =
             capabilities.maximumSafeFps >= 15 ? std::min(display.fpsLimit, capabilities.maximumSafeFps) : 0;
         if (!target->resumeSave.empty()) {
-            const auto saves = capabilities.resume ? meta->savedGames(*target) : std::vector<SavedGameInfo>{};
+            std::vector<SavedGameInfo> saves;
+            try {
+                if (capabilities.resume)
+                    saves = maintenance::normalizeSaves(meta->savedGames(*target));
+            } catch (const std::exception &err) {
+                launcher.setStatus("Save discovery failed: " + std::string(err.what()));
+                if (direct)
+                    return 1;
+                continue;
+            }
             if (std::none_of(saves.begin(), saves.end(),
                              [&](const SavedGameInfo &save) { return save.id == target->resumeSave; })) {
                 launcher.setStatus("The requested saved game is no longer available.");

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/config.h"
+#include "engines/engine.h"
 
 #include <filesystem>
 #include <string>
@@ -11,6 +12,10 @@
 
 namespace reluva::maintenance {
 
+/** Compare inputs that affect save discovery. */
+bool sameSaveContext(const GameTarget &a, const GameTarget &b);
+/** Sort newest first and discard empty or ambiguous identifiers. */
+std::vector<SavedGameInfo> normalizeSaves(std::vector<SavedGameInfo> saves);
 /** A target name safe to use as one directory component. */
 bool safeTarget(const std::string &name);
 /** Compare paths, resolving existing symlinks and redundant components. */

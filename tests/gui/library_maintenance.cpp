@@ -14,6 +14,30 @@ namespace {
 using namespace reluva;
 namespace fs = std::filesystem;
 
+void testResumeCache(const fs::path &tmp) {
+    GameTarget a;
+    a.target = "game";
+    a.gameId = "id";
+    a.engineId = "engine";
+    a.path = tmp / "install";
+    a.savePath = tmp / "saves";
+    auto b = a;
+    b.description = "New description";
+    b.resumeSave = "slot1";
+    CHECK(maintenance::sameSaveContext(a, b));
+    b.settings["expansion"] = "0";
+    CHECK(!maintenance::sameSaveContext(a, b));
+    b = a;
+    b.savePath = tmp / "other";
+    CHECK(!maintenance::sameSaveContext(a, b));
+    const auto saves = maintenance::normalizeSaves({
+        {"older", "Older", 1}, {"b", "B", 2}, {"a", "A", 2}, {"", "Empty", 5},
+        {"duplicate", "First", 9}, {"duplicate", "Second", 10}});
+    CHECK(saves.size() == 3);
+    if (saves.size() == 3)
+        CHECK(saves[0].id == "a" && saves[1].id == "b" && saves[2].id == "older");
+}
+
 void testCopy(const fs::path &tmp) {
     const auto source = tmp / "source";
     const auto destination = tmp / "destination";
@@ -400,6 +424,7 @@ void testImport(const fs::path &tmp) {
 
 static const reluva::test::Suite kSuite("gui.unit.library_maintenance", {
     {"verified copy", testCopy},
+    {"resume cache inputs and ordering", testResumeCache},
     {"profile copy", testProfileCopy},
     {"safe paths", testNames},
     {"stable release versions", [](const fs::path &) { testVersions(); }},
