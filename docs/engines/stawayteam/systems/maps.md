@@ -1855,7 +1855,9 @@ they're taken off the team bar, those under them moving up
 (`0x5b7060`), and stay on the map, a part of it in their place: their name, body and head, where they stood
 and facing their way, with the AIs given them before (`$Instigator`
 of the action taking them off is that part after). So Mission 13's
-hostages, laid out by a temporary task's `dead`, have a process each for
+hostages, laid out by a temporary task's `dead` (the officers' models'
+`Dead`: a sequence is found whatever its case, as the original shows
+them lying *(inferred)*), have a process each for
 a hypospray; used on one (the hypospray, on no officer, goes to a part's
 process), the officer walks over, uses one up (`CUseInventoryItemAction`)
 and adds them back (`CAddToTeamAction` on `$trigger`): the same officer,

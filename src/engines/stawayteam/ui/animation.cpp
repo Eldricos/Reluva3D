@@ -4,6 +4,7 @@
 #include "engines/stawayteam/ui/animation.h"
 #include "engines/stawayteam/ui/blend.h"
 
+#include "common/text.h"
 #include "engines/stawayteam/formats/binary_object.h"
 #include "engines/stawayteam/formats/frame.h"
 #include "engines/stawayteam/ui/widgets.h"
@@ -34,8 +35,14 @@ Error Animation::loadFrom(const Archive &data, const std::string &path, const st
     const BinaryObject *seq = &object;
     if (!sequence.empty()) {
         seq = nullptr;
+        // Whatever its case: Mission 13 lays its hostages out playing "dead",
+        // the officers' models naming it "Dead", and the original shows them
+        // lying (inferred).
         for (const NamedSequence &s : object.sequences)
             if (s.name == sequence && s.sequence)
+                seq = s.sequence.get();
+        for (const NamedSequence &s : object.sequences)
+            if (!seq && text::equalsIgnoreCase(s.name, sequence) && s.sequence)
                 seq = s.sequence.get();
         if (!seq)
             return Error::fail(path + " has no " + sequence);
