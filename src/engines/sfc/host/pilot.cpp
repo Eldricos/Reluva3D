@@ -191,6 +191,21 @@ constexpr float kBeamReach = 13.0f;
 constexpr int kEnergizePresses = 4;
 constexpr uint64_t kEnergizeEvery = 20;
 
+// A boarding: the ship closed to kBoardReach as an escort closes, and
+// marines sent across from the security officer's panel (the officers'
+// strip at kSecurity), CAPTURE then ALL MARINES; again kBoardRetry later
+// if the ship is still the enemy's. A Thief In The Night's crewless
+// freighters were taken so, at red alert, by the transporters' count of
+// marines; the transporters' own BEAM OUT and ENERGIZE beamed none.
+constexpr float kBoardReach = 4.0f;
+constexpr uint64_t kBoardRetry = 600;
+constexpr int kSecurityX = 183;
+constexpr int kSecurityY = 75;
+constexpr int kCaptureX = 45;
+constexpr int kCaptureY = 43;
+constexpr int kAllMarinesX = 88;
+constexpr int kAllMarinesY = 217;
+
 Action click(int x, int y) {
     return Action{0, x, y};
 }
@@ -470,6 +485,37 @@ std::vector<Pilot::Action> Pilot::capturing(uint64_t frame, const Battle::Object
     return out;
 }
 
+std::vector<Pilot::Action> Pilot::boarding(uint64_t frame, const Battle::Object &player,
+                                           const std::vector<Battle::Object> &ships) {
+    std::vector<Action> out;
+    const Battle::Object *prize = named(ships, _board.front());
+    if (!prize || prize->friendly()) {
+        // Taken, or gone (a freighter taken leaves the system): the next.
+        _note = "pilot: boarded " + _board.front();
+        _board.pop_front();
+        _beamAgain = 0;
+        return out;
+    }
+    if (aim(frame, player, *prize, out))
+        return out;
+    const float range = Battle::range(player, *prize);
+    steer(frame, player, *prize, prize->speed + kCatchUp * (range - kBoardReach), out);
+    if (range <= kBoardReach && frame >= _beamAgain) {
+        _beamAgain = frame + kBoardRetry;
+        out.push_back(click(kSecurityX, kSecurityY));
+        out.push_back(click(kCaptureX, kCaptureY));
+        out.push_back(click(kAllMarinesX, kAllMarinesY));
+    }
+    char line[200];
+    std::snprintf(line, sizeof line,
+                  "pilot: health %.2f, boarding %d \"%s\" (relation %d) at range %.1f, speed %.1f, marines sent %s",
+                  double(player.health), prize->id, prize->name.c_str(), prize->relation, double(range),
+                  double(player.speed), _beamAgain ? "yes" : "no");
+    if (_lastNote != line)
+        _note = _lastNote = line;
+    return out;
+}
+
 void Pilot::tow(uint64_t frame, const Battle::Object &player, const Battle::Object &prize,
                 const std::vector<Battle::Object> &edges, std::vector<Action> &out) {
     if (edges.size() < 2)
@@ -571,7 +617,7 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
         _alertCheck = frame + kAlertCheck;
         _alertCharge = player->phaserCharge;
         _alertFirst = true;
-        if (!_escort.empty() || !_approach.empty())
+        if (!_escort.empty() || !_approach.empty() || !_board.empty())
             return {press(kRedAlert)};
         return {press(kRedAlert), press(kNearestEnemy)};
     }
@@ -587,6 +633,8 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
     }
     if (!_escort.empty())
         return escorting(frame, *player, ships);
+    if (!_board.empty())
+        return boarding(frame, *player, ships);
     if (!_approach.empty() && !_arrived)
         return approaching(frame, *player, ships, asteroids);
     if (!_capture.empty())

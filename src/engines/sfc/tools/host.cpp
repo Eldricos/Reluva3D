@@ -127,7 +127,7 @@ int cmdHost(int argc, char **argv) {
             "[-type frame text] [-click frame x y] [-shot frame out.png]... [-sound folder] [-writes address]... "
             "[-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] [-key frame name[+name]]... [-down frame name] [-up frame name] "
             "[-net] [-netlog] [-survey frame]... [-pilot frame] [-hold from to]... [-escort name] [-deliver name] "
-            "[-approach name] [-capture name] [-via x y] [-target frame name]... [-follow frame name]...\n");
+            "[-approach name] [-capture name] [-board name]... [-via x y] [-target frame name]... [-follow frame name]...\n");
         return 2;
     }
     uint64_t limit = 2000000000ull;
@@ -154,6 +154,7 @@ int cmdHost(int argc, char **argv) {
     std::string escort;                         // -escort: the ship the pilot keeps by instead of fighting
     std::string deliver;                        // -deliver: what the pilot beams cargo to while escorting
     std::string approach;                       // -approach: the ship the pilot flies to first, round the asteroids
+    std::vector<std::string> boards;            // -board: the ships the pilot boards, in turn
     std::string capture;                        // -capture: the ship the pilot approaches and captures
     std::optional<std::pair<float, float>> via; // -via: the place the pilot passes on the way
     // -target and -follow: from each frame, T is pressed until the player
@@ -224,6 +225,8 @@ int cmdHost(int argc, char **argv) {
                 deliver = args[++a].c_str();
             else if (arg == "-approach" && a + 1 < n)
                 approach = args[++a].c_str();
+            else if (arg == "-board" && a + 1 < n)
+                boards.push_back(args[++a]);
             else if (arg == "-capture" && a + 1 < n)
                 capture = args[++a].c_str();
             else if (arg == "-via" && a + 2 < n) {
@@ -438,6 +441,9 @@ int cmdHost(int argc, char **argv) {
             pilot.capture(capture);
         if (via)
             pilot.via(via->first, via->second);
+        for (const std::string &b : boards)
+            pilot.board(b);
+        boards.clear();
     };
     brief();
     uint64_t stopAtInstructions = 0; // a snapshot request's -limit
@@ -916,7 +922,7 @@ const Commands kCommands(
          "[-writes address]... [-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] "
          "[-key frame name]... "
          "[-net] [-netlog] [-survey frame]... [-pilot frame] [-hold from to]... [-escort name] [-deliver name] "
-         "[-approach name] [-capture name] [-via x y] [-target frame name]... [-follow frame name]...",
+         "[-approach name] [-capture name] [-board name]... [-via x y] [-target frame name]... [-follow frame name]...",
          "run StarFleet2.exe in the x86 emulator, headless, and say how far it gets; keys and clicks "
          "given at frames it shows",
          cmdHost},

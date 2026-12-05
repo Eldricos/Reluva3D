@@ -680,6 +680,24 @@ lines (each script carries every empire's) give the orders:
   battleship down while it held it ([battle.md](battle.md#the-pilot)).
   The freighters' names change from one save to another (FSPh-115 and
   FSPh-116, FSPh-126 and FSPh-115) *(seen, not traced)*.
+- **A Thief In The Night** (`Uni_X4M1AThief`): offered after Convoy
+  Escort's "Victory" at 1,550 prestige (raised to 30,000 for the run),
+  where the campaign's list (`ISC-Fed.mct`'s `[Missions]`) has
+  `Uni_4Resolve` after Iron Cage: which story mission comes next isn't
+  only the list's order *(seen, not traced)*. Its goals, from its text:
+  steal at least three of the ISC's crewless transports by boarding
+  them, and defeat the one ship guarding them. Four transports ("ISC
+  Transport #1" to "#4", at (-400, 0), (100, 600), (500, 0) and (100,
+  -600)) each have an ISC Defense Platform 100 nearer the middle, and
+  the cruiser CA-8 Sheriff (I-CA) guards them; the player's fleet
+  starts at (-1100, 725). Each transport boarded is taken at once
+  ("Objective complete. Target Captured"; "We have control of the
+  freighter. We're sending it out of the system"), its relation turning
+  to the player's. A battleship's 15 marines take three; the fourth
+  found none to send. Won with three battleships, the pilot boarding
+  three and fighting the rest: "Congratulations. You were asked to
+  capture at three ISC freighters and you complied", 225 prestige and
+  a bonus of 360, at 23:25 ([battle.md](battle.md#the-pilot)).
 
 The enemies grow with the player's fleet: the mission matcher scores a
 mission by its enemies' BPV against the player's

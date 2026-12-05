@@ -276,6 +276,37 @@ void testCapture() {
     CHECK(tractor(fly(near, 200)) == std::make_pair(1, 1));
 }
 
+// A boarding follows the ship named and sends the marines from the
+// security officer's panel (CAPTURE, ALL MARINES) once within range 4, not
+// before; with the ship gone, the next named is boarded.
+void testBoard() {
+    Fixture f;
+    const uint32_t prize = f.cpu.read32(kWorld + 0x30 + 4 * 1026);
+    for (uint32_t i = 0; i < 9; ++i)
+        f.cpu.write8(prize + 0x13c + i, uint8_t("ISC Tr #1"[i]));
+    const auto sent = [](const std::vector<sfc::Pilot::Action> &actions) {
+        int security = 0;
+        int marines = 0;
+        for (const auto &a : actions) {
+            security += a.key == 0 && a.x == 183 && a.y == 75;
+            marines += a.key == 0 && a.x == 88 && a.y == 217;
+        }
+        return std::make_pair(security, marines);
+    };
+    sfc::Pilot far(f.cpu);
+    far.board("ISC Tr #1");
+    CHECK(sent(fly(far, 100)) == std::make_pair(0, 0));
+    writeFloat(f.cpu, prize + 0x34, 20.0f);
+    writeFloat(f.cpu, prize + 0x38, -10.0f);
+    sfc::Pilot near(f.cpu);
+    near.board("ISC Tr #1");
+    near.board("ISC Tr #2");
+    CHECK(sent(fly(near, 200)) == std::make_pair(1, 1));
+    // Taken and gone: the second isn't there, so it fights on.
+    f.cpu.write32(kWorld + 0x30 + 4 * 1026, 0);
+    CHECK(sent(fly(near, 400)) == std::make_pair(0, 0));
+}
+
 // A tow is turned toward the map's nearest side by ROTATE: with the map's
 // corners at (1500, -1400) and (-1400, 1500), the south, to the right of
 // a ship facing east; none before the beam has held a while.
@@ -361,6 +392,7 @@ static const reluva::test::Suite
                                   {"clear course", [](const std::filesystem::path &) { testClearCourse(); }},
                                   {"capture", [](const std::filesystem::path &) { testCapture(); }},
                                   {"tow", [](const std::filesystem::path &) { testTow(); }},
+                                  {"board", [](const std::filesystem::path &) { testBoard(); }},
                                   {"red alert again", [](const std::filesystem::path &) { testRedAlertAgain(); }},
                                   {"no battle", [](const std::filesystem::path &) { testNoBattle(); }},
                               });

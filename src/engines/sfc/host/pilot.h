@@ -70,6 +70,12 @@ public:
         _capture = ship;
     }
     /**
+     * Boards the ship of this name, after any named before: closes on it,
+     * sends the marines across to capture it and goes on to the next once
+     * it's no longer the enemy's or gone; then fights as usual.
+     */
+    void board(const std::string &ship) { _board.push_back(ship); }
+    /**
      * The bearing nearest this one, in degrees from the bow and positive
      * to the right, along which the ship's way ahead misses the asteroids
      * given; this one when every way is blocked.
@@ -101,6 +107,9 @@ private:
              const std::vector<Battle::Object> &edges, std::vector<Action> &out);
     std::vector<Action> capturing(uint64_t frame, const Battle::Object &player,
                                   const std::vector<Battle::Object> &ships, const std::vector<Battle::Object> &edges);
+    /** What to do now to board the first of the ships to board. */
+    std::vector<Action> boarding(uint64_t frame, const Battle::Object &player,
+                                 const std::vector<Battle::Object> &ships);
     /** A click on the view to turn the ship this many degrees, positive to the right. */
     void head(uint64_t frame, float bearing, std::vector<Action> &out);
     /** Follow and speed, to come up to this object at this speed. */
@@ -138,7 +147,9 @@ private:
     uint64_t _nextTurn = 0;
     std::string _escort;
     std::string _deliver;
-    bool _attacked = false; ///< it or the ship it escorts has been hurt
+    std::deque<std::string> _board; ///< the ships still to board, the first now
+    uint64_t _beamAgain = 0;        ///< the frame marines may be sent to the first again; 0 before they first are
+    bool _attacked = false;         ///< it or the ship it escorts has been hurt
     /** Where a delivery stands: not begun, running in, beamed and going back, done. */
     enum class Delivery { kWaiting, kRunning, kReturning, kDone };
     Delivery _delivery = Delivery::kWaiting;

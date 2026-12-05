@@ -125,6 +125,7 @@ note the release, the screen or mission, and what each does.
    | 7 | Nor Iron Bars A Cage (`Uni_3IronCage`) | Devastating Defeat (won later by the pilot towing the prison freighter out, with the battleship alone or a fleet) | 1,175 |
    | 8 | Convoy Escort | Draw | 1,325 |
    | 9 | Convoy Escort | Victory | 1,550 |
+   | 10 | A Thief In The Night (`Uni_X4M1AThief`), with the prestige raised to 30,000 and three battleships bought | Victory: three ISC transports boarded, their guard and platforms destroyed | 8,606 |
 
    A ship lost, the next mission starts in a new frigate. The story
    missions came in their order whatever the outcome; winning them needs
@@ -178,6 +179,7 @@ speed, and every 60 frames the backquote, the keypad's * and Z; DONE
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 5 December 2026 | English retail 1.0 | Linux | A Thief In The Night won with three battleships, headless with `-fixed-clock` and snapshots: the campaign after mission 9, prestige raised to 30,000, two F-BBs bought and a third for the frigate traded in, a hex moved and the story's next mission offered (not Resolve, which the campaign files list next); the pilot boarding three of the ISC transports from the security officer's panel and fighting the rest: "Congratulations", 225 prestige and 360 bonus, none lost. The transporters' BEAM OUT sent no marines; with the snapshots each try was played from the battle's start or from after the boarding, several at once |
 | 5 December 2026 | English retail 1.0 | Linux | Promises to Keep's win from a snapshot: the run kept at frame 13,000, just before the battle (78 s in), and the winning input given as two requests at once; each child played the battle out to the same 1,500 frame lines, the same debriefing picture and the same 44,582,922,018 instructions as the whole run, in 163 s against its 236 s. The game's threads on fibers gave the same as on host threads, to the instruction |
 | 5 December 2026 | English retail 1.0 | Linux | Promises to Keep won the peaceful way with a battleship (F-BB), headless with `-fixed-clock`, `-escort "Large Freighter"` and `-hold`: the freighter hailed and sent to the ISC defense platform, peace offered to the police ship CC-2, the helm following the platform and the alert box's green light clicked there; "Astounding Victory" at 10:30, 300 prestige, no damage done or taken, twice the same. Offering peace after the platform was destroyed crashed the game in the mission's script. R pressed from NORMAL raised red alert and pressed again left it |
 | 5 December 2026 | English retail 1.0 | Linux | Nor Iron Bars A Cage's capture with a battleship (F-BB), headless with `-fixed-clock`, `-capture`: boarding a freighter lost each time at 3:33, the prison freighter destroyed; the tractor beam held it, the helm following, and towed it to 83 from the map's side before the cruisers wore the battleship down (9:47); maneuvering let the beam go. The script's handlers read in its DLL, and its lines watched with `-watch` at the address the host loaded it (0xcc0000) |

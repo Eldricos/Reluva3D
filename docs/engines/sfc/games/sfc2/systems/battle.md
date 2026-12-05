@@ -151,6 +151,21 @@ frame left the speed at 1):
   them *(confirmed)*. It turns them toward the map's nearest side, from
   the two edges' corners, until the ship's heading is within 15 degrees
   of it, then stops.
+- Told to board ships (`-board`, each one named in turn), it targets
+  and follows the first, closes as an escort closes to range 4, and
+  sends marines across from the security officer's panel: the officers'
+  strip at (183, 75), CAPTURE (45, 43), then ALL MARINES (88, 217),
+  again 600 frames later while the ship is still the enemy's. Once it's
+  the player's or gone, the next; after the last, it fights as usual.
+  The transporters' BEAM OUT icon and ENERGIZE, which beam cargo, sent
+  no marines: the panel's count stayed at 8 *(confirmed)*. At red alert
+  and at green alike, ALL MARINES took A Thief In The Night's crewless
+  freighter at once ("Objective complete. Target Captured", the
+  security officer's "We have control of the freighter. We're sending
+  it out of the system"), its relation turning to the player's and the
+  freighter moving off; the gauge's left number, the marines aboard,
+  showed 8, the transporters' count, and the 15 icons stayed
+  *(confirmed)*.
 
 What it did, played, as it was changed:
 
@@ -169,6 +184,9 @@ What it did, played, as it was changed:
 | The same, running in once the freighter had circled 600 frames | Not tried | Lost at 7:36: from 37 out at speed 26, health 0.99 to 0.59 in 450 frames and lost before range 16, inside the circle the freighter keeps out of |
 | The same, the freighter's course set to the ISC defense platform | Not tried | Lost: no peace offered, the escort fought the police on the way and destroyed the platform (DefSat); Offer Peace then crashed the game in the mission's script, which reads the platform's ship and finds none (0xC0000005 at `Uni_2Promises.scr` +0x4617) |
 | The same, peace offered to CC-2 on the way (`-hold` while it was hailed), at the platform the helm following it and the green light clicked | Not tried | Won at 10:30 ("Astounding Victory", 300 prestige): the ISC didn't fire on the way; the helm following the platform at NORMAL, 6 to 11 from it at each survey, the ISC accepted as it came to about 6, and the debriefing praised a peaceful win; 0 damage taken or done |
+| A Thief In The Night, three battleships (F-BB), the player's boarding the transports in turn | Not tried | Three of the four taken (frames 34,871, 39,082 and 42,991 after the start at 28,000), the fourth not: the marines had all gone with the first three, the panel's icons empty; the platforms wore it to 0.62 meanwhile |
+| The same, boarding three, then fighting as usual | Not tried | Won at 23:25 (both goals, 225 prestige and 360 bonus): the cruiser CA-8 Sheriff and the four defense platforms destroyed by the player's ship and the two others, none lost, 569 damage taken and 685 done |
+| The same, the cruiser targeted first (`-target`) | Not tried | Still fighting at 80,000 frames: the last platform held at range 0, the pilot circling it |
 | Nor Iron Bars A Cage, the frigate approaching FSPh-115 | Lost among the asteroids at the start | Out of the ring of asteroids and across to the freighters at speed 31, health 0.98; then lost fighting the two police ships (POL-3, POL-12) there, no capture tried |
 | Nor Iron Bars A Cage, a battleship (F-BB) boarding the prison freighter (FSPh-126), with the tractor beam or without, its shield facing first brought down by phasers | Not tried | Lost at 3:33, three boardings in (the security officer's CAPTURE, its CONTROLLING RACE gauge's defenders 4 to 2): the freighter's health 0.78 to 0.39, then destroyed; the other freighter boarded the same way, the same |
 | The same, the tractor beam only, held | Not tried | Lost at 5:52: the freighter held at range 0.5 to 3, but the two ISC cruisers (I-CA) wore the battleship down from 0.77 to nothing |
@@ -255,7 +273,10 @@ I-POLs.
   approaching 1030 at range 158.1 bearing -35, steering -20, speed
   0.0"); `-capture <name>` to capture it ("pilot: health 0.77, capturing
   1030 (health 1.00) at range 2.4, tractored, at 626 617, turning 0",
-  where it is on the map, and ROTATE held: 1 right, -1 left, 0 not).
+  where it is on the map, and ROTATE held: 1 right, -1 left, 0 not);
+  `-board <name>`, given once for each ship, to board them in turn
+  ("pilot: health 0.99, boarding 1027 "ISC Transport #1" (relation 3)
+  at range 3.9, speed 21.4, marines sent yes").
 - `sfc.unit.battle` lays a battle out in memory as the game does and
   checks the reading (the shields and mounts too) and the pilot's
   inputs: its first, the weaker shield, each weapon by its reach, an
