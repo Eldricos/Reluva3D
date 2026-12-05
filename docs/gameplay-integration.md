@@ -1509,3 +1509,14 @@ AWE puzzles and movies, Holomatch pages, AGE network menus/races and
 replays. Generations keeps native pacing because its punch animation and
 mission updates remain coupled to rendered frames. None of these ranges
 has been certified with retail assets, and VSync remains independent.
+
+FPS applicability review covers all 13 engines. Sith and LEGO Alpha Team
+reuse the monotonic frame pacer at their worker-side virtual display flips,
+using actual submission timestamps rather than planned wake times. Sith
+retains its existing native Frame rate option; Alpha Team retains 60 Hz.
+NFS retains original guest timing and asynchronous render-queue behavior.
+Generations preserves original one-animation-frame-per-tick punch behavior,
+with zero-duration and elapsed-counter overflow guards. These four engines
+show explanations for unavailable shared FPS caps instead of adding a
+second limiter. Harbinger's 50 FPS boundary is now selectable. New Worlds
+is viewer-only. The original default timing and network restrictions remain.

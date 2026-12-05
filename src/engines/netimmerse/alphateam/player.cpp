@@ -104,11 +104,12 @@ void Player::work() {
         // A frame that came late doesn't make the next ones hurry.
         {
             using namespace std::chrono;
-            constexpr auto kFrame = duration_cast<steady_clock::duration>(duration<double>(1.0 / 60));
-            const auto now = steady_clock::now();
-            if (_nextFlip > now)
-                std::this_thread::sleep_until(_nextFlip);
-            _nextFlip = std::max(_nextFlip, now) + kFrame;
+            const auto ticks = [] {
+                return uint64_t(duration_cast<nanoseconds>(steady_clock::now().time_since_epoch()).count());
+            };
+            if (const auto wait = _flipPacer.wait(ticks(), 60))
+                std::this_thread::sleep_for(nanoseconds(wait));
+            _flipPacer.submitted(ticks());
         }
         {
             std::lock_guard<std::mutex> lock(_mutex);

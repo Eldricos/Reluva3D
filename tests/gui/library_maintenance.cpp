@@ -27,6 +27,16 @@ void testFramePacer(const fs::path &) {
     CHECK(pacer.wait(20000000, 60) == 0);
     pacer.submitted(20000000);
     CHECK(pacer.wait(20000000, 60) == 16666667);
+    CHECK(pacer.wait(20000000, 50) == 20000000);
+    CHECK(pacer.wait(20000000, 75) == 13333334);
+    CHECK(pacer.wait(20000000, 85) == 11764706);
+    CHECK(pacer.wait(20000000, 100) == 10000000);
+    CHECK(pacer.wait(20000000, 144) == 6944445);
+    CHECK(pacer.wait(20000000, 360) == 2777778);
+    // Overslept flip: the next interval starts at the real submission.
+    pacer.submitted(40000000);
+    CHECK(pacer.wait(41000000, 60) == 15666667);
+    pacer.submitted(20000000);
     CHECK(pacer.wait(20000000, 0) == 0);
     CHECK(pacer.wait(20000000, 361) == 0);
     CHECK(pacer.wait(100, 60) == 0);

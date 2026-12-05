@@ -5,6 +5,7 @@
 #include <map>
 
 #include "common/events.h"
+#include "common/frame_pacer.h"
 #include "emulation/x86/directx/directx.h"
 #include "emulation/x86/dplay.h"
 #include "emulation/x86/joystick.h"
@@ -158,7 +159,7 @@ private:
     int _frameY = 0;
     uint64_t _frameTaken = 0;
     bool _pointerShown = true;
-    std::chrono::steady_clock::time_point _nextFlip{}; // the next vertical blank a flip may show at
+    FramePacer _flipPacer; // worker only: native virtual display cadence
     bool _closing = false;                             // the game's window is to be closed (by the game's thread)
     bool _closeSent = false;                           // and has been
     bool _forced = false;                              // it didn't end, and was stopped

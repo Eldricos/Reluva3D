@@ -1336,8 +1336,8 @@ void Generations::updatePunch(uint32_t delta, Canvas &view) {
     int frames = _punchFrameHeight ? _punchOverlay.getRowCount() / _punchFrameHeight : 0;
     // One frame per tick at most (0x431E57); the blow lands on the first
     // frame showing the hit frame.
-    _punchTime += delta;
-    _punchFrame = std::min<int>(_punchTime / punch.msPerFrame, _punchFrame + 1);
+    _punchTime += std::min(delta, UINT32_MAX - _punchTime);
+    _punchFrame = std::min<int>(_punchTime / std::max<uint32_t>(1, punch.msPerFrame), _punchFrame + 1);
     if (!_punchLanded && (_punchFrame >= punch.hitFrame || frames == 0)) {
         _punchLanded = true;
         _mission->punch(_levelRenderer->getPick());

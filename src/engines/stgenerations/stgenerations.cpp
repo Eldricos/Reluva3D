@@ -225,6 +225,7 @@ public:
         caps.manualPause = caps.actionBindings;
         if (caps.actionBindings)
             caps.joystickEventMode = JoystickEventMode::kRaw;
+        caps.fpsRestriction = "Generations retains its native frame cadence while combat animation and simulation timing are reviewed.";
         return caps;
     }
 

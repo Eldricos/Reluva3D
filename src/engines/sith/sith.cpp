@@ -374,6 +374,7 @@ public:
         caps.manualPause = caps.actionBindings;
         if (caps.actionBindings)
             caps.joystickEventMode = JoystickEventMode::kRaw;
+        caps.fpsRestriction = "Frame rate is controlled by the Sith Frame rate option; a second limiter can interfere with guest timing.";
         return caps;
     }
 

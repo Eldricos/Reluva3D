@@ -220,6 +220,7 @@ public:
         caps.manualPause = caps.actionBindings;
         if (caps.actionBindings)
             caps.joystickEventMode = JoystickEventMode::kRaw;
+        caps.fpsRestriction = "LEGO Alpha Team uses its native 60 Hz virtual display pacing.";
         return caps;
     }
 

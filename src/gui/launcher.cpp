@@ -3816,10 +3816,12 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
                        "Presentation cap within the supported range; VSync and native pacing may run slower.",
                        true,
                        {{"0", "Engine default"}}};
-        for (int rate : {15, 30, 45, 60, 90, 120, 144, 165, 240, 360})
+        for (int rate : {15, 30, 45, 50, 60, 75, 85, 90, 100, 120, 144, 165, 240, 360})
             if (rate >= capabilities->minimumSafeFps && rate <= capabilities->maximumSafeFps)
                 fps.choices.emplace_back(std::to_string(rate), std::to_string(rate) + " FPS");
         drawSetting(section, engineId, fps);
+    } else if (!capabilities->fpsRestriction.empty()) {
+        ImGui::TextWrapped("%s", capabilities->fpsRestriction.c_str());
     }
 }
 
