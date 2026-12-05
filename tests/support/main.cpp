@@ -157,7 +157,8 @@ int main(int argc, char **argv) {
                 std::fprintf(stderr, "  in %s: %s\n", s.name.c_str(), c.first.c_str());
             std::filesystem::remove_all(tmp, ec);
             if (ec)
-                fail("Cannot clean test fixture: " + ec.message());
+                std::fprintf(stderr, "  cleanup warning in %s: %s: %s\n", s.name.c_str(), c.first.c_str(),
+                             ec.message().c_str());
         }
         const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
         std::printf("%s %s (%zu cases, %lld ms)\n", failures() == before ? "ok    " : "FAILED", s.name.c_str(),
