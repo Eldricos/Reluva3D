@@ -81,6 +81,9 @@ checked on the frames where they change Reluva.
   Portion size and an ingredient (`INGREDIENT.str`), the cost of goods
   following them; Value for money; a cross by the tick
   ([building.md](../systems/building.md#a-shops-window)).
+- **Opinion Summary** (`ch013` 1:05:20): opinions of the users, of the
+  prices, reasons for dissatisfaction, users and those who walked away
+  ([building.md](../systems/building.md#opinion-summary)).
 - **Hiring** (`ch007` 0:52, `ch008` 2:11): nothing charged; the window
   closes and the new hire is dropped on the path by hand, which Reluva
   doesn't do yet ([staff.md](../systems/staff.md)).
@@ -95,9 +98,6 @@ first recording, which was at 640 × 480.
 
 Windows whose layout Reluva guessed, as they are:
 
-- **Opinion Summary - <name>** (`ch013` 65:20): opinions of the users,
-  of the prices, reasons for dissatisfaction, users and those who walked
-  away.
 - **Info Kiosk** (`ch009` 1:55, `ch011` 24:47): § 800, promoting an
   attraction chosen in "Select Attraction to Promote".
 

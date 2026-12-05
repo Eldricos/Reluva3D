@@ -2386,6 +2386,165 @@ void FinanceSummaryWindow::draw(Surface &screen, const WindowKit &kit, const Par
     kit.button(screen, WindowKit::Button::kOk, kSummaryOk, WindowKit::kPlain);
 }
 
+// An attraction's Opinion Summary, as the second recording's (ch013
+// 1:05:20): two panels a side, each a header over a black list; the
+// percentages whole, the middle row what's left of 100, as its 48 percent
+// "Okay" and 91 percent "About Right" are.
+
+constexpr ScreenRect kOpinionWindow{80, 66, 533, 288};
+constexpr int kSurveyX = 108;
+constexpr int kSurveyY = 102;
+constexpr ScreenRect kOpinionClose{575, 70, 26, 26};
+constexpr ScreenRect kOpinionCancel{570, 315, 30, 30};
+struct OpinionPanel {
+    ScreenRect panel;
+    ScreenRect list;
+    int percentX; // right-aligned
+    int barX;     // or the value's x, for user statistics
+};
+constexpr OpinionPanel kGeneralPanel{{99, 121, 247, 131}, {105, 157, 234, 85}, 216, 235};
+constexpr OpinionPanel kStatisticsPanel{{99, 261, 247, 79}, {105, 296, 234, 37}, 0, 267};
+constexpr OpinionPanel kPricingPanel{{351, 121, 247, 97}, {357, 157, 235, 53}, 466, 489};
+constexpr OpinionPanel kReasonsPanel{{351, 225, 247, 81}, {357, 261, 235, 36}, 466, 489};
+constexpr int kPanelHeaderX = 22;
+constexpr int kPanelHeaderY = 12;
+constexpr int kOpinionRow = 16;
+constexpr int kOpinionBarW = 100;
+constexpr uint32_t kOpinionTitle = 429;
+constexpr uint32_t kSurveyDaysText = 430;
+constexpr uint32_t kSurveyYesterdayText = 431;
+constexpr uint32_t kSurveyStartedText = 432;
+constexpr uint32_t kVeryGoodText = 433;     // to Very Poor, 437
+constexpr uint32_t kTooExpensiveText = 438; // About Right, A Bargain!
+constexpr uint32_t kSmallPortionText = 441;
+constexpr uint32_t kPoorQualityText = 442;
+constexpr uint32_t kCheapPrizeText = 443;
+constexpr uint32_t kLongLineText = 444;
+constexpr uint32_t kTooScaryText = 445;
+constexpr uint32_t kReasonsText = 446;
+constexpr uint32_t kPricingText = 447;
+constexpr uint32_t kGeneralOpinionText = 448;
+constexpr uint32_t kUserStatisticsText = 449;
+constexpr uint32_t kActualUsersText = 450;
+constexpr uint32_t kWalkedAwayText = 451;
+
+// Each count as a whole percent of the total, the middle one what's left.
+std::vector<int> percents(const std::vector<int> &counts) {
+    std::vector<int> out(counts.size(), 0);
+    int sum = 0;
+    for (int c : counts)
+        sum += c;
+    if (sum <= 0)
+        return out;
+    int given = 0;
+    for (size_t i = 0; i < counts.size(); ++i)
+        if (i != counts.size() / 2) {
+            out[i] = counts[i] * 100 / sum;
+            given += out[i];
+        }
+    out[counts.size() / 2] = 100 - given;
+    return out;
+}
+
+void opinionPanel(Surface &screen, const WindowKit &kit, const OpinionPanel &p, uint32_t header,
+                  const std::vector<std::pair<uint32_t, int>> &rows) {
+    kit.piece(screen, "!f_plain", 0, p.panel);
+    kit.text(screen, p.panel.x + kPanelHeaderX, p.panel.y + kPanelHeaderY, kit.ui(header));
+    kit.frame(screen, p.list);
+    std::vector<int> counts;
+    for (const auto &row : rows)
+        counts.push_back(row.second);
+    const std::vector<int> shares = percents(counts);
+    int y = p.list.y + 8;
+    for (size_t i = 0; i < rows.size(); ++i) {
+        kit.text(screen, p.list.x + 4, y, kit.ui(rows[i].first));
+        const std::string percent = std::to_string(shares[i]) + "%";
+        kit.text(screen, p.percentX - kit.textWidth(percent), y, percent);
+        kit.bar(screen, p.barX, y + 1, kOpinionBarW, float(shares[i]) / 100);
+        y += kOpinionRow;
+    }
+}
+
+ScreenRect OpinionWindow::placeOf(Control control) {
+    switch (control) {
+    case Control::kClose:
+        return kOpinionClose;
+    case Control::kCancel:
+        return kOpinionCancel;
+    default:
+        return {};
+    }
+}
+
+WindowResult OpinionWindow::handle(const Event &ev) {
+    if (!_open || (ev.type != EventType::kMouseMove && ev.type != EventType::kMouseDown))
+        return WindowResult::kNone;
+    _over =
+        under(ev, std::array{std::pair{Control::kClose, kOpinionClose}, std::pair{Control::kCancel, kOpinionCancel}});
+    if (!isClick(ev) || _over == Control::kNone)
+        return WindowResult::kNone;
+    _open = false;
+    return WindowResult::kClosed;
+}
+
+void OpinionWindow::draw(Surface &screen, const WindowKit &kit, const Park &park) const {
+    if (!_open || _object >= park.objects().size())
+        return;
+    const Park::PlacedObject &o = park.objects()[_object];
+    const Attractions::Attraction *a = park.attractions().find(o.id);
+    kit.window(screen, kOpinionWindow, kit.ui(kOpinionTitle, {{0, _name}}));
+    kit.button(screen, WindowKit::Button::kClose, kOpinionClose,
+               _over == Control::kClose ? WindowKit::kLit : WindowKit::kPlain);
+    const uint32_t days = park.day() - std::min(park.day(), o.surveyDay);
+    kit.text(screen, kSurveyX, kSurveyY,
+             days == 0   ? kit.ui(kSurveyStartedText)
+             : days == 1 ? kit.ui(kSurveyYesterdayText)
+                         : kit.ui(kSurveyDaysText, {{19, std::to_string(days)}}));
+    std::vector<std::pair<uint32_t, int>> general;
+    for (size_t i = 0; i < o.rated.size(); ++i)
+        general.emplace_back(kVeryGoodText + uint32_t(i), o.rated[i]);
+    opinionPanel(screen, kit, kGeneralPanel, kGeneralOpinionText, general);
+    opinionPanel(screen, kit, kPricingPanel, kPricingText,
+                 {{kTooExpensiveText, o.pricey},
+                  {kTooExpensiveText + 1, o.opinions - o.pricey - o.cheap},
+                  {kTooExpensiveText + 2, o.cheap}});
+    // What lets a shop's buyers down, a sideshow's players and a ride's
+    // riders (the sideshow's guessed: the recording shows a ride's).
+    const bool shop = a && a->kind == Attractions::Kind::kShop;
+    const bool sideshow = a && a->kind == Attractions::Kind::kSideshow;
+    const int came = o.users + o.walkedAway;
+    const std::array<std::pair<uint32_t, int>, 2> reasons =
+        shop ? std::array{std::pair{kSmallPortionText, o.smallPortion}, std::pair{kPoorQualityText, o.poorQuality}}
+        : sideshow ? std::array{std::pair{kCheapPrizeText, 0}, std::pair{kLongLineText, o.lineTooLong}}
+                   : std::array{std::pair{kTooScaryText, o.tooScary}, std::pair{kLongLineText, o.lineTooLong}};
+    kit.piece(screen, "!f_plain", 0, kReasonsPanel.panel);
+    kit.text(screen, kReasonsPanel.panel.x + kPanelHeaderX, kReasonsPanel.panel.y + kPanelHeaderY,
+             kit.ui(kReasonsText));
+    kit.frame(screen, kReasonsPanel.list);
+    int y = kReasonsPanel.list.y + 8;
+    for (const auto &[label, count] : reasons) {
+        const int share = came > 0 ? count * 100 / came : 0;
+        kit.text(screen, kReasonsPanel.list.x + 4, y, kit.ui(label));
+        const std::string percent = std::to_string(share) + "%";
+        kit.text(screen, kReasonsPanel.percentX - kit.textWidth(percent), y, percent);
+        kit.bar(screen, kReasonsPanel.barX, y + 1, kOpinionBarW, float(share) / 100);
+        y += kOpinionRow;
+    }
+    kit.piece(screen, "!f_plain", 0, kStatisticsPanel.panel);
+    kit.text(screen, kStatisticsPanel.panel.x + kPanelHeaderX, kStatisticsPanel.panel.y + kPanelHeaderY,
+             kit.ui(kUserStatisticsText));
+    kit.frame(screen, kStatisticsPanel.list);
+    y = kStatisticsPanel.list.y + 8;
+    for (const auto &[label, count] :
+         {std::pair{kActualUsersText, o.users}, std::pair{kWalkedAwayText, o.walkedAway}}) {
+        kit.text(screen, kStatisticsPanel.list.x + 4, y, kit.ui(label));
+        kit.text(screen, kStatisticsPanel.barX, y, std::to_string(count));
+        y += kOpinionRow;
+    }
+    kit.button(screen, WindowKit::Button::kCancel, kOpinionCancel,
+               _over == Control::kCancel ? WindowKit::kLit : WindowKit::kPlain);
+}
+
 // Naming an attraction.
 
 ScreenRect RenameWindow::okRect() {

@@ -182,7 +182,7 @@ clicked, the attraction's name over its items): "Call engineer",
 "Cancel called engineer", "Build/Edit line", "Buy upgrade", "Close",
 "Delete (scrap value: $500)", "Ride", "View financial summary", "Edit
 name", "Buy another (cost: $1000)", "View opinion summary" (`UITEXT` 524
-to 535). Reluva's has all but the opinion summary:
+to 535). Reluva's has them all:
 
 - **Buy upgrade**, or cancel it while it's being made (127)
   ([research.md](research.md#upgrades)).
@@ -197,9 +197,10 @@ to 535). Reluva's has all but the opinion summary:
 - **Buy another** starts placing another at its price, turned as it is.
 - **Delete** sells it for its scrap value: its cells bare, its queue
   gone, those in it or on it back to the path.
+- **View opinion summary**: below.
 
-A shop's and sideshow's menu has its own open, close, summary and name
-(547 to 550); a plant's, call a gardener (583, 584); each, buy another
+A shop's and sideshow's menu has its own open, close, summary, name and
+opinion summary (547 to 551, 552 to 556); a plant's, call a gardener (583, 584); each, buy another
 and delete.
 
 The window (`!window_s`, (90, 62), 515 × 296; the name at (118, 69)):
@@ -270,6 +271,39 @@ its price, in a bar of its own, "Apply settings to all shops of this
 type" and the like (`UITEXT` 70 to 74), as the second recording's shop
 (`ch006` 5:55) *(confirmed)*: ticked, its price, opening and sliders go
 to every one of the same attraction *(guessed)*.
+
+#### Opinion Summary
+
+"Opinion Summary - {0}" (429), as the second recording's (`ch013`
+1:05:20) *(confirmed)*: "Survey results since {19} days ago" (430; "since
+yesterday", "only just started", 431, 432); four panels, each a header
+over a black list: "General opinion of actual users" (448), Very Good to
+Very Poor (433 to 437); "Pricing opinions" (447), Too Expensive, About
+Right, A Bargain! (438 to 440); "Reasons for dissatisfaction" (446),
+the ride's Too Scary and Line Was Too Long (445, 444); "User Statistics"
+(449), Actual Users and Number Who Walked Away (450, 451); each row's
+percentage with a bar; a cross. Its Kinetic Energy shows 28 users, 3
+walked away: 17, 35 and 48 percent, 9 and 91 percent, Too Scary 19
+percent. The percentages are whole, the middle row what's left of 100
+(5, 10 and 13 of 28 users give 17, 35 and 46, its "Okay" 48); the
+pricing and the reasons out of the 31 who came, the 3 who walked away
+too dear (3 of 31, 9 percent) *(inferred)*. A shop's reasons are
+Portion Is Too Small and Poor Quality Goods (441, 442), a sideshow's
+Prize Is Too Cheap (443) and the line *(guessed)*.
+
+Reluva's survey runs for the month, begun again with the price opinions
+at its end *(guessed)*: the recording's "30 days ago" on 21 March says
+the game's runs longer, or rolls. A rider's opinion is the
+`PerfectExcitementMatch`, `GoodExcitementMatch` or `OKExcitementMatch`
+they got (Very Good, Good, Okay), else Poor within twice the last, Very
+Poor further, and too scary if the ride's more exciting than they like;
+a buyer's by the quality and portion's average, a fifth of the range a
+step, let down by either below the middle, more so the further; a
+sideshow's and the others' users Okay; those who find the line full or
+the price too high walk away, the full line counted, the price noted
+as too dear *(guessed)*. The
+round button left of the cross is not worked out, and Reluva leaves it
+out.
 
 #### A shop's window
 
@@ -391,7 +425,8 @@ and click the windows.
 - Exits: where visitors leave, and the path they need.
 - How wear comes, by rider or by cycle; `RideBreakDown.WarnPlayer`;
   what the sliders do to a ride's excitement and wear, and how they look;
-  how photo kiosks are bought and who buys a photo; the opinion summary; the game's view from a ride; the
+  how photo kiosks are bought and who buys a photo; how the opinion
+  survey's opinions and reasons come, and its period; the game's view from a ride; the
   financial summary's and naming windows' looks.
 - The signs: how close Reluva's lettering is to the game's
   ([sgn.md](../formats/sgn.md#open-questions)).

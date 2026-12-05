@@ -38,6 +38,11 @@ constexpr float kNeedFloor = 30;
 constexpr int kHome = -2;
 // What a costume shop sells (UsageInfo.AppearanceEffect).
 constexpr int kCostume = 2;
+// The survey's opinions, Very Good to Very Poor (UITEXT 433 to 437).
+constexpr int kOpinions = 5;
+constexpr int kOkay = 2;
+constexpr int kPoor = 3;
+constexpr int kVeryPoor = 4;
 // A shop's quality away from the middle, for each point of its buyer's
 // happiness (guessed).
 constexpr float kQualityHappiness = 10;
@@ -333,6 +338,14 @@ bool Park::board(int queue, int id) {
     return true;
 }
 
+// A rider let down: Poor within twice OKExcitementMatch of what they
+// like, else Very Poor; too scary if it was more exciting than that
+// (guessed).
+void Park::rateLetDown(PlacedObject &o, int miss, bool scarier) {
+    ++o.rated[size_t(miss <= 2 * _rules.rideMatch.back() ? kPoor : kVeryPoor)];
+    o.tooScary += scarier;
+}
+
 // A shop's sliders on its buyer, all guessed but the ingredients' own
 // effects (Shops.sam's comments): the portion as a share of what its
 // hunger and thirst effects take away, the quality to their happiness,
@@ -349,6 +362,15 @@ void Park::shopEffects(Visitor &v, const Attractions::Attraction &a, size_t obje
     v.hunger -= float(a.hungerEffect) * more;
     v.thirst -= float(a.thirstEffect) * more;
     v.happiness += (float(quality) - middle) / kQualityHappiness;
+    // Their opinion by the goods, a fifth of the sliders' range a step
+    // from Very Good down; let down by a portion or quality below the
+    // middle, more of them the further below (guessed).
+    PlacedObject &o = _objects[object];
+    const int goods = (quality + portion) / 2;
+    ++o.rated[size_t(std::clamp((kMostShopSetting - 1 - goods) * kOpinions / kMostShopSetting, 0, kOpinions - 1))];
+    const int roll = int((uint32_t(v.id) * 2654435761u + uint32_t(o.users) * 40503u) >> 8) % kMostShopSetting;
+    o.smallPortion += roll >= 2 * portion;
+    o.poorQuality += roll >= 2 * quality;
     const float amount = float(std::max(0, shopSetting(object, ShopSetting::kIngredient))) / kMostShopSetting;
     const float effect = float(a.ingredientEffect) * amount;
     switch (a.ingredient) {
@@ -389,10 +411,14 @@ bool Park::letOff(int queue, int id) {
                 for (size_t m = 0; m < _rules.rideMatch.size(); ++m)
                     if (miss <= _rules.rideMatch[m]) {
                         v.happiness += float(_rules.rideHappiness[m]);
+                        ++_objects[size_t(q.object)].rated[m];
                         liked = true;
                         break;
                     }
                 think(v, liked ? Thought::kLiked : Thought::kDisliked);
+                if (!liked)
+                    rateLetDown(_objects[size_t(q.object)], miss,
+                                excitement > _visitorTypes[size_t(v.type)].excitement);
                 // Excitement makes them queasy: RideVomitDivisor's comment.
                 v.sickness += float(excitement / _rules.vomitDivisor);
             }
@@ -406,6 +432,8 @@ bool Park::letOff(int queue, int id) {
             v.toilet = a->relief ? 0 : v.toilet + float(a->toiletEffect);
             if (a->kind == Attractions::Kind::kShop)
                 shopEffects(v, *a, size_t(q.object));
+            else if (excitement < 0)
+                ++_objects[size_t(q.object)].rated[kOkay];
         }
         v.happiness = std::clamp(v.happiness, 0.0f, 100.0f);
         v.hunger = std::clamp(v.hunger, 0.0f, 100.0f);
@@ -616,6 +644,14 @@ void Park::chooseWay(Visitor &v) {
                 v.queue = target;
                 v.along = 0;
                 return;
+            }
+            if (q.object >= 0) {
+                PlacedObject &o = _objects[size_t(q.object)];
+                ++o.walkedAway;
+                if (q.line.size() >= room)
+                    ++o.lineTooLong;
+                else
+                    notePrice(size_t(q.object), PriceOpinion::kTooHigh);
             }
         } else if (!v.route.empty()) {
             v.from = v.cell;

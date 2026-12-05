@@ -214,6 +214,8 @@ constexpr uint32_t kCancelUpgradeItem = 127;
 constexpr uint32_t kRideItem = 532;
 constexpr uint32_t kFinanceSummaryItem = 533;
 constexpr uint32_t kEditNameItem = 534;
+constexpr uint32_t kOpinionItem = 535;
+constexpr uint32_t kKioskOpinionItem = 551;
 constexpr uint32_t kKioskOpenItem = 547;
 constexpr uint32_t kKioskCloseItem = 548;
 constexpr uint32_t kKioskFinanceItem = 549;
@@ -1553,6 +1555,7 @@ void ParkScreen::draw(Surface &screen, soft3d::Rasterizer &rasterizer, const Par
         _projectWindow.draw(screen, _kit, park, _buy.names());
         _assignWindow.draw(screen, _kit, park, _hire, _buy.names());
         _financeSummary.draw(screen, _kit, park);
+        _opinionSummary.draw(screen, _kit, park);
         _renameWindow.draw(screen, _kit);
         _financeStats.draw(screen, _kit, park);
         _loansWindow.draw(screen, _kit, park);
@@ -1888,12 +1891,12 @@ bool ParkScreen::windowOpen() const {
     return _popup.isOpen() || _attractionWindow.isOpen() || _gateWindow.isOpen() || _staffWindow.isOpen() ||
            _abilityWindow.isOpen() || _employeeWindow.isOpen() || _staffList.isOpen() || _trainingWindow.isOpen() ||
            _staffFinance.isOpen() || _wageDemand.isOpen() || _researchLab.isOpen() || _projectWindow.isOpen() ||
-           _assignWindow.isOpen() || _financeSummary.isOpen() || _renameWindow.isOpen() || _financeStats.isOpen() ||
-           _loansWindow.isOpen() || _portfolio.isOpen() || _attractionFinance.isOpen() || _messageWindow.isOpen() ||
-           _visitorStats.isOpen() || _visitorWindow.isOpen() || _visitorList.isOpen() || _attractionList.isOpen() ||
-           _parkStats.isOpen() || _awards.isOpen() || _messageCenter.isOpen() || _gameMenu.isOpen() ||
-           _parkMap.isOpen() || _overviewMap.isOpen() || _activateRide.isOpen() || _saveLoad.isOpen() ||
-           _optionsWindow.isOpen() || _buyUpgrade.isOpen();
+           _assignWindow.isOpen() || _financeSummary.isOpen() || _opinionSummary.isOpen() || _renameWindow.isOpen() ||
+           _financeStats.isOpen() || _loansWindow.isOpen() || _portfolio.isOpen() || _attractionFinance.isOpen() ||
+           _messageWindow.isOpen() || _visitorStats.isOpen() || _visitorWindow.isOpen() || _visitorList.isOpen() ||
+           _attractionList.isOpen() || _parkStats.isOpen() || _awards.isOpen() || _messageCenter.isOpen() ||
+           _gameMenu.isOpen() || _parkMap.isOpen() || _overviewMap.isOpen() || _activateRide.isOpen() ||
+           _saveLoad.isOpen() || _optionsWindow.isOpen() || _buyUpgrade.isOpen();
 }
 
 // Every message goes to the Message Center, unread; the president's
@@ -2163,10 +2166,12 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
             items.push_back(kRideItem);
             items.push_back(kFinanceSummaryItem);
             items.push_back(kEditNameItem);
+            items.push_back(kOpinionItem);
         } else if (queue >= 0) {
             items.push_back(o.open ? kKioskCloseItem : kKioskOpenItem);
             items.push_back(kKioskFinanceItem);
             items.push_back(kKioskNameItem);
+            items.push_back(kKioskOpinionItem);
         }
         if (a && canBuyAnother(*a))
             items.push_back(kBuyAnotherItem);
@@ -2240,6 +2245,7 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                     screen.projectWindow().close();
                     screen.assignWindow().close();
                     screen.financeSummary().close();
+                    screen.opinionSummary().close();
                     screen.financeStats().close();
                     screen.loansWindow().close();
                     screen.portfolio().close();
@@ -2363,6 +2369,8 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                                 camera = screen.rideCamera(park, object, camera);
                             else if (item == kFinanceSummaryItem || item == kKioskFinanceItem)
                                 screen.financeSummary().open(object, screen.nameOf(park, object));
+                            else if (item == kOpinionItem || item == kKioskOpinionItem)
+                                screen.opinionSummary().open(object, screen.nameOf(park, object));
                             else if (item == kEditNameItem || item == kKioskNameItem) {
                                 screen.renameWindow().open(object, screen.nameOf(park, object));
                                 sys.setTextInput(true);
@@ -2424,6 +2432,8 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                     }
                 } else if (screen.financeSummary().isOpen()) {
                     screen.financeSummary().handle(ev);
+                } else if (screen.opinionSummary().isOpen()) {
+                    screen.opinionSummary().handle(ev);
                 } else if (screen.abilityWindow().isOpen()) {
                     if (screen.abilityWindow().handle(ev) == WindowResult::kChose)
                         park.sendForTraining(screen.abilityWindow().staff(), screen.abilityWindow().chosen());

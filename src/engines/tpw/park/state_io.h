@@ -270,6 +270,14 @@ void io(A &a, Park::PlacedObject &o) {
     io(a, o.opinions);
     io(a, o.pricey);
     io(a, o.cheap);
+    for (int &count : o.rated)
+        io(a, count);
+    io(a, o.tooScary);
+    io(a, o.lineTooLong);
+    io(a, o.smallPortion);
+    io(a, o.poorQuality);
+    io(a, o.walkedAway);
+    io(a, o.surveyDay);
 }
 
 template<class A>

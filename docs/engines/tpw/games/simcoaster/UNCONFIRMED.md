@@ -126,6 +126,10 @@ None yet.
   The game's cost of goods read at the sliders' ends would settle the
   first.
 
+- **The opinion survey**: how a user's opinion and their reasons come,
+  who walks away, and how long the survey runs
+  ([building.md](systems/building.md#opinion-summary)).
+
 - **The staff**: the candidates' experience and wages, the pools'
   refilling, the work's ranges and times by experience, an
   entertainer's cheer ([staff.md](systems/staff.md)). The game's hiring

@@ -233,6 +233,9 @@ void Park::priceLetters() {
         const int heard = std::exchange(o.opinions, 0);
         const int dear = std::exchange(o.pricey, 0);
         const int cheap = std::exchange(o.cheap, 0);
+        o.rated = {};
+        o.tooScary = o.lineTooLong = o.smallPortion = o.poorQuality = o.walkedAway = 0;
+        o.surveyDay = day();
         const Attractions::Attraction *a = _attractions.find(o.id);
         if (!a || heard < kOpinionsWanted)
             continue;

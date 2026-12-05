@@ -763,6 +763,16 @@ public:
         int opinions = 0;
         int pricey = 0;
         int cheap = 0;
+        // This month's survey (Opinion Summary, UITEXT 429 to 451): its
+        // users' opinions of it, Very Good to Very Poor; why they were let
+        // down; those who came to it and went away; the day it began.
+        std::array<int, 5> rated{};
+        int tooScary = 0;
+        int lineTooLong = 0;
+        int smallPortion = 0;
+        int poorQuality = 0;
+        int walkedAway = 0;
+        uint32_t surveyDay = 0;
     };
     const std::vector<PlacedObject> &objects() const { return _objects; }
     /**
@@ -1045,6 +1055,7 @@ public:
     /** A rider gets off, by the ride's exit, and makes for the path; false if they weren't on it. */
     bool letOff(int queue, int id);
     void shopEffects(Visitor &v, const Attractions::Attraction &a, size_t object);
+    void rateLetDown(PlacedObject &o, int miss, bool scarier);
     /** Room in a queue: this many visitors to a cell (guessed). */
     static constexpr int kVisitorsPerQueueCell = 3;
 

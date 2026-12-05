@@ -141,6 +141,7 @@ public:
     ProjectWindow &projectWindow() { return _projectWindow; }
     AssignWindow &assignWindow() { return _assignWindow; }
     FinanceSummaryWindow &financeSummary() { return _financeSummary; }
+    OpinionWindow &opinionSummary() { return _opinionSummary; }
     RenameWindow &renameWindow() { return _renameWindow; }
     FinanceStatsWindow &financeStats() { return _financeStats; }
     LoansWindow &loansWindow() { return _loansWindow; }
@@ -371,6 +372,7 @@ private:
     ProjectWindow _projectWindow;
     AssignWindow _assignWindow;
     FinanceSummaryWindow _financeSummary;
+    OpinionWindow _opinionSummary;
     RenameWindow _renameWindow;
     FinanceStatsWindow _financeStats;
     LoansWindow _loansWindow;

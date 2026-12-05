@@ -620,6 +620,17 @@ void testWindowTipsAndAlike(const std::filesystem::path &tmp) {
     click(tpw::AttractionWindow::Control::kCancel);
     CHECK(!window.isOpen() && park.queues()[size_t(first)].fare == 10);
     CHECK(park.shopSetting(0, Setting::kPortion) == 50 && park.shopSetting(0, Setting::kQuality) == 50);
+
+    // Its Opinion Summary: the cross or the close button shuts it.
+    for (const auto c : {tpw::OpinionWindow::Control::kCancel, tpw::OpinionWindow::Control::kClose}) {
+        tpw::OpinionWindow opinions;
+        opinions.open(0, "Balloon Shop");
+        Event ev;
+        ev.type = EventType::kMouseDown;
+        ev.button = MouseButton::kLeft;
+        std::tie(ev.mouseX, ev.mouseY) = middle(tpw::OpinionWindow::placeOf(c));
+        CHECK(opinions.handle(ev) == tpw::WindowResult::kClosed && !opinions.isOpen());
+    }
 }
 
 // A member of staff's window: − and + change the wage, the cross puts

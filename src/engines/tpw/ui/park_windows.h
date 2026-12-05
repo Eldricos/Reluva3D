@@ -648,6 +648,34 @@ private:
     std::string _name;
 };
 
+/**
+ * An attraction's Opinion Summary (UITEXT 429 to 451), as the second
+ * recording's: this month's survey, its users' opinions of it, of its
+ * price and why they were let down, its users and those who walked away;
+ * the cross and the close button shut it.
+ */
+class OpinionWindow {
+public:
+    enum class Control { kNone, kClose, kCancel };
+    void open(size_t object, std::string name) {
+        _open = true;
+        _object = object;
+        _name = std::move(name);
+    }
+    void close() { _open = false; }
+    bool isOpen() const { return _open; }
+    size_t object() const { return _object; }
+    WindowResult handle(const Event &ev);
+    void draw(Surface &screen, const WindowKit &kit, const Park &park) const;
+    static ScreenRect placeOf(Control control);
+
+private:
+    bool _open = false;
+    size_t _object = 0;
+    std::string _name;
+    Control _over = Control::kNone;
+};
+
 /** Naming an attraction (Edit name): what's typed, Backspace, the tick or Return to keep it. */
 class RenameWindow {
 public:
