@@ -223,7 +223,7 @@ int cmdBriefingShot(int argc, char **argv) {
     if (argc < 5) {
         std::fprintf(stderr,
                      "usage: reluva-tool tpw briefing-shot <game folder> <world folder> <out.png> [player [-details | "
-                     "-challenges]] [-mission <n>]\n");
+                     "-challenges | -challenge-details]] [-mission <n>]\n");
         return 2;
     }
     reluva::SearchSet files;
@@ -238,10 +238,11 @@ int cmdBriefingShot(int argc, char **argv) {
     }
     const std::string player = argc > 5 ? argv[5] : "Tester";
     reluva::tpw::Briefing::View view;
-    view.details = argc > 6 && std::string(argv[6]) == "-details";
+    view.details = argc > 6 && (std::string(argv[6]) == "-details" || std::string(argv[6]) == "-challenge-details");
     // The Challenges tab, the park run on 60 days for some to be offered,
-    // the first offered chosen.
-    view.challenges = argc > 6 && std::string(argv[6]) == "-challenges";
+    // the first offered chosen; its letter, or turned to its details.
+    view.challenges =
+        argc > 6 && (std::string(argv[6]) == "-challenges" || std::string(argv[6]) == "-challenge-details");
     if (view.challenges) {
         while (park.day() < 60)
             park.advance(1000);
@@ -260,7 +261,8 @@ int cmdBriefingShot(int argc, char **argv) {
             std::printf("%d: %s\n", park.challenges()[i].challenge.number,
                         briefing.challengeStatus(park.challenges()[i]).c_str());
         if (view.chosen >= 0)
-            for (const std::string &line : briefing.challengeDetails(park, size_t(view.chosen)))
+            for (const std::string &line : view.details ? briefing.challengeDetails(park, size_t(view.chosen))
+                                                        : briefing.challengeLetter(park, size_t(view.chosen), player))
                 std::printf("%s\n", line.c_str());
         return 0;
     }
@@ -1143,7 +1145,8 @@ const Commands kCommands(
          "and draw it, "
          "its HUD over it, to a PNG; and list its visitors",
          cmdParkShot},
-        {"briefing-shot", "<game folder> <world folder> <out.png> [player [-details | -challenges]] [-mission <n>]",
+        {"briefing-shot",
+         "<game folder> <world folder> <out.png> [player [-details | -challenges | -challenge-details]] [-mission <n>]",
          "draw the mission's briefing over a new park, the player's campaign at a -mission, to a PNG", cmdBriefingShot},
         {"flyin-shot", "<game folder> <world folder> <out.png> [frame]",
          "draw the fly-in along the road into a new park at a frame of its camera's path, to a PNG", cmdFlyinShot},

@@ -379,7 +379,7 @@ void testBriefingControls() {
     for (Control c : {Control::kObjectivesTab, Control::kChallengesTab, Control::kTurn, Control::kProceed,
                       Control::kCancel, Control::kClose, Control::kAccept}) {
         const tpw::ScreenRect r = tpw::Briefing::placeOf(c);
-        CHECK(r.w > 0 && tpw::Briefing::controlAt(r.x + r.w / 2, r.y + r.h / 2) == c);
+        CHECK(r.w > 0 && tpw::Briefing::controlAt(r.x + r.w / 2, r.y + r.h / 2, c == Control::kAccept) == c);
     }
     CHECK(tpw::Briefing::controlAt(0, 0) == Control::kNone);
     CHECK(tpw::Briefing::controlAt(639, 479) == Control::kNone);

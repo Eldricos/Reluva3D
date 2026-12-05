@@ -33,7 +33,7 @@ public:
         kProceed,
         kCancel, // the red cross
         kClose,  // the window's own cross, top right
-        kAccept, // the Challenges tab's tick: "Accept selected challenge"
+        kAccept, // the Challenges tab's "Accept", where Proceed is on the Objectives tab
     };
 
     /** What the window shows. */
@@ -53,12 +53,14 @@ public:
      */
     void draw(Surface &screen, const Park &park, const std::string &player, const View &view) const;
 
-    /** The control at a point of the screen; kNone for none. */
-    static Control controlAt(int x, int y);
+    /** The control at a point of the screen, on the Challenges tab or the Objectives; kNone for none. */
+    static Control controlAt(int x, int y, bool challenges = false);
     /** The Challenges tab's list's rows, and the one at a point; −1 for none. */
     static ScreenRect challengeRow(size_t row);
     static int challengeRowAt(int x, int y);
-    /** A challenge's details, as the Challenges tab shows it: its letter, its prizes and how it stands. */
+    /** A challenge's letter to `player`: From, To, Subject, then its text and its sender's name. */
+    std::vector<std::string> challengeLetter(const Park &park, size_t index, const std::string &player) const;
+    /** A challenge's details, its page turned: its prizes and how it stands. */
     std::vector<std::string> challengeDetails(const Park &park, size_t index) const;
     /** A challenge's status in the list ("n/a", "Available", ...). */
     std::string challengeStatus(const Park::ChallengeState &state) const;
@@ -74,7 +76,8 @@ public:
 
 private:
     void drawText(Surface &screen, const Font &font, int x, int y, const std::string &text, Color c) const;
-    void drawChallenges(Surface &screen, const Park &park, const View &view) const;
+    void drawChallenges(Surface &screen, const Park &park, const std::string &player, const View &view) const;
+    void drawBar(Surface &screen, const View &view) const;
     void drawCentred(Surface &screen, const Font &font, const ScreenRect &in, int y, const std::string &text,
                      Color c) const;
 

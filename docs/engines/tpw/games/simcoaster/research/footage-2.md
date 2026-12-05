@@ -56,15 +56,27 @@ checked on the frames where they change Reluva.
   [staff.md](../systems/staff.md#the-windows),
   [research.md](../systems/research.md),
   [building.md](../systems/building.md)). The game counts a ride as
-  bought as level 1, its first upgrade "Upgrade to level 2".
+  bought as level 1, its first upgrade "Upgrade to level 2". Still to
+  do: the demand a quarter of the wage, mid-month, after a message
+  (`ch009` 0:41, `ch013` 68:48); training's two weeks.
 - **The Park Map** (`ch007` 4:17, `ch013` 43:04): full screen on black,
   the map upside down from its stored picture, three drop-downs, its own
-  pad and zoom ([park-windows.md](../systems/park-windows.md#the-park-map)). Still to do: the demand
-  a quarter of the wage, mid-month, after a message (`ch009` 0:41,
-  `ch013` 68:48); training's two weeks.
+  pad and zoom ([park-windows.md](../systems/park-windows.md#the-park-map)).
+- **Challenges tab** (`ch012` 2:30 to 2:40): the one chosen as a letter
+  from its sender, with their portrait, turned to its prizes and status
+  by "Go to Details"; an "Accept" button
+  ([challenges.md](../systems/challenges.md#the-challenges-tab)). Still
+  to do: two challenges ran at once; won, a golden ticket flies to the
+  HUD.
 - **Hiring** (`ch007` 0:52, `ch008` 2:11): nothing charged; the window
   closes and the new hire is dropped on the path by hand, which Reluva
   doesn't do yet ([staff.md](../systems/staff.md)).
+
+The windows are measured on its frames scaled to 640 × 480, but its text
+is smaller against them than the first recording's: the game was played
+at a higher resolution, about 800 × 600, its windows scaled up and its
+fonts not *(inferred)*. Reluva keeps its fonts and line spacing from the
+first recording, which was at 640 × 480.
 
 ## Seen, not yet in Reluva
 
@@ -72,9 +84,6 @@ Windows whose layout Reluva guessed, as they are:
 
 - **The Overview Map** (`ch013` 54:37): the globe, the worlds' challenges
   done and the current objective; a world clicked loads its park.
-- **Challenges tab** (`ch012` 2:30): its letter's page and its details'
-  page, "Go to Details", "Go to Briefing"; an "Accept" button. Two
-  challenges ran at once; won, a golden ticket flies to the HUD.
 - **Shops** (`ch006` 5:55, `ch013` 31:30): Quality of goods, Portion size
   and an ingredient (Amount of salt, fat, ice: `INGREDIENT.str`); Cost of
   goods and Value for money.

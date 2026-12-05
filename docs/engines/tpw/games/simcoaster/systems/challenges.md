@@ -115,14 +115,21 @@ challenge's title and status: "n/a", "Available", "Preparing", "Active",
 "Complete" (22 to 26). Below, at (88, 314), "FIRING LINE STATUS: You can
 only fail {6} more challenges before you get fired." (19, 18). Beside
 them, in the letter's frame, "No challenges are currently available."
-(`UITEXT` 465), or the one chosen: "CHALLENGE DETAILS:" (7), its letter,
-its prizes ("If you succeed you'll receive {0} Golden Tickets.", shares,
+(`UITEXT` 465), or the one chosen, as the second recording shows it
+(`ch012` 2:30 to 2:40) *(confirmed)*: a letter, "From:", "To:" and
+"Subject:" (856, 855, 857) its sender (`Sender`: `TAG_SYSTEM` 173, 177,
+179, 181, 183, 185), the player and its title, the sender's portrait
+(`ui/mugshot`, the president first and the directors after him in
+`Sender`'s order, as Mr Banks's and Miss Moody's are *(inferred)*), then
+its letter (`CHALLENGE_SPECIFIC`) signed with their name and title (174,
+178 and on). The bar at its foot, "Go to Details" (988), turns it to its
+prizes ("If you succeed you'll receive {0} Golden Tickets.", shares,
 "There's a bonus of ${2} too!", the share price's rise and fall, "Winning
-will get you promoted to:", 0 to 6), then "CHALLENGE STATUS:" (8) and how
-it stands (9 to 16, 27) with its count or measure. A tick (`b_okay`) by
-the red cross takes up the one chosen ("Accept selected challenge",
-`UIHELPTEXT` 101), where the recording, with none on offer, shows nothing
-*(guessed)*. The
+will get you promoted to:", `CHALLENGE_GENERIC` 0 to 6), then "CHALLENGE
+STATUS:" (8) and how it stands (9 to 16, 27) with its count or measure,
+and "Go to Briefing" (989) back. "Accept" (`UITEXT` 993), where the
+Objectives tab has Proceed, takes up the one chosen; it's greyed, as
+Proceed is, for one that isn't available *(guessed)*. The
 Park menu's Challenges (849) opens the window on this tab.
 
 ## In Reluva
@@ -134,7 +141,8 @@ failed are kept in their file ([players.md](players.md)), with their
 rank and golden tickets. `Briefing` draws the tab. `reluva-tool tpw
 briefing-shot <game folder> <world folder> <out.png> Tester -challenges
 [-mission <n>]` runs a park 60 days and draws the tab, the first offered
-chosen, and prints the list. The unit tests (`tpw.unit.park`) offer,
+chosen, and prints the list and its letter; `-challenge-details` turns
+the letter to its details. The unit tests (`tpw.unit.park`) offer,
 fail, win and promote on a world built in the test.
 
 ## Sources and checks
@@ -142,10 +150,12 @@ fail, win and promote on a world built in the test.
 - **Where the facts come from:** `Challenges.sam` and its notes; the
   worlds' and the general settings; `CHALLENGE_TITLES.str`,
   `CHALLENGE_GENERIC.str`, `CHALLENGE_SPECIFIC.str`, `TAG_SYSTEM.str`; the
-  recording at 2:30 and 24:00.
+  recording at 2:30 and 24:00; the second recording's `ch012` 2:30.
 - **How it was checked:** `briefing-shot -challenges` beside the
   recording at 2:30: the same list, statuses and firing line, the pieces
-  within a few pixels; Operation Manager!'s offers read over.
+  within a few pixels; Operation Manager!'s offers read over; the letter
+  and its details beside the second recording's at `ch012` 2:30 and
+  2:40.
 
 ## Open questions
 

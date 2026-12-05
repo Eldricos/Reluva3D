@@ -32,7 +32,6 @@ constexpr size_t kChallengeCashText = 3;
 constexpr size_t kChallengePriceWonText = 4;
 constexpr size_t kChallengePriceLostText = 5;
 constexpr size_t kChallengePromotionText = 6;
-constexpr size_t kChallengeDetailsText = 7;
 constexpr size_t kChallengeStatusLabel = 8;
 constexpr size_t kChallengeNotAttemptedText = 9;
 constexpr size_t kChallengeFailedTimesText = 10;
@@ -58,9 +57,12 @@ constexpr size_t kFromText = 856;
 constexpr size_t kSubjectText = 857;
 constexpr size_t kToDetailsText = 988;
 constexpr size_t kToBriefingText = 989;
-// TAG_SYSTEM's: the president, who signs the first letters.
+constexpr size_t kAcceptText = 993;
+// TAG_SYSTEM's: the president, who signs the first letters; a
+// challenge's sender, by Challenges.sam's Sender, and their title after.
 constexpr size_t kPresidentText = 173;
 constexpr size_t kPresidentTitleText = 174;
+constexpr std::array<size_t, 6> kSenderNames{173, 177, 179, 181, 183, 185};
 
 // An objective's statistic, by its number in the mission, to its pair of
 // STAT_TITLES strings, the requirement then the status, as the missions'
@@ -146,7 +148,6 @@ constexpr ScreenRect kChallengeStatus{226, 96, 68, 30};
 constexpr ScreenRect kChallengeList{92, 132, 206, 166};
 constexpr int kChallengeRowStep = 13;
 constexpr ScreenRect kFiringLine{88, 314, 214, 72};
-constexpr ScreenRect kAccept{543, 356, 31, 31};
 constexpr Color kChosenRow{106, 125, 150};
 constexpr ScreenRect kClose{585, 14, 22, 22};
 
@@ -154,6 +155,8 @@ constexpr size_t kPlainMesh = 0;
 constexpr size_t kLitMesh = 2;
 constexpr size_t kSelectedTabMesh = 5;
 constexpr size_t kPresidentMesh = 0; // mugshot1, as the front end's advisor
+// The directors follow him in mugshot as Sender numbers them, as Mr Banks
+// and Miss Moody's in the second recording (inferred).
 // b_updown's: its arrows down (lit yellow) to the details, up back.
 constexpr size_t kDownMesh = 0;
 constexpr size_t kDownLitMesh = 2;
@@ -351,7 +354,7 @@ void Briefing::draw(Surface &screen, const Park &park, const std::string &player
                     kWhite);
     }
     if (view.challenges) {
-        drawChallenges(screen, park, view);
+        drawChallenges(screen, park, player, view);
         drawUiMesh(screen, _cancel, lit(Control::kCancel), kCancel);
         return;
     }
@@ -385,10 +388,7 @@ void Briefing::draw(Surface &screen, const Park &park, const std::string &player
             }
         }
     }
-    const bool barLit = view.hovered == Control::kTurn;
-    drawUiMesh(screen, _bar, view.details ? (barLit ? kUpLitMesh : kUpMesh) : (barLit ? kDownLitMesh : kDownMesh),
-               kBar);
-    drawCentred(screen, _label, kBar, kBar.y + 11, _ui.text(view.details ? kToBriefingText : kToDetailsText), kWhite);
+    drawBar(screen, view);
     // A blue button in greys, as the recording has it.
     drawUiMesh(screen, _button, 0, kProceed);
     greyOut(screen, kProceed);
@@ -396,10 +396,20 @@ void Briefing::draw(Surface &screen, const Park &park, const std::string &player
     drawUiMesh(screen, _cancel, lit(Control::kCancel), kCancel);
 }
 
-// The Challenges tab, as the recording shows it at 2:30: this world's
-// challenges and their status; the one chosen in full beside them, or
-// that none is available; the firing line below.
-void Briefing::drawChallenges(Surface &screen, const Park &park, const View &view) const {
+// The bar at the letter's foot that turns it to its details and back.
+void Briefing::drawBar(Surface &screen, const View &view) const {
+    const bool barLit = view.hovered == Control::kTurn;
+    drawUiMesh(screen, _bar, view.details ? (barLit ? kUpLitMesh : kUpMesh) : (barLit ? kDownLitMesh : kDownMesh),
+               kBar);
+    drawCentred(screen, _label, kBar, kBar.y + 11, _ui.text(view.details ? kToBriefingText : kToDetailsText), kWhite);
+}
+
+// The Challenges tab, as the recordings show it (the first's 2:30, the
+// second's `ch012` 2:30): this world's challenges and their status; the
+// one chosen beside them as a letter from its sender, which turns to its
+// prizes and how it stands, or that none is available; the firing line
+// below; "Accept" where Proceed is.
+void Briefing::drawChallenges(Surface &screen, const Park &park, const std::string &player, const View &view) const {
     drawUiMesh(screen, _panel, 0, kChallengePanel);
     for (auto [rect, text] : {std::pair{kChallengeTitle, kChallengeTitleColumnText},
                               std::pair{kChallengeStatus, kChallengeStatusColumnText}}) {
@@ -422,7 +432,7 @@ void Briefing::drawChallenges(Surface &screen, const Park &park, const View &vie
                 }
         drawText(screen, _label, row.x + 4, row.y + 1, _challengeTitles.text(size_t(challenges[i].challenge.number)),
                  kWhite);
-        drawText(screen, _label, kChallengeStatus.x + 22, row.y + 1, challengeStatus(challenges[i]), kWhite);
+        drawCentred(screen, _label, kChallengeStatus, row.y + 1, challengeStatus(challenges[i]), kWhite);
     }
     // "FIRING LINE STATUS: You can only fail {6} more challenges before you get fired."
     drawUiMesh(screen, _frame, 0, kFiringLine);
@@ -445,15 +455,32 @@ void Briefing::drawChallenges(Surface &screen, const Park &park, const View &vie
             drawCentred(screen, _label, kList, kList.y + kList.h / 2 - 6, _ui.text(kNoChallengesText), kWhite);
         return;
     }
+    const Park::ChallengeState &chosen = challenges[size_t(view.chosen)];
+    drawUiMesh(screen, _portraits, size_t(std::clamp(chosen.challenge.sender, 1, 6) - 1), kPortrait);
+    const std::vector<std::string> text = challengeLetter(park, size_t(view.chosen), player);
+    const std::array<size_t, kHeaderLines> labels{kFromText, kToText, kSubjectText};
     y = kLetterY;
-    for (const std::string &line : challengeDetails(park, size_t(view.chosen))) {
-        if (y + kLineStep > kList.y + kList.h)
+    for (size_t i = 0; i < kHeaderLines; ++i) {
+        drawText(screen, _label, kLetterX, y, _ui.text(labels[i]), kLabelYellow);
+        drawText(screen, _label, kValueX, y, text[i], kWhite);
+        y += i + 1 == kHeaderLines ? 2 * kLineStep : kLineStep;
+    }
+    const std::vector<std::string> body = view.details
+                                              ? challengeDetails(park, size_t(view.chosen))
+                                              : std::vector<std::string>(text.begin() + kHeaderLines, text.end());
+    for (const std::string &line : body) {
+        if (y + kLineStep > kBar.y)
             break;
         drawText(screen, _label, kLetterX, y, line, kWhite);
         y += kLineStep;
     }
-    if (challenges[size_t(view.chosen)].status == Park::ChallengeStatus::kAvailable)
-        drawUiMesh(screen, _accept, view.hovered == Control::kAccept ? kLitMesh : kPlainMesh, kAccept);
+    drawBar(screen, view);
+    // Greyed, as Proceed is, while it can't be taken (guessed).
+    drawUiMesh(screen, _button, view.hovered == Control::kAccept ? kLitMesh : kPlainMesh, kProceed);
+    const bool available = chosen.status == Park::ChallengeStatus::kAvailable;
+    if (!available)
+        greyOut(screen, kProceed);
+    drawCentred(screen, _label, kProceed, kProceed.y + 7, _ui.text(kAcceptText), available ? kWhite : kProceedColour);
 }
 
 std::string Briefing::challengeStatus(const Park::ChallengeState &state) const {
@@ -471,22 +498,46 @@ std::string Briefing::challengeStatus(const Park::ChallengeState &state) const {
     }
 }
 
-// Its letter (CHALLENGE_SPECIFIC's first of its three), its prizes, then
-// "CHALLENGE STATUS:" and how it stands, with its count or measure as
-// it's being prepared for or run (the second and third).
+namespace {
+
+// A challenge's strings' parameters: its days to prepare and to run, as
+// set or as left, and its targets.
+std::map<int, std::string> challengeValues(const Park::ChallengeState &state) {
+    const Park::Challenge &c = state.challenge;
+    return {{0, std::to_string(state.status == Park::ChallengeStatus::kPreparing ? state.daysLeft : c.preparation)},
+            {1, std::to_string(state.status == Park::ChallengeStatus::kActive ? state.daysLeft : c.time)},
+            {2, std::to_string(c.target)},
+            {3, std::to_string(c.target)},
+            {5, std::to_string(c.target2)},
+            {6, std::to_string(c.target2)}};
+}
+
+} // namespace
+
+// Its sender's letter, CHALLENGE_SPECIFIC's first of its three, signed
+// as the recording's: their name and title under it.
+std::vector<std::string> Briefing::challengeLetter(const Park &park, size_t index, const std::string &player) const {
+    const Park::ChallengeState &state = park.challenges()[index];
+    const Park::Challenge &c = state.challenge;
+    const size_t sender = kSenderNames[size_t(std::clamp(c.sender, 1, 6) - 1)];
+    std::vector<std::string> out{_tags.text(sender), player, _challengeTitles.text(size_t(c.number))};
+    std::string text = fillGameString(_challengeSpecific, size_t(c.number - 1) * 3, challengeValues(state));
+    text.erase(text.find_last_not_of('\n') + 1);
+    text += "\n\n" + _tags.text(sender) + "\n" + _tags.text(sender + 1);
+    for (const std::string &line : wrapGameText(_label, _characters, text, kLetterWidth))
+        out.push_back(line);
+    return out;
+}
+
+// Its prizes, then "CHALLENGE STATUS:" and how it stands, with its count
+// or measure as it's being prepared for or run (CHALLENGE_SPECIFIC's
+// second and third).
 std::vector<std::string> Briefing::challengeDetails(const Park &park, size_t index) const {
     const Park::ChallengeState &state = park.challenges()[index];
     const Park::Challenge &c = state.challenge;
     const size_t first = size_t(c.number - 1) * 3;
-    const std::map<int, std::string> values{
-        {0, std::to_string(state.status == Park::ChallengeStatus::kPreparing ? state.daysLeft : c.preparation)},
-        {1, std::to_string(state.status == Park::ChallengeStatus::kActive ? state.daysLeft : c.time)},
-        {2, std::to_string(c.target)},
-        {3, std::to_string(c.target)},
-        {5, std::to_string(c.target2)},
-        {6, std::to_string(c.target2)}};
-    std::string text =
-        _challengeGeneric.text(kChallengeDetailsText) + fillGameString(_challengeSpecific, first, values);
+    const std::map<int, std::string> values = challengeValues(state);
+    std::string text;
     // The prizes: golden tickets, shares, cash, the share price's rise and fall, a promotion.
     text += fillGameString(_challengeGeneric, c.tickets == 1 ? kChallengeOneTicketText : kChallengeTicketsText,
                            {{0, std::to_string(c.tickets)}});
@@ -523,7 +574,7 @@ std::vector<std::string> Briefing::challengeDetails(const Park &park, size_t ind
         text += _challengeGeneric.text(kChallengeNotYetText);
         break;
     }
-    return wrapGameText(_label, _characters, text, kLetterWidth + 20);
+    return wrapGameText(_label, _characters, text, kLetterWidth);
 }
 
 int Briefing::challengeRowAt(int x, int y) {
@@ -541,7 +592,7 @@ ScreenRect Briefing::challengeRow(size_t row) {
 ScreenRect Briefing::placeOf(Control control) {
     switch (control) {
     case Control::kAccept:
-        return kAccept;
+        return kProceed;
     case Control::kObjectivesTab:
         return kTabs[0];
     case Control::kChallengesTab:
@@ -559,9 +610,9 @@ ScreenRect Briefing::placeOf(Control control) {
     }
 }
 
-Briefing::Control Briefing::controlAt(int x, int y) {
-    for (Control c : {Control::kObjectivesTab, Control::kChallengesTab, Control::kTurn, Control::kProceed,
-                      Control::kCancel, Control::kClose, Control::kAccept})
+Briefing::Control Briefing::controlAt(int x, int y, bool challenges) {
+    for (Control c : {Control::kObjectivesTab, Control::kChallengesTab, Control::kTurn,
+                      challenges ? Control::kAccept : Control::kProceed, Control::kCancel, Control::kClose})
         if (placeOf(c).contains(x, y))
             return c;
     return Control::kNone;
@@ -590,7 +641,7 @@ bool showBriefing(System &sys, const Briefing &briefing, Park &park, const std::
                     return true;
                 break;
             case EventType::kMouseMove:
-                view.hovered = Briefing::controlAt(ev.mouseX, ev.mouseY);
+                view.hovered = Briefing::controlAt(ev.mouseX, ev.mouseY, view.challenges);
                 break;
             case EventType::kMouseDown:
                 if (ev.button != MouseButton::kLeft)
@@ -598,20 +649,21 @@ bool showBriefing(System &sys, const Briefing &briefing, Park &park, const std::
                 if (const int row = Briefing::challengeRowAt(ev.mouseX, ev.mouseY);
                     view.challenges && row >= 0 && size_t(row) < park.challenges().size()) {
                     view.chosen = row;
+                    view.details = false;
                     break;
                 }
-                switch (Briefing::controlAt(ev.mouseX, ev.mouseY)) {
+                switch (const Briefing::Control c = Briefing::controlAt(ev.mouseX, ev.mouseY, view.challenges); c) {
                 case Briefing::Control::kObjectivesTab:
                 case Briefing::Control::kChallengesTab:
-                    view.challenges = Briefing::controlAt(ev.mouseX, ev.mouseY) == Briefing::Control::kChallengesTab;
+                    view.challenges = c == Briefing::Control::kChallengesTab;
+                    view.details = false;
                     break;
                 case Briefing::Control::kAccept:
                     if (view.challenges && view.chosen >= 0)
                         park.acceptChallenge(size_t(view.chosen));
                     break;
                 case Briefing::Control::kTurn:
-                    if (!view.challenges)
-                        view.details = !view.details;
+                    view.details = !view.details;
                     break;
                 case Briefing::Control::kProceed:
                 case Briefing::Control::kCancel:
