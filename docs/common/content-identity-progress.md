@@ -1846,6 +1846,25 @@ The latest candidate remains unverified. Preserve c9754a7 as the
 last verified baseline. Prioritize current candidate execution and
 owner disposition rather than accumulating unverified fixtures.
 
+### R1 recovery fixture state sentinels
+
+Commits 075f3fa, 0ba076c and 662033b make the metadata limit
+header dependency explicit in the three regression suites.
+Commit 4008fe1 publishes a nonempty registry generation after
+recovery and checks the retained record across backup quarantine
+and oversized primary refusal. Commit 172acc6 publishes a changed
+profile name and checks its revision across the same boundaries.
+The changed generations avoid relying on a no-op save to produce
+a previous generation. These are fixture improvements, not new
+production recovery semantics.
+
+Oversized quarantine checks object identity and size, unlike
+bounded quarantine which additionally verifies observed bytes.
+The synthetic 129-byte fixture compares preserved bytes externally;
+it does not imply an unbounded production digest guarantee.
+CI 47487398301 on 662033b was queued at inspection. Current
+candidate execution and owner dispositions remain outstanding.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
