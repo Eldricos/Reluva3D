@@ -1520,3 +1520,8 @@ with zero-duration and elapsed-counter overflow guards. These four engines
 show explanations for unavailable shared FPS caps instead of adding a
 second limiter. Harbinger's 50 FPS boundary is now selectable. New Worlds
 is viewer-only. The original default timing and network restrictions remain.
+
+Compiled game metadata is now parsed by a shared validator. Duplicate keys,
+malformed sections and missing required descriptive fields are rejected.
+Tests cover all compiled records, regional aliases and malformed inputs.
+Unknown historical values remain blank rather than inferred.

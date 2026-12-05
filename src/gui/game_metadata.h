@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+#pragma once
+#include <map>
+#include <string>
+
+namespace reluva::metadata {
+using Record = std::map<std::string, std::string>;
+/** Parse a single flat [game] record. Invalid records return an empty map. */
+Record parse(const std::string &text);
+/** Check required descriptive fields and known compatibility values. */
+bool valid(const Record &record);
+/** Return compiled metadata, including regional aliases. */
+Record lookup(const std::string &engine, const std::string &id);
+/** Validate every compiled record and report invalid record identifiers. */
+std::string invalidRecords();
+}

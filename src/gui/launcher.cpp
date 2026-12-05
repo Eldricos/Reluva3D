@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "gui/launcher.h"
+#include "gui/game_metadata.h"
 #include "gui/game_icon.h"
 #include "gui/library_maintenance.h"
 #include "gui/desktop_integration.h"
@@ -152,38 +153,8 @@ std::string playDuration(long long seconds) {
     return std::to_string(seconds / 3600) + " h " + std::to_string(seconds / 60 % 60) + " m";
 }
 
-// Each engine supplies one INI record per game, compiled into the launcher.
-const std::map<std::string, std::string> &metadataRecords() {
-    static const std::map<std::string, std::string> kRecords = {
-#include "game_metadata.inc"
-    };
-    return kRecords;
-}
-
 std::map<std::string, std::string> gameDetails(const std::string &engine, const std::string &id) {
-    const auto &records = metadataRecords();
-    // Clue and its UK release (Cluedo) share the original PC credits.
-    const auto key = engine + "/" + (engine == "clue" && id == "clue-uk" ? "clue" : id);
-    const auto it = records.find(key);
-    if (it == records.end())
-        return {};
-    std::map<std::string, std::string> result;
-    std::istringstream input(it->second);
-    std::string line;
-    while (std::getline(input, line)) {
-        if (!line.empty() && line.back() == '\r')
-            line.pop_back();
-        if (line.empty() || line.front() == '#' || line.front() == ';' || line.front() == '[')
-            continue;
-        const auto eq = line.find('=');
-        if (eq != std::string::npos)
-            result[line.substr(0, eq)] = line.substr(eq + 1);
-    }
-    if (engine == "clue" && id == "clue-uk") {
-        result["title"] = "Cluedo";
-        result["alternative_title"] = "Clue";
-    }
-    return result;
+    return metadata::lookup(engine, id);
 }
 
 void drawGameDetails(const Config &config, const std::string &target, bool available, const GameAddons &addons,

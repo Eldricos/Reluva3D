@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "gui/library_maintenance.h"
+#include "gui/game_metadata.h"
 #include "common/pause_clock.h"
 #include "common/frame_pacer.h"
 #include "emulation/x86/pause_gate.h"
@@ -17,6 +18,20 @@
 namespace {
 using namespace reluva;
 namespace fs = std::filesystem;
+
+void testMetadata(const fs::path &) {
+    CHECK(metadata::invalidRecords().empty());
+    CHECK(metadata::lookup("clue", "clue").at("title") == "Clue");
+    CHECK(metadata::lookup("clue", "clue-uk").at("title") == "Cluedo");
+    CHECK(metadata::lookup("age", "mm2").at("description").find("San Francisco") != std::string::npos);
+    CHECK(metadata::lookup("unknown", "unknown").empty());
+    CHECK(metadata::parse("[game]\r\ntitle=a=b\r\nlanguages=\r\n").at("title") == "a=b");
+    CHECK(metadata::parse("[game]\ntitle=a\ntitle=b\n").empty());
+    CHECK(metadata::parse("title=a\n").empty());
+    CHECK(metadata::parse("[game]\ninvalid line\n").empty());
+    CHECK(metadata::parse("[game]\n[other]\ntitle=a\n").empty());
+    CHECK(!metadata::valid(metadata::parse("[game]\ntitle=a\n")));
+}
 
 void testFramePacer(const fs::path &) {
     FramePacer pacer;
@@ -520,6 +535,7 @@ static const reluva::test::Suite kSuite("gui.unit.library_maintenance", {
     {"verified copy", testCopy},
     {"pause clock intervals", testPauseClock},
     {"frame pacing and supported ranges", testFramePacer},
+    {"compiled game metadata", testMetadata},
     {"cooperative pause gate", testPauseGate},
     {"resume cache inputs and ordering", testResumeCache},
     {"profile copy", testProfileCopy},

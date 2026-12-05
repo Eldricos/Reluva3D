@@ -3,7 +3,7 @@
 
 # reluva_gui: the launcher (Dear ImGui): the games list, adding games,
 # settings, and each engine's pages.
-add_library(reluva_gui STATIC launcher.cpp game_icon.cpp library_maintenance.cpp desktop_integration.cpp discord_presence.cpp)
+add_library(reluva_gui STATIC launcher.cpp game_metadata.cpp game_icon.cpp library_maintenance.cpp desktop_integration.cpp discord_presence.cpp)
 target_link_libraries(reluva_gui PUBLIC reluva_engines imgui PRIVATE reluva_warnings reluva_image)
 
 # Compile factual per-game records into the launcher, so no runtime source

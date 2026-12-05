@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+#include "gui/game_metadata.h"
+#include <sstream>
+
+namespace reluva::metadata {
+namespace {
+const Record &records() {
+    static const Record data = {
+#include "game_metadata.inc"
+    };
+    return data;
+}
+}
+Record parse(const std::string &text) {
+    Record result;
+    std::istringstream input(text);
+    std::string line;
+    bool section = false;
+    while (std::getline(input, line)) {
+        if (!line.empty() && line.back() == '\r')
+            line.pop_back();
+        const auto first = line.find_first_not_of(" \t");
+        if (first == std::string::npos || line[first] == '#' || line[first] == ';')
+            continue;
+        if (line[first] == '[') {
+            if (section || line.substr(first) != "[game]")
+                return {};
+            section = true;
+            continue;
+        }
+        const auto eq = line.find('=', first);
+        if (!section || eq == std::string::npos || eq == first)
+            return {};
+        const auto key = line.substr(first, eq - first);
+        if (key.find_first_not_of("abcdefghijklmnopqrstuvwxyz_0123456789") != std::string::npos ||
+            !result.emplace(key, line.substr(eq + 1)).second)
+            return {};
+    }
+    return result;
+}
+bool valid(const Record &record) {
+    for (const auto *key : {"title", "description", "genre", "compatibility", "compatibility_notes"}) {
+        const auto it = record.find(key);
+        if (it == record.end() || it->second.find_first_not_of(" \t") == std::string::npos)
+            return false;
+    }
+    const auto &status = record.at("compatibility");
+    if (status != "complete" && status != "playable" && status != "partial" &&
+        status != "experimental" && status != "detection_only")
+        return false;
+    const auto year = record.find("release_year");
+    if (year != record.end() && !year->second.empty() &&
+        (year->second.size() != 4 || year->second.find_first_not_of("0123456789") != std::string::npos))
+        return false;
+    return true;
+}
+Record lookup(const std::string &engine, const std::string &id) {
+    const bool uk = engine == "clue" && id == "clue-uk";
+    const auto it = records().find(engine + "/" + (uk ? "clue" : id));
+    if (it == records().end())
+        return {};
+    auto result = parse(it->second);
+    if (!valid(result))
+        return {};
+    if (uk) {
+        result["title"] = "Cluedo";
+        result["alternative_title"] = "Clue";
+    }
+    return result;
+}
+std::string invalidRecords() {
+    std::string result;
+    for (const auto &[key, value] : records())
+        if (!valid(parse(value))) {
+            if (!result.empty())
+                result += ", ";
+            result += key;
+        }
+    return result;
+}
+}
