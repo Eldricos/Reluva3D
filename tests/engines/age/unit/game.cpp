@@ -460,6 +460,8 @@ void testReplays(const std::filesystem::path &tmp) {
     auto list = listReplays(tmp);
     CHECK(list.size() == 2 && list[0].name == "Another" && list[1].name == "Mini: a race / of mine" &&
           list[1].race == 3 && std::fabs(list[1].duration - 6.5f) < 1e-3f);
+    CHECK(renameReplay(tmp, list[1], "Another"));
+    CHECK(listReplays(tmp).size() == 2);
     CHECK(!renameReplay(tmp, list[1], "Best lap"));
     list = listReplays(tmp);
     CHECK(list.size() == 2 && list[1].name == "Best lap" &&

@@ -258,13 +258,18 @@ Error renameReplay(const std::filesystem::path &saveFolder, const ReplayEntry &e
     Replay r;
     if (Error err = loadReplay(entry.file, r))
         return err;
+    const auto destination = replayFolder(saveFolder) / replayFileName(name);
+    std::error_code ec;
+    if (destination != entry.file) {
+        const auto status = std::filesystem::symlink_status(destination, ec);
+        if (std::filesystem::exists(status) || (ec && ec != std::errc::no_such_file_or_directory))
+            return Error::fail("replay destination already exists or is unavailable");
+    }
     r.name = name;
     if (Error err = saveReplay(saveFolder, r))
         return err;
-    if (replayFolder(saveFolder) / replayFileName(name) != entry.file) {
-        std::error_code ec;
-        std::filesystem::remove(entry.file, ec);
-    }
+    if (destination != entry.file && !std::filesystem::remove(entry.file, ec))
+        return Error::fail("replay copied but original could not be removed");
     return Error::success();
 }
 

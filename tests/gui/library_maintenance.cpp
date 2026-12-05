@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
+#include "common/save_replace.h"
 #include "gui/library_maintenance.h"
 #include "gui/library_layout.h"
 #include "gui/game_metadata.h"
@@ -188,6 +189,20 @@ void testResumeCache(const fs::path &tmp) {
 }
 
 void testCopy(const fs::path &tmp) {
+    const auto slot = tmp / "slot.sav";
+    const std::vector<uint8_t> original{1, 2, 3};
+    const std::vector<uint8_t> replacement{4, 5};
+    CHECK(replaceSaveFile(slot, original));
+    fs::create_directory(tmp / "slot.sav.part-0");
+    std::ofstream(tmp / "slot.sav.part-0" / "data") << "recovery";
+    CHECK(replaceSaveFile(slot, replacement, original));
+    CHECK(fs::file_size(slot) == 5);
+    CHECK(fs::file_size(tmp / "slot.sav.part-0" / "data") == 8);
+    CHECK(!fs::exists(tmp / "slot.sav.part-1"));
+    fs::create_directory(tmp / "blocked.sav");
+    CHECK(!replaceSaveFile(tmp / "blocked.sav", original));
+    CHECK(fs::is_directory(tmp / "blocked.sav"));
+    CHECK(!fs::exists(tmp / "blocked.sav.part-0"));
     const auto source = tmp / "source";
     const auto destination = tmp / "destination";
     fs::create_directories(source / "nested");

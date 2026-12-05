@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
+#include "common/save_replace.h"
 #include "engines/idtech3/eliteforce/sp_game_host.h"
 #include "engines/idtech3/formats/entities.h"
 #include "engines/idtech3/games.h"
@@ -771,7 +772,7 @@ void SpPlayPage::saveGame(const std::string &name, bool autosave) {
     eliteforce::writeSaveHeader(w, _cvars, header);
     if (Error err = eliteforce::writeSaveLevel(w, *_game, autosave))
         return stop("The game couldn't save: " + err.message);
-    // Written as "current", then renamed, as the original's.
+    // Stage the complete save before replacing the previous slot.
     std::error_code ec;
     std::filesystem::create_directories(_saveDir, ec);
     if (ec) {
@@ -779,19 +780,8 @@ void SpPlayPage::saveGame(const std::string &name, bool autosave) {
         return;
     }
     const std::filesystem::path file = _saveDir / (name + ".sav");
-    const std::filesystem::path temp = _saveDir / "current.sav";
-    {
-        std::ofstream out(temp, std::ios::binary);
-        out.write(reinterpret_cast<const char *>(w.bytes().data()), std::streamsize(w.bytes().size()));
-        out.close();
-        if (!out) {
-            _lastCommand = "Failed to create savegame " + temp.string();
-            return;
-        }
-    }
-    std::filesystem::rename(temp, file, ec); // replaces the old one, which is kept if this fails
-    if (ec) {
-        _lastCommand = "Couldn't write " + file.string() + ": " + ec.message();
+    if (!replaceSaveFile(file, w.bytes())) {
+        _lastCommand = "Couldn't write " + file.string();
         return;
     }
     if (!autosave)

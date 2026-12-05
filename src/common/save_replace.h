@@ -3,17 +3,19 @@
 
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <span>
-#include <cstdint>
+#include <string>
 
 namespace reluva {
 
 /** Stage a complete write in an exclusively reserved sibling directory.
  * Never truncate the destination before the replacement is ready.
  */
-inline bool replaceSaveFile(const std::filesystem::path &file, std::span<const uint8_t> bytes) {
+inline bool replaceSaveFile(const std::filesystem::path &file, std::span<const uint8_t> bytes,
+                            std::span<const uint8_t> tail = {}) {
     namespace fs = std::filesystem;
     std::error_code ec;
     if (!file.parent_path().empty())
@@ -32,6 +34,8 @@ inline bool replaceSaveFile(const std::filesystem::path &file, std::span<const u
         const auto partial = staging / "data";
         std::ofstream out(partial, std::ios::binary);
         out.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
+        if (!tail.empty())
+            out.write(reinterpret_cast<const char *>(tail.data()), std::streamsize(tail.size()));
         out.close();
         bool success = false;
         if (out) {
