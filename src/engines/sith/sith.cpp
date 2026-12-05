@@ -41,6 +41,13 @@ public:
     SithEngine(System &system, const GameTarget &target) : _sys(system), _target(target) {}
 
     Error run() override {
+        // The retail executable runs independently of the frontend event pump.
+        // Do not suspend only the frontend while its virtual machine continues.
+        struct PausePolicy {
+            System &sys;
+            ~PausePolicy() { sys.setFocusPauseAllowed(true); }
+        } pausePolicy{_sys};
+        _sys.setFocusPauseAllowed(false);
         // Without an audio device the game still has its sound card, unheard.
         audio::Mixer mixer(_sys.audioRate());
         mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));

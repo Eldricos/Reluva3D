@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "gui/library_maintenance.h"
+#include "common/pause_clock.h"
 #include "gui/desktop_integration.h"
 #include "gui/discord_presence.h"
 #include "tests/support/test.h"
@@ -13,6 +14,22 @@
 namespace {
 using namespace reluva;
 namespace fs = std::filesystem;
+
+void testPauseClock(const fs::path &) {
+    PauseClock clock;
+    CHECK(clock.time(0) == 0);
+    clock.suspend(0);
+    CHECK(clock.time(100) == 0 && clock.paused(100) == 100);
+    clock.suspend(50);
+    clock.resume(200);
+    CHECK(clock.time(250) == 50 && clock.paused(250) == 200);
+    clock.resume(300);
+    CHECK(clock.time(300) == 100);
+    clock.suspend(400);
+    CHECK(clock.time(900) == 200 && clock.paused(900) == 700);
+    clock.resume(900);
+    CHECK(clock.time(1000) == 300 && clock.paused(1000) == 700);
+}
 
 void testResumeCache(const fs::path &tmp) {
     CHECK(maintenance::saveDateLabel(0) == "Unknown date");
@@ -427,6 +444,7 @@ void testImport(const fs::path &tmp) {
 
 static const reluva::test::Suite kSuite("gui.unit.library_maintenance", {
     {"verified copy", testCopy},
+    {"pause clock intervals", testPauseClock},
     {"resume cache inputs and ordering", testResumeCache},
     {"profile copy", testProfileCopy},
     {"safe paths", testNames},

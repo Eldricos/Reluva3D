@@ -38,6 +38,13 @@ public:
         : _sys(system), _target(std::move(target)), _game(game) {}
 
     Error run() override {
+        // The retail executable runs independently of the frontend event pump.
+        // Do not suspend only the frontend while its virtual machine continues.
+        struct PausePolicy {
+            System &sys;
+            ~PausePolicy() { sys.setFocusPauseAllowed(true); }
+        } pausePolicy{_sys};
+        _sys.setFocusPauseAllowed(false);
         auto makePages = [this](const nfs::GameFolders &folders, audio::Mixer *mixer) {
             std::vector<std::unique_ptr<nfs::Page>> pages;
             if (_game.game == nfs::Game::kNfs3)

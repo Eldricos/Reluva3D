@@ -64,6 +64,13 @@ public:
     NetImmerseEngine(System &system, GameTarget target) : _sys(system), _target(std::move(target)) {}
 
     Error run() override {
+        // The retail executable runs independently of the frontend event pump.
+        // Do not suspend only the frontend while its virtual machine continues.
+        struct PausePolicy {
+            System &sys;
+            ~PausePolicy() { sys.setFocusPauseAllowed(true); }
+        } pausePolicy{_sys};
+        _sys.setFocusPauseAllowed(false);
         if (!fs::findFile(_target.path, "LEGOATeam.exe"))
             return Error::fail("LEGO Alpha Team's program, LEGOATeam.exe, isn't in " + _target.path.string());
         // One mixer for the movie and the game; without an audio device

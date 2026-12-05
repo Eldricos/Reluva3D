@@ -255,6 +255,7 @@ RaceScreen::~RaceScreen() {
 }
 
 void RaceScreen::deactivate() {
+    _ctx.sys.setFocusPauseAllowed(true);
     releaseDriveInput();
     _net.reset(); // out of any session
     _netGame = _netMenus = _garageForNet = _chatting = false;
@@ -999,6 +1000,14 @@ void RaceScreen::judgeLesson(float dt, bool checkpoint, float impact) {
 }
 
 void RaceScreen::handleEvent(const Event &ev) {
+    // Refresh on every exit, including transitions into a network lobby.
+    struct PausePolicy {
+        RaceScreen &race;
+        ~PausePolicy() {
+            race._ctx.sys.setFocusPauseAllowed(!race._netGame && !race._netMenus && !race._garageForNet &&
+                                               !(race._net && race._net->session()));
+        }
+    } policy{*this};
     if (ev.type == EventType::kFocusLost) {
         _driveFocused = false;
         releaseDriveInput();
@@ -1836,6 +1845,7 @@ void RaceScreen::update(uint64_t nowMs) {
     }
     if (_net)
         netUpdate(nowMs);
+    _ctx.sys.setFocusPauseAllowed(!_netGame && !_netMenus && !_garageForNet && !(_net && _net->session()));
     const float dt = _lastMs ? std::min(0.1f, float(nowMs - _lastMs) / 1000) : 0;
     _resultsTime = _results ? _resultsTime + dt : 0;
     _lastMs = nowMs;

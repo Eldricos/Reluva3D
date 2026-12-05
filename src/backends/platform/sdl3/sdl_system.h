@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #pragma once
+#include "common/pause_clock.h"
 
 #include "common/system.h"
 #include "common/settings.h"
@@ -302,9 +303,7 @@ private:
     // that do not send window focus notifications for message boxes.
     int _modalRecovery = 0;
     mutable std::mutex _pauseClockMutex;
-    uint64_t _pausedMillis = 0;
-    uint64_t _pauseStarted = 0;
-    bool _pauseClockStopped = false;
+    PauseClock _pauseClock;
     std::string _titleName;
     std::string _titleExpansion;
     std::string _titleLanguage;

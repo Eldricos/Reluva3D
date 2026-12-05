@@ -1440,3 +1440,12 @@ the start and single-player pages and clears legacy joystick and UI keys on
 focus transitions. Holomatch pages are deliberately excluded, including
 offline bot matches, until finer network-state gating is verified. These
 are source-level integrations, not live gameplay certification.
+
+AGE (Midtown Madness 2) now opts into manual suspension for local races,
+using its existing input release and backend simulation clock. Network
+menus, garage selection for multiplayer and active sessions forbid both
+manual and focus-loss suspension. Sith, NetImmerse and NFS run retail code
+on independent workers: backend-only suspension is explicitly disabled
+until a cooperative virtual-machine pause and virtual-clock contract is
+implemented. The shared pause clock is extracted for deterministic tests
+covering tick zero, repeated requests and consecutive suspension intervals.

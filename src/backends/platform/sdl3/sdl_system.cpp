@@ -236,8 +236,7 @@ void SdlSystem::resetForLauncher() {
     _focusScreen = FocusPauseScreen::kDimmed;
     {
         std::lock_guard lock(_pauseClockMutex);
-        _pauseStarted = 0;
-        _pauseClockStopped = false;
+        _pauseClock.resume(SDL_GetTicks());
     }
     // Keep the cumulative offset so getMillis never goes backwards across games.
     stopAudio();
@@ -529,8 +528,7 @@ bool SdlSystem::waitForFocus(Event &out) {
     _focusLostPending = false;
     {
         std::lock_guard lock(_pauseClockMutex);
-        _pauseStarted = SDL_GetTicks();
-        _pauseClockStopped = true;
+        _pauseClock.suspend(SDL_GetTicks());
     }
     _focusPaused = true;
     updateGameWindowTitle();
@@ -569,9 +567,7 @@ bool SdlSystem::waitForFocus(Event &out) {
     }
     {
         std::lock_guard lock(_pauseClockMutex);
-        _pausedMillis += SDL_GetTicks() - _pauseStarted;
-        _pauseStarted = 0;
-        _pauseClockStopped = false;
+        _pauseClock.resume(SDL_GetTicks());
     }
     _focusPaused = false;
     _manualPaused = false;
@@ -1259,12 +1255,12 @@ void SdlSystem::recoverModalInput() {
 
 uint64_t SdlSystem::getMillis() const {
     std::lock_guard lock(_pauseClockMutex);
-    return (_pauseClockStopped ? _pauseStarted : SDL_GetTicks()) - _pausedMillis;
+    return _pauseClock.time(SDL_GetTicks());
 }
 
 uint64_t SdlSystem::focusPausedMillis() const {
     std::lock_guard lock(_pauseClockMutex);
-    return _pausedMillis + (_pauseClockStopped ? SDL_GetTicks() - _pauseStarted : 0);
+    return _pauseClock.paused(SDL_GetTicks());
 }
 
 void SdlSystem::delayMillis(uint32_t ms) {
