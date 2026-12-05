@@ -2469,7 +2469,7 @@ void testStorageRetention(const std::filesystem::path &tmp) {
                                              std::string(32, 'f')};
     const auto pendingPublication = publishContentSaveMigration(
         paths.saves, root / "pending-receipt", {}, observation, prepared, 64, {}, &pendingReceipt,
-        [](ConfigSavePoint point) { return point == ConfigSavePoint::kBackup; });
+        [](ConfigSavePoint point) { return point == ConfigSavePoint::kFinalize; });
     CHECK(pendingPublication.state == ContentSavePublicationState::kIncomplete);
     CHECK(inspectSaveCompletionReceipt(pendingReceipt, paths.saves, root / "pending-receipt", {}, prepared, 64));
     CHECK(reconcileSaveCompletionReceipt(pendingReceipt, paths.saves, root / "pending-receipt", {},

@@ -225,7 +225,17 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(writeContentImportDraft(root, changed));
     const auto previous = imported;
     CHECK(updateProfileFromImportDraft(root, stale, "engine", "game", catalog, previous, imported));
-    CHECK(!updateProfileFromImportDraft(root, reopened, "engine", "game", catalog, previous, imported));
+    CHECK(updateTargetProfileFromImportDraft(staleAuthority, "game", root, reopened, "engine", "game", catalog,
+                                            previous, imported).error);
+    CHECK(imported.revision == previous.revision);
+    CHECK(updateTargetProfileFromImportDraft(authority, "game", root, reopened, "engine", "game", catalog,
+                                            previous, imported, [](ConfigSavePoint point) {
+                                                return point == ConfigSavePoint::kSerialize;
+                                            }).error);
+    CHECK(imported.revision == previous.revision);
+    CHECK(!updateTargetProfileFromImportDraft(authority, "game", root, reopened, "engine", "game", catalog,
+                                             previous, imported).error);
+    CHECK(!authority.has("game", "content.active_profile"));
     CHECK(imported.profileId == previous.profileId);
     CHECK(imported.name == previous.name);
     CHECK(imported.revision != previous.revision);
