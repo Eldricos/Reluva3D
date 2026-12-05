@@ -947,6 +947,22 @@ Error createStoredContentProfile(const std::filesystem::path &root, std::string_
     return createProfileWithReservations(root, targetId, name, choices, nullptr, out);
 }
 
+Error createTargetContentProfile(const Config &config, const std::string &target,
+                                 const std::filesystem::path &root, std::string_view name,
+                                 const ContentProfile &choices, StoredContentProfile &out) {
+    if (Error e = config.checkRecoverableSnapshot())
+        return e;
+    if (!validTarget(config, target, "profile"))
+        return Error::fail("Invalid profile creation target");
+    const auto targetId = config.get(target, "content.target_id");
+    if (!validLocalContentId(targetId))
+        return Error::fail("Stable target identity required");
+    std::vector<ContentProfileInventoryEntry> inventory;
+    if (Error e = inspectContentProfileInventory(config, target, root, inventory))
+        return e;
+    return createProfileWithReservations(root, targetId, name, choices, &config, out);
+}
+
 Error duplicateStoredContentProfile(const std::filesystem::path &root, const StoredContentProfile &source,
                                     std::string_view name, StoredContentProfile &out) {
     StoredContentProfile current;

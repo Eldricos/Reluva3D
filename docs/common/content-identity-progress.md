@@ -829,6 +829,20 @@ still lack main snapshot authority; callers must coordinate with the main
 configuration and other writers. This is not cross-file locking.
 Native checks pending.
 
+### Target-authorized creation and import finalization
+
+Add target-aware profile creation and draft finalization APIs requiring
+a current recoverable main snapshot. New reservations include main
+selection and embedded migration identities; resumed finalization
+rejects embedded reservation collisions and incomplete selected output.
+Recheck main authority before reservation use and completion recording.
+Keep root-only helpers for compatibility and explicit low-level use.
+Fixtures cover stale main authority, selected incomplete output,
+embedded reservation conflict and successful target-aware completion
+and inactive creation. Caller must exclude competing writers; the
+snapshot checks do not supply an atomic multi-file lock. Native
+compilation, tests and style remain pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

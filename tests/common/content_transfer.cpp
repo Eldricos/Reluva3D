@@ -126,6 +126,30 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(!readContentImportDraft(root, target, a, reopened));
     CHECK(!reopened.reservedProfileId.empty());
     const auto reservedAfterFailure = reopened.reservedProfileId;
+    Config authority;
+    CHECK(!authority.loadStrict(root / "main.ini", true));
+    authority.set("game", "engine", "engine");
+    authority.set("game", "content.target_id", target);
+    authority.set("game", "content.active_profile", reservedAfterFailure);
+    CHECK(!authority.saveRecoverable());
+    CHECK(materializeTargetContentImportDraft(authority, "game", root, reopened, "engine", "game", catalog,
+                                              imported));
+    authority.unset("game", "content.active_profile");
+    authority.set("game", "content.migration.other.id", reservedAfterFailure);
+    authority.set("game", "content.migration.other.state", "reserved");
+    authority.set("game", "content.migration.other.evidence", "test");
+    CHECK(!authority.saveRecoverable());
+    CHECK(materializeTargetContentImportDraft(authority, "game", root, reopened, "engine", "game", catalog,
+                                              imported));
+    authority.unset("game", "content.migration.other.id");
+    authority.unset("game", "content.migration.other.state");
+    authority.unset("game", "content.migration.other.evidence");
+    CHECK(!authority.saveRecoverable());
+    auto staleAuthority = authority;
+    authority.set("game", "unrelated", "new");
+    CHECK(!authority.saveRecoverable());
+    CHECK(materializeTargetContentImportDraft(staleAuthority, "game", root, reopened, "engine", "game", catalog,
+                                              imported));
     std::set<std::string> occupied;
     CHECK(!collectOccupiedProfileIds(root, target, nullptr, occupied));
     CHECK(occupied.contains(reservedAfterFailure));
@@ -175,7 +199,8 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(reconcileContentImportDraft(root, target, a).state == ConfigReconcileState::kCompleted);
     CHECK(!readContentImportDraft(root, target, a, reopened));
     CHECK(!reopened.completedProfileRevision.empty());
-    CHECK(!materializeContentImportDraft(root, reopened, "engine", "game", catalog, imported));
+    CHECK(!materializeTargetContentImportDraft(authority, "game", root, reopened, "engine", "game", catalog,
+                                               imported));
     CHECK(imported.profileId == reservedAfterFailure);
     CHECK(!inspectContentTargetInventory(targetConfig, "game", root, inventory));
     CHECK(inventory.profiles.size() == 1);
@@ -212,6 +237,11 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(inventory.drafts[0].state == ContentDraftLifecycle::kCompleted);
     CHECK(!materializeContentImportDraft(root, reopened, "engine", "game", {}, imported));
     CHECK(imported.name == "Renamed after import");
+    StoredContentProfile fresh;
+    CHECK(createTargetContentProfile(staleAuthority, "game", root, "Stale", {}, fresh));
+    CHECK(!createTargetContentProfile(authority, "game", root, "Fresh", {}, fresh));
+    CHECK(fresh.profileId != reserved && fresh.targetId == target);
+    CHECK(!authority.has("game", "content.active_profile"));
     auto forged = reopened;
     forged.completedProfileRevision = b;
     CHECK(writeContentImportDraft(root, forged));
