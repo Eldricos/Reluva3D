@@ -175,16 +175,21 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(draftReferences.size() == 1);
     // A damaged previous generation must not turn a reference scan into
     // a successful negative result, even when the primary is readable.
-    auto previousDraft = root / ("target-" + target) / ("draft-" + a + ".ini.previous");
+    const auto previousDraft = root / ("target-" + target) / ("draft-" + a + ".ini.previous");
     const auto savedPrevious = root / "saved-draft-previous.ini";
     std::filesystem::copy_file(previousDraft, savedPrevious);
     std::filesystem::resize_file(previousDraft, kPortableIniLimit + 1);
     CHECK(inspectDraftModReferences(root, d, draftReferences));
     CHECK(draftReferences.size() == 1);
     CHECK(draftReferences[0].draftId == a);
+    CHECK(draftReferences[0].targetId == target);
+    CHECK(!draftReferences[0].previous);
     referenced = true;
     CHECK(inspectProfileAndDraftReferences(root, d, referenced));
     CHECK(referenced);
+    referenced = false;
+    CHECK(inspectProfileAndDraftReferences(root, b, referenced));
+    CHECK(!referenced);
     CHECK(std::filesystem::file_size(previousDraft) == kPortableIniLimit + 1);
     std::filesystem::copy_file(savedPrevious, previousDraft, std::filesystem::copy_options::overwrite_existing);
     std::filesystem::remove(savedPrevious);
