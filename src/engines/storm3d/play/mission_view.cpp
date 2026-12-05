@@ -1517,21 +1517,10 @@ void MissionView::runExplorers(Computer &c) {
 
 void MissionView::engage() {
     // An armed unit with nothing to attack takes the nearest enemy in its
-    // weapons' reach *(guessed: the original's units fight back)*. A
-    // computer player's passes over one with three ships or more within
-    // 125 of it, itself among them if it's one, as the original's craft
-    // choosing their next target (0x433360).
-    constexpr float kCrowd = 125;
-    constexpr int kCrowded = 3;
+    // weapons' reach *(guessed: the original's units fight back)*. Not
+    // passing over a crowded one: that's the next-target search's
+    // (0x433360), not the alert's (0x42e660).
     const std::vector<MapScene::Unit> &units = _scene.units();
-    auto crowded = [&](size_t target, size_t chooser) {
-        int near = 0;
-        for (size_t k = 0; k < units.size(); ++k)
-            if (k != chooser && !_dead[k] && k < _moves.size() && _moves[k] &&
-                std::hypot(units[k].at[0] - units[target].at[0], units[k].at[2] - units[target].at[2]) < kCrowd)
-                ++near;
-        return near >= kCrowded;
-    };
     for (size_t i = 0; i < units.size() && i < _targets.size(); ++i) {
         // Green picks none; yellow only one firing at it (0x42e540).
         const int alert = alertOf(i);
@@ -1557,7 +1546,7 @@ void MissionView::engage() {
                 continue;
             const gfx::Vec3 to = units[j].middle();
             const float d = std::hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
-            if (d <= bestDistance && !(computer && crowded(j, i))) {
+            if (d <= bestDistance) {
                 best = int(j);
                 bestDistance = d;
             }

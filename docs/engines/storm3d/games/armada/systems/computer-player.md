@@ -318,8 +318,11 @@ its shields' most, as Reluva keeps it. A ship already on its way to
 the cell isn't sent again on each walk, a choice of Reluva's own; the
 explorer's path map isn't asked whether a cell can be reached. And any
 armed unit, the player's too, with nothing to attack,
-takes the nearest enemy in its weapons' reach *(guessed)*; a computer
-player's passes over one with three ships or more within 125, as above.
+takes the nearest enemy in its weapons' reach *(guessed)*, crowded or
+not: the alert's search (0x42e660) counts no one near *(from the
+code)*. The crowd rule is only the next-target search's, which Reluva
+doesn't keep apart; with it in the alert's pick, the Twilight Hour's
+Enterprise group sat idle among a pack of Borg interceptors.
 
 In Reluva (`ComputerPlayer::stanceFor`, `MissionView::weighStances`),
 each Medium or Hard computer weighs its stance every 200 / 86 seconds,
