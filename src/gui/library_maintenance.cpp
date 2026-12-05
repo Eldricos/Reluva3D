@@ -201,10 +201,13 @@ Error backupGame(const Config &config, const std::string &target, const fs::path
             record.set("settings", key, value);
     const auto saves = saveRoot / target;
     Error err = record.save();
-    if (!err && fs::exists(saves, ec))
-        err = copyTree(saves, folder / "saves");
-    if (!err && ec)
-        err = failure("Cannot read saves", saves, ec);
+    if (!err) {
+        const auto status = fs::symlink_status(saves, ec);
+        if (ec && ec != std::errc::no_such_file_or_directory)
+            err = failure("Cannot read saves", saves, ec);
+        else if (fs::exists(status))
+            err = copyTree(saves, folder / "saves");
+    }
     if (err)
         removeStaging(folder);
     return err;
@@ -357,7 +360,7 @@ Error importLibrary(Config &config, const fs::path &source, size_t &added, size_
         for (int i = 2; config.hasSection(name); ++i)
             name = target + "-" + std::to_string(i);
         for (const auto &[key, value] : record.values(target))
-            if (key != "import_owned")
+            if (key != "import_owned" && key != "portable_path")
                 config.set(name, key, value);
         inserted.push_back(name);
         ++added;

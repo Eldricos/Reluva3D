@@ -19,12 +19,21 @@ static std::string trim(const std::string &s) {
 }
 
 Error Config::load(const std::filesystem::path &path) {
-    _path = path;
-    _sections.clear();
-
+    std::error_code ec;
+    const auto status = std::filesystem::status(path, ec);
+    if (ec && ec != std::errc::no_such_file_or_directory)
+        return Error::fail("Cannot inspect " + path.string() + ": " + ec.message());
+    if (!std::filesystem::exists(status)) {
+        _path = path;
+        _sections.clear();
+        return Error::success();
+    }
+    if (!std::filesystem::is_regular_file(status))
+        return Error::fail("Not a configuration file: " + path.string());
     std::ifstream in(path);
     if (!in)
-        return Error::success(); // a missing file just means a fresh config
+        return Error::fail("Cannot read " + path.string());
+    decltype(_sections) sections;
 
     std::string line;
     std::string section;
@@ -34,24 +43,44 @@ Error Config::load(const std::filesystem::path &path) {
             continue;
         if (line.front() == '[' && line.back() == ']') {
             section = trim(line.substr(1, line.size() - 2));
-            _sections[section];
+            sections[section];
             continue;
         }
         size_t eq = line.find('=');
         if (eq == std::string::npos || section.empty())
             continue;
-        _sections[section][trim(line.substr(0, eq))] = trim(line.substr(eq + 1));
+        sections[section][trim(line.substr(0, eq))] = trim(line.substr(eq + 1));
     }
+    if (in.bad())
+        return Error::fail("Error reading " + path.string());
+    _path = path;
+    _sections = std::move(sections);
     return Error::success();
 }
 
 Error Config::save() const {
     // Commit only a fully written file. A failed write must leave the old library intact.
-    const auto temp =
-        _path.string() + ".tmp-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+    if (_path.empty())
+        return Error::fail("No configuration path");
+    for (const auto &[name, values] : _sections) {
+        if (name.empty() || name.find_first_of("[]\r\n") != std::string::npos)
+            return Error::fail("Invalid configuration section");
+        for (const auto &[key, value] : values)
+            if (key.empty() || key.find_first_of("=\r\n") != std::string::npos ||
+                value.find_first_of("\r\n") != std::string::npos)
+                return Error::fail("Invalid configuration setting");
+    }
+    const auto staging = _path.string() + ".tmp-" +
+                         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+    std::error_code ec;
+    if (!std::filesystem::create_directory(staging, ec))
+        return Error::fail("Cannot reserve configuration staging directory: " + staging);
+    const auto temp = std::filesystem::path(staging) / "config.ini";
     std::ofstream out(temp, std::ios::trunc);
-    if (!out)
+    if (!out) {
+        std::filesystem::remove(staging, ec);
         return Error::fail("Cannot write " + _path.string());
+    }
     for (const auto &[name, values] : _sections) {
         out << '[' << name << "]\n";
         for (const auto &[k, v] : values)
@@ -59,17 +88,19 @@ Error Config::save() const {
         out << '\n';
     }
     out.close();
-    std::error_code ec;
     if (!out) {
         std::filesystem::remove(temp, ec);
+        std::filesystem::remove(staging, ec);
         return Error::fail("Error writing " + _path.string());
     }
     std::filesystem::rename(temp, _path, ec);
     if (ec) {
         const auto message = ec.message();
         std::filesystem::remove(temp, ec);
+        std::filesystem::remove(staging, ec);
         return Error::fail("Cannot replace " + _path.string() + ": " + message);
     }
+    std::filesystem::remove(staging, ec);
     return Error::success();
 }
 

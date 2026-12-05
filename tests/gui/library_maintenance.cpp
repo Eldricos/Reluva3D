@@ -118,6 +118,26 @@ void testRestoreWriteFailure(const fs::path &tmp) {
     CHECK(fs::file_size(backup / "saves" / "slot") == 11);
 }
 
+void testConfigSafety(const fs::path &tmp) {
+    const auto path = tmp / "settings.ini";
+    Config config;
+    CHECK(!config.load(path));
+    config.set("game", "volume", "40");
+    CHECK(!config.save());
+    config.set("game", "volume", "50\n[other]\npath=unexpected");
+    CHECK(config.save());
+    Config reopened;
+    CHECK(!reopened.load(path));
+    CHECK(reopened.get("game", "volume") == "40");
+    CHECK(!reopened.hasSection("other"));
+    CHECK(reopened.load(tmp));
+    CHECK(reopened.get("game", "volume") == "40");
+    reopened.set("game", "volume", "60");
+    CHECK(!reopened.save());
+    CHECK(!config.load(path));
+    CHECK(config.get("game", "volume") == "60");
+}
+
 void testImport(const fs::path &tmp) {
     Config original;
     CHECK(!original.load(tmp / "source.ini"));
@@ -125,6 +145,7 @@ void testImport(const fs::path &tmp) {
     original.set("game", "gameid", "testgame");
     original.set("game", "path", (tmp / "install").string());
     original.set("game", "import_owned", "1");
+    original.set("game", "portable_path", "other/install");
     CHECK(!maintenance::exportLibrary(original, tmp));
     fs::path folder;
     for (const auto &entry : fs::directory_iterator(tmp))
@@ -142,6 +163,7 @@ void testImport(const fs::path &tmp) {
     CHECK(!maintenance::importLibrary(imported, folder, added, skipped));
     CHECK(added == 1 && skipped == 0);
     CHECK(!imported.has("game", "import_owned"));
+    CHECK(!imported.has("game", "portable_path"));
     CHECK(!maintenance::importLibrary(imported, folder, added, skipped));
     CHECK(added == 0 && skipped == 1);
 }
@@ -154,4 +176,5 @@ static const reluva::test::Suite kSuite("gui.unit.library_maintenance", {
     {"library import", testImport},
     {"symbolic links", testLinks},
     {"restore write failure", testRestoreWriteFailure},
+    {"configuration safety", testConfigSafety},
 });
