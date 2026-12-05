@@ -620,7 +620,9 @@ void testProfileDomainRecovery(const std::filesystem::path &tmp) {
     CHECK(profile.name == "Original");
     auto previous = path;
     previous += ".previous";
+    profile.name = "Recovered and updated";
     CHECK(!writeStoredContentProfile(root, profile));
+    const auto updatedRevision = profile.revision;
     std::filesystem::resize_file(previous, kProfileIniLimit + 1);
     ConfigQuarantine previousInspection;
     CHECK(!inspectStoredProfileQuarantine(root, profile.targetId, profile.profileId, ConfigRecoveryFile::kPrevious,
@@ -631,10 +633,12 @@ void testProfileDomainRecovery(const std::filesystem::path &tmp) {
     CHECK(previousResult.state == ConfigSaveState::kCommitted);
     CHECK(std::filesystem::file_size(previousResult.preservedPath) == kProfileIniLimit + 1);
     CHECK(!readStoredContentProfile(root, profile.targetId, profile.profileId, profile));
-    CHECK(profile.name == "Original");
+    CHECK(profile.name == "Recovered and updated");
+    CHECK(profile.revision == updatedRevision);
     std::filesystem::resize_file(path, kProfileIniLimit + 1);
     CHECK(readStoredContentProfile(root, profile.targetId, profile.profileId, profile));
-    CHECK(profile.name == "Original");
+    CHECK(profile.name == "Recovered and updated");
+    CHECK(profile.revision == updatedRevision);
     ConfigQuarantine oversized;
     CHECK(!inspectStoredProfileQuarantine(root, profile.targetId, profile.profileId, ConfigRecoveryFile::kPrimary,
                                           oversized));
