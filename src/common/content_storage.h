@@ -6,6 +6,7 @@
 #include "common/content_names.h"
 #include "common/content_path_checks.h"
 #include "common/content_identity.h"
+#include "common/content_profile.h"
 #include "common/content_read.h"
 #include "common/content_private_security.h"
 
@@ -450,6 +451,45 @@ inline Error inspectContentSaveDeletion(const ContentStorageRoots &roots,
     if (entry == expected.entries.end() || !entry->exists)
         return Error::fail("No inspected persistent save directory to delete");
     out = *entry;
+    return Error::success();
+}
+
+/** Require current target authority and retired profile evidence before
+ * exposing a persistent save deletion candidate. No data is removed.
+ * The caller coordinates storage writers and active engine sessions.
+ */
+inline Error inspectRetiredProfileSaveDeletion(
+    const Config &config, const std::string &target, const ContentStorageRoots &roots,
+    const ContentRetentionObservation &expected, bool explicitlyConfirmed, bool sessionEnded,
+    const std::vector<ProtectedContentRoot> &sources, ContentRetentionEntry &out) {
+    if (Error e = config.checkRecoverableSnapshot())
+        return e;
+    if (config.get(target, "content.target_id") != expected.targetId ||
+        !validLocalContentId(expected.profileId))
+        return Error::fail("Save retention does not belong to the target");
+    ContentManagementPaths management;
+    if (Error e = contentManagementPaths(roots, management))
+        return e;
+    ConfigOperationLock lifecycle;
+    if (Error e = acquireContentTargetLock(management.profiles, expected.targetId, lifecycle))
+        return e;
+    std::vector<ContentProfileInventoryEntry> inventory;
+    if (Error e = inspectContentProfileInventory(config, target, management.profiles, inventory))
+        return e;
+    const auto profile = std::find_if(inventory.begin(), inventory.end(), [&](const auto &entry) {
+        return entry.profile.profileId == expected.profileId;
+    });
+    if (profile == inventory.end() || !profile->primaryUsable ||
+        profile->state != ContentProfileLifecycle::kRetired)
+        return Error::fail("Current retired profile required for save deletion review");
+    ContentRetentionEntry next{};
+    if (Error e = inspectContentSaveDeletion(roots, expected, explicitlyConfirmed, sessionEnded, sources, next))
+        return e;
+    if (Error e = lifecycle.check())
+        return e;
+    if (Error e = config.checkRecoverableSnapshot())
+        return e;
+    out = std::move(next);
     return Error::success();
 }
 
