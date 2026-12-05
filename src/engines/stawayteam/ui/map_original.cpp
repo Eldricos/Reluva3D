@@ -157,8 +157,25 @@ std::unique_ptr<TextObject> MapScreen::originalLayer(ObjectIds &ids, double cloc
         addValue(part, "Is Marked For Deletion", "0");
         addValue(part, "Occludes Sound", "0");
         addValue(part, "AI", "");
-        TextObject &activities = array(part, "Activity", 1 + given.size());
-        TextObject &playerAI = addObject(activities, "Activity", "CPlayerAI");
+        // A temporary task stands in the officer's AI's place, holding it
+        // till it's done (0x5edfb0): a hostage's laid out by it, their own
+        // AI's idle not standing them up.
+        const auto task = std::find_if(given.begin(), given.end(),
+                                       [](const TextObject *ai) { return ai->className == "CTemporaryTaskAI"; });
+        const bool tasked = task != given.end();
+        TextObject &activities = array(part, "Activity", tasked ? given.size() : 1 + given.size());
+        TextObject *holder = &activities;
+        std::string holderKey = "Activity";
+        if (tasked) {
+            TextField &f = activities.fields.emplace_back();
+            f.key = "Activity";
+            f.value = (*task)->className;
+            f.object = copyTextObject(**task);
+            std::erase_if(f.object->fields, [](const TextField &g) { return g.key == "Original AI"; });
+            holder = f.object.get();
+            holderKey = "Original AI";
+        }
+        TextObject &playerAI = addObject(*holder, holderKey, "CPlayerAI");
         ids.of(playerAI);
         // As every AI begins (CLayerPartAI's), the Idle AI too.
         const auto aiBase = [&](TextObject &ai) {
@@ -184,6 +201,8 @@ std::unique_ptr<TextObject> MapScreen::originalLayer(ObjectIds &ids, double cloc
         addValue(playerAI, "Call Begin", "0");
         addValue(playerAI, "Enabled", "1");
         for (const TextObject *ai : given) {
+            if (tasked && ai == *task)
+                continue;
             TextField &f = activities.fields.emplace_back();
             f.key = "Activity";
             f.value = ai->className;
