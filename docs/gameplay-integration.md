@@ -1224,3 +1224,19 @@ The adapter assumes exclusive ownership of the in-process Config during the
 transaction; external file edits and crash recovery require additional safety
 work. After a recovery-required result, discard the adapter and inspect both
 stores before retrying. No engine invokes this adapter yet.
+
+### Stage 4 id Tech 3 translation adapter
+
+The first native adapter operates on the existing KeyBindings table, staging
+changes on a copy before committing in memory. Only complete standalone
+commands from PlayerInput::inputActions are eligible. The initial key subset
+is lowercase letters, digits, selected named keyboard keys, three mouse
+buttons and vertical wheel directions. Compound commands, unknown command
+owners, ambiguous joystick/arrow mappings, collapsed modifier keys and
+reserved function keys are not translated. Actions containing an unsupported
+native binding are omitted, not partially imported. The adapter rejects a
+write that would overwrite another native command, cannot round trip, or
+was based on stale readback. Native ordering is preserved; alternative lists
+in a different order are rejected for now. This is a tested-in-source
+translation boundary, not yet connected to launch/menu/exit synchronization
+or native configuration persistence.

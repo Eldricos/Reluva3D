@@ -79,6 +79,31 @@ using namespace reluva::idtech3;
 namespace q3 = reluva::idtech3;
 using namespace reluva::idtech3::fixtures;
 
+static void testNativeBindingAdapter() {
+    KeyBindings keys;
+    keys.set('w', "+forward");
+    keys.set('x', "say hello");
+    keys.set('c', "+movedown; echo crouch");
+    keys.set(q3key::kShift, "+speed");
+    keys.set(185, "+attack");
+    NativeKeyBindingAdapter adapter(keys);
+    const auto before = adapter.readBindings();
+    const std::string forward = "binding.gameplay.forward";
+    CHECK(before.at(forward) == std::vector<std::string>({"key:w"}));
+    CHECK(!before.count("binding.gameplay.movedown"));
+    CHECK(!before.count("binding.gameplay.speed"));
+    CHECK(!before.count("binding.gameplay.attack"));
+    CHECK(!adapter.applyBindings(before, {{forward, {"key:x"}}}));
+    CHECK(!adapter.applyBindings(before, {{forward, {"pad:GamepadFaceDown"}}}));
+    CHECK(keys.get('w') == "+forward" && keys.get('x') == "say hello");
+    CHECK(adapter.applyBindings(before, {{forward, {"key:s"}}}));
+    CHECK(keys.get('w').empty() && keys.get('s') == "+forward");
+    CHECK(!adapter.applyBindings(before, {{forward, {}}}));
+    CHECK(adapter.applyBindings(adapter.readBindings(), {{forward, {}}}));
+    CHECK(keys.get('s').empty() && adapter.readBindings().at(forward).empty());
+    CHECK(keys.get('c') == "+movedown; echo crouch" && keys.get(185) == "+attack");
+}
+
 static void testJoystick() {
     // As the original engines read the joystick (docs/engines/idtech3/games/stvef/systems/input.md).
     CvarStore cvars;
@@ -503,6 +528,7 @@ void testVideoSettings() {
 static const reluva::test::Suite kSuite(
     "idtech3.unit.input",
     {
+        {"native binding adapter", [](const std::filesystem::path &) { testNativeBindingAdapter(); }},
         {"joystick", [](const std::filesystem::path &) { testJoystick(); }},
         {"joystick threshold bounds", [](const std::filesystem::path &) { testJoystickThreshold(); }},
         {"player input command pulses", [](const std::filesystem::path &) { testPlayerInputCommandPulses(); }},

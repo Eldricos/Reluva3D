@@ -6,6 +6,7 @@
 #include "engines/idtech3/cvars.h"
 
 #include "common/events.h"
+#include "common/input_actions.h"
 
 #include <array>
 #include <cstdint>
@@ -102,6 +103,21 @@ public:
 
 private:
     std::array<std::string, q3key::kCount> _commands;
+};
+
+/** Lossless subset of native key bindings; opaque commands are never replaced. */
+class NativeKeyBindingAdapter : public input::NativeBindingAdapter {
+public:
+    explicit NativeKeyBindingAdapter(KeyBindings &keys) : _keys(keys) {}
+    input::BindingSnapshot readBindings() const override;
+    bool canApplyBindings(const input::BindingSnapshot &expected,
+                          const input::BindingSnapshot &changes) const override;
+    bool applyBindings(const input::BindingSnapshot &expected, const input::BindingSnapshot &changes) override;
+
+private:
+    bool prepare(const input::BindingSnapshot &expected, const input::BindingSnapshot &changes,
+                 KeyBindings &next) const;
+    KeyBindings &_keys;
 };
 
 /**
