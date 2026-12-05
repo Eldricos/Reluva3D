@@ -45,6 +45,11 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      verify_macos:
+        description: Run native macOS verification when a runner is available
+        type: boolean
+        default: false
 
 jobs:
   linux:
@@ -81,9 +86,9 @@ jobs:
 
   macos:
     name: macOS (Metal)
-    # Off for now: no macOS runner is given to this repository's jobs
-    # (they're cancelled before one starts). Remove this line to run it.
-    if: false
+    # Automatic runs remain disabled until macOS runners are available.
+    # An explicit dispatch can attempt native verification without a source edit.
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.verify_macos }}
     runs-on: macos-14
     steps:
       - uses: actions/checkout@v7
