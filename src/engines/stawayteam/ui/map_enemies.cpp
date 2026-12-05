@@ -623,6 +623,17 @@ std::string MapScreen::stateKey(const std::string &name) {
     return key;
 }
 
+std::string MapScreen::stateName(const std::string &key) {
+    static const char *const kNames[] = {
+        "Any",     "Recharge", "End Recharge", "Patrol",      "Got a Target", "Lost a Target",
+        "Alert",   "Attack",   "Pursue",       "DoSomething", "Investigate",  "Investigate Dead Body",
+        "Retreat", "Run Away", "Stun",         "Inactive",    "Dead",         "Paused"};
+    for (const char *name : kNames)
+        if (stateKey(name) == key)
+            return name;
+    return key;
+}
+
 void MapScreen::setState(Enemy &e, const std::string &to) {
     // The state left's End Action, the transitions from it to the new one,
     // then the new one's Start Action (0x4348d9): the enemy their $Trigger,

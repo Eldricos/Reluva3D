@@ -885,6 +885,9 @@ private:
     void setState(Enemy &e, const std::string &to);
     // A state's name as CBorgAI's field for it: "Run Away" is RunAway.
     static std::string stateKey(const std::string &name);
+    // A state's name as the program's table has it, for a save: RunAway
+    // is "Run Away" (0x6379c8).
+    static std::string stateName(const std::string &key);
     // The gadgets' (map_gadgets.cpp): what's put down, given, used up and
     // held still.
     bool runGadgetAction(const TextObject *action, int instigator, int trigger);

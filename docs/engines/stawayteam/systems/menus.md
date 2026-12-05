@@ -780,6 +780,10 @@ one, not yet loaded by the program *(inferred)*:
   Terminal Repair left out) crashed the original as it loaded, taken
   to be why *(inferred)*. Their move as `Movement Speed`'s
   `Walk`, `Run` and `Crouch`, the last named by guess.
+- **An enemy's state** is its `CBorgAI`'s `Current State` by the
+  program's own names for them (`0x6379c8`): "End Recharge", "Got a
+  Target", "Run Away", as the maps have "End Recharge", not the names
+  of the AI's fields for them ("EndRecharge").
 - **An enemy killed** is left on the map, its `Cur Damage` its whole Hit
   Points, as dying sets it (`0x495419`); its `CBorgAI` in `Dead`, its
   sequence `Dead`, not collided with, as neither retail save has one

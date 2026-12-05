@@ -102,7 +102,7 @@ std::unique_ptr<TextObject> MapScreen::originalLayer(ObjectIds &ids, double cloc
         setValue(*part, "Cur Damage", number(damage));
         setValue(*part, "Updates Since Relocate", std::to_string(e.settled));
         if (TextObject *ai = copyOf(e.ai)) {
-            setValue(*ai, "Current State", e.alive() ? e.state : "Dead");
+            setValue(*ai, "Current State", e.alive() ? stateName(e.state) : "Dead");
             // Its home and its states' counts, which the program sets as
             // the map begins and won't again in a saved one.
             const auto [mx, my] = shapeMiddle(_map.parts[e.part].model);
