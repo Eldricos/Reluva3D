@@ -587,7 +587,8 @@ bool SdlSystem::waitForFocus(Event &out) {
            (_window && _display.pauseOnFocusLoss && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))) {
         if (!SDL_WaitEventTimeout(&ev, 50))
             continue;
-        if (ev.type == SDL_EVENT_QUIT || ev.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
+        if (ev.type == SDL_EVENT_QUIT ||
+            (ev.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && _window && ev.window.windowID == SDL_GetWindowID(_window))) {
             quit = true;
             break;
         }
@@ -618,8 +619,14 @@ bool SdlSystem::waitForFocus(Event &out) {
     updateGameWindowTitle();
     if (_audioStream)
         SDL_ResumeAudioStreamDevice(_audioStream);
-    if (_pauseHandshake)
-        _pauseHandshake(false);
+    if (_pauseHandshake) {
+        try {
+            _pauseHandshake(false);
+        } catch (...) {
+            SDL_Log("Game worker failed to resume; returning to launcher");
+            returnToLauncher = true;
+        }
+    }
     if (_window && _relativeMouse && !quit && !returnToLauncher && !_controllerFocusLost)
         SDL_SetWindowRelativeMouseMode(_window, true);
     if (!quit && !returnToLauncher && !_controllerFocusLost)
@@ -811,6 +818,12 @@ bool SdlSystem::pollEvent(Event &out) {
     openRawJoystick();
     SDL_Event ev;
     while (SDL_PollEvent(&ev)) {
+        // Ignore events belonging to auxiliary windows, not the game window.
+        if (_window) {
+            const auto window = SDL_GetWindowFromEvent(&ev);
+            if (window && window != _window)
+                continue;
+        }
         if (_renderer)
             SDL_ConvertEventToRenderCoordinates(_renderer, &ev);
         out = Event{};
@@ -822,6 +835,7 @@ bool SdlSystem::pollEvent(Event &out) {
              ev.type == SDL_EVENT_MOUSE_WHEEL || ev.type == SDL_EVENT_TEXT_INPUT))
             continue;
         switch (ev.type) {
+        case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
         case SDL_EVENT_QUIT:
             _quitRequested = true;
             out.type = EventType::kQuit;
@@ -863,7 +877,8 @@ bool SdlSystem::pollEvent(Event &out) {
             if (ev.type == SDL_EVENT_KEY_DOWN) {
                 if (ev.key.repeat && !_deliveredKeys.count(ev.key.key))
                     continue;
-                _deliveredKeys.insert(ev.key.key);
+                if (!_deliveredKeys.insert(ev.key.key).second && !ev.key.repeat)
+                    continue;
             } else if (!_deliveredKeys.erase(ev.key.key)) {
                 continue;
             }
@@ -897,9 +912,10 @@ bool SdlSystem::pollEvent(Event &out) {
             return true;
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
         case SDL_EVENT_MOUSE_BUTTON_UP:
-            if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN)
-                _deliveredMouseButtons.insert(ev.button.button);
-            else if (!_deliveredMouseButtons.erase(ev.button.button))
+            if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+                if (!_deliveredMouseButtons.insert(ev.button.button).second)
+                    continue;
+            } else if (!_deliveredMouseButtons.erase(ev.button.button))
                 continue;
             out.type = ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN ? EventType::kMouseDown : EventType::kMouseUp;
             out.button = translateButton(ev.button.button);
@@ -982,6 +998,8 @@ bool SdlSystem::pollEvent(Event &out) {
             SDL_strlcpy(out.text, ev.text.text, sizeof out.text);
             return true;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
+            if (_controllerFocusLost)
+                break;
             _controllerFocusLost = true;
             clearNativeInput();
             suspendControllerInput();
@@ -991,6 +1009,8 @@ bool SdlSystem::pollEvent(Event &out) {
             out.type = EventType::kFocusLost;
             return true;
         case SDL_EVENT_WINDOW_FOCUS_GAINED:
+            if (!_controllerFocusLost)
+                break;
             _controllerFocusLost = false;
             refreshMouseConfinement();
             if (_relativeMouse) {
