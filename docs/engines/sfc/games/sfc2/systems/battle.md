@@ -171,9 +171,12 @@ frame left the speed at 1):
   *(confirmed)*. Told to unshield from a range (`-unshield <range>`), it
   sends no marines while the ship's shield facing it holds, but keeps
   that range and fires on it from within 2 of it, as in a fight; once
-  that facing is seen down it closes to 4 without firing and boards,
+  that facing is seen down it closes without firing and boards at 4,
   even if the shield comes back, firing again only after marines have
-  gone. Marines sent while it held didn't take Cuckoo's Egg's
+  gone. It closes as if on 2: closing on 4 itself slowed to the
+  freighter's speed short of it, still at 5.2 after the facing had
+  been down 1,150 frames, when the freighter, among the asteroids,
+  was destroyed unfired on *(confirmed)*. Marines sent while it held didn't take Cuckoo's Egg's
   freighter, every 600 frames for 15,000 frames; its facing of 5 boxes
   brought down by the battleship's fifteen phasers at range 4, the
   freighter was destroyed by the same volley. From range 15 a volley

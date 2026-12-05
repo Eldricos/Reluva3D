@@ -209,6 +209,7 @@ constexpr int kAllMarinesY = 217;
 // either way: Cuckoo's Egg's freighter (FSPh), its shield facing 5
 // boxes, was destroyed by the battleship's fifteen phasers at range 4.
 constexpr float kStandOff = 2.0f;
+constexpr float kBoardInside = 2.0f;
 
 Action click(int x, int y) {
     return Action{0, x, y};
@@ -535,7 +536,11 @@ std::vector<Pilot::Action> Pilot::boarding(uint64_t frame, const Battle::Object 
     if (_unshieldFrom > 0 && prize->shield[facing] == 0)
         _shieldDown = true;
     const bool unshielding = _unshieldFrom > 0 && !_shieldDown;
-    const float station = unshielding ? _unshieldFrom : kBoardReach;
+    // Seen down, it's closed on as if to 2, as closing on 4 itself slowed to
+    // the freighter's speed short of it: Cuckoo's Egg's freighter, its facing
+    // down 1,150 frames, was still at 5.2 when it was destroyed among the
+    // asteroids, unfired on.
+    const float station = unshielding ? _unshieldFrom : _shieldDown ? kBoardInside : kBoardReach;
     steer(frame, player, *prize, prize->speed + kCatchUp * (range - station), out);
     if (unshielding) {
         // Not from closer: the volley that brings it down there destroys it.
