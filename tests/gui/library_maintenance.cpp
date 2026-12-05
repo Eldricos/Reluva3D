@@ -68,6 +68,21 @@ void testVersions() {
     }
 }
 
+void testReleaseResponses() {
+    bool available = false;
+    CHECK(desktop::compareReleaseResponse("1.0", R"({"assets":[{"tag_name":"9.9"}],"tag_name":"v1.1.0"})",
+                                          available) == "Reluva v1.1.0 is available.");
+    CHECK(available);
+    for (const auto *body : {R"({"assets":[{"tag_name":"9.9"}]})", R"({"tag_name":"1.2","tag_name":"1.3"})",
+                             R"({"tag_name":3})", R"({"tag_name":"1.2",})", R"({"tag_name":"1.2"} trailing)",
+                             R"({"tag_name":"1.2","bad":[true,]})"}) {
+        available = true;
+        CHECK(desktop::compareReleaseResponse("1.0", body, available) ==
+              "Invalid release response; see the releases page.");
+        CHECK(!available);
+    }
+}
+
 void testNames(const fs::path &tmp) {
     CHECK(maintenance::safeTarget("game-1_a"));
     CHECK(!maintenance::safeTarget(".."));
@@ -211,6 +226,7 @@ static const reluva::test::Suite kSuite("gui.unit.library_maintenance", {
     {"profile copy", testProfileCopy},
     {"safe paths", testNames},
     {"stable release versions", [](const fs::path &) { testVersions(); }},
+    {"release responses", [](const fs::path &) { testReleaseResponses(); }},
     {"backup and restore", testRestore},
     {"library import", testImport},
     {"symbolic links", testLinks},

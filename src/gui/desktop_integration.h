@@ -30,6 +30,10 @@ Error migrateToPortable(const std::filesystem::path &source, const std::atomic<b
 Error createShortcut(const std::string &target, const std::string &description, bool viewer);
 /** Compare plain numeric stable versions, without contacting the network. */
 std::string compareReleaseVersion(const std::string &installedVersion, const std::string &tag, bool &available);
+/** Compare a stable release response without contacting the network. */
+std::string compareReleaseResponse(const std::string &installed, const std::string &body, bool &available);
+/** Whether this build has the HTTPS update transport. */
+bool updateCheckAvailable();
 /** Check the installed build's version against stable GitHub releases, if HTTPS is available. */
 std::string checkUpdates(bool &available);
 /** Build version from CMake. */

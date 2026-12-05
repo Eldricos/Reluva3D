@@ -1293,3 +1293,9 @@ No update is downloaded or installed automatically. Network, rate-limit,
 missing-release and unsupported-build messages are distinct. The regression
 suite exercises version comparison without network access; live endpoint,
 platform TLS and packaged build behavior still need certification.
+
+The release response reader accepts only a single top-level tag_name string,
+checks the surrounding JSON structure and bounds nesting and response size.
+The launcher displays the most recent check result for the current session,
+recovers worker failures, and disables HTTPS controls in builds without curl.
+Manual release-page access remains available in all builds.

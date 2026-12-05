@@ -516,7 +516,7 @@ Launcher::~Launcher() {
 std::optional<GameTarget> Launcher::run() {
     _sys.resetForLauncher();
     restoreLauncherWindow();
-    if (!_updateStarted && _purpose == LauncherPurpose::kPlay &&
+    if (!_updateStarted && desktop::updateCheckAvailable() && _purpose == LauncherPurpose::kPlay &&
         _config.get(Config::kGlobalSection, "check_updates", "1") == "1")
         startUpdateCheck(false);
     _nextAvailabilityCheck = {};
@@ -4590,10 +4590,21 @@ void Launcher::startUpdateCheck(bool manual) {
     _updateRunning = true;
     _updateManual = manual;
     _updateDone = false;
-    _updateThread = std::thread([this] {
-        _updateResult = desktop::checkUpdates(_updateAvailable);
-        _updateDone = true;
-    });
+    try {
+        _updateThread = std::thread([this] {
+            try {
+                _updateResult = desktop::checkUpdates(_updateAvailable);
+            } catch (const std::exception &e) {
+                _updateAvailable = false;
+                _updateResult = e.what();
+            }
+            _updateDone = true;
+        });
+    } catch (const std::exception &e) {
+        _updateRunning = false;
+        _updateMessage = e.what();
+        _updateNotice = manual;
+    }
 }
 
 void Launcher::finishUpdateCheck() {
@@ -5115,11 +5126,13 @@ void Launcher::drawDesktopSettings() {
         ImGui::TextWrapped("Restart required. Current session continues using its original data directory.");
     ImGui::Text("Version: %s", desktop::version());
     bool updates = _config.get(Config::kGlobalSection, "check_updates", "1") == "1";
+    ImGui::BeginDisabled(!desktop::updateCheckAvailable());
     if (ImGui::Checkbox("Automatically check for updates", &updates)) {
         _config.set(Config::kGlobalSection, "check_updates", updates ? "1" : "0");
         _config.save();
     }
-    ImGui::BeginDisabled(_updateRunning);
+    ImGui::EndDisabled();
+    ImGui::BeginDisabled(_updateRunning || !desktop::updateCheckAvailable());
     if (ImGui::Button("Check for updates"))
         startUpdateCheck(true);
     ImGui::EndDisabled();
@@ -5128,6 +5141,10 @@ void Launcher::drawDesktopSettings() {
         SDL_OpenURL("https://github.com/Eldricos/Reluva3D/releases");
     if (_updateRunning)
         ImGui::TextDisabled("Checking...");
+    else if (!desktop::updateCheckAvailable())
+        ImGui::TextWrapped("HTTPS update checking is unavailable in this build.");
+    else if (!_updateMessage.empty())
+        ImGui::TextWrapped("Last check: %s", _updateMessage.c_str());
     bool presence = _config.get(Config::kGlobalSection, "discord_presence", "0") == "1" && discord::available();
     ImGui::BeginDisabled(!discord::available());
     if (ImGui::Checkbox("Discord Rich Presence", &presence)) {

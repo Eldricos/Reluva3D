@@ -109,6 +109,143 @@ bool parseVersion(std::string_view text, std::array<unsigned, 3> &parts) {
     }
     return false;
 }
+// Only the top-level release tag is meaningful; nested asset fields and strings are not.
+class ReleaseResponse {
+public:
+    explicit ReleaseResponse(std::string_view body) : _body(body) {}
+
+    bool read(std::string &tag) {
+        if (!take('{'))
+            return false;
+        bool found = false;
+        if (take('}'))
+            return false;
+        do {
+            std::string key;
+            if (!string(key) || !take(':'))
+                return false;
+            if (key == "tag_name") {
+                if (found || !string(tag))
+                    return false;
+                found = true;
+            } else if (!skip(0)) {
+                return false;
+            }
+        } while (take(','));
+        return take('}') && found && peek() == '\0' && _pos == _body.size();
+    }
+
+private:
+    char peek() {
+        while (_pos < _body.size() && std::string_view(" \t\r\n").find(_body[_pos]) != std::string_view::npos)
+            ++_pos;
+        return _pos < _body.size() ? _body[_pos] : '\0';
+    }
+
+    bool take(char c) {
+        if (peek() != c || _pos == _body.size())
+            return false;
+        ++_pos;
+        return true;
+    }
+
+    bool string(std::string &value) {
+        if (!take('"'))
+            return false;
+        value.clear();
+        while (_pos < _body.size()) {
+            const char c = _body[_pos++];
+            if (c == '"')
+                return true;
+            if (static_cast<unsigned char>(c) < 32)
+                return false;
+            if (c != '\\') {
+                value += c;
+                continue;
+            }
+            if (_pos == _body.size())
+                return false;
+            const char escape = _body[_pos++];
+            if (escape == 'u') {
+                unsigned code = 0;
+                if (_body.size() - _pos < 4)
+                    return false;
+                for (int i = 0; i < 4; ++i) {
+                    const char digit = _body[_pos++];
+                    const auto index = std::string_view("0123456789abcdef").find(
+                        digit >= 'A' && digit <= 'F' ? static_cast<char>(digit + 'a' - 'A') : digit);
+                    if (index == std::string_view::npos)
+                        return false;
+                    code = code * 16 + static_cast<unsigned>(index);
+                }
+                // Non-ASCII escapes cannot form a numeric tag or its field name.
+                value += code < 128 ? static_cast<char>(code) : '?';
+            } else if (std::string_view("\"\\/bfnrt").find(escape) != std::string_view::npos) {
+                value += escape == '"' || escape == '\\' || escape == '/' ? escape : '?';
+            } else {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    bool skip(unsigned depth) {
+        if (depth >= 32)
+            return false;
+        std::string ignored;
+        const char c = peek();
+        if (c == '"')
+            return string(ignored);
+        if (c == '{' || c == '[') {
+            ++_pos;
+            const char end = c == '{' ? '}' : ']';
+            if (take(end))
+                return true;
+            do {
+                if (c == '{' && (!string(ignored) || !take(':')))
+                    return false;
+                if (!skip(depth + 1))
+                    return false;
+            } while (take(','));
+            return take(end);
+        }
+        for (const auto literal : {std::string_view("true"), std::string_view("false"), std::string_view("null")}) {
+            if (_body.substr(_pos).starts_with(literal)) {
+                _pos += literal.size();
+                return true;
+            }
+        }
+        // JSON numbers have an optional sign, fraction and exponent.
+        take('-');
+        auto digits = [&] {
+            const auto start = _pos;
+            while (_pos < _body.size() && _body[_pos] >= '0' && _body[_pos] <= '9')
+                ++_pos;
+            return _pos != start;
+        };
+        if (_pos < _body.size() && _body[_pos] == '0')
+            ++_pos;
+        else if (!digits())
+            return false;
+        if (_pos < _body.size() && _body[_pos] == '.') {
+            ++_pos;
+            if (!digits())
+                return false;
+        }
+        if (_pos < _body.size() && (_body[_pos] == 'e' || _body[_pos] == 'E')) {
+            ++_pos;
+            if (_pos < _body.size() && (_body[_pos] == '+' || _body[_pos] == '-'))
+                ++_pos;
+            if (!digits())
+                return false;
+        }
+        return true;
+    }
+
+    std::string_view _body;
+    size_t _pos = 0;
+};
+
 } // namespace
 
 void setInstallPath(Config &config, const std::string &target, const fs::path &path, const fs::path &root) {
@@ -357,6 +494,22 @@ std::string compareReleaseVersion(const std::string &installedVersion, const std
                      : latest == installed ? "Reluva is up to date." : "Installed build is newer than the stable release.";
 }
 
+std::string compareReleaseResponse(const std::string &installed, const std::string &body, bool &available) {
+    available = false;
+    std::string tag;
+    if (body.size() > 1024 * 1024 || !ReleaseResponse(body).read(tag))
+        return "Invalid release response; see the releases page.";
+    return compareReleaseVersion(installed, tag, available);
+}
+
+bool updateCheckAvailable() {
+#ifdef RELUVA_HAVE_CURL
+    return true;
+#else
+    return false;
+#endif
+}
+
 std::string checkUpdates(bool &available) {
     available = false;
 #ifndef RELUVA_HAVE_CURL
@@ -392,21 +545,7 @@ std::string checkUpdates(bool &available) {
         return "Update service access denied or rate limited. Check the releases page manually.";
     if (status != 200)
         return "Update service returned HTTP " + std::to_string(status);
-    // GitHub's tag_name is a JSON string; only accept plain numeric release tags.
-    const auto key = body.find("\"tag_name\"");
-    if (key == std::string::npos)
-        return "Release response has no version tag.";
-    const auto colon = body.find(':', key + 10);
-    if (colon == std::string::npos)
-        return "Invalid release response.";
-    const auto first = body.find_first_not_of(" \t\r\n", colon + 1);
-    if (first == std::string::npos || body[first] != '"')
-        return "Invalid release tag.";
-    const auto last = body.find('"', first + 1);
-    if (last == std::string::npos)
-        return "Invalid release tag.";
-    const auto tag = body.substr(first + 1, last - first - 1);
-    return compareReleaseVersion(RELUVA_BUILD_VERSION, tag, available);
+    return compareReleaseResponse(RELUVA_BUILD_VERSION, body, available);
 #endif
 }
 } // namespace reluva::desktop
