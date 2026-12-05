@@ -76,6 +76,8 @@ public:
         caps.actionBindings = gameId == "motoe";
         caps.resume = gameId == "motoe";
         caps.manualPause = caps.resume;
+        caps.minimumSafeFps = 30;
+        caps.maximumSafeFps = caps.resume ? 60 : 0;
         if (caps.actionBindings)
             caps.joystickEventMode = JoystickEventMode::kRaw;
         return caps;

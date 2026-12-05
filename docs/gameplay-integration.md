@@ -1499,3 +1499,13 @@ above its maximum are clamped. Only Testbed (15–360) and the implemented
 BOTF menus (30–60) opt in initially. These are source-level conservative
 ranges, not measured runtime certification. All other games keep native
 pacing pending their individual simulation and network review.
+
+Native FPS review: Clue and Orient Express expose provisional 30–60 FPS
+presentation caps, Harbinger 50–60 (its simulation steps every 20 ms), and
+Elite Force, Midtown Madness 2 and The Fallen 60–120. These ranges restrict
+explicit caps, not the actual achieved FPS. A runtime bypass resets pacing
+when entering or leaving timing-sensitive modes: Clue network sessions,
+AWE puzzles and movies, Holomatch pages, AGE network menus/races and
+replays. Generations keeps native pacing because its punch animation and
+mission updates remain coupled to rendered frames. None of these ranges
+has been certified with retail assets, and VSync remains independent.

@@ -236,6 +236,7 @@ void SdlSystem::resetForLauncher() {
     _confinementAllowed = true;
     SDL_SetWindowMouseGrab(_window, false);
     _focusPauseAllowed = true;
+    _frameLimitAllowed = true;
     _pauseHandshake = {};
     _focusScreen = FocusPauseScreen::kDimmed;
     {
@@ -479,7 +480,7 @@ void SdlSystem::captureRequestedFrame() {
 }
 
 void SdlSystem::recordPresentedFrame() {
-    if (!_focusPaused && _display.fpsLimit > 0) {
+    if (!_focusPaused && _frameLimitAllowed && _display.fpsLimit > 0) {
         const auto wait = _framePacer.wait(SDL_GetTicksNS(), _display.fpsLimit);
         if (wait)
             SDL_DelayPrecise(wait);

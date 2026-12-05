@@ -142,6 +142,7 @@ FrontEnd::FrontEnd(System &sys, Surface &screen, const GameData &data, audio::Mi
 
 FrontEnd::~FrontEnd() {
     _sys.setFocusPauseAllowed(true);
+    _sys.setFrameLimitAllowed(true);
     stopMovie();
     stopMusic();
 }
@@ -282,6 +283,7 @@ void FrontEnd::go(Screen s) {
         _play->clearInput();
     _at = s;
     _sys.setFocusPauseAllowed(!_net);
+    _sys.setFrameLimitAllowed(!_net);
     _flashClick = -1; // a new screen hides the lightning (Clue.exe 0x40C420)
     // The screens without the storm stop its thunder: the character picker
     // and the network's player setup as they open (Clue.exe 0x412F30,
@@ -1107,6 +1109,7 @@ void FrontEnd::drawCursor() {
 void FrontEnd::update(uint64_t nowMs) {
     _now = nowMs;
     netUpdate(); // the network's, whatever is on the screen
+    _sys.setFrameLimitAllowed(!_net);
     if (_movie) {
         const double t = double(nowMs - _movieStart) / 1000.0;
         const bool soundOn = _mixer && _movieSound != audio::kNoSound && _mixer->isPlaying(_movieSound);

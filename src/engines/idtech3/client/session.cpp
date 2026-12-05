@@ -314,9 +314,13 @@ Error Session::runPages(PageContext &ctx, const std::string &resume, std::string
     // Holomatch menus may discover servers; gameplay may host or join them.
     struct RestorePausePolicy {
         System &sys;
-        ~RestorePausePolicy() { sys.setFocusPauseAllowed(true); }
+        ~RestorePausePolicy() {
+            sys.setFocusPauseAllowed(true);
+            sys.setFrameLimitAllowed(true);
+        }
     } restorePause{_sys};
     _sys.setFocusPauseAllowed(page <= 1);
+    _sys.setFrameLimitAllowed(page <= 1);
     pages[page]->activate();
     if (directResume) {
         if (Error err = singlePlayer->resumeError()) {
@@ -335,6 +339,7 @@ Error Session::runPages(PageContext &ctx, const std::string &resume, std::string
         page = next;
         switched(from, page);
         _sys.setFocusPauseAllowed(page <= 1);
+        _sys.setFrameLimitAllowed(page <= 1);
         pages[page]->activate();
         return Error::success();
     };

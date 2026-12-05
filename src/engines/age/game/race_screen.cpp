@@ -256,6 +256,7 @@ RaceScreen::~RaceScreen() {
 
 void RaceScreen::deactivate() {
     _ctx.sys.setFocusPauseAllowed(true);
+    _ctx.sys.setFrameLimitAllowed(true);
     releaseDriveInput();
     _net.reset(); // out of any session
     _netGame = _netMenus = _garageForNet = _chatting = false;
@@ -1004,8 +1005,10 @@ void RaceScreen::handleEvent(const Event &ev) {
     struct PausePolicy {
         RaceScreen &race;
         ~PausePolicy() {
-            race._ctx.sys.setFocusPauseAllowed(!race._netGame && !race._netMenus && !race._garageForNet &&
-                                               !(race._net && race._net->session()));
+            const bool local = !race._netGame && !race._netMenus && !race._garageForNet &&
+                               !(race._net && race._net->session());
+            race._ctx.sys.setFocusPauseAllowed(local);
+            race._ctx.sys.setFrameLimitAllowed(local && !race._replaying);
         }
     } policy{*this};
     if (ev.type == EventType::kFocusLost) {
@@ -1845,7 +1848,9 @@ void RaceScreen::update(uint64_t nowMs) {
     }
     if (_net)
         netUpdate(nowMs);
-    _ctx.sys.setFocusPauseAllowed(!_netGame && !_netMenus && !_garageForNet && !(_net && _net->session()));
+    const bool local = !_netGame && !_netMenus && !_garageForNet && !(_net && _net->session());
+    _ctx.sys.setFocusPauseAllowed(local);
+    _ctx.sys.setFrameLimitAllowed(local && !_replaying);
     const float dt = _lastMs ? std::min(0.1f, float(nowMs - _lastMs) / 1000) : 0;
     _resultsTime = _results ? _resultsTime + dt : 0;
     _lastMs = nowMs;

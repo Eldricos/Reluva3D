@@ -184,6 +184,7 @@ void ScenePage::activate() {
 
 void ScenePage::deactivate() {
     _ctx.sys.setFocusPauseAllowed(true);
+    _ctx.sys.setFrameLimitAllowed(true);
     _adventureEvents.clear();
     _adventurePads.clear();
     _adventurePadEdges.clear();
@@ -1724,6 +1725,7 @@ const std::string &ScenePage::gameTitle() {
 void ScenePage::update(uint64_t nowMs) {
     // Puzzle-specific drag and timing rules are not yet certified for suspension.
     _ctx.sys.setFocusPauseAllowed(!puzzleActive());
+    _ctx.sys.setFrameLimitAllowed(!puzzleActive() && !_movie);
     struct Timed {
         std::chrono::steady_clock::time_point t = std::chrono::steady_clock::now();
         ~Timed() {

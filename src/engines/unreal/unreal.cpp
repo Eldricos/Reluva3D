@@ -147,6 +147,8 @@ public:
         caps.actionBindings = gameId == "ds9fallen";
         caps.resume = caps.actionBindings;
         caps.manualPause = caps.actionBindings;
+        caps.minimumSafeFps = 60;
+        caps.maximumSafeFps = caps.actionBindings ? 120 : 0;
         if (caps.actionBindings)
             caps.joystickEventMode = JoystickEventMode::kRaw;
         return caps;

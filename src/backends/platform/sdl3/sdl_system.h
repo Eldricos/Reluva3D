@@ -164,6 +164,12 @@ public:
     void setDisplayOptions(const DisplayOptions &options) override;
     void setFocusPauseScreen(FocusPauseScreen mode) override { _focusScreen = mode; }
     void setFocusPauseAllowed(bool allowed) override { _focusPauseAllowed = allowed; }
+    void setFrameLimitAllowed(bool allowed) override {
+        if (_frameLimitAllowed != allowed) {
+            _frameLimitAllowed = allowed;
+            _framePacer.reset();
+        }
+    }
     void setPauseHandshake(std::function<bool(bool)> handshake) override { _pauseHandshake = std::move(handshake); }
     uint64_t getMillis() const override;
     uint64_t focusPausedMillis() const;
@@ -218,6 +224,7 @@ private:
     bool _confinementAllowed = true;
     bool _manualPaused = false;
     FramePacer _framePacer;
+    bool _frameLimitAllowed = true;
     void presentPausedFrame();
     bool waitForFocus(Event &out);
 

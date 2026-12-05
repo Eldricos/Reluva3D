@@ -128,6 +128,8 @@ public:
         caps.actionBindings = gameId == "clue" || gameId == "clue-uk";
         caps.resume = caps.actionBindings;
         caps.manualPause = caps.actionBindings;
+        caps.minimumSafeFps = 30;
+        caps.maximumSafeFps = caps.actionBindings ? 60 : 0;
         if (caps.actionBindings)
             caps.joystickEventMode = JoystickEventMode::kRaw;
         return caps;
