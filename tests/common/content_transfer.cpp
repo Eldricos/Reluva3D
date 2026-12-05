@@ -105,7 +105,7 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(imported.choices.nativeMod == b);
     const auto root = std::filesystem::canonical(tmp);
     std::filesystem::create_directory(root / ("target-" + target));
-    ContentImportDraft draft{target, a, "", loaded, {b, ""}};
+    ContentImportDraft draft{target, a, "", loaded, {b, ""}, {}, {}};
     {
         ConfigOperationLock held;
         CHECK(!acquireContentTargetLock(root, target, held));
