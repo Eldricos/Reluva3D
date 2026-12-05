@@ -2297,6 +2297,12 @@ void testStoragePreparation(const std::filesystem::path &tmp) {
     invalid.settings = source / "settings";
     CHECK(prepareContentWritablePaths(invalid, false, sources));
     CHECK(!std::filesystem::exists(roots.data));
+    auto missingSources = sources;
+    missingSources.push_back({roots.state / "unavailable-mod", ProtectedContentKind::kRegisteredMod});
+    CHECK(prepareContentWritablePaths(paths, false, missingSources));
+    CHECK(!std::filesystem::exists(roots.state));
+    CHECK(!std::filesystem::exists(roots.data));
+    CHECK(!std::filesystem::exists(roots.state / "unavailable-mod"));
     CHECK(!prepareContentWritablePaths(paths, false, sources));
     CHECK(std::filesystem::is_directory(paths.saves));
     std::ofstream(paths.saves / "save.dat") << "keep";
