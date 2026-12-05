@@ -8,6 +8,7 @@
 
 #include <filesystem>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -132,6 +133,13 @@ struct StoredModReference {
  */
 Error inspectStoredModReferences(const std::filesystem::path &root, std::string_view localId,
                                  std::vector<StoredModReference> &out);
+
+/** Collect occupied profile identities from filesystem and draft evidence.
+ * The optional main snapshot also contributes embedded migration and selection IDs.
+ * Callers exclude competing writers; this is not a reservation lock.
+ */
+Error collectOccupiedProfileIds(const std::filesystem::path &root, std::string_view targetId,
+                                const Config *config, std::set<std::string> &out);
 
 /** Create an inactive profile with a fresh ID, without changing selection. */
 Error createStoredContentProfile(const std::filesystem::path &root, std::string_view targetId, std::string_view name,

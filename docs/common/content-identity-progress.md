@@ -813,6 +813,22 @@ inventory and requires coordinated writers; it is not an atomic
 cross-file lock or a complete reservation allocator. Native checks
 remain pending.
 
+### Shared profile identity occupancy
+
+Use a common bounded identity inventory for ordinary profile creation,
+target-aware duplication, embedded migration and import reservation.
+Include profile artifacts (including quarantine and lock names), all
+readable draft reservations regardless of disposition, and when a main
+snapshot is supplied its active and embedded migration identities.
+Reject unreadable draft evidence. Embedded migration rejects any draft
+reservation overlap, including completed drafts, and duplicate embedded
+reservation identities. Import retries check other draft reservations.
+Fixtures cover a reserved identity without profile output and main
+configuration reservation inclusion. Root-only creation and import APIs
+still lack main snapshot authority; callers must coordinate with the main
+configuration and other writers. This is not cross-file locking.
+Native checks pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
