@@ -627,7 +627,18 @@ void MainMenu::writeOriginal(const SaveGame &save) {
             out.shownMap = int(out.maps.size());
         out.maps.push_back(std::move(layer));
     }
+    // The team's lists hold those on it: not one taken off it, left on a
+    // map in their own part (Mission 13's hostages).
+    const auto offTeam = [&](const std::string &id) {
+        for (const auto &[name, map] : _maps)
+            for (const MapScreen::Officer &o : map->officers())
+                if (o.standIn >= 0 && map->team()[o.member].id == id)
+                    return true;
+        return false;
+    };
     for (const TeamMember &m : _missionTeam) {
+        if (offTeam(m.id))
+            continue;
         state.team.push_back(m.id);
         if (const auto it = state.on.find(m.id); it != state.on.end())
             out.players.push_back(it->second);

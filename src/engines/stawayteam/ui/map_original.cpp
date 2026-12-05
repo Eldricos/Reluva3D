@@ -124,8 +124,19 @@ std::unique_ptr<TextObject> MapScreen::originalLayer(ObjectIds &ids, double cloc
     std::map<size_t, TextObject *> officerParts;
     for (size_t i = 0; i < _officers.size() && tree; ++i) {
         const Officer &o = _officers[i];
-        if (!o.present || !o.alive())
+        // One taken off the team is the same character still, where their
+        // stand-in is, with the AIs given them (Mission 13's hostages),
+        // but not on the team's lists (inferred).
+        const bool off =
+            o.standIn >= 0 && size_t(o.standIn) < _map.parts.size() && !_partStates[size_t(o.standIn)].deleted;
+        if (!off && (!o.present || !o.alive()))
             continue;
+        float x = o.x;
+        float y = o.y;
+        if (off)
+            placeOf(size_t(o.standIn), x, y);
+        const std::vector<const TextObject *> given =
+            off ? _map.parts[size_t(o.standIn)].activities : std::vector<const TextObject *>{};
         const TeamMember &m = _team[o.member];
         TextObject &part = addObject(*tree, "Level Part", "CEntityStarTrekTeamMember");
         ids.of(part);
@@ -143,7 +154,7 @@ std::unique_ptr<TextObject> MapScreen::originalLayer(ObjectIds &ids, double cloc
         addValue(part, "Is Marked For Deletion", "0");
         addValue(part, "Occludes Sound", "0");
         addValue(part, "AI", "");
-        TextObject &activities = array(part, "Activity", 1);
+        TextObject &activities = array(part, "Activity", 1 + given.size());
         TextObject &playerAI = addObject(activities, "Activity", "CPlayerAI");
         ids.of(playerAI);
         // As every AI begins (CLayerPartAI's), the Idle AI too.
@@ -169,25 +180,36 @@ std::unique_ptr<TextObject> MapScreen::originalLayer(ObjectIds &ids, double cloc
         addValue(idle, "Fidgeting", "0");
         addValue(playerAI, "Call Begin", "0");
         addValue(playerAI, "Enabled", "1");
-        addValue(part, "Category", "Is Selectable As Team Member,Player,Team Member");
+        for (const TextObject *ai : given) {
+            TextField &f = activities.fields.emplace_back();
+            f.key = "Activity";
+            f.value = ai->className;
+            f.object = copyTextObject(*ai);
+        }
+        // Off the team, not of the Player category its joining sets
+        // (0x57a9f0; guessed).
+        addValue(part, "Category",
+                 off ? "Is Selectable As Team Member,Team Member" : "Is Selectable As Team Member,Player,Team Member");
         addValue(part, "Current Target", "");
-        addValue(part, "Targeting Point", point(o.x, o.y));
+        addValue(part, "Targeting Point", point(x, y));
         TextObject &broadcaster = addObject(part, "Broadcaster", "CBroadcaster");
         ids.of(broadcaster);
         std::vector<std::string> listeners;
         if (monitor)
             listeners.push_back(ids.ref(*monitor));
-        listeners.push_back(playersId + " (CPlayerListHolder)");
-        listeners.push_back(dataId + " (CStarTrekSaveData)");
+        if (!off) {
+            listeners.push_back(playersId + " (CPlayerListHolder)");
+            listeners.push_back(dataId + " (CStarTrekSaveData)");
+        }
         TextObject &listening = array(broadcaster, "Listener", listeners.size());
         for (const std::string &ref : listeners)
             addValue(listening, "Listener", ref);
         addValue(part, "Model", m.bodyModel);
-        addValue(part, "Position X", number(o.x));
-        addValue(part, "Position Y", number(o.y));
+        addValue(part, "Position X", number(x));
+        addValue(part, "Position Y", number(y));
         addValue(part, "Rendering Height", "0");
         addValue(part, "Rendering Height Float", "0");
-        addValue(part, "Cur Sequence", "Idle");
+        addValue(part, "Cur Sequence", off ? _map.parts[size_t(o.standIn)].sequence : std::string("Idle"));
         addValue(part, "Cur Damage", number(o.maxHealth - o.health));
         addValue(part, "Destroyed Action", "");
         addValue(part, "Default Death Type", "Main Players");
@@ -262,7 +284,7 @@ std::unique_ptr<TextObject> MapScreen::originalLayer(ObjectIds &ids, double cloc
         // Their selection ring, if chosen, as the program makes one:
         // listening to them, and they to it. It can't load a chosen
         // officer without one.
-        if (o.chosen && rings) {
+        if (o.chosen && rings && !off) {
             TextObject &ring = addObject(*tree, "Level Part", "CEntityAnimatedClient");
             ids.of(ring);
             addValue(ring, "Name", "Temporary Entity");
@@ -311,8 +333,10 @@ std::unique_ptr<TextObject> MapScreen::originalLayer(ObjectIds &ids, double cloc
             listening.fields.front().value = std::to_string(listening.items().size());
         }
 
-        teamParts[m.id] = ids.ref(part);
-        officerParts[i] = &part;
+        if (!off) {
+            teamParts[m.id] = ids.ref(part);
+            officerParts[i] = &part;
+        }
         if (monitor) {
             TextObject *list = nullptr;
             for (TextField &f : monitor->fields)

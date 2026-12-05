@@ -790,6 +790,15 @@ one, not yet loaded by the program *(inferred)*:
   no officer. A ring for an officer not chosen stayed on the ground,
   ownerless. A map's rings as read are left out, and Reluva makes its
   own.
+- **An officer taken off the team** (Mission 13's hostages) is still
+  their own `CEntityStarTrekTeamMember` part where their stand-in lies,
+  in its sequence, with the AIs given them, its listener only the map's
+  `Monitor`, of the categories `Is Selectable As Team Member,Team
+  Member`, without the `Player` joining the team sets (`0x57a9f0`)
+  *(guessed)*; not in the data's `Current Team`, `Initial Team`,
+  `Current Team Member` or `Move List`, nor the `CPlayerListHolder`'s.
+  Written there as a reference to nothing, the program crashed loading
+  the save.
 - **The `Roster`** as its files have it: in both retail saves, each
   officer's items are their starting roster's list, those not yet found
   and those on the team too; what an officer carries is on their part.
