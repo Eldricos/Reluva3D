@@ -217,22 +217,30 @@ void Park::fillPool(bool start) {
     }
 }
 
-Park::Hiring Park::hire(StaffKind kind, size_t candidate) {
-    std::vector<Candidate> &pool = _pool[size_t(kind)];
-    if (candidate >= pool.size())
+Park::Hiring Park::canHire(StaffKind kind, size_t candidate) const {
+    if (candidate >= _pool[size_t(kind)].size())
         return Hiring::kNoSuchCandidate;
     if (striking(kind))
         return Hiring::kStrike;
     if (kind == StaffKind::kScientist && findObject([](const Attractions::Attraction &a) { return a.lab; }) < 0)
         return Hiring::kNeedsLab;
+    return Hiring::kHired;
+}
+
+Park::Hiring Park::hire(StaffKind kind, size_t candidate, std::optional<Cell> at) {
+    if (const Hiring can = canHire(kind, candidate); can != Hiring::kHired)
+        return can;
+    if (at && !isPath(*at))
+        return Hiring::kNotPath;
+    std::vector<Candidate> &pool = _pool[size_t(kind)];
     StaffMember m;
     static_cast<Candidate &>(m) = pool[candidate];
     pool.erase(pool.begin() + long(candidate));
     m.id = _nextStaffId++;
     m.kind = kind;
     m.hiredDay = day();
-    // In at the entrance's path, where the visitors' way in ends.
-    const gfx::Vec3 in = _wayIn.empty() ? cellCentre({0, 0}) : _wayIn.back();
+    // Without a cell, in at the entrance's path, where the visitors' way in ends.
+    const gfx::Vec3 in = at ? cellCentre(*at) : _wayIn.empty() ? cellCentre({0, 0}) : _wayIn.back();
     m.x = in[0];
     m.z = in[2];
     m.cell = m.from = {int(std::floor(m.x / kCellUnits)), int(std::floor(m.z / kCellUnits))};

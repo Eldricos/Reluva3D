@@ -40,7 +40,8 @@ None yet.
   queues laid, and they run their scripts; visitors choose, queue for
   and use rides, shops and toilets by guessed rules; litter, sickness,
   pranks, thoughts and opinions of prices by guessed rules; staff hired
-  in the Hire Staff window and at work by guessed rules
+  in the Hire Staff window, put down without the game's glove pointer,
+  and at work by guessed rules
   ([staff.md](systems/staff.md)); research and upgrades by guessed
   rates; the money's accounts, loans, share price and bankruptcy by
   guessed rules, their windows laid out by guess

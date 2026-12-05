@@ -352,12 +352,15 @@ public:
     };
     const std::vector<StaffMember> &staff() const { return _staff; }
     /** What hiring came to. */
-    enum class Hiring { kHired, kNoSuchCandidate, kNeedsLab, kStrike };
+    enum class Hiring { kHired, kNoSuchCandidate, kNeedsLab, kStrike, kNotPath };
+    /** Whether a candidate could be hired now: kHired if so. Scientists want a research room. */
+    Hiring canHire(StaffKind kind, size_t candidate) const;
     /**
-     * Hires a candidate: they come in at the entrance's path and start
-     * work, paid their wage each month. Scientists want a research room.
+     * Hires a candidate, paid their wage each month: put down on the path
+     * cell `at`, as the player drops them, or without one coming in at
+     * the entrance's path.
      */
-    Hiring hire(StaffKind kind, size_t candidate);
+    Hiring hire(StaffKind kind, size_t candidate, std::optional<Cell> at = {});
     /** What the staff are paid a month, all told. */
     int wages() const;
     /** A member of staff by their number; nullptr if they're not employed. */

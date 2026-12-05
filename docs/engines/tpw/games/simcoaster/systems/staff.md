@@ -58,10 +58,14 @@ window's pieces ([building.md](building.md#the-buy-window)):
 | The list | `!frame` | (99, 241), 468 × 105; a row 13 pixels from y 243: the name at x 105, experience as a bar from x 220, 107 long, the wage right at x 399, the agency at x 450 |
 | Hire, cancel | `b_okay`, `mb_cancel` | (544, 368); (582, 371) |
 
-Its tick hires the chosen candidate, and it stays open for more. The
-game's closes, and the new hire hangs from the pointer, to be dropped on
-the path by hand, as the second recording shows (a guard, two
-scientists), nothing charged; Reluva doesn't yet. With
+Its tick closes it, and the chosen candidate hangs from the pointer,
+standing, their head at it, over a see-through dark blue cell, to be
+dropped on the path by hand (`ch007` 0:46, a guard; `ch008` 2:12, a
+scientist) *(confirmed)*. The game's pointer turns to a white glove
+meanwhile, which Reluva, keeping the system's pointer, doesn't draw.
+Nothing is charged *(confirmed)*. Reluva hires them as they're dropped:
+a click off the path does nothing, a right click or Esc lets them go
+unhired, back on the agency's list *(guessed)*. With
 no candidates it says so (225); scientists want a research room
 (`UsageInfo.ThinkingSpace`) first (222).
 
@@ -299,10 +303,11 @@ interface's pieces, their strings `UITEXT`'s *(guessed)*:
 `playPark` opens from the Staff menu, and the others are in
 `src/engines/tpw/ui/park_windows.cpp`; `ParkScreen` draws the staff.
 `reluva-tool tpw window-shot <game folder> <world folder> <out.png>
-<attraction|gates|staff|list|training|finance|demand|menu|ability|employee>
+<attraction|gates|staff|list|training|finance|demand|menu|ability|employee|held>
 [seconds]` draws a window over a new park with one of each kind of
 staff (`ability` a guard's abilities to learn, `employee` the obstacles'
-"Select An Employee" with them all).
+"Select An Employee" with them all, `held` a guard hired and not yet put
+down).
 `reluva-tool tpw hire-shot <game folder> <world folder> <out.png> [tab
 [row]]` draws the window and lists every kind's candidates; `park-shot
 ... -hire janitor 2` hires before running the park. The unit tests
@@ -318,12 +323,12 @@ a member's window's wage, arrows and menu button.
 - **Where the facts come from:** the general settings and their
   comments; the string tables; the interface's models; the recording's
   window at 11:06; the second recording's member of staff at `ch010`
-  2:10.
+  2:10, and its hires at `ch007` 0:46 and `ch008` 2:12.
 - **How it was checked:** `hire-shot` beside the recording at 11:06: its
   pieces within a few pixels, the wages the same two sums; `park-shot`
   with two janitors over 25 minutes: 3 litter left against 21 without;
   `window-shot staff` beside the second recording's frame, scaled to 640
-  by 480.
+  by 480; `window-shot held` against the held guard, by eye.
 
 ## Open questions
 
@@ -334,3 +339,5 @@ a member's window's wage, arrows and menu button.
   settings' comments: "costs 1000 to get up to grade 1 from grade 0");
   what the windows the recording doesn't open look like.
 - How guards chase and what a caught troublemaker does.
+- What a right click or Esc does to a hire still held; whether the
+  park's clock runs meanwhile.

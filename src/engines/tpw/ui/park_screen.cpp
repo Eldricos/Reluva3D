@@ -1468,6 +1468,21 @@ void ParkScreen::drawVisitors(Surface &screen, const soft3d::Rasterizer &rasteri
         // Hidden where the models are nearer.
         drawSpriteFrame(screen, *s.sheet, s.frame, s.at.x, s.at.y, s.scale * kSpritePixelUnits * eye.focal / s.depth,
                         s.mirror, rasterizer, s.at.invZ);
+    // A hire held, standing, facing the camera, over all else: hanging with
+    // their head at the pointer, at the size they'd be on the cell under it.
+    if (_held)
+        if (const LoadedSprite *look = _hire.spriteOf(_held->kind)) {
+            const SpritePose pose = spritePose(look->set.animations()[kStandAnimation], 3.14159265f, 0);
+            const soft3d::ViewVertex view =
+                eye.toView(toViewerWorld({(float(_held->cell.x) + 0.5f) * Park::kCellUnits, 0,
+                                          (float(_held->cell.y) + 0.5f) * Park::kCellUnits}));
+            if (view.z >= eye.nearZ && pose.frame < look->sheet.frames().size()) {
+                const float scale = kSpritePixelUnits * eye.focal / view.z;
+                drawSpriteFrame(screen, look->sheet, pose.frame, float(_held->x),
+                                float(_held->y) - float(look->sheet.frames()[pose.frame].top) * scale, scale,
+                                pose.mirror);
+            }
+        }
 }
 
 // The weather over the park, on the screen: rain falling in streaks, a
@@ -1592,6 +1607,8 @@ void ParkScreen::draw(Surface &screen, soft3d::Rasterizer &rasterizer, const Par
                               _queuePreview->cells.begin() +
                                   long(std::min(q.cells.size(), _queuePreview->cells.size())),
                               _queuePreview->cells.end());
+    if (_held)
+        laying.push_back(_held->cell);
     shadeCells(screen, eye, laying, kPlacingColour);
 
     drawVisitors(screen, rasterizer, eye, park, camera);
@@ -2342,6 +2359,8 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
     // Whom Move has picked up, to be put on the path clicked; whom Follow
     // keeps the camera on, and where it last put it.
     int movingStaff = 0;
+    // A candidate hired and not yet put down: their kind and place in its pool.
+    std::optional<std::pair<Park::StaffKind, size_t>> holding;
     int following = 0;
     gfx::Vec3 followedAt{};
     std::optional<Park::Cell> patrolCorner;
@@ -2692,6 +2711,8 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                             } else if (item == kMoveItem || item == kFollowItem) {
                                 // Their window out of the way of the park (guessed).
                                 screen.staffWindow().close();
+                                if (item == kMoveItem)
+                                    holding.reset();
                                 (item == kMoveItem ? movingStaff : following) = menuStaff;
                                 followedAt = camera.target;
                             } else if (m && std::find(kHireAnotherItems.begin(), kHireAnotherItems.end(), item) !=
@@ -2797,13 +2818,17 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                 if (ev.type != EventType::kKeyUp)
                     continue;
             }
-            // The Hire Staff window likewise; its tick hires, and it stays open.
+            // The Hire Staff window likewise. Its tick closes it, the hire
+            // held by the pointer to be put down (ch007 0:46, ch008 2:12).
             HireWindow &hiring = screen.hireWindow();
             if (hiring.isOpen()) {
-                if (ev.type == EventType::kKeyDown && ev.key == key::kEscape)
+                if (ev.type == EventType::kKeyDown && ev.key == key::kEscape) {
                     hiring.close();
-                else if (hiring.handle(ev) == HireWindow::Result::kHire)
-                    park.hire(hiring.kind(), hiring.chosen());
+                } else if (hiring.handle(ev) == HireWindow::Result::kHire &&
+                           park.canHire(hiring.kind(), hiring.chosen()) == Park::Hiring::kHired) {
+                    holding = {hiring.kind(), hiring.chosen()};
+                    movingStaff = 0;
+                }
                 if (ev.type != EventType::kKeyUp)
                     continue;
             }
@@ -2851,6 +2876,20 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                 if (ev.type == EventType::kKeyDown &&
                     (ev.key == ',' || ev.key == '<' || ev.key == '.' || ev.key == '>')) {
                     placingAngle = (placingAngle + (ev.key == ',' || ev.key == '<' ? 270 : 90)) % 360;
+                    continue;
+                }
+            }
+            // A hire is put down by a click on a path, and hired then; a
+            // right click or Esc lets them go unhired (guessed).
+            if (holding) {
+                if (ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft && onGround) {
+                    if (park.hire(holding->first, holding->second, under) != Park::Hiring::kNotPath)
+                        holding.reset();
+                    continue;
+                }
+                if ((ev.type == EventType::kMouseDown && ev.button == MouseButton::kRight) ||
+                    (ev.type == EventType::kKeyDown && ev.key == key::kEscape)) {
+                    holding.reset();
                     continue;
                 }
             }
@@ -3283,6 +3322,10 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
             screen.setPrice(int(fresh) * park.pathCost());
         }
         screen.setPathPreview(std::move(preview));
+        if (holding && !screen.hud().covers(mouseX, mouseY) && screen.cellAt(camera, mouseX, mouseY, under))
+            screen.setHeld(ParkScreen::Held{holding->first, under, mouseX, mouseY});
+        else
+            screen.setHeld({});
         // A tooltip: a window's button or tab under the pointer; else, over
         // the park, what the way of building in use says, or with the
         // pointer, what's there. The HUD's buttons show their own.

@@ -233,8 +233,11 @@ HireWindow::Result HireWindow::handle(const Event &ev) {
         _row = _overIndex;
         return Result::kNone;
     case Control::kHire:
-        // Hired, the window stays, for more (the recording hires several).
-        return _row < list().size() && !needsLab() ? Result::kHire : Result::kNone;
+        // It closes, the hire held by the pointer to be put down (ch007 0:46).
+        if (_row >= list().size() || needsLab())
+            return Result::kNone;
+        _open = false;
+        return Result::kHire;
     case Control::kCancel:
     case Control::kClose:
         _open = false;

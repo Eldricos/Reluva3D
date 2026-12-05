@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -599,6 +600,23 @@ void testStaff(const std::filesystem::path &tmp) {
     CHECK(park.hire(Park::StaffKind::kJanitor, 5) == Park::Hiring::kNoSuchCandidate);
     CHECK(park.hire(Park::StaffKind::kJanitor, 0) == Park::Hiring::kHired);
     CHECK(park.staff().size() == 1 && park.candidates(Park::StaffKind::kJanitor).size() == 2 && park.wages() == 10);
+
+    // Put down by the player: only on path, the candidate kept till then.
+    std::optional<Park::Cell> path;
+    std::optional<Park::Cell> grass;
+    for (int y = 0; y < 128 && (!path || !grass); ++y)
+        for (int x = 0; x < 128; ++x) {
+            if (!path && park.isPath({x, y}))
+                path = Park::Cell{x, y};
+            if (!grass && park.ground({x, y}) == Park::Ground::kOpen)
+                grass = Park::Cell{x, y};
+        }
+    CHECK(path && grass);
+    CHECK(park.canHire(Park::StaffKind::kJanitor, 0) == Park::Hiring::kHired);
+    CHECK(park.hire(Park::StaffKind::kJanitor, 0, *grass) == Park::Hiring::kNotPath);
+    CHECK(park.staff().size() == 1 && park.candidates(Park::StaffKind::kJanitor).size() == 2);
+    CHECK(park.hire(Park::StaffKind::kJanitor, 0, *path) == Park::Hiring::kHired);
+    CHECK(park.staff().size() == 2 && park.staff().back().cell.x == path->x && park.staff().back().cell.y == path->y);
 
     // Prices: up to 0.75 of fair cheap, to 1.25 about right, below twice too high.
     CHECK(park.priceOpinion(7, 10) == Park::PriceOpinion::kCheap);

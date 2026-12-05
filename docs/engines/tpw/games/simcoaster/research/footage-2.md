@@ -139,9 +139,10 @@ checked on the frames where they change Reluva.
 - **The Tip of the Day** (`ch013` 55:00 to 55:08): shown on arriving at
   a kept park, not after a briefing; the park paused under it
   ([park-windows.md](../systems/park-windows.md#tip-of-the-day)).
-- **Hiring** (`ch007` 0:52, `ch008` 2:11): nothing charged; the window
-  closes and the new hire is dropped on the path by hand, which Reluva
-  doesn't do yet ([staff.md](../systems/staff.md)).
+- **Hiring** (`ch007` 0:46, `ch008` 2:12): nothing charged; the window
+  closes and the new hire hangs from the pointer, over a shaded cell,
+  to be dropped on the path by hand
+  ([staff.md](../systems/staff.md#the-hire-staff-window)).
 
 The windows are measured on its frames scaled to 640 × 480, but its text
 is smaller against them than the first recording's: the game was played

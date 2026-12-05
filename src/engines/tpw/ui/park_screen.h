@@ -88,6 +88,15 @@ public:
     void setPathPreview(std::vector<Park::Cell> cells) { _preview = std::move(cells); }
     /** What's being laid would cost, under the money, as setPlacement's price (−1 for none). */
     void setPrice(int price) { _placementPrice = price; }
+    /** A hire held by the pointer, not yet put down: hanging from (x, y) over the cell under it. */
+    struct Held {
+        Park::StaffKind kind = Park::StaffKind::kJanitor;
+        Park::Cell cell;
+        int x = 0;
+        int y = 0;
+    };
+    /** The hire being held, if any; drawn with the cell they'd be put on shaded. */
+    void setHeld(std::optional<Held> held) { _held = held; }
     /** A queue drawn as it would be with the length being laid, in place of the park's of its entrance. */
     void setQueuePreview(std::optional<Park::Queue> queue) { _queuePreview = std::move(queue); }
 
@@ -376,6 +385,7 @@ private:
     std::vector<image::Image> _pathTextures; // by their numbers in the world's texture table
     bool _pathsRead = false;
     std::vector<Park::Cell> _preview;
+    std::optional<Held> _held;
     mutable std::map<int, LoadedModel> _objectModels; // by the objects' numbers, those read
     mutable std::set<int> _missingModels;             // those that couldn't be, not tried again
     // Track rides' pieces' and cars' models, by their rides' numbers and

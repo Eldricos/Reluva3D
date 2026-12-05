@@ -736,6 +736,21 @@ void testStaffWindow(const std::filesystem::path &tmp) {
         CHECK(park.hire(tpw::Park::StaffKind::kJanitor, 0) == tpw::Park::Hiring::kHired);
     if (park.staff().size() != 2)
         return;
+
+    // The Hire Staff window: with a candidate chosen, its tick closes it,
+    // the hire to be put down on the path.
+    const auto middle = [](const tpw::ScreenRect &r) { return std::pair{r.x + r.w / 2, r.y + r.h / 2}; };
+    tpw::HireWindow hiring;
+    hiring.open(park, tpw::Park::StaffKind::kJanitor);
+    Event row;
+    row.type = EventType::kMouseDown;
+    row.button = MouseButton::kLeft;
+    std::tie(row.mouseX, row.mouseY) = middle(tpw::HireWindow::placeOf(tpw::HireWindow::Control::kRow, 0));
+    hiring.handle(row);
+    Event tick = row;
+    std::tie(tick.mouseX, tick.mouseY) = middle(tpw::HireWindow::placeOf(tpw::HireWindow::Control::kHire));
+    CHECK(hiring.handle(tick) == tpw::HireWindow::Result::kHire && !hiring.isOpen() && hiring.chosen() == 0);
+
     const int first = park.staff()[0].id;
     const int second = park.staff()[1].id;
     const int wage = park.staff()[0].wage;
