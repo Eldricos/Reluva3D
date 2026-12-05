@@ -822,6 +822,14 @@ void testParkWindows() {
     CHECK(menu.itemRect(8).y + menu.itemRect(8).h <= 330 && menu.itemRect(0).x == 200);
     menu.open("Dizzy Droid", {524}, 100, 100);
     CHECK(menu.itemRect(0).y > 100);
+    // A greyed item: neither lit nor chosen, the menu staying open.
+    menu.open("Dizzy Droid", {524, 525}, 100, 100);
+    menu.setGreyed(1);
+    CHECK(!menu.greyed(0) && menu.greyed(1));
+    CHECK(menu.handle(at(EventType::kMouseDown, menu.itemRect(1))) == tpw::WindowResult::kNone && menu.isOpen());
+    CHECK(menu.handle(at(EventType::kMouseDown, menu.itemRect(0))) == tpw::WindowResult::kChose);
+    menu.open("Dizzy Droid", {524}, 100, 100);
+    CHECK(!menu.greyed(0));
     CHECK(menu.handle(at(EventType::kMouseDown, {0, 0, 2, 2})) == tpw::WindowResult::kClosed && !menu.isOpen());
 
     tpw::Park park;

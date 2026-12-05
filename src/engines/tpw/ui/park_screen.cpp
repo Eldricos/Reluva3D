@@ -1712,6 +1712,101 @@ void ParkScreen::stepAttraction(const Park &park, size_t from, int step) {
     }
 }
 
+// An object's menu, in the game's order (the second recording's ride
+// menus, ch011 24:59, ch013 1:07 and 1:10): of a pair, as calling and
+// cancelling an engineer, both, the one that doesn't apply greyed;
+// what has nothing to it, greyed. From its window's notes button, without
+// opening and closing, which its door does, and Edit name. A shop's,
+// kiosk's and plant's follow the ride's (guessed).
+std::vector<ParkScreen::MenuItem> ParkScreen::objectMenu(const Park &park, size_t object, bool fromWindow) const {
+    std::vector<MenuItem> items;
+    if (object >= park.objects().size())
+        return items;
+    const Park::PlacedObject &o = park.objects()[object];
+    const Attractions::Attraction *a = park.attractions().find(o.id);
+    // An obstacle: the objectives, and, if it's the mission's, its solution.
+    if (a && a->obstacle) {
+        items.push_back({kViewObjectivesItem});
+        if (o.id == park.mission().obstacle && park.mission().needsSolution())
+            items.push_back({kProceedItem});
+        return items;
+    }
+    const bool another = a && a->price > 0 && a->available;
+    if (a && a->requiresWatering) {
+        items.push_back({kCallGardenerItem, o.gardener != 0});
+        items.push_back({kCancelGardenerItem, o.gardener == 0});
+    }
+    const int queue = park.queueOf(object);
+    const bool ride = queue >= 0 && !park.queues()[size_t(queue)].kiosk;
+    const auto openClose = [&](uint32_t open, uint32_t close) {
+        if (!fromWindow)
+            items.push_back({o.open ? close : open});
+    };
+    const auto name = [&](uint32_t item) {
+        if (!fromWindow)
+            items.push_back({item});
+    };
+    if (ride) {
+        bool photoKiosk = false;
+        for (const Attractions::Attraction &each : park.attractions().all())
+            photoKiosk = photoKiosk || (each.photo && each.price > 0);
+        items.push_back({kCallEngineerItem, o.engineer != 0});
+        items.push_back({kCancelEngineerItem, o.engineer == 0});
+        items.push_back({kEditLineItem});
+        if (park.hasTrack(object)) {
+            items.push_back({kEditTrackItem});
+            items.push_back({kDeleteTrackItem, o.track.empty()});
+        }
+        items.push_back({kBuyUpgradeItem, !park.levelOf(object, o.level + 1) && o.upgrading <= 0 && !photoKiosk &&
+                                              park.addOnsFor(object).empty()});
+        openClose(kOpenItem, kCloseItem);
+        items.push_back({kDeleteItem});
+        items.push_back({kRideItem});
+        items.push_back({kFinanceSummaryItem});
+        name(kEditNameItem);
+        if (another)
+            items.push_back({kBuyAnotherItem});
+        items.push_back({kOpinionItem});
+        return items;
+    }
+    if (queue >= 0 && a && a->infoDesk) {
+        items.push_back({kPromoteItem});
+        openClose(kInfoOpenItem, kInfoCloseItem);
+        items.push_back({kDeleteItem});
+        name(kInfoNameItem);
+    } else if (queue >= 0) {
+        openClose(kKioskOpenItem, kKioskCloseItem);
+        items.push_back({kDeleteItem});
+        items.push_back({kKioskFinanceItem});
+        name(kKioskNameItem);
+        if (another)
+            items.push_back({kBuyAnotherItem});
+        items.push_back({kKioskOpinionItem});
+        return items;
+    } else {
+        items.push_back({kDeleteItem});
+    }
+    if (another)
+        items.push_back({kBuyAnotherItem});
+    return items;
+}
+
+bool ParkScreen::openObjectMenu(const Park &park, size_t object, int x, int y, bool fromWindow) {
+    const std::vector<MenuItem> menu = objectMenu(park, object, fromWindow);
+    if (menu.empty())
+        return false;
+    std::vector<uint32_t> items;
+    for (const MenuItem &m : menu)
+        items.push_back(m.item);
+    const Attractions::Attraction *a = park.attractions().find(park.objects()[object].id);
+    _popup.open(nameOf(park, object), items, x, y,
+                {{25, std::to_string(a ? a->price : 0)}, {27, std::to_string(park.scrapValue(object))}});
+    for (size_t i = 0; i < menu.size(); ++i)
+        if (menu[i].greyed)
+            _popup.setGreyed(i);
+    return true;
+}
+
 void ParkScreen::openPromote(const Park &park, size_t kiosk) {
     std::vector<PromoteWindow::Entry> entries;
     for (size_t i = 0; i < park.objects().size(); ++i)
@@ -2186,63 +2281,14 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
         else
             screen.buyUpgrade().open(std::move(offers));
     };
-    auto objectItems = [&](size_t object) {
-        std::vector<uint32_t> items;
-        const Park::PlacedObject &o = park.objects()[object];
-        const Attractions::Attraction *a = park.attractions().find(o.id);
-        // An obstacle: the objectives, and, if it's the mission's, its solution.
-        if (a && a->obstacle) {
-            items.push_back(kViewObjectivesItem);
-            if (o.id == park.mission().obstacle && park.mission().needsSolution())
-                items.push_back(kProceedItem);
-            return items;
-        }
-        if (a && a->requiresWatering)
-            items.push_back(o.gardener ? kCancelGardenerItem : kCallGardenerItem);
-        const int queue = park.queueOf(object);
-        const bool ride = queue >= 0 && !park.queues()[size_t(queue)].kiosk;
-        if (ride) {
-            items.push_back(o.engineer ? kCancelEngineerItem : kCallEngineerItem);
-            items.push_back(kEditLineItem);
-            if (park.hasTrack(object)) {
-                items.push_back(kEditTrackItem);
-                if (!park.objects()[object].track.empty())
-                    items.push_back(kDeleteTrackItem);
-            }
-            if (park.levelOf(object, o.level + 1) || o.upgrading > 0 || photoKiosk || !park.addOnsFor(object).empty())
-                items.push_back(kBuyUpgradeItem);
-            items.push_back(o.open ? kCloseItem : kOpenItem);
-            items.push_back(kRideItem);
-            items.push_back(kFinanceSummaryItem);
-            items.push_back(kEditNameItem);
-            items.push_back(kOpinionItem);
-        } else if (queue >= 0 && a && a->infoDesk) {
-            items.push_back(kPromoteItem);
-            items.push_back(o.open ? kInfoCloseItem : kInfoOpenItem);
-            items.push_back(kInfoNameItem);
-        } else if (queue >= 0) {
-            items.push_back(o.open ? kKioskCloseItem : kKioskOpenItem);
-            items.push_back(kKioskFinanceItem);
-            items.push_back(kKioskNameItem);
-            items.push_back(kKioskOpinionItem);
-        }
-        if (a && canBuyAnother(*a))
-            items.push_back(kBuyAnotherItem);
-        items.push_back(kDeleteItem);
-        return items;
-    };
     // An object's menu at a point: its right click's, or its window's notes
     // button's (the second recording's, ch013 1:07).
-    auto openObjectMenu = [&](size_t object, int x, int y) {
-        const std::vector<uint32_t> items = objectItems(object);
-        if (items.empty())
+    auto openObjectMenu = [&](size_t object, int x, int y, bool fromWindow) {
+        if (!screen.openObjectMenu(park, object, x, y, fromWindow))
             return;
         menuObject = int(object);
         menuStaff = 0;
         menuLitter.reset();
-        const Attractions::Attraction *a = park.attractions().find(park.objects()[object].id);
-        screen.popup().open(screen.nameOf(park, object), items, x, y,
-                            {{25, std::to_string(a ? a->price : 0)}, {27, std::to_string(park.scrapValue(object))}});
     };
     for (;;) {
         Event ev;
@@ -2567,13 +2613,13 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                     else if (const int step = screen.kioskWindow().takeStep())
                         screen.stepAttraction(park, screen.kioskWindow().object(), step);
                     else if (screen.kioskWindow().takeMenu())
-                        openObjectMenu(screen.kioskWindow().object(), mouseX, mouseY);
+                        openObjectMenu(screen.kioskWindow().object(), mouseX, mouseY, true);
                 } else if (screen.attractionWindow().isOpen()) {
                     screen.attractionWindow().handle(ev, park);
                     if (const int step = screen.attractionWindow().takeStep())
                         screen.stepAttraction(park, screen.attractionWindow().object(), step);
                     else if (screen.attractionWindow().takeMenu())
-                        openObjectMenu(screen.attractionWindow().object(), mouseX, mouseY);
+                        openObjectMenu(screen.attractionWindow().object(), mouseX, mouseY, true);
                 } else if (screen.gateWindow().isOpen()) {
                     screen.gateWindow().handle(ev, park);
                 }
@@ -2758,13 +2804,12 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                     continue;
                 }
                 if (object >= 0) {
-                    const std::vector<uint32_t> items = objectItems(size_t(object));
-                    if (left && park.queueOf(size_t(object)) >= 0) {
+                    const bool hasMenu = !screen.objectMenu(park, size_t(object), false).empty();
+                    if (left && park.queueOf(size_t(object)) >= 0)
                         screen.openAttraction(park, size_t(object));
-                    } else if (!left && !items.empty()) {
-                        openObjectMenu(size_t(object), mouseX, mouseY);
-                    }
-                    if (left || !items.empty())
+                    else if (!left)
+                        openObjectMenu(size_t(object), mouseX, mouseY, false);
+                    if (left || hasMenu)
                         continue;
                 }
                 // The billboard outside the gates: the way to the next zone

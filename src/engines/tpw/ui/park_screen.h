@@ -127,6 +127,18 @@ public:
     PromoteWindow &promoteWindow() { return _promoteWindow; }
     /** Opens an attraction's window: an info kiosk's own, or the attraction window. */
     void openAttraction(const Park &park, size_t object);
+    /** An item of an object's menu (UITEXT's), greyed if it doesn't apply. */
+    struct MenuItem {
+        uint32_t item = 0;
+        bool greyed = false;
+    };
+    /**
+     * An object's right-click menu, as the game lists it.
+     * @param fromWindow opened from its window's notes button
+     */
+    std::vector<MenuItem> objectMenu(const Park &park, size_t object, bool fromWindow) const;
+    /** Opens an object's menu at a point. @return false if it has none */
+    bool openObjectMenu(const Park &park, size_t object, int x, int y, bool fromWindow);
     /** Opens the window of `from`'s next (`step` 1) or previous (-1) of its kind. */
     void stepAttraction(const Park &park, size_t from, int step);
     /** Opens "Select Attraction to Promote" for an info kiosk, on the one it promotes. */

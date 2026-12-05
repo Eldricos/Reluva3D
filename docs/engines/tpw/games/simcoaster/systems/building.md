@@ -182,9 +182,20 @@ clicked, the attraction's name over its items): "Call engineer",
 "Cancel called engineer", "Build/Edit line", "Buy upgrade", "Close",
 "Delete (scrap value: $500)", "Ride", "View financial summary", "Edit
 name", "Buy another (cost: $1000)", "View opinion summary" (`UITEXT` 524
-to 535). Opened low on the screen, from a window's notes button, it
-stands above the point instead, its foot there (`ch013` 1:07)
-*(confirmed)*; Reluva's does so wherever it won't fit below
+to 535), in that order, as the second recording's Shark Tank Reef
+(`ch011` 24:59) *(confirmed)*. Both of a pair are listed, the one that
+doesn't apply greyed, darker than the panel (about (34, 78, 119) where
+the others are pale): "Cancel called engineer" with no engineer called
+*(confirmed)*. "Open" stands for "Close" while it's shut; a track ride
+adds "Build/Edit track" and "Delete a section of track" (527, 528) after
+the line, the last greyed with no track laid *(inferred)*: their
+strings' order. Reluva greys "Buy upgrade" with nothing to buy and
+calling a gardener as it does an engineer *(guessed)*.
+
+Opened from a window's notes button, it's without "Close" and "Edit
+name" (`ch013` 1:07, 1:10) *(confirmed)*, the window having its door;
+and low on the screen it stands above the point, its foot there
+*(confirmed)*. Reluva's stands above wherever it won't fit below
 *(inferred)*. Reluva's has them all:
 
 - **Buy upgrade**, or cancel it while it's being made (127)
@@ -203,8 +214,10 @@ stands above the point instead, its foot there (`ch013` 1:07)
 - **View opinion summary**: below.
 
 A shop's and sideshow's menu has its own open, close, summary, name and
-opinion summary (547 to 551, 552 to 556); a plant's, call a gardener (583, 584); each, buy another
-and delete.
+opinion summary (547 to 551, 552 to 556); a plant's, calling and
+cancelling a gardener (583, 584); each, buy another and delete. Reluva
+orders them as a ride's: opening, delete, the summary, the name, buy
+another, the opinion summary *(guessed)*.
 
 The window, as the second recording's (`ch013` 31:00, Kinetic Energy;
 measured at 640 × 480) *(confirmed)*: `!window_s`, (90, 62), 515 × 296,

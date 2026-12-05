@@ -939,9 +939,7 @@ int cmdWindowShot(int argc, char **argv) {
         if (park.wageDemand())
             screen.wageDemand().open(park.wageDemand()->raise);
     } else if (which == "menu")
-        screen.popup().open(
-            screen.nameOf(park, ride), {524, 526, 529, 531, 532, 533, 534, 514, 516}, 260, 100,
-            {{25, std::to_string(park.attractions().find(1101)->price)}, {27, std::to_string(park.scrapValue(ride))}});
+        screen.openObjectMenu(park, ride, 260, 100, false);
     else if (which == "lab")
         screen.researchLab().open();
     else if (which == "projects")

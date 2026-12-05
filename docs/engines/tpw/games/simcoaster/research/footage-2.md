@@ -98,6 +98,10 @@ checked on the frames where they change Reluva.
 - **The windows' notes button** (`ch013` 1:07 to 1:10): it opens the
   attraction's menu, above the button; Buy upgrade from it takes the
   window's place ([building.md](../systems/building.md#its-window-and-menu)).
+- **An attraction's menu** (`ch011` 24:59, `ch013` 1:07, 1:10): every
+  item in the strings' order, the one of a pair that doesn't apply
+  greyed; from the notes button, without Close and Edit name
+  ([building.md](../systems/building.md#its-window-and-menu)).
 - **Hiring** (`ch007` 0:52, `ch008` 2:11): nothing charged; the window
   closes and the new hire is dropped on the path by hand, which Reluva
   doesn't do yet ([staff.md](../systems/staff.md)).
@@ -135,8 +139,5 @@ Behaviours:
   satisfaction.
 - Coasters (`ch005`, `ch006`, `ch011`, `ch012`): their building, the
   supports' yellow areas, the first-person cab: for phase 10.
-- An attraction's menu lists every item, those that don't apply greyed
-  ("Call engineer", "Build/Edit line" and others, `ch013` 1:07);
-  Reluva's lists only those that do.
 - "Wilbur's Wind Rush", § 10,000 in Land of Invention's Buy Ride list,
   and Polar Zone's "Depth Charge", § 11,500, match no settings file.

@@ -31,6 +31,10 @@ constexpr Color kChosenRow{106, 125, 150};
 constexpr Color kMenuTitle{236, 253, 255};
 constexpr Color kMenuItem{166, 193, 218};
 constexpr Color kMenuItemLit{255, 255, 255};
+// An item that doesn't apply, darker than the panel: the second
+// recording's "Cancel called engineer" (ch011 24:59, ch013 1:10), as the
+// HUD menus' greyed items.
+constexpr Color kMenuItemGreyed{40, 80, 115};
 
 constexpr std::array<const char *, 11> kButtonModels{
     "ui/b_minus.MD2",   "ui/b_plus.MD2",  "ui/b_door.MD2",   "ui/b_fire.MD2",    "ui/b_train.MD2",  "ui/b_okay.MD2",
@@ -806,6 +810,7 @@ void PopupMenu::open(std::string title, std::vector<uint32_t> items, int x, int 
     _title = std::move(title);
     _items = std::move(items);
     _labels.clear();
+    _greyed.clear();
     _x = x;
     _y = y;
     _lit = -1;
@@ -830,10 +835,15 @@ WindowResult PopupMenu::handle(const Event &ev) {
     if (!_open || (ev.type != EventType::kMouseMove && ev.type != EventType::kMouseDown))
         return WindowResult::kNone;
     _lit = -1;
+    bool onGreyed = false;
     for (size_t i = 0; i < _items.size(); ++i)
-        if (itemRect(i).contains(ev.mouseX, ev.mouseY))
-            _lit = int(i);
-    if (ev.type != EventType::kMouseDown)
+        if (itemRect(i).contains(ev.mouseX, ev.mouseY)) {
+            if (greyed(i))
+                onGreyed = true;
+            else
+                _lit = int(i);
+        }
+    if (ev.type != EventType::kMouseDown || (onGreyed && ev.button == MouseButton::kLeft))
         return WindowResult::kNone;
     _open = false;
     if (_lit < 0 || ev.button != MouseButton::kLeft)
@@ -852,7 +862,9 @@ void PopupMenu::draw(Surface &screen, const WindowKit &kit) const {
     for (size_t i = 0; i < _items.size(); ++i)
         kit.text(screen, p.x + kMenuIndent, itemRect(i).y + 2,
                  i < _labels.size() && !_labels[i].empty() ? _labels[i] : kit.ui(_items[i], _values),
-                 int(i) == _lit ? kMenuItemLit : kMenuItem);
+                 greyed(i)        ? kMenuItemGreyed
+                 : int(i) == _lit ? kMenuItemLit
+                                  : kMenuItem);
 }
 
 // The attraction's window.

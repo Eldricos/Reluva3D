@@ -172,7 +172,17 @@ public:
     void open(std::string title, std::vector<uint32_t> items, int x, int y, std::map<int, std::string> values = {});
     void close() { _open = false; }
     bool isOpen() const { return _open; }
-    /** Takes a mouse event; a click on an item chooses it, one elsewhere closes the menu. */
+    /** Greys an item that doesn't apply: shown, not chosen. */
+    void setGreyed(size_t item) {
+        _greyed.resize(_items.size());
+        if (item < _greyed.size())
+            _greyed[item] = true;
+    }
+    bool greyed(size_t item) const { return item < _greyed.size() && _greyed[item]; }
+    /**
+     * Takes a mouse event; a click on an item chooses it, one elsewhere
+     * closes the menu, one on a greyed item does nothing.
+     */
     WindowResult handle(const Event &ev);
     /** The item chosen, its string's number, and its place in the menu. */
     uint32_t chosen() const { return _chosen; }
@@ -193,6 +203,7 @@ private:
     std::string _title;
     std::vector<uint32_t> _items;
     std::vector<std::string> _labels; // by item; empty for its string
+    std::vector<bool> _greyed;        // by item
     std::map<int, std::string> _values;
     int _x = 0;
     int _y = 0;
