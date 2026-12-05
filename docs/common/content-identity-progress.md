@@ -2184,6 +2184,26 @@ non-cooperating writers. Fresh CI and targeted fault coverage
 remain necessary. Legacy migration publication internals and
 final decision reconciliation remain open.
 
+### R1 legacy migration publication review
+
+CI 47566760695 on 9d0c0ca failed only Code style: two lines
+in content_profile.cpp require formatting. Mechanical cleanup
+is deferred by owner direction, not waived for acceptance.
+
+7a7f5f0 rechecks the main snapshot after migration reservation
+inventory, rechecks the target lock before new profile
+publication, and requires committed activation state before
+adopting caller configuration and output. Reviewed explicit
+mapping, framed evidence, reservation conflicts, retired
+profiles, matching reserved profiles, revision readback and
+completed retry without reactivation. 9aa52bd adds five
+assertions for caller output fields, absent selection and
+reserved state after activation serialization failure.
+
+Fresh CI is required. Final decision reconciliation and
+platform/owner dispositions remain open. These targeted
+checks do not establish non-cooperating writer exclusion.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
