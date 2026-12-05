@@ -1415,6 +1415,58 @@ and alias limits, D5 deletion scope and D8 runtime enforcement
 remain explicit acceptance review items. Group F and the Group E
 evidence gaps remain open.
 
+### R1 Group F review and consolidated closure checklist
+
+The governing R1 owner review (not the earlier Phase 1 Group F)
+defines eight process and acceptance decisions. Review disposition:
+
+| Decision | Evidence | Remaining obligation |
+|---|---|---|
+| F1 | R1.1-R1.6 ledger checkpoints and focused correction commits | Finish identified corrections |
+| F2 | 48-row fixture index and Groups A-E assertion ranges | Earlier historical commit attribution and exact coverage gaps |
+| F3 | P 357-443, 639-692, 794-825, 909-1078 | Synthetic failure matrix executed; no universal power-loss claim |
+| F4 | CI 2449 identity, profile and transfer suites; T 250-275 | Add focused portable regressions below |
+| F5 | CI 2449 Linux and Windows 262/262 each | macOS not verified; explicit owner disposition required |
+| F6 | a9e8259 passing candidate and correction history | Correct E5 before closure; R7 mechanical work remains later |
+| F7 | Governing R1 baseline and later-package handoff | Preserve boundaries; no R2 before acceptance |
+| F8 | Candidate acceptance report at 5fe7489 | Corrections, traceability, residual review and explicit approval pending |
+
+P and T refer to the pinned a9e8259 profile and transfer test sources.
+All 48 decisions have now undergone a first evidence review. This is
+not a declaration of complete verification or acceptance.
+
+#### Consolidated correction and acceptance checklist
+
+- E5: confirmed shared-contract gap. R1.5 step 3 expressly requires
+  manifestless evidence hints and explicit confirmation. The current
+  proposal returns kManifestless without candidates. Add conservative
+  descriptive hints from compatible catalog entries without treating
+  them as exact matches, selecting a slot or granting authorization.
+  Native discovery hints and fingerprints remain R2/R6 respectively.
+- E1: inspect portable metadata encoding and prohibited field handling;
+  add exclusion regression and correct any confirmed defect. Do not
+  claim arbitrary inert metadata is an authorization mechanism.
+- E2: add missing-copy export regression using associated retained
+  registry metadata and explicit lastKnown uncertainty.
+- E4: add unique exact proposal regression and verify that explicit
+  selection is still required.
+- B2: finish per-format limit and reference-bound evidence review.
+- F2: complete historical implementation attribution where earlier
+  rows have only source locators; distinguish correction checkpoints
+  from original implementation.
+- F5: record platform-specific checks and obtain explicit macOS
+  disposition; no skip is a pass.
+- Reverify corrected source and documentation; retain existing
+  regressions and report exact CI candidate.
+- Present remaining filesystem, coordination, inventory, deletion
+  and runtime limits for owner disposition, then request explicit
+  R1 closure. No R2 or Phase 2 advancement.
+
+The E5 correction is required by the existing accepted plan, not
+a new design request. The exact descriptive matching rule remains
+an implementation choice to document and test. No source changes
+are made in this review commit.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
