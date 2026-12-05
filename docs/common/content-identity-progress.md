@@ -1962,6 +1962,31 @@ progress and 47538773179 was queued at inspection. The
 Windows profile exception and full candidate verification
 remain open.
 
+### R1 verified post-regression candidate
+
+CI 47544563991 on 688009c completed successfully: 21 jobs
+passed, macOS and Commits skipped. Windows job 145750161015
+and Linux job 145750160881 reported zero failures out of
+262 CTest entries, including content identity, profile and
+transfer. Code style job 145750160677 reported zero of 1393
+files needing formatting. Docs, template and all 15 standalone
+engine jobs passed.
+
+Formatting run 47539254580 published 8a746c0. Earlier CI
+47539254604 executed all 52 profile cases without functional
+assertion failures, but strict post-case cleanup introduced
+failures in profile domain quarantine and Windows msvcrt
+fixtures. Commit 688009c restored best-effort cleanup with
+case-specific warnings, retaining fatal setup errors and
+exception reporting. The cleanup limitations are not resolved
+by the green result. Commit 9a7fe5d aligns the header contract.
+
+The original Windows profile process exception did not recur.
+This is verified candidate evidence, not proof of its precise
+root cause or universal filesystem behavior. Native macOS,
+privileged Windows metadata, remaining owner dispositions
+and final R1 acceptance remain open.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
