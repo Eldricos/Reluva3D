@@ -89,6 +89,9 @@ private:
     std::vector<Action> approaching(uint64_t frame, const Battle::Object &player,
                                     const std::vector<Battle::Object> &ships,
                                     const std::vector<Battle::Object> &asteroids);
+    /** Following and firing on this enemy, one of so many hostile. */
+    std::vector<Action> fight(uint64_t frame, const Battle::Object &player, const Battle::Object &target,
+                              size_t hostile);
     /** What to do now to capture the ship approached. */
     std::vector<Action> capturing(uint64_t frame, const Battle::Object &player,
                                   const std::vector<Battle::Object> &ships);
@@ -112,7 +115,8 @@ private:
     uint64_t _nextFire = 0;
     uint64_t _nextFollow = 0;
     uint64_t _nextSpeed = 0;
-    uint64_t _nextPhoton = 0;
+    float _peakCharge = 0;   ///< the phasers' most charge since they last fired
+    uint64_t _peakSince = 0; ///< the frame that charge was reached
     int _followed = -1;
     uint64_t _alertCheck = 0; ///< the frame to see whether red alert took; 0 once seen
     float _alertCharge = 0;   ///< the phasers' charge when red alert was pressed

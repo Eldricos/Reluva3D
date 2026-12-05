@@ -95,8 +95,10 @@ frame left the speed at 1):
   mounts and the program's range tables
   ([ship-systems.md](ship-systems.md#the-weapons-reach)): photons with
   the target within 90 degrees of the bow (the frigate's tubes bear
-  forward) and range 31, every 240 frames as they arm; phasers when
-  they're three-quarters charged and the target within their reach
+  forward) and range 31, once a tube is armed
+  ([ship-systems.md](ship-systems.md#arming-photons)); phasers when
+  they're three-quarters charged, or two-fifths and not charging further
+  for 120 frames, and the target within their reach
   (76 for Ph-1), wherever it bears, since the game fires only the
   mounts whose arcs hold it. Weapons whose reach isn't known are fired
   at any range.
@@ -124,7 +126,11 @@ frame left the speed at 1):
 - Told to capture a ship (`-capture`), it approaches it the same way,
   then targets and follows it, closing as an escort closes (at its
   speed, 0.5 more for each unit of range beyond 3), and within range 3
-  engages the tractor beam: J, then the panel's ENGAGE at (57, 380). It
+  engages the tractor beam: J, then the panel's ENGAGE at (57, 380).
+  First it fights the ship's guards, the enemies that move and aren't
+  of the ship's team, nearest first, wherever they are: within 40 of
+  the freighter, a cruiser that chased the battleship off dropped out
+  of the count and the capture went on under its fire. It
   holds it there, the helm still following. It doesn't board: on Nor
   Iron Bars A Cage the prison freighter was destroyed every time it was
   boarded (see [hosting.md](hosting.md)). Nor does it tow the ship away
@@ -149,6 +155,7 @@ What it did, played, as it was changed:
 | Nor Iron Bars A Cage, a battleship (F-BB) boarding the prison freighter (FSPh-126), with the tractor beam or without, its shield facing first brought down by phasers | Not tried | Lost at 3:33, three boardings in (the security officer's CAPTURE, its CONTROLLING RACE gauge's defenders 4 to 2): the freighter's health 0.78 to 0.39, then destroyed; the other freighter boarded the same way, the same |
 | The same, the tractor beam only, held | Not tried | Lost at 5:52: the freighter held at range 0.5 to 3, but the two ISC cruisers (I-CA) wore the battleship down from 0.77 to nothing |
 | The same, towing it, the helm following it | Not tried | Lost at 9:47: towed at speed 19 to 28, the beam holding, to (-122, 1417), 83 short of the map's side, and worn down there. The clicks didn't steer it: clicked toward the east side, another run went south, toward the planet the freighter was bound for |
+| The same, fighting the two cruisers first | Not tried | Lost each time, five runs, in about 6,000 frames: the battleship from 0.82 to nothing, the cruisers at 0.96 to 1.00, astern of it most of the fight, 90 damage done to 747 taken. Slowing to close at the cruisers' speed (5 to 9) rather than full speed, firing phasers stalled at two-thirds charge, and photons as they armed made no difference |
 | The same, the helm put to maneuvering to steer by clicks | Not tried | The beam let go at once, engaged before the change or after, the beam's strength full or at 60%; with nothing targeted (DeSelect) it let go too |
 
 Towing, the clicks went wrong in two ways besides: with a target held
@@ -253,10 +260,11 @@ I-POLs.
 ## Open questions
 
 - How the AI's ships fight: the pilot's turns win against one raider,
-  not yet against two, nor against Promises to Keep's police ships.
-- Whether a photon tube's arming can be read: +0x3c of a tube fell from
-  3.97 to 0 over a fight, against 4 at +0x38, which doesn't fit arming;
-  until it's known, photons are fired every 240 frames.
+  not yet against two, nor against Promises to Keep's police ships, nor
+  a battleship against Nor Iron Bars A Cage's two ISC cruisers, which
+  kept astern of it out of its photons' arcs. Nor is it known whether
+  the fire key launches drones: the battleship's three racks held
+  nothing to show it.
 - Promises to Keep's delivery: a battleship lived to the colony but
   never came inside the circle the freighter keeps, and running in from
   outside it was fatal. Whether the frigate's delivery worked because
@@ -269,8 +277,8 @@ I-POLs.
   while it does isn't known: following keeps the beam and drifts,
   maneuvering lets it go. Whether HelmOrbit, the high-energy turns, or
   coming at the freighter from the right side before the beam is
-  engaged would do; and whether the cruisers have to be fought first,
-  as they wore a battleship down in five minutes.
+  engaged would do. The cruisers can't be fought off yet (above), so a
+  tow would have to outrun them: they kept to speed 5 to 9.
 - The helm panel's arrows are high-energy turns (its hint: "Left High
   Energy Turn"), each lowering the "chance for HET" (100 to 69.4), so
   they aren't used to steer; the keys for them (`HetLeft`,

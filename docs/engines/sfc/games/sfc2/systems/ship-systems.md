@@ -287,6 +287,20 @@ other weapons have tables of their own (0x7c5460 and 0x7c5564 among
 the disruptor and plasma code, 0x7c4e78, 0x7c5d4c) whose weapons
 aren't tied to them yet.
 
+### Arming photons
+
+A photon tube fires only once the energy it holds, at +0x3c, has
+reached what its shot takes, at +0x38: the tube's readiness test
+(0x4cf62b) answers 8, not ready, while it's short (0x4cf64d). Setting
+the way it's fired (0x4cf734) puts 4 there for a shot as it comes or a
+proximity shot, and 8 for an overload, with 2 or 4 at +0xd8
+*(from the code)*. Surveyed on Nor Iron Bars A Cage, an F-BB's five
+tubes each held 4 at +0x38; armed, +0x3c stood at 4 until the tube
+fired, then fell to 0 and climbed again, about 1.6 every 1,000 frames
+in a fight, so some 2,500 frames to arm *(confirmed)*. Two of the
+tubes stayed armed from frame 17,000 to 20,000 with the ISC cruisers
+astern, out of their arcs.
+
 ### The shields on the display
 
 The ship display draws each facing as a gauge of seven dots, not a dot

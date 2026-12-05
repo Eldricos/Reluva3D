@@ -56,6 +56,8 @@ public:
         int shieldMax[6] = {};
         /** The weapons on its mounts, by their number in the shiplist's weapons (0 Phot ... 33 Ph1). */
         std::vector<int> weapons;
+        /** Its photon tubes holding the energy their next shot takes. */
+        int photonsArmed = 0;
         /**
          * How its team stands to the player's, as the game reckons it
          * (0x424fbf): 1 the player's own, 2 allied, 5 neutral (a peace

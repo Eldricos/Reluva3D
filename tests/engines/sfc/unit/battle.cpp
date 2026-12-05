@@ -64,8 +64,9 @@ struct Fixture {
         writeFloat(cpu, a + 0xa0, 0.0f);
         cpu.write32(kWorld + 0x30 + 4 * uint32_t(id), a);
     }
-    // The player's shields, nine boxes a facing, and weapons on its mounts.
-    void arm(const int (&shield)[6], const std::vector<int> &weapons) {
+    // The player's shields, nine boxes a facing, and weapons on its mounts,
+    // the photon tubes holding what a shot takes or nothing.
+    void arm(const int (&shield)[6], const std::vector<int> &weapons, bool armed = true) {
         const uint32_t systems = cpu.read32(cpu.read32(kWorld + 0x30 + 4 * 1024) + 0xac8);
         const uint32_t group = allocate(0x80);
         cpu.write32(systems + 0x584 + 4 * 28, group);
@@ -76,8 +77,10 @@ struct Fixture {
             cpu.write32(group + 0x5c + 4 * i, facing);
         }
         for (uint32_t i = 0; i < weapons.size(); ++i) {
-            const uint32_t mount = allocate(0x20);
+            const uint32_t mount = allocate(0x40);
             cpu.write32(mount + 0xc, uint32_t(weapons[i]));
+            writeFloat(cpu, mount + 0x38, 4.0f);
+            writeFloat(cpu, mount + 0x3c, armed ? 4.0f : 1.5f);
             cpu.write32(systems + 0x584 + 4 * (52 + i), mount);
         }
     }
@@ -191,6 +194,22 @@ void testReach() {
     CHECK(pressed(fly(phasers, 20), 'z'));
 }
 
+// A photon tube is fired once armed, at an enemy ahead and in reach, and
+// not before.
+void testPhotonArmed() {
+    const int whole[6] = {0x480, 0x480, 0x480, 0x480, 0x480, 0x480};
+    Fixture f;
+    f.arm(whole, {0, 0}, false);
+    CHECK(sfc::Battle(f.cpu).object(1024).photonsArmed == 0);
+    sfc::Pilot arming(f.cpu);
+    CHECK(!pressed(fly(arming, 20), 'z'));
+    Fixture g;
+    g.arm(whole, {0, 0});
+    CHECK(sfc::Battle(g.cpu).object(1024).photonsArmed == 2);
+    sfc::Pilot armed(g.cpu);
+    CHECK(pressed(fly(armed, 20), 'z'));
+}
+
 // An enemy close astern: the aft shield reinforced, the speed lowered to
 // turn tighter, and no photon fired, its tubes bearing forward.
 void testAstern() {
@@ -290,6 +309,7 @@ static const reluva::test::Suite
                                   {"pilot", [](const std::filesystem::path &) { testPilot(); }},
                                   {"weaker shield", [](const std::filesystem::path &) { testWeakerShield(); }},
                                   {"reach", [](const std::filesystem::path &) { testReach(); }},
+                                  {"photon armed", [](const std::filesystem::path &) { testPhotonArmed(); }},
                                   {"astern", [](const std::filesystem::path &) { testAstern(); }},
                                   {"clear course", [](const std::filesystem::path &) { testClearCourse(); }},
                                   {"capture", [](const std::filesystem::path &) { testCapture(); }},

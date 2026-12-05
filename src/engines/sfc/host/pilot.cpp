@@ -80,8 +80,8 @@ constexpr int kEngageY = 380;
 constexpr float kTractorReach = 3.0f;
 
 // It fires photons with the target within kFireArc degrees of the bow
-// (the frigate's tubes bear forward) and their reach, every kPhotonEvery
-// frames, as they arm; phasers whenever they're at least kVolley charged
+// (the frigate's tubes bear forward) and their reach, once a tube is
+// armed; phasers whenever they're at least kVolley charged
 // and it's within their reach, wherever it bears: the game fires only the
 // mounts whose arcs hold it. Firing phasers at every
 // chance left a damaged frigate's at a quarter, its shots soaked by a
@@ -89,7 +89,11 @@ constexpr float kTractorReach = 3.0f;
 // raiders are faster.
 constexpr float kFireArc = 90.0f;
 constexpr float kVolley = 0.75f;
-constexpr uint64_t kPhotonEvery = 240;
+// Phasers whose charge hasn't risen in kChargeStalled frames fire at
+// kLeastVolley: Iron Cage's battleship's stopped at two thirds, short of
+// power, and it waited.
+constexpr float kLeastVolley = 0.4f;
+constexpr uint64_t kChargeStalled = 120;
 // Presses the game is given time to answer before the same again: a shot,
 // a change of target, a turn the follow begins, a step of speed.
 constexpr uint64_t kFireSettle = 30;
@@ -203,13 +207,18 @@ void Pilot::fire(uint64_t frame, const Battle::Object &player, const Battle::Obj
     }
     const Reach r = reach(player);
     const float charge = player.phaserCapacity > 0 ? player.phaserCharge / player.phaserCapacity : 1.0f;
-    const bool photons = std::fabs(bearing) <= kFireArc && (r.unknown || range <= r.photons) && frame >= _nextPhoton;
-    const bool phasers = (r.unknown || range <= r.phasers) && charge >= kVolley;
+    const bool photons = std::fabs(bearing) <= kFireArc && (r.unknown || range <= r.photons) && player.photonsArmed > 0;
+    if (player.phaserCharge > _peakCharge) {
+        _peakCharge = player.phaserCharge;
+        _peakSince = frame;
+    }
+    const bool full = charge >= kVolley || (charge >= kLeastVolley && frame >= _peakSince + kChargeStalled);
+    const bool phasers = (r.unknown || range <= r.phasers) && full;
     if (frame >= _nextFire && (photons || phasers)) {
         _nextFire = frame + kFireSettle;
-        if (photons)
-            _nextPhoton = frame + kPhotonEvery;
         out.push_back(press(kFire));
+        if (phasers)
+            _peakCharge = 0;
     }
 }
 
@@ -409,6 +418,22 @@ std::vector<Pilot::Action> Pilot::capturing(uint64_t frame, const Battle::Object
     const Battle::Object *prize = named(ships, _capture);
     if (!prize)
         return out;
+    // Its guards first: the nearest enemy that moves and isn't of its own team.
+    // Within a range of the prize lost Iron Cage's cruisers as they chased the
+    // battleship off, and bases and satellites don't follow it.
+    const Battle::Object *guard = nullptr;
+    size_t guards = 0;
+    for (const Battle::Object &s : ships)
+        if (s.hostile() && s.slot != prize->slot && s.maxSpeed > 0) {
+            ++guards;
+            if (!guard || Battle::range(player, s) < Battle::range(player, *guard))
+                guard = &s;
+        }
+    if (guard) {
+        if (aim(frame, player, *guard, out))
+            return out;
+        return fight(frame, player, *guard, guards);
+    }
     if (aim(frame, player, *prize, out))
         return out;
     const float range = Battle::range(player, *prize);
@@ -422,6 +447,38 @@ std::vector<Pilot::Action> Pilot::capturing(uint64_t frame, const Battle::Object
     std::snprintf(line, sizeof line, "pilot: health %.2f, capturing %d (health %.2f) at range %.1f, %s, at %.0f %.0f",
                   double(player.health), prize->id, double(prize->health), double(range),
                   _tractored ? "tractored" : "closing", double(player.x), double(player.y));
+    if (_lastNote != line)
+        _note = _lastNote = line;
+    return out;
+}
+
+std::vector<Pilot::Action> Pilot::fight(uint64_t frame, const Battle::Object &player, const Battle::Object &target,
+                                        size_t hostile) {
+    std::vector<Action> out;
+    const float range = Battle::range(player, target);
+    const float bearing = bearingOf(player, target);
+
+    if ((target.id != _followed || std::fabs(bearing) > kOffCourse) && frame >= _nextFollow) {
+        _followed = target.id;
+        _nextFollow = frame + kFollowSettle;
+        out.push_back(press(kFollow));
+    }
+    const float wanted =
+        range < kCloseIn && std::fabs(bearing) > kTurnArc ? kTurnSpeed * player.maxSpeed : player.maxSpeed;
+    if (std::fabs(player.speed - wanted) > 0.5f && frame >= _nextSpeed) {
+        _nextSpeed = frame + kSpeedSettle;
+        out.push_back(press(player.speed < wanted ? kFaster : kSlower));
+    }
+    fire(frame, player, target, out);
+    // The shields in boxes, forward first and round to the right.
+    char line[240];
+    std::snprintf(line, sizeof line,
+                  "pilot: ship %d health %.2f phasers %.0f/%.0f shields %d %d %d %d %d %d, target %d health %.2f at "
+                  "range %.0f bearing %.0f, %zu hostile",
+                  player.id, double(player.health), double(player.phaserCharge), double(player.phaserCapacity),
+                  player.shield[0] / 128, player.shield[1] / 128, player.shield[2] / 128, player.shield[3] / 128,
+                  player.shield[4] / 128, player.shield[5] / 128, target.id, double(target.health), double(range),
+                  double(std::round(bearing / 10.0f) * 10.0f), hostile);
     if (_lastNote != line)
         _note = _lastNote = line;
     return out;
@@ -498,33 +555,7 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
     if (!target)
         return out;
 
-    const float range = Battle::range(*player, *target);
-    const float bearing = bearingOf(*player, *target);
-
-    if ((target->id != _followed || std::fabs(bearing) > kOffCourse) && frame >= _nextFollow) {
-        _followed = target->id;
-        _nextFollow = frame + kFollowSettle;
-        out.push_back(press(kFollow));
-    }
-    const float wanted =
-        range < kCloseIn && std::fabs(bearing) > kTurnArc ? kTurnSpeed * player->maxSpeed : player->maxSpeed;
-    if (std::fabs(player->speed - wanted) > 0.5f && frame >= _nextSpeed) {
-        _nextSpeed = frame + kSpeedSettle;
-        out.push_back(press(player->speed < wanted ? kFaster : kSlower));
-    }
-    fire(frame, *player, *target, out);
-    // The shields in boxes, forward first and round to the right.
-    char line[240];
-    std::snprintf(line, sizeof line,
-                  "pilot: ship %d health %.2f phasers %.0f/%.0f shields %d %d %d %d %d %d, target %d health %.2f at "
-                  "range %.0f bearing %.0f, %zu hostile",
-                  playerId, double(player->health), double(player->phaserCharge), double(player->phaserCapacity),
-                  player->shield[0] / 128, player->shield[1] / 128, player->shield[2] / 128, player->shield[3] / 128,
-                  player->shield[4] / 128, player->shield[5] / 128, target->id, double(target->health), double(range),
-                  double(std::round(bearing / 10.0f) * 10.0f), foes.size());
-    if (_lastNote != line)
-        _note = _lastNote = line;
-    return out;
+    return fight(frame, *player, *target, foes.size());
 }
 
 } // namespace reluva::sfc

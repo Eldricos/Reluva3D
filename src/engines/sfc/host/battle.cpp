@@ -37,6 +37,7 @@ constexpr uint32_t kShieldGroup = 28;
 constexpr uint32_t kFacings = 0x5c;
 constexpr uint32_t kFirstMount = 52;
 constexpr uint32_t kMounts = 25;
+constexpr int kPhoton = 0;
 
 } // namespace
 
@@ -104,8 +105,14 @@ Battle::Object Battle::object(int id) const {
                     }
             for (uint32_t i = 0; i < kMounts; ++i)
                 if (const uint32_t mount = _cpu.read32(systems + kSystemSlots + 4 * (kFirstMount + i));
-                    mount && _cpu.valid(mount, 0x10))
+                    mount && _cpu.valid(mount, 0x40)) {
                     o.weapons.push_back(static_cast<int>(_cpu.read32(mount + 0xc)));
+                    // A tube fires once what it holds (+0x3c) reaches what the
+                    // shot takes (+0x38): 4, or 8 overloaded (0x4cf64d, 0x4cf776).
+                    const float needs = readFloat(mount + 0x38);
+                    if (o.weapons.back() == kPhoton && needs > 0 && readFloat(mount + 0x3c) >= needs)
+                        ++o.photonsArmed;
+                }
         }
     }
     return o;
