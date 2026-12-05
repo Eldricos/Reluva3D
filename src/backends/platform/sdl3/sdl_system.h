@@ -311,6 +311,8 @@ private:
     std::string _titleLanguage;
     std::string _titleVersion;
     std::string _lastWindowTitle;
+    std::string _fallbackGameTitle;
+    uint64_t _pauseFailureUntil = 0;
     uint64_t _fpsSampleStart = 0;
     unsigned _fpsFrames = 0;
     unsigned _titleFps = 0;

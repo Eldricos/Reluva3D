@@ -75,6 +75,8 @@ public:
                 }
             }
 
+            if (!running)
+                break;
             const uint64_t t = _sys.getMillis() - start;
             drawFrame(t);
             _sys.updateScreen(_screen);
@@ -168,6 +170,12 @@ public:
 
     // The testbed needs no files; the launcher starts it directly.
     std::vector<DetectedGame> detect(const std::filesystem::path &) const override { return {}; }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &) const override {
+        GameplayCapabilities caps;
+        caps.manualPause = true;
+        return caps;
+    }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &) const override {
         return std::make_unique<TestbedEngine>(system);

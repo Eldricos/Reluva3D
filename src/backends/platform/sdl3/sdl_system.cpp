@@ -221,6 +221,8 @@ void SdlSystem::resetForLauncher() {
     _screenshotRequested = false;
     _titleName.clear();
     _lastWindowTitle.clear();
+    _fallbackGameTitle.clear();
+    _pauseFailureUntil = 0;
     _fpsReady = false;
     _fpsFrames = 0;
     _focusPaused = false;
@@ -367,8 +369,10 @@ void SdlSystem::updateScreen(const Surface &surface) {
 }
 
 void SdlSystem::setWindowTitle(const std::string &title) {
-    if (_titleName.empty())
-        SDL_SetWindowTitle(_window, title.c_str());
+    if (_titleName.empty()) {
+        _fallbackGameTitle = title;
+        updateGameWindowTitle();
+    }
 }
 
 void SdlSystem::setGameWindowTitle(std::string name, std::string expansion, std::string language, std::string version) {
@@ -384,15 +388,17 @@ void SdlSystem::setGameWindowTitle(std::string name, std::string expansion, std:
 }
 
 void SdlSystem::updateGameWindowTitle() {
-    if (_titleName.empty())
+    if (!_window || (_titleName.empty() && _fallbackGameTitle.empty()))
         return;
-    std::string title = _titleName;
+    std::string title = _titleName.empty() ? _fallbackGameTitle : _titleName;
     if (!_titleExpansion.empty())
         title += " - " + _titleExpansion;
     if (_display.titleLanguage && !_titleLanguage.empty())
         title += " - " + _titleLanguage;
     if (_display.titleVersion && !_titleVersion.empty())
         title += " - Version " + _titleVersion;
+    if (_pauseFailureUntil && SDL_GetTicks() < _pauseFailureUntil)
+        title += " - Pause unavailable (game still running)";
     if (_focusPaused)
         title += _manualPaused ? " - Paused (Pause/Break to resume)" : " - Paused (focus lost)";
     if (!_focusPaused && _display.titleFps && _fpsReady && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_FULLSCREEN))
@@ -527,7 +533,28 @@ void SdlSystem::presentPausedFrame() {
 bool SdlSystem::waitForFocus(Event &out) {
     // The engine already received FocusLost, so it can release held input.
     _focusLostPending = false;
-    if (_pauseHandshake && !_pauseHandshake(true)) {
+    bool acknowledged = true;
+    if (_pauseHandshake) {
+        try {
+            acknowledged = _pauseHandshake(true);
+        } catch (const std::exception &err) {
+            SDL_Log("Pause handshake failed: %s", err.what());
+            acknowledged = false;
+        } catch (...) {
+            acknowledged = false;
+        }
+    }
+    if (!acknowledged) {
+        // Cancel even a partially completed request before restoring input.
+        if (_pauseHandshake) {
+            try {
+                _pauseHandshake(false);
+            } catch (...) {
+                SDL_Log("Could not cancel game suspension request");
+            }
+        }
+        _pauseFailureUntil = SDL_GetTicks() + 3000;
+        updateGameWindowTitle();
         _manualPaused = false;
         SDL_Log("Game worker did not acknowledge suspension; gameplay continues");
         _controllerFocusLost = _window && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS);
@@ -537,6 +564,7 @@ bool SdlSystem::waitForFocus(Event &out) {
         out.type = EventType::kFocusGained;
         return true;
     }
+    _pauseFailureUntil = 0;
     {
         std::lock_guard lock(_pauseClockMutex);
         _pauseClock.suspend(SDL_GetTicks());
@@ -732,6 +760,10 @@ uint16_t SdlSystem::deliveredModifiers() const {
 }
 
 bool SdlSystem::pollEvent(Event &out) {
+    if (_pauseFailureUntil && SDL_GetTicks() >= _pauseFailureUntil) {
+        _pauseFailureUntil = 0;
+        updateGameWindowTitle();
+    }
     if (_modalRecovery) {
         out = {};
         if (_modalRecovery == 2) {

@@ -30,14 +30,28 @@ void testPauseGate(const fs::path &) {
             std::this_thread::yield();
         }
     });
-    const bool parked = gate.suspend(2s);
-    CHECK(parked);
-    CHECK(freezes == 1 && thaws == 0);
-    gate.resume();
-    // Close must wake a parked worker and reject all later requests.
+    // Collect observations before assertions so a failed assertion cannot
+    // destroy a joinable thread or leave a worker parked.
+    bool allParked = true;
+    bool balanced = true;
+    for (unsigned i = 1; i <= 20; ++i) {
+        const bool parked = gate.suspend(2s);
+        allParked &= parked;
+        balanced &= freezes == i && thaws == i - 1;
+        if (!parked)
+            break;
+        gate.resume();
+    }
+    const bool finalParked = gate.suspend(2s);
+    const bool duplicateParked = gate.suspend(2s);
+    const auto frozen = freezes.load();
     stop = true;
-    gate.close();
+    gate.close(); // shutdown while acknowledged, not after resume
     worker.join();
+    CHECK(allParked);
+    CHECK(balanced);
+    CHECK(finalParked && duplicateParked);
+    CHECK(frozen == 21);
     CHECK(freezes == thaws);
     CHECK(!gate.suspend(1ms));
 }

@@ -16,14 +16,22 @@ namespace reluva::x86 {
 class PauseGate {
 public:
     /** Request suspension and wait for the worker to acknowledge it.
+     * Suspend/resume are called by one controller thread.
      * A timed-out request is withdrawn; it cannot suspend a later checkpoint.
      */
     bool suspend(std::chrono::milliseconds timeout) {
         std::unique_lock lock(_mutex);
         if (_closed)
             return false;
+        const auto deadline = std::chrono::steady_clock::now() + timeout;
+        // Do not acknowledge a new request using the previous parked state.
+        if (!_requested && _parked &&
+            !_changed.wait_until(lock, deadline, [&] { return !_parked || _closed; }))
+            return false;
+        if (_closed)
+            return false;
         _requested = true;
-        if (!_changed.wait_for(lock, timeout, [&] { return _parked || !_requested || _closed; })) {
+        if (!_changed.wait_until(lock, deadline, [&] { return _parked || !_requested || _closed; })) {
             _requested = false;
             _changed.notify_all();
             return false;

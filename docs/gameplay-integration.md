@@ -1477,3 +1477,15 @@ joining the host. Scaled NFS timing follows suspended virtual elapsed time;
 instruction-based deterministic timing does not advance while parked.
 These changes require live verification of input delivery, native waits,
 audio, offline network exclusion and both retail games.
+
+Manual pause applicability review is complete for the 13 engines. Birth of
+the Federation supports suspension in its currently implemented local menus
+only (strategy gameplay and multiplayer are not implemented). Testbed
+exposes pause for clock, rendering and audio diagnostics. New Worlds remains
+viewer-only and does not advertise gameplay pause. The cooperative gate now
+waits for the previous thaw before acknowledging a new request, and tests
+exercise twenty consecutive cycles, repeated requests and close while parked.
+SDL reports a failed handshake in the window title for three seconds and
+attempts to cancel partially completed requests. Native long-running waits
+still may time out; actual retail audio and network certification remain
+pending. No claim is made of full gameplay support for unfinished engines.
