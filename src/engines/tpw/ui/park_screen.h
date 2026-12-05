@@ -157,6 +157,8 @@ public:
     GameMenu &gameMenu() { return _gameMenu; }
     ParkMapWindow &parkMap() { return _parkMap; }
     OverviewMapWindow &overviewMap() { return _overviewMap; }
+    /** Opens the Overview Map on the park's world, with the worlds as they stand and the current objective. */
+    void openOverviewMap(const Park &park);
     SaveLoadWindow &saveLoad() { return _saveLoad; }
     OptionsWindow &optionsWindow() { return _optionsWindow; }
     /**
@@ -385,6 +387,7 @@ private:
     GameMenu _gameMenu;
     ParkMapWindow _parkMap;
     OverviewMapWindow _overviewMap;
+    bool _overviewRead = false;
     SaveLoadWindow _saveLoad;
     OptionsWindow _optionsWindow;
     GameOptions _options;

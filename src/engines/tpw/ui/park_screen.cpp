@@ -190,6 +190,7 @@ constexpr uint32_t kDeleteTrackItem = 528;
 // "Incomplete Track", "Invalid Track": what laying track comes to, left
 // unfinished or stopped (the Coaster Design Kit's titles; guessed).
 constexpr uint32_t kIncompleteTrackText = 58;
+constexpr uint32_t kCurrentObjectiveText = 492;
 constexpr uint32_t kInvalidTrackText = 60;
 constexpr uint32_t kOpenItem = 530;
 constexpr uint32_t kCloseItem = 531;
@@ -500,6 +501,11 @@ Error ParkScreen::load(const SearchSet &files, const Park &park) {
     _hireRead = !_hire.load(files, park.folder());
     _kitRead = !_kit.load(files);
     _parkMap.load(files, park.folder());
+    // Once: the globe's the front end's, the same in every world.
+    if (!_overviewRead) {
+        _overviewMap.load(files);
+        _overviewRead = true;
+    }
     // A world without its advisor goes without.
     _advisor = Advisor();
     if (_advisor.load(files, park.folder()))
@@ -1682,6 +1688,19 @@ int ParkScreen::billboardWorld(const Park &park) const {
     return -1;
 }
 
+// "Current Objective : {24}, {5}": the next mission's name and world;
+// with none left, the last.
+void ParkScreen::openOverviewMap(const Park &park) {
+    const std::vector<Park::Mission> &missions = park.missions();
+    std::string objective;
+    if (!missions.empty()) {
+        const size_t next = size_t(std::clamp(park.progress(), 0, int(missions.size()) - 1));
+        objective = _kit.ui(kCurrentObjectiveText,
+                            {{24, _kit.operation(int(next))}, {5, _kit.worldName(missions[next].theme)}});
+    }
+    _overviewMap.open(worlds(park), park.theme(), objective);
+}
+
 std::vector<OverviewMapWindow::World> ParkScreen::worlds(const Park &park) const {
     // Land of Invention, Polar Zone, Arabian Nights, as the globe has them.
     constexpr std::array<int, 3> kGlobeOrder{1, 2, 0};
@@ -2826,7 +2845,7 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
         if (choice == kParkMapItem)
             screen.parkMap().open(cameraCell);
         if (choice == kOverviewMapItem)
-            screen.overviewMap().open(screen.worlds(park), park.theme());
+            screen.openOverviewMap(park);
         if (choice == kVisitorOpinionItem)
             screen.parkMap().open(cameraCell, ParkMapWindow::Mode::kOpinion);
         if (choice == kParkAwardsItem)

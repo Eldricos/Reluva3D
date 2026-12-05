@@ -27,8 +27,8 @@ None yet.
   running, the mission's briefing over it, visitors coming by guessed
   rules, drawn by their sprites at a guessed pace, under its HUD, the
   camera moved by Reluva's own keys and the compass; path can be laid, the
-  bottom buttons' menus open, and all their items do something, the Overview
-  Map and Visitor Opinion by guess, what most of the Park Map's choices
+  bottom buttons' menus open, and all their items do something, Visitor
+  Opinion by guess, what most of the Park Map's choices
   draw too; the game's menu loads, saves, chooses a new player, saving first, sets the
   options Reluva follows (speed, volumes, advisor:
   [options.md](systems/options.md)), resumes and quits, nothing else; attractions', staff's and the gates' windows

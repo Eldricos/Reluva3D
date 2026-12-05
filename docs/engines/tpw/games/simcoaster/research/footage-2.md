@@ -73,6 +73,10 @@ checked on the frames where they change Reluva.
   rate; the project's name quoted while it's researched, "Facility :
   Info Kiosk" once done; idle buttons grey; help buttons; the chosen
   project's description ([research.md](../systems/research.md)).
+- **The Overview Map** (`ch013` 54:37 to 54:51): the globe full
+  screen, the worlds' challenges done, the current objective, the Park
+  Map's bar with the facing world's name and arrows to turn it
+  ([park-windows.md](../systems/park-windows.md#the-overview-map)).
 - **Hiring** (`ch007` 0:52, `ch008` 2:11): nothing charged; the window
   closes and the new hire is dropped on the path by hand, which Reluva
   doesn't do yet ([staff.md](../systems/staff.md)).
@@ -87,8 +91,6 @@ first recording, which was at 640 × 480.
 
 Windows whose layout Reluva guessed, as they are:
 
-- **The Overview Map** (`ch013` 54:37): the globe, the worlds' challenges
-  done and the current objective; a world clicked loads its park.
 - **Shops** (`ch006` 5:55, `ch013` 31:30): Quality of goods, Portion size
   and an ingredient (Amount of salt, fat, ice: `INGREDIENT.str`); Cost of
   goods and Value for money.

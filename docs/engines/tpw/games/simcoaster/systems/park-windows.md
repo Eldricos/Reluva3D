@@ -144,11 +144,22 @@ it, by their places beside the worlds' names: each world's challenges
 won, "{5}: {22} of {23} challenges completed" (`UITEXT` 491), and "This
 area has been opened" or "This area has not yet been opened" (494, 495);
 "Go to Land Of Invention zone" and the others (`UIHELPTEXT` 164 to 166),
-"This area is not yet open" (145) *(inferred)*. Reluva lists the worlds
-in the globe's order, in a window laid out by guess, the park's own
-marked as a chosen row is; a click on another open world closes the park
-and opens that world's, the player's file kept as quitting keeps it, its
-briefing over it ([players.md](players.md)). "Once a new themed zone
+"This area is not yet open" (145) *(inferred)*.
+
+The second recording opens it (`ch013` 54:37 to 54:51) *(confirmed)*:
+the front end's globe fills the screen, a little further off than the
+front end's close view, the park gone. At the top left a blue panel
+lists each world's line of 491 in the globe's order, the one facing the
+camera in red, and under them "Current Objective : {24}, {5}" (492),
+the mission's operation and world. At the top right the Park Map's bar
+(`atmapgizmo`) holds a box with the facing world's name, two green
+arrows (`comp_rotatel`, `comp_rotater`) turning the globe a world at a
+time, and a cross that closes it. Reluva draws it so, the globe turning
+at once rather than swinging round *(guessed)*, the box naming the world
+under the mouse when there is one *(guessed)*; a click on another open
+world closes the park and opens that world's, the player's file kept as
+quitting keeps it, its briefing over it ([players.md](players.md))
+*(guessed)*: the recording leaves by the cross. "Once a new themed zone
 is open, you can get to it by clicking the billboard outside the
 current park's gate, or by using the Overview Map" (`TOTD` 3): the
 billboard is the `signpost` of the world's model, outside the gates by
@@ -156,8 +167,7 @@ the crossing in all three worlds. Its tooltips are "Go to Land Of
 Invention zone", "Go to Arabian Nights zone", "Go to Polar Zone"
 (`UIHELPTEXT` 164 to 166), and "This area is not yet open" (145): a click
 on it goes to the next world open after this park's, in the globe's
-order, as the Overview Map does *(guessed)*. The recording never opens
-it, and what the game shows (a map, or the globe) isn't known.
+order, as the Overview Map does *(guessed)*.
 
 ### The game's menu
 
@@ -204,4 +214,5 @@ the visitors' windows, and take up path.
 - How the arrival rate and the park's rating are reckoned.
 - What the bulldozer refunds for path, and what it may take up.
 - The camcorder's view, beyond being near the ground.
-- What the Overview Map and Visitor Opinion show.
+- What Visitor Opinion shows; what a click on a world does on the
+  Overview Map.

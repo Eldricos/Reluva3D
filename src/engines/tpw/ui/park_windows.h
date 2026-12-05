@@ -120,6 +120,8 @@ public:
     std::string challengeTitle(int number) const { return _challengeTitles.text(uint32_t(number)); }
     /** A world's name, THEMENAMES.str's, by the missions' theme number (Park::theme): 1 "Land of Invention". */
     std::string worldName(int theme) const { return _worlds.text(uint32_t(Park::themeName(theme))); }
+    /** A mission's name, OPERATION.str's, by its number: 0 "Operation Expand!". */
+    std::string operation(int mission) const { return _operations.text(uint32_t(mission)); }
     /** A rank, PROMOTIONLEVELS.str's: 1 "Assistant Manager". */
     std::string rank(int index) const { return _ranks.text(uint32_t(index)); }
 
@@ -142,6 +144,7 @@ private:
     StringTable _tags;
     StringTable _lenders;
     StringTable _ranks;
+    StringTable _operations;
     StringTable _objectiveLetters;
     StringTable _kidStates;
     StringTable _worlds;

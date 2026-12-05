@@ -968,7 +968,7 @@ int cmdWindowShot(int argc, char **argv) {
     } else if (which == "overview") {
         // As a player who's opened Polar Zone, too, would see it.
         screen.setWorld(2, true, 10);
-        screen.overviewMap().open(screen.worlds(park), park.theme());
+        screen.openOverviewMap(park);
     } else if (which == "options" || which == "options-sound" || which == "options-game") {
         screen.optionsWindow().open(screen.options());
         const size_t tab = which == "options" ? 0 : which == "options-sound" ? 1 : 2;

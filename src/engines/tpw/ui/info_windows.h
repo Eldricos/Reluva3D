@@ -7,6 +7,8 @@
 #include "common/types.h"
 #include "engines/tpw/options.h"
 #include "engines/tpw/park/park.h"
+#include "engines/tpw/ui/front_end.h"
+#include "engines/tpw/ui/globe.h"
 #include "engines/tpw/ui/object_names.h"
 #include "engines/tpw/ui/park_windows.h"
 
@@ -306,41 +308,52 @@ private:
 
 /**
  * The Overview Map (853), to move between the worlds ("use the Overview
- * Map to move between Land of Invention and Polar Zone", MISSION_DESC 3):
- * each world with its challenges won ("{5}: {22} of {23} challenges
- * completed", UITEXT 491) and whether it's open (494, 495); clicking
- * another open one goes there. Laid out by guess: the recording never
- * opens it.
+ * Map to move between Land of Invention and Polar Zone", MISSION_DESC 3),
+ * as the second recording's (`ch013` 54:37): the front end's globe over
+ * the whole screen, turned to a world; in a panel each world's
+ * challenges won ("{5}: {22} of {23} challenges completed", UITEXT 491),
+ * the one facing in red, and the current objective (492); a bar
+ * (`ui/atmapgizmo`) naming the world under the mouse, or the one facing,
+ * with arrows to turn the globe and the cross. Clicking another open
+ * world goes there.
  */
 class OverviewMapWindow {
 public:
-    /** A world as the player's file and the park stand. */
+    /** A world as the player's file and the park stand, in the globe's order. */
     struct World {
         int theme = 0; // as Park numbers themes
         bool open = false;
         int won = 0; // its challenges won, of `challenges`
         int challenges = 0;
     };
-    void open(std::vector<World> worlds, int here) {
-        _open = true;
-        _worlds = std::move(worlds);
-        _here = here;
-    }
+    enum class Control { kNone, kTurnLeft, kTurnRight, kClose };
+    static ScreenRect placeOf(Control control);
+    /** Reads the front end's scene for the globe; without it the panel and bar show on black. */
+    void load(const SearchSet &files);
+    /** Opens it turned to the world the park's in; `objective` is the current objective's line. */
+    void open(std::vector<World> worlds, int here, std::string objective);
     void close() { _open = false; }
     bool isOpen() const { return _open; }
     /** kChose with the world clicked in chosen(): another, open. */
     WindowResult handle(const Event &ev);
     int chosen() const { return _chosen; }
+    /** The world facing, by its place in the globe's order. */
+    size_t facing() const { return _facing; }
     void draw(Surface &screen, const WindowKit &kit) const;
-    /** A world's row, by its place in the list. */
-    static ScreenRect rowRect(size_t index);
-    static ScreenRect okRect();
 
 private:
+    int worldAt(int x, int y) const;
     bool _open = false;
     std::vector<World> _worlds;
     int _here = -1;
     int _chosen = -1;
+    size_t _facing = 0;
+    int _hovered = -1; // the world under the mouse, by its place; −1 for none
+    std::string _objective;
+    bool _globeRead = false;
+    FrontEndScene _scene;
+    Globe _globe;
+    mutable soft3d::Rasterizer _rasterizer;
 };
 
 /**

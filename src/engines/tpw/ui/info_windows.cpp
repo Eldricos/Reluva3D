@@ -1249,62 +1249,141 @@ void ParkMapWindow::draw(Surface &screen, const WindowKit &kit, const Park &park
 
 namespace {
 
-constexpr uint32_t kOverviewMapText = 853;
 constexpr uint32_t kChallengesCompletedText = 491;
 constexpr uint32_t kAreaOpenedText = 494;
 constexpr uint32_t kAreaNotOpenedText = 495;
-constexpr ScreenRect kOverviewWindow{150, 90, 340, 270};
-constexpr ScreenRect kOverviewFrame{165, 128, 310, 172};
-constexpr int kOverviewRow = 56;
-constexpr ScreenRect kOverviewOk{452, 316, 28, 28};
-constexpr Color kClosedWorld{150, 150, 150};
+// Measured on the recording's frames at 54:37 and 54:51.
+constexpr ScreenRect kOverviewPanel{5, 5, 265, 82};
+constexpr int kOverviewLineY = 15;
+constexpr int kOverviewLine = 16;
+constexpr int kOverviewObjectiveY = 71;
+constexpr ScreenRect kOverviewBar{345, 7, 289, 80};
+constexpr ScreenRect kOverviewName{362, 28, 188, 33};
+constexpr ScreenRect kOverviewLeft{556, 2, 40, 40};
+constexpr ScreenRect kOverviewRight{596, 2, 40, 40};
+constexpr ScreenRect kOverviewClose{606, 57, 28, 28};
+constexpr Color kFacingWorld{232, 32, 32};
+constexpr int kOverviewW = 640;
+constexpr int kOverviewH = 480;
+// The front end's close view, a tenth wider: the recording's globe is that
+// much smaller on the screen.
+constexpr float kOverviewLens = 0.9f;
+
+soft3d::OrbitCamera overviewCamera(const Globe &globe) {
+    soft3d::OrbitCamera camera = globe.camera(1, kOverviewW, kOverviewH);
+    camera.focal *= kOverviewLens;
+    return camera;
+}
 
 } // namespace
 
-ScreenRect OverviewMapWindow::rowRect(size_t index) {
-    return {kOverviewFrame.x + 4, kOverviewFrame.y + 4 + int(index) * kOverviewRow, kOverviewFrame.w - 8,
-            kOverviewRow - 2};
+ScreenRect OverviewMapWindow::placeOf(Control control) {
+    switch (control) {
+    case Control::kTurnLeft:
+        return kOverviewLeft;
+    case Control::kTurnRight:
+        return kOverviewRight;
+    case Control::kClose:
+        return kOverviewClose;
+    default:
+        return {};
+    }
 }
 
-ScreenRect OverviewMapWindow::okRect() {
-    return kOverviewOk;
+void OverviewMapWindow::load(const SearchSet &files) {
+    _globeRead = !_scene.load(files) && !_globe.load(_scene);
+}
+
+void OverviewMapWindow::open(std::vector<World> worlds, int here, std::string objective) {
+    _open = true;
+    _worlds = std::move(worlds);
+    _here = here;
+    _objective = std::move(objective);
+    _hovered = -1;
+    for (size_t i = 0; i < _worlds.size(); ++i)
+        if (_worlds[i].theme == here)
+            _facing = i;
+}
+
+int OverviewMapWindow::worldAt(int x, int y) const {
+    if (!_globeRead)
+        return -1;
+    const float turn = _globe.facing(int(_facing));
+    const int w = _globe.worldAt(x, y, overviewCamera(_globe), turn, kOverviewW, kOverviewH);
+    return w >= 0 && size_t(w) < _worlds.size() ? w : -1;
 }
 
 WindowResult OverviewMapWindow::handle(const Event &ev) {
-    if (!_open || !WindowKit::isClick(ev))
+    if (!_open)
         return WindowResult::kNone;
-    if (kOverviewOk.contains(ev.mouseX, ev.mouseY)) {
+    if (ev.type == EventType::kMouseMove) {
+        _hovered = worldAt(ev.mouseX, ev.mouseY);
+        return WindowResult::kNone;
+    }
+    if (!WindowKit::isClick(ev) || _worlds.empty())
+        return WindowResult::kNone;
+    const auto over = [&](Control c) { return placeOf(c).contains(ev.mouseX, ev.mouseY); };
+    // A turn a world at a time, at once (guessed: the recording can't show how fast).
+    if (over(Control::kTurnLeft)) {
+        _facing = (_facing + _worlds.size() - 1) % _worlds.size();
+        return WindowResult::kNone;
+    }
+    if (over(Control::kTurnRight)) {
+        _facing = (_facing + 1) % _worlds.size();
+        return WindowResult::kNone;
+    }
+    if (over(Control::kClose)) {
         _open = false;
         return WindowResult::kClosed;
     }
-    for (size_t i = 0; i < _worlds.size(); ++i)
-        if (rowRect(i).contains(ev.mouseX, ev.mouseY) && _worlds[i].open && _worlds[i].theme != _here) {
-            _chosen = _worlds[i].theme;
-            _open = false;
-            return WindowResult::kChose;
-        }
+    if (kOverviewBar.contains(ev.mouseX, ev.mouseY) || kOverviewPanel.contains(ev.mouseX, ev.mouseY))
+        return WindowResult::kNone;
+    const int w = worldAt(ev.mouseX, ev.mouseY);
+    if (w >= 0 && _worlds[size_t(w)].open && _worlds[size_t(w)].theme != _here) {
+        _chosen = _worlds[size_t(w)].theme;
+        _open = false;
+        return WindowResult::kChose;
+    }
     return WindowResult::kNone;
 }
 
-// The world the park's in marked as a chosen row is.
 void OverviewMapWindow::draw(Surface &screen, const WindowKit &kit) const {
     if (!_open)
         return;
-    kit.window(screen, kOverviewWindow, kit.ui(kOverviewMapText));
-    kit.frame(screen, kOverviewFrame);
+    if (_globeRead)
+        _globe.draw(screen, _rasterizer, overviewCamera(_globe), _globe.facing(int(_facing)));
+    else
+        WindowKit::fill(screen, {0, 0, screen.w, screen.h}, Color{0, 0, 0});
+    kit.frame(screen, kOverviewPanel);
+    const auto centred = [&](int y, const std::string &s, Color c) {
+        kit.text(screen, kOverviewPanel.x + (kOverviewPanel.w - kit.textWidth(s)) / 2, y, s, c);
+    };
     for (size_t i = 0; i < _worlds.size(); ++i) {
         const World &w = _worlds[i];
-        const ScreenRect r = rowRect(i);
-        if (w.theme == _here)
-            WindowKit::fill(screen, r, WindowKit::kChosenRow);
-        const Color c = w.open ? Color{255, 255, 255} : kClosedWorld;
-        kit.text(screen, r.x + 6, r.y + 10,
-                 kit.ui(kChallengesCompletedText,
-                        {{5, kit.worldName(w.theme)}, {22, std::to_string(w.won)}, {23, std::to_string(w.challenges)}}),
-                 c);
-        kit.text(screen, r.x + 6, r.y + 30, kit.ui(w.open ? kAreaOpenedText : kAreaNotOpenedText), c);
+        centred(kOverviewLineY + int(i) * kOverviewLine,
+                kit.ui(kChallengesCompletedText,
+                       {{5, kit.worldName(w.theme)}, {22, std::to_string(w.won)}, {23, std::to_string(w.challenges)}}),
+                i == _facing ? kFacingWorld : Color{255, 255, 255});
     }
-    kit.button(screen, Button::kOk, kOverviewOk, WindowKit::kPlain);
+    centred(kOverviewObjectiveY, _objective, Color{255, 255, 255});
+    kit.piece(screen, "atmapgizmo", 0, kOverviewBar);
+    kit.piece(screen, "comp_rotatel", 0, kOverviewLeft);
+    kit.piece(screen, "comp_rotater", 0, kOverviewRight);
+    kit.button(screen, Button::kClose, kOverviewClose, WindowKit::kPlain);
+    // The world under the mouse and whether it's open, as the recording's
+    // last frame before it went; else the one facing (inferred).
+    std::vector<std::string> lines;
+    if (_hovered >= 0) {
+        const World &w = _worlds[size_t(_hovered)];
+        lines = {kit.worldName(w.theme), kit.ui(w.open ? kAreaOpenedText : kAreaNotOpenedText)};
+    } else if (_facing < _worlds.size()) {
+        lines = {kit.worldName(_worlds[_facing].theme)};
+    }
+    int y = kOverviewName.y + kOverviewName.h / 2 - 4 - (int(lines.size()) - 1) * 5;
+    for (const std::string &line : lines) {
+        kit.text(screen, kOverviewName.x + (kOverviewName.w - kit.textWidth(line)) / 2, y, line);
+        y += 10;
+    }
 }
 
 // Activating a special ride, as the second recording's at ch012 12:36.

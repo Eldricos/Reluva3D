@@ -392,6 +392,8 @@ Error WindowKit::load(const SearchSet &files) {
         return err;
     if (Error err = readStringTable(files, folder, "LOANNAMES", _characters, _lenders))
         return err;
+    if (Error err = readStringTable(files, folder, "OPERATION", _characters, _operations))
+        return err;
     if (Error err = readStringTable(files, folder, "PROMOTIONLEVELS", _characters, _ranks))
         return err;
     if (Error err = readStringTable(files, folder, "OBJECTIVE_COMPLETE", _characters, _objectiveLetters))
@@ -411,7 +413,8 @@ Error WindowKit::load(const SearchSet &files) {
          {"tab_vall",      "tab_vchild",    "tab_vadult",   "tab_vsenior", "tab_arides", "tab_asshows", "tab_ashops",
           "tab_afeatures", "tab_afacility", "b_goto",       "b_delete",    "i_boxtick",  "checkbox",    "slideboxh",
           "!slider",       "b_combo",       "staffinlay",   "thoughbox1",  "!tablist",   "!f_plain",    "mapgizmo",
-          "mappad",        "comp_zoomin",   "comp_zoomout", "b_help",      "effortslid", "b_vscroller", "effort"})
+          "mappad",        "comp_zoomin",   "comp_zoomout", "b_help",      "effortslid", "b_vscroller", "effort",
+          "atmapgizmo",    "comp_rotatel",  "comp_rotater"})
         if (Error err = _pieces[name].load(files, std::string("ui/") + name + ".MD2"))
             return err;
     return readStringTable(files, folder, "THOUGHTS", _characters, _thoughts);

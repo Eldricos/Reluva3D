@@ -57,10 +57,10 @@ None yet.
   ([land.md](systems/land.md)).
   The game's park grown by a mission, beside Reluva's, would settle it.
 
-- **The Overview Map and Visitor Opinion**: the one a list of the
-  worlds to move between, the other the Park Map opened on the rides'
-  ratings, both by guess; and what most of the Park Map's choices draw
-  ([park-windows.md](systems/park-windows.md)).
+- **The Overview Map and Visitor Opinion**: what a world clicked on the
+  Overview Map does, and whether its globe swings round; Visitor Opinion
+  the Park Map opened on the rides' ratings, by guess; and what most of
+  the Park Map's choices draw ([park-windows.md](systems/park-windows.md)).
 
 - **`scape.omp`'s objects are sound and particle emitters**: kind 1
   runs along the rivers, kind 3 sits at the entrance, and the file names

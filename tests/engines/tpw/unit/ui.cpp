@@ -979,17 +979,21 @@ void testParkWindows() {
     options.open(tpw::GameOptions{});
     CHECK(option(Options::Control::kOk) == tpw::WindowResult::kClosed && !options.isOpen());
 
-    // The Overview Map goes to another open world, not a closed one or
-    // the park's own.
+    // The Overview Map opens turned to the park's world; its arrows turn
+    // the globe a world at a time, round; the cross closes it.
     using Overview = tpw::OverviewMapWindow;
     Overview overview;
-    overview.open({{1, true, 2, 10}, {2, false, 0, 10}, {0, true, 0, 10}}, 1);
-    CHECK(overview.handle(at(EventType::kMouseDown, Overview::rowRect(0))) == tpw::WindowResult::kNone);
-    CHECK(overview.handle(at(EventType::kMouseDown, Overview::rowRect(1))) == tpw::WindowResult::kNone);
-    CHECK(overview.handle(at(EventType::kMouseDown, Overview::rowRect(2))) == tpw::WindowResult::kChose &&
-          overview.chosen() == 0 && !overview.isOpen());
-    overview.open({{1, true, 0, 10}}, 1);
-    CHECK(overview.handle(at(EventType::kMouseDown, Overview::okRect())) == tpw::WindowResult::kClosed);
+    overview.open({{1, true, 2, 10}, {2, false, 0, 10}, {0, true, 0, 10}}, 2, "");
+    CHECK(overview.facing() == 1);
+    overview.handle(at(EventType::kMouseDown, Overview::placeOf(Overview::Control::kTurnRight)));
+    CHECK(overview.facing() == 2);
+    overview.handle(at(EventType::kMouseDown, Overview::placeOf(Overview::Control::kTurnRight)));
+    CHECK(overview.facing() == 0);
+    overview.handle(at(EventType::kMouseDown, Overview::placeOf(Overview::Control::kTurnLeft)));
+    CHECK(overview.facing() == 2 && overview.isOpen());
+    CHECK(overview.handle(at(EventType::kMouseDown, Overview::placeOf(Overview::Control::kClose))) ==
+              tpw::WindowResult::kClosed &&
+          !overview.isOpen());
 
     // Visitor Statistics and the visitors' list close by their buttons;
     // a visitor's arrows do nothing with none in the park.
