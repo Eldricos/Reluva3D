@@ -178,7 +178,10 @@ void testResumeCache(const fs::path &tmp) {
                                                     {"a", "A", 2},
                                                     {"", "Empty", 5},
                                                     {"duplicate", "First", 9},
-                                                    {"duplicate", "Second", 10}});
+                                                    {"duplicate", "Second", 10},
+                                                    {"../slot", "Traversal", 11},
+                                                    {"..", "Parent", 12},
+                                                    {"a\\nb", "Control", 13}});
     CHECK(saves.size() == 3);
     if (saves.size() == 3)
         CHECK(saves[0].id == "a" && saves[1].id == "b" && saves[2].id == "older");

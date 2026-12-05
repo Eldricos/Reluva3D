@@ -675,6 +675,7 @@ void Launcher::refreshResumeSaves(const GameTarget &target, bool force) {
     const bool changed = !_resumeContext || !maintenance::sameSaveContext(*_resumeContext, target);
     if (changed) {
         _resumeContext = target;
+        _resumeChoice.clear();
         _resumeSaves.clear();
         _resumeError.clear();
         _resumeNextScan = {};
@@ -711,8 +712,18 @@ void Launcher::refreshResumeSaves(const GameTarget &target, bool force) {
 
 bool Launcher::launchResume(const GameTarget &target, const std::string &id, std::optional<GameTarget> &launch) {
     const auto requested = id;
+    if (!maintenance::safeTarget(target.target) || !_config.hasSection(target.target) ||
+        !gameAvailable(target.target)) {
+        _status = "The selected game is no longer available.";
+        return false;
+    }
     auto current = launchTarget(target.target);
-    current.savePath = target.savePath;
+    current.savePath = _libraryDir.parent_path() / "games" / current.target;
+    if (!maintenance::sameSaveContext(current, target)) {
+        refreshResumeSaves(current, true);
+        _status = "Game settings changed. Select a save again after discovery completes.";
+        return false;
+    }
     stopResumeScan();
     std::vector<SavedGameInfo> fresh;
     _resumeError.clear();
@@ -722,6 +733,8 @@ bool Launcher::launchResume(const GameTarget &target, const std::string &id, std
             fresh = maintenance::normalizeSaves(meta->savedGames(current));
     } catch (const std::exception &err) {
         _resumeError = "Save discovery failed: " + std::string(err.what());
+    } catch (...) {
+        _resumeError = "Save discovery failed.";
     }
     _resumeContext = current;
     _resumeSaves = std::move(fresh);

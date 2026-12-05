@@ -42,7 +42,12 @@ std::vector<SavedGameInfo> normalizeSaves(std::vector<SavedGameInfo> saves) {
     std::map<std::string, size_t> counts;
     for (const auto &save : saves)
         ++counts[save.id];
-    std::erase_if(saves, [&](const auto &save) { return save.id.empty() || counts[save.id] != 1; });
+    std::erase_if(saves, [&](const auto &save) {
+        return save.id.empty() || save.id == "." || save.id == ".." ||
+               save.id.find_first_of("/\\\\:") != std::string::npos ||
+               std::any_of(save.id.begin(), save.id.end(), [](unsigned char c) { return c < 32 || c == 127; }) ||
+               counts[save.id] != 1;
+    });
     std::sort(saves.begin(), saves.end(), [](const auto &a, const auto &b) {
         return a.modified != b.modified ? a.modified > b.modified : a.id < b.id;
     });
