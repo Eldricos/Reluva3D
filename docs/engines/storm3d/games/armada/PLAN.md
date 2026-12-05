@@ -276,6 +276,18 @@ these phases start from, is in [formats/install.md](formats/install.md).
    doesn't ask, a station keeping a target it could never reach, and
    a destroyed station's cells kept from building. Its run in the
    original is left.
+   The Twilight Hour (borg5.bzn) isn't won yet: the Enterprise
+   escaped through the rift as its rules have it, Worf died, and the
+   Federation went from 95 units to 32 (its western yard, the
+   Premonition, its outer turrets and the eastern ones gone), but
+   every moon ran dry and the last eight Assimilators fell to the
+   eastern starbase's turrets, leaving nothing to build with. It
+   wants a fresh start with the yards' output spent on one fleet,
+   kept together. Fixed on the way: a unit passing over a crowded
+   target when fighting back (that rule is only the next-target
+   search's), a unit kept on a target no longer hostile (Locutus had
+   chased the Enterprise into the Federation's base and died), and an
+   inexhaustible moon (`mmooninf`) run dry like the others.
    Left: the other missions played
    to their ends and set beside the original's, each wanting a script;
    the saves' records of stations, shots and effects checked on a save
