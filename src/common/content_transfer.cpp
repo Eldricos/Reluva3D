@@ -1084,7 +1084,8 @@ Error inspectManagedModReferences(const std::filesystem::path &main, const std::
     Config current;
     if (Error e = current.loadStrict(main))
         return e;
-    bool found = false, generation = false;
+    bool found = false;
+    bool generation = false;
     if (Error e = inspectEmbeddedModReferences(current, localId, found))
         return e;
     // Preserve unknown references in unresolved staging and quarantine.

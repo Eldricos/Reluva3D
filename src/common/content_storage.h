@@ -229,7 +229,8 @@ inline bool prefix(const std::filesystem::path &parent, const std::filesystem::p
 
 /** Compare existing ancestors by physical identity as well as path spelling. */
 inline Error overlap(const std::filesystem::path &a, const std::filesystem::path &b, bool &out) {
-    std::vector<std::filesystem::path> aa, bb;
+    std::vector<std::filesystem::path> aa;
+    std::vector<std::filesystem::path> bb;
     if (Error e = observeDirectory(a, aa))
         return e;
     if (Error e = observeDirectory(b, bb))
