@@ -104,6 +104,7 @@ void testRegistryDomainRecovery(const std::filesystem::path &tmp) {
     CHECK(previousInspection.size() == kRegistryIniLimit + 1);
     const auto previousResult = Config::confirmQuarantineDetailed(previousInspection);
     CHECK(previousResult.state == ConfigSaveState::kCommitted);
+    CHECK(!std::filesystem::exists(previous));
     CHECK(std::filesystem::file_size(previousResult.preservedPath) == kRegistryIniLimit + 1);
     CHECK(!registry.load(path));
     CHECK(registry.records().size() == 1);
@@ -118,6 +119,7 @@ void testRegistryDomainRecovery(const std::filesystem::path &tmp) {
     CHECK(oversized.size() == kRegistryIniLimit + 1);
     const auto result = Config::confirmQuarantineDetailed(oversized);
     CHECK(result.state == ConfigSaveState::kCommitted);
+    CHECK(!std::filesystem::exists(path));
     CHECK(std::filesystem::file_size(result.preservedPath) == kRegistryIniLimit + 1);
 }
 
