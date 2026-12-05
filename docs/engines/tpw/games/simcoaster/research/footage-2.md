@@ -46,11 +46,15 @@ checked on the frames where they change Reluva.
 - **Loans** (`ch011` 6:18): the Loans window's repayments and totals are
   those of the formula worked out from the save
   ([finance.md](../systems/finance.md)).
-- **Options**, **Special Ride: <name>** and **a member of staff's**
-  windows (`ch006` 3:16, `ch011` 15:04, `ch012` 12:36, `ch010` 2:10):
-  laid out as the game's ([options.md](../systems/options.md),
+- **Options**, **Special Ride: <name>**, **a member of staff's**, **List
+  All Staff**, **Training Room**, **Select An Employee** and **Wage
+  Demand** windows (`ch006` 3:16, `ch011` 15:04, `ch012` 12:36, `ch010`
+  2:10, `ch008` 3:56 to 4:12, `ch009` 0:42): laid out as the game's
+  ([options.md](../systems/options.md),
   [special-rides.md](../systems/special-rides.md#activating),
-  [staff.md](../systems/staff.md#the-windows)).
+  [staff.md](../systems/staff.md#the-windows)). Still to do: the demand
+  a quarter of the wage, mid-month, after a message (`ch009` 0:41,
+  `ch013` 68:48); training's two weeks.
 - **Hiring** (`ch007` 0:52, `ch008` 2:11): nothing charged; the window
   closes and the new hire is dropped on the path by hand, which Reluva
   doesn't do yet ([staff.md](../systems/staff.md)).
@@ -59,19 +63,6 @@ checked on the frames where they change Reluva.
 
 Windows whose layout Reluva guessed, as they are:
 
-- **List All Staff** (`ch008` 3:48): "All Janitors"...; Name, Experience,
-  Monthly Wage, Ability, Happiness, Energy; then Current status, the
-  kind's happiness and all staff's.
-- **Training Room** (`ch009` 1:24, `ch013` 50:09): Name, Type, Ability
-  To Learn (a drop-down a row), Progress ("En route to training", "24%
-  complete"), a red cross a row; its button opens "Select An Employee"
-  (a tab a kind; Name, Ability, Experience, Happiness, Current Status).
-  Training took about two weeks (sent about 3 July, done 17 July).
-- **Wage Demand** (`ch009` 0:41, `ch013` 68:48): the portrait and name,
-  "I'm fed up of working so hard and being paid so little for my
-  efforts. I want a raise of §12 or I'm leaving.", the member's numbers,
-  "Your Offer" with − and +; the demand a quarter of the wage, mid-month;
-  then "Wage Negotiation Results".
 - **Assign staff: <project>** (`ch008` 2:21): "Scientists available to
   this project", "Scientists assigned to this project", arrows between;
   the consultant chosen by the game, or "This project does not need a

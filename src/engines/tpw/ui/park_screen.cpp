@@ -34,6 +34,16 @@ namespace reluva::tpw {
 
 namespace {
 
+// The kinds of the members of staff given, for "Select An Employee".
+std::vector<Park::StaffKind> staffKinds(const Park &park, const std::vector<int> &ids) {
+    std::vector<Park::StaffKind> kinds;
+    for (const int id : ids) {
+        const Park::StaffMember *m = park.staffMember(id);
+        kinds.push_back(m ? m->kind : Park::StaffKind::kEngineer);
+    }
+    return kinds;
+}
+
 constexpr int kWidth = kOpeningWidth;
 constexpr int kHeight = kOpeningHeight;
 constexpr uint32_t kFrameMillis = 40;
@@ -2044,6 +2054,9 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
     // A patrol area being set: whose, and its first corner once clicked.
     int patrolling = 0;
     std::optional<Park::Cell> patrolCorner;
+    // Whether "Select An Employee" is choosing whom to train, not the
+    // obstacle's staff.
+    bool employeeForTraining = false;
     size_t located = 0;        // Locate Staff's last
     size_t locatedVisitor = 0; // Locate Visitors' last
     bool wantObjectives = false;
@@ -2303,8 +2316,11 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                                     screen.notify(park, kNeedSolutionText);
                                 else if (park.obstacleCandidates().empty())
                                     screen.notify(park, kNeedStaffText);
-                                else
-                                    screen.employeeWindow().open(park.obstacleCandidates());
+                                else {
+                                    employeeForTraining = false;
+                                    screen.employeeWindow().open(park.obstacleCandidates(),
+                                                                 staffKinds(park, park.obstacleCandidates()));
+                                }
                             } else if (item == kRideItem)
                                 camera = screen.rideCamera(park, object, camera);
                             else if (item == kFinanceSummaryItem || item == kKioskFinanceItem)
@@ -2374,7 +2390,11 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                     if (screen.abilityWindow().handle(ev) == WindowResult::kChose)
                         park.sendForTraining(screen.abilityWindow().staff(), screen.abilityWindow().chosen());
                 } else if (screen.employeeWindow().isOpen()) {
-                    if (screen.employeeWindow().handle(ev) == WindowResult::kChose)
+                    const WindowResult result = screen.employeeWindow().handle(ev);
+                    if (result == WindowResult::kChose && employeeForTraining) {
+                        for (const int id : screen.employeeWindow().chosen())
+                            park.sendForTraining(id);
+                    } else if (result == WindowResult::kChose) {
                         switch (park.proceedWithSolution(screen.employeeWindow().chosen())) {
                         case Park::Solution::kNeedsStaff:
                             screen.notify(park, kNeedStaffText);
@@ -2385,6 +2405,7 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                         default:
                             break;
                         }
+                    }
                 } else if (screen.staffWindow().isOpen()) {
                     screen.staffWindow().handle(ev, park);
                     if (screen.staffWindow().takeMenu())
@@ -2394,7 +2415,16 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                         if (const Park::StaffMember *m = park.staffMember(screen.staffList().chosen()))
                             screen.staffWindow().open(m->id, m->wage);
                 } else if (screen.trainingWindow().isOpen()) {
-                    screen.trainingWindow().handle(ev);
+                    screen.trainingWindow().handle(ev, park);
+                    if (screen.trainingWindow().takeAdd()) {
+                        // Those who could go, as sendForTraining would take them.
+                        std::vector<int> ids;
+                        for (const Park::StaffMember &m : park.staff())
+                            if (park.trainingCheck(m.id) == Park::Training::kSent)
+                                ids.push_back(m.id);
+                        employeeForTraining = true;
+                        screen.employeeWindow().open(ids, staffKinds(park, ids));
+                    }
                 } else if (screen.staffFinance().isOpen()) {
                     screen.staffFinance().handle(ev, park);
                 } else if (screen.attractionWindow().isOpen()) {
@@ -2730,6 +2760,7 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
         screen.attractionWindow().advance(uint32_t(now - last));
         screen.staffWindow().advance(uint32_t(now - last));
         screen.activateRide().advance(uint32_t(now - last));
+        screen.wageDemand().advance(uint32_t(now - last));
         last = now;
 
         const uint32_t choice = screen.hud().takeChoice();

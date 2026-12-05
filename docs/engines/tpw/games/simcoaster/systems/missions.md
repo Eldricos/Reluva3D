@@ -74,10 +74,11 @@ Operation Plughole!'s:
    lake, 1704), or it's gone; the obstacle's `Upgrades[0].CostOfUpgrade`
    (§ 150) paid and its golden tickets given up *(guessed)*.
 
-The player picks the staff in "Select An Employee" (`UITEXT` 695): a
-list of the staff who could do it, by "Name", "Ability", "Experience",
-"Happiness" and "Current Status" (696 to 700), a click choosing or
-unchoosing one, OK going ahead *(inferred)*. Those chosen must cover
+The player picks the staff in "Select An Employee" (`UITEXT` 695,
+[staff.md](staff.md#the-windows)): the staff who could do it, a tab a
+kind, by "Name", "Ability", "Experience", "Happiness" and "Current
+Status" (696 to 700), a click choosing or unchoosing one, OK going ahead
+*(inferred)*. Those chosen must cover
 what the obstacle needs, so many of each kind with its ability; chosen
 staff past that, or none chosen, are made up from the first trained.
 The money and tickets are paid as they set off. They walk to the

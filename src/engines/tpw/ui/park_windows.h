@@ -48,6 +48,7 @@ public:
     void panel(Surface &screen, const ScreenRect &r) const;
     /** A line in the titles' font. */
     void title(Surface &screen, int x, int y, const std::string &s, Color c) const;
+    int titleWidth(const std::string &s) const;
     /** A day as the HUD's date shows it: "14.Jan.00". */
     std::string date(uint32_t day) const;
     /** A line of text, in the window's small font. */
@@ -325,41 +326,45 @@ private:
 };
 
 /**
- * "Select An Employee" (UITEXT 695), as the mission's obstacle's solution
- * is begun: the staff who could clear it, by name, ability, experience,
+ * "Select An Employee" (UITEXT 695), as the second recording's: a tab
+ * for each kind, those of the kind shown by name, ability, experience,
  * happiness and what they're doing (696 to 700); each clicked is chosen,
- * or not. Laid out by guess. See
- * docs/engines/tpw/games/simcoaster/systems/missions.md#obstacles.
+ * or not. It picks who clears the mission's obstacle (missions.md) and
+ * who's sent for training (staff.md). See
+ * docs/engines/tpw/games/simcoaster/systems/staff.md#the-windows.
  */
 class EmployeeWindow {
 public:
-    enum class Control { kNone, kRow, kOk, kCancel };
-    void open(std::vector<int> staff) {
-        _open = true;
-        _staff = std::move(staff);
-        _chosen.clear();
-    }
+    enum class Control { kNone, kTab, kRow, kOk, kCancel, kClose };
+    /** Those it offers, with their kinds; the first kind with anyone shown. */
+    void open(std::vector<int> staff, std::vector<Park::StaffKind> kinds);
     void close() { _open = false; }
     bool isOpen() const { return _open; }
     /** kChose on the tick, with chosen(); kClosed on the cross. */
     WindowResult handle(const Event &ev);
     const std::vector<int> &chosen() const { return _chosen; }
     void draw(Surface &screen, const WindowKit &kit, const Park &park, const HireWindow &names) const;
+    /** A tab by kind, a row of those shown by its place, or a button. */
     static ScreenRect placeOf(Control control, size_t index = 0);
 
 private:
+    std::vector<int> shown() const;
     bool _open = false;
     std::vector<int> _staff;
+    std::vector<Park::StaffKind> _kinds;
+    Park::StaffKind _kind = Park::StaffKind::kEngineer;
     std::vector<int> _chosen;
 };
 
 /**
- * The staff listed by kind (List All Staff), their wages, skill and
- * happiness; a row clicked is chosen, to open its window.
+ * The staff listed by kind (List All Staff, "All Janitors"...), as the
+ * second recording's: their experience, wage, ability, happiness and
+ * energy; the one chosen's status, the kind's happiness and all the
+ * staff's below. A row clicked is chosen, the tick opens its window.
  */
 class StaffListWindow {
 public:
-    enum class Control { kNone, kTab, kRow, kOk, kClose };
+    enum class Control { kNone, kTab, kRow, kOk, kCancel, kClose };
     void open(Park::StaffKind kind) {
         _open = true;
         _kind = kind;
@@ -382,18 +387,37 @@ private:
     size_t _overIndex = 0;
 };
 
-/** The training room's window: those in training, how able, how far through. */
+/**
+ * The Training Room (UITEXT 226), as the second recording's: a row for
+ * each member of staff in training or on their way, their kind, what
+ * they're to learn, chosen from a drop-down of what their kind can, how far
+ * they are, and a cross calling them back; the button at the foot asks for
+ * "Select An Employee" to send more.
+ */
 class TrainingWindow {
 public:
-    void open() { _open = true; }
+    enum class Control { kNone, kArrow, kRecall, kChoice, kAdd, kCancel, kClose };
+    /** The most rows shown: the recording's room is full at three. */
+    static constexpr size_t kRows = 3;
+    void open() {
+        _open = true;
+        _dropped = 0;
+    }
     void close() { _open = false; }
     bool isOpen() const { return _open; }
-    WindowResult handle(const Event &ev);
+    WindowResult handle(const Event &ev, Park &park);
+    /** Whether the add button was clicked, once: the screen opens "Select An Employee". */
+    bool takeAdd() { return std::exchange(_add, false); }
     void draw(Surface &screen, const WindowKit &kit, const Park &park, const HireWindow &names) const;
-    static ScreenRect okRect();
+    /** A row's arrow or cross, or a choice of the drop-down, by its index. */
+    static ScreenRect placeOf(Control control, size_t index = 0);
+    /** Those in training or on their way, in the order of the staff. */
+    static std::vector<int> trainees(const Park &park);
 
 private:
     bool _open = false;
+    int _dropped = 0; // whose drop-down's open, 0 for none
+    bool _add = false;
 };
 
 /** The staff's finance controls: a kind's wages set, changed by so much, or by a percentage. */
@@ -420,13 +444,14 @@ private:
 };
 
 /**
- * A wage demand (UITEXT 251 to 259): what they want, the player's offer,
- * which − and + change, and how it's taken; refused, accept the demand
- * or let them go.
+ * A wage demand (UITEXT 251 to 259), as the second recording's: who, what
+ * they say, their numbers, the player's offer, which − and + change, and
+ * how it's taken; refused, accept the demand or let them go. The cross
+ * lets them go.
  */
 class WageDemandWindow {
 public:
-    enum class Control { kNone, kMinus, kPlus, kOk, kAccept, kLetGo };
+    enum class Control { kNone, kMinus, kPlus, kOk, kCancel, kClose, kAccept, kLetGo };
     void open(int raise) {
         _open = true;
         _offer = raise;
@@ -436,6 +461,7 @@ public:
     bool isOpen() const { return _open; }
     WindowResult handle(const Event &ev, Park &park);
     void draw(Surface &screen, const WindowKit &kit, const Park &park, const HireWindow &names) const;
+    void advance(uint32_t ms) { _clock += ms; }
     static ScreenRect placeOf(Control control);
 
 private:
@@ -443,6 +469,7 @@ private:
     int _offer = 0;
     uint32_t _answer = 0; // UITEXT's 255 to 257 once offered
     Control _over = Control::kNone;
+    uint32_t _clock = 0;
 };
 
 /**

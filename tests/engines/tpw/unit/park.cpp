@@ -1339,7 +1339,14 @@ void testSpecialRides(const std::filesystem::path &tmp) {
     CHECK(std::find(gardeners.begin(), gardeners.end(), 11) != gardeners.end());
     CHECK(park.learnable(Park::StaffKind::kScientist).empty());
     CHECK(park.trainingCheck(guard) == Park::Training::kSent);
+    // Sent, called back unlearned, sent again; what they learn changed on
+    // the way, as the Training Room's drop-down does.
     CHECK(park.sendForTraining(guard, 9) == Park::Training::kSent && park.staffMember(guard)->learning == 9);
+    park.recallFromTraining(guard);
+    CHECK(park.staffMember(guard)->doing == Park::StaffDoing::kWorking && park.staffMember(guard)->learning == 0);
+    CHECK(park.sendForTraining(guard) == Park::Training::kSent && park.staffMember(guard)->learning == 0);
+    park.setLearning(guard, 9);
+    CHECK(park.staffMember(guard)->learning == 9);
     CHECK(park.sendForTraining(gardener) == Park::Training::kSent);
     for (int t = 0; t < 200 && (park.staffMember(guard)->ability != 9 || park.staffMember(gardener)->ability != 11);
          ++t)

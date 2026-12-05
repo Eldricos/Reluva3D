@@ -381,6 +381,10 @@ public:
     std::vector<int> learnable(StaffKind kind) const;
     /** How far through their training, 0 to 1. */
     float trainingProgress(const StaffMember &m) const;
+    /** Changes what someone on their way to training, or in it, is to learn; 0 for the park's choice. */
+    void setLearning(int id, int ability);
+    /** Calls someone back from training, or from their way there, to work, unlearned. */
+    void recallFromTraining(int id);
     /** Keeps a member of staff to the cells between two corners, or lets them go anywhere. */
     void setPatrol(int id, const Cell &from, const Cell &to);
     void clearPatrol(int id);

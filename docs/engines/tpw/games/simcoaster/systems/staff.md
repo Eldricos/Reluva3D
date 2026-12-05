@@ -205,18 +205,55 @@ interface's pieces, their strings `UITEXT`'s *(guessed)*:
   the hiring window on their kind: each kind's own line for that, the
   janitors' for the rest, which read the same. Training opens **Select Ability To Learn** (705): a list of
   abilities, a row picked, OK and cancel.
-- **List All Staff** (829): a tab a kind; name, monthly wage, skill,
-  happiness (234 to 237), the average happiness (238); a row chosen and
-  the tick open their window.
-- **Train Staff** (828), the Training Room (226): those in training, their
-  type, ability to learn and progress (227 to 230), or none (231).
+- **List All Staff** (829), as the second recording's (`ch008` 4:12)
+  *(confirmed)*: titled with the kind ("All Engineers", 245 to 250); a
+  tab a kind; name, experience, monthly wage, ability, happiness, energy
+  (234, 698, 235, 697, 237, 163); below, the current status of the one
+  chosen (206), the kind's happiness ("Engineers' Happiness", 239 to
+  244) and all the staff's (238); the tick opens the chosen one's
+  window, the cross closes it. `!tablist` is the tabs' page. Its
+  happiness bars are blue to orange.
+- **Train Staff** (828), the Training Room (226), as the second
+  recording's (`ch008` 3:56, 4:04) *(confirmed)*: "Name", "Type", "Ability
+  To Learn", "Progress" (227 to 230, in the titles' font) over a row for
+  each in training or on the way, each part in a black box: the name,
+  the kind, what they're to learn ("None" for nothing chosen) with a
+  drop-down arrow (`b_combo`), "En route to training" or "4% complete"
+  (933, 934); a grey cross a row; the menu button at the foot and the red
+  cross. The arrow opens "Ability" (706) over the room, what the kind can
+  learn; one clicked is what they learn. The recording's room held three
+  *(inferred: no more rows)*. The row's cross calls them back to work,
+  unlearned, and the foot's button opens "Select An Employee" to send
+  more, as many as are chosen, each to learn nothing till one's picked
+  *(guessed)*. With no one in it, "There are currently no staff in the
+  training room." (231). Training took about two weeks in the recording
+  (sent about 3 July, done 17 July).
+- **Select An Employee** (695), as the second recording's (`ch008` 4:00)
+  *(confirmed)*: a tab a kind, those with no one offered greyed; "Name",
+  "Ability", "Experience", "Happiness", "Current Status" (696 to 700) over
+  those of the kind shown; a click chooses or unchooses one; the tick and
+  the cross. It picks the obstacle's staff
+  ([missions.md](missions.md#obstacles)) and those sent for training,
+  the first kind with anyone shown first *(guessed)*.
 - **Locate Staff** (830): the camera moves to each in turn.
 - **Staff Finance Controls** (831, "Financial Controls For Staff", 260):
   a tab a kind, its wage (265 to 270), the adjustment type (261: set to
   an amount, change by so much, by a percentage, 262 to 264) and the
   amount; the tick applies it to the kind.
-- **A wage demand** (251, 254): what they want, the offer with − and +,
-  and the answer.
+- **A wage demand** (251, 254), as the second recording's (`ch009`
+  0:42) *(confirmed)*: a frame for their portrait, black in the recording
+  (Reluva turns their sprite in it, *guessed*), their name below; what
+  they say, centred ("I'm fed up of working so hard...", 253); their
+  monthly wage, experience level, days employed, agency, special ability,
+  motivation and happiness; "Your Offer" (252) on the wage's panel with −
+  and +; a button with a member of staff on it, the tick and the cross.
+  The tick makes the offer, the window then titled "Wage Negotiation
+  Results" (254) with the answer (255 to 257); refused, "Accept the
+  demand" and "Let them leave" (258, 259) under it *(guessed)*. The cross
+  lets them go *(guessed)*; what the staff button does isn't known, and
+  Reluva leaves it out. The recording's demand came first as a message,
+  "Urgent Wage Demand" from Miss Moody, Human Resources Director, which
+  Reluva doesn't send: the window opens at once.
 
 ## In Reluva
 

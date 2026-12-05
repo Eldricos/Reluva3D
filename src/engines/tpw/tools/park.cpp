@@ -867,13 +867,22 @@ int cmdWindowShot(int argc, char **argv) {
         screen.staffWindow().open(park.staff()[0].id, park.staff()[0].wage);
     else if (which == "list")
         screen.staffList().open(Kind::kJanitor);
-    else if (which == "training")
+    else if (which == "training") {
+        // Those who may go sent first, to fill its rows: experienced enough
+        // after the run, if the park has a training room.
+        for (const reluva::tpw::Park::StaffMember &m : park.staff())
+            park.sendForTraining(m.id);
+        park.advance(1000);
         screen.trainingWindow().open();
-    else if (which == "finance")
+    } else if (which == "finance")
         screen.staffFinance().open();
-    else if (which == "demand" && park.wageDemand())
-        screen.wageDemand().open(park.wageDemand()->raise);
-    else if (which == "menu")
+    else if (which == "demand") {
+        // Run on till someone demands a raise, a game year at most.
+        for (int t = 0; t < 1500 && !park.wageDemand(); ++t)
+            park.advance(1000);
+        if (park.wageDemand())
+            screen.wageDemand().open(park.wageDemand()->raise);
+    } else if (which == "menu")
         screen.popup().open(
             screen.nameOf(park, ride), {524, 526, 529, 531, 532, 533, 534, 514, 516}, 260, 100,
             {{25, std::to_string(park.attractions().find(1101)->price)}, {27, std::to_string(park.scrapValue(ride))}});
@@ -969,9 +978,12 @@ int cmdWindowShot(int argc, char **argv) {
                 screen.abilityWindow().open(m.id, m.kind, m.ability, park.learnable(m.kind));
     } else if (which == "employee") {
         std::vector<int> ids;
-        for (const reluva::tpw::Park::StaffMember &m : park.staff())
+        std::vector<Kind> kinds;
+        for (const reluva::tpw::Park::StaffMember &m : park.staff()) {
             ids.push_back(m.id);
-        screen.employeeWindow().open(ids);
+            kinds.push_back(m.kind);
+        }
+        screen.employeeWindow().open(ids, kinds);
     } else if (which == "activate") {
         // The first special ride waiting to be activated.
         for (size_t i = park.objects().size(); i-- > 0;)

@@ -325,6 +325,23 @@ float Park::trainingProgress(const StaffMember &m) const {
     return m.doing == StaffDoing::kTraining ? std::clamp(m.trained / kTrainingDays, 0.0f, 1.0f) : 0;
 }
 
+void Park::setLearning(int id, int ability) {
+    for (StaffMember &m : _staff)
+        if (m.id == id && (m.doing == StaffDoing::kGoingToTrain || m.doing == StaffDoing::kTraining))
+            m.learning = ability;
+}
+
+void Park::recallFromTraining(int id) {
+    for (StaffMember &m : _staff)
+        if (m.id == id && (m.doing == StaffDoing::kGoingToTrain || m.doing == StaffDoing::kTraining)) {
+            m.trained = 0;
+            m.learning = 0;
+            m.doing = StaffDoing::kWorking;
+            m.target = -1;
+            m.route.clear();
+        }
+}
+
 void Park::setPatrol(int id, const Cell &from, const Cell &to) {
     for (StaffMember &m : _staff)
         if (m.id == id) {

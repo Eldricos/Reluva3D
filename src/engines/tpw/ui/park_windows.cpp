@@ -68,8 +68,14 @@ constexpr uint32_t kDaysText = 946;
 constexpr uint32_t kTrainingRoomText = 226;
 constexpr std::array<uint32_t, 4> kTrainingColumns{227, 228, 229, 230};
 constexpr uint32_t kNoneTrainingText = 231;
-constexpr std::array<uint32_t, 4> kListColumns{234, 235, 236, 237};
+constexpr uint32_t kDropAbilityText = 706;
+constexpr uint32_t kEnRouteText = 933;
+constexpr uint32_t kTrainedPercentText = 934;
+constexpr std::array<uint32_t, 6> kListColumns{234, 698, 235, 697, 237, 163};
+constexpr uint32_t kListStatusText = 206;
 constexpr uint32_t kAverageHappinessText = 238;
+// "Engineers' Happiness" and the rest, by Park::StaffKind.
+constexpr std::array<uint32_t, Park::kStaffKinds> kKindHappinessText{240, 239, 244, 241, 242, 243};
 // "All Engineers" and the rest, by Park::StaffKind.
 constexpr std::array<uint32_t, Park::kStaffKinds> kAllOfKindText{250, 245, 248, 246, 247, 249};
 // Each kind's wage's label, by Park::StaffKind.
@@ -204,25 +210,52 @@ constexpr ScreenRect kStaffOk{480, 310, 30, 30};
 constexpr ScreenRect kStaffCancel{515, 310, 30, 30};
 constexpr ScreenRect kStaffClose{520, 69, 22, 22};
 
-constexpr ScreenRect kListWindow{70, 62, 500, 330};
-constexpr int kListTabX = 100;
-constexpr int kListTabY = 92;
+// List All Staff, as the second recording's at ch008 4:12.
+constexpr ScreenRect kListWindow{63, 25, 570, 368};
+constexpr ScreenRect kListClose{594, 27, 22, 22};
+constexpr int kListTabX = 102;
+constexpr int kListTabY = 60;
 constexpr int kTabWidth = 42;
 constexpr int kTabHeight = 48;
-constexpr std::array<ScreenRect, 4> kListColumnRects{
-    {{94, 146, 140, 30}, {238, 146, 90, 30}, {332, 146, 110, 30}, {446, 146, 110, 30}}};
-constexpr ScreenRect kListFrame{90, 180, 470, 160};
-constexpr int kListRowY = 183;
+constexpr ScreenRect kListPage{73, 105, 550, 210};
+// Name, experience, monthly wage, ability, happiness, energy.
+constexpr std::array<ScreenRect, 6> kListColumnRects{{{92, 123, 77, 32},
+                                                      {172, 123, 78, 32},
+                                                      {253, 123, 77, 32},
+                                                      {334, 123, 78, 32},
+                                                      {415, 123, 78, 32},
+                                                      {497, 123, 78, 32}}};
+constexpr ScreenRect kListFrame{89, 159, 490, 142};
+constexpr int kListRowY = 161;
+constexpr int kListBarWidth = 64;
+constexpr ScreenRect kListSummary{216, 325, 263, 60};
+constexpr int kListSummaryValueX = 369;
+constexpr int kListSummaryBarWidth = 105;
+constexpr ScreenRect kListOk{556, 355, 30, 30};
+constexpr ScreenRect kListCancel{590, 355, 30, 30};
 constexpr int kRowHeight = 13;
 constexpr int kLineHeight = 12; // a paragraph's lines
-constexpr ScreenRect kListOk{506, 352, 28, 28};
-constexpr ScreenRect kListClose{540, 66, 26, 26};
 
-constexpr ScreenRect kTrainingWindow{70, 100, 500, 250};
-constexpr std::array<ScreenRect, 4> kTrainingColumnRects{
-    {{94, 136, 140, 30}, {238, 136, 90, 30}, {332, 136, 110, 30}, {446, 136, 110, 30}}};
-constexpr ScreenRect kTrainingFrame{90, 170, 470, 130};
-constexpr ScreenRect kTrainingOk{506, 310, 28, 28};
+// The Training Room, as the second recording's at ch008 3:56 and 4:04.
+constexpr ScreenRect kTrainingWindow{83, 99, 527, 221};
+constexpr ScreenRect kTrainingClose{570, 102, 22, 22};
+constexpr ScreenRect kTrainingPage{100, 140, 497, 130};
+// Name, type, ability to learn and progress: the labels' middles and the
+// rows' boxes.
+constexpr std::array<int, 4> kTrainingLabelX{159, 264, 387, 510};
+constexpr int kTrainingLabelY = 150;
+constexpr Color kTrainingLabel{236, 253, 255};
+constexpr std::array<ScreenRect, 4> kTrainingBoxes{
+    {{107, 175, 103, 22}, {214, 175, 102, 22}, {320, 175, 137, 22}, {459, 175, 103, 22}}};
+constexpr ScreenRect kTrainingArrow{434, 177, 21, 19};
+constexpr ScreenRect kTrainingRecall{568, 175, 22, 22};
+constexpr int kTrainingRowStep = 32;
+constexpr ScreenRect kTrainingAdd{100, 276, 30, 30};
+constexpr ScreenRect kTrainingCancel{566, 276, 30, 30};
+// The drop-down: its panel, its "Ability" header, its list.
+constexpr ScreenRect kDropPanel{460, 241, 107, 152};
+constexpr ScreenRect kDropHeader{471, 248, 84, 30};
+constexpr ScreenRect kDropList{467, 285, 93, 101};
 
 constexpr ScreenRect kFinanceWindow{120, 90, 400, 280};
 constexpr int kFinanceTabX = 150;
@@ -236,14 +269,27 @@ constexpr ScreenRect kFinanceWageFrame{140, 178, 360, 30};
 constexpr ScreenRect kFinanceAdjustFrame{140, 206, 360, 56};
 constexpr ScreenRect kFinanceClose{490, 94, 26, 26};
 
-constexpr ScreenRect kDemandWindow{130, 120, 380, 230};
-constexpr ScreenRect kDemandTextFrame{144, 152, 352, 96};
-constexpr ScreenRect kDemandOfferFrame{144, 252, 352, 90};
-constexpr ScreenRect kDemandMinus{300, 262, 18, 18};
-constexpr ScreenRect kDemandPlus{398, 262, 18, 18};
-constexpr ScreenRect kDemandOk{466, 306, 28, 28};
-constexpr ScreenRect kDemandAccept{150, 304, 170, 18};
-constexpr ScreenRect kDemandLetGo{150, 324, 170, 18};
+// A wage demand, as the second recording's at ch009 0:42.
+constexpr ScreenRect kDemandWindow{142, 59, 411, 301};
+constexpr ScreenRect kDemandClose{514, 62, 22, 22};
+constexpr ScreenRect kDemandPortrait{189, 99, 89, 81};
+constexpr ScreenRect kDemandName{170, 191, 127, 21};
+constexpr ScreenRect kDemandTextFrame{305, 99, 222, 81};
+constexpr ScreenRect kDemandStats{305, 188, 222, 123};
+constexpr int kDemandLabelX = 312;
+constexpr int kDemandValueX = 424;
+constexpr int kDemandStatY = 197;
+constexpr int kDemandBarWidth = 97;
+constexpr ScreenRect kDemandOfferPanel{170, 257, 127, 55};
+constexpr ScreenRect kDemandMinus{173, 265, 18, 18};
+constexpr ScreenRect kDemandOffer{195, 268, 76, 13};
+constexpr ScreenRect kDemandPlus{274, 265, 18, 18};
+constexpr ScreenRect kDemandOfferLabel{175, 290, 117, 15};
+constexpr ScreenRect kDemandOk{460, 318, 30, 30};
+constexpr ScreenRect kDemandCancel{496, 318, 30, 30};
+// Refused: accept the demand or let them go, under what they say.
+constexpr ScreenRect kDemandAccept{312, 152, 102, 22};
+constexpr ScreenRect kDemandLetGo{418, 152, 102, 22};
 
 constexpr float kTurnPerSecond = 0.6f;
 constexpr int kInset = 5;
@@ -347,9 +393,10 @@ Error WindowKit::load(const SearchSet &files) {
     if (Error err = readGameFont(files, folder, "MENUBIG", _menuFont))
         return err;
     // The other windows' tabs and buttons.
-    for (const char *name : {"tab_vall", "tab_vchild", "tab_vadult", "tab_vsenior", "tab_arides", "tab_asshows",
-                             "tab_ashops", "tab_afeatures", "tab_afacility", "b_goto", "b_delete", "i_boxtick",
-                             "checkbox", "slideboxh", "!slider", "b_combo", "staffinlay", "thoughbox1"})
+    for (const char *name :
+         {"tab_vall",      "tab_vchild",    "tab_vadult", "tab_vsenior", "tab_arides", "tab_asshows", "tab_ashops",
+          "tab_afeatures", "tab_afacility", "b_goto",     "b_delete",    "i_boxtick",  "checkbox",    "slideboxh",
+          "!slider",       "b_combo",       "staffinlay", "thoughbox1",  "!tablist",   "!f_plain"})
         if (Error err = _pieces[name].load(files, std::string("ui/") + name + ".MD2"))
             return err;
     return readStringTable(files, folder, "THOUGHTS", _characters, _thoughts);
@@ -488,6 +535,10 @@ void WindowKit::text(Surface &screen, int x, int y, const std::string &s, Color 
 
 int WindowKit::textWidth(const std::string &s) const {
     return gameTextWidth(_font, _characters, s);
+}
+
+int WindowKit::titleWidth(const std::string &s) const {
+    return gameTextWidth(_titleFont, _characters, s);
 }
 
 int WindowKit::paragraph(Surface &screen, int x, int y, int width, const std::string &s) const {
@@ -1006,6 +1057,8 @@ ScreenRect StaffListWindow::placeOf(Control control, size_t index) {
         return {kListFrame.x + 1, kListRowY + int(index) * kRowHeight, kListFrame.w - 2, kRowHeight};
     case Control::kOk:
         return kListOk;
+    case Control::kCancel:
+        return kListCancel;
     case Control::kClose:
         return kListClose;
     default:
@@ -1036,7 +1089,7 @@ WindowResult StaffListWindow::handle(const Event &ev, const Park &park) {
             _over = Control::kRow;
             _overIndex = i;
         }
-    for (Control c : {Control::kOk, Control::kClose})
+    for (Control c : {Control::kOk, Control::kCancel, Control::kClose})
         if (placeOf(c).contains(ev.mouseX, ev.mouseY))
             _over = c;
     if (!isClick(ev))
@@ -1051,6 +1104,7 @@ WindowResult StaffListWindow::handle(const Event &ev, const Park &park) {
     case Control::kOk:
         _open = false;
         return _chosen ? WindowResult::kChose : WindowResult::kClosed;
+    case Control::kCancel:
     case Control::kClose:
         _open = false;
         return WindowResult::kClosed;
@@ -1062,9 +1116,10 @@ WindowResult StaffListWindow::handle(const Event &ev, const Park &park) {
 void StaffListWindow::draw(Surface &screen, const WindowKit &kit, const Park &park, const HireWindow &names) const {
     if (!_open)
         return;
-    kit.window(screen, kListWindow, kit.ui(kStaffListTitle) + ": " + kit.ui(kAllOfKindText[size_t(_kind)]));
-    kit.button(screen, WindowKit::Button::kClose, kListClose,
-               _over == Control::kClose ? WindowKit::kLit : WindowKit::kPlain);
+    auto state = [&](Control c) { return _over == c ? WindowKit::kLit : WindowKit::kPlain; };
+    kit.window(screen, kListWindow, kit.ui(kAllOfKindText[size_t(_kind)]));
+    kit.button(screen, WindowKit::Button::kClose, kListClose, state(Control::kClose));
+    kit.piece(screen, "!tablist", 0, kListPage);
     for (size_t i = 0; i < Park::kStaffKinds; ++i) {
         const bool lit = _over == Control::kTab && _overIndex == i;
         kit.staffTab(screen, Park::StaffKind(i), placeOf(Control::kTab, i),
@@ -1075,8 +1130,8 @@ void StaffListWindow::draw(Surface &screen, const WindowKit &kit, const Park &pa
     for (size_t c = 0; c < kListColumns.size(); ++c)
         kit.header(screen, kListColumnRects[c], kit.ui(kListColumns[c]));
     kit.frame(screen, kListFrame);
-    float happiness = 0;
     const std::vector<int> ids = listed(park);
+    float kindHappiness = 0;
     for (size_t i = 0; i < ids.size(); ++i) {
         const Park::StaffMember *m = park.staffMember(ids[i]);
         if (!m)
@@ -1084,57 +1139,160 @@ void StaffListWindow::draw(Surface &screen, const WindowKit &kit, const Park &pa
         const ScreenRect row = placeOf(Control::kRow, i);
         if (m->id == _chosen)
             fill(screen, row, kChosenRow);
+        // The bars to the left of their columns, the words in their middles.
+        auto bar = [&](size_t column, float level) {
+            kit.bar(screen, kListColumnRects[column].x + 6, row.y + 3, kListBarWidth, level);
+        };
+        auto centred = [&](size_t column, const std::string &s) {
+            const ScreenRect &r = kListColumnRects[column];
+            kit.text(screen, r.x + (r.w - kit.textWidth(s)) / 2, row.y + 1, s);
+        };
         kit.text(screen, kListColumnRects[0].x, row.y + 1, names.nameOf(m->kind, m->name));
-        kit.text(screen, kListColumnRects[1].x + 10, row.y + 1, money(m->wage));
-        kit.bar(screen, kListColumnRects[2].x, row.y + 3, kListColumnRects[2].w - 10,
-                float(m->experience) / float(Park::kMostExperience));
-        kit.bar(screen, kListColumnRects[3].x, row.y + 3, kListColumnRects[3].w - 10, m->happiness / 100);
-        happiness += m->happiness;
+        bar(1, float(m->experience) / float(Park::kMostExperience));
+        centred(2, money(m->wage));
+        centred(3, m->ability ? kit.ability(m->ability) : kit.ui(kNoAbilityText));
+        bar(4, m->happiness / 100);
+        bar(5, m->energy / 100);
+        kindHappiness += m->happiness;
     }
-    if (!ids.empty()) {
-        kit.text(screen, kListFrame.x, kListOk.y + 8, kit.ui(kAverageHappinessText));
-        kit.bar(screen, kListColumnRects[2].x, kListOk.y + 9, kListColumnRects[2].w - 10,
-                happiness / float(ids.size()) / 100);
-    }
-    kit.button(screen, WindowKit::Button::kOk, kListOk, _over == Control::kOk ? WindowKit::kLit : WindowKit::kPlain);
+    // The one chosen's status, their kind's happiness and all the staff's.
+    kit.frame(screen, kListSummary);
+    const int x = kListSummary.x + 7;
+    int y = kListSummary.y + 10;
+    kit.text(screen, x, y, kit.ui(kListStatusText));
+    if (const Park::StaffMember *m = park.staffMember(_chosen))
+        kit.text(screen, kListSummaryValueX, y, kit.staffState(*m));
+    y += 17;
+    kit.text(screen, x, y, kit.ui(kKindHappinessText[size_t(_kind)]));
+    if (!ids.empty())
+        kit.bar(screen, kListSummaryValueX, y + 1, kListSummaryBarWidth, kindHappiness / float(ids.size()) / 100);
+    y += 17;
+    kit.text(screen, x, y, kit.ui(kAverageHappinessText));
+    float allHappiness = 0;
+    for (const Park::StaffMember &m : park.staff())
+        allHappiness += m.happiness;
+    if (!park.staff().empty())
+        kit.bar(screen, kListSummaryValueX, y + 1, kListSummaryBarWidth,
+                allHappiness / float(park.staff().size()) / 100);
+    kit.button(screen, WindowKit::Button::kOk, kListOk, state(Control::kOk));
+    kit.button(screen, WindowKit::Button::kCancel, kListCancel, state(Control::kCancel));
 }
 
 // The training room.
 
-ScreenRect TrainingWindow::okRect() {
-    return kTrainingOk;
+ScreenRect TrainingWindow::placeOf(Control control, size_t index) {
+    const int down = int(index) * kTrainingRowStep;
+    switch (control) {
+    case Control::kArrow:
+        return {kTrainingArrow.x, kTrainingArrow.y + down, kTrainingArrow.w, kTrainingArrow.h};
+    case Control::kRecall:
+        return {kTrainingRecall.x, kTrainingRecall.y + down, kTrainingRecall.w, kTrainingRecall.h};
+    case Control::kChoice:
+        return {kDropList.x + 1, kDropList.y + 2 + int(index) * kRowHeight, kDropList.w - 2, kRowHeight};
+    case Control::kAdd:
+        return kTrainingAdd;
+    case Control::kCancel:
+        return kTrainingCancel;
+    case Control::kClose:
+        return kTrainingClose;
+    default:
+        return {};
+    }
 }
 
-WindowResult TrainingWindow::handle(const Event &ev) {
-    if (!_open || !isClick(ev) || !kTrainingOk.contains(ev.mouseX, ev.mouseY))
+std::vector<int> TrainingWindow::trainees(const Park &park) {
+    std::vector<int> ids;
+    for (const Park::StaffMember &m : park.staff())
+        if (m.doing == Park::StaffDoing::kTraining || m.doing == Park::StaffDoing::kGoingToTrain)
+            ids.push_back(m.id);
+    return ids;
+}
+
+WindowResult TrainingWindow::handle(const Event &ev, Park &park) {
+    if (!_open || !isClick(ev))
         return WindowResult::kNone;
-    _open = false;
-    return WindowResult::kClosed;
+    const auto hit = [&](Control c, size_t i = 0) { return placeOf(c, i).contains(ev.mouseX, ev.mouseY); };
+    // An open drop-down takes the click: a choice, or anywhere else to shut it.
+    if (_dropped) {
+        const Park::StaffMember *m = park.staffMember(std::exchange(_dropped, 0));
+        if (m) {
+            const std::vector<int> abilities = park.learnable(m->kind);
+            for (size_t i = 0; i < abilities.size(); ++i)
+                if (hit(Control::kChoice, i))
+                    park.setLearning(m->id, abilities[i]);
+        }
+        return WindowResult::kNone;
+    }
+    const std::vector<int> ids = trainees(park);
+    for (size_t i = 0; i < ids.size() && i < kRows; ++i) {
+        if (hit(Control::kArrow, i))
+            _dropped = ids[i];
+        else if (hit(Control::kRecall, i))
+            park.recallFromTraining(ids[i]);
+    }
+    if (hit(Control::kAdd))
+        _add = true;
+    if (hit(Control::kCancel) || hit(Control::kClose)) {
+        _open = false;
+        return WindowResult::kClosed;
+    }
+    return WindowResult::kNone;
 }
 
 void TrainingWindow::draw(Surface &screen, const WindowKit &kit, const Park &park, const HireWindow &names) const {
     if (!_open)
         return;
     kit.window(screen, kTrainingWindow, kit.ui(kTrainingRoomText));
-    for (size_t c = 0; c < kTrainingColumns.size(); ++c)
-        kit.header(screen, kTrainingColumnRects[c], kit.ui(kTrainingColumns[c]));
-    kit.frame(screen, kTrainingFrame);
-    int row = 0;
-    for (const Park::StaffMember &m : park.staff()) {
-        if (m.doing != Park::StaffDoing::kTraining && m.doing != Park::StaffDoing::kGoingToTrain)
-            continue;
-        const int y = kTrainingFrame.y + 3 + row * kRowHeight;
-        kit.text(screen, kTrainingColumnRects[0].x, y, names.nameOf(m.kind, m.name));
-        kit.text(screen, kTrainingColumnRects[1].x, y, kit.ui(kAllOfKindText[size_t(m.kind)]));
-        // How able to learn: their experience (guessed).
-        kit.bar(screen, kTrainingColumnRects[2].x, y + 2, kTrainingColumnRects[2].w - 10,
-                float(m.experience) / float(Park::kMostExperience));
-        kit.bar(screen, kTrainingColumnRects[3].x, y + 2, kTrainingColumnRects[3].w - 10, park.trainingProgress(m));
-        ++row;
+    kit.button(screen, WindowKit::Button::kClose, kTrainingClose, WindowKit::kPlain);
+    kit.piece(screen, "!f_plain", 0, kTrainingPage);
+    for (size_t c = 0; c < kTrainingColumns.size(); ++c) {
+        const std::string label = kit.ui(kTrainingColumns[c]);
+        kit.title(screen, kTrainingLabelX[c] - kit.titleWidth(label) / 2, kTrainingLabelY, label, kTrainingLabel);
     }
-    if (row == 0)
-        kit.text(screen, kTrainingFrame.x + 6, kTrainingFrame.y + 4, kit.ui(kNoneTrainingText));
-    kit.button(screen, WindowKit::Button::kOk, kTrainingOk, WindowKit::kPlain);
+    const std::vector<int> ids = trainees(park);
+    if (ids.empty())
+        kit.text(screen, kTrainingBoxes[0].x, kTrainingBoxes[0].y + 6, kit.ui(kNoneTrainingText));
+    for (size_t i = 0; i < ids.size() && i < kRows; ++i) {
+        const Park::StaffMember *m = park.staffMember(ids[i]);
+        const int down = int(i) * kTrainingRowStep;
+        std::array<ScreenRect, 4> boxes = kTrainingBoxes;
+        for (ScreenRect &r : boxes) {
+            r.y += down;
+            kit.frame(screen, r);
+        }
+        const int y = boxes[0].y + 7;
+        const auto centred = [&](const ScreenRect &r, int w, const std::string &s) {
+            kit.text(screen, r.x + (w - kit.textWidth(s)) / 2, y, s);
+        };
+        kit.text(screen, boxes[0].x + 5, y, names.nameOf(m->kind, m->name));
+        centred(boxes[1], boxes[1].w, kit.staffType(m->kind));
+        centred(boxes[2], kTrainingArrow.x - boxes[2].x,
+                m->learning ? kit.ability(m->learning) : kit.ui(kNoAbilityText));
+        kit.piece(screen, "b_combo", 0, placeOf(Control::kArrow, i));
+        centred(boxes[3], boxes[3].w,
+                m->doing == Park::StaffDoing::kGoingToTrain
+                    ? kit.ui(kEnRouteText)
+                    : kit.ui(kTrainedPercentText,
+                             {{33, std::to_string(int(std::lround(park.trainingProgress(*m) * 100)))}}));
+        kit.button(screen, WindowKit::Button::kCancel, placeOf(Control::kRecall, i), WindowKit::kGreyed);
+    }
+    kit.button(screen, WindowKit::Button::kMenu, kTrainingAdd, WindowKit::kPlain);
+    kit.button(screen, WindowKit::Button::kCancel, kTrainingCancel, WindowKit::kPlain);
+    // The drop-down open: what their kind can learn, theirs marked.
+    if (const Park::StaffMember *m = park.staffMember(_dropped)) {
+        kit.piece(screen, "!f_plain", 0, kDropPanel);
+        kit.header(screen, kDropHeader, kit.ui(kDropAbilityText));
+        kit.frame(screen, kDropList);
+        const std::vector<int> abilities = park.learnable(m->kind);
+        for (size_t i = 0; i < abilities.size(); ++i) {
+            const ScreenRect row = placeOf(Control::kChoice, i);
+            if (row.y + row.h > kDropList.y + kDropList.h)
+                break;
+            if (abilities[i] == m->learning)
+                fill(screen, row, kChosenRow);
+            kit.text(screen, row.x + 3, row.y + 1, kit.ability(abilities[i]));
+        }
+    }
 }
 
 // The staff's finance controls.
@@ -1254,6 +1412,10 @@ ScreenRect WageDemandWindow::placeOf(Control control) {
         return kDemandPlus;
     case Control::kOk:
         return kDemandOk;
+    case Control::kCancel:
+        return kDemandCancel;
+    case Control::kClose:
+        return kDemandClose;
     case Control::kAccept:
         return kDemandAccept;
     case Control::kLetGo:
@@ -1267,13 +1429,14 @@ WindowResult WageDemandWindow::handle(const Event &ev, Park &park) {
     if (!_open || (ev.type != EventType::kMouseMove && ev.type != EventType::kMouseDown))
         return WindowResult::kNone;
     _over = under(ev, std::array{std::pair{Control::kMinus, kDemandMinus}, std::pair{Control::kPlus, kDemandPlus},
-                                 std::pair{Control::kOk, kDemandOk}, std::pair{Control::kAccept, kDemandAccept},
+                                 std::pair{Control::kOk, kDemandOk}, std::pair{Control::kCancel, kDemandCancel},
+                                 std::pair{Control::kClose, kDemandClose}, std::pair{Control::kAccept, kDemandAccept},
                                  std::pair{Control::kLetGo, kDemandLetGo}});
     const Park::WageDemand *demand = park.wageDemand();
-    if (!isClick(ev) || !demand)
+    if (!isClick(ev))
         return WindowResult::kNone;
     // Once answered, the next click closes it.
-    if (_answer == kAcceptedText || _answer == kStaysText) {
+    if (!demand || _answer == kAcceptedText || _answer == kStaysText) {
         _open = false;
         return WindowResult::kClosed;
     }
@@ -1296,19 +1459,20 @@ WindowResult WageDemandWindow::handle(const Event &ev, Park &park) {
         }
         return WindowResult::kNone;
     case Control::kAccept:
-        if (_answer == kRefusedText) {
-            park.offer(demand->raise);
-            _open = false;
-            return WindowResult::kClosed;
-        }
-        return WindowResult::kNone;
+        if (_answer != kRefusedText)
+            return WindowResult::kNone;
+        park.offer(demand->raise);
+        _open = false;
+        return WindowResult::kClosed;
     case Control::kLetGo:
-        if (_answer == kRefusedText) {
-            park.refuseDemand();
-            _open = false;
-            return WindowResult::kClosed;
-        }
-        return WindowResult::kNone;
+        if (_answer != kRefusedText)
+            return WindowResult::kNone;
+        [[fallthrough]];
+    case Control::kCancel:
+    case Control::kClose:
+        park.refuseDemand();
+        _open = false;
+        return WindowResult::kClosed;
     default:
         return WindowResult::kNone;
     }
@@ -1316,60 +1480,92 @@ WindowResult WageDemandWindow::handle(const Event &ev, Park &park) {
 
 void WageDemandWindow::draw(Surface &screen, const WindowKit &kit, const Park &park, const HireWindow &names) const {
     const Park::WageDemand *demand = park.wageDemand();
+    const Park::StaffMember *m = demand ? park.staffMember(demand->staff) : nullptr;
     if (!_open)
         return;
+    auto state = [&](Control c) { return _over == c ? WindowKit::kLit : WindowKit::kPlain; };
     kit.window(screen, kDemandWindow, kit.ui(_answer ? kResultTitle : kDemandTitle));
-    kit.frame(screen, kDemandTextFrame);
-    kit.frame(screen, kDemandOfferFrame);
-    const int x = kDemandWindow.x + 20;
-    int y = kDemandWindow.y + 40;
-    if (demand)
-        if (const Park::StaffMember *m = park.staffMember(demand->staff)) {
-            kit.text(screen, x, y, names.nameOf(m->kind, m->name) + ", " + money(m->wage));
-            y += 18;
+    kit.button(screen, WindowKit::Button::kClose, kDemandClose, state(Control::kClose));
+    // Who: their sprite turning, as their own window has it, and their name.
+    kit.frame(screen, kDemandPortrait);
+    kit.frame(screen, kDemandName);
+    if (m) {
+        if (const LoadedSprite *sprite = names.spriteOf(m->kind)) {
+            const SpritePose pose =
+                spritePose(sprite->set.animations()[0], float(_clock / kSpriteTurnMillis % 8) * 3.14159265f / 4, 0);
+            drawSpriteFrame(screen, sprite->sheet, pose.frame, float(kDemandPortrait.x + kDemandPortrait.w / 2),
+                            float(kDemandPortrait.y + kDemandPortrait.h - kInset), 1, pose.mirror);
         }
+        kit.text(screen, kDemandName.x + 5, kDemandName.y + 6, names.nameOf(m->kind, m->name));
+    }
+    // What they say, each line centred.
+    kit.frame(screen, kDemandTextFrame);
     const std::string said = _answer             ? kit.ui(_answer, {{13, std::to_string(demand ? demand->raise : 0)}})
                              : demand != nullptr ? kit.ui(kDemandText, {{13, std::to_string(demand->raise)}})
                                                  : std::string();
-    // The demand, broken into lines that fit.
-    std::string lineText;
-    for (size_t i = 0; i <= said.size(); ++i) {
-        const bool end = i == said.size();
-        if (!end && said[i] != ' ' && said[i] != '\n') {
-            lineText.push_back(said[i]);
-            continue;
-        }
-        const size_t space = lineText.rfind(' ');
-        if (kit.textWidth(lineText) > kDemandWindow.w - 40 && space != std::string::npos) {
-            kit.text(screen, x, y, lineText.substr(0, space));
-            y += 14;
-            lineText = lineText.substr(space + 1);
-        }
-        if (end || said[i] == '\n') {
-            kit.text(screen, x, y, lineText);
-            y += 14;
-            lineText.clear();
+    std::vector<std::string> lines;
+    std::string line;
+    for (size_t at = 0; at <= said.size();) {
+        size_t end = said.find(' ', at);
+        if (end == std::string::npos)
+            end = said.size();
+        const std::string word = said.substr(at, end - at);
+        if (!line.empty() && kit.textWidth(line + " " + word) > kDemandTextFrame.w - 12) {
+            lines.push_back(line);
+            line = word;
         } else {
-            lineText.push_back(' ');
+            line = line.empty() ? word : line + " " + word;
         }
+        at = end + 1;
     }
-    if (_answer != kAcceptedText && _answer != kStaysText) {
-        kit.text(screen, kDemandMinus.x - 90, kDemandMinus.y + 4, kit.ui(kOfferText));
-        kit.button(screen, WindowKit::Button::kMinus, kDemandMinus,
-                   _over == Control::kMinus ? WindowKit::kLit : WindowKit::kPlain);
-        kit.button(screen, WindowKit::Button::kPlus, kDemandPlus,
-                   _over == Control::kPlus ? WindowKit::kLit : WindowKit::kPlain);
-        const std::string offered = money(_offer);
-        kit.text(screen, (kDemandMinus.x + kDemandMinus.w + kDemandPlus.x - kit.textWidth(offered)) / 2,
-                 kDemandMinus.y + 4, offered);
+    if (!line.empty())
+        lines.push_back(line);
+    const bool choosing = _answer == kRefusedText;
+    int y = kDemandTextFrame.y + (choosing ? 8 : (kDemandTextFrame.h - int(lines.size()) * kLineHeight) / 2);
+    for (const std::string &l : lines) {
+        kit.text(screen, kDemandTextFrame.x + (kDemandTextFrame.w - kit.textWidth(l)) / 2, y, l);
+        y += kLineHeight;
     }
-    if (_answer == kRefusedText) {
-        kit.text(screen, kDemandAccept.x, kDemandAccept.y + 3, kit.ui(kAcceptDemandText),
-                 _over == Control::kAccept ? kMenuItemLit : kMenuItem);
-        kit.text(screen, kDemandLetGo.x, kDemandLetGo.y + 3, kit.ui(kLetGoText),
-                 _over == Control::kLetGo ? kMenuItemLit : kMenuItem);
+    if (choosing) {
+        kit.header(screen, kDemandAccept, kit.ui(kAcceptDemandText));
+        kit.header(screen, kDemandLetGo, kit.ui(kLetGoText));
     }
-    kit.button(screen, WindowKit::Button::kOk, kDemandOk, _over == Control::kOk ? WindowKit::kLit : WindowKit::kPlain);
+    // Their numbers.
+    kit.frame(screen, kDemandStats);
+    if (m) {
+        y = kDemandStatY;
+        auto row = [&](uint32_t text, const std::string &value) {
+            kit.text(screen, kDemandLabelX, y, kit.ui(text));
+            kit.text(screen, kDemandValueX, y, value);
+            y += kStatLine;
+        };
+        auto rating = [&](uint32_t text, float level) {
+            kit.text(screen, kDemandLabelX, y, kit.ui(text));
+            kit.bar(screen, kDemandValueX, y + 1, kDemandBarWidth, level);
+            y += kStatLine;
+        };
+        const uint32_t days = park.day() - std::min(park.day(), m->hiredDay);
+        row(kWageText, money(m->wage));
+        rating(kExperienceText, float(m->experience) / float(Park::kMostExperience));
+        row(kEmployedText, kit.ui(days == 1 ? kOneDayText : kDaysText, {{19, std::to_string(days)}}));
+        row(kAgencyText, kit.ui(kFirstAgencyText + uint32_t(std::max(0, m->agency))));
+        row(kSpecialAbilityText, m->ability ? kit.ability(m->ability) : kit.ui(kNoAbilityText));
+        rating(kMotivationText, m->motivation / 100);
+        rating(kHappinessText, m->happiness / 100);
+    }
+    // The offer, on its own panel.
+    kit.piece(screen, "staffinlay", 0, kDemandOfferPanel);
+    kit.button(screen, WindowKit::Button::kMinus, kDemandMinus, state(Control::kMinus));
+    kit.button(screen, WindowKit::Button::kPlus, kDemandPlus, state(Control::kPlus));
+    fill(screen, kDemandOffer, kStaffWageColour);
+    const std::string offered = money(_offer);
+    kit.text(screen, kDemandOffer.x + (kDemandOffer.w - kit.textWidth(offered)) / 2, kDemandOffer.y + 2, offered);
+    fill(screen, kDemandOfferLabel, Color{0, 0, 0});
+    const std::string label = kit.ui(kOfferText);
+    kit.text(screen, kDemandOfferLabel.x + (kDemandOfferLabel.w - kit.textWidth(label)) / 2, kDemandOfferLabel.y + 3,
+             label);
+    kit.button(screen, WindowKit::Button::kOk, kDemandOk, state(Control::kOk));
+    kit.button(screen, WindowKit::Button::kCancel, kDemandCancel, state(Control::kCancel));
 }
 
 // The Research Lab.
@@ -2424,8 +2620,18 @@ constexpr int kChooseRow = 16;
 constexpr ScreenRect kChooseNote{95, 338, 340, 54};
 constexpr ScreenRect kChooseOk{482, 362, 28, 28};
 constexpr ScreenRect kChooseCancel{516, 364, 26, 26};
+// Select An Employee, as the second recording's at ch008 4:00.
+constexpr ScreenRect kEmployeeWindow{61, 39, 569, 341};
+constexpr ScreenRect kEmployeeClose{594, 42, 22, 22};
+constexpr int kEmployeeTabX = 100;
+constexpr int kEmployeeTabY = 75;
+constexpr ScreenRect kEmployeePage{75, 122, 548, 209};
 constexpr std::array<ScreenRect, 5> kEmployeeHeaders{
-    {{95, 106, 110, 22}, {207, 106, 110, 22}, {319, 106, 74, 22}, {395, 106, 74, 22}, {471, 106, 74, 22}}};
+    {{93, 139, 92, 32}, {189, 139, 94, 32}, {287, 139, 93, 32}, {384, 139, 93, 32}, {481, 139, 94, 32}}};
+constexpr ScreenRect kEmployeeList{89, 175, 490, 143};
+constexpr int kEmployeeRow = 10;
+constexpr ScreenRect kEmployeeOk{556, 338, 30, 30};
+constexpr ScreenRect kEmployeeCancel{591, 338, 30, 30};
 constexpr size_t kChooseRows = size_t(kChooseList.h / kChooseRow);
 
 ScreenRect chooseRow(size_t index) {
@@ -2501,14 +2707,36 @@ void AbilityWindow::draw(Surface &screen, const WindowKit &kit) const {
     kit.button(screen, WindowKit::Button::kCancel, kChooseCancel, WindowKit::kPlain);
 }
 
+void EmployeeWindow::open(std::vector<int> staff, std::vector<Park::StaffKind> kinds) {
+    _open = true;
+    _staff = std::move(staff);
+    _kinds = std::move(kinds);
+    _kinds.resize(_staff.size());
+    _chosen.clear();
+    _kind = _kinds.empty() ? Park::StaffKind::kEngineer : *std::min_element(_kinds.begin(), _kinds.end());
+}
+
+std::vector<int> EmployeeWindow::shown() const {
+    std::vector<int> ids;
+    for (size_t i = 0; i < _staff.size(); ++i)
+        if (_kinds[i] == _kind)
+            ids.push_back(_staff[i]);
+    return ids;
+}
+
 ScreenRect EmployeeWindow::placeOf(Control control, size_t index) {
     switch (control) {
+    case Control::kTab:
+        return {kEmployeeTabX + int(index) * kTabWidth, kEmployeeTabY, kTabWidth, kTabHeight};
     case Control::kRow:
-        return chooseRow(index);
+        return {kEmployeeList.x + 2, kEmployeeList.y + 4 + int(index) * kEmployeeRow, kEmployeeList.w - 4,
+                kEmployeeRow};
     case Control::kOk:
-        return kChooseOk;
+        return kEmployeeOk;
     case Control::kCancel:
-        return kChooseCancel;
+        return kEmployeeCancel;
+    case Control::kClose:
+        return kEmployeeClose;
     case Control::kNone:
         break;
     }
@@ -2518,19 +2746,25 @@ ScreenRect EmployeeWindow::placeOf(Control control, size_t index) {
 WindowResult EmployeeWindow::handle(const Event &ev) {
     if (!_open || !isClick(ev))
         return WindowResult::kNone;
-    if (kChooseCancel.contains(ev.mouseX, ev.mouseY)) {
+    const auto hit = [&](Control c, size_t i = 0) { return placeOf(c, i).contains(ev.mouseX, ev.mouseY); };
+    if (hit(Control::kCancel) || hit(Control::kClose)) {
         _open = false;
         return WindowResult::kClosed;
     }
-    if (kChooseOk.contains(ev.mouseX, ev.mouseY)) {
+    if (hit(Control::kOk)) {
         _open = false;
         return WindowResult::kChose;
     }
-    for (size_t i = 0; i < std::min(_staff.size(), kChooseRows); ++i)
-        if (chooseRow(i).contains(ev.mouseX, ev.mouseY)) {
-            const auto at = std::find(_chosen.begin(), _chosen.end(), _staff[i]);
+    for (size_t i = 0; i < Park::kStaffKinds; ++i)
+        if (hit(Control::kTab, i))
+            _kind = Park::StaffKind(i);
+    const std::vector<int> ids = shown();
+    const size_t rows = size_t(kEmployeeList.h - 4) / size_t(kEmployeeRow);
+    for (size_t i = 0; i < std::min(ids.size(), rows); ++i)
+        if (hit(Control::kRow, i)) {
+            const auto at = std::find(_chosen.begin(), _chosen.end(), ids[i]);
             if (at == _chosen.end())
-                _chosen.push_back(_staff[i]);
+                _chosen.push_back(ids[i]);
             else
                 _chosen.erase(at);
         }
@@ -2540,26 +2774,38 @@ WindowResult EmployeeWindow::handle(const Event &ev) {
 void EmployeeWindow::draw(Surface &screen, const WindowKit &kit, const Park &park, const HireWindow &names) const {
     if (!_open)
         return;
-    kit.window(screen, kChooseWindow, kit.ui(kSelectEmployeeText));
+    kit.window(screen, kEmployeeWindow, kit.ui(kSelectEmployeeText));
+    kit.button(screen, WindowKit::Button::kClose, kEmployeeClose, WindowKit::kPlain);
+    kit.piece(screen, "!tablist", 0, kEmployeePage);
+    // The kinds with no one to offer greyed.
+    for (size_t i = 0; i < Park::kStaffKinds; ++i) {
+        const bool any = std::find(_kinds.begin(), _kinds.end(), Park::StaffKind(i)) != _kinds.end();
+        kit.staffTab(screen, Park::StaffKind(i), placeOf(Control::kTab, i),
+                     size_t(_kind) == i ? 5
+                     : any              ? WindowKit::kPlain
+                                        : WindowKit::kGreyed);
+    }
     for (size_t c = 0; c < kEmployeeHeaders.size(); ++c)
         kit.header(screen, kEmployeeHeaders[c], kit.ui(kEmployeeColumns[c]));
-    kit.frame(screen, kChooseList);
-    for (size_t i = 0; i < std::min(_staff.size(), kChooseRows); ++i) {
-        const Park::StaffMember *m = park.staffMember(_staff[i]);
-        if (!m)
+    kit.frame(screen, kEmployeeList);
+    const std::vector<int> ids = shown();
+    for (size_t i = 0; i < ids.size(); ++i) {
+        const Park::StaffMember *m = park.staffMember(ids[i]);
+        const ScreenRect r = placeOf(Control::kRow, i);
+        if (!m || r.y + r.h > kEmployeeList.y + kEmployeeList.h)
             continue;
-        const ScreenRect r = chooseRow(i);
         if (std::find(_chosen.begin(), _chosen.end(), m->id) != _chosen.end())
             fill(screen, r, kChosenRow);
-        kit.text(screen, kEmployeeHeaders[0].x + 2, r.y + 2, names.nameOf(m->kind, m->name));
-        kit.text(screen, kEmployeeHeaders[1].x + 2, r.y + 2, kit.ability(m->ability));
-        kit.bar(screen, kEmployeeHeaders[2].x + 2, r.y + 4, kEmployeeHeaders[2].w - 8,
+        const int y = r.y + 1;
+        kit.text(screen, kEmployeeHeaders[0].x, y, names.nameOf(m->kind, m->name));
+        kit.text(screen, kEmployeeHeaders[1].x, y, m->ability ? kit.ability(m->ability) : kit.ui(kNoAbilityText));
+        kit.bar(screen, kEmployeeHeaders[2].x, y + 1, kEmployeeHeaders[2].w,
                 float(m->experience) / float(Park::kMostExperience));
-        kit.bar(screen, kEmployeeHeaders[3].x + 2, r.y + 4, kEmployeeHeaders[3].w - 8, m->happiness / 100);
-        kit.text(screen, kEmployeeHeaders[4].x + 2, r.y + 2, kit.staffState(*m));
+        kit.bar(screen, kEmployeeHeaders[3].x, y + 1, kEmployeeHeaders[3].w, m->happiness / 100);
+        kit.text(screen, kEmployeeHeaders[4].x, y, kit.staffState(*m));
     }
-    kit.button(screen, WindowKit::Button::kOk, kChooseOk, WindowKit::kPlain);
-    kit.button(screen, WindowKit::Button::kCancel, kChooseCancel, WindowKit::kPlain);
+    kit.button(screen, WindowKit::Button::kOk, kEmployeeOk, WindowKit::kPlain);
+    kit.button(screen, WindowKit::Button::kCancel, kEmployeeCancel, WindowKit::kPlain);
 }
 
 } // namespace reluva::tpw

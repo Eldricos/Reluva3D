@@ -915,16 +915,20 @@ void testParkWindows() {
     ability.open(8, tpw::Park::StaffKind::kScientist, 0, {});
     CHECK(pick(Ability::Control::kOk) == tpw::WindowResult::kChose && ability.chosen() == 0);
 
-    // Choosing who clears an obstacle: each click chooses, or unchooses.
+    // Choosing who clears an obstacle: each click chooses, or unchooses;
+    // a tab shows its kind, the first kind with anyone at first.
     using Employee = tpw::EmployeeWindow;
+    using Kind = tpw::Park::StaffKind;
     Employee employees;
-    employees.open({4, 5, 6});
+    employees.open({4, 5, 6, 7}, {Kind::kGuard, Kind::kGardener, Kind::kGardener, Kind::kGuard});
     employees.handle(at(EventType::kMouseDown, Employee::placeOf(Employee::Control::kRow, 0)));
-    employees.handle(at(EventType::kMouseDown, Employee::placeOf(Employee::Control::kRow, 2)));
+    employees.handle(at(EventType::kMouseDown, Employee::placeOf(Employee::Control::kRow, 1)));
     employees.handle(at(EventType::kMouseDown, Employee::placeOf(Employee::Control::kRow, 0)));
+    employees.handle(at(EventType::kMouseDown, Employee::placeOf(Employee::Control::kTab, size_t(Kind::kGuard))));
+    employees.handle(at(EventType::kMouseDown, Employee::placeOf(Employee::Control::kRow, 1)));
     CHECK(employees.handle(at(EventType::kMouseDown, Employee::placeOf(Employee::Control::kOk))) ==
               tpw::WindowResult::kChose &&
-          employees.chosen() == std::vector<int>{6});
+          employees.chosen() == (std::vector<int>{6, 7}));
 
     // Options: the volumes, the speed and the advisor change, the rest
     // don't; the speed a percent a click, or where its track's clicked;
