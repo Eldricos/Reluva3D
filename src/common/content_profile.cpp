@@ -429,6 +429,8 @@ ContentSelection inspectContentSelection(const Config &config, const std::string
 namespace {
 
 Error checkMigrationSelection(const Config &config, const std::string &target, std::string_view profileId) {
+    if (config.has(target, "content.retired." + std::string(profileId)))
+        return Error::fail("Profile is retired; explicit reopening required");
     for (const auto &[key, value] : config.values(target)) {
         if (!key.starts_with("content.migration.") || !key.ends_with(".id") || value != profileId)
             continue;
@@ -717,6 +719,17 @@ Error inspectContentProfileInventory(const Config &config, const std::string &ta
             return Error::fail("Invalid selected profile identity");
         ids.insert(selected);
     }
+    std::map<std::string, std::string> retired;
+    constexpr std::string_view retirementPrefix = "content.retired.";
+    for (const auto &[key, value] : config.values(target)) {
+        if (!key.starts_with(retirementPrefix))
+            continue;
+        const auto id = key.substr(retirementPrefix.size());
+        if (!validLocalContentId(id) || !validLocalContentId(value))
+            return Error::fail("Invalid retired profile identity or revision");
+        retired.emplace(id, value);
+        ids.insert(id);
+    }
     const bool exists = std::filesystem::exists(directory, ec);
     if (ec)
         return Error::fail("Cannot inspect profile inventory directory");
@@ -805,6 +818,15 @@ Error inspectContentProfileInventory(const Config &config, const std::string &ta
                     entry.state = ContentProfileLifecycle::kBlocked;
                     entry.diagnostic = observed.diagnostic;
                 }
+            }
+        }
+        if (const auto marker = retired.find(id); marker != retired.end()) {
+            if (entry.primaryUsable && entry.state == ContentProfileLifecycle::kInactive &&
+                entry.profile.revision == marker->second) {
+                entry.state = ContentProfileLifecycle::kRetired;
+            } else {
+                entry.state = ContentProfileLifecycle::kBlocked;
+                entry.diagnostic = "Retired profile evidence differs or is selected";
             }
         }
         next.push_back(std::move(entry));
@@ -1047,6 +1069,13 @@ Error collectOccupiedProfileIds(const std::filesystem::path &root, std::string_v
                 return Error::fail("Duplicate target identity in reservation inventory");
             found = true;
             for (const auto &[key, value] : config->values(target)) {
+                if (key.starts_with("content.retired.")) {
+                    const auto id = key.substr(std::string_view("content.retired.").size());
+                    if (!validLocalContentId(id) || !validLocalContentId(value))
+                        return Error::fail("Invalid retirement reservation");
+                    next.insert(id);
+                    continue;
+                }
                 if (key != "content.active_profile" &&
                     !(key.starts_with("content.migration.") && key.ends_with(".id")))
                     continue;
@@ -1183,6 +1212,58 @@ ConfigSaveResult renameTargetContentProfile(const Config &config, const std::str
     if (result.state == ConfigSaveState::kCommitted)
         out = std::move(next);
     return result;
+}
+
+namespace {
+
+ConfigSaveResult changeProfileRetirement(Config &config, const std::string &target,
+                                        const std::filesystem::path &root,
+                                        const StoredContentProfile &expected, bool retire, ConfigSaveFault fault) {
+    const auto failed = [](Error error) { return ConfigSaveResult{ConfigSaveState::kFailed, std::move(error)}; };
+    ConfigOperationLock lifecycle;
+    if (Error e = acquireContentTargetLock(root, expected.targetId, lifecycle))
+        return failed(std::move(e));
+    if (Error e = config.checkRecoverableSnapshot())
+        return failed(std::move(e));
+    if (expected.revision.empty() || config.get(target, "content.target_id") != expected.targetId)
+        return failed(Error::fail("Current target-owned profile required"));
+    if (Error e = checkDraftProfileUse(root, expected.targetId, expected.profileId))
+        return failed(std::move(e));
+    std::vector<ContentProfileInventoryEntry> inventory;
+    if (Error e = inspectContentProfileInventory(config, target, root, inventory))
+        return failed(std::move(e));
+    const auto entry = std::find_if(inventory.begin(), inventory.end(), [&](const auto &item) {
+        return item.profile.profileId == expected.profileId;
+    });
+    if (entry == inventory.end() || !entry->primaryUsable || entry->profile.revision != expected.revision ||
+        entry->state != (retire ? ContentProfileLifecycle::kInactive : ContentProfileLifecycle::kRetired))
+        return failed(Error::fail("Profile lifecycle or revision changed"));
+    Config next = config;
+    const auto key = "content.retired." + expected.profileId;
+    if (retire)
+        next.set(target, key, expected.revision);
+    else
+        next.unset(target, key);
+    if (Error e = lifecycle.check())
+        return failed(std::move(e));
+    auto result = next.saveRecoverableDetailed(std::move(fault));
+    if (result.state == ConfigSaveState::kCommitted)
+        config = std::move(next);
+    return result;
+}
+
+} // namespace
+
+ConfigSaveResult retireTargetContentProfile(Config &config, const std::string &target,
+                                            const std::filesystem::path &root,
+                                            const StoredContentProfile &expected, ConfigSaveFault fault) {
+    return changeProfileRetirement(config, target, root, expected, true, std::move(fault));
+}
+
+ConfigSaveResult reopenRetiredContentProfile(Config &config, const std::string &target,
+                                             const std::filesystem::path &root,
+                                             const StoredContentProfile &expected, ConfigSaveFault fault) {
+    return changeProfileRetirement(config, target, root, expected, false, std::move(fault));
 }
 
 Error duplicateTargetContentProfile(const Config &config, const std::string &target,

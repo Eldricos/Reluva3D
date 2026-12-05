@@ -430,6 +430,28 @@ inline Error confirmContentRetention(const ContentStorageRoots &roots,
     return Error::success();
 }
 
+/** A separate reviewed deletion request for one persistent save namespace.
+ * The result is an eligibility observation only, never permission to
+ * recursively delete or follow links. Engine/session authority is required.
+ */
+inline Error inspectContentSaveDeletion(const ContentStorageRoots &roots,
+                                        const ContentRetentionObservation &expected,
+                                        bool explicitlyConfirmed, bool sessionEnded,
+                                        const std::vector<ProtectedContentRoot> &sources,
+                                        ContentRetentionEntry &out) {
+    if (!explicitlyConfirmed || !sessionEnded || expected.profileId.empty())
+        return Error::fail("Persistent save deletion requires explicit confirmation and an inactive named profile");
+    if (Error e = confirmContentRetention(roots, expected, sources))
+        return e;
+    const auto entry = std::find_if(expected.entries.begin(), expected.entries.end(), [](const auto &item) {
+        return item.purpose == ContentStoragePurpose::kSaves;
+    });
+    if (entry == expected.entries.end() || !entry->exists)
+        return Error::fail("No inspected persistent save directory to delete");
+    out = *entry;
+    return Error::success();
+}
+
 /** Explicit cleanup eligibility, not permission to recursively delete files. */
 inline Error validateContentCleanup(const ContentWritablePaths &paths, ContentStoragePurpose purpose,
                                     bool temporaryVanilla, bool sessionEnded,

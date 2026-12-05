@@ -101,7 +101,7 @@ Error listStoredContentProfiles(const std::filesystem::path &root, std::string_v
 
 /** Saved profile lifecycle classification, independent of runtime compatibility. */
 enum class ContentProfileLifecycle {
-    kInactive, kSelected, kIncompleteMigration, kRetainedMigration, kBlocked, kReserved, kAbandoned
+    kInactive, kSelected, kIncompleteMigration, kRetainedMigration, kBlocked, kReserved, kAbandoned, kRetired
 };
 
 struct ContentProfileInventoryEntry {
@@ -162,6 +162,17 @@ Error createStoredContentProfile(const std::filesystem::path &root, std::string_
 Error createTargetContentProfile(const Config &config, const std::string &target,
                                  const std::filesystem::path &root, std::string_view name,
                                  const ContentProfile &choices, StoredContentProfile &out);
+
+/** Retire an explicitly inspected inactive profile without deleting its
+ * configuration, identity or persistent data. Reopening is explicit.
+ * Caller excludes generic main/profile writers and active sessions.
+ */
+ConfigSaveResult retireTargetContentProfile(Config &config, const std::string &target,
+                                            const std::filesystem::path &root,
+                                            const StoredContentProfile &expected, ConfigSaveFault fault = {});
+ConfigSaveResult reopenRetiredContentProfile(Config &config, const std::string &target,
+                                             const std::filesystem::path &root,
+                                             const StoredContentProfile &expected, ConfigSaveFault fault = {});
 
 /** Copy a current saved revision into a fresh inactive profile. */
 Error duplicateStoredContentProfile(const std::filesystem::path &root, const StoredContentProfile &source,
