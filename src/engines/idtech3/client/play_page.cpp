@@ -1261,9 +1261,10 @@ void PlayPage::handleEvent(const Event &ev) {
     }
     case EventType::kMouseDown:
     case EventType::kMouseUp:
-        if (_input.reservesToken(ev.button == MouseButton::kLeft ? "mouse:left" :
-                                 ev.button == MouseButton::kRight ? "mouse:right" :
-                                 ev.button == MouseButton::kMiddle ? "mouse:middle" : ""))
+        if (_input.reservesToken(ev.button == MouseButton::kLeft     ? "mouse:left"
+                                 : ev.button == MouseButton::kRight  ? "mouse:right"
+                                 : ev.button == MouseButton::kMiddle ? "mouse:middle"
+                                                                     : ""))
             break;
         if (const int32_t k = toQ3Button(ev.button))
             runBinding(_ctx.bindings.get(k), k, ev.type == EventType::kMouseDown);

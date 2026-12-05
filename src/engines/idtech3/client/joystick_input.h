@@ -48,10 +48,13 @@ public:
         int32_t y = 0;
     };
     /** Require neutral controls before emitting input in a new context. */
-    void rearm() { _armed = false; ++_contextGeneration; }
+    void rearm() {
+        _armed = false;
+        ++_contextGeneration;
+    }
     /** Changes even if a callback leaves and re-enters the same context. */
     uint64_t contextGeneration() const { return _contextGeneration; }
-    template <class Dispatch>
+    template<class Dispatch>
     void dispatchFrame(const Frame &frame, Dispatch dispatch) {
         const auto generation = _contextGeneration;
         for (size_t i = 0; i < frame.keys.size(); ++i) {

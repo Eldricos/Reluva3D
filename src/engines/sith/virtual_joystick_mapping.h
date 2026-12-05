@@ -90,7 +90,7 @@ public:
         }
     }
 
-    template <class Receiver>
+    template<class Receiver>
     void sample(System &sys, Receiver &player, bool enabled) {
         std::array<GamepadState, 2> pads{};
         std::array<bool, 2> connected{};
@@ -128,8 +128,8 @@ public:
                 // The resolver still sees the original, unmasked samples.
                 input::maskReservedController(mapped, _reserved, aliases, 0x3f, ~0u, i);
                 for (const auto &id : _ids[i]) {
-                    const float value = _armed ? _resolver.value(std::string(i ? "joystick2." : "joystick1.") + id)
-                                               : 0.0f;
+                    const float value =
+                        _armed ? _resolver.value(std::string(i ? "joystick2." : "joystick1.") + id) : 0.0f;
                     if (id.starts_with("axis")) {
                         const int axis = id.back() - '0';
                         mapped.axes[axis] = std::clamp(value, axis >= 4 ? 0.0f : -1.0f, 1.0f);

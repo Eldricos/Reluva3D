@@ -128,8 +128,7 @@ public:
                 const int i = buttonIndex(ev.button);
                 if (i >= 0) {
                     const char *tokens[] = {"mouse:left", "mouse:right", "mouse:middle"};
-                    _native[i] = ev.type == EventType::kMouseDown &&
-                                 !reservesNativeBinding(_reserved, tokens[i], {});
+                    _native[i] = ev.type == EventType::kMouseDown && !reservesNativeBinding(_reserved, tokens[i], {});
                     sendButton(i);
                     continue;
                 }
@@ -244,9 +243,7 @@ private:
         _wheelUp = _wheelDown = false;
     }
     void syncDigital() {
-        auto value = [&](const char *id) {
-            return _armed && !_text ? std::abs(_resolver.value(id)) : 0.0f;
-        };
+        auto value = [&](const char *id) { return _armed && !_text ? std::abs(_resolver.value(id)) : 0.0f; };
         const char *buttons[] = {"left_click", "right_click", "middle_click"};
         for (int i = 0; i < (_generations ? 3 : 2); ++i) {
             const bool down = value(buttons[i]) != 0;

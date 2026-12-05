@@ -742,10 +742,9 @@ bool SdlSystem::pollEvent(Event &out) {
         // FocusLost is a release boundary for engines. Do not forward
         // gameplay input queued while unfocused, even without auto-pause.
         if (_controllerFocusLost &&
-            (ev.type == SDL_EVENT_KEY_DOWN || ev.type == SDL_EVENT_KEY_UP ||
-             ev.type == SDL_EVENT_MOUSE_MOTION || ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
-             ev.type == SDL_EVENT_MOUSE_BUTTON_UP || ev.type == SDL_EVENT_MOUSE_WHEEL ||
-             ev.type == SDL_EVENT_TEXT_INPUT))
+            (ev.type == SDL_EVENT_KEY_DOWN || ev.type == SDL_EVENT_KEY_UP || ev.type == SDL_EVENT_MOUSE_MOTION ||
+             ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev.type == SDL_EVENT_MOUSE_BUTTON_UP ||
+             ev.type == SDL_EVENT_MOUSE_WHEEL || ev.type == SDL_EVENT_TEXT_INPUT))
             continue;
         switch (ev.type) {
         case SDL_EVENT_QUIT:
@@ -773,8 +772,7 @@ bool SdlSystem::pollEvent(Event &out) {
             // A repeat belongs to its original press, not a newly held
             // modifier. Global shortcuts consume their initial down; the
             // ordinary ownership filter below discards subsequent repeats.
-            const bool fresh = ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat &&
-                               !_deliveredKeys.count(ev.key.key);
+            const bool fresh = ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && !_deliveredKeys.count(ev.key.key);
             // Ctrl+F5 is the global "return to launcher" hotkey.
             if (fresh && ev.key.key == SDLK_F5 && (deliveredModifiers() & keymod::kCtrl)) {
                 out.type = EventType::kReturnToLauncher;
@@ -1213,11 +1211,11 @@ void SdlSystem::recoverModalInput() {
     // queued. Preserve device/window management and quit events, but
     // never let the dialog's presses reach the resumed game.
     SDL_PumpEvents();
-    for (const auto type : {SDL_EVENT_KEY_DOWN, SDL_EVENT_KEY_UP, SDL_EVENT_TEXT_INPUT,
-                           SDL_EVENT_MOUSE_MOTION, SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_BUTTON_UP,
-                           SDL_EVENT_MOUSE_WHEEL, SDL_EVENT_JOYSTICK_AXIS_MOTION, SDL_EVENT_JOYSTICK_BUTTON_DOWN,
-                           SDL_EVENT_JOYSTICK_BUTTON_UP, SDL_EVENT_JOYSTICK_HAT_MOTION,
-                           SDL_EVENT_WINDOW_FOCUS_LOST, SDL_EVENT_WINDOW_FOCUS_GAINED})
+    for (const auto type :
+         {SDL_EVENT_KEY_DOWN, SDL_EVENT_KEY_UP, SDL_EVENT_TEXT_INPUT, SDL_EVENT_MOUSE_MOTION,
+          SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_BUTTON_UP, SDL_EVENT_MOUSE_WHEEL, SDL_EVENT_JOYSTICK_AXIS_MOTION,
+          SDL_EVENT_JOYSTICK_BUTTON_DOWN, SDL_EVENT_JOYSTICK_BUTTON_UP, SDL_EVENT_JOYSTICK_HAT_MOTION,
+          SDL_EVENT_WINDOW_FOCUS_LOST, SDL_EVENT_WINDOW_FOCUS_GAINED})
         SDL_FlushEvent(type);
     clearNativeInput();
     suspendControllerInput();

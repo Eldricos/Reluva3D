@@ -65,8 +65,7 @@ void testCameraNeutralGate() {
 }
 
 void testCrossSourceActionEdge() {
-    const std::vector<input::Action> actions = {
-        {"load", "Load", "adventure", {"key:A"}, false}};
+    const std::vector<input::Action> actions = {{"load", "Load", "adventure", {"key:A"}, false}};
     input::Resolver resolver;
     resolver.configure(actions, {});
     resolver.setContext("adventure");
@@ -87,8 +86,7 @@ void testCrossSourceActionEdge() {
 }
 
 void testAdventureActionEdges() {
-    const std::vector<input::Action> actions = {
-        {"load", "Load", "adventure", {"joyaxis:0+"}, false}};
+    const std::vector<input::Action> actions = {{"load", "Load", "adventure", {"joyaxis:0+"}, false}};
     input::Resolver resolver;
     resolver.configure(actions, {});
     resolver.setContext("adventure");
@@ -288,14 +286,13 @@ void testCombinedEventArbitration() {
 }
 
 void testUnrealGameplayInput() {
-    const std::vector<input::Action> actions = {
-        {"forward", "Forward", "gameplay", {"key:W"}, true},
-        {"jump", "Jump", "gameplay", {"key:Space"}, false},
-        {"fire", "Fire", "gameplay", {"key:F"}, false}};
+    const std::vector<input::Action> actions = {{"forward", "Forward", "gameplay", {"key:W"}, true},
+                                                {"jump", "Jump", "gameplay", {"key:Space"}, false},
+                                                {"fire", "Fire", "gameplay", {"key:F"}, false}};
     unreal::GameplayInput mapped;
-    mapped.configure(actions, {{"binding.gameplay.forward", "axis:0+"},
-                               {"binding.gameplay.jump", "key:F"},
-                               {"binding.gameplay.fire", ""}});
+    mapped.configure(
+        actions,
+        {{"binding.gameplay.forward", "axis:0+"}, {"binding.gameplay.jump", "key:F"}, {"binding.gameplay.fire", ""}});
     CHECK(mapped.reservesKey('f') && !mapped.reservesKey('w'));
     CHECK(mapped.amount("fire", true) == 0);
     CHECK(mapped.amount("native", true) == 1);
@@ -331,12 +328,10 @@ void testUnrealGameplayInput() {
 }
 
 void testUnrealContextSuspension() {
-    const std::vector<input::Action> actions = {
-        {"jump", "Jump", "gameplay", {"key:A"}, false},
-        {"fire", "Fire", "gameplay", {"key:B"}, false}};
+    const std::vector<input::Action> actions = {{"jump", "Jump", "gameplay", {"key:A"}, false},
+                                                {"fire", "Fire", "gameplay", {"key:B"}, false}};
     unreal::GameplayInput mapped;
-    mapped.configure(actions, {{"binding.gameplay.jump", "key:A"},
-                               {"binding.gameplay.fire", "key:B"}});
+    mapped.configure(actions, {{"binding.gameplay.jump", "key:A"}, {"binding.gameplay.fire", "key:B"}});
     mapped.rearm();
     int presses = 0;
     auto press = [&](const std::string &) { ++presses; };
@@ -365,10 +360,9 @@ void testUnrealContextSuspension() {
 }
 
 void testUnrealShortActions() {
-    const std::vector<input::Action> actions = {
-        {"jump", "Jump", "gameplay", {"key:Space"}, false},
-        {"fire", "Fire", "gameplay", {"mouse:left"}, false},
-        {"duck", "Duck", "gameplay", {"key:C"}, false}};
+    const std::vector<input::Action> actions = {{"jump", "Jump", "gameplay", {"key:Space"}, false},
+                                                {"fire", "Fire", "gameplay", {"mouse:left"}, false},
+                                                {"duck", "Duck", "gameplay", {"key:C"}, false}};
     unreal::GameplayInput mapped;
     mapped.configure(actions, {{"binding.gameplay.jump", "key:A"},
                                {"binding.gameplay.fire", "wheel:up"},
@@ -470,8 +464,8 @@ void testNativeControllerReservation() {
     state = source;
     state.bindingAliases = {{"axis2:5+", "physicalaxis2:3+"}};
     input::addNormalizedEventAliases(aliases, 1);
-    input::maskReservedController(state, {"physicalaxis2:3+", "axis2:0+", "hat2:up",
-                                          "joybutton2:0", "pad:GamepadGuide"}, aliases, 0x3f, ~0u, 1);
+    input::maskReservedController(
+        state, {"physicalaxis2:3+", "axis2:0+", "hat2:up", "joybutton2:0", "pad:GamepadGuide"}, aliases, 0x3f, ~0u, 1);
     CHECK(state.axes[5] == 0 && state.axes[0] == -.75f && state.axes[1] == .5f);
     CHECK(state.buttons == (1u << kPadGuide));
     CHECK(state.physicalAxes[3] == 1 && state.clutch == .8f);
@@ -682,7 +676,8 @@ void testMalformedInputEvents() {
     input::Resolver resolver;
     resolver.configure({{"click", "Click", "play", {"mouse:left"}, false},
                         {"up", "Up", "play", {"hat:up"}, false},
-                        {"second", "Second", "play", {"joybutton2:0"}, false}}, {});
+                        {"second", "Second", "play", {"joybutton2:0"}, false}},
+                       {});
     resolver.setContext("play");
     Event ev{};
     ev.type = EventType::kMouseDown;

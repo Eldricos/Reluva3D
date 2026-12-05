@@ -351,8 +351,8 @@ void SdlSystem::armRawJoystick() {
         };
         if (!atRest(p.steeringAxis, p.steeringCentre,
                     std::min(p.steeringCentre - p.steeringLeft, p.steeringRight - p.steeringCentre)) ||
-            (p.acceleratorCalibrated && !atRest(p.acceleratorAxis, p.acceleratorRest,
-                                               p.acceleratorFull - p.acceleratorRest)) ||
+            (p.acceleratorCalibrated &&
+             !atRest(p.acceleratorAxis, p.acceleratorRest, p.acceleratorFull - p.acceleratorRest)) ||
             (p.brakeCalibrated && !atRest(p.brakeAxis, p.brakeRest, p.brakeFull - p.brakeRest)) ||
             (p.clutchCalibrated && !atRest(p.clutchAxis, p.clutchRest, p.clutchFull - p.clutchRest)))
             return;
@@ -447,12 +447,13 @@ void SdlSystem::invalidateNormalizedEvents(int player) {
     const bool connected = _eventPadConnected[player];
     bool pendingRemoval = false;
     _controllerEvents.erase(std::remove_if(_controllerEvents.begin(), _controllerEvents.end(),
-        [&](const Event &ev) {
-            if (ev.joyPlayer != player)
-                return false;
-            pendingRemoval |= ev.type == EventType::kJoyRemoved;
-            return true;
-        }), _controllerEvents.end());
+                                           [&](const Event &ev) {
+                                               if (ev.joyPlayer != player)
+                                                   return false;
+                                               pendingRemoval |= ev.type == EventType::kJoyRemoved;
+                                               return true;
+                                           }),
+                            _controllerEvents.end());
     _eventPad[player] = {};
     _eventPadConnected[player] = false;
     if (connected || pendingRemoval) {
@@ -471,16 +472,13 @@ void SdlSystem::setControllerProfile(int player, const settings::ControllerProfi
     const bool explicitDevice = !device.empty() && device != "auto" && device != "disabled";
     // An explicit reassignment may claim the other player's current device.
     // Only in that case must its open controller be retired as well.
-    const auto assigned = [](const std::string &key) {
-        return !key.empty() && key != "auto" && key != "disabled";
-    };
+    const auto assigned = [](const std::string &key) { return !key.empty() && key != "auto" && key != "disabled"; };
     const auto &oldDevice = _controllerDevice[player];
     const auto &otherDevice = _controllerDevice[other];
-    const bool duplicateChanged = assigned(otherDevice) &&
-        ((explicitDevice && otherDevice == device) || (assigned(oldDevice) && otherDevice == oldDevice));
-    const bool affectsOther = duplicateChanged ||
-        (explicitDevice && otherController && otherController->connected() &&
-         otherController->deviceKey == device);
+    const bool duplicateChanged = assigned(otherDevice) && ((explicitDevice && otherDevice == device) ||
+                                                            (assigned(oldDevice) && otherDevice == oldDevice));
+    const bool affectsOther = duplicateChanged || (explicitDevice && otherController && otherController->connected() &&
+                                                   otherController->deviceKey == device);
     invalidateNormalizedEvents(player);
     if (player == 0)
         closePrimary();
@@ -828,15 +826,12 @@ void SdlSystem::setAuxiliaryDevices(int player, std::string pedals, std::string 
     if (player < 0 || player > 1)
         return;
     const int other = 1 - player;
-    const auto assigned = [](const std::string &key) {
-        return !key.empty() && key != "auto" && key != "disabled";
-    };
+    const auto assigned = [](const std::string &key) { return !key.empty() && key != "auto" && key != "disabled"; };
     const bool pedalsChanged = pedals != _auxiliaryDevice[player][0];
     const bool shifterChanged = shifter != _auxiliaryDevice[player][1];
     const auto overlaps = [&](const std::string &key) {
-        return assigned(key) &&
-            ((pedalsChanged && (key == pedals || key == _auxiliaryDevice[player][0])) ||
-             (shifterChanged && (key == shifter || key == _auxiliaryDevice[player][1])));
+        return assigned(key) && ((pedalsChanged && (key == pedals || key == _auxiliaryDevice[player][0])) ||
+                                 (shifterChanged && (key == shifter || key == _auxiliaryDevice[player][1])));
     };
     // A newly introduced or removed duplicate affects the other player's
     // eligibility too, even if its auxiliary handle is currently closed.
@@ -844,8 +839,7 @@ void SdlSystem::setAuxiliaryDevices(int player, std::string pedals, std::string 
     auto *ownPrimary = player == 0 ? _controller.get() : _second.get();
     const bool affectsOwnPrimary = ownPrimary && ownPrimary->connected() && overlaps(ownPrimary->deviceKey);
     const auto *otherPrimary = other == 0 ? _controller.get() : _second.get();
-    const bool affectsOtherPrimary = otherPrimary && otherPrimary->connected() &&
-                                     overlaps(otherPrimary->deviceKey);
+    const bool affectsOtherPrimary = otherPrimary && otherPrimary->connected() && overlaps(otherPrimary->deviceKey);
     bool affectsRaw = false;
     if (_joystick)
         for (const auto &choice : devices(true))
@@ -864,8 +858,7 @@ void SdlSystem::setAuxiliaryDevices(int player, std::string pedals, std::string 
         for (int role = 0; role < 2; ++role) {
             // Pedal calibration is reapplied to the owning pedal role;
             // an unaffected shifter must retain its physical held state.
-            if (!(index == player && role == 0) &&
-                !(index == player && role == 1 && shifterChanged) &&
+            if (!(index == player && role == 0) && !(index == player && role == 1 && shifterChanged) &&
                 !overlaps(_auxiliaryDevice[index][role]))
                 continue;
             auto &joystick = _auxiliaryJoystick[index][role];

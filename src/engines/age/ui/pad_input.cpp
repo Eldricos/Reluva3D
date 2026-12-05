@@ -59,8 +59,8 @@ void maskNativePad(GamepadState &state, const std::vector<std::string> &reserved
     input::BindingAliases aliases;
     if (normalizedEvents)
         input::addNormalizedEventAliases(aliases, 0);
-    input::maskReservedController(state, reserved, aliases, (1u << kAxisLeftX) | (1u << kAxisLeftTrigger) |
-                                                               (1u << kAxisRightTrigger),
+    input::maskReservedController(state, reserved, aliases,
+                                  (1u << kAxisLeftX) | (1u << kAxisLeftTrigger) | (1u << kAxisRightTrigger),
                                   ~(1u << kPadStart));
 }
 

@@ -71,9 +71,10 @@ public:
         if (!textEntry && (ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp))
             return ev.key != key::kEscape && (_typedKeys.count(ev.key) || input::reservesNativeKey(_reserved, ev.key));
         if (ev.type == EventType::kMouseDown || ev.type == EventType::kMouseUp) {
-            const char *token = ev.button == MouseButton::kLeft ? "mouse:left" :
-                                ev.button == MouseButton::kRight ? "mouse:right" :
-                                ev.button == MouseButton::kMiddle ? "mouse:middle" : "";
+            const char *token = ev.button == MouseButton::kLeft     ? "mouse:left"
+                                : ev.button == MouseButton::kRight  ? "mouse:right"
+                                : ev.button == MouseButton::kMiddle ? "mouse:middle"
+                                                                    : "";
             return input::reservesNativeBinding(_reserved, token, {});
         }
         if (ev.type == EventType::kMouseWheel && ev.wheelY != 0)
@@ -158,9 +159,7 @@ public:
 
 private:
     void syncDigital(std::deque<Event> &events, bool dialog, bool fields, bool nativeDown) {
-        auto value = [&](const char *id) {
-            return _armed ? std::abs(_resolver.value(id)) : 0.0f;
-        };
+        auto value = [&](const char *id) { return _armed ? std::abs(_resolver.value(id)) : 0.0f; };
         const bool select = value("select") != 0;
         if (!nativeDown && select != _heldSelect) {
             _virtualPointer = true;

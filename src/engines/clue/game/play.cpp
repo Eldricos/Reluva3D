@@ -1392,8 +1392,8 @@ void Play::handleEvent(const Event &ev) {
         }
         _cameraEventGate.observe(_cameraHeldEvents, inputActions());
     }
-    const bool cameraActive = _cameraConfigured && _cameraActive && _cameraFocused &&
-                              _editing < 0 && _window == Window::kNone;
+    const bool cameraActive =
+        _cameraConfigured && _cameraActive && _cameraFocused && _editing < 0 && _window == Window::kNone;
     if (!cameraActive) {
         _cameraEventGate.disarm();
         _cameraPadGate.disarm();
@@ -1902,8 +1902,8 @@ void Play::editNote(int card) {
 void Play::update(uint64_t nowMs) {
     const uint64_t dt = _now == 0 ? 0 : std::min<uint64_t>(nowMs - _now, 100);
     _now = nowMs;
-    const bool cameraActive = _cameraConfigured && _cameraActive && _cameraFocused &&
-                              _editing < 0 && _window == Window::kNone;
+    const bool cameraActive =
+        _cameraConfigured && _cameraActive && _cameraFocused && _editing < 0 && _window == Window::kNone;
     if (cameraActive && (nowMs >= _cameraNextPad || !_cameraEventGate.armed() || !_cameraPadGate.armed())) {
         _cameraInput.clear();
         _cameraInput.setContext("board");

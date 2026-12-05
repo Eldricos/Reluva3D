@@ -214,9 +214,9 @@ bool reservesNativeBinding(const std::vector<std::string> &bindings, const std::
 
 bool reservesNativeKey(const std::vector<std::string> &bindings, uint32_t key) {
     return key != 0 && std::any_of(bindings.begin(), bindings.end(), [&](const auto &binding) {
-        uint16_t mods = 0;
-        return binding.starts_with("key:") && parseKey(binding.substr(4), mods) == key;
-    });
+               uint16_t mods = 0;
+               return binding.starts_with("key:") && parseKey(binding.substr(4), mods) == key;
+           });
 }
 
 float unreservedMouseMotion(const std::vector<std::string> &bindings, char axis, float delta) {
@@ -245,8 +245,7 @@ void maskReservedController(GamepadState &state, const std::vector<std::string> 
                            "GamepadR3",       "GamepadL1",        "GamepadR1",       "GamepadDpadUp",
                            "GamepadDpadDown", "GamepadDpadLeft",  "GamepadDpadRight"};
     for (int button = 0; button < kPadButtons; ++button)
-        if ((buttonMask & (1u << button)) &&
-            reservesNativeBinding(reserved, "pad" + suffix + names[button], aliases))
+        if ((buttonMask & (1u << button)) && reservesNativeBinding(reserved, "pad" + suffix + names[button], aliases))
             state.buttons &= ~(1u << button);
 }
 
@@ -379,8 +378,7 @@ void Resolver::event(const Event &e) {
         break;
     case EventType::kMouseDown:
     case EventType::kMouseUp:
-        if (e.button == MouseButton::kLeft || e.button == MouseButton::kRight ||
-            e.button == MouseButton::kMiddle) {
+        if (e.button == MouseButton::kLeft || e.button == MouseButton::kRight || e.button == MouseButton::kMiddle) {
             const auto bit = 1u << static_cast<unsigned>(e.button);
             if (e.type == EventType::kMouseDown)
                 _mouse |= bit;

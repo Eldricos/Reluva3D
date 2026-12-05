@@ -118,9 +118,15 @@ public:
     /** Mark an action already delivered by another input path. */
     void markHeld(const std::string &id) { _held.insert(id); }
     void disarm() { _armed = false; }
-    void clear() { _held.clear(); disarm(); }
+    void clear() {
+        _held.clear();
+        disarm();
+    }
     bool neutral() const { return _held.empty(); }
-    void rearmIfNeutral() { if (neutral()) _armed = true; }
+    void rearmIfNeutral() {
+        if (neutral())
+            _armed = true;
+    }
     /** Coupled sources may rearm only when both have been observed neutral. */
     void rearmTogether(ActionEdges &other) {
         if (neutral() && other.neutral()) {
@@ -140,6 +146,7 @@ public:
         _held = std::move(held);
         return pressed;
     }
+
 private:
     bool _armed = false;
     std::set<std::string> _held;

@@ -660,8 +660,7 @@ void testSecond() {
         CHECK(sys.readGamepad(1, second));
         SDL_SetJoystickVirtualAxis(w, 1, -32768);
         SDL_UpdateJoysticks();
-        CHECK(sys.readGamepad(1, second) && second.inputReady &&
-              near(second.axes[4], 1.0f) && second.axes[5] == 0);
+        CHECK(sys.readGamepad(1, second) && second.inputReady && near(second.axes[4], 1.0f) && second.axes[5] == 0);
         CHECK(!sys.readGamepad(2, second));
     }
     // With the wheel gone, a second pad is the second.
@@ -1164,8 +1163,7 @@ void testAdventurePointerOwnership() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
     SdlSystem sys;
     input::AdventurePointer pointer;
-    pointer.configure(true, {{"binding.interface.enter", "key:A"},
-                             {"binding.interface.left_click", "key:B"}});
+    pointer.configure(true, {{"binding.interface.enter", "key:A"}, {"binding.interface.left_click", "key:B"}});
     SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
     Event out{};
     auto drain = [&] {
@@ -1243,8 +1241,8 @@ void testNetImmersePointerOwnership() {
         std::vector<Event> events;
         void input(const Event &ev) { events.push_back(ev); }
     } sink;
-    netimmerse::PointerInput<Sink> pointer({{"binding.pointer.enter", "key:A"},
-                                          {"binding.pointer.left_click", "key:B"}});
+    netimmerse::PointerInput<Sink> pointer(
+        {{"binding.pointer.enter", "key:A"}, {"binding.pointer.left_click", "key:B"}});
     uint64_t now = 1;
     auto tick = [&] { pointer.update(sys, sink, now += 10); };
     auto keyEvent = [&](EventType type, uint32_t code) {
@@ -1373,8 +1371,7 @@ void testSithVirtualJoystickMapping() {
 void testBotfInterfaceInput() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
     SdlSystem sys;
-    botf::InterfaceInput input({{"binding.interface.accept", "key:A"},
-                                {"binding.interface.select", "key:B"}});
+    botf::InterfaceInput input({{"binding.interface.accept", "key:A"}, {"binding.interface.select", "key:B"}});
     std::deque<Event> events;
     auto sample = [&](bool dialog = true, bool fields = false, bool native = false) {
         input.sample(sys, events, dialog, fields, native);
@@ -1447,8 +1444,8 @@ void testNetImmerseShortInput() {
         void input(const Event &ev) { events.push_back(ev); }
     } sink;
     netimmerse::PointerInput<Sink> pointer({{"binding.pointer.enter", "key:A"},
-                                          {"binding.pointer.left_click", "key:B"},
-                                          {"binding.pointer.wheel_up", "wheel:down"}});
+                                            {"binding.pointer.left_click", "key:B"},
+                                            {"binding.pointer.wheel_up", "wheel:down"}});
     pointer.update(sys, sink, 1);
     auto tap = [&](uint32_t key) {
         Event ev{};

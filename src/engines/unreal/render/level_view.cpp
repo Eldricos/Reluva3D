@@ -1239,8 +1239,8 @@ void LevelView::handleEvent(const Event &ev) {
             _gameInput.consumeWheel(press);
         // Native gameplay keys have no modifier distinction. Reserve the
         // physical key for explicit mappings, but keep menu and viewer keys.
-        if ((ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp) &&
-            ev.key != key::kEscape && _gameInput.reservesKey(ev.key))
+        if ((ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp) && ev.key != key::kEscape &&
+            _gameInput.reservesKey(ev.key))
             return;
     }
     auto hold = [&](uint32_t k, bool down) {

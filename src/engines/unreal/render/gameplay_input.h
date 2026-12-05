@@ -11,8 +11,7 @@ namespace reluva::unreal {
 /** Explicit gameplay overrides; native defaults remain owned by the view. */
 class GameplayInput {
 public:
-    void configure(const std::vector<input::Action> &actions,
-                   const std::map<std::string, std::string> &settings) {
+    void configure(const std::vector<input::Action> &actions, const std::map<std::string, std::string> &settings) {
         clear();
         _overrides.clear();
         _reserved.clear();
@@ -50,7 +49,7 @@ public:
     }
     // Dispatch exec-style actions at event time and after polled samples.
     // Latch a digital press for the next simulation tick even if released.
-    template <class Press>
+    template<class Press>
     void capture(Press press) {
         for (const auto &id : {std::string("jump"), std::string("fire"), std::string("duck")}) {
             if (!overrides(id))
@@ -63,10 +62,8 @@ public:
             }
         }
     }
-    bool digital(const std::string &id, bool native) const {
-        return amount(id, native) != 0 || _pulses.count(id);
-    }
-    template <class Press>
+    bool digital(const std::string &id, bool native) const { return amount(id, native) != 0 || _pulses.count(id); }
+    template<class Press>
     void consumeWheel(Press press) {
         _resolver.clearWheel();
         capture(press);
@@ -93,8 +90,7 @@ public:
     }
     bool overrides(const std::string &id) const { return _overrides.count(id) != 0; }
     float amount(const std::string &id, bool native) const {
-        return overrides(id) ? (_armed ? std::clamp(std::abs(_resolver.value(id)), 0.0f, 1.0f) : 0.0f)
-                             : float(native);
+        return overrides(id) ? (_armed ? std::clamp(std::abs(_resolver.value(id)), 0.0f, 1.0f) : 0.0f) : float(native);
     }
     bool pressed(const std::string &id, bool down) {
         if (!overrides(id))
@@ -105,15 +101,10 @@ public:
         }
         return _held.insert(id).second;
     }
-    bool reservesKey(uint32_t key) const {
-        return input::reservesNativeKey(_reserved, key);
-    }
-    bool reservesMouse(const std::string &token) const {
-        return input::reservesNativeBinding(_reserved, token, {});
-    }
-    float nativeMotion(char axis, float delta) const {
-        return input::unreservedMouseMotion(_reserved, axis, delta);
-    }
+    bool reservesKey(uint32_t key) const { return input::reservesNativeKey(_reserved, key); }
+    bool reservesMouse(const std::string &token) const { return input::reservesNativeBinding(_reserved, token, {}); }
+    float nativeMotion(char axis, float delta) const { return input::unreservedMouseMotion(_reserved, axis, delta); }
+
 private:
     input::Resolver _resolver;
     std::set<std::string> _overrides, _held, _pulses;

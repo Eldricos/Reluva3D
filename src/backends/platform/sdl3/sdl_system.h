@@ -235,7 +235,10 @@ private:
     uint16_t deliveredModifiers() const;
     std::set<SDL_Keycode> _deliveredKeys;
     std::set<uint8_t> _deliveredMouseButtons;
-    void clearNativeInput() { _deliveredKeys.clear(); _deliveredMouseButtons.clear(); }
+    void clearNativeInput() {
+        _deliveredKeys.clear();
+        _deliveredMouseButtons.clear();
+    }
     static void readState(Controller &c, GamepadState &out,
                           const settings::ControllerProfile &profile); // a pad's, or a wheel's by its axes
     // A controller's forces: its haptics or rumble opened, a force given,

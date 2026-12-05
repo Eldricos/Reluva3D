@@ -282,8 +282,8 @@ public:
                         const bool textEntry = showing == Showing::kMultiplayer || showing == Showing::kLoad;
                         if (input.reserves(ev, textEntry)) {
                             input.event(ev, textEntry);
-                            input.eventOutputs(ev, mapped, showing != Showing::kMenu,
-                                               showing == Showing::kMultiplayer, nativeDown);
+                            input.eventOutputs(ev, mapped, showing != Showing::kMenu, showing == Showing::kMultiplayer,
+                                               nativeDown);
                             continue;
                         }
                         if (ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft) {
@@ -299,8 +299,8 @@ public:
                             nativeDown = false;
                         }
                         input.event(ev, textEntry);
-                        input.eventOutputs(ev, mapped, showing != Showing::kMenu,
-                                           showing == Showing::kMultiplayer, nativeDown);
+                        input.eventOutputs(ev, mapped, showing != Showing::kMenu, showing == Showing::kMultiplayer,
+                                           nativeDown);
                     }
                 } else {
                     if (mapped.empty() && !sampled) {

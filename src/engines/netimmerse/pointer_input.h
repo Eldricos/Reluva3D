@@ -29,7 +29,7 @@ inline std::vector<input::Action> pointerActions() {
             {"space", "Space", "pointer", {"pad:GamepadFaceLeft"}, false}};
 }
 
-template <class Player>
+template<class Player>
 class PointerInput {
 public:
     explicit PointerInput(const std::map<std::string, std::string> &settings) {
@@ -80,8 +80,8 @@ public:
             const int i = mouseIndex(ev.button);
             if (i >= 0) {
                 const char *tokens[] = {"mouse:left", "mouse:right", "mouse:middle"};
-                _nativeMouse[i] = ev.type == EventType::kMouseDown &&
-                                  !input::reservesNativeBinding(_reserved, tokens[i], {});
+                _nativeMouse[i] =
+                    ev.type == EventType::kMouseDown && !input::reservesNativeBinding(_reserved, tokens[i], {});
                 sendMouse(player, i);
                 return;
             }
@@ -175,9 +175,7 @@ public:
 
 private:
     void syncDigital(Player &player) {
-        auto value = [&](const char *id) {
-            return _armed ? std::abs(_resolver.value(id)) : 0.0f;
-        };
+        auto value = [&](const char *id) { return _armed ? std::abs(_resolver.value(id)) : 0.0f; };
         const char *mouseIds[] = {"left_click", "right_click", "middle_click"};
         const char *keyIds[] = {"enter", "escape", "space"};
         for (int i = 0; i < 3; ++i) {

@@ -338,7 +338,7 @@ static void testPlayerInputSuspension() {
     input.actionEvent(ev, false);
     CHECK(!input.held("attack"));
 }
- 
+
 static void testJoystickContextBatch() {
     CvarStore cvars;
     JoystickInput::registerCvars(cvars);
@@ -500,19 +500,20 @@ void testVideoSettings() {
     CHECK(coarse >= 2 && fine > coarse && fine <= 16);
 }
 
-static const reluva::test::Suite
-    kSuite("idtech3.unit.input",
-           {
-               {"joystick", [](const std::filesystem::path &) { testJoystick(); }},
-               {"joystick threshold bounds", [](const std::filesystem::path &) { testJoystickThreshold(); }},
-               {"player input command pulses", [](const std::filesystem::path &) { testPlayerInputCommandPulses(); }},
-               {"player input reservations", [](const std::filesystem::path &) { testPlayerInputReservations(); }},
-               {"player input mouse filter recovery", [](const std::filesystem::path &) { testPlayerInputMouseFilterRecovery(); }},
-               {"player input suspension", [](const std::filesystem::path &) { testPlayerInputSuspension(); }},
-               {"joystick shared key ownership", [](const std::filesystem::path &) { testJoystickSharedKeyOwnership(); }},
-               {"joystick context batch", [](const std::filesystem::path &) { testJoystickContextBatch(); }},
-               {"joystick context rearming", [](const std::filesystem::path &) { testJoystickRearm(); }},
-               {"joystick reservations", [](const std::filesystem::path &) { testJoystickReservations(); }},
-               {"key bindings", [](const std::filesystem::path &) { testKeyBindings(); }},
-               {"video settings", [](const std::filesystem::path &) { testVideoSettings(); }},
-           });
+static const reluva::test::Suite kSuite(
+    "idtech3.unit.input",
+    {
+        {"joystick", [](const std::filesystem::path &) { testJoystick(); }},
+        {"joystick threshold bounds", [](const std::filesystem::path &) { testJoystickThreshold(); }},
+        {"player input command pulses", [](const std::filesystem::path &) { testPlayerInputCommandPulses(); }},
+        {"player input reservations", [](const std::filesystem::path &) { testPlayerInputReservations(); }},
+        {"player input mouse filter recovery",
+         [](const std::filesystem::path &) { testPlayerInputMouseFilterRecovery(); }},
+        {"player input suspension", [](const std::filesystem::path &) { testPlayerInputSuspension(); }},
+        {"joystick shared key ownership", [](const std::filesystem::path &) { testJoystickSharedKeyOwnership(); }},
+        {"joystick context batch", [](const std::filesystem::path &) { testJoystickContextBatch(); }},
+        {"joystick context rearming", [](const std::filesystem::path &) { testJoystickRearm(); }},
+        {"joystick reservations", [](const std::filesystem::path &) { testJoystickReservations(); }},
+        {"key bindings", [](const std::filesystem::path &) { testKeyBindings(); }},
+        {"video settings", [](const std::filesystem::path &) { testVideoSettings(); }},
+    });
