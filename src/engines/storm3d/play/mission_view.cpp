@@ -2350,9 +2350,21 @@ void MissionView::forget(size_t unit) {
     std::erase_if(_decommissioning, [unit](const auto &d) { return d.second.bay == unit; });
     _boundFor.erase(unit);
     std::erase_if(_passages, [unit](const Passage &p) { return p.unit == unit; });
+    freeCells(unit);
     for (size_t i = 0; i < _wormholes.size(); ++i)
         if (_wormholes[i].unit == unit && !_wormholes[i].gone)
             loseWormhole(i);
+}
+
+void MissionView::freeCells(size_t unit) {
+    // A station's cells come free with it (its destructor, 0x45ef6e): one
+    // may be built where it stood, as by Assimilation's dead Klingon mine.
+    // Where it stands, not its box's, gone under the map.
+    if (unit >= _moves.size() || _moves[unit] || unit >= _ships.size())
+        return;
+    if (auto f = footprintOf(_scene.units()[unit].odf, _ships[unit].at, 0))
+        if (auto it = std::find(_footprints.begin(), _footprints.end(), *f); it != _footprints.end())
+            _footprints.erase(it);
 }
 
 std::optional<size_t> MissionView::addShip(const std::string &odf, const gfx::Vec3 &at, float heading,

@@ -87,6 +87,11 @@ first dilithium moon:
   way by its definition's `footprintBuffer` (80 for every station, from
   `station.odf`). The starbase's box, 37.7 and 36.6 each way from its
   middle, gives cells 11 to 15 by 7 to 12, its yellow block to the cell.
+  They come free when it goes: a unit's destructor (0x45eed0), where
+  its definition's flag at +0x235 is set, takes its box's cells off the
+  grid by 0x409940, the twin of the marking 0x4097c0 *(from the
+  code)*. Reluva had kept a destroyed station's, refusing a mining
+  station where Assimilation's Klingon one had died.
 - **The map's objects,** by their class, as the program marks the grid
   (0x4097c0) *(from the code)*: a dilithium moon (`scrap`) its model's
   radius about its middle (0x45062b), which gives the moon's 3 × 3

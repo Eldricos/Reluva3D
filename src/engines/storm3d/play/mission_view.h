@@ -997,7 +997,8 @@ private:
     };
     void decommission(size_t unit);
     void runDecommissions(double seconds);
-    void forget(size_t unit); // gone from play: orders, targets and work of it dropped
+    void forget(size_t unit);    // gone from play: orders, targets and work of it dropped
+    void freeCells(size_t unit); // a station's, gone, off the grid
     // wormholes.cpp: the wormholes, paired, and the ships they carry
     // through (docs/.../systems/wormholes.md).
     struct Wormhole {

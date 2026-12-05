@@ -338,6 +338,8 @@ Error MissionView::load(gfx::Renderer3D *renderer, const std::vector<uint8_t> &d
         if (_scene.units()[i].slot != made[i].slot || _scene.units()[i].colour != made[i].colour)
             _scene.setOwner(i, made[i].slot, made[i].colour);
         if (_dead[i]) {
+            // Saved before a dead station's cells were freed.
+            freeCells(i);
             _scene.hideUnit(i);
             continue;
         }
