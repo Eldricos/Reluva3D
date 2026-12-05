@@ -578,7 +578,7 @@ void testExceptionalRecovery(const std::filesystem::path &tmp) {
 
 void testProfileDomainRecovery(const std::filesystem::path &tmp) {
     const auto root = std::filesystem::absolute(tmp);
-    StoredContentProfile profile{std::string(32, 'a'), std::string(32, 'b'), "Original", {}};
+    StoredContentProfile profile{std::string(32, 'a'), std::string(32, 'b'), "Original", {}, {}};
     std::filesystem::path path;
     CHECK(!contentProfilePath(root, profile.targetId, profile.profileId, path));
     std::filesystem::create_directories(path.parent_path());
@@ -2292,7 +2292,7 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     CHECK(!authority.loadStrict(roots.config / "retention-main.ini", true));
     authority.set("game", "content.target_id", retention.targetId);
     CHECK(!authority.saveRecoverable());
-    StoredContentProfile retained{retention.targetId, retention.profileId, "Retained", {}};
+    StoredContentProfile retained{retention.targetId, retention.profileId, "Retained", {}, {}};
     CHECK(!writeStoredContentProfile(retainedManagement.profiles, retained));
     CHECK(inspectRetiredProfileSaveDeletion(authority, "game", roots, retention, true, true, {}, deletion));
     CHECK(!retireTargetContentProfile(authority, "game", retainedManagement.profiles, retained).error);
@@ -2695,7 +2695,8 @@ void testStoredProfiles(const std::filesystem::path &tmp) {
     StoredContentProfile profile{"11111111111111111111111111111111",
                                  "33333333333333333333333333333333",
                                  "Enhanced",
-                                 {{"44444444444444444444444444444444"}, {}, {}}};
+                                 {{"44444444444444444444444444444444"}, {}, {}},
+                                 {}};
     std::filesystem::path path;
     CHECK(!contentProfilePath(root, profile.targetId, profile.profileId, path));
     std::filesystem::create_directories(path.parent_path());
