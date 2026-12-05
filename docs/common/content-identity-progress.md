@@ -1668,6 +1668,25 @@ and requested the existing guarded formatter workflow by updating
 its trigger comment. Formatter publication and subsequent CI remain
 unverified. No production behavior changes.
 
+### R1 formatting publication and current CI gate
+
+RMS formatting run 47481568907 passed on c17f97d6409b. Its guarded
+publication produced commit 9d8ba2bd669e on the development branch,
+changing only tests/common/content_transfer.cpp (three changed lines).
+The corresponding CI run 47481568872 was still in progress at review.
+Its code-style job failed solely because content_transfer.cpp required
+formatting; docs, Linux and the completed engine jobs passed, while
+Windows and several engine jobs were still running. The earlier CI
+47478268896 failed code style for that formatting issue and five
+clang-tidy findings in content_profile.cpp; the latter are absent
+from the newer style log after the readability corrections.
+
+The automatic formatter commit has no verified CI run of its own yet.
+Do not infer that the latest branch head is fully green from checks
+run against its parent. The R1 acceptance gate remains open, including
+macOS, privileged Windows security, persistence verification and
+owner acceptance. No production behavior change is claimed here.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
