@@ -70,6 +70,13 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(!readContentImportDraft(root, target, a, reopened));
     CHECK(reopened.selected == draft.selected);
     CHECK(reopened.portable == loaded);
+    Config targetConfig;
+    targetConfig.set("game", "engine", "engine");
+    targetConfig.set("game", "content.target_id", target);
+    ContentTargetInventory inventory;
+    CHECK(!inspectContentTargetInventory(targetConfig, "game", root, inventory));
+    CHECK(inventory.profiles.empty() && inventory.drafts.size() == 1);
+    CHECK(inventory.drafts[0].state == ContentDraftLifecycle::kUnresolved);
     std::vector<DraftModReference> draftReferences;
     CHECK(!inspectDraftModReferences(root, b, draftReferences));
     CHECK(draftReferences.size() == 1);
@@ -103,6 +110,8 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(!readContentImportDraft(root, target, a, reopened));
     CHECK(reopened.selected[1] == d);
     CHECK(reopened.revision != beforeFailure);
+    CHECK(!inspectContentTargetInventory(targetConfig, "game", root, inventory));
+    CHECK(inventory.drafts[0].state == ContentDraftLifecycle::kReady);
     CHECK(!inspectDraftModReferences(root, b, draftReferences));
     CHECK(draftReferences.size() == 2);
     CHECK(!inspectDraftModReferences(root, d, draftReferences));
@@ -117,6 +126,8 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(!readContentImportDraft(root, target, a, reopened));
     CHECK(!reopened.reservedProfileId.empty());
     const auto reservedAfterFailure = reopened.reservedProfileId;
+    CHECK(!inspectContentTargetInventory(targetConfig, "game", root, inventory));
+    CHECK(inventory.drafts[0].state == ContentDraftLifecycle::kReserved);
     // Interrupt publication of the reserved profile itself, then reconcile
     // using the profile recovery API and retry the original draft.
     CHECK(materializeContentImportDraft(root, reopened, "engine", "game", catalog, imported, {},
@@ -124,6 +135,9 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(reconcileStoredProfile(root, target, reservedAfterFailure).state == ConfigReconcileState::kCompleted);
     CHECK(!materializeContentImportDraft(root, reopened, "engine", "game", catalog, imported));
     CHECK(imported.profileId == reservedAfterFailure);
+    CHECK(!inspectContentTargetInventory(targetConfig, "game", root, inventory));
+    CHECK(inventory.profiles.size() == 1);
+    CHECK(inventory.drafts[0].state == ContentDraftLifecycle::kMatchingProfile);
     CHECK(imported.choices.nativeMod == b);
     CHECK(imported.profileId != a);
     const auto reserved = imported.profileId;
@@ -145,6 +159,15 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(imported.revision != previous.revision);
     CHECK(updateProfileFromImportDraft(root, reopened, "engine", "game", catalog, previous, imported));
     CHECK(imported.choices.nativeMod == b);
+    imported.name = "Renamed after import";
+    CHECK(!writeStoredContentProfile(root, imported));
+    CHECK(!inspectContentTargetInventory(targetConfig, "game", root, inventory));
+    CHECK(inventory.drafts[0].state == ContentDraftLifecycle::kDivergent);
+    const auto draftFile = root / ("target-" + target) / ("draft-" + a + ".ini");
+    std::ofstream(draftFile) << "invalid draft";
+    CHECK(!inspectContentTargetInventory(targetConfig, "game", root, inventory));
+    CHECK(inventory.drafts[0].state == ContentDraftLifecycle::kBlocked);
+    CHECK(!inventory.drafts[0].primaryUsable);
     Config edited;
     CHECK(!edited.loadStrict(path, false, kPortableIniLimit, IniValueEncoding::kManaged));
     edited.set("mod:0", "required_features", "future.feature");

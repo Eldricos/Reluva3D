@@ -750,6 +750,21 @@ persistence helpers remain available to explicit recovery callers.
 The caller must coordinate main and profile writers; snapshot checks
 do not establish an atomic cross-file lock. Native checks pending.
 
+### Combined target profile and draft inventory
+
+R1.3/R1.5 add a read-only combined target inventory, with bounded
+draft enumeration and explicit unresolved, ready, reserved, matching
+profile, divergent and blocked states. Preserve damaged and
+recovery-only draft identities as unusable rows. Reject duplicate
+draft reservations and report collisions with embedded migration
+profiles as blocked. Compare exact ordered saved choices without
+consulting a mutable discovery catalog. Matching output is not a
+completion receipt or launch authorization; later legitimate edits
+can appear divergent. Fixtures cover the reservation and publication
+sequence, later rename and damaged draft. Caller coordination is
+still required; no automatic repair, activation or deletion occurs.
+Native build, regression and style verification pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

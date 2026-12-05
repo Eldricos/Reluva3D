@@ -546,6 +546,102 @@ ConfigReconcileResult reconcileContentImportDraft(const std::filesystem::path &r
                                                     });
 }
 
+Error inspectContentTargetInventory(const Config &config, const std::string &target,
+                                    const std::filesystem::path &root, ContentTargetInventory &out) {
+    ContentTargetInventory next;
+    if (Error e = inspectContentProfileInventory(config, target, root, next.profiles))
+        return e;
+    const auto targetId = config.get(target, "content.target_id");
+    std::filesystem::path sample;
+    if (Error e = draftPath(root, targetId, std::string(32, '0'), sample))
+        return e;
+    const auto directory = sample.parent_path();
+    std::error_code ec;
+    const bool exists = std::filesystem::exists(directory, ec);
+    if (ec)
+        return Error::fail("Cannot inspect target draft directory");
+    std::set<std::string> ids;
+    if (exists) {
+        const auto status = std::filesystem::symlink_status(directory, ec);
+        if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(directory, status))
+            return Error::fail("Unsafe target draft directory");
+        std::filesystem::directory_iterator it(directory, ec), end;
+        size_t scanned = 0;
+        for (; !ec && it != end; it.increment(ec)) {
+            if (++scanned > 65536)
+                return Error::fail("Draft inventory entry limit exceeded");
+            const auto raw = it->path().filename().u8string();
+            const std::string name(raw.begin(), raw.end());
+            if (!name.starts_with("draft-"))
+                continue;
+            const auto id = name.substr(6, 32);
+            if (!validLocalContentId(id))
+                return Error::fail("Invalid draft inventory filename");
+            const auto base = "draft-" + id + ".ini";
+            if (name == base + ".lock")
+                continue;
+            if (name != base && name != base + ".previous" && name != base + ".transaction" &&
+                !name.starts_with(base + ".quarantine-"))
+                return Error::fail("Unexpected draft inventory filename");
+            ids.insert(id);
+        }
+        if (ec)
+            return Error::fail("Cannot enumerate target drafts");
+    }
+    if (ids.size() > 10000)
+        return Error::fail("Draft inventory identity limit exceeded");
+    std::map<std::string, size_t> profiles;
+    for (size_t i = 0; i < next.profiles.size(); ++i)
+        profiles.emplace(next.profiles[i].profile.profileId, i);
+    std::map<std::string, size_t> reservations;
+    for (const auto &id : ids) {
+        ContentDraftInventoryEntry entry;
+        entry.draft.targetId = targetId;
+        entry.draft.draftId = id;
+        if (Error e = readContentImportDraft(root, targetId, id, entry.draft)) {
+            entry.diagnostic = e.message;
+            next.drafts.push_back(std::move(entry));
+            continue;
+        }
+        entry.primaryUsable = true;
+        const auto &draft = entry.draft;
+        if (draft.reservedProfileId.empty()) {
+            entry.state = std::find(draft.selected.begin(), draft.selected.end(), "") == draft.selected.end()
+                              ? ContentDraftLifecycle::kReady
+                              : ContentDraftLifecycle::kUnresolved;
+        } else {
+            if (!reservations.emplace(draft.reservedProfileId, next.drafts.size()).second)
+                return Error::fail("Ambiguous draft profile reservation");
+            const auto found = profiles.find(draft.reservedProfileId);
+            if (found == profiles.end()) {
+                entry.state = ContentDraftLifecycle::kReserved;
+            } else {
+                const auto &profile = next.profiles[found->second];
+                if (!profile.primaryUsable || !profile.legacyId.empty() ||
+                    (profile.state != ContentProfileLifecycle::kInactive &&
+                     profile.state != ContentProfileLifecycle::kSelected)) {
+                    entry.diagnostic = "Reserved draft profile requires lifecycle recovery";
+                } else {
+                    const auto &choices = profile.profile.choices;
+                    const auto native = draft.portable.nativeIndex
+                                            ? draft.selected[*draft.portable.nativeIndex] : std::string{};
+                    const bool matches = profile.profile.name == draft.portable.name &&
+                                         choices.enabledMods == draft.selected &&
+                                         choices.officialContent == draft.portable.officialContent &&
+                                         choices.nativeMod == native;
+                    entry.state = matches ? ContentDraftLifecycle::kMatchingProfile
+                                          : ContentDraftLifecycle::kDivergent;
+                    if (!matches)
+                        entry.diagnostic = "Reserved profile differs from draft choices";
+                }
+            }
+        }
+        next.drafts.push_back(std::move(entry));
+    }
+    out = std::move(next);
+    return Error::success();
+}
+
 Error inspectDraftModReferences(const std::filesystem::path &root, std::string_view localId,
                                 std::vector<DraftModReference> &out) {
     if (!validLocalContentId(localId) || !root.is_absolute())
