@@ -82,6 +82,44 @@ BindingSyncPlan reconcileBindings(const std::vector<Action> &actions, const Bind
 /** Validate complete alternatives without silently dropping malformed or excess tokens. */
 bool validBindingList(const std::vector<std::string> &tokens);
 
+/** Binding origin is kept separate from its effective value, including explicit empty overrides. */
+enum class BindingOrigin { kDefault, kGlobal, kEngine, kTarget };
+
+struct ScopedBinding {
+    BindingOrigin origin = BindingOrigin::kDefault;
+    std::vector<std::string> tokens;
+    bool valid = false;
+};
+
+using BindingSettings = std::map<std::string, std::string>;
+
+/** Resolve a binding without silently discarding malformed alternatives. */
+ScopedBinding scopedBinding(const Action &action, const BindingSettings &global, const BindingSettings &engine,
+                            const BindingSettings &target);
+
+/** Decode an exact snapshot; malformed entries are omitted and reported separately. */
+BindingSnapshot decodeBindingSnapshot(const std::vector<Action> &actions, const BindingSettings &settings,
+                                      std::set<std::string> &invalid);
+
+/** Return only actions whose proposed values were read back identically from both stores. */
+BindingSnapshot acknowledgedBindings(const std::vector<Action> &actions, const BindingSnapshot &launcher,
+                                     const BindingSnapshot &native);
+
+/** Identify newly introduced cross-action overlaps, including known device aliases. */
+std::set<std::string> newBindingConflicts(const std::vector<Action> &actions, const BindingSnapshot &before,
+                                         const BindingSnapshot &after, const BindingAliases &aliases);
+
+/** Native adapters may expose only complete, losslessly representable actions. */
+class NativeBindingAdapter {
+public:
+    virtual ~NativeBindingAdapter() = default;
+    virtual BindingSnapshot readBindings() const = 0;
+    /** Validate the entire batch without side effects, including opaque native command ownership. */
+    virtual bool canApplyBindings(const BindingSnapshot &expected, const BindingSnapshot &changes) const = 0;
+    /** Compare against expected again and apply atomically, or leave native state unchanged. */
+    virtual bool applyBindings(const BindingSnapshot &expected, const BindingSnapshot &changes) = 0;
+};
+
 /** Action state owned by an engine. Feed events and calibrated controller samples once per tick. */
 class Resolver {
 public:

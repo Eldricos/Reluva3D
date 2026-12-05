@@ -355,6 +355,96 @@ BindingSyncPlan reconcileBindings(const std::vector<Action> &actions, const Bind
     return plan;
 }
 
+namespace {
+bool decodeExact(const std::string &value, std::vector<std::string> &tokens) {
+    tokens = bindings(value);
+    return encodeBindings(tokens) == value && validBindingList(tokens);
+}
+} // namespace
+
+ScopedBinding scopedBinding(const Action &action, const BindingSettings &global, const BindingSettings &engine,
+                            const BindingSettings &target) {
+    const auto key = bindingKey(action);
+    ScopedBinding result;
+    for (const auto &[origin, settings] :
+         std::vector<std::pair<BindingOrigin, const BindingSettings *>>{{BindingOrigin::kTarget, &target},
+                                                                      {BindingOrigin::kEngine, &engine},
+                                                                      {BindingOrigin::kGlobal, &global}}) {
+        const auto it = settings->find(key);
+        if (it == settings->end())
+            continue;
+        result.origin = origin;
+        result.valid = decodeExact(it->second, result.tokens);
+        return result;
+    }
+    result.tokens = action.defaultBindings;
+    result.valid = validBindingList(result.tokens);
+    return result;
+}
+
+BindingSnapshot decodeBindingSnapshot(const std::vector<Action> &actions, const BindingSettings &settings,
+                                      std::set<std::string> &invalid) {
+    BindingSnapshot result;
+    invalid.clear();
+    for (const auto &action : actions) {
+        const auto key = bindingKey(action);
+        const auto it = settings.find(key);
+        if (it == settings.end())
+            continue;
+        std::vector<std::string> tokens;
+        if (decodeExact(it->second, tokens))
+            result.emplace(key, std::move(tokens));
+        else
+            invalid.insert(key);
+    }
+    return result;
+}
+
+BindingSnapshot acknowledgedBindings(const std::vector<Action> &actions, const BindingSnapshot &launcher,
+                                     const BindingSnapshot &native) {
+    BindingSnapshot result;
+    for (const auto &action : actions) {
+        const auto key = bindingKey(action);
+        const auto l = launcher.find(key);
+        const auto n = native.find(key);
+        if (l != launcher.end() && n != native.end() && l->second == n->second && validBindingList(l->second))
+            result.emplace(key, l->second);
+    }
+    return result;
+}
+
+std::set<std::string> newBindingConflicts(const std::vector<Action> &actions, const BindingSnapshot &before,
+                                         const BindingSnapshot &after, const BindingAliases &aliases) {
+    std::set<std::string> result;
+    for (size_t i = 0; i < actions.size(); ++i) {
+        const auto a = bindingKey(actions[i]);
+        const auto nextA = after.find(a);
+        if (nextA == after.end())
+            continue;
+        for (size_t j = i + 1; j < actions.size(); ++j) {
+            const auto b = bindingKey(actions[j]);
+            const auto nextB = after.find(b);
+            if (a == b || nextB == after.end() || !actionsConflict(actions[i], actions[j]))
+                continue;
+            const auto oldA = before.find(a);
+            const auto oldB = before.find(b);
+            for (const auto &x : nextA->second)
+                for (const auto &y : nextB->second) {
+                    if (!bindingsConflict(x, y, aliases))
+                        continue;
+                    const bool unchanged = oldA != before.end() && oldB != before.end() &&
+                                           std::find(oldA->second.begin(), oldA->second.end(), x) != oldA->second.end() &&
+                                           std::find(oldB->second.begin(), oldB->second.end(), y) != oldB->second.end();
+                    if (!unchanged) {
+                        result.insert(a);
+                        result.insert(b);
+                    }
+                }
+        }
+    }
+    return result;
+}
+
 void Resolver::configure(const std::vector<Action> &actions, const std::map<std::string, std::string> &settings) {
     clear();
     _actions.clear();

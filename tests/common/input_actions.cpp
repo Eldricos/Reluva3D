@@ -16,6 +16,39 @@ bool near(float a, float b) {
     return std::abs(a - b) < .001f;
 }
 
+void testBindingSyncSafety() {
+    const std::vector<input::Action> actions = {{"move", "Move", "game", {"key:W"}, false},
+                                                {"fire", "Fire", "game", {"mouse:left"}, false}};
+    const auto move = input::bindingKey(actions[0]);
+    const auto fire = input::bindingKey(actions[1]);
+    auto binding = input::scopedBinding(actions[0], {}, {}, {});
+    CHECK(binding.valid && binding.origin == input::BindingOrigin::kDefault);
+    binding = input::scopedBinding(actions[0], {{move, "key:A"}}, {{move, "key:B"}}, {{move, ""}});
+    CHECK(binding.valid && binding.tokens.empty() && binding.origin == input::BindingOrigin::kTarget);
+    binding = input::scopedBinding(actions[0], {{move, "key:A"}}, {{move, "key:B"}}, {});
+    CHECK(binding.valid && binding.origin == input::BindingOrigin::kEngine);
+    binding = input::scopedBinding(actions[0], {{move, "key:A"}}, {}, {});
+    CHECK(binding.valid && binding.origin == input::BindingOrigin::kGlobal);
+    binding = input::scopedBinding(actions[0], {}, {}, {{move, "key:A;invalid"}});
+    CHECK(!binding.valid);
+    std::set<std::string> invalid;
+    const auto decoded = input::decodeBindingSnapshot(actions, {{move, ""}, {fire, "key:A;"}}, invalid);
+    CHECK(decoded.count(move) == 1 && decoded.at(move).empty());
+    CHECK(decoded.count(fire) == 0 && invalid.count(fire) == 1);
+    const input::BindingSnapshot base = {{move, {"key:W"}}, {fire, {"mouse:left"}}};
+    auto changed = base;
+    changed[fire] = {"key:w"};
+    const auto conflicts = input::newBindingConflicts(actions, base, changed, {});
+    CHECK(conflicts.count(move) == 1 && conflicts.count(fire) == 1);
+    CHECK(input::newBindingConflicts(actions, changed, changed, {}).empty());
+    const auto acknowledged = input::acknowledgedBindings(actions, base, changed);
+    CHECK(acknowledged.count(move) == 1 && acknowledged.count(fire) == 0);
+    changed[move] = {};
+    CHECK(input::acknowledgedBindings(actions, changed, changed).at(move).empty());
+    changed[fire] = {"invalid"};
+    CHECK(input::acknowledgedBindings(actions, changed, changed).count(fire) == 0);
+}
+
 void testBindingReconciliation() {
     const std::vector<input::Action> actions = {{"move", "Move", "game", {"key:W"}, false},
                                                 {"fire", "Fire", "game", {"mouse:left"}, false}};
@@ -1201,6 +1234,7 @@ void testCalibration() {
 static const reluva::test::Suite kSuite(
     "common.unit.input_actions",
     {
+        {"binding sync safety", [](const std::filesystem::path &) { testBindingSyncSafety(); }},
         {"binding reconciliation", [](const std::filesystem::path &) { testBindingReconciliation(); }},
         {"camera neutral gate", [](const std::filesystem::path &) { testCameraNeutralGate(); }},
         {"cross source action edge", [](const std::filesystem::path &) { testCrossSourceActionEdge(); }},

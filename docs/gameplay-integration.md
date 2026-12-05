@@ -1189,3 +1189,14 @@ remain untouched. Engines without a lossless adapter retain Stage 3 behavior.
 This is the initial shared planner, not a live synchronization service.
 Persistence, adapter transactions, conflict resolution UI and native menu
 integration remain to be implemented and verified.
+
+The second shared batch adds a native adapter contract with side-effect-free
+preflight and compare-and-apply semantics, strict snapshot decoding, scoped
+binding provenance, acknowledged readback snapshots and detection of newly
+introduced cross-action overlaps (including device aliases). Existing
+intentional overlaps are not automatically removed. Missing snapshot entries
+are not default values; adapters must supply complete effective snapshots for
+conflict checking. Persist acknowledged snapshots only after both stores
+have been read back; retain unresolved baseline entries separately. Native
+adapters must implement atomicity themselves; the interface does not provide
+file transactions or a launcher persistence service.
