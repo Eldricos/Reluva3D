@@ -948,6 +948,24 @@ The caller must exclude competing reference writers and account for
 external reference authorities; this is not yet a global cross-file
 reference lock. Native verification pending.
 
+### Explicit profile retirement and save deletion eligibility
+
+Introduce a recoverably persisted main-config retirement marker bound
+to target-owned profile identity and revision. Only an ordinary inactive
+profile can be retired; selected, incomplete or changed profiles are
+refused. Retired profiles remain readable for recovery/reference evidence
+but cannot be selected or edited through checked lifecycle interfaces.
+Reopening is explicit, preserves identity and does not activate. Keep
+configuration and save data untouched; reserve retired identities.
+Add a separate non-destructive save deletion eligibility observation
+requiring explicit confirmation, ended session and unchanged reviewed
+persistent namespace. This does not perform recursive deletion or
+establish independent session authority. Fixtures exercise retirement
+failure, selection refusal, retained configuration, reopening and
+save deletion eligibility without file removal. Native verification
+pending. Actual destructive deletion remains a separately authorized
+operation, not part of continuation work.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

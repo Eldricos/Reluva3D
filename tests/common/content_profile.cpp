@@ -2155,6 +2155,20 @@ void testCheckedProfileActivation(const std::filesystem::path &tmp) {
     CHECK(!activateStoredContentProfile(config, "game", tmp, "", ""));
     CHECK(config.has("game", "content.active_profile"));
     CHECK(config.get("game", "content.active_profile").empty());
+    CHECK(retireTargetContentProfile(config, "game", tmp, profile, [](ConfigSavePoint point) {
+        return point == ConfigSavePoint::kSerialize;
+    }).error);
+    CHECK(!config.has("game", "content.retired." + profile.profileId));
+    CHECK(!retireTargetContentProfile(config, "game", tmp, profile).error);
+    CHECK(activateStoredContentProfile(config, "game", tmp, profile.profileId, profile.revision));
+    StoredContentProfile retainedProfile;
+    CHECK(!readStoredContentProfile(tmp, targetId, profile.profileId, retainedProfile));
+    CHECK(retainedProfile.revision == profile.revision);
+    std::vector<ContentProfileInventoryEntry> retiredInventory;
+    CHECK(!inspectContentProfileInventory(config, "game", tmp, retiredInventory));
+    CHECK(retiredInventory.size() == 1 && retiredInventory.front().state == ContentProfileLifecycle::kRetired);
+    CHECK(!reopenRetiredContentProfile(config, "game", tmp, profile).error);
+    CHECK(!config.has("game", "content.retired." + profile.profileId));
     Config reloaded;
     CHECK(!reloaded.loadStrict(tmp / "main.ini"));
     CHECK(inspectContentSelection(reloaded, "game", tmp).state == ContentSelectionState::kExplicitVanilla);
@@ -2240,6 +2254,12 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     CHECK(!inspectContentRetention(roots, std::string(32, 'a'), std::string(32, 'b'), "release", {}, retention));
     CHECK(retention.entries.size() == 3 && retention.entries[0].exists);
     CHECK(!confirmContentRetention(roots, retention, {}));
+    ContentRetentionEntry deletion{};
+    CHECK(inspectContentSaveDeletion(roots, retention, false, true, {}, deletion));
+    CHECK(inspectContentSaveDeletion(roots, retention, true, false, {}, deletion));
+    CHECK(!inspectContentSaveDeletion(roots, retention, true, true, {}, deletion));
+    CHECK(deletion.path == paths.saves && deletion.exists);
+    CHECK(std::filesystem::exists(paths.saves / "save.dat"));
     CHECK(confirmContentRetention(roots, retention, {{paths.saves, ProtectedContentKind::kBaseGame}}));
     auto altered = retention;
     altered.entries[0].path = paths.cache;
