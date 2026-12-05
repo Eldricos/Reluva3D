@@ -998,6 +998,11 @@ has it ([directx.md](../../../../../common/x86/directx.md))
   of a program to the next: started from 0 every run, a loaded campaign
   never started its next mission ([Questions
   answered](#questions-answered)). A new folder starts at 0.
+  `-until <frame>` stops the run at that frame, and `-until debriefing`
+  300 frames after a battle ends (the player's ship gone from the
+  battle, looked for every 30 frames), when the debriefing is drawn for
+  `-frame`; `-limit` alone left runs going thousands of frames past the
+  end, or stopped them short.
 - **Multiplayer:** DirectPlay's TCP/IP between copies of Reluva
   ([dplay.md](../../../../../common/x86/dplay.md#the-network)); the
   engine gives it the system's sockets, the host tool `-net`; `-netlog`

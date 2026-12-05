@@ -121,7 +121,7 @@ int cmdHost(int argc, char **argv) {
     if (argc < 3) {
         std::fprintf(
             stderr,
-            "usage: reluva-tool sfc host <game folder> [-limit instructions] [-trace count] "
+            "usage: reluva-tool sfc host <game folder> [-limit instructions] [-until frame|debriefing] [-trace count] "
             "[-frame out.png] [-quiet] [-save folder] [-calls address] [-watch address]... "
             "[-type frame text] [-click frame x y] [-shot frame out.png]... [-sound folder] [-writes address]... "
             "[-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] [-key frame name[+name]]... [-down frame name] [-up frame name] "
@@ -130,6 +130,9 @@ int cmdHost(int argc, char **argv) {
         return 2;
     }
     uint64_t limit = 2000000000ull;
+    // -until: the frame to stop at (0: none), or the battle's end.
+    uint64_t untilFrame = 0;
+    bool untilDebriefing = false;
     int traceCount = 0; // -trace: the instructions last run to list
     std::string framePath;
     bool quiet = false;
@@ -178,7 +181,13 @@ int cmdHost(int argc, char **argv) {
         const std::string arg = argv[a];
         if (arg == "-limit" && a + 1 < argc)
             limit = std::strtoull(argv[++a], nullptr, 0);
-        else if (arg == "-trace" && a + 1 < argc)
+        else if (arg == "-until" && a + 1 < argc) {
+            const std::string until = argv[++a];
+            if (until == "debriefing")
+                untilDebriefing = true;
+            else
+                untilFrame = std::strtoull(until.c_str(), nullptr, 0);
+        } else if (arg == "-trace" && a + 1 < argc)
             traceCount = std::atoi(argv[++a]);
         else if (arg == "-frame" && a + 1 < argc)
             framePath = argv[++a];
@@ -406,6 +415,10 @@ int cmdHost(int argc, char **argv) {
     if (via)
         pilot.via(via->first, via->second);
     std::optional<sfc::Pilot::Action> pilotHeld; // what the pilot pressed last frame, released this one
+    constexpr uint64_t kBattleLook = 30;
+    constexpr uint64_t kDebriefingDrawn = 300;
+    bool battleSeen = false;
+    uint64_t battleEnded = 0; // the frame it was seen gone
     game.directX().presented = [&](const x86::DirectX::Frame &f) {
         if (frames == 0)
             std::printf("first frame: %dx%d after %llu instructions\n", f.width, f.height,
@@ -519,6 +532,24 @@ int cmdHost(int argc, char **argv) {
                             static_cast<unsigned long long>(now.clockMs - rateStart.clockMs),
                             static_cast<unsigned long long>(now.sleptMs - rateStart.sleptMs));
             }
+        }
+        if (untilFrame && frames == untilFrame) {
+            std::printf("frame %llu: stopping as asked\n", static_cast<unsigned long long>(frames));
+            cpu.requestStop();
+        }
+        // A battle seen and then gone: the debriefing follows, and is drawn
+        // by kDebriefingDrawn frames on.
+        if (untilDebriefing && frames % kBattleLook == 0) {
+            const bool inBattle = sfc::Battle(cpu).playerId() >= 0;
+            if (inBattle)
+                battleSeen = true;
+            else if (battleSeen && !battleEnded)
+                battleEnded = frames;
+        }
+        if (battleEnded && frames == battleEnded + kDebriefingDrawn) {
+            std::printf("frame %llu: the battle ended at %llu, stopping\n", static_cast<unsigned long long>(frames),
+                        static_cast<unsigned long long>(battleEnded));
+            cpu.requestStop();
         }
         ++frames;
     };
@@ -808,21 +839,22 @@ int cmdPatch(int argc, char **argv) {
 }
 
 const Commands kCommands(
-    "sfc", {
-               {"host",
-                "<game folder> [-limit n] [-trace n] [-frame out.png] [-quiet] [-save folder] [-calls address] "
-                "[-watch address]... [-type frame text] [-click frame x y] [-shot frame out.png]... [-sound folder] "
-                "[-writes address]... [-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] "
-                "[-key frame name]... "
-                "[-net] [-netlog] [-survey frame]... [-pilot frame] [-hold from to]... [-escort name] [-deliver name] "
-                "[-approach name] [-capture name] [-via x y] [-target frame name]... [-follow frame name]...",
-                "run StarFleet2.exe in the x86 emulator, headless, and say how far it gets; keys and clicks "
-                "given at frames it shows",
-                cmdHost},
-               {"disasm", "<game folder or program> <start> <end>",
-                "disassemble StarFleet2.exe (or another program) from one address to another", cmdDisasm},
-               {"patch", "<game folder> <sfc2patch20022036.exe or its files> <out folder> [-calls]",
-                "copy an install and apply the 2.0.3.6 patch to the copy, running its Patch.exe", cmdPatch},
-           });
+    "sfc",
+    {
+        {"host",
+         "<game folder> [-limit n] [-until frame|debriefing] [-trace n] [-frame out.png] [-quiet] [-save folder] [-calls address] "
+         "[-watch address]... [-type frame text] [-click frame x y] [-shot frame out.png]... [-sound folder] "
+         "[-writes address]... [-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] "
+         "[-key frame name]... "
+         "[-net] [-netlog] [-survey frame]... [-pilot frame] [-hold from to]... [-escort name] [-deliver name] "
+         "[-approach name] [-capture name] [-via x y] [-target frame name]... [-follow frame name]...",
+         "run StarFleet2.exe in the x86 emulator, headless, and say how far it gets; keys and clicks "
+         "given at frames it shows",
+         cmdHost},
+        {"disasm", "<game folder or program> <start> <end>",
+         "disassemble StarFleet2.exe (or another program) from one address to another", cmdDisasm},
+        {"patch", "<game folder> <sfc2patch20022036.exe or its files> <out folder> [-calls]",
+         "copy an install and apply the 2.0.3.6 patch to the copy, running its Patch.exe", cmdPatch},
+    });
 
 } // namespace
