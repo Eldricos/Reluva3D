@@ -792,6 +792,8 @@ public:
     static Error readSaveInfo(const std::filesystem::path &file, SaveInfo &out);
     /** The saved games in the save folder, newest first. */
     std::vector<SaveInfo> savedGames() const;
+    /** Discover local resume candidates, excluding unsafe names and damaged package headers. */
+    static std::vector<SaveInfo> localResumeSaves(const std::filesystem::path &folder);
     /**
      * Saves the level in Reluva's own format: "QuickSave" to QuickSave.dsa,
      * any other name as the game names its saves.

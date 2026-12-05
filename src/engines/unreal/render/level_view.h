@@ -123,6 +123,8 @@ public:
      * `items`: as ClientTravel's bItems (else as the level last asked).
      */
     void travel(const std::string &url, bool items = false);
+    /** Resume a validated local save through the native travel path, reporting failure. */
+    Error resumeLocalSave(const std::string &id);
     /** Playing with the game's own view, Escape is the game's (its menu). */
     bool ownsKey(uint32_t k) const override { return _play && !_freeCam && k == key::kEscape; }
     /**

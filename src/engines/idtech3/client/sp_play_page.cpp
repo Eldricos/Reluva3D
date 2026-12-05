@@ -75,6 +75,77 @@ SpPlayPage::SpPlayPage(PageContext &ctx) : Page(ctx) {
             _index = int(i);
 }
 
+namespace {
+bool readLocalSave(const std::filesystem::path &folder, const std::string &name, std::vector<uint8_t> &bytes) {
+    if (folder.empty() || badSaveName(name))
+        return false;
+    std::error_code ec;
+    if (!std::filesystem::is_directory(std::filesystem::symlink_status(folder, ec)) || ec)
+        return false;
+    const auto file = folder / (name + ".sav");
+    if (!std::filesystem::is_regular_file(std::filesystem::symlink_status(file, ec)) || ec)
+        return false;
+    const auto size = std::filesystem::file_size(file, ec);
+    if (ec || size == 0 || size > 64 * 1024 * 1024)
+        return false;
+    std::ifstream in(file, std::ios::binary);
+    if (!in)
+        return false;
+    bytes.assign(std::istreambuf_iterator<char>(in), {});
+    return !in.bad() && bytes.size() == size;
+}
+} // namespace
+
+std::vector<SavedGameInfo> SpPlayPage::localSaves(const GameTarget &target) {
+    std::vector<SavedGameInfo> out;
+    if (target.gameId != "stvef" || target.savePath.empty())
+        return out;
+    const auto *game = findGame(target.gameId);
+    if (!game)
+        return out;
+    const auto mod = target.settings.find("mod");
+    if (mod != target.settings.end() && !mod->second.empty())
+        return out;
+    const auto exp = target.settings.find("expansion");
+    const auto dir = singlePlayerDir(target.path, *game, exp == target.settings.end() || exp->second != "0");
+    if (dir.empty())
+        return out;
+    const auto dll = fs::findFile(dir, game->spGameDll);
+    if (!dll)
+        return out;
+    const bool expansion = isExpansionDll(*dll);
+    const auto folder = expansion ? target.savePath / "expansion" / "saves" : target.savePath / "saves";
+    std::error_code ec;
+    if (!std::filesystem::is_directory(std::filesystem::symlink_status(folder, ec)) || ec)
+        return out;
+    for (std::filesystem::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+        if (it->path().extension() != ".sav")
+            continue;
+        const auto name = it->path().stem().string();
+        std::vector<uint8_t> bytes;
+        if (!readLocalSave(folder, name, bytes))
+            continue;
+        const auto kind = eliteforce::saveKind(bytes);
+        if (!kind || *kind != (expansion ? eliteforce::SaveKind::kExpansion : eliteforce::SaveKind::kOriginal))
+            continue;
+        raven::SaveReader reader(std::move(bytes));
+        CvarStore cvars;
+        eliteforce::SaveHeader header;
+        if (eliteforce::readSaveHeader(reader, cvars, header) || header.map.empty() || reader.atEnd())
+            continue;
+        std::error_code fileError;
+        const auto when = it->last_write_time(fileError);
+        if (fileError)
+            continue;
+        out.push_back({name, header.comment.empty() ? name : header.comment,
+                       std::chrono::duration_cast<std::chrono::seconds>(when.time_since_epoch()).count()});
+    }
+    std::sort(out.begin(), out.end(), [](const auto &a, const auto &b) {
+        return a.modified != b.modified ? a.modified > b.modified : a.id < b.id;
+    });
+    return out;
+}
+
 SpPlayPage::~SpPlayPage() {
     deactivate();
 }
@@ -92,6 +163,8 @@ void SpPlayPage::activate() {
         text(4, 4, "Single player needs 3D rendering, which isn't available:", {255, 120, 120});
         text(4, 4 + font::kLineHeight, err.message);
         setTitle("3D rendering not available");
+        if (!_resumeSave.empty())
+            _resumeError = err;
         return;
     }
     _overlay.create(_frameW, _frameH, PixelFormat::kRGBA32);
@@ -108,7 +181,8 @@ void SpPlayPage::activate() {
     _saveDir = _ctx.savePath.empty() ? std::filesystem::path()
                : _expansion          ? _ctx.savePath / "expansion" / "saves"
                                      : _ctx.savePath / "saves";
-    sortSaves();
+    if (_resumeSave.empty())
+        sortSaves();
     // The player's userinfo, as the original's client registers it.
     _cvars.create("name", _ctx.game.spPlayerName, CvarStore::kArchive | CvarStore::kUserInfo);
     _cvars.create("snaps", "20", CvarStore::kArchive | CvarStore::kUserInfo);
@@ -119,6 +193,15 @@ void SpPlayPage::activate() {
     _cvars.create("handicap", "100", CvarStore::kArchive | CvarStore::kUserInfo);
     if (!_uiDll.empty())
         startMenus();
+    if (!_resumeSave.empty()) {
+        const auto id = std::move(_resumeSave);
+        _resumeSave.clear();
+        _introShown = true;
+        loadGame(id, true);
+        if (!_game || !_game->clientGameRunning())
+            _resumeError = Error::fail(!_error.empty() ? _error : _lastCommand);
+        return;
+    }
     if (!_ui) {
         start(_index);
     } else if (!_introShown) {
@@ -702,11 +785,11 @@ void SpPlayPage::saveGame(const std::string &name, bool autosave) {
         _lastCommand = "Saved " + name;
 }
 
-void SpPlayPage::loadGame(std::string name) {
+void SpPlayPage::loadGame(std::string name, bool localOnly) {
     // As the original's load command: the engine's chunks, then the level
     // started for them and the game's own (start()).
     using raven::chunkId;
-    if (name == "*respawn") {
+    if (!localOnly && name == "*respawn") {
         // After dying: the saved game last loaded, if it's of this level;
         // else the level's start.
         std::string loadedMap;
@@ -724,11 +807,11 @@ void SpPlayPage::loadGame(std::string name) {
         return;
     }
     std::vector<uint8_t> file;
-    if (!readSave(name, file)) {
+    if (!(localOnly ? readLocalSave(_saveDir, name, file) : readSave(name, file))) {
         _lastCommand = "Failed to open savegame " + name;
         return;
     }
-    if (!saveFits(file)) {
+    if (!saveFits(file) || (localOnly && !eliteforce::saveKind(file))) {
         _lastCommand = name + (_expansion ? " was saved without the Expansion Pack, and can't be loaded with it on"
                                           : " was saved with the Expansion Pack, and can't be loaded with it off");
         return;
@@ -753,7 +836,7 @@ void SpPlayPage::loadGame(std::string name) {
         _ui->setCapture(shot); // the loading screen shows it
     _nextScreenShot = shot;    // and so does the client game's
     start(int(it - _names.begin()), autosave ? 2 : 1, &r);
-    if (_game && !_saveDir.empty()) {
+    if (!localOnly && _game && !_saveDir.empty()) {
         _recording.open(_saveDir / (name + ".input"), std::ios::trunc);
         _recording << "# reluva input recording: serverTime buttons weapon pitch yaw roll forward right up\n";
     }

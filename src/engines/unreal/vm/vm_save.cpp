@@ -180,6 +180,44 @@ Error ScriptLevel::readSaveInfo(const std::filesystem::path &file, SaveInfo &out
     return in.ok() ? Error::success() : Error::fail(file.string() + ": cut short");
 }
 
+std::vector<ScriptLevel::SaveInfo> ScriptLevel::localResumeSaves(const std::filesystem::path &folder) {
+    std::vector<SaveInfo> out;
+    std::error_code ec;
+    if (folder.empty() || !std::filesystem::is_directory(std::filesystem::symlink_status(folder, ec)) || ec)
+        return out;
+    for (std::filesystem::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+        const auto name = it->path().filename().string();
+        const auto ext = fs::toLower(it->path().extension().string());
+        if ((ext != ".dsa" && ext != ".dss") || name.find_first_of("/\\:?#") != std::string::npos)
+            continue;
+        std::error_code fileError;
+        if (!std::filesystem::is_regular_file(it->symlink_status(fileError)) || fileError)
+            continue;
+        const auto size = it->file_size(fileError);
+        if (fileError || size < 8 || size > 512ull * 1024 * 1024)
+            continue;
+        SaveInfo info;
+        if (readSaveInfo(it->path(), info) || info.map.empty())
+            continue;
+        if (info.byGame) {
+            Package package;
+            LevelExtras extras;
+            if (package.open(it->path()) || readLevelExtras(package, extras) || extras.urlMap.empty())
+                continue;
+        }
+        const auto when = it->last_write_time(fileError);
+        if (fileError)
+            continue;
+        info.time = std::chrono::duration_cast<std::chrono::seconds>(
+            std::chrono::file_clock::to_sys(when).time_since_epoch()).count();
+        out.push_back(std::move(info));
+    }
+    std::sort(out.begin(), out.end(), [](const SaveInfo &a, const SaveInfo &b) {
+        return a.time != b.time ? a.time > b.time : a.file.filename() < b.file.filename();
+    });
+    return out;
+}
+
 // The saved games in the save folder, newest first: QuickSave.dsa and
 // <Title>-<n>.dsa, the game's own names: Reluva's files and the original's.
 std::vector<ScriptLevel::SaveInfo> ScriptLevel::savedGames() const {

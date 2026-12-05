@@ -45,6 +45,11 @@ Error Session::run() {
     const auto modSetting = _target.settings.find("mod");
     std::string mod =
         modSetting == _target.settings.end() ? std::string() : modFolderName(modSetting->second, _game.baseDir);
+    if (!_target.resumeSave.empty()) {
+        const auto saves = SpPlayPage::localSaves(_target);
+        if (std::none_of(saves.begin(), saves.end(), [&](const auto &save) { return save.id == _target.resumeSave; }))
+            return Error::fail("Requested Elite Force save is unavailable or incompatible");
+    }
     if (Error err = mountFiles(mod, skip, warnings))
         return err;
 
@@ -273,7 +278,9 @@ Error Session::runPages(PageContext &ctx, const std::string &resume, std::string
     // player, Holomatch's menus and play).
     Pages pages;
     pages.push_back(nullptr); // the start, made once the rest are known
-    pages.push_back(std::make_unique<SpPlayPage>(ctx));
+    auto single = std::make_unique<SpPlayPage>(ctx);
+    auto *singlePlayer = single.get();
+    pages.push_back(std::move(single));
     pages.push_back(std::make_unique<MenuPage>(ctx));
     pages.push_back(std::make_unique<PlayPage>(ctx));
     const size_t gamePages = pages.size();
@@ -295,7 +302,21 @@ Error Session::runPages(PageContext &ctx, const std::string &resume, std::string
     for (size_t i = 1; i < gamePages; ++i)
         if (!resume.empty() && pages[i]->name() == resume && pages[i]->count() > 0)
             page = i;
+    const bool directResume = !_target.resumeSave.empty();
+    if (directResume) {
+        if (singlePlayer->count() == 0)
+            return Error::fail("Single player is unavailable for the requested save");
+        page = 1;
+        singlePlayer->setResumeSave(std::move(_target.resumeSave));
+        _target.resumeSave.clear();
+    }
     pages[page]->activate();
+    if (directResume) {
+        if (Error err = singlePlayer->resumeError()) {
+            singlePlayer->deactivate();
+            return err;
+        }
+    }
     // Leaving a 3D page: its renderer goes, the framebuffer comes back.
     auto switchTo = [&](size_t next) -> Error {
         const bool was3D = pages[page]->uses3D();

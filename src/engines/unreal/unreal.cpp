@@ -15,6 +15,7 @@
 #include "engines/unreal/games.h"
 #include "engines/unreal/render/level_view.h"
 #include "engines/unreal/ui/movie.h"
+#include "engines/unreal/vm/vm_level.h"
 
 #include <fstream>
 #include <memory>
@@ -55,7 +56,7 @@ public:
         if (Error err = _packages.open(_target.path, _game.iniName, &warnings))
             return err;
         const std::string map = startMap(_packages);
-        if (map.empty())
+        if (map.empty() && _target.resumeSave.empty())
             return Error::fail("The game's .ini names no level to start in ([URL] LocalMap)");
 
         if (Error err = _sys.initGraphics(kScreenW, kScreenH, PixelFormat::kRGBA32))
@@ -79,7 +80,7 @@ public:
 
         // The intro first, while there's one; Esc, Space or Enter skip it.
         MoviePlayer movies(ctx);
-        if (movies.count() > 0) {
+        if (_target.resumeSave.empty() && movies.count() > 0) {
             movies.activate();
             if (movies.play("intro.avi"))
                 while (movies.playing()) {
@@ -102,8 +103,14 @@ public:
         level.setGame(true);
         if (_target.gameId == "ds9fallen")
             level.configureInput(_target.settings);
+        if (level.count() == 0)
+            return Error::fail("No maps are available");
         level.activate();
-        level.travel(map);
+        if (_target.resumeSave.empty()) {
+            level.travel(map);
+        } else if (Error err = level.resumeLocalSave(_target.resumeSave)) {
+            return err;
+        }
         while (true) {
             Event ev;
             while (_sys.pollEvent(ev)) {
@@ -138,9 +145,19 @@ public:
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.actionBindings = gameId == "ds9fallen";
+        caps.resume = caps.actionBindings;
         if (caps.actionBindings)
             caps.joystickEventMode = JoystickEventMode::kRaw;
         return caps;
+    }
+
+    std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
+        std::vector<SavedGameInfo> out;
+        if (!gameplayCapabilities(target.gameId).resume || target.savePath.empty())
+            return out;
+        for (const auto &save : ScriptLevel::localResumeSaves(target.savePath / "Saves"))
+            out.push_back({save.file.filename().string(), save.description, save.time});
+        return out;
     }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {

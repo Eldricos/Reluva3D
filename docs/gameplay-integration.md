@@ -1370,3 +1370,11 @@ scene and script-position checks than menu recovery. Developer start modes
 are excluded. Neither engine falls back to a new game when a requested
 resume fails. Discovery tests use synthetic files; actual startup with retail
 assets, cross-release compatibility and full validation remain unverified.
+
+The Fallen now discovers local .dsa/.dss saves, validates native package
+headers and Level records, and resumes through the existing load travel
+path instead of playing the intro. Elite Force resumes local single-player
+saves matching the installed original/expansion DLL, validates native header
+chunks, skips save relocation and input recording truncation on launcher
+resume, and returns startup errors. Modded and unclassified saves are
+excluded for now. Native engine loading remains the definitive validation.

@@ -16,6 +16,7 @@
 #include "common/fs.h"
 #include "engines/engine.h"
 #include "engines/idtech3/client/session.h"
+#include "engines/idtech3/client/sp_play_page.h"
 #include "engines/idtech3/client/player_input.h"
 #include "engines/idtech3/filesystem.h"
 #include "engines/idtech3/games.h"
@@ -305,9 +306,14 @@ public:
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.actionBindings = gameId == "stvef";
+        caps.resume = caps.actionBindings;
         if (caps.actionBindings)
             caps.joystickEventMode = JoystickEventMode::kRaw;
         return caps;
+    }
+
+    std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
+        return SpPlayPage::localSaves(target);
     }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {

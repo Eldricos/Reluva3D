@@ -2947,6 +2947,18 @@ Error LevelView::saveGame(const std::string &name) {
     return _play->level().saveGame(name);
 }
 
+Error LevelView::resumeLocalSave(const std::string &id) {
+    if (!_renderer)
+        return Error::fail("3D rendering is unavailable");
+    const auto saves = ScriptLevel::localResumeSaves(_ctx.saveFolder);
+    if (std::none_of(saves.begin(), saves.end(), [&](const auto &save) { return save.file.filename().string() == id; }))
+        return Error::fail("Requested Fallen save is unavailable or incompatible");
+    travel("?LOAD=" + id);
+    if (!playing())
+        return Error::fail(!_playError.empty() ? _playError : !_error.empty() ? _error : "Saved game could not start");
+    return Error::success();
+}
+
 void LevelView::travel(const std::string &url, bool items) {
     const std::string lower = fs::toLower(url);
     if (items && _play)
