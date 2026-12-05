@@ -1642,6 +1642,18 @@ regressions, resolve any CI failures, record final candidate
 platform/style evidence, obtain explicit macOS and residual-risk
 disposition and owner acceptance. No R2 work or acceptance claim.
 
+### R1 final candidate regression preflight
+
+CI run 47478087519 was queued when inspected; no new execution
+evidence. Static preflight strengthens B2 tests with valid INI
+at the exact byte ceiling followed by a one-byte append and
+unchanged loaded value on refusal. Binary streams avoid Windows
+newline translation. The official count fixture now uses unique
+valid IDs and checks 10000 accepted versus 10001 refused, avoiding
+a duplicate-ID confound. These are generic strict-reader and
+portable proposal boundary tests, not per-domain recovery proof.
+No production changes. Await CI before claiming execution.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
