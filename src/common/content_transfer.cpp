@@ -483,11 +483,34 @@ ConfigSaveResult writeContentImportDraftDetailed(const std::filesystem::path &ro
     return saveImportDraftDetailed(root, draft, DraftWrite::kEdit, std::move(fault));
 }
 
-Error materializeContentImportDraft(const std::filesystem::path &root, const ContentImportDraft &draft,
-                                    std::string_view engine, std::string_view game,
-                                    const std::vector<PortableModCandidate> &catalog, StoredContentProfile &out,
-                                    ConfigSaveFault reservationFault, ConfigSaveFault profileFault,
-                                    ConfigSaveFault completionFault) {
+namespace {
+
+Error checkImportTarget(const Config &config, const std::string &target, const ContentImportDraft &draft,
+                        const std::filesystem::path &root) {
+    if (Error e = config.checkRecoverableSnapshot())
+        return e;
+    if (config.get(target, "content.target_id") != draft.targetId || !validLocalContentId(draft.targetId))
+        return Error::fail("Draft does not belong to the target");
+    std::vector<ContentProfileInventoryEntry> inventory;
+    if (Error e = inspectContentProfileInventory(config, target, root, inventory))
+        return e;
+    if (!draft.reservedProfileId.empty()) {
+        for (const auto &[key, value] : config.values(target))
+            if (key.starts_with("content.migration.") && key.ends_with(".id") && value == draft.reservedProfileId)
+                return Error::fail("Draft reservation conflicts with embedded migration");
+        if (draft.completedProfileRevision.empty() &&
+            config.get(target, "content.active_profile") == draft.reservedProfileId)
+            return Error::fail("Unfinished draft reservation is already selected");
+    }
+    return Error::success();
+}
+
+Error materializeImportDraft(const std::filesystem::path &root, const ContentImportDraft &draft,
+                            std::string_view engine, std::string_view game,
+                            const std::vector<PortableModCandidate> &catalog, StoredContentProfile &out,
+                            ConfigSaveFault reservationFault, ConfigSaveFault profileFault,
+                            ConfigSaveFault completionFault, const Config *config,
+                            const std::string &target) {
     ContentImportDraft current;
     if (Error e = readContentImportDraft(root, draft.targetId, draft.draftId, current))
         return e;
@@ -500,6 +523,9 @@ Error materializeContentImportDraft(const std::filesystem::path &root, const Con
         return Error::fail("Draft requires explicit reopening");
     if (engine != current.portable.engine || game != current.portable.game)
         return Error::fail("Draft belongs to a different engine or game");
+    if (config)
+        if (Error e = checkImportTarget(*config, target, current, root))
+            return e;
     if (!current.completedProfileRevision.empty())
         return readStoredContentProfile(root, current.targetId, current.reservedProfileId, out);
     StoredContentProfile candidate;
@@ -508,7 +534,7 @@ Error materializeContentImportDraft(const std::filesystem::path &root, const Con
         return e;
     if (current.reservedProfileId.empty()) {
         std::set<std::string> ids;
-        if (Error e = collectOccupiedProfileIds(root, current.targetId, nullptr, ids))
+        if (Error e = collectOccupiedProfileIds(root, current.targetId, config, ids))
             return e;
         if (Error e = allocateContentIdentity(current.reservedProfileId, [&](std::string_view id, bool &occupied) {
                 occupied = ids.contains(std::string(id));
@@ -524,6 +550,9 @@ Error materializeContentImportDraft(const std::filesystem::path &root, const Con
         return e;
     if (otherReservations.contains(current.reservedProfileId))
         return Error::fail("Ambiguous import profile reservation");
+    if (config)
+        if (Error e = checkImportTarget(*config, target, current, root))
+            return e;
     candidate.profileId = current.reservedProfileId;
     std::filesystem::path path;
     if (Error e = contentProfilePath(root, current.targetId, candidate.profileId, path))
@@ -556,12 +585,36 @@ Error materializeContentImportDraft(const std::filesystem::path &root, const Con
         verified.choices.officialContent != candidate.choices.officialContent ||
         verified.choices.nativeMod != candidate.choices.nativeMod)
         return Error::fail("Import profile changed before completion");
+    if (config)
+        if (Error e = checkImportTarget(*config, target, current, root))
+            return e;
     current.completedProfileRevision = verified.revision;
     const auto completion = saveImportDraftDetailed(root, current, DraftWrite::kComplete, std::move(completionFault));
     if (completion.state != ConfigSaveState::kCommitted)
         return completion.error;
     out = std::move(verified);
     return Error::success();
+}
+
+} // namespace
+
+Error materializeContentImportDraft(const std::filesystem::path &root, const ContentImportDraft &draft,
+                                    std::string_view engine, std::string_view game,
+                                    const std::vector<PortableModCandidate> &catalog, StoredContentProfile &out,
+                                    ConfigSaveFault reservationFault, ConfigSaveFault profileFault,
+                                    ConfigSaveFault completionFault) {
+    return materializeImportDraft(root, draft, engine, game, catalog, out, std::move(reservationFault),
+                                  std::move(profileFault), std::move(completionFault), nullptr, {});
+}
+
+Error materializeTargetContentImportDraft(const Config &config, const std::string &target,
+                                          const std::filesystem::path &root, const ContentImportDraft &draft,
+                                          std::string_view engine, std::string_view game,
+                                          const std::vector<PortableModCandidate> &catalog, StoredContentProfile &out,
+                                          ConfigSaveFault reservationFault, ConfigSaveFault profileFault,
+                                          ConfigSaveFault completionFault) {
+    return materializeImportDraft(root, draft, engine, game, catalog, out, std::move(reservationFault),
+                                  std::move(profileFault), std::move(completionFault), &config, target);
 }
 
 Error updateProfileFromImportDraft(const std::filesystem::path &root, const ContentImportDraft &draft,

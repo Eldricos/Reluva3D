@@ -145,6 +145,13 @@ Error collectOccupiedProfileIds(const std::filesystem::path &root, std::string_v
 Error createStoredContentProfile(const std::filesystem::path &root, std::string_view targetId, std::string_view name,
                                  const ContentProfile &choices, StoredContentProfile &out);
 
+/** Create an inactive profile using current main configuration authority.
+ * Caller coordinates main, profile and draft writers throughout.
+ */
+Error createTargetContentProfile(const Config &config, const std::string &target,
+                                 const std::filesystem::path &root, std::string_view name,
+                                 const ContentProfile &choices, StoredContentProfile &out);
+
 /** Copy a current saved revision into a fresh inactive profile. */
 Error duplicateStoredContentProfile(const std::filesystem::path &root, const StoredContentProfile &source,
                                     std::string_view name, StoredContentProfile &out);

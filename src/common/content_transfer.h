@@ -122,6 +122,16 @@ Error materializeContentImportDraft(const std::filesystem::path &root, const Con
                                     ConfigSaveFault reservationFault = {}, ConfigSaveFault profileFault = {},
                                     ConfigSaveFault completionFault = {});
 
+/** Finalize using current target authority, including embedded migration
+ * reservations and selection. Caller coordinates all relevant writers.
+ */
+Error materializeTargetContentImportDraft(const Config &config, const std::string &target,
+                                          const std::filesystem::path &root, const ContentImportDraft &draft,
+                                          std::string_view engine, std::string_view game,
+                                          const std::vector<PortableModCandidate> &catalog, StoredContentProfile &out,
+                                          ConfigSaveFault reservationFault = {}, ConfigSaveFault profileFault = {},
+                                          ConfigSaveFault completionFault = {});
+
 /** Explicitly replace the choices of an inspected existing profile.
  * Revalidate draft and profile revisions; preserve the existing profile name
  * and identity. Does not publish a selection or authorize launch.
