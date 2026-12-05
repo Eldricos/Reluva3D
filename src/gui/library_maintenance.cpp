@@ -272,20 +272,22 @@ Error backupGame(const Config &config, const std::string &target, const fs::path
         return failure("Cannot create backup", folder, ec);
     Config record;
     record.load(folder / "backup.ini");
-    record.set("backup", "format", "reluva-game-backup-1");
+    record.set("backup", "format", "reluva-game-backup-2");
     record.set("backup", "engine", config.get(target, "engine"));
     record.set("backup", "gameid", config.get(target, "gameid"));
     for (const auto &[key, value] : config.values(target))
         if (!identityKey(key))
             record.set("settings", key, value);
     const auto saves = saveRoot / target;
-    Error err = record.save();
+    Error err;
+    const auto status = fs::symlink_status(saves, ec);
+    if (ec && ec != std::errc::no_such_file_or_directory)
+        err = failure("Cannot read saves", saves, ec);
+    else if (fs::exists(status))
+        err = copyTree(saves, folder / "saves");
     if (!err) {
-        const auto status = fs::symlink_status(saves, ec);
-        if (ec && ec != std::errc::no_such_file_or_directory)
-            err = failure("Cannot read saves", saves, ec);
-        else if (fs::exists(status))
-            err = copyTree(saves, folder / "saves");
+        record.set("backup", "has_saves", fs::exists(status) ? "1" : "0");
+        err = record.save();
     }
     if (err)
         removeStaging(folder);
@@ -301,7 +303,8 @@ Error restoreGame(Config &config, const std::string &target, const fs::path &sav
     Config record;
     if (Error err = readRecord(source / "backup.ini", record))
         return err;
-    if (record.get("backup", "format") != "reluva-game-backup-1" ||
+    const auto format = record.get("backup", "format");
+    if ((format != "reluva-game-backup-1" && format != "reluva-game-backup-2") ||
         record.get("backup", "engine") != config.get(target, "engine") ||
         record.get("backup", "gameid") != config.get(target, "gameid"))
         return Error::fail("Backup belongs to a different game or has an unsupported format");
@@ -320,6 +323,8 @@ Error restoreGame(Config &config, const std::string &target, const fs::path &sav
         return failure("Cannot read backup", backupSaves, ec);
     ec.clear();
     const bool hasSaves = fs::exists(backupStatus);
+    if (format == "reluva-game-backup-2" && record.get("backup", "has_saves") != (hasSaves ? "1" : "0"))
+        return Error::fail("Backup saves do not match the completion record");
     if (hasSaves && !fs::is_directory(backupStatus))
         return Error::fail("Backup saves must be an ordinary directory");
     const auto currentStatus = fs::symlink_status(current, ec);
@@ -357,6 +362,10 @@ Error restoreGame(Config &config, const std::string &target, const fs::path &sav
                     return Error::fail("Restore failed; recover original saves from " + (previous / "saves").string());
             }
             removeStaging(staged);
+            if (hadCurrent) {
+                std::error_code cleanup;
+                fs::remove(previous, cleanup);
+            }
             return failure("Cannot activate restored saves; old saves preserved", current, ec);
         }
     }
@@ -382,6 +391,8 @@ Error restoreGame(Config &config, const std::string &target, const fs::path &sav
                     return failure("Cannot recover original saves", previous / "saves", ec);
             }
             removeStaging(staged);
+            if (hadCurrent)
+                fs::remove(previous, ec);
         }
         if (configRollback)
             return Error::fail(err.message + "; settings rollback failed: " + configRollback.message);

@@ -1609,3 +1609,10 @@ settings, expected and observed results for each applicable check:
 Do not mark an untested mode as certified. Record failures separately from
 unsupported modes and retain the successful automated baseline until a
 consolidated correction is ready.
+
+New backups publish their version-two completion record only after verified
+save copying succeeds. The record distinguishes settings-only backups from
+backups containing saves; restore rejects a missing or unexpected saves
+directory. Version-one backups remain readable for compatibility, without
+this completion check. Uninstall recovery cleanup removes only its known
+record and empty container after installation cleanup or rollback.

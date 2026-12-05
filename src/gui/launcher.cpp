@@ -5053,6 +5053,13 @@ void Launcher::drawRemoveConfirmation() {
             return;
         }
         fs::path recovery;
+        auto cleanRecovery = [&] {
+            std::error_code cleanup;
+            fs::remove(recovery / "original-path.txt", cleanup);
+            if (!cleanup)
+                fs::remove(recovery, cleanup);
+            return cleanup;
+        };
         if (uninstall) {
             // Reserve a sibling directory, then detach the installation before
             // changing the library. No installed files have been deleted yet.
@@ -5071,16 +5078,14 @@ void Launcher::drawRemoveConfirmation() {
                 record << absolute.string() << '\n';
                 record.close();
                 if (!record) {
-                    fs::remove_all(recovery, ec);
+                    cleanRecovery();
                     _status = "Cannot write uninstall recovery record.";
                     ImGui::EndPopup();
                     return;
                 }
                 fs::rename(absolute, recovery / "installation", ec);
-                if (ec) {
-                    std::error_code cleanup;
-                    fs::remove_all(recovery, cleanup);
-                }
+                if (ec)
+                    cleanRecovery();
             }
             if (ec) {
                 _status = "Cannot stage installation for removal: " + ec.message();
@@ -5101,8 +5106,8 @@ void Launcher::drawRemoveConfirmation() {
                 fs::rename(recovery / "installation", path, ec);
                 if (ec)
                     _status += "; recover installation from " + recovery.string();
-                else
-                    fs::remove_all(recovery, ec);
+                else if (cleanRecovery())
+                    _status += "; recovery directory retained at " + recovery.string();
             }
         } else {
             std::string cleanupWarning;
@@ -5110,7 +5115,7 @@ void Launcher::drawRemoveConfirmation() {
                 ec.clear();
                 fs::remove_all(recovery / "installation", ec);
                 if (!ec)
-                    fs::remove_all(recovery, ec);
+                    ec = cleanRecovery();
                 if (ec)
                     cleanupWarning = " Uninstall cleanup incomplete; remaining files at " + recovery.string();
             }

@@ -536,6 +536,12 @@ void testRestore(const fs::path &tmp) {
             recovered = fs::file_size(slot) == 5;
     }
     CHECK(recovered);
+    fs::rename(backup / "saves", backup / "missing-saves");
+    config.set("game", "volume", "90");
+    CHECK(maintenance::restoreGame(config, "game", saves, backup));
+    CHECK(config.get("game", "volume") == "90");
+    CHECK(fs::file_size(saves / "game" / "slot") == 3);
+    fs::rename(backup / "missing-saves", backup / "saves");
     config.set("game", "gameid", "different");
     CHECK(maintenance::restoreGame(config, "game", saves, backup));
     CHECK(fs::file_size(saves / "game" / "slot") == 3);
