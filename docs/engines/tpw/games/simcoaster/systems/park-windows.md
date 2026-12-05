@@ -84,7 +84,8 @@ At 20:10: the window (65, 12), 560 × 388, "Message Center" (861);
 over the list in a frame at (88, 128), newest first, each subject and
 the date it came; in a frame at (325, 82), "From:", "To:" and "Subject:"
 (856, 855, 857) in yellow, the sender, the player and the subject, then
-the message. `b_delete` at the bottom left deletes the one chosen; the
+the message. The annual report is to "All Managers" (`TAG_SYSTEM` 188)
+instead of the player (`ch012` 21:32) *(confirmed)*. `b_delete` at the bottom left deletes the one chosen; the
 tick closes it. The recording's "From" is "The Adviser" for the
 park's own news; Reluva signs the challenges' letters from their
 directors, the rest from the president.

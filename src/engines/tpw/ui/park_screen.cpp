@@ -1973,7 +1973,7 @@ void ParkScreen::drawScene(Surface &screen, soft3d::Rasterizer &rasterizer, cons
 namespace {
 
 // The screen's state's own version.
-constexpr uint32_t kScreenStateVersion = 2;
+constexpr uint32_t kScreenStateVersion = 3;
 
 template<class A>
 void ioReceived(A &a, MessageCenterWindow::Received &r) {

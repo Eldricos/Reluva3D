@@ -105,6 +105,15 @@ at the level: its window says "Upgraded to level {3}" (38) where it said
 duration in `VAR_CAPACITY` and `VAR_DURATION` *(inferred)*. Fully
 upgraded, the game says so (125).
 
+A track ride's add-ons ([tracks.md](tracks.md#add-ons)) are researched
+first, as projects of the type "Ride upgrade", by their own names: the
+second recording lists "Miniature Dreadnoughts Jump", § 50, and
+"Miniature Dreadnoughts Tunnel", § 100, with the go-karts on sale
+(`ch012` 12:53 to 13:00), and Buy upgrade offers them only once they're
+done (7:40) *(confirmed)*. Reluva offers them while their ride is on
+sale or in the park, at their `CostOfResearch`; the tunnel's is 50,
+not the 100 the recording lists.
+
 ### The windows
 
 At 640 × 480, as the recording shows them:

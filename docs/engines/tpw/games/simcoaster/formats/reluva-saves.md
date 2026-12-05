@@ -34,11 +34,11 @@ bytes), then its bytes; texts are UTF-8.
 
 ### The park's state
 
-Its version (4 bytes, 12), then each field the park keeps in turn, as
+Its version (4 bytes, 13), then each field the park keeps in turn, as
 `Park::ioState` lists them: the missions' progress, golden tickets and
 rank; the money, the accounts, the loans and shares; the messages
-waiting (each with the member of staff it's about and whether it's
-signed); the challenges' standing, each by its number; the counts for
+waiting (each with the member of staff it's about, whether it's
+signed and who it's to); the challenges' standing, each by its number; the counts for
 challenges and awards, and the photos each ride's sold; the date and the weather; the ground's cells and
 the land's, and the fence's corners; the objects (with their tracks
 and add-ons, a ride's sliders' settings, a shop's quality, portion and
@@ -58,7 +58,7 @@ field.
 
 ### The screen's state
 
-Its version (4 bytes, 2); the Message Center's messages, a list, each
+Its version (4 bytes, 3); the Message Center's messages, a list, each
 its message as the park's, its day and whether it's read; the advisor's
 cues had, a list of numbers.
 

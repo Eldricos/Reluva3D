@@ -56,8 +56,6 @@ constexpr float kOpinionPerHappiness = 10;
 // the fat bloke, the tall woman; the old biddy, the old bloke.
 constexpr std::array<std::array<int, 4>, 3> kOfGeneration{{{0, 1, 2, 3}, {4, 5, -1, -1}, {8, 9, -1, -1}}};
 constexpr std::array<bool, 10> kFemale{false, true, true, false, false, true, false, false, true, false};
-// How long the weather holds before it's rolled again, in days (guessed).
-constexpr uint32_t kWeatherSpellDays = 12;
 // How far apart thoughts come, about, and how far a visitor's mood
 // carries: litter or a stink bomb within it, in cells (guessed).
 constexpr uint64_t kThoughtEveryMillis = 20000;
@@ -904,9 +902,12 @@ void Park::dropLitter(Visitor &v) {
 
 // Once a day: the weather, now and then; its effects on those out in it;
 // pranksters' pranks; unhappy grown-ups' whining heard around them; mess.
-// The season's weather: fine, or one of its chances.
+// The season's weather, for the whole season: fine, or one of its chances.
+// Seasons are winter from December, spring from March, summer from June and
+// autumn from September; the second recording's spring rains from 1 March to
+// 1 June without a break (ch013).
 void Park::rollWeather() {
-    const size_t season = size_t(dateOf(_lastDay).month / 3) % _seasons.size();
+    const size_t season = size_t((dateOf(_lastDay).month + 1) / 3) % _seasons.size();
     const int r = int((uint32_t(_lastDay + 1) * 2654435761u >> 8) % 100);
     _weather = Weather::kFine;
     for (int w = 0, sum = 0; w < 4; ++w) {
@@ -920,7 +921,7 @@ void Park::rollWeather() {
 }
 
 void Park::newDay() {
-    if (_lastDay % kWeatherSpellDays == 0)
+    if (const Date today = dateOf(_lastDay); today.day == 1 && today.month % 3 == 2)
         rollWeather();
     objectsDay();
     staffDay();

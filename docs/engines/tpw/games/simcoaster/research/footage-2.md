@@ -122,6 +122,15 @@ checked on the frames where they change Reluva.
 - **The money's colour** (`ch011` 4:16, 4:47, `ch012` 16:30 to 19:30):
   pale yellow under § 4,000, orange under § 3,000
   ([park.md](../systems/park.md#the-hud)).
+- **The annual report** (`ch012` 21:32): from Mr Banks to All
+  Managers, signed; its changes cut to whole percents, satisfaction's in
+  points ([finance.md](../systems/finance.md#shares)).
+- **Track add-ons** (`ch012` 7:40, 12:53 to 14:28): researched first as
+  ride upgrades, then bought from Buy upgrade at § 800
+  ([tracks.md](../systems/tracks.md#add-ons)).
+- **A spring of rain** (`ch013`): Land of Invention rains from 1 March
+  to about 1 June 2003 without a break
+  ([weather.md](../systems/weather.md#its-chances)).
 - **Hiring** (`ch007` 0:52, `ch008` 2:11): nothing charged; the window
   closes and the new hire is dropped on the path by hand, which Reluva
   doesn't do yet ([staff.md](../systems/staff.md)).
@@ -141,13 +150,6 @@ Behaviours:
 - Each world's park is kept with its own money, clock and inbox (`ch013`
   5:20 to 55:00); a new park starts closed, its gate opened from the
   gates' window.
-- Track add-ons are researched first ("Miniature Dreadnoughts Jump",
-  § 50; "Tunnel", § 100), then bought from Buy upgrade at § 800.
-- Land of Invention rained from 1 March to about 1 June 2003 without a
-  break.
-- The Annual Report is from Mr Banks to All Managers on 1 January, with
-  the year's revenue, profit, park value, visitors and average
-  satisfaction.
 - Coasters (`ch005`, `ch006`, `ch011`, `ch012`): their building, the
   supports' yellow areas, the first-person cab: for phase 10.
 - "Wilbur's Wind Rush", § 10,000 in Land of Invention's Buy Ride list,

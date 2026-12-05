@@ -620,6 +620,8 @@ std::string WindowKit::messageTitle(const Park::Message &m) const {
 }
 
 // A challenge's letters end with its title: "...select the challenge called:".
+// A report's figures are set off from its text by a blank line, as the
+// annual report's in the second recording (ch012 21:32).
 std::vector<std::string> WindowKit::messageText(const Park::Message &m) const {
     std::map<int, std::string> values = m.values;
     if (m.rank > 0)
@@ -628,8 +630,12 @@ std::vector<std::string> WindowKit::messageText(const Park::Message &m) const {
     while (!text.empty() && text.back() == '\n')
         text.pop_back();
     std::vector<std::string> out{text};
-    for (const Park::Message::Line &line : m.lines)
-        out.push_back(tag(line.text, line.values) + (line.suffix ? tag(line.suffix, line.values) : ""));
+    for (const Park::Message::Line &line : m.lines) {
+        std::string s = tag(line.text, line.values) + (line.suffix ? tag(line.suffix, line.values) : "");
+        while (!s.empty() && s.back() == '\n')
+            s.pop_back();
+        out.push_back(&line == &m.lines.front() ? "\n" + s : s);
+    }
     if (m.challenge > 0)
         out.push_back(challengeTitle(m.challenge));
     if (m.signature && m.sender)
@@ -2154,11 +2160,12 @@ constexpr ScreenRect kRenameOk{426, 256, 28, 28};
 // The longest name kept.
 constexpr size_t kLongestName = 30;
 
-// A project's name: its attraction's, and an upgrade's level.
+// A project's name: its attraction's, and an upgrade's level; an add-on's
+// is its own, as the recording's "Miniature Dreadnoughts Jump".
 std::string projectName(const Park &park, const Park::Project &p, const ObjectNames &names) {
     const Attractions::Attraction *a = park.attractions().find(p.id);
     std::string name = a ? names.shown(*a) : std::to_string(p.id);
-    if (p.kind == Park::ProjectKind::kUpgrade)
+    if (p.kind == Park::ProjectKind::kUpgrade && p.level > 0)
         name += " " + std::to_string(p.level);
     return name;
 }

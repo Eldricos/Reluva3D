@@ -13,7 +13,7 @@ namespace reluva::tpw {
 namespace {
 
 // The state's own version: a save of another is refused.
-constexpr uint32_t kStateVersion = 12;
+constexpr uint32_t kStateVersion = 13;
 
 } // namespace
 
@@ -128,7 +128,7 @@ Error Park::restoreState(const std::vector<uint8_t> &data) {
     startMission(_progress);
     _obstacleResearched = researched;
     for (const auto &[id, level] : _researched)
-        if (level == 0)
+        if (const Attractions::Attraction *a = _attractions.find(id); level == 0 && a && !a->addOnFor)
             _attractions.markAvailable(id);
     setResearchables();
     _removals.clear();

@@ -144,7 +144,7 @@ Error Park::load(const SearchSet &files, const std::string &folder, int mission)
     loadChallenges(files, general, hasWorld ? &world : nullptr);
     loadAwards(general);
     if (hasWorld) {
-        // Each season's weather: a quarter of the year each, from January.
+        // Each season's weather chances: winter, spring, summer and autumn.
         for (size_t season = 0; season < _seasons.size(); ++season)
             for (size_t w = 0; w < kWeathers.size(); ++w)
                 _seasons[season][w] = int(world.number(

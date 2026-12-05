@@ -116,8 +116,13 @@ ride's "Buy upgrade" window, by their names, placed over two
 blocks of straight track where the player clicks, the track going on
 straight either side, not over a crossing, a bridge or another add-on;
 drawn in place of those blocks, each adds 10 to its ride's excitement
-*(guessed)*. They're on sale without research, and taken up with the
-track under them.
+*(guessed)*. Each is researched first, a "Ride upgrade" project
+([research.md](research.md#upgrades)), and on sale only once it's done:
+the recording's go-karts offer "Miniature Dreadnaughts Jump" and
+"Tunnel" at § 800 after their research (`ch012` 7:40), and the
+Wheel Deal its drop (13:53), placed on its straights at § 800 each
+(14:20 to 14:28) *(confirmed)*. They're taken up with the track under
+them.
 
 ## In Reluva
 
@@ -134,9 +139,11 @@ track's laid as any ride's, and its letter comes a day after. `reluva-tool tpw t
 <world folder> <out.png> [seconds] [-water]` places a world's go-kart
 ride, or water ride, lays a loop of eight blocks beside it, and draws
 it; with `-bridge`, a longer loop over a band of path, bridged; with
-`-addon`, a longer loop with the ride's first add-on. The unit tests (`tpw.unit.park`) lay a go-kart track that crosses
+`-addon`, a longer loop with the ride's first add-on, its research taken
+as done. The unit tests (`tpw.unit.park`) lay a go-kart track that crosses
 itself, refuse the wrong runs, take a block up, and take the ride down;
-and bridge a path, and lay path under the track.
+offer its jump for research, and once it's done place it; and bridge a
+path, and lay path under the track.
 
 ## Sources and checks
 

@@ -169,9 +169,18 @@ bool Park::researched(int id, int level) const {
     return std::find(_researched.begin(), _researched.end(), std::pair{id, level}) != _researched.end();
 }
 
+void Park::markResearched(int id, int level) {
+    if (researched(id, level))
+        return;
+    _researched.emplace_back(id, level);
+    if (const Attractions::Attraction *a = _attractions.find(id); level == 0 && a && !a->addOnFor)
+        _attractions.markAvailable(id);
+}
+
 // What's not on sale but would be by research (Research.Group past 0,
-// a price), and the upgrades of what's on sale that cost research; not
-// those being researched.
+// a price), and the upgrades of what's on sale that cost research, a track
+// ride's add-ons among them, as "Ride upgrade"s (ch012 12:53); not those
+// being researched.
 
 // The research groups the missions here allow so far
 // (TechLevel.NewMaxGroup, "group to activate"), as the recording's
@@ -196,6 +205,22 @@ std::vector<Park::Project> Park::projectChoices() const {
         });
     };
     for (const Attractions::Attraction &a : _attractions.all()) {
+        if (a.addOnFor) {
+            const Attractions::Attraction *ride = _attractions.find(a.addOnFor);
+            const bool rideHad =
+                ride && (ride->available || std::any_of(_objects.begin(), _objects.end(),
+                                                        [&a](const PlacedObject &o) { return o.id == a.addOnFor; }));
+            if (rideHad && a.price > 0 && !a.levels.empty() && a.levels[0].research > 0 && !researched(a.id) &&
+                !underway(a.id, 0))
+                out.push_back({ProjectKind::kUpgrade,
+                               a.id,
+                               0,
+                               int(std::lround(float(a.levels[0].research) * _researchCost)),
+                               0,
+                               {},
+                               false});
+            continue;
+        }
         if (!a.available && !a.obstacle && a.researchGroup > 0 && (cap < 0 || a.researchGroup <= cap) && a.price > 0 &&
             !researched(a.id) && !underway(a.id, 0))
             out.push_back({ProjectKind::kAttraction,

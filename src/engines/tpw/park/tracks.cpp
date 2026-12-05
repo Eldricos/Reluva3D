@@ -284,7 +284,8 @@ std::vector<const Attractions::Attraction *> Park::addOnsFor(size_t object) cons
     if (!hasTrack(object))
         return out;
     for (const Attractions::Attraction &a : _attractions.all())
-        if (a.addOnFor == _objects[object].id && a.price > 0)
+        if (a.addOnFor == _objects[object].id && a.price > 0 &&
+            (a.levels.empty() || a.levels[0].research <= 0 || researched(a.id)))
             out.push_back(&a);
     return out;
 }

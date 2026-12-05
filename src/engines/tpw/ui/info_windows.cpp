@@ -865,7 +865,8 @@ void MessageCenterWindow::draw(Surface &screen, const WindowKit &kit, const std:
         const Park::Message &m = inbox[inbox.size() - 1 - _chosen].message;
         int y = kCenterDetails.y + 10;
         for (auto [label, value] : {std::pair{kFromText, kit.tag(m.sender ? m.sender : kPresidentText)},
-                                    std::pair{kToText, player}, std::pair{kSubjectLabelText, kit.messageTitle(m)}}) {
+                                    std::pair{kToText, m.recipient ? kit.tag(m.recipient) : player},
+                                    std::pair{kSubjectLabelText, kit.messageTitle(m)}}) {
             kit.text(screen, kCenterDetails.x + 6, y, kit.ui(label), kLabelYellow);
             kit.text(screen, kCenterValueX, y, value);
             y += 14;

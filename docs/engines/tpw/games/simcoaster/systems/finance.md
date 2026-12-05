@@ -72,21 +72,46 @@ title "Portfolio details for {0}, {12}", the player's name and rank
 *(guessed)*. Reluva keeps the price in the player's file, so a park's
 changes to it last.
 
-Each 1 January the annual report (`TAG_SYSTEM` 262, 263) gives the year
-just ended's revenue, profit, park value, number of visitors and average
-visitor satisfaction (274 to 279), each with its change from the year
-before (271 to 273), and moves the share price, which the director
-explains in one of seven messages (264 to 270), from "what an incredible
-year" to "dropped like a stone". `AnnRptSimilarPercentage` (3: "Maximum
-percentage considered by the financial director as similar") and
-`AnnRptBigChangePercentage` (45: "Minimum percentage considered ... as
-a major change") divide them. Reluva moves the price by the year's
-profit against last year's, as a share of what the company's worth (its
-bank balance, less what it owes, and its park's value, not taken below
-§ 10,000), up to the big change either way; within the similar
-percentage it stays; past halfway to the big change it's the second
-message either way, all of it *(guessed)*. Challenges move the price too, won
-or failed ([challenges.md](challenges.md)).
+Each 1 January the annual report (`TAG_SYSTEM` 262) comes from Mr Banks,
+the Finance Director (177, 178), to All Managers (188), signed with his
+name and title, as the second recording's of 1 January 2002 (`ch012`
+21:32) *(confirmed)*. It gives the year just ended's revenue, profit,
+park value, number of visitors and average visitor satisfaction (274 to
+279), each on its own line after a blank one. Its opening and its end
+depend on the year:
+
+- **The first year:** it opens "Here is the annual report ..." (263),
+  the figures have no changes, and it ends that this is the first year
+  of reporting (280); the share price doesn't move *(inferred)*.
+- **Later years:** each figure has its change from the year before (271
+  to 273), cut to a whole percent: the recording's revenue §101,940 is
+  "+53%" (53.7), its park value "+123%" (123.7), its visitors "+88%"
+  (88.5) *(confirmed)*. Satisfaction's change is in points: 70% against
+  44% is "+26%" *(confirmed)*. A loss's change is against the size of
+  last year's: −§4,477 after a bigger loss is "+87%" *(confirmed)*. It
+  opens with the share price's news instead, one of seven (264 to 270),
+  from "what an incredible year" to "dropped like a stone", and ends
+  with a word on the year by revenue's and profit's changes (281 to
+  289).
+
+`AnnRptSimilarPercentage` (3: "Maximum percentage considered by the
+financial director as similar") and `AnnRptBigChangePercentage` (45:
+"Minimum percentage considered ... as a major change") divide them. The
+news goes by profit's change: the recording's +87% is the best, "what
+an incredible year" *(confirmed)*; Reluva takes past the similar
+percentage as the third either way, past halfway to the big change the
+second *(guessed)*. Its price moved 3% (`{10}`), which fits the profit's
+change in money as a share of what the company's worth (its bank
+balance, less what it owes, and its park's value, not taken below
+§ 10,000), cut to a whole percent *(inferred)*; Reluva moves it so, up
+to the big change either way and at least 1% the news's way, and not
+within the similar percentage *(guessed)*. The last word: revenue within
+the similar percentage, by profit's (281 to 285, both the same, profit
+up, well up, down, well down); revenue up and profit down (286), revenue
+down and profit up (287), both up (288, the recording's), both down
+(289) *(inferred)*; revenue up or down with profit about the same is
+taken as both up or both down *(guessed)*. Challenges move the price
+too, won or failed ([challenges.md](challenges.md)).
 
 ### Running out
 
@@ -129,7 +154,8 @@ messages arrive in the Message Center ([park-windows.md](park-windows.md#the-mes
 <out.png> <stats|loans|owing|portfolio|prices|report>` draws them; `report`
 runs the park to its first annual report. The unit tests
 (`tpw.unit.park`, `tpw.unit.ui`) take, repay and pay off a loan, set
-prices, run a park into the red to bankruptcy, and read a year's report.
+prices, run a park into the red to bankruptcy, and read two years'
+reports, the first's note and the second's changes.
 
 ## Sources and checks
 
@@ -138,16 +164,16 @@ prices, run a park into the red to bankruptcy, and read a year's report.
   `CHALLENGE_GENERIC.str`, `MISSION_DESC.str` ("Profit = Bank Balance
   less Outstanding Loans"); the recording's Personnel File at 1:06.
 - **How it was checked:** the loans' repayments worked out by hand; the
-  windows looked over in `window-shot`'s pictures. None of it has been
-  set against the game.
+  windows looked over in `window-shot`'s pictures; the annual report
+  against the second recording's (`ch012` 21:32).
 
 ## Open questions
 
 - The windows' looks; which period Financial Statistics shows; what the
   park's value counts.
 - How loans are repaid and charged; whether any can be refused.
-- How the annual report moves the share price, and what its
-  satisfaction is; when the financial year ends.
+- How exactly the annual report moves the share price and picks its
+  news, and what its satisfaction is.
 - When the director warns of a low balance; how a month in the red is
   counted.
 - Golden tickets, and how the player's shares change.

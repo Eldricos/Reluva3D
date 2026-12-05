@@ -93,6 +93,28 @@ void testNewPark(const std::filesystem::path &tmp) {
     CHECK(park.load(files, "levels/water", 7));
 }
 
+// The weather, rolled as each season starts and held through it: winter
+// from December, spring from 1 March.
+void testSeasons(const std::filesystem::path &tmp) {
+    const std::filesystem::path data = tmp / "game" / "Data";
+    writeText(data / "levels" / "Standard.sam", "BankAccountInfo.InitialCash 1000\r\n");
+    writeText(data / "levels" / "science" / "Standard.sam",
+              "Seasons[0].PercentageChanceForSnow 100\r\nSeasons[1].PercentageChanceForRain 100\r\n");
+    writeText(data / "missions" / "miss00.sam", "Info.Number 0\r\n");
+    SearchSet files;
+    std::vector<std::string> warnings;
+    CHECK(!mountGame(files, tmp / "game", warnings));
+    Park park;
+    CHECK(!park.load(files, "levels/science", 0));
+    CHECK(park.weather() == Park::Weather::kSnow);
+    park.advance(Park::kDayMillis * (31 + 29)); // to 1 March 2000
+    CHECK(park.day() == 60 && park.weather() == Park::Weather::kRain);
+    park.advance(Park::kDayMillis * 91); // to 31 May
+    CHECK(park.weather() == Park::Weather::kRain);
+    park.advance(Park::kDayMillis);
+    CHECK(park.weather() == Park::Weather::kFine);
+}
+
 // The clock: a day every four seconds of play, the calendar's months and
 // leap years; a cell's middle in the world.
 void testCalendar() {
@@ -959,17 +981,28 @@ void testFinance(const std::filesystem::path &tmp) {
     CHECK(park.bankrupt() && park.monthsInRed() == 6 && posted(messages, 166));
     CHECK(Park::dateOf(park.day()).month == 7); // 1 August
 
-    // A year of nothing: the report has its five lines and the share news,
-    // which is that the price is as it was; the year's accounts begin again.
+    // A year of nothing: Mr Banks's first report to all managers has its
+    // five lines, no changes and the note that there are none; the year's
+    // accounts begin again. The next year's opens with the share news, that
+    // the price is as it was, satisfaction's change (in points) its only
+    // one, and ends that the year was much the same.
     Park quiet;
     CHECK(!quiet.load(files, "levels/science", 0));
-    while (quiet.day() < 366)
-        quiet.advance(1000);
-    const std::vector<Park::Message> news = quiet.takeMessages();
-    const auto report = std::find_if(news.begin(), news.end(), [](const Park::Message &m) { return m.title == 262; });
-    CHECK(report != news.end() && report->text == 263 && report->lines.size() == 6);
-    CHECK(report != news.end() && report->lines.size() == 6 && report->lines[5].text == 267);
+    const auto yearOn = [&quiet](uint32_t day) {
+        while (quiet.day() < day)
+            quiet.advance(1000);
+        const std::vector<Park::Message> news = quiet.takeMessages();
+        const auto it = std::find_if(news.begin(), news.end(), [](const Park::Message &m) { return m.title == 262; });
+        return it == news.end() ? Park::Message{} : *it;
+    };
+    const Park::Message first = yearOn(366);
+    CHECK(first.text == 263 && first.sender == 177 && first.signature && first.recipient == 188);
+    CHECK(first.lines.size() == 6 && first.lines[0].suffix == 0 && first.lines[5].text == 280);
     CHECK(quiet.shares().price == 100 && Park::income(quiet.thisYear()) == 0);
+    const Park::Message second = yearOn(366 + 365);
+    CHECK(second.text == 267 && second.values.at(10) == "0" && second.lines.size() == 6);
+    CHECK(second.lines.size() == 6 && second.lines[0].suffix == 0 && second.lines[4].suffix == 273);
+    CHECK(second.lines.size() == 6 && second.lines[5].text == 281 && quiet.shares().price == 100);
 }
 
 // The campaign: Operation Expand!'s visitors open the gates and allow
@@ -1561,7 +1594,8 @@ void testTracks(const std::filesystem::path &tmp) {
               "UsageInfo.ExcitementLevel 50\r\n"
               "SupplementalMeshes[0].FileName \"gk_blue.md2\"\r\n");
     writeText(world / "upgrades" / "dr_jump" / "dr_jump.sam",
-              "Info.Id 1505\r\nAddOn.UpgradesId 1150\r\nAddOn.UpgradeType 1\r\nUpgrades[0].CostOfUpgrade 800\r\n");
+              "Info.Id 1505\r\nAddOn.UpgradesId 1150\r\nAddOn.UpgradeType 1\r\nUpgrades[0].CostOfUpgrade 800\r\n"
+              "Upgrades[0].CostOfResearch 50\r\n");
     constexpr int kSide = 16;
     tpw::testing::Bytes tiles(size_t(kSide) * kSide, 0);
     test::writeFile(world / "terrain" / "base.map", tpw::testing::makeAttributeMap(kSide, kSide, tiles));
@@ -1610,8 +1644,14 @@ void testTracks(const std::filesystem::path &tmp) {
     CHECK(park.trackCircuit(0).size() == 14);
     CHECK(park.awards()[size_t(Park::Award::kFastestGokart)].value == 4);
 
-    // A jump over the west side's straight; not across the crossing.
-    CHECK(park.addOnsFor(0).size() == 1 && park.addOnsFor(0)[0]->id == 1505);
+    // A jump over the west side's straight, once it's researched, a ride
+    // upgrade; not across the crossing.
+    const std::vector<Park::Project> projects = park.projectChoices();
+    CHECK(park.addOnsFor(0).empty() && projects.size() == 1 && projects[0].kind == Park::ProjectKind::kUpgrade &&
+          projects[0].id == 1505 && projects[0].level == 0 && projects[0].cost == 50);
+    park.markResearched(1505);
+    CHECK(park.addOnsFor(0).size() == 1 && park.addOnsFor(0)[0]->id == 1505 && park.projectChoices().empty());
+    CHECK(!park.attractions().find(1505)->available);
     const int before = park.cash();
     const int exciting = park.excitementOf(0);
     CHECK(!park.buyAddOn(0, 1505, {6, 7}) && park.buyAddOn(0, 1505, {4, 7}) && park.cash() == before - 800);
@@ -1856,6 +1896,7 @@ static const reluva::test::Suite
                                 {"placing", [](const std::filesystem::path &) { testPlacing(); }},
                                 {"riders", [](const std::filesystem::path &tmp) { testRiders(tmp); }},
                                 {"conditions", [](const std::filesystem::path &tmp) { testConditions(tmp); }},
+                                {"seasons", [](const std::filesystem::path &tmp) { testSeasons(tmp); }},
                                 {"staff", [](const std::filesystem::path &tmp) { testStaff(tmp); }},
                                 {"upkeep", [](const std::filesystem::path &tmp) { testUpkeep(tmp); }},
                                 {"research", [](const std::filesystem::path &tmp) { testResearch(tmp); }},

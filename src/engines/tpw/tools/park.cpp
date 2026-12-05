@@ -651,7 +651,12 @@ int cmdTrackShot(int argc, char **argv) {
             park.buildPath(reluva::tpw::Park::pathRun({start.x - 9, start.y + dy}, {start.x - 4, start.y + dy}));
     for (const Cell &leg : legs)
         park.layTrack(object, {start.x + leg.x, start.y + leg.y});
-    // With -addon, the ride's first track add-on over its west side.
+    // With -addon, the ride's first track add-on over its west side, its
+    // research taken as done.
+    if (addOn)
+        for (const reluva::tpw::Attractions::Attraction &a : park.attractions().all())
+            if (a.addOnFor == park.objects()[object].id)
+                park.markResearched(a.id);
     if (addOn && !park.addOnsFor(object).empty())
         park.buyAddOn(object, park.addOnsFor(object)[0]->id, {start.x - 6, start.y});
     const uint32_t runMs = argc > 5 && argv[5][0] != '-' ? uint32_t(std::strtof(argv[5], nullptr) * 1000) : 1000;

@@ -511,6 +511,8 @@ public:
     bool hasResearchLab() const;
     /** Whether an attraction, or an upgrade of it, has been researched. */
     bool researched(int id, int level = 0) const;
+    /** Marks something researched, as the lab would, for set-ups that skip it: the tools' shots. */
+    void markResearched(int id, int level = 0);
     /** The staff kind a consultant of the game's numbering is (RStaff[0].SType); nullopt for none. */
     static std::optional<StaffKind> consultantKind(int stype);
 
@@ -1220,6 +1222,7 @@ public:
         int rank = 0;                 // a rank to name in its {4} (PROMOTIONLEVELS.str); 0 none
         int staff = 0;                // a member of staff it's about, named in its {8}; 0 none
         bool signature = false;       // signed with its sender's name and, after it in TAG_SYSTEM, title
+        uint32_t recipient = 0;       // who it's to in TAG_SYSTEM ("All Managers"); 0 the player
     };
     /** The messages since last asked, oldest first. */
     std::vector<Message> takeMessages() { return std::exchange(_messages, {}); }

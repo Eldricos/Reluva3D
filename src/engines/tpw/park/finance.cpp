@@ -62,6 +62,22 @@ constexpr uint32_t kLossLine = 276;
 constexpr uint32_t kValueLine = 277;
 constexpr uint32_t kVisitorsLine = 278;
 constexpr uint32_t kSatisfactionLine = 279;
+constexpr uint32_t kFirstYearNote = 280;
+// The report's last word on the year, by revenue's and profit's changes:
+// revenue about the same and profit the same, up, well up, down or well
+// down; then revenue up and profit down, revenue down and profit up, both
+// up, both down.
+constexpr uint32_t kBothSame = 281;
+constexpr uint32_t kProfitUp = 282;
+constexpr uint32_t kProfitWellUp = 283;
+constexpr uint32_t kProfitDown = 284;
+constexpr uint32_t kProfitWellDown = 285;
+constexpr uint32_t kRevenueUpProfitDown = 286;
+constexpr uint32_t kRevenueDownProfitUp = 287;
+constexpr uint32_t kBothUp = 288;
+constexpr uint32_t kBothDown = 289;
+constexpr uint32_t kFinanceDirector = 177; // Mr Banks, his title after him
+constexpr uint32_t kAllManagers = 188;
 
 // A loan's monthly repayment, rounded down: its amount grown by the APR
 // over half its term, paid in equal months, as every loan in the
@@ -315,9 +331,12 @@ void Park::financeMonth() {
         annualReport();
 }
 
-// The year just ended against the one before: revenue, profit, park
+// The year just ended against the one before, as Mr Banks's letter to all
+// managers in the second recording (ch012 21:32): revenue, profit, park
 // value, visitors and their satisfaction (their happiness, guessed), each
-// with its change; the share price moved by the profit's change.
+// with its change, cut to a whole percent (53.7 shows 53) and satisfaction's
+// in points; the share price's news by profit's change; and a last word on
+// the year. The first year's has no changes, and says so.
 void Park::annualReport() {
     float happiness = 0;
     int counted = 0;
@@ -330,7 +349,19 @@ void Park::annualReport() {
     const int profit = revenue - expenditure(_thisYear);
     const std::array<int, 5> now{revenue, profit, parkValue(), _yearVisitors,
                                  counted ? int(std::lround(happiness / float(counted))) : 0};
-    Message report{kAnnualReportTitle, kAnnualReportText, {}, {}};
+    constexpr size_t kSatisfaction = 4;
+    std::array<int, 5> change{};
+    for (size_t i = 0; i < now.size(); ++i)
+        if (i == kSatisfaction)
+            change[i] = now[i] - _lastReport[i];
+        else if (_lastReport[i] != 0)
+            change[i] = int(100.0 * (now[i] - _lastReport[i]) / std::abs(_lastReport[i]));
+
+    Message report;
+    report.title = kAnnualReportTitle;
+    report.sender = kFinanceDirector;
+    report.signature = true;
+    report.recipient = kAllManagers;
     const std::array<std::pair<uint32_t, int>, 5> lines{{{kRevenueLine, 12},
                                                          {profit < 0 ? kLossLine : kProfitLine, 13},
                                                          {kValueLine, 14},
@@ -338,29 +369,56 @@ void Park::annualReport() {
                                                          {kSatisfactionLine, 16}}};
     for (size_t i = 0; i < lines.size(); ++i) {
         Message::Line line{lines[i].first, {{lines[i].second, std::to_string(std::abs(now[i]))}}, 0};
-        if (_reported && _lastReport[i] != 0) {
-            const int change = int(std::lround(100.0 * (now[i] - _lastReport[i]) / std::abs(_lastReport[i])));
-            line.suffix = change > 0 ? kRose : change < 0 ? kFell : kNoChange;
-            line.values[11] = std::to_string(std::abs(change));
+        if (_reported && (i == kSatisfaction || _lastReport[i] != 0)) {
+            line.suffix = change[i] > 0 ? kRose : change[i] < 0 ? kFell : kNoChange;
+            line.values[11] = std::to_string(std::abs(change[i]));
         }
         report.lines.push_back(std::move(line));
     }
 
-    const int worth = std::max(kLeastWorth, _cash - owed() + now[2]);
-    const int moved =
-        std::clamp(int(std::lround(100.0 * (profit - _lastReport[1]) / worth)), -_bigChangePercent, _bigChangePercent);
-    const int halfway = (_similarPercent + _bigChangePercent) / 2;
-    uint32_t news = kSharesSame;
-    if (std::abs(moved) > _similarPercent) {
-        _shares.price = std::max(1, int(std::lround(double(_shares.price) * (100 + moved) / 100)));
-        news = moved >= _bigChangePercent    ? kSharesUpMost
-               : moved >= halfway            ? kSharesUpMuch
-               : moved > 0                   ? kSharesUp
-               : moved <= -_bigChangePercent ? kSharesDownMost
-               : moved <= -halfway           ? kSharesDownMuch
-                                             : kSharesDown;
+    if (!_reported) {
+        report.text = kAnnualReportText;
+        report.lines.push_back({kFirstYearNote, {}, 0});
+    } else {
+        // The news by profit's change; the price by that change against
+        // what the park's worth, at least a percent the news's way: the
+        // recording's profit up 87% put it up 3%.
+        const int s = _similarPercent;
+        const int big = _bigChangePercent;
+        const int halfway = (s + big) / 2;
+        const int p = change[1];
+        const int r = change[0];
+        report.text = p >= big       ? kSharesUpMost
+                      : p >= halfway ? kSharesUpMuch
+                      : p > s        ? kSharesUp
+                      : p >= -s      ? kSharesSame
+                      : p > -halfway ? kSharesDown
+                      : p > -big     ? kSharesDownMuch
+                                     : kSharesDownMost;
+        int moved = 0;
+        if (report.text != kSharesSame) {
+            const int worth = std::max(kLeastWorth, _cash - owed() + now[2]);
+            moved = std::clamp(int(100.0 * (profit - _lastReport[1]) / worth), -big, big);
+            if (moved == 0)
+                moved = p > 0 ? 1 : -1;
+            _shares.price = std::max(1, int(std::lround(double(_shares.price) * (100 + moved) / 100)));
+        }
+        report.values[10] = std::to_string(std::abs(moved));
+        // Revenue about the same, by profit's change; otherwise by both,
+        // profit about the same going with revenue (guessed).
+        uint32_t word = 0;
+        if (std::abs(r) <= s)
+            word = p >= big   ? kProfitWellUp
+                   : p > s    ? kProfitUp
+                   : p >= -s  ? kBothSame
+                   : p > -big ? kProfitDown
+                              : kProfitWellDown;
+        else if (r > 0)
+            word = p < -s ? kRevenueUpProfitDown : kBothUp;
+        else
+            word = p > s ? kRevenueDownProfitUp : kBothDown;
+        report.lines.push_back({word, {}, 0});
     }
-    report.lines.push_back({news, {{10, std::to_string(std::abs(moved))}}, 0});
     _messages.push_back(std::move(report));
     _lastReport = now;
     _reported = true;
