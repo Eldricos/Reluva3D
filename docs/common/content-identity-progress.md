@@ -2089,6 +2089,23 @@ The latest confirmed green checkpoint remains dd46c53 (CI
 The accumulated regression changes require a completed candidate
 run before acceptance. No owner disposition is inferred.
 
+### R1 verified accumulated regression candidate
+
+CI 47549886064 on 42cef6d911ca9286c9798cecdaf31b2f5c08364c
+completed successfully: 21 jobs passed, macOS and Commits
+skipped. Windows job 145766907626 and Linux job 145766907953
+each reported zero failures out of 262 CTest entries, including
+the identity, profile and transfer suites. Code style, docs,
+engine list, template and all 15 standalone engines passed.
+
+This supersedes the queued/cancelled verification observations
+above and verifies the accumulated missing-source ancestor,
+exact migration evidence, recovery revision and oversized main
+previous-generation regressions on Linux and Windows. Conditional
+platform branches are not inferred from suite success. The
+native macOS, privileged metadata, coordination and owner
+dispositions remain open; no R2 or Phase 2 gate is released.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
