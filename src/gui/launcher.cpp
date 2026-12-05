@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "gui/launcher.h"
+#include "gui/library_layout.h"
 #include "gui/game_metadata.h"
 #include "gui/game_icon.h"
 #include "gui/library_maintenance.h"
@@ -795,9 +796,10 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
 
     const bool viewing = _purpose == LauncherPurpose::kView;
     ImGui::TextUnformatted(viewing ? "Reluva data viewer" : "Reluva");
-    ImGui::SameLine();
-    ImGui::TextDisabled(viewing ? "v0.1 - what the games' files hold, for working on the engines"
-                                : "v0.1 - classic game engine reimplementations");
+    if (ImGui::GetContentRegionAvail().x > 550 * ImGui::GetStyle().FontScaleDpi) {
+        ImGui::SameLine();
+        ImGui::TextDisabled(viewing ? "Game data and engine diagnostics" : "Classic game engine reimplementations");
+    }
     ImGui::Separator();
 
     const float scale = ImGui::GetStyle().FontScaleDpi;
@@ -808,8 +810,11 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     const float buttonsWidth = std::clamp(_sidebarWidth * scale, minSidebar, maxSidebar);
     const float footer = ImGui::GetFrameHeightWithSpacing() + ImGui::GetStyle().ItemSpacing.y;
 
+    const bool narrow = layout::narrow(availableWidth, scale);
+    // On narrow windows stack the two independently scrollable panels.
+    const float libraryHeight = narrow ? std::max(80.0f * scale, (ImGui::GetContentRegionAvail().y - footer) * 0.45f) : -footer;
     // Game list
-    ImGui::BeginChild("games", ImVec2(-buttonsWidth - splitterWidth - 2 * ImGui::GetStyle().ItemSpacing.x, -footer),
+    ImGui::BeginChild("games", ImVec2(narrow ? 0.0f : -buttonsWidth - splitterWidth - 2 * ImGui::GetStyle().ItemSpacing.x, libraryHeight),
                       ImGuiChildFlags_Borders);
     auto targets = _config.targets();
     drawLibraryToolbar(targets);
@@ -880,7 +885,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
             return _sortAscending ? cmp < 0 : cmp > 0;
         });
     };
-    const bool canLaunch = !_importRunning && !_maintenanceRunning && !_moveRunning && !_pickInProgress && !_importPlan;
+    const bool canLaunch = !_importRunning && !_maintenanceRunning && !_moveRunning && !_portableMigrationRunning && !_pickInProgress && !_importPlan;
     if (_libraryView != "details") {
         sortTargets();
         if (ImGui::BeginChild("alternative_library", ImVec2(0, 0))) {
@@ -911,8 +916,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
                     ImGui::PopID();
                 }
             } else {
-                const float width = 128 * scale;
-                const int perRow = std::max(1, static_cast<int>(ImGui::GetContentRegionAvail().x / width));
+                const int perRow = layout::gridColumns(ImGui::GetContentRegionAvail().x, scale);
                 if (ImGui::BeginTable("icon_grid", perRow, ImGuiTableFlags_SizingStretchSame)) {
                     for (const auto &name : targets) {
                         ImGui::TableNextColumn();
@@ -940,7 +944,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
                         const ImVec4 clip(pos.x, pos.y, pos.x + cellWidth, pos.y + 94 * scale);
                         draw->AddText(ImGui::GetFont(), ImGui::GetFontSize(), textPos,
                                       ImGui::GetColorU32(available ? ImGuiCol_Text : ImGuiCol_TextDisabled),
-                                      label.c_str(), nullptr, cellWidth - 6 * scale, &clip);
+                                      label.c_str(), nullptr, std::max(1.0f, cellWidth - 6 * scale), &clip);
                         ImGui::SetCursorScreenPos(after);
                         ImGui::PopID();
                     }
@@ -1041,8 +1045,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
             if (ImGui::Selectable((label + "##game").c_str(), _selected == name,
                                   ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick)) {
                 _selected = name;
-                if (available && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && !_importRunning &&
-                    !_maintenanceRunning && !_moveRunning && !_pickInProgress && !_importPlan)
+                if (available && canLaunch && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
                     launch = launchTarget(name);
             }
             if (ImGui::IsItemHovered())
@@ -1063,7 +1066,8 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     }
     ImGui::EndChild();
 
-    // Reserve a narrow drag handle; the library remains horizontally scrollable.
+    // Reserve a narrow drag handle only in the side-by-side layout.
+    if (!narrow) {
     ImGui::SameLine();
     const float splitterHeight = std::max(1.0f, ImGui::GetContentRegionAvail().y - footer);
     ImGui::InvisibleButton("sidebar_splitter", ImVec2(splitterWidth, splitterHeight));
@@ -1080,15 +1084,14 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
         ImGui::GetItemRectMin(), ImGui::GetItemRectMax(),
         ImGui::GetColorU32(ImGui::IsItemActive() ? ImGuiCol_SeparatorActive : ImGuiCol_Separator));
     ImGui::SameLine();
+    }
     ImGui::BeginChild("game_sidebar", ImVec2(0, -footer), ImGuiChildFlags_Borders,
                       ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
     // Reserve space for details even when accessibility scaling or a short
     // window makes the action group taller than the available sidebar.
     const float sidebarHeight = ImGui::GetContentRegionAvail().y;
     const float actionRow = ImGui::GetFrameHeightWithSpacing();
-    const float desiredActions = (viewing ? 15.0f : 13.0f) * actionRow;
-    const float actionHeight =
-        std::max(1.0f, std::min(desiredActions, sidebarHeight - std::max(3.0f * actionRow, sidebarHeight * 0.25f)));
+    const float actionHeight = layout::actionHeight(sidebarHeight, actionRow, viewing ? 15.0f : 13.0f);
     ImGui::BeginChild("game_actions", ImVec2(0, actionHeight), ImGuiChildFlags_None);
     const ImVec2 bsize(-1, 0);
     const bool haveSelection = _config.hasSection(_selected) && _selected != Config::kGlobalSection;
@@ -1127,7 +1130,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
                                     : !eligible ? "Game unavailable or library operation in progress."
                                     : _resumeThread.joinable() || _resumePendingRefresh ? "Checking saved games..."
                                     : !_resumeError.empty() ? _resumeError.c_str()
-                                    : !ready ? "No compatible local saved games found."
+                                    : !ready || _resumeSaves.empty() ? "No compatible local saved games found."
                                     : _resumeSaves.front().label.c_str());
         ImGui::BeginDisabled(!eligible);
         if (ImGui::Button("Saved Games...", bsize)) {
@@ -3940,11 +3943,13 @@ bool Launcher::matchesLibraryFilter(const std::string &target) const {
 
 void Launcher::drawLibraryToolbar(const std::vector<std::string> &targets) {
     const float scale = ImGui::GetStyle().FontScaleDpi;
-    ImGui::SetNextItemWidth(std::max(70.0f * scale, ImGui::GetContentRegionAvail().x - 155 * scale));
+    const bool wrapToolbar = ImGui::GetContentRegionAvail().x < 310 * scale;
+    ImGui::SetNextItemWidth(wrapToolbar ? -1.0f : std::max(70.0f * scale, ImGui::GetContentRegionAvail().x - 155 * scale));
     ImGui::InputTextWithHint("##library_search", "Search games...", _librarySearch, sizeof(_librarySearch));
     if (ImGui::IsItemDeactivatedAfterEdit())
         saveLibraryFilters();
-    ImGui::SameLine();
+    if (!wrapToolbar)
+        ImGui::SameLine();
     const bool filtered = _favouritesOnly || !_activeCollection.empty() ||
                           std::any_of(_libraryFilters.begin(), _libraryFilters.end(),
                                       [](const auto &entry) { return !entry.second.empty(); });

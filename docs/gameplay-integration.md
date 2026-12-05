@@ -1533,3 +1533,9 @@ Testbed has its own non-retail record. Original features and current engine
 capabilities have separate sections, including action remapping and FPS
 restrictions. Player-count syntax is validated, but unknown historical
 counts, release dates and languages are intentionally not invented.
+
+Launcher layout switches to stacked panels below 580 logical pixels,
+wraps the search toolbar in narrow panels, bounds grid column counts,
+and uses the same launch eligibility checks in all three library views.
+The Continue Game tooltip guards against a cleared save list after launch.
+Layout geometry has deterministic unit coverage; visual DPI testing remains.

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "gui/library_maintenance.h"
+#include "gui/library_layout.h"
 #include "gui/game_metadata.h"
 #include "common/pause_clock.h"
 #include "common/frame_pacer.h"
@@ -18,6 +19,18 @@
 namespace {
 using namespace reluva;
 namespace fs = std::filesystem;
+
+void testLibraryLayout(const fs::path &) {
+    CHECK(layout::narrow(579, 1));
+    CHECK(!layout::narrow(580, 1));
+    CHECK(layout::narrow(1000, 2));
+    CHECK(layout::gridColumns(0, 1) == 1);
+    CHECK(layout::gridColumns(432, 1) == 3);
+    CHECK(layout::gridColumns(864, 2) == 3);
+    CHECK(layout::gridColumns(100000, 1) == 32);
+    CHECK(layout::actionHeight(20, 20, 13) == 1);
+    CHECK(layout::actionHeight(400, 20, 13) == 260);
+}
 
 void testMetadata(const fs::path &) {
     CHECK(metadata::invalidRecords().empty());
@@ -546,6 +559,7 @@ static const reluva::test::Suite kSuite("gui.unit.library_maintenance", {
     {"pause clock intervals", testPauseClock},
     {"frame pacing and supported ranges", testFramePacer},
     {"compiled game metadata", testMetadata},
+    {"responsive library geometry", testLibraryLayout},
     {"cooperative pause gate", testPauseGate},
     {"resume cache inputs and ordering", testResumeCache},
     {"profile copy", testProfileCopy},
