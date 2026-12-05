@@ -1865,6 +1865,20 @@ it does not imply an unbounded production digest guarantee.
 CI 47487398301 on 662033b was queued at inspection. Current
 candidate execution and owner dispositions remain outstanding.
 
+### R1 draft previous-generation reference refusal
+
+Commit 7fe8e4f extends the transfer regression after draft
+reconciliation. An oversized previous generation must fail
+draft reference inspection and combined profile/draft inspection,
+retain the caller's existing reference result and leave the
+oversized evidence in place. The fixture restores its saved
+previous generation and verifies reference inspection succeeds
+again. Fixture restoration is not a production recovery API.
+This supplements B2, C6, C8 and F4 evidence once executed.
+
+CI 47487490307 on 5c0ffaf was queued at inspection. No current
+candidate pass or owner disposition is claimed.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
