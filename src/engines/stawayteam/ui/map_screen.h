@@ -800,7 +800,7 @@ private:
     void setMove(int move);
     /** Sends the officers chosen to shoot enemy `enemy`, walking into range first. */
     void attack(int enemy);
-    /** Makes item `item` (of their items) the one officer `officer` uses. */
+    /** Makes item `item` (of their items) the one officer `officer` uses; -1 none. */
     void chooseItem(int officer, int item);
     /**
      * Uses the chosen officer's item at (x, y) on the map, as a click there

@@ -105,9 +105,11 @@ void MapScreen::chooseItem(int officer, int item) {
     if (officer < 0 || size_t(officer) >= _officers.size())
         return;
     Officer &o = _officers[size_t(officer)];
-    if (item < 0 || size_t(item) >= o.items.size())
+    if (item < -1 || item >= int(o.items.size()))
         return;
     o.item = item;
+    if (item < 0)
+        return;
     // Its place on the bar shows it.
     const std::vector<std::vector<int>> places = itemPlaces(o);
     o.shown.resize(places.size(), 0);

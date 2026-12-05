@@ -1269,7 +1269,8 @@ They tell one another, by actions:
   a Medical Tricorder, as the original shows her) *(inferred)*. An item
   added, not to one they had, becomes the chosen one (`Cur Focus Index`,
   `0x4192a6`); the chosen one taken, the first is chosen (`0x4193b6`),
-  and none only once nothing's left (`0x4192d0`).
+  and none once nothing's left (`0x4192d0`). Clicking an empty place
+  chooses none, whatever's carried.
 - **Health:** a model's `Hit Points` (the Romulan's 100) less a part's
   `Cur Damage` (`+0x88`), the hurt it's taken: a hurt adds to it, up to
   the Hit Points, and one whose hurt has reached them is dead and takes

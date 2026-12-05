@@ -1565,8 +1565,8 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
         issue(Command::cycleMove());
     if (hud.selectAll)
         issue(Command::chooseAll());
-    if (hud.item >= 0) {
-        issue(Command::chooseItem(_selected, hud.item));
+    if (hud.item >= 0 || hud.noItem) {
+        issue(Command::chooseItem(_selected, hud.noItem ? -1 : hud.item));
         _itemTitle = kItemTitleTime;
     }
     if (hud.step != 0)

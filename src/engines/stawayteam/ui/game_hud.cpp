@@ -295,14 +295,17 @@ GameHud::Result GameHud::handleEvent(const Event &ev, uint64_t now) {
         }
     }
     if (overInventory) {
-        // An item's icon chooses it, the Previous and Next buttons go along
-        // them as Inventory Prev and Next (inferred).
+        // An item's icon chooses it, an empty place none (as the original
+        // does), the Previous and Next buttons go along them as Inventory
+        // Prev and Next (inferred).
         int iw = 0;
         int ih = 0;
         readPoint(_custom, "Inventory Icon Size", iw, ih);
         for (const Slot &s : _slots)
-            if (ev.mouseX >= s.x && ev.mouseY >= s.y && ev.mouseX < s.x + iw && ev.mouseY < s.y + ih)
+            if (ev.mouseX >= s.x && ev.mouseY >= s.y && ev.mouseX < s.x + iw && ev.mouseY < s.y + ih) {
                 r.item = s.item;
+                r.noItem = s.item == kEmptySlot;
+            }
         const auto on = [&](const char *key, const char *name) {
             int x = 0;
             int y = 0;
@@ -664,6 +667,7 @@ void GameHud::draw(Surface &screen, uint64_t now, int selected, float cameraX, f
                         p[1] = uint8_t((p[1] + 10) / 2);
                         p[2] = uint8_t((p[2] + 40) / 2);
                     }
+                _slots.push_back({x, y, kEmptySlot});
                 x += iw + gap;
                 continue;
             }

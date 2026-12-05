@@ -307,11 +307,9 @@ std::unique_ptr<TextObject> MapScreen::originalLayer(ObjectIds &ids, double cloc
         held.fields.front().value = std::to_string(count);
         array(inventory, "Discovered Items", 0);
         array(inventory, "Disposed Items", 0);
-        // None chosen only with nothing carried, as the program keeps it
-        // (0x4192d0); a chosen one past the list, or none with items,
-        // crashed it as a saved game loaded (inferred).
-        if (focus < 0 && count > 0)
-            focus = 0;
+        // Counted in the list as written: a place past it crashed the
+        // program as a saved game loaded (inferred). None chosen is -1,
+        // with items or without.
         addValue(inventory, "Cur Focus Index", focus >= 0 ? std::to_string(focus) : "4294967295");
         addValue(part, "Home Pos X", "0");
         addValue(part, "Home Pos Y", "0");

@@ -53,6 +53,7 @@ public:
         bool toggleCharge = false;   // the cloaking band's panel's ACTIVATE or DEACTIVATE pressed
         bool toggleOverload = false; // the phaser's panel's OVERLOAD pressed
         int item = -1;               // an item chosen on the inventory: its place in what setInventory gave
+        bool noItem = false;         // an empty place on the inventory clicked: none chosen
         int step = 0;                // the inventory's Next (1) or Previous (-1) button pressed
         float cameraX = 0.0f;        // where, for moveCamera: the view's middle on the map
         float cameraY = 0.0f;
@@ -248,12 +249,14 @@ private:
     bool _pinned = false;       // the info bar raised by its open button
     bool _detonateHeld = false; // the left button pressed on DETONATE and not let go
     bool _mouseOver = false;
-    // Where each item shown is on the screen, and its place in _held.
+    // Where each item shown is on the screen, and its place in _held;
+    // kEmptySlot for a place with none.
     struct Slot {
         int x;
         int y;
         int item;
     };
+    static constexpr int kEmptySlot = -1;
     std::vector<Slot> _slots;
     // The full inventory: open, its items as drawn, and when the mouse left
     // it and the bar (0: it hasn't).
