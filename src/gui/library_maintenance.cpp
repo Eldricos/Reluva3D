@@ -58,7 +58,17 @@ bool containsPath(const fs::path &parent, const fs::path &child) {
     auto i = p.begin();
     auto j = c.begin();
     for (; i != p.end() && j != c.end() && *i == *j; ++i, ++j) {}
-    return i == p.end();
+    if (i == p.end())
+        return true;
+    // Existing ancestors may have different spellings on case-insensitive filesystems.
+    for (auto ancestor = c; !ancestor.empty(); ancestor = ancestor.parent_path()) {
+        ec.clear();
+        if (fs::equivalent(p, ancestor, ec) && !ec)
+            return true;
+        if (ancestor == ancestor.root_path())
+            break;
+    }
+    return false;
 }
 
 // Backup data gets the same exclusive destination and verification as installations.
@@ -224,7 +234,7 @@ Error backupGame(const Config &config, const std::string &target, const fs::path
     if (!safeTarget(target) || !config.hasSection(target) || saveRoot.empty())
         return Error::fail("Invalid game target");
     std::error_code ec;
-    if (!fs::is_directory(destination, ec))
+    if (destination.empty() || !fs::is_directory(destination, ec))
         return failure("Choose an existing backup parent folder", destination, ec);
     if (containsPath(saveRoot, destination))
         return Error::fail("Choose a folder outside Reluva's saves");
@@ -351,7 +361,7 @@ Error restoreGame(Config &config, const std::string &target, const fs::path &sav
 
 Error exportLibrary(const Config &config, const fs::path &destination) {
     std::error_code ec;
-    if (!fs::is_directory(destination, ec))
+    if (destination.empty() || !fs::is_directory(destination, ec))
         return failure("Choose an existing export folder", destination, ec);
     const auto folder = uniqueChild(destination, "reluva-library-");
     if (!fs::create_directory(folder, ec))

@@ -441,6 +441,11 @@ void testNames(const fs::path &tmp) {
     CHECK(!maintenance::safeTarget("reluva"));
     CHECK(maintenance::overlaps(tmp, tmp / "child"));
     CHECK(!maintenance::overlaps(tmp / "one", tmp / "two"));
+    fs::create_directory(tmp / "MixedCase");
+    std::error_code ec;
+    if (fs::equivalent(tmp / "MixedCase", tmp / "mixedcase", ec) && !ec)
+        CHECK(maintenance::overlaps(tmp / "MixedCase", tmp / "mixedcase" / "new-child"));
+    CHECK(maintenance::overlaps(tmp / "MixedCase", tmp / "MixedCase" / "new-child"));
 }
 
 void testRestore(const fs::path &tmp) {
