@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "gui/library_maintenance.h"
+#include "gui/desktop_integration.h"
 #include "tests/support/test.h"
 
 #include <atomic>
@@ -48,6 +49,23 @@ void testProfileCopy(const fs::path &tmp) {
     CHECK(fs::exists(source / "reluva.log"));
     CHECK(maintenance::copyVerifiedInstall({}, tmp / "invalid", cancel));
     CHECK(!fs::exists(tmp / "invalid"));
+}
+
+void testVersions() {
+    bool available = false;
+    CHECK(desktop::compareReleaseVersion("1.9.0", "v1.10.0", available) == "Reluva v1.10.0 is available.");
+    CHECK(available);
+    desktop::compareReleaseVersion("1.2", "1.2.0", available);
+    CHECK(!available);
+    CHECK(desktop::compareReleaseVersion("2.0.0", "1.9.9", available) ==
+          "Installed build is newer than the stable release.");
+    CHECK(!available);
+    for (const auto *tag : {"", "v", "1", "1..2", "1.2.", "1.2.3.4", "1.2.3-rc1", "999999999999.2.3"}) {
+        available = true;
+        CHECK(desktop::compareReleaseVersion("1.0.0", tag, available) ==
+              "Release version could not be compared; see the releases page.");
+        CHECK(!available);
+    }
 }
 
 void testNames(const fs::path &tmp) {
@@ -192,6 +210,7 @@ static const reluva::test::Suite kSuite("gui.unit.library_maintenance", {
     {"verified copy", testCopy},
     {"profile copy", testProfileCopy},
     {"safe paths", testNames},
+    {"stable release versions", [](const fs::path &) { testVersions(); }},
     {"backup and restore", testRestore},
     {"library import", testImport},
     {"symbolic links", testLinks},

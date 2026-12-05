@@ -28,6 +28,8 @@ Error setPortableMode(bool enabled);
 Error migrateToPortable(const std::filesystem::path &source, const std::atomic<bool> &cancel);
 /** Create a desktop shortcut to a configured player target without replacing an existing shortcut. */
 Error createShortcut(const std::string &target, const std::string &description, bool viewer);
+/** Compare plain numeric stable versions, without contacting the network. */
+std::string compareReleaseVersion(const std::string &installedVersion, const std::string &tag, bool &available);
 /** Check the installed build's version against stable GitHub releases, if HTTPS is available. */
 std::string checkUpdates(bool &available);
 /** Build version from CMake. */

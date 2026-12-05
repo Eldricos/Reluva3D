@@ -1265,3 +1265,31 @@ synchronization without deleting native controls or baseline metadata. The
 editor closes on confirmation; unsaved changes are discarded as disclosed.
 Detailed per-action resolution and user-visible result reporting are still
 required. Native commands continue to be protected by adapter preflight.
+
+## Stage 4 installation recovery and update checks
+
+Moving a game copies to a sibling directory named .reluva-move-* and
+verifies its files before publishing the final directory and changing the
+library entry. The original installation is retained, including when
+configuration publication fails. After an interruption, inspect both
+locations; do not treat a staging directory as a complete installation.
+Verify the destination in Reluva before manually removing the old copy.
+Automatic deletion or resumption of interrupted copies is not supported.
+
+Portable migration retains the original profile and skips active root logs.
+If publication succeeds but enabling portable mode fails, the verified data
+remains in reluva-data. Inspect that directory before using portable mode
+without migration. An existing nonempty portable profile is not overwritten.
+
+Restore preserves prior saves in a target-before-restore-* directory, under
+its saves subdirectory. If recovery fails, keep both copies and inspect the
+reported recovery path before retrying. Library imports cannot grant
+uninstall ownership or carry portable-relative paths to a different profile.
+
+Update checks contact the stable GitHub release endpoint using HTTPS when
+built with libcurl. They compare numeric two- or three-component tags,
+optionally prefixed with v. Prerelease and other tag formats are not compared.
+No update is downloaded or installed automatically. Network, rate-limit,
+missing-release and unsupported-build messages are distinct. The regression
+suite exercises version comparison without network access; live endpoint,
+platform TLS and packaged build behavior still need certification.

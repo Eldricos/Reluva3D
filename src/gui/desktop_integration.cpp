@@ -89,6 +89,8 @@ size_t receive(char *data, size_t size, size_t count, void *userdata) {
     return bytes;
 }
 
+#endif
+
 bool parseVersion(std::string_view text, std::array<unsigned, 3> &parts) {
     if (!text.empty() && (text.front() == 'v' || text.front() == 'V'))
         text.remove_prefix(1);
@@ -96,6 +98,8 @@ bool parseVersion(std::string_view text, std::array<unsigned, 3> &parts) {
     for (size_t i = 0; i < parts.size(); ++i) {
         const auto dot = text.find('.');
         const auto segment = text.substr(0, dot);
+        if (segment.empty())
+            return false;
         auto [end, err] = std::from_chars(segment.data(), segment.data() + segment.size(), parts[i]);
         if (err != std::errc() || end != segment.data() + segment.size())
             return false;
@@ -105,7 +109,6 @@ bool parseVersion(std::string_view text, std::array<unsigned, 3> &parts) {
     }
     return false;
 }
-#endif
 } // namespace
 
 void setInstallPath(Config &config, const std::string &target, const fs::path &path, const fs::path &root) {
@@ -344,6 +347,16 @@ const char *version() {
     return RELUVA_BUILD_VERSION;
 }
 
+std::string compareReleaseVersion(const std::string &installedVersion, const std::string &tag, bool &available) {
+    available = false;
+    std::array<unsigned, 3> installed{}, latest{};
+    if (!parseVersion(installedVersion, installed) || !parseVersion(tag, latest))
+        return "Release version could not be compared; see the releases page.";
+    available = latest > installed;
+    return available ? "Reluva " + tag + " is available."
+                     : latest == installed ? "Reluva is up to date." : "Installed build is newer than the stable release.";
+}
+
 std::string checkUpdates(bool &available) {
     available = false;
 #ifndef RELUVA_HAVE_CURL
@@ -362,6 +375,8 @@ std::string checkUpdates(bool &available) {
     curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 4L);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 8L);
     curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, receive);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &body);
     const auto result = curl_easy_perform(curl);
@@ -373,6 +388,8 @@ std::string checkUpdates(bool &available) {
         return "Could not reach the update service.";
     if (status == 404)
         return "No stable release is published.";
+    if (status == 403 || status == 429)
+        return "Update service access denied or rate limited. Check the releases page manually.";
     if (status != 200)
         return "Update service returned HTTP " + std::to_string(status);
     // GitHub's tag_name is a JSON string; only accept plain numeric release tags.
@@ -389,11 +406,7 @@ std::string checkUpdates(bool &available) {
     if (last == std::string::npos)
         return "Invalid release tag.";
     const auto tag = body.substr(first + 1, last - first - 1);
-    std::array<unsigned, 3> installed{}, latest{};
-    if (!parseVersion(RELUVA_BUILD_VERSION, installed) || !parseVersion(tag, latest))
-        return "Release version could not be compared; see the releases page.";
-    available = latest > installed;
-    return available ? "Reluva " + tag + " is available." : "Reluva is up to date.";
+    return compareReleaseVersion(RELUVA_BUILD_VERSION, tag, available);
 #endif
 }
 } // namespace reluva::desktop
