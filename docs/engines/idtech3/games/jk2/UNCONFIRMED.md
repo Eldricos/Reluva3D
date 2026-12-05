@@ -15,11 +15,14 @@ What Reluva does that hasn't been checked against the running original.
   renderer does, read from its code; Ghoul2 models are seen drawn in
   `kejim_post`, electricity against a recording of force lightning, and
   the cloud layers in `bespin_undercity`. Every weapon's primary and
-  alternate fire, and the saber's blade, glow and trail, are seen
-  drawing in `yavin_swamp` as their effects describe (sprites, lines,
-  the disruptor's beam, the DEMP2's charge, explosions and decals), but
-  none of them, nor Galak's shield, is yet compared with the original
-  running. `give all` hands out the saber only after `developer 1` and
+  alternate fire, and the saber's blade, glow and trail, are compared
+  with a recording of the original in `yavin_swamp` (from
+  `setviewpos -5914 -4174 1750 315`): the flashes, bolts, charges and
+  explosions, and the trails' shape and fade, match. The frame a muzzle
+  flash lights, the disruptor's gun turns gold as in the original, but
+  the blaster's red lands on its scope where the original's falls on
+  its lower body; why isn't known. Galak's shield isn't compared yet.
+  `give all` hands out the saber only after `developer 1` and
   `helpUsObi 1`; without them, `yavin_swamp` starts with one
   ([systems/sp-interface.md](systems/sp-interface.md),
   [efx.md](../../formats/efx.md)).

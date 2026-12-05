@@ -114,6 +114,18 @@ directed colour from a direction. In a map that's the light grid where the
 model stands (see [bsp.md](bsp.md)); `rgbGen lightingDiffuse`, `vertex` and
 `exactVertex` all mean that light. Without a map, a fixed light.
 
+The scene's dynamic lights add to the directed colour: each light,
+however far away, adds 16 * radius^2 / distance^2 times its colour
+(distances under 16 counted as 16), and turns the direction towards it,
+the grid's own direction weighted by the length of its directed colour.
+The sum isn't capped; only each vertex's light is, after the ambient and
+the directed light for its normal are added. So the frame a muzzle flash
+lights, the gun takes its colour: the blaster's red, the disruptor's
+gold. Jedi Outcast's renderers do this *(from the code: jk2sp.exe
+0x470464, jk2mp.exe 0x4806b4; seen against a recording of the original,
+the disruptor's gold matching)*; Elite Force's are taken to do the same,
+as Quake III's do *(inferred)*.
+
 Players are three models in one folder: `lower.md3`, `upper.md3`,
 `head.md3`, assembled by their tags, with `<part>_<skin>.skin` choosing
 their shaders.

@@ -569,8 +569,9 @@ light reaches, then red, green, blue from 0 to 1) come with most weapons
 (radius 42 to 219 seen). The Play page draws them as Quake III does: on
 the level's solid surfaces each pixel within reach is brightened by the
 light's colour times its own (the light fading linearly to nothing at
-the radius), and models within reach add 16 * radius^2 / distance^2
-times the colour to their directed light, from the light's direction. Call 107 is `floor`: its one call site
+the radius), and models add 16 * radius^2 / distance^2 times the
+colour to their directed light, from the light's direction, every light
+however far and without a cap ([md3.md](../../../formats/md3.md#drawing)). Call 107 is `floor`: its one call site
 (instruction 33934) passes one value and turns the float it returns into
 a whole number (`CVFI`), as Quake III's client game numbers it; answered
 with 0 before, effects that round a time or a count went wrong.

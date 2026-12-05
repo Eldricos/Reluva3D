@@ -1516,29 +1516,30 @@ PointLight SceneDrawer::modelLight(const LightGrid &grid, const gfx::Vec3 &at) c
 
 void SceneDrawer::addDynamicLights(PointLight &light, const gfx::Vec3 &at) const {
     // Each dynamic light adds to a model's directed light, from its
-    // direction, as the original does: 16 * radius^2 / distance^2 times
-    // its colour (distances under 16 counted as 16), on the light grid's
-    // 0-255 scale.
-    // The directions summed weighted by strength: the grid's first.
+    // direction, as the original does (0x470464; 0x4806b4 in
+    // multiplayer): 16 * radius^2 / distance^2 times its colour
+    // (distances under 16 counted as 16), on the light grid's 0-255 scale.
+    // Every light in the scene counts, however far, and the sum isn't
+    // capped: only each vertex's light is, which lets a muzzle flash's
+    // colour show on the gun.
+    // The directions summed weighted by strength: the grid's by its
+    // directed light's length.
+    const float total = std::sqrt(light.directed[0] * light.directed[0] + light.directed[1] * light.directed[1] +
+                                  light.directed[2] * light.directed[2]);
     gfx::Vec3 direction{};
-    float total = 0;
-    for (int c = 0; c < 3; ++c)
-        total += light.directed[size_t(c)];
     for (size_t k = 0; k < 3; ++k)
         direction[k] = light.direction[k] * total;
     bool any = false;
     for (const gfx::DynamicLight &l : _lights) {
         gfx::Vec3 d{l.origin[0] - at[0], l.origin[1] - at[1], l.origin[2] - at[2]};
         float dist = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
-        if (dist >= l.radius)
-            continue;
         if (dist > 0)
             for (float &v : d)
                 v /= dist;
         dist = std::max(dist, 16.0f);
         const float power = 16 * l.radius * l.radius / (dist * dist);
         for (size_t c = 0; c < 3; ++c) {
-            light.directed[c] = std::min(light.directed[c] + power * l.color[c], 255.0f);
+            light.directed[c] += power * l.color[c];
             direction[c] += d[c] * power;
         }
         any = true;
