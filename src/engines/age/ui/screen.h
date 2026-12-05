@@ -29,7 +29,7 @@
 #include "engines/age/ui/pad_input.h"
 #include "common/input_actions.h"
 #include "common/settings.h"
-#include <set>"
+#include <set>
 #include "engines/age/game/record.h"
 #include "engines/age/ui/view_controls.h"
 #include "engines/age/audio/engine_sound.h"

@@ -6,20 +6,22 @@ engine and target values through GameTarget::settings.
 
 ## Capability contract and implementation status
 
-The declarations in src/engines/engine.h are opt-in contracts, not claims that existing
-games implement them. At present no game has been certified for these new capabilities.
+The declarations in src/engines/engine.h are opt-in contracts. The current
+implementation and automated verification baseline are summarized below; the
+later sections retain the historical integration notes. Retail runtime and
+hardware certification remain separate from automated build and regression checks.
 
 | Feature | Shared implementation | Required game integration | Status |
 |---|---|---|---|
 | Screenshots and gallery | Capture presented 2D/3D frames, PNG files under target data | Check rendering paths; respect hidden paused frames | Capture and list/preview gallery connected; tests pending |
-| Continue Game | Select latest valid native save and pass resumeSave | Enumerate and validate saves; load during startup | Frontend connected; native engine implementations pending |
-| Manual pause | Backend pause, input release, clock/audio suspension | Test timers and input; forbid pause during live network play | Backend and capability gating connected; tests pending |
+| Continue Game | Select latest valid native save and pass resumeSave | Enumerate and validate saves; load during startup | Six engine integrations; offline regression coverage |
+| Manual pause | Backend pause, input release, clock/audio suspension | Test timers and input; forbid pause during live network play | Engine applicability reviewed; runtime certification pending |
 | Controller profiles | Store reusable device calibration and bindings | Implement action handling, axis semantics and contexts | Shared calibration, assignments and profile editor connected; opt-in calibrated event mode added; engine verification pending |
-| Keyboard remapping | Capture keys, conflicts, reset and storage | Register action IDs and consume bindings | Editor and storage connected; engine consumers pending |
+| Keyboard remapping | Capture keys, conflicts, reset and storage | Register action IDs and consume bindings | Engine adapters implemented; native synchronization varies |
 | Mouse confinement | Backend focused window grab | Release in menus where appropriate | Backend and settings connected; tests pending |
 | Fullscreen | Backend desktop/exclusive modes | Check engine video-mode requests | Backend added; UI and testing pending |
 | Game window geometry | Per-target frontend persistence | Respect explicit geometry when engine requests a mode | Frontend geometry persistence connected; engine mode changes need verification |
-| FPS limiter | Shared frame pacing | Verify simulation timing and declare safe cap | Backend added; capability gating and tests pending |
+| FPS limiter | Shared frame pacing | Verify simulation timing and declare safe cap | Engine-specific ranges and runtime bypasses implemented |
 | Audio output | Enumerate SDL devices and fall back to default | Verify channel format, mixing and hotplug | Backend added; UI and testing pending |
 
 ## Screenshots
@@ -1552,3 +1554,64 @@ click. Single-result filters select their result, matching counts and selected
 game headings clarify context, and double-clicking the sidebar splitter resets
 its width. Settings are grouped by purpose. Stacked sizing reserves space at
 high scales and invalid DPI is ignored. Physical navigation tests remain.
+
+## Stage 4 completion baseline and acceptance checklist
+
+The Windows and Linux builds, all 13 standalone engine jobs, documentation
+and code style passed CI run 2676 on the launcher/library-details branch.
+macOS and commit-policy jobs were skipped. This is an automated baseline,
+not a claim of retail game or hardware certification.
+
+| Engine | Local resume | Manual pause | Explicit shared FPS range |
+|---|---|---|---|
+| AGE (MM2) | No | Local races | 60–120 |
+| AWE (Orient Express) | Yes | Outside active puzzles | 30–60 |
+| BOTF | No | Implemented menus only | 30–60 |
+| Clue / Cluedo | Yes | Local sessions | 30–60 |
+| id Tech 3 (Elite Force) | Yes | Start and single-player pages | 60–120 |
+| NetImmerse (Alpha Team) | No | Cooperative guest pause | Native 60 Hz |
+| New Worlds | No | No | No |
+| NFS II SE / III | No | Explicit offline mode | Native timing |
+| Sith (JK / MotS) | No | Explicit offline mode | Native frame-rate setting |
+| Generations | Yes | Local gameplay | Native cadence |
+| Harbinger | Yes | Local gameplay | 50–60 |
+| Unreal (The Fallen) | Yes | Local gameplay | 60–120 |
+| Testbed | No | Diagnostic | 15–360 |
+
+Ranges are provisional explicit presentation limits, not measured FPS or
+simulation guarantees. Native defaults and runtime restrictions take precedence.
+
+For release acceptance, record the platform, game release, build revision,
+settings, expected and observed results for each applicable check:
+
+- Resume: create two native saves, check ordering and explicit selection,
+  remove or corrupt a save after discovery, verify failure without overwriting
+  another slot or silently starting a new game. Check developer and network
+  modes remain excluded where required.
+- Pause and pacing: hold movement during pause and focus changes, resume,
+  quit while paused, compare timers and audio, exercise both VSync settings
+  and supported cap endpoints. Verify online sessions cannot suspend.
+- Input: disconnect and reconnect each assigned controller while held, switch
+  focus and contexts, test identical devices, wheel endpoints, clutch, shifter,
+  and force feedback stopping on pause and disconnect.
+- Storage: use disposable copies to test cancellation, destination collision,
+  failed configuration publication, backup/restore and uninstall recovery.
+  Staged save writes preserve old files until replacement is ready; abandoned
+  .part-* directories are not automatically recovered or removed. Uninstall
+  recovery directories contain original-path.txt for manual recovery.
+- Desktop: verify all library layouts at narrow widths and high DPI, keyboard
+  and controller navigation, contrast, dialogs, fullscreen and audio fallback.
+- Network services: test HTTPS success, offline and rate-limit handling,
+  cancellation, registered Discord client reconnect and activity clearing.
+  The in-memory mock does not certify operating-system IPC transport.
+
+Do not mark an untested mode as certified. Record failures separately from
+unsupported modes and retain the successful automated baseline until a
+consolidated correction is ready.
+
+New backups publish their version-two completion record only after verified
+save copying succeeds. The record distinguishes settings-only backups from
+backups containing saves; restore rejects a missing or unexpected saves
+directory. Version-one backups remain readable for compatibility, without
+this completion check. Uninstall recovery cleanup removes only its known
+record and empty container after installation cleanup or rollback.

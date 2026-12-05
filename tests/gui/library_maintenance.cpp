@@ -16,6 +16,8 @@
 #include <atomic>
 #include <deque>
 #include <fstream>
+#include <iterator>
+#include <limits>
 
 namespace {
 using namespace reluva;
@@ -39,6 +41,9 @@ void testLibraryLayout(const fs::path &) {
     CHECK(layout::gridColumns(432, 1) == 3);
     CHECK(layout::gridColumns(864, 2) == 3);
     CHECK(layout::gridColumns(100000, 1) == 32);
+    CHECK(layout::gridColumns(std::numeric_limits<float>::quiet_NaN(), 1) == 1);
+    CHECK(layout::gridColumns(432, std::numeric_limits<float>::infinity()) == 1);
+    CHECK(layout::dialogExtent(300, std::numeric_limits<float>::quiet_NaN()) == 1);
     CHECK(layout::actionHeight(20, 20, 13) == 1);
     CHECK(layout::actionHeight(400, 20, 13) == 260);
 }
@@ -62,6 +67,8 @@ void testMetadata(const fs::path &) {
     CHECK(metadata::parse("[game]\r\ntitle=a=b\r\nlanguages=\r\n").at("title") == "a=b");
     CHECK(metadata::parse("[game]\ntitle=a\ntitle=b\n").empty());
     CHECK(metadata::parse("title=a\n").empty());
+    CHECK(metadata::parse("[game]\ntitle=a\x7f\n").empty());
+    CHECK(metadata::parse("[game]\ntitle=a\x01\n").empty());
     CHECK(metadata::parse("[game]\ninvalid line\n").empty());
     CHECK(metadata::parse("[game]\n[other]\ntitle=a\n").empty());
     CHECK(!metadata::valid(metadata::parse("[game]\ntitle=a\n")));
@@ -198,6 +205,12 @@ void testCopy(const fs::path &tmp) {
     std::ofstream(tmp / "slot.sav.part-0" / "data") << "recovery";
     CHECK(replaceSaveFile(slot, replacement, original));
     CHECK(fs::file_size(slot) == 5);
+    {
+        std::ifstream in(slot, std::ios::binary);
+        const std::vector<uint8_t> actual{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+        const std::vector<uint8_t> expected{4, 5, 1, 2, 3};
+        CHECK(actual == expected);
+    }
     CHECK(fs::file_size(tmp / "slot.sav.part-0" / "data") == 8);
     CHECK(!fs::exists(tmp / "slot.sav.part-1"));
     fs::create_directory(tmp / "blocked.sav");
@@ -536,6 +549,12 @@ void testRestore(const fs::path &tmp) {
             recovered = fs::file_size(slot) == 5;
     }
     CHECK(recovered);
+    fs::rename(backup / "saves", backup / "missing-saves");
+    config.set("game", "volume", "90");
+    CHECK(maintenance::restoreGame(config, "game", saves, backup));
+    CHECK(config.get("game", "volume") == "90");
+    CHECK(fs::file_size(saves / "game" / "slot") == 3);
+    fs::rename(backup / "missing-saves", backup / "saves");
     config.set("game", "gameid", "different");
     CHECK(maintenance::restoreGame(config, "game", saves, backup));
     CHECK(fs::file_size(saves / "game" / "slot") == 3);

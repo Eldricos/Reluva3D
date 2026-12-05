@@ -40,7 +40,7 @@ fs::path markerPath() {
 std::string safeFilename(const std::string &description) {
     std::string name;
     for (unsigned char c : description) {
-        if (c < 32 || c == '<' || c == '>' || c == ':' || c == '"' || c == '/' || c == '\\' || c == '|' || c == '?' ||
+        if (c < 32 || c == 127 || c == '<' || c == '>' || c == ':' || c == '"' || c == '/' || c == '\\' || c == '|' || c == '?' ||
             c == '*')
             name += '_';
         else
@@ -442,8 +442,10 @@ Error createShortcut(const std::string &target, const std::string &description, 
 #endif
     if (!fs::is_regular_file(exe, ec))
         return Error::fail("Reluva executable not found: " + exe.string());
-    if (fs::exists(shortcut, ec) || ec)
+    const auto status = fs::symlink_status(shortcut, ec);
+    if (fs::exists(status) || (ec && ec != std::errc::no_such_file_or_directory))
         return Error::fail("A shortcut with this name already exists or cannot be checked");
+    ec.clear();
 #ifdef _WIN32
     const HRESULT initialized = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     if (FAILED(initialized) && initialized != RPC_E_CHANGED_MODE)
