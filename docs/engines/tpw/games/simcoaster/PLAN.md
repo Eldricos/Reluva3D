@@ -25,8 +25,8 @@ format or system worked out.
    language's folders, laid out as setup lays them ([cd.md](formats/cd.md)).
 3. **The archives and text** (done: [wad.md](formats/wad.md),
    [sam.md](formats/sam.md), [str.md](formats/str.md),
-   [bf4.md](formats/bf4.md); the postcard font's packed glyphs wait for
-   the postcards, phase 11): the `DWFB` archives (`.wad`), the settings
+   [bf4.md](formats/bf4.md), the postcard font's packed glyphs too):
+   the `DWFB` archives (`.wad`), the settings
    files (`.sam`), the string tables (`BFST`, `.str`) and the fonts
    (`F4FB`, `.bf4`); every archive mounted, loose files over them.
    `reluva-tool tpw` commands to list and extract them.
@@ -43,7 +43,8 @@ format or system worked out.
    [sound-maps.md](formats/sound-maps.md)), movies
    ([tgq.md](formats/tgq.md)) and files; the opening as a recording shows
    it ([opening.md](systems/opening.md)).
-6. **Models and the park** (done; the ground's real painting left
+6. **Models and the park** (done; the ground's real painting, the
+   placed objects' meaning and how the game draws its sky left
    open): the models (`.MD2`, Bullfrog's own: read and drawn in the
    viewer, [md2.md](formats/md2.md); their animations' moves of whole
    parts, vertices and texture coordinates played, [md2-animation.md](formats/md2-animation.md)) and their
@@ -68,7 +69,9 @@ format or system worked out.
    every instruction the scripts use worked out as far as their uses
    show ([script-instructions.md](systems/script-instructions.md)), the
    stand-in keeping guests, timers and animations by them.
-8. **The front end** (under way): the start-up screens (`Data/Init/`:
+8. **The front end** (done but for the open questions of its pages: the
+   particles' settings, the globe's well, what the music follows, the
+   opening's timings): the start-up screens (`Data/Init/`:
    the loading screen put together as the recording shows it,
    [loading-screen.md](systems/loading-screen.md)); the front end's 3D
    opening, the Intro World's camera path model seen through its camera
@@ -78,28 +81,35 @@ format or system worked out.
    ([sound-maps.md](formats/sound-maps.md)); the Personnel File, from the
    interface's flat models ([personnel-file.md](systems/personnel-file.md));
    keeping the players ([players.md](systems/players.md)); choosing a
-   world on the globe ([globe.md](systems/globe.md)); then the opening's
-   effects, options, saving and loading parks, from `ui.wad` and
-   recordings.
-9. **The park running** (under way: a new park set up from its
-   settings and mission, shown running with its money and date under a
-   camera that moves under its HUD and its menus, path laid
-   ([paths.md](systems/paths.md)), attractions bought and placed
-   ([building.md](systems/building.md)), visitors arriving, drawn by their sprites
-   ([sprites.md](formats/sprites.md)), the mission's briefing,
-      [park.md](systems/park.md), [briefing.md](systems/briefing.md)): building, paths,
-   the go-kart and water tracks ([tracks.md](systems/tracks.md)),
-   guests, staff, money, research,
-   the advisor, missions and challenges (`missions/*.sam`,
-   `Challenges.sam`). By far the largest part: from the settings files,
-   recordings, and saves (`.TPWS`) taken a step apart.
+   world on the globe ([globe.md](systems/globe.md)); the opening's
+   effects; the options ([options.md](systems/options.md)); saving and
+   loading parks ([saving.md](systems/saving.md)).
+9. **The park running** (under way): building, paths, the go-kart and
+   water tracks, guests, staff, money, research, the advisor, missions
+   and challenges (`missions/*.sam`, `Challenges.sam`), each world's
+   park kept. By far the largest part: from the settings files,
+   recordings, and saves (`.TPWS`) taken a step apart. Every system
+   runs, its windows laid out as the recordings show them
+   ([park.md](systems/park.md), [paths.md](systems/paths.md),
+   [building.md](systems/building.md), [tracks.md](systems/tracks.md),
+   [visitors.md](systems/visitors.md), [staff.md](systems/staff.md),
+   [finance.md](systems/finance.md), [research.md](systems/research.md),
+   [missions.md](systems/missions.md),
+   [challenges.md](systems/challenges.md)); left are their many guessed
+   rules (visitors' arrivals and ratings, staff's tiring and learning,
+   research rates, the money's rules, six of the park awards), the
+   windows no recording shows, the fence's drawing, a ride's view, the
+   advisor's other lines and the saves' remaining fields
+   ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-yet-as-the-original)).
 10. **Coasters:** the designer, riding them, the coaster files (`.cos`)
     and importing them.
 11. **Sound and the rest:** the parks' music, following their state; the
-    advisor's lip-sync (`lips.wad`); QSound's 3D sound on Reluva's
-    mixer, placed in the park; weather; the park's particles (`.plb`);
-    the postcards. The front end's music, speech and sounds are played
-    (phase 8).
+    rides' and the park's sounds; the advisor's lip-sync (`lips.wad`);
+    QSound's 3D sound on Reluva's mixer, placed in the park; the park's
+    particles (`.plb`); the postcards. Done already: the front end's
+    music, speech and sounds (phase 8), the advisor's speech in the
+    park, the weather by guessed rolls ([weather.md](systems/weather.md))
+    and the postcard font (phase 3).
 
 ## Decisions
 
