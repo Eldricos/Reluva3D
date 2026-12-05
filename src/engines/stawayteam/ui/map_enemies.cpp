@@ -99,12 +99,17 @@ void MapScreen::setupEnemies() {
                 e.angle = p.angle;
                 e.state = stateKey(readText(ai, "Current State"));
                 // Home is where it began: a map's Start Position is 0, 0,
-                // set as the map begins (inferred).
+                // set as the map begins (0x4347b1), to the middle of its
+                // shape, not where it stands.
                 const std::string start = readText(ai, "Start Position");
+                const auto [mx, my] = shapeMiddle(p.model);
                 if (std::sscanf(start.c_str(), "%f,%f", &e.homeX, &e.homeY) != 2 ||
                     (e.homeX == 0.0f && e.homeY == 0.0f)) {
                     e.homeX = p.x;
                     e.homeY = p.y;
+                } else {
+                    e.homeX -= mx;
+                    e.homeY -= my;
                 }
                 e.homeAngle = number(p.object, "Start FacingAngle", p.angle);
                 // A map's patrol starts its count as it begins (inferred); a
@@ -453,6 +458,26 @@ bool MapScreen::runAI(Enemy &e, const TextObject *ai, float seconds) {
     // The rest (going home, waiting at random...) aren't there yet: done
     // at once.
     return true;
+}
+
+std::pair<float, float> MapScreen::shapeMiddle(const std::string &model) const {
+    // The box round its shape, as the retail save's Romulans' Start
+    // Positions are 2, 11 from where they stand, their Bounds Poly's box
+    // -7 to 11 across and 4.6 to 17.4 down.
+    const std::vector<std::pair<float, float>> &shape = modelInfo(model).footprint;
+    if (shape.empty())
+        return {0.0f, 0.0f};
+    float x0 = shape.front().first;
+    float x1 = x0;
+    float y0 = shape.front().second;
+    float y1 = y0;
+    for (const auto &[x, y] : shape) {
+        x0 = std::min(x0, x);
+        x1 = std::max(x1, x);
+        y0 = std::min(y0, y);
+        y1 = std::max(y1, y);
+    }
+    return {(x0 + x1) / 2.0f, (y0 + y1) / 2.0f};
 }
 
 bool MapScreen::goHome(Enemy &e, float seconds) {

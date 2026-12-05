@@ -105,7 +105,8 @@ std::unique_ptr<TextObject> MapScreen::originalLayer(ObjectIds &ids, double cloc
             setValue(*ai, "Current State", e.alive() ? e.state : "Dead");
             // Its home and its states' counts, which the program sets as
             // the map begins and won't again in a saved one.
-            setValue(*ai, "Start Position", point(e.homeX, e.homeY));
+            const auto [mx, my] = shapeMiddle(_map.parts[e.part].model);
+            setValue(*ai, "Start Position", point(e.homeX + mx, e.homeY + my));
             if (TextObject *patrol = copyOf(e.ai->object("Patrol")))
                 setValue(*patrol, "How long have Patrolled", number(e.patrolLeft));
             if (TextObject *recharge = copyOf(e.ai->object("Recharge")))

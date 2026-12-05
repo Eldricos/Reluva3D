@@ -1082,7 +1082,13 @@ and `End Action`, and `Current State` the one it starts in (`Patrol`).
   spot it patrols on and tries again a second later (`0x429932`); the
   walk stopped on the way, likewise (`0x429982`), the flag it tests
   taken for the walk's being stopped *(inferred)*. A map's `Start
-  Position` is 0, 0, so set as it begins *(inferred)*.
+  Position` is 0, 0: `CBorgAI`'s begin sets it (`0x4347b1`) to the
+  middle of the part's shape, its model's `Bounds Poly`'s box from
+  where it stands (`0x4fd4d0`), as the program takes a part's place for
+  its moves: the retail save's Romulans' are 2, 11 from where they
+  stand, their box -7 to 11 across and 4.6 to 17.4 down. Saved games
+  with a Borg's start where it stands had them walk to before their
+  alcoves and go back on patrol, never in.
 
 The program's AI code is traced only in part: how its state changes
 are made (below), its choice of a target ([The enemies](#the-enemies)'
