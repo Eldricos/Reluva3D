@@ -1946,6 +1946,22 @@ At inspection, CI 47538094688 on a79768c was in progress;
 candidate evidence remains 47487979008, with one Windows
 suite exception. Further corrections require new evidence.
 
+### R1 isolated diagnostic logic smoke check
+
+An isolated C++20 harness reproducing the new case selection,
+fixture setup/cleanup and exception reporting logic compiled
+with GCC using -Wall -Wextra -Werror. Five scenarios passed:
+valid selection, empty selection, unknown selection, selected
+throwing case and continuation after a throwing case with an
+overall nonzero exit. This is extracted-logic evidence only,
+not a build of the repository runner or Windows verification.
+
+Local git ls-remote failed DNS resolution for github.com;
+clang-format was not available. CI 47538094688 remained in
+progress and 47538773179 was queued at inspection. The
+Windows profile exception and full candidate verification
+remain open.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
