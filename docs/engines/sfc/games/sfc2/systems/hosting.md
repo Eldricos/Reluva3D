@@ -1026,7 +1026,9 @@ has it ([directx.md](../../../../../common/x86/directx.md))
   EAX points to, and text where a pointer has some; `-calls` shows the
   names `LoadLibraryA` and `GetProcAddress` are given, and the path each
   file or folder function is. `-trace <count>` lists the instructions
-  last run where it stopped. These, `-writes`, `-newcode` and `-profile`
+  last run where it stopped; `-modules` lists each module loaded, where
+  and how big, as the run ends (a mission's DLL goes wherever there's
+  room, so its addresses for `-watch` are found there). These, `-writes`, `-newcode` and `-profile`
   run the program an instruction at a time, without the decoded
   instructions kept or the JIT, about a fifth as fast; without them it
   runs as the launcher runs it.
@@ -1059,10 +1061,11 @@ has it ([directx.md](../../../../../common/x86/directx.md))
   `<name>.request` holds options, one argument a line, added to those
   the run began with (input from that frame on, `-pilot`, `-until`,
   `-frame`; `-limit` counts from the start, looked at each frame), save
-  `-hold`, which is the request's alone: a hold given for the battle
-  that led to the snapshot, carried on, kept the pilot's hands off the
-  next mission's. The output goes to `<name>.out`, and `<name>.done`
-  follows; `quit` ends it.
+  the pilot and its orders (`-pilot`, `-hold`, `-via`, `-board` and the
+  rest), which are the request's alone: given for the battle that led
+  to the snapshot, carried on, a hold kept the pilot's hands off the
+  next mission's, and a place to pass steered it there. The output goes
+  to `<name>.out`, and `<name>.done` follows; `quit` ends it.
   The save folder is copied for each, so a campaign's saves stay apart.
   Without `-limit`, the run has none. The menus' 13,000 frames into
   Promises to Keep take 78 s of a whole run's 236 s, so a battle tried

@@ -123,7 +123,7 @@ int cmdHost(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool sfc host <game folder> [-limit instructions] [-until frame|debriefing] [-snapshot frame folder] [-trace count] "
-            "[-frame out.png] [-quiet] [-save folder] [-calls address] [-watch address]... "
+            "[-frame out.png] [-quiet] [-modules] [-save folder] [-calls address] [-watch address]... "
             "[-type frame text] [-click frame x y] [-shot frame out.png]... [-sound folder] [-writes address]... "
             "[-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] [-key frame name[+name]]... [-down frame name] [-up frame name] "
             "[-net] [-netlog] [-survey frame]... [-pilot frame] [-hold from to]... [-escort name] [-deliver name] "
@@ -171,6 +171,7 @@ int cmdHost(int argc, char **argv) {
     std::vector<std::pair<uint32_t, uint32_t>> writes; // addresses whose changes are shown, and their last value
     // With -newcode, the program's code first run between two frames: a
     // bit an address of its image, set as it runs.
+    bool listModules = false; // -modules: where each module was loaded, as the run ends
     bool fixedClock = false;
     bool network = false;
     bool netLog = false; // -netlog: the sockets' calls and each packet, in hex
@@ -210,6 +211,8 @@ int cmdHost(int argc, char **argv) {
                 framePath = args[++a].c_str();
             else if (arg == "-quiet")
                 quiet = true;
+            else if (arg == "-modules")
+                listModules = true;
             else if (arg == "-save" && a + 1 < n)
                 saveFolder = args[++a].c_str();
             else if (arg == "-calls" && a + 1 < n)
@@ -435,19 +438,19 @@ int cmdHost(int argc, char **argv) {
     std::stable_sort(targets.begin(), targets.end(),
                      [](const Target &a, const Target &b) { return a.frame < b.frame; });
     size_t nextStep = 0;
-    sfc::Pilot pilot(cpu);
+    std::optional<sfc::Pilot> pilot(std::in_place, cpu);
     const auto brief = [&] {
-        pilot.escort(escort);
-        pilot.deliver(deliver);
-        pilot.approach(approach);
+        pilot->escort(escort);
+        pilot->deliver(deliver);
+        pilot->approach(approach);
         if (!capture.empty())
-            pilot.capture(capture);
+            pilot->capture(capture);
         if (via)
-            pilot.via(via->first, via->second);
+            pilot->via(via->first, via->second);
         for (const std::string &b : boards)
-            pilot.board(b);
+            pilot->board(b);
         if (unshield > 0)
-            pilot.unshield(unshield);
+            pilot->unshield(unshield);
         boards.clear();
     };
     brief();
@@ -477,9 +480,17 @@ int cmdHost(int argc, char **argv) {
             clockFile = saveFolder / "reluva-clock.txt";
             limitGiven = false;
             const size_t stepsBefore = steps.size();
-            // Holds are the request's own: one given for the battle that led to
-            // the snapshot would otherwise keep the pilot's hands off the next.
+            // The pilot and its orders are the request's own: those given for
+            // the battle that led to the snapshot would otherwise fly the next.
+            pilot.emplace(cpu);
+            pilotFrom = 0;
             holds.clear();
+            escort.clear();
+            deliver.clear();
+            approach.clear();
+            capture.clear();
+            unshield = 0;
+            via.reset();
             parse(request->args);
             if (limitGiven)
                 stopAtInstructions = limit;
@@ -558,7 +569,7 @@ int cmdHost(int argc, char **argv) {
                 else if (x86::windowsKey(pilotHeld->key, vk, scan))
                     process.key(vk, scan, false);
             }
-            pilotHeld = pilotHolds ? std::nullopt : pilot.step(frames);
+            pilotHeld = pilotHolds ? std::nullopt : pilot->step(frames);
             if (pilotHeld) {
                 if (!pilotHeld->key) {
                     process.mouseMoveTo(pilotHeld->x, pilotHeld->y);
@@ -567,8 +578,8 @@ int cmdHost(int argc, char **argv) {
                     process.key(vk, scan, true);
                 }
             }
-            if (!pilotHolds && !pilot.note().empty())
-                std::printf("frame %llu %s\n", static_cast<unsigned long long>(frames), pilot.note().c_str());
+            if (!pilotHolds && !pilot->note().empty())
+                std::printf("frame %llu %s\n", static_cast<unsigned long long>(frames), pilot->note().c_str());
         }
         if (std::find(surveys.begin(), surveys.end(), frames) != surveys.end()) {
             // Each object's number, place and first 3 KB, to tell its
@@ -776,11 +787,14 @@ int cmdHost(int argc, char **argv) {
                 std::printf("in %s, at +0x%x (loaded at 0x%x)\n", m->name.c_str(), at - m->base, m->base);
                 found = true;
             }
-        if (!found && !cpu.nativeName(at)) { // a stand-in names itself
-            std::printf("in no module; those loaded:\n");
-            for (const x86::Win32Process::Module *m : game.process().modules())
-                std::printf("  %s at 0x%x, 0x%x bytes\n", m->name.c_str(), m->base, m->size);
-        }
+        if (!found && !cpu.nativeName(at)) // a stand-in names itself
+            std::printf("in no module\n");
+        listModules = listModules || (!found && !cpu.nativeName(at));
+    }
+    if (listModules) {
+        std::printf("modules loaded:\n");
+        for (const x86::Win32Process::Module *m : game.process().modules())
+            std::printf("  %s at 0x%x, 0x%x bytes\n", m->name.c_str(), m->base, m->size);
     }
     if (fixedClock)
         std::ofstream(clockFile) << process.milliseconds() << "\n";
@@ -925,7 +939,7 @@ const Commands kCommands(
     "sfc",
     {
         {"host",
-         "<game folder> [-limit n] [-until frame|debriefing] [-snapshot frame folder] [-trace n] [-frame out.png] [-quiet] [-save folder] [-calls address] "
+         "<game folder> [-limit n] [-until frame|debriefing] [-snapshot frame folder] [-trace n] [-frame out.png] [-quiet] [-modules] [-save folder] [-calls address] "
          "[-watch address]... [-type frame text] [-click frame x y] [-shot frame out.png]... [-sound folder] "
          "[-writes address]... [-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] "
          "[-key frame name]... "
