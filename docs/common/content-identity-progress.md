@@ -1898,6 +1898,22 @@ CI 47487722458 on 9c05a08 was queued at inspection.
 The verified baseline remains c9754a7. Do not infer current
 candidate success or owner acceptance from these additions.
 
+### R1 current candidate Windows failure
+
+CI 47487979008 on 3dc89b2 completed. Linux, code style, docs,
+engine list, template and standalone engines passed. Windows
+built successfully and passed 261 of 262 suites, including
+identity and transfer. Job 145573953145 reports content_profile
+exception 0xc0000409 without a failing assertion or case name.
+macOS and commit checks were skipped.
+
+Commit a79768c uses extended Windows paths for quarantine
+evidence reads and size checks in profile fixtures. This addresses
+a plausible legacy path-length failure, not a proven root cause.
+Require a new Windows run; if it fails, isolate the failing case
+with case-level diagnostics before further speculative changes.
+No production recovery contract or acceptance gate is changed.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
