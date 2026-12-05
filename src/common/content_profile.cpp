@@ -1397,6 +1397,8 @@ Error migrateContentProfile(Config &config, const std::string &target, const std
         if (key.starts_with("content.migration.") && key.ends_with(".id") && key != operation + "id" &&
             value == profile.profileId)
             return Error::fail("Ambiguous embedded migration reservation");
+    if (Error e = config.checkRecoverableSnapshot())
+        return e;
     if (Error e = lifecycle.check())
         return e;
     profile.name = displayName;
@@ -1421,6 +1423,8 @@ Error migrateContentProfile(Config &config, const std::string &target, const std
     } else {
         if (state == "complete")
             return Error::fail("Completed migration profile is missing");
+        if (Error e = lifecycle.check())
+            return e;
         if (Error e = writeStoredContentProfile(root, profile))
             return e;
     }
@@ -1440,7 +1444,7 @@ Error migrateContentProfile(Config &config, const std::string &target, const std
     next.set(target, "content.active_profile", profile.profileId);
     next.set(target, operation + "state", "complete");
     const auto publication = next.saveRecoverableDetailed(std::move(activationFault));
-    if (publication.error)
+    if (publication.state != ConfigSaveState::kCommitted)
         return Error::fail(publication.error.message + "; reserved migrated profile: " + profile.profileId);
     config = std::move(next);
     out = std::move(profile);
