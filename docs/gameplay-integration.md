@@ -1333,3 +1333,11 @@ acknowledged. The launcher exposes the last worker outcome and allows
 sharing a generic activity instead of the game title. Elapsed time remains
 independently optional. Acknowledgement is not proof of public visibility;
 Discord account privacy settings and client behavior determine visibility.
+
+The IPC reader validates the entire envelope before accepting a requested
+field, rejects duplicate requested fields and malformed nested values, and
+requires READY to be a DISPATCH event. Clearing activity uses a separate
+nonce and a short acknowledgement window; the launcher distinguishes a
+confirmed clear from an unconfirmed one. Offline tests cover malformed
+handshakes and acknowledgements. Transport tests with a mock endpoint and
+live registered-client certification are still required.

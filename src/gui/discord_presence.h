@@ -18,12 +18,14 @@ bool decodeHeader(const std::string &header, uint32_t &opcode, uint32_t &length)
 std::string eventField(const std::string &body);
 /** Encode a bounded Discord IPC frame with a little-endian header. */
 std::string encodeFrame(uint32_t opcode, const std::string &payload);
+/** Validate a READY dispatch envelope. */
+bool readyReply(const std::string &body);
 /** Outcome of matching a Discord response to a request. */
 enum class Reply { kUnrelated, kAccepted, kRejected };
 /** Match only replies with the requested nonce. */
 Reply activityReply(const std::string &body, const std::string &nonce);
 /** Latest activity worker state, safe to query on the launcher thread. */
-enum class Status { kIdle, kConnecting, kUnavailable, kAwaitingActivity, kActive, kRejected, kEnded };
+enum class Status { kIdle, kConnecting, kUnavailable, kAwaitingActivity, kActive, kRejected, kEnded, kClearUnconfirmed };
 /** Read the latest activity state. */
 Status status();
 /** Human-readable activity state. */

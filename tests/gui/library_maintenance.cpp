@@ -125,6 +125,15 @@ void testPresence() {
     CHECK(discord::eventField(R"({"evt":"ERROR","data":{}})") == "ERROR");
     CHECK(discord::eventField(R"({"data":{"evt":"READY"}})").empty());
     CHECK(discord::eventField(R"({"evt":null})").empty());
+    CHECK(discord::readyReply(R"({"cmd":"DISPATCH","evt":"READY","data":{}})"));
+    CHECK(!discord::readyReply(R"({"cmd":"OTHER","evt":"READY"})"));
+    CHECK(!discord::readyReply(R"({"cmd":"DISPATCH","evt":"READY","evt":"ERROR"})"));
+    CHECK(!discord::readyReply(R"({"cmd":"DISPATCH","evt":"READY","data":[1,]})"));
+    CHECK(!discord::readyReply(R"({"cmd":"DISPATCH","evt":"READY"} trailing)"));
+    CHECK(discord::activityReply(R"({"cmd":"SET_ACTIVITY","nonce":"7","nonce":"8"})", "7") ==
+          discord::Reply::kUnrelated);
+    CHECK(discord::activityReply(R"({"cmd":"SET_ACTIVITY","nonce":"7",})", "7") ==
+          discord::Reply::kUnrelated);
     CHECK(discord::activityReply(R"({"cmd":"SET_ACTIVITY","nonce":"7","evt":null})", "7") ==
           discord::Reply::kAccepted);
     CHECK(discord::activityReply(R"({"cmd":"SET_ACTIVITY","nonce":"8"})", "7") == discord::Reply::kUnrelated);
