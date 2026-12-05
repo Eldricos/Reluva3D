@@ -299,6 +299,23 @@ these phases start from, is in [formats/install.md](formats/install.md).
    once, but stood drained by Assimilators. Fixed on the way: a unit in
    a hiding nebula seen by every one of the player's ships in any such
    nebula, rather than only from as many nebulae deep within sight.
+   Alpha and Omega pt.1 (finale5.bzn) isn't won yet: the Borg's
+   transwarp gate was boarded and taken (`get_warp_gate`) four times,
+   once with every Borg station near it and both middle yards gone,
+   but it must then last ten minutes, and the script sends waves from
+   the map's edges at it from the capture on, each about two minutes
+   apart: two Cubes, a Diamond or two and two cruisers or destroyers,
+   every one ordered at the gate. Two Cubes empty its 3000 shields in
+   about 25 seconds, and its crew, 22 after the boarding, goes in two
+   more. 24 Klingon ships beside it, sent at each wave in turn, didn't
+   stop the third; a Cube is ended only through its 1000 crew. Ships
+   standing by don't take up an attacker of an ally out of their own
+   weapons' reach, which `combat.md` lists as not made: whether the
+   original's do may be what this hold wants. Fixed on the way: a
+   weapon's target click on the gate went to the transwarp conduit
+   sitting on it. Still to try: the Negh'Var's ion cannon and
+   self-destruct and Sela's shield inverter on the Cubes, turrets by
+   the gate, and the mission's run in the original.
    A Line in the Sand (finale1.bzn, the finale's second) was won: the
    base held three Borg waves untouched; the Enterprise comes only once
    the third wave's eight are all compromised (`start_rally_delay`),
