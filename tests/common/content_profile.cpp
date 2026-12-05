@@ -2221,11 +2221,30 @@ void testStoragePreparation(const std::filesystem::path &tmp) {
 void testStorageRetention(const std::filesystem::path &tmp) {
     const auto root = std::filesystem::canonical(tmp);
     ContentStorageRoots roots{root / "data", root / "config", root / "cache", root / "state"};
+    ContentStorageRoots platform;
+    CHECK(!contentStorageRootsFromPreference(root / "preferences" / "", platform));
+    CHECK(platform.data == root / "preferences");
+    CHECK(platform.config == platform.data && platform.cache == platform.data && platform.state == platform.data);
+    CHECK(contentStorageRootsFromPreference(".", platform));
+    CHECK(platform.data == root / "preferences");
+    ContentManagementPaths management;
+    CHECK(!contentManagementPaths(platform, management));
+    CHECK(management.registry == platform.config / "rms" / "registry.ini");
+    CHECK(!std::filesystem::exists(platform.data));
     ContentWritablePaths paths;
     CHECK(!contentWritablePaths(roots, std::string(32, 'a'), std::string(32, 'b'), "release", std::string(32, 'c'),
                                 false, paths));
     CHECK(!prepareContentWritablePaths(paths, false, {}));
     std::ofstream(paths.saves / "save.dat") << "preserve";
+    ContentRetentionObservation retention;
+    CHECK(!inspectContentRetention(roots, std::string(32, 'a'), std::string(32, 'b'), "release", {}, retention));
+    CHECK(retention.entries.size() == 3 && retention.entries[0].exists);
+    CHECK(!confirmContentRetention(roots, retention, {}));
+    CHECK(confirmContentRetention(roots, retention, {{paths.saves, ProtectedContentKind::kBaseGame}}));
+    auto altered = retention;
+    altered.entries[0].path = paths.cache;
+    CHECK(confirmContentRetention(roots, altered, {}));
+    CHECK(std::filesystem::exists(paths.saves / "save.dat"));
     std::filesystem::path cleanup;
     CHECK(validateContentCleanup(paths, ContentStoragePurpose::kSaves, false, true, {}, cleanup));
     CHECK(validateContentCleanup(paths, ContentStoragePurpose::kCache, false, false, {}, cleanup));
