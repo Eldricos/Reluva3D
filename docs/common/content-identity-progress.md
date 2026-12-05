@@ -983,6 +983,77 @@ Fixtures exercise completed migration retry after rename, duplicate
 completed ownership, retired import inventory and checked update
 refusal. Native verification pending.
 
+### R1.6 registry reference coordination
+
+Registry-only removal now enumerates existing target directories with
+bounded work and acquires their lifecycle locks in sorted identity order.
+Hold all locks across managed reference inspection and registry publication;
+repeat target enumeration and lock identity checks before publication.
+Contended removal refuses without changing the registry. This serializes
+cooperating existing-target operations, not generic configuration writers
+or creation of a new target directory. Those remain caller requirements.
+Native verification pending.
+
+
+### R1 decision evidence index (provisional)
+
+All 48 accepted decisions are indexed below. Source names are evidence
+locators, not commit attribution; named commits are implementation
+checkpoints. Fixtures are not reported as passing on current HEAD.
+The governing plan retains later-package assignments. No row is
+accepted solely on this inventory.
+
+| Decision | R1 implementation evidence | Locator | Verification / remaining work |
+|---|---|---|---|
+| A1 | Stable target/copy/profile IDs | content_identity.cpp; content_profile.cpp | Identity and profile fixtures |
+| A2 | Bounded allocation and reservation inventory | 004fa0a; 5c631da | Collision and occupancy fixtures |
+| A3 | Explicit registry associations | content_identity.cpp | Schema 1/2 and association fixtures |
+| A4 | Physical folder index and diagnostics | content_identity.cpp | Alias/missing folder fixtures |
+| A5 | Missing record retention and reference-aware removal | ea82c0b | Registry and transfer fixtures |
+| A6 | Explicit relocation evidence | content_identity.cpp | Relocation fixtures |
+| A7 | Controlled metadata reconciliation | content_identity.cpp | Metadata fixtures |
+| A8 | Schema migration and embedded conversion | content_identity.cpp; content_profile.cpp | Migration fixtures; real-user conversion review open |
+| B1 | Managed INI | config.cpp | Strict INI fixtures |
+| B2 | Named metadata limits | content_limits.h; a499c33 | Bounded persistence fixtures |
+| B3 | Unknown metadata and required feature validation | config.cpp; content_transfer.cpp | Schema/feature fixtures; full audit open |
+| B4 | Managed encoding and canonical identity | config.cpp; content_names.h | Round-trip fixtures |
+| B5 | Distinct launch selection states | content_profile.cpp | Selection fixtures |
+| B6 | Dedicated profiles and checked selection | db976d2; 5c631da | Lifecycle fixtures |
+| B7 | Retry-safe embedded migration | 67028ec | Migration fixtures |
+| B8 | Operation inventory and explicit dispositions | 5fdfb1d; a6382d6 | Draft and retirement fixtures |
+| C1 | Previous generation retention | config.cpp | Backup fixtures |
+| C2 | Staged intent and recoverable publication | config.cpp | Failure matrix |
+| C3 | Native writer and lifecycle locks | f3bdc2a; 12a9885 | Contention fixtures |
+| C4 | Revisions and stale snapshots | config.cpp | Revision fixtures |
+| C5 | Inspection/confirmation recovery | config.cpp | Recovery fixtures |
+| C6 | Quarantine and fresh preparation | config.cpp | Damage/oversize fixtures |
+| C7 | Sync and access metadata | bb4415b; config.cpp | Platform security review open |
+| C8 | Durable intent and lifecycle reservation | 683b5e8; 12a9885 | Interruption fixtures; external coordination limits |
+| D1 | Platform preference roots and typed layout | f939e55 | Storage root fixtures |
+| D2 | Protected root checks | content_storage.h | Overlap fixtures; complete caller inventory open |
+| D3 | Physical alias and traversal checks | content_storage.h | Boundary fixtures |
+| D4 | Compatibility namespaces | content_storage.h | Namespace fixtures |
+| D5 | Retention and retirement contracts | a6382d6 | Retention fixtures; physical deletion not implemented |
+| D6 | Reviewed save migration and receipts | a499c33; 7dac0e5 | Receipt fixtures |
+| D7 | Storage lifetime and cleanup eligibility | content_storage.h | Cleanup fixtures |
+| D8 | Temporary vanilla isolation | content_profile.cpp; content_storage.h | Temporary vanilla fixtures |
+| E1 | Portable INI and metadata | content_transfer.cpp | Round-trip fixtures |
+| E2 | Last-known export | content_identity.cpp; content_transfer.cpp | Missing-copy fixtures |
+| E3 | Exact match proposals | content_transfer.cpp | Version candidate fixtures |
+| E4 | Explicit candidate resolution | content_transfer.cpp | Ambiguity fixtures |
+| E5 | Manifestless candidate hints | content_transfer.cpp | Manifestless fixtures |
+| E6 | Recoverable unresolved drafts | 5fdfb1d; 683b5e8 | Draft fixtures |
+| E7 | Separation from activation | db976d2; 5c631da | Activation refusal fixtures |
+| E8 | Fresh import and checked update | 7dac0e5 | Update fixtures |
+| F1 | Correction scope and execution protocol | content-identity-progress.md | Process |
+| F2 | Traceability inventory | this checkpoint | Commit/test mapping incomplete |
+| F3 | Failure injection and process exit | config.cpp; tests/common/content_profile.cpp | Native matrix pending |
+| F4 | Permanent regression suites | tests/common/content_profile.cpp; tests/common/content_transfer.cpp | Current execution pending |
+| F5 | Platform matrix | CI 2415; CI 2430 | 261/262 historical; current matrix pending |
+| F6 | Separate functional from mechanical correction | content-identity-progress.md | Formatting/tidy outstanding |
+| F7 | Dependency gates | content-system.md | R2/R8 gates retained |
+| F8 | Owner acceptance | content-system.md | Pending explicit approval |
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
