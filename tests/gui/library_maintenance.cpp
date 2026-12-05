@@ -113,6 +113,18 @@ void testPresence() {
     CHECK(frame.size() == 11);
     CHECK(frame.substr(0, 8) == std::string("\1\0\0\0\3\0\0\0", 8));
     CHECK(frame.substr(8) == "abc");
+    uint32_t opcode = 0, length = 0;
+    CHECK(discord::decodeHeader(frame.substr(0, 8), opcode, length));
+    CHECK(opcode == 1 && length == 3);
+    CHECK(!discord::decodeHeader(frame, opcode, length));
+    CHECK(!discord::decodeHeader(std::string("\5\0\0\0\0\0\0\0", 8), opcode, length));
+    CHECK(!discord::decodeHeader(std::string("\1\0\0\0\1\0\1\0", 8), opcode, length));
+    CHECK(opcode == 1 && length == 3);
+    CHECK(discord::encodeFrame(5, "").empty());
+    CHECK(discord::eventField(R"({"cmd":"DISPATCH","data":{"evt":"ERROR"},"evt":"READY"})") == "READY");
+    CHECK(discord::eventField(R"({"evt":"ERROR","data":{}})") == "ERROR");
+    CHECK(discord::eventField(R"({"data":{"evt":"READY"}})").empty());
+    CHECK(discord::eventField(R"({"evt":null})").empty());
     CHECK(discord::encodeFrame(1, std::string(65537, 'x')).empty());
     const auto activity = discord::activityPayload(42, "Game \"A\"\n", 123, false);
     CHECK(activity.find("\"pid\":42") != std::string::npos);

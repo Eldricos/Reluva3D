@@ -1318,3 +1318,11 @@ normal gameplay and attempts to clear activity at session exit. Unregistered
 builds remain disabled. Protocol framing and payload construction are covered
 by offline tests; live client handshake, event handling, reconnect behavior
 and platform certification remain open.
+
+The IPC worker now waits for a READY event before sending activity, reads
+incoming frames while connected, answers ping with pong, and reconnects after
+close, malformed frame or ERROR events. Idle sockets are not treated as
+failures. Additional Linux sandbox endpoint candidates are checked. Header
+validation and top-level event selection have offline coverage. This is not
+a full JSON RPC implementation; nonce-matched acknowledgements and a mock
+server transport test remain outstanding.

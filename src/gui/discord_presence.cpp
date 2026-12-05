@@ -4,6 +4,7 @@
 #include "gui/discord_presence.h"
 
 #include <array>
+#include <vector>
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
@@ -76,31 +77,33 @@ public:
             const char *root = *variable ? std::getenv(variable) : "/tmp";
             if (!root || root[0] != '/')
                 continue;
-            for (int i = 0; i < 10; ++i) {
-                const std::string path = std::string(root) + "/discord-ipc-" + std::to_string(i);
-                sockaddr_un address{};
-                if (path.size() >= sizeof(address.sun_path))
-                    continue;
-                address.sun_family = AF_UNIX;
-                std::memcpy(address.sun_path, path.c_str(), path.size() + 1);
-                _fd = socket(AF_UNIX, SOCK_STREAM, 0);
-                if (_fd < 0)
-                    continue;
-                if (fcntl(_fd, F_SETFL, O_NONBLOCK) < 0 || fcntl(_fd, F_SETFD, FD_CLOEXEC) < 0) {
-                    close();
-                    continue;
-                }
+            for (const auto *suffix : {"", "/app/com.discordapp.Discord", "/snap.discord"}) {
+                for (int i = 0; i < 10; ++i) {
+                    const std::string path = std::string(root) + suffix + "/discord-ipc-" + std::to_string(i);
+                    sockaddr_un address{};
+                    if (path.size() >= sizeof(address.sun_path))
+                        continue;
+                    address.sun_family = AF_UNIX;
+                    std::memcpy(address.sun_path, path.c_str(), path.size() + 1);
+                    _fd = socket(AF_UNIX, SOCK_STREAM, 0);
+                    if (_fd < 0)
+                        continue;
+                    if (fcntl(_fd, F_SETFL, O_NONBLOCK) < 0 || fcntl(_fd, F_SETFD, FD_CLOEXEC) < 0) {
+                        close();
+                        continue;
+                    }
 #ifdef SO_NOSIGPIPE
-                int one = 1;
-                if (setsockopt(_fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof(one)) < 0) {
-                    close();
-                    continue;
-                }
+                    int one = 1;
+                    if (setsockopt(_fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof(one)) < 0) {
+                        close();
+                        continue;
+                    }
 #endif
-                if (connect(_fd, reinterpret_cast<sockaddr *>(&address), sizeof(address)) == 0)
-                    return true;
-                // Retry on the next worker interval rather than block gameplay.
-                close();
+                    if (connect(_fd, reinterpret_cast<sockaddr *>(&address), sizeof(address)) == 0)
+                        return true;
+                    // Retry on the next worker interval rather than block gameplay.
+                    close();
+                }
             }
         }
 #endif
@@ -128,12 +131,35 @@ public:
         std::array<char, 8> header{};
         if (!transfer(header.data(), header.size(), false, timeout))
             return false;
-        opcode = wordAt(header.data());
-        const auto length = wordAt(header.data() + 4);
-        if (length > kMaxPayload)
+        uint32_t length = 0;
+        if (!decodeHeader(std::string(header.data(), header.size()), opcode, length))
             return false;
         payload.resize(length);
         return payload.empty() || transfer(payload.data(), payload.size(), false, 500ms);
+    }
+
+    // Wait for the first byte without consuming a partial frame on idle timeout.
+    // A readable but incomplete frame is a protocol/transport failure.
+    enum class Readiness { kIdle, kReady, kClosed };
+
+    Readiness readable() {
+#ifdef _WIN32
+        DWORD count = 0;
+        if (!PeekNamedPipe(_pipe, nullptr, 0, nullptr, &count, nullptr))
+            return Readiness::kClosed;
+        if (count)
+            return Readiness::kReady;
+        std::this_thread::sleep_for(50ms);
+        return Readiness::kIdle;
+#else
+        pollfd descriptor{_fd, POLLIN, 0};
+        const int ready = poll(&descriptor, 1, 50);
+        if (ready == 0 || (ready < 0 && errno == EINTR))
+            return Readiness::kIdle;
+        if (ready > 0 && (descriptor.revents & POLLIN))
+            return Readiness::kReady;
+        return Readiness::kClosed;
+#endif
     }
 
 private:
@@ -219,23 +245,49 @@ void run(const std::string &game, int64_t started) {
             pauseWorker(5s);
             continue;
         }
-        uint32_t opcode = 0;
-        std::string response;
-        if (!connection.receiveFrame(opcode, response, 1000ms) || opcode != 1 || stopping) {
-            pauseWorker(5s);
-            continue;
-        }
-        if (!connection.sendFrame(1, activityPayload(processId(), game, started, false))) {
-            pauseWorker(5s);
-            continue;
-        }
-        while (!stopping) {
-            // Periodically read server events; silence is normal. Reconnect on the next failed write.
-            pauseWorker(15s);
-            if (!stopping && !connection.sendFrame(1, activityPayload(processId(), game, started, false)))
+        bool ready = false;
+        const auto deadline = std::chrono::steady_clock::now() + 3s;
+        while (!stopping && std::chrono::steady_clock::now() < deadline) {
+            const auto state = connection.readable();
+            if (state == Connection::Readiness::kIdle)
+                continue;
+            uint32_t opcode = 0;
+            std::string response;
+            if (state == Connection::Readiness::kClosed || !connection.receiveFrame(opcode, response, 500ms))
                 break;
+            if (opcode == 3) {
+                if (!connection.sendFrame(4, response))
+                    break;
+            } else if (opcode == 1 && eventField(response) == "READY") {
+                ready = true;
+                break;
+            } else {
+                break;
+            }
         }
-        if (stopping)
+        if (!ready || stopping || !connection.sendFrame(1, activityPayload(processId(), game, started, false))) {
+            connection.close();
+            pauseWorker(5s);
+            continue;
+        }
+        bool connected = true;
+        while (!stopping && connected) {
+            const auto state = connection.readable();
+            if (state == Connection::Readiness::kIdle)
+                continue;
+            uint32_t opcode = 0;
+            std::string response;
+            if (state == Connection::Readiness::kClosed || !connection.receiveFrame(opcode, response, 500ms)) {
+                connected = false;
+            } else if (opcode == 3) {
+                connected = connection.sendFrame(4, response);
+            } else if (opcode == 1) {
+                connected = eventField(response) != "ERROR";
+            } else if (opcode != 4) {
+                connected = false;
+            }
+        }
+        if (stopping && connected)
             connection.sendFrame(1, activityPayload(processId(), "", 0, true));
         connection.close();
         pauseWorker(5s);
@@ -244,8 +296,70 @@ void run(const std::string &game, int64_t started) {
 #endif
 } // namespace
 
+std::string eventField(const std::string &body) {
+    // The IPC envelope uses a top-level evt string. Ignore strings inside data.
+    unsigned depth = 0;
+    bool keyExpected = false;
+    for (size_t i = 0; i < body.size(); ++i) {
+        const char c = body[i];
+        if (c == '{' || c == '[') {
+            if (++depth > 32)
+                return {};
+            if (depth == 1)
+                keyExpected = c == '{';
+        } else if (c == '}' || c == ']') {
+            if (!depth)
+                return {};
+            --depth;
+        } else if (c == ',' && depth == 1) {
+            keyExpected = true;
+        } else if (c == '"') {
+            const auto start = ++i;
+            bool escaped = false;
+            while (i < body.size() && body[i] != '"') {
+                if (body[i] == '\\') {
+                    escaped = true;
+                    ++i;
+                }
+                ++i;
+            }
+            if (i >= body.size())
+                return {};
+            if (depth != 1 || !keyExpected)
+                continue;
+            keyExpected = false;
+            if (escaped || body.substr(start, i - start) != "evt")
+                continue;
+            auto pos = body.find_first_not_of(" \t\r\n", i + 1);
+            if (pos == std::string::npos || body[pos] != ':')
+                return {};
+            pos = body.find_first_not_of(" \t\r\n", pos + 1);
+            if (pos == std::string::npos || body[pos] != '"')
+                return {};
+            const auto end = body.find('"', pos + 1);
+            if (end == std::string::npos)
+                return {};
+            const auto value = body.substr(pos + 1, end - pos - 1);
+            return value == "READY" || value == "ERROR" ? value : std::string{};
+        }
+    }
+    return {};
+}
+
+bool decodeHeader(const std::string &header, uint32_t &opcode, uint32_t &length) {
+    if (header.size() != 8)
+        return false;
+    const auto op = wordAt(header.data());
+    const auto size = wordAt(header.data() + 4);
+    if (op > 4 || size > kMaxPayload)
+        return false;
+    opcode = op;
+    length = size;
+    return true;
+}
+
 std::string encodeFrame(uint32_t opcode, const std::string &payload) {
-    if (payload.size() > kMaxPayload)
+    if (opcode > 4 || payload.size() > kMaxPayload)
         return {};
     std::string frame;
     frame.reserve(8 + payload.size());
