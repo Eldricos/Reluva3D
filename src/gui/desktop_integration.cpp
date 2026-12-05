@@ -603,9 +603,8 @@ std::string checkUpdates(bool &available, bool &success, const std::atomic<bool>
     std::string tag;
     std::array<unsigned, 3> installed{};
     std::array<unsigned, 3> latest{};
-    success =
-        body.size() <= 1024 * 1024 && ReleaseResponse(body).read(tag) &&
-        parseVersion(RELUVA_BUILD_VERSION, installed) && parseVersion(tag, latest);
+    success = body.size() <= 1024 * 1024 && ReleaseResponse(body).read(tag) &&
+              parseVersion(RELUVA_BUILD_VERSION, installed) && parseVersion(tag, latest);
     return compareReleaseResponse(RELUVA_BUILD_VERSION, body, available);
 #endif
 }

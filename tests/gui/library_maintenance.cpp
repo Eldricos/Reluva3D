@@ -261,7 +261,8 @@ void testVersions() {
     CHECK(desktop::compareReleaseVersion("2.0.0", "1.9.9", available) ==
           "Installed build is newer than the stable release.");
     CHECK(!available);
-    for (const auto *tag : {"", "v", "1", "1..2", "1.2.", "1.2.3.4", "1.2.3-rc1", "999999999999.2.3", "1.+2", "1.2 ", " 1.2", "1.2.-1"}) {
+    for (const auto *tag :
+         {"", "v", "1", "1..2", "1.2.", "1.2.3.4", "1.2.3-rc1", "999999999999.2.3", "1.+2", "1.2 ", " 1.2", "1.2.-1"}) {
         available = true;
         CHECK(desktop::compareReleaseVersion("1.0.0", tag, available) ==
               "Release version could not be compared; see the releases page.");
