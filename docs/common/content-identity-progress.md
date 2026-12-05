@@ -1987,6 +1987,33 @@ root cause or universal filesystem behavior. Native macOS,
 privileged Windows metadata, remaining owner dispositions
 and final R1 acceptance remain open.
 
+### R1 final acceptance review candidate
+
+The governing gate was refreshed in 9bcedc1 against verified
+688009c. The 48 accepted design decisions remain the baseline;
+the selected A1-E8 source and fixture index and F1-F8 process
+evidence remain the traceability record. Green suite execution
+does not independently prove every assertion or platform case.
+
+| Disposition | Proposed closure condition |
+|---|---|
+| F5 macOS | Native CI or explicit owner deferral without a macOS support claim |
+| C7 Windows metadata | Privileged SACL verification or explicit supported-metadata limitation |
+| C2/C7 durability | Accept bounded tested interruption behavior, not universal power-loss guarantees |
+| C3/C8 coordination | Accept trusted directories, cooperating writers and caller coordination contract |
+| D2/D3 inventory | Accept complete supplied inventory requirement and unresolved full Unicode equivalence; preserve R2/R5 obligations |
+| D5/D6/D8 lifecycle | Accept eligibility-only shared contract; preserve engine authority and runtime enforcement obligations |
+| F2 evidence | Review selected decision-level evidence; no exhaustive assertion attribution claim |
+| F6 compliance | Accept current mechanical evidence; retain commit-history compliance in R7 |
+| F8 closure | Explicit owner approval after all preceding dispositions |
+
+Native macOS dispatch is prepared but the available repository
+connector has no workflow-dispatch action. An authorized operator
+must use CI Run workflow on common/content-mod-system with
+verify_macos enabled. No attempt or successful macOS result is
+claimed. No owner disposition has been inferred from approval to
+perform this audit. R1 remains open.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
