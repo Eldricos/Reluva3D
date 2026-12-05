@@ -34,8 +34,8 @@ namespace reluva::test {
 
 /**
  * A test case: its name, and the function that runs it. The function is
- * given an empty folder of its own. Setup and cleanup failures count as
- * test failures; ordinary exceptions from the case are reported as failures.
+ * given an empty folder of its own. Setup failures and ordinary case
+ * exceptions count as failures; post-case cleanup errors are warnings.
  */
 using Case = std::pair<std::string, std::function<void(const std::filesystem::path &tmp)>>;
 
