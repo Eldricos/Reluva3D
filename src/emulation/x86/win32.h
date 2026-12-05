@@ -214,6 +214,8 @@ public:
     std::function<void(const std::string &text)> output;
     // Milliseconds for timeGetTime and GetTickCount (default: since start).
     std::function<uint32_t()> milliseconds;
+    /** Default elapsed virtual time, excluding cooperative suspension. Worker only. */
+    uint64_t elapsedGuestMillis() const;
     /** Request cooperative suspension of guest execution (controller thread).
      * Only valid after the worker starts; resume or close before joining it.
      */

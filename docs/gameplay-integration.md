@@ -1466,3 +1466,14 @@ mutex during the wait, drains pending releases before acknowledging, and
 closes the gate before joining. The callback is removed before player teardown.
 Sith and NFS remain disabled pending network and custom-clock integration.
 Audio/device synchronization and actual retail acceptance remain unverified.
+
+Sith and NFS now connect the cooperative worker handshake for explicitly
+offline installations only (Network play = Off). The default network-enabled
+setting remains unchanged and prevents suspension. Sith releases held guest
+keys/buttons and neutralizes offered controllers, and disables DirectPlay
+transport in offline mode. NFS drains queued input at suspension boundaries,
+removes callbacks when leaving its play page, and releases the gate before
+joining the host. Scaled NFS timing follows suspended virtual elapsed time;
+instruction-based deterministic timing does not advance while parked.
+These changes require live verification of input delivery, native waits,
+audio, offline network exclusion and both retail games.

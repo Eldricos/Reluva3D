@@ -130,8 +130,14 @@ PlayPage::~PlayPage() {
     stopForces();
     if (_mixer && _sound != audio::kNoSound)
         _mixer->stop(_sound); // the stream reads the host's memory
-    if (_host)
+    if (_sys) {
+        _sys->setFocusPauseAllowed(false);
+        _sys->setPauseHandshake({});
+    }
+    if (_host) {
+        _host->process().closeSuspension();
         _host->process().requestExit();
+    }
     if (_thread.joinable())
         _thread.join();
 }
@@ -343,12 +349,32 @@ void PlayPage::activate(System &sys) {
     }
     if (starting)
         start();
+    sys.setFocusPauseAllowed(false);
+    if (!_network && _host && _running) {
+        sys.setPauseHandshake([this](bool suspend) {
+            if (!_host)
+                return !suspend;
+            if (suspend) {
+                releaseInput();
+                return _running && _host->process().suspendExecution(std::chrono::milliseconds(500));
+            }
+            _host->process().resumeExecution();
+            return true;
+        });
+        sys.setFocusPauseAllowed(true);
+    }
     // The game draws its own pointer, moved by the mouse's moves: the
     // window holds the mouse while the page is shown.
     sys.setRelativeMouse(true);
 }
 
 void PlayPage::deactivate() {
+    if (_sys) {
+        _sys->setFocusPauseAllowed(false);
+        _sys->setPauseHandshake({});
+    }
+    if (_host)
+        _host->process().resumeExecution();
     releaseInput();
     _inputFocused = false;
     _gpuDraw.setRenderer(nullptr);

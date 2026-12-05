@@ -123,7 +123,7 @@ public:
                    {{"on", "Offered to the game"}, {"off", "Left out"}}),
             choice("forcefeedback", "Force feedback", "The game's forces to a wheel's motor or a pad's rumble.",
                    {{"on", "On"}, {"off", "Off"}}),
-            choice("network", "Network play", "The game's network play over the machine's network.",
+            choice("network", "Network play", "The game's network play over the machine's network. Turn off for local pause.",
                    {{"on", "On"}, {"off", "Off"}}),
             choice("positionalupdates", "Positional updates",
                    "Network races with the game's positional updates (for slow links); every player needs the "
@@ -137,6 +137,7 @@ public:
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.actionBindings = gameId == "nfs2se" || gameId == "nfs3";
+        caps.manualPause = caps.actionBindings;
         if (caps.actionBindings)
             caps.joystickEventMode = JoystickEventMode::kRaw;
         return caps;

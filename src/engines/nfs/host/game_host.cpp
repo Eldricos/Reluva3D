@@ -89,12 +89,10 @@ GameHost::GameHost(GameFolders folders, Options options) : _folders(std::move(fo
         // kDeterministicDate (FILETIME's units: 100 ns since 1601).
         _process->fixedFileTime = (uint64_t(kDeterministicDate) + 11644473600ull) * 10000000ull;
     } else if (_options.timeScale != 1.0) {
-        const auto start = std::chrono::steady_clock::now();
+        const auto start = _process->elapsedGuestMillis();
         const double scale = _options.timeScale;
-        _process->milliseconds = [start, scale] {
-            const double ms =
-                std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-            return uint32_t(ms * scale);
+        _process->milliseconds = [this, start, scale] {
+            return uint32_t(double(_process->elapsedGuestMillis() - start) * scale);
         };
     }
     // The time stamp counter of a 300 MHz processor (Options::cpuMhz), by
@@ -140,6 +138,7 @@ GameHost::GameHost(GameFolders folders, Options options) : _folders(std::move(fo
     // functions while the main thread may be between the two. The main
     // thread's own loop calls DirectInput (0x422d71) before the first
     // read, where a key lands safely.
+    _process->beforeSuspension = [this] { applyInput(); };
     _process->onSlice = [this](Cpu &) {
         if (_describeThreads.exchange(false, std::memory_order_relaxed))
             say(_process->describeThreads());

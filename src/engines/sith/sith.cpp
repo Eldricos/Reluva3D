@@ -137,6 +137,21 @@ public:
         }
         player.setPacing(framesPerSecond, everyFrame);
         player.start();
+        const auto networkSetting = _target.settings.find("network");
+        const bool offline = networkSetting != _target.settings.end() && networkSetting->second == "off";
+        struct PauseScope {
+            System &sys;
+            Player &player;
+            ~PauseScope() {
+                sys.setFocusPauseAllowed(false);
+                sys.setPauseHandshake({});
+                player.pause(false);
+            }
+        } pauseScope{_sys, player};
+        if (offline) {
+            _sys.setPauseHandshake([&](bool suspend) { return player.pause(suspend); });
+            _sys.setFocusPauseAllowed(true);
+        }
         // black while it starts
         if (gpu)
             _scenes.draw(nullptr, _screen);
@@ -240,6 +255,9 @@ private:
     // setting names.
     x86::DirectPlay::Network network() {
         x86::DirectPlay::Network n;
+        const auto setting = _target.settings.find("network");
+        if (setting != _target.settings.end() && setting->second == "off")
+            return n;
         n.open = [this](uint16_t port) {
             std::unique_ptr<net::UdpSocket> socket;
             return _sys.openUdp(port, socket) ? nullptr : std::move(socket);
@@ -342,12 +360,18 @@ public:
                          "to start any level of any episode; Setup's Advanced display settings; in Mysteries of "
                          "the Sith, the Cutscenes button.";
         levels.choices = {{"off", "Off"}, {"on", "On"}};
-        return {joystick, drawing, size, smoothing, rate, widescreen, levels};
+        GameOption network;
+        network.key = "network";
+        network.label = "Network play";
+        network.tooltip = "Disable network access to allow local manual and focus-loss suspension.";
+        network.choices = {{"on", "On"}, {"off", "Off (local pause available)"}};
+        return {joystick, drawing, size, smoothing, rate, widescreen, levels, network};
     }
 
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.actionBindings = gameId == "jk" || gameId == "mots";
+        caps.manualPause = caps.actionBindings;
         if (caps.actionBindings)
             caps.joystickEventMode = JoystickEventMode::kRaw;
         return caps;

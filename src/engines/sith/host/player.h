@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #pragma once
+#include <map>
 
 #include "common/events.h"
 #include "emulation/x86/directx/directx.h"
@@ -80,6 +81,8 @@ public:
     void setWidescreen(int width) { _wideWidth = width; }
     /** Starts the game's thread, which loads and runs the program; call once. */
     void start();
+    /** Request acknowledged suspension or release it. Only for offline sessions. */
+    bool pause(bool suspend);
     /**
      * Queues an input event for the game: keys; the mouse's place in the
      * frame while the game shows its pointer, its movement while it hides
@@ -137,6 +140,8 @@ private:
     std::thread _thread;
     std::mutex _mutex;
     std::deque<Event> _events;
+    std::map<uint32_t, uint32_t> _heldGuestKeys; // worker only: VK -> scan
+    std::array<bool, 3> _heldGuestButtons{};
     bool _keepScenes = false;
     int _framesPerSecond = 60;
     bool _updateEveryFrame = false;

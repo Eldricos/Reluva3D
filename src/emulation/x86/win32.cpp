@@ -185,7 +185,7 @@ Win32Process::Win32Process(Cpu &cpu, std::string exeName, bool loadsExe, bool st
     : _cpu(cpu), _exeName(std::move(exeName)), _loadsExe(loadsExe) {
     _arena = std::make_unique<Arena>(cpu, 0x10000, cpu.nativeBase() & ~0xfffu);
     _startMs = steadyMs();
-    milliseconds = [this] { return uint32_t(_guestClock.time(steadyMs()) - _startMs); };
+    milliseconds = [this] { return uint32_t(elapsedGuestMillis()); };
 
     // The thread: its stack, and its information block (which FS points
     // at): the exception handler chain's head, the stack's bounds, its own
@@ -557,6 +557,10 @@ Error Win32Process::load(const std::string &name, const std::vector<uint8_t> &fi
     _modules.push_back(std::move(m));
     out = _modules.back().get();
     return Error::success();
+}
+
+uint64_t Win32Process::elapsedGuestMillis() const {
+    return _guestClock.time(steadyMs()) - _startMs;
 }
 
 void Win32Process::suspensionCheckpoint() {
