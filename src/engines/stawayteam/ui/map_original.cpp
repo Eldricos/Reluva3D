@@ -90,7 +90,12 @@ std::unique_ptr<TextObject> MapScreen::originalLayer(ObjectIds &ids, double cloc
         setValue(*part, "Position X", number(e.x));
         setValue(*part, "Position Y", number(e.y));
         setValue(*part, "Facing Angle", number(e.angle));
-        setValue(*part, "Cur Damage", number(e.alive() ? e.maxHealth - e.health : e.maxHealth));
+        // One alive with no health left began so, its hurt past its Hit
+        // Points to keep it unhurtable (0x4952a2): kept as the map had it.
+        const float damage = !e.alive()         ? e.maxHealth
+                             : e.health <= 0.0f ? _map.parts[e.part].damage
+                                                : e.maxHealth - e.health;
+        setValue(*part, "Cur Damage", number(damage));
         setValue(*part, "Updates Since Relocate", std::to_string(e.settled));
         if (TextObject *ai = copyOf(e.ai))
             setValue(*ai, "Current State", e.alive() ? e.state : "Dead");

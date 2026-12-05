@@ -771,7 +771,9 @@ one, not yet loaded by the program *(inferred)*:
 - **An enemy killed** is left on the map, its `Cur Damage` its whole Hit
   Points, as dying sets it (`0x495419`); its `CBorgAI` in `Dead`, its
   sequence `Dead`, not collided with, as neither retail save has one
-  *(guessed)*.
+  *(guessed)*. One alive whose hurt the map set past its Hit Points
+  (Mission 13's infected Borg, 70 of 60) keeps it, unhurtable
+  (`0x4952a2`).
 - **Each chosen officer's selection ring**, as the retail save has one
   for each of the four chosen: a `CEntityAnimatedClient` named
   `Temporary Entity` (model `Interface/Selection`, sequence `Walk`)
