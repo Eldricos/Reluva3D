@@ -783,7 +783,13 @@ one, not yet loaded by the program *(inferred)*:
 - **An enemy's state** is its `CBorgAI`'s `Current State` by the
   program's own names for them (`0x6379c8`): "End Recharge", "Got a
   Target", "Run Away", as the maps have "End Recharge", not the names
-  of the AI's fields for them ("EndRecharge").
+  of the AI's fields for them ("EndRecharge"). One alerted is written
+  patrolling: the program sets a state's AI going only as the state's
+  entered (`0x4348d9`, when its `Need To Change State` is set), and its
+  saves keep no target, so a Romulan saved in Alert stood still, its
+  back to the officer, as the program loaded it. On patrol it looks
+  again and is alerted by whom it sees *(inferred)*. One saved
+  attacking attacked once the game went on.
 - **An enemy killed** is left on the map, its `Cur Damage` its whole Hit
   Points, as dying sets it (`0x495419`); its `CBorgAI` in `Dead`, its
   sequence `Dead`, not collided with, as neither retail save has one

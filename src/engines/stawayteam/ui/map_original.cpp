@@ -102,7 +102,12 @@ std::unique_ptr<TextObject> MapScreen::originalLayer(ObjectIds &ids, double cloc
         setValue(*part, "Cur Damage", number(damage));
         setValue(*part, "Updates Since Relocate", std::to_string(e.settled));
         if (TextObject *ai = copyOf(e.ai)) {
-            setValue(*ai, "Current State", e.alive() ? stateName(e.state) : "Dead");
+            // Alerted, it's written patrolling: the program sets a state's
+            // AI going only as it enters it (0x4348d9), and keeps no target
+            // in its saves, so one read in Alert stood still; on patrol it
+            // looks again, and alerts itself at whom it sees (inferred).
+            const std::string state = e.state == "Alert" ? std::string("Patrol") : e.state;
+            setValue(*ai, "Current State", e.alive() ? stateName(state) : "Dead");
             // Its home and its states' counts, which the program sets as
             // the map begins and won't again in a saved one.
             const auto [mx, my] = shapeMiddle(_map.parts[e.part].model);

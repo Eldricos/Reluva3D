@@ -1103,6 +1103,9 @@ void testWrittenOriginal(const std::filesystem::path &tmp) {
         "\t\tLevel Part=CEntityWalking\n\t\t{\n\t\t\tName=Guard\n\t\t\tModel=Bodies/Body\n\t\t\tPosition X=900\n"
         "\t\t\tPosition Y=900\n\t\t\tCur Damage=120\n\t\t\tActivity=Array\n\t\t\t{\n\t\t\t\tItem Count=1\n"
         "\t\t\t\tActivity=CBorgAI\n\t\t\t\t{\n\t\t\t\t\tCurrent State=End Recharge\n\t\t\t\t}\n\t\t\t}\n\t\t}\n"
+        "\t\tLevel Part=CEntityWalking\n\t\t{\n\t\t\tName=Watcher\n\t\t\tModel=Bodies/Body\n\t\t\tPosition X=700\n"
+        "\t\t\tPosition Y=900\n\t\t\tActivity=Array\n\t\t\t{\n\t\t\t\tItem Count=1\n"
+        "\t\t\t\tActivity=CBorgAI\n\t\t\t\t{\n\t\t\t\t\tCurrent State=Alert\n\t\t\t\t}\n\t\t\t}\n\t\t}\n"
         "\t\tLevel Part=CEntityAnimatedClient\n\t\t{\n\t\t\tName=Temporary Entity\n"
         "\t\t\tModel=Interface/Selection\n\t\t}\n"
         "\t}\n}\n";
@@ -1177,10 +1180,13 @@ void testWrittenOriginal(const std::filesystem::path &tmp) {
     CHECK(layer.integer("Has Begin Been Called").value_or(0) == 1);
     const TextObject *officer = nullptr;
     const TextObject *guard = nullptr;
+    const TextObject *watcher = nullptr;
     const TextObject *ring = nullptr;
     for (const TextField &f : layer.object("Tree List")->fields)
         if (f.object && f.value == "CEntityStarTrekTeamMember")
             officer = f.object.get();
+        else if (f.object && f.value == "CEntityWalking" && *f.object->value("Name") == "Watcher")
+            watcher = f.object.get();
         else if (f.object && f.value == "CEntityWalking")
             guard = f.object.get();
         else if (f.object && f.value == "CEntityAnimatedClient" && !ring)
@@ -1205,6 +1211,8 @@ void testWrittenOriginal(const std::filesystem::path &tmp) {
     CHECK(guard && guard->number("Cur Damage") == 120.0);
     CHECK(guard->object("Activity")->items()[0]->object->value("Current State") &&
           *guard->object("Activity")->items()[0]->object->value("Current State") == "End Recharge");
+    // One alerted is written patrolling, to look for its target again.
+    CHECK(watcher && *watcher->object("Activity")->items()[0]->object->value("Current State") == "Patrol");
     CHECK(layer.object("Monitor")->object("Monitor List")->integer("Item Count").value_or(0) == 1);
 
     // The references' list where the holder says, naming the officer's part.
