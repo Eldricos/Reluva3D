@@ -1049,7 +1049,7 @@ bool SdlSystem::pollEvent(Event &out) {
     if (_rawJoystickEvents)
         armRawJoystick();
     if (!controllerInputAllowed()) {
-        _controllerEvents.clear();
+        suspendControllerInput();
         return false;
     }
     if (_controllerEvents.empty())
