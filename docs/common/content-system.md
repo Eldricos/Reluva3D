@@ -2055,46 +2055,45 @@ inspection remains an explicit limitation, not a claim of preservation.
 
 #### R1 acceptance gate
 
-The preceding implementation checkpoints are historical observations,
-not the current outstanding-work register. The development ledger
-(content-identity-progress.md) records subsequent corrections,
-decision-level source and fixture evidence, and current CI results.
+The preceding implementation checkpoints are historical observations.
+The development ledger (content-identity-progress.md) records the
+current correction, reconciliation and verification evidence.
 
-- All 48 owner decisions recorded and accepted as design: complete.
-- Agreed R1 correction batches: candidate implemented and targeted
+- All 48 owner design decisions: recorded and accepted as design.
+- Agreed correction batches: candidate implemented and targeted
   consistency reviews recorded.
-- Later-package responsibilities assigned: recorded in the ledger.
-- Post-correction consistency audit: all 48 decisions reconciled
-  against selected source, fixture and process evidence. Exhaustive
-  per-assertion attribution is not established.
-- Functional regression and failure-injection suites: Linux and
-  Windows each reported zero failures out of 262 CTest entries at
-  6eb3cea, CI 47570362152. This is suite-level evidence.
-- Supported platform verification: Linux and Windows passed;
-  macOS skipped, not verified. Native privileged Windows SACL
-  preservation and universal power-loss durability are not established.
-- Mechanical checks: current formatting failure deferred by owner
-  direction until consolidated cleanup, not waived. Commits skipped.
+- Later-package responsibilities: assigned in the ledger.
+- Post-correction audit: all 48 decisions reconciled against selected
+  source, fixture and process evidence, not exhaustive assertion coverage.
+- Functional and mechanical verification: satisfied for 2febdba,
+  CI 47577356466. Linux and Windows each reported zero failures
+  out of 262 CTest entries; Code style and Docs passed.
+- Platform verification: Linux and Windows passed; macOS skipped.
+  Privileged Windows SACL preservation remains unverified.
+- Commit-history compliance: Commits skipped; retained for R7.
 - Residual limitations and skips reviewed by owner: pending.
 - Explicit owner approval to close R1: pending.
 
-The functionally verified candidate is 6eb3cead32d747d5306bece293ae80db9bb52ed8.
-[CI 47570362152](https://github.com/Eldricos/Reluva3D/actions/runs/47570362152)
-passed 20 jobs, failed Code style and skipped macOS and Commits.
-The last fully green candidate was f0dc1d7 (CI 47562717874).
-Post-case fixture cleanup remains best effort with warnings;
-the prior Windows process exception did not recur, but its
-precise cause is not established. Subsequent changes require
-their own verification.
+The verified candidate is 2febdba8c33cf9020ebc1d6e5f7d32756c5148c2.
+[CI 47577356466](https://github.com/Eldricos/Reluva3D/actions/runs/47577356466)
+passed 21 jobs and skipped macOS and Commits. Guarded formatting
+workflow 47577062335 published the inspected layout-only correction
+7d5d4e8. No known functional or mechanical correction remains.
+Post-case fixture cleanup remains best effort with warnings; the
+prior Windows process exception cause is not established.
 
-Remaining owner dispositions concern native macOS verification,
-privileged Windows security metadata, filesystem and cooperating-writer
-limitations, inventory completeness, lifecycle authority boundaries
-and the scope of selected traceability evidence. Complete mechanical
-cleanup and verify the resulting candidate before final acceptance.
-The ledger distinguishes these from later R2-R8 and engine obligations.
-An owner disposition cannot turn a skipped check into a passed check.
-R1 remains open; R2 and Phase 2 remain gated.
+Final acceptance requires recorded owner dispositions on native
+macOS, verified security metadata scope, bounded durability,
+trusted directories and cooperating writers, protected inventory
+completeness, shared lifecycle authority and selected traceability
+evidence. A disposition cannot turn a skipped check into a pass.
+Universal power-loss durability is not established. Later-package
+and engine obligations remain assigned; no runtime support claim
+follows from shared contract verification.
+
+R1 remains open pending these dispositions and explicit closure.
+R2 and Phase 2 remain gated. Subsequent source changes require
+their own verification.
 
 ### Phase 2: integrated manager
 
