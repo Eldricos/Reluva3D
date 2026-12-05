@@ -9,6 +9,7 @@
 
 #include "audio/decode.h"
 #include "common/fs.h"
+#include "common/save_replace.h"
 
 #include <algorithm>
 #include <chrono>
@@ -814,7 +815,16 @@ std::filesystem::path FrontEnd::saveFile(int slot) const {
 std::string FrontEnd::savedName(int slot) const {
     if (savesFolder().empty())
         return {};
-    std::ifstream in(saveFile(slot), std::ios::binary);
+    if (!_play || slot < 0 || slot >= 8 || savesFolder().empty())
+        return Error::fail("invalid save slot");
+    const auto file = saveFile(slot);
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(std::filesystem::symlink_status(file, ec)) || ec)
+        return Error::fail("saved game is unavailable");
+    const auto size = std::filesystem::file_size(file, ec);
+    if (ec || size == 0 || size > 1024 * 1024)
+        return Error::fail("invalid saved game size");
+    std::ifstream in(file, std::ios::binary);
     std::string name;
     if (!readSaveHeader(in, name))
         return {};
@@ -824,22 +834,20 @@ std::string FrontEnd::savedName(int slot) const {
 Error FrontEnd::saveGame(int slot, const std::string &name) {
     if (!_play || savesFolder().empty())
         return Error::fail("nothing to save");
-    std::error_code ec;
-    std::filesystem::create_directories(savesFolder(), ec);
-    // Written whole beside it, then put in its place.
-    const std::filesystem::path file = saveFile(slot);
-    const std::filesystem::path part = file.string() + ".part";
-    {
-        std::ofstream out(part, std::ios::binary);
-        out << "reluva-clue-save 1\n";
-        saveio::putString(out, name);
-        out << '\n';
-        _play->save(out);
-        if (!out)
-            return Error::fail("couldn't write " + part.string());
-    }
-    std::filesystem::rename(part, file, ec);
-    return ec ? Error::fail("couldn't write " + file.string()) : Error::success();
+    if (slot < 0 || slot >= 8)
+        return Error::fail("invalid save slot");
+    const auto file = saveFile(slot);
+    std::ostringstream out;
+    out << "reluva-clue-save 1\n";
+    saveio::putString(out, name);
+    out << '\n';
+    _play->save(out);
+    if (!out)
+        return Error::fail("couldn't serialize saved game");
+    const auto bytes = out.str();
+    if (!replaceSaveFile(file, std::span(reinterpret_cast<const uint8_t *>(bytes.data()), bytes.size())))
+        return Error::fail("couldn't write " + file.string());
+    return Error::success();
 }
 
 Error FrontEnd::loadGame(int slot) {

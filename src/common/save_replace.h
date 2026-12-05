@@ -26,6 +26,10 @@ inline bool replaceSaveFile(const std::filesystem::path &file, std::span<const u
         fs::create_directories(file.parent_path(), ec);
     if (ec)
         return false;
+    const auto status = fs::symlink_status(file, ec);
+    if ((ec && ec != std::errc::no_such_file_or_directory) ||
+        (fs::exists(status) && !fs::is_regular_file(status)))
+        return false;
     for (unsigned i = 0; i < 100; ++i) {
         auto staging = file;
         staging += ".part-" + std::to_string(i);
