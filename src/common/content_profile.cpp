@@ -646,7 +646,8 @@ Error listStoredContentProfiles(const std::filesystem::path &root, std::string_v
     if (Error e = contentProfilePath(root, targetId, std::string(32, '0'), sample))
         return e;
     std::error_code ec;
-    std::filesystem::directory_iterator it(sample.parent_path(), ec), end;
+    std::filesystem::directory_iterator it(sample.parent_path(), ec);
+    std::filesystem::directory_iterator end;
     if (ec)
         return Error::fail("Cannot enumerate target profile directory");
     std::vector<StoredContentProfile> profiles;
@@ -746,7 +747,8 @@ Error inspectContentProfileInventory(const Config &config, const std::string &ta
     if (ec)
         return Error::fail("Cannot inspect profile inventory directory");
     if (exists) {
-        std::filesystem::directory_iterator it(directory, ec), end;
+        std::filesystem::directory_iterator it(directory, ec);
+        std::filesystem::directory_iterator end;
         size_t scanned = 0;
         for (; !ec && it != end; it.increment(ec)) {
             if (++scanned > 65536)
@@ -956,7 +958,8 @@ Error inspectStoredModReferences(const std::filesystem::path &root, std::string_
         if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(ancestor, status))
             return Error::fail("Unsafe profile inventory root ancestor");
     }
-    std::filesystem::directory_iterator targets(root, ec), end;
+    std::filesystem::directory_iterator targets(root, ec);
+    std::filesystem::directory_iterator end;
     if (ec)
         return Error::fail("Cannot enumerate profile inventory");
     size_t scanned = 0;
@@ -1067,7 +1070,8 @@ Error collectOccupiedProfileIds(const std::filesystem::path &root, std::string_v
     if (Error e = contentProfilePath(root, targetId, std::string(32, '0'), sample))
         return e;
     std::error_code ec;
-    std::filesystem::directory_iterator it(sample.parent_path(), ec), end;
+    std::filesystem::directory_iterator it(sample.parent_path(), ec);
+    std::filesystem::directory_iterator end;
     size_t scanned = 0;
     for (; !ec && it != end; it.increment(ec)) {
         if (++scanned > 65536)
