@@ -233,6 +233,7 @@ void SdlSystem::resetForLauncher() {
     _confinementAllowed = true;
     SDL_SetWindowMouseGrab(_window, false);
     _focusPauseAllowed = true;
+    _pauseHandshake = {};
     _focusScreen = FocusPauseScreen::kDimmed;
     {
         std::lock_guard lock(_pauseClockMutex);
@@ -526,6 +527,16 @@ void SdlSystem::presentPausedFrame() {
 bool SdlSystem::waitForFocus(Event &out) {
     // The engine already received FocusLost, so it can release held input.
     _focusLostPending = false;
+    if (_pauseHandshake && !_pauseHandshake(true)) {
+        _manualPaused = false;
+        SDL_Log("Game worker did not acknowledge suspension; gameplay continues");
+        _controllerFocusLost = _window && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS);
+        if (_controllerFocusLost)
+            return false;
+        out = Event{};
+        out.type = EventType::kFocusGained;
+        return true;
+    }
     {
         std::lock_guard lock(_pauseClockMutex);
         _pauseClock.suspend(SDL_GetTicks());
@@ -579,6 +590,8 @@ bool SdlSystem::waitForFocus(Event &out) {
     updateGameWindowTitle();
     if (_audioStream)
         SDL_ResumeAudioStreamDevice(_audioStream);
+    if (_pauseHandshake)
+        _pauseHandshake(false);
     if (_window && _relativeMouse && !quit && !returnToLauncher && !_controllerFocusLost)
         SDL_SetWindowRelativeMouseMode(_window, true);
     if (!quit && !returnToLauncher && !_controllerFocusLost)

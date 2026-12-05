@@ -163,6 +163,7 @@ public:
     void setDisplayOptions(const DisplayOptions &options) override;
     void setFocusPauseScreen(FocusPauseScreen mode) override { _focusScreen = mode; }
     void setFocusPauseAllowed(bool allowed) override { _focusPauseAllowed = allowed; }
+    void setPauseHandshake(std::function<bool(bool)> handshake) override { _pauseHandshake = std::move(handshake); }
     uint64_t getMillis() const override;
     uint64_t focusPausedMillis() const;
     void delayMillis(uint32_t ms) override;
@@ -304,6 +305,7 @@ private:
     int _modalRecovery = 0;
     mutable std::mutex _pauseClockMutex;
     PauseClock _pauseClock;
+    std::function<bool(bool)> _pauseHandshake;
     std::string _titleName;
     std::string _titleExpansion;
     std::string _titleLanguage;

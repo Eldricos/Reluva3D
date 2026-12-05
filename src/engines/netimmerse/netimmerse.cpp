@@ -105,6 +105,21 @@ private:
         netimmerse::alphateam::Player player(_target.path, _target.savePath, _audioOut ? _mixer.get() : nullptr);
         netimmerse::PointerInput<netimmerse::alphateam::Player> input(_target.settings);
         player.start();
+        struct PauseHandshakeScope {
+            System &sys;
+            netimmerse::alphateam::Player &player;
+            ~PauseHandshakeScope() {
+                sys.setFocusPauseAllowed(false);
+                sys.setPauseHandshake({});
+                player.pause(false);
+            }
+        } pauseScope{_sys, player};
+        _sys.setPauseHandshake([&](bool suspend) {
+            if (suspend)
+                input.release(player);
+            return player.pause(suspend);
+        });
+        _sys.setFocusPauseAllowed(true);
         int width = 640;
         int height = 480;
         auto screen = [&] {
@@ -202,6 +217,7 @@ public:
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.actionBindings = gameId == "legoalphateam";
+        caps.manualPause = caps.actionBindings;
         if (caps.actionBindings)
             caps.joystickEventMode = JoystickEventMode::kRaw;
         return caps;

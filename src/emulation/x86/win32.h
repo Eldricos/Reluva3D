@@ -217,11 +217,15 @@ public:
     /** Request cooperative suspension of guest execution (controller thread).
      * Only valid after the worker starts; resume or close before joining it.
      */
-    bool suspendExecution(std::chrono::milliseconds timeout) { return _pauseGate.suspend(timeout); }
+    bool suspendExecution(std::chrono::milliseconds timeout) { return _pauseGate->suspend(timeout); }
+    /** Shared request handle, safe to retain after the process exits. */
+    std::shared_ptr<PauseGate> suspensionHandle() const { return _pauseGate; }
+    /** Worker callback to drain release events before acknowledging suspension. */
+    std::function<void()> beforeSuspension;
     /** Release a suspension request. */
-    void resumeExecution() { _pauseGate.resume(); }
+    void resumeExecution() { _pauseGate->resume(); }
     /** Permanently release suspension waits before stopping the worker. */
-    void closeSuspension() { _pauseGate.close(); }
+    void closeSuspension() { _pauseGate->close(); }
     /** Worker-only safe execution boundary. */
     void suspensionCheckpoint();
     /**
@@ -729,7 +733,7 @@ private:
     uint32_t _exceptionFilter = 0;
     uint64_t _startMs = 0;
     PauseClock _guestClock;
-    PauseGate _pauseGate;
+    std::shared_ptr<PauseGate> _pauseGate = std::make_shared<PauseGate>();
     void addStandIns();
     void addFileStandIns();
     void addSystemStandIns();

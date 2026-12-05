@@ -156,7 +156,7 @@ bool Win32Process::schedule(std::unique_lock<std::mutex> &lock) {
     while (!next) {
         // Only the current guest thread owns the CPU. Park without the
         // scheduler lock, including when all guest threads are waiting.
-        if (_pauseGate.requested()) {
+        if (_pauseGate->requested()) {
             lock.unlock();
             suspensionCheckpoint();
             lock.lock();

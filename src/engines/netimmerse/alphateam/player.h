@@ -40,6 +40,8 @@ public:
 
     /** Starts the game's thread, which loads and runs the program; call once. */
     void start();
+    /** Request acknowledged worker suspension, or release it. */
+    bool pause(bool suspend);
     /**
      * Queues an input event for the game (mouse movement as relative
      * movement, buttons, the wheel, keys); the game takes it at its next

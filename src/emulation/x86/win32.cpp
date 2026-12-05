@@ -560,7 +560,9 @@ Error Win32Process::load(const std::string &name, const std::vector<uint8_t> &fi
 }
 
 void Win32Process::suspensionCheckpoint() {
-    _pauseGate.checkpoint([this] { _guestClock.suspend(steadyMs()); },
+    if (_pauseGate->requested() && beforeSuspension)
+        beforeSuspension();
+    _pauseGate->checkpoint([this] { _guestClock.suspend(steadyMs()); },
                           [this] { _guestClock.resume(steadyMs()); });
 }
 

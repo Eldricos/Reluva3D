@@ -18,11 +18,28 @@ Player::~Player() {
     {
         std::lock_guard<std::mutex> lock(_mutex);
         _stopping = true;
-        if (_game)
+        if (_game) {
             _game->cpu().requestStop();
+            _game->process().closeSuspension();
+        }
     }
     if (_thread.joinable())
         _thread.join();
+}
+
+bool Player::pause(bool suspend) {
+    std::shared_ptr<x86::PauseGate> gate;
+    {
+        std::lock_guard<std::mutex> lock(_mutex);
+        if (_game && !_finished && !_stopping)
+            gate = _game->process().suspensionHandle();
+    }
+    if (!gate)
+        return !suspend;
+    if (suspend)
+        return gate->suspend(std::chrono::milliseconds(500));
+    gate->resume();
+    return true;
 }
 
 void Player::start() {
@@ -102,6 +119,7 @@ void Player::work() {
         drain();
     };
     process.idle = [this] { drain(); };
+    process.beforeSuspension = [this] { drain(); };
     {
         std::lock_guard<std::mutex> lock(_mutex);
         _game = &game;
@@ -114,6 +132,7 @@ void Player::work() {
     uint32_t exitCode = 0;
     if (!e)
         e = game.run(exitCode);
+    process.closeSuspension();
     std::lock_guard<std::mutex> lock(_mutex);
     _game = nullptr;
     _finished = true;

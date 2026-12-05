@@ -1458,3 +1458,11 @@ This is infrastructure only: retail player hosts do not yet invoke the gate,
 custom deterministic/scaled clocks are not yet coordinated, and audio,
 network and native-call wait boundaries require further integration. The
 three retail engines therefore retain their existing pause prohibition.
+
+LEGO Alpha Team now uses a worker acknowledgement callback before the SDL
+frontend freezes. A failed or expired request leaves the frontend running.
+The player retains a shared suspension handle without holding its frame/input
+mutex during the wait, drains pending releases before acknowledging, and
+closes the gate before joining. The callback is removed before player teardown.
+Sith and NFS remain disabled pending network and custom-clock integration.
+Audio/device synchronization and actual retail acceptance remain unverified.
