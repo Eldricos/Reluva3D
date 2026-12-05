@@ -806,6 +806,9 @@ void testParticleLibrary() {
     put32(b, second + 4 * 8, 30);
     put32(b, second + 4 * 23, 125);
     put32(b, second + 4 * 18, 873);
+    put32(b, second + 4 * 45, 63);
+    put32(b, second + 4 * 46, 1);
+    put32(b, 8 + 4 * 45, 5);
     put32(b, second + 4 * 54, 0xa2f84400);
     put32(b, second + 4 * 69, 0xa0806bf0);
     const std::string name = "Twinkle";
@@ -818,6 +821,8 @@ void testParticleLibrary() {
     const ParticleLibrary::Effect &twinkle = library.effects()[1];
     CHECK(twinkle.spriteAnimation == 12 && twinkle.spriteFrames == 16 && twinkle.count == 20 && twinkle.size == 30 &&
           twinkle.speed == 125 && twinkle.spread[1] == 873 && twinkle.spread[0] == 0);
+    // Word 45 is a follow-on only with word 46 set.
+    CHECK(twinkle.followOn == 63 && library.effects()[0].followOn == -1);
     CHECK(library.parse(Bytes(b.begin(), b.end() - 1)));
     Bytes size = b;
     put32(size, 4, 300);

@@ -37,8 +37,9 @@ attractors, it seems *(guessed)*.
 | 0x74 | 4 | Word 29: how long a particle lasts, in milliseconds *(inferred)*: the front end's sparkles, 3,000, last about 3 seconds in the recording |
 | 0x78 | 4 | Word 30: how many particles a burst *(guessed)*: never 0; FW1explosion 90, Upgrade 40, Notes 100 |
 | 0x94 | 4 | Word 37: the particles' animation in the particle sprite, low half, and its number of frames, high half *(confirmed)* |
-| 0x98 | 4 | Word 38: another effect's number, or -1 *(guessed)*: Twinkle's is 84, Twinkle2 |
-| 0xB4 | 4 | Word 45: another effect's number, or -1 *(guessed)*: FW1explosion's is 63, LaserRing; but Twinkle2's is 1 |
+| 0x98 | 4 | Word 38: another effect's number, or -1 *(guessed)*: Twinkle's is 84, Twinkle2; Firework2's 7, Explode3; Volcano's 29, CoasterSparks |
+| 0xB4 | 4 | Word 45: with word 46 at 1, a follow-on effect set off with this one *(guessed)*: FW1explosion's and LaserFWexplode's 63, LaserRing; Destroy1 to 3's 83, Twinkle; Destroy4's 85, TwinkleSm; ExplodeFirey's 5, Explode2 |
+| 0xB8 | 4 | Word 46: 1 where word 45 is a follow-on (8 effects); 0x10000 on 7 others, where word 45 is a small number (MessageTag1's 3, KeyPuff's 5), not worked out |
 | 0xD8 | 4 × 16 | A particle's colours over its life, first to last: A, R, G, B from the top byte down |
 | 0x118 | 40 | Its name, as "FW1explosion" |
 
@@ -60,7 +61,7 @@ Effect 0 is "NULL"; 101 to 104 have no name. Among them: 1 "Sparks",
 
 `ParticleLibrary` (`src/engines/tpw/formats/plb.cpp`) reads the effects'
 names, colours, the particles' lifetimes, sprites, numbers, sizes,
-speeds and spreads and their other words, for the front end's effects
+speeds, spreads and follow-on effects and their other words, for the front end's effects
 ([front-end.md](../systems/front-end.md#the-effects)).
 The unit tests (`tpw.unit.formats`) read a library built in the test.
 
@@ -80,5 +81,8 @@ The unit tests (`tpw.unit.formats`) read a library built in the test.
 - The other parameters, and the units of size, speed and spread:
   Reluva's are set so the front end's particles look the recording's
   size.
-- Whether words 38 and 45 start other effects, and when.
+- What word 38's effect is for (a trail its particles leave, perhaps),
+  and when a follow-on goes off: with the effect, as Reluva has it, or
+  as its particles die. The front end's bursts come every 200 ms, so
+  the recording can't tell.
 - What the bytes after the records are.

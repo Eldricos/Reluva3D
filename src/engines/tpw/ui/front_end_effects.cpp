@@ -203,7 +203,13 @@ HostResult FrontEndEffects::perform(ScriptMachine &, const Script::Instruction &
     if (node < 0 || values[2] <= 0 || size_t(values[2]) >= effects.size() || size_t(node) >= _nodes.size())
         return {};
     const gfx::Mat4 &m = _nodes[size_t(node)];
-    _particles.burst(effects[size_t(values[2])], {m[12], m[13], m[14]}, _ms);
+    const ParticleLibrary::Effect &effect = effects[size_t(values[2])];
+    _particles.burst(effect, {m[12], m[13], m[14]}, _ms);
+    // Its follow-on set off with it, where it is: FW1explosion's LaserRing
+    // makes the flares at the emitters in the recording (guessed). Only one
+    // deep, as no follow-on in the library has its own.
+    if (effect.followOn > 0 && size_t(effect.followOn) < effects.size())
+        _particles.burst(effects[size_t(effect.followOn)], {m[12], m[13], m[14]}, _ms);
     return {};
 }
 

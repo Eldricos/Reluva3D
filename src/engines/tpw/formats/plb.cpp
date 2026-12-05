@@ -22,6 +22,8 @@ constexpr size_t kCountAt = 30;
 constexpr size_t kSizeAt = 8;
 constexpr size_t kSpeedAt = 23;
 constexpr size_t kSpreadAt = 17;
+constexpr size_t kFollowOnAt = 45;
+constexpr size_t kFollowOnFlagAt = 46;
 
 uint32_t u32(const std::vector<uint8_t> &d, size_t at) {
     return uint32_t(d[at]) | uint32_t(d[at + 1]) << 8 | uint32_t(d[at + 2]) << 16 | uint32_t(d[at + 3]) << 24;
@@ -53,6 +55,8 @@ Error ParticleLibrary::parse(const std::vector<uint8_t> &data) {
         e.speed = int(e.words[kSpeedAt]);
         for (size_t a = 0; a < 3; ++a)
             e.spread[a] = int(e.words[kSpreadAt + a]);
+        if (e.words[kFollowOnFlagAt] == 1)
+            e.followOn = int(int32_t(e.words[kFollowOnAt]));
         for (size_t c = 0; c < kNameSize && data[at + 4 * kWords + c]; ++c)
             e.name += char(data[at + 4 * kWords + c]);
         _effects.push_back(std::move(e));

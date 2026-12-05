@@ -33,6 +33,8 @@ public:
         int count = 0; // particles a burst (word 30) *(guessed)*
         int size = 0;  // a particle's size (word 8) *(guessed)*
         int speed = 0; // how fast they fly off (word 23) *(guessed)*
+        /** Another effect set off with it (word 45, when word 46 is 1), or -1 *(guessed)*. */
+        int followOn = -1;
         /** How far apart they're born across x, y and z (words 17 to 19) *(guessed)*. */
         std::array<int, 3> spread{};
         /** The record's words before its name, for what isn't worked out. */
