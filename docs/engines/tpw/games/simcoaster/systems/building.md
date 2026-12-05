@@ -472,6 +472,10 @@ centred on it *(confirmed)*:
 - its Pipworks Plunge, its state of repair near empty, "REPAIR: Engineer
   is on his way" (891, `ch013` 1:19).
 
+With no job, while the park's closed, the panel says "PARK CLOSED"
+(`UITEXT` 979) in one pale grey line about its middle (`ch004` 0:50)
+*(confirmed)*.
+
 The strings go on for each job, an upgrade from 879, a repair from 891:
 the engineer on his way, waiting for one, the engineers on strike, "You
 don't have any engineers!", and in progress (UITEXT 879 to 883, 891 to

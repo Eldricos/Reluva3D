@@ -27,6 +27,10 @@ constexpr size_t kLitDown = 3;
 constexpr size_t kHeldDown = 4;
 constexpr size_t kDown = 5;
 
+// The Park menu's last item, "Close park", or "Open park" while it's closed.
+constexpr uint32_t kCloseParkItem = 600;
+constexpr uint32_t kOpenParkItem = 599;
+
 constexpr ScreenRect kGauge{14, 5, 36, 96};
 // The thermometer's tube: its model is full, its liquid light blue; the
 // recording's is black above the level, all of it in a bare park.
@@ -62,7 +66,7 @@ const std::array<Menu, ParkHud::kGizmos> &menus() {
         {826, {827, 829, 828, 830, 831}},
         {837, {840, 838, 839}},
         {841, {842, 843, 844}},
-        {845, {847, 850, 846, ParkHud::kObjectivesItem, 849, 600}},
+        {845, {847, 850, 846, ParkHud::kObjectivesItem, 849, kCloseParkItem}},
         {851, {852, 853, 854}},
     }};
     return kMenus;
@@ -401,7 +405,7 @@ void ParkHud::drawMenu(Surface &screen) const {
                         : int(i) == _menuLit                               ? kMenuItemLit
                                                                            : kMenuItem;
         drawGameText(screen, _itemFont, _characters, full.x + kMenuIndent, full.y + kMenuHead + kMenuLine * int(i),
-                     _uiText.text(menu.items[i]), c);
+                     _uiText.text(menu.items[i] == kCloseParkItem && !_parkOpen ? kOpenParkItem : menu.items[i]), c);
     }
 }
 

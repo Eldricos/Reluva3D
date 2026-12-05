@@ -58,11 +58,12 @@ int missionArgument(int argc, char **argv) {
 }
 
 bool newPark(const char *game, const char *world, int mission, reluva::SearchSet &files, reluva::tpw::Park &park,
-             reluva::tpw::ParkScreen &screen) {
+             reluva::tpw::ParkScreen &screen, bool open = true) {
     std::vector<std::string> warnings;
     reluva::Error err = reluva::tpw::mountGame(files, game, warnings);
     if (!err)
         err = park.load(files, world, mission);
+    park.setParkOpen(open);
     if (!err)
         err = screen.load(files, park);
     if (err) {
@@ -285,7 +286,7 @@ int cmdParkRun(int argc, char **argv) {
     reluva::SearchSet files;
     reluva::tpw::Park park;
     reluva::tpw::ParkScreen screen;
-    if (!newPark(argv[2], argv[3], 0, files, park, screen))
+    if (!newPark(argv[2], argv[3], 0, files, park, screen, false))
         return 1;
     // What the run does, in order, each at its time: the briefing turned
     // to the details and back and Proceed; the path tool chosen, a length
@@ -294,7 +295,8 @@ int cmdParkRun(int argc, char **argv) {
     // the Attractions menu, the second ride bought, turned and back,
     // placed right of the entrance's path, its queue laid down a cell,
     // along, up a cell and into the path; the Park menu opened and its Objectives
-    // chosen, the briefing shown again and Proceed; Up held for a second,
+    // chosen, the briefing shown again and Proceed, then its Open park,
+    // letting visitors in; Up held for a second,
     // E for the next, Page Down for the third, the compass's left turn for
     // the fourth; the bulldozer chosen; the Attractions menu opened and
     // closed by a click beside it; Esc at 45 s.
@@ -352,6 +354,8 @@ int cmdParkRun(int argc, char **argv) {
     click(5000, centre(ParkHud::gizmoRect(ParkHud::Gizmo::kPark)));
     click(5500, centre(ParkHud::menuItemRect(ParkHud::Gizmo::kPark, 3)));
     click(6000, centre(Briefing::placeOf(Briefing::Control::kProceed)));
+    click(6300, centre(ParkHud::gizmoRect(ParkHud::Gizmo::kPark)));
+    click(6700, centre(ParkHud::menuItemRect(ParkHud::Gizmo::kPark, 5)));
     key(7000, 8000, reluva::key::kUp);
     key(8000, 9000, 'e');
     key(9000, 10000, reluva::key::kPageDown);

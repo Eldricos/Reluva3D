@@ -128,6 +128,10 @@ constexpr int kJobLine = 12;
 constexpr Color kJobText{80, 96, 184};
 constexpr uint32_t kUpgradeJobText = 879; // then waiting, on strike, none, in progress
 constexpr uint32_t kRepairJobText = 891;
+// While the park's closed, the panel says so in one pale line about its
+// middle (ch004 0:50).
+constexpr uint32_t kParkClosedText = 979;
+constexpr Color kClosedText{215, 215, 215};
 constexpr ScreenRect kStats{242, 104, 213, 138};
 constexpr int kStatX = 250;
 constexpr int kStatY = 112;
@@ -1134,9 +1138,9 @@ void AttractionWindow::draw(Surface &screen, const WindowKit &kit, const Park &p
     kit.button(screen, WindowKit::Button::kOk, l.ok, lit(Control::kOk));
     kit.button(screen, WindowKit::Button::kCancel, l.cancel, lit(Control::kCancel));
     // Over the stats' box's edge too, as the recording's.
+    const ScreenRect panel{l.preview.x + (l.preview.w - kJobPanelW) / 2, l.preview.y + (l.preview.h - kJobPanelH) / 2,
+                           kJobPanelW, kJobPanelH};
     if (const Park::JobNotice job = park.engineerJob(_object); job.job != Park::EngineerJob::kNone) {
-        const ScreenRect panel{l.preview.x + (l.preview.w - kJobPanelW) / 2,
-                               l.preview.y + (l.preview.h - kJobPanelH) / 2, kJobPanelW, kJobPanelH};
         kit.piece(screen, "chev", 0, panel);
         const uint32_t first = job.job == Park::EngineerJob::kUpgrade ? kUpgradeJobText : kRepairJobText;
         const std::string s = kit.ui(first + uint32_t(job.state));
@@ -1147,6 +1151,11 @@ void AttractionWindow::draw(Surface &screen, const WindowKit &kit, const Park &p
             kit.text(screen, panel.x + (panel.w - kit.textWidth(line)) / 2, y, line, kJobText);
             start = end + 1;
         }
+    } else if (!park.parkOpen()) {
+        kit.piece(screen, "chev", 0, panel);
+        const std::string closed = kit.ui(kParkClosedText);
+        kit.text(screen, panel.x + (panel.w - kit.textWidth(closed)) / 2, panel.y + (panel.h - kJobLine) / 2, closed,
+                 kClosedText);
     }
 }
 

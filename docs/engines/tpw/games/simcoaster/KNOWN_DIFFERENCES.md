@@ -52,8 +52,9 @@ None yet.
   activated in a window laid out by guess, abilities discovered and
     learnt by guessed rules, their hoardings laid by guessed rules
   ([special-rides.md](systems/special-rides.md)); an obstacle cleared by the staff chosen in
-  3 days, a guess, and each park set up anew as the missions done leave it
-  ([missions.md](systems/missions.md)); the Assign staff, financial summary and naming windows laid out
+  3 days, a guess ([missions.md](systems/missions.md)); each world's park
+  kept in a file of Reluva's own, its clock stopped while the player's
+  away ([players.md](systems/players.md#a-park-kept-per-world)); the Assign staff, financial summary and naming windows laid out
   by guess, and a ride's view only the camera brought close
   ([research.md](systems/research.md), [building.md](systems/building.md#its-window-and-menu)); the
   weather's rolls and look guessed ([visitors.md](systems/visitors.md),

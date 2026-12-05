@@ -6,6 +6,7 @@
 
 #include "engines/tpw/park/park.h"
 
+#include <algorithm>
 #include <cctype>
 #include <cstdio>
 
@@ -163,6 +164,16 @@ void Park::startMission(int number) {
             _mission = m;
     }
     setResearchables();
+}
+
+// Only the missions here change the park, and they're done here, so a park
+// kept as it was left needs only its objective brought up to date.
+void Park::setProgress(int progress) {
+    progress = std::clamp(progress, 0, int(_missions.size()));
+    if (progress == _progress)
+        return;
+    _progress = progress;
+    startMission(_progress);
 }
 
 bool Park::researchAllowed() const {

@@ -105,13 +105,16 @@ is won ("Congratulations - You've Won!", `TAG_SYSTEM` 163, 164).
 
 ### A park as the missions leave it
 
-Reluva doesn't keep parks yet, so each is set up anew from the world's
-prebuilt park as the player's progress leaves it: the obstacles and
+A world's park is kept once the player has played it
+([players.md](players.md#a-park-kept-per-world)); the first time, it's
+set up from the world's prebuilt park as the player's progress leaves
+it: the obstacles and
 gates of the missions done in that world are gone (replaced, as the
 lake), the missions' research groups allowed, the Training Room on sale
 if one of them needed trained staff. The objective is played if it's in
 this world; elsewhere, the park has none ("Your current objective is in
-{5}.", 75).
+{5}.", 75). A kept park takes up the player's objective as it is now,
+moved on by what they've done elsewhere *(inferred)*.
 
 ### The briefing
 

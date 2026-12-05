@@ -62,6 +62,14 @@ Its version (4 bytes, 3); the Message Center's messages, a list, each
 its message as the park's, its day and whether it's read; the advisor's
 cues had, a list of numbers.
 
+### Kept parks
+
+Each player's park in each world, kept as they left it
+([players.md](../systems/players.md#a-park-kept-per-world)), is a file
+of the same form in the `parks` folder beside `saves`, named as a save
+is (`save<n>.rsv`), its name empty, found by its player and world. Load
+Game lists only `saves`.
+
 ## In Reluva
 
 `writeSave`, `readSave` and `listSaves` (`src/engines/tpw/saves.cpp`);

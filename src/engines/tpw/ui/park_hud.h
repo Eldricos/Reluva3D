@@ -71,6 +71,8 @@ public:
     /** Attractions' Research Lab, greyed till there's a research room. */
     static constexpr uint32_t kResearchLabMenuItem = 834;
     void setResearchLab(bool there) { _researchLab = there; }
+    /** Whether the park's open: its Park menu offers to close it, or to open it. */
+    void setParkOpen(bool open) { _parkOpen = open; }
 
     /** Reads the models, the fonts and the strings. */
     Error load(const SearchSet &files);
@@ -169,6 +171,7 @@ private:
     int _menuLit = -1; // its item under the mouse
     uint32_t _choice = 0;
     bool _researchLab = false; // the research room built: its menu item usable
+    bool _parkOpen = false;
 };
 
 } // namespace reluva::tpw

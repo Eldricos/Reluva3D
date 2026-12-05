@@ -270,7 +270,12 @@ and Challenges, do something ([staff.md](staff.md),
 Message Center. Clicking the gates opens their window,
 right-clicking them their menu: "View entry price details", "Edit park
 name", "Open park" or "Close park" (`UITEXT` 597 to 600); closed, no
-visitors come. The name is typed as a ride's is
+visitors come. A new park starts closed: the second recording's Land
+of Invention ride windows say "PARK CLOSED" (`ch004` 0:50) and its Polar
+Zone's do too, the thermometer's face the no-entry sign, until its gates
+are opened from their window (`ch013` 17:30 to 34:48) *(confirmed)*.
+While it's closed the Park menu's last item reads "Open park" (599)
+where it read "Close park" *(guessed)*. The name is typed as a ride's is
 ([park-windows.md](park-windows.md)), then shown as the gates' window's
 title ("CHRISTMAS Country", `ch013` 34:48) and lettered on the gates'
 sign, split over its two lines at the first space ("CHRISTMAS COUNTRY",
@@ -281,19 +286,21 @@ park is set up as the player's missions done leave it, their objective
 played if it's in this world ([missions.md](missions.md)).
 
 `reluva-tool tpw park-shot <game folder> <world folder> <out.png>
-[seconds] [yaw pitch distance]` draws a new park, its clock run on;
+[seconds] [yaw pitch distance]` draws a new park, its gates opened and
+its clock run on, as the other tools' shots open theirs;
 `reluva-tool tpw park-run <game folder> <world folder>` plays one
 headless: its briefing turned to the details and back, Proceed, path
 laid, the Park menu's Objectives chosen and the briefing proceeded
-from, the camera moved by its keys and turned by the compass, the
+from, the park opened from the Park menu, the camera moved by its keys and turned by the compass, the
 bulldozer chosen, the Attractions menu opened and closed, until a
 visitor has come in and paid (with `-shots`, the screen saved at the
 times given), with a
 checksum of the screens, which the game-files test checks
 (`tpw.gamedata.park`). The
 unit tests (`tpw.unit.park`) set a park up from settings built in the
-test and check its calendar; `tpw.unit.ui` clicks the HUD's tools,
-holds its compass's buttons and picks from its menus.
+test, closed till it's opened, and check its calendar; `tpw.unit.ui`
+clicks the HUD's tools, holds its compass's buttons, picks from its
+menus and opens a new park's gates by their window's door.
 
 ## Sources and checks
 

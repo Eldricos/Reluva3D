@@ -53,4 +53,22 @@ Error deleteSave(const std::filesystem::path &file);
 /** A file for a new save in the folder: the first `save<n>.rsv` not there. */
 std::filesystem::path newSaveFile(const std::filesystem::path &folder);
 
+/**
+ * The folder of each player's parks as they left them, one a world, in
+ * the game's save folder: saves of their own, apart from the player's,
+ * which Load Game doesn't list. See
+ * docs/engines/tpw/games/simcoaster/systems/players.md#a-park-kept-per-world.
+ */
+std::filesystem::path parksFolder(const std::filesystem::path &saveFolder);
+
+/** A player's park kept in a world (its folder in Data), if there's one: its file; else empty. */
+std::filesystem::path findPark(const std::filesystem::path &folder, const std::string &player,
+                               const std::string &world);
+
+/** Keeps a park as its player's in its world, over the one kept before. */
+Error keepPark(const std::filesystem::path &folder, const SavedGame &park);
+
+/** Deletes a player's parks kept: in a world, or with `world` empty, in every one. */
+void forgetParks(const std::filesystem::path &folder, const std::string &player, const std::string &world = {});
+
 } // namespace reluva::tpw

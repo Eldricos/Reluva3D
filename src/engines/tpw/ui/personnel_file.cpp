@@ -614,6 +614,9 @@ bool choosePlayer(System &sys, const SearchSet &files, const std::filesystem::pa
                 } else if (c == Control::kDeletePlayer) {
                     view.confirmingDelete = true;
                 } else if (c == Control::kConfirmYes) {
+                    // Their parks go with them.
+                    if (!saveFolder.empty() && shown.exists())
+                        forgetParks(parksFolder(saveFolder), shown.name);
                     shown = file.newPlayer();
                     keep();
                     show(view.selected);

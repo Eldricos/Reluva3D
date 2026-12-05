@@ -27,6 +27,7 @@
 #include <algorithm>
 #include <cstring>
 #include <filesystem>
+#include <map>
 #include <utility>
 
 namespace reluva::tpw {
@@ -103,10 +104,11 @@ private:
     };
 
     /**
-     * The loading screen while a world's park loads, then the park, set up
-     * as the player's missions done leave it, with their objective if
-     * it's in this world, or as a saved game left it; what it did kept in
-     * the player's file.
+     * The loading screen while a world's park loads, then the park: as the
+     * player left it, if they've played this world before; else set up as
+     * their missions done leave it, with their objective if it's in this
+     * world; or as a saved game left it. What it did is kept in the
+     * player's file, and the park kept for when they come back.
           * @param next In, the park; out, the one the Overview Map or Load Game
      *     chose next, or the Personnel File for Select A New Player;
      *     none when the player quits or closes the window.
@@ -129,17 +131,22 @@ private:
         const bool loaded = !now.save.empty();
         const std::string folder =
             loaded ? saved.world + "/" : std::string(Globe::worlds()[size_t(std::max(0, now.world))].folder);
-        if (Error err = park.load(files, folder.substr(0, folder.size() - 1),
-                                  loaded ? saved.mission : std::max(0, player.objective)))
+        const std::string world = folder.substr(0, folder.size() - 1);
+        // The park kept from the player's last time here, its money, clock
+        // and inbox as they left it (ch013 55:00).
+        const bool resumed = !loaded && findKept(player, world, saved);
+        if (Error err = park.load(files, world, loaded ? saved.mission : std::max(0, player.objective)))
             return err;
         // A saved park's state goes in before the screen sees it, so its
         // objects stand built.
-        if (loaded)
+        if (loaded || resumed)
             if (Error err = park.restoreState(saved.park))
                 return err;
+        if (resumed)
+            park.setProgress(std::max(0, player.objective));
         if (Error err = parkScreen.load(files, park))
             return err;
-        if (loaded)
+        if (loaded || resumed)
             if (Error err = parkScreen.restoreState(saved.screen))
                 return err;
         if (!_target.savePath.empty())
@@ -152,8 +159,9 @@ private:
             for (int theme = 0; theme < 3; ++theme)
                 if (Park::themeName(theme) == w.theme)
                     parkScreen.setWorld(theme, w.open, w.challenges);
-        // A saved game keeps the player's standing as it was; a new park
-        // takes it from their file.
+        // A saved game keeps the player's standing as it was; a new park, or
+        // one kept, takes it from their file, as the recording's golden
+        // tickets spent elsewhere are gone on coming back.
         if (!loaded) {
             if (player.sharesIssued > 0)
                 park.setShares({player.sharesIssued, player.sharesOwned, player.sharePrice});
@@ -163,10 +171,10 @@ private:
         }
         // The fly-in along the road to the gates, then the mission's
         // briefing over the park as it opens; a saved game opens straight
-        // on its park (guessed).
+        // on its park (guessed), a kept one too (ch013 55:00).
         Briefing briefing;
         const bool briefed = !briefing.load(files);
-        if (!loaded) {
+        if (!loaded && !resumed) {
             FlyIn flyIn;
             if (!flyIn.load(files, folder.substr(0, folder.size() - 1)) && !playFlyIn(_sys, flyIn, parkScreen, park))
                 return Error::success();
@@ -180,6 +188,7 @@ private:
             playPark(_sys, parkScreen, park, [&](const std::function<void(Surface &)> &drawPark, bool challenges) {
                 return showBriefing(_sys, briefing, park, player.name, drawPark, challenges);
             });
+        keepPark(player, park, parkScreen);
         if (left && parkScreen.newPlayerRequested())
             next.newPlayer = true;
         else if (left && !parkScreen.loadRequest().empty())
@@ -198,6 +207,44 @@ private:
             if (p.exists() && p.name == player.name)
                 keep(p, park);
         return writePlayers(_target.savePath, players);
+    }
+
+    /** The player's park kept in a world (its folder in Data), if there's one, into `out`. */
+    bool findKept(const PlayerFile &player, const std::string &world, SavedGame &out) const {
+        if (const auto kept = _kept.find({player.name, world}); kept != _kept.end()) {
+            out = kept->second;
+            return true;
+        }
+        if (_target.savePath.empty() || !player.exists())
+            return false;
+        const std::filesystem::path file = findPark(parksFolder(_target.savePath), player.name, world);
+        return !file.empty() && !readSave(file, out);
+    }
+
+    /**
+     * Keeps the park left, for the player's next time in its world, in
+     * their save folder if they have a file; a park lost to bankruptcy or
+     * the sack isn't kept, so the next is new (guessed).
+     */
+    void keepPark(const PlayerFile &player, const Park &park, const ParkScreen &screen) {
+        const std::filesystem::path folder =
+            _target.savePath.empty() || !player.exists() ? std::filesystem::path{} : parksFolder(_target.savePath);
+        if (park.bankrupt() || park.fired()) {
+            _kept.erase({player.name, park.folder()});
+            if (!folder.empty())
+                forgetParks(folder, player.name, park.folder());
+            return;
+        }
+        SavedGame kept;
+        kept.player = player.name;
+        kept.world = park.folder();
+        kept.mission = park.progress();
+        kept.day = park.day();
+        kept.park = park.saveState();
+        kept.screen = screen.saveState();
+        if (!folder.empty())
+            (void)tpw::keepPark(folder, kept);
+        _kept[{player.name, park.folder()}] = std::move(kept);
     }
 
     // The share price, golden tickets, rank and challenges as the park
@@ -237,6 +284,7 @@ private:
     GameTarget _target;
     audio::Mixer *_mixer = nullptr; // while the parks play, if the sound's on
     GameOptions _options;
+    std::map<std::pair<std::string, std::string>, SavedGame> _kept; // by player and world: this run's parks left
 };
 
 /**

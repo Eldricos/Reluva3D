@@ -839,8 +839,10 @@ void testParkWindows() {
     const int fee = park.admissionFee();
     gates.handle(at(EventType::kMouseDown, tpw::GateWindow::placeOf(tpw::GateWindow::Control::kPlus)), park);
     CHECK(park.admissionFee() == fee + 1);
-    gates.handle(at(EventType::kMouseDown, tpw::GateWindow::placeOf(tpw::GateWindow::Control::kDoor)), park);
+    // A new park's closed; the door opens it.
     CHECK(!park.parkOpen());
+    gates.handle(at(EventType::kMouseDown, tpw::GateWindow::placeOf(tpw::GateWindow::Control::kDoor)), park);
+    CHECK(park.parkOpen());
     CHECK(gates.handle(at(EventType::kMouseDown, tpw::GateWindow::placeOf(tpw::GateWindow::Control::kOk)), park) ==
               tpw::WindowResult::kClosed &&
           !gates.isOpen());

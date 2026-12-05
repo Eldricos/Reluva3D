@@ -16,6 +16,7 @@ namespace {
 constexpr char kMagic[8] = {'R', 'L', 'V', 'S', 'A', 'V', 'E', 0x1a};
 constexpr uint32_t kFileVersion = 1;
 constexpr const char *kSavesFolder = "saves";
+constexpr const char *kParksFolder = "parks";
 constexpr const char *kExtension = ".rsv";
 // A name or a state longer than these isn't one of ours.
 constexpr uint32_t kLongestText = 1024;
@@ -136,6 +137,41 @@ std::filesystem::path newSaveFile(const std::filesystem::path &folder) {
         if (!std::filesystem::exists(file, ec))
             return file;
     }
+}
+
+std::filesystem::path parksFolder(const std::filesystem::path &saveFolder) {
+    return saveFolder / kParksFolder;
+}
+
+std::filesystem::path findPark(const std::filesystem::path &folder, const std::string &player,
+                               const std::string &world) {
+    std::error_code ec;
+    for (const auto &entry : std::filesystem::directory_iterator(folder, ec)) {
+        if (entry.path().extension() != kExtension)
+            continue;
+        SavedGame save;
+        if (!readSave(entry.path(), save, true) && save.player == player && save.world == world)
+            return entry.path();
+    }
+    return {};
+}
+
+Error keepPark(const std::filesystem::path &folder, const SavedGame &park) {
+    std::filesystem::path file = findPark(folder, park.player, park.world);
+    return writeSave(file.empty() ? newSaveFile(folder) : file, park);
+}
+
+void forgetParks(const std::filesystem::path &folder, const std::string &player, const std::string &world) {
+    std::error_code ec;
+    std::vector<std::filesystem::path> gone;
+    for (const auto &entry : std::filesystem::directory_iterator(folder, ec)) {
+        SavedGame save;
+        if (entry.path().extension() == kExtension && !readSave(entry.path(), save, true) && save.player == player &&
+            (world.empty() || save.world == world))
+            gone.push_back(entry.path());
+    }
+    for (const std::filesystem::path &file : gone)
+        std::filesystem::remove(file, ec);
 }
 
 } // namespace reluva::tpw

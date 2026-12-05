@@ -62,6 +62,9 @@ void testNewPark(const std::filesystem::path &tmp) {
     Park park;
     CHECK(!park.load(files, "levels/science", 0));
     CHECK(park.cash() == 50000 && park.admissionFee() == 25 && park.visitors() == 0 && park.day() == 0);
+    // Closed till the player opens its gates.
+    CHECK(!park.parkOpen());
+    park.setParkOpen(true);
     // The type the settings leave out is a grandparent by its place, at the
     // children's pace.
     const std::vector<Park::VisitorType> &types = park.visitorTypes();
@@ -106,6 +109,7 @@ void testSeasons(const std::filesystem::path &tmp) {
     CHECK(!mountGame(files, tmp / "game", warnings));
     Park park;
     CHECK(!park.load(files, "levels/science", 0));
+    park.setParkOpen(true);
     CHECK(park.weather() == Park::Weather::kSnow);
     park.advance(Park::kDayMillis * (31 + 29)); // to 1 March 2000
     CHECK(park.day() == 60 && park.weather() == Park::Weather::kRain);
@@ -181,6 +185,7 @@ void testPaths(const std::filesystem::path &tmp) {
     CHECK(!mountGame(files, tmp / "game", warnings));
     Park park;
     CHECK(!park.load(files, "levels/science", 0));
+    park.setParkOpen(true);
     CHECK(park.prebuilt() && park.isPath({6, 1}) && park.ground({6, 2}) == Park::Ground::kQueue);
     CHECK(park.ground({4, 3}) == Park::Ground::kTaken && park.ground({6, 3}) == Park::Ground::kTaken);
     // Its queue followed from the entrance to the path: the piece by the
@@ -413,6 +418,7 @@ void testRiders(const std::filesystem::path &tmp) {
     CHECK(!mountGame(files, tmp / "game", warnings));
     Park park;
     CHECK(!park.load(files, "levels/science", 0));
+    park.setParkOpen(true);
     CHECK(park.points() == 1 && park.visitorTypes()[3].cash == 100 && park.visitorTypes()[3].excitement == 60);
     const int q = park.place(1101, 0, {"2N"}, true, {2, 2}, 0);
     CHECK(q >= 0 && park.queueOf(0) == q && park.points() == 4 && park.visitorsWanted() == 4);
@@ -516,6 +522,7 @@ void testConditions(const std::filesystem::path &tmp) {
     CHECK(!mountGame(files, tmp / "game", warnings));
     Park park;
     CHECK(!park.load(files, "levels/science", 0));
+    park.setParkOpen(true);
     CHECK(park.weather() == Park::Weather::kSnow && park.visitorsWanted() == 4); // half of 8
     CHECK(park.place(1201, 0, {"*2"}, false, {4, 3}, 0) == -1);
     const int shop = park.queueOf(0);
@@ -581,6 +588,7 @@ void testStaff(const std::filesystem::path &tmp) {
     CHECK(!mountGame(files, tmp / "game", warnings));
     Park park;
     CHECK(!park.load(files, "levels/science", 0));
+    park.setParkOpen(true);
 
     // Three janitors offered, at the average experience, paid 60% of what
     // it expects: 80 a fifth of the way up, 16, by 10 + 50 percent.
@@ -620,6 +628,7 @@ void testStaff(const std::filesystem::path &tmp) {
     // Far too dear to come in: they turn back at the booth, paying nothing.
     Park dear;
     CHECK(!dear.load(files, "levels/science", 0));
+    dear.setParkOpen(true);
     dear.setAdmissionFee(100);
     dear.advance(60000);
     CHECK(dear.visitors() == 0 && dear.cash() == 1000);
@@ -673,6 +682,7 @@ void testUpkeep(const std::filesystem::path &tmp) {
     CHECK(!mountGame(files, tmp / "game", warnings));
     Park park;
     CHECK(!park.load(files, "levels/science", 0));
+    park.setParkOpen(true);
     const int q = park.place(1101, 0, {"2N"}, true, {2, 2}, 0);
     CHECK(q >= 0 && park.layQueue(q, Park::pathRun({2, 2}, {2, 4})) == 1);
     CHECK(park.place(1401, 0, {"*"}, false, {5, 5}, 0) == -1);
@@ -819,6 +829,7 @@ void testResearch(const std::filesystem::path &tmp) {
     CHECK(!mountGame(files, tmp / "game", warnings));
     Park park;
     CHECK(!park.load(files, "levels/science", 0));
+    park.setParkOpen(true);
     const int q = park.place(1101, 0, {"2N"}, true, {2, 2}, 0);
     CHECK(q >= 0 && park.layQueue(q, Park::pathRun({2, 2}, {2, 4})) == 1);
     CHECK(park.place(1440, 0, {"*2"}, false, {5, 2}, 0) == -1);
@@ -934,6 +945,7 @@ void testFinance(const std::filesystem::path &tmp) {
     CHECK(!mountGame(files, tmp / "game", warnings));
     Park park;
     CHECK(!park.load(files, "levels/science", 0));
+    park.setParkOpen(true);
     auto toDay = [&](uint32_t day) {
         while (park.day() < day)
             park.advance(1000);
@@ -988,6 +1000,7 @@ void testFinance(const std::filesystem::path &tmp) {
     // one, and ends that the year was much the same.
     Park quiet;
     CHECK(!quiet.load(files, "levels/science", 0));
+    quiet.setParkOpen(true);
     const auto yearOn = [&quiet](uint32_t day) {
         while (quiet.day() < day)
             quiet.advance(1000);
@@ -1069,6 +1082,7 @@ void testMissions(const std::filesystem::path &tmp) {
     CHECK(!mountGame(files, tmp / "game", warnings));
     Park park;
     CHECK(!park.load(files, "levels/science", 0));
+    park.setParkOpen(true);
     CHECK(park.theme() == 1 && park.missions().size() == 4 && park.mission().number == 0);
     std::vector<Park::Message> messages;
     auto advance = [&](uint32_t ms) {
@@ -1161,6 +1175,15 @@ void testMissions(const std::filesystem::path &tmp) {
     CHECK(letter(2) && park.progress() == 3 && park.mission().number == -1);
     CHECK(park.themesOpened() == std::vector<int>{2});
 
+    // Kept as it was left and taken up again after Polar Zone's objective
+    // is done: the same park, its objective still elsewhere.
+    Park kept;
+    CHECK(!kept.load(files, "levels/science", 3));
+    CHECK(!kept.restoreState(park.saveState()) && kept.progress() == 3);
+    kept.setProgress(4);
+    CHECK(kept.progress() == 4 && kept.mission().number == -1 && kept.cash() == park.cash());
+    CHECK(kept.objects().size() == park.objects().size() && kept.day() == park.day());
+
     // The bulldozer takes up path, not bare land.
     CHECK(park.isPath({6, 4}) && park.removePath({6, 4}) && park.ground({6, 4}) == Park::Ground::kOpen);
     CHECK(!park.removePath({6, 4}) && !park.removePath({6, 5}));
@@ -1169,6 +1192,7 @@ void testMissions(const std::filesystem::path &tmp) {
     // on offer; no lake to research.
     Park later;
     CHECK(!later.load(files, "levels/science", 2));
+    later.setParkOpen(true);
     choices = later.projectChoices();
     CHECK(later.mission().number == 2 && chosen(1102) != choices.end() && chosen(1103) == choices.end() &&
           chosen(1703) == choices.end());
@@ -1224,6 +1248,7 @@ void testChallenges(const std::filesystem::path &tmp) {
     CHECK(!mountGame(files, tmp / "game", warnings));
     Park park;
     CHECK(!park.load(files, "levels/science", 0));
+    park.setParkOpen(true);
     CHECK(park.challenges().size() == 3 && park.challenges()[0].challenge.number == 3 &&
           park.challenges()[2].challenge.promotion == 2 && park.challenges()[2].challenge.tickets == 1);
     std::vector<Park::Message> messages;
@@ -1289,6 +1314,7 @@ void testChallenges(const std::filesystem::path &tmp) {
     // One more failure than the firing line allows: fired.
     Park doomed;
     CHECK(!doomed.load(files, "levels/science", 0));
+    doomed.setParkOpen(true);
     doomed.setChallengeRecord({}, 1);
     CHECK(doomed.failuresLeft() == 1);
     for (int d = 0; d < 3 && doomed.challenges()[0].status != Park::ChallengeStatus::kAvailable; ++d)
@@ -1352,6 +1378,7 @@ void testSpecialRides(const std::filesystem::path &tmp) {
     // Before the swamp's mission's done, Landfill isn't known.
     Park early;
     CHECK(!early.load(files, "levels/science", 0));
+    early.setParkOpen(true);
     const int q0 = early.place(1110, 0, {"2N"}, true, {2, 2}, 0);
     CHECK(q0 >= 0 && early.awaitsActivation(0) && !early.objects()[0].open);
     // Its hoarding, "F7" over its two cells from (2, 2): their top and
@@ -1370,6 +1397,7 @@ void testSpecialRides(const std::filesystem::path &tmp) {
 
     Park park;
     CHECK(!park.load(files, "levels/science", 1));
+    park.setParkOpen(true);
     CHECK(park.abilityDiscovered(11) && Park::abilityKind(11) == Park::StaffKind::kGardener &&
           Park::abilityKind(9) == Park::StaffKind::kGuard);
     const int q = park.place(1110, 0, {"2N"}, true, {2, 2}, 0);
@@ -1423,6 +1451,7 @@ void testSpecialRides(const std::filesystem::path &tmp) {
     // A new park of the player's has it open from the start.
     Park again;
     CHECK(!again.load(files, "levels/science", 1));
+    again.setParkOpen(true);
     CHECK(again.place(1110, 0, {"2N"}, true, {2, 2}, 0) >= 0 && again.awaitsActivation(0));
     again.setRidesActivated({1110});
     CHECK(!again.awaitsActivation(0) && again.objects()[0].open && again.hoardingPieces(0).empty());
@@ -1458,6 +1487,7 @@ void testAwards(const std::filesystem::path &tmp) {
     CHECK(!mountGame(files, tmp / "game", warnings));
     Park park;
     CHECK(!park.load(files, "levels/science", 0));
+    park.setParkOpen(true);
     const auto held = [&](Park::Award a) { return park.awards()[size_t(a)].held; };
 
     // An empty park holds none; the rides' awards aren't measured.
@@ -1558,6 +1588,7 @@ void testLand(const std::filesystem::path &tmp) {
 
     Park park;
     CHECK(!park.load(files, "levels/science", 0));
+    park.setParkOpen(true);
     CHECK(park.missions()[0].boundary.size() == 4 && park.missions()[0].newLand);
     CHECK(park.fence().empty() && park.fencePieces().empty());
     CHECK(park.owns({3, 5}) && !park.owns({4, 0}) && park.ground({5, 2}) == Park::Ground::kOutside);
@@ -1574,6 +1605,7 @@ void testLand(const std::filesystem::path &tmp) {
     // A park set up after it has the land from the start.
     Park later;
     CHECK(!later.load(files, "levels/science", 1));
+    later.setParkOpen(true);
     CHECK(later.owns({7, 0}) && later.owns({0, 0}));
 }
 
@@ -1605,6 +1637,7 @@ void testTracks(const std::filesystem::path &tmp) {
 
     Park park;
     CHECK(!park.load(files, "levels/science", 0));
+    park.setParkOpen(true);
     const Attractions::Attraction *karts = park.attractions().find(1150);
     CHECK(karts && karts->trackType == 1 && karts->vehicles == std::vector<std::string>{"gk_blue.md2"});
     CHECK(park.place(1150, 0, karts->shape, true, {8, 8}, 0) >= 0);
@@ -1681,6 +1714,7 @@ void testTracks(const std::filesystem::path &tmp) {
     // leaves the track.
     Park bridges;
     CHECK(!bridges.load(files, "levels/science", 0));
+    bridges.setParkOpen(true);
     CHECK(bridges.place(1150, 0, karts->shape, true, {8, 8}, 0) >= 0);
     CHECK(bridges.buildPath(Park::pathRun({0, 5}, {5, 5})) == 6);
     bridges.buildPath(Park::pathRun({6, 5}, {7, 5}));
@@ -1731,6 +1765,7 @@ void testRideExtras(const std::filesystem::path &tmp) {
 
     Park park;
     CHECK(!park.load(files, "levels/science", 0));
+    park.setParkOpen(true);
     CHECK(park.mood() == -1);
     CHECK(park.place(1101, 0, {"2N"}, true, {2, 2}, 0) >= 0);
     using Setting = Park::RideSetting;
@@ -1813,6 +1848,7 @@ void testSaving(const std::filesystem::path &tmp) {
     // A park played a while: a ride and its queue, a janitor, visitors.
     Park park;
     CHECK(!park.load(files, "levels/science", 0));
+    park.setParkOpen(true);
     const int q = park.place(1101, 0, {"2N"}, true, {2, 2}, 0);
     CHECK(q >= 0 && park.layQueue(q, Park::pathRun({2, 2}, {2, 4})) == 1);
     CHECK(park.hire(Park::StaffKind::kJanitor, 0) == Park::Hiring::kHired);
@@ -1832,6 +1868,7 @@ void testSaving(const std::filesystem::path &tmp) {
     // the same.
     Park again;
     CHECK(!again.load(files, "levels/science", 0));
+    again.setParkOpen(true);
     CHECK(!again.restoreState(saved));
     CHECK(again.saveState() == saved);
     CHECK(again.objects().size() == 1 && again.objects()[0].name == "Big Bot" && again.staff().size() == 1);
@@ -1859,6 +1896,22 @@ void testSaving(const std::filesystem::path &tmp) {
     CHECK(tpw::readSave(file, read));
     CHECK(!tpw::deleteSave(file) && tpw::listSaves(folder, "Tester").empty() && tpw::deleteSave(file));
 
+    // Each player's park kept a world, apart from their saves: kept again
+    // over itself, found by player and world, and gone with the player.
+    const std::filesystem::path parks = tpw::parksFolder(tmp / "saves");
+    CHECK(tpw::findPark(parks, "Tester", "levels/science").empty());
+    CHECK(!tpw::keepPark(parks, {"", "Tester", "levels/science", 0, 1, saved, {}}));
+    CHECK(!tpw::keepPark(parks, {"", "Tester", "levels/science", 0, park.day(), saved, {}}));
+    CHECK(!tpw::keepPark(parks, {"", "Tester", "levels/water", 0, 3, {}, {}}));
+    CHECK(!tpw::keepPark(parks, {"", "Someone", "levels/science", 0, 4, {}, {}}));
+    const std::filesystem::path kept = tpw::findPark(parks, "Tester", "levels/science");
+    CHECK(!kept.empty() && !tpw::readSave(kept, read) && read.day == park.day() && read.park == saved);
+    CHECK(tpw::listSaves(folder, "Tester").empty() && tpw::listSaves(parks, "Tester").size() == 2);
+    tpw::forgetParks(parks, "Tester");
+    CHECK(tpw::findPark(parks, "Tester", "levels/science").empty() &&
+          tpw::findPark(parks, "Tester", "levels/water").empty());
+    CHECK(!tpw::findPark(parks, "Someone", "levels/science").empty());
+
     // The options: the game's speed by Config.sam's default config, the
     // volumes by sound.sam's; kept and read back.
     writeText(data / "Config.sam", "Defaults.DefaultConfig 1\r\nConfig[1].DefaultGameSpeed 70\r\n");
@@ -1877,6 +1930,7 @@ void testSaving(const std::filesystem::path &tmp) {
     // Cut short, or another version, it's refused.
     Park broken;
     CHECK(!broken.load(files, "levels/science", 0));
+    broken.setParkOpen(true);
     CHECK(broken.restoreState(std::vector<uint8_t>(saved.begin(), saved.end() - 3)));
     std::vector<uint8_t> other = saved;
     other[0] = 99;

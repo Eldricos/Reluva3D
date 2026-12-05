@@ -138,6 +138,11 @@ public:
     int theme() const { return _theme; }
     /** The first mission not done: the player's objective, wherever it's played. */
     int progress() const { return _progress; }
+    /**
+     * Sets the player's objective, as their progress elsewhere has left it,
+     * in a park kept from before: its mission played here if it's here.
+     */
+    void setProgress(int progress);
     /** The themes the missions done here have opened. */
     const std::vector<int> &themesOpened() const { return _themesOpened; }
     /** Whether the last mission is done: the game's won. */
@@ -1592,7 +1597,7 @@ private:
     float _maxResearchAbility = 6;
     std::array<bool, kStaffKinds> _strikes{};
     std::vector<WageDemand> _demands;
-    bool _parkOpen = true;
+    bool _parkOpen = false; // a new park opens when the player opens its gates
     std::string _name;
     std::vector<Agency> _agencies;
     int _minExperience = 1000;

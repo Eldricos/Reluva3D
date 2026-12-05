@@ -131,6 +131,11 @@ checked on the frames where they change Reluva.
 - **A spring of rain** (`ch013`): Land of Invention rains from 1 March
   to about 1 June 2003 without a break
   ([weather.md](../systems/weather.md#its-chances)).
+- **A park kept per world** (`ch013` 5:20 to 6:15, 55:00): each with
+  its own money, clock and inbox, the player's golden tickets as they
+  are now; a new park starts closed, its gates opened from their window
+  ([players.md](../systems/players.md#a-park-kept-per-world),
+  [park.md](../systems/park.md)).
 - **Hiring** (`ch007` 0:52, `ch008` 2:11): nothing charged; the window
   closes and the new hire is dropped on the path by hand, which Reluva
   doesn't do yet ([staff.md](../systems/staff.md)).
@@ -147,9 +152,6 @@ Windows: none left of those whose layout Reluva guessed.
 
 Behaviours:
 
-- Each world's park is kept with its own money, clock and inbox (`ch013`
-  5:20 to 55:00); a new park starts closed, its gate opened from the
-  gates' window.
 - Coasters (`ch005`, `ch006`, `ch011`, `ch012`): their building, the
   supports' yellow areas, the first-person cab: for phase 10.
 - "Wilbur's Wind Rush", § 10,000 in Land of Invention's Buy Ride list,

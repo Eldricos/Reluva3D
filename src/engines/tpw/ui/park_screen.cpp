@@ -3139,6 +3139,7 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
         if ((park.bankrupt() || park.fired()) && !screen.messagesWaiting())
             return true;
         screen.hud().setResearchLab(park.hasResearchLab());
+        screen.hud().setParkOpen(park.parkOpen());
         if (choice == kCloseParkItem)
             park.setParkOpen(!park.parkOpen());
         // Locate Staff: the camera to each in turn.
