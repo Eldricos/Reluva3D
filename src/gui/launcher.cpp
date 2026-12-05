@@ -1818,11 +1818,12 @@ void Launcher::addGame(const DetectedGame &game, const std::string &path) {
         _duplicateTarget = existing;
         return;
     }
+    const auto before = _config;
     const auto removed = Config::engineSection("removed-targets");
     std::string name;
     for (const auto &[candidate, record] : _config.values(removed)) {
         const auto parts = decodeCollections(record);
-        if (maintenance::safeTarget(candidate) && !_config.hasSection(candidate) && parts.size() == 3 &&
+        if (maintenance::safeTarget(candidate) && !maintenance::targetTaken(_config, candidate, false) && parts.size() == 3 &&
             parts[0] == game.engineId && parts[1] == game.gameId && maintenance::sameFolder(parts[2], path)) {
             name = candidate;
             _config.unset(removed, candidate);
@@ -1830,9 +1831,10 @@ void Launcher::addGame(const DetectedGame &game, const std::string &path) {
         }
     }
     if (name.empty()) {
-        name = game.gameId;
-        for (int n = 2; _config.hasSection(name) || _config.has(removed, name); ++n)
-            name = game.gameId + "-" + std::to_string(n);
+        const auto base = maintenance::safeTarget(game.gameId) ? game.gameId : std::string("game");
+        name = base;
+        for (int n = 2; maintenance::targetTaken(_config, name); ++n)
+            name = base + "-" + std::to_string(n);
     }
 
     _config.set(name, "engine", game.engineId);
@@ -1841,10 +1843,12 @@ void Launcher::addGame(const DetectedGame &game, const std::string &path) {
     _config.set(name, "language", game.language);
     _config.set(name, "platform", game.platform);
     desktop::setInstallPath(_config, name, path, _libraryDir.parent_path());
-    if (Error err = _config.save())
+    if (Error err = _config.save()) {
+        _config = before;
         _status = err.message;
-    else
-        _status = "Added " + game.description;
+        return;
+    }
+    _status = "Added " + game.description;
     _selected = name;
     cacheGameIcon(name, path);
     _available[name] = true;
@@ -5041,10 +5045,20 @@ void Launcher::drawRemoveConfirmation() {
                     ImGui::EndPopup();
                     return;
                 }
+                // Leave a human-readable recovery record before detaching files.
+                std::ofstream record(recovery / "original-path.txt");
+                record << absolute.string() << '\n';
+                record.close();
+                if (!record) {
+                    fs::remove_all(recovery, ec);
+                    _status = "Cannot write uninstall recovery record.";
+                    ImGui::EndPopup();
+                    return;
+                }
                 fs::rename(absolute, recovery / "installation", ec);
                 if (ec) {
                     std::error_code cleanup;
-                    fs::remove(recovery, cleanup);
+                    fs::remove_all(recovery, cleanup);
                 }
             }
             if (ec) {
@@ -5067,7 +5081,7 @@ void Launcher::drawRemoveConfirmation() {
                 if (ec)
                     _status += "; recover installation from " + recovery.string();
                 else
-                    fs::remove(recovery, ec);
+                    fs::remove_all(recovery, ec);
             }
         } else {
             std::string cleanupWarning;
@@ -5075,7 +5089,7 @@ void Launcher::drawRemoveConfirmation() {
                 ec.clear();
                 fs::remove_all(recovery / "installation", ec);
                 if (!ec)
-                    fs::remove(recovery, ec);
+                    fs::remove_all(recovery, ec);
                 if (ec)
                     cleanupWarning = " Uninstall cleanup incomplete; remaining files at " + recovery.string();
             }

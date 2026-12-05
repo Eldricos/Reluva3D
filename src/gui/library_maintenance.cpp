@@ -196,6 +196,24 @@ bool safeTarget(const std::string &name) {
     return true;
 }
 
+bool targetTaken(const Config &config, const std::string &name, bool includeRemoved) {
+    auto fold = [](std::string value) {
+        for (char &c : value)
+            if (c >= 'A' && c <= 'Z')
+                c = static_cast<char>(c - 'A' + 'a');
+        return value;
+    };
+    const auto key = fold(name);
+    for (const auto &target : config.targets())
+        if (fold(target) == key)
+            return true;
+    if (includeRemoved)
+        for (const auto &[target, record] : config.values(Config::engineSection("removed-targets")))
+            if (fold(target) == key)
+                return true;
+    return config.hasSection(name);
+}
+
 bool sameFolder(const fs::path &a, const fs::path &b) {
     if (a.empty() || b.empty())
         return false;
@@ -415,7 +433,7 @@ Error importLibrary(Config &config, const fs::path &source, size_t &added, size_
             continue;
         }
         std::string name = target;
-        for (int i = 2; config.hasSection(name); ++i)
+        for (int i = 2; targetTaken(config, name); ++i)
             name = target + "-" + std::to_string(i);
         for (const auto &[key, value] : record.values(target))
             if (key != "import_owned" && key != "portable_path")

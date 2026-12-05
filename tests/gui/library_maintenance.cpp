@@ -453,6 +453,13 @@ void testNames(const fs::path &tmp) {
     CHECK(!maintenance::safeTarget("CoN"));
     CHECK(!maintenance::safeTarget("lpt1"));
     CHECK(!maintenance::safeTarget("reluva"));
+    Config config;
+    config.set("Mixed", "engine", "test");
+    config.set(Config::engineSection("removed-targets"), "Retired", "record");
+    CHECK(maintenance::targetTaken(config, "mixed"));
+    CHECK(maintenance::targetTaken(config, "RETIRED"));
+    CHECK(!maintenance::targetTaken(config, "RETIRED", false));
+    CHECK(!maintenance::targetTaken(config, "new-game"));
     CHECK(maintenance::overlaps(tmp, tmp / "child"));
     CHECK(!maintenance::overlaps(tmp / "one", tmp / "two"));
     fs::create_directory(tmp / "MixedCase");
