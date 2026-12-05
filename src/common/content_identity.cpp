@@ -235,7 +235,8 @@ Error decodeRegistry(const Config &config, std::vector<LocalModRecord> &records)
             record.metadata.folderName = config.get(section, "last_folder_name");
             record.metadata.nativeName = config.get(section, "last_native_name");
             try {
-                record.folder = std::filesystem::u8path(config.get(section, "folder"));
+                const auto folder = config.get(section, "folder");
+                record.folder = std::filesystem::path(std::u8string(folder.begin(), folder.end()));
             } catch (const std::filesystem::filesystem_error &) {
                 return Error::fail("Invalid local registry folder encoding");
             }
