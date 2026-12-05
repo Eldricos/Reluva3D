@@ -88,6 +88,12 @@ void testRegistryDomainRecovery(const std::filesystem::path &tmp) {
     CHECK(std::filesystem::exists(preserved));
     CHECK(!registry.recover(path));
     CHECK(registry.records().empty());
+    const auto folder = tmp / "recovery-copy";
+    std::filesystem::create_directory(folder);
+    std::string id;
+    CHECK(!registry.registerFolder("game", folder, "package", id));
+    CHECK(registry.records().size() == 1);
+    const auto record = registry.records().front();
     auto previous = path;
     previous += ".previous";
     CHECK(!registry.save());
@@ -100,10 +106,12 @@ void testRegistryDomainRecovery(const std::filesystem::path &tmp) {
     CHECK(previousResult.state == ConfigSaveState::kCommitted);
     CHECK(std::filesystem::file_size(previousResult.preservedPath) == kRegistryIniLimit + 1);
     CHECK(!registry.load(path));
-    CHECK(registry.records().empty());
+    CHECK(registry.records().size() == 1);
+    CHECK(registry.records().front() == record);
     std::filesystem::resize_file(path, kRegistryIniLimit + 1);
     CHECK(registry.load(path));
-    CHECK(registry.records().empty());
+    CHECK(registry.records().size() == 1);
+    CHECK(registry.records().front() == record);
     ConfigQuarantine oversized;
     CHECK(!LocalModRegistry::inspectQuarantine(path, ConfigRecoveryFile::kPrimary, oversized));
     CHECK(oversized.oversized());
