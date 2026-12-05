@@ -631,6 +631,7 @@ void testProfileDomainRecovery(const std::filesystem::path &tmp) {
     CHECK(previousInspection.size() == kProfileIniLimit + 1);
     const auto previousResult = Config::confirmQuarantineDetailed(previousInspection);
     CHECK(previousResult.state == ConfigSaveState::kCommitted);
+    CHECK(!std::filesystem::exists(previous));
     CHECK(std::filesystem::file_size(previousResult.preservedPath) == kProfileIniLimit + 1);
     CHECK(!readStoredContentProfile(root, profile.targetId, profile.profileId, profile));
     CHECK(profile.name == "Recovered and updated");
@@ -646,6 +647,7 @@ void testProfileDomainRecovery(const std::filesystem::path &tmp) {
     CHECK(oversized.size() == kProfileIniLimit + 1);
     const auto oversizedResult = Config::confirmQuarantineDetailed(oversized);
     CHECK(oversizedResult.state == ConfigSaveState::kCommitted);
+    CHECK(!std::filesystem::exists(path));
     CHECK(std::filesystem::file_size(oversizedResult.preservedPath) == kProfileIniLimit + 1);
 }
 
@@ -2715,7 +2717,7 @@ void testProfileLifecycle(const std::filesystem::path &tmp) {
     CHECK(!inspectStoredModReferences(tmp, choices.enabledMods.front(), references));
     CHECK(references.size() == 3);
     std::filesystem::path previous;
-    CHECK(!contentProfilePath(tmp, targetId, first.profileId, previous));
+    CHECK(!contentProfilePath(std::filesystem::absolute(tmp), targetId, first.profileId, previous));
     previous += ".previous";
     const auto savedPrevious = tmp / "saved-profile-previous.ini";
     std::filesystem::copy_file(previous, savedPrevious);
