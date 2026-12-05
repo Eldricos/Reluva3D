@@ -172,8 +172,10 @@ frame left the speed at 1):
   sends no marines while the ship's shield facing it holds, but keeps
   that range and fires on it from within 2 of it, as in a fight; once
   that facing is seen down it closes without firing and boards at 4,
-  even if the shield comes back, firing again only after marines have
-  gone. It closes as if on 2: closing on 4 itself slowed to the
+  even if the shield comes back, firing again only once marines could
+  be sent again, 600 frames on: a volley while they were at work
+  destroyed the freighter, its hull at 0.44 ("We just destroyed the
+  freighter we were supposed to infiltrate") *(confirmed)*. It closes as if on 2: closing on 4 itself slowed to the
   freighter's speed short of it, still at 5.2 after the facing had
   been down 1,150 frames, when the freighter, among the asteroids,
   was destroyed unfired on *(confirmed)*. Marines sent while it held didn't take Cuckoo's Egg's

@@ -544,7 +544,9 @@ std::vector<Pilot::Action> Pilot::boarding(uint64_t frame, const Battle::Object 
     steer(frame, player, *prize, prize->speed + kCatchUp * (range - station), out);
     if (unshielding) {
         // Not from closer: the volley that brings it down there destroys it.
-        if (std::fabs(range - station) <= kStandOff)
+        // Nor while marines sent are at work: a volley as they were destroyed
+        // Cuckoo's Egg's freighter, its hull at 0.44.
+        if (std::fabs(range - station) <= kStandOff && frame >= _beamAgain)
             fire(frame, player, *prize, out);
     } else if (range <= kBoardReach && frame >= _beamAgain) {
         _beamAgain = frame + kBoardRetry;

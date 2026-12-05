@@ -334,6 +334,8 @@ void testBoard() {
     writeFloat(f.cpu, prize + 0x34, 20.0f);
     const auto closed = fly(unshield, 200);
     CHECK(sent(closed) == std::make_pair(1, 1) && !pressed(closed, 'z'));
+    // Not fired on while the marines are at work, though the shield's up.
+    CHECK(!pressed(fly(unshield, 300), 'z'));
     // Taken and gone: the second isn't there, so it fights on.
     f.cpu.write32(kWorld + 0x30 + 4 * 1026, 0);
     CHECK(sent(fly(near, 400)) == std::make_pair(0, 0));
