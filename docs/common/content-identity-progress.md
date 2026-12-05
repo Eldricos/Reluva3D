@@ -1616,6 +1616,32 @@ as does the specific D3 source change inspection. These are
 selected diff observations rather than exhaustive historical proof.
 No functional changes or new CI execution evidence in this batch.
 
+### R1 historical traceability closure pass
+
+The remaining selected historical source diffs were inspected:
+
+| Decision | Commit | Concrete evidence |
+|---|---|---|
+| D3 | ecc15a35bff0, 98140bd6f4c1 | Windows ordinal comparison, macOS ASCII folding for missing suffixes, portable relative component validation and traversal/backslash refusal |
+| E5 | 0d8dc73805c1 | Compatible exact display-name hints retain manifestless state; single/multiple hints and incompatible exclusion fixtures |
+| E7 | 5c631dab6dcb, b3cc001bd40d | Main snapshot and target identity checks, migration and selected reservation conflicts, engine/game authority, stale and wrong-game refusal |
+
+All forty A-E decisions now have selected historical diff evidence
+in addition to the current-source and fixture index. This is not
+an exhaustive audit of every historical change. Group F remains
+process evidence and acceptance gating rather than functional code.
+
+Current mod_catalog.cpp readManifest resolves the absolute path
+and calls readContentFile(absolute, kManifestIniLimit, bytes).
+This confirms existing reader enforcement at the reviewed head.
+Corrected the portable field exclusion test to use its own named
+budget instead of the numerically identical dedicated profile limit.
+
+Remaining closure gates: execute the recent transfer and budget
+regressions, resolve any CI failures, record final candidate
+platform/style evidence, obtain explicit macOS and residual-risk
+disposition and owner acceptance. No R2 work or acceptance claim.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

@@ -76,7 +76,7 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(!readPortableContentProfile(path, loaded));
     CHECK(loaded == portable);
     Config exported;
-    CHECK(!exported.loadStrict(path, false, kProfileIniLimit, IniValueEncoding::kManaged));
+    CHECK(!exported.loadStrict(path, false, kPortableIniLimit, IniValueEncoding::kManaged));
     CHECK(!exported.has("portable", "target_id"));
     CHECK(!exported.has("portable", "profile_id"));
     CHECK(!exported.has("mod:0", "local_id"));
