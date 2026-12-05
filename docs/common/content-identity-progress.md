@@ -1933,6 +1933,19 @@ CI 47538373357 on 1d75763 was queued at inspection. The Windows
 exception in 47487979008 remains unresolved pending new evidence.
 No platform or owner acceptance is inferred.
 
+### R1 Windows diagnostic artifact retention
+
+Commit 4f889b8 retains CTest temporary logs as the
+windows-test-diagnostics artifact on Windows job failure.
+The existing full-suite test step remains unchanged.
+This supplements case-level logging and does not establish
+a successful native verification result.
+
+At inspection, CI 47538094688 on a79768c was in progress;
+47538469547 on 865a3a4 was queued. The last completed
+candidate evidence remains 47487979008, with one Windows
+suite exception. Further corrections require new evidence.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
