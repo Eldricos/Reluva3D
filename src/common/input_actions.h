@@ -111,7 +111,7 @@ BindingSnapshot acknowledgedBindings(const std::vector<Action> &actions, const B
 
 /** Identify newly introduced cross-action overlaps, including known device aliases. */
 std::set<std::string> newBindingConflicts(const std::vector<Action> &actions, const BindingSnapshot &before,
-                                         const BindingSnapshot &after, const BindingAliases &aliases);
+                                          const BindingSnapshot &after, const BindingAliases &aliases);
 
 /** Native adapters may expose only complete, losslessly representable actions. */
 class NativeBindingAdapter {
@@ -127,7 +127,7 @@ public:
 /** Store baseline metadata in the existing target section, never in inherited settings. */
 BindingSettings encodeBindingBaseline(const BindingSnapshot &snapshot);
 BindingSnapshot decodeBindingBaseline(const std::vector<Action> &actions, const BindingSettings &target,
-                                     std::set<std::string> &invalid);
+                                      std::set<std::string> &invalid);
 
 /** Launcher adapter writes only the target's explicitly authorized binding changes. */
 class LauncherBindingAdapter : public NativeBindingAdapter {

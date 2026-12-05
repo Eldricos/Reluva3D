@@ -132,8 +132,7 @@ Error Session::run() {
                 NativeKeyBindingAdapter adapter(_context.bindings);
                 return adapter.canApplyBindings(expected, changes);
             }
-            bool applyBindings(const input::BindingSnapshot &expected,
-                               const input::BindingSnapshot &changes) override {
+            bool applyBindings(const input::BindingSnapshot &expected, const input::BindingSnapshot &changes) override {
                 const auto before = _context.bindings;
                 NativeKeyBindingAdapter adapter(_context.bindings);
                 if (!adapter.applyBindings(expected, changes))

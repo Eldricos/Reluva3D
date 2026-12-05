@@ -14,4 +14,4 @@ bool valid(const Record &record);
 Record lookup(const std::string &engine, const std::string &id);
 /** Validate every compiled record and report invalid record identifiers. */
 std::string invalidRecords();
-}
+} // namespace reluva::metadata

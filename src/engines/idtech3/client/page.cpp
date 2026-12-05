@@ -194,8 +194,8 @@ bool saveConfig(PageContext &ctx) {
     if (ec)
         return false;
     const auto path = ctx.savePath / kConfigName;
-    const auto temp = path.string() + ".tmp-" +
-                      std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+    const auto temp =
+        path.string() + ".tmp-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
     std::ofstream out(temp, std::ios::binary | std::ios::trunc);
     out << text;
     out.close();

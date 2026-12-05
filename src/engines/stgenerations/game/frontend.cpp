@@ -70,9 +70,8 @@ Error Generations::startFrontEnd() {
             return Error::fail("Continue Game cannot be combined with a developer start");
         const int slot = resumeSlot(_options.resumeSave);
         const auto saves = localSaves(_system->saveDir());
-        if (slot < 0 || std::none_of(saves.begin(), saves.end(), [&](const auto &save) {
-                return save.id == _options.resumeSave;
-            }))
+        if (slot < 0 ||
+            std::none_of(saves.begin(), saves.end(), [&](const auto &save) { return save.id == _options.resumeSave; }))
             return Error::fail("Requested Generations save is unavailable or incompatible");
         return loadGameState(slot);
     }

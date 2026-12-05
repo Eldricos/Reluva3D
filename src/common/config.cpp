@@ -70,8 +70,8 @@ Error Config::save() const {
                 value.find_first_of("\r\n") != std::string::npos)
                 return Error::fail("Invalid configuration setting");
     }
-    const auto staging = _path.string() + ".tmp-" +
-                         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+    const auto staging =
+        _path.string() + ".tmp-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
     std::error_code ec;
     if (!std::filesystem::create_directory(staging, ec))
         return Error::fail("Cannot reserve configuration staging directory: " + staging);

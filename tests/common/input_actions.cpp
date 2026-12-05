@@ -81,8 +81,8 @@ void testBindingAuthority() {
     TestSyncStore native;
     launcher.values[key] = {"key:A"};
     native.values[key] = {"key:B"};
-    const auto comparison = input::bindingAuthorityBaseline(actions, launcher.values, native.values,
-                                                            input::BindingSyncAuthority::kNative);
+    const auto comparison =
+        input::bindingAuthorityBaseline(actions, launcher.values, native.values, input::BindingSyncAuthority::kNative);
     input::BindingSyncCoordinator sync;
     CHECK(sync.synchronize(actions, comparison, launcher, native, {}, true).status ==
           input::BindingSyncStatus::kApplied);

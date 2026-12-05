@@ -173,9 +173,12 @@ void testResumeCache(const fs::path &tmp) {
     b = a;
     b.savePath = tmp / "other";
     CHECK(!maintenance::sameSaveContext(a, b));
-    const auto saves = maintenance::normalizeSaves({
-        {"older", "Older", 1}, {"b", "B", 2}, {"a", "A", 2}, {"", "Empty", 5},
-        {"duplicate", "First", 9}, {"duplicate", "Second", 10}});
+    const auto saves = maintenance::normalizeSaves({{"older", "Older", 1},
+                                                    {"b", "B", 2},
+                                                    {"a", "A", 2},
+                                                    {"", "Empty", 5},
+                                                    {"duplicate", "First", 9},
+                                                    {"duplicate", "Second", 10}});
     CHECK(saves.size() == 3);
     if (saves.size() == 3)
         CHECK(saves[0].id == "a" && saves[1].id == "b" && saves[2].id == "older");
@@ -239,12 +242,12 @@ void testVersions() {
 
 void testReleaseResponses() {
     bool available = false;
-    CHECK(desktop::compareReleaseResponse("1.0", R"({"assets":[{"tag_name":"9.9"}],"tag_name":"v1.1.0"})",
-                                          available) == "Reluva v1.1.0 is available.");
+    CHECK(desktop::compareReleaseResponse("1.0", R"({"assets":[{"tag_name":"9.9"}],"tag_name":"v1.1.0"})", available) ==
+          "Reluva v1.1.0 is available.");
     CHECK(available);
-    for (const auto *body : {R"({"assets":[{"tag_name":"9.9"}]})", R"({"tag_name":"1.2","tag_name":"1.3"})",
-                             R"({"tag_name":3})", R"({"tag_name":"1.2",})", R"({"tag_name":"1.2"} trailing)",
-                             R"({"tag_name":"1.2","bad":[true,]})"}) {
+    for (const auto *body :
+         {R"({"assets":[{"tag_name":"9.9"}]})", R"({"tag_name":"1.2","tag_name":"1.3"})", R"({"tag_name":3})",
+          R"({"tag_name":"1.2",})", R"({"tag_name":"1.2"} trailing)", R"({"tag_name":"1.2","bad":[true,]})"}) {
         available = true;
         CHECK(desktop::compareReleaseResponse("1.0", body, available) ==
               "Invalid release response; see the releases page.");
@@ -362,13 +365,10 @@ private:
 void testDiscordSession() {
     using Mode = MockDiscord::Mode;
     using Status = discord::Status;
-    for (const auto &[mode, expected] : {
-             std::pair{Mode::kNormal, Status::kEnded},
-             std::pair{Mode::kReject, Status::kRejected},
-             std::pair{Mode::kDisconnect, Status::kUnavailable},
-             std::pair{Mode::kInvalidReady, Status::kUnavailable},
-             std::pair{Mode::kNoClear, Status::kClearUnconfirmed},
-             std::pair{Mode::kWriteFailure, Status::kUnavailable}}) {
+    for (const auto &[mode, expected] :
+         {std::pair{Mode::kNormal, Status::kEnded}, std::pair{Mode::kReject, Status::kRejected},
+          std::pair{Mode::kDisconnect, Status::kUnavailable}, std::pair{Mode::kInvalidReady, Status::kUnavailable},
+          std::pair{Mode::kNoClear, Status::kClearUnconfirmed}, std::pair{Mode::kWriteFailure, Status::kUnavailable}}) {
         std::atomic<bool> stop{false};
         std::atomic<Status> state{Status::kIdle};
         MockDiscord mock(stop, state, mode);
@@ -409,10 +409,8 @@ void testPresence() {
     CHECK(!discord::readyReply(R"({"cmd":"DISPATCH","evt":"READY"} trailing)"));
     CHECK(discord::activityReply(R"({"cmd":"SET_ACTIVITY","nonce":"7","nonce":"8"})", "7") ==
           discord::Reply::kUnrelated);
-    CHECK(discord::activityReply(R"({"cmd":"SET_ACTIVITY","nonce":"7",})", "7") ==
-          discord::Reply::kUnrelated);
-    CHECK(discord::activityReply(R"({"cmd":"SET_ACTIVITY","nonce":"7","evt":null})", "7") ==
-          discord::Reply::kAccepted);
+    CHECK(discord::activityReply(R"({"cmd":"SET_ACTIVITY","nonce":"7",})", "7") == discord::Reply::kUnrelated);
+    CHECK(discord::activityReply(R"({"cmd":"SET_ACTIVITY","nonce":"7","evt":null})", "7") == discord::Reply::kAccepted);
     CHECK(discord::activityReply(R"({"cmd":"SET_ACTIVITY","nonce":"8"})", "7") == discord::Reply::kUnrelated);
     CHECK(discord::activityReply(R"({"cmd":"SET_ACTIVITY","nonce":"7","evt":"READY"})", "7") ==
           discord::Reply::kUnrelated);
@@ -420,12 +418,10 @@ void testPresence() {
           discord::Reply::kUnrelated);
     CHECK(discord::activityReply(R"({"cmd":"SET_ACTIVITY","nonce":"7","evt":null,"evt":null})", "7") ==
           discord::Reply::kUnrelated);
-    CHECK(discord::activityReply(R"({"cmd":"OTHER","nonce":"7","evt":"ERROR"})", "7") ==
-          discord::Reply::kUnrelated);
+    CHECK(discord::activityReply(R"({"cmd":"OTHER","nonce":"7","evt":"ERROR"})", "7") == discord::Reply::kUnrelated);
     CHECK(discord::activityReply(R"({"cmd":"SET_ACTIVITY","evt":"ERROR","nonce":"7"})", "7") ==
           discord::Reply::kRejected);
-    CHECK(discord::activityReply(R"({"data":{"nonce":"7"},"cmd":"SET_ACTIVITY"})", "7") ==
-          discord::Reply::kUnrelated);
+    CHECK(discord::activityReply(R"({"data":{"nonce":"7"},"cmd":"SET_ACTIVITY"})", "7") == discord::Reply::kUnrelated);
     CHECK(discord::activityPayload(42, "Game", 0, false, "7").find("\"nonce\":\"7\"") != std::string::npos);
     discord::end();
     discord::end();
@@ -582,24 +578,26 @@ void testImport(const fs::path &tmp) {
 }
 } // namespace
 
-static const reluva::test::Suite kSuite("gui.unit.library_maintenance", {
-    {"verified copy", testCopy},
-    {"pause clock intervals", testPauseClock},
-    {"frame pacing and supported ranges", testFramePacer},
-    {"compiled game metadata", testMetadata},
-    {"responsive library geometry", testLibraryLayout},
-    {"cooperative pause gate", testPauseGate},
-    {"resume cache inputs and ordering", testResumeCache},
-    {"profile copy", testProfileCopy},
-    {"safe paths", testNames},
-    {"stable release versions", [](const fs::path &) { testVersions(); }},
-    {"release responses", [](const fs::path &) { testReleaseResponses(); }},
-    {"update scheduling", testUpdateSchedule},
-    {"Discord IPC payloads", [](const fs::path &) { testPresence(); }},
-    {"Discord session exchange", [](const fs::path &) { testDiscordSession(); }},
-    {"backup and restore", testRestore},
-    {"library import", testImport},
-    {"symbolic links", testLinks},
-    {"restore write failure", testRestoreWriteFailure},
-    {"configuration safety", testConfigSafety},
-});
+static const reluva::test::Suite
+    kSuite("gui.unit.library_maintenance",
+           {
+               {"verified copy", testCopy},
+               {"pause clock intervals", testPauseClock},
+               {"frame pacing and supported ranges", testFramePacer},
+               {"compiled game metadata", testMetadata},
+               {"responsive library geometry", testLibraryLayout},
+               {"cooperative pause gate", testPauseGate},
+               {"resume cache inputs and ordering", testResumeCache},
+               {"profile copy", testProfileCopy},
+               {"safe paths", testNames},
+               {"stable release versions", [](const fs::path &) { testVersions(); }},
+               {"release responses", [](const fs::path &) { testReleaseResponses(); }},
+               {"update scheduling", testUpdateSchedule},
+               {"Discord IPC payloads", [](const fs::path &) { testPresence(); }},
+               {"Discord session exchange", [](const fs::path &) { testDiscordSession(); }},
+               {"backup and restore", testRestore},
+               {"library import", testImport},
+               {"symbolic links", testLinks},
+               {"restore write failure", testRestoreWriteFailure},
+               {"configuration safety", testConfigSafety},
+           });

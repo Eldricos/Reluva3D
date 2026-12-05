@@ -29,7 +29,7 @@ struct InputEvent {
         kMouseMove, // to `mouse`
         kLeftDown,  // a click at `mouse`
         kRightDown,
-        kFocusLost,  // release pending gameplay input
+        kFocusLost, // release pending gameplay input
         kFocusGained,
     } type = kNone;
     uint32_t key = 0;

@@ -43,4 +43,4 @@ inline int gridColumns(float width, float scale) {
 inline float actionHeight(float height, float row, float desiredRows) {
     return std::max(1.0f, std::min(desiredRows * row, height - std::max(3.0f * row, height * 0.25f)));
 }
-}
+} // namespace reluva::layout

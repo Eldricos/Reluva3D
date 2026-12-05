@@ -11,7 +11,7 @@ const Record &records() {
     };
     return data;
 }
-}
+} // namespace
 Record parse(const std::string &text) {
     Record result;
     std::istringstream input(text);
@@ -46,8 +46,8 @@ bool valid(const Record &record) {
             return false;
     }
     const auto &status = record.at("compatibility");
-    if (status != "complete" && status != "playable" && status != "partial" &&
-        status != "experimental" && status != "detection_only" && status != "diagnostic" && status != "viewer_only")
+    if (status != "complete" && status != "playable" && status != "partial" && status != "experimental" &&
+        status != "detection_only" && status != "diagnostic" && status != "viewer_only")
         return false;
     const auto players = record.find("max_players");
     if (players != record.end() && !players->second.empty() &&
@@ -84,4 +84,4 @@ std::string invalidRecords() {
         }
     return result;
 }
-}
+} // namespace reluva::metadata

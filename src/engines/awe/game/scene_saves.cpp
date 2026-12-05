@@ -78,16 +78,17 @@ std::vector<SavedGameInfo> ScenePage::localSaves(const GameTarget &target) {
             continue;
         std::vector<uint8_t> data;
         SaveGame save;
-        if (!readAll(it->path(), data) || readSaveGame(data, save, game->saves.layout) ||
-            save.scene.empty() || save.location.empty())
+        if (!readAll(it->path(), data) || readSaveGame(data, save, game->saves.layout) || save.scene.empty() ||
+            save.location.empty())
             continue;
         const auto time = it->last_write_time(statusError);
         if (statusError)
             continue;
-        saves.push_back({id, save.description.empty() ? id : save.description,
-                         std::chrono::duration_cast<std::chrono::seconds>(
-                             (time - std::filesystem::file_time_type::clock::now()) +
-                             std::chrono::system_clock::now().time_since_epoch()).count()});
+        saves.push_back(
+            {id, save.description.empty() ? id : save.description,
+             std::chrono::duration_cast<std::chrono::seconds>((time - std::filesystem::file_time_type::clock::now()) +
+                                                              std::chrono::system_clock::now().time_since_epoch())
+                 .count()});
     }
     std::sort(saves.begin(), saves.end(), [](const auto &a, const auto &b) {
         return a.modified != b.modified ? a.modified > b.modified : a.id < b.id;

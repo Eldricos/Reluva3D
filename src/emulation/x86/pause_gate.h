@@ -25,8 +25,7 @@ public:
             return false;
         const auto deadline = std::chrono::steady_clock::now() + timeout;
         // Do not acknowledge a new request using the previous parked state.
-        if (!_requested && _parked &&
-            !_changed.wait_until(lock, deadline, [&] { return !_parked || _closed; }))
+        if (!_requested && _parked && !_changed.wait_until(lock, deadline, [&] { return !_parked || _closed; }))
             return false;
         if (_closed)
             return false;

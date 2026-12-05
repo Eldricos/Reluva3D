@@ -188,8 +188,9 @@ std::vector<SavedGameInfo> localSaves(const std::filesystem::path &saveRoot) {
         if (ec)
             continue;
         const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(
-                             (modified - std::filesystem::file_time_type::clock::now()) +
-                             std::chrono::system_clock::now().time_since_epoch()).count();
+                                 (modified - std::filesystem::file_time_type::clock::now()) +
+                                 std::chrono::system_clock::now().time_since_epoch())
+                                 .count();
         saves.push_back({id, name.empty() ? "Game " + std::to_string(slot + 1) : name, seconds});
     }
     std::sort(saves.begin(), saves.end(), [](const auto &a, const auto &b) {

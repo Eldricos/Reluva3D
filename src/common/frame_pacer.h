@@ -10,7 +10,10 @@ namespace reluva {
 class FramePacer {
 public:
     /** Clear the previous presentation boundary. */
-    void reset() { _last = 0; _valid = false; }
+    void reset() {
+        _last = 0;
+        _valid = false;
+    }
     /** Time to wait before the next presentation; zero means present now. */
     uint64_t wait(uint64_t now, int fps) const {
         if (!_valid || fps < 15 || fps > 360 || now < _last)
@@ -20,7 +23,11 @@ public:
         return elapsed < interval ? interval - elapsed : 0;
     }
     /** Record actual submission time after any limiter wait. */
-    void submitted(uint64_t now) { _last = now; _valid = true; }
+    void submitted(uint64_t now) {
+        _last = now;
+        _valid = true;
+    }
+
 private:
     uint64_t _last = 0;
     bool _valid = false;
@@ -30,8 +37,7 @@ private:
  * Reject unsupported low rates instead of silently slowing simulation.
  */
 inline int supportedFps(int requested, int minimum, int maximum) {
-    if (minimum < 15 || maximum < minimum || maximum > 360 ||
-        requested < minimum || requested > 360)
+    if (minimum < 15 || maximum < minimum || maximum > 360 || requested < minimum || requested > 360)
         return 0;
     return requested > maximum ? maximum : requested;
 }

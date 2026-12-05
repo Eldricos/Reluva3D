@@ -27,7 +27,16 @@ enum class Reply { kUnrelated, kAccepted, kRejected };
 /** Match only replies with the requested nonce. */
 Reply activityReply(const std::string &body, const std::string &nonce);
 /** Latest activity worker state, safe to query on the launcher thread. */
-enum class Status { kIdle, kConnecting, kUnavailable, kAwaitingActivity, kActive, kRejected, kEnded, kClearUnconfirmed };
+enum class Status {
+    kIdle,
+    kConnecting,
+    kUnavailable,
+    kAwaitingActivity,
+    kActive,
+    kRejected,
+    kEnded,
+    kClearUnconfirmed
+};
 /** Injectable IPC channel for a single connected session. */
 class SessionTransport {
 public:

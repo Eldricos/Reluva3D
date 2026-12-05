@@ -594,8 +594,7 @@ bool SdlSystem::waitForFocus(Event &out) {
         if (ev.type == SDL_EVENT_WINDOW_EXPOSED || ev.type == SDL_EVENT_WINDOW_RESIZED ||
             ev.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED || ev.type == SDL_EVENT_WINDOW_RESTORED)
             presentPausedFrame();
-        if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && ev.key.key == SDLK_F5 &&
-            (ev.key.mod & SDL_KMOD_CTRL)) {
+        if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && ev.key.key == SDLK_F5 && (ev.key.mod & SDL_KMOD_CTRL)) {
             returnToLauncher = true;
             break;
         }
@@ -781,8 +780,8 @@ bool SdlSystem::pollEvent(Event &out) {
     }
     if (_focusLostPending) {
         _focusLostPending = false;
-        if (_focusPauseAllowed &&
-            (_manualPaused || (_display.pauseOnFocusLoss && _window && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))))
+        if (_focusPauseAllowed && (_manualPaused || (_display.pauseOnFocusLoss && _window &&
+                                                     !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))))
             return waitForFocus(out);
         if (_manualPaused) {
             _manualPaused = false;

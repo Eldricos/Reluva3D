@@ -172,8 +172,9 @@ private:
                     return false;
                 for (int i = 0; i < 4; ++i) {
                     const char digit = _body[_pos++];
-                    const auto index = std::string_view("0123456789abcdef").find(
-                        digit >= 'A' && digit <= 'F' ? static_cast<char>(digit + 'a' - 'A') : digit);
+                    const auto index =
+                        std::string_view("0123456789abcdef")
+                            .find(digit >= 'A' && digit <= 'F' ? static_cast<char>(digit + 'a' - 'A') : digit);
                     if (index == std::string_view::npos)
                         return false;
                     code = code * 16 + static_cast<unsigned>(index);
@@ -490,8 +491,9 @@ std::string compareReleaseVersion(const std::string &installedVersion, const std
     if (!parseVersion(installedVersion, installed) || !parseVersion(tag, latest))
         return "Release version could not be compared; see the releases page.";
     available = latest > installed;
-    return available ? "Reluva " + tag + " is available."
-                     : latest == installed ? "Reluva is up to date." : "Installed build is newer than the stable release.";
+    return available             ? "Reluva " + tag + " is available."
+           : latest == installed ? "Reluva is up to date."
+                                 : "Installed build is newer than the stable release.";
 }
 
 std::string compareReleaseResponse(const std::string &installed, const std::string &body, bool &available) {
@@ -582,8 +584,8 @@ std::string checkUpdates(bool &available, bool &success) {
         return "Update service returned HTTP " + std::to_string(status);
     std::string tag;
     std::array<unsigned, 3> installed{}, latest{};
-    success = ReleaseResponse(body).read(tag) && parseVersion(RELUVA_BUILD_VERSION, installed) &&
-              parseVersion(tag, latest);
+    success =
+        ReleaseResponse(body).read(tag) && parseVersion(RELUVA_BUILD_VERSION, installed) && parseVersion(tag, latest);
     return compareReleaseResponse(RELUVA_BUILD_VERSION, body, available);
 #endif
 }
