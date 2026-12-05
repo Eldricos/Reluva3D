@@ -1212,6 +1212,75 @@ Disposition: passing candidate, not unconditional R1 acceptance.
 Preserve the source checkpoint; review residual limitations and
 complete exact traceability before requesting explicit closure.
 
+### R1 decision-level fixture cross-reference
+
+The following cross-reference uses the accepted R1 decision IDs and
+the source candidate a9e8259. I denotes tests/common/content_identity.cpp;
+P denotes tests/common/content_profile.cpp; T denotes testTransfer in
+tests/common/content_transfer.cpp. Named fixture functions exist in
+the candidate source. CI 2449 passed the native suites on Linux and
+Windows. Fixture association is a review locator, not proof that
+every assertion required by a decision was executed on both platforms.
+Source file locators identify implementation at the pinned candidate;
+short commit IDs identify known correction checkpoints, not necessarily
+the first introduction of every contract.
+
+| Decision | Implementation locator | Regression or process locator | Remaining scope / focus |
+|---|---|---|---|
+| A1 | content_identity.cpp; content_profile.cpp | I: testIdentity; P: testStoredProfiles | Stable identities |
+| A2 | 004fa0a; 5c631da | I: testBoundedIdentityAllocation; P: testProfileLifecycle; T | Allocation/reservations |
+| A3 | content_identity.cpp | I: testRegistryAssociations | R2/R3/R4 integration |
+| A4 | content_identity.cpp | I: testRegistryFolderDiagnostics | R2 diagnostics |
+| A5 | ea82c0b; c3c4b26 | I: testRegistryRemovalAndRelocation; T | Caller coordination |
+| A6 | content_identity.cpp | I: testRegistryRemovalAndRelocation | R6 fingerprints |
+| A7 | content_identity.cpp | I: testRegistryMetadata | R2 metadata integration |
+| A8 | content_identity.cpp; 67028ec | I: testRegistryAssociations; P: testMigration | Conditional real-data conversion |
+| B1 | config.cpp | P: testStrictConfig; testManagedEncoding | Managed INI |
+| B2 | content_limits.h; 070499e | P: testManagedLimits; T | R2 manifest integration |
+| B3 | config.cpp; b3cc001 | P: testStrictConfig; testRecoveryDomainValidation; T | R2/R3 capability semantics |
+| B4 | content_names.h; config.cpp | P: testManagedEncoding; I: testIdentity | R2 name matching |
+| B5 | content_profile.cpp; 070499e | P: testCheckedProfileActivation; testProfileLifecycle | R3 effective release |
+| B6 | 5c631da; db976d2 | P: testStoredProfiles; testCheckedProfileActivation | Phase 2 launcher |
+| B7 | 67028ec | P: testMigration | Phase 2 migration UI |
+| B8 | 5fdfb1d; a6382d6 | P: testProfileLifecycle; T | Phase 2 lifecycle UI |
+| C1 | config.cpp | P: testRecovery; testSaveTransaction | Previous generation |
+| C2 | config.cpp | P: testSaveFaults; testGenerationFaults; testPreparationOwnership | Publication |
+| C3 | f3bdc2a; 12a9885 | P: testProcessInterruption; testLockEntryReplacement; T | macOS pending |
+| C4 | config.cpp | P: testExactSnapshot; testGenerationIdentity; testUnifiedDomainRevision | Revision checks |
+| C5 | config.cpp | P: testRecoveryPreservation; testProfileDomainRecovery; I: testRegistryDomainRecovery | Phase 2 UI |
+| C6 | config.cpp | P: testExceptionalRecovery; testRecoveryLimitsAndLateQuarantine; testOversizedPreviousGeneration | Phase 2 UI |
+| C7 | bb4415b; config.cpp | P: testManagedPermissions; testWindowsManagedAccessSecurity; testExtendedMetadataRefusal | Platform limits |
+| C8 | 683b5e8; 12a9885 | P: testStageRecoveryInterruption; testMigration; T | Caller coordination |
+| D1 | f939e55 | P: testStorageLayout; testStorageRetention | Phase 2/R5 integration |
+| D2 | content_storage.h | P: testStorageBoundary; testStoragePreparation | R2/R5 inventory |
+| D3 | content_storage.h | P: testStorageBoundary; I: testRegistryFolderDiagnostics | Alias limits |
+| D4 | content_storage.h | P: testStorageLayout | Engine namespaces |
+| D5 | a6382d6; b3cc001 | P: testStorageRetention; testProfileLifecycle | Deletion eligibility only |
+| D6 | a499c33; 7dac0e5 | P: testStorageRetention | Engine recognition |
+| D7 | content_storage.h | P: testStorageLayout; testStorageRetention | Runtime cleanup |
+| D8 | content_profile.cpp; content_storage.h | P: testCheckedProfileActivation; testStorageLayout | Runtime enforcement |
+| E1 | content_transfer.cpp | T | Later feature fields |
+| E2 | content_identity.cpp; content_transfer.cpp | T; I: testRegistryMetadata | Last-known metadata |
+| E3 | content_transfer.cpp | T | R3 compatibility |
+| E4 | content_transfer.cpp | T | Explicit resolution |
+| E5 | content_transfer.cpp | T | R6 fingerprints |
+| E6 | 5fdfb1d; 683b5e8 | T | Draft lifecycle |
+| E7 | db976d2; 5c631da | T; P: testCheckedProfileActivation | R3/R6 authorization |
+| E8 | 7dac0e5; b3cc001 | T; P: testProfileLifecycle | Explicit update |
+| F1 | content-identity-progress.md | Correction checkpoints | Process |
+| F2 | content-system.md; this index | 48 rows | Exact historical commit attribution incomplete |
+| F3 | config.cpp | P: testSaveFaults; testPartialWritesAndPreservation; testStageRecoveryFailures | Failure injection |
+| F4 | tests/common/content_identity.cpp; content_profile.cpp; content_transfer.cpp | I/P/T suites | Permanent regression |
+| F5 | a9e8259; CI 2449 | 262/262 Linux and Windows | macOS skipped |
+| F6 | a9e8259 | CI 2449 style and functional jobs | R7 remaining compliance |
+| F7 | content-system.md | Later-package handoff | R2/R8 gates |
+| F8 | 5fe7489 | Acceptance report | Owner approval pending |
+
+All 48 rows now have named regression or process locators. Exact
+historical introduction commits and assertion-level coverage remain
+to be audited where source-only locators or the combined transfer
+fixture are used. No additional platform pass is claimed.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
