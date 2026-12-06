@@ -44,6 +44,13 @@ files are taken from an install the patch was put on):
 were. 1.04 changes only multiplayer: its `version.inf` says
 `SinglePlayerVersion=1.03`, `MultiPlyaerVersion=1.04` (so spelt).
 
+The force feedback effects are Immersion Studio files, `fffx/joystick/`,
+`fffx/ifeel/` and `fffx/zmouse/` `*.ifr`, only in 1.03's `assets2.pk3`.
+`forcecfg/light/*.fcf` and `forcecfg/dark/*.fcf`, in `assets0.pk3`, aren't
+force feedback but multiplayer's force power templates (a 23-character
+`forcepowers` value such as `7-1-331322000200003322`), which `ui.qvm` lists
+and saves (`ui_SaveFCF`) (seen not traced: the files and `ui.qvm`'s strings).
+
 `version.inf` beside them says version 1.02a for both. On the CD the game
 is in `GAMEDATA/GameData/` as plain files, the same files an install has;
 the cabinets beside it hold only the installer's own files.

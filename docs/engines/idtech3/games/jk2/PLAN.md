@@ -286,7 +286,9 @@ behind the DLL's own tables.
     `jk2-1.03/` and `jk2-1.04/`. Left: other languages, the Mac release.
 11. **Extras, once everything above is done and tested**: EAX
     environmental sound (`eagle/*.eal`) and force feedback
-    (`forcecfg/*.fcf`, which the original plays through `FFC10.dll`).
+    (`fffx/*.ifr`, which the original plays through `FFC10.dll` and, from
+    1.03, `IFC22.dll`). `forcecfg/*.fcf` are not force feedback but
+    multiplayer's force power templates, which its own menu code reads.
 
 ## Decisions
 
@@ -297,5 +299,5 @@ behind the DLL's own tables.
 | 2026-11-14 | Run the game's own code (the DLL in the x86 interpreter, the QVMs in the QVM interpreter), as with Elite Force | ICARUS, the effects system, navigation and the client game are all inside the DLL; the engine provides only what the executable did. Rewriting the game logic would be far larger and less faithful |
 | 2026-11-14 | Jedi Outcast's GPL source (Raven's 2013 release) as a guide only, never copied | It may be read to solve unknowns (as Jedi Academy's may), but Reluva's code stays all new (CONTRIBUTING.md). It's a guide to shapes and names: each table, call number and layout is checked against the retail 1.02a files (addresses in `jk2sp.exe`, `jk2mp.exe`, the QVMs' bytecode), since the release isn't 1.02a's code |
 | 2026-11-14 | Multiplayer before single player (phases 5-6 before 7-9) | Multiplayer has no scripts, so the basic gameplay (moving, weapons, the saber, force powers, Ghoul2's hits) can be tested in it before single player builds on it. Its QVMs' engine calls can be read from their bytecode, and the engine services they need (Ghoul2's calls, fonts, strings) are then there for the DLL, whose tables are harder to work out. Elite Force went the same way. Single player's menus come last because `jk2sp.exe` holds them, so they're Reluva's to write in full |
-| 2026-11-14 | EAX (`eagle/*.eal`) and force feedback (`forcecfg/*.fcf`) only after everything else is done and tested (phase 11) | The game plays the same without them, and neither is available through Reluva's `System` yet. Until then they're listed in KNOWN_DIFFERENCES.md |
+| 2026-11-14 | EAX (`eagle/*.eal`) and force feedback (`fffx/*.ifr`) only after everything else is done and tested (phase 11) | The game plays the same without them, and neither is available through Reluva's `System` yet. Until then they're listed in KNOWN_DIFFERENCES.md |
 | 2026-11-14 | Shader scripts' folder per game (`GameInfo::shaderDir`), not both folders for every game | Each original reads only its own (Elite Force `scripts/`, Jedi Outcast `shaders/`), so a mod's file in the other folder is ignored as the original ignores it |

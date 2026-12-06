@@ -57,8 +57,9 @@ Left for after the rest is done and tested (its phase 11):
 - **EAX environmental sound.** The original sets each level's EAX
   environments (`eagle/<map>.eal`) on sound cards that have it; Reluva will
   play the sound without them.
-- **Force feedback.** The original plays `forcecfg/*.fcf` effects on force
-  feedback joysticks (through `FFC10.dll`); Reluva won't.
+- **Force feedback.** Single player plays `fffx/*.ifr` effects (1.03 on)
+  on force feedback joysticks and mice (through `FFC10.dll`, and
+  `IFC22.dll` from 1.03); Reluva won't.
 
 ## Additions outside the game
 
