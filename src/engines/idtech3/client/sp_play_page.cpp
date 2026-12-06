@@ -1575,10 +1575,10 @@ void SpPlayPage::update(uint64_t nowMs) {
             if (_cinematic->crawl)
                 drawTextCrawl(nowMs - _cinematic->startMs);
             // The console over it, if it's open (one in a level leaves it).
-            if (!_ctx.game.spConsoleVersion.empty())
+            if (!consoleVersion().empty())
                 drawConsole(nowMs, float(nowMs - _startMs) / 1000.0f);
             std::fill(_overlay.pixels.begin(), _overlay.pixels.end(), 0);
-            if (_ctx.game.spConsoleVersion.empty() && _consoleOpen)
+            if (consoleVersion().empty() && _consoleOpen)
                 drawOwnConsole(_overlay, _console, (nowMs / 250) % 2 == 0);
             _renderer->endFrame(&_overlay);
             return;
@@ -1735,7 +1735,7 @@ void SpPlayPage::update(uint64_t nowMs) {
     }
     if (_ui)
         drawMenus(float(nowMs - _startMs) / 1000.0f);
-    if (!_ctx.game.spConsoleVersion.empty())
+    if (!consoleVersion().empty())
         drawConsole(nowMs, time);
     _timing.draw = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - drawStart).count();
     drawOverlay();
@@ -1894,10 +1894,16 @@ void SpPlayPage::closeConsole() {
     _consoleOpen = false;
 }
 
+const std::string &SpPlayPage::consoleVersion() const {
+    return _expansion && !_ctx.game.spExpansionConsoleVersion.empty() ? _ctx.game.spExpansionConsoleVersion
+                                                                      : _ctx.game.spConsoleVersion;
+}
+
 void SpPlayPage::drawConsole(uint64_t nowMs, float time) {
     // As jk2sp.exe's, which draws it as its multiplayer engine's does
-    // (console.md): dropped down over everything, or shut, the recent
-    // lines over the game while no menu has the keys.
+    // (console.md), or stvoy.exe's: dropped down over everything, or
+    // shut, the recent lines over the game (in Jedi Outcast, while no
+    // menu has the keys).
     const float speed = _cvars.find("scr_conspeed") ? _cvars.value("scr_conspeed") : 3.0f;
     const float frac = _console.slide(nowMs, _consoleOpen, speed);
     if (!_consoleShadersLoaded) {
@@ -1910,7 +1916,9 @@ void SpPlayPage::drawConsole(uint64_t nowMs, float time) {
     f.screenW = _frameW;
     f.screenH = _frameH;
     f.frac = frac;
-    f.version = _ctx.game.spConsoleVersion;
+    f.style = jedi() ? kJediOutcastConsole : kEliteForceSpConsole;
+    f.conAlpha = _cvars.find("conAlpha") ? _cvars.value("conAlpha") : f.style.conAlpha;
+    f.version = consoleVersion();
     f.lines = &_console.lines();
     f.scroll = _console.scroll();
     f.typing = _consoleOpen;
@@ -1920,9 +1928,10 @@ void SpPlayPage::drawConsole(uint64_t nowMs, float time) {
     f.fieldWidth = consoleFieldWidth();
     f.overstrike = _console.overstrike();
     f.cursorOn = ((nowMs >> 8) & 1) == 0;
-    _console.setWrapWidth(_frameW / 8 - 2);
-    if (!menusHaveKeys() && _game) {
-        const float notifyMs = 1000.0f * (_cvars.find("con_notifytime") ? _cvars.value("con_notifytime") : 3.0f);
+    _console.setWrapWidth(consoleLineWidth(f.style, _frameW));
+    if ((f.style.notifyOverMenus || !menusHaveKeys()) && _game) {
+        const float notifyMs =
+            1000.0f * (_cvars.find("con_notifytime") ? _cvars.value("con_notifytime") : f.style.notifySeconds);
         f.notify = _console.notify(nowMs, notifyMs);
     }
     _scene->drawMaterialPictures(consolePictures(f, _consoleShaders), 640, 480, time);
@@ -1930,7 +1939,7 @@ void SpPlayPage::drawConsole(uint64_t nowMs, float time) {
 
 void SpPlayPage::drawOverlay() {
     std::fill(_overlay.pixels.begin(), _overlay.pixels.end(), 0);
-    if (_ctx.game.spConsoleVersion.empty()) {
+    if (consoleVersion().empty()) {
         // Reluva's own console for a game whose original's isn't drawn:
         // open, over the top half; shut, the recent lines at the top.
         const bool blink = (_nowMs / 250) % 2 == 0;

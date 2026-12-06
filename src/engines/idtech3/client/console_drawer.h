@@ -5,6 +5,7 @@
 
 #include "engines/idtech3/client/scene.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -15,12 +16,35 @@
 namespace reluva::idtech3 {
 
 /**
- * The engine's console as Jedi Outcast's multiplayer engine draws it
- * (docs/engines/idtech3/games/jk2/systems/console.md): the console
- * dropped over the top of the screen, or the notify lines and the chat
- * being typed when it's shut.
+ * What differs between the games' consoles: Jedi Outcast's
+ * (docs/engines/idtech3/games/jk2/systems/console.md) and Elite Force's
+ * (docs/engines/idtech3/games/stvef/systems/console.md).
+ */
+struct ConsoleStyle {
+    std::array<float, 4> line{0.509f, 0.609f, 0.847f, 1}; // the line under it, and the version
+    std::array<float, 4> scrolledBack{1, 0, 0, 1};        // the carets standing for the newest line
+    bool xAdjust = true;                                  // each x moved on by 640 / the screen's width
+    int lineWidth = 0;                                    // characters to a printed line; 0: the screen's width / 8 - 2
+    bool bigChat = true;                                  // the chat line in big characters, not small
+    float notifySeconds = 3;                              // con_notifytime's default
+    float conAlpha = 0;           // conAlpha's default, the background's alpha over how open it is; 0: opaque
+    bool notifyOverMenus = false; // the notify lines and chat drawn while a menu has the keys
+};
+inline constexpr ConsoleStyle kJediOutcastConsole{};
+// stvoyHM.exe 1.2 (0x408740, 0x408590, 0x4081e0) and stvoy.exe 1.2's
+// and the Expansion's, which differ only in the notify time.
+inline constexpr ConsoleStyle kEliteForceConsole{{1, 1, 0, 1}, {1, 1, 0, 1}, false, 78, false, 5, 1.6f, true};
+inline constexpr ConsoleStyle kEliteForceSpConsole{{1, 1, 0, 1}, {1, 1, 0, 1}, false, 78, false, 3, 1.6f, true};
+
+/** The characters a printed line holds, wrapped. */
+int consoleLineWidth(const ConsoleStyle &style, int screenW);
+
+/**
+ * The engine's console as the original draws it: dropped over the top of
+ * the screen, or the notify lines and the chat being typed when it's shut.
  */
 struct ConsoleFrame {
+    ConsoleStyle style;
     int screenW = 640; // the frame, in pixels
     int screenH = 480;
     float frac = 0; // how much of the screen it covers: 0 shut, 0.5 open
@@ -41,6 +65,8 @@ struct ConsoleFrame {
     enum class Chat { kNone, kSay, kSayTeam } chat = Chat::kNone;
     std::string chatInput;
     size_t chatCursor = 0;
+    int chatWidth = 30; // characters of it shown
+    float conAlpha = 0; // the conAlpha setting (ConsoleStyle::conAlpha)
 };
 
 /** The shaders it's drawn with, as the renderer's materials. */

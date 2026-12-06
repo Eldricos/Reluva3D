@@ -1151,11 +1151,13 @@ void PlayPage::openTyping(Typing t, int32_t client, uint32_t key) {
     _input.releaseAll();
     _typing = t;
     _tellClient = client;
-    // The field as wide as the original's: Jedi Outcast's console as the
-    // screen's characters less 2 (jk2mp.exe 0x40c366: 98 at 800 x 600),
-    // Elite Force's 78; a chat line's 30, a team chat's 25.
-    const int console = _ctx.game.code == GameCode::kJediOutcast ? _frameW / 8 - 2 : 78;
-    _console.beginTyping(key, t == Typing::kConsole ? console : t == Typing::kSayTeam ? 25 : 30);
+    // The field as wide as the original's: the console's as the screen's
+    // characters less 2, set as the renderer starts (jk2mp.exe 0x40c366,
+    // stvoyHM.exe 0x40d87d: 98 at 800 x 600). Jedi Outcast's chat 30,
+    // team chat 25; Elite Force's 55 and 50, a tell 30 (0x407df0 on).
+    const bool jedi = _ctx.game.code == GameCode::kJediOutcast;
+    const int chat = t == Typing::kSayTeam ? (jedi ? 25 : 50) : t == Typing::kSay && !jedi ? 55 : 30;
+    _console.beginTyping(key, t == Typing::kConsole ? _frameW / 8 - 2 : chat);
     _ctx.sys.setTextInput(true);
 }
 
@@ -1729,6 +1731,8 @@ void PlayPage::drawConsole(uint64_t nowMs, float time) {
     f.screenW = _frameW;
     f.screenH = _frameH;
     f.frac = frac;
+    f.style = _ctx.game.code == GameCode::kJediOutcast ? kJediOutcastConsole : kEliteForceConsole;
+    f.conAlpha = _cvars.find("conAlpha") ? _cvars.value("conAlpha") : f.style.conAlpha;
     f.version = _ctx.game.consoleVersion;
     f.lines = &_console.lines();
     f.scroll = _console.scroll();
@@ -1739,18 +1743,21 @@ void PlayPage::drawConsole(uint64_t nowMs, float time) {
     f.fieldWidth = _console.fieldWidth();
     f.overstrike = _console.overstrike();
     f.cursorOn = ((nowMs >> 8) & 1) == 0;
-    _console.setWrapWidth(_frameW / 8 - 2);
-    // Over the game only while no menu (the game's or the client game's)
-    // has the keys.
+    _console.setWrapWidth(consoleLineWidth(f.style, _frameW));
+    // Over the game; in Jedi Outcast only while no menu (the game's or
+    // the client game's) has the keys, where Elite Force draws them over
+    // its menus (0x41231a).
     constexpr int32_t kMenuCatchers = 2 | 8;
     const bool menu = _menuOpen || (_cgame && (_cgame->catcher() & kMenuCatchers));
-    if (!menu) {
-        const float notifyMs = 1000.0f * (_cvars.find("con_notifytime") ? _cvars.value("con_notifytime") : 3.0f);
+    if (f.style.notifyOverMenus || !menu) {
+        const float notifyMs =
+            1000.0f * (_cvars.find("con_notifytime") ? _cvars.value("con_notifytime") : f.style.notifySeconds);
         f.notify = _console.notify(nowMs, notifyMs);
         if (_typing == Typing::kSay || _typing == Typing::kTell || _typing == Typing::kSayTeam) {
             f.chat = _typing == Typing::kSayTeam ? ConsoleFrame::Chat::kSayTeam : ConsoleFrame::Chat::kSay;
             f.chatInput = _console.field();
             f.chatCursor = _console.cursor();
+            f.chatWidth = _console.fieldWidth();
         }
     }
     _scene->drawMaterialPictures(consolePictures(f, _consoleShaders), 640, 480, time);

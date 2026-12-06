@@ -23,6 +23,14 @@ update the doc it comes from and remove it here.
   that curve again a ten-millionth of the way before the end. Whether
   the original prints it too isn't known.
 
+### The console
+
+- **Holomatch 1.1's version line** isn't known (no 1.1 `stvoyHM.exe` was
+  read); it's taken to be 1.2's, `ST:V HM v1.20`.
+- **The console as a whole** is drawn as the programs' code says, but
+  hasn't been compared with the original's screens
+  ([console.md](systems/console.md)).
+
 ### Single player
 
 - **Names.** The functions are named after Jedi Outcast's GPL source, by

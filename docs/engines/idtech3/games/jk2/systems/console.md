@@ -141,9 +141,9 @@ last thousand, each print stream keeping its unfinished line), the
 notify lines (the last four), the line being typed with its history and
 how far it's dropped down. `consolePictures` lays the console out as the 640 x 480 pictures above,
 and the Play page draws them after everything else in the frame, so a
-screenshot keeps them as the original's do. Games without
-`GameInfo::consoleVersion` (Elite Force so far) keep Reluva's own
-console.
+screenshot keeps them as the original's do. `ConsoleStyle` holds what
+Elite Force's draws differently
+([../../stvef/systems/console.md](../../stvef/systems/console.md)).
 
 The single-player Play page has the console too: what the game, the
 client game and the menus print, and Reluva's own messages (a save,
@@ -151,7 +151,7 @@ a load, a command's error); the console key opens it over the game or
 the menus, Esc or the key shuts it, and each line typed runs as the
 page's commands do (`map`, `save`, `load`, `echo`, `clear`... and the
 game's own). Drawn as jk2sp.exe's for Jedi Outcast
-(`GameInfo::spConsoleVersion`), Reluva's own for Elite Force. Seen
+(`GameInfo::spConsoleVersion`), as stvoy.exe's for Elite Force. Seen
 running in Reluva's window: dropped down over the main menu and over
 `kejim_post`, where `god` gets the game's answer.
 

@@ -17,6 +17,14 @@ GameInfo gameInfo() {
     g.demoExtensions = {".efdemo", ".dm_24"};
     g.code = GameCode::kEliteForce;
     g.multiplayerName = "Holomatch";
+    // As stvoyHM.exe 1.2 draws it (0x408866), and 1.0's; 1.1's isn't
+    // known, taken to be 1.2's. Single player's as 1.2's stvoy.exe and
+    // the Expansion's draw them (0x405141); 1.0's can't be read from its
+    // copy-protected program, so it keeps Reluva's own console.
+    g.consoleVersion = "ST:V HM v1.20";
+    g.patchConsoleVersions = {{"1.0", "ST:V HM v0.28"}};
+    g.spPatchConsoleVersions = {{"1.1", "ST:V EF v1.10"}};
+    g.spExpansionConsoleVersion = "ST:V EF v1.20";
     g.refEntity = kRefEntityLayout;
     g.spRefEntity = kSpRefEntityLayout;
     g.buttonAttack = 1;

@@ -281,6 +281,27 @@ static void testConsole() {
     p = consolePictures(f, shaders);
     CHECK(find(9, 0) != nullptr);
     CHECK(find(8, 16) != nullptr && find(10, 18) != nullptr && find(8, 16)->w == 16);
+
+    // Elite Force's: no x adjustment, the version and line yellow, the
+    // background faded by conAlpha while it moves, and the chat in small
+    // characters, the field after "say: ".
+    f.style = kEliteForceConsole;
+    f.conAlpha = 1.6f;
+    f.frac = 0.25f;
+    f.notify.clear();
+    f.chat = ConsoleFrame::Chat::kNone;
+    p = consolePictures(f, shaders);
+    CHECK(p.size() >= 2 && p[0].shader == 2 && std::abs(p[0].color[3] - 0.4f) < 1e-6f);
+    CHECK(p[1].color[0] == 1 && p[1].color[1] == 1 && p[1].color[2] == 0);
+    v = find(640 - 16, 120 - 24);
+    CHECK(v && v->color[2] == 0);
+    CHECK(find(8, 120 - 48) != nullptr);
+    f.frac = 0;
+    f.chat = ConsoleFrame::Chat::kSay;
+    p = consolePictures(f, shaders);
+    CHECK(find(8, 0) != nullptr && find(8, 0)->w == 8);
+    CHECK(find(5 * 8, 0) != nullptr && find(6 * 8, 0) != nullptr); // 'x', the cursor
+    CHECK(consoleLineWidth(kEliteForceConsole, 1280) == 78 && consoleLineWidth(kJediOutcastConsole, 1280) == 158);
 }
 
 static void testConsoleState() {

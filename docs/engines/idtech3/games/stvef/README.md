@@ -89,7 +89,7 @@ the start page, and **Esc** there leaves the viewer.
 |---|---|
 | This page | Using it: adding the game, the patch, the Expansion Pack, mods, and the pages |
 | [formats/](formats/) | [Map entities](formats/entities.md), as Elite Force's maps use them, and [the 1.2 patch](formats/patch.md) |
-| [systems/](systems/) | Its game code's interfaces ([single player's DLLs](systems/sp-interface.md), [the QVMs' system calls](systems/syscalls.md)), [the network protocol](systems/network.md), [joystick input](systems/input.md), [running single player's DLLs](systems/single-player.md) and [cinematics](systems/cinematics.md) |
+| [systems/](systems/) | Its game code's interfaces ([single player's DLLs](systems/sp-interface.md), [the QVMs' system calls](systems/syscalls.md)), [the network protocol](systems/network.md), [joystick input](systems/input.md), [running single player's DLLs](systems/single-player.md), [cinematics](systems/cinematics.md) and [the console](systems/console.md) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva deliberately differs from the original game |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What's assumed rather than confirmed |
 | [TESTING.md](TESTING.md) | What still needs playing |

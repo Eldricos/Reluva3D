@@ -219,15 +219,11 @@ confirmed are in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **Drawn approximately:** `rgbGen lightingDiffuse` uses vertex colours, and
   `alphaGen portal` and `entity` are opaque. See
   [shader.md](../../formats/shader.md).
-- **The console and its notify lines** (chat, messages at the top) are
-  drawn in Reluva's own small font over a plain dark band, not in the
-  original's console font (`gfx/2d/charsgrid_med`) over its `console`
-  shader. Screenshots keep them, as the original's do. To fix: Jedi
-  Outcast's console is drawn as its engine draws it
-  ([../jk2/systems/console.md](../jk2/systems/console.md)); Elite Force
-  needs the same read of `stvoyHM.exe`'s console routines (its sizes,
-  colours and version line, `ST:V HM v1.20`) and a
-  `GameInfo::consoleVersion` of its own.
+- **1.0's single-player console** and its notify lines are drawn in
+  Reluva's own small font over a plain dark band. 1.0's `stvoy.exe` is
+  wrapped by its copy protection, so its version line can't be read;
+  every other release's console is drawn as the original's
+  ([console.md](systems/console.md)).
 
 ### Holomatch and network play
 

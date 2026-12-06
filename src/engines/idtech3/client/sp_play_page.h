@@ -70,7 +70,12 @@ private:
     // The console's typing field: Jedi Outcast's as the screen's characters
     // less 2, as its renderer's start sets it (jk2sp.exe 0x4093f0: 98 at
     // 800 x 600); Elite Force's 78.
-    int consoleFieldWidth() const { return jedi() ? _frameW / 8 - 2 : 78; }
+    // As both games set it as the renderer starts (jk2sp.exe 0x4093f0,
+    // stvoy.exe 0x408981).
+    int consoleFieldWidth() const { return _frameW / 8 - 2; }
+    // The console's version line, the Expansion's where it has its own;
+    // empty: Reluva's own console.
+    const std::string &consoleVersion() const;
     // Whether the game has menus: Elite Force's DLL beside its game, or
     // Jedi Outcast's, which its engine runs.
     bool hasMenus() const { return !_uiDll.empty() || jedi(); }
@@ -126,7 +131,7 @@ private:
     void drawOverlay();
     // The console: what's printed, the line typed (the console key opens
     // it; Esc or the key again shuts it), drawn as the game's own where
-    // Reluva knows it (GameInfo::spConsoleVersion), else Reluva's own.
+    // Reluva knows it (consoleVersion), else Reluva's own.
     void consolePrint(const std::string &text);
     void report(const std::string &text); // a line of Reluva's own
     void openConsole(uint32_t key);       // `key`: the character of the key that opened it

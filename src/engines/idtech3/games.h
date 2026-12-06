@@ -82,6 +82,8 @@ struct GameInfo {
     // Release::singlePlayerPatch for single player's), where they differ.
     std::map<std::string, std::string> patchConsoleVersions;
     std::map<std::string, std::string> spPatchConsoleVersions;
+    // The Expansion Pack's single-player engine's, where it has its own.
+    std::string spExpansionConsoleVersion;
     // The single-player engine's version cvar (read only), and later
     // releases' by Release::singlePlayerPatch; empty: none.
     std::string spVersionCvar;

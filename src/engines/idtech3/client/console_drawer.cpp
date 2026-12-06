@@ -15,8 +15,6 @@ constexpr int kSmallH = 16;
 constexpr float kBig = 16; // in the 640 x 480 screen
 using Colour = std::array<float, 4>;
 constexpr Colour kWhite{1, 1, 1, 1};
-// The line under the console and its version (0x406477).
-constexpr Colour kLineColour{0.509f, 0.609f, 0.847f, 1};
 
 Colour codeColour(char code) {
     static const Colour kTable[8] = {{0, 0, 0, 1}, {1, 0, 0, 1}, {0, 1, 0, 1}, {1, 1, 0, 1},
@@ -123,6 +121,10 @@ FieldView fieldView(std::string_view text, size_t cursor, int widthInChars, int 
 
 } // namespace
 
+int consoleLineWidth(const ConsoleStyle &style, int screenW) {
+    return style.lineWidth > 0 ? style.lineWidth : screenW / kSmallW - 2;
+}
+
 std::vector<std::string> wrapConsoleLine(std::string_view text, int width) {
     std::vector<std::string> out;
     if (width < 1)
@@ -164,8 +166,10 @@ std::vector<Picture> consolePictures(const ConsoleFrame &f, const ConsoleShaders
     if (shaders.charSet < 0 || f.screenW <= 0 || f.screenH <= 0)
         return out;
     Painter paint(f, shaders, out);
-    const int width = f.screenW / kSmallW - 2;
-    const int xBase = int(paint.xAdjust()); // the original adds its scale to each x
+    const ConsoleStyle &style = f.style;
+    const int width = consoleLineWidth(style, f.screenW);
+    // Jedi Outcast adds its scale to each x; Elite Force's comes to 0.
+    const int xBase = style.xAdjust ? int(paint.xAdjust()) : 0;
     auto wrappedTail = [&](const std::vector<std::string> &src, size_t rows) {
         // The last `rows` lines once wrapped, oldest first.
         std::vector<std::string> tail;
@@ -187,12 +191,23 @@ std::vector<Picture> consolePictures(const ConsoleFrame &f, const ConsoleShaders
         }
         if (f.chat != ConsoleFrame::Chat::kNone) {
             const bool team = f.chat == ConsoleFrame::Chat::kSayTeam;
-            paint.bigString(8, float(v), team ? "say_team:" : "say:");
+            const char *prompt = team ? "say_team:" : "say:";
             const int skip = team ? 11 : 5;
-            const FieldView field = fieldView(f.chatInput, f.chatCursor, team ? 25 : 30, f.fieldScroll);
-            paint.bigString(float(skip) * kBig, float(v), field.shown);
-            if (f.cursorOn)
-                paint.bigString(float(skip + field.cursorAt) * kBig, float(v), f.overstrike ? "\v" : "\n");
+            const FieldView field = fieldView(f.chatInput, f.chatCursor, f.chatWidth, f.fieldScroll);
+            if (style.bigChat) {
+                paint.bigString(8, float(v), prompt);
+                paint.bigString(float(skip) * kBig, float(v), field.shown);
+                if (f.cursorOn)
+                    paint.bigString(float(skip + field.cursorAt) * kBig, float(v), f.overstrike ? "\v" : "\n");
+            } else {
+                // Elite Force's in small characters, the prompt white
+                // whatever its codes (0x4086c2, 0x40acd0).
+                for (int i = 0; prompt[i]; ++i)
+                    paint.small(8 + i * kSmallW, v, static_cast<unsigned char>(prompt[i]), kWhite);
+                paint.smallString(skip * kSmallW, v, field.shown);
+                if (f.cursorOn)
+                    paint.small((skip + field.cursorAt) * kSmallW, v, f.overstrike ? 11 : 10, kWhite);
+            }
         }
         return out;
     }
@@ -204,17 +219,23 @@ std::vector<Picture> consolePictures(const ConsoleFrame &f, const ConsoleShaders
     int y = int(f.frac * 480 - 2);
     if (y < 1)
         y = 0;
+    else if (f.conAlpha > 0 && f.frac != 1)
+        // Elite Force's fades in as it drops: its shader's alpha from
+        // the colour (alphaGen vertex), its rgb unused (0x4087a9).
+        paint.picture(0, 0, 640, float(y), shaders.console, {0, 0, 0, std::min(f.frac * f.conAlpha, 1.0f)});
     else
         paint.picture(0, 0, 640, float(y), shaders.console, kWhite);
-    paint.picture(0, float(y), 640, 2, shaders.white, kLineColour);
-    paint.smallString(f.screenW - int(f.version.size()) * kSmallW, lines - (kSmallH + kSmallH / 2), f.version,
-                      kLineColour);
+    paint.picture(0, float(y), 640, 2, shaders.white, style.line);
+    // The version as printed, its colour codes ignored.
+    for (size_t i = 0; i < f.version.size(); ++i)
+        paint.small(f.screenW - int(f.version.size() - i) * kSmallW, lines - (kSmallH + kSmallH / 2),
+                    static_cast<unsigned char>(f.version[i]), style.line);
 
     // The lines from the newest up, under a row of carets when scrolled back.
     int row = lines - kSmallH * 3;
     if (f.scroll > 0) {
         for (int x = 0; x < width; x += 4)
-            paint.small(xBase + (x + 1) * kSmallW, row, '^', {1, 0, 0, 1});
+            paint.small(xBase + (x + 1) * kSmallW, row, '^', style.scrolledBack);
         row -= kSmallH;
     }
     if (f.lines) {
