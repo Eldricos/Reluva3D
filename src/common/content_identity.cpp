@@ -326,8 +326,8 @@ ConfigRecoveryResult LocalModRegistry::confirmRecoveryDetailed(LocalModRecovery 
     if (inspection._path.empty())
         return {ConfigSaveState::kFailed, Error::fail("Registry recovery requires a current inspection"), {}};
     std::vector<LocalModRecord> validated;
-    auto result = inspection._snapshot.restoreBackupDetailed(inspection._path, "registry", {}, preservePrimary,
-                                                             fault, [&](const Config &file) {
+    auto result = inspection._snapshot.restoreBackupDetailed(inspection._path, "registry", {}, preservePrimary, fault,
+                                                             [&](const Config &file) {
                                                                  std::vector<LocalModRecord> records;
                                                                  if (Error e = decodeRegistry(file, records))
                                                                      return e;

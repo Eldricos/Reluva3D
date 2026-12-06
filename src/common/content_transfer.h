@@ -122,7 +122,8 @@ ConfigSaveResult writeContentImportDraftDetailed(const std::filesystem::path &ro
 Error materializeContentImportDraft(const std::filesystem::path &root, const ContentImportDraft &draft,
                                     std::string_view engine, std::string_view game,
                                     const std::vector<PortableModCandidate> &catalog, StoredContentProfile &out,
-                                    const ConfigSaveFault &reservationFault = {}, const ConfigSaveFault &profileFault = {},
+                                    const ConfigSaveFault &reservationFault = {},
+                                    const ConfigSaveFault &profileFault = {},
                                     const ConfigSaveFault &completionFault = {});
 
 /** Finalize using current target authority, including embedded migration
@@ -132,7 +133,8 @@ Error materializeTargetContentImportDraft(const Config &config, const std::strin
                                           const std::filesystem::path &root, const ContentImportDraft &draft,
                                           std::string_view engine, std::string_view game,
                                           const std::vector<PortableModCandidate> &catalog, StoredContentProfile &out,
-                                          const ConfigSaveFault &reservationFault = {}, const ConfigSaveFault &profileFault = {},
+                                          const ConfigSaveFault &reservationFault = {},
+                                          const ConfigSaveFault &profileFault = {},
                                           const ConfigSaveFault &completionFault = {});
 
 /** Explicitly replace the choices of an inspected existing profile.

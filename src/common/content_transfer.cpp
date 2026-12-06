@@ -623,8 +623,8 @@ Error materializeContentImportDraft(const std::filesystem::path &root, const Con
                                     const std::vector<PortableModCandidate> &catalog, StoredContentProfile &out,
                                     const ConfigSaveFault &reservationFault, const ConfigSaveFault &profileFault,
                                     const ConfigSaveFault &completionFault) {
-    return materializeImportDraft(root, draft, engine, game, catalog, out, reservationFault,
-                                  profileFault, completionFault, nullptr, {});
+    return materializeImportDraft(root, draft, engine, game, catalog, out, reservationFault, profileFault,
+                                  completionFault, nullptr, {});
 }
 
 Error materializeTargetContentImportDraft(const Config &config, const std::string &target,
@@ -633,8 +633,8 @@ Error materializeTargetContentImportDraft(const Config &config, const std::strin
                                           const std::vector<PortableModCandidate> &catalog, StoredContentProfile &out,
                                           const ConfigSaveFault &reservationFault, const ConfigSaveFault &profileFault,
                                           const ConfigSaveFault &completionFault) {
-    return materializeImportDraft(root, draft, engine, game, catalog, out, reservationFault,
-                                  profileFault, completionFault, &config, target);
+    return materializeImportDraft(root, draft, engine, game, catalog, out, reservationFault, profileFault,
+                                  completionFault, &config, target);
 }
 
 namespace {

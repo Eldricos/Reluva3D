@@ -1222,7 +1222,8 @@ Error inspectMutableTargetProfile(const Config &config, const std::string &targe
 
 ConfigSaveResult renameTargetContentProfile(const Config &config, const std::string &target,
                                             const std::filesystem::path &root, const StoredContentProfile &expected,
-                                            std::string_view name, StoredContentProfile &out, const ConfigSaveFault &fault) {
+                                            std::string_view name, StoredContentProfile &out,
+                                            const ConfigSaveFault &fault) {
     ConfigOperationLock lifecycle;
     if (Error e = acquireContentTargetLock(root, expected.targetId, lifecycle))
         return {ConfigSaveState::kFailed, std::move(e)};
@@ -1241,7 +1242,8 @@ ConfigSaveResult renameTargetContentProfile(const Config &config, const std::str
 namespace {
 
 ConfigSaveResult changeProfileRetirement(Config &config, const std::string &target, const std::filesystem::path &root,
-                                         const StoredContentProfile &expected, bool retire, const ConfigSaveFault &fault) {
+                                         const StoredContentProfile &expected, bool retire,
+                                         const ConfigSaveFault &fault) {
     const auto failed = [](Error error) { return ConfigSaveResult{ConfigSaveState::kFailed, std::move(error)}; };
     ConfigOperationLock lifecycle;
     if (Error e = acquireContentTargetLock(root, expected.targetId, lifecycle))
