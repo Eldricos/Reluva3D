@@ -1738,3 +1738,10 @@ completed intervals, backwards samples and resets. Reports have versioned
 begin/end markers for extraction from the application log. These are not
 separate exported files. The backend calls the handshake before suspending
 its clock/audio and after resuming them, so small advances are expected.
+
+F3 writes the same versioned text report to `testbed-diagnostics.txt` in
+Testbed's assigned save directory, using staged replacement. An existing
+report is replaced; no file is written if the save directory is unknown.
+The log records export success or failure. Report lines use real newline
+separators. Testbed restores its callback, audio, cursor and controller
+settings on destruction as well as normal exit.

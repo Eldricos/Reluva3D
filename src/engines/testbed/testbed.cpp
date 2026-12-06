@@ -7,6 +7,7 @@
 // switches between the system's pointer and a cursor of the game's own
 // (System::setMouseCursor).
 
+#include "common/save_replace.h"
 #include "engines/testbed/diagnostics.h"
 #include "graphics/cursor.h"
 #include "engines/engine.h"
@@ -29,15 +30,18 @@ constexpr double kPi = 3.14159265358979323846;
 
 class TestbedEngine : public Engine {
 public:
-    explicit TestbedEngine(System &system) : _sys(system) {}
+    TestbedEngine(System &system, const std::filesystem::path &savePath) : _sys(system), _savePath(savePath) {}
+
+    ~TestbedEngine() override { cleanup(); }
 
     Error run() override {
         if (Error err = _sys.initGraphics(kWidth, kHeight, PixelFormat::kCLUT8))
             return err;
-        _sys.setWindowTitle("Reluva - Testbed (Esc: back, Space: tone, C: cursor, F1: report, F2: reset)");
+        _sys.setWindowTitle("Reluva - Testbed (Esc: back, Space: tone, C: cursor, F1: report, F2: reset, F3: export)");
         _screen.create(kWidth, kHeight, PixelFormat::kCLUT8);
 
         const int rate = _sys.audioRate();
+        _cleanupNeeded = true;
         _sys.setJoystickEventPlayers(2);
         // Audio failing is not fatal for the testbed; it just stays silent.
         const Error audioError = _sys.startAudio([this, rate](int16_t *out, int frames) {
@@ -85,6 +89,8 @@ public:
                         reportDiagnostics();
                     else if (ev.key == key::kF2 && !ev.repeat)
                         resetDiagnostics();
+                    else if (ev.key == key::kF1 + 2 && !ev.repeat)
+                        reportDiagnostics(true);
                     break;
                 case EventType::kMouseMove:
                     _mouseX = ev.mouseX;
@@ -108,13 +114,22 @@ public:
         _sys.setPauseHandshake({});
         _sys.stopAudio();
         reportDiagnostics();
-        _sys.setJoystickEventPlayers(1);
-        _sys.setMouseCursor(nullptr);
+        cleanup();
         return Error::success();
     }
 
 private:
     using Clock = std::chrono::steady_clock;
+
+    void cleanup() {
+        if (!_cleanupNeeded)
+            return;
+        _sys.setPauseHandshake({});
+        _sys.stopAudio();
+        _sys.setJoystickEventPlayers(1);
+        _sys.setMouseCursor(nullptr);
+        _cleanupNeeded = false;
+    }
 
     void resetDiagnostics() {
         _wallStart = Clock::now();
@@ -184,7 +199,7 @@ private:
         const auto readiness = history.readyChanges;
         history.observe(connected, ready, instance, axes);
         if (changes != history.changes || readiness != history.readyChanges)
-            std::fprintf(stderr, "Testbed: player=%d role=%d connected=%d instance=%llu ready=%d\\n", player + 1,
+            std::fprintf(stderr, "Testbed: player=%d role=%d connected=%d instance=%llu ready=%d\n", player + 1,
                          role, int(history.connected), static_cast<unsigned long long>(history.instance),
                          int(history.ready));
     }
@@ -227,68 +242,83 @@ private:
         }
     }
 
-    void reportDiagnostics() {
+    void reportDiagnostics(bool exportFile = false) {
+        std::string report;
+        auto append = [&report](const char *format, auto... args) {
+            char line[1024];
+            const int length = std::snprintf(line, sizeof(line), format, args...);
+            if (length >= 0 && size_t(length) < sizeof(line))
+                report.append(line, size_t(length));
+        };
         const double wall = std::chrono::duration<double>(Clock::now() - _wallStart).count();
         const double game = double(_sys.getMillis() - _gameStart) / 1000;
         const auto audio = _audioFrames.load(std::memory_order_relaxed) - _audioStart;
         const double fps = _intervalSum > 0 ? 1000 * double(_intervals) / _intervalSum : 0;
-        std::fprintf(stderr, "Testbed: report_begin version=1\n");
-        std::fprintf(stderr,
+        append("Testbed: report_begin version=1\n");
+        append(
                      "Testbed: wall=%.3fs game=%.3fs frames=%llu fps=%.2f interval_ms min=%.3f max=%.3f "
-                     "audio_frames=%llu audio_rate=%d\\n",
+                     "audio_frames=%llu audio_rate=%d\n",
                      wall, game, static_cast<unsigned long long>(_frames), fps, _shortest, _longest,
                      static_cast<unsigned long long>(audio), _audioRate);
-        std::fprintf(stderr, "Testbed: focus_lost=%u focus_gained=%u repeats=%u held_keys=%zu held_mouse=%zu removed=%u\\n",
+        append("Testbed: focus_lost=%u focus_gained=%u repeats=%u held_keys=%zu held_mouse=%zu removed=%u\n",
                      _focusLost, _focusGained, _repeats, _heldKeys.size(), _heldMouse.size(), _removed);
-        std::fprintf(stderr,
+        append(
                      "Testbed: intervals_lt8=%u intervals_8_25=%u intervals_25_100=%u intervals_ge100=%u "
-                     "largest_wall_game_gap_ms=%.3f\\n",
+                     "largest_wall_game_gap_ms=%.3f\n",
                      _fast, _normal, _slow, _stall, _largestClockGap);
-        std::fprintf(stderr, "Testbed: key_down=%u key_up=%u mouse_down=%u mouse_up=%u\\n", _keyDown, _keyUp,
+        append("Testbed: key_down=%u key_up=%u mouse_down=%u mouse_up=%u\n", _keyDown, _keyUp,
                      _mouseDown, _mouseUp);
-        std::fprintf(stderr,
-                     "Testbed: pause_requests=%u completed=%u completed_wall_ms=%.3f game_ms=%llu audio_frames=%llu pending=%d\\n",
+        append(
+                     "Testbed: pause_requests=%u completed=%u completed_wall_ms=%.3f game_ms=%llu audio_frames=%llu pending=%d\n",
                      _pause.requests, _pause.completed, _pause.wallMs, static_cast<unsigned long long>(_pause.gameMs),
                      static_cast<unsigned long long>(_pause.audioFrames), int(_pause.pending));
         for (int player = 0; player < 2; ++player) {
             for (int role = 0; role < 3; ++role) {
                 const auto &history = _controllers[player][role];
-                std::fprintf(stderr,
-                             "Testbed: player=%d role=%d connection_changes=%u readiness_changes=%u ready_samples=%u\\n",
+                append(
+                             "Testbed: player=%d role=%d connection_changes=%u readiness_changes=%u ready_samples=%u\n",
                              player + 1, role, history.changes, history.readyChanges, history.samples);
                 if (history.samples != 0) {
                     for (size_t i = 0; i < history.axisCount; ++i)
-                        std::fprintf(stderr, "Testbed: player=%d role=%d axis=%zu min=%.3f max=%.3f\\n", player + 1,
+                        append("Testbed: player=%d role=%d axis=%zu min=%.3f max=%.3f\n", player + 1,
                                      role, i, history.minimum[i], history.maximum[i]);
                 }
             }
             GamepadState pad;
             if (!_sys.readGamepad(player, pad)) {
-                std::fprintf(stderr, "Testbed: player=%d disconnected\\n", player + 1);
+                append("Testbed: player=%d disconnected\n", player + 1);
                 continue;
             }
-            std::fprintf(stderr,
+            append(
                          "Testbed: player=%d instance=%llu ready=%d wheel=%d force=%d buttons=%08x "
-                         "axes=%.3f,%.3f,%.3f,%.3f,%.3f,%.3f clutch=%.3f pedals=%d shifter=%d\\n",
+                         "axes=%.3f,%.3f,%.3f,%.3f,%.3f,%.3f clutch=%.3f pedals=%d shifter=%d\n",
                          player + 1, static_cast<unsigned long long>(pad.deviceInstance), int(pad.inputReady),
                          int(pad.wheel), int(pad.forceFeedback), unsigned(pad.buttons), pad.axes[0], pad.axes[1],
                          pad.axes[2], pad.axes[3], pad.axes[4], pad.axes[5], pad.clutch, int(pad.pedals.connected),
                          int(pad.shifter.connected));
-            reportAuxiliary(player, "pedals", pad.pedals);
+            reportAuxiliary(append, player, "pedals", pad.pedals);
             reportAuxiliary(player, "shifter", pad.shifter);
         }
-        std::fprintf(stderr, "Testbed: report_end\n");
+        append("Testbed: report_end\n");
+        std::fwrite(report.data(), 1, report.size(), stderr);
+        if (exportFile) {
+            const auto bytes = std::span(reinterpret_cast<const uint8_t *>(report.data()), report.size());
+            if (_savePath.empty() || !replaceSaveFile(_savePath / "testbed-diagnostics.txt", bytes))
+                std::fprintf(stderr, "Testbed: diagnostic export failed\n");
+            else
+                std::fprintf(stderr, "Testbed: diagnostic export saved as testbed-diagnostics.txt\n");
+        }
     }
 
-    static void reportAuxiliary(int player, const char *role, const AuxiliaryInputState &aux) {
+    static void reportAuxiliary(auto &append, int player, const char *role, const AuxiliaryInputState &aux) {
         if (!aux.connected)
             return;
-        std::fprintf(stderr, "Testbed: player=%d role=%s instance=%llu ready=%d buttons=%08x axes=", player + 1,
+        append("Testbed: player=%d role=%s instance=%llu ready=%d buttons=%08x axes=", player + 1,
                      role, static_cast<unsigned long long>(aux.deviceInstance), int(aux.inputReady),
                      unsigned(aux.buttons));
         for (int i = 0; i < std::clamp(aux.axisCount, 0, 32); ++i)
-            std::fprintf(stderr, "%s%.3f", i == 0 ? "" : ",", aux.axes[i]);
-        std::fprintf(stderr, "\\n");
+            append("%s%.3f", i == 0 ? "" : ",", aux.axes[i]);
+        append("\n");
     }
 
     // Switches between the system's pointer and the testbed's own: an arrow
@@ -357,6 +387,8 @@ private:
     }
 
     System &_sys;
+    std::filesystem::path _savePath;
+    bool _cleanupNeeded = false;
     Surface _screen;
     Surface _plasma;
     int _mouseX = kWidth / 2;
@@ -397,8 +429,8 @@ public:
         return caps;
     }
 
-    std::unique_ptr<Engine> create(System &system, const GameTarget &) const override {
-        return std::make_unique<TestbedEngine>(system);
+    std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
+        return std::make_unique<TestbedEngine>(system, target.savePath);
     }
 };
 
