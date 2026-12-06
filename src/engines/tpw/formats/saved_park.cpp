@@ -55,6 +55,12 @@ constexpr size_t kNameChars = 32;
 // The bank's record, and its money after the tags.
 constexpr char kBankTag[] = "LDMTKNAB";
 constexpr size_t kBankCash = 0x14;
+// The park's record, and its clock in it: a Windows FILETIME, 100 ns since
+// 1601, the game's own dates beginning at 1 January 2000.
+constexpr char kParkTag[] = "LDMTKRAP";
+constexpr size_t kParkClock = 0x12B29;
+constexpr int64_t kFiletime2000 = 125911584000000000;
+constexpr int64_t kFiletimePerMs = 10000;
 constexpr uint8_t kPlainCell = 3;
 constexpr uint8_t kCellWithEntry = 7;
 // The first tagged section after the grid ("CTAE" backwards), its size
@@ -183,6 +189,13 @@ Error SavedPark::parse(const std::vector<uint8_t> &data) {
     const auto bank = std::search(after, _state.end(), kBankTag, kBankTag + std::strlen(kBankTag));
     if (bank != _state.end() && size_t(_state.end() - bank) >= kBankCash + 4)
         _cash = int32_t(le32(_state, size_t(bank - _state.begin()) + kBankCash));
+    const auto park = std::search(after, _state.end(), kParkTag, kParkTag + std::strlen(kParkTag));
+    if (park != _state.end() && size_t(_state.end() - park) >= kParkClock + 8) {
+        const size_t at = size_t(park - _state.begin()) + kParkClock;
+        const int64_t ticks = int64_t(uint64_t(le32(_state, at)) | uint64_t(le32(_state, at + 4)) << 32);
+        if (ticks >= kFiletime2000)
+            _clock = (ticks - kFiletime2000) / kFiletimePerMs;
+    }
     return Error::success();
 }
 

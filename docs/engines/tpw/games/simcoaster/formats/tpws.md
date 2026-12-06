@@ -185,15 +185,17 @@ and 3), the record's neighbours in a list, it seems *(guessed)*.
 | 0x24 | 4 | 47,375 again |
 | 0x2C | 4 | −2,625: 47,375 less 50,000, the settings' money |
 
-0x18 is the park's money: 50,000 in a new park, a new park's money
-*(confirmed)*, 1,265 less once the TV ride (§ 1,200) is bought with its
-queue, 37,584 once the coaster's track is laid *(inferred)*. 0x2C is
-the money less 52,625 in all seven saves *(confirmed)*: the money gained
-since the park began, carried on from the prebuilt park's −2,625, not
-started again, it seems *(inferred)*. 0x24 is the money too, but 25 and
-50 short in two saves, not worked out.
 | 0x30 | 32 × 8 | The loans on offer, below |
 | 0x130 | 4 | 7, not worked out |
+
+0x18 is the park's money, as the HUD shows it on each save loaded: §
+50,000, 50,050, 48,785, 48,115 and 37,584, all five *(confirmed)*;
+§ 1,265 less once the TV ride (§ 1,200) is bought with its queue
+*(inferred)*. 0x2C is the money less 52,625 in all seven saves
+*(confirmed)*: the money gained since the park began, carried on from
+the prebuilt park's −2,625, not started again, it seems *(inferred)*.
+0x24 is the money too, but 25 and 50 short in two saves, not worked
+out.
 
 A loan, 32 bytes:
 
@@ -276,8 +278,16 @@ squares of four cells, 61 bytes each: the square's first cell's x and
 y, its size (4, 4), then two floats and seven numbers, each after a
 zero byte, every one −999 in the prebuilt park, unset, it seems
 (statistics of the visitors there, perhaps) *(guessed)*. Then empty
-lists, and an 8-byte number most of the records have, 0x0001BF53EB256D40
-(a time, perhaps).
+lists, then six times, 8 bytes each, Windows' `FILETIME`s (100 ns from
+1601), the game's dates: 0x0001BF53EB256D40, which most of the records
+have, is 1 January 2000 00:00, the day a park opens. The fifth, 0x30
+before `TAGS`'s tag, is the park's clock *(inferred)*: 5 Jan 12:20,
+19 Jan 5:30, 26 Jan 8:20, 31 Jan 13:20 and 5 Feb 16:15 in the five saves,
+whose HUDs, a few seconds after each was loaded, show 8, 21 and 28 Jan, 2
+and 7 Feb: a day and a third to two and a half days on, at some 4.5
+seconds a day ([park.md](../systems/park.md)). The sixth, 12 Jan 7:52,
+from the save after the staff were hired on, not worked out; in the
+prebuilt park, 3 Jan 8:15 and 6:10, its clock the latter.
 
 ### The people
 
@@ -363,8 +373,8 @@ the coaster's *(confirmed)*. A shop's record is as long as a ride's,
 `SavedPark` (`src/engines/tpw/formats/saved_park.cpp`) reads a save's
 version, inflates its state and reads the grid (each cell's kind,
 flags, tile, what's built on it and fills it, its piece and angle) and
-the objects, the people (each one's role, place and name) and the
-bank's money. `Park` lays the prebuilt park's path, queue and objects
+the objects, the people (each one's role, place and name), the bank's
+money and the park's clock. `Park` lays the prebuilt park's path, queue and objects
 over a new park of the world it matches, an obstacle's cells taken as
 an object's are
 ([paths.md](../systems/paths.md)), and `ParkScreen` draws them.
@@ -375,8 +385,8 @@ while most of it is unknown ([reluva-saves.md](reluva-saves.md)).
 `reluva-tool tpw tpws-check <game folder> [save] [-objects]` reads the
 prebuilt park, or another save (in the game's Data, or a file), and
 says what's in its grid, how many objects it has (and, with `-objects`,
-lists them, and the staff), which world's it is, its money and its
-people; the game-files test runs it (`tpw.gamedata.saves`). The unit tests
+lists them, and the staff), which world's it is, its money, its people
+and its date; the game-files test runs it (`tpw.gamedata.saves`). The unit tests
 (`tpw.unit.formats`) read a save built in the test, and fail a cut one.
 
 ## Sources and checks
@@ -391,7 +401,8 @@ people; the game-files test runs it (`tpw.gamedata.saves`). The unit tests
   world's objects' settings and models' sizes; the bank's, challenges'
   and research projects' numbers set beside the general settings',
   `Challenges.sam`'s and each attraction's, field by field.
-- **How it was checked:** `tpws-check`: 16,384 cells read to the first
+- **How it was checked:** the money and dates against screenshots of each
+  save loaded (December 2026); `tpws-check`: 16,384 cells read to the first
   section, every tile the attribute map's; the path, queue and objects
   laid in a new park drawn beside the recording at 2:35: the robot left
   of the path beyond its cross-piece, the fountain right, the rocks where
@@ -404,7 +415,8 @@ people; the game-files test runs it (`tpw.gamedata.saves`). The unit tests
   taken, the park's, the staff's), the objects' other fields, the
   cells' other fields and their entries; the rides' slots; what
   `KARTFLY_` holds with a track laid.
-- The game's date: no field counts the days between the saves.
+- The clock as the game was saved, not some seconds after it was
+  loaded: a save's screenshot from just before saving would confirm it.
 - The coaster's track: where it's kept, and what the log's 0x44 steps
   are.
 - Whether every new park of Land of Invention starts from it, and what

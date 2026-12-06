@@ -53,7 +53,8 @@ inline Bytes makeAttributeMap(int width, int height, const Bytes &tiles) {
 // cells of kind 7), then the first tagged section, then `objects`' records:
 // each a number, a place in cells (8.8 fixed point) and an angle; then
 // `people`'s, each its tag, a place and a name; then the bank's with `cash`
-// when there's any. `cell` fills each cell's body, given (x, y).
+// and the park's with its clock at `clockMs` after 1 January 2000, when
+// there are any. `cell` fills each cell's body, given (x, y).
 struct SavedObject {
     uint16_t id;
     uint16_t x;
@@ -68,7 +69,7 @@ struct SavedPerson {
 };
 template<typename Fill>
 inline Bytes makeSavedPark(Fill cell, const std::vector<SavedObject> &objects = {},
-                           const std::vector<SavedPerson> &people = {}, int32_t cash = -1) {
+                           const std::vector<SavedPerson> &people = {}, int32_t cash = -1, int64_t clockMs = -1) {
     Bytes state(40, 0xcd);
     for (int y = 0; y < 128; ++y)
         for (int x = 0; x < 128; ++x) {
@@ -121,6 +122,16 @@ inline Bytes makeSavedPark(Fill cell, const std::vector<SavedObject> &objects = 
         state.insert(state.end(), tag.begin(), tag.end());
         state.resize(at + 0x134, 0);
         put32(state, at + 0x14, uint32_t(cash));
+    }
+    if (clockMs >= 0) {
+        put32(state, state.size(), 13);
+        const Bytes tag = toBytes("LDMTKRAP");
+        const size_t at = state.size();
+        state.insert(state.end(), tag.begin(), tag.end());
+        state.resize(at + 0x12b59, 0);
+        const uint64_t filetime = 125911584000000000ULL + uint64_t(clockMs) * 10000;
+        put32(state, at + 0x12b29, uint32_t(filetime));
+        put32(state, at + 0x12b2d, uint32_t(filetime >> 32));
     }
 
     Bytes stream{0x78, 0x9c};

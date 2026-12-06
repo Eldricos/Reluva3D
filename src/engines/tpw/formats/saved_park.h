@@ -16,8 +16,8 @@ namespace reluva::tpw {
  * A saved park (`.TPWS`), as SimCoaster's `Data/PreBuilt/prebuilt.TPWS`:
  * a header, then the park's state, deflated. Of the state only the park's
  * grid of cells is read (each cell's kind, its attribute map's tile, what's
- * built on it and how it's drawn), where its objects and people are, and
- * the bank's money. See docs/engines/tpw/games/simcoaster/formats/tpws.md.
+ * built on it and how it's drawn), where its objects and people are, the
+ * bank's money and the park's clock. See docs/engines/tpw/games/simcoaster/formats/tpws.md.
  */
 class SavedPark {
 public:
@@ -95,6 +95,11 @@ public:
     const std::vector<Object> &objects() const { return _objects; }
     /** The people, in the save's order. */
     const std::vector<Person> &people() const { return _people; }
+    /**
+     * The park's clock: milliseconds since 1 January 2000, the day its
+     * games begin; none without the park's record.
+     */
+    std::optional<int64_t> clock() const { return _clock; }
     /** The park's money, as the bank has it; none without the bank's record. */
     std::optional<int32_t> cash() const { return _cash; }
 
@@ -105,6 +110,7 @@ private:
     std::vector<Object> _objects;
     std::vector<Person> _people;
     std::optional<int32_t> _cash;
+    std::optional<int64_t> _clock;
 };
 
 } // namespace reluva::tpw

@@ -576,6 +576,17 @@ int cmdTpwsCheck(int argc, char **argv) {
                 md5.hexDigest().c_str());
     if (saved.cash())
         std::printf("cash %d, %zu visitors, %zu staff\n", *saved.cash(), visitors, saved.people().size() - visitors);
+    if (saved.clock()) {
+        constexpr int64_t kMinuteMs = 60000;
+        constexpr int64_t kDayMs = 24 * 60 * kMinuteMs;
+        static const char *const kMonths[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                              "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+        const int64_t ms = *saved.clock();
+        const reluva::tpw::Park::Date date = reluva::tpw::Park::dateOf(uint32_t(ms / kDayMs));
+        const int64_t minutes = ms % kDayMs / kMinuteMs;
+        std::printf("clock %d %s %d, %02d:%02d\n", date.day, kMonths[date.month], date.year, int(minutes / 60),
+                    int(minutes % 60));
+    }
     return 0;
 }
 

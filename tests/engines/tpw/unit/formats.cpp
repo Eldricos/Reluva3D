@@ -513,8 +513,8 @@ void testAttributeMap() {
 
 // A saved park: its version; its cells by (x, y), their tiles, what's
 // built on them and how it's drawn, those of kind 7 with an entry before;
-// its objects, one of them kept aside; a visitor and two staff, and the
-// bank; then cut short, and without its cells' end.
+// its objects, one of them kept aside; a visitor and two staff, the bank
+// and the park's clock; then cut short, and without its cells' end.
 void testSavedPark() {
     const Bytes data = tpw::testing::makeSavedPark(
         [](int x, int y, Bytes &body) {
@@ -534,7 +534,7 @@ void testSavedPark() {
         {{"LDMTSREP", 0x36ca, 0x0806, ""},
          {"LDMTDNAH", 0x2e00, 0x1960, "Dan Blackstone"},
          {"LDMTHCEM", 0x2e80, 0x1960, "Austin Ellis"}},
-        48785);
+        48785, (4 * 24 + 12) * 3600000LL + 20 * 60000);
     SavedPark saved;
     CHECK(!saved.parse(data));
     CHECK(saved.version() == "Test_1" && !saved.state().empty());
@@ -552,6 +552,7 @@ void testSavedPark() {
     CHECK(people.size() == 3 && people[1].role == Role::kHandyman && people[1].name == "Dan Blackstone");
     CHECK(people.size() == 3 && people[2].role == Role::kMechanic && people[2].x == 46.5f && people[2].y == 25.375f);
     CHECK(saved.cash() == 48785);
+    CHECK(saved.clock() == (4 * 24 + 12) * 3600000LL + 20 * 60000); // 5 January, 12:20
     CHECK(saved.parse(Bytes(data.begin(), data.end() - 2000)));
     CHECK(saved.parse(toBytes("TPWS")));
 }
