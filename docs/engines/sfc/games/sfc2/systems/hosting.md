@@ -772,6 +772,55 @@ lines (each script carries every empire's) give the orders:
   (`Uni_4Resolve`). Whether the real game's cruiser comes within 370
   on its own, and so whether its circle here is the game's or this
   host's, isn't known.
+- **The Grim Resolve** (`Uni_4Resolve`): offered after All Doors Must
+  Open. Its goals, from its text: drive a captured ISC freighter
+  loaded with anti-matter, FSPh-124, into the shipyards and destroy
+  them; then find the ISC base on the planet, "System 21x.5y III" at
+  (-100, -300), beam an infiltration team down and hail the base to
+  give it orders. Its script, loaded at 0xcc0000 as Doors' was
+  *(from the code)*:
+  - The comms menu with the freighter targeted gives Destruct (line
+    0x12); the science officer warns to be 30 away first (0x11:
+    "300,000km"), and "All Docks destroyed or captured. Primary
+    objective complete" (0x2d) comes with the last dock.
+  - The player's ship, told by the game that the deep scanners have
+    come on (its byte +0x18c, 0x10009740), says "Beginning scan..."
+    (0x41) after a pause (0x10002800), then checks once a second
+    (0x10002610): with its target the planet and under 10 from it,
+    "We have located the location of the ISC base on the planet"
+    (0x25). A transport onto the planet then puts the team in place
+    (0x10002840; lines 0x26 to 0x28 by the player's empire), and a
+    hail of the planet offers "Raid Data Banks" (0x29). The team's
+    end is either "they've found and killed the infiltration team"
+    (0x2b) or the data retrieved before they're caught (0x2a), with
+    "Secondary objective complete" (0x2e).
+- What was seen there *(seen, not traced)*: escorted by the pilot to
+  frame 150,300, the freighter steers itself into the yards (their
+  middle near (-150, 500)); the pilot then held, the target dropped
+  (`\`), the follow let go (the keypad's *), the battleship turned (the
+  keypad's +) and run out at full speed (S), and at 152,000 the
+  freighter targeted again and Destruct chosen from the comms menu
+  ((183, 114), then (85, 212)), more than 300 away: three docks and
+  CC-3 went. A fresh pilot from there fought CS-3 and the last dock,
+  gone by 172,111, then went for the planet. The planet has ten
+  photons. Fired on from 79 in to 17 from its middle, it didn't answer
+  until the ship came within about 0.2 of its surface (the range the
+  panel gives, 17 from the middle), and the ship was lost within 20
+  frames there; whether to the photons or to striking the planet isn't
+  known. Not fired on, it never fired: followed in (the keypad's *)
+  and stopped (A) at 6.4 from its surface, the deep scanners on (I)
+  gave "Beginning scan..." about 900 frames later and the base about
+  1,000 after that, the script's range then 0. The transporters (N),
+  the team's BEAM OUT icon (50, 427) and ENERGIZE (62, 380) sent
+  nobody from 6.4; from 4.4, "Infiltration team in place". The comms
+  menu then held only Raid Data Banks, at (85, 212): "Affirmative,
+  working", the data and the team lost, and the secondary objective
+  complete. The battle ended about 1,500 frames after the raid:
+  "Astounding Victory. A well fought mission. The ISC shipyards are in
+  flames, and we were able to gather some very useful information due
+  to our infiltration teams sacrifice", 300 prestige at 22:21, 15,826
+  after *(confirmed)*. The planet's photons armed once the base was
+  found (the target panel's "0-64") but weren't fired at 4.4.
 
 The enemies grow with the player's fleet: the mission matcher scores a
 mission by its enemies' BPV against the player's
