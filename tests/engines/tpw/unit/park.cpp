@@ -1525,7 +1525,11 @@ void testAwards(const std::filesystem::path &tmp) {
     CHECK(!held(Park::Award::kCleanestPark));
     CHECK(park.place(1440, 0, {"*2"}, false, {5, 1}, 0) == -1);
     CHECK(held(Park::Award::kCleanestPark) && !held(Park::Award::kMostDecoration));
+    // Held only once judged, on the 4th of a month.
+    CHECK(park.awardsHeld() == 0);
+    park.advance(3 * Park::kDayMillis);
     CHECK(park.awardsHeld() == 2 && park.statisticValue(6) == 2);
+    CHECK(park.awardsWon()[size_t(Park::Award::kCleanestPark)] && park.awardsWon()[size_t(Park::Award::kBestSecurity)]);
 
     // Half of two engineers trained.
     CHECK(park.hire(Park::StaffKind::kEngineer, 0) == Park::Hiring::kHired);
@@ -1535,8 +1539,9 @@ void testAwards(const std::filesystem::path &tmp) {
     CHECK(park.sendForTraining(engineer) == Park::Training::kSent);
     for (int t = 0; t < 200 && park.staffMember(engineer)->ability == 0; ++t)
         park.advance(1000);
-    CHECK(held(Park::Award::kBestStaffTraining) && park.awardsHeld() == 3);
-    CHECK(park.statisticValue(6) == 3);
+    CHECK(held(Park::Award::kBestStaffTraining));
+    park.judgeAwards();
+    CHECK(park.awardsHeld() == 3 && park.statisticValue(6) == 3);
 }
 
 void testLand(const std::filesystem::path &tmp) {

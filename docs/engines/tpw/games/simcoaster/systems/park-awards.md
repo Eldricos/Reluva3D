@@ -35,8 +35,17 @@ with the makers' comments:
 
 ### Held
 
-An award is held while the park measures up to its mark, counted afresh
-whenever it's asked for *(guessed)*. Reluva measures them so:
+The awards are judged once a month, not as the park changes
+*(inferred)*: the second recording's park won Fastest Go-kart Track on 4
+July 2001, though its go-kart track was whole by about 9 June (`ch012`
+4:58, 6:56), and Cleanest Park on 4 October (14:01); its water track,
+whole by 1 October (13:42), hadn't won Longest Water Ride on 5 October
+(14:34), but how long it was isn't counted. Both wins came on a month's
+4th day, so Reluva judges the awards then: each held till the next
+month's judging, as the park then measures up to its mark or not; one
+lost then is lost *(guessed)*. The window and the last mission count
+those held. The park held Best Security too, won before the recording
+picks it up. Reluva measures them so:
 
 - **Cleanest Park:** the path and queue cells with no litter on them, a
   percentage of all of them, once `HygieneMinParkSize` cells are covered
@@ -72,9 +81,8 @@ awards' order (`Award_ribbon01` to `08`, textures `awardtexture1` and
 `2` on, a gold "1" on a rosette of red, yellow, cyan, orange, white,
 green, magenta, blue), Cleanest Park's the third, cyan, as the
 recording's is. How long he holds it before it's thrown is *(inferred)*
-from one sighting. Reluva judges the awards once a day and flies the
-rosette of each newly held; those held as a park is put up or loaded
-aren't news. Whether one lost is announced isn't known; Reluva says
+from one sighting. Reluva flies the rosette of each award newly held
+at a judging; those held as a park is put up or loaded aren't news. Whether one lost is announced isn't known; Reluva says
 nothing.
 
 ### The window
@@ -93,17 +101,20 @@ time the window's opened after it's won *(guessed)*.
 
 ## In Reluva
 
-`Park::awards()` and `awardsHeld()` (`src/engines/tpw/park/awards.cpp`);
-a mission's statistic 6 is `awardsHeld()`. `ParkScreen` judges them
-daily; `PrizeShow` flies the rosettes, drawn by `Advisor::drawProp`;
+`Park::awards()` measures, `judgeAwards()` judges, on each month's 4th,
+and `awardsWon()` and `awardsHeld()` say what's held
+(`src/engines/tpw/park/awards.cpp`), kept in the park's saves; a
+mission's statistic 6 is `awardsHeld()`. `ParkScreen` notes the awards
+won each day; `PrizeShow` flies the rosettes, drawn by `Advisor::drawProp`;
 `AwardsWindow` draws the window. `reluva-tool tpw window-shot <game
 folder> <world folder> <out.png> awards` draws it over the park with the
 recording's three held, and prints each award's measure; `window-shot
 ... rosette -at <ms>` draws Cleanest Park's rosette so far into its
 flight. The unit
-tests (`tpw.unit.park`) win the decoration, security, hygiene and
-training awards on a world built in the test, and lose decoration as the
-park grows.
+tests (`tpw.unit.park`) measure up to the decoration, security,
+hygiene and training awards on a world built in the test, and fall short
+of decoration as the park grows; and hold none till they're judged on
+the 4th.
 
 ## Sources and checks
 
@@ -111,7 +122,8 @@ park grows.
   comments; `UITEXT.str`, `STAT_TITLES.str`; the missions' settings;
   the advisor's model and the UI's pieces; the second recording's frames
   at `ch012` 14:01 to 14:07 (8 a second) and 14:30 to 14:38 (3 a
-  second).
+  second); its HUD's dates as the rosettes fly (6:52 to 7:00, 13:56 to
+  14:04).
 - **How it was checked:** `window-shot awards` over Land of Invention's
   prebuilt park: its paths all clean, but too few cells covered to
   qualify; ten percent of them features. `window-shot awards` beside the
@@ -122,9 +134,10 @@ park grows.
 
 ## Open questions
 
-- How each award is measured: which cells count as the park's, whether
-  the measure is a record held against other parks, and how often it's
-  judged.
+- How each award is measured: which cells count as the park's, and
+  whether the measure is a record held against other parks.
+- Whether the awards are judged on every month's 4th, or every third
+  month's (both wins seen fit either); whether an award can be lost.
 - What `MinCellsOwned` and `MinCellsCovered` limit.
 - How the coasters' height and speed, the go-kart tracks' speed and the
   water rides' length are measured.

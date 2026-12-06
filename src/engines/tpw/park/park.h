@@ -1295,9 +1295,16 @@ public:
         int needed = 0;
         bool held = false;
     };
-    /** Each award as the park stands now. See docs/engines/tpw/games/simcoaster/systems/park-awards.md. */
+    /**
+     * Each award as the park measures now, `held` whether it measures up.
+     * See docs/engines/tpw/games/simcoaster/systems/park-awards.md.
+     */
     std::array<AwardStanding, kAwardCount> awards() const;
+    /** The awards the park holds, as judged on a month's 4th day; between, they stand. */
+    const std::array<bool, kAwardCount> &awardsWon() const { return _awardsWon; }
     int awardsHeld() const;
+    /** Judges the awards now, as each month's 4th day does: for tests and the tools. */
+    void judgeAwards();
     /**
      * The park's mood, as its thermometer shows it: its visitors' average
      * happiness, in percent ("Overall visitor happiness", UIHELPTEXT 336);
@@ -1482,6 +1489,7 @@ private:
         int waterLength = 50;
     };
     AwardRules _awardRules;
+    std::array<bool, kAwardCount> _awardsWon{};
     std::vector<int> _challengesWon;
     std::map<int, int> _challengeThemes; // each challenge's world, by number
     int _challengesFailed = 0;

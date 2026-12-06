@@ -121,8 +121,13 @@ std::array<Park::AwardStanding, Park::kAwardCount> Park::awards() const {
 }
 
 int Park::awardsHeld() const {
+    return int(std::count(_awardsWon.begin(), _awardsWon.end(), true));
+}
+
+void Park::judgeAwards() {
     const std::array<AwardStanding, kAwardCount> standing = awards();
-    return int(std::count_if(standing.begin(), standing.end(), [](const AwardStanding &a) { return a.held; }));
+    for (size_t i = 0; i < kAwardCount; ++i)
+        _awardsWon[i] = standing[i].held;
 }
 
 int Park::mood() const {

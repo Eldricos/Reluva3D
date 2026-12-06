@@ -925,17 +925,17 @@ void ParkScreen::advance(Park &park) {
     _ranTo = park.millis();
     _advisor.advance(ms);
     _prizes.advance(ms, _advisor);
-    // An award held today that wasn't yesterday flies its rosette; those
-    // held as the park's put up are only noted.
+    // An award won today that wasn't held yesterday flies its rosette;
+    // those held as the park's put up are only noted.
     if (int(park.day()) != _awardsDay) {
         _awardsDay = int(park.day());
-        const std::array<Park::AwardStanding, Park::kAwardCount> standing = park.awards();
-        for (size_t i = 0; i < standing.size(); ++i) {
-            if (standing[i].held && !_awardsHeld[i] && _awardsJudged) {
+        const std::array<bool, Park::kAwardCount> &won = park.awardsWon();
+        for (size_t i = 0; i < won.size(); ++i) {
+            if (won[i] && !_awardsHeld[i] && _awardsJudged) {
                 _prizes.award(i);
                 _newestAward = int(i);
             }
-            _awardsHeld[i] = standing[i].held;
+            _awardsHeld[i] = won[i];
         }
         _awardsJudged = true;
     }

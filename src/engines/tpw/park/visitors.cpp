@@ -931,6 +931,11 @@ void Park::newDay() {
     clearingDay();
     trackDay();
     challengeDay();
+    // The second recording's go-kart track won its award on 4 July, a month
+    // after it was whole; its clean park, on 4 October (ch012 6:56, 14:01).
+    constexpr int kAwardsDay = 4;
+    if (dateOf(_lastDay).day == kAwardsDay)
+        judgeAwards();
     const bool weatherDay = _lastDay % uint32_t(_rules.weatherDays) == 0;
     const bool wet = _weather == Weather::kRain || _weather == Weather::kStorm || _weather == Weather::kSnow;
     for (Visitor &v : _people) {
