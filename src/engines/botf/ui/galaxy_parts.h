@@ -59,20 +59,43 @@ constexpr int32_t kScrollDown = 1039;
 constexpr int32_t kScrollBar = 1040;
 constexpr int32_t kPanel = 1020; // the empire's panel's place
 
-// The panel's parts, one under another (measured on the screenshot): the
-// empire's information, the other empires' emblems, the task forces' bar,
-// and a row for each task force.
-constexpr int kEmblemsY = 90;
-constexpr int kTaskForcesY = 130;
-constexpr int kFirstRowY = 147;
+// The panel's parts, each under the one before, as tall as its layout (the
+// Federation's 90, 40 and 17 measured on its screenshot, the Cardassians'
+// 90, 45 and 26 on theirs): the empire's information, the other empires'
+// emblems, the task forces' bar, and a row for each task force.
 constexpr int kRowHeight = 40;
 constexpr int32_t kInfoText = 1018;
-constexpr int32_t kFirstEmblem = 1050; // 1050 + the empire's number; the player's has none
+// The emblems' four places, 1050 and 1052 to 1054 in every empire's layout,
+// filled with the other empires in race.rst's order, left to right; and
+// the boxes behind them (1055 to 1058, the Cardassians' cm_bblu.tga ...),
+// not drawn at the first turn.
+constexpr int32_t kEmblemPlaces[] = {1050, 1052, 1053, 1054};
+constexpr int32_t kEmblemBoxes[] = {1055, 1056, 1057, 1058};
 constexpr int32_t kRowIcon = 1036;
 constexpr int32_t kRowText = 1037;
-constexpr Color kLabelColor{247, 121, 33};
-constexpr Color kFigureColor{173, 227, 115};
-constexpr Color kTaskForceColor{99, 77, 181};
+// Each empire's text colours, Cardassians to Romulans, measured on its
+// first turn's screenshot (the brighter of each font's shades): the
+// labels' (the information's, "SYSTEM", the people's, the strip's), the
+// figures' (and the system's name) and the turn's (and the sector line's,
+// guessed for the others than the Federation).
+/** An empire's text colours on the galaxy screen. */
+struct Palette {
+    Color label;
+    Color figure;
+    Color turn;
+};
+constexpr Palette kPalettes[] = {{{255, 138, 66}, {90, 215, 140}, {74, 203, 189}},
+                                 {{247, 121, 33}, {173, 227, 115}, {24, 101, 189}},
+                                 {{165, 60, 231}, {255, 182, 255}, {239, 77, 66}},
+                                 {{123, 77, 189}, {156, 211, 115}, {123, 162, 214}},
+                                 {{33, 199, 90}, {222, 203, 255}, {156, 117, 255}}};
+inline const Palette &paletteOf(int empire) {
+    return kPalettes[empire >= 0 && empire < 5 ? empire : 1];
+}
+// The task forces' rows' words, by the player's empire, Cardassians to
+// Romulans: each the brighter of its font's two shades on the first turn's
+// screenshots.
+constexpr Color kTaskForceColors[] = {{0, 134, 165}, {99, 77, 181}, {214, 32, 66}, {239, 20, 24}, {0, 166, 156}};
 // The information's lines are 17 pixels apart, the font's 16 and one, and
 // the figures end 6 pixels short of the text box's right edge.
 constexpr int kLinePitch = 17;
@@ -88,7 +111,7 @@ constexpr int kShipResult = 5;
 // screenshot's; hm_tab32 is the same picture).
 constexpr int32_t kTaskForcesButton = 1028;
 constexpr int32_t kTaskForcesTab = 1029;
-constexpr const char *kTaskForcesTabPicture = "hm_tab22.tga";
+constexpr const char *kTaskForcesTabPicture = "m_tab22.tga"; // after the empire's letter: each empire's screenshot
 
 // The map, measured on screenshots of small galaxies (13 by 10 sectors),
 // zoomed out and in. Zoomed out, the sectors are 39 pixels square and the
@@ -115,14 +138,14 @@ constexpr Zoom kZooms[] = {{39, 7, -3, "maps.tga", "maps.tga", "i18.tga", 1, -1}
                            {61, 12, -8, "map.tga", "map.tga", "26.tga", 1, 1}};
 constexpr int kOutSector = kZooms[0].sector;
 
-constexpr Color kScannedGridColor{24, 73, 173}; // the dotted lines round what the scanners reach
-constexpr Color kNameColor{0, 251, 255};        // the empire's own systems'
-// Those of systems nobody holds; a Romulan system's in green (Romulus, in a
-// zoomed-in screenshot); the other empires' are taken to be the first
-// colour (guessed: none is seen).
+// The dotted lines round what the scanners reach, by the player's empire,
+// Cardassians to Romulans (each empire's first turn's screenshot).
+constexpr Color kScannedGridColors[] = {{156, 117, 255}, {24, 73, 173}, {255, 93, 57}, {173, 130, 107}, {90, 207, 140}};
+// A system's name in the colour of the empire holding it, Cardassians to
+// Romulans, whoever looks (each home system on its empire's screenshot,
+// Romulus also on the Federation's); a system nobody holds in orange.
+constexpr Color kSystemNameColors[] = {{107, 138, 181}, {0, 251, 255}, {231, 227, 0}, {231, 16, 0}, {0, 170, 16}};
 constexpr Color kOtherNameColor{255, 186, 57};
-constexpr Color kRomulanNameColor{0, 170, 16};
-constexpr int kRomulans = 4;
 constexpr Color kSelectedColor{247, 125, 0};
 // The empires' claims on the sectors the player has seen, measured on the
 // eleventh and thirty-third turns' screenshots: a dot on every other row
@@ -195,7 +218,11 @@ struct Range {
     Color color;
 };
 constexpr Range kRanges[] = {{1, {0, 255, 0}}, {2, {255, 255, 0}}, {5, {255, 0, 0}}};
-constexpr Color kTurnColor{24, 101, 189};
+// The long range by the player's empire, Cardassians to Romulans: 4 for
+// the Cardassians, Klingons and Romulans on their first turn's
+// screenshots, 5 for the Federation and the Ferengi. Where the game has it
+// isn't known.
+constexpr int kLongRanges[] = {4, 5, 5, 4, 4};
 
 // The strip under the map, for the selected sector: a system's planets
 // and star, or a stellar object, each turning; nothing for an empty sector.
@@ -217,7 +244,14 @@ constexpr int kPlanetsLeftMargin = 21;
 constexpr uint64_t kPlanetFrameMillis = 198;
 constexpr uint64_t kStarFrameMillis = GalaxyScreen::kFastestFrameMillis;
 constexpr uint64_t kStellarFrameMillis = 150;
-constexpr int kTitleNameX = 53; // the system's name, after "SYSTEM"
+// The system's name, after "SYSTEM" and a 10-pixel gap (the Federation's
+// at 53, "SYSTEM" 43 wide in human15.fnt).
+constexpr int kTitleNameGap = 10;
+// The strips' text, in the empire's own 15-point font whatever their
+// layouts name (the Ferengi's name cardsn20.fnt and human15.fnt, the
+// Romulans' romuln9.fnt; ferngi15.fnt and romuln15.fnt land on their
+// screenshots' pixels).
+constexpr const char *kStripFonts[] = {"cardsn15.fnt", "human15.fnt", "ferngi15.fnt", "klingn15.fnt", "romuln15.fnt"};
 constexpr int kStripLinePitch = 17;
 // The planets' classes' letters under them, by planet type (Sol's, Babel's
 // and Manark's planets; type 4's isn't seen, guessed): blue for a gas giant,
@@ -240,11 +274,14 @@ inline std::string titleCase(std::string s) {
             s[i] = char(s[i] - 'A' + 'a');
     return s;
 }
-// A planet's bonus, on its frame's top from its left edge: an energy bonus on a desert or volcanic
-// planet (bie.tga), a food bonus on an oceanic or terran one (bif1.tga),
-// as on every planet of Sol, Babel and Manark; and the system's dilithium
-// at its star's top-left corner (bid.tga, Sol's). Jungle planets' food is
-// taken to show too (guessed: none is seen).
+// A planet's bonus, on its frame's top from its left edge: a flare
+// (bie.tga) on a desert or volcanic planet with an energy bonus, or with a
+// food bonus in a system the player holds (Cardassia's three, with no
+// energy bonus, have it; Deneb I, the Bandi's, with the same bonuses,
+// hasn't); a plant (bif1.tga) on a jungle, oceanic or terran one with a
+// food bonus (Ferenginar's and Qo'nos' jungles have it), as on every
+// planet of Sol, Babel, Manark and the five home systems; and the
+// system's dilithium at its star's top-left corner (bid.tga, Sol's).
 constexpr const char *kEnergyIcon = "bie.tga";
 constexpr const char *kFoodIcon = "bif1.tga";
 constexpr const char *kDilithiumIcon = "bid.tga";
@@ -254,8 +291,8 @@ constexpr const char *kDilithiumIcon = "bid.tga";
 // times 0.64 rounded down. The other empires' are taken by their letters
 // (guessed).
 constexpr int kEmblemBrightness = 64;
-inline const char *bonusIcon(const SavedPlanet &p) {
-    if ((p.type == 2 || p.type == 7) && p.energyBonus > 0)
+inline const char *bonusIcon(const SavedPlanet &p, bool held) {
+    if ((p.type == 2 || p.type == 7) && (p.energyBonus > 0 || (held && p.foodBonus > 0)))
         return kEnergyIcon;
     if ((p.type == 4 || p.type == 5 || p.type == 6) && p.foodBonus > 0)
         return kFoodIcon;

@@ -74,8 +74,11 @@ bool GalaxyScreen::gridCorner(int &gx, int &gy) const {
         const int at = middle - s * sector;
         return std::clamp(at, std::min(first, last - sectors * sector), first);
     };
-    gx = place((x0 + x1) / 2, sx, x0, x1, g.width);
-    gy = place((y0 + y1) / 2, sy, y0, y1, g.height);
+    // The middle rounded down from the view's last pixel less one: Sol's
+    // 511 across, and the Cardassians', Ferengi's and Romulans' screenshots
+    // a pixel higher down than (first + last) / 2.
+    gx = place((x0 + x1 - 1) / 2, sx, x0, x1, g.width);
+    gy = place((y0 + y1 - 1) / 2, sy, y0, y1, g.height);
     return true;
 }
 
@@ -104,21 +107,24 @@ void GalaxyScreen::drawRanges(Surface &screen, int gx, int gy) const {
             for (const auto &[cx, cy] : _rangeCentres) {
                 const int dx = std::abs(x - cx);
                 const int dy = std::abs(y - cy);
-                if (std::max(dx, dy) + std::min(dx, dy) / 2 <= kRanges[r].sectors)
+                const int sectors = r + 1 == std::size(kRanges) ? kLongRanges[_empire] : kRanges[r].sectors;
+                if (std::max(dx, dy) + std::min(dx, dy) / 2 <= sectors)
                     return true;
             }
             return false;
         };
         for (int y = 0; y <= g.height; ++y)
             for (int x = 0; x <= g.width; ++x) {
-                // Along the galaxy's top edge, a pixel lower: inside the
-                // grid's line (both screenshots with a range reaching it).
+                // Along the galaxy's top edge, a pixel lower, and along its
+                // left edge, a pixel right: inside the grid's line (both
+                // screenshots with a range reaching the top, the
+                // Cardassians' reaching the left).
                 if (in(x, y) != in(x, y - 1) && x < g.width)
                     for (int k = 0; k <= sector; ++k)
                         put(screen, gx + x * sector + k, gy + y * sector + (y == 0 ? 1 : 0), kRanges[r].color);
                 if (in(x, y) != in(x - 1, y) && y < g.height)
                     for (int k = 0; k <= sector; ++k)
-                        put(screen, gx + x * sector, gy + y * sector + k, kRanges[r].color);
+                        put(screen, gx + x * sector + (x == 0 ? 1 : 0), gy + y * sector + k, kRanges[r].color);
             }
     }
 }
@@ -195,11 +201,11 @@ void GalaxyScreen::drawGrid(Surface &screen, int gx, int gy) const {
     for (int row = 0; row <= g.height; ++row)
         for (int x = std::max(gx, 0); x < std::min(gx + width, screen.w); ++x)
             if ((x - gx) % sector % 2 == 0 && (scanned((x - gx) / sector, row) || scanned((x - gx) / sector, row - 1)))
-                put(screen, x, gy + row * sector, kScannedGridColor);
+                put(screen, x, gy + row * sector, kScannedGridColors[_empire]);
     for (int col = 0; col <= g.width; ++col)
         for (int y = std::max(gy, 0); y < std::min(gy + height, screen.h); ++y)
             if ((y - gy) % sector % 2 == 0 && (scanned(col, (y - gy) / sector) || scanned(col - 1, (y - gy) / sector)))
-                put(screen, gx + col * sector, y, kScannedGridColor);
+                put(screen, gx + col * sector, y, kScannedGridColors[_empire]);
     // The stars and other objects the empire has seen, with the names of
     // those it has explored under them (the first turn shows Sol's, not its
     // neighbours'; the eleventh, every explored sector's). An object's
@@ -215,7 +221,6 @@ void GalaxyScreen::drawGrid(Surface &screen, int gx, int gy) const {
             std::string name;
             int mapX = 0;
             int mapY = 0;
-            bool own = false;
             int owner = -1;
             if (here.system >= 0) {
                 const SavedSystem &sys = g.systems[size_t(here.system)];
@@ -223,7 +228,6 @@ void GalaxyScreen::drawGrid(Surface &screen, int gx, int gy) const {
                 name = sys.name;
                 mapX = sys.mapX;
                 mapY = sys.mapY;
-                own = sys.controllingRace == _empire;
                 owner = sys.controllingRace;
             } else if (here.stellarObject >= 0) {
                 const SavedStellarObject &o = g.stellarObjects[size_t(here.stellarObject)];
@@ -246,9 +250,8 @@ void GalaxyScreen::drawGrid(Surface &screen, int gx, int gy) const {
             const int spare = picture->w - 1 - font->measure(name);
             const int nameX = x + (spare - (spare < 0 && spare % 2 != 0 ? 1 : 0)) / 2;
             font->drawInColor(screen, nameX, y + picture->h, name,
-                              own                  ? kNameColor
-                              : owner == kRomulans ? kRomulanNameColor
-                                                   : kOtherNameColor);
+                              owner >= 0 && owner < int(std::size(kSystemNameColors)) ? kSystemNameColors[owner]
+                                                                                      : kOtherNameColor);
         }
     // The selected system: an orange square just inside its sector's lines,
     // under the ranges (at the galaxy's top edge, the range covers its top).

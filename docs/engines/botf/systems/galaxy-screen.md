@@ -1,6 +1,6 @@
 # Star Trek: Birth of the Federation: the galaxy screen
 
-> **Status:** partial · **Code:** `src/engines/botf/ui/galaxy_*.cpp` · **Checked against:** screenshots of the English retail game at a new game's first turn, and at a second game's eleventh, as the Federation on small galaxies · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/botf/ui/galaxy_*.cpp` · **Checked against:** screenshots of the English retail game at a new game's first turn, and at a second game's eleventh, as the Federation on small galaxies; and of each other empire's first turn · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -31,7 +31,8 @@ to come.
 | 1026, 1025 | 273, 198 and 564, 353 | the overlay's choices (`h_ovrlay.wdf`) and the zoom's (`h_zoom.wdf`, [below](#zooming)) |
 | 1038, 1039, 1040 | 9 to 33, 154 to 499 | the task forces list's scroll bar: not shown with the first turn's two |
 
-The turn is in (24, 101, 189), the options screen's blue, measured; the
+The turn is in (24, 101, 189), the options screen's blue, measured (each
+empire has its own: [below](#the-other-empires)); the
 words are `lexicon.dic`'s ("Turn", entry 1370, in capitals). The Overlay
 and Map buttons' pictures mark what isn't drawn with yellow, not magenta
 ([formats/wdf.md](../formats/wdf.md#pictures-and-transparency)). Drawn
@@ -55,7 +56,8 @@ first turn of one game and the eleventh of another, with their saves
   which is darker: every pixel of the seen sectors at the eleventh turn is
   `hm_scrn.tga`'s. At the first turn those are the 3 by 3 sectors round Sol.
 - **What the empire's scanners reach now** (its scan strength, at 0x40,
-  above 0) has the lines round it dotted in (24, 73, 173): every other
+  above 0) has the lines round it dotted in (24, 73, 173), the
+  Federation's (each empire's own, [below](#the-other-empires)): every other
   pixel from each sector's corner, so from the grid's corner in one sector
   and a pixel on in the next (39 is odd). A sector whose strength is 0 or
   less, the row above Sol's at the first turn, under a nebula, keeps its
@@ -97,11 +99,13 @@ first turn of one game and the eleventh of another, with their saves
   of odd widths and even, zoomed in or out, but Sol's zoomed in, which the
   game draws a pixel further left, for a reason not known. The 9-point
   fonts set their glyphs a pixel closer than the others
-  ([formats/fnt.md](../formats/fnt.md)). The empire's own systems' names
-  are in (0, 251, 255), those nobody holds in (255, 186, 57), a Romulan
-  system's in (0, 170, 16) (Romulus, in a zoomed-in screenshot of the
-  forty-fourth turn). Reluva draws the other empires' and the minor
-  races' in the orange, as none is seen *(guessed)*.
+  ([formats/fnt.md](../formats/fnt.md)). A system's name is in the colour
+  of the empire holding it, whoever looks: the Federation's in
+  (0, 251, 255), the Cardassians' (107, 138, 181), the Ferengi's
+  (231, 227, 0), the Klingons' (231, 16, 0), the Romulans' (0, 170, 16)
+  (each home system on its empire's screenshot, and Romulus on the
+  Federation's of the forty-fourth turn); those nobody holds, the minor
+  races' among them, in (255, 186, 57).
 
 - **Ranges:** green, yellow and red lines, a pixel wide, along the sector
   edges round what's within a short, medium and long range of the
@@ -113,8 +117,13 @@ first turn of one game and the eleventh of another, with their saves
   add up to no more than 1 (green), 2 (yellow) or 5 (red): that gives
   every border edge on the screenshot, the red's staircase included
   *(inferred: why those ranges, presumably the empire's ships' reach,
-  isn't known)*. In (0, 255, 0), (255, 255, 0), (255, 0, 0). Along the
-  galaxy's top edge the border is a pixel lower, inside the grid's line,
+  isn't known)*. The long range is the Federation's and the Ferengi's; the
+  Cardassians', Klingons' and Romulans' is 4, on their first turn's
+  screenshots. In (0, 255, 0), (255, 255, 0), (255, 0, 0). Along the
+  galaxy's top edge the border is a pixel lower, and along its left edge
+  a pixel right, inside the grid's line (the Cardassians' screenshot has
+  the left; drawn so, the Federation's thirty-first to thirty-fourth turns
+  lose 76 differing pixels each),
   and over the selected system's square (Sol's, at the eleventh turn).
   The ranges keep out of the sectors claimed by an empire whose territory
   the player has no access to (`empsInfo`'s, [formats/sav.md](../formats/sav.md)):
@@ -122,10 +131,9 @@ first turn of one game and the eleventh of another, with their saves
   and Romulans' sectors, whose territory the Federation's non-aggression
   treaties with them close to it, and run into the Klingons' and
   Ferengi's; at the eleventh, with access everywhere, into the Romulans'. Drawn so,
-  every border edge of four screenshots of those turns but one matches:
-  a red edge at the galaxy's left that the game leaves out, as if a range
-  were measured along a path round the sectors left out *(not known
-  yet)*.
+  every border edge of four screenshots of those turns matches, the red
+  edge at the galaxy's left among them, drawn a pixel inside the grid's
+  line (it looked left out, drawn on it).
 - **The selected system:** a square in (247, 125, 0), a pixel inside its
   sector's lines; Sol is selected at the start. A click on a sector
   selects it.
@@ -179,7 +187,10 @@ above, the whole of a small galaxy. Measured on the zoomed-in screenshot:
   (Neutron Star D2's name is cut at 258), and the backdrop stays where it
   was, unscaled (a patch of it matches at the same place).
 - **Sectors** are 61 pixels square. The grid is placed with a sector's
-  corner at the view's middle (511, 231), and moved no further than keeps
+  corner at the view's middle, its first and last pixels added less one
+  and halved, rounding down ((258 + 765 - 1) / 2 = 511 across, as on the
+  screenshot; down, the Cardassians', Ferengi's and Romulans' screenshots
+  are a pixel higher than without the one), and moved no further than keeps
   it over the whole view: Sol's, in the galaxy's top row, puts the grid's
   corner at 84, 36. The borders and the selected square land on the
   screenshot's pixels so. The sector is the one selected when zooming in,
@@ -205,9 +216,11 @@ not seen *(guessed)*, and pulses the screen's other buttons alike
 ### The empire's panel
 
 Down the left, in the panel's place (28, 110), four layouts one under
-another, measured on the screenshot: `hinfobox.wdf` at its top,
+another, each as tall as its layout: `hinfobox.wdf` at its top,
 `h_eicon.wdf` 90 down, `hinf_tf.wdf` 130 down and a `h_tfinfo.wdf` row
-for each task force from 147 down, 40 apart.
+for each task force from 147 down, 40 apart (measured on the
+Federation's screenshot; the Cardassians' layouts, 90, 45 and 26 tall,
+put theirs at 90, 135 and 161, as on theirs).
 
 - **The empire's information** (`hinfobox.wdf`): the "FEDERATION INFO"
   bar is its button's picture (`h_info.tga`). Its text box (1018, at 45,
@@ -264,12 +277,13 @@ for each task force from 147 down, 40 apart.
   `hm_bktfi.tga`, is black but for a tab at its left, and the game shows
   the background through the black; its tab is `hm_tab22.tga` where the
   layout names `hm_tab20.tga` (in the screenshot; `hm_tab32.tga` is the
-  same picture).
+  same picture), and each empire's `?m_tab22.tga` on theirs.
 - **The rows** (`h_tfinfo.wdf`): what's in the selected sector, not every
   task force: at the thirty-first turn one of the Federation's four, the
   one at Deneb, selected; at the seventeenth a Klingon scout with the
   Federation's task force. Each row has an emblem across the middle of its
-  place and two lines in purple (99, 77, 181), 17 apart:
+  place and two lines in purple (99, 77, 181), 17 apart (each empire's
+  own colour, [below](#the-other-empires)):
   - The empire's outposts there first: its outpost emblem (`i_ho30.tga`),
     "Outpost" (894) and "OPERATIONAL" (58). One being built shows how far
     it's got instead ("27%" in the figures' green, "Complete" in the
@@ -329,8 +343,8 @@ Measured on screenshots of Sol, Babel, Manark and a neutron star:
   most of Sol's) and red for one that isn't, in (0, 0, 255), (0, 255, 0)
   and (255, 0, 0): which fits all 19.
 - **A system's texts**, in `human15.fnt`: "SYSTEM" in the title box (1100,
-  246, 459) in orange (247, 121, 33), the system's name 53 pixels after
-  it in green (173, 227, 115); who lives there in box 1101 (611, 459), in
+  246, 459) in orange (247, 121, 33), the system's name 10 pixels after
+  it (53 from its start) in green (173, 227, 115); who lives there in box 1101 (611, 459), in
   orange: "HUMANS" for Sol, "UNINHABITED" for Babel and Manark (entries
   1214 "system" and 1388 "uninhabited" in capitals, and 445). Then four
   lines 17 apart: "POPULATION", "MAX POP", "GROWTH RATE" and "ORBITALS"
@@ -355,11 +369,14 @@ Measured on screenshots of Sol, Babel, Manark and a neutron star:
 
 - **Bonuses:** an icon on a planet's frame's top, from its left edge: a
   red flare (`bie.tga`) on a desert or volcanic planet (types 2 and 7)
-  with an energy bonus, a plant (`bif1.tga`) on an oceanic or terran one
+  with an energy bonus, or with a food bonus in a system the player
+  holds (Cardassia's three, with a food bonus and no energy bonus, have
+  it; Deneb I, the Bandi's at the thirty-first turn, with the same
+  bonuses, hasn't: the one difference seen *(inferred)*), a plant (`bif1.tga`) on an oceanic or terran one
   (5 and 6) with a food bonus (`systInfo`, [formats/sav.md](../formats/sav.md)):
   all 19 planets of Sol, Babel and Manark, Babel's terran planet, with no
-  food bonus, having none. Jungle planets (4) are taken to show the plant
-  *(guessed)*. A system with dilithium has a blue crystal (`bid.tga`) at
+  food bonus, having none; jungle planets (4) show the plant too
+  (Ferenginar's and Qo'nos', on the first turn's screenshots). A system with dilithium has a blue crystal (`bid.tga`) at
   its star's top-left corner (Sol's). These pictures leave out their
   top-left pixel's colour, black, as the map's do.
 - **The empire's emblem:** a system an empire holds has its emblem
@@ -393,6 +410,42 @@ times the maximum population over 1,080, but Deneb's Bandi (0.7, 105)
 don't. With those, the five systems' strips match their screenshots, each
 planet at one of its frames, but for the larger planets' outermost
 pixels.
+
+### The other empires
+
+Each empire's screen is drawn from its own layouts, `?maingal.wdf` and
+the rest by its letter, with places of their own. A screenshot of each
+other empire's first turn, with its save (the user's, December 2026),
+shows what else is its own:
+
+| | Cardassians | Federation | Ferengi | Klingons | Romulans |
+|---|---|---|---|---|---|
+| labels | (255, 138, 66) | (247, 121, 33) | (165, 60, 231) | (123, 77, 189) | (33, 199, 90) |
+| figures | (90, 215, 140) | (173, 227, 115) | (255, 182, 255) | (156, 211, 115) | (222, 203, 255) |
+| the turn | (74, 203, 189) | (24, 101, 189) | (239, 77, 66) | (123, 162, 214) | (156, 117, 255) |
+| task forces' rows | (0, 134, 165) | (99, 77, 181) | (214, 32, 66) | (239, 20, 24) | (0, 166, 156) |
+| scanners' dots | (156, 117, 255) | (24, 73, 173) | (255, 93, 57) | (173, 130, 107) | (90, 207, 140) |
+
+The labels' colour is the panel's information, the strip's "SYSTEM",
+people and labels; the figures' is the figures and the system's name;
+each the brighter of its font's shades. The sector line is taken to be
+in the turn's colour *(guessed)*.
+
+- **The strip's text** is in the empire's own 15-point font, whatever its
+  layout names: the Ferengi's names `cardsn20.fnt` and `human15.fnt`, the
+  Romulans' `romuln9.fnt`, and `ferngi15.fnt` and `romuln15.fnt` land on
+  their screenshots' pixels.
+- **The emblems' places** are 1050 and 1052 to 1054 in every empire's
+  layout, whoever's it is: the other four empires fill them in
+  `race.rst`'s order, left to right. The boxes behind them (1055 to 1058,
+  the Cardassians' `cm_bblu.tga` ...) aren't shown at the first turn.
+- **The planets' bonuses**: the Cardassians' desert and volcanic planets
+  show the flare with a food bonus and none for energy (above).
+
+Drawn by Reluva from each save, zoomed in as they are, the four screens
+match their screenshots but for the events' count (a new game's before
+it's saved, [above](#the-empires-panel)), the turning pictures' frames,
+the growth rate and orbitals, and a few pixels of the selected square.
 
 ### A selected task force
 

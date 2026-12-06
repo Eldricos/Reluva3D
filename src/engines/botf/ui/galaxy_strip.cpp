@@ -112,7 +112,7 @@ void GalaxyScreen::drawSystemStrip(Surface &screen, const SavedSystem &system) c
         const Animation &a = _planets[i];
         drawFrame(screen, a, kPlanetFrameMillis, xs[i], cy);
         const SavedPlanet &p = system.planets[i];
-        if (const char *file = bonusIcon(p))
+        if (const char *file = bonusIcon(p, system.controllingRace == _empire))
             if (const image::Image *icon = _assets.picture(file))
                 drawKeyed(screen, *icon, xs[i] - a.frameWidth / 2, cy - a.frameHeight / 2 - icon->h);
         if (!small || p.type < 0 || p.type >= int(std::size(kPlanetClasses)))
@@ -130,8 +130,11 @@ void GalaxyScreen::drawSystemStrip(Surface &screen, const SavedSystem &system) c
     }
     // The title: "SYSTEM" and its name, and who lives there.
     const WindowLayout::Placed &title = *stripWidget(strip, kStripTitle);
-    drawTextAt(screen, *title.widget, title.x, title.y, upperAscii(word(lex::kSystem, "system")), kLabelColor);
-    drawTextAt(screen, *title.widget, title.x + kTitleNameX, title.y, system.name, kFigureColor);
+    const std::string systemWord = upperAscii(word(lex::kSystem, "system"));
+    drawTextAt(screen, *title.widget, title.x, title.y, systemWord, paletteOf(_empire).label);
+    const Font *titleFont = _assets.font(title.widget->fonts.empty() ? "" : title.widget->fonts[0].file);
+    const int nameX = title.x + (titleFont ? titleFont->measure(systemWord) : 0) + kTitleNameGap;
+    drawTextAt(screen, *title.widget, nameX, title.y, system.name, paletteOf(_empire).figure);
     // Who lives there: "HUMANS" for the Federation's people, a minor
     // race's name in capitals ("BANDI" at Deneb); the other empires' are
     // taken to be their names' too (guessed).
@@ -143,7 +146,7 @@ void GalaxyScreen::drawSystemStrip(Surface &screen, const SavedSystem &system) c
     else if (size_t(system.residentRace) < _races.count())
         people = upperAscii(_races.name(size_t(system.residentRace)));
     const WindowLayout::Placed &heading = *stripWidget(strip, kStripHeading);
-    drawTextAt(screen, *heading.widget, heading.x, heading.y, people, kLabelColor);
+    drawTextAt(screen, *heading.widget, heading.x, heading.y, people, paletteOf(_empire).label);
     // The labels and the figures known; the growth rate and the orbitals
     // aren't worked out yet. With the pointer over a planet, its details
     // instead.
@@ -153,9 +156,9 @@ void GalaxyScreen::drawSystemStrip(Surface &screen, const SavedSystem &system) c
     if (!font)
         return;
     auto line = [&](int i, const std::string &label, const std::string &figure) {
-        font->drawInColor(screen, labels.x, labels.y + 1 + i * kStripLinePitch, label, kLabelColor);
+        font->drawInColor(screen, labels.x, labels.y + 1 + i * kStripLinePitch, label, paletteOf(_empire).label);
         font->drawInColor(screen, values.x + values.widget->w - font->measure(figure),
-                          values.y + 1 + i * kStripLinePitch, figure, kFigureColor);
+                          values.y + 1 + i * kStripLinePitch, figure, paletteOf(_empire).figure);
     };
     if (_pointedPlanet >= 0 && size_t(_pointedPlanet) < system.planets.size()) {
         drawPlanetDetails(system, system.planets[size_t(_pointedPlanet)], line);
@@ -204,9 +207,10 @@ void GalaxyScreen::drawStellarStrip(Surface &screen, const SavedStellarObject &o
     const WindowLayout::Placed &area = *stripWidget(strip, kStripArea);
     drawFrame(screen, _sun, kStellarFrameMillis, area.x + area.widget->w / 2, area.y + area.widget->h / 2);
     const WindowLayout::Placed &title = *stripWidget(strip, kStripTitle);
-    drawTextAt(screen, *title.widget, title.x, title.y, object.name, kLabelColor);
+    drawTextAt(screen, *title.widget, title.x, title.y, object.name, paletteOf(_empire).label);
     const WindowLayout::Placed &heading = *stripWidget(strip, kStripHeading);
-    drawTextAt(screen, *heading.widget, heading.x, heading.y, word(lex::kDescription, "Description"), kLabelColor);
+    drawTextAt(screen, *heading.widget, heading.x, heading.y, word(lex::kDescription, "Description"),
+               paletteOf(_empire).label);
     // Wrapped to the box's width, a line every 17 pixels; the sixth line
     // goes past the box's foot, as on the neutron star's screenshot.
     const WindowLayout::Placed &text = *stripWidget(strip, kStripValues);
@@ -289,14 +293,15 @@ void GalaxyScreen::drawTaskForceStrip(Surface &screen, const SavedTaskForce &tas
     // The scanner range shown is the one stored and 1: the colony ship's 0
     // shows as 1 (guessed from that one).
     const std::pair<std::string, std::pair<std::string, Color>> lines[] = {
-        {word(lex::kGalSpeed, "Gal. Speed"), {number(taskForce.speed), kFigureColor}},
+        {word(lex::kGalSpeed, "Gal. Speed"), {number(taskForce.speed), paletteOf(_empire).figure}},
         {word(lex::kGalRange, "Gal. Range"), {word(range.first, range.second), kRangeWordColor}},
-        {word(lex::kScannerRange, "Scanner Range"), {std::to_string(taskForce.scanRange + 1), kFigureColor}},
+        {word(lex::kScannerRange, "Scanner Range"),
+         {std::to_string(taskForce.scanRange + 1), paletteOf(_empire).figure}},
     };
     const int right = text.x + text.widget->w - kFigureMargin;
     for (size_t i = 0; i < std::size(lines); ++i) {
         const int y = text.y + kTaskForceTextDy + int(i) * kStripLinePitch;
-        font->drawInColor(screen, text.x, y, upperAscii(lines[i].first), kLabelColor);
+        font->drawInColor(screen, text.x, y, upperAscii(lines[i].first), paletteOf(_empire).label);
         const std::string value = upperAscii(lines[i].second.first);
         font->drawInColor(screen, right - font->measure(value), y, value, lines[i].second.second);
     }

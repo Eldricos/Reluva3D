@@ -1083,7 +1083,10 @@ void testGalaxyScreen() {
     CHECK(shown(655, 477) && shown(754, 576) && !shown(654, 527) && !shown(755, 527));
     CHECK(shown(619, 517) && shown(638, 536) && !shown(618, 527) && !shown(639, 527));
     CHECK(lit(620, 537, 638, 549) && !colour(629, 545, 255, 0, 0));
-    CHECK(lit(246, 459, 290, 476) && lit(299, 459, 330, 476) && lit(611, 459, 670, 476));
+    // The name after "SYSTEM" (narrow in the test's font) and a 10-pixel
+    // gap.
+    CHECK(lit(246, 459, 266, 476) && !lit(272, 459, 278, 476) && lit(278, 459, 330, 476));
+    CHECK(lit(611, 459, 670, 476));
     CHECK(lit(63, 511, 140, 528) && lit(160, 511, 193, 528) && !lit(150, 545, 193, 579));
     // Earth's food bonus on its frame's top from its left edge (619, 517);
     // Sol's dilithium at its star's corner; the Federation's emblem at the

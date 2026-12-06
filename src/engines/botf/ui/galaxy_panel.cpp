@@ -32,7 +32,7 @@ void GalaxyScreen::drawTaskForcesBar(Surface &screen) const {
     if (!button || !panel)
         return;
     const int x = panel->x;
-    const int y = panel->y + kTaskForcesY;
+    const int y = panel->y + _taskForcesY;
     const std::string &back = _taskForcesBack;
     if (const image::Image *img = back.empty() ? nullptr : _assets.picture(back))
         for (int py = 0; py < img->h; ++py)
@@ -44,7 +44,7 @@ void GalaxyScreen::drawTaskForcesBar(Surface &screen) const {
     for (const auto &[what, file] : button->widget->pictures)
         if (what == "normal")
             drawPicture(screen, kTaskForcesButton, file);
-    drawPicture(screen, kTaskForcesTab, kTaskForcesTabPicture);
+    drawPicture(screen, kTaskForcesTab, std::string(1, _letter) + kTaskForcesTabPicture);
 }
 
 void GalaxyScreen::drawPanel(Surface &screen) const {
@@ -61,9 +61,10 @@ void GalaxyScreen::drawPanel(Surface &screen) const {
                 font->drawInColor(screen, right - font->measure(figure), y, figure, figureColor);
             };
             auto withSign = [](int v) { return (v >= 0 ? "+" : "") + std::to_string(v); };
-            line(0, word(lex::kTotalCredits, "TOTAL CREDITS"), kLabelColor, std::to_string(e.credits), kFigureColor);
-            line(1, word(lex::kCreditsPerTurn, "CREDITS PER TURN"), kLabelColor, withSign(e.creditsPerTurn),
-                 kFigureColor);
+            line(0, word(lex::kTotalCredits, "TOTAL CREDITS"), paletteOf(_empire).label, std::to_string(e.credits),
+                 paletteOf(_empire).figure);
+            line(1, word(lex::kCreditsPerTurn, "CREDITS PER TURN"), paletteOf(_empire).label,
+                 withSign(e.creditsPerTurn), paletteOf(_empire).figure);
             // The dilithium's figure first, in the figures' colour (but 0 in
             // the words', unsigned), and its word 6 pixels after it (so
             // after "+1" and "0" on screenshots); then how many of the last
@@ -71,23 +72,31 @@ void GalaxyScreen::drawPanel(Surface &screen) const {
             // Events" in the words'.
             const int events = eventCount();
             if (events == 0)
-                line(2, "", kLabelColor, word(lex::kNoEvents, "No Events"), kLabelColor);
+                line(2, "", paletteOf(_empire).label, word(lex::kNoEvents, "No Events"), paletteOf(_empire).label);
             else
-                line(2, "", kLabelColor,
+                line(2, "", paletteOf(_empire).label,
                      std::to_string(events) + " " +
                          (events == 1 ? word(lex::kEvent, "Event") : word(lex::kEvents, "Events")),
-                     kFigureColor);
+                     paletteOf(_empire).figure);
             const std::string dilithium = e.dilithiumPerTurn == 0 ? "0" : withSign(e.dilithiumPerTurn);
             font->drawInColor(screen, box->x, box->y + 1 + 2 * kLinePitch, dilithium,
-                              e.dilithiumPerTurn == 0 ? kLabelColor : kFigureColor);
+                              e.dilithiumPerTurn == 0 ? paletteOf(_empire).label : paletteOf(_empire).figure);
             font->drawInColor(screen, box->x + font->measure(dilithium) + kDilithiumGap, box->y + 1 + 2 * kLinePitch,
-                              upperAscii(word(lex::kDilithium, "Dilithium")), kLabelColor);
+                              upperAscii(word(lex::kDilithium, "Dilithium")), paletteOf(_empire).label);
         }
     drawTaskForcesBar(screen);
-    // The other empires' emblems, each in its place.
-    for (int other = 0; other < 5; ++other)
-        if (const Placed *p = other == _empire ? nullptr : find(kFirstEmblem + other))
+    // The other empires' emblems, in their places left to right.
+    std::vector<const Placed *> places;
+    for (const int32_t id : kEmblemPlaces)
+        if (const Placed *p = find(id))
+            places.push_back(p);
+    std::sort(places.begin(), places.end(), [](const Placed *a, const Placed *b) { return a->x < b->x; });
+    size_t place = 0;
+    for (int other = 0; other < int(std::size(kLetters)) && place < places.size(); ++other)
+        if (other != _empire) {
+            const Placed *p = places[place++];
             drawIcon(screen, p->x, p->y, *p->widget, std::string("i_") + kLetters[other] + "26.tga");
+        }
     // A row for each of the empire's outposts in the selected sector, then
     // each task force there (the thirty-first turn's lists the one of four
     // at Deneb, the seventeenth's a Klingon scout with the Federation's):
@@ -112,7 +121,7 @@ void GalaxyScreen::drawPanel(Surface &screen) const {
                       icon->y + dy + (icon->widget->h - frame->h) / 2);
         if (!font)
             return;
-        const Color color = selected ? kSelectedRowColor : kTaskForceColor;
+        const Color color = selected ? kSelectedRowColor : kTaskForceColors[_empire];
         font->drawInColor(screen, text->x, text->y + dy + 1, first, color);
         font->drawInColor(screen, text->x, text->y + dy + 1 + kLinePitch, second, color);
     };

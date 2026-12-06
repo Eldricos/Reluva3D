@@ -14,6 +14,7 @@
 #include "engines/botf/ui/layout_screen.h"
 #include "engines/botf/ui/tool_tips.h"
 
+#include <deque>
 #include <functional>
 #include <set>
 #include <string>
@@ -167,6 +168,7 @@ private:
     int _emblemsPanel = -1;
     int _taskForcesPanel = -1;
     int _taskForceRow = -1;
+    int _taskForcesY = 0;                           // the task forces' bar's top, in the panel's place
     int _zoomPanel = -1;                            // drawn once for each task force
     std::string _taskForcesBack;                    // the task forces' bar's backing picture
     char _letter = 'h';                             // the empire's letter in its files' names
@@ -188,8 +190,9 @@ private:
     std::vector<WindowLayout::Placed> _systemStrip;
     std::vector<WindowLayout::Placed> _stellarStrip;
     std::vector<WindowLayout::Placed> _taskForceStrip;
-    std::vector<Animation> _planets; // the selected system's, innermost first
-    Animation _sun;                  // its star, or the stellar object
+    std::deque<Widget> _stripWidgets; // the strips' text boxes, in the empire's font, which they point to
+    std::vector<Animation> _planets;  // the selected system's, innermost first
+    Animation _sun;                   // its star, or the stellar object
 };
 
 } // namespace reluva::botf

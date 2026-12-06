@@ -23,6 +23,7 @@ Error GalaxyScreen::load(int empire) {
     _tips.load(_assets);
     const std::string l(1, _letter);
     _hidden = {kScrollUp, kScrollDown, kScrollBar, kTaskForcesTab};
+    _hidden.insert(std::begin(kEmblemBoxes), std::end(kEmblemBoxes));
     if (Error err = loadLayouts((l + "maingal.wdf").c_str(),
                                 {kMap, kTurnText, kMilitary, kPanel, kStrip, kMapButton, kZoomPlace}, false))
         return err;
@@ -45,6 +46,16 @@ Error GalaxyScreen::load(int empire) {
             w.y += strip->y;
         }
     }
+    _stripWidgets.clear();
+    for (std::vector<WindowLayout::Placed> *placed : {&_systemStrip, &_stellarStrip, &_taskForceStrip})
+        for (WindowLayout::Placed &w : *placed)
+            if (!w.widget->fonts.empty()) {
+                Widget own = *w.widget;
+                own.children.clear();
+                own.fonts[0].file = kStripFonts[_empire];
+                _stripWidgets.push_back(std::move(own));
+                w.widget = &_stripWidgets.back();
+            }
     for (int32_t id : {kStripArea, kStripTitle, kStripHeading, kStripLabels, kStripValues})
         if (!stripWidget(_systemStrip, id))
             return Error::fail(l + "_sysmap.wdf has no widget " + std::to_string(id));
@@ -56,11 +67,15 @@ Error GalaxyScreen::load(int empire) {
             return Error::fail(l + "_tfship.wdf has no widget " + std::to_string(id));
     if (Error err = addPanel((l + "infobox.wdf").c_str(), kPanel, {kInfoText}, _infoPanel))
         return err;
-    if (Error err = addPanel((l + "_eicon.wdf").c_str(), kPanel, {}, _emblemsPanel, 0, kEmblemsY))
+    const auto height = [&](int panel) { return _panels[size_t(panel)]->layout.root().h; };
+    const int emblemsY = height(_infoPanel);
+    if (Error err = addPanel((l + "_eicon.wdf").c_str(), kPanel, {}, _emblemsPanel, 0, emblemsY))
         return err;
-    if (Error err = addPanel((l + "inf_tf.wdf").c_str(), kPanel, {}, _taskForcesPanel, 0, kTaskForcesY))
+    _taskForcesY = emblemsY + height(_emblemsPanel);
+    if (Error err = addPanel((l + "inf_tf.wdf").c_str(), kPanel, {}, _taskForcesPanel, 0, _taskForcesY))
         return err;
-    if (Error err = addPanel((l + "_tfinfo.wdf").c_str(), kPanel, {kRowIcon, kRowText}, _taskForceRow, 0, kFirstRowY))
+    const int firstRowY = _taskForcesY + height(_taskForcesPanel);
+    if (Error err = addPanel((l + "_tfinfo.wdf").c_str(), kPanel, {kRowIcon, kRowText}, _taskForceRow, 0, firstRowY))
         return err;
     // The task forces' bar's backing picture is its window's.
     _taskForcesBack = _panels[size_t(_taskForcesPanel)]->layout.root().background;
@@ -239,7 +254,7 @@ void GalaxyScreen::drawSectorLine(Surface &screen) const {
                 text = word(kAdjectives[e].entry, kAdjectives[e].english) + " " + word(lex::kSector, "Sector %s");
     if (const size_t at = text.find("%s"); at != std::string::npos)
         text.replace(at, 2, name);
-    drawText(screen, kSectorText, text, kTurnColor);
+    drawText(screen, kSectorText, text, paletteOf(_empire).turn);
     // The empire's scan strength there, ending 6 pixels short of the box's right.
     const int strength = here.scanStrength[size_t(_empire)];
     std::string scan = word(lex::kScanStrength, "Scan Strength %d");
@@ -263,7 +278,7 @@ void GalaxyScreen::draw(Surface &screen) const {
     drawPanel(screen);
     drawStrip(screen);
     drawText(screen, kTurnText, upperAscii(word(lex::kTurn, "Turn")) + " " + std::to_string(game().summary.turn + 1),
-             kTurnColor);
+             paletteOf(_empire).turn);
     if (_toolTips && _tipPointer.first >= 0)
         _tips.draw(screen, _tipPointer.first, _tipPointer.second, _now);
 }

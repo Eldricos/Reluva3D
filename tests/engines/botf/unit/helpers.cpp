@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <fstream>
+#include <tuple>
 
 namespace reluva::botf::test {
 
@@ -373,9 +374,12 @@ std::map<std::string, Bytes> galaxyAssets() {
     };
     Bytes info = layout(200, 90, {{14, 1}});
     textBox(info, 1018, 17, 30, 159, 51);
-    Bytes emblems = layout(200, 40, {{13, 1}});
-    putWidget(emblems, 13, 1053, 109, 2, 27, 25, "none");
-    put32(emblems, 0xffffffff);
+    Bytes emblems = layout(200, 40, {{13, 4}});
+    for (const auto &[id, x, y] : {std::tuple{1050U, 11U, 3U}, std::tuple{1052U, 60U, 2U}, std::tuple{1053U, 109U, 2U},
+                                   std::tuple{1054U, 158U, 3U}}) {
+        putWidget(emblems, 13, id, x, y, 27, 25, "none");
+        put32(emblems, 0xffffffff);
+    }
     Bytes bar = layout(194, 17, {{2, 1}, {13, 1}});
     putWidget(bar, 2, 1028, 16, 0, 157, 17, "none");
     put32(bar, 0xffffffff);
