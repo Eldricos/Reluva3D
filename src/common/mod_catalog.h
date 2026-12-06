@@ -28,8 +28,16 @@ struct ModInfo {
     bool operator==(const ModInfo &) const = default;
 };
 
+/** Limits for one complete discovery scan, including immediate root entries. */
+struct ModDiscoveryLimits {
+    size_t entries = 65536;
+    int depth = 32;
+};
+
 /** Discovers immediate folders; invalid folders fail the scan without replacing out. */
 Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out);
+/** Explicit smaller budgets for callers and deterministic boundary tests. */
+Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out, const ModDiscoveryLimits &limits);
 
 /** Validates a low-to-high priority list of enabled community IDs for a game. */
 Error validateMods(const std::vector<ModInfo> &catalog, const std::vector<std::string> &enabled,
