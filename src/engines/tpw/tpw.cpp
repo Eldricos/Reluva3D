@@ -184,13 +184,15 @@ private:
                 return Error::success();
             soft3d::Rasterizer rasterizer;
             const ParkScreen::Camera start = parkScreen.startCamera(park);
-            if (briefed && !showBriefing(_sys, briefing, park, player.name,
-                                         [&](Surface &s) { parkScreen.draw(s, rasterizer, park, start); }))
+            if (briefed &&
+                !showBriefing(
+                    _sys, briefing, park, player.name, [&](Surface &s) { parkScreen.draw(s, rasterizer, park, start); },
+                    false, &parkScreen.advisor()))
                 return Error::success();
         }
         const bool left =
             playPark(_sys, parkScreen, park, [&](const std::function<void(Surface &)> &drawPark, bool challenges) {
-                return showBriefing(_sys, briefing, park, player.name, drawPark, challenges);
+                return showBriefing(_sys, briefing, park, player.name, drawPark, challenges, &parkScreen.advisor());
             });
         keepPark(player, park, parkScreen);
         if (left && parkScreen.newPlayerRequested())

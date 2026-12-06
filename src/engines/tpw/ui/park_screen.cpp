@@ -2241,8 +2241,10 @@ void ParkScreen::takeMessages(Park &park) {
     constexpr std::array<uint32_t, 4> kShown{168, 163, 165, 169};
     for (Park::Message &m : park.takeMessages()) {
         const bool shown = std::find(kShown.begin(), kShown.end(), m.title) != kShown.end();
-        if (m.title == kShown[0])
+        if (m.title == kShown[0] && m.text == 0)
             _advisor.cue(Advisor::Cue::kMissionDone);
+        else if (m.title == kShown[0])
+            _advisor.say(Advisor::missionDoneLine(int(m.text)));
         // Every challenge won pays at least a golden ticket ("This has a
         // minimum value of 1").
         if (m.challenge && m.title == kChallengeWonTitle)
@@ -2946,6 +2948,8 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                     // "Hold CTRL when placing to build multiple" (UIHELPTEXT
                     // 146): it's placed again, the lines and tracks laid
                     // later from their menus (guessed).
+                    if (queue != Park::kNotPlaced)
+                        screen.advisor().cue(Advisor::Cue::kPlaced);
                     if (queue != Park::kNotPlaced && !(ev.mods & keymod::kCtrl)) {
                         placing = nullptr;
                         // A ride's queue is laid at once, from its entrance
@@ -3370,6 +3374,26 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
             screen.advisor().cue(Advisor::Cue::kPathTool);
         if (placing)
             screen.advisor().cue(Advisor::Cue::kPlacing);
+        if (screen.attractionWindow().isOpen() && screen.attractionWindow().object() < park.objects().size()) {
+            const Attractions::Attraction *a =
+                park.attractions().find(park.objects()[screen.attractionWindow().object()].id);
+            if (a && a->kind == Attractions::Kind::kRide)
+                screen.advisor().cue(Advisor::Cue::kRideWindow);
+            else if (a && a->kind == Attractions::Kind::kSideshow)
+                screen.advisor().cue(Advisor::Cue::kSideshowWindow);
+            else if (a && a->kind == Attractions::Kind::kShop)
+                screen.advisor().cue(Advisor::Cue::kShopWindow);
+        }
+        if (screen.staffWindow().isOpen())
+            screen.advisor().cue(Advisor::Cue::kStaffWindow);
+        if (screen.renameWindow().isOpen())
+            screen.advisor().cue(Advisor::Cue::kRenameWindow);
+        if (screen.messageCenter().isOpen())
+            screen.advisor().cue(Advisor::Cue::kMessageCenter);
+        if (screen.awards().isOpen())
+            screen.advisor().cue(Advisor::Cue::kParkAwards);
+        if (screen.buyWindow().isOpen() && screen.buyWindow().kind() == Attractions::Kind::kFacility)
+            screen.advisor().cue(Advisor::Cue::kBuyFacility);
         if (screen.hud().tool() != ParkHud::Tool::kPath)
             pathStart.reset();
         Park::Cell under;

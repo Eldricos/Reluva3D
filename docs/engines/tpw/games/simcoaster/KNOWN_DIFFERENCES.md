@@ -75,7 +75,7 @@ None yet.
   visitors' average happiness, a guess
   ([park.md](systems/park.md#the-hud)); the fly-in ended by a click or a key, a guess
   ([fly-in.md](systems/fly-in.md)); the advisor bare, with no lip-sync,
-  saying seven of his lines, each once a park
+  saying the lines whose causes the recordings show, most once a park
   ([advisor.md](systems/advisor.md))
   ([PLAN.md](PLAN.md#phases), [park.md](systems/park.md)).
 - **The front end's opening**: its sparkles, flares and the white

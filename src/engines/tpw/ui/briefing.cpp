@@ -619,7 +619,13 @@ Briefing::Control Briefing::controlAt(int x, int y, bool challenges) {
 }
 
 bool showBriefing(System &sys, const Briefing &briefing, Park &park, const std::string &player,
-                  const std::function<void(Surface &)> &backdrop, bool challenges) {
+                  const std::function<void(Surface &)> &backdrop, bool challenges, Advisor *advisor) {
+    auto say = [advisor](uint32_t line) {
+        if (advisor)
+            advisor->say(line);
+    };
+    if (!challenges)
+        say(Advisor::briefingLine(park.mission().number));
     Surface screen;
     screen.create(kOpeningWidth, kOpeningHeight, PixelFormat::kRGBA32);
     Briefing::View view;
@@ -648,6 +654,8 @@ bool showBriefing(System &sys, const Briefing &briefing, Park &park, const std::
                     break;
                 if (const int row = Briefing::challengeRowAt(ev.mouseX, ev.mouseY);
                     view.challenges && row >= 0 && size_t(row) < park.challenges().size()) {
+                    if (view.chosen != row)
+                        say(Advisor::kChallengeLine);
                     view.chosen = row;
                     view.details = false;
                     break;
@@ -664,6 +672,8 @@ bool showBriefing(System &sys, const Briefing &briefing, Park &park, const std::
                     break;
                 case Briefing::Control::kTurn:
                     view.details = !view.details;
+                    if (view.details && !view.challenges)
+                        say(Advisor::kDetailsLine);
                     break;
                 case Briefing::Control::kProceed:
                 case Briefing::Control::kCancel:
@@ -677,6 +687,8 @@ bool showBriefing(System &sys, const Briefing &briefing, Park &park, const std::
                 break;
             }
         }
+        if (advisor)
+            advisor->advance(kFrameMillis);
         backdrop(screen);
         briefing.draw(screen, park, player, view);
         sys.updateScreen(screen);

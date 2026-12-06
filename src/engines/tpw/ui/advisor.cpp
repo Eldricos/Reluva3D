@@ -17,9 +17,9 @@ namespace {
 constexpr const char *kSpeechFolder = "global/Speech";
 constexpr const char *kSpeechCategory = "speech";
 // The cues' lines, by their numbers in the speech category, as the
-// recording's sound matches them where the player first does each
-// (inferred: one sighting each).
-constexpr std::array<std::pair<Advisor::Cue, uint32_t>, 7> kLines{{
+// recordings' sound matches them where the player first does each
+// (inferred: one or two sightings each).
+constexpr std::array<std::pair<Advisor::Cue, uint32_t>, 16> kLines{{
     {Advisor::Cue::kBuyWindow, 380},
     {Advisor::Cue::kChallenges, 959},
     {Advisor::Cue::kVisitorStats, 965},
@@ -27,7 +27,24 @@ constexpr std::array<std::pair<Advisor::Cue, uint32_t>, 7> kLines{{
     {Advisor::Cue::kPathTool, 376},
     {Advisor::Cue::kPlacing, 502},
     {Advisor::Cue::kMissionDone, 1109},
+    {Advisor::Cue::kRideWindow, 395},
+    {Advisor::Cue::kSideshowWindow, 396},
+    {Advisor::Cue::kShopWindow, 397},
+    {Advisor::Cue::kStaffWindow, 772},
+    {Advisor::Cue::kRenameWindow, 940},
+    {Advisor::Cue::kMessageCenter, 982},
+    {Advisor::Cue::kParkAwards, 889},
+    {Advisor::Cue::kPlaced, 392},
+    {Advisor::Cue::kBuyFacility, 989},
 }};
+// The briefings' lines run on from the first mission's, one a mission,
+// to the front end's at 1018 (the second recording's 1000, 1001, 1003
+// and 1004 for missions 0, 1, 3 and 4).
+constexpr uint32_t kFirstBriefingLine = 1000;
+constexpr int kMissions = 18;
+// The missions done: 1109 and 1110 for the first two; 1112 and 1120 say
+// other things, so the run doesn't go on.
+constexpr std::array<uint32_t, 2> kMissionDoneLines{1109, 1110};
 // His body's meshes; the model has his props too, his hats, his mouths
 // for each sound and his shut eyes, which the game shows by what he says
 // (guessed: the recording mostly shows him bare).
@@ -74,6 +91,14 @@ uint32_t Advisor::lineOf(Cue cue) {
     return 0;
 }
 
+uint32_t Advisor::briefingLine(int mission) {
+    return mission >= 0 && mission < kMissions ? kFirstBriefingLine + uint32_t(mission) : 0;
+}
+
+uint32_t Advisor::missionDoneLine(int mission) {
+    return mission >= 0 && size_t(mission) < kMissionDoneLines.size() ? kMissionDoneLines[size_t(mission)] : 0;
+}
+
 void Advisor::setEnabled(bool enabled) {
     _enabled = enabled;
     if (enabled || !_line)
@@ -86,12 +111,17 @@ void Advisor::setEnabled(bool enabled) {
 }
 
 void Advisor::cue(Cue cue) {
-    if (!_enabled || !_cued.insert(cue).second)
+    if (_enabled && _cued.insert(cue).second)
+        say(lineOf(cue));
+}
+
+void Advisor::say(uint32_t line) {
+    if (!_enabled || line == 0)
         return;
     if (_line)
-        _waiting.push_back(lineOf(cue));
+        _waiting.push_back(line);
     else
-        start(lineOf(cue));
+        start(line);
 }
 
 void Advisor::start(uint32_t line) {

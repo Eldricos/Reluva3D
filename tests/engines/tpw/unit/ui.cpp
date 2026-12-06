@@ -1092,6 +1092,13 @@ void testParkWindows() {
     CHECK(advisor.said() == (std::vector<uint32_t>{380, 376}));
     advisor.advance(6000);
     CHECK(!advisor.talking());
+    // A line said outright comes every time; the briefings' run by mission.
+    advisor.say(tpw::Advisor::briefingLine(1));
+    advisor.say(tpw::Advisor::briefingLine(1));
+    advisor.advance(6000);
+    CHECK(advisor.said() == (std::vector<uint32_t>{380, 376, 1001, 1001}));
+    CHECK(tpw::Advisor::briefingLine(17) == 1017 && tpw::Advisor::briefingLine(18) == 0);
+    CHECK(tpw::Advisor::missionDoneLine(1) == 1110 && tpw::Advisor::missionDoneLine(2) == 0);
 
     // Saving: New Save, then its name typed; an old save once it's said
     // to replace it. Loading: a save chosen, then the tick.

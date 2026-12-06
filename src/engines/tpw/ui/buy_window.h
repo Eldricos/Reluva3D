@@ -46,6 +46,8 @@ public:
     void open(const Attractions &attractions, Attractions::Kind kind, const Park &park);
     void close() { _open = false; }
     bool isOpen() const { return _open; }
+    /** The kind of attraction it's offering. */
+    Attractions::Kind kind() const { return _kind; }
 
     /** What a click did. */
     enum class Result { kNone, kClosed, kBuy };

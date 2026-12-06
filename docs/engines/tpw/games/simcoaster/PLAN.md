@@ -99,8 +99,8 @@ format or system worked out.
    [challenges.md](systems/challenges.md)); left are their many guessed
    rules (visitors' arrivals and ratings, staff's tiring and learning,
    research rates, the money's rules, six of the park awards), the
-   windows no recording shows, the fence's drawing, a ride's view, the
-   advisor's other lines and the saves' remaining fields
+   windows no recording shows, the advisor's lines without a clear
+   cause and the saves' remaining fields
    ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-yet-as-the-original)).
 10. **Coasters:** the designer, riding them, the coaster files (`.cos`)
     and importing them.

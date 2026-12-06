@@ -9,6 +9,7 @@
 #include "engines/tpw/formats/bf4.h"
 #include "engines/tpw/formats/str.h"
 #include "engines/tpw/park/park.h"
+#include "engines/tpw/ui/advisor.h"
 #include "engines/tpw/ui/model_view.h"
 #include "engines/tpw/ui/ui_model.h"
 
@@ -116,10 +117,11 @@ private:
  * Shows the briefing over the park until the player proceeds or closes
  * it, the park's clock stopped meanwhile; `backdrop` draws the park. With
  * `challenges`, it opens on the Challenges tab, as the Park menu's
- * Challenges does.
+ * Challenges does. The advisor, given, says the mission's line as it
+ * shows, and others as its details and a challenge's are shown.
  * @return False if the window was closed (or the launcher asked for).
  */
 bool showBriefing(System &sys, const Briefing &briefing, Park &park, const std::string &player,
-                  const std::function<void(Surface &)> &backdrop, bool challenges = false);
+                  const std::function<void(Surface &)> &backdrop, bool challenges = false, Advisor *advisor = nullptr);
 
 } // namespace reluva::tpw

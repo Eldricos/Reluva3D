@@ -58,14 +58,49 @@ end's three lines where they're known, and in the park 40 more, 0.73 to
 The others come without a clear cause on the screen: tips, it seems,
 or what the park's doing.
 
+The second recording's sound, matched the same way (each line's 24
+bands' energies, from 120 to 5,000 Hz, a frame every 20 ms, correlated
+with the recording's by FFT, 0.80 and over kept), finds about 90 lines
+in its 3 hours 21 minutes. Those with a clear cause, the frame at each
+line's start looked at:
+
+| Line | At | What the player does |
+|---|---|---|
+| 1000 + *n* | ch002 0:00.8, ch008 0:54.3, ch013 6:08.1, 49:41.2, 54:15.1 | Mission *n*'s briefing shows: 1000 Expand!, 1001 Plughole!, 1003 Fillup! (twice, as it shows again), 1004 Promote! *(confirmed)* |
+| 1120 | ch008 1:06.7, ch013 54:29.2 | The briefing's details page, both times *(confirmed)* |
+| 1110 | ch008 3:19.1 | Operation Plughole! done, the lake drained |
+| 392 | ch004 0:32.9, 2:59.4 | An attraction put down, sparkling: the first and second |
+| 395 | ch004 0:54.9 | A ride's window opens (Kinetic Energy) |
+| 396 | ch004 1:43.0 | A sideshow's (Kinetic Krane) |
+| 397 | ch006 5:59.5 | A shop's (Rocket Fuel Depot) |
+| 772 | ch009 3:01.0 | A member of staff's |
+| 940 | ch007 2:23.2 | Renaming an attraction |
+| 982 | ch008 0:35.9 | The Message Center opens |
+| 889 | ch012 14:38.6 | The Park Awards |
+| 989 | ch011 16:18.4 | The Buy window's facilities |
+| 1034 | ch012 2:31.9 | A challenge's details on the Challenges tab |
+| 565, 566, 624 to 626, 826, 1 | ch005, ch006 | Building a coaster |
+
+1000 to 1017 are so the eighteen briefings', running on to the front
+end's 1018 *(inferred)*; 1109 and 1110 the first two missions' done
+(1112 and 1120 say other things, so the run stops). 823 and 824 come
+eight times each in different hats, 908 four times, 284 and its
+neighbours (284 to 290) over twenty times, with nothing in common on the
+screen: tips or the park's own sounds.
+
 ## In Reluva
 
 `Advisor` (`src/engines/tpw/ui/advisor.cpp`) shows him at the bottom
 right while he talks, his first animation playing, his body only, and
 says a line once a park for each of the Buy window, the Challenges tab,
 Visitor Statistics, the Research Lab, the path tool, placing an
-attraction and the mission done, one after another; aloud with the
-game's sound, else timed as 6 seconds. `Advisor::present` shows him
+attraction, putting it down, a ride's, a sideshow's, a shop's and a
+member of staff's windows, renaming, the Message Center, the Park
+Awards, the Buy window's facilities and the first mission done, one
+after another, once though 392 and 502 came twice *(guessed)*; and
+each time, the mission's briefing's line as it shows, the details
+page's, a challenge's details', and the second mission's done; aloud
+with the game's sound, else timed as 6 seconds. `Advisor::present` shows him
 holding a prop, silent; `drawProp` draws one prop alone anywhere on the
 screen, lit from the front. `reluva-tool tpw window-shot
 <game folder> <world folder> <out.png> advisor` draws him. The unit
@@ -76,14 +111,14 @@ tests (`tpw.unit.ui`) cue him.
 - **Where the facts come from:** the advisor's models; the speech bank;
   the recording's frames and sound.
 - **How it was checked:** the matching beside the front end's known
-  lines (1018, 1019, 1020 at their times); `window-shot advisor` beside
+  lines (1018, 1019, 1020 at their times), in both recordings; `window-shot advisor` beside
   the recording at 3:02, his head where the recording's is.
 
 ## Open questions
 
-- What sets off each of the other lines; whether a line comes again
-  (502 did, 27 seconds on); the briefing's lines, which Reluva doesn't
-  say.
+- What sets off each of the other lines, the coaster's among them;
+  whether a line comes again and how often (392 and 502 did); the later
+  missions' done lines.
 - Which animation he plays, which hat he wears, his lip-sync
   (`lips.wad`) and his eyes' blinking.
 - Whether he can be turned off ("You can turn the advisor on and off

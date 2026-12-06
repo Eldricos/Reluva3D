@@ -162,8 +162,9 @@ None yet.
 - **The fly-in**: its pace along the path, 26 ms a frame, the fixed
   items with a cell stood up from it ([fly-in.md](systems/fly-in.md)).
 
-- **The advisor**: what sets off each line, by one sighting each in the
-  recording; his body alone shown; where he stands
+- **The advisor**: what sets off each line, by one or two sightings
+  each in the two recordings; each said once a park; his body alone
+  shown; where he stands
   ([advisor.md](systems/advisor.md)).
 
 - **Park awards**: how each is measured, the cells counted as the

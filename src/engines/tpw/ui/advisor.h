@@ -30,13 +30,22 @@ class Advisor {
 public:
     /** What sets him off, each once a park. */
     enum class Cue {
-        kBuyWindow,    // the Buy window opened
-        kChallenges,   // the objectives' Challenges tab
-        kVisitorStats, // Visitor Statistics opened
-        kResearchLab,  // the Research Lab opened
-        kPathTool,     // the path tool chosen
-        kPlacing,      // an attraction bought, to be placed
-        kMissionDone,  // the mission's done
+        kBuyWindow,      // the Buy window opened
+        kChallenges,     // the objectives' Challenges tab
+        kVisitorStats,   // Visitor Statistics opened
+        kResearchLab,    // the Research Lab opened
+        kPathTool,       // the path tool chosen
+        kPlacing,        // an attraction bought, to be placed
+        kMissionDone,    // the first mission's done
+        kRideWindow,     // a ride's window opened
+        kSideshowWindow, // a sideshow's
+        kShopWindow,     // a shop's
+        kStaffWindow,    // a member of staff's
+        kRenameWindow,   // an attraction being renamed
+        kMessageCenter,  // the Message Center opened
+        kParkAwards,     // the Park Awards
+        kPlaced,         // an attraction put down
+        kBuyFacility,    // the Buy window's facilities
     };
     /** Where he stands on the 640 × 480 screen, his head where the recording has it at 3:02 (inferred); his feet run off its foot. */
     static constexpr ScreenRect kPlace{485, 300, 160, 220};
@@ -49,6 +58,8 @@ public:
     void setEnabled(bool enabled);
     /** Says the cue's line, the first time it comes, after any he's saying. */
     void cue(Cue cue);
+    /** Says a line of the speech bank, every time, after any he's saying. */
+    void say(uint32_t line);
     /** Brings him on by `ms`: his line said, the next begun. */
     void advance(uint32_t ms);
     bool talking() const { return _line != 0; }
@@ -77,6 +88,13 @@ public:
     void setCued(std::set<Cue> cued) { _cued = std::move(cued); }
     /** The line a cue says. */
     static uint32_t lineOf(Cue cue);
+    /** The line a mission's briefing says (its number counts from 0), each time it shows; 0 for none. */
+    static uint32_t briefingLine(int mission);
+    /** The line a mission done says; 0 where it isn't known. */
+    static uint32_t missionDoneLine(int mission);
+    /** Said as the briefing turns to its details page, and as a challenge's details show. */
+    static constexpr uint32_t kDetailsLine = 1120;
+    static constexpr uint32_t kChallengeLine = 1034;
 
 private:
     void start(uint32_t line);
