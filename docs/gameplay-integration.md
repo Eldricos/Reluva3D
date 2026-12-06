@@ -1751,3 +1751,11 @@ polling controllers again, avoiding diagnostic-induced rearming or filter
 updates. Export regression tests verify complete report publication,
 replacement, exact bytes and rejection of missing directories or incomplete
 reports (an assigned directory may be created by staged replacement).
+
+Certification note: normalized controller snapshots describe input available
+to gameplay, not physical USB presence. Focus suspension can appear as a
+connection transition. For C01, reset with F2, measure a baseline, pause
+for a known wall duration, resume and export with F3. Repeat at each cap
+and VSync setting; retain the report with the exact revision and settings.
+For C06/C07, record the assigned devices, neutral rearming and deliberate
+axis sweeps, and compare the exported ranges with observed gameplay.

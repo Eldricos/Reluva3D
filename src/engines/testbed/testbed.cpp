@@ -88,7 +88,7 @@ public:
                         toggleCursor();
                     else if (ev.key == key::kF1 && !ev.repeat)
                         reportDiagnostics();
-                    else if (ev.key == key::kF2 && !ev.repeat)
+                    else if (ev.key == (key::kF1 + 1) && !ev.repeat)
                         resetDiagnostics();
                     else if (ev.key == key::kF1 + 2 && !ev.repeat)
                         reportDiagnostics(true);
