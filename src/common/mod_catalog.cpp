@@ -26,6 +26,11 @@ std::string trim(std::string_view value) {
     return std::string(value.substr(first, value.find_last_not_of(" \t\r") - first + 1));
 }
 
+std::string utf8Path(const std::filesystem::path &path) {
+    const auto name = path.u8string();
+    return std::string(name.begin(), name.end());
+}
+
 std::string folderId(std::string_view name) {
     // Encode bytes rather than collapsing different folder names to one ID.
     const std::string lower = fs::toLower(name);
@@ -59,6 +64,45 @@ Error parseIds(std::string_view text, std::vector<std::string> &out) {
     }
 }
 
+// Reject overlong encodings, surrogate code points and truncated sequences.
+bool validManifestUtf8(std::string_view text) {
+    size_t i = 0;
+    while (i < text.size()) {
+        const auto lead = static_cast<unsigned char>(text[i++]);
+        if (lead < 0x80)
+            continue;
+        unsigned count = 0;
+        uint32_t code = 0;
+        uint32_t minimum = 0;
+        if (lead >= 0xc2 && lead <= 0xdf) {
+            count = 1;
+            code = lead & 0x1f;
+            minimum = 0x80;
+        } else if (lead >= 0xe0 && lead <= 0xef) {
+            count = 2;
+            code = lead & 0x0f;
+            minimum = 0x800;
+        } else if (lead >= 0xf0 && lead <= 0xf4) {
+            count = 3;
+            code = lead & 0x07;
+            minimum = 0x10000;
+        } else {
+            return false;
+        }
+        if (text.size() - i < count)
+            return false;
+        while (count--) {
+            const auto byte = static_cast<unsigned char>(text[i++]);
+            if ((byte & 0xc0) != 0x80)
+                return false;
+            code = (code << 6) | (byte & 0x3f);
+        }
+        if (code < minimum || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff))
+            return false;
+    }
+    return true;
+}
+
 Error readManifest(const std::filesystem::path &path, ModInfo &mod) {
     std::error_code ec;
     const auto absolute = std::filesystem::absolute(path, ec);
@@ -70,9 +114,12 @@ Error readManifest(const std::filesystem::path &path, ModInfo &mod) {
     std::string contents(bytes.begin(), bytes.end());
     if (contents.starts_with("\xef\xbb\xbf"))
         contents.erase(0, 3);
+    if (!validManifestUtf8(contents))
+        return Error::fail("Invalid UTF-8 manifest");
     std::istringstream in(contents);
     std::map<std::pair<std::string, std::string>, std::string> fields;
     std::string section;
+    std::set<std::string> sections;
     std::string line;
     while (std::getline(in, line)) {
         if (line.find('\0') != std::string::npos)
@@ -82,8 +129,8 @@ Error readManifest(const std::filesystem::path &path, ModInfo &mod) {
             continue;
         if (line.front() == '[' && line.back() == ']') {
             section = fs::toLower(trim(std::string_view(line).substr(1, line.size() - 2)));
-            if (section.empty())
-                return Error::fail("Empty manifest section");
+            if (section.empty() || !sections.insert(section).second)
+                return Error::fail("Empty or duplicate manifest section");
             continue;
         }
         const auto eq = line.find('=');
@@ -96,6 +143,9 @@ Error readManifest(const std::filesystem::path &path, ModInfo &mod) {
     }
     if (!in.eof() || in.bad())
         return Error::fail("Cannot read manifest");
+    for (const auto &[field, value] : fields)
+        if (field.second == "required_features" && !value.empty())
+            return Error::fail("Unsupported required manifest features");
     if (fields[{"mod", "schema"}] != "1")
         return Error::fail("Unsupported manifest schema");
     if (fields.count({"mod", "id"})) {
@@ -110,6 +160,8 @@ Error readManifest(const std::filesystem::path &path, ModInfo &mod) {
     mod.description = fields[{"mod", "description"}];
     mod.engine = fields[{"compatibility", "engine"}];
     mod.game = fields[{"compatibility", "game"}];
+    if ((!mod.engine.empty() && !validContentId(mod.engine)) || (!mod.game.empty() && !validContentId(mod.game)))
+        return Error::fail("Invalid manifest compatibility identity");
     const auto type = fields[{"mod", "type"}];
     if (type == "native")
         mod.kind = ContentKind::kNativeMod;
@@ -124,26 +176,36 @@ Error readManifest(const std::filesystem::path &path, ModInfo &mod) {
     return parseIds(fields[{"compatibility", "game_versions"}], mod.releases);
 }
 
-Error inspectFolder(ModInfo &mod) {
+Error inspectFolder(ModInfo &mod, size_t &remaining, int maxDepth, bool &exhausted, bool &manifestPresent) {
     std::error_code ec;
     std::filesystem::path manifest;
     std::set<std::string> names;
-    for (std::filesystem::recursive_directory_iterator it(mod.folder, ec), end; !ec && it != end; it.increment(ec)) {
+    std::filesystem::recursive_directory_iterator it(mod.folder, ec);
+    const std::filesystem::recursive_directory_iterator end;
+    for (; !ec && it != end; it.increment(ec)) {
+        if (remaining == 0) {
+            exhausted = true;
+            return Error::fail("Mod discovery entry limit exceeded");
+        }
+        --remaining;
+        if (it.depth() >= maxDepth)
+            return Error::fail("Mod discovery depth limit exceeded");
         const auto status = it->symlink_status(ec);
         if (ec)
             break;
         if (!plainContentEntry(it->path(), status) ||
             (!std::filesystem::is_directory(status) && !std::filesystem::is_regular_file(status)))
-            return Error::fail("Unsupported entry: " + it->path().string());
+            return Error::fail("Unsupported entry: " + utf8Path(it->path()));
         if (std::filesystem::is_regular_file(status) && !plainContentFile(it->path(), status))
-            return Error::fail("Unsafe linked mod file: " + it->path().string());
-        const auto relative = it->path().lexically_relative(mod.folder).generic_string();
-        if (!validContentName(relative) || relative.find('\\') != std::string::npos)
+            return Error::fail("Unsafe linked mod file: " + utf8Path(it->path()));
+        const auto relativeBytes = it->path().lexically_relative(mod.folder).generic_u8string();
+        const std::string relative(relativeBytes.begin(), relativeBytes.end());
+        if (!validManifestUtf8(relative) || !validContentName(relative) || relative.find('\\') != std::string::npos)
             return Error::fail("Unsafe mod entry: " + relative);
         const auto name = normalizeArchiveName(relative);
         if (!names.insert(name).second)
             return Error::fail("Case collision: " + name);
-        if (name == "reluva.mod.ini") {
+        if (isContentManifestName(name)) {
             if (!std::filesystem::is_regular_file(status))
                 return Error::fail("Manifest is not a file");
             manifest = it->path();
@@ -151,14 +213,23 @@ Error inspectFolder(ModInfo &mod) {
     }
     if (ec)
         return Error::fail("Cannot inspect mod: " + ec.message());
-    if (!manifest.empty())
+    if (!manifest.empty()) {
+        manifestPresent = true;
         return readManifest(manifest, mod);
+    }
     return Error::success();
 }
 
 } // namespace
 
 Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out) {
+    return discoverMods(root, out, {});
+}
+
+Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out, const ModDiscoveryLimits &limits) {
+    const ModDiscoveryLimits maximum;
+    if (limits.entries == 0 || limits.entries > maximum.entries || limits.depth <= 0 || limits.depth > maximum.depth)
+        return Error::fail("Invalid mod discovery limits");
     std::error_code ec;
     const auto status = std::filesystem::symlink_status(root, ec);
     if (ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(status))) {
@@ -166,33 +237,43 @@ Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out)
         return Error::success();
     }
     if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(root, status))
-        return Error::fail("Invalid mod root: " + root.string());
+        return Error::fail("Invalid mod root: " + utf8Path(root));
     const auto absolute = std::filesystem::canonical(root, ec);
     if (ec)
-        return Error::fail("Cannot resolve mod root: " + root.string());
+        return Error::fail("Cannot resolve mod root: " + utf8Path(root));
     std::vector<ModInfo> mods;
     std::set<std::string> ids;
     std::set<std::string> folders;
-    for (std::filesystem::directory_iterator it(absolute, ec), end; !ec && it != end; it.increment(ec)) {
+    size_t remaining = limits.entries;
+    std::filesystem::directory_iterator it(absolute, ec);
+    const std::filesystem::directory_iterator end;
+    for (; !ec && it != end; it.increment(ec)) {
+        if (remaining == 0)
+            return Error::fail("Mod discovery entry limit exceeded");
+        --remaining;
         const auto entry = it->symlink_status(ec);
         if (ec)
             break;
         if (!plainContentEntry(it->path(), entry))
-            return Error::fail("Symlink in mod root: " + it->path().string());
+            return Error::fail("Symlink in mod root: " + utf8Path(it->path()));
         if (!std::filesystem::is_directory(entry))
             continue;
         ModInfo mod;
         mod.folder = it->path();
-        mod.name = mod.folder.filename().string();
+        mod.name = utf8Path(mod.folder.filename());
         if (mod.name.starts_with("."))
             continue;
-        if (!validContentName(mod.name) || mod.name.find('\\') != std::string::npos)
+        if (!validManifestUtf8(mod.name) || !validContentName(mod.name) || mod.name.find('\\') != std::string::npos)
             return Error::fail("Unsafe mod folder name: " + mod.name);
         if (!folders.insert(fs::toLower(mod.name)).second)
             return Error::fail("Case collision in mod folders: " + mod.name);
         mod.id = folderId(mod.name);
-        if (Error e = inspectFolder(mod))
-            return Error::fail(mod.folder.string() + ": " + e.message);
+        bool exhausted = false;
+        bool manifestPresent = false;
+        if (Error e = inspectFolder(mod, remaining, limits.depth, exhausted, manifestPresent))
+            return Error::fail(utf8Path(mod.folder) + ": " + e.message);
+        if (!validContentId(mod.id))
+            return Error::fail("Invalid discovered mod ID: " + mod.id);
         if (!ids.insert(mod.id).second)
             return Error::fail("Duplicate mod ID: " + mod.id);
         mods.push_back(std::move(mod));
@@ -201,6 +282,133 @@ Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out)
         return Error::fail("Cannot list mods: " + ec.message());
     std::sort(mods.begin(), mods.end(), [](const ModInfo &a, const ModInfo &b) { return a.id < b.id; });
     out = std::move(mods);
+    return Error::success();
+}
+
+Error inspectRegisteredMods(const LocalModRegistry &registry, std::vector<RegisteredModObservation> &out,
+                            const ModDiscoveryLimits &limits, const NativeModClassifier &classify) {
+    const ModDiscoveryLimits maximum;
+    if (limits.entries == 0 || limits.entries > maximum.entries || limits.depth <= 0 || limits.depth > maximum.depth)
+        return Error::fail("Invalid mod discovery limits");
+    if (registry.records().size() > limits.entries)
+        return Error::fail("Registered mod discovery entry limit exceeded");
+    const auto records = registry.records();
+    const auto diagnostics = registry.folderDiagnostics();
+    if (diagnostics.size() != records.size())
+        return Error::fail("Incomplete registered folder diagnostics");
+    size_t remaining = limits.entries - records.size();
+    std::vector<RegisteredModObservation> next;
+    for (size_t i = 0; i < records.size(); ++i) {
+        const auto &record = records[i];
+        const auto &diagnostic = diagnostics[i];
+        if (record.id != diagnostic.id)
+            return Error::fail("Mismatched registered folder diagnostic");
+        RegisteredModObservation row;
+        row.record = record;
+        row.folderState = diagnostic.state;
+        row.folderVolume = diagnostic.volume;
+        row.folderObject = diagnostic.object;
+        row.diagnostic = diagnostic.message;
+        if (row.folderState == LocalModFolderState::kAvailable) {
+            ModInfo observed;
+            observed.folder = record.folder;
+            observed.name = utf8Path(record.folder.filename());
+            if (!validManifestUtf8(observed.name) || !validContentName(observed.name) ||
+                observed.name.find('\\') != std::string::npos) {
+                row.diagnostic = "Unsafe registered mod folder name";
+                next.push_back(std::move(row));
+                continue;
+            }
+            bool exhausted = false;
+            if (Error e = inspectFolder(observed, remaining, limits.depth, exhausted, row.manifestPresent)) {
+                if (exhausted)
+                    return e;
+                row.diagnostic = e.message;
+            } else {
+                row.packageId = observed.id;
+                row.packageMismatch = row.packageId != record.packageId;
+                observed.id = record.id;
+                row.observed = std::move(observed);
+                row.metadataUsable = true;
+                if (!row.manifestPresent && classify) {
+                    std::string hint;
+                    if (Error e = classify(record, hint)) {
+                        row.metadataUsable = false;
+                        row.diagnostic = e.message;
+                    } else if (hint.size() > 65536 || hint.find('\0') != std::string::npos ||
+                               !validManifestUtf8(hint)) {
+                        row.metadataUsable = false;
+                        row.diagnostic = "Invalid native classification hint";
+                    } else if (!hint.empty()) {
+                        row.nativeName = std::move(hint);
+                        row.observed.kind = ContentKind::kNativeMod;
+                    }
+                }
+            }
+        }
+        next.push_back(std::move(row));
+    }
+    if (registry.records() != records || registry.folderDiagnostics() != diagnostics)
+        return Error::fail("Registered folder identity changed during discovery");
+    std::sort(next.begin(), next.end(), [](const RegisteredModObservation &a, const RegisteredModObservation &b) {
+        return a.record.id < b.record.id;
+    });
+    out = std::move(next);
+    return Error::success();
+}
+
+Error registeredModsForGame(const std::vector<RegisteredModObservation> &observations, std::string_view game,
+                            std::vector<RegisteredModObservation> &out) {
+    if (!validContentId(game) || observations.size() > ModDiscoveryLimits{}.entries)
+        return Error::fail("Invalid registered game inventory");
+    std::set<std::string> ids;
+    std::vector<RegisteredModObservation> next;
+    for (const auto &row : observations) {
+        if (!validLocalContentId(row.record.id) || !ids.insert(row.record.id).second)
+            return Error::fail("Invalid or duplicate registered installation identity");
+        if (row.record.associatedWith(game))
+            next.push_back(row);
+    }
+    std::sort(next.begin(), next.end(), [](const RegisteredModObservation &a, const RegisteredModObservation &b) {
+        return a.record.id < b.record.id;
+    });
+    out = std::move(next);
+    return Error::success();
+}
+
+Error refreshRegisteredModMetadata(LocalModRegistry &registry, const RegisteredModObservation &expected,
+                                   bool confirmPackageChange, const NativeModClassifier &classify) {
+    if (!expected.metadataUsable || expected.folderState != LocalModFolderState::kAvailable)
+        return Error::fail("Registered mod metadata is unavailable");
+    std::vector<RegisteredModObservation> current;
+    if (Error e = inspectRegisteredMods(registry, current, {}, classify))
+        return e;
+    const auto it = std::find_if(current.begin(), current.end(), [&](const RegisteredModObservation &row) {
+        return row.record.id == expected.record.id;
+    });
+    if (it == current.end() || *it != expected)
+        return Error::fail("Registered mod observation changed");
+    auto metadata = expected.record.metadata;
+    metadata.displayName = expected.observed.name;
+    metadata.version = expected.observed.version;
+    metadata.folderName = utf8Path(expected.record.folder.filename());
+    if (!expected.nativeName.empty())
+        metadata.nativeName = expected.nativeName;
+    return registry.reconcileMetadata(expected.record, expected.packageId, metadata, confirmPackageChange);
+}
+
+Error collectRegisteredProtectedRoots(const LocalModRegistry &registry, std::vector<std::filesystem::path> &out) {
+    if (registry.records().size() > ModDiscoveryLimits{}.entries)
+        return Error::fail("Registered protected inventory limit exceeded");
+    auto next = out;
+    std::set<std::filesystem::path> seen(next.begin(), next.end());
+    for (const auto &record : registry.records()) {
+        if (!record.folder.is_absolute() || record.folder == record.folder.root_path())
+            return Error::fail("Invalid registered protected root");
+        if (seen.insert(record.folder).second)
+            next.push_back(record.folder);
+    }
+    out = std::move(next);
     return Error::success();
 }
 
@@ -213,6 +421,8 @@ Error validateMods(const std::vector<ModInfo> &catalog, const std::vector<std::s
         if (mod.kind != ContentKind::kCommunityOverlay && mod.kind != ContentKind::kNativeMod &&
             mod.kind != ContentKind::kCompatibilityPatch && mod.kind != ContentKind::kEnhancement)
             return Error::fail("Invalid community content kind: " + mod.id);
+        if ((!mod.engine.empty() && !validContentId(mod.engine)) || (!mod.game.empty() && !validContentId(mod.game)))
+            return Error::fail("Invalid community catalog compatibility identity: " + mod.id);
         if (!validContentIds(mod.required) || !validContentIds(mod.conflicts) || !validContentIds(mod.releases))
             return Error::fail("Invalid community catalog references: " + mod.id);
     }

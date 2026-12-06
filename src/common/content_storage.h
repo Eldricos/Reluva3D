@@ -159,7 +159,11 @@ inline Error observeDirectory(const std::filesystem::path &path, std::vector<std
     for (const auto &part : path.relative_path()) {
         current /= part;
         std::error_code ec;
+#if defined(_WIN32)
+        const auto status = std::filesystem::symlink_status(std::filesystem::path(contentWindowsPath(current)), ec);
+#else
         const auto status = std::filesystem::symlink_status(current, ec);
+#endif
         if (ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(status)))
             break;
         if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(current, status))
@@ -243,7 +247,12 @@ inline Error overlap(const std::filesystem::path &a, const std::filesystem::path
     for (const auto &x : aa) {
         for (const auto &y : bb) {
             std::error_code ec;
+#if defined(_WIN32)
+            const bool same = std::filesystem::equivalent(std::filesystem::path(contentWindowsPath(x)),
+                                                          std::filesystem::path(contentWindowsPath(y)), ec);
+#else
             const bool same = std::filesystem::equivalent(x, y, ec);
+#endif
             if (ec)
                 return Error::fail("Cannot verify physical storage boundary");
             if (!same)
@@ -344,17 +353,22 @@ inline Error prepareContentWritablePaths(const ContentWritablePaths &paths, bool
         for (const auto &part : dir.relative_path()) {
             current /= part;
             std::error_code ec;
-            auto status = std::filesystem::symlink_status(current, ec);
+#if defined(_WIN32)
+            const auto native = std::filesystem::path(contentWindowsPath(current));
+#else
+            const auto &native = current;
+#endif
+            auto status = std::filesystem::symlink_status(native, ec);
             if (ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(status))) {
                 // Creating a missing ancestor must not create a registered
                 // missing source directory or an ancestor of one.
                 if (Error e = validateContentWriteBoundary(current, sources))
                     return e;
                 ec.clear();
-                std::filesystem::create_directory(current, ec);
+                std::filesystem::create_directory(native, ec);
                 if (ec)
                     return Error::fail("Cannot create content writable directory");
-                status = std::filesystem::symlink_status(current, ec);
+                status = std::filesystem::symlink_status(native, ec);
             }
             if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(current, status))
                 return Error::fail("Unsafe content writable directory");

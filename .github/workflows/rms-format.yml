@@ -5,7 +5,7 @@ name: RMS formatting
 
 on:
   workflow_dispatch:
-  # Acceptance-stage formatting refresh: address CI 47600489561.
+  # Acceptance-stage formatting refresh: address CI 47697422858.
   # Bootstrap the workflow on the development branch without requiring
   # the workflow to be present on the repository's default branch.
   push:
@@ -42,7 +42,7 @@ jobs:
         run: |
           set -euo pipefail
           test -z "$(git status --porcelain)"
-          python3 tools/format.py --changed origin/main
+          python3 tools/format.py src/common/content_mount.cpp src/common/content_mount.h src/common/mod_catalog.cpp src/common/mod_catalog.h tests/common/mod_catalog.cpp
           python3 tools/format.py --check
           python3 tools/format.py --verify HEAD
           git diff --check

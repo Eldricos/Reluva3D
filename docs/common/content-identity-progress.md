@@ -9,9 +9,9 @@ not merely a status report.
 
 ## What Reluva supports
 
-Phase 1, R1 is open. R1.1 persistence implementation is substantial,
-but its exit criteria are not yet satisfied. No R2 or Phase 2 work
-is authorized by this checkpoint.
+Phase 1, R2 owner acceptance is complete; closure publication CI is pending. The R1 table
+below is historical implementation evidence; its residual limitations
+remain governed by the accepted R1 dispositions. Phase 2 remains gated.
 
 | Batch | Implementation | Verification and dependencies |
 |---|---|---|
@@ -2395,6 +2395,435 @@ On 2026-12-05 the owner explicitly decided: Accept R1, formally close it and pre
 R2 preparation begins with a source/interface inventory and decision review: registered sources and discovery, bounded manifest parsing, metadata refresh and classification, game association and native hints, required-feature diagnostics, protected inventory completeness and synthetic refusal fixtures. Preserve R1 identity and recovery contracts. Discovery is not authorization. R3-R8 and Phase 2 boundaries remain unchanged. No R2 runtime implementation has yet been approved or performed.
 
 All accepted residual limitations remain in force, including deferred macOS, unverified privileged Windows SACL preservation, bounded durability, cooperating writer assumptions and later engine authority. R7 retains commit-history compliance. The earlier Windows crash cause and cleanup warnings remain unresolved.
+
+### R2.1 bounded provisional discovery
+
+Owner authorized structured R2 work. Governing execution plan e48e073
+defines R2.1-R2.5. Source review covered mod_catalog, content_identity,
+content_limits, content_profile, content_mount, content_stack and
+mod_directory_archive interfaces and the existing catalog fixture.
+
+6744a53 bounds immediate root enumeration and each recursive mod scan
+to 65536 entries, limits relative nesting to 32 components and checks
+canonical discovered IDs. These are provisional per-scan limits, not
+an aggregate catalog work budget or an engine resource budget.
+validContentId checks syntax, not length; a separate identifier length
+policy remains to be decided. 3865a3c adds a depth boundary and
+unchanged-output regression. Entry-count boundary tests and aggregate
+work limits remain open. New CI evidence is pending.
+
+Next: complete bounded discovery and manifest review, then design
+registry-backed per-record observations without changing legacy ID
+semantics. Required-feature vocabulary and metadata encoding policy
+remain open. No runtime authorization or R3 changes.
+
+### R2.1 aggregate discovery and manifest regression checkpoint
+
+CI 47611482641 failed compilation because the root entry counter was
+missing in 6744a53; code style passed. 23281a4 corrects this and shares
+one 65536-entry budget across root and recursive enumeration. 36908e5
+adds duplicate key, NUL, reserved ID and duplicate dependency refusal
+fixtures with exact catalog preservation.
+
+9ee9f5e and 9ff167d retain the original discovery API and add explicit
+smaller ModDiscoveryLimits; zero or expanded limits are rejected.
+5690b3d exercises exact aggregate entry accounting with two folders
+and two files, one-below-budget refusal and invalid limits, preserving
+output on failure. The default maximum depth remains 32. These are
+discovery work limits, not runtime resource budgets.
+
+Combined CI remains pending. Identifier length, manifest encoding and
+required-feature policy remain open. Next review registry-backed
+observations and distinguish local IDs from package evidence without
+silently changing legacy catalog semantics.
+
+### R2.2 registered discovery initial implementation
+
+088ac50 defines RegisteredModObservation, retaining the original
+LocalModRecord, folder state, metadata usability, observed ModInfo,
+package ID and diagnostic. ab249e4 implements inspectRegisteredMods
+using registry folder diagnostics and shared bounded folder inspection.
+The observed ModInfo ID is the stable local ID; package evidence is
+separate and may repeat. Manifest-less copies have no observed package
+ID. The provisional discoverMods API is unchanged.
+
+bf8f4cc adds duplicate package copy, missing folder, malformed manifest,
+independent valid row and unchanged registry regression coverage.
+This is observation only, not an authorized launch catalog. Package
+dependency references are not translated to local IDs (R3). Budget
+exhaustion currently appears as per-row inspection failure; explicit
+global exhaustion semantics, deterministic ordering, fresh directory
+identity checks, metadata provenance and refresh remain to review.
+Combined CI is pending; earlier R2.1 runs were cancelled as the branch
+advanced. No claim of verified R2 completion.
+
+### R2.2 aggregate publication consistency
+
+5558f0e distinguishes global entry exhaustion (whole operation fails,
+output unchanged) from per-folder depth or metadata failure (diagnostic
+row retained). Successful registered observations are sorted by local ID.
+d403b63 documents the contract and adds value equality. 1b9ff1c checks
+exact five-entry budget (three registered rows and two manifest files),
+four-entry refusal, insufficient row budget and unchanged observations,
+plus stable ordering. Combined CI remains pending.
+
+Remaining: directory identity rechecks, explicit metadata provenance,
+package mismatch/refresh policy, manifest encoding and required features,
+protected inventory integration. Discovery does not authorize launch.
+
+### R2.2/R2.3 observed package provenance
+
+ce00111 and c830913 add manifestPresent and packageMismatch to
+registered observations. Successful inspection compares the observed
+optional package ID with the persisted optional ID, including removal
+of a previously declared package. A mismatch is evidence requiring
+reconciliation, not automatic mutation or launch authorization.
+manifestPresent indicates a manifest reached the parser, not proof
+of absence when folder inspection failed. packageMismatch is meaningful
+only when metadataUsable is true. 4aafb45 extends the registered fixture
+with changed and removed manifests and unchanged registry checks.
+
+Remaining: physical directory identity consistency, explicit refresh
+integration, encoding/required features, native classification and
+protected roots. Combined CI not verified.
+
+### R2.3 explicit metadata refresh
+
+471befd and 751235b add refreshRegisteredModMetadata. It rejects
+unusable observations, re-inspects the registry within default bounds,
+requires exact expected observation equality and stages descriptive
+name/version/folder metadata through R1 reconcileMetadata. Native
+hints are preserved; package changes require explicit confirmation.
+No implicit save, association change, selection or authorization.
+22c9993 tests stale manifest refusal, confirmation refusal, accepted
+refresh, stable ID/game, stale record refusal and save/reload equality.
+
+The recheck compares parsed observations, not raw manifest bytes or
+physical directory identity; concurrent replacement with equivalent
+metadata is not excluded. Full registry reinspection is conservative
+and may fail because of unrelated aggregate budget exhaustion.
+CI remains pending. Next: physical identity consistency, native
+classification, manifest feature/encoding policy and protected roots.
+
+### R2.2/R2.3 physical folder observation consistency
+
+8b9fe82, 541d48a, ad09a11 and 9739810 carry the existing R1 physical
+folder key through diagnostics into registered observations. Discovery
+rechecks all folder diagnostics before publication and refuses changed
+states or identities without replacing output. Refresh equality now
+includes volume/object identity. 486db8b tests replacement by a new
+directory with identical parsed manifest metadata while retaining the
+original directory to prevent identity recycling.
+
+This is sampled identity evidence, not continuous handle retention,
+raw manifest equality, ancestor containment or a concurrent mutation
+sandbox. R1 folder diagnostic API is extended, not a change to the
+persistent registry schema. CI remains pending. Native classification,
+manifest encoding/required features and protected roots remain open.
+
+### R2.4 registered protected source inventory
+
+944f837 and 3814cf2 add collectRegisteredProtectedRoots, appending
+every registered path independently of availability, metadata, package
+identity, game association or enablement. Existing caller roots remain;
+exact duplicate paths are not appended. Invalid registered root or
+record budget failure leaves output unchanged. 64dd62a tests inclusion
+of missing copies, retention of caller base root and idempotence.
+
+This supplies the inventory input to existing R1 writable path checks;
+call-site integration, ancestor/alias validation and operation-time
+containment remain separate. Manifest encoding, feature vocabulary and
+native classification remain pending. Combined CI not verified.
+
+### R2.4 registry-aware preparation integration
+
+1077c3a and 657b997 add prepareRegisteredProfileDirectory and
+prepareRegisteredContentPaths, collecting every registered root before
+delegating to existing preparation checks. Empty save namespace selects
+legacy layout; nonempty selects namespaced saves. 033a580 adds refusal
+fixtures for available and missing registered sources inside the data
+root, unchanged output and no content directory creation.
+
+Existing checkedManagementRoot conservatively refuses any missing
+protected root, even disjoint ones. This is safe but may block unrelated
+preparation; review against R1 missing-root-aware storage checks before
+acceptance. Existing callers must adopt registry-aware entry points.
+Manifest policy remains pending; combined CI not verified.
+
+### R2.3/R2.4 encoding and missing source correction
+
+a4430bb replaces the older canonical-existing-only management boundary
+comparison with R1 validateContentWriteBoundary. Disjoint missing
+sources are permitted; unsafe ancestors and overlapping paths refuse.
+34a629f validates UTF-8 manifest bytes after optional BOM removal,
+rejecting overlong, truncated, surrogate and out-of-range sequences.
+Depth-refused entries now consume the shared entry budget.
+045dfc7 adds malformed encoding and disjoint missing-source preparation
+regressions, including no recreation of the registered source.
+
+Remaining: required feature vocabulary, native classification, consumer
+adoption and consolidated CI. Strict UTF-8 is a compatibility-sensitive
+manifest policy; legacy non-UTF-8 files are refused. No local build
+verification has been performed.
+
+### R2.3 required manifest features and section uniqueness
+
+Manifest parsing now follows the existing R1 reserved required_features
+policy: any nonempty declaration in any section refuses, pending a
+supported capability vocabulary. Duplicate case-normalized sections
+also refuse, as required by accepted B3. Ordinary unknown optional
+metadata and empty feature declarations remain accepted. Regression
+fixtures cover both refusal and acceptance with unchanged output on
+failure. Native classification and CI remain pending.
+
+Future rounds should batch source, tests and ledger changes into one
+fast-forward commit where possible, per owner direction, to reduce CI
+triggers.
+
+### R2.3 engine-assisted native classification
+
+Registered discovery accepts an optional NativeModClassifier callback
+for manifestless copies only. A nonempty valid UTF-8 native name marks
+the observation native; callback errors or invalid hints make the row
+unusable. Explicit manifests retain precedence. Refresh reuses the
+same classifier and stages recognized native hints through R1 metadata
+reconciliation. No executable permission, selection or official
+identity is granted. Synthetic regression covers recognition, stale
+refresh without classifier, persistence of hints and manifest priority.
+
+The hook is not an engine implementation; adapters must supply bounded
+read-only recognition and caller coordination. CI remains queued.
+Source, tests and ledger are published in one fast-forward commit.
+
+### R2 consolidated review: Unicode metadata and bounded inventory
+
+Use filesystem u8string for folder-derived descriptive metadata rather
+than locale-dependent narrow conversion, including explicit refresh.
+Protected-root collection uses a set for exact duplicate detection
+instead of quadratic repeated vector searches. Extend native classifier
+regression to error and oversized hint refusal, and add Unicode folder
+metadata refresh coverage. These are targeted corrections, not proof
+of full Unicode filesystem alias equivalence. CI remains unverified.
+
+### R2 consolidated review: ancestor and resource spelling checks
+
+Registered folder observations now inspect existing ancestors for
+non-directory or linked entries before sampling the leaf identity.
+Discovery validates UTF-8 folder and relative resource spelling and
+uses generic_u8string for resource names. Registered unsafe folder
+names retain diagnostic rows. A conditional directory symlink fixture
+covers replacement of a registered ancestor. This is sampled evidence,
+not a concurrent mutation sandbox or full Unicode alias detection.
+The latest CI runs were queued; no build result is available.
+
+### R2.5 per-game inventory and requirement reconciliation
+
+registeredModsForGame projects registered observations by explicit
+association, retaining missing and unusable rows and duplicate package
+copies. It rejects malformed or repeated local IDs and invalid game
+IDs without replacing output. This is descriptive, not eligibility.
+
+| Requirement | Evidence | Remaining boundary |
+| --- | --- | --- |
+| B2 registered roots and copies | Registry observations, per-game projection, protected inventory | UI selection and engine discovery integration |
+| B3/B4 manifest policy | Bounded UTF-8 parser, duplicate sections/keys, required feature refusal | Supported capability vocabulary and field defaults review |
+| B5 native classification | Optional manifestless classifier, explicit refresh | Engine adapters and authorization in later packages |
+| B6 names | UTF-8 metadata/resource spelling, portable path checks | Full Unicode alias equivalence and engine matching |
+| G6 source protection | All registered paths, shared storage boundary checks | Consumer adoption and operation-time containment |
+
+Do not impose a new package ID length cap without a compatibility
+decision; manifest byte limits and registry limits already bound input.
+CI runs were queued; no combined R2 acceptance evidence yet.
+
+### R2.5 first completed combined CI correction
+
+Run 47687706797 at 31da191: Linux, docs, template, engine list and
+standalone engines passed; Windows mod_catalog failed four assertions
+in successful disjoint registered storage preparation. Code style
+reported five files requiring formatting. macOS and Commits skipped.
+Windows long encoded storage paths are a plausible cause, not proven:
+use existing contentWindowsPath for directory status and creation.
+Emit the preparation error on regression failure to aid diagnosis.
+Restore exact registry and observation equality after explicit game
+association in the discovery fixture. Further CI and full-branch
+formatting remain necessary; no acceptance claim.
+
+### R2.5 callback snapshot consistency
+
+Run 47687928073 at 07e15fa reproduced the four Windows storage
+assertion failures and style failure; no additional native fixture
+failure was reported. Run 47692582322 for the long-path correction
+was queued. Registered discovery now scans a stable copy of registry
+records and refuses publication if the live records differ at the
+end, including reentrant classifier changes. A synthetic classifier
+association mutation exercises unchanged output on refusal. This is
+not thread synchronization; callers must still coordinate registry
+access and classifiers must be read-only in production.
+
+### R2.5 manifest compatibility and diagnostic spelling
+
+Validate nonempty manifest engine and game compatibility identities
+against the existing canonical ID contract, rather than accepting
+malformed identities that can never match a canonical target.
+Empty values remain unrestricted. Add malformed compatibility fixtures.
+Use explicit UTF-8 path spelling in discovery error messages as well
+as folder metadata, avoiding locale-dependent narrow conversion.
+
+Run 47688157577 at 76b8f21 again reported only the four Windows
+storage assertions and style failure. The long-path correction and
+snapshot correction remain queued. No new storage diagnosis is
+available; do not claim the correction passed. Full-branch formatting
+and verification remain required.
+
+### R2.5 Windows extended-length boundary observations
+
+Registered storage preflight now uses extended-length native spelling for Windows
+ancestor inspection and physical equivalence checks, including missing source
+paths. Shared writable preparation applies the same spelling when inspecting
+and creating destination components. The registered-storage regression checks
+created directories through native spelling on Windows instead of the CRT's
+ordinary path representation. This is a targeted correction for Windows paths
+that grow beyond legacy limits; it does not establish race-proof confinement,
+Unicode alias equivalence or an engine write authority. A previous completed
+run (47688900712) failed four Windows registered-storage assertions and five
+files in formatting; its Linux and engine jobs passed. This candidate requires
+Windows CI and full-branch formatting before the regression can be marked fixed.
+
+### R2.5 catalog validation and regression consolidation
+
+Apply canonical compatibility ID validation to caller-constructed catalogs,
+not only parsed manifests. Add regression checks for malformed catalog IDs,
+invalid registered scan budgets, retention of unusable rows in per-game
+inventory, invalid native hints (NUL and malformed UTF-8), and caller-supplied
+protected-root refusal with unchanged prepared paths. No authorization or
+persistent schema changes are introduced.
+
+Run 47693462549 on 3047e03 confirms registered storage preparation itself
+succeeded on Windows; only three ordinary-path directory assertions failed.
+The extended-path assertion correction in 8ae6422 is therefore directly
+relevant. Run 47695175471 is still in progress at this checkpoint. Formatting
+remains outstanding; no local compiler or formatter verification is claimed.
+
+### R2.5 consolidated CI evidence and formatting gate
+
+Run 47697422858 on 8bb189e passed Windows and Linux build/tests,
+all 15 standalone engines, docs, engine list and template. Windows
+registered storage and expanded catalog regressions therefore pass.
+Code style alone failed: five files need formatting; clang-tidy had
+zero findings, member splitting zero declarations, comments zero
+flags and license checks zero missing lines. macOS and Commits skipped.
+
+Use the existing branch-scoped RMS formatting workflow with the exact
+five files reported by CI. Keep its full repository check, layout-only
+verification, tracked-source restriction and fast-forward guard.
+The workflow may publish a separate formatting-only commit; its token
+push does not trigger normal CI. Acceptance requires verification of
+that resulting head, not merely the successful functional baseline.
+No new runtime authority or R3 implementation is included.
+
+### R2.4 protected source integration exit review
+
+The shared registered inventory and preparation interfaces satisfy the
+R2.4 implementation boundary. Evidence is recorded separately from
+runtime enforcement:
+
+| Case | Evidence | Disposition |
+| --- | --- | --- |
+| Available, inactive and unrelated-game copies | collectRegisteredProtectedRoots iterates all records without filtering | Implemented |
+| Missing copies | testRegisteredDiscovery and testRegisteredStorage | Passed on Windows and Linux at 8bb189e |
+| Existing caller roots and repeated collection | testRegisteredDiscovery | Passed |
+| Overlapping available or missing registered source | testRegisteredStorage | Refused; output unchanged |
+| Disjoint missing registered source | testRegisteredStorage | Preparation succeeds without recreating source |
+| Additional caller-supplied protected root | testRegisteredStorage | Refused; output unchanged |
+| Typed storage inventory | appendRegisteredProtectedRoots includes every record | Existing R1 contract retained |
+
+The registry-aware profile and writable preparation entry points are
+available to consumers. Legacy entry points still require a complete
+caller-supplied inventory. Base, official and external library roots
+remain caller responsibilities; discovery does not authorize writes.
+Operation-time containment is R5 work. No engine or launcher adoption
+is claimed, and callers must coordinate registry and filesystem changes.
+
+### R2.5 formatted baseline verification
+
+Normal CI 47702003903 on 34721ae passed Windows, Linux, all 15 standalone
+engines, docs, engine list and template; style failed on the pre-format
+head. RMS formatting run 47702003929 succeeded and published 5e86769.
+The formatting workflow includes full-repository and layout-only checks.
+No normal push CI exists for that automated commit. This documentation
+checkpoint triggers normal CI on the formatted sources without changing
+runtime behavior. R2.4 implementation is ready for consolidated review;
+R2 closure remains subject to current-head CI and owner acceptance.
+
+### R2.5 requirement traceability and metadata namespace
+
+CI 47705499905 on dc8332e passed all 22 executed jobs, including
+style, Windows, Linux and 15 standalone engines; macOS and Commits
+skipped under existing policy. R2.4 implementation exit is verified.
+
+The earlier G6 traceability row incorrectly described only source
+protection. G6 also requires metadata isolation. The existing loose
+mod archive excludes the root manifest; share its ASCII-insensitive
+name predicate with discovery and preserve nested ordinary files.
+Use UTF-8 resource spelling in loose archive indexing and listing,
+matching discovery instead of locale-dependent generic_string.
+Regression checks cover manifest invisibility, nested ordinary metadata,
+Unicode lookup and unchanged archive after a manifest-directory refusal.
+Full engine resource view isolation remains R4/R6 integration work.
+
+| Original requirement | Shared R2 evidence | Residual boundary |
+| --- | --- | --- |
+| B2 | Registered observations and explicit game associations | Ambiguous package selection and launch resolution R3 |
+| B3 | Per-copy diagnostics and transactional scan publication | Selected launch validity R3 |
+| B4 | 64 KiB UTF-8 schema-1 manifest, BOM, duplicate refusal | Supported capability vocabulary R6 |
+| B5 | Manifest classification and native classifier hook | Composite capability and engine authority R3/R6 |
+| B6 | Portable spelling, UTF-8 discovery and loose archive names | Unicode alias equivalence and engine matching |
+| G6 | Root manifest reserved and excluded from loose mod archive | Other management metadata and all engine views R4/R6 |
+
+Schema 1 defaults: absent ID uses folder-derived ID, absent or empty
+name uses folder name, absent or empty type means assets; version,
+author, description, engine, game and reference lists default empty.
+Empty compatibility constraints are unrestricted. Ordinary unknown
+fields are ignored, not rewritten; any nonempty required_features
+is refused. Values are trimmed, not a lossless editing format.
+New source and regression changes require CI; owner acceptance remains
+pending. No new namespace beyond the recognized root manifest is imposed.
+
+### R2.5 metadata batch CI correction
+
+Run 47709099431 on d574380 passed Windows, Linux, all standalone
+engines, docs, template and engine list. Formatting reported zero
+of 1393 files requiring changes. The only failing check was clang-tidy
+readability-identifier-naming for the local constexpr manifest name.
+Rename it to kManifest and correct the synthetic manifest fixture's
+escaped newline. No production behavior change is intended. Current
+head verification and owner acceptance remain pending.
+
+### R2.5 verified baseline and owner gate
+
+CI 47711410318 on 8671d12 passed all 21 executed jobs, with zero
+failures and two skips (macOS and Commits). This verifies the metadata
+namespace and Unicode resource batch including the naming correction.
+The earlier checkpoint's count of 22 executed jobs was incorrect.
+
+The plan now contains eight explicit R2-A through R2-H acceptance
+dispositions covering original B2-B6/G6 requirements, protected roots,
+legacy compatibility, platform evidence and deferred runtime authority.
+R2.1-R2.4 implementation and R2.5 technical verification are complete
+within the documented shared scope. R2.5 owner acceptance is open.
+The current publication is documentation-only; no R3 code is introduced.
+Do not treat acceptance recommendations as owner decisions.
+
+### R2 owner acceptance — 2026-12-06
+
+The owner explicitly accepted recommendations R2-A, R2-B, R2-C,
+R2-D, R2-E, R2-F, R2-G and R2-H without additional conditions.
+The accepted implementation baseline is 8671d12, verified by CI
+47711410318 (21 passed, zero failed, two skipped). The documentation
+review checkpoint fc96329 has CI 47714270543 queued at recording.
+This publication records the owner decisions without runtime changes.
+Formal R2 closure and R3 execution are gated on publication CI.
+All accepted residual boundaries remain binding; Phase 2 stays gated.
 
 ## Sources and checks
 

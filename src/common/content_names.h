@@ -52,6 +52,19 @@ inline bool validContentName(std::string_view name) {
     return false;
 }
 
+/** Recognized RMS root manifest; nested files with this name are ordinary resources. */
+inline bool isContentManifestName(std::string_view name) {
+    constexpr std::string_view kManifest = "reluva.mod.ini";
+    if (name.size() != kManifest.size())
+        return false;
+    for (size_t i = 0; i < name.size(); ++i) {
+        const char c = name[i];
+        if ((c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c) != kManifest[i])
+            return false;
+    }
+    return true;
+}
+
 /** Validates a list of canonical IDs, including duplicate detection. */
 inline bool validContentIds(const std::vector<std::string> &ids) {
     std::set<std::string_view> seen;

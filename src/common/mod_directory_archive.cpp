@@ -13,8 +13,13 @@ namespace reluva {
 
 namespace {
 
+std::string resourceName(const std::filesystem::path &path) {
+    const auto bytes = path.generic_u8string();
+    return std::string(bytes.begin(), bytes.end());
+}
+
 bool safeRelative(const std::filesystem::path &path) {
-    const auto name = path.generic_string();
+    const auto name = resourceName(path);
     return !path.has_root_path() && validContentName(name) && name.find('\\') == std::string::npos;
 }
 
@@ -42,11 +47,11 @@ Error ModDirectoryArchive::open(const std::filesystem::path &root, uint64_t maxR
     std::error_code ec;
     const auto status = std::filesystem::symlink_status(root, ec);
     if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(root, status))
-        return Error::fail("Invalid mod directory: " + root.string());
+        return Error::fail("Invalid mod directory: " + resourceName(root));
     // Canonicalize the user-selected root, not individual resource paths.
     const auto absolute = std::filesystem::canonical(root, ec);
     if (ec || !plainPath(absolute, true))
-        return Error::fail("Cannot resolve mod directory: " + root.string());
+        return Error::fail("Cannot resolve mod directory: " + resourceName(root));
     std::map<std::string, std::filesystem::path> files;
     std::set<std::string> names;
     for (std::filesystem::recursive_directory_iterator it(absolute, ec), end; !ec && it != end; it.increment(ec)) {
@@ -56,13 +61,13 @@ Error ModDirectoryArchive::open(const std::filesystem::path &root, uint64_t maxR
         const auto relative = it->path().lexically_relative(absolute);
         if (!safeRelative(relative) || !plainContentEntry(it->path(), entry) ||
             (!std::filesystem::is_regular_file(entry) && !std::filesystem::is_directory(entry)))
-            return Error::fail("Unsafe mod entry: " + it->path().string());
+            return Error::fail("Unsafe mod entry: " + resourceName(it->path()));
         if (std::filesystem::is_regular_file(entry) && !plainContentFile(it->path(), entry))
-            return Error::fail("Unsafe linked mod file: " + it->path().string());
-        const auto key = normalizeArchiveName(relative.generic_string());
+            return Error::fail("Unsafe linked mod file: " + resourceName(it->path()));
+        const auto key = normalizeArchiveName(resourceName(relative));
         if (!names.insert(key).second)
             return Error::fail("Ambiguous mod entry: " + key);
-        if (key == "reluva.mod.ini") {
+        if (isContentManifestName(key)) {
             if (!std::filesystem::is_regular_file(entry))
                 return Error::fail("Manifest is not a file");
             continue;
@@ -81,7 +86,7 @@ Error ModDirectoryArchive::open(const std::filesystem::path &root, uint64_t maxR
 std::vector<std::string> ModDirectoryArchive::list() const {
     std::vector<std::string> names;
     for (const auto &[key, path] : _files)
-        names.push_back(path.generic_string());
+        names.push_back(resourceName(path));
     return names;
 }
 

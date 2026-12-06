@@ -60,6 +60,17 @@ using PhysicalFolderKey = std::pair<uint64_t, uint64_t>;
 
 LocalModFolderState observeFolder(const std::filesystem::path &path, PhysicalFolderKey &key) {
     std::error_code ec;
+    auto ancestor = path.root_path();
+    for (const auto &part : path.relative_path()) {
+        ancestor /= part;
+        const auto ancestorStatus = std::filesystem::symlink_status(ancestor, ec);
+        if (ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(ancestorStatus)))
+            return LocalModFolderState::kMissing;
+        if (ec)
+            return LocalModFolderState::kUnknown;
+        if (!std::filesystem::is_directory(ancestorStatus) || !plainContentEntry(ancestor, ancestorStatus))
+            return LocalModFolderState::kUnsafe;
+    }
     const auto status = std::filesystem::symlink_status(path, ec);
     if (ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(status)))
         return LocalModFolderState::kMissing;
@@ -446,7 +457,7 @@ std::vector<LocalModFolderDiagnostic> LocalModRegistry::folderDiagnostics() cons
             message = "Cannot establish registered folder identity";
             break;
         }
-        result.push_back({record.id, state, std::move(message)});
+        result.push_back({record.id, state, std::move(message), key.first, key.second});
     }
     return result;
 }

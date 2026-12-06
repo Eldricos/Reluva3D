@@ -2,9 +2,13 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "common/mod_catalog.h"
+#include "common/content_mount.h"
+#include "common/content_path_checks.h"
 #include "tests/support/test.h"
 
+#include <algorithm>
 #include <fstream>
+#include <cstdio>
 
 using namespace reluva;
 
@@ -37,6 +41,12 @@ void testCatalog(const std::filesystem::path &tmp) {
     invalid[0].kind = ContentKind::kOfficialPatch;
     CHECK(validateMods(invalid, {}, "test", "game"));
     invalid = mods;
+    invalid[0].engine = "../bad";
+    CHECK(validateMods(invalid, {}, "test", "game"));
+    invalid = mods;
+    invalid[0].game = "bad/game";
+    CHECK(validateMods(invalid, {}, "test", "game"));
+    invalid = mods;
     invalid[0].conflicts = {"bad/id"};
     CHECK(validateMods(invalid, {}, "test", "game"));
     invalid[0].conflicts = {"patch", "patch"};
@@ -63,10 +73,410 @@ void testCatalog(const std::filesystem::path &tmp) {
                                                         "[compatibility.engine]\nextra=two\n";
     CHECK(!discoverMods(root, mods));
     CHECK(mods.back().engine == "test");
+    const auto previous = mods;
+    for (const auto *invalidManifest :
+         {"[mod]\nschema=1\nrequired_features=future\n", "[mod]\nschema=1\n[extension]\nrequired_features=future\n",
+          "[mod]\nschema=1\n[MOD]\nname=duplicate\n", "[mod]\nschema=1\n[compatibility]\nengine=../bad\n",
+          "[mod]\nschema=1\n[compatibility]\ngame=bad/game\n"}) {
+        std::ofstream(root / "Patch" / "Reluva.Mod.INI") << invalidManifest;
+        CHECK(discoverMods(root, mods));
+        CHECK(mods == previous);
+    }
+    std::ofstream(root / "Patch" / "Reluva.Mod.INI")
+        << "[mod]\nschema=1\nrequired_features=\n[extension]\noptional=unknown\n";
+    CHECK(!discoverMods(root, mods));
+    mods = previous;
+    for (const auto *invalidUtf8 : {"\xc0\xaf", "\xed\xa0\x80", "\xf4\x90\x80\x80", "\xe2\x82", "\x80"}) {
+        std::ofstream(root / "Patch" / "Reluva.Mod.INI", std::ios::binary)
+            << "[mod]\nschema=1\nname=" << invalidUtf8 << "\n";
+        CHECK(discoverMods(root, mods));
+        CHECK(mods == previous);
+    }
+    std::ofstream(root / "Patch" / "Reluva.Mod.INI") << "[mod]\nschema=1\nID=patch\nid=other\n";
+    CHECK(discoverMods(root, mods));
+    CHECK(mods == previous);
+    std::ofstream(root / "Patch" / "Reluva.Mod.INI", std::ios::binary)
+        << "[mod]\nschema=1\nname=bad" << '\0' << "name\n";
+    CHECK(discoverMods(root, mods));
+    CHECK(mods == previous);
+    std::ofstream(root / "Patch" / "Reluva.Mod.INI") << "[mod]\nschema=1\nid=folder.reserved\n";
+    CHECK(discoverMods(root, mods));
+    CHECK(mods == previous);
+    std::ofstream(root / "Patch" / "Reluva.Mod.INI") << "[mod]\nschema=1\n[dependencies]\nrequired=one,ONE\n";
+    CHECK(discoverMods(root, mods));
+    CHECK(mods == previous);
+}
+
+void testDiscoveryDepth(const std::filesystem::path &tmp) {
+    const auto root = tmp / "mods";
+    auto nested = root / "Example";
+    std::filesystem::create_directories(nested);
+    for (int i = 0; i < 32; ++i)
+        nested /= "d";
+    std::filesystem::create_directories(nested);
+    std::vector<ModInfo> mods;
+    CHECK(!discoverMods(root, mods));
+    CHECK(mods.size() == 1);
+    const auto previous = mods;
+    std::filesystem::create_directory(nested / "d");
+    CHECK(discoverMods(root, mods));
+    CHECK(mods == previous);
+}
+
+void testDiscoveryBudget(const std::filesystem::path &tmp) {
+    const auto root = tmp / "mods";
+    std::filesystem::create_directories(root / "First");
+    std::filesystem::create_directories(root / "Second");
+    std::ofstream(root / "First" / "one.txt") << "one";
+    std::ofstream(root / "Second" / "two.txt") << "two";
+    std::vector<ModInfo> mods;
+    CHECK(!discoverMods(root, mods, {4, 1}));
+    CHECK(mods.size() == 2);
+    const auto previous = mods;
+    CHECK(discoverMods(root, mods, {3, 1}));
+    CHECK(mods == previous);
+    CHECK(discoverMods(root, mods, {0, 1}));
+    CHECK(mods == previous);
+    CHECK(discoverMods(root, mods, {65537, 1}));
+    CHECK(mods == previous);
+    CHECK(discoverMods(root, mods, {4, 0}));
+    CHECK(mods == previous);
+    CHECK(discoverMods(root, mods, {4, 33}));
+    CHECK(mods == previous);
+}
+
+void testRegisteredDiscovery(const std::filesystem::path &tmp) {
+    const auto first = tmp / "First";
+    const auto second = tmp / "Second";
+    const auto missing = tmp / "Missing";
+    std::filesystem::create_directories(first);
+    std::filesystem::create_directories(second);
+    std::filesystem::create_directories(missing);
+    std::ofstream(first / "reluva.mod.ini") << "[mod]\nschema=1\nid=shared\nname=First copy\n";
+    std::ofstream(second / "reluva.mod.ini") << "[mod]\nschema=1\nid=shared\nname=Second copy\n";
+    LocalModRegistry registry;
+    CHECK(!registry.load(tmp / "registry.ini"));
+    std::string firstId;
+    std::string secondId;
+    std::string missingId;
+    CHECK(!registry.registerFolder("game", first, "shared", firstId));
+    CHECK(!registry.registerFolder("game", second, "shared", secondId));
+    CHECK(!registry.registerFolder("game", missing, "", missingId));
+    CHECK(firstId != secondId);
+    std::filesystem::remove(missing);
+    std::vector<std::filesystem::path> protectedRoots{tmp / "Base"};
+    CHECK(!collectRegisteredProtectedRoots(registry, protectedRoots));
+    CHECK(protectedRoots.size() == 4);
+    const auto protectedBefore = protectedRoots;
+    CHECK(!collectRegisteredProtectedRoots(registry, protectedRoots));
+    CHECK(protectedRoots == protectedBefore);
+    for (const auto &record : registry.records())
+        CHECK(std::find(protectedRoots.begin(), protectedRoots.end(), record.folder) != protectedRoots.end());
+    const auto before = registry.records();
+    std::vector<RegisteredModObservation> rows;
+    CHECK(!inspectRegisteredMods(registry, rows));
+    CHECK(rows.size() == 3);
+    if (rows.size() != 3)
+        return;
+    for (const auto &row : rows) {
+        if (row.record.id == missingId) {
+            CHECK(row.folderState == LocalModFolderState::kMissing);
+            CHECK(!row.metadataUsable);
+        } else {
+            CHECK(row.metadataUsable);
+            CHECK(row.packageId == "shared");
+            CHECK(row.manifestPresent);
+            CHECK(!row.packageMismatch);
+            CHECK(row.observed.id == row.record.id);
+        }
+    }
+    CHECK(registry.records() == before);
+    std::vector<RegisteredModObservation> gameRows;
+    CHECK(!registeredModsForGame(rows, "game", gameRows));
+    CHECK(gameRows == rows);
+    CHECK(!registeredModsForGame(rows, "other", gameRows));
+    CHECK(gameRows.empty());
+    CHECK(!registry.associateGame(firstId, "other"));
+    std::vector<RegisteredModObservation> associated;
+    CHECK(!inspectRegisteredMods(registry, associated));
+    CHECK(!registeredModsForGame(associated, "other", gameRows));
+    CHECK(gameRows.size() == 1);
+    if (gameRows.size() == 1)
+        CHECK(gameRows.front().record.id == firstId);
+    const auto gameBefore = gameRows;
+    CHECK(registeredModsForGame(associated, "../bad", gameRows));
+    CHECK(gameRows == gameBefore);
+    const auto associatedRecords = registry.records();
+    const auto associatedSnapshot = associated;
+    if (associated.empty())
+        return;
+    associated.push_back(associated.front());
+    CHECK(registeredModsForGame(associated, "other", gameRows));
+    CHECK(gameRows == gameBefore);
+    CHECK(rows[0].record.id < rows[1].record.id);
+    CHECK(rows[1].record.id < rows[2].record.id);
+    const auto previous = rows;
+    CHECK(!inspectRegisteredMods(registry, rows, {5, 1}));
+    CHECK(rows == associatedSnapshot);
+    CHECK(rows.size() == previous.size());
+    const auto associatedPrevious = rows;
+    CHECK(inspectRegisteredMods(registry, rows, {4, 1}));
+    CHECK(rows == associatedPrevious);
+    CHECK(inspectRegisteredMods(registry, rows, {2, 1}));
+    CHECK(rows == associatedPrevious);
+    std::ofstream(second / "reluva.mod.ini") << "[mod]\nschema=1\nid=changed\n";
+    CHECK(!inspectRegisteredMods(registry, rows));
+    for (const auto &row : rows)
+        if (row.record.id == secondId) {
+            CHECK(row.metadataUsable);
+            CHECK(row.packageMismatch);
+            CHECK(row.packageId == "changed");
+            CHECK(row.record.packageId == "shared");
+        }
+    std::filesystem::remove(second / "reluva.mod.ini");
+    CHECK(!inspectRegisteredMods(registry, rows));
+    for (const auto &row : rows)
+        if (row.record.id == secondId) {
+            CHECK(row.metadataUsable);
+            CHECK(!row.manifestPresent);
+            CHECK(row.packageId.empty());
+            CHECK(row.packageMismatch);
+        }
+    std::ofstream(second / "reluva.mod.ini") << "[mod]\nschema=2\n";
+    CHECK(!inspectRegisteredMods(registry, rows));
+    for (const auto &row : rows) {
+        if (row.record.id == secondId) {
+            CHECK(!row.metadataUsable);
+            CHECK(!row.diagnostic.empty());
+        }
+        if (row.record.id == firstId)
+            CHECK(row.metadataUsable);
+    }
+    CHECK(registry.records() == associatedRecords);
+    CHECK(!registeredModsForGame(rows, "game", gameRows));
+    CHECK(gameRows == rows);
+    const auto unusableSnapshot = rows;
+    CHECK(inspectRegisteredMods(registry, rows, {0, 1}));
+    CHECK(rows == unusableSnapshot);
+    CHECK(inspectRegisteredMods(registry, rows, {65537, 1}));
+    CHECK(rows == unusableSnapshot);
+    CHECK(inspectRegisteredMods(registry, rows, {5, 0}));
+    CHECK(rows == unusableSnapshot);
+    CHECK(inspectRegisteredMods(registry, rows, {5, 33}));
+    CHECK(rows == unusableSnapshot);
+    CHECK(registry.records() == associatedRecords);
+}
+
+void testRegisteredRefresh(const std::filesystem::path &tmp) {
+    const auto folder = tmp / "Copy";
+    std::filesystem::create_directories(folder);
+    const auto manifest = folder / "reluva.mod.ini";
+    std::ofstream(manifest) << "[mod]\nschema=1\nid=original\nname=Original\nversion=1\n";
+    LocalModRegistry registry;
+    CHECK(!registry.load(tmp / "registry.ini"));
+    std::string id;
+    CHECK(!registry.registerFolder("game", folder, "original", id));
+    std::vector<RegisteredModObservation> rows;
+    CHECK(!inspectRegisteredMods(registry, rows));
+    if (rows.size() != 1) {
+        CHECK(rows.size() == 1);
+        return;
+    }
+    const auto stale = rows.front();
+    const auto before = registry.records();
+    CHECK(stale.folderObject != 0);
+    // Keep the original directory alive so its identity cannot be recycled.
+    std::filesystem::rename(folder, tmp / "OriginalCopy");
+    std::filesystem::create_directory(folder);
+    std::ofstream(manifest) << "[mod]\nschema=1\nid=original\nname=Original\nversion=1\n";
+    CHECK(!inspectRegisteredMods(registry, rows));
+    CHECK(rows.front().observed == stale.observed);
+    CHECK(rows.front().folderObject != stale.folderObject || rows.front().folderVolume != stale.folderVolume);
+    CHECK(refreshRegisteredModMetadata(registry, stale, true));
+    CHECK(registry.records() == before);
+    const auto replaced = rows.front();
+    std::ofstream(manifest) << "[mod]\nschema=1\nid=changed\nname=Updated\nversion=2\n";
+    CHECK(refreshRegisteredModMetadata(registry, replaced, true));
+    CHECK(registry.records() == before);
+    CHECK(!inspectRegisteredMods(registry, rows));
+    CHECK(refreshRegisteredModMetadata(registry, rows.front(), false));
+    CHECK(registry.records() == before);
+    CHECK(!refreshRegisteredModMetadata(registry, rows.front(), true));
+    CHECK(registry.records().front().id == id);
+    CHECK(registry.records().front().packageId == "changed");
+    CHECK(registry.records().front().metadata.displayName == "Updated");
+    CHECK(registry.records().front().metadata.version == "2");
+    CHECK(registry.records().front().metadata.folderName == "Copy");
+    CHECK(registry.records().front().game == "game");
+    CHECK(refreshRegisteredModMetadata(registry, rows.front(), true));
+    CHECK(!registry.save());
+    LocalModRegistry reopened;
+    CHECK(!reopened.load(tmp / "registry.ini"));
+    CHECK(reopened.records() == registry.records());
+}
+
+void testRegisteredStorage(const std::filesystem::path &tmp) {
+    const auto base = tmp / "Base";
+    const auto data = tmp / "Data";
+    const auto folder = data / "Mod";
+    std::filesystem::create_directories(base);
+    std::filesystem::create_directories(folder);
+    LocalModRegistry registry;
+    CHECK(!registry.load(tmp / "registry.ini"));
+    std::string id;
+    CHECK(!registry.registerFolder("game", folder, "", id));
+    std::filesystem::path profile = tmp / "unchanged";
+    const auto previous = profile;
+    CHECK(prepareRegisteredProfileDirectory(data, id, registry, {base}, profile));
+    CHECK(profile == previous);
+    ContentPaths paths{previous, previous, previous};
+    CHECK(prepareRegisteredContentPaths(data, id, id, "", "cache", registry, {base}, paths));
+    CHECK(paths.saves == previous && paths.settings == previous && paths.cache == previous);
+    CHECK(!std::filesystem::exists(data / "content"));
+    std::filesystem::remove(folder);
+    CHECK(prepareRegisteredProfileDirectory(data, id, registry, {base}, profile));
+    CHECK(profile == previous);
+    CHECK(prepareRegisteredContentPaths(data, id, id, "save", "cache", registry, {base}, paths));
+    CHECK(paths.saves == previous && paths.settings == previous && paths.cache == previous);
+    CHECK(!std::filesystem::exists(data / "content"));
+    const auto separate = tmp / "Separate";
+    std::filesystem::create_directory(separate);
+    CHECK(!prepareRegisteredProfileDirectory(separate, id, registry, {base}, profile));
+    CHECK(std::filesystem::is_directory(profile));
+    const auto prepared = prepareRegisteredContentPaths(separate, id, id, "save", "cache", registry, {base}, paths);
+    if (prepared)
+        std::fprintf(stderr, "Registered storage preparation: %s\n", prepared.message.c_str());
+    CHECK(!prepared);
+#if defined(_WIN32)
+    CHECK(std::filesystem::is_directory(std::filesystem::path(contentWindowsPath(paths.saves))));
+    CHECK(std::filesystem::is_directory(std::filesystem::path(contentWindowsPath(paths.settings))));
+    CHECK(std::filesystem::is_directory(std::filesystem::path(contentWindowsPath(paths.cache))));
+#else
+    CHECK(std::filesystem::is_directory(paths.saves));
+    CHECK(std::filesystem::is_directory(paths.settings));
+    CHECK(std::filesystem::is_directory(paths.cache));
+#endif
+    CHECK(!std::filesystem::exists(folder));
+    const auto savedPaths = paths;
+    CHECK(prepareRegisteredContentPaths(separate, id, id, "save", "cache", registry, {separate}, paths));
+    CHECK(paths.saves == savedPaths.saves && paths.settings == savedPaths.settings && paths.cache == savedPaths.cache);
+    CHECK(!std::filesystem::exists(folder));
+}
+
+void testNativeClassification(const std::filesystem::path &tmp) {
+    const auto folder = tmp / "Native";
+    std::filesystem::create_directories(folder);
+    LocalModRegistry registry;
+    CHECK(!registry.load(tmp / "registry.ini"));
+    std::string id;
+    CHECK(!registry.registerFolder("game", folder, "", id));
+    const NativeModClassifier classify = [](const LocalModRecord &, std::string &hint) {
+        hint = "Native layout";
+        return Error::success();
+    };
+    std::vector<RegisteredModObservation> rows;
+    CHECK(!inspectRegisteredMods(registry, rows, {}, classify));
+    if (rows.size() != 1) {
+        CHECK(rows.size() == 1);
+        return;
+    }
+    CHECK(rows.front().metadataUsable);
+    CHECK(rows.front().observed.kind == ContentKind::kNativeMod);
+    CHECK(rows.front().nativeName == "Native layout");
+    CHECK(refreshRegisteredModMetadata(registry, rows.front(), false));
+    CHECK(!refreshRegisteredModMetadata(registry, rows.front(), false, classify));
+    CHECK(registry.records().front().metadata.nativeName == "Native layout");
+    std::ofstream(folder / "reluva.mod.ini") << "[mod]\nschema=1\ntype=assets\n";
+    CHECK(!inspectRegisteredMods(registry, rows, {}, classify));
+    CHECK(rows.front().observed.kind == ContentKind::kCommunityOverlay);
+    CHECK(rows.front().nativeName.empty());
+    std::filesystem::remove(folder / "reluva.mod.ini");
+    const NativeModClassifier failure = [](const LocalModRecord &, std::string &) {
+        return Error::fail("Recognition failed");
+    };
+    CHECK(!inspectRegisteredMods(registry, rows, {}, failure));
+    CHECK(!rows.front().metadataUsable);
+    CHECK(rows.front().diagnostic == "Recognition failed");
+    const NativeModClassifier invalid = [](const LocalModRecord &, std::string &hint) {
+        hint = std::string(65537, 'x');
+        return Error::success();
+    };
+    CHECK(!inspectRegisteredMods(registry, rows, {}, invalid));
+    CHECK(!rows.front().metadataUsable);
+    CHECK(registry.records().front().metadata.nativeName == "Native layout");
+    for (const auto &badHint : {std::string("bad\0hint", 8), std::string("\xc0\xaf")}) {
+        const NativeModClassifier bad = [&](const LocalModRecord &, std::string &hint) {
+            hint = badHint;
+            return Error::success();
+        };
+        CHECK(!inspectRegisteredMods(registry, rows, {}, bad));
+        CHECK(!rows.front().metadataUsable);
+        CHECK(rows.front().nativeName.empty());
+        CHECK(refreshRegisteredModMetadata(registry, rows.front(), true, bad));
+    }
+    const auto previous = rows;
+    const NativeModClassifier changed = [&](const LocalModRecord &, std::string &hint) {
+        hint = "Changed";
+        return registry.associateGame(id, "other");
+    };
+    CHECK(inspectRegisteredMods(registry, rows, {}, changed));
+    CHECK(rows == previous);
+}
+
+void testUnicodeFolderMetadata(const std::filesystem::path &tmp) {
+    const auto folder = tmp / std::filesystem::path(u8"mod-\u00e9-\u6c34");
+    std::filesystem::create_directories(folder);
+    LocalModRegistry registry;
+    CHECK(!registry.load(tmp / "registry.ini"));
+    std::string id;
+    CHECK(!registry.registerFolder("game", folder, "", id));
+    std::vector<RegisteredModObservation> rows;
+    CHECK(!inspectRegisteredMods(registry, rows));
+    if (rows.size() != 1) {
+        CHECK(rows.size() == 1);
+        return;
+    }
+    const std::string expected = "mod-\xc3\xa9-\xe6\xb0\xb4";
+    CHECK(rows.front().observed.name == expected);
+    CHECK(!refreshRegisteredModMetadata(registry, rows.front(), false));
+    CHECK(registry.records().front().metadata.folderName == expected);
+    CHECK(registry.records().front().metadata.displayName == expected);
+}
+
+void testRegisteredAncestorReplacement(const std::filesystem::path &tmp) {
+    const auto parent = tmp / "Parent";
+    const auto folder = parent / "Copy";
+    std::filesystem::create_directories(folder);
+    LocalModRegistry registry;
+    CHECK(!registry.load(tmp / "registry.ini"));
+    std::string id;
+    CHECK(!registry.registerFolder("game", folder, "", id));
+    std::filesystem::rename(parent, tmp / "Moved");
+    std::error_code ec;
+    std::filesystem::create_directory_symlink(tmp / "Moved", parent, ec);
+    if (ec)
+        return; // Some Windows test accounts cannot create directory links.
+    std::vector<RegisteredModObservation> rows;
+    CHECK(!inspectRegisteredMods(registry, rows));
+    if (rows.size() != 1) {
+        CHECK(rows.size() == 1);
+        return;
+    }
+    CHECK(rows.front().folderState == LocalModFolderState::kUnsafe);
+    CHECK(!rows.front().metadataUsable);
 }
 
 } // namespace
 
-static const reluva::test::Suite kSuite("common.unit.mod_catalog", {
-                                                                       {"discovery and dependencies", testCatalog},
-                                                                   });
+static const reluva::test::Suite kSuite("common.unit.mod_catalog",
+                                        {
+                                            {"discovery and dependencies", testCatalog},
+                                            {"bounded discovery depth", testDiscoveryDepth},
+                                            {"aggregate discovery budget", testDiscoveryBudget},
+                                            {"registered discovery", testRegisteredDiscovery},
+                                            {"registered metadata refresh", testRegisteredRefresh},
+                                            {"registered storage protection", testRegisteredStorage},
+                                            {"native classification", testNativeClassification},
+                                            {"Unicode folder metadata", testUnicodeFolderMetadata},
+                                            {"registered ancestor replacement", testRegisteredAncestorReplacement},
+                                        });

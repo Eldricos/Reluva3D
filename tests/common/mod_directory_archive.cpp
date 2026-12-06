@@ -21,6 +21,7 @@ void testDirectory(const std::filesystem::path &tmp) {
     CHECK(!archive->open(root));
     CHECK(archive->list() == std::vector<std::string>{"Data/Asset"});
     CHECK(!archive->has("reluva.mod.ini"));
+    CHECK(!archive->has("RELUVA.MOD.INI"));
     CHECK(!archive->has("/data/asset"));
     CHECK(!archive->has("data//asset"));
     std::vector<uint8_t> bytes;
@@ -35,6 +36,10 @@ void testDirectory(const std::filesystem::path &tmp) {
     ContentStack stack;
     CHECK(!stack.add({"mod", ContentKind::kCommunityOverlay, std::move(archive), {}}));
     CHECK(!stack.read("DATA\\ASSET", bytes));
+    const auto previous = bytes;
+    CHECK(stack.read("Reluva.Mod.INI", bytes));
+    CHECK(bytes == previous);
+    CHECK(stack.source("reluva.mod.ini").empty());
     CHECK(stack.read("../Data/Asset", bytes));
     std::ifstream original(root / "Data" / "Asset");
     std::string contents;
@@ -77,9 +82,33 @@ void testDirectory(const std::filesystem::path &tmp) {
     }
 }
 
+void testMetadataNamespace(const std::filesystem::path &tmp) {
+    const auto root = tmp / "mod";
+    std::filesystem::create_directories(root / "Data");
+    std::ofstream(root / "Reluva.Mod.INI") << "[mod]\nschema=1\n";
+    std::ofstream(root / "Data" / "reluva.mod.ini") << "ordinary";
+    std::ofstream(root / std::filesystem::path(u8"asset-\u00e9")) << "unicode";
+    ModDirectoryArchive archive;
+    CHECK(!archive.open(root));
+    CHECK(!archive.has("reluva.mod.ini"));
+    CHECK(archive.has("data/reluva.mod.ini"));
+    CHECK(archive.has("asset-\xc3\xa9"));
+    std::vector<uint8_t> bytes;
+    CHECK(!archive.read("asset-\xc3\xa9", bytes));
+    CHECK(std::string(bytes.begin(), bytes.end()) == "unicode");
+    CHECK(!archive.read("data/reluva.mod.ini", bytes));
+    CHECK(std::string(bytes.begin(), bytes.end()) == "ordinary");
+    CHECK(archive.list().size() == 2);
+    std::filesystem::remove(root / "Reluva.Mod.INI");
+    std::filesystem::create_directory(root / "Reluva.Mod.INI");
+    CHECK(archive.open(root));
+    CHECK(archive.list().size() == 2);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.mod_directory_archive",
                                         {
                                             {"read-only resources and metadata", testDirectory},
+                                            {"reserved manifest and Unicode resources", testMetadataNamespace},
                                         });

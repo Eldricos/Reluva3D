@@ -2084,23 +2084,91 @@ selected decision traceability rather than exhaustive coverage.
 Post-case cleanup remains best effort with warnings; the earlier
 Windows process exception cause is not established.
 
-#### R2 preparation
+#### R2 preparation and execution plan
 
-R2 may now be prepared against the accepted R1 baseline. Review existing
-discovery and metadata interfaces before proposing implementation
-decisions. Cover registered source inventory, bounded manifest parsing,
-metadata refresh and classification, game scope, native hints, required
-feature diagnostics and protected source inventory completeness.
-Preserve stable local identities, explicit association and fail-closed
-behavior; do not infer authorization from discovery. Establish synthetic
-fixtures for malformed, missing, inaccessible and ambiguous sources.
+R2 implementation and owner review are complete; closure publication CI is pending.
+The accepted R1 source baseline remains 1980c8f. Use the existing
+mod_catalog, LocalModRegistry, bounded content reader and protected
+inventory contracts rather than creating parallel identity systems.
 
-Keep effective release, dependency resolution and eligibility in R3,
-authorized resource access in R4, operation containment in R5,
-fingerprints and capability authorization in R6, compliance in R7
-and final Phase 1 acceptance in R8. Phase 2 remains gated.
-R2 preparation is authorized; implementation decisions are to be
-reviewed before changing runtime behavior.
+| Batch | Scope | Exit evidence |
+| --- | --- | --- |
+| R2.1 | Inventory and bounded discovery/manifest review | Existing behavior and gaps recorded; synthetic boundary tests |
+| R2.2 | Registry-backed discovery and per-record diagnostics | Stable IDs, missing/unsafe rows, duplicate package copies |
+| R2.3 | Metadata and classification evidence | Explicit refresh, native hints, required feature refusal |
+| R2.4 | Protected source inventory integration | Complete registered roots, including unavailable records |
+| R2.5 | Consolidated review and verification | Decision traceability, full-branch CI, owner acceptance |
+
+R2.4 implementation evidence is consolidated in the [development ledger](content-identity-progress.md).
+Registry-aware preparation includes all registered copies, including
+missing and unrelated-game copies, alongside caller-supplied protected
+roots. Windows and Linux regression evidence and formatted head
+verification are available; R2.5 owner acceptance has been granted. Runtime
+containment and engine consumer adoption are not established here.
+
+At the R2 starting baseline, the provisional discoverMods API scanned immediate folders,
+used manifest or folder-derived IDs, rejected duplicate IDs and failed
+the entire scan on malformed folders. Its recursive enumeration lacked
+explicit entry/depth budgets. The manifest reader was bounded to 64 KiB
+and rejected duplicate keys and unsupported schema, but did not yet
+interpret required features. LocalModRegistry already supports stable
+copy IDs, explicit game associations and expected-record metadata
+reconciliation. R2 must distinguish package IDs from local IDs and
+observations from persisted metadata. Do not silently reinterpret
+legacy catalog IDs or enable content during discovery.
+
+Preserve fail-closed behavior and unchanged outputs on operation
+failure. Review compatibility-sensitive decisions before changing
+public contracts. Keep effective release, dependency resolution and
+eligibility in R3, authorized resource access in R4, operation
+containment in R5, fingerprints and capability authorization in R6,
+compliance in R7 and final Phase 1 acceptance in R8. Phase 2 remains
+gated. Work in coherent large batches, record actual checks and avoid
+repeated status-only rounds.
+
+#### R2.5 owner acceptance review
+
+Verified source baseline: 8671d12, CI 47711410318. All 21 executed
+jobs passed, including Windows and Linux build/tests, code style,
+documentation, engine list, template and all 15 standalone engines.
+macOS and Commits were skipped under the existing R1 dispositions.
+The owner accepted all eight recommendations on 2026-12-06.
+R3 execution remains gated on closure publication CI.
+
+| Decision | Accepted disposition |
+| --- | --- |
+| R2-A | Accept registered inventory as descriptive, with stable local copy IDs, explicit game associations, duplicate package retention and per-entry diagnostics. R3 must resolve ambiguous packages explicitly. |
+| R2-B | Accept schema 1 defaults and bounded UTF-8 parser. Unknown ordinary fields are ignored without rewriting sources; nonempty required_features fails closed until supported vocabulary is defined. |
+| R2-C | Accept native classifier hints as descriptive only; no executable permission, official identity or activation follows. Engine adapters and composite requirements remain later work. |
+| R2-D | Accept portable names and UTF-8 spelling with current normalized case collision checks. Full Unicode normalization and filesystem alias equivalence are not established; require engine-specific matching and refusal of ambiguous names before runtime adoption. |
+| R2-E | Accept root reluva.mod.ini reservation and loose archive exclusion. Nested ordinary metadata is retained; complete management namespace and all-engine exclusion remain R4/R6 gates. |
+| R2-F | Accept all-record protected inventory and registry-aware preparation. Caller supplies base, official and external roots and coordinates mutation; operation-time containment remains R5. |
+| R2-G | Accept bounded observation and explicit refresh, not immutable fingerprints or atomic cross-file authorization. Legacy strict catalog API remains distinct; no automatic migration or selection. |
+| R2-H | Carry forward macOS and commit-history deferrals; accept the verified shared implementation baseline and close R2 only after explicit owner approval. |
+
+No engine launch or launcher adoption is claimed. R3 must consume
+fresh usable observations, retain explicit local-copy choices, reject
+unresolved or changed selections and preserve the prior valid plan
+on failure. R4/R6 must enforce resource metadata exclusion; R5 must
+enforce operation-level containment. These are dependencies, not
+completed R2 runtime guarantees.
+
+#### R2 closure and R3 handoff
+
+Owner decision on 2026-12-06: accept recommendations R2-A through
+R2-H without additional conditions. All eight dispositions above are
+accepted, including their residual limitations. The verified runtime
+baseline is 8671d12 (CI 47711410318); the acceptance preparation
+checkpoint fc96329 had CI 47714270543 queued at closure recording.
+R2 owner acceptance is complete. Formal closure and R3 execution
+remain subject to successful CI on this documentation publication.
+Phase 2 remains gated.
+
+R3 preparation must inventory existing launch-plan and dependency
+contracts, distinguish package and local-copy identities, and review
+trusted release, compatibility, ordering and authorization decisions
+before changing public behavior. Carry forward all R2-A through R2-H
+conditions; do not expand native execution authority or resource access.
 
 ### Phase 2: integrated manager
 

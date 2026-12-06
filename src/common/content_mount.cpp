@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "common/content_mount.h"
+#include "common/content_storage.h"
 
 #include "common/mod_directory_archive.h"
 
@@ -44,39 +45,6 @@ bool validComponent(std::string_view value) {
     return !value.empty() && value.size() <= 100 && value.find('\0') == std::string_view::npos;
 }
 
-// Compare actual directory identities along the ancestor chain as well
-// as lexical paths. This catches aliases that canonical spelling misses.
-Error overlapsDirectory(const std::filesystem::path &first, const std::filesystem::path &second, bool &overlap) {
-    std::error_code ec;
-    for (const auto &pair : {std::pair{first, second}, std::pair{second, first}}) {
-        auto ancestor = pair.second;
-        while (!ancestor.empty()) {
-            if (std::filesystem::equivalent(pair.first, ancestor, ec)) {
-                overlap = true;
-                return Error::success();
-            }
-            if (ec)
-                return Error::fail("Cannot compare protected directory identity: " + ec.message());
-            const auto parent = ancestor.parent_path();
-            if (parent == ancestor)
-                break;
-            ancestor = parent;
-        }
-    }
-    overlap = false;
-    return Error::success();
-}
-
-bool containsPath(const std::filesystem::path &parent, const std::filesystem::path &child) {
-    auto it = child.begin();
-    for (const auto &part : parent) {
-        if (it == child.end() || fs::toLower(part.generic_string()) != fs::toLower(it->generic_string()))
-            return false;
-        ++it;
-    }
-    return true;
-}
-
 Error checkDirectory(const std::filesystem::path &path, bool create) {
     if (!path.is_absolute())
         return Error::fail("Storage path must be absolute");
@@ -115,15 +83,16 @@ Error checkDirectory(const std::filesystem::path &path, bool create) {
     std::filesystem::path current = path.root_path();
     for (const auto &part : path.relative_path()) {
         current /= part;
-        auto status = std::filesystem::symlink_status(current, ec);
+        const std::filesystem::path native(contentWindowsPath(current));
+        auto status = std::filesystem::symlink_status(native, ec);
         if (ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(status))) {
             if (!create)
                 return Error::success();
             ec.clear();
-            std::filesystem::create_directory(current, ec);
+            std::filesystem::create_directory(native, ec);
             if (ec)
                 return Error::fail("Cannot create " + current.string() + ": " + ec.message());
-            status = std::filesystem::symlink_status(current, ec);
+            status = std::filesystem::symlink_status(native, ec);
         }
         if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(current, status))
             return Error::fail("Unsafe storage directory: " + current.string());
@@ -191,16 +160,11 @@ Error checkedManagementRoot(const std::filesystem::path &dataRoot,
         return Error::fail("Data root must be an existing directory");
     if (root == root.root_path())
         return Error::fail("Data root must not be a filesystem root");
-    for (const auto &protectedRoot : protectedRoots) {
-        const auto protectedPath = std::filesystem::canonical(protectedRoot, ec);
-        if (ec || !std::filesystem::is_directory(protectedPath, ec) || ec)
-            return Error::fail("Invalid protected root: " + protectedRoot.string());
-        bool overlap = false;
-        if (Error e = overlapsDirectory(protectedPath, root, overlap))
-            return e;
-        if (overlap || containsPath(protectedPath, root) || containsPath(root, protectedPath))
-            return Error::fail("Writable root overlaps protected content: " + protectedPath.string());
-    }
+    std::vector<ProtectedContentRoot> sources;
+    for (const auto &protectedRoot : protectedRoots)
+        sources.push_back({protectedRoot, ProtectedContentKind::kExternalLibrary});
+    if (Error e = validateContentWriteBoundary(root, sources))
+        return e;
     out = std::move(root);
     return Error::success();
 }
@@ -259,6 +223,28 @@ Error prepareContentPathsForSave(const std::filesystem::path &dataRoot, std::str
     if (!validComponent(saveNamespace))
         return Error::fail("Invalid save compatibility namespace");
     return preparePaths(dataRoot, target, profile, saveNamespace, cacheKey, protectedRoots, out);
+}
+
+Error prepareRegisteredProfileDirectory(const std::filesystem::path &root, std::string_view targetId,
+                                        const LocalModRegistry &registry,
+                                        const std::vector<std::filesystem::path> &protectedRoots,
+                                        std::filesystem::path &out) {
+    auto roots = protectedRoots;
+    if (Error e = collectRegisteredProtectedRoots(registry, roots))
+        return e;
+    return prepareProfileDirectory(root, targetId, roots, out);
+}
+
+Error prepareRegisteredContentPaths(const std::filesystem::path &dataRoot, std::string_view target,
+                                    std::string_view profile, std::string_view saveNamespace, std::string_view cacheKey,
+                                    const LocalModRegistry &registry,
+                                    const std::vector<std::filesystem::path> &protectedRoots, ContentPaths &out) {
+    auto roots = protectedRoots;
+    if (Error e = collectRegisteredProtectedRoots(registry, roots))
+        return e;
+    if (saveNamespace.empty())
+        return prepareContentPaths(dataRoot, target, profile, cacheKey, roots, out);
+    return prepareContentPathsForSave(dataRoot, target, profile, saveNamespace, cacheKey, roots, out);
 }
 
 } // namespace reluva
