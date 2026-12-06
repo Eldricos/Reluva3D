@@ -2635,6 +2635,19 @@ Do not impose a new package ID length cap without a compatibility
 decision; manifest byte limits and registry limits already bound input.
 CI runs were queued; no combined R2 acceptance evidence yet.
 
+### R2.5 first completed combined CI correction
+
+Run 47687706797 at 31da191: Linux, docs, template, engine list and
+standalone engines passed; Windows mod_catalog failed four assertions
+in successful disjoint registered storage preparation. Code style
+reported five files requiring formatting. macOS and Commits skipped.
+Windows long encoded storage paths are a plausible cause, not proven:
+use existing contentWindowsPath for directory status and creation.
+Emit the preparation error on regression failure to aid diagnosis.
+Restore exact registry and observation equality after explicit game
+association in the discovery fixture. Further CI and full-branch
+formatting remain necessary; no acceptance claim.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <fstream>
+#include <cstdio>
 
 using namespace reluva;
 
@@ -198,6 +199,10 @@ void testRegisteredDiscovery(const std::filesystem::path &tmp) {
     const auto gameBefore = gameRows;
     CHECK(registeredModsForGame(associated, "../bad", gameRows));
     CHECK(gameRows == gameBefore);
+    const auto associatedRecords = registry.records();
+    const auto associatedSnapshot = associated;
+    if (associated.empty())
+        return;
     associated.push_back(associated.front());
     CHECK(registeredModsForGame(associated, "other", gameRows));
     CHECK(gameRows == gameBefore);
@@ -205,6 +210,7 @@ void testRegisteredDiscovery(const std::filesystem::path &tmp) {
     CHECK(rows[1].record.id < rows[2].record.id);
     const auto previous = rows;
     CHECK(!inspectRegisteredMods(registry, rows, {5, 1}));
+    CHECK(rows == associatedSnapshot);
     CHECK(rows.size() == previous.size());
     const auto associatedPrevious = rows;
     CHECK(inspectRegisteredMods(registry, rows, {4, 1}));
@@ -239,7 +245,7 @@ void testRegisteredDiscovery(const std::filesystem::path &tmp) {
         if (row.record.id == firstId)
             CHECK(row.metadataUsable);
     }
-    CHECK(registry.records().size() == before.size());
+    CHECK(registry.records() == associatedRecords);
 }
 
 void testRegisteredRefresh(const std::filesystem::path &tmp) {
@@ -319,7 +325,10 @@ void testRegisteredStorage(const std::filesystem::path &tmp) {
     std::filesystem::create_directory(separate);
     CHECK(!prepareRegisteredProfileDirectory(separate, id, registry, {base}, profile));
     CHECK(std::filesystem::is_directory(profile));
-    CHECK(!prepareRegisteredContentPaths(separate, id, id, "save", "cache", registry, {base}, paths));
+    const auto prepared = prepareRegisteredContentPaths(separate, id, id, "save", "cache", registry, {base}, paths);
+    if (prepared)
+        std::fprintf(stderr, "Registered storage preparation: %s\n", prepared.message.c_str());
+    CHECK(!prepared);
     CHECK(std::filesystem::is_directory(paths.saves));
     CHECK(std::filesystem::is_directory(paths.settings));
     CHECK(std::filesystem::is_directory(paths.cache));

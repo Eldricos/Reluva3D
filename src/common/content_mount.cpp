@@ -45,8 +45,6 @@ bool validComponent(std::string_view value) {
     return !value.empty() && value.size() <= 100 && value.find('\0') == std::string_view::npos;
 }
 
-// Compare actual directory identities along the ancestor chain as well
-// as lexical paths. This catches aliases that canonical spelling misses.
 Error checkDirectory(const std::filesystem::path &path, bool create) {
     if (!path.is_absolute())
         return Error::fail("Storage path must be absolute");
@@ -85,15 +83,16 @@ Error checkDirectory(const std::filesystem::path &path, bool create) {
     std::filesystem::path current = path.root_path();
     for (const auto &part : path.relative_path()) {
         current /= part;
-        auto status = std::filesystem::symlink_status(current, ec);
+        const std::filesystem::path native(contentWindowsPath(current));
+        auto status = std::filesystem::symlink_status(native, ec);
         if (ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(status))) {
             if (!create)
                 return Error::success();
             ec.clear();
-            std::filesystem::create_directory(current, ec);
+            std::filesystem::create_directory(native, ec);
             if (ec)
                 return Error::fail("Cannot create " + current.string() + ": " + ec.message());
-            status = std::filesystem::symlink_status(current, ec);
+            status = std::filesystem::symlink_status(native, ec);
         }
         if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(current, status))
             return Error::fail("Unsafe storage directory: " + current.string());
