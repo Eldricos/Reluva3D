@@ -322,12 +322,12 @@ Error LocalModRegistry::confirmRecovery(LocalModRecovery &inspection, bool prese
 }
 
 ConfigRecoveryResult LocalModRegistry::confirmRecoveryDetailed(LocalModRecovery &inspection, bool preservePrimary,
-                                                               ConfigSaveFault fault) {
+                                                               const ConfigSaveFault &fault) {
     if (inspection._path.empty())
         return {ConfigSaveState::kFailed, Error::fail("Registry recovery requires a current inspection"), {}};
     std::vector<LocalModRecord> validated;
     auto result = inspection._snapshot.restoreBackupDetailed(inspection._path, "registry", {}, preservePrimary,
-                                                             std::move(fault), [&](const Config &file) {
+                                                             fault, [&](const Config &file) {
                                                                  std::vector<LocalModRecord> records;
                                                                  if (Error e = decodeRegistry(file, records))
                                                                      return e;
@@ -354,7 +354,7 @@ Error LocalModRegistry::save() {
     return saveDetailed().error;
 }
 
-ConfigSaveResult LocalModRegistry::saveDetailed(ConfigSaveFault fault) {
+ConfigSaveResult LocalModRegistry::saveDetailed(const ConfigSaveFault &fault) {
     if (_path.empty())
         return {ConfigSaveState::kFailed, Error::fail("Local registry has no destination")};
     Config config = _snapshot;
@@ -398,7 +398,7 @@ ConfigSaveResult LocalModRegistry::saveDetailed(ConfigSaveFault fault) {
         writeMetadata("last_native_name", record.metadata.nativeName);
     }
     auto result = config.saveRecoverableDetailed(
-        std::move(fault),
+        fault,
         [](const Config &generation) {
             std::vector<LocalModRecord> ignored;
             return decodeRegistry(generation, ignored);
