@@ -345,7 +345,10 @@ these phases start from, is in [formats/install.md](formats/install.md).
    shields, eight pulse weapons of 400 reach against our 300) stands
    among four Cubes and ten turrets: one Cube and two turrets fell, but
    Martok, drawn in by the base, lost 1000 shields in 25 seconds, and
-   with him the mission. Still to play: the rest of the third stage
+   with him the mission. Kept back instead, the heroes lived, but the
+   alert's waves took the mining post and the ships left at home, and
+   the 6000 crew, spent at 360 a Negh'Var, ran out first: a next try
+   wants a starbase for crew before the fleet goes. Still to play: the rest of the third stage
    (both generators, then the Omega Containment Facility, the gate
    kept), and the run in the original, where the hosted game's
    objectives box didn't answer its OK click.
