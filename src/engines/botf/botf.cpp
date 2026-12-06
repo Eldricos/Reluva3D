@@ -249,6 +249,15 @@ public:
         enum class Showing { kMenu, kOptions, kLoad, kFame, kMultiplayer, kSetup, kEmpires };
         Showing showing = Showing::kMenu;
         Showing shown = showing; // before the event
+        struct PausePolicy {
+            System &sys;
+            ~PausePolicy() {
+                sys.setFocusPauseAllowed(true);
+                sys.setFrameLimitAllowed(true);
+            }
+        } pausePolicy{_sys};
+        _sys.setFocusPauseAllowed(true);
+        _sys.setFrameLimitAllowed(true);
         bool redraw = true;
         bool cursorShown = true;
         InterfaceInput input(_target.settings);
@@ -425,6 +434,9 @@ public:
                     audio.play(MenuAudio::Move::kToMenu);
                 }
                 if (showing != shown) {
+                    const bool local = showing != Showing::kMultiplayer;
+                    _sys.setFocusPauseAllowed(local);
+                    _sys.setFrameLimitAllowed(local);
                     cancelPointer();
                     input.reset(true);
                     mapped.clear();

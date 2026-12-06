@@ -1766,3 +1766,15 @@ enter and leave a puzzle and a movie, then immediately request pause or
 change focus; verify that the current scene policy applies rather than
 that of the previous frame. Movie playback excludes the FPS override;
 puzzle playback excludes both pause and the FPS override.
+
+BOTF conservatively excludes its multiplayer setup screen from launcher
+pause and FPS overrides, even though network gameplay is not implemented.
+C03/C04: enter multiplayer setup, request pause and change focus, cancel
+back to the main menu, and verify local pause and pacing are restored.
+Repeat with controller navigation and quit from multiplayer setup.
+
+Sith checks both the explicit offline setting and the guest network-open
+state before suspending; NetImmerse releases pointer input before its
+cooperative suspension request. C01/C05: verify guest progress, held input
+release, audio and recovery after both accepted and refused suspension.
+These source observations do not certify guest execution or retail assets.
