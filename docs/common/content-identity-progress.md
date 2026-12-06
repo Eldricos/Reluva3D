@@ -2535,6 +2535,21 @@ call-site integration, ancestor/alias validation and operation-time
 containment remain separate. Manifest encoding, feature vocabulary and
 native classification remain pending. Combined CI not verified.
 
+### R2.4 registry-aware preparation integration
+
+1077c3a and 657b997 add prepareRegisteredProfileDirectory and
+prepareRegisteredContentPaths, collecting every registered root before
+delegating to existing preparation checks. Empty save namespace selects
+legacy layout; nonempty selects namespaced saves. 033a580 adds refusal
+fixtures for available and missing registered sources inside the data
+root, unchanged output and no content directory creation.
+
+Existing checkedManagementRoot conservatively refuses any missing
+protected root, even disjoint ones. This is safe but may block unrelated
+preparation; review against R1 missing-root-aware storage checks before
+acceptance. Existing callers must adopt registry-aware entry points.
+Manifest policy remains pending; combined CI not verified.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
