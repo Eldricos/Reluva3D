@@ -347,8 +347,19 @@ these phases start from, is in [formats/install.md](formats/install.md).
    Martok, drawn in by the base, lost 1000 shields in 25 seconds, and
    with him the mission. Kept back instead, the heroes lived, but the
    alert's waves took the mining post and the ships left at home, and
-   the 6000 crew, spent at 360 a Negh'Var, ran out first: a next try
-   wants a starbase for crew before the fleet goes. Still to play: the rest of the third stage
+   the 6000 crew, spent at 360 a Negh'Var, ran out first. A second try
+   raised a starbase first, and turrets and freighters by the mining
+   post (a freighter built at a starbase had sat idle: fixed). The
+   hunters the alert sends after the Enterprise, a Cube and two
+   cruisers, kill it unless all three heroes take the Cube together,
+   the Enterprise's Corbomite Reflector on. The waves after, from the
+   script's triggers and the Borg's nine yards, brought a Cube about a
+   minute; the heroes lived only by falling back to the starbase to
+   mend between them. By 2600 seconds the mining post, research
+   station, yard and builders were gone, and some sixteen Borg ships
+   stood idle just beyond the starbase's reach, as the code has idle
+   units fight only what is within their weapons' reach.
+   Still to play: the rest of the third stage
    (both generators, then the Omega Containment Facility, the gate
    kept), and the run in the original, where the hosted game's
    objectives box didn't answer its OK click.
