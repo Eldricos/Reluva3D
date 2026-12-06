@@ -299,24 +299,26 @@ these phases start from, is in [formats/install.md](formats/install.md).
    once, but stood drained by Assimilators. Fixed on the way: a unit in
    a hiding nebula seen by every one of the player's ships in any such
    nebula, rather than only from as many nebulae deep within sight.
-   Alpha and Omega pt.1 (finale5.bzn) isn't won yet: the Borg's
-   transwarp gate was boarded and taken (`get_warp_gate`) four times,
-   once with every Borg station near it and both middle yards gone,
-   but it must then last ten minutes, and the script sends waves from
-   the map's edges at it from the capture on, each about two minutes
-   apart: two Cubes, a Diamond or two and two cruisers or destroyers,
-   every one ordered at the gate. Two Cubes empty its 3000 shields in
-   about 25 seconds, and its crew, 22 after the boarding, goes in two
-   more. 24 Klingon ships beside it, sent at each wave in turn, didn't
-   stop the third; a Cube is ended only through its 1000 crew. Ships
-   standing by take up an ally's attacker only within their own
-   weapons' reach, in the original too (its stop routine's "under
-   attack" test, 0x428a30, gives an attack order with no target), so
-   the hold wants them sent. Fixed on the way: a
-   weapon's target click on the gate went to the transwarp conduit
-   sitting on it. Still to try: the Negh'Var's ion cannon and
-   self-destruct and Sela's shield inverter on the Cubes, turrets by
-   the gate, and the mission's run in the original.
+   Alpha and Omega pt.1 (finale5.bzn) won in Reluva at 7236 seconds:
+   the Borg's transwarp gate boarded and taken (`get_warp_gate`) with
+   every Borg station near it and both middle yards gone, then held
+   its ten minutes against the waves the script sends from the map's
+   edges at it, each about two minutes apart: two Cubes, a Diamond or
+   two and two cruisers or destroyers, every one ordered at the gate.
+   Two Cubes empty its 3000 shields in about 25 seconds, and its crew,
+   22 after the boarding, goes with them. Left standing, the 21
+   Klingon warships beside it lost it to the third wave, which came
+   from the other side; moved each time to the side the next wave came
+   from, they killed each wave's Cubes in about 15 seconds, and the
+   gate ended with 1205 shields and 6 crew. What turned it was the
+   alert's reach counted hull to hull (0x42e591): a Cube's radius
+   brings it into the reach of ships that, middle to middle, it was
+   past. Ships standing by take up an ally's attacker only within
+   their own weapons' reach, in the original too (its stop routine's
+   "under attack" test, 0x428a30, gives an attack order with no
+   target). Fixed on the way: a weapon's target click on the gate went
+   to the transwarp conduit sitting on it. Its run in the original is
+   left.
    Alpha and Omega pt.2 (finale6.bzn) is played to its third stage:
    the heroes escape through conduit 160 (the script makes them unable
    to die till then), and the Avenger's group comes in at the map's
