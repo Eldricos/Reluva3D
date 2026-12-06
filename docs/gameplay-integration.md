@@ -1679,3 +1679,12 @@ clearing stale relative paths and directory aliases escaping the root when
 symlinks are permitted. Resume cache tests cover target, engine, game and
 installation identity changes as well as save paths and settings. These
 checks supplement C02, C09 and C10 without changing executable behavior.
+
+Further automated certification: FPS capability range checks sweep invalid,
+unsupported and clamped requests for shared 30–60 and 60–120 ranges.
+Discord framing tests exercise all supported opcodes at payload boundaries,
+and release parsing rejects additional non-string tag values. C03 and C11
+remain subject to engine and live-service acceptance. C12 remains blocked
+by runner availability: the existing macOS CI job is explicitly disabled
+because repository jobs were cancelled before a runner started. No CI
+configuration change or macOS certification is implied by this review.
