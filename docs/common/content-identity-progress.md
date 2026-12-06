@@ -2380,6 +2380,14 @@ explicitly disposition those findings before final closure.
 F5 owner disposition is resolved by explicit deferral.
 F8 closure remains pending.
 
+### R1 full-branch mechanical and functional acceptance evidence
+
+Manual CI [47606523728](https://github.com/Eldricos/Reluva3D/actions/runs/47606523728) passed on `1980c8f6211998223403097773b88e94ca4d12b4`: 21 jobs passed, none failed, macOS and Commits skipped. Linux job 145946260314 and Windows job 145946260364 each reported zero failures out of 262 CTest entries, including passing identity, profile and transfer suites. The guarded formatting run 47606225218 passed before this manual run.
+
+The manual comparison falls back to origin/main rather than the previous push commit. The original 20 static-analysis findings and seven downstream callback-copy findings were addressed by storage naming and declaration corrections, configuration constness and synchronous callback reference changes, matching fixture namespace references, and downstream identity/profile/transfer forwarding corrections. The retained recovery inspection validator remains owned by value. Intermediate compilation and formatting failures are superseded by the verified combined candidate, not waived. No diagnostic suppression was introduced.
+
+F6 full-branch mechanical verification is satisfied for this candidate. The seven owner dispositions remain resolved, including the explicit macOS deferral. Commit-history verification remains a later R7 obligation. Previously documented security, durability, coordination, inventory and engine-authority boundaries remain in force. The prior Windows crash cause and cleanup warnings have not been independently resolved. F8 explicit owner closure is still required; no R2 or Phase 2 work is authorized by this evidence alone.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
