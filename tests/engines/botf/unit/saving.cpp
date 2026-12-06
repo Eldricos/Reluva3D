@@ -307,6 +307,32 @@ void testOutpostsAndTreaties(const std::filesystem::path &tmp) {
     CHECK(!readSavedGame(tmp / "game3.sav", c) && c.galaxy.outposts.empty() && c.treaties.empty());
     CHECK(c.galaxy.sectors[0].starbase == -1 && c.galaxy.sectors[5].starbase == -1 && c.nextTreatyNumber == 2);
 
+    // The Romulans' agent (number 2) notes the turn a peace treaty they took
+    // began, in its entry for the race that offered it.
+    SaveFiles agents;
+    CHECK(!agents.open(tmp / "game0.sav"));
+    Bytes agent(12, 0);
+    agent[0] = 2;
+    agent[8] = 4;
+    agents.add("AIAgent0") = agent;
+    Bytes view(2 * 532, 0);
+    view[532] = 1;
+    agents.add("AgtDp2") = view;
+    CHECK(!agents.write(tmp / "agents.sav"));
+    GameState peace;
+    CHECK(!GameState::load(tmp / "agents.sav", peace));
+    treaty.number = peace.data().nextTreatyNumber++;
+    treaty.from = 1;
+    treaty.to = 4;
+    peace.data().treaties = {treaty};
+    CHECK(!peace.save(tmp / "agents.sav"));
+    SaveFiles noted;
+    CHECK(!noted.open(tmp / "agents.sav"));
+    CHECK(readLE16(&(*noted.file("AgtDp2"))[532 + 0x200]) == 22 && readLE16(&(*noted.file("AgtDp2"))[0x200]) == 0);
+    peace.data().treaties.clear();
+    CHECK(!peace.save(tmp / "agents.sav"));
+    CHECK(!noted.open(tmp / "agents.sav") && readLE16(&(*noted.file("AgtDp2"))[532 + 0x200]) == 0);
+
     // Two outposts can't share a sector, nor two treaties a number.
     a.galaxy.outposts = {outpost, outpost};
     CHECK(bool(again.save(tmp / "game4.sav")));

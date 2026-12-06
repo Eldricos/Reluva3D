@@ -9,6 +9,7 @@
 #include "engines/botf/formats/save_layout.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdlib>
 #include <map>
 #include <cstring>
@@ -587,6 +588,34 @@ Error writeCounters(const SavedGame &game, SaveFiles &save) {
     return Error::success();
 }
 
+// A computer player's agent (AIAgent#: its number at 0x00, its race at
+// 0x08) keeps its view of each race in AgtDp<number>, 532 bytes a race,
+// the race first. The race that took a peace treaty notes the turn it
+// began (0x200) in its entry for the race that offered it; the offerer
+// notes nothing. Other kinds' turns aren't known, so aren't written.
+constexpr size_t kAgentRaceSize = 532;
+constexpr size_t kAgentPeaceAt = 0x200;
+constexpr int kPeace = 1;
+
+using RacePair = std::pair<int, int>; // the taker's race, the offerer's
+
+void writeAgentPeace(SaveFiles &save, const std::map<RacePair, int> &began) {
+    std::map<int, int> agentOf; // race to agent number
+    for (const std::string &name : save.names())
+        if (name.rfind("AIAgent", 0) == 0 && name.size() > 7 && std::isdigit(uint8_t(name[7])))
+            if (const std::vector<uint8_t> *a = save.file(name); a && a->size() >= 12)
+                agentOf.emplace(s32(*a, 8), s32(*a, 0));
+    for (const auto &[pair, turn] : began) {
+        const auto agent = agentOf.find(pair.first);
+        if (agent == agentOf.end())
+            continue;
+        std::vector<uint8_t> *d = save.file("AgtDp" + std::to_string(agent->second));
+        for (size_t at = 0; d && at + kAgentRaceSize <= d->size(); at += kAgentRaceSize)
+            if (s16(*d, at) == pair.second && s16(*d, at + kAgentPeaceAt) != turn)
+                put16(*d, at + kAgentPeaceAt, turn);
+    }
+}
+
 // treaty, whole: the count and the next number, then the treaties in
 // their order. One that was there keeps its bytes, found by its number; a
 // new one starts from zeros, but for the word every treaty seen has -1.
@@ -603,6 +632,15 @@ Error writeTreaties(const SavedGame &game, SaveFiles &save) {
         for (int i = 0; i < s32(d, 0) && kTreatyHeaderSize + size_t(i + 1) * kTreatySize <= d.size(); ++i)
             was.emplace(s32(d, kTreatyHeaderSize + size_t(i) * kTreatySize + 0x2C),
                         kTreatyHeaderSize + size_t(i) * kTreatySize);
+    // Peace treaties taken out clear their turns in the agents' entries;
+    // those there set them.
+    std::map<RacePair, int> began;
+    for (const auto &[number, at] : was)
+        if (s32(d, at + 0x30) == kPeace)
+            began[{s16(d, at + 0x36), s16(d, at + 0x34)}] = 0;
+    for (const SavedTreaty &t : game.treaties)
+        if (t.type == kPeace)
+            began[{t.to, t.from}] = t.startTurn;
     std::vector<uint8_t> out(kTreatyHeaderSize + game.treaties.size() * kTreatySize, 0);
     put32(out, 0, int(game.treaties.size()));
     put32(out, 4, game.nextTreatyNumber);
@@ -630,6 +668,7 @@ Error writeTreaties(const SavedGame &game, SaveFiles &save) {
     }
     if (d != out)
         d = std::move(out);
+    writeAgentPeace(save, began);
     return Error::success();
 }
 

@@ -495,7 +495,21 @@ the Romulans having signed ("Peace Signed"), the treaty file has it
 and in `empsInfo` each of the two has treaty state 3 towards the other
 and may no longer enter its territory (0x124's word 0), as the game's
 message says *(inferred)*. `alienInfo` doesn't change: its treaties are
-the minor races'. At the thirty-fourth turn of the user's
+the minor races'.
+
+The computer players keep a treaty too. Each agent (`AIAgent#`: its
+number at 0x00, its race at 0x08) has its view of the other races in
+`AgtDp` and its number, 532 bytes a race, the race's number (`i16`)
+first *(published)*. The race that took a peace treaty notes the turn it
+began (`i16` at 0x200) in its entry for the race that offered it: the
+Romulans' 22 for the Federation; the Klingons' 58 and 69 for the
+Federation and the Ferengi at the seventy-fifth turn of the user's second
+game, those treaties' first turns. The race that offered it notes
+nothing, and a treaty a human player took is noted nowhere *(inferred)*.
+The turn it's accepted the taker's entry also has 8 at 0x1DC, and an
+offerer's has 8 or 16 at 0x1D8 and the turn at 0x1E6 or 0x1E8, by the
+kind it proposed *(seen, not traced)*; the second game's agents have
+other words there and at 0x208 that no treaty explains. At the thirty-fourth turn of the user's
 second game the Federation has non-aggression treaties with the Romulans
 (turns 14 to 39) and the Cardassians (28 to 78), and the galaxy screen's
 ranges keep out of their sectors
@@ -661,22 +675,28 @@ Outposts and treaties may be added and taken out too, `starBaseInfo` and
 sector or its number, so what isn't read of it stays; a new one starts
 from zeros, as the game's do, but for the treaty's -1 at 0x70. With the
 outposts `galInfo`'s count and their sectors' 0x08 are written; a
-treaty's number must be below the next one, which is written too. What
-else the game changes with them is the caller's: a treaty's two empires'
-treaty states and territory access, an outpost's sector's claims and
+treaty's number must be below the next one, which is written too, and a
+peace treaty's first turn goes into its taker's agent's entry (`AgtDp#`
+0x200), or 0 there for one taken out; other kinds' aren't known, so
+aren't written. What else the game changes with them is the caller's: a
+treaty's two empires' treaty states and territory access, an outpost's
+sector's claims and
 scanning (the game's own holder words at 0x10 aren't read), and the
 construction ship it took. Written so from the saves before, the game's
 treaty and the two empires' words come out as the game wrote them, and
 its outpost too but for 0x40, which had grown to 1,600 by then.
 
-The game loads saves so written (the user, December 2026), and shows an
-outpost added. A treaty doesn't work so yet: one added (with the two
-empires' words) isn't shown in the game, and one taken out still is.
-The treaty file and `empsInfo` aren't all the game keeps of one: the
-turn it's signed, `result.lst` has the answer to the proposal, the
-Romulans' "Let it be done!", with the proposal's own record (number -1)
-in it *(inferred)*; where the game takes its treaties from on loading
-isn't known yet. A
+The game loads saves so written and plays on (the user, December 2026).
+An outpost added shows, built or just begun by 0x40, and one taken out
+is gone. The Romulans' treaty added to the save from before it was
+proposed (with the two empires' words and the agent's turn) is in the
+diplomacy screen's Active list, and taken out of the save from after
+(all three) it's gone from there and the next turns play on. Taken only
+out of the treaty file, it's still listed and ending the turn crashes
+the game, so the three must agree. The screen's Event list shows the
+last turn's proposals and answers instead, from `result.lst` (the
+Romulans' "Let it be done!" has the proposal's record in it, number -1),
+and is empty the turn after. A
 system's planets, or a system becoming the player's (whose record has a
 production queue more) isn't written yet, for want of the rest of their
 records.
