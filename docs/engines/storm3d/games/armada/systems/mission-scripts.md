@@ -324,8 +324,12 @@ for what they take from Armada.exe.
     `IsThereARomulanSpyOnShip`; `GetAttackLocation`, the attacker's rim
     towards the target, returned in the place the script passes first;
     `InStopMode` going nowhere and fighting nothing, and
-    `OutOfSpecialAttackMode` having an order, both *(inferred)*: the
-    program reads the unit's current order, which Reluva doesn't keep;
+    `OutOfSpecialAttackMode` a ship having an order, both *(inferred)*:
+    the program reads the unit's current order, which Reluva doesn't
+    keep, the latter true while it isn't 6, a special attack (0x434f60)
+    *(from the code)*. A station fires its special on the order or not
+    at all here, so it's always out of it: Finale 6 waits so on its
+    built transwarp gate, which has opened its conduit;
   - **orders:** `RecruitSpecialForces` takes the first idle unit of the
     player's of that definition for the script and writes its handle;
     `StopAllShips` stops those its filters leave; `Patrol` makes the

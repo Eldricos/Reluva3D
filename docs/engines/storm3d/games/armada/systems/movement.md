@@ -386,6 +386,10 @@ script's `SearchAndDestroy`, give a ship order 0x19 *(from the code)*:
     their way too, kept 100 inside it (`MAP_EDGE_BUFFER`). The planner's
     cells reach to the edge, so a way along it can pass within the 100;
     unmoved, such a point would hold Vendetta's Worf against the edge.
+    A ship a script puts past the edge isn't pulled in while it's out
+    there *(inferred)*: Finale 6 builds its heroes 100 to 240 outside
+    the map, by the far end of a conduit opened there, and sends them
+    through it to the player's transwarp gate.
 
   `engine-shot` sent both construction ships to one point: they came to
   it side by side, apart.

@@ -4594,11 +4594,18 @@ void MissionView::draw(uint64_t millis) {
         if (!_physics[i] || (!_ships[i].goal && _ships[i].speed == 0))
             continue;
         // Its way too: a planned point in the edge's 100 can't be reached,
-        // and the ship would press against the edge for good.
-        if (_ships[i].goal)
-            inside(*_ships[i].goal);
-        for (gfx::Vec3 &p : _ships[i].route)
-            inside(p);
+        // and the ship would press against the edge for good. One a script
+        // put past the edge goes where it's sent *(inferred)*: Finale 6
+        // builds its heroes off the map to fly into a conduit there.
+        gfx::Vec3 here = _ships[i].at;
+        inside(here);
+        const bool outside = here[0] != _ships[i].at[0] || here[2] != _ships[i].at[2];
+        if (!outside) {
+            if (_ships[i].goal)
+                inside(*_ships[i].goal);
+            for (gfx::Vec3 &p : _ships[i].route)
+                inside(p);
+        }
         // Its engines out, or held by a beam, it stops where it is.
         const bool held = std::any_of(_holds.begin(), _holds.end(), [i](const Hold &h) { return h.target == i; });
         const bool stopped =
@@ -4647,7 +4654,8 @@ void MissionView::draw(uint64_t millis) {
         // Up or down only as the way chosen climbs or dives: towards the
         // plane its points are on, or 15 degrees past another.
         _ships[i].at[1] = Movement::climb(_ships[i].at[1], float(steer[1] * std::abs(_ships[i].speed) * seconds));
-        inside(_ships[i].at);
+        if (!outside)
+            inside(_ships[i].at);
         if (!_ships[i].goal && std::abs(_ships[i].speed) < 0.01f)
             _ships[i].speed = 0;
         _scene.moveUnit(i, _ships[i].at, _ships[i].heading);

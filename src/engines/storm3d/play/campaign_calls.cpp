@@ -549,10 +549,12 @@ std::optional<uint32_t> MissionView::moreScriptCalls(const std::string &name, co
         return unit && !_ships[*unit].goal && _targets[*unit] < 0 ? 1u : 0u;
     }
     if (name == "OutOfSpecialAttackMode") {
-        // Its special weapon's order over *(inferred)*: none is ever held
-        // here, so any unit with an order is out of it, an idle one not.
+        // The program's: its order isn't 6, a special attack (0x434f60).
+        // None is held here, so a ship with an order is out of it, an idle
+        // one not *(inferred)*; a station fires on the order or not at all,
+        // so it's always out: Finale 6's built gate opens its conduit so.
         auto unit = unitOfHandle(args.integer(0));
-        return unit && (_ships[*unit].goal || _targets[*unit] >= 0) ? 1u : 0u;
+        return unit && (!_moves[*unit] || _ships[*unit].goal || _targets[*unit] >= 0) ? 1u : 0u;
     }
     if (name == "GetDilithiumOnFreighter") {
         auto unit = unitOfHandle(args.integer(0));
