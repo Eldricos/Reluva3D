@@ -2334,6 +2334,24 @@ is currently identified. Do not begin R2 on this evidence
 alone. Final acceptance must record actual owner decisions
 and any additional platform verification.
 
+### R1 owner disposition record
+
+Owner review on 2026-12-05 accepted six proposed dispositions:
+
+- C7: verified security metadata scope; privileged SACL unverified.
+- C2/C7: bounded interruption recovery, not universal power-loss durability.
+- C3/C8: trusted directories, cooperating writers and caller coordination.
+- D2/D3: complete supplied protected inventory; retain R2/R5 containment
+  and unresolved filesystem equivalence obligations.
+- D5/D6/D8: shared eligibility and evidence contracts; retain engine
+  authority and runtime enforcement obligations.
+- F2: selected decision-level reconciliation, not exhaustive assertions.
+
+F5 native macOS verification was marked for further discussion,
+not accepted or deferred. F8 final closure remains pending.
+The accepted limitations do not change skipped checks into passes
+or waive later-package responsibilities. R1 remains open.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
