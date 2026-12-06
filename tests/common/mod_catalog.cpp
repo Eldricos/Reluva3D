@@ -74,12 +74,10 @@ void testCatalog(const std::filesystem::path &tmp) {
     CHECK(!discoverMods(root, mods));
     CHECK(mods.back().engine == "test");
     const auto previous = mods;
-    for (const auto *invalidManifest : {
-             "[mod]\nschema=1\nrequired_features=future\n",
-             "[mod]\nschema=1\n[extension]\nrequired_features=future\n",
-             "[mod]\nschema=1\n[MOD]\nname=duplicate\n",
-             "[mod]\nschema=1\n[compatibility]\nengine=../bad\n",
-             "[mod]\nschema=1\n[compatibility]\ngame=bad/game\n"}) {
+    for (const auto *invalidManifest :
+         {"[mod]\nschema=1\nrequired_features=future\n", "[mod]\nschema=1\n[extension]\nrequired_features=future\n",
+          "[mod]\nschema=1\n[MOD]\nname=duplicate\n", "[mod]\nschema=1\n[compatibility]\nengine=../bad\n",
+          "[mod]\nschema=1\n[compatibility]\ngame=bad/game\n"}) {
         std::ofstream(root / "Patch" / "Reluva.Mod.INI") << invalidManifest;
         CHECK(discoverMods(root, mods));
         CHECK(mods == previous);
@@ -293,8 +291,7 @@ void testRegisteredRefresh(const std::filesystem::path &tmp) {
     std::ofstream(manifest) << "[mod]\nschema=1\nid=original\nname=Original\nversion=1\n";
     CHECK(!inspectRegisteredMods(registry, rows));
     CHECK(rows.front().observed == stale.observed);
-    CHECK(rows.front().folderObject != stale.folderObject ||
-          rows.front().folderVolume != stale.folderVolume);
+    CHECK(rows.front().folderObject != stale.folderObject || rows.front().folderVolume != stale.folderVolume);
     CHECK(refreshRegisteredModMetadata(registry, stale, true));
     CHECK(registry.records() == before);
     const auto replaced = rows.front();
@@ -471,14 +468,15 @@ void testRegisteredAncestorReplacement(const std::filesystem::path &tmp) {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("common.unit.mod_catalog", {
-                                                                       {"discovery and dependencies", testCatalog},
-                                                                       {"bounded discovery depth", testDiscoveryDepth},
-                                                                       {"aggregate discovery budget", testDiscoveryBudget},
-                                                                       {"registered discovery", testRegisteredDiscovery},
-                                                                       {"registered metadata refresh", testRegisteredRefresh},
-                                                                       {"registered storage protection", testRegisteredStorage},
-                                                                       {"native classification", testNativeClassification},
-                                                                       {"Unicode folder metadata", testUnicodeFolderMetadata},
-                                                                       {"registered ancestor replacement", testRegisteredAncestorReplacement},
-                                                                   });
+static const reluva::test::Suite kSuite("common.unit.mod_catalog",
+                                        {
+                                            {"discovery and dependencies", testCatalog},
+                                            {"bounded discovery depth", testDiscoveryDepth},
+                                            {"aggregate discovery budget", testDiscoveryBudget},
+                                            {"registered discovery", testRegisteredDiscovery},
+                                            {"registered metadata refresh", testRegisteredRefresh},
+                                            {"registered storage protection", testRegisteredStorage},
+                                            {"native classification", testNativeClassification},
+                                            {"Unicode folder metadata", testUnicodeFolderMetadata},
+                                            {"registered ancestor replacement", testRegisteredAncestorReplacement},
+                                        });

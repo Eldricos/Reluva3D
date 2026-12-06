@@ -335,7 +335,8 @@ Error inspectRegisteredMods(const LocalModRegistry &registry, std::vector<Regist
                     if (Error e = classify(record, hint)) {
                         row.metadataUsable = false;
                         row.diagnostic = e.message;
-                    } else if (hint.size() > 65536 || hint.find('\0') != std::string::npos || !validManifestUtf8(hint)) {
+                    } else if (hint.size() > 65536 || hint.find('\0') != std::string::npos ||
+                               !validManifestUtf8(hint)) {
                         row.metadataUsable = false;
                         row.diagnostic = "Invalid native classification hint";
                     } else if (!hint.empty()) {
@@ -356,8 +357,8 @@ Error inspectRegisteredMods(const LocalModRegistry &registry, std::vector<Regist
     return Error::success();
 }
 
-Error registeredModsForGame(const std::vector<RegisteredModObservation> &observations,
-                            std::string_view game, std::vector<RegisteredModObservation> &out) {
+Error registeredModsForGame(const std::vector<RegisteredModObservation> &observations, std::string_view game,
+                            std::vector<RegisteredModObservation> &out) {
     if (!validContentId(game) || observations.size() > ModDiscoveryLimits{}.entries)
         return Error::fail("Invalid registered game inventory");
     std::set<std::string> ids;
@@ -396,8 +397,7 @@ Error refreshRegisteredModMetadata(LocalModRegistry &registry, const RegisteredM
     return registry.reconcileMetadata(expected.record, expected.packageId, metadata, confirmPackageChange);
 }
 
-Error collectRegisteredProtectedRoots(const LocalModRegistry &registry,
-                                      std::vector<std::filesystem::path> &out) {
+Error collectRegisteredProtectedRoots(const LocalModRegistry &registry, std::vector<std::filesystem::path> &out) {
     if (registry.records().size() > ModDiscoveryLimits{}.entries)
         return Error::fail("Registered protected inventory limit exceeded");
     auto next = out;

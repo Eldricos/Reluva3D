@@ -72,8 +72,8 @@ Error inspectRegisteredMods(const LocalModRegistry &registry, std::vector<Regist
 /** Filter descriptive observations by explicit game association, retaining
  * unavailable copies and duplicate package IDs. Association is not eligibility.
  */
-Error registeredModsForGame(const std::vector<RegisteredModObservation> &observations,
-                            std::string_view game, std::vector<RegisteredModObservation> &out);
+Error registeredModsForGame(const std::vector<RegisteredModObservation> &observations, std::string_view game,
+                            std::vector<RegisteredModObservation> &out);
 
 /** Stage descriptive refresh against a freshly rechecked observation.
  * Does not save the registry or authorize content. Native hints are retained.
@@ -84,8 +84,7 @@ Error refreshRegisteredModMetadata(LocalModRegistry &registry, const RegisteredM
 /** Append every registered source, including missing or unusable copies.
  * Existing caller-supplied game and official roots are retained.
  */
-Error collectRegisteredProtectedRoots(const LocalModRegistry &registry,
-                                      std::vector<std::filesystem::path> &out);
+Error collectRegisteredProtectedRoots(const LocalModRegistry &registry, std::vector<std::filesystem::path> &out);
 
 /** Validates a low-to-high priority list of enabled community IDs for a game. */
 Error validateMods(const std::vector<ModInfo> &catalog, const std::vector<std::string> &enabled,

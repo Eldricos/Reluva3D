@@ -236,8 +236,8 @@ Error prepareRegisteredProfileDirectory(const std::filesystem::path &root, std::
 }
 
 Error prepareRegisteredContentPaths(const std::filesystem::path &dataRoot, std::string_view target,
-                                    std::string_view profile, std::string_view saveNamespace,
-                                    std::string_view cacheKey, const LocalModRegistry &registry,
+                                    std::string_view profile, std::string_view saveNamespace, std::string_view cacheKey,
+                                    const LocalModRegistry &registry,
                                     const std::vector<std::filesystem::path> &protectedRoots, ContentPaths &out) {
     auto roots = protectedRoots;
     if (Error e = collectRegisteredProtectedRoots(registry, roots))
