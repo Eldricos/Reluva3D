@@ -63,6 +63,20 @@ void testCatalog(const std::filesystem::path &tmp) {
                                                         "[compatibility.engine]\nextra=two\n";
     CHECK(!discoverMods(root, mods));
     CHECK(mods.back().engine == "test");
+    const auto previous = mods;
+    std::ofstream(root / "Patch" / "Reluva.Mod.INI") << "[mod]\nschema=1\nID=patch\nid=other\n";
+    CHECK(discoverMods(root, mods));
+    CHECK(mods == previous);
+    std::ofstream(root / "Patch" / "Reluva.Mod.INI", std::ios::binary)
+        << "[mod]\nschema=1\nname=bad" << '\0' << "name\n";
+    CHECK(discoverMods(root, mods));
+    CHECK(mods == previous);
+    std::ofstream(root / "Patch" / "Reluva.Mod.INI") << "[mod]\nschema=1\nid=folder.reserved\n";
+    CHECK(discoverMods(root, mods));
+    CHECK(mods == previous);
+    std::ofstream(root / "Patch" / "Reluva.Mod.INI") << "[mod]\nschema=1\n[dependencies]\nrequired=one,ONE\n";
+    CHECK(discoverMods(root, mods));
+    CHECK(mods == previous);
 }
 
 void testDiscoveryDepth(const std::filesystem::path &tmp) {
