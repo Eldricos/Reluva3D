@@ -173,10 +173,10 @@ Error createTargetContentProfile(const Config &config, const std::string &target
  */
 ConfigSaveResult retireTargetContentProfile(Config &config, const std::string &target,
                                             const std::filesystem::path &root, const StoredContentProfile &expected,
-                                            ConfigSaveFault fault = {});
+                                            const ConfigSaveFault &fault = {});
 ConfigSaveResult reopenRetiredContentProfile(Config &config, const std::string &target,
                                              const std::filesystem::path &root, const StoredContentProfile &expected,
-                                             ConfigSaveFault fault = {});
+                                             const ConfigSaveFault &fault = {});
 
 /** Copy a current saved revision into a fresh inactive profile. */
 Error duplicateStoredContentProfile(const std::filesystem::path &root, const StoredContentProfile &source,
@@ -189,7 +189,7 @@ Error duplicateStoredContentProfile(const std::filesystem::path &root, const Sto
 ConfigSaveResult renameTargetContentProfile(const Config &config, const std::string &target,
                                             const std::filesystem::path &root, const StoredContentProfile &expected,
                                             std::string_view name, StoredContentProfile &out,
-                                            ConfigSaveFault fault = {});
+                                            const ConfigSaveFault &fault = {});
 
 /** Duplicate a current ordinary profile, refusing incomplete migration sources.
  * The caller coordinates other main/profile writers.
@@ -216,7 +216,7 @@ Error readStoredContentProfile(const std::filesystem::path &root, std::string_vi
 Error writeStoredContentProfile(const std::filesystem::path &root, StoredContentProfile &profile);
 /** Detailed save outcome; caller revision changes only on committed publication. */
 ConfigSaveResult writeStoredContentProfileDetailed(const std::filesystem::path &root, StoredContentProfile &profile,
-                                                   ConfigSaveFault fault = {});
+                                                   const ConfigSaveFault &fault = {});
 /** Inspect a damaged or domain-invalid profile generation for quarantine. */
 /** Reconcile only generations valid for this target and profile. */
 ConfigReconcileResult reconcileStoredProfile(const std::filesystem::path &root, std::string_view targetId,
@@ -241,7 +241,7 @@ private:
     friend Error confirmContentProfileRecovery(ContentProfileRecovery &, StoredContentProfile &, bool,
                                                std::filesystem::path &);
     friend ConfigRecoveryResult confirmContentProfileRecoveryDetailed(ContentProfileRecovery &, StoredContentProfile &,
-                                                                      bool, ConfigSaveFault);
+                                                                      bool, const ConfigSaveFault &);
     std::filesystem::path _path;
     Config _snapshot;
     StoredContentProfile _profile;
@@ -259,7 +259,7 @@ Error confirmContentProfileRecovery(ContentProfileRecovery &inspection, StoredCo
 /** Detailed recovery result; caller profile changes only on committed restoration. */
 ConfigRecoveryResult confirmContentProfileRecoveryDetailed(ContentProfileRecovery &inspection,
                                                            StoredContentProfile &out, bool preservePrimary,
-                                                           ConfigSaveFault fault = {});
+                                                           const ConfigSaveFault &fault = {});
 
 /** Explicit immediate restore; interactive callers use inspect/confirm. */
 Error recoverStoredContentProfile(const std::filesystem::path &root, std::string_view targetId,
@@ -285,7 +285,7 @@ Error readSelectedContentProfile(const Config &config, const std::string &target
 Error migrateContentProfile(Config &config, const std::string &target, const std::string &legacyId,
                             const std::filesystem::path &root, const std::string &displayName,
                             const std::map<std::string, std::string> &localIds, StoredContentProfile &out,
-                            ConfigSaveFault activationFault = {});
+                            const ConfigSaveFault &activationFault = {});
 
 /** A recognized official layer supplied by an engine's trusted catalog. */
 struct OfficialContent {
